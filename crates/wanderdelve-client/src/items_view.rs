@@ -352,6 +352,17 @@ fn empty_label(place: &str) -> String {
 }
 
 /// An item's tooltip: its name in its quality's color, then its lines.
+/// The colour of an item tooltip's line, by how it looks.
+pub fn look_color(look: Look) -> Color32 {
+    match look {
+        Look::Plain => theme::TEXT,
+        Look::Bad => Color32::from_rgb(0xe0, 0x50, 0x40),
+        Look::Rating | Look::Use => Color32::from_rgb(0x40, 0xd0, 0x40),
+        Look::Flavor => theme::ACCENT,
+        Look::Money => theme::MUTED,
+    }
+}
+
 pub fn tooltip(ui: &mut egui::Ui, item: &ShownItem, level: i64) {
     ui.set_max_width(280.0);
     ui.label(
@@ -360,13 +371,7 @@ pub fn tooltip(ui: &mut egui::Ui, item: &ShownItem, level: i64) {
             .color(items::quality_color(&item.quality)),
     );
     for line in items::item_lines(item, level) {
-        let color = match line.look {
-            Look::Plain => theme::TEXT,
-            Look::Bad => Color32::from_rgb(0xe0, 0x50, 0x40),
-            Look::Rating | Look::Use => Color32::from_rgb(0x40, 0xd0, 0x40),
-            Look::Flavor => theme::ACCENT,
-            Look::Money => theme::MUTED,
-        };
+        let color = look_color(line.look);
         if line.right.is_empty() {
             ui.label(RichText::new(line.left).color(color));
         } else {

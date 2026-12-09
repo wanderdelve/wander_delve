@@ -712,6 +712,28 @@ pub struct SlotView {
     pub queued: bool,
     /// For Attack while you're auto-attacking, how far its border's dashes have marched, in px.
     pub attacking: Option<f32>,
+    /// For an item, how many you carry.
+    pub carried: Option<i64>,
+}
+
+/// Fills in the slots holding items from what you carry: the item's initials, how many you
+/// carry, and shaded dark when you carry none.
+pub fn with_items(views: &mut [SlotView], inventory: &crate::items::Inventory) {
+    for v in views.iter_mut().filter(|v| crate::items::is_item_use(&v.ability)) {
+        let (name, count) = match inventory.of_use(&v.ability) {
+            Some((item, count)) => (item.name.clone(), count),
+            // With none left, it's named by its id: `item:stock/oat-cake` as Oat Cake.
+            None => {
+                let id = v.ability.rsplit(['/', ':']).next().unwrap_or_default();
+                (id.replace('-', " "), 0)
+            }
+        };
+        v.letters = initials(&name);
+        v.carried = Some(count);
+        if count == 0 {
+            v.off = crate::usable::Off::Blocked;
+        }
+    }
 }
 
 /// Your bars as they are: as you've set them, or else what you know.
@@ -784,6 +806,7 @@ pub fn slot_views(
                 queued: !id.is_empty() && *id == scene.queued,
                 attacking: (id == crate::bars::ATTACK && scene.attacking != 0)
                     .then(|| ((now * MARCH_PX_S) % (2.0 * DASH_PX as f64)) as f32),
+                carried: None,
             });
         }
     }
@@ -868,6 +891,15 @@ pub fn bars(painter: &Painter, view: Rect, slots: &[SlotView]) -> Vec<(Rect, Str
                 Align2::CENTER_CENTER,
                 &v.count,
                 FontId::proportional(16.0),
+                Color32::WHITE,
+            );
+        }
+        if let Some(carried) = v.carried {
+            painter.text(
+                tile.right_bottom() - vec2(3.0, 2.0),
+                Align2::RIGHT_BOTTOM,
+                carried.to_string(),
+                FontId::proportional(11.0),
                 Color32::WHITE,
             );
         }

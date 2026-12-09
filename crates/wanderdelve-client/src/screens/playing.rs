@@ -891,9 +891,10 @@ impl PlayingScreen {
             }
             *party_frames = hud::frames(&hud_painter, rect, scene, book, looks, &shared.options.interface);
             let keys = keys.bindings(&shared.options.keys);
-            let shown_slots = hud::slot_views(scene, book, carry.is_some(), |b, s| {
+            let mut shown_slots = hud::slot_views(scene, book, carry.is_some(), |b, s| {
                 crate::keys::label_of(keys.key_of(&crate::keys::slot_action(b, s)))
             });
+            hud::with_items(&mut shown_slots, inventory);
             *slots = hud::bars(&hud_painter, rect, &shown_slots);
             hud::cast_bar(&hud_painter, rect, scene, book, &shown_slots);
             // What you carry follows the pointer, and goes where you let go of it.
@@ -939,7 +940,12 @@ impl PlayingScreen {
                     .find(|(r, _)| r.contains(at))
                     .map(|(_, id)| id.clone())
             });
-            if let (Some(at), Some(id)) = (pointer, tip)
+            // An item's slot says what the item is.
+            let item = tip.as_deref().and_then(|id| inventory.of_use(id));
+            if let (Some(at), Some((item, _))) = (pointer, item) {
+                let level = scene.you.as_ref().map_or(1, |y| y.level);
+                crate::tips::draw(&tips_painter, rect, at, &crate::tips::item_tip(item, level));
+            } else if let (Some(at), Some(id)) = (pointer, tip)
                 && let Some((tip, ask)) = crate::tips::your_ability_tip(&id, scene, book, numbers)
             {
                 if ask {

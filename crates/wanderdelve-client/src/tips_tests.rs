@@ -124,3 +124,22 @@ fn a_tooltip_asks_for_its_numbers_again_once_theyre_two_seconds_old() {
     numbers.clear();
     assert_eq!(numbers.of("bolt"), None);
 }
+
+#[test]
+fn an_items_tooltip_says_what_the_item_says() {
+    use wanderdelve_protocol::messages::ShownItem;
+    let item = ShownItem {
+        name: "Health Potion".into(),
+        quality: "common".into(),
+        r#use: "item:stock/health-potion".into(),
+        use_text: "Restores 40 health.".into(),
+        ..Default::default()
+    };
+    let tip = crate::tips::item_tip(&item, 3);
+    assert_eq!(tip.name, "Health Potion");
+    let lines: Vec<&str> = tip.lines.iter().map(|(text, _)| text.as_str()).collect();
+    assert!(
+        lines.iter().any(|l| l.contains("Restores 40 health.")),
+        "{lines:?}"
+    );
+}

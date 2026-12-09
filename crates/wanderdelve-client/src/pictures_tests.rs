@@ -381,6 +381,25 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
             }
             slots[1].glow = true;
             slots[2].queued = true;
+            // Potions on the bar, and oat cakes you've run out of.
+            if let [.., cakes, potions] = &mut slots[..12] {
+                potions.ability = "item:stock/health-potion".into();
+                cakes.ability = "item:stock/oat-cake".into();
+            }
+            let mut inventory = crate::items::Inventory::default();
+            inventory.hear(&wanderdelve_protocol::messages::ServerMessage::Inventory(
+                wanderdelve_protocol::messages::InventoryFromServer {
+                    items: vec![wanderdelve_protocol::messages::ShownItem {
+                        at: "bag:0".into(),
+                        name: "Health Potion".into(),
+                        r#use: "item:stock/health-potion".into(),
+                        count: 4,
+                        ..Default::default()
+                    }],
+                    ..Default::default()
+                },
+            ));
+            crate::hud::with_items(&mut slots, &inventory);
             let slot_rects = crate::hud::bars(ui.painter(), rect, &slots);
             crate::hud::cast_bar(ui.painter(), rect, &scene, &book, &slots);
             // An ability's tooltip over its slot, with its numbers in.

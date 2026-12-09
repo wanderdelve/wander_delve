@@ -253,3 +253,54 @@ fn your_class_plays_with_what_your_origin_gives_it() {
     );
     book.play_as("nobody", Some(&origin));
 }
+
+#[test]
+fn an_item_on_a_bar_shows_its_initials_and_how_many_you_carry() {
+    use crate::hud::{SlotView, with_items};
+    use wanderdelve_protocol::messages::{InventoryFromServer, ShownItem};
+    let slot = |ability: &str| SlotView {
+        bar: 0,
+        slot: 0,
+        ability: ability.into(),
+        letters: String::new(),
+        key: String::new(),
+        to_go: 0.0,
+        count: String::new(),
+        locked: false,
+        off: crate::usable::Off::No,
+        glow: false,
+        queued: false,
+        attacking: None,
+        carried: None,
+    };
+    let potions = |at: &str, count| ShownItem {
+        at: at.into(),
+        name: "Health Potion".into(),
+        r#use: "item:stock/health-potion".into(),
+        count,
+        ..Default::default()
+    };
+    let mut inventory = crate::items::Inventory::default();
+    inventory.hear(&ServerMessage::Inventory(InventoryFromServer {
+        items: vec![potions("bag:0", 3), potions("bag:4", 2)],
+        ..Default::default()
+    }));
+    let mut views = [
+        slot("item:stock/health-potion"),
+        slot("item:stock/oat-cake"),
+        slot("smite"),
+    ];
+    with_items(&mut views, &inventory);
+    let shown: Vec<_> = views
+        .iter()
+        .map(|v| (v.letters.as_str(), v.carried, v.off))
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            ("HP", Some(5), crate::usable::Off::No),
+            ("OC", Some(0), crate::usable::Off::Blocked),
+            ("", None, crate::usable::Off::No),
+        ]
+    );
+}

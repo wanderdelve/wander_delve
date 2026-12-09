@@ -19,6 +19,26 @@ pub struct Tip {
     pub words: String,
 }
 
+/// An item's tooltip, as its slot on a bar shows it, for a character at `level`.
+pub fn item_tip(item: &wanderdelve_protocol::messages::ShownItem, level: i64) -> Tip {
+    let lines = crate::items::item_lines(item, level)
+        .into_iter()
+        .map(|line| {
+            let text = if line.right.is_empty() {
+                line.left
+            } else {
+                format!("{}  {}", line.left, line.right)
+            };
+            (text, crate::items_view::look_color(line.look))
+        })
+        .collect();
+    Tip {
+        name: item.name.clone(),
+        lines,
+        ..Default::default()
+    }
+}
+
 const NAME: Color32 = Color32::from_rgb(0xff, 0xd0, 0x70);
 const ROW: Color32 = Color32::from_gray(210);
 const SHORT: Color32 = Color32::from_rgb(0xff, 0x60, 0x60);
