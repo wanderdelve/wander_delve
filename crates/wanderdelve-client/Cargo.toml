@@ -34,6 +34,7 @@ wanderdelve-ground = { version = "0.1.0", path = "../wanderdelve-ground" }
 wanderdelve-nav = { version = "0.1.0", path = "../wanderdelve-nav" }
 wanderdelve-protocol = { version = "0.1.0", path = "../wanderdelve-protocol" }
 wanderdelve-render = { version = "0.1.0", path = "../wanderdelve-render" }
+wanderdelve-rules = { version = "0.1.0", path = "../wanderdelve-rules" }
 wanderdelve-saves = { version = "0.1.0", path = "../wanderdelve-saves" }
 wanderdelve-server = { version = "0.1.0", path = "../wanderdelve-server" }
 wanderdelve-world = { version = "0.1.0", path = "../wanderdelve-world" }

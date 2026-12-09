@@ -4942,6 +4942,7 @@ dependencies = [
  "wanderdelve-nav",
  "wanderdelve-protocol",
  "wanderdelve-render",
+ "wanderdelve-rules",
  "wanderdelve-saves",
  "wanderdelve-server",
  "wanderdelve-world",

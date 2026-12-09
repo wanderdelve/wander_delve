@@ -181,3 +181,64 @@ fn pictures_of_the_join_screen() {
         h.run_steps(3);
     });
 }
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screens over"]
+fn pictures_of_the_unit_frames() {
+    use wanderdelve_protocol::messages::{
+        Character, ServerMessage, ShownStatus, SnapshotFromServer, WelcomeFromServer,
+    };
+
+    let status = |status: &str, stacks, lasts| ShownStatus {
+        status: status.into(),
+        stacks,
+        lasts,
+        ..Default::default()
+    };
+    let mut scene = crate::scene::Scene::default();
+    scene.hear(&ServerMessage::Welcome(WelcomeFromServer {
+        you: Character {
+            id: 1,
+            name: "Ada".into(),
+            level: 6,
+            health: 92.0,
+            max_health: 140.0,
+            absorb: 20.0,
+            target: -5,
+            statuses: vec![status("Power Word Shield", 1, 30.0), status("Fortitude", 1, 0.0)],
+            ..Default::default()
+        },
+        ..Default::default()
+    }));
+    scene.hear(&ServerMessage::Snapshot(SnapshotFromServer {
+        characters: vec![Character {
+            id: -5,
+            name: "Mire Lurker".into(),
+            npc: true,
+            reaction: "hostile".into(),
+            level: 9,
+            health: 210.0,
+            max_health: 300.0,
+            target: 1,
+            statuses: vec![status("rend", 3, 12.0)],
+            ..Default::default()
+        }],
+    }));
+    scene.advance(5.0);
+    let book = crate::hud::Book::default();
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(720.0, 160.0))
+        .wgpu()
+        .build_ui(move |ui| {
+            crate::theme::install(ui.ctx());
+            let rect = ui.max_rect();
+            ui.painter()
+                .rect_filled(rect, 0.0, egui::Color32::from_rgb(70, 90, 70));
+            crate::hud::frames(ui.painter(), rect, &scene, &book);
+        });
+    harness.run();
+    let image = harness.render().expect("the GPU draws the frames");
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
+    std::fs::create_dir_all(&dir).unwrap();
+    image.save(dir.join("unit-frames.png")).unwrap();
+}

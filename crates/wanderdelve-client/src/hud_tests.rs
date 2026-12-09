@@ -1,0 +1,104 @@
+use std::sync::Arc;
+
+use wanderdelve_protocol::messages::{Character, ServerMessage, ShownStatus, WelcomeFromServer};
+use wanderdelve_rules::combat::{Class, Status};
+
+use crate::hud::{Book, frame_view, initials, name_color};
+use crate::scene::Scene;
+
+fn book() -> Book {
+    let class = Class {
+        id: "mage".into(),
+        statuses: vec![
+            Status {
+                id: "burning".into(),
+                name: "Living Flame".into(),
+                kind: "debuff".into(),
+                ..Default::default()
+            },
+            Status {
+                id: "tracker".into(),
+                name: "Tracker".into(),
+                kind: "hidden".into(),
+                ..Default::default()
+            },
+        ],
+        ..Default::default()
+    };
+    Book::of(&[Arc::new(class)])
+}
+
+#[test]
+fn a_tile_with_no_icon_shows_its_names_initials() {
+    assert_eq!(initials("Living Flame"), "LF");
+    assert_eq!(initials("rend"), "RE");
+    assert_eq!(initials(""), "?");
+}
+
+#[test]
+fn names_show_players_blue_and_mobs_by_how_they_take_you() {
+    let player = Character::default();
+    let mob = |reaction: &str, level| Character {
+        npc: true,
+        reaction: reaction.into(),
+        level,
+        ..Default::default()
+    };
+    assert_eq!(name_color(&player, 5), egui::Color32::from_rgb(0x4d, 0xb8, 0xff));
+    assert_eq!(
+        name_color(&mob("friendly", 5), 5),
+        egui::Color32::from_rgb(0, 0xff, 0)
+    );
+    assert_eq!(
+        name_color(&mob("hostile", 5), 5),
+        egui::Color32::from_rgb(0xff, 0, 0)
+    );
+    assert_eq!(
+        name_color(&mob("hostile", 8), 5),
+        egui::Color32::from_rgb(0xff, 0x80, 0)
+    );
+}
+
+#[test]
+fn a_frame_shows_its_units_name_health_absorb_and_statuses() {
+    let mut scene = Scene::default();
+    let you = Character {
+        id: 1,
+        name: "Ada".into(),
+        level: 4,
+        health: 30.0,
+        max_health: 120.0,
+        absorb: 12.0,
+        statuses: vec![
+            ShownStatus {
+                status: "burning".into(),
+                class: "mage".into(),
+                stacks: 2,
+                lasts: 10.0,
+                ..Default::default()
+            },
+            ShownStatus {
+                status: "tracker".into(),
+                class: "mage".into(),
+                ..Default::default()
+            },
+        ],
+        ..Default::default()
+    };
+    scene.hear(&ServerMessage::Welcome(WelcomeFromServer {
+        you: you.clone(),
+        ..Default::default()
+    }));
+    scene.advance(4.0);
+    let view = frame_view(&scene, &book(), scene.you.as_ref().unwrap(), 4);
+    assert_eq!(view.name, "Ada (4)");
+    assert_eq!((view.health, view.absorb), (0.25, 0.1));
+    assert_eq!(view.text, "30 / 120");
+    assert_eq!(view.statuses.len(), 1);
+    let burning = &view.statuses[0];
+    assert_eq!(
+        (burning.letters.as_str(), burning.stacks, burning.debuff),
+        ("LF", 2, true)
+    );
+    assert!((burning.run.unwrap() - 0.4).abs() < 1e-6);
+}

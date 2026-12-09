@@ -5,6 +5,7 @@ pub mod app;
 pub mod bot;
 pub mod camera_rig;
 pub mod folders;
+pub mod hud;
 pub mod keychain;
 pub mod keys;
 pub mod lan;
@@ -35,6 +36,8 @@ mod bot_tests;
 mod camera_rig_tests;
 #[cfg(test)]
 mod folders_tests;
+#[cfg(test)]
+mod hud_tests;
 #[cfg(test)]
 mod join_screen_tests;
 #[cfg(test)]

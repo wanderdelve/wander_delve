@@ -19,9 +19,9 @@ use crate::pins::Pins;
 use crate::scene::Scene;
 use crate::screen::{Nav, Screen};
 use crate::solo::{Host, Lan};
-use crate::targeting;
 use crate::walking::{Walking, held_in};
 use crate::{Shared, WorldView, theme};
+use crate::{hud, targeting};
 use wanderdelve_protocol::login::Credentials;
 
 /// The Playing screen. Leaving it leaves the game.
@@ -70,6 +70,8 @@ struct Session {
     lan_problem: Option<String>,
     /// When the session began, the scene's clock's start.
     began: Instant,
+    /// The names of the world's abilities and statuses, for the HUD.
+    book: hud::Book,
 }
 
 impl Session {
@@ -80,6 +82,10 @@ impl Session {
         files: Option<Arc<Files>>,
         host: Option<Host>,
     ) -> Session {
+        let book = files
+            .as_ref()
+            .map(|f| hud::Book::of(&wanderdelve_world::World::classes_in(f)))
+            .unwrap_or_default();
         Session {
             server,
             message,
@@ -94,6 +100,7 @@ impl Session {
             lan_password: wanderdelve_server::auth::passphrase().unwrap_or_default(),
             lan_problem: None,
             began: Instant::now(),
+            book,
         }
     }
 
@@ -335,6 +342,7 @@ impl PlayingScreen {
             lan,
             lan_password,
             lan_problem,
+            book,
             ..
         } = session.as_mut();
         let mut nav = Nav::Stay;
@@ -478,6 +486,7 @@ impl PlayingScreen {
                     ui.painter().rect_filled(rect, 8.0, theme::PANEL);
                 }
             }
+            hud::frames(&ui.painter().with_clip_rect(rect), rect, scene, book);
             // The world moves on every frame.
             ui.ctx().request_repaint();
         });
