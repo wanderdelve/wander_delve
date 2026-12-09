@@ -2,6 +2,7 @@
 //! continent) to package source, as `.agents/package-source.md` has it: one World package, a Land
 //! a continent (#54). Short-lived: it goes once both worlds are converted.
 
+pub mod ground;
 pub mod records;
 
 use std::fs;
@@ -10,8 +11,16 @@ use std::path::Path;
 use anyhow::{Context, Result, bail};
 use wanderdelve_source::{Dependency, FORMAT, Kind, Land, Manifest, Package, Version};
 
-/// Converts the world in folder `world` into a new package in folder `out`, named `slug`.
-pub fn convert(world: &Path, out: &Path, slug: &str) -> Result<Package> {
+/// What converting a world came to, besides the package.
+#[derive(Debug, Default)]
+pub struct Report {
+    /// Each Land's seams: corners its plates' tiles, or its plates, disagreed on.
+    pub seams: Vec<(String, ground::Seams)>,
+}
+
+/// Converts the world in folder `world`, with its plates and caves dumped in `dump` by
+/// `tools/convert-54/dump.mjs`, into a new package in folder `out`, named `slug`.
+pub fn convert(world: &Path, dump: &Path, out: &Path, slug: &str) -> Result<(Package, Report)> {
     if out.exists() && fs::read_dir(out)?.next().is_some() {
         bail!("{} isn't empty", out.display());
     }
@@ -31,10 +40,21 @@ pub fn convert(world: &Path, out: &Path, slug: &str) -> Result<Package> {
     let mut package = Package::new(manifest);
     package.records = read.records;
     package.records.insert("world", "settings", read.settings)?;
+    let mut report = Report::default();
+    for entry in fs::read_dir(dump).with_context(|| format!("reading {}", dump.display()))? {
+        let name = entry?.file_name().to_string_lossy().to_string();
+        if !read.lands.iter().any(|(key, _, _)| *key == name) {
+            bail!("the dump has continent {name}, which the world hasn't");
+        }
+    }
     for (key, settings, records) in read.lands {
         let mut land = Land::new(&key)?;
         land.settings = settings;
         land.records = records;
+        let mut plates = ground::read_plates(dump, &key)?;
+        let (ground, seams) = ground::ground(&mut plates).with_context(|| format!("continent {key}"))?;
+        land.ground = ground;
+        report.seams.push((key.clone(), seams));
         package.lands.insert(key, land);
     }
     package.write(out)?;
@@ -43,5 +63,5 @@ pub fn convert(world: &Path, out: &Path, slug: &str) -> Result<Package> {
         fs::create_dir_all(to.parent().expect("an asset is in a folder"))?;
         fs::copy(world.join(asset), &to).with_context(|| format!("copying {asset}"))?;
     }
-    Ok(package)
+    Ok((package, report))
 }
