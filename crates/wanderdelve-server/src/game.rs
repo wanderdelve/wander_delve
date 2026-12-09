@@ -47,6 +47,9 @@ mod keeping;
 #[cfg(test)]
 mod keeping_tests;
 mod layer;
+mod leaving;
+#[cfg(test)]
+mod leaving_tests;
 mod mail;
 #[cfg(test)]
 mod mail_tests;
@@ -148,6 +151,11 @@ pub struct Player {
     saved_summons: Vec<Summon>,
     /// Its health, cooldowns and statuses as last saved, without when.
     saved_kept: String,
+    /// When it's logged off, while it's logging off; whether it has; and when it leaves the
+    /// world, while it lingers after its connection ended.
+    pub log_off_at: Option<Time>,
+    pub logged_off: bool,
+    pub linger_until: Option<Time>,
     /// What it's read and the secrets it's found, by key, each with the zone it was in; the
     /// locations it's discovered; and the zone and location it's in now.
     pub read: BTreeMap<String, String>,
@@ -352,6 +360,7 @@ impl Game {
         self.check_mail(now);
         self.catch_up_achievements();
         self.show_resting(time);
+        self.leavings(time);
         self.settle();
     }
 
@@ -493,7 +502,7 @@ impl Game {
             Event::Message { id, session, message } => self.message(id, session, message),
             Event::Leave { id, session } => {
                 if self.session_of(id) == Some(session) {
-                    self.remove(id);
+                    self.connection_ended(id);
                 }
             }
             Event::Drop { id, session, why } => {
@@ -648,9 +657,7 @@ impl Game {
             c.resting,
             &kept,
         );
-        if !was_in {
-            self.restore_kept(c.id, c.kept.as_ref());
-        }
+        self.restore_kept(c.id, c.kept.as_ref());
         let death = self.combat.death(c.id).cloned().unwrap_or_default();
         let p = Player {
             id: c.id,
@@ -688,6 +695,9 @@ impl Game {
                 .collect(),
             saved_summons: kept.summons.clone(),
             saved_kept: String::new(),
+            log_off_at: None,
+            logged_off: false,
+            linger_until: None,
             read: c
                 .read
                 .iter()
@@ -829,6 +839,8 @@ impl Game {
                 self.read_object(id, &m.key)
             }
             ClientMessage::Library(_) => self.send_library(id),
+            ClientMessage::LogOff(_) => self.log_off(id),
+            ClientMessage::CancelLogOff(_) => self.combat.state.stop_logging_off(id, "you stayed"),
             ClientMessage::Achievements(m) => self.ask_achievements(id, &m.view),
             ClientMessage::Title(m) => self.pick_title(id, &m.achievement),
             ClientMessage::Bars(m) => self.set_bars(id, m.bars, m.phone),
@@ -1390,6 +1402,8 @@ pub(crate) mod tests {
             id: 2,
             session: bob_session.unwrap(),
         });
+        assert!(ada.heard().is_empty(), "Bob lingers a while");
+        game.leavings(game.time().add(leaving::LINGER_FOR));
         assert_eq!(ada.heard(), vec![serde_json::json!({"type": "vanish", "id": 2})]);
         assert!(far.heard().is_empty());
         assert_eq!(game.playing(), 3);
@@ -1737,6 +1751,7 @@ pub(crate) mod tests {
         walk(&mut game, &clock, session, 102.0);
         assert_eq!(saved_at(&dir, &saver)[0], 100.0, "not yet");
         game.handle(Event::Leave { id: 1, session });
+        game.leavings(game.time().add(leaving::LINGER_FOR));
         assert_eq!(saved_at(&dir, &saver)[0], 102.0);
     }
 
