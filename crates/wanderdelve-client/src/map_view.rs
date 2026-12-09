@@ -1,0 +1,395 @@
+//! The map (M) and the minimap, as the old client's `map.js` and `minimap.js` draw them: the
+//! continent's picture (map.rs) under an arrow for you and a dot for each party member near you.
+//! The map opens fitted to the zone you're in, drags to pan and zooms with the wheel, with buttons
+//! to fit it to your zone or the whole continent. The minimap stays in the top right corner round
+//! you, with your zone's name over it, and marks the gathering nodes near you of the professions
+//! you track. The pictures are made on a thread of their own as you arrive on a continent and as
+//! you discover places, so play never waits on them.
+
+use std::collections::BTreeSet;
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, channel};
+
+use egui::{Color32, ColorImage, Pos2, Rect, Shape, Stroke, TextureHandle, vec2};
+use wanderdelve_ground::Ground;
+use wanderdelve_protocol::messages::{GatherNode, ServerMessage, ShownProfession};
+use wanderdelve_world::files::Files;
+use wanderdelve_world::zones::{Location, Zone};
+
+use crate::map::{self, FOG_FT, PLATTER_FT, View};
+
+/// The minimap's side, in points, and how near it looks, in pixels a foot.
+pub const MINIMAP_PX: f32 = 180.0;
+pub const MINIMAP_SCALE: f32 = 0.25;
+/// How much a wheel's notch zooms the map.
+const WHEEL_ZOOM: f32 = 1.0015;
+
+const BACKDROP: Color32 = Color32::from_rgb(0x2a, 0x2e, 0x33);
+const YOU: Color32 = Color32::from_rgb(0xff, 0xd3, 0x4d);
+const PARTY: Color32 = Color32::from_rgb(0x50, 0xb0, 0xff);
+
+/// What a thread made of a continent: its zones and pictures.
+struct Made {
+    zones: Vec<Zone>,
+    pictures: Vec<((i64, i64), ColorImage)>,
+}
+
+/// The map and minimap's state between frames.
+#[derive(Default)]
+pub struct Maps {
+    /// The map's open, and where it looks.
+    pub open: bool,
+    view: Option<View>,
+    /// How near the minimap looks.
+    minimap_scale: Option<f32>,
+    /// The locations you've discovered, and the zone you're in, as the server says them.
+    pub found: BTreeSet<String>,
+    pub zone: String,
+    pub zone_name: String,
+    /// The professions whose nodes the minimap doesn't mark, by id.
+    pub untracked: BTreeSet<String>,
+    /// What the pictures were made for, the continent's zones, and the pictures.
+    made_for: Option<(String, BTreeSet<String>)>,
+    zones: Vec<Zone>,
+    pictures: Vec<((i64, i64), TextureHandle)>,
+    making: Option<Receiver<Made>>,
+}
+
+impl Maps {
+    pub fn hear(&mut self, message: &ServerMessage) {
+        match message {
+            ServerMessage::Discovered(m) => {
+                if m.name.is_empty() {
+                    self.found = m.locations.iter().cloned().collect();
+                } else {
+                    self.found.extend(m.locations.iter().cloned());
+                }
+            }
+            ServerMessage::Zone(m) => {
+                self.zone = m.zone.clone();
+                self.zone_name = m.name.clone();
+            }
+            _ => {}
+        }
+    }
+
+    /// Keeps the pictures in step with `continent` and what you've found: starts making them
+    /// again when either changes, and takes them in once made.
+    pub fn keep(
+        &mut self,
+        ctx: &egui::Context,
+        files: Option<&Arc<Files>>,
+        continent: &str,
+        ground: &Arc<Ground>,
+    ) {
+        if let Some(made) = self.making.as_ref().and_then(|r| r.try_recv().ok()) {
+            self.making = None;
+            self.zones = made.zones;
+            self.pictures = made
+                .pictures
+                .into_iter()
+                .map(|(at, image)| {
+                    let name = format!("map {} {}", at.0, at.1);
+                    (at, ctx.load_texture(name, image, egui::TextureOptions::LINEAR))
+                })
+                .collect();
+        }
+        let want = (continent.to_string(), self.found.clone());
+        if self.making.is_some() || self.made_for.as_ref() == Some(&want) {
+            return;
+        }
+        let Some(files) = files.cloned() else {
+            return;
+        };
+        self.made_for = Some(want);
+        let (send, receive) = channel();
+        self.making = Some(receive);
+        let (continent, found, ground, ctx) = (
+            continent.to_string(),
+            self.found.clone(),
+            ground.clone(),
+            ctx.clone(),
+        );
+        std::thread::spawn(move || {
+            let (zones, locations) = wanderdelve_world::World::zones_in(&files, &continent);
+            let pictures = pictures(&ground, &zones, &locations, &found);
+            let _ = send.send(Made { zones, pictures });
+            ctx.request_repaint();
+        });
+    }
+
+    /// How many platters' pictures it has.
+    pub fn pictured(&self) -> usize {
+        self.pictures.len()
+    }
+
+    /// The zone you're in, of the continent's.
+    fn your_zone(&self) -> Option<&Zone> {
+        self.zones.iter().find(|z| z.id == self.zone)
+    }
+
+    /// The feet the continent's pictures cover, [lo, hi].
+    fn continent_bounds(&self) -> Option<([f64; 2], [f64; 2])> {
+        let corners: Vec<[f64; 2]> = self
+            .pictures
+            .iter()
+            .flat_map(|((px, pz), _)| {
+                let (x, z) = (*px as f64 * PLATTER_FT, *pz as f64 * PLATTER_FT);
+                [[x, z], [x + PLATTER_FT, z + PLATTER_FT]]
+            })
+            .collect();
+        map::bounds(&corners)
+    }
+
+    /// Draws the pictures, you and your party in `rect`, seen through `view`.
+    fn paint(&self, painter: &egui::Painter, rect: Rect, view: &View, you: &Marks) {
+        painter.rect_filled(rect, 0.0, BACKDROP);
+        for ((px, pz), texture) in &self.pictures {
+            let (x, z) = (*px as f64 * PLATTER_FT, *pz as f64 * PLATTER_FT);
+            let at = Rect::from_two_pos(
+                view.to_screen(rect, x, z),
+                view.to_screen(rect, x + PLATTER_FT, z + PLATTER_FT),
+            );
+            if at.intersects(rect) {
+                painter.image(
+                    texture.id(),
+                    at,
+                    Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                    Color32::WHITE,
+                );
+            }
+        }
+        for (_, at) in &you.party {
+            painter.circle(
+                view.to_screen(rect, at[0], at[1]),
+                4.0,
+                PARTY,
+                Stroke::new(1.0, Color32::BLACK),
+            );
+        }
+        arrow(painter, view.to_screen(rect, you.at[0], you.at[1]), you.yaw, YOU);
+    }
+
+    /// Draws the map while it's open.
+    pub fn show(&mut self, ctx: &egui::Context, you: &Marks) {
+        if !self.open {
+            return;
+        }
+        let size = ctx.content_rect().size() * vec2(0.8, 0.75);
+        let mut open = true;
+        egui::Window::new("Map")
+            .open(&mut open)
+            .default_size(size)
+            .show(ctx, |ui| {
+                let mut fit = None;
+                ui.horizontal(|ui| {
+                    if !self.zone_name.is_empty() {
+                        ui.strong(&self.zone_name);
+                    }
+                    if ui.button("Fit to zone").clicked() {
+                        fit = Some(true);
+                    }
+                    if ui.button("Whole continent").clicked() {
+                        fit = Some(false);
+                    }
+                });
+                let (response, painter) =
+                    ui.allocate_painter(ui.available_size(), egui::Sense::click_and_drag());
+                let rect = response.rect;
+                let zone_fit = || {
+                    self.your_zone()
+                        .and_then(|z| map::bounds(&z.points))
+                        .map(|(lo, hi)| View::fit(lo, hi, rect.size()))
+                };
+                let whole = || {
+                    self.continent_bounds()
+                        .map(|(lo, hi)| View::fit(lo, hi, rect.size()))
+                };
+                let mut view = match fit {
+                    Some(true) => zone_fit(),
+                    Some(false) => whole(),
+                    None => self.view,
+                }
+                .or_else(zone_fit)
+                .unwrap_or(View {
+                    center: you.at,
+                    scale: 0.125,
+                });
+                if response.dragged() {
+                    view.pan(response.drag_delta());
+                }
+                if let Some(p) = response.hover_pos() {
+                    let scroll = ui.input(|i| i.smooth_scroll_delta.y);
+                    if scroll != 0.0 {
+                        view.zoom_at(rect, p, WHEEL_ZOOM.powf(scroll));
+                    }
+                }
+                self.view = Some(view);
+                self.paint(&painter, rect, &view, you);
+            });
+        if !open {
+            self.open = false;
+            self.view = None;
+        }
+    }
+
+    /// Draws the minimap in the top right corner of `screen`, round you, with the nodes of the
+    /// professions you track.
+    pub fn minimap(
+        &mut self,
+        ctx: &egui::Context,
+        screen: Rect,
+        you: &Marks,
+        nodes: &[GatherNode],
+        professions: &[ShownProfession],
+    ) {
+        let trackable: Vec<&ShownProfession> = professions
+            .iter()
+            .filter(|p| p.gathers == "node" || p.gathers == "water")
+            .collect();
+        egui::Area::new(egui::Id::unique("minimap"))
+            .fixed_pos(screen.right_top() + vec2(-MINIMAP_PX - 12.0, 8.0))
+            .show(ctx, |ui| {
+                ui.set_width(MINIMAP_PX);
+                ui.vertical_centered(|ui| {
+                    let name = if self.zone_name.is_empty() {
+                        " "
+                    } else {
+                        &self.zone_name
+                    };
+                    ui.label(egui::RichText::new(name).strong().color(Color32::WHITE));
+                });
+                let (rect, response) =
+                    ui.allocate_exact_size(vec2(MINIMAP_PX, MINIMAP_PX), egui::Sense::click());
+                let scale = self.minimap_scale.unwrap_or(MINIMAP_SCALE);
+                let view = View {
+                    center: you.at,
+                    scale,
+                };
+                let painter = ui.painter_at(rect);
+                self.paint(&painter, rect, &view, you);
+                let shown: Vec<(&GatherNode, Pos2)> = nodes
+                    .iter()
+                    .filter(|n| {
+                        trackable.iter().any(|p| p.id == n.profession)
+                            && !self.untracked.contains(&n.profession)
+                    })
+                    .map(|n| (n, view.to_screen(rect, n.at[0], n.at[1])))
+                    .filter(|(_, p)| rect.contains(*p))
+                    .collect();
+                for (n, p) in &shown {
+                    painter.circle(
+                        *p,
+                        3.5,
+                        node_color(&n.profession),
+                        Stroke::new(1.0, Color32::BLACK),
+                    );
+                }
+                painter.rect_stroke(
+                    rect,
+                    2.0,
+                    Stroke::new(2.0, Color32::from_gray(20)),
+                    egui::StrokeKind::Inside,
+                );
+                if let Some(pointer) = response.hover_pos()
+                    && let Some((n, _)) = shown.iter().find(|(_, p)| p.distance(pointer) <= 7.0)
+                {
+                    let short = trackable
+                        .iter()
+                        .find(|p| p.id == n.profession)
+                        .filter(|p| p.skill < n.need);
+                    let words = match short {
+                        Some(p) => format!("{} (needs {} {})", n.name, n.need, p.name),
+                        None => n.name.clone(),
+                    };
+                    response.on_hover_text(words);
+                }
+                ui.horizontal(|ui| {
+                    if ui
+                        .small_button("−")
+                        .on_hover_text("Zoom the minimap out")
+                        .clicked()
+                    {
+                        self.minimap_scale = Some((scale / 1.5).max(0.05));
+                    }
+                    if ui
+                        .small_button("+")
+                        .on_hover_text("Zoom the minimap in")
+                        .clicked()
+                    {
+                        self.minimap_scale = Some((scale * 1.5).min(2.0));
+                    }
+                    if !trackable.is_empty() {
+                        ui.menu_button("Track", |ui| {
+                            for p in &trackable {
+                                let mut on = !self.untracked.contains(&p.id);
+                                if ui.checkbox(&mut on, &p.name).changed() {
+                                    if on {
+                                        self.untracked.remove(&p.id);
+                                    } else {
+                                        self.untracked.insert(p.id.clone());
+                                    }
+                                }
+                            }
+                        });
+                    }
+                });
+            });
+    }
+}
+
+/// What the map marks: you, the way you face, and each member of your party near you.
+#[derive(Debug, Clone, Default)]
+pub struct Marks {
+    pub at: [f64; 2],
+    pub yaw: f64,
+    pub party: Vec<(String, [f64; 2])>,
+}
+
+/// The pictures of a continent's platters, with its fog.
+fn pictures(
+    ground: &Ground,
+    zones: &[Zone],
+    locations: &[Location],
+    found: &BTreeSet<String>,
+) -> Vec<((i64, i64), ColorImage)> {
+    let fog = map::fog(zones, locations, found, FOG_FT);
+    match ground.platters() {
+        Ok(platters) => platters
+            .iter()
+            .map(|(at, p)| (*at, map::platter_picture(*at, p, fog.as_ref())))
+            .collect(),
+        Err(e) => {
+            tracing::warn!("map: the continent's platters don't read: {e}");
+            Vec::new()
+        }
+    }
+}
+
+/// An arrow at `at`, pointing the way `yaw` faces on the map.
+fn arrow(painter: &egui::Painter, at: Pos2, yaw: f64, color: Color32) {
+    let (s, c) = (yaw.sin() as f32, yaw.cos() as f32);
+    let ahead = vec2(s, c);
+    let side = vec2(c, -s);
+    let points = vec![
+        at + ahead * 9.0,
+        at - ahead * 5.0 + side * 6.0,
+        at - ahead * 2.0,
+        at - ahead * 5.0 - side * 6.0,
+    ];
+    painter.add(Shape::convex_polygon(
+        points,
+        color,
+        Stroke::new(1.0, Color32::BLACK),
+    ));
+}
+
+/// A node's mark, by its profession, as the old client's colours.
+pub fn node_color(profession: &str) -> Color32 {
+    match profession {
+        "mining" => Color32::from_rgb(0xd0, 0x8a, 0x3c),
+        "herbalism" => Color32::from_rgb(0x5f, 0xcf, 0x5a),
+        "fishing" => Color32::from_rgb(0x4f, 0xb3, 0xe8),
+        _ => Color32::from_rgb(0xe8, 0xd4, 0x4f),
+    }
+}

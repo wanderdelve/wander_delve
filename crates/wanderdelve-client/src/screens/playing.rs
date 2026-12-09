@@ -124,6 +124,8 @@ struct Session {
     /// Your professions, and their windows.
     crafts: crate::professions::Crafts,
     profession_windows: crate::professions_view::ProfessionWindows,
+    /// The map and minimap.
+    maps: crate::map_view::Maps,
 }
 
 impl Session {
@@ -189,6 +191,7 @@ impl Session {
             quest_windows: crate::quest_view::QuestWindows::default(),
             crafts: crate::professions::Crafts::default(),
             profession_windows: crate::professions_view::ProfessionWindows::default(),
+            maps: crate::map_view::Maps::default(),
             book,
         }
     }
@@ -207,6 +210,7 @@ impl Session {
         self.shop.hear(message);
         self.quests.hear(message, self.scene.now());
         self.crafts.hear(message, self.scene.now());
+        self.maps.hear(message);
         if let ServerMessage::DialogueEnd(m) = message
             && self.talking.as_ref().is_some_and(|t| t.npc == m.npc)
         {
@@ -517,6 +521,8 @@ impl PlayingScreen {
             quest_windows,
             crafts,
             profession_windows,
+            maps,
+            files,
             numbers,
             ..
         } = session.as_mut();
@@ -599,6 +605,33 @@ impl PlayingScreen {
             conn.send(message);
         }
         crate::professions_view::using_bar(ui.ctx(), crafts, scene.now());
+        if let Some(walking) = walking.as_ref() {
+            maps.keep(ui.ctx(), files.as_ref(), &walking.continent, &walking.ground);
+            let party = scene.party.as_ref().map_or_else(Vec::new, |p| {
+                p.members
+                    .iter()
+                    .filter_map(|m| {
+                        scene
+                            .near
+                            .get(&m.id)
+                            .map(|c| (m.name.clone(), [c.at[0], c.at[2]]))
+                    })
+                    .collect()
+            });
+            let marks = crate::map_view::Marks {
+                at: [walking.walker.at[0], walking.walker.at[2]],
+                yaw: walking.walker.yaw,
+                party,
+            };
+            maps.minimap(
+                ui.ctx(),
+                ui.ctx().content_rect(),
+                &marks,
+                &crafts.nodes,
+                &crafts.professions,
+            );
+            maps.show(ui.ctx(), &marks);
+        }
         if talking.is_none()
             && shop.npc().is_none()
             && crafts.trainer.is_none()
@@ -744,6 +777,9 @@ impl PlayingScreen {
             }
             if pressed.contains(&"professions") {
                 profession_windows.open = !profession_windows.open;
+            }
+            if pressed.contains(&"map") {
+                maps.open = !maps.open;
             }
             if pressed.contains(&"bags") {
                 items_windows.bags_open = !items_windows.bags_open;

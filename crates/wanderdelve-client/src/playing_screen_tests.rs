@@ -707,3 +707,13 @@ fn n_opens_your_professions() {
     });
     leave(&mut harness);
 }
+
+#[test]
+fn m_opens_the_map() {
+    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_knight();
+    harness.key_press(egui::Key::M);
+    run_until(&mut harness, "opened the map", |h| {
+        h.query_by_label("Whole continent").is_some()
+    });
+    leave(&mut harness);
+}
