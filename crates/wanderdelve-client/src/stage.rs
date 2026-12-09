@@ -21,6 +21,9 @@ use crate::timeline::{Event, MELEE_FT, On, Timeline, timeline};
 pub const CHEST_FT: f32 = 3.5;
 /// How tall a unit is, for what's sized or raised by it, till bodies are drawn.
 pub const UNIT_FT: f32 = 6.0;
+/// How long a status-long aura takes to come in and to fade out, in seconds.
+const AURA_IN_S: f64 = 0.25;
+const AURA_OUT_S: f64 = 0.3;
 /// How many lets-go a lasting effect keeps, to fade them out.
 const MOST_EMITTED: usize = 64;
 
@@ -70,6 +73,16 @@ enum Target {
     Spot(Vec3),
 }
 
+/// Who has which status, from whom: what a status-long aura's for.
+pub type AuraKey = (i64, String, i64);
+
+/// What makes a visual a status-long aura: whose it is, and when it started to end.
+#[derive(Debug, Clone, PartialEq)]
+struct Lasting {
+    key: AuraKey,
+    ending: Option<f64>,
+}
+
 /// A particle visual playing.
 struct Emitter {
     spec: ParticleSpec,
@@ -84,6 +97,7 @@ struct Emitter {
     emitted: Vec<Emitted>,
     /// The run whose cast or channel it lasts for, if any.
     held_by: Option<u64>,
+    lasting: Option<Lasting>,
 }
 
 /// A shape visual playing: where it stands, and where a beam reaches to.
@@ -99,6 +113,7 @@ struct Showing {
     held_by: Option<u64>,
     /// A decal's meshes, laid over the ground where it started.
     draped: Vec<Arc<Mesh>>,
+    lasting: Option<Lasting>,
 }
 
 /// What an area effect covers, shown for a moment.
@@ -254,12 +269,21 @@ impl Stage {
             let Some(from) = where_is(scene, e.place, now) else {
                 return false;
             };
-            let u = if e.length > 0.0 {
-                (now - e.began) / e.length
-            } else {
-                1.0
+            let played = now - e.began;
+            let due = match &e.lasting {
+                // As it ends, what it's let go fades.
+                Some(Lasting { ending: Some(_), .. }) => {
+                    for &emitted in &e.emitted {
+                        particles.fade_out(emitted);
+                    }
+                    return false;
+                }
+                // For as long as it's wanted: on at its rate, or its count again as the last die.
+                Some(_) if e.spec.rate > 0.0 => (e.spec.count + (e.spec.rate * played).floor()) as usize,
+                Some(_) => (e.spec.count * (1.0 + (played / e.spec.lifetime.max(0.5)).floor())) as usize,
+                None if e.length > 0.0 => e.spec.due_by(played / e.length),
+                None => e.spec.due_by(1.0),
             };
-            let due = e.spec.due_by(u);
             if due > e.sent {
                 e.emitted
                     .push(particles.emit(&e.spec, due - e.sent, from, e.colors, e.way, e.floor));
@@ -268,43 +292,44 @@ impl Stage {
                 }
                 e.sent = due;
             }
-            now - e.began < e.length
+            e.lasting.is_some() || played < e.length
         });
         drop(particles);
         let mut drawn = Vec::new();
         self.showing.retain(|s| {
             let length = s.spec.duration.max(0.02);
             let played = now - s.began;
-            if played >= length {
-                return false;
-            }
+            // A status-long one plays on, coming in and fading out; the rest play out once.
+            let (u, seen) = match &s.lasting {
+                Some(l) => {
+                    let left = l.ending.map_or(1.0, |t| 1.0 - (now - t) / AURA_OUT_S);
+                    if left <= 0.0 {
+                        return false;
+                    }
+                    (
+                        (played / length).min(1.0) as f32,
+                        ((played / AURA_IN_S).min(1.0) * left) as f32,
+                    )
+                }
+                None if played >= length => return false,
+                None => {
+                    let u = (played / length) as f32;
+                    (u, fade_at(&s.spec.fade, u))
+                }
+            };
             let Some(at) = where_is(scene, s.place, now) else {
                 return false;
             };
             let to = s.to.and_then(|p| where_is(scene, p, now));
-            let u = (played / length) as f32;
             if !s.draped.is_empty() {
-                drawn.extend(s.spec.decal_draws(
-                    played as f32,
-                    fade_at(&s.spec.fade, u),
-                    at,
-                    &s.draped,
-                    s.colors,
-                ));
+                drawn.extend(s.spec.decal_draws(played as f32, seen, at, &s.draped, s.colors));
                 return true;
             }
             let turn = glam::Quat::from_rotation_y(s.yaw);
-            drawn.extend(s.spec.draws(
-                u,
-                played as f32,
-                fade_at(&s.spec.fade, u),
-                at,
-                to,
-                turn,
-                UNIT_FT,
-                s.scale,
-                s.colors,
-            ));
+            drawn.extend(
+                s.spec
+                    .draws(u, played as f32, seen, at, to, turn, UNIT_FT, s.scale, s.colors),
+            );
             true
         });
         self.covering.retain(|c| {
@@ -322,6 +347,103 @@ impl Stage {
             true
         });
         *self.shapes.lock().expect("shapes") = drawn;
+    }
+
+    /// Plays a status's aura once on `unit` as it lands, unless it lasts as long as the status,
+    /// which `auras` keeps.
+    pub fn status_on(&mut self, unit: i64, class: &str, status: &str, looks: &Looks, scene: &Scene) {
+        let Some(aura) = looks.status(class, status).and_then(|s| s.aura.clone()) else {
+            return;
+        };
+        if aura.effect.is_empty() || aura.duration.as_str() == Some("status") {
+            return;
+        }
+        self.aura(scene, unit, aura, None);
+    }
+
+    /// Keeps the auras that last as long as a status in step with who has what, however each came
+    /// or went: a status landing or ending, or someone coming into sight or going out of it.
+    pub fn auras(&mut self, scene: &Scene, looks: &Looks) {
+        let mut wanted = Vec::new();
+        for c in scene.you.iter().chain(scene.near.values()) {
+            for held in &c.statuses {
+                let aura = looks
+                    .status(&held.class, &held.status)
+                    .and_then(|s| s.aura.as_ref());
+                if let Some(aura) =
+                    aura.filter(|a| !a.effect.is_empty() && a.duration.as_str() == Some("status"))
+                {
+                    wanted.push(((c.id, held.status.clone(), held.from), aura.clone()));
+                }
+            }
+        }
+        let now = scene.now();
+        let ends = |lasting: &mut Option<Lasting>| {
+            if let Some(l) = lasting
+                && l.ending.is_none()
+                && !wanted.iter().any(|(key, _)| *key == l.key)
+            {
+                l.ending = Some(now);
+            }
+        };
+        self.emitters.iter_mut().for_each(|e| ends(&mut e.lasting));
+        self.showing.iter_mut().for_each(|s| ends(&mut s.lasting));
+        let shown = |key: &AuraKey| {
+            let live = |l: &Option<Lasting>| l.as_ref().is_some_and(|l| l.key == *key && l.ending.is_none());
+            self.emitters.iter().any(|e| live(&e.lasting)) || self.showing.iter().any(|s| live(&s.lasting))
+        };
+        let new: Vec<_> = wanted.into_iter().filter(|(key, _)| !shown(key)).collect();
+        for (key, aura) in new {
+            self.aura(scene, key.0, aura, Some(key));
+        }
+    }
+
+    /// Plays an aura on `unit`, following it unless it says not to, in its own colours or white;
+    /// status-long for `key`'s status, or once.
+    fn aura(&mut self, scene: &Scene, unit: i64, mut aura: Visual, key: Option<AuraKey>) {
+        let colors = match aura.colors.as_slice() {
+            [main, trim] => [crate::looks::color(main), crate::looks::color(trim)],
+            _ => [Color32::WHITE; 2],
+        };
+        aura.params
+            .entry("follow")
+            .or_insert(serde_json::Value::Bool(true));
+        let scale = aura.scale.unwrap_or(1.0);
+        let duration = aura.duration.as_f64();
+        let (emitters, showing) = (self.emitters.len(), self.showing.len());
+        let by = Fired {
+            caster: unit,
+            target: Some(unit),
+            spot: None,
+            began: scene.now(),
+            at: scene.now(),
+            id: 0,
+        };
+        let on = aura
+            .on
+            .as_deref()
+            .filter(|o| *o == "ground")
+            .map_or(On::Caster, |_| On::Ground);
+        self.fire(
+            scene,
+            by,
+            Event::Visual {
+                on,
+                colors,
+                scale,
+                duration,
+                visual: aura,
+            },
+        );
+        if let Some(key) = key {
+            let lasting = Some(Lasting { key, ending: None });
+            self.emitters[emitters..]
+                .iter_mut()
+                .for_each(|e| e.lasting = lasting.clone());
+            self.showing[showing..]
+                .iter_mut()
+                .for_each(|s| s.lasting = lasting.clone());
+        }
     }
 
     fn fire(&mut self, scene: &Scene, by: Fired, event: Event) {
@@ -435,6 +557,7 @@ impl Stage {
                         began: at,
                         held_by: None,
                         draped: Vec::new(),
+                        lasting: None,
                     });
                 }
                 for (visual, colors) in trails {
@@ -551,6 +674,7 @@ impl Stage {
                 began: at,
                 held_by,
                 draped: meshes,
+                lasting: None,
             });
             return;
         }
@@ -570,6 +694,7 @@ impl Stage {
             began: at,
             held_by,
             draped: Vec::new(),
+            lasting: None,
         });
     }
 
@@ -600,6 +725,7 @@ impl Stage {
             sent: 0,
             emitted: Vec::new(),
             held_by,
+            lasting: None,
         });
     }
 }

@@ -1,7 +1,8 @@
 use glam::Vec3;
 use serde_json::json;
 use wanderdelve_protocol::messages::{
-    Channel, Character, ServerMessage, SnapshotFromServer, UsedFromServer, WelcomeFromServer,
+    Channel, Character, ServerMessage, SnapshotFromServer, StatusGoneFromServer, StatusOnFromServer,
+    UsedFromServer, WelcomeFromServer,
 };
 
 use crate::looks::Looks;
@@ -32,6 +33,11 @@ fn scene() -> Scene {
 fn looks() -> Looks {
     Looks::of(&[json!({
         "id": "mage",
+        "statuses": [
+            {"id": "warded", "aura": {"effect": "shield", "duration": "status", "colors": ["#ff0000", "#ffffff"]}},
+            {"id": "burning", "aura": {"effect": "embers", "duration": "status"}},
+            {"id": "struck", "aura": {"effect": "burst"}}
+        ],
         "abilities": [
             {"id": "bolt", "target": "enemy", "school": "fire", "range": 90, "speed": 60,
              "visuals": [
@@ -239,6 +245,95 @@ fn a_ground_ability_lays_its_decal_and_marks_its_area_over_the_ground() {
     let left = stage.shapes.lock().unwrap().len();
     assert_eq!(left, 3, "the area's gone, the decal stays");
     scene.advance(3.0);
+    stage.frame(&scene);
+    assert!(!stage.busy());
+}
+
+fn on(status: &str) -> StatusOnFromServer {
+    StatusOnFromServer {
+        id: 2,
+        status: status.into(),
+        from: 1,
+        class: "mage".into(),
+        stacks: 1,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn a_status_long_aura_lasts_while_the_status_does_then_fades() {
+    let mut scene = scene();
+    let mut stage = Stage::default();
+    scene.hear(&ServerMessage::StatusOn(on("warded")));
+    scene.hear(&ServerMessage::StatusOn(on("burning")));
+    stage.auras(&scene, &looks());
+    stage.frame(&scene);
+    // Coming in, then whole, long past the shield's own length.
+    let opacity = |stage: &Stage| stage.shapes.lock().unwrap().first().map(|s| s.look.color[3]);
+    assert_eq!(opacity(&stage), Some(0.0));
+    for t in [0.1, 5.0, 10.0] {
+        scene.advance(t);
+        stage.auras(&scene, &looks());
+        stage.frame(&scene);
+    }
+    assert_eq!(opacity(&stage), Some(1.0), "the shield's own red, whole");
+    assert_eq!(stage.shapes.lock().unwrap()[0].look.color[0], 1.0);
+    let embers = born(&stage, 0.0).len();
+    assert!(embers > 250, "embers on at their rate, {embers}");
+    // Seen once, even as the status is heard again.
+    scene.hear(&ServerMessage::StatusOn(on("warded")));
+    stage.auras(&scene, &looks());
+    stage.frame(&scene);
+    assert_eq!(stage.shapes.lock().unwrap().len(), 2);
+    scene.hear(&ServerMessage::StatusGone(StatusGoneFromServer {
+        id: 2,
+        status: "warded".into(),
+        from: 1,
+    }));
+    scene.hear(&ServerMessage::StatusGone(StatusGoneFromServer {
+        id: 2,
+        status: "burning".into(),
+        from: 1,
+    }));
+    stage.auras(&scene, &looks());
+    scene.advance(10.15);
+    stage.frame(&scene);
+    let fading = opacity(&stage).unwrap();
+    assert!(fading > 0.0 && fading < 1.0, "{fading}");
+    let field = stage.particles.lock().unwrap();
+    assert!(
+        field
+            .ring()
+            .iter()
+            .filter(|p| p.birth > 0.0)
+            .all(|p| p.look[3] <= 10.15)
+    );
+    drop(field);
+    scene.advance(10.5);
+    stage.frame(&scene);
+    assert!(!stage.busy());
+}
+
+#[test]
+fn an_aura_that_is_not_status_long_plays_once_as_the_status_lands() {
+    let mut scene = scene();
+    let mut stage = Stage::default();
+    stage.status_on(2, "mage", "struck", &looks(), &scene);
+    stage.status_on(2, "mage", "warded", &looks(), &scene);
+    stage.frame(&scene);
+    let at: Vec<Vec3> = stage
+        .shapes
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|s| glam::Mat4::from_cols_array_2d(&s.look.model).w_axis.truncate())
+        .collect();
+    assert_eq!(
+        at,
+        [Vec3::new(30.0, 3.0, 0.0); 2],
+        "the burst on whom it landed, the shield left to auras"
+    );
+    scene.advance(1.0);
     stage.frame(&scene);
     assert!(!stage.busy());
 }

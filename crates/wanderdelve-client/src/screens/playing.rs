@@ -153,6 +153,10 @@ impl Session {
         match message {
             ServerMessage::Used(m) => self.stage.used(m, &self.looks, &self.scene),
             ServerMessage::Stopped(m) => self.stage.stopped(m.id, self.scene.now()),
+            ServerMessage::StatusOn(m) => {
+                self.stage
+                    .status_on(m.id, &m.class, &m.status, &self.looks, &self.scene)
+            }
             _ => {}
         }
         if let ServerMessage::Welcome(m) = message {
@@ -411,6 +415,7 @@ impl PlayingScreen {
             keys,
             floats,
             stage,
+            looks,
             ..
         } = session.as_mut();
         keys.poll();
@@ -594,6 +599,7 @@ impl PlayingScreen {
             if let Some(you) = scene.you.as_ref() {
                 scene.shown.insert(you.id, walking.walker.at);
             }
+            stage.auras(scene, looks);
             stage.frame(scene);
             // Everyone sees the same sky: the server's time of day, run on by this clock.
             let sky = day.as_ref().map_or_else(Sky::day, |(clock, said)| {
