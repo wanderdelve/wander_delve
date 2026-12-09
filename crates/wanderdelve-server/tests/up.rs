@@ -511,3 +511,22 @@ async fn a_server_hands_out_its_world_by_hash() {
     let (code, _) = get_raw(server.addr, &format!("/content/{}", "0".repeat(64))).await;
     assert_eq!(code, 404);
 }
+
+#[tokio::test]
+async fn on_a_trusted_server_a_player_who_sets_a_password_needs_it_after() {
+    let server = start_taking(KNIGHTS, 40).await;
+    assert_eq!(
+        get(server.addr, "/characters?player=Nev").await,
+        serde_json::json!([])
+    );
+    let mine = get_as(server.addr, "/characters", &login("Nev", "secret1", "")).await;
+    assert_eq!(mine, serde_json::json!([]));
+    assert_eq!(
+        get(server.addr, "/characters?player=Nev").await,
+        "Nev has a password: log in with it"
+    );
+    assert_eq!(
+        get_as(server.addr, "/characters", &login("Nev", "secret1", "")).await,
+        serde_json::json!([])
+    );
+}

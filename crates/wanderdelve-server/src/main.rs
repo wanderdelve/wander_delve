@@ -5,7 +5,9 @@ use clap::Parser;
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 use wanderdelve_protocol::login::Mode;
-use wanderdelve_server::cli::{Cli, Command, ImportCharacters, Invite, LoadTestArgs, Logins, Serve};
+use wanderdelve_server::cli::{
+    Cli, Command, ImportCharacters, Invite, LoadTestArgs, Logins, Password, Serve,
+};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -18,6 +20,7 @@ async fn main() -> anyhow::Result<()> {
         Command::LoadTest(args) => load_test(args).await,
         Command::Logins(logins) => set_logins(logins),
         Command::Invite(invite) => make_invite(&invite),
+        Command::Password(password) => set_password(&password),
     }
 }
 
@@ -40,6 +43,25 @@ fn set_logins(logins: Logins) -> anyhow::Result<()> {
         logins.saves.display(),
         mode.as_str()
     );
+    Ok(())
+}
+
+fn set_password(password: &Password) -> anyhow::Result<()> {
+    let saves = wanderdelve_saves::Saves::open(&password.saves)
+        .with_context(|| format!("can't open the save file {}", password.saves.display()))?;
+    let (secret, made_up) = match &password.password {
+        Some(given) => (given.clone(), false),
+        None => (
+            wanderdelve_server::auth::passphrase().map_err(anyhow::Error::msg)?,
+            true,
+        ),
+    };
+    wanderdelve_server::auth::set_password(&saves, &password.player, &secret).map_err(anyhow::Error::msg)?;
+    if made_up {
+        println!("{} logs in with {secret} now.", password.player.trim());
+    } else {
+        println!("{} has a new password.", password.player.trim());
+    }
     Ok(())
 }
 

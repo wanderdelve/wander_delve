@@ -94,7 +94,13 @@ pub enum Gate {
 async fn vouch(state: &AppState, gate: Gate, login: Login) -> Result<Login, String> {
     match gate {
         Gate::Inside => Ok(login),
-        Gate::Socket(None) if state.about.login == Mode::Trusted => Ok(login),
+        Gate::Socket(None) if state.about.login == Mode::Trusted => {
+            // The browser client plays a character by its name, with no player to check.
+            if let Login::Player { name, .. } = &login {
+                state.saver.log_in(by_name(name)).await?;
+            }
+            Ok(login)
+        }
         Gate::Socket(None) => Err("log in with your name and password".into()),
         Gate::Socket(Some(who)) => {
             let Login::Player { character, .. } = login else {
@@ -104,6 +110,15 @@ async fn vouch(state: &AppState, gate: Gate, login: Login) -> Result<Login, Stri
             state.saver.log_in(who).await?;
             Ok(Login::Player { name, character })
         }
+    }
+}
+
+/// A login by name alone, as a trusted server takes from a player with no password.
+pub fn by_name(name: &str) -> Credentials {
+    Credentials {
+        name: name.trim().into(),
+        password: String::new(),
+        shared: String::new(),
     }
 }
 

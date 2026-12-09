@@ -30,6 +30,22 @@ pub enum Command {
     Logins(Logins),
     /// Makes an invite for a friend to join an invite-only server, and prints it.
     Invite(Invite),
+    /// Gives a player a password, as for one who never set one before the server stopped
+    /// trusting names. Run it while the server's stopped.
+    Password(Password),
+}
+
+#[derive(Debug, clap::Args)]
+pub struct Password {
+    /// The SQLite save file.
+    #[arg(long)]
+    pub saves: PathBuf,
+    /// The player's name.
+    #[arg(long)]
+    pub player: String,
+    /// Their new password; one is made up and printed if it's not given.
+    #[arg(long, env = "WANDERDELVE_PASSWORD", hide_env_values = true)]
+    pub password: Option<String>,
 }
 
 #[derive(Debug, clap::Args)]
@@ -37,7 +53,7 @@ pub struct Logins {
     /// The SQLite save file, made if there's none.
     #[arg(long)]
     pub saves: PathBuf,
-    /// trusted: by name alone. open: newcomers give the server's shared password once, and their
+    /// trusted: by name alone, till a player sets a password. open: newcomers give the server's shared password once, and their
     /// own after that. invite: newcomers join with an invite's code.
     #[arg(long, value_parser = ["trusted", "open", "invite"])]
     pub mode: String,
@@ -174,6 +190,16 @@ mod tests {
         };
         assert_eq!(logins.mode, "open");
         assert!(parse(&["logins", "--saves", "s.sqlite", "--mode", "nobody"]).is_err());
+    }
+
+    #[test]
+    fn password_names_its_player_and_may_make_one_up() {
+        let cli = parse(&["password", "--saves", "s.sqlite", "--player", "Nev"]).unwrap();
+        let Command::Password(password) = cli.command else {
+            panic!("not password")
+        };
+        assert_eq!(password.player, "Nev");
+        assert!(parse(&["password", "--saves", "s.sqlite"]).is_err());
     }
 
     #[test]

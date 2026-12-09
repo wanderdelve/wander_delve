@@ -35,9 +35,31 @@ pub fn set_mode(saves: &Saves, mode: Mode, shared: Option<&str>) -> Result<(), S
             .set_setting(SHARED, Some(&hash(shared)?))
             .map_err(|e| e.to_string())?;
     }
+    if mode != Mode::Trusted {
+        // Those who never set a password can't be told from anyone else now: the host gives
+        // them one (see `set_password`).
+        lock_players(saves)?;
+    }
     saves
         .set_setting(MODE, Some(mode.as_str()))
         .map_err(|e| e.to_string())
+}
+
+/// Gives the player `name` a password, as the host does for one locked out, adding them if
+/// they're new.
+pub fn set_password(saves: &Saves, name: &str, password: &str) -> Result<i64, String> {
+    crate::create::check_name(name.trim())?;
+    long_enough(password)?;
+    saves
+        .set_password(name, &hash(password)?)
+        .map_err(|e| e.to_string())
+}
+
+fn long_enough(password: &str) -> Result<(), String> {
+    if password.chars().count() < MIN_PASSWORD {
+        return Err(format!("choose a password of {MIN_PASSWORD} letters or more"));
+    }
+    Ok(())
 }
 
 /// Makes an invite for the host to hand a friend: a code the friend joins with, which is their
@@ -63,8 +85,29 @@ pub fn log_in(saves: &Saves, who: &Credentials) -> Result<i64, String> {
     let mode = mode(saves)?;
     let known = saves.player(name).map_err(|e| e.to_string())?;
     match (mode, known) {
-        (Mode::Trusted, Some((id, _))) => Ok(id),
-        (Mode::Trusted, None) => saves.add_player(name).map_err(|e| e.to_string()),
+        // On a trusted server a name alone will do, till its player sets a password by giving
+        // one; then it takes that password.
+        (Mode::Trusted, Some((id, Some(hash)))) => {
+            if verify(&who.password, &hash) {
+                Ok(id)
+            } else if who.password.is_empty() {
+                Err(format!("{name} has a password: log in with it"))
+            } else {
+                Err(format!("that's not {name}'s password"))
+            }
+        }
+        (Mode::Trusted, known) => {
+            if who.password.is_empty() {
+                return match known {
+                    Some((id, _)) => Ok(id),
+                    None => saves.add_player(name).map_err(|e| e.to_string()),
+                };
+            }
+            long_enough(&who.password)?;
+            saves
+                .set_password(name, &hash(&who.password)?)
+                .map_err(|e| e.to_string())
+        }
         (_, Some((id, Some(hash)))) => {
             if verify(&who.password, &hash) {
                 Ok(id)
@@ -77,9 +120,7 @@ pub fn log_in(saves: &Saves, who: &Credentials) -> Result<i64, String> {
             if !shared.is_some_and(|shared| verify(&who.shared, &shared)) {
                 return Err(format!("{name} is new here: give the server's password too"));
             }
-            if who.password.chars().count() < MIN_PASSWORD {
-                return Err(format!("choose a password of {MIN_PASSWORD} letters or more"));
-            }
+            long_enough(&who.password)?;
             saves
                 .set_password(name, &hash(&who.password)?)
                 .map_err(|e| e.to_string())
@@ -181,11 +222,23 @@ mod tests {
     }
 
     #[test]
-    fn a_trusted_server_takes_any_name() {
+    fn a_trusted_server_takes_a_name_alone_till_its_player_sets_a_password() {
         let saves = Saves::in_memory().unwrap();
         let id = log_in(&saves, &who("Nev", "", "")).unwrap();
-        assert_eq!(log_in(&saves, &who("nev", "whatever", "")).unwrap(), id);
+        assert_eq!(log_in(&saves, &who("nev", "", "")).unwrap(), id);
         assert_eq!(log_in(&saves, &who(" ", "", "")).unwrap_err(), "give your name");
+        assert!(log_in(&saves, &who("Nev", "short", "")).is_err());
+
+        assert_eq!(log_in(&saves, &who("Nev", "secret1", "")).unwrap(), id);
+        assert_eq!(
+            log_in(&saves, &who("Nev", "", "")).unwrap_err(),
+            "Nev has a password: log in with it"
+        );
+        assert_eq!(
+            log_in(&saves, &who("Nev", "secret2", "")).unwrap_err(),
+            "that's not Nev's password"
+        );
+        assert_eq!(log_in(&saves, &who("Nev", "secret1", "")).unwrap(), id);
     }
 
     #[test]
@@ -228,12 +281,17 @@ mod tests {
     }
 
     #[test]
-    fn a_name_from_a_trusted_server_is_claimed_like_a_new_one() {
+    fn switching_from_trusted_locks_those_without_a_password_till_the_host_gives_one() {
         let saves = Saves::in_memory().unwrap();
-        let id = log_in(&saves, &who("Nev", "", "")).unwrap();
+        let ada = log_in(&saves, &who("Ada", "secret1", "")).unwrap();
+        let nev = log_in(&saves, &who("Nev", "", "")).unwrap();
         set_mode(&saves, Mode::Open, Some("letmein")).unwrap();
-        assert!(log_in(&saves, &who("Nev", "secret1", "")).is_err());
-        assert_eq!(log_in(&saves, &who("Nev", "secret1", "letmein")).unwrap(), id);
+        assert_eq!(log_in(&saves, &who("Ada", "secret1", "")).unwrap(), ada);
+        assert!(log_in(&saves, &who("Nev", "", "letmein")).is_err());
+        assert!(log_in(&saves, &who("Nev", "secret1", "letmein")).is_err());
+        assert!(set_password(&saves, "Nev", "short").is_err());
+        assert_eq!(set_password(&saves, "Nev", "given1").unwrap(), nev);
+        assert_eq!(log_in(&saves, &who("Nev", "given1", "")).unwrap(), nev);
     }
 
     #[test]

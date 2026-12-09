@@ -57,7 +57,12 @@ async fn player(state: &AppState, headers: &HeaderMap, named: &str) -> Result<St
                 .map(|_| name)
                 .map_err(|e| (StatusCode::UNAUTHORIZED, e))
         }
-        None if state.about.login == Mode::Trusted => Ok(named.trim().to_string()),
+        None if state.about.login == Mode::Trusted => state
+            .saver
+            .log_in(crate::connection::by_name(named))
+            .await
+            .map(|_| named.trim().to_string())
+            .map_err(|e| (StatusCode::UNAUTHORIZED, e)),
         None => Err((
             StatusCode::UNAUTHORIZED,
             "log in with your name and password".into(),
