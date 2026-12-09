@@ -1,23 +1,27 @@
 //! Structures (the old client's `render/structureMeshes.js`): a structure's floors, walls and roofs,
-//! flat or sloped with their end walls,
+//! flat or sloped with their end walls, and the stairs and ramps between its floors,
 //! as triangles in the surfaces its themes give them, made once in its own feet, then stood where
 //! each placement puts it, turned about its anchor.
 
 pub mod faces;
 pub mod roofs;
 pub mod shapes;
+pub mod slopes;
 pub mod themes;
 pub mod walls;
 
 #[cfg(test)]
 mod tests;
 
-use wanderdelve_ground::{Structure, grown_points, outline_points, roof_shape};
+use std::collections::HashMap;
+
+use wanderdelve_ground::{Structure, grown_points, outline_points, roof_shape, slope_parts};
 
 use crate::slabs::mesh::SlabVertex;
 use crate::structures::faces::{Faces, Part};
 use crate::structures::roofs::sloped_roof_faces;
 use crate::structures::shapes::{difference, prism};
+use crate::structures::slopes::{flight_faces, step_faces};
 use crate::structures::themes::theme_of;
 use crate::structures::walls::{WallContext, wall_faces, wall_joins};
 
@@ -25,21 +29,54 @@ use crate::structures::walls::{WallContext, wall_faces, wall_joins};
 pub fn build(structure: &Structure) -> Faces {
     let mut faces = Faces::default();
     let outside = theme_of(&structure.theme);
-    for floor in &structure.floors {
-        let inside = theme_of(if floor.theme.is_empty() {
-            &structure.theme
-        } else {
-            &floor.theme
-        });
-        let areas: Vec<Vec<[f64; 2]>> = floor.areas.iter().map(|a| outline_points(a)).collect();
-        // Its holes: its own, a courtyard's or a stairwell's, and its drops'.
-        let mut holes: Vec<Vec<[f64; 2]>> = floor.holes.iter().map(|h| outline_points(h)).collect();
-        for c in &structure.connections {
-            if c.kind == "drop" && c.floor == floor.id {
-                holes.push(outline_points(&c.outline));
+    let floor_theme = |id: &str| {
+        theme_of(match structure.floors.iter().find(|f| f.id == id) {
+            Some(f) if !f.theme.is_empty() => &f.theme,
+            _ => &structure.theme,
+        })
+    };
+    // Each floor's holes: its own, a courtyard's or a stairwell's, and those its stairs, ramps
+    // and drops cut.
+    let mut holes: HashMap<&str, Vec<Vec<[f64; 2]>>> = structure
+        .floors
+        .iter()
+        .map(|f| (f.id.as_str(), f.holes.iter().map(|h| outline_points(h)).collect()))
+        .collect();
+    for c in &structure.connections {
+        if c.kind == "drop" {
+            if let Some(h) = holes.get_mut(c.floor.as_str()) {
+                h.push(outline_points(&c.outline));
             }
+            continue;
         }
-        let polygons = difference(&areas, &holes);
+        let find = |id: &str| structure.floors.iter().find(|f| f.id == id);
+        let (Some(lower), Some(upper)) = (find(&c.lower), find(&c.upper)) else {
+            continue;
+        };
+        let parts = slope_parts(c, lower, upper);
+        let theme = floor_theme(&lower.id);
+        let ramp = c.kind == "ramp";
+        let surface = if ramp { &theme.ramp } else { &theme.stairs };
+        if let Some(h) = holes.get_mut(upper.id.as_str()) {
+            h.push(outline_points(&parts.footprint));
+        }
+        let n = parts.flights.len() as i64;
+        let steps = if c.steps > 0 && n > 1 {
+            ((c.steps as f64 / n as f64).round() as i64).max(1)
+        } else {
+            c.steps
+        };
+        for f in &parts.flights {
+            flight_faces(&mut faces, f, ramp, steps, surface);
+        }
+        for step in &parts.steps {
+            step_faces(&mut faces, &step.outline, step.top, step.bottom, surface);
+        }
+    }
+    for floor in &structure.floors {
+        let inside = floor_theme(&floor.id);
+        let areas: Vec<Vec<[f64; 2]>> = floor.areas.iter().map(|a| outline_points(a)).collect();
+        let polygons = difference(&areas, &holes[floor.id.as_str()]);
         prism(
             &mut faces,
             &inside.floor,
@@ -62,10 +99,7 @@ pub fn build(structure: &Structure) -> Faces {
     }
     // An end wall's inside wears the top floor's theme.
     let top = structure.floors.iter().max_by(|a, b| a.y.total_cmp(&b.y));
-    let top_theme = theme_of(match top {
-        Some(f) if !f.theme.is_empty() => &f.theme,
-        _ => &structure.theme,
-    });
+    let top_theme = top.map_or(outside, |f| floor_theme(&f.id));
     for roof in &structure.roofs {
         let shape = roof_shape(roof, structure);
         if shape.flat {

@@ -22,6 +22,7 @@ pub use plan::{
     StructureOpening, StructureRoof, StructureWall, Thing,
 };
 pub use roofs::{RoofEnd, RoofFace, RoofShape, grown_points, height_on, shape_of as roof_shape};
+pub use slopes::{STAIR_STEP_FT, SlopeFlight, SlopeShape, SlopeStep, slope_parts};
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
@@ -32,14 +33,13 @@ use edges::PlanRing;
 use foundations::{footprint_areas, footprint_holes, plinth_slabs, stilt_walls};
 use hulls::{HULL_SHAPES, PlanFacet, hull_facets};
 use roofs::{EDGE_FT, balcony_edges, holds, nearest_on, shape_of, slope_rails};
-use slopes::slope_parts;
 
 pub(crate) use navmesh::NAV_OUT_FT;
 pub(crate) use roofs::plane_through;
 
 /// How deep stairs and ramps are under their slope, as plan.js's THICKNESS_FT. Walls', floors' and
 /// roofs' thicknesses come from their themes (plan.rs).
-const STRUCTURE_THICKNESS_FT: f64 = 1.0;
+pub const STRUCTURE_THICKNESS_FT: f64 = 1.0;
 
 /// How finely a line of sight is looked along a structure, or finer for thin solids.
 const STRUCTURE_SIGHT_STEP_FT: f64 = 0.25;

@@ -10,39 +10,35 @@ use super::{STRUCTURE_THICKNESS_FT, strip};
 /// A spiral's footprint's sides, and its steps' arcs for a whole turn, as CIRCLE_SIDES.
 const CIRCLE_SIDES: f64 = 48.0;
 /// About how tall a stair's steps are, as slabs.js's STEP_FT.
-const STAIR_STEP_FT: f64 = 0.6;
+pub const STAIR_STEP_FT: f64 = 0.6;
 /// How high each of a spiral ramp's steps rises, as RAMP_STEP_FT.
 const RAMP_STEP_FT: f64 = 0.25;
 
 #[derive(Debug, Clone)]
-pub(super) struct SlopeFlight {
-    pub(super) foot: [f64; 2],
-    pub(super) head: [f64; 2],
-    pub(super) width: f64,
-    pub(super) low: f64,
-    pub(super) rise: f64,
+pub struct SlopeFlight {
+    pub foot: [f64; 2],
+    pub head: [f64; 2],
+    pub width: f64,
+    pub low: f64,
+    pub rise: f64,
 }
 
 #[derive(Debug, Clone)]
-pub(super) struct SlopeStep {
-    pub(super) outline: Vec<Vec<f64>>,
-    pub(super) top: f64,
-    pub(super) bottom: f64,
+pub struct SlopeStep {
+    pub outline: Vec<Vec<f64>>,
+    pub top: f64,
+    pub bottom: f64,
 }
 
 #[derive(Debug, Clone, Default)]
-pub(super) struct SlopeShape {
-    pub(super) flights: Vec<SlopeFlight>,
-    pub(super) steps: Vec<SlopeStep>,
-    pub(super) footprint: Vec<Vec<f64>>,
-    pub(super) exits: Vec<[[f64; 2]; 2]>,
+pub struct SlopeShape {
+    pub flights: Vec<SlopeFlight>,
+    pub steps: Vec<SlopeStep>,
+    pub footprint: Vec<Vec<f64>>,
+    pub exits: Vec<[[f64; 2]; 2]>,
 }
 
-pub(super) fn slope_parts(
-    c: &StructureConnection,
-    lower: &StructureFloor,
-    upper: &StructureFloor,
-) -> SlopeShape {
+pub fn slope_parts(c: &StructureConnection, lower: &StructureFloor, upper: &StructureFloor) -> SlopeShape {
     let rise = upper.y - lower.y;
     match c.shape.as_str() {
         "switchback" => {

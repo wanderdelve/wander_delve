@@ -174,3 +174,53 @@ fn a_roof_wears_its_own_surface_over_its_themes() {
         vec![json!("slateTiles"), json!("slateTiles")]
     );
 }
+
+#[test]
+fn stairs_climb_to_the_floor_over_through_its_stairwell() {
+    let faces = build(&plan("cottage"));
+    // The stairwell's open over the flight, 11 to 15 ft across and 4 to 20 ft along.
+    assert!(hits(&faces, [13.3, 16.0, 10.1], [13.3, 11.0, 10.1]).is_empty());
+    // A step's tread 9.9 ft up its 16 ft run is 15/23 of the way to the loft's 14 ft.
+    let tread = 14.0 * 15.0 / 23.0;
+    assert_eq!(
+        hits(&faces, [13.3, tread + 0.05, 10.1], [13.3, tread - 0.05, 10.1]),
+        vec![json!("woodgrain")]
+    );
+    // Beside the stairwell, the loft's floor.
+    assert_eq!(
+        hits(&faces, [9.3, 14.5, 10.1], [9.3, 13.5, 10.1]),
+        vec![json!("floorboards")]
+    );
+}
+
+#[test]
+fn a_ramp_slopes_from_floor_to_floor() {
+    let faces = build(&plan("ramped"));
+    // Halfway up its run from 5 to 20 ft, it's 2.5 ft up, in stone.
+    assert_eq!(
+        hits(&faces, [12.5, 2.6, 5.3], [12.5, 2.4, 5.3]),
+        vec![json!("stone")]
+    );
+}
+
+#[test]
+fn a_switchbacks_landing_and_a_spirals_steps_are_slabs() {
+    for key in ["switchback", "spiral"] {
+        let with = build(&plan(key));
+        let mut bare = plan(key);
+        bare.connections.clear();
+        let without = build(&bare);
+        assert!(
+            with.triangles() > without.triangles() + 50,
+            "{key}: {} against {}",
+            with.triangles(),
+            without.triangles()
+        );
+    }
+    // The switchback's landing, at half the rise, by its landing point.
+    let faces = build(&plan("switchback"));
+    assert_eq!(
+        hits(&faces, [15.3, 7.05, 3.1], [15.3, 6.95, 3.1]),
+        vec![json!("woodgrain")]
+    );
+}

@@ -90,7 +90,8 @@ pub use structures::{
     place, prepare, read_placed_structures,
 };
 pub use structures::{
-    PlanEdge, RoofEnd, RoofFace, RoofShape, grown_points, height_on, outline_points, roof_shape, wall_height,
+    PlanEdge, RoofEnd, RoofFace, RoofShape, STAIR_STEP_FT, STRUCTURE_THICKNESS_FT, SlopeFlight, SlopeShape,
+    SlopeStep, grown_points, height_on, outline_points, roof_shape, slope_parts, wall_height,
 };
 pub use things::Blocking;
 
