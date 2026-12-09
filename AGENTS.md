@@ -6,6 +6,7 @@ The game server for WanderDelve, a 3D MMO in tiled, height-mapped worlds. It's a
 
 - [.agents/architecture.md](.agents/architecture.md): the crates, what each does, and where the game's data and fixtures live.
 - [.agents/workflows.md](.agents/workflows.md): building, checking, running the server and comparing it with the Go one.
+- [.agents/parity.md](.agents/parity.md): what of the Go server isn't ported yet, and what's ported differently.
 - [README.md](README.md): what this is, and how to build and test it.
 
 The world formats and the game protocol are still documented in the old repo, `nevinera/delve`: `.agents/formats.md` there, and the JSON Schemas copied here into `schema/`.
