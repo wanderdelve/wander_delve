@@ -382,3 +382,57 @@ fn alone_you_walk_with_the_keys_and_the_world_is_drawn_round_you() {
     let high = image.get_pixel(view.size.0 / 2, 1).0;
     assert_ne!(low, high, "ground below the sky");
 }
+
+#[test]
+fn alone_a_character_keeps_its_own_keys_and_has_them_next_time() {
+    let (dir, mut shared) = fresh();
+    let worlds = your_worlds(dir.path());
+    shared.worlds = Arc::new(worlds.clone());
+    let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
+    enter_as_nev(&mut harness);
+
+    // K opens Key settings, where it plays with your keys till it keeps its own.
+    harness.key_press(egui::Key::K);
+    run_until(&mut harness, "opened Key settings", |h| {
+        h.query_by_label("This character keeps its own keys").is_some()
+    });
+    assert!(harness.query_by_label("Space").is_none());
+    tap(&mut harness, "This character keeps its own keys");
+    tap(&mut harness, "Space");
+    harness.key_press(egui::Key::F);
+    run_until(&mut harness, "bound F", |h| h.query_by_label("F").is_some());
+    leave(&mut harness);
+
+    // Yours are as they were; the character's are kept with it.
+    assert_eq!(harness.state().shared().options.keys.key_of("jump"), "Space");
+    let saves = Saves::open(worlds.saves("fixture")).unwrap();
+    let kept = saves.character_keys(1).unwrap().unwrap();
+    assert_eq!(kept.get("jump").map(String::as_str), Some("KeyF"));
+    drop(saves);
+
+    // Play still has the world picked.
+    wait_for(&mut harness, "No class · level 1");
+    click(&mut harness, "No class · level 1");
+    wait_for_enabled(&mut harness, "Enter");
+    harness.get_by_label("Enter").click();
+    harness.step();
+    run_until(&mut harness, "entered again", |h| {
+        h.query_by_label("Nev").is_some()
+    });
+    harness.key_press(egui::Key::K);
+    run_until(&mut harness, "had its keys", |h| h.query_by_label("F").is_some());
+    tap(&mut harness, "This character keeps its own keys");
+    run_until(&mut harness, "went back to yours", |h| {
+        h.query_by_label("F").is_none()
+    });
+    leave(&mut harness);
+    let saves = Saves::open(worlds.saves("fixture")).unwrap();
+    assert_eq!(saves.character_keys(1).unwrap(), None);
+}
+
+/// Clicks `label` in play, which never settles, and runs a frame.
+fn tap(harness: &mut Harness<'static, App>, label: &str) {
+    harness.get_by_label(label).click();
+    harness.step();
+    harness.step();
+}

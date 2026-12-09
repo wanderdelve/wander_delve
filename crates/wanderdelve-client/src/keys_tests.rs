@@ -29,10 +29,11 @@ fn labels_read_as_people_say_them() {
 }
 
 #[test]
-fn the_actions_are_the_browser_clients() {
-    assert_eq!(ACTIONS.len(), 26 + BAR_COUNT * BAR_SLOTS);
+fn the_actions_are_the_browser_clients_and_key_settings() {
+    assert_eq!(ACTIONS.len(), 27 + BAR_COUNT * BAR_SLOTS);
     let keys = KeyBindings::default();
     assert_eq!(keys.key_of("forward"), "KeyW");
+    assert_eq!(keys.key_of("keySettings"), "KeyK");
     assert_eq!(keys.key_of("bar1.1"), "Digit1");
     assert_eq!(keys.key_of("bar2.12"), "Shift+Equal");
     assert_eq!(keys.key_of("bar3.10"), "Alt+Digit0");

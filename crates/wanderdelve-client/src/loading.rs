@@ -23,6 +23,13 @@ impl<T: Send + 'static> Loading<T> {
         Loading { slot }
     }
 
+    /// Work already done, giving `done`.
+    pub fn done(done: T) -> Self {
+        Loading {
+            slot: Arc::new(Mutex::new(Some(done))),
+        }
+    }
+
     /// What the work gave, once it's done. It's given once.
     pub fn take(&self) -> Option<T> {
         self.slot.lock().unwrap_or_else(|e| e.into_inner()).take()

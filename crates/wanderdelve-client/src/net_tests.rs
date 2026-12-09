@@ -185,3 +185,25 @@ fn answers_are_read_whole_or_in_chunks() {
     assert_eq!(answer(chunked), Some((401, b"not you".to_vec())));
     assert_eq!(answer(b"garbage"), None);
 }
+
+#[test]
+fn a_players_character_keeps_its_own_keys_on_the_server_and_no_one_elses_may() {
+    use wanderdelve_protocol::create::CharacterKeys;
+    let server = Server::at_sea();
+    let pins = pins();
+    let id = crate::net::characters(&server.addr, &pins, "Nev", None).unwrap()[0].id;
+    let keys =
+        |player, set: Option<&CharacterKeys>| crate::net::keys(&server.addr, &pins, player, id, None, set);
+    assert_eq!(keys("Nev", None).unwrap(), CharacterKeys::default());
+
+    let own = CharacterKeys {
+        own: true,
+        keys: [("jump".to_string(), "KeyF".to_string())].into(),
+    };
+    assert_eq!(keys("Nev", Some(&own)).unwrap(), own);
+    assert_eq!(keys("Nev", None).unwrap(), own);
+    assert_eq!(
+        keys("Sam", Some(&own)).unwrap_err(),
+        "Sam has no such character here"
+    );
+}

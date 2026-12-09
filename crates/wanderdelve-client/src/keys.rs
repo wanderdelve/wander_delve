@@ -65,6 +65,7 @@ pub static ACTIONS: LazyLock<Vec<Action>> = LazyLock::new(|| {
         ("chat", "Open chat", "Chat", "Enter"),
         ("command", "Type a command", "Chat", "Slash"),
         ("social", "Social", "Chat", "KeyO"),
+        ("keySettings", "Key settings", "Settings", "KeyK"),
     ];
     let mut actions: Vec<Action> = named
         .into_iter()

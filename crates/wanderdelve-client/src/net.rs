@@ -14,7 +14,7 @@ use rustls::{ClientConnection, StreamOwned};
 use tungstenite::client::IntoClientRequest;
 use tungstenite::{Message, WebSocket};
 use wanderdelve_protocol::PROTOCOL_VERSION;
-use wanderdelve_protocol::create::{Created, NewCharacter, Owned};
+use wanderdelve_protocol::create::{CharacterKeys, Created, NewCharacter, Owned};
 use wanderdelve_protocol::login::{Credentials, SHARED_HEADER};
 use wanderdelve_protocol::messages::{ClientMessage, ServerMessage};
 use wanderdelve_protocol::status::Status;
@@ -279,11 +279,12 @@ fn secure(addr: &str, pins: &Arc<Pins>) -> Result<Tls, String> {
 fn ask(
     addr: &str,
     pins: &Arc<Pins>,
+    method: &str,
     path: &str,
     who: Option<&Credentials>,
     body: Option<&str>,
 ) -> Result<(u16, String), String> {
-    let (code, bytes) = ask_bytes(addr, pins, path, who, body, MAX_ANSWER, &|_| {})?;
+    let (code, bytes) = ask_bytes(addr, pins, method, path, who, body, MAX_ANSWER, &|_| {})?;
     Ok((code, String::from_utf8_lossy(&bytes).into_owned()))
 }
 
@@ -295,9 +296,11 @@ pub const MAX_DOWNLOAD: u64 = 1 << 30;
 
 /// Asks the server at `addr` for `path`, as [`ask`] does, giving its answer as bytes, refusing
 /// one over `max` bytes, and telling `got` how many have come so far.
+#[allow(clippy::too_many_arguments)]
 fn ask_bytes(
     addr: &str,
     pins: &Arc<Pins>,
+    method: &str,
     path: &str,
     who: Option<&Credentials>,
     body: Option<&str>,
@@ -305,7 +308,6 @@ fn ask_bytes(
     got: &dyn Fn(u64),
 ) -> Result<(u16, Vec<u8>), String> {
     let mut tls = secure(addr, pins)?;
-    let method = if body.is_some() { "POST" } else { "GET" };
     let mut request = format!("{method} {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n");
     for (name, value) in who.map(login_headers).into_iter().flatten() {
         request.push_str(&format!("{name}: {value}\r\n"));
@@ -374,6 +376,7 @@ pub fn download(addr: &str, pins: &Arc<Pins>, hash: &str, got: &dyn Fn(u64)) -> 
     let (code, bytes) = ask_bytes(
         addr,
         pins,
+        "GET",
         &format!("/content/{hash}"),
         None,
         None,
@@ -397,7 +400,7 @@ pub fn characters(
         return Ok(Vec::new());
     }
     let path = format!("/characters?player={}", percent_encode(player.trim()));
-    let (code, text) = ask(addr, pins, &path, who, None)?;
+    let (code, text) = ask(addr, pins, "GET", &path, who, None)?;
     if !(200..300).contains(&code) {
         return Err(text);
     }
@@ -421,7 +424,7 @@ pub fn create(
     who: Option<&Credentials>,
 ) -> Result<i64, String> {
     let body = serde_json::to_string(new).map_err(|e| e.to_string())?;
-    let (_, text) = ask(addr, pins, "/characters", who, Some(&body))?;
+    let (_, text) = ask(addr, pins, "POST", "/characters", who, Some(&body))?;
     let created: Created = serde_json::from_str(&text).map_err(|_| format!("{addr} answered: {text}"))?;
     if created.id == 0 {
         return Err(created.error);
@@ -429,10 +432,32 @@ pub fn create(
     Ok(created.id)
 }
 
+/// A player's character's own keys on the server at `addr`, after keeping `set` if given.
+pub fn keys(
+    addr: &str,
+    pins: &Arc<Pins>,
+    player: &str,
+    id: i64,
+    who: Option<&Credentials>,
+    set: Option<&CharacterKeys>,
+) -> Result<CharacterKeys, String> {
+    let path = format!("/characters/{id}/keys?player={}", percent_encode(player.trim()));
+    let body = set
+        .map(serde_json::to_string)
+        .transpose()
+        .map_err(|e| e.to_string())?;
+    let method = if set.is_some() { "PUT" } else { "GET" };
+    let (code, text) = ask(addr, pins, method, &path, who, body.as_deref())?;
+    if !(200..300).contains(&code) {
+        return Err(text);
+    }
+    serde_json::from_str(&text).map_err(|e| format!("{addr} answered oddly: {e}"))
+}
+
 /// A server's status, and how long it took to answer.
 pub fn status(addr: &str, pins: &Arc<Pins>) -> Result<(Status, Duration), String> {
     let start = Instant::now();
-    let (_, text) = ask(addr, pins, "/status", None, None)?;
+    let (_, text) = ask(addr, pins, "GET", "/status", None, None)?;
     let ping = start.elapsed();
     let status = serde_json::from_str(&text).map_err(|e| format!("{addr} isn't a game server: {e}"))?;
     Ok((status, ping))

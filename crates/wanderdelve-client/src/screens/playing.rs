@@ -16,6 +16,7 @@ use wanderdelve_render::sky::Sky;
 use wanderdelve_world::files::Files;
 
 use crate::camera_rig::Drag;
+use crate::keys::KeyBindings;
 use crate::loading::Loading;
 use crate::net::{self, Connection, Heard, Login};
 use crate::pins::Pins;
@@ -83,6 +84,8 @@ struct Session {
     /// How your last few fights went, when the server says.
     meter: crate::meter::Meter,
     slots: Vec<(egui::Rect, String)>,
+    /// The character's own keys, if it keeps them, and the Key settings window.
+    keys: crate::character_keys::Keys,
 }
 
 impl Session {
@@ -115,6 +118,7 @@ impl Session {
             log: crate::log::Log::default(),
             meter: crate::meter::Meter::default(),
             slots: Vec::new(),
+            keys: crate::character_keys::Keys::none(),
             book,
         }
     }
@@ -232,16 +236,13 @@ impl PlayingScreen {
             Ok(host) => host,
             Err(why) => return Stage::Ended(why),
         };
-        let ctx = ctx.clone();
-        let conn = host.connect(&self.login, move || ctx.request_repaint());
+        let repaint = ctx.clone();
+        let conn = host.connect(&self.login, move || repaint.request_repaint());
         let files = Some(host.world().files.clone());
-        Stage::Playing(Box::new(Session::new(
-            "Alone".into(),
-            String::new(),
-            conn,
-            files,
-            Some(host),
-        )))
+        let mut session = Session::new("Alone".into(), String::new(), conn, files, Some(host));
+        session.keys = crate::character_keys::Keys::new(crate::character_keys::Store::Alone, &self.login);
+        session.keys.read(ctx, session.host.as_ref());
+        Stage::Playing(Box::new(session))
     }
 
     /// Connects, if the server runs the world picked.
@@ -271,17 +272,25 @@ impl PlayingScreen {
         };
         match world {
             Some(id) if id == self.world => {
-                let ctx = ctx.clone();
+                let repaint = ctx.clone();
                 let conn = net::connect(addr, &pins, &self.login, self.logs_in.as_ref(), move || {
-                    ctx.request_repaint()
+                    repaint.request_repaint()
                 });
-                Stage::Playing(Box::new(Session::new(
+                let mut session = Session::new(
                     format!("{server} · {} ms", ping.as_millis()),
                     status.message,
                     conn,
                     files,
                     None,
-                )))
+                );
+                let store = crate::character_keys::Store::Server {
+                    addr: addr.clone(),
+                    pins,
+                    who: self.logs_in.clone(),
+                };
+                session.keys = crate::character_keys::Keys::new(store, &self.login);
+                session.keys.read(ctx, None);
+                Stage::Playing(Box::new(session))
             }
             Some(_) => Stage::Ended(format!("{server} runs another of your worlds, {theirs}.")),
             None => Stage::Ended(format!("{server} runs {theirs}, which you don't have.")),
@@ -370,8 +379,11 @@ impl PlayingScreen {
             slots,
             log,
             meter,
+            keys,
             ..
         } = session.as_mut();
+        keys.poll();
+        keys.window(ui.ctx(), &shared.options.keys, host.as_ref());
         let mut nav = Nav::Stay;
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
@@ -447,7 +459,10 @@ impl PlayingScreen {
             let dt = last_frame.map_or(0.0, |at| (now - at).as_secs_f64());
             *last_frame = Some(now);
             crate::log_view::open_on_keys(ui.ctx(), log);
-            let pressed = steer(ui, &response, walking, shared);
+            let pressed = steer(ui, &response, walking, keys.bindings(&shared.options.keys));
+            if pressed.contains(&"keySettings") {
+                keys.open = !keys.open;
+            }
             // Who shows where, for picking a target.
             let shown = match (walking.last_camera(), scene.you.as_ref()) {
                 (Some(camera), Some(_)) => targeting::seen(
@@ -563,7 +578,7 @@ impl PlayingScreen {
                 hud::plates(&hud_painter, rect, scene, camera);
             }
             *party_frames = hud::frames(&hud_painter, rect, scene, book);
-            let keys = &shared.options.keys;
+            let keys = keys.bindings(&shared.options.keys);
             let shown_slots = hud::slot_views(scene, book, |b, s| {
                 crate::keys::label_of(keys.key_of(&crate::keys::slot_action(b, s)))
             });
@@ -607,8 +622,12 @@ impl PlayingScreen {
 /// Keys go to a text field instead while one has them.
 /// Steers you by the keys held and the view dragged, and gives the actions whose keys were
 /// pressed this frame.
-fn steer(ui: &egui::Ui, view: &egui::Response, walking: &mut Walking, shared: &Shared) -> Vec<&'static str> {
-    let keys = &shared.options.keys;
+fn steer(
+    ui: &egui::Ui,
+    view: &egui::Response,
+    walking: &mut Walking,
+    keys: &KeyBindings,
+) -> Vec<&'static str> {
     let mut actions = Vec::new();
     if ui.ctx().egui_wants_keyboard_input() {
         walking.held.clear();

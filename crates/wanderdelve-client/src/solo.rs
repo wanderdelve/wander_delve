@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use wanderdelve_protocol::create::NewCharacter;
+use wanderdelve_protocol::create::{CharacterKeys, NewCharacter};
 use wanderdelve_protocol::login::Mode;
 use wanderdelve_protocol::messages::ServerMessage;
 use wanderdelve_server::connection::{Frame, in_memory};
@@ -135,6 +135,14 @@ impl Host {
             return Err("the server has stopped".into());
         };
         runtime.block_on(wanderdelve_server::create::create(&self.state, new))
+    }
+
+    /// A player's character's own keys, after keeping `set` if given.
+    pub fn keys(&self, player: &str, id: i64, set: Option<CharacterKeys>) -> Result<CharacterKeys, String> {
+        let Some(runtime) = &self.runtime else {
+            return Err("the server has stopped".into());
+        };
+        runtime.block_on(self.state.saver.keys(player, id, set))
     }
 
     /// The world it runs, which the app draws from too.
