@@ -60,7 +60,7 @@ pub struct DrawnTile {
     pub paint: Option<paint::Paint>,
 }
 
-pub use biomes::{WATER_TYPES, biome_name, biome_tags};
+pub use biomes::{BIOMES, BiomeWater, WATER_TYPES, biome_name, biome_tags, biome_water};
 pub use caves::{BakeCrossing, BakeSpan, CAVE_ROCK, CaveBake, NetSpan};
 pub use error::{Error, Result};
 pub use kinds::{KindEntry, STOCK_KINDS};

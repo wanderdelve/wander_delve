@@ -8,6 +8,7 @@ pub mod noise;
 pub mod paint_maps;
 pub mod skyline;
 pub mod tiles;
+pub mod water;
 
 #[cfg(test)]
 mod cdlod_tests;
@@ -25,5 +26,7 @@ mod paint_maps_tests;
 mod skyline_tests;
 #[cfg(test)]
 mod tiles_tests;
+#[cfg(test)]
+mod water_tests;
 
 pub use tiles::TileSource;

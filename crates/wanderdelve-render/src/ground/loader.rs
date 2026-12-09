@@ -14,6 +14,7 @@ use crate::ground::cdlod::Bounds;
 use crate::ground::cliffs::{CliffFaces, cliff_faces};
 use crate::ground::colors;
 use crate::ground::paint_maps::{self, PaintMaps};
+use crate::ground::water::{WaterVertex, water_surface};
 
 /// A tile ready for the GPU.
 pub struct Ready {
@@ -27,6 +28,8 @@ pub struct Ready {
     pub maps: PaintMaps,
     /// Its steep cells drawn broken, or None where it has none.
     pub cliffs: Option<CliffFaces>,
+    /// Its water's surface, or None where it has none.
+    pub water: Option<Vec<WaterVertex>>,
 }
 
 /// A tile's corners a side with their border.
@@ -93,12 +96,14 @@ fn ready(cache: &mut Cache<'_>, tile: (i64, i64)) -> Option<Ready> {
         near(di, dj).map(|t| t.heights.as_slice())
     });
     let cliffs = cliff_faces(&heights, tile.0 as f64 * TILE_FT, tile.1 as f64 * TILE_FT);
+    let water = water_surface(tile, near);
     Some(Ready {
         bounds: Bounds::of(&drawn.heights),
         rgba: cells.iter().flat_map(|&[r, g, b]| [r, g, b, 255]).collect(),
         heights,
         maps,
         cliffs,
+        water,
     })
 }
 

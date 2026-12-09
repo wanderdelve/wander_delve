@@ -19,6 +19,25 @@ pub struct StockBiome {
     pub tags: Vec<String>,
     #[serde(rename = "subBiomes", default)]
     pub sub_biomes: Vec<SubBiome>,
+    /// How its water looks over its water type's, or None where it's the type's own.
+    #[serde(default)]
+    pub water: Option<BiomeWater>,
+}
+
+/// How a biome's water looks, over how its type does: only its look, so a character wades
+/// through frozen water or lava as through any other.
+#[derive(Deserialize, Debug, Clone, Default, PartialEq)]
+pub struct BiomeWater {
+    /// `#rrggbb`.
+    pub color: Option<String>,
+    pub opacity: Option<f32>,
+    /// How far its ripples and foam are stilled, 1 for frozen flat.
+    pub still: Option<f32>,
+    /// A colour it gives off, `#rrggbb`.
+    pub emissive: Option<String>,
+    /// Drawn as molten rock.
+    #[serde(default)]
+    pub lava: bool,
 }
 
 #[derive(Deserialize)]
@@ -77,18 +96,26 @@ pub fn biome_name(b: u8) -> &'static str {
     BIOMES.names.get(b as usize).map(String::as_str).unwrap_or("")
 }
 
-/// The tags of the biome a terrain is part of; a sub-biome has its biome's.
-pub fn biome_tags(b: u8) -> &'static [String] {
+/// The biome a terrain is part of; a sub-biome's is its biome.
+fn biome_of(b: u8) -> Option<&'static StockBiome> {
     let b = b as usize;
     if b >= BIOMES.names.len() {
-        return &[];
+        return None;
     }
-    for k in (0..BIOMES.first.len()).rev() {
-        if b >= BIOMES.first[k] {
-            return &BIOMES.stock[k].tags;
-        }
-    }
-    &[]
+    (0..BIOMES.first.len())
+        .rev()
+        .find(|&k| b >= BIOMES.first[k])
+        .map(|k| &BIOMES.stock[k])
+}
+
+/// The tags of the biome a terrain is part of; a sub-biome has its biome's.
+pub fn biome_tags(b: u8) -> &'static [String] {
+    biome_of(b).map_or(&[], |biome| &biome.tags)
+}
+
+/// How water looks in the biome a terrain is part of, where it's not its type's own look.
+pub fn biome_water(b: u8) -> Option<&'static BiomeWater> {
+    biome_of(b)?.water.as_ref()
 }
 
 #[cfg(test)]
@@ -99,5 +126,8 @@ mod tests {
     fn names_and_tags_come_from_the_list() {
         assert_eq!(biome_name(BIOMES.first[30] as u8 + 1), "dunes/rock");
         assert_eq!(biome_tags(BIOMES.first[1] as u8 + 1), ["forest"]);
+        assert_eq!(biome_water(BIOMES.first[0] as u8), None);
+        let lava = biome_water(BIOMES.first[26] as u8 + 1).unwrap();
+        assert!(lava.lava && lava.color.as_deref() == Some("#c8440c"));
     }
 }

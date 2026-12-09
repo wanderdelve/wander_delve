@@ -74,7 +74,8 @@ pub struct FrameUniforms {
     pub star_turn: Mat4,
     /// The clouds' light, sRGB, and in w how much of the sky they cover.
     pub clouds: Vec4,
-    /// How far the clouds have drifted across their noise, xy.
+    /// How far the clouds have drifted across their noise, xy, and the seconds the water's
+    /// ripples have run, z.
     pub drift: Vec4,
 }
 
@@ -98,7 +99,7 @@ impl FrameUniforms {
             sky_misc: Vec4::new(sky.sun_up, sky.stars, sky.grade, 0.0),
             star_turn: star_turn(sky.turn),
             clouds: sky.clouds.extend(CLOUD_COVER),
-            drift: Vec4::new(CLOUD_WIND[0] * seconds, CLOUD_WIND[1] * seconds, 0.0, 0.0),
+            drift: Vec4::new(CLOUD_WIND[0] * seconds, CLOUD_WIND[1] * seconds, seconds, 0.0),
         }
     }
 }

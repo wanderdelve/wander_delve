@@ -227,3 +227,48 @@ fn clouds_drift_across_the_sky_overhead() {
     let all = image.pixels().count();
     assert!(white > all / 50 && white < all / 2, "{white} white of {all}");
 }
+
+/// Lake everywhere: ground 6 ft under still water.
+struct Lake;
+
+impl crate::ground::TileSource for Lake {
+    fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        use wanderdelve_ground::{CELL_CORNERS, TILE_CELLS};
+        Some(wanderdelve_ground::DrawnTile {
+            heights: vec![-6.0; CELL_CORNERS * CELL_CORNERS],
+            terrain: vec![0; TILE_CELLS * TILE_CELLS],
+            level: Some(vec![0.0; TILE_CELLS * TILE_CELLS]),
+            kind: vec![1; TILE_CELLS * TILE_CELLS],
+            flow: None,
+            paint: None,
+        })
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn draws_water_over_the_ground_under_it() {
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(Lake));
+    let camera = Camera {
+        at: Vec3::new(100.0, 12.0, 100.0),
+        heading: 0.0,
+        tilt: -30.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    renderer.settle(&gpu, &camera);
+    let picture = Offscreen::new(&gpu, 320, 180);
+    renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
+    let image = picture.read(&gpu);
+    if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+        image.save(format!("{dir}/lake.png")).unwrap();
+    }
+    let [r, g, b, _] = image.get_pixel(160, 170).0;
+    assert!(b > r && b > g, "water at the bottom, got {r} {g} {b}");
+    // Rippled: not one flat colour.
+    let row: Vec<u8> = (0..320).map(|x| image.get_pixel(x, 150).0[2]).collect();
+    let (lo, hi) = (row.iter().min().unwrap(), row.iter().max().unwrap());
+    assert!(hi - lo > 4, "flat water, {lo} to {hi}");
+}

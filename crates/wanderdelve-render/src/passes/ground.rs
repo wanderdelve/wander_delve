@@ -13,6 +13,7 @@ use crate::ground::loader::{BORDERED, Loaded, Loader, Ready};
 use crate::ground::noise;
 use crate::ground::paint_maps::{CHUNKS, CHUNKS_WIDE, SPOTS_SIDE};
 use crate::ground::tiles::{Slots, within};
+use crate::ground::water::WaterVertex;
 use crate::looks::LOOKS;
 use crate::passes::{Context, Pass, Prepare, shader};
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
@@ -70,6 +71,9 @@ pub struct GroundPass {
     cliffs: Vec<Option<(wgpu::Buffer, u32)>>,
     /// The slots whose cliffs may be near enough to draw this frame.
     cliffs_drawn: Vec<u32>,
+    water_pipeline: wgpu::RenderPipeline,
+    /// Each slot's water's surface, and how many corners it has.
+    water: Vec<Option<(wgpu::Buffer, u32)>>,
     cliff_cells: wgpu::Texture,
     heights: wgpu::Texture,
     colors: wgpu::Texture,
@@ -361,9 +365,59 @@ impl GroundPass {
                 ],
             },
         );
+        let water_module = shader(context, "water", include_str!("water.wgsl"));
+        let water_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("water"),
+            layout: Some(&pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &water_module,
+                entry_point: Some("vs"),
+                compilation_options: Default::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<WaterVertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![
+                        0 => Float32x3, 1 => Float32, 2 => Float32x2, 3 => Float32, 4 => Float32,
+                        5 => Float32x4, 6 => Float32x4
+                    ],
+                })],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &water_module,
+                entry_point: Some("fs"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: COLOR_FORMAT,
+                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            // Seen from under it too, swimming.
+            primitive: wgpu::PrimitiveState {
+                cull_mode: None,
+                ..Default::default()
+            },
+            // Over the ground, which hides it where it rises through, but see-through, so it
+            // writes no depth.
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(false),
+                depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
+            multisample: wgpu::MultisampleState {
+                count: SAMPLES,
+                ..Default::default()
+            },
+            multiview_mask: None,
+            cache: None,
+        });
         GroundPass {
             pipeline,
             cliff_pipeline,
+            water_pipeline,
+            water: (0..capacity).map(|_| None).collect(),
             cliffs: (0..capacity).map(|_| None).collect(),
             cliffs_drawn: Vec::new(),
             cliff_cells,
@@ -522,6 +576,17 @@ impl Pass for GroundPass {
                                 );
                                 (buffer, corners.len() as u32)
                             });
+                        self.water[slot as usize] =
+                            ready.water.as_ref().map(|corners| {
+                                let buffer = prepare.gpu.device.create_buffer_init(
+                                    &wgpu::util::BufferInitDescriptor {
+                                        label: Some("water"),
+                                        contents: bytemuck::cast_slice(corners),
+                                        usage: wgpu::BufferUsages::VERTEX,
+                                    },
+                                );
+                                (buffer, corners.len() as u32)
+                            });
                         self.bounds[slot as usize] = Some(ready.bounds);
                     }
                 }
@@ -594,6 +659,14 @@ impl Pass for GroundPass {
         pass.set_pipeline(&self.cliff_pipeline);
         for &slot in &self.cliffs_drawn {
             if let Some((buffer, count)) = &self.cliffs[slot as usize] {
+                pass.set_vertex_buffer(0, buffer.slice(..));
+                pass.draw(0..*count, 0..1);
+            }
+        }
+        // After all the ground, since it's see-through.
+        pass.set_pipeline(&self.water_pipeline);
+        for (_, slot) in self.slots.kept() {
+            if let Some((buffer, count)) = &self.water[slot as usize] {
                 pass.set_vertex_buffer(0, buffer.slice(..));
                 pass.draw(0..*count, 0..1);
             }
