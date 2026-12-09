@@ -30,6 +30,7 @@ mod sight;
 mod slabmesh;
 mod slabs;
 mod solids;
+pub mod stations;
 mod structures;
 #[cfg(test)]
 mod testworld;

@@ -1,41 +1,219 @@
-//! A world's professions, as far as loot needs them (worlds/professionfiles.go): the stock ones as
-//! the game ships them, with the world's changes put over them, and its own from their files. A
-//! profession's items become an item collection with its id, and its drops are added to what mobs
-//! drop. Nodes, catches, corpses and crafting come with professions.
+//! A world's professions (worlds/professions.go, professionfiles.go): what characters gather and
+//! make. The game ships some, and a world has those its world.json lists: "stock" for one as the
+//! game ships it, or a file. A file for a stock profession's id is the world's change to it, and
+//! any other is a profession of the world's own. A profession's items become an item collection
+//! with its id, and its drops are added to what mobs drop.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
-use wanderdelve_rules::items::{Item, STOCK_COLLECTION};
+use wanderdelve_rules::items::{Item, ItemUsed, STOCK_COLLECTION, StandingNeed};
 
+use crate::Creature;
 use crate::files::Files;
 use crate::items::collection_id;
-use crate::loot::ProfessionDrop;
+use crate::loot::{DropFrom, ProfessionDrop};
 use crate::shipped::STOCK_PROFESSION_FILES;
 
 /// What world.json says for a stock profession the world has as it is.
 pub const STOCK_PROFESSION: &str = "stock";
 
-/// A profession, as far as loot reads it.
+/// A profession as its file has it.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct Profession {
     pub id: String,
+    pub name: String,
+    /// primary or secondary
+    pub kind: String,
+    pub icon: String,
+    pub description: String,
+    pub ranks: Vec<Rank>,
     /// Professions the world has to have for it, by id.
     pub needs: Vec<String>,
+    pub gathers: Option<Gathers>,
+    pub nodes: Vec<Node>,
+    pub corpses: Vec<Corpse>,
+    pub catches: Vec<Catch>,
+    /// Moved into the world's items as it's read.
     pub items: Vec<Option<Item>>,
     pub drops: Vec<ProfessionDrop>,
     pub recipes: Vec<Recipe>,
 }
 
-/// A recipe, as far as which are in the world goes.
+/// A step of a profession a trainer teaches: up to `max` skill, from a character level, for a cost.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Rank {
+    pub name: String,
+    pub max: i64,
+    pub level: i64,
+    pub cost: i64,
+    /// A standing with a faction its trainers teach it only from.
+    pub requires_standing: Option<StandingNeed>,
+}
+
+/// Where a gathering profession finds its materials: node, corpse or water, and an item it
+/// needs in the bags to.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
+pub struct Gathers {
+    pub from: String,
+    pub tool: String,
+}
+
+/// A kind of thing in the world to gather from, such as a vein of ore.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct Node {
+    pub id: String,
+    pub name: String,
+    pub level: i64,
+    /// 5 x level when left out.
+    pub skill: i64,
+    /// needs_skill + 100 when left out.
+    pub gray: i64,
+    pub object: String,
+    /// Biomes and kinds of place it grows in, for placing it.
+    pub themes: Vec<String>,
+    pub loot: Vec<Gathered>,
+}
+
+impl Node {
+    /// The skill gathering from it takes.
+    pub fn needs_skill(&self) -> i64 {
+        if self.skill > 0 {
+            self.skill
+        } else {
+            5 * self.level
+        }
+    }
+
+    /// The skill where gathering from it stops giving skill.
+    pub fn grays_at(&self) -> i64 {
+        if self.gray > 0 {
+            self.gray
+        } else {
+            self.needs_skill() + 100
+        }
+    }
+}
+
+/// Some of an item a node, body or breakdown gives: `count`'s range of it, 1 when left out,
+/// `chance` of the time, always when left out.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct Gathered {
+    pub item: String,
+    pub count: Option<[i64; 2]>,
+    pub chance: f64,
+}
+
+/// Something a profession that gathers from water catches: `count` of `item`, from the waters,
+/// biome tags and zone levels it lists, each any when left out, or only from the pool node `pool`
+/// names. A catch picks one of those that fit by weight, 1 when left out.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct Catch {
+    pub id: String,
+    pub item: String,
+    pub count: Option<[i64; 2]>,
+    pub weight: f64,
+    pub waters: Vec<String>,
+    pub biomes: Vec<String>,
+    pub levels: Option<[i64; 2]>,
+    pub pool: String,
+}
+
+impl Catch {
+    /// Whether it comes from water of a type, in a biome with these tags, in a zone of a level,
+    /// from a pool node by id or "" for open water.
+    pub fn fits(&self, water: &str, biome_tags: &[String], level: i64, pool: &str) -> bool {
+        self.pool == pool
+            && (self.waters.is_empty() || self.waters.iter().any(|w| w == water))
+            && (self.biomes.is_empty() || self.biomes.iter().any(|t| biome_tags.contains(t)))
+            && in_levels(self.levels, level)
+    }
+
+    /// How likely it is among those that fit.
+    pub fn weight_of(&self) -> f64 {
+        if self.weight > 0.0 { self.weight } else { 1.0 }
+    }
+}
+
+/// The skill fishing in a zone of a level takes: 5 times the level less 25, at least 1.
+pub fn water_skill(level: i64) -> i64 {
+    (5 * level - 25).max(1)
+}
+
+/// What a profession that gathers from corpses gets from the bodies of skinnable creatures: those
+/// `from` picks, every skinnable one when it's none, at `levels`, or any level.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct Corpse {
+    pub id: String,
+    pub from: Option<DropFrom>,
+    pub levels: Option<[i64; 2]>,
+    pub loot: Vec<Gathered>,
+}
+
+/// The skill gathering from a creature's body takes, and where it stops giving skill, 100 over
+/// that. Any skill does for a creature up to level 10, 10 times its level less 100 up to 20, and
+/// 5 times its level after, up to 300.
+pub fn corpse_skill(level: i64) -> (i64, i64) {
+    let needs = if level <= 10 {
+        1
+    } else if level <= 20 {
+        10 * level - 100
+    } else {
+        (5 * level).min(300)
+    };
+    (needs, needs + 100)
+}
+
+pub(crate) fn in_levels(levels: Option<[i64; 2]>, level: i64) -> bool {
+    levels.is_none_or(|l| level >= l[0] && level <= l[1])
+}
+
+/// Something a profession makes: an item, or materials from breaking gear down.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
 pub struct Recipe {
     pub id: String,
+    pub name: String,
+    pub learn: i64,
+    pub gray: i64,
+    /// Trainers teach it for this; without, only recipe items and quests do.
+    pub cost: Option<i64>,
+    /// A standing with a faction its trainers teach it only from.
+    pub requires_standing: Option<StandingNeed>,
+    pub reagents: Vec<ItemUsed>,
+    pub tool: String,
+    /// A tag an object within STATION_FT has to have.
+    pub station: String,
+    pub time: f64,
+    pub makes: Option<ItemUsed>,
+    pub breaks_down: Vec<Breakdown>,
     /// Professions the world has to have, every one, and mustn't have, any.
     pub needs: Vec<String>,
     pub without: Vec<String>,
+    /// It's there only when nothing else in the world gives what it makes.
+    pub if_needed: bool,
+    /// It's there only when some recipe there uses what it makes.
+    pub only_if_used: bool,
+    /// Making it costs a moment of inspiration from its profession's pool.
+    pub inspiration: bool,
+}
+
+/// What an item of one of `qualities`, at an item level in `levels`, breaks down into.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct Breakdown {
+    /// Breaking it down needs this much, 1 by default.
+    pub skill: i64,
+    pub qualities: Vec<String>,
+    pub levels: [i64; 2],
+    pub loot: Vec<Gathered>,
 }
 
 /// A world's change to a stock profession: entries to add, each replacing the profession's own
@@ -45,6 +223,9 @@ pub struct Recipe {
 struct Change {
     id: String,
     items: Vec<Option<Item>>,
+    nodes: Vec<Node>,
+    corpses: Vec<Corpse>,
+    catches: Vec<Catch>,
     drops: Vec<ProfessionDrop>,
     recipes: Vec<Recipe>,
     remove: Removed,
@@ -53,6 +234,9 @@ struct Change {
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 struct Removed {
+    nodes: Vec<String>,
+    corpses: Vec<String>,
+    catches: Vec<String>,
     drops: Vec<String>,
     recipes: Vec<String>,
 }
@@ -130,6 +314,27 @@ fn with_needs(mut professions: BTreeMap<String, Profession>) -> BTreeMap<String,
 }
 
 impl Profession {
+    /// What it gets from a creature's body at a level: the first of its corpses that fits, or
+    /// none when none does or the creature isn't skinnable.
+    pub fn corpse_of(&self, c: &Creature, level: i64) -> Option<&Corpse> {
+        if !c.skinnable {
+            return None;
+        }
+        self.corpses
+            .iter()
+            .find(|k| k.from.as_ref().is_none_or(|f| f.picks(c)) && in_levels(k.levels, level))
+    }
+
+    /// Where a rank is, by its name.
+    pub fn rank_at(&self, name: &str) -> Option<usize> {
+        self.ranks.iter().position(|r| r.name == name)
+    }
+
+    /// Whether it gathers from `from`: node, corpse or water.
+    pub fn gathers_from(&self, from: &str) -> bool {
+        self.gathers.as_ref().is_some_and(|g| g.from == from)
+    }
+
     /// Leaves out the recipes whose needs and without the world's professions don't fit, and with
     /// them the items that teach them and those items' drops (keepRecipesFor).
     fn keep_recipes_for(&mut self, have: &BTreeSet<String>) {
@@ -164,6 +369,12 @@ impl Profession {
         put_by_id(&mut self.items, c.items, |it| {
             it.as_ref().map_or("", |it| it.id.as_str())
         });
+        self.nodes.retain(|n| !c.remove.nodes.contains(&n.id));
+        put_by_id(&mut self.nodes, c.nodes, |n| &n.id);
+        self.corpses.retain(|k| !c.remove.corpses.contains(&k.id));
+        put_by_id(&mut self.corpses, c.corpses, |k| &k.id);
+        self.catches.retain(|k| !c.remove.catches.contains(&k.id));
+        put_by_id(&mut self.catches, c.catches, |k| &k.id);
         self.drops.retain(|d| !c.remove.drops.contains(&d.id));
         put_by_id(&mut self.drops, c.drops, |d| &d.id);
         self.recipes.retain(|r| !c.remove.recipes.contains(&r.id));
