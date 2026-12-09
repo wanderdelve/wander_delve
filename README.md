@@ -1,6 +1,6 @@
 # wander_delve
 
-The game server for WanderDelve, a 3D MMO. It runs one world from a folder or zip, keeps its characters in a SQLite file, and plays them over a WebSocket: movement on the world's real ground, paths, combat, mobs, death, experience, loot, gear and bags, NPCs and their shops, standing with factions, quests, and professions: training, crafting, gathering, skinning and fishing.
+The game server for WanderDelve, a 3D MMO. It runs one world from a folder or zip, keeps its characters in a SQLite file, and plays them over a WebSocket: movement on the world's real ground, paths, combat, mobs, death, experience, loot, gear and bags, NPCs and their shops, standing with factions, quests, professions: training, crafting, gathering, skinning and fishing, and playing together: chat, emotes, ignores, allies, friends, zones and parties that share loot.
 
 It's a Rust port of the Go game server in `nevinera/delve`, and still growing toward all it does. The game app that plays it is starting here too: so far a window with its first screens.
 
