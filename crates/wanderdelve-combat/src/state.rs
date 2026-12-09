@@ -74,9 +74,20 @@ pub trait CombatState {
     fn cast_on(&mut self, _id: i64, _ability: &Ability, _target: i64) {}
     /// How a mob of a faction stands to a unit on the players' side: whether they're enemies, and
     /// whether it attacks on sight, or None where no faction has a say (reputation.go).
-    fn stance(&self, _mob: i64, _faction: &str, _other: i64) -> Option<(bool, bool)> {
-        None
+    /// Keeps where a player is with a quest, or forgets it with None.
+    fn save_quest(
+        &mut self,
+        _id: i64,
+        _quest: &str,
+        _progress: Option<&wanderdelve_protocol::rails::QuestProgress>,
+    ) {
     }
+    /// Keeps a player's standing with a faction.
+    fn save_standing(&mut self, _id: i64, _standing: &wanderdelve_protocol::rails::Standing) {}
+    /// Sends the letter a quest just handed in mails a player (mail comes with its own slice).
+    fn mail_reward(&mut self, _id: i64, _mail: &wanderdelve_world::quests::RewardMail) {}
+    /// A player handed in a quest, for what counts them.
+    fn quest_done(&mut self, _id: i64, _quest: &str) {}
 
     // A player's motion, as its reports are checked.
     /// Whether it's moving as it was told to.
@@ -141,14 +152,6 @@ pub trait CombatState {
     /// Whether a player's been left not seeing a unit, so it can't aim at it.
     fn hides_from(&self, _id: i64, _from: i64) -> bool {
         false
-    }
-    /// Whether a player has at least a standing with a faction.
-    fn has_standing(&self, _id: i64, _faction: &str, _standing: &str) -> bool {
-        false
-    }
-    /// A standing with a faction in words, as an item that needs it says.
-    fn standing_words(&self, faction: &str, standing: &str) -> String {
-        format!("{standing} with {faction}")
     }
     /// A player's skill in a profession.
     fn skill(&self, _id: i64, _profession: &str) -> i64 {

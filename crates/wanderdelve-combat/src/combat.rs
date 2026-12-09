@@ -134,6 +134,8 @@ pub struct Combat<S> {
     pub(crate) searches: i64,
     /// What loot rolls from, what holds it, and what players have open and carry (loot.rs).
     pub(crate) loot: crate::loot::LootState,
+    /// The world's quests and people, and what they know of each player (lore.rs).
+    pub(crate) lore: crate::lore::LoreState,
 }
 
 impl<S: CombatState> Combat<S> {
@@ -164,6 +166,7 @@ impl<S: CombatState> Combat<S> {
             game_curve: DEFAULT_LEVEL_CURVE.clone(),
             searches: 0,
             loot: crate::loot::LootState::default(),
+            lore: crate::lore::LoreState::default(),
         }
     }
 
@@ -635,6 +638,8 @@ impl<S: CombatState> Combat<S> {
         self.stealth_combat(now);
         self.fall(now);
         self.forget_casts();
+        self.check_talks();
+        self.fail_late_quests();
     }
 
     /// Does what a landing does.

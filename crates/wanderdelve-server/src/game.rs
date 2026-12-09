@@ -196,6 +196,14 @@ impl Game {
         );
         combat.set_items(world.items.clone());
         combat.set_profession_drops(world.profession_drops.clone());
+        combat.set_quest_world(Arc::new(wanderdelve_combat::lore::QuestWorld {
+            quests: world.quests.clone(),
+            dialogues: world.dialogues.clone(),
+            factions: world.factions.clone(),
+            areas: world.areas.clone(),
+            objects: Default::default(),
+            daily_reset: world.daily_reset,
+        }));
         let mut game = Game {
             world,
             combat,
@@ -549,6 +557,7 @@ impl Game {
         };
         if !was_in {
             self.combat.set_bags(c.id, death::bags_from(&c));
+            self.combat.set_lore(c.id, &c.quests, &c.standings);
         }
         if self.combat.give_starting(c.id, class.as_deref(), &build, level) {
             self.save_gear(c.id);
@@ -634,6 +643,8 @@ impl Game {
         self.greet_effect_areas(id);
         self.greet_fight(id);
         self.greet_loot(id);
+        self.combat.greet_standings(id);
+        self.combat.greet_quests(id);
         self.settle();
         Ok(session)
     }
@@ -726,6 +737,16 @@ impl Game {
             ClientMessage::DestroyItem(m) => self.combat.destroy_item(id, &m.slot),
             ClientMessage::SortBags(_) => self.combat.sort_bags(id),
             ClientMessage::UseItem(m) => self.combat.use_item(id, &m.slot, m.target),
+            ClientMessage::Talk(m) => self.combat.talk(id, m.id),
+            ClientMessage::TalkDo(m) => self.combat.talk_do(id, m.id, &m.r#do),
+            ClientMessage::Buy(m) => self.combat.buy(id, m.id, &m.slot, m.count),
+            ClientMessage::Sell(m) => self.combat.sell(id, m.id, &m.slot),
+            ClientMessage::Repair(m) => self.combat.repair(id, m.id, &m.slot),
+            ClientMessage::QuestOpen(m) => self.combat.quest_open(id, m.id, &m.object, &m.item, &m.quest),
+            ClientMessage::QuestAccept(m) => self.combat.quest_accept(id, m.id, &m.object, &m.item, &m.quest),
+            ClientMessage::QuestHandIn(m) => self.combat.quest_hand_in(id, m.id, &m.object, &m.quest, m.choice),
+            ClientMessage::QuestAbandon(m) => self.combat.quest_abandon(id, &m.quest),
+            ClientMessage::KeepStanding(m) => self.combat.keep_standing(id, &m.faction, &m.flag, m.on),
             // The rest come as the server comes to them.
             _ => {}
         }
@@ -771,6 +792,14 @@ impl Game {
             }
             Verdict::Accept => {}
         }
+        let t = self.time();
+        if self.combat.kept_out(id, r.at, t) {
+            let back = self.player(id).map(|p| CorrectFromServer { at: p.at, yaw: p.yaw });
+            if let Some(back) = back {
+                self.send(id, &ServerMessage::Correct(back));
+            }
+            return;
+        }
         let before = self.near(id);
         let (crossed, was_continent, was_at) = {
             let Some(mut p) = self.player_mut(id) else {
@@ -789,6 +818,7 @@ impl Game {
             self.save(id);
         }
         self.place_unit(id);
+        self.combat.credit_reach(id);
         if r.mv.is_some() {
             self.combat.interrupt_moving(id);
             self.sit(id);
@@ -974,6 +1004,14 @@ fn ask_of(m: &ClientMessage) -> i64 {
         ClientMessage::MoveItem(m) => m.ask,
         ClientMessage::DestroyItem(m) => m.ask,
         ClientMessage::TakeLoot(m) => m.ask,
+        ClientMessage::Talk(m) => m.ask,
+        ClientMessage::TalkDo(m) => m.ask,
+        ClientMessage::Buy(m) => m.ask,
+        ClientMessage::Sell(m) => m.ask,
+        ClientMessage::Repair(m) => m.ask,
+        ClientMessage::QuestAccept(m) => m.ask,
+        ClientMessage::QuestHandIn(m) => m.ask,
+        ClientMessage::QuestAbandon(m) => m.ask,
         _ => 0,
     }
 }

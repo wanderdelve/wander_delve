@@ -55,6 +55,9 @@ pub enum Error {
 /// The highest level the game has; a world's level cap is at most this.
 pub const MAX_LEVEL: i64 = 60;
 
+/// The hour UTC daily quests open again, when world.json doesn't say.
+pub const DEFAULT_DAILY_RESET: u32 = 10;
+
 /// A world, read.
 pub struct World {
     pub name: String,
@@ -97,6 +100,8 @@ pub struct World {
     pub dialogues: BTreeMap<String, dialogues::Dialogue>,
     /// Each continent's quests, and where they're given and handed in.
     pub quests: quests::Quests,
+    /// The hour UTC daily quests open again: world.json's dailyReset, or 10.
+    pub daily_reset: u32,
 }
 
 /// Where a character that lets go of its body goes as a ghost, and where its spirit healer stands:
@@ -162,6 +167,7 @@ struct WorldJson {
     dummies: Option<Vec<Dummy>>,
     #[serde(default)]
     stock_classes: Option<Vec<String>>,
+    daily_reset: Option<i64>,
     #[serde(default)]
     graveyards: Option<Vec<Graveyard>>,
     /// The files of the world's items and templates, by collection id.
@@ -262,6 +268,7 @@ impl World {
             factions: factions::read_factions(&files),
             dialogues: dialogues::read_dialogues(&files),
             quests: quests::read_quests(&files, &keys),
+            daily_reset: info.daily_reset.filter(|h| (0..24).contains(h)).map_or(DEFAULT_DAILY_RESET, |h| h as u32),
             files: Arc::new(files),
         })
     }

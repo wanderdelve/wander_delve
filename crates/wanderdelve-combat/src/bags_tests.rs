@@ -832,7 +832,7 @@ fn what_needs_a_skill_or_standing_waits_for_it() {
     move_item(&mut f, p, "bag:1", "back");
     assert_eq!(
         last_log(&mut f, p),
-        "error: You need to be honored with guard to wear Guard Cape."
+        "error: You need to be Honored with guard to wear Guard Cape."
     );
     let shown = f.cm.shown_item(p, "bag:0", &written("glov0001").unwrap());
     assert!(!shown.requires_profession.unwrap().ready);

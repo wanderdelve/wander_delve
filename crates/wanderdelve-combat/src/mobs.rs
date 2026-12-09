@@ -39,7 +39,7 @@ impl<S: CombatState> Combat<S> {
                 && !mp.faction.is_empty()
                 && mp.summon.is_none()
                 && let Some(player) = player
-                && let Some((enemy, _)) = self.state.stance(m.id, &mp.faction, player)
+                && let Some((enemy, _)) = self.faction_stance(m.id, player)
             {
                 return enemy;
             }

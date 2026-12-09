@@ -86,6 +86,10 @@ impl<S: CombatState> Combat<S> {
             return;
         };
         let (it, known) = self.loot.items.resolve(&e);
+        if self.lore.world.quests.items_start.contains_key(&e.item) {
+            self.read_item(id, &e.item);
+            return;
+        }
         if known && let Some(why) = self.lacks_profession(id, &it, "use") {
             self.answer(id, "error", &why);
             return;
