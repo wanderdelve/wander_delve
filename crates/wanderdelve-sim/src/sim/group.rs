@@ -572,3 +572,7 @@ fn spikes(hits: &[(f64, f64)], starts: &[f64], most: f64) -> Spikes {
         mean: mean(&sums),
     }
 }
+
+#[cfg(test)]
+#[path = "group_tests.rs"]
+mod tests;
