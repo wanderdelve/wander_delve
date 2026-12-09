@@ -4,6 +4,7 @@ pub mod cli;
 pub mod connection;
 pub mod game;
 pub mod import;
+pub mod load_test;
 pub mod motion;
 pub mod saver;
 pub mod stamps;

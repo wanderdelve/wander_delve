@@ -4,7 +4,7 @@ use anyhow::{Context, bail};
 use clap::Parser;
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
-use wanderdelve_server::cli::{Cli, Command, ImportCharacters, Serve};
+use wanderdelve_server::cli::{Cli, Command, ImportCharacters, LoadTestArgs, Serve};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -14,7 +14,23 @@ async fn main() -> anyhow::Result<()> {
     match Cli::parse().command {
         Command::Serve(serve) => run(serve).await,
         Command::ImportCharacters(import) => import_characters(&import),
+        Command::LoadTest(args) => load_test(args).await,
     }
+}
+
+async fn load_test(args: LoadTestArgs) -> anyhow::Result<()> {
+    let test = wanderdelve_server::load_test::LoadTest {
+        world: args.world,
+        bots: args.bots,
+        secs: args.secs,
+        port: args.port,
+        level: args.level,
+        server: std::env::current_exe()?,
+        server_log: args.server_log,
+    };
+    let report = wanderdelve_server::load_test::run(&test).await?;
+    print!("{report}");
+    Ok(())
 }
 
 fn import_characters(import: &ImportCharacters) -> anyhow::Result<()> {

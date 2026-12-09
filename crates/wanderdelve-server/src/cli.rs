@@ -22,6 +22,31 @@ pub enum Command {
     /// Adds characters from Rails' export (`bin/rails 'native:export_characters[owner/repo,path]'`) to
     /// a save file, or updates those it has.
     ImportCharacters(ImportCharacters),
+    /// Plays bots against a server run from this program, and reports the CPU, memory and bytes
+    /// sent each player costs it.
+    LoadTest(LoadTestArgs),
+}
+
+#[derive(Debug, clap::Args)]
+pub struct LoadTestArgs {
+    /// The world: its folder, or a world.zip.
+    #[arg(long)]
+    pub world: PathBuf,
+    /// How many bots play.
+    #[arg(long, default_value_t = 20)]
+    pub bots: usize,
+    /// How long to measure, in seconds, once they've entered.
+    #[arg(long, default_value_t = 60)]
+    pub secs: u64,
+    /// The bots' level.
+    #[arg(long, default_value_t = 10)]
+    pub level: i64,
+    /// Where to write the server's log, as RUST_LOG asks for it.
+    #[arg(long)]
+    pub server_log: Option<PathBuf>,
+    /// The port the server it runs listens on.
+    #[arg(long, env = "DELVE_GAME_PORT", default_value_t = 8090)]
+    pub port: u16,
 }
 
 #[derive(Debug, clap::Args)]
