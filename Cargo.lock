@@ -4104,9 +4104,15 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "bytemuck",
+ "clap",
  "glam",
  "image",
  "pollster",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "wanderdelve-ground",
+ "wanderdelve-world",
  "wgpu",
 ]
 

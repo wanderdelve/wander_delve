@@ -20,6 +20,12 @@ To look the screens over without a window, `cargo test -p wanderdelve-client -- 
 
 Tests that draw on the GPU are ignored, since CI has none: run `cargo test -p wanderdelve-render -- --include-ignored` after changing the renderer.
 
+To see what the renderer draws, give it a views file, the same JSON list the old repo's `bin/delvedit render` takes (`at`, `above`, `heading`, `tilt`, `fov`, `name`, in feet and degrees):
+
+```sh
+cargo run -p wanderdelve-render -- views testdata/world views.json --out target/views [--size 1280x720] [--no-fog]
+```
+
 ## Running the server
 
 Export the characters, import them into a save file, and serve the world's folder or zip:

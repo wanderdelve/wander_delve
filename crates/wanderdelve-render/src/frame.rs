@@ -21,6 +21,12 @@ impl Fog {
         end_ft: 1500.0,
     };
 
+    /// No fog at all.
+    pub const NONE: Fog = Fog {
+        start_ft: f32::MAX / 4.0,
+        end_ft: f32::MAX / 2.0,
+    };
+
     /// How fogged something `ft` away is, 0 to 1.
     pub fn at(&self, ft: f32) -> f32 {
         ((ft - self.start_ft) / (self.end_ft - self.start_ft)).clamp(0.0, 1.0)

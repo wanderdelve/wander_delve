@@ -12,6 +12,7 @@ pub mod offscreen;
 pub mod passes;
 pub mod renderer;
 pub mod sky;
+pub mod views;
 
 pub use camera::Camera;
 pub use frame::Fog;
@@ -23,3 +24,5 @@ pub use renderer::Renderer;
 mod camera_tests;
 #[cfg(test)]
 mod renderer_tests;
+#[cfg(test)]
+mod views_tests;
