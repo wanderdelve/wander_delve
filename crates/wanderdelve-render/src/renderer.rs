@@ -9,6 +9,7 @@ use crate::passes::caves::CavePass;
 use crate::passes::ground::GroundPass;
 use crate::passes::particles::ParticlePass;
 use crate::passes::sea::SeaPass;
+use crate::passes::shapes::ShapePass;
 use crate::passes::sky::SkyPass;
 use crate::passes::skyline::SkylinePass;
 use crate::passes::slabs::SlabPass;
@@ -35,6 +36,8 @@ pub struct Renderer {
     pub ground: Option<Shared>,
     /// Ability effects' particles, or None for none.
     pub particles: Option<crate::particles::SharedParticles>,
+    /// Ability effects' shapes, or None for none.
+    pub shapes: Option<crate::shapes::SharedShapes>,
     /// The frame's time for making what's drawn. The frame loop begins each frame in it; outside
     /// one, as in tools and tests, there's no limit.
     pub budget: Budget,
@@ -111,6 +114,7 @@ impl Renderer {
             Box::new(SeaPass::new(&context)),
             Box::new(GroundPass::new(&context)),
             // Over everything, writing no depth.
+            Box::new(ShapePass::new(&context)),
             Box::new(ParticlePass::new(&context)),
         ];
         Renderer {
@@ -119,6 +123,7 @@ impl Renderer {
             sky,
             ground: None,
             particles: None,
+            shapes: None,
             budget: Budget::default(),
             uniforms,
             frame,
@@ -151,6 +156,7 @@ impl Renderer {
             settings: &self.settings,
             ground: self.ground.as_ref(),
             particles: self.particles.as_ref(),
+            shapes: self.shapes.as_ref(),
             budget: &mut self.budget,
         };
         for each in &mut self.passes {

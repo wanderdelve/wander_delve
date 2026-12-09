@@ -9,7 +9,16 @@ fn draws_the_sky_pale_at_the_horizon_and_bluer_up_high() {
     let mut renderer = Renderer::new(&gpu);
     assert_eq!(
         renderer.passes(),
-        ["sky", "skyline", "caves", "slabs", "sea", "ground", "particles"]
+        [
+            "sky",
+            "skyline",
+            "caves",
+            "slabs",
+            "sea",
+            "ground",
+            "shapes",
+            "particles"
+        ]
     );
     let picture = Offscreen::new(&gpu, 320, 180);
     let camera = Camera {
@@ -763,4 +772,39 @@ fn ability_particles_glow_over_the_sky_while_they_last() {
     shared.lock().unwrap().time = 5.0;
     let gone = draw(&mut renderer);
     assert_eq!(gone.get_pixel(x as u32, y as u32).0, was);
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn ability_shapes_show_over_the_sea() {
+    use crate::shapes::{SHAPE_EFFECTS, ShapeSpec};
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    let camera = Camera {
+        at: Vec3::new(0.0, 8.0, -30.0),
+        heading: 0.0,
+        tilt: -8.0,
+        fov: 60.0,
+        aspect: 2.0,
+    };
+    let draw = |renderer: &mut Renderer| {
+        let picture = Offscreen::new(&gpu, 720, 360);
+        renderer.draw(&gpu, &camera, &picture.view(), (720, 360));
+        picture.read(&gpu)
+    };
+    let plain = draw(&mut renderer);
+    let colors = [[0.44, 0.78, 1.0], [1.0, 1.0, 1.0]];
+    let mut shapes = Vec::new();
+    for (n, name) in SHAPE_EFFECTS.iter().enumerate() {
+        let spec = ShapeSpec::stock(name).unwrap();
+        let at = Vec3::new(-24.0 + 6.0 * n as f32, 0.0, 0.0);
+        let to = (*name == "beam").then_some(at + Vec3::new(0.0, 8.0, 0.0));
+        shapes.extend(spec.draws(0.45, 0.3, 1.0, at, to, glam::Quat::IDENTITY, 6.0, 0.5, colors));
+    }
+    renderer.shapes = Some(std::sync::Arc::new(std::sync::Mutex::new(shapes)));
+    let lit = draw(&mut renderer);
+    std::fs::create_dir_all("../../target/screens").unwrap();
+    lit.save("../../target/screens/shapes.png").unwrap();
+    let changed = plain.pixels().zip(lit.pixels()).filter(|(a, b)| a != b).count();
+    assert!(changed > 2000, "{changed} pixels changed");
 }

@@ -8,6 +8,7 @@ pub mod caves;
 pub mod ground;
 pub mod particles;
 pub mod sea;
+pub mod shapes;
 pub mod sky;
 pub mod skyline;
 pub mod slabs;
@@ -30,6 +31,8 @@ pub struct Prepare<'a> {
     pub ground: Option<&'a Shared>,
     /// Ability effects' particles, or None for none.
     pub particles: Option<&'a crate::particles::SharedParticles>,
+    /// Ability effects' shapes, or None for none.
+    pub shapes: Option<&'a crate::shapes::SharedShapes>,
     /// The frame's time for making what's drawn.
     pub budget: &'a mut Budget,
 }
@@ -63,6 +66,7 @@ pub fn sources() -> Vec<(&'static str, String)> {
         ("slabs", source(include_str!("slabs.wgsl"))),
         ("water", source(include_str!("water.wgsl"))),
         ("particles", source(include_str!("particles.wgsl"))),
+        ("shapes", source(include_str!("shapes.wgsl"))),
         ("stretch", include_str!("stretch.wgsl").to_owned()),
     ]
 }

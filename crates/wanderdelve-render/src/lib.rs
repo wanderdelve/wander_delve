@@ -17,6 +17,7 @@ pub mod particles;
 pub mod passes;
 pub mod renderer;
 pub mod settings;
+pub mod shapes;
 pub mod sky;
 pub mod slabs;
 pub mod structures;
@@ -45,5 +46,7 @@ mod renderer_tests;
 mod settings_tests;
 #[cfg(test)]
 mod shaders_tests;
+#[cfg(test)]
+mod shapes_tests;
 #[cfg(test)]
 mod views_tests;
