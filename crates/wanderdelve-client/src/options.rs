@@ -193,6 +193,17 @@ pub struct Interface {
     /// Keeps the action bars' slots where they are, but while the spellbook's open, so a drag in
     /// a fight doesn't move one.
     pub lock_bars: bool,
+    pub log: LogLook,
+}
+
+/// The log's size and text, as you've set them in play.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LogLook {
+    /// Its lines' width and height, or None for what suits the screen.
+    pub size: Option<[f32; 2]>,
+    /// Its text's size, or None for the usual.
+    pub text_px: Option<f32>,
 }
 
 /// How loud each kind of sound is, in percent.

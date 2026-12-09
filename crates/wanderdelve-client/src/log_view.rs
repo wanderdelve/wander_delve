@@ -12,8 +12,26 @@ const MIN_W: f32 = 220.0;
 const MAX_W: f32 = 440.0;
 const BAR_GAP: f32 = 8.0;
 const LINES_H: f32 = 140.0;
-/// Its text's size.
+/// Its text's size, and the least and most it can be set to.
 const FONT_PX: f32 = 13.0;
+const FONT_RANGE: std::ops::RangeInclusive<f32> = 10.0..=20.0;
+/// The least height its lines can be dragged to.
+const MIN_H: f32 = 60.0;
+
+/// The width and height of the log's lines and its text's size, by what you've set, with `fit`
+/// the width that suits the view and `view` the view it's drawn over.
+pub fn sized(look: &crate::options::LogLook, fit: f32, view: egui::Rect) -> (f32, f32, f32) {
+    let text = look
+        .text_px
+        .unwrap_or(FONT_PX)
+        .clamp(*FONT_RANGE.start(), *FONT_RANGE.end());
+    let Some([w, h]) = look.size else {
+        return (fit, LINES_H, text);
+    };
+    let most_w = (view.width() - 24.0).max(MIN_W);
+    let most_h = (view.height() * 0.8).max(MIN_H);
+    (w.clamp(MIN_W, most_w), h.clamp(MIN_H, most_h), text)
+}
 
 /// A line's colour, by its type.
 pub fn color_of(kind: &str) -> Color32 {
@@ -92,7 +110,15 @@ pub fn line_ask(log: &mut Log, ask: LineAsk, who: &str, now: f64) -> Option<Clie
 /// box you type in while it's open, at `now` in seconds. A right click on a line someone said
 /// gives a menu of what to do with them. Gives what a line typed or the menu asks to send, or a
 /// request for the guild's recent chat as its tab opens.
-pub fn show(ui: &mut egui::Ui, log: &mut Log, width: f32, now: f64) -> Option<ClientMessage> {
+pub fn show(
+    ui: &mut egui::Ui,
+    log: &mut Log,
+    look: &mut crate::options::LogLook,
+    fit: f32,
+    now: f64,
+) -> Option<ClientMessage> {
+    let view = ui.ctx().content_rect();
+    let (width, height, text_px) = sized(look, fit, view);
     ui.set_width(width);
     // Small and tight, as a log over the world is, whatever the screens' own style.
     let style = ui.style_mut();
@@ -100,13 +126,51 @@ pub fn show(ui: &mut egui::Ui, log: &mut Log, width: f32, now: f64) -> Option<Cl
     style.spacing.item_spacing = egui::vec2(4.0, 1.0);
     style.spacing.interact_size.y = 16.0;
     for (text, size) in [
-        (egui::TextStyle::Body, FONT_PX),
-        (egui::TextStyle::Button, FONT_PX),
+        (egui::TextStyle::Body, text_px),
+        (egui::TextStyle::Button, text_px),
     ] {
         if let Some(font) = style.text_styles.get_mut(&text) {
             font.size = size;
         }
     }
+    // Its text's size, and a grip at its top right corner to drag it bigger or smaller,
+    // which stays put at the bottom left.
+    let row = egui::vec2(width, 16.0);
+    ui.allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        let (rect, grip) = ui.allocate_exact_size(egui::vec2(14.0, 14.0), egui::Sense::drag());
+        grip.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Resize log"));
+        let stroke = egui::Stroke::new(1.0, Color32::from_gray(if grip.hovered() { 230 } else { 160 }));
+        for k in [4.0, 8.0, 12.0] {
+            ui.painter().line_segment(
+                [
+                    rect.left_top() + egui::vec2(14.0 - k, 0.0),
+                    rect.left_top() + egui::vec2(14.0, k),
+                ],
+                stroke,
+            );
+        }
+        let grip = grip
+            .on_hover_text("Drag to resize")
+            .on_hover_cursor(egui::CursorIcon::ResizeNeSw);
+        if grip.dragged() {
+            let d = grip.drag_delta();
+            let size = [width + d.x, height - d.y];
+            let (w, h, _) = sized(
+                &crate::options::LogLook {
+                    size: Some(size),
+                    text_px: None,
+                },
+                fit,
+                view,
+            );
+            look.size = Some([w, h]);
+        }
+        for (label, what, step) in [("A+", "Larger text", 1.0), ("A-", "Smaller text", -1.0)] {
+            if ui.small_button(label).on_hover_text(what).clicked() {
+                look.text_px = Some((text_px + step).clamp(*FONT_RANGE.start(), *FONT_RANGE.end()));
+            }
+        }
+    });
     let mut opened = None;
     ui.horizontal_wrapped(|ui| {
         for k in 0..log.tabs.len() {
@@ -130,8 +194,8 @@ pub fn show(ui: &mut egui::Ui, log: &mut Log, width: f32, now: f64) -> Option<Cl
     let mut asked = None;
     ScrollArea::vertical()
         .id_salt(("log lines", log.tabs[open].id.as_str()))
-        .max_height(LINES_H)
-        .min_scrolled_height(LINES_H)
+        .max_height(height)
+        .min_scrolled_height(height)
         .stick_to_bottom(true)
         .auto_shrink([false, false])
         .show(ui, |ui| {

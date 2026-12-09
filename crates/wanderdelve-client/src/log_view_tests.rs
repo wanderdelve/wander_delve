@@ -20,7 +20,7 @@ fn clicking_a_tab_shows_its_lines_and_reads_them() {
     let mut harness = Harness::new_ui_state(
         |ui, log: &mut Log| {
             crate::theme::install(ui.ctx());
-            crate::log_view::show(ui, log, 300.0, 0.0);
+            crate::log_view::show(ui, log, &mut Default::default(), 300.0, 0.0);
         },
         log,
     );
@@ -41,7 +41,13 @@ fn typing_harness() -> Harness<'static, Typed> {
         |ui, (log, sent): &mut Typed| {
             crate::theme::install(ui.ctx());
             crate::log_view::open_on_keys(ui.ctx(), log);
-            sent.extend(crate::log_view::show(ui, log, 300.0, 0.0));
+            sent.extend(crate::log_view::show(
+                ui,
+                log,
+                &mut Default::default(),
+                300.0,
+                0.0,
+            ));
         },
         (Log::default(), Vec::new()),
     )
@@ -155,4 +161,57 @@ fn the_guild_tab_asks_for_the_guilds_recent_chat_as_it_opens() {
     harness.run();
     assert!(harness.query_by_label("You aren't in a guild.").is_some());
     assert!(harness.query_by_label("Bob: evening").is_none());
+}
+
+#[test]
+fn the_log_keeps_the_size_you_set_within_the_view() {
+    use crate::log_view::sized;
+    use crate::options::LogLook;
+    let view = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1000.0, 600.0));
+    assert_eq!(sized(&LogLook::default(), 300.0, view), (300.0, 140.0, 13.0));
+    let set = LogLook {
+        size: Some([500.0, 200.0]),
+        text_px: Some(16.0),
+    };
+    assert_eq!(sized(&set, 300.0, view), (500.0, 200.0, 16.0));
+    let huge = LogLook {
+        size: Some([5000.0, 5000.0]),
+        text_px: Some(99.0),
+    };
+    assert_eq!(sized(&huge, 300.0, view), (976.0, 480.0, 20.0));
+}
+
+#[test]
+fn the_logs_text_grows_and_its_grip_resizes_it() {
+    type Looked = (Log, crate::options::LogLook);
+    let mut harness = Harness::new_ui_state(
+        |ui, (log, look): &mut Looked| {
+            crate::theme::install(ui.ctx());
+            crate::log_view::show(ui, log, look, 300.0, 0.0);
+        },
+        (Log::default(), Default::default()),
+    );
+    harness.run();
+    harness.get_by_label("A+").click();
+    harness.run();
+    assert_eq!(harness.state().1.text_px, Some(14.0));
+    let grip = harness.get_by_label("Resize log").rect().center();
+    let to = grip + egui::vec2(40.0, -30.0);
+    let button = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: Default::default(),
+    };
+    harness.event(egui::Event::PointerMoved(grip));
+    harness.run();
+    harness.event(button(grip, true));
+    harness.run();
+    for step in 1..=4 {
+        harness.event(egui::Event::PointerMoved(grip + (to - grip) * step as f32 / 4.0));
+        harness.run();
+    }
+    harness.event(button(to, false));
+    harness.run();
+    assert_eq!(harness.state().1.size, Some([340.0, 170.0]));
 }

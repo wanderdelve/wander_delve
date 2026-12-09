@@ -94,6 +94,8 @@ struct Session {
     /// The slots as they last showed, for picking one up, and the ability you're carrying.
     slot_views: Vec<hud::SlotView>,
     carry: Option<crate::arrange::Carry>,
+    /// Whether the log's size or text changed since the options were last saved.
+    log_look_changed: bool,
     /// The character's own keys, if it keeps them, and the Key settings window.
     keys: crate::character_keys::Keys,
     /// The people you know, and the Social window.
@@ -152,6 +154,7 @@ impl Session {
             slots: Vec::new(),
             slot_views: Vec::new(),
             carry: None,
+            log_look_changed: false,
             keys: crate::character_keys::Keys::none(),
             social: crate::social::Social::default(),
             social_window: crate::social_view::SocialWindow::default(),
@@ -459,6 +462,7 @@ impl PlayingScreen {
             slots,
             slot_views,
             carry,
+            log_look_changed,
             log,
             meter,
             keys,
@@ -887,11 +891,26 @@ impl PlayingScreen {
                         .inner_margin(4)
                         .show(ui, |ui| {
                             crate::meter::show(ui, meter);
-                            if let Some(ask) = crate::log_view::show(ui, log, width, scene.now()) {
+                            let before = shared.options.interface.log.clone();
+                            if let Some(ask) = crate::log_view::show(
+                                ui,
+                                log,
+                                &mut shared.options.interface.log,
+                                width,
+                                scene.now(),
+                            ) {
                                 conn.send(ask);
                             }
+                            *log_look_changed |= shared.options.interface.log != before;
                         });
                 });
+            // The log's size and text are kept once you let go of it.
+            if *log_look_changed && !ui.input(|i| i.pointer.any_down()) {
+                *log_look_changed = false;
+                if let Err(e) = shared.save_options() {
+                    log.add(format!("Couldn't keep the log's size: {e}"), "error", "");
+                }
+            }
             if let Some(panel) = death::panel(scene, walking.walker.at) {
                 for ask in death_panel(ui, rect, &panel) {
                     if matches!(ask, ClientMessage::AcceptResurrect(_)) {
