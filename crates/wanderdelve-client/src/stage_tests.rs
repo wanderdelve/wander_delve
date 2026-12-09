@@ -39,6 +39,9 @@ fn looks() -> Looks {
                 {"effect": "sparks", "when": "impact", "count": 10},
                 {"effect": "burst", "when": "impact"}
              ]},
+            {"id": "quake", "target": "ground", "school": "nature", "range": 90,
+             "effects": [{"type": "damage", "affects": "enemies", "around": "ground", "radius": 10}],
+             "visuals": [{"effect": "decal", "when": "impact"}]},
             {"id": "focus", "target": "enemy", "school": "arcane", "range": 90,
              "visuals": [
                 {"effect": "motes", "when": "cast", "duration": "cast"},
@@ -196,4 +199,46 @@ fn a_held_shape_goes_when_its_cast_is_cut_short() {
     stage.stopped(1, 1.0);
     stage.frame(&scene);
     assert!(shown(&stage).is_empty());
+}
+
+#[test]
+fn a_ground_ability_lays_its_decal_and_marks_its_area_over_the_ground() {
+    let mut scene = scene();
+    let mut stage = Stage::default();
+    stage.height = Some(Box::new(|x, _z| Some(x * 0.1)));
+    stage.used(
+        &UsedFromServer {
+            spot: Some([20.0, 2.0, 5.0]),
+            target: 0,
+            ..used("quake", 0.0)
+        },
+        &looks(),
+        &scene,
+    );
+    stage.frame(&scene);
+    let shapes = stage.shapes.lock().unwrap().clone();
+    let draped: Vec<_> = shapes
+        .iter()
+        .filter_map(|s| match &s.geometry {
+            wanderdelve_render::shapes::Geometry::Mesh(m) => Some((m.clone(), s.look)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(draped.len(), 4, "the decal's three layers and the area");
+    let (area, look) = draped.iter().find(|(_, l)| l.misc[2] == 1.0).unwrap();
+    assert_eq!(look.color[3], 0.35);
+    // Over the slope the height gives, round the spot.
+    let place = glam::Mat4::from_cols_array_2d(&look.model).w_axis.truncate();
+    assert_eq!(place, Vec3::new(20.0, 2.0, 5.0));
+    assert!(
+        area.corners.iter().any(|c| c.place[1] != 0.2),
+        "it follows the ground"
+    );
+    scene.advance(1.0);
+    stage.frame(&scene);
+    let left = stage.shapes.lock().unwrap().len();
+    assert_eq!(left, 3, "the area's gone, the decal stays");
+    scene.advance(3.0);
+    stage.frame(&scene);
+    assert!(!stage.busy());
 }

@@ -9,7 +9,9 @@ use egui::Color32;
 use glam::Vec3;
 use wanderdelve_protocol::messages::UsedFromServer;
 use wanderdelve_render::particles::{Emitted, ParticleSpec, Particles, SharedParticles};
-use wanderdelve_render::shapes::{ShapeSpec, SharedShapes, fade_at};
+use wanderdelve_render::shapes::{
+    AREA_OPACITY, AREA_S, DECALS, Mesh, ShapeSpec, SharedShapes, area, disc, fade_at,
+};
 
 use crate::looks::{ChannelLook, Looks, Visual};
 use crate::scene::Scene;
@@ -95,7 +97,21 @@ struct Showing {
     yaw: f32,
     began: f64,
     held_by: Option<u64>,
+    /// A decal's meshes, laid over the ground where it started.
+    draped: Vec<Arc<Mesh>>,
 }
+
+/// What an area effect covers, shown for a moment.
+struct Covering {
+    mesh: Arc<Mesh>,
+    center: Vec3,
+    turn: f32,
+    color: [f32; 3],
+    began: f64,
+}
+
+/// The ground's height at (x, z), or None where it isn't known.
+pub type Heights = Box<dyn Fn(f32, f32) -> Option<f32>>;
 
 /// Everything playing, and the particles they've let go and the shapes they show, which the
 /// renderer draws.
@@ -103,6 +119,9 @@ pub struct Stage {
     runs: Vec<Run>,
     emitters: Vec<Emitter>,
     showing: Vec<Showing>,
+    covering: Vec<Covering>,
+    /// The ground's height at a place, for what's laid over it, or None where it isn't known.
+    pub height: Option<Heights>,
     pub particles: SharedParticles,
     pub shapes: SharedShapes,
     next_id: u64,
@@ -114,6 +133,8 @@ impl Default for Stage {
             runs: Vec::new(),
             emitters: Vec::new(),
             showing: Vec::new(),
+            covering: Vec::new(),
+            height: None,
             particles: Arc::new(Mutex::new(Particles::default())),
             shapes: Arc::new(Mutex::new(Vec::new())),
             next_id: 0,
@@ -137,7 +158,10 @@ fn feet(scene: &Scene, id: i64) -> Option<Vec3> {
 impl Stage {
     /// Whether anything's playing.
     pub fn busy(&self) -> bool {
-        !self.runs.is_empty() || !self.emitters.is_empty() || !self.showing.is_empty()
+        !self.runs.is_empty()
+            || !self.emitters.is_empty()
+            || !self.showing.is_empty()
+            || !self.covering.is_empty()
     }
 
     /// Starts playing what's seen as someone uses an ability, now, as the server says they did:
@@ -259,6 +283,16 @@ impl Stage {
             };
             let to = s.to.and_then(|p| where_is(scene, p, now));
             let u = (played / length) as f32;
+            if !s.draped.is_empty() {
+                drawn.extend(s.spec.decal_draws(
+                    played as f32,
+                    fade_at(&s.spec.fade, u),
+                    at,
+                    &s.draped,
+                    s.colors,
+                ));
+                return true;
+            }
             let turn = glam::Quat::from_rotation_y(s.yaw);
             drawn.extend(s.spec.draws(
                 u,
@@ -270,6 +304,20 @@ impl Stage {
                 UNIT_FT,
                 s.scale,
                 s.colors,
+            ));
+            true
+        });
+        self.covering.retain(|c| {
+            let u = ((now - c.began) / AREA_S) as f32;
+            if u >= 1.0 {
+                return false;
+            }
+            drawn.push(area(
+                c.mesh.clone(),
+                c.center,
+                c.turn,
+                c.color,
+                AREA_OPACITY * (1.0 - u),
             ));
             true
         });
@@ -386,13 +434,49 @@ impl Stage {
                         yaw,
                         began: at,
                         held_by: None,
+                        draped: Vec::new(),
                     });
                 }
                 for (visual, colors) in trails {
                     trail(self, &visual, colors, flying, ahead, at);
                 }
             }
-            Event::Area { .. } | Event::Shake { .. } => {}
+            Event::Area {
+                radius,
+                cone,
+                around,
+                colors,
+            } => {
+                let center = match around.as_str() {
+                    "ground" => spot.or_else(|| target.and_then(|t| feet(scene, t))),
+                    "target" => target.and_then(|t| feet(scene, t)),
+                    _ => feet(scene, caster),
+                };
+                let Some(center) = center else {
+                    return;
+                };
+                let sweep = cone.map_or(std::f32::consts::TAU, |c| (c as f32).to_radians());
+                // Along +x, turned to where the caster faces.
+                let turn = yaw - std::f32::consts::FRAC_PI_2;
+                let ground = |x: f32, z: f32| self.height.as_ref().and_then(|h| h(x, z));
+                let mesh = Arc::new(disc(
+                    radius as f32,
+                    0.0,
+                    -sweep / 2.0,
+                    sweep,
+                    center,
+                    turn,
+                    &ground,
+                ));
+                self.covering.push(Covering {
+                    mesh,
+                    center,
+                    turn,
+                    color: rgb(colors[0]),
+                    began: at,
+                });
+            }
+            Event::Shake { .. } => {}
         }
     }
 
@@ -450,6 +534,26 @@ impl Stage {
         } else {
             (place, None)
         };
+        // A decal's laid over the ground where it starts, and stays there.
+        if DECALS.contains(&spec.name.as_str()) {
+            let Some(center) = where_is(scene, place, at) else {
+                return;
+            };
+            let ground = |x: f32, z: f32| self.height.as_ref().and_then(|h| h(x, z));
+            let meshes = spec.decal_meshes(scale as f32, center, &ground);
+            self.showing.push(Showing {
+                spec,
+                colors: [rgb(colors[0]), rgb(colors[1])],
+                scale: scale as f32,
+                place: Place::At(center),
+                to: None,
+                yaw: 0.0,
+                began: at,
+                held_by,
+                draped: meshes,
+            });
+            return;
+        }
         let faces = matches!(spec.name.as_str(), "cone" | "slash") && on == On::Caster;
         let yaw = if faces {
             scene.unit(caster).map_or(0.0, |c| c.yaw as f32)
@@ -465,6 +569,7 @@ impl Stage {
             yaw,
             began: at,
             held_by,
+            draped: Vec::new(),
         });
     }
 

@@ -177,6 +177,15 @@ impl Session {
             if let ServerMessage::Teleport(m) = message {
                 (you.at, you.yaw) = (m.at, m.yaw);
             }
+            // What abilities lay over the ground follows it.
+            let heights = ground.clone();
+            self.stage.height = Some(Box::new(move |x, z| {
+                heights
+                    .height_at(f64::from(x), f64::from(z))
+                    .ok()
+                    .flatten()
+                    .map(|h| h as f32)
+            }));
             self.walking = Some(Walking::new(ground, &you, continent));
             return;
         }
