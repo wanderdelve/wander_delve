@@ -48,11 +48,14 @@ fn a_servers_beacon_lists_it_where_it_came_from() {
 fn a_server_announced_by_mdns_is_found_and_goes_when_it_stops() {
     let finder = Finder::listening(free_port(), true);
     let port = free_port();
-    let announcer = Announcer::start("Mdns test server", "def", port, Targets::Only(vec![]));
-    let found = find_until(&finder, |f| f.iter().any(|s| s.name == "Mdns test server"));
-    let ours = found.iter().find(|s| s.name == "Mdns test server").unwrap();
+    // mDNS is the whole network's, and other checks on this machine may be announcing too, so
+    // this run's server has a name of its own.
+    let name = format!("Mdns test server {}-{port}", std::process::id());
+    let announcer = Announcer::start(&name, "def", port, Targets::Only(vec![]));
+    let found = find_until(&finder, |f| f.iter().any(|s| s.name == name));
+    let ours = found.iter().find(|s| s.name == name).unwrap();
     assert_eq!(ours.hash, "def");
     assert!(ours.addr.ends_with(&format!(":{port}")), "{ours:?}");
     drop(announcer);
-    find_until(&finder, |f| f.iter().all(|s| s.name != "Mdns test server"));
+    find_until(&finder, |f| f.iter().all(|s| s.name != name));
 }
