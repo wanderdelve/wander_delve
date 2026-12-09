@@ -6,6 +6,7 @@ use crate::{Camera, Gpu, Settings};
 
 pub mod caves;
 pub mod ground;
+pub mod particles;
 pub mod sea;
 pub mod sky;
 pub mod skyline;
@@ -27,6 +28,8 @@ pub struct Prepare<'a> {
     pub settings: &'a Settings,
     /// Where the ground comes from, or None for no ground.
     pub ground: Option<&'a Shared>,
+    /// Ability effects' particles, or None for none.
+    pub particles: Option<&'a crate::particles::SharedParticles>,
     /// The frame's time for making what's drawn.
     pub budget: &'a mut Budget,
 }
@@ -59,6 +62,7 @@ pub fn sources() -> Vec<(&'static str, String)> {
         ("caves", source(include_str!("caves.wgsl"))),
         ("slabs", source(include_str!("slabs.wgsl"))),
         ("water", source(include_str!("water.wgsl"))),
+        ("particles", source(include_str!("particles.wgsl"))),
         ("stretch", include_str!("stretch.wgsl").to_owned()),
     ]
 }

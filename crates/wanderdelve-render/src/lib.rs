@@ -13,6 +13,7 @@ pub mod gpu;
 pub mod ground;
 pub mod looks;
 pub mod offscreen;
+pub mod particles;
 pub mod passes;
 pub mod renderer;
 pub mod settings;
@@ -36,6 +37,8 @@ mod camera_tests;
 mod day_night_tests;
 #[cfg(test)]
 mod looks_tests;
+#[cfg(test)]
+mod particles_tests;
 #[cfg(test)]
 mod renderer_tests;
 #[cfg(test)]

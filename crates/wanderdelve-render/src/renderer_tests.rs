@@ -9,7 +9,7 @@ fn draws_the_sky_pale_at_the_horizon_and_bluer_up_high() {
     let mut renderer = Renderer::new(&gpu);
     assert_eq!(
         renderer.passes(),
-        ["sky", "skyline", "caves", "slabs", "sea", "ground"]
+        ["sky", "skyline", "caves", "slabs", "sea", "ground", "particles"]
     );
     let picture = Offscreen::new(&gpu, 320, 180);
     let camera = Camera {
@@ -714,4 +714,53 @@ fn draws_the_marks_a_structures_theme_scatters() {
         .count();
     assert!(red > 50, "{red} red pixels");
     assert!(straw > 50, "{straw} straw pixels");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn ability_particles_glow_over_the_sky_while_they_last() {
+    use crate::particles::{ParticleSpec, Particles};
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    let camera = Camera {
+        at: Vec3::new(0.0, 6.0, 0.0),
+        heading: 0.0,
+        tilt: 10.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    let draw = |renderer: &mut Renderer| {
+        let picture = Offscreen::new(&gpu, 320, 180);
+        renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
+        picture.read(&gpu)
+    };
+    let plain = draw(&mut renderer);
+    let shared = std::sync::Arc::new(std::sync::Mutex::new(Particles::default()));
+    {
+        let mut field = shared.lock().unwrap();
+        let ahead = Vec3::new(0.0, 9.0, 30.0);
+        let fire = [[1.0, 0.42, 0.13], [1.0, 0.82, 0.25]];
+        let flare = ParticleSpec::stock("flare").unwrap();
+        field.emit(&flare, 2, ahead, fire, Vec3::Y, None);
+        let sparks = ParticleSpec::stock("sparks").unwrap();
+        field.emit(&sparks, 45, ahead, fire, Vec3::Y, Some(0.0));
+        field.time = 0.12;
+    }
+    renderer.particles = Some(shared.clone());
+    let lit = draw(&mut renderer);
+    std::fs::create_dir_all("../../target/screens").unwrap();
+    lit.save("../../target/screens/particles.png").unwrap();
+    let (x, y) = (camera.to_screen(Vec3::new(0.0, 9.0, 30.0)).unwrap()
+        * Vec3::new(160.0, -90.0, 0.0).truncate()
+        + glam::Vec2::new(160.0, 90.0))
+    .into();
+    let (was, now) = (
+        plain.get_pixel(x as u32, y as u32).0,
+        lit.get_pixel(x as u32, y as u32).0,
+    );
+    let sum = |p: [u8; 4]| p[..3].iter().map(|&c| u32::from(c)).sum::<u32>();
+    assert!(sum(now) > sum(was) + 60, "{was:?} to {now:?}");
+    shared.lock().unwrap().time = 5.0;
+    let gone = draw(&mut renderer);
+    assert_eq!(gone.get_pixel(x as u32, y as u32).0, was);
 }

@@ -7,6 +7,7 @@ use crate::frame::FrameUniforms;
 use crate::ground::loader::Shared;
 use crate::passes::caves::CavePass;
 use crate::passes::ground::GroundPass;
+use crate::passes::particles::ParticlePass;
 use crate::passes::sea::SeaPass;
 use crate::passes::sky::SkyPass;
 use crate::passes::skyline::SkylinePass;
@@ -32,6 +33,8 @@ pub struct Renderer {
     pub sky: Sky,
     /// Where the ground comes from, or None for none.
     pub ground: Option<Shared>,
+    /// Ability effects' particles, or None for none.
+    pub particles: Option<crate::particles::SharedParticles>,
     /// The frame's time for making what's drawn. The frame loop begins each frame in it; outside
     /// one, as in tools and tests, there's no limit.
     pub budget: Budget,
@@ -107,12 +110,15 @@ impl Renderer {
             // After the slabs' lids, which hide it inside boats.
             Box::new(SeaPass::new(&context)),
             Box::new(GroundPass::new(&context)),
+            // Over everything, writing no depth.
+            Box::new(ParticlePass::new(&context)),
         ];
         Renderer {
             settings,
             fogged: true,
             sky,
             ground: None,
+            particles: None,
             budget: Budget::default(),
             uniforms,
             frame,
@@ -144,6 +150,7 @@ impl Renderer {
             camera,
             settings: &self.settings,
             ground: self.ground.as_ref(),
+            particles: self.particles.as_ref(),
             budget: &mut self.budget,
         };
         for each in &mut self.passes {
