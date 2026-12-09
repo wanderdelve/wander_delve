@@ -4,7 +4,9 @@
 //! does, so a player only gets one so often, and players only so many each tick. Ported from the Go
 //! server's pathAsks.go.
 
-use wanderdelve_nav::{PATH_FAR_FT, RADIUS_SHARE, STRIDE_SHARE, StrideGround, find_path, horizontal};
+use wanderdelve_nav::{
+    NavGround, PATH_FAR_FT, RADIUS_SHARE, STRIDE_SHARE, StrideGround, find_path, horizontal,
+};
 use wanderdelve_protocol::messages::{PathFromServer, RefusedFromServer, ServerMessage};
 
 use super::Game;
@@ -80,12 +82,21 @@ impl Game {
             answer(to, vec![], "you've asked for ways too often: wait a moment")
         } else {
             self.player_searches += 1;
-            let way = match self.grounds().get(&continent) {
+            // A sim's arena stands in for every continent's ground.
+            let arena = self.combat.state.arena.clone();
+            let ground: Option<&dyn NavGround> = match &arena {
+                Some(a) => Some(a.as_ref()),
+                None => self
+                    .grounds()
+                    .get(&continent)
+                    .map(|g| g.as_ref() as &dyn NavGround),
+            };
+            let way = match ground {
                 // Where the ground isn't known, the way is straight there.
                 None => Some(vec![to]),
                 Some(g) => {
                     let walker = StrideGround {
-                        ground: g.as_ref(),
+                        ground: g,
                         stride: PLAYER_REACH * STRIDE_SHARE,
                         radius: PLAYER_REACH * RADIUS_SHARE,
                         mob: false,
