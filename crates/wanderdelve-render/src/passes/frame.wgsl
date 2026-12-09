@@ -16,6 +16,8 @@ struct Frame {
     glow_amount: vec4<f32>,
     sky_misc: vec4<f32>,
     star_turn: mat4x4<f32>,
+    clouds: vec4<f32>,
+    drift: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;

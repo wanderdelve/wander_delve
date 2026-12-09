@@ -15,6 +15,12 @@ fn vs(@builtin(vertex_index) i: u32) -> Out {
     return out;
 }
 
+@group(1) @binding(0) var clouds: texture_2d<f32>;
+@group(1) @binding(1) var clouds_sampler: sampler;
+
+// How many noise cells the clouds' texture repeats every (sky.rs's CLOUD_PERIOD).
+const CLOUD_PERIOD: f32 = 8.0;
+
 // The cosines of the sun's and moon's half widths: 1.6 and 2.2 degrees.
 const SUN_COS: f32 = 0.99961;
 const MOON_COS: f32 = 0.99926;
@@ -37,6 +43,20 @@ fn fs(in: Out) -> @location(0) vec4<f32> {
     let sun_up = frame.sky_misc.x;
     let stars = frame.sky_misc.y;
     let above = smoothstep(-0.02, 0.0, dir.y);
+    let to_sun = dot(dir, frame.sun_dir.xyz);
+
+    // Clouds: two layers on a flat ceiling seen through the sky, drifting at different speeds,
+    // thinning toward the horizon so they melt into the haze there.
+    let ceiling = dir.xz / (up + 0.08);
+    let drift = frame.drift.xy;
+    let cover = frame.clouds.w;
+    let big = textureSample(clouds, clouds_sampler, (ceiling * 0.9 + drift) / CLOUD_PERIOD).r;
+    let small = textureSample(clouds, clouds_sampler, (ceiling * 2.6 + drift * 1.7 + vec2<f32>(40.0, 13.0)) / CLOUD_PERIOD).r;
+    let shape = big * 0.7 + small * 0.3;
+    let cloud = smoothstep(1.0 - cover, 1.0 - cover + 0.25, shape) * smoothstep(0.1, 0.3, up);
+    // Lit from the sun's side, shaded underneath, and dimmed and tinted with the light.
+    let cloud_color = mix(vec3<f32>(0.91, 0.93, 0.95), vec3<f32>(1.0), 0.5 + 0.5 * max(to_sun, 0.0))
+        * (0.95 + 0.05 * small) * frame.clouds.rgb;
 
     // Stars, one at a random spot in some cells of a grid turning with the sky.
     let sky = (frame.star_turn * vec4<f32>(dir, 0.0)).xyz * STAR_CELLS;
@@ -60,8 +80,9 @@ fn fs(in: Out) -> @location(0) vec4<f32> {
     }
     color += vec3<f32>(0.55, 0.6, 0.72) * 0.12 * pow(max(to_moon, 0.0), 300.0) * stars * above;
 
-    // The sun's disc.
-    let disc = smoothstep(SUN_COS - 0.00004, SUN_COS + 0.00004, dot(dir, frame.sun_dir.xyz)) * sun_up;
-    color = mix(color, vec3<f32>(1.0, 0.9647, 0.8784), disc);
+    // The sun's disc shows through thin cloud only.
+    let disc = smoothstep(SUN_COS - 0.00004, SUN_COS + 0.00004, to_sun) * sun_up;
+    color = mix(color, vec3<f32>(1.0, 0.9647, 0.8784), disc * (1.0 - cloud * 0.8));
+    color = mix(color, cloud_color, cloud * 0.9);
     return vec4<f32>(color, 1.0);
 }

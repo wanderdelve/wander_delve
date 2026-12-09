@@ -136,3 +136,48 @@ fn smoothstep(low: f32, high: f32, v: f32) -> f32 {
     let t = ((v - low) / (high - low)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
+
+/// Clouds: the share of the sky they cover, how far they drift a second across their noise, and
+/// the heights (the sine of the angle above the horizon) they thin out between, so they stay over
+/// most far peaks.
+pub const CLOUD_COVER: f32 = 0.52;
+pub const CLOUD_WIND: [f32; 2] = [0.012, 0.004];
+
+/// The clouds' noise texture's side, and how many noise cells it repeats every.
+pub const CLOUD_SIZE: usize = 512;
+pub const CLOUD_PERIOD: usize = 8;
+const CLOUD_OCTAVES: usize = 5;
+
+/// The clouds' shapes, a byte a texel: five octaves of value noise on a lattice that wraps, so the
+/// texture tiles, worked out once rather than for every pixel of sky every frame. Each octave
+/// doubles the frequency, and the period with it. As the old client's `render/sky.js` paints it.
+pub fn cloud_noise() -> Vec<u8> {
+    let hash = |x: usize, z: usize, o: usize| {
+        let h = (x as i64 * 374_761_393 + z as i64 * 668_265_263 + o as i64 * 2_147_483_647) as i32 as u32;
+        let h = (h ^ (h >> 13)).wrapping_mul(1_274_126_177);
+        f64::from(h ^ (h >> 16)) / 4_294_967_295.0
+    };
+    let smooth = |t: f64| t * t * (3.0 - 2.0 * t);
+    let mut data = vec![0u8; CLOUD_SIZE * CLOUD_SIZE];
+    for py in 0..CLOUD_SIZE {
+        for px in 0..CLOUD_SIZE {
+            let (mut sum, mut amp, mut cells) = (0.0, 0.5, CLOUD_PERIOD);
+            for o in 0..CLOUD_OCTAVES {
+                let x = px as f64 / CLOUD_SIZE as f64 * cells as f64;
+                let z = py as f64 / CLOUD_SIZE as f64 * cells as f64;
+                let (ix, iz) = (x.floor() as usize, z.floor() as usize);
+                let (u, v) = (smooth(x - ix as f64), smooth(z - iz as f64));
+                let at = |dx: usize, dz: usize| hash((ix + dx) % cells, (iz + dz) % cells, o);
+                sum += amp
+                    * (at(0, 0) * (1.0 - u) * (1.0 - v)
+                        + at(1, 0) * u * (1.0 - v)
+                        + at(0, 1) * (1.0 - u) * v
+                        + at(1, 1) * u * v);
+                amp *= 0.5;
+                cells *= 2;
+            }
+            data[py * CLOUD_SIZE + px] = (sum * 255.0).round() as u8;
+        }
+    }
+    data
+}

@@ -60,3 +60,27 @@ fn night_darkens_and_greys_and_brings_out_the_stars() {
     assert!(full.moon.1 > night.moon.1);
     assert_ne!(full.moon_dir, Vec3::ZERO);
 }
+
+#[test]
+fn the_clouds_noise_tiles_and_covers_about_half_the_sky() {
+    use crate::sky::{CLOUD_COVER, CLOUD_SIZE, cloud_noise};
+    let noise = cloud_noise();
+    assert_eq!(noise.len(), CLOUD_SIZE * CLOUD_SIZE);
+    // Across the seam, neighbours are as alike as any.
+    let at = |x: usize, y: usize| i32::from(noise[y * CLOUD_SIZE + x]);
+    let seam: i32 = (0..CLOUD_SIZE)
+        .map(|y| (at(0, y) - at(CLOUD_SIZE - 1, y)).abs())
+        .max()
+        .unwrap();
+    let inside: i32 = (0..CLOUD_SIZE)
+        .map(|y| (at(100, y) - at(101, y)).abs())
+        .max()
+        .unwrap();
+    assert!(seam <= inside * 2 + 2, "{seam} vs {inside}");
+    let cloudy = noise
+        .iter()
+        .filter(|&&v| f32::from(v) / 255.0 > 1.0 - CLOUD_COVER + 0.125)
+        .count() as f32
+        / noise.len() as f32;
+    assert!((0.1..0.6).contains(&cloudy), "{cloudy}");
+}

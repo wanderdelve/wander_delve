@@ -5,7 +5,7 @@ use glam::{Mat4, Quat, Vec3, Vec4};
 
 use crate::Camera;
 use crate::day_night::PATH_TILT;
-use crate::sky::Sky;
+use crate::sky::{CLOUD_COVER, CLOUD_WIND, Sky};
 
 /// Fog fades what's drawn into the sky's color behind it, evenly with straight-line distance from
 /// the camera, so turning doesn't move it: none at `start_ft`, as thick as it gets by `end_ft`. It
@@ -72,10 +72,15 @@ pub struct FrameUniforms {
     pub sky_misc: Vec4,
     /// From the sky's way to the stars' places on it, turned round the pole with the day.
     pub star_turn: Mat4,
+    /// The clouds' light, sRGB, and in w how much of the sky they cover.
+    pub clouds: Vec4,
+    /// How far the clouds have drifted across their noise, xy.
+    pub drift: Vec4,
 }
 
 impl FrameUniforms {
-    pub fn new(camera: &Camera, fog: Fog, sky: &Sky) -> FrameUniforms {
+    /// The frame's uniforms, `seconds` since the clouds started drifting.
+    pub fn new(camera: &Camera, fog: Fog, sky: &Sky, seconds: f32) -> FrameUniforms {
         FrameUniforms {
             view_projection: camera.view_projection(),
             sky_from_clip: camera.sky_from_clip(),
@@ -92,6 +97,8 @@ impl FrameUniforms {
             glow_amount: sky.glow_amount.extend(0.0),
             sky_misc: Vec4::new(sky.sun_up, sky.stars, sky.grade, 0.0),
             star_turn: star_turn(sky.turn),
+            clouds: sky.clouds.extend(CLOUD_COVER),
+            drift: Vec4::new(CLOUD_WIND[0] * seconds, CLOUD_WIND[1] * seconds, 0.0, 0.0),
         }
     }
 }

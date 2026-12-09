@@ -37,6 +37,8 @@ pub struct Renderer {
     passes: Vec<Box<dyn Pass>>,
     stretch: Stretch,
     targets: Option<Targets>,
+    /// When it started, for the clouds' drift.
+    started: std::time::Instant,
 }
 
 /// The frame's own targets, many samples a pixel, resolved into what it's drawn for, or into a
@@ -63,7 +65,7 @@ impl Renderer {
         };
         let uniforms = gpu.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("frame"),
-            contents: bytemuck::bytes_of(&FrameUniforms::new(&camera, fog, &sky)),
+            contents: bytemuck::bytes_of(&FrameUniforms::new(&camera, fog, &sky, 0.0)),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
         let frame_layout = gpu
@@ -110,6 +112,7 @@ impl Renderer {
             passes,
             stretch: Stretch::new(&gpu.device),
             targets: None,
+            started: std::time::Instant::now(),
         }
     }
 
@@ -160,7 +163,8 @@ impl Renderer {
     /// Draws what `camera` sees into `target`, `size` pixels, of `COLOR_FORMAT`.
     pub fn draw(&mut self, gpu: &Gpu, camera: &Camera, target: &wgpu::TextureView, size: (u32, u32)) {
         self.prepare(gpu, camera);
-        let uniforms = FrameUniforms::new(camera, self.fog(), &self.sky);
+        let seconds = self.started.elapsed().as_secs_f32();
+        let uniforms = FrameUniforms::new(camera, self.fog(), &self.sky, seconds);
         gpu.queue
             .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
         let drawn = self.settings.drawn(size);

@@ -200,3 +200,28 @@ fn by_night_the_ground_darkens_and_greys_under_the_full_moon() {
     let brightest = night.pixels().map(|p| brightness(p.0)).max().unwrap();
     assert!(brightest > 600, "{brightest}");
 }
+
+#[test]
+#[ignore = "needs a GPU"]
+fn clouds_drift_across_the_sky_overhead() {
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    let camera = Camera {
+        at: Vec3::new(0.0, 6.0, 0.0),
+        heading: 0.0,
+        tilt: 60.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    let picture = Offscreen::new(&gpu, 320, 180);
+    renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
+    let image = picture.read(&gpu);
+    if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+        image.save(format!("{dir}/clouds.png")).unwrap();
+    }
+    // Wisps of white cloud over the blue.
+    let whitish = |p: &image::Rgba<u8>| p.0[0] > 150 && i16::from(p.0[2]) - i16::from(p.0[0]) < 70;
+    let white = image.pixels().filter(|p| whitish(p)).count();
+    let all = image.pixels().count();
+    assert!(white > all / 50 && white < all / 2, "{white} white of {all}");
+}
