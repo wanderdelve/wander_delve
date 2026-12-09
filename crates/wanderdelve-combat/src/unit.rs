@@ -404,6 +404,8 @@ pub struct Fighter {
     pub own_weapons: bool,
     /// What it wears.
     pub gear: Vec<Item>,
+    /// It was given its gear, as a sim's characters are, so its bags don't dress it.
+    pub fixed_gear: bool,
     pub build: Build,
     /// The byQuest abilities it knows.
     pub learned: BTreeSet<String>,

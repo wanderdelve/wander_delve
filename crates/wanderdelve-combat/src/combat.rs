@@ -473,6 +473,7 @@ impl<S: CombatState> Combat<S> {
         );
         if player {
             self.state.status_changed(on, &def);
+            self.gear_allowance_changed(on, &def);
         }
     }
 
@@ -500,6 +501,7 @@ impl<S: CombatState> Combat<S> {
         );
         if player && let Some(h) = &held {
             self.state.status_changed(on, &h.def);
+            self.gear_allowance_changed(on, &h.def);
         }
         held
     }
