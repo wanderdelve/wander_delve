@@ -58,6 +58,21 @@ impl Book {
         }
     }
 
+    /// Reads `class` as a character made as `origin` plays it, as the server does: with the
+    /// origin's abilities, statuses and passives after the class's own.
+    pub fn play_as(&mut self, class: &str, origin: Option<&wanderdelve_world::Origin>) {
+        let Some(k) = self.classes.iter().position(|c| c.id == class) else {
+            return;
+        };
+        let played = wanderdelve_world::class_as(&self.classes[k], origin);
+        for s in &played.statuses {
+            self.statuses
+                .entry((played.id.clone(), s.id.clone()))
+                .or_insert_with(|| (s.name.clone(), s.kind.clone()));
+        }
+        self.classes[k] = played;
+    }
+
     /// A class, by id.
     pub fn class(&self, id: &str) -> Option<&Class> {
         self.classes.iter().find(|c| c.id == id).map(|c| c.as_ref())

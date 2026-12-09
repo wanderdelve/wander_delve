@@ -165,6 +165,34 @@ pub struct OfferedOrigin {
     pub classes: Vec<String>,
 }
 
+/// A world's origins: those it offers, in world.json's order, and its own, by id.
+#[derive(Debug, Clone, Default)]
+pub struct Origins {
+    pub offered: Vec<OfferedOrigin>,
+    pub own: BTreeMap<String, Origin>,
+}
+
+impl Origins {
+    /// The origin a character made as `origin` plays as, as `World::made_as` says.
+    pub fn made_as(&self, origin: &str) -> Option<Origin> {
+        made_as(&self.offered, &self.own, origin)
+    }
+}
+
+/// The origin a character made as `origin` plays as: that one, or the first offered for one made
+/// before characters had one, from the world's own or the stock ones. None when it isn't offered.
+fn made_as(offered: &[OfferedOrigin], own: &BTreeMap<String, Origin>, origin: &str) -> Option<Origin> {
+    let origin = if origin.is_empty() {
+        offered.first().map_or(origin, |o| o.origin.as_str())
+    } else {
+        origin
+    };
+    if !offered.iter().any(|o| o.origin == origin) {
+        return None;
+    }
+    own.get(origin).cloned().or_else(|| classes::stock_origin(origin))
+}
+
 /// Where characters start: a continent and a place on it, in feet, `[x, z]`.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Spawn {
@@ -214,6 +242,19 @@ impl World {
         match files.json::<WorldJson>("world.json") {
             Ok(Some(info)) => classes::read_classes(files, &info.stock_classes.unwrap_or_default()),
             _ => Vec::new(),
+        }
+    }
+
+    /// The origins a world offers and its own, read from its files alone, for a client that reads
+    /// a character's class as the server does without opening the whole world.
+    pub fn origins_in(files: &Files) -> Origins {
+        let offered = match files.json::<WorldJson>("world.json") {
+            Ok(Some(info)) => info.origins.unwrap_or_default(),
+            _ => Vec::new(),
+        };
+        Origins {
+            offered,
+            own: classes::read_origins(files),
         }
     }
 
@@ -428,11 +469,7 @@ impl World {
     /// The origin a character made as `origin` plays as: that one, or the world's first for one
     /// made before characters had one. None when the world offers neither.
     pub fn made_as(&self, origin: &str) -> Option<Origin> {
-        let origin = self.played_as(origin);
-        if !self.offers(origin) {
-            return None;
-        }
-        self.origin(origin)
+        made_as(&self.origins, &self.own_origins, origin)
     }
 
     /// The class a character of a class and origin plays: the class with its origin's abilities,
@@ -573,6 +610,21 @@ mod tests {
         assert_eq!(w.spawn_of("stock/elf", None).unwrap().continent, "isle");
         assert_eq!(w.spawn_of("stock/orc", None), None);
         assert_eq!(w.spawn_of("", None).unwrap().at, [1.0, 2.0]);
+    }
+
+    #[test]
+    fn reads_just_a_worlds_origins_and_plays_them_as_the_world_does() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("world.json"), TWO_ORIGINS).unwrap();
+        let files = Files::open(dir.path()).unwrap();
+        let origins = World::origins_in(&files);
+        let w = World::open(dir.path()).unwrap();
+        for origin in ["stock/elf", "stock/human", "", "stock/orc"] {
+            let id = |o: Option<Origin>| o.map(|o| o.id);
+            assert_eq!(id(origins.made_as(origin)), id(w.made_as(origin)), "{origin}");
+        }
+        assert_eq!(origins.made_as("").map(|o| o.id), Some("stock/human".into()));
+        assert_eq!(origins.made_as("stock/orc").map(|o| o.id), None);
     }
 
     #[test]

@@ -233,3 +233,23 @@ fn nameplates_shrink_with_distance_but_your_targets_stays_large() {
     assert_eq!(plate_scale(400.0, false), 0.75);
     assert_eq!(plate_scale(400.0, true), 1.25);
 }
+
+#[test]
+fn your_class_plays_with_what_your_origin_gives_it() {
+    let mut book = book();
+    let origin: wanderdelve_world::Origin = serde_json::from_value(serde_json::json!({
+        "id": "stock/elf",
+        "abilities": [{"id": "sprint", "name": "Sprint"}],
+        "statuses": [{"id": "fleet", "name": "Fleet", "kind": "buff"}]
+    }))
+    .unwrap();
+    book.play_as("mage", Some(&origin));
+    assert_eq!(book.ability("mage", "sprint").0, "Sprint");
+    assert_eq!(book.status("mage", "fleet").0, "Fleet");
+    assert_eq!(
+        book.status("mage", "burning").0,
+        "Living Flame",
+        "keeping the class's own"
+    );
+    book.play_as("nobody", Some(&origin));
+}

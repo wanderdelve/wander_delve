@@ -180,6 +180,12 @@ impl Session {
             _ => {}
         }
         if let ServerMessage::Welcome(m) = message {
+            // Your class as you play it, with what your origin gives you.
+            if let Some(files) = &self.files {
+                let origins = wanderdelve_world::World::origins_in(files);
+                self.book
+                    .play_as(&m.you.class, origins.made_as(&m.you.origin).as_ref());
+            }
             let clock = DayClock {
                 at: m.day.at,
                 length: m.day.length as f64,
