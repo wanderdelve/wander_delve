@@ -116,6 +116,10 @@ impl<S: CombatState> Combat<S> {
                 shown.push(self.shown_item(id, &format!("bag:{i}"), e));
             }
         }
+        let wanted = self.wanted_key(id);
+        if self.lore.players.contains_key(&id) {
+            self.lore_mut(id).wanted_sent = wanted;
+        }
         let m = ServerMessage::Inventory(InventoryFromServer {
             items: shown,
             gold: b.gold,
@@ -206,6 +210,12 @@ impl<S: CombatState> Combat<S> {
         }
         s.starts_quest = self.loot.quest_starters.contains(&e.item);
         s.readable = !it.text.is_empty();
+        s.wanted = self.wanted_items(id).contains(&e.item);
+        if let Some(m) = &it.makes {
+            s.makes = true;
+            s.use_text = self.makes_text(m);
+            s.required_level = it.required();
+        }
         let sp = it.spell_power();
         if sp > 0.0 {
             *s.stats.entry("spellPower".to_string()).or_default() += sp;

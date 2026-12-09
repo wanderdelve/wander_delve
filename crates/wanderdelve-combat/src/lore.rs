@@ -125,6 +125,16 @@ impl QuestWorld {
         })
     }
 
+    /// The placed objects of a type within `reach` of (x, z) on a continent.
+    pub fn objects_near(&self, continent: &str, kind: &str, x: f64, z: f64, reach: f64) -> Vec<&QuestObject> {
+        self.objects
+            .get(continent)
+            .into_iter()
+            .flatten()
+            .filter(|o| o.pool.is_empty() && o.r#type == kind && (o.x - x).hypot(o.z - z) <= reach)
+            .collect()
+    }
+
     /// The placed object with an id on a continent.
     pub fn object_named(&self, continent: &str, id: &str) -> Option<&QuestObject> {
         self.objects
@@ -191,6 +201,8 @@ pub struct Lore {
     pub using: Option<(String, Time)>,
     /// Objects used up for it till a time, by key, for quests whose objects come back.
     pub used_till: BTreeMap<String, Time>,
+    /// The items its quests wanted when its bags were last sent, to tell when that changes.
+    pub wanted_sent: String,
     /// The order each quest pool's objects show to it in, by the pool's ref.
     pub pool_order: BTreeMap<String, Vec<usize>>,
 }
