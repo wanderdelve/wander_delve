@@ -213,7 +213,12 @@ impl Layer {
 }
 
 impl CombatState for Layer {
-    fn save_quest(&mut self, id: i64, quest: &str, progress: Option<&wanderdelve_protocol::rails::QuestProgress>) {
+    fn save_quest(
+        &mut self,
+        id: i64,
+        quest: &str,
+        progress: Option<&wanderdelve_protocol::rails::QuestProgress>,
+    ) {
         if let Some(s) = &self.saver {
             s.save_quest(id, quest, progress.cloned());
         }

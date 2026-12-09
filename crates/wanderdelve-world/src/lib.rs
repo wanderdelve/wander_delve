@@ -268,7 +268,10 @@ impl World {
             factions: factions::read_factions(&files),
             dialogues: dialogues::read_dialogues(&files),
             quests: quests::read_quests(&files, &keys),
-            daily_reset: info.daily_reset.filter(|h| (0..24).contains(h)).map_or(DEFAULT_DAILY_RESET, |h| h as u32),
+            daily_reset: info
+                .daily_reset
+                .filter(|h| (0..24).contains(h))
+                .map_or(DEFAULT_DAILY_RESET, |h| h as u32),
             files: Arc::new(files),
         })
     }

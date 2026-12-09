@@ -132,7 +132,8 @@ impl<S: CombatState> Combat<S> {
         }
         let h = Holder::Object(k.clone());
         if self.bag_of(&h, id).is_none() {
-            let open = self.state.may_open(id, &continent, &lootable);
+            let open =
+                self.quest_gate(id, &continent, &lootable) && self.state.may_open(id, &continent, &lootable);
             if !open || !self.full_for(id, &lootable, &continent) {
                 return self.nothing_in(id, &continent, &lootable, open);
             }

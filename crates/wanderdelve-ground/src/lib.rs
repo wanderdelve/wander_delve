@@ -24,6 +24,7 @@ mod objectmesh;
 mod placements;
 mod plate;
 mod platemesh;
+pub mod questobjects;
 mod sample;
 mod sight;
 mod slabmesh;

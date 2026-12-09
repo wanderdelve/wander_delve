@@ -9,7 +9,9 @@ use wanderdelve_protocol::rails::{QuestProgress, Standing};
 use wanderdelve_world::areas::Area;
 use wanderdelve_world::dialogues::Dialogue;
 use wanderdelve_world::factions::{Faction, clamp_points};
-use wanderdelve_world::quests::{QuestObject, Quests};
+use wanderdelve_world::quests::{
+    Drop, KIND_PREFIX, Objective, POOL_PREFIX, Quest, QuestObject, Quests, there,
+};
 
 use crate::Time;
 use crate::combat::Combat;
@@ -47,6 +49,80 @@ impl QuestWorld {
 
     pub fn area(&self, continent: &str, id: &str) -> Option<&Area> {
         self.areas.get(continent)?.iter().find(|a| a.id == id)
+    }
+
+    /// The objects of one of a quest's pools.
+    pub fn pool_objects(&self, q: &Quest, id: &str) -> Vec<QuestObject> {
+        let r = q.pool_ref(id);
+        self.objects
+            .get(&q.continent)
+            .into_iter()
+            .flatten()
+            .filter(|o| o.pool == r)
+            .cloned()
+            .collect()
+    }
+
+    /// The objects on a quest's continent that one of its drops comes from.
+    pub fn objects_for(&self, q: &Quest, d: &Drop) -> Vec<QuestObject> {
+        if !d.pool.is_empty() {
+            return self.pool_objects(q, &d.pool);
+        }
+        let area = self.area(&q.continent, &d.area);
+        self.objects
+            .get(&q.continent)
+            .into_iter()
+            .flatten()
+            .filter(|o| o.pool.is_empty())
+            .filter(|o| {
+                (!d.object.is_empty() && o.id == d.object)
+                    || (!d.object_kind.is_empty()
+                        && o.r#type == d.object_kind
+                        && area.is_some_and(|a| a.holds(o.x, o.z)))
+            })
+            .cloned()
+            .collect()
+    }
+
+    /// The objects an objective's `use` names: a placed object by id, any of one of the quest's
+    /// pools, or with kind:<type>, any placed object of that type in the objective's area.
+    pub fn used_by(&self, q: &Quest, o: &Objective) -> Vec<QuestObject> {
+        if let Some(id) = o.r#use.strip_prefix(POOL_PREFIX) {
+            return self.pool_objects(q, id);
+        }
+        if let Some(kind) = o.r#use.strip_prefix(KIND_PREFIX) {
+            let d = Drop {
+                object_kind: kind.to_string(),
+                area: o.area.clone(),
+                ..Drop::default()
+            };
+            return self.objects_for(q, &d);
+        }
+        if o.r#use.is_empty() {
+            return Vec::new();
+        }
+        let (c, id) = there(&q.continent, &o.r#use);
+        self.object_named(c, id).cloned().into_iter().collect()
+    }
+
+    /// Whether any quest's objective names a placed object: to use, to act at, or for its items
+    /// to drop from.
+    pub fn pointed_at(&self, object: &QuestObject) -> bool {
+        self.quests.by_id.values().any(|q| {
+            q.objectives.iter().any(|o| {
+                self.used_by(q, o)
+                    .iter()
+                    .any(|u| u.key() == object.key() && u.pool == object.pool)
+                    || o.drops.iter().any(|d| {
+                        self.objects_for(q, d)
+                            .iter()
+                            .any(|u| u.key() == object.key() && u.pool == object.pool)
+                    })
+                    || o.act
+                        .iter()
+                        .any(|a| !a.object.is_empty() && there(&q.continent, &a.object).1 == object.id)
+            })
+        })
     }
 
     /// The placed object with an id on a continent.
@@ -111,6 +187,12 @@ pub struct Lore {
     pub talk: Option<Talking>,
     /// When it was last told a faction keeps it out.
     pub kept_out_at: Time,
+    /// An object it's busy using, and when it's done.
+    pub using: Option<(String, Time)>,
+    /// Objects used up for it till a time, by key, for quests whose objects come back.
+    pub used_till: BTreeMap<String, Time>,
+    /// The order each quest pool's objects show to it in, by the pool's ref.
+    pub pool_order: BTreeMap<String, Vec<usize>>,
 }
 
 impl Lore {

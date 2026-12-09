@@ -357,6 +357,7 @@ impl<S: CombatState> Combat<S> {
             }
         }
         if quests {
+            bag.items.extend(self.quest_drops(m, p).into_iter().map(Some));
             bag.items
                 .extend(self.state.quest_drops(m, p).into_iter().map(Some));
         }

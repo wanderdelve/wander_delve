@@ -14,6 +14,7 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::{mpsc as tmpsc, oneshot};
+use wanderdelve_combat::questobjects::USE_MOVE_FT;
 use wanderdelve_combat::{Combat, Entering, Time};
 use wanderdelve_protocol::messages::{
     AnsweredFromServer, AskingFromServer, Character as Shown, ClientMessage, ClientMove, CorrectFromServer,
@@ -196,14 +197,6 @@ impl Game {
         );
         combat.set_items(world.items.clone());
         combat.set_profession_drops(world.profession_drops.clone());
-        combat.set_quest_world(Arc::new(wanderdelve_combat::lore::QuestWorld {
-            quests: world.quests.clone(),
-            dialogues: world.dialogues.clone(),
-            factions: world.factions.clone(),
-            areas: world.areas.clone(),
-            objects: Default::default(),
-            daily_reset: world.daily_reset,
-        }));
         let mut game = Game {
             world,
             combat,
@@ -737,6 +730,9 @@ impl Game {
             ClientMessage::DestroyItem(m) => self.combat.destroy_item(id, &m.slot),
             ClientMessage::SortBags(_) => self.combat.sort_bags(id),
             ClientMessage::UseItem(m) => self.combat.use_item(id, &m.slot, m.target),
+            ClientMessage::UseObject(m) => {
+                self.combat.use_object(id, &m.key);
+            }
             ClientMessage::Talk(m) => self.combat.talk(id, m.id),
             ClientMessage::TalkDo(m) => self.combat.talk_do(id, m.id, &m.r#do),
             ClientMessage::Buy(m) => self.combat.buy(id, m.id, &m.slot, m.count),
@@ -744,7 +740,9 @@ impl Game {
             ClientMessage::Repair(m) => self.combat.repair(id, m.id, &m.slot),
             ClientMessage::QuestOpen(m) => self.combat.quest_open(id, m.id, &m.object, &m.item, &m.quest),
             ClientMessage::QuestAccept(m) => self.combat.quest_accept(id, m.id, &m.object, &m.item, &m.quest),
-            ClientMessage::QuestHandIn(m) => self.combat.quest_hand_in(id, m.id, &m.object, &m.quest, m.choice),
+            ClientMessage::QuestHandIn(m) => {
+                self.combat.quest_hand_in(id, m.id, &m.object, &m.quest, m.choice)
+            }
             ClientMessage::QuestAbandon(m) => self.combat.quest_abandon(id, &m.quest),
             ClientMessage::KeepStanding(m) => self.combat.keep_standing(id, &m.faction, &m.flag, m.on),
             // The rest come as the server comes to them.
@@ -794,13 +792,21 @@ impl Game {
         }
         let t = self.time();
         if self.combat.kept_out(id, r.at, t) {
-            let back = self.player(id).map(|p| CorrectFromServer { at: p.at, yaw: p.yaw });
+            let back = self
+                .player(id)
+                .map(|p| CorrectFromServer { at: p.at, yaw: p.yaw });
             if let Some(back) = back {
                 self.send(id, &ServerMessage::Correct(back));
             }
             return;
         }
         let before = self.near(id);
+        let stepped = self
+            .player(id)
+            .is_some_and(|p| (r.at[0] - p.at[0]).hypot(r.at[2] - p.at[2]) > USE_MOVE_FT);
+        if stepped {
+            self.combat.stop_using(id);
+        }
         let (crossed, was_continent, was_at) = {
             let Some(mut p) = self.player_mut(id) else {
                 return;

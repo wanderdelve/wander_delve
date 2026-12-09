@@ -33,15 +33,20 @@ pub const READY: &str = "ready";
 /// The most daily quests a character hands in a day.
 pub const MAX_DAILIES: usize = 25;
 
-/// How near a placed object you have to be to deal with it, beyond its edge.
-pub const OBJECT_REACH_FT: f64 = 10.0;
+/// How near an object's edge you have to be to use it.
+pub const USE_REACH_FT: f64 = 15.0;
+
+/// How near an object's middle, across the ground, a player has to be to use it.
+pub fn object_reach(o: &QuestObject) -> f64 {
+    USE_REACH_FT + o.edge
+}
 
 /// Who a player deals with over quests: an NPC it's talking to, a placed object it's opened, or
 /// an item in its bags that starts a quest.
 #[derive(Debug, Clone)]
 pub enum Side {
     Npc(i64),
-    Object(QuestObject, String),
+    Object(Box<QuestObject>, String),
     Item(String),
 }
 
@@ -53,9 +58,9 @@ pub fn last_reset(now: Time, hour: u32) -> i64 {
     if reset > secs { reset - DAY } else { reset }
 }
 
-/// How far a player is from an object's edge.
-fn from_object(at: [f64; 3], o: &QuestObject) -> f64 {
-    ((at[0] - o.x).hypot(at[2] - o.z) - o.edge).max(0.0)
+/// How far a player is from an object's middle, across the ground.
+pub fn from_object(at: [f64; 3], o: &QuestObject) -> f64 {
+    (at[0] - o.x).hypot(at[2] - o.z)
 }
 
 /// Whether a quest could be taken again by one who's had it before.
@@ -236,7 +241,7 @@ impl<S: CombatState> Combat<S> {
     }
 
     /// What a side has for a player: ready first, then new, then those under way, by name.
-    fn quests_at(&self, id: i64, s: &Side) -> Vec<NpcQuest> {
+    pub(crate) fn quests_at(&self, id: i64, s: &Side) -> Vec<NpcQuest> {
         let mut out: Vec<NpcQuest> = self
             .quests_of(s)
             .iter()
@@ -301,7 +306,7 @@ impl<S: CombatState> Combat<S> {
     }
 
     /// How an objective shows: its own text, or what it's aimed at by name.
-    fn objective_text(&self, o: &Objective, q: &Quest) -> String {
+    pub(crate) fn objective_text(&self, o: &Objective, q: &Quest) -> String {
         if !o.text.is_empty() {
             return o.text.clone();
         }
@@ -473,6 +478,7 @@ impl<S: CombatState> Combat<S> {
     pub(crate) fn quests_changed(&mut self, id: i64) {
         self.send_quest_log(id);
         self.send_quest_marks(id);
+        self.send_quest_objects(id);
     }
 
     /// Tells a player entering what it's on and what NPCs have for it. The page starts with
@@ -495,6 +501,9 @@ impl<S: CombatState> Combat<S> {
             .any(|m| !self.quests_at(id, &Side::Npc(*m)).is_empty())
         {
             self.send_quest_marks(id);
+        }
+        if !self.usable_objects(id).is_empty() || !self.pooled_objects(id).is_empty() {
+            self.send_quest_objects(id);
         }
     }
 
@@ -565,7 +574,7 @@ impl<S: CombatState> Combat<S> {
                 .quests
                 .iter()
                 .filter(|(q, s)| {
-                    w.quests.get(*q).is_some()
+                    w.quests.get(q).is_some()
                         && s.open()
                         && s.have(UNTIL_KEY) != 0
                         && now >= s.have(UNTIL_KEY)
@@ -591,7 +600,7 @@ impl<S: CombatState> Combat<S> {
             .lore(id)
             .quests
             .iter()
-            .filter(|(q, s)| s.open() && w.quests.get(*q).is_some_and(|q| q.fail_on_death))
+            .filter(|(q, s)| s.open() && w.quests.get(q).is_some_and(|q| q.fail_on_death))
             .map(|(q, _)| q.clone())
             .collect();
         for qid in &failing {
@@ -616,7 +625,7 @@ impl<S: CombatState> Combat<S> {
 
     /// Whether a mob comes from an area: where it was placed is in it, wherever it's been led
     /// since, or there's no area. A mob that wasn't placed, a summon, is from where it is.
-    pub(crate) fn from_area(&self, m: i64, r: &str) -> bool {
+    pub(crate) fn came_from(&self, m: i64, r: &str) -> bool {
         let Some(u) = self.units.get(&m) else { return false };
         let at = match u.mob.as_ref() {
             Some(d) if !d.placing.id.is_empty() => [d.placing.at.0[0], 0.0, d.placing.at.0[1]],
@@ -639,7 +648,7 @@ impl<S: CombatState> Combat<S> {
             if !self.present(id) || self.lore.players.get(&id).is_none_or(|l| l.quests.is_empty()) {
                 continue;
             }
-            self.credit(id, &mut |cm, _, o| o.kill == creature && cm.from_area(m, &o.area));
+            self.credit(id, &mut |cm, _, o| o.kill == creature && cm.came_from(m, &o.area));
         }
     }
 
@@ -831,7 +840,7 @@ impl<S: CombatState> Combat<S> {
         if !object.is_empty() {
             let t = talk?;
             let o = t.object.filter(|o| o.key() == object)?;
-            return (!self.object_talk_over(id)).then_some((Side::Object(o, t.continent), q));
+            return (!self.object_talk_over(id)).then_some((Side::Object(Box::new(o), t.continent), q));
         }
         let t = talk.filter(|t| t.npc == npc && !t.shopping)?;
         let continent = self.units.get(&id)?.body.continent.clone();
@@ -1159,7 +1168,7 @@ impl<S: CombatState> Combat<S> {
     }
 
     /// The placed object with a key on a player's continent that gives or takes quests.
-    fn quest_object_at(&self, id: i64, key: &str) -> Option<(QuestObject, String)> {
+    pub(crate) fn quest_object_at(&self, id: i64, key: &str) -> Option<(QuestObject, String)> {
         let continent = self.units.get(&id)?.body.continent.clone();
         let w = &self.lore.world;
         let o = w.objects.get(&continent)?.iter().find(|o| {
@@ -1181,7 +1190,7 @@ impl<S: CombatState> Combat<S> {
         let Some(at) = self.units.get(&id).map(|u| u.body.at) else {
             return false;
         };
-        if from_object(at, &o) > OBJECT_REACH_FT {
+        if from_object(at, &o) > object_reach(&o) {
             self.answer(id, "error", "You're too far away.");
             return true;
         }
@@ -1201,7 +1210,7 @@ impl<S: CombatState> Combat<S> {
     fn say_object(&mut self, id: i64) {
         let Some(t) = self.lore(id).talk else { return };
         let Some(o) = t.object else { return };
-        let s = Side::Object(o.clone(), t.continent);
+        let s = Side::Object(Box::new(o.clone()), t.continent);
         let m = DialogueFromServer {
             npc: 0,
             object: o.key(),
@@ -1223,7 +1232,7 @@ impl<S: CombatState> Combat<S> {
         };
         self.fallen(id)
             || t.continent != p.body.continent
-            || from_object(p.body.at, o) > OBJECT_REACH_FT + TALK_LEAVE_FT - TALK_REACH_FT
+            || from_object(p.body.at, o) > object_reach(o) + TALK_LEAVE_FT - TALK_REACH_FT
     }
 }
 

@@ -38,6 +38,7 @@ mod mobs;
 mod moves;
 mod patrol;
 mod placed;
+pub mod questobjects;
 pub mod quests;
 mod queue;
 mod reputation;
@@ -93,6 +94,8 @@ mod moves_tests;
 mod patrol_tests;
 #[cfg(test)]
 mod placed_tests;
+#[cfg(test)]
+mod questobjects_tests;
 #[cfg(test)]
 mod queue_tests;
 #[cfg(test)]
