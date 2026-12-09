@@ -175,10 +175,10 @@ impl Talking {
         }
     }
 
-    /// Asks the NPC to do what it offers. Its shop or training hides the talk while it's open.
+    /// Asks the NPC to do what it offers.
     fn offer(&mut self, what: &str) -> Vec<ClientMessage> {
-        // Its shop hides the talk while it's open; training shows with the talk.
-        if what == "vendor" {
+        // Its shop or training hides the talk while it's open.
+        if matches!(what, "vendor" | "train") {
             self.shown = false;
         }
         vec![self.talk_do(what)]

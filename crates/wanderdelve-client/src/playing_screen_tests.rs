@@ -696,3 +696,14 @@ fn alone_you_talk_to_an_npc_take_its_quest_and_see_it_in_your_log() {
     });
     leave(&mut harness);
 }
+
+#[test]
+fn n_opens_your_professions() {
+    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_knight();
+    harness.key_press(egui::Key::N);
+    run_until(&mut harness, "opened the professions", |h| {
+        h.query_by_label("You haven't learned a profession. Trainers teach them.")
+            .is_some()
+    });
+    leave(&mut harness);
+}

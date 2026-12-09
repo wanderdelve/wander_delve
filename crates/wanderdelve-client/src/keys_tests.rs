@@ -30,7 +30,7 @@ fn labels_read_as_people_say_them() {
 
 #[test]
 fn the_actions_are_the_browser_clients_and_key_settings() {
-    assert_eq!(ACTIONS.len(), 27 + BAR_COUNT * BAR_SLOTS);
+    assert_eq!(ACTIONS.len(), 28 + BAR_COUNT * BAR_SLOTS);
     let keys = KeyBindings::default();
     assert_eq!(keys.key_of("forward"), "KeyW");
     assert_eq!(keys.key_of("keySettings"), "KeyK");
@@ -69,7 +69,7 @@ fn escape_and_unknown_actions_never_bind() {
 #[test]
 fn only_changes_are_kept_and_resets_drop_them() {
     let mut keys = KeyBindings::default();
-    keys.bind("map", "KeyN");
+    keys.bind("map", "KeyH");
     keys.clear("bags");
     keys.bind("jump", "Space");
     let kept: Vec<_> = keys
@@ -77,7 +77,7 @@ fn only_changes_are_kept_and_resets_drop_them() {
         .iter()
         .map(|(a, k)| (a.as_str(), k.as_str()))
         .collect();
-    assert_eq!(kept, [("bags", ""), ("map", "KeyN")]);
+    assert_eq!(kept, [("bags", ""), ("map", "KeyH")]);
 
     keys.reset("map");
     assert_eq!(keys.key_of("map"), "KeyM");
@@ -89,10 +89,10 @@ fn only_changes_are_kept_and_resets_drop_them() {
 #[test]
 fn kept_changes_for_actions_there_arent_are_dropped() {
     let changes = BTreeMap::from([
-        ("map".to_owned(), "KeyN".to_owned()),
+        ("map".to_owned(), "KeyH".to_owned()),
         ("teleport".to_owned(), "KeyT".to_owned()),
     ]);
     let keys = KeyBindings::with_changes(changes);
     assert_eq!(keys.changes().len(), 1);
-    assert_eq!(keys.key_of("map"), "KeyN");
+    assert_eq!(keys.key_of("map"), "KeyH");
 }

@@ -119,6 +119,9 @@ struct Session {
     talking: Option<crate::talk::Talking>,
     dialogues: std::collections::BTreeMap<String, wanderdelve_world::dialogues::Dialogue>,
     quest_windows: crate::quest_view::QuestWindows,
+    /// Your professions, and their windows.
+    crafts: crate::professions::Crafts,
+    profession_windows: crate::professions_view::ProfessionWindows,
 }
 
 impl Session {
@@ -181,6 +184,8 @@ impl Session {
             talking: None,
             dialogues,
             quest_windows: crate::quest_view::QuestWindows::default(),
+            crafts: crate::professions::Crafts::default(),
+            profession_windows: crate::professions_view::ProfessionWindows::default(),
             book,
         }
     }
@@ -198,6 +203,7 @@ impl Session {
         self.loot.hear(message, self.scene.now());
         self.shop.hear(message);
         self.quests.hear(message, self.scene.now());
+        self.crafts.hear(message, self.scene.now());
         if let ServerMessage::DialogueEnd(m) = message
             && self.talking.as_ref().is_some_and(|t| t.npc == m.npc)
         {
@@ -505,6 +511,8 @@ impl PlayingScreen {
             talking,
             dialogues,
             quest_windows,
+            crafts,
+            profession_windows,
             numbers,
             ..
         } = session.as_mut();
@@ -559,8 +567,20 @@ impl PlayingScreen {
         for message in crate::quest_view::talk_window(ui.ctx(), talking, quests) {
             conn.send(message);
         }
+        for message in profession_windows.show(ui.ctx(), crafts) {
+            // Closing the training ends the talk that opened it.
+            if matches!(&message, ClientMessage::Talk(t) if t.id == 0) {
+                *talking = None;
+            }
+            conn.send(message);
+        }
+        for message in crate::professions_view::reach_prompts(ui.ctx(), crafts, scene.unit(target), here) {
+            conn.send(message);
+        }
+        crate::professions_view::using_bar(ui.ctx(), crafts, scene.now());
         if talking.is_none()
             && shop.npc().is_none()
+            && crafts.trainer.is_none()
             && let Some(npc) = crate::quest_view::talk_prompt(ui.ctx(), scene.unit(target), here)
         {
             start_talk(npc, dialogues, quests, talking, conn);
@@ -700,6 +720,9 @@ impl PlayingScreen {
             }
             if pressed.contains(&"quests") {
                 quest_windows.log_open = !quest_windows.log_open;
+            }
+            if pressed.contains(&"professions") {
+                profession_windows.open = !profession_windows.open;
             }
             if pressed.contains(&"bags") {
                 items_windows.bags_open = !items_windows.bags_open;
