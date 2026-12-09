@@ -20,6 +20,7 @@ pub mod bags;
 mod casting;
 mod combat;
 pub mod combatlog;
+mod consumables;
 pub mod death;
 mod durability;
 mod effect_areas;
@@ -61,6 +62,8 @@ mod bags_tests;
 mod combat_tests;
 #[cfg(test)]
 mod combatlog_tests;
+#[cfg(test)]
+mod consumables_tests;
 #[cfg(test)]
 mod death_tests;
 #[cfg(test)]

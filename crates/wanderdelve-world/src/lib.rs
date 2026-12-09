@@ -192,6 +192,17 @@ impl World {
             &info.item_template_collections.unwrap_or_default(),
             professions::profession_items(&mut professions),
         );
+        // Each class gets what the items you can use carry (ItemClasses).
+        let carried = items::item_classes(&library);
+        let carried: Vec<&Class> = carried.iter().collect();
+        let classes: Vec<Arc<Class>> = classes
+            .into_iter()
+            .map(|c| {
+                let mut c = Arc::unwrap_or_clone(c);
+                c.with_items(&carried);
+                Arc::new(c)
+            })
+            .collect();
         let profession_drops = professions
             .into_iter()
             .map(|(id, p)| (id, full_drop_ids(p.drops, &library)))

@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
+use wanderdelve_rules::combat::{Class, item_class};
 use wanderdelve_rules::items::{Item, Library, STOCK_COLLECTION, Template};
 
 use crate::files::Files;
@@ -215,5 +216,41 @@ mod tests {
         assert!(!lib.templates.is_empty(), "the stock templates");
         let tables = read_loot_tables(&files);
         assert!(tables["stock/crate"].band(1).is_some());
+    }
+}
+
+/// What the items you can use carry, each as a class of its own, in a steady order. An item
+/// whose `use` can't be read is left out.
+pub fn item_classes(lib: &Library) -> Vec<Class> {
+    let mut ids: Vec<&String> = lib.items.keys().collect();
+    ids.sort();
+    let mut out = Vec::new();
+    for id in ids {
+        let it = &lib.items[id];
+        let Some(r#use) = &it.r#use else { continue };
+        let statuses = it.statuses.as_ref().map_or("", |s| s.get());
+        match item_class(id, r#use.get(), statuses) {
+            Ok(c) => out.push(c),
+            Err(e) => tracing::warn!("worlds: item {id}: {e}"),
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod item_class_tests {
+    use super::*;
+
+    #[test]
+    fn usable_items_carry_their_abilities_as_classes() {
+        let mut lib = Library::default();
+        lib.add_items(STOCK_COLLECTION, stock_items());
+        let classes = item_classes(&lib);
+        let cake = classes
+            .iter()
+            .find(|c| c.id == "items/stock/oat-cake")
+            .expect("the oat cake's class");
+        assert!(cake.ability("item:stock/oat-cake").is_some());
+        assert!(classes.iter().all(|c| c.abilities.len() == 1), "one ability each");
     }
 }

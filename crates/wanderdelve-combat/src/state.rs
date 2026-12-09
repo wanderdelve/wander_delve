@@ -138,6 +138,10 @@ pub trait CombatState {
     // What items ask of a player outside combat: a standing with a faction (reputation.go) and a
     // profession's skill (professions.go). Those come with their slices; until then, a player
     // has neither.
+    /// Whether a player's been left not seeing a unit, so it can't aim at it.
+    fn hides_from(&self, _id: i64, _from: i64) -> bool {
+        false
+    }
     /// Whether a player has at least a standing with a faction.
     fn has_standing(&self, _id: i64, _faction: &str, _standing: &str) -> bool {
         false
