@@ -208,6 +208,15 @@ impl World {
         Self::read(Files::open(path)?)
     }
 
+    /// Just the classes of the world in `files`, as `read` reads them, for what shows their
+    /// abilities and statuses by name: none where its world.json doesn't read.
+    pub fn classes_in(files: &Files) -> Vec<Arc<Class>> {
+        match files.json::<WorldJson>("world.json") {
+            Ok(Some(info)) => classes::read_classes(files, &info.stock_classes.unwrap_or_default()),
+            _ => Vec::new(),
+        }
+    }
+
     pub fn read(files: Files) -> Result<Self, Error> {
         let info: WorldJson = files
             .json("world.json")?
@@ -501,6 +510,28 @@ mod tests {
                 {"continent": "isle", "at": [3, 4]}], "classes": ["stock/knight"]},
             {"origin": "stock/elf", "spawns": [{"continent": "isle", "at": [5, 6]}]}
         ]}"#;
+
+    #[test]
+    fn reads_just_a_worlds_classes() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("world.json"),
+            r#"{"version": 2, "name": "Test", "continents": [], "stockClasses": ["stock/knight"]}"#,
+        )
+        .unwrap();
+        let files = Files::open(dir.path()).unwrap();
+        let ids: Vec<String> = World::classes_in(&files).iter().map(|c| c.id.clone()).collect();
+        let whole: Vec<String> = World::open(dir.path())
+            .unwrap()
+            .classes
+            .iter()
+            .map(|c| c.id.clone())
+            .collect();
+        assert!(!ids.is_empty());
+        assert_eq!(ids, whole);
+        std::fs::write(dir.path().join("world.json"), "{nope").unwrap();
+        assert!(World::classes_in(&Files::open(dir.path()).unwrap()).is_empty());
+    }
 
     #[test]
     fn reads_world_json() {
