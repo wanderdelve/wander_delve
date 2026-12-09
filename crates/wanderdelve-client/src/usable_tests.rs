@@ -5,7 +5,7 @@ use wanderdelve_rules::combat::{Ability, Class, Status};
 
 use crate::hud::Book;
 use crate::scene::Scene;
-use crate::usable::{Off, controls_on, facts, off};
+use crate::usable::{Off, controls_on, facts, glows, off};
 
 fn ability(json: serde_json::Value) -> Ability {
     serde_json::from_value(json).unwrap()
@@ -89,9 +89,30 @@ fn a_slot_is_off_while_a_control_or_an_unmet_need_holds_it() {
     let f = facts(&hushed, &book);
     assert_eq!(off(&hushed, &fire, &f, &controls), Off::Blocked);
     let finish = ability(serde_json::json!({
-        "id": "finish", "target": "enemy", "requires": [{"health": "target", "below": 0.2}]
+        "id": "finish", "target": "enemy", "requires": [{"health": "target", "below": 20}]
     }));
     let near = scene(10.0);
     assert_eq!(off(&near, &finish, &facts(&near, &book), &[]), Off::Blocked);
     assert_eq!(facts(&near, &book).target.unwrap().health, 40.0);
+}
+
+#[test]
+fn a_slot_glows_while_a_window_its_needs_ask_for_is_open() {
+    let book = book();
+    let finish = ability(serde_json::json!({
+        "id": "finish", "target": "enemy", "requires": [{"health": "target", "below": 60}]
+    }));
+    let near = scene(10.0);
+    assert!(
+        glows(&finish, &facts(&near, &book)),
+        "the target's at half health"
+    );
+    let mut healthy = scene(10.0);
+    healthy.near.get_mut(&-5).unwrap().health = 80.0;
+    assert!(!glows(&finish, &facts(&healthy, &book)));
+    let plain = ability(serde_json::json!({"id": "plain", "requires": [{"inCombat": false}]}));
+    assert!(
+        !glows(&plain, &facts(&near, &book)),
+        "being out of combat opens no window"
+    );
 }

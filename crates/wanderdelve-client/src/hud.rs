@@ -582,6 +582,8 @@ pub struct SlotView {
     pub locked: bool,
     /// Why it can't be used now, if it can't.
     pub off: crate::usable::Off,
+    /// Whether it glows, for a window its needs ask for being open.
+    pub glow: bool,
 }
 
 /// Your bars as they are: as you've set them, or else what you know.
@@ -613,6 +615,7 @@ pub fn slot_views(scene: &Scene, book: &Book, label: impl Fn(usize, usize) -> St
                 continue;
             }
             let (name, schools) = book.ability(&you.class, id);
+            let ability = class.and_then(|c| c.ability(id));
             let own = scene.cooldowns.get(id).copied().unwrap_or_default();
             let locked = crate::bars::later(schools.iter().filter_map(|s| scene.lockouts.get(s).copied()));
             let wait = crate::bars::later([own, locked, scene.gcd]);
@@ -633,11 +636,10 @@ pub fn slot_views(scene: &Scene, book: &Book, label: impl Fn(usize, usize) -> St
                 },
                 count: crate::bars::cooldown_text(own.1 - now),
                 locked: locked.1 > now,
-                off: class
-                    .and_then(|c| c.ability(id))
-                    .map_or(crate::usable::Off::No, |a| {
-                        crate::usable::off(scene, a, &facts, &controls)
-                    }),
+                off: ability.map_or(crate::usable::Off::No, |a| {
+                    crate::usable::off(scene, a, &facts, &controls)
+                }),
+                glow: ability.is_some_and(|a| crate::usable::glows(a, &facts)),
             });
         }
     }
@@ -711,7 +713,18 @@ pub fn bars(painter: &Painter, view: Rect, slots: &[SlotView]) -> Vec<(Rect, Str
                 },
             );
         }
-        let edge = if v.locked {
+        let edge = if v.glow {
+            // A soft gold light round it, and a gold edge.
+            for (grow, alpha) in [(5.0, 40), (3.0, 80), (1.5, 140)] {
+                painter.rect_stroke(
+                    tile.expand(grow),
+                    CornerRadius::same(6),
+                    Stroke::new(2.0, Color32::from_rgba_unmultiplied(255, 210, 90, alpha)),
+                    StrokeKind::Inside,
+                );
+            }
+            Stroke::new(2.0, GLOW_EDGE)
+        } else if v.locked {
             Stroke::new(2.0, LOCKED_EDGE)
         } else {
             Stroke::new(1.0, SLOT_EDGE)
@@ -723,6 +736,9 @@ pub fn bars(painter: &Painter, view: Rect, slots: &[SlotView]) -> Vec<(Rect, Str
     }
     out
 }
+
+/// A glowing slot's edge.
+const GLOW_EDGE: Color32 = Color32::from_rgb(0xff, 0xd2, 0x5a);
 
 /// A slot's key, when your target's out of its reach.
 const FAR_KEY: Color32 = Color32::from_rgb(0xff, 0x50, 0x50);

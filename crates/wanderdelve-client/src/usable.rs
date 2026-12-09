@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use wanderdelve_protocol::messages::Character;
-use wanderdelve_rules::combat::{Ability, Facts, ResourceAmount, Unit, all, blocked, helpless};
+use wanderdelve_rules::combat::{Ability, Condition, Facts, ResourceAmount, Unit, all, blocked, helpless};
 use wanderdelve_rules::combat::{MELEE_FT, MELEE_GAP_FT, PLAYER_REACH};
 
 use crate::hud::Book;
@@ -144,4 +144,24 @@ pub fn off(scene: &Scene, ability: &Ability, facts: &Facts, controls: &[String])
             && scene.resources.get(&c.resource).copied().unwrap_or(0.0) < c.amount
     });
     if short { Off::Short } else { Off::No }
+}
+
+/// Whether a condition opens a window: a status held, a health line, the time since something,
+/// a resource built up or full, or another ability ready. The rest, like being in combat, hold
+/// most of the time, so they open none.
+fn opens_window(c: &Condition) -> bool {
+    if !c.any_of.is_empty() {
+        return c.any_of.iter().any(opens_window);
+    }
+    !c.status.is_empty()
+        || !c.health.is_empty()
+        || !c.since.is_empty()
+        || !c.ready.is_empty()
+        || (!c.resource.is_empty() && (c.full || c.above.is_some()))
+}
+
+/// Whether an ability glows on its slot: a window its needs ask for is open, as for a proc, an
+/// execute or a reset, and all of them hold.
+pub fn glows(ability: &Ability, facts: &Facts) -> bool {
+    ability.requires.iter().any(opens_window) && all(&ability.requires, facts).is_none()
 }
