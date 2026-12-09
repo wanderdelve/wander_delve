@@ -9,6 +9,7 @@ use std::collections::HashSet;
 
 use crate::budget::Part;
 use crate::ground::cliffs::{CellReach, CliffVertex, NOT_BROKEN};
+use crate::ground::holes::{self, HolesWorker};
 use crate::ground::loader::{BORDERED, Loaded, Loader, Ready};
 use crate::ground::noise;
 use crate::ground::paint_maps::{CHUNKS, CHUNKS_WIDE, SPOTS_SIDE};
@@ -45,6 +46,9 @@ struct GroundUniforms {
     near: [f32; 4],
     /// The patch noise's value each share of it is over, 4 shares a vector.
     cuts: [[f32; 4]; 16],
+    /// Where structures leave the ground out: the mask's north-west corner and how far across it
+    /// is, 0 for none, then unused.
+    holes: [f32; 4],
 }
 
 /// How far cliffs are drawn broken, in feet: a cell is while its farthest corner is short of
@@ -90,6 +94,10 @@ pub struct GroundPass {
     bounds: Vec<Option<Bounds>>,
     nodes: Vec<Node>,
     loader: Option<Loader>,
+    /// Makes the mask of where structures leave the ground out, and the mask's texture and place.
+    holes: Option<HolesWorker>,
+    holes_mask: wgpu::Texture,
+    holes_at: [f32; 4],
     /// A tile read but not yet uploaded, for want of time.
     held: Option<Loaded>,
     part: Option<Part>,
@@ -216,6 +224,7 @@ impl GroundPass {
                 sampler_entry(6),
                 sampler_entry(7),
                 entry(9, false, array_d),
+                entry(10, false, flat_d),
                 wgpu::BindGroupLayoutEntry {
                     binding: 8,
                     visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
@@ -282,6 +291,26 @@ impl GroundPass {
         entries.push(wgpu::BindGroupEntry {
             binding: 9,
             resource: wgpu::BindingResource::TextureView(&cliff_view),
+        });
+        let side = holes::SIDE as u32;
+        let holes_mask = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("ground holes"),
+            size: wgpu::Extent3d {
+                width: side,
+                height: side,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::R8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        let holes_view = view(&holes_mask, flat_d);
+        entries.push(wgpu::BindGroupEntry {
+            binding: 10,
+            resource: wgpu::BindingResource::TextureView(&holes_view),
         });
         let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("ground"),
@@ -427,6 +456,9 @@ impl GroundPass {
             weights,
             uniforms,
             group,
+            holes: None,
+            holes_mask,
+            holes_at: [0.0; 4],
             index_count: grid.len() as u32,
             indices,
             instances,
@@ -521,9 +553,14 @@ impl Pass for GroundPass {
     fn prepare(&mut self, prepare: &mut Prepare<'_>) {
         let Some(source) = prepare.ground else {
             self.loader = None;
+            self.holes = None;
             self.drawn = 0;
             return;
         };
+        if !self.holes.as_ref().is_some_and(|h| h.reads(source)) {
+            self.holes = Some(HolesWorker::new(source.clone()));
+            self.holes_at = [0.0; 4];
+        }
         if !self.loader.as_ref().is_some_and(|loader| loader.reads(source)) {
             let capacity = self.slots.capacity();
             self.loader = Some(Loader::new(source.clone()));
@@ -593,11 +630,45 @@ impl Pass for GroundPass {
             }
         }
         drop(turn);
+        let worker = self.holes.as_mut().expect("just made");
+        worker.follow(f64::from(at.x), f64::from(at.z));
+        if let Some(mask) = worker.take() {
+            self.holes_at = [0.0; 4];
+            if !mask.data.is_empty() {
+                let side = holes::SIDE as u32;
+                prepare.gpu.queue.write_texture(
+                    wgpu::TexelCopyTextureInfo {
+                        texture: &self.holes_mask,
+                        mip_level: 0,
+                        origin: wgpu::Origin3d::ZERO,
+                        aspect: wgpu::TextureAspect::All,
+                    },
+                    &mask.data,
+                    wgpu::TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(side),
+                        rows_per_image: Some(side),
+                    },
+                    wgpu::Extent3d {
+                        width: side,
+                        height: side,
+                        depth_or_array_layers: 1,
+                    },
+                );
+                self.holes_at = [
+                    mask.corner[0] as f32,
+                    mask.corner[1] as f32,
+                    holes::HOLES_FT as f32,
+                    0.0,
+                ];
+            }
+        }
         let ranges = Ranges::new(prepare.settings.detail);
         let cuts = noise::patch_cuts(&noise::DETAIL);
         let uniforms = GroundUniforms {
             near: [ranges.range[1], cliff_ft(&ranges), CLIFF_FADE_FT, 0.0],
             cuts: std::array::from_fn(|n| std::array::from_fn(|c| cuts[n * 4 + c])),
+            holes: self.holes_at,
         };
         prepare
             .gpu
@@ -644,7 +715,9 @@ impl Pass for GroundPass {
     }
 
     fn busy(&self) -> bool {
-        self.held.is_some() || self.loader.as_ref().is_some_and(Loader::busy)
+        self.held.is_some()
+            || self.loader.as_ref().is_some_and(Loader::busy)
+            || self.holes.as_ref().is_some_and(HolesWorker::busy)
     }
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {

@@ -33,7 +33,7 @@ pub fn stands_on_ground(s: &Structure) -> bool {
 /// The outlines a structure stands over the ground with: the areas of its lowest floors at or over
 /// its anchor, every one at that height, and of every floor under them, as
 /// client/src/world/structures/plan.js has them.
-pub(super) fn footprint_areas(s: &Structure) -> Vec<Vec<Vec<f64>>> {
+pub fn footprint_areas(s: &Structure) -> Vec<Vec<Vec<f64>>> {
     if !stands_on_ground(s) {
         return Vec::new();
     }
@@ -46,7 +46,7 @@ pub(super) fn footprint_areas(s: &Structure) -> Vec<Vec<Vec<f64>>> {
 }
 
 /// The holes in the floors footprint_areas takes, as plan.js has them.
-pub(super) fn footprint_holes(s: &Structure) -> Vec<Vec<Vec<f64>>> {
+pub fn footprint_holes(s: &Structure) -> Vec<Vec<Vec<f64>>> {
     let top = ground_top(s);
     let mut out = Vec::new();
     for f in s.floors.iter().filter(|f| f.y <= top && !f.areas.is_empty()) {

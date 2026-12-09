@@ -24,11 +24,16 @@ struct Ground {
     near: vec4<f32>,
     // The patch noise's value each share, in 63rds, of it is over.
     cuts: array<vec4<f32>, 16>,
+    // Where structures leave the ground out: the mask's north-west corner and how far across it
+    // is, 0 for none.
+    holes: vec4<f32>,
 }
 @group(1) @binding(8) var<uniform> ground: Ground;
 // Each cell broken cliff faces draw: its middle's height, and how far its corners are from its
 // middle; less than nothing for the rest.
 @group(1) @binding(9) var cliff_cells: texture_2d_array<f32>;
+// Where structures stand, the ground's left out: over 0.5 there.
+@group(1) @binding(10) var holes_mask: texture_2d<f32>;
 
 const CHUNK_FT: f32 = 64.0;
 const CHUNKS: f32 = 8.0;
@@ -317,6 +322,15 @@ fn painted(p: vec3<f32>, local: vec2<f32>, layer: u32, at: Laid) -> vec4<f32> {
 @fragment
 fn fs(in: Out) -> @location(0) vec4<f32> {
     let p = in.from_camera + frame.camera.xyz;
+    if ground.holes.z > 0.0 {
+        let uv = (p.xz - ground.holes.xy) / ground.holes.z;
+        if all(uv >= vec2<f32>(0.0)) && all(uv < vec2<f32>(1.0)) {
+            let size = vec2<f32>(textureDimensions(holes_mask));
+            if textureLoad(holes_mask, vec2<i32>(floor(uv * size)), 0).r > 0.5 {
+                discard;
+            }
+        }
+    }
     // Far, each face's own slope, so each triangle shades as the flat face it is; near, smoothly,
     // as the old client shades ground drawn in full.
     var flat = normalize(cross(dpdy(in.from_camera), dpdx(in.from_camera)));

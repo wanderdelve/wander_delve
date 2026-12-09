@@ -4,6 +4,7 @@ pub mod caves;
 pub mod cdlod;
 pub mod cliffs;
 pub mod colors;
+pub mod holes;
 pub mod loader;
 pub mod noise;
 pub mod paint_maps;
@@ -19,6 +20,8 @@ mod cdlod_tests;
 mod cliffs_tests;
 #[cfg(test)]
 mod colors_tests;
+#[cfg(test)]
+mod holes_tests;
 #[cfg(test)]
 mod loader_tests;
 #[cfg(test)]

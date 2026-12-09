@@ -15,8 +15,8 @@ mod slopes;
 
 pub use edges::PlanEdge;
 pub use foundations::{
-    PLINTH_EDGE_FT, PlinthStep, StiltPosts, ground_top, outline_points, plinth_parts, stands_on_ground,
-    stilt_posts,
+    PLINTH_EDGE_FT, PlinthStep, StiltPosts, footprint_areas, footprint_holes, ground_top, outline_points,
+    plinth_parts, stands_on_ground, stilt_posts,
 };
 pub use hulls::StructureHull;
 pub use placed::{PlacedStructure, Placement, place, read_placed_structures};
@@ -36,7 +36,7 @@ use std::f64::consts::PI;
 use std::sync::OnceLock;
 
 use edges::PlanRing;
-use foundations::{footprint_areas, footprint_holes, plinth_slabs, stilt_walls};
+use foundations::{plinth_slabs, stilt_walls};
 use hulls::{HULL_SHAPES, PlanFacet, hull_facets};
 use roofs::{EDGE_FT, holds, nearest_on, shape_of};
 

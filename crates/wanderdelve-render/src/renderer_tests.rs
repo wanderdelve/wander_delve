@@ -486,8 +486,8 @@ fn draws_a_flight_of_stairs_as_its_steps() {
     assert!(stone > 1500, "{stone} stone pixels");
 }
 
-/// The lawn with a brick cottage standing on it.
-struct Cottage;
+/// The lawn with a brick cottage standing on it, its anchor this high.
+struct Cottage(f64);
 
 impl crate::ground::TileSource for Cottage {
     fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
@@ -512,7 +512,7 @@ impl crate::ground::TileSource for Cottage {
         let placement = wanderdelve_ground::Placement {
             id: "strc0001".into(),
             structure: "stru0001".into(),
-            at: [100.0, 0.0, 100.0],
+            at: [100.0, self.0, 100.0],
             ..Default::default()
         };
         vec![(
@@ -527,7 +527,7 @@ impl crate::ground::TileSource for Cottage {
 fn draws_a_structures_walls_in_its_themes_surfaces() {
     let gpu = Gpu::headless().unwrap();
     let mut renderer = Renderer::new(&gpu);
-    renderer.ground = Some(std::sync::Arc::new(Cottage));
+    renderer.ground = Some(std::sync::Arc::new(Cottage(0.0)));
     // Outside its north wall, looking at its window.
     let camera = Camera {
         at: Vec3::new(114.0, 7.0, 88.0),
@@ -555,4 +555,39 @@ fn draws_a_structures_walls_in_its_themes_surfaces() {
         .count();
     assert!(brick > 8000, "{brick} brick pixels");
     assert!(lawn > 500, "{lawn} lawn pixels");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn leaves_the_ground_out_where_a_structure_stands() {
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    // Sunk 1.5 ft into the lawn, so but for the hole, the grass would cover its floor.
+    renderer.ground = Some(std::sync::Arc::new(Cottage(-1.5)));
+    // Inside it, looking down at its floor.
+    let camera = Camera {
+        at: Vec3::new(124.0, 5.0, 112.0),
+        heading: 90.0,
+        tilt: -60.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    renderer.settle(&gpu, &camera);
+    let picture = Offscreen::new(&gpu, 320, 180);
+    renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
+    let image = picture.read(&gpu);
+    if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+        image.save(format!("{dir}/ground-hole.png")).unwrap();
+    }
+    let pixels: Vec<[u8; 4]> = image.pixels().map(|p| p.0).collect();
+    let lawn = pixels
+        .iter()
+        .filter(|p| p[1] as i32 > p[0] as i32 + 10 && p[1] as i32 > p[2] as i32 + 40)
+        .count();
+    let boards = pixels
+        .iter()
+        .filter(|p| p[0] as i32 > p[1] as i32 + 15 && p[1] as i32 > p[2] as i32 + 5)
+        .count();
+    assert!(lawn < 500, "{lawn} lawn pixels");
+    assert!(boards > 20000, "{boards} floorboard pixels");
 }
