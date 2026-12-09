@@ -29,4 +29,7 @@ pub struct Status {
 pub struct Package {
     pub name: String,
     pub hash: String,
+    /// The size of its download, in bytes, once the server has it ready; 0 till then.
+    #[serde(default)]
+    pub size: u64,
 }

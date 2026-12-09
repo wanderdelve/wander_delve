@@ -125,6 +125,9 @@ pub struct Serve {
     /// when it listens beyond this machine.
     #[arg(long)]
     pub no_announce: bool,
+    /// Don't hand out the world to players who haven't got it.
+    #[arg(long)]
+    pub no_downloads: bool,
 }
 
 #[cfg(test)]

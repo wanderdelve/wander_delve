@@ -3,6 +3,7 @@
 pub mod auth;
 pub mod cli;
 pub mod connection;
+pub mod content;
 pub mod create;
 pub mod game;
 pub mod import;
@@ -34,6 +35,8 @@ pub struct AppState {
     pub playing: status::Playing,
     /// The players with a character in play.
     pub online: connection::Online,
+    /// The world packed for players to download, if the server hands it out.
+    pub content: Option<content::Content>,
 }
 
 impl AppState {
@@ -75,6 +78,7 @@ impl AppState {
             tracing::warn!("couldn't read the achievements: {e}");
             Vec::new()
         });
+        let content = about.downloads.then(|| content::Content::pack(world.clone()));
         let saver = Saver::start(saves);
         let game = Game::new(world.clone(), Some(saver.clone()))
             .with_people(people)
@@ -91,6 +95,7 @@ impl AppState {
             about: Arc::new(about),
             playing: status::Playing::default(),
             online: connection::Online::default(),
+            content,
         }
     }
 }
@@ -103,6 +108,7 @@ pub fn router(state: AppState) -> Router {
         .route("/play", get(connection::play))
         .route("/status", get(status::status))
         .route("/characters", get(create::list).post(create::route))
+        .route("/content/{hash}", get(content::route))
         .with_state(state)
 }
 

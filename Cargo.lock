@@ -5055,6 +5055,7 @@ dependencies = [
  "wanderdelve-rules",
  "wanderdelve-saves",
  "wanderdelve-world",
+ "zip",
 ]
 
 [[package]]

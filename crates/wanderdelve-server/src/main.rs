@@ -119,6 +119,7 @@ async fn run(serve: Serve) -> anyhow::Result<()> {
     }
     about.message = serve.message.clone();
     about.max_players = serve.max_players;
+    about.downloads = !serve.no_downloads;
     let announce = (!serve.host.is_loopback() && !serve.no_announce)
         .then(|| (about.name.clone(), about.world_hash.clone()));
     let state = wanderdelve_server::AppState::start_about(std::sync::Arc::new(world), saves, &logging, about);

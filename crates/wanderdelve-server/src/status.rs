@@ -30,6 +30,8 @@ pub struct About {
     pub world_hash: String,
     /// How players log in, as its save file says.
     pub login: Mode,
+    /// Whether players may download its world from it.
+    pub downloads: bool,
 }
 
 impl About {
@@ -47,6 +49,7 @@ impl About {
             world: world.name.clone(),
             world_hash,
             login: Mode::Trusted,
+            downloads: true,
         }
     }
 }
@@ -82,10 +85,11 @@ impl Drop for Seat {
 }
 
 /// The status this server gives.
-pub fn status_of(about: &About, players: usize) -> Status {
+pub fn status_of(about: &About, players: usize, content: Option<&crate::content::Content>) -> Status {
     let world = Package {
         name: about.world.clone(),
         hash: about.world_hash.clone(),
+        size: content.and_then(|c| c.size()).unwrap_or_default(),
     };
     Status {
         name: about.name.clone(),
@@ -98,12 +102,16 @@ pub fn status_of(about: &About, players: usize) -> Status {
         packages: vec![world.clone()],
         world,
         login: about.login,
-        downloads: false,
+        downloads: content.is_some(),
     }
 }
 
 pub async fn status(State(state): State<AppState>) -> Json<Status> {
-    Json(status_of(&state.about, state.playing.count()))
+    Json(status_of(
+        &state.about,
+        state.playing.count(),
+        state.content.as_ref(),
+    ))
 }
 
 #[cfg(test)]

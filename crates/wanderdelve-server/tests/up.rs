@@ -35,8 +35,11 @@ async fn start_taking(world: &str, max: usize) -> Server {
 
 /// That server, its save file set up by `setup` first.
 async fn start_with(world: &str, max: usize, setup: impl FnOnce(&wanderdelve_saves::Saves)) -> Server {
+    // The save file sits beside the world's folder, not in it, as the world's files are hashed.
     let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join("world.json"), world).unwrap();
+    let folder = dir.path().join("world");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("world.json"), world).unwrap();
     let saves = wanderdelve_saves::Saves::open(dir.path().join("saves.sqlite")).unwrap();
     setup(&saves);
     for (id, name) in [(1, "Ada"), (2, "Bob")] {
@@ -49,7 +52,7 @@ async fn start_with(world: &str, max: usize, setup: impl FnOnce(&wanderdelve_sav
             })
             .unwrap();
     }
-    let world = Arc::new(wanderdelve_world::World::open(dir.path()).unwrap());
+    let world = Arc::new(wanderdelve_world::World::open(&folder).unwrap());
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
@@ -182,7 +185,7 @@ async fn status_says_what_the_server_runs_and_how_many_play() {
     );
     assert_eq!(s["world"]["hash"].as_str().map(str::len), Some(64));
     assert_eq!(s["packages"][0], s["world"]);
-    assert_eq!(s["downloads"], false);
+    assert_eq!(s["downloads"], true);
     let mut ada = connect(server.addr, "Ada").await;
     assert_eq!(next(&mut ada).await["type"], "welcome");
     assert_eq!(status().await["players"], 1);
@@ -465,4 +468,46 @@ async fn an_open_server_lets_in_only_those_who_log_in() {
         .0;
     let welcome = next(&mut nev).await;
     assert_eq!(welcome["you"]["name"], "Nev", "{welcome}");
+}
+
+/// What the server answers a GET of `path`: its status code and body.
+async fn get_raw(addr: std::net::SocketAddr, path: &str) -> (u16, Vec<u8>) {
+    let mut conn = TcpStream::connect(addr).await.unwrap();
+    let request = format!("GET {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
+    conn.write_all(request.as_bytes()).await.unwrap();
+    let mut reply = Vec::new();
+    conn.read_to_end(&mut reply).await.unwrap();
+    let split = reply.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+    let head = String::from_utf8_lossy(&reply[..split]).to_string();
+    let code = head.split(' ').nth(1).unwrap().parse().unwrap();
+    (code, reply[split + 4..].to_vec())
+}
+
+#[tokio::test]
+async fn a_server_hands_out_its_world_by_hash() {
+    let server = start_taking(KNIGHTS, 40).await;
+    let status = get(server.addr, "/status").await;
+    assert_eq!(status["downloads"], true);
+    let hash = status["world"]["hash"].as_str().unwrap().to_string();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let (code, zip) = loop {
+        let (code, body) = get_raw(server.addr, &format!("/content/{hash}")).await;
+        if code != 503 {
+            break (code, body);
+        }
+        assert!(std::time::Instant::now() < deadline, "never packed");
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    };
+    assert_eq!(code, 200);
+    let size = get(server.addr, "/status").await["world"]["size"]
+        .as_u64()
+        .unwrap();
+    assert_eq!(size, zip.len() as u64);
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("world.zip"), &zip).unwrap();
+    let files = wanderdelve_world::files::Files::open(&dir.path().join("world.zip")).unwrap();
+    assert_eq!(files.hash().unwrap(), hash);
+
+    let (code, _) = get_raw(server.addr, &format!("/content/{}", "0".repeat(64))).await;
+    assert_eq!(code, 404);
 }
