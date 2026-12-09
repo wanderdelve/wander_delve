@@ -7,7 +7,10 @@ use crate::{Camera, Gpu, Offscreen, Renderer, Settings};
 fn draws_the_sky_pale_at_the_horizon_and_bluer_up_high() {
     let gpu = Gpu::headless().unwrap();
     let mut renderer = Renderer::new(&gpu);
-    assert_eq!(renderer.passes(), ["sky", "skyline", "sea", "caves", "ground"]);
+    assert_eq!(
+        renderer.passes(),
+        ["sky", "skyline", "sea", "caves", "slabs", "ground"]
+    );
     let picture = Offscreen::new(&gpu, 320, 180);
     let camera = Camera {
         at: Vec3::new(0.0, 6.0, 0.0),
@@ -384,4 +387,43 @@ fn down_a_tunnel_under_sea_level_its_floor_shows_and_the_day_through_its_mouth()
         .filter(|p| p[2] > 180 && p[2] > p[0] + 60)
         .count();
     assert!(sky > 500, "{sky} pixels of sky");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn draws_slabs_in_their_surfaces_pictures() {
+    use wanderdelve_world::files::Files;
+    let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
+    let ground = wanderdelve_ground::Ground::new(std::sync::Arc::new(Files::open(&world).unwrap()), "main");
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(ground));
+    // Over the fixture's floorboards, looking along them to its brick wall.
+    let camera = Camera {
+        at: Vec3::new(115.0, 34.0, 545.0),
+        heading: 180.0,
+        tilt: -30.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    renderer.settle(&gpu, &camera);
+    assert!(!renderer.busy());
+    let picture = Offscreen::new(&gpu, 320, 180);
+    renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
+    let image = picture.read(&gpu);
+    if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+        image.save(format!("{dir}/slabs.png")).unwrap();
+    }
+    let count = |rows: std::ops::Range<u32>, f: &dyn Fn([u8; 4]) -> bool| {
+        rows.flat_map(|y| (0..320).map(move |x| (x, y)))
+            .filter(|&(x, y)| f(image.get_pixel(x, y).0))
+            .count()
+    };
+    // The brick wall, red, up ahead, and the floorboards, brown, under it.
+    let brick = count(10..50, &|p| p[0] > p[1] + 30 && p[0] > p[2] + 30);
+    assert!(brick > 1000, "{brick} brick pixels");
+    let boards = count(70..120, &|p| {
+        p[0] > p[1] && p[1] > p[2] && p[0] < 160 && p[0] > p[2] + 25
+    });
+    assert!(boards > 8000, "{boards} board pixels");
 }

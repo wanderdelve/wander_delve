@@ -10,6 +10,7 @@ use crate::passes::ground::GroundPass;
 use crate::passes::sea::SeaPass;
 use crate::passes::sky::SkyPass;
 use crate::passes::skyline::SkylinePass;
+use crate::passes::slabs::SlabPass;
 use crate::passes::stretch::Stretch;
 use crate::passes::{Context, Pass, Prepare};
 use crate::sky::Sky;
@@ -103,6 +104,7 @@ impl Renderer {
             Box::new(SkylinePass::new(&context)),
             Box::new(SeaPass::new(&context)),
             Box::new(CavePass::new(&context)),
+            Box::new(SlabPass::new(&context)),
             Box::new(GroundPass::new(&context)),
         ];
         Renderer {

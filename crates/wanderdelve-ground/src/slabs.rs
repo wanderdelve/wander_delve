@@ -24,6 +24,9 @@ pub struct Slab {
     /// Whether the space over the slab's top face is dry: no water there (hull_top).
     #[serde(default)]
     pub hull: bool,
+    /// What it wears: a preset's name, or an object saying its colour and preset, pattern or tile.
+    #[serde(default)]
+    pub surface: serde_json::Value,
     /// The corners' least and greatest x, y and z.
     #[serde(skip)]
     pub(crate) low: Vec3,
@@ -88,6 +91,19 @@ impl Slab {
             }
         }
         Ok(s)
+    }
+
+    /// Points across its top face, [u, v] each, in continent feet.
+    pub fn face(&self, points: &[[f64; 2]]) -> Vec<Vec3> {
+        points
+            .iter()
+            .map(|p| add3(self.at, turn_point([p[0], 0.0, p[1]], self.turn)))
+            .collect()
+    }
+
+    /// Which way its top face faces, a unit vector.
+    pub fn up(&self) -> Vec3 {
+        turn_point([0.0, 1.0, 0.0], self.turn)
     }
 
     /// Whether the slab's corners come within `by` feet of (x, z) across the ground.

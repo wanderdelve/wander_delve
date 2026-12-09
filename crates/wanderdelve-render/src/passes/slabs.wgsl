@@ -1,0 +1,38 @@
+// Slabs (slabs/mesh.rs): each face wearing its surface's picture, lit as the ground is by the sun,
+// the sky and the moon, and fogged.
+
+@group(1) @binding(0) var pictures: texture_2d_array<f32>;
+@group(1) @binding(1) var repeat: sampler;
+
+struct SlabIn {
+    @location(0) at: vec3<f32>,
+    @location(1) layer: u32,
+    @location(2) normal: vec3<f32>,
+    @location(3) uv: vec2<f32>,
+}
+
+struct SlabOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) at: vec3<f32>,
+    @location(1) @interpolate(flat) layer: u32,
+    @location(2) normal: vec3<f32>,
+    @location(3) uv: vec2<f32>,
+}
+
+@vertex
+fn vs(in: SlabIn) -> SlabOut {
+    var out: SlabOut;
+    out.clip = frame.view_projection * vec4<f32>(in.at, 1.0);
+    out.at = in.at;
+    out.layer = in.layer;
+    out.normal = in.normal;
+    out.uv = in.uv;
+    return out;
+}
+
+@fragment
+fn fs(in: SlabOut) -> @location(0) vec4<f32> {
+    let albedo = textureSample(pictures, repeat, in.uv, in.layer).rgb;
+    let shaded = to_srgb(lit(albedo, normalize(in.normal)));
+    return vec4<f32>(fogged(shaded, in.at), 1.0);
+}

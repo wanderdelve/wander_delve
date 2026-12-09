@@ -9,6 +9,7 @@ pub mod ground;
 pub mod sea;
 pub mod sky;
 pub mod skyline;
+pub mod slabs;
 pub mod stretch;
 
 /// What a pass needs to build its pipelines: the device, the frame's bind group layout (group 0
@@ -56,6 +57,7 @@ pub fn sources() -> Vec<(&'static str, String)> {
         ("sea", source(include_str!("sea.wgsl"))),
         ("ground", source(include_str!("ground.wgsl"))),
         ("caves", source(include_str!("caves.wgsl"))),
+        ("slabs", source(include_str!("slabs.wgsl"))),
         ("water", source(include_str!("water.wgsl"))),
         ("stretch", include_str!("stretch.wgsl").to_owned()),
     ]

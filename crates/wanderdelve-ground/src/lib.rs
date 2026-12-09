@@ -82,7 +82,7 @@ pub use plate::{CELL_CORNERS, CELL_FT, CHUNK_CELLS, PLATE_FT, PLATE_TILES, TILE_
 pub use platemesh::{MeshEntry, MeshPiece, MeshSpot, MeshStep};
 pub use sample::{SWIM_DEPTH, Sample, Stand, max_climb, mob_climb};
 pub use sight::{RockAt, SIGHT_CHEST_FT, SightSolid, sight_clear};
-pub use slabs::Slab;
+pub use slabs::{SLAB_REACH_FT, Slab};
 pub use solids::{ObjectSolid, PlacedSolid, SightCut, SolidBody, SolidPlacement, SolidRecipe};
 pub use structures::{
     Footprint, PlacedStructure, Placement, Plinth, PreparedStructure, Stilts, Structure, StructureConnection,
@@ -104,7 +104,7 @@ use mouths::{PIECE_FT, TILE_PIECES, half_at, piece_face, triangle_corners};
 use navfurniture::NavShut;
 use navmesh::NavMesh;
 use plate::{Tile, read_plate};
-use slabs::{SLAB_REACH_FT, read_placed};
+use slabs::read_placed;
 use things::ThingBins;
 
 /// The sea floor's height where there are no tiles.
@@ -257,6 +257,12 @@ impl Ground {
             hold(tops, slopes);
         })?;
         Ok(s)
+    }
+
+    /// The slabs plate (px, pz)'s placed file holds. Each reaches at most SLAB_REACH_FT from its
+    /// plate.
+    pub fn plate_slabs(&self, px: i64, pz: i64) -> Result<Vec<Slab>> {
+        Ok(self.plate(px, pz)?.map(|p| p.slabs.clone()).unwrap_or_default())
     }
 
     /// Runs `f` on each slab whose corners come within `by` feet of (x, z) across the ground.
