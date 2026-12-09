@@ -100,6 +100,7 @@ impl Game {
             c.npc = k.npc;
             c.classification = k.classification.clone();
         }
+        c.talk = self.combat.talk_of(id);
         Some(c)
     }
 

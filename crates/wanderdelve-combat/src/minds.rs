@@ -415,7 +415,7 @@ impl<S: CombatState> Combat<S> {
         if d.faction.is_empty() {
             return None;
         }
-        self.state.stance(m, &d.faction, u)
+        self.faction_stance(m, u)
     }
 
     /// The nearest player a mob can see within its aggro radius that it attacks on sight, or None:

@@ -261,6 +261,7 @@ impl<S: CombatState> Combat<S> {
         self.state.acted(id, "you died");
         self.answer(id, "status", "You died.");
         self.state.fall_dead(id, now);
+        self.fail_quests_on_death(id);
         self.wear_share(id, DEATH_WEAR);
         self.tell_of(id, &ServerMessage::Died(DiedFromServer { id, yielded: false }));
         self.send_death(id, now);

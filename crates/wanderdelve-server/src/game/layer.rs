@@ -213,6 +213,18 @@ impl Layer {
 }
 
 impl CombatState for Layer {
+    fn save_quest(&mut self, id: i64, quest: &str, progress: Option<&wanderdelve_protocol::rails::QuestProgress>) {
+        if let Some(s) = &self.saver {
+            s.save_quest(id, quest, progress.cloned());
+        }
+    }
+
+    fn save_standing(&mut self, id: i64, standing: &wanderdelve_protocol::rails::Standing) {
+        if let Some(s) = &self.saver {
+            s.save_standing(id, standing.clone());
+        }
+    }
+
     fn hides_from(&self, id: i64, from: i64) -> bool {
         Layer::hides_from(self, id, from)
     }

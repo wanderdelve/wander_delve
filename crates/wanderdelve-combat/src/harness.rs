@@ -47,6 +47,10 @@ pub struct Recorder {
     pub came_back: Vec<(i64, [f64; 3], [f64; 3])>,
     pub debugging: BTreeSet<i64>,
     pub killed: Vec<(i64, Vec<i64>)>,
+    /// Each quest kept for a player, None when it was forgotten.
+    pub quests_saved: Vec<(i64, String, Option<wanderdelve_protocol::rails::QuestProgress>)>,
+    /// Each standing kept for a player.
+    pub standings_saved: Vec<(i64, wanderdelve_protocol::rails::Standing)>,
     pub relocated: Vec<(i64, [f64; 3])>,
     /// Each player's speed and swimming speed, as shares of plain, as its motion would hold them.
     pub speeds: BTreeMap<i64, (f64, f64)>,
@@ -195,6 +199,12 @@ impl CombatState for Recorder {
         self.speeds.get(&id).is_some_and(|s| s.0 < 1.0)
     }
 
+    fn save_quest(&mut self, id: i64, quest: &str, p: Option<&wanderdelve_protocol::rails::QuestProgress>) {
+        self.quests_saved.push((id, quest.to_string(), p.cloned()));
+    }
+    fn save_standing(&mut self, id: i64, s: &wanderdelve_protocol::rails::Standing) {
+        self.standings_saved.push((id, s.clone()));
+    }
     fn killed(&mut self, mob: i64, by: &[i64], _now: Time) {
         self.killed.push((mob, by.to_vec()));
     }
