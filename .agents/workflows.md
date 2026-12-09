@@ -58,7 +58,12 @@ To play it in the app, serve a world whose zip is in the app's `worlds/` folder,
 
 To play it in the browser, you need the old repo: start its Rails with `DELVE_LOCAL_WORLD` set to the same world's folder and open `/play-local?name=<character>&port=<port>`, with the server started with `--no-tls`. The port defaults to `DELVE_NATIVE_PORT`, or the one after `DELVE_GAME_PORT`. The page reads the world's files from the folder through Rails and keeps nothing it changes (keys, the chat filter).
 
-The old repo's `script/native/walk-bot --world <folder> --name <character> --to x,z [--to x,z ...] [--loop] [--no-ground] [--port N]` walks a character there as a bot. `--no-ground` walks flat, keeping its height, for a world whose plates the Go reader can't read.
+`wanderdelve-bot` plays one of your characters on a server as a bot, logging in as the app does, with any of `wanderdelve-bots`' strategies: null, follow, chat, fight, or route, which walks a list of points. It reads the world from `--world`, or the app's copy of the one the server runs. `--help` lists its options:
+
+```sh
+cargo run -p wanderdelve-client --bin wanderdelve-bot -- --server localhost:<port> --player Nev \
+  --strategy route --config '{"to": [[300, 60], [320, 80]], "loop": true}'
+```
 
 ## Schemas
 
