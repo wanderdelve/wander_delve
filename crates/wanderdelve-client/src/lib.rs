@@ -12,6 +12,7 @@ pub mod keychain;
 pub mod keys;
 pub mod lan;
 pub mod loading;
+pub mod log;
 pub mod look;
 pub mod net;
 pub mod options;
@@ -50,6 +51,8 @@ mod join_screen_tests;
 mod keys_tests;
 #[cfg(test)]
 mod lan_tests;
+#[cfg(test)]
+mod log_tests;
 #[cfg(test)]
 mod look_tests;
 #[cfg(test)]

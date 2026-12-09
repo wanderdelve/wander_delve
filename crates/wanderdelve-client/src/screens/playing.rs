@@ -78,6 +78,8 @@ struct Session {
     /// Where the party frames were last drawn, by member, for a click to target them, and the
     /// action slots, by ability, for a click to use it.
     party_frames: Vec<(egui::Rect, i64)>,
+    /// The log's lines, in their tabs.
+    log: crate::log::Log,
     slots: Vec<(egui::Rect, String)>,
 }
 
@@ -108,6 +110,7 @@ impl Session {
             lan_problem: None,
             began: Instant::now(),
             party_frames: Vec::new(),
+            log: crate::log::Log::default(),
             slots: Vec::new(),
             book,
         }
@@ -117,6 +120,8 @@ impl Session {
     /// continent as it takes you there.
     fn hear(&mut self, message: &ServerMessage) {
         self.scene.hear(message);
+        let you = self.scene.you.as_ref().map_or(0, |you| you.id);
+        self.log.hear(message, you, self.scene.now());
         if let ServerMessage::Welcome(m) = message {
             let clock = DayClock {
                 at: m.day.at,
