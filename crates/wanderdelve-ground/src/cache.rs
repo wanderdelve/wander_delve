@@ -20,6 +20,15 @@ impl<K, V> Default for Cache<K, V> {
 }
 
 impl<K: Eq + Hash + Clone, V: Clone> Cache<K, V> {
+    /// What's kept for k, if it's been read.
+    pub fn peek(&self, k: &K) -> Option<V> {
+        self.kept
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(k)
+            .cloned()
+    }
+
     /// What's kept for k, read with `read` the first time it's asked for.
     pub fn get(&self, k: &K, read: impl FnOnce() -> Result<V>) -> Result<V> {
         if let Some(v) = self.kept.read().unwrap_or_else(|e| e.into_inner()).get(k) {

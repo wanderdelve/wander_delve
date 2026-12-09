@@ -56,6 +56,7 @@ impl AppState {
             .with_guilds(guilds)
             .with_achievements(achievements)
             .with_logging(logging)
+            .with_warming()
             .start();
         AppState { game, saver }
     }

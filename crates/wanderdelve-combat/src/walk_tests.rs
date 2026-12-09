@@ -233,3 +233,39 @@ fn amphibious_swims_at_full_speed() {
         );
     }
 }
+
+/// Ground that says it isn't ready to find ways on till it's told it is, as ground still being made.
+struct Unready {
+    ground: wanderdelve_nav::testing::GroundOf,
+    ready: std::sync::atomic::AtomicBool,
+}
+
+impl NavGround for Unready {
+    fn at(&self, x: f64, z: f64) -> Result<Option<Sample>> {
+        self.ground.at(x, z)
+    }
+    fn enters(&self, a: [f64; 3], b: [f64; 3]) -> Result<Option<String>> {
+        self.ground.enters(a, b)
+    }
+    fn sees(&self, from: [f64; 3], to: [f64; 3]) -> Result<bool> {
+        self.ground.sees(from, to)
+    }
+    fn ready(&self, _: [f64; 3], _: [f64; 3]) -> bool {
+        self.ready.load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
+#[test]
+fn a_mob_waits_for_ground_still_being_made_and_then_goes() {
+    let g = Arc::new(Unready {
+        ground: gapped(),
+        ready: false.into(),
+    });
+    let mut f = walking_on(g.clone(), [80.0, 50.0, 0.0]);
+    let goal = [130.0, 50.0, 0.0];
+    f.walk_for(M, goal, WALK_FT, 0.0, "walk", 50);
+    assert_eq!(f.at(M), [80.0, 50.0, 0.0], "it stood");
+    g.ready.store(true, std::sync::atomic::Ordering::Relaxed);
+    f.walk_for(M, goal, WALK_FT, 0.0, "walk", 600);
+    assert!(horizontal(f.at(M), goal) <= 0.1, "it got to {:?}", f.at(M));
+}

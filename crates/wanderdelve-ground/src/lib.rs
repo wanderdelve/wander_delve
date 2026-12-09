@@ -35,6 +35,7 @@ mod structures;
 #[cfg(test)]
 mod testworld;
 mod things;
+mod warm;
 
 pub use biomes::{WATER_TYPES, biome_name, biome_tags};
 pub use caves::{BakeCrossing, BakeSpan, CAVE_ROCK, CaveBake, NetSpan};
@@ -125,6 +126,8 @@ pub struct Ground {
     shut: NavShut,
     /// What callers keep with the ground, by name (Ground::keep).
     kept: Cache<String, Arc<dyn Any + Send + Sync>>,
+    /// Builds plates' meshes ahead of need, once started (warm.rs).
+    warmer: warm::Warmer,
 }
 
 impl Ground {
@@ -144,6 +147,7 @@ impl Ground {
             meshes: Cache::default(),
             shut: NavShut::default(),
             kept: Cache::default(),
+            warmer: warm::Warmer::default(),
         }
     }
 

@@ -72,6 +72,7 @@ mod social_tests;
 mod texts;
 #[cfg(test)]
 mod texts_tests;
+mod warming;
 
 /// How often the game steps on.
 pub const TICK: Duration = Duration::from_millis(50);
@@ -251,6 +252,9 @@ pub struct Game {
     ahead_at: f64,
     /// What's kept of characters that left lately.
     left: keeping::Left,
+    /// Whether the ground's made ahead of players, and when it was last asked for near them.
+    warming: bool,
+    warmed_at: Time,
     /// The combat log, when it's on.
     logged: Option<meter::Logged>,
     /// The restart warnings still to give: when, and how many seconds they say are left.
@@ -289,6 +293,8 @@ impl Game {
             left: keeping::Left::default(),
             restart_warnings: Vec::new(),
             logged: None,
+            warming: false,
+            warmed_at: Time::ZERO,
             guilds: guilds::Guilds::default(),
         };
         game.hook_clock();
@@ -395,6 +401,7 @@ impl Game {
         self.show_resting(time);
         self.leavings(time);
         self.warn_of_restart(time);
+        self.warm_near_players(time);
         self.settle();
     }
 

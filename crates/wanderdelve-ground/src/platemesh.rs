@@ -308,7 +308,7 @@ fn mesh_plates(x: f64, z: f64) -> Vec<[i64; 2]> {
 }
 
 /// The plates whose meshes can reach within `within` of (x, z).
-fn mesh_plates_near(x: f64, z: f64, within: f64) -> Vec<[i64; 2]> {
+pub(crate) fn mesh_plates_near(x: f64, z: f64, within: f64) -> Vec<[i64; 2]> {
     let reach = SLAB_REACH_FT + within;
     let (fx, tx) = (
         ((x - reach) / PLATE_FT).floor() as i64,

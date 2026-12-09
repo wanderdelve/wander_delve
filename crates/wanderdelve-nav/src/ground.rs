@@ -40,6 +40,11 @@ pub trait NavGround: Send + Sync {
     fn structures(&self) -> Option<&dyn StructureGround> {
         None
     }
+    /// Whether finding a way from a to b can start without waiting for the ground to be made.
+    /// The ground under the way is asked for when it isn't.
+    fn ready(&self, a: [f64; 3], b: [f64; 3]) -> bool {
+        self.wraps().is_none_or(|(g, _)| g.ready(a, b))
+    }
 }
 
 /// How a ground wraps another.
@@ -95,6 +100,9 @@ impl NavGround for Ground {
     }
     fn structures(&self) -> Option<&dyn StructureGround> {
         Some(self)
+    }
+    fn ready(&self, a: [f64; 3], b: [f64; 3]) -> bool {
+        Ground::mesh_ready(self, a, b)
     }
 }
 
@@ -163,6 +171,9 @@ impl<T: NavGround + ?Sized> NavGround for &T {
     fn structures(&self) -> Option<&dyn StructureGround> {
         (**self).structures()
     }
+    fn ready(&self, a: [f64; 3], b: [f64; 3]) -> bool {
+        (**self).ready(a, b)
+    }
 }
 
 /// Shared ground is that ground.
@@ -187,6 +198,9 @@ impl<T: NavGround + ?Sized> NavGround for Arc<T> {
     }
     fn structures(&self) -> Option<&dyn StructureGround> {
         (**self).structures()
+    }
+    fn ready(&self, a: [f64; 3], b: [f64; 3]) -> bool {
+        (**self).ready(a, b)
     }
 }
 

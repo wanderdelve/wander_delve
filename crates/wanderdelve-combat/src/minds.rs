@@ -621,9 +621,16 @@ impl<S: CombatState> Combat<S> {
             return false;
         };
         let (path_to, path_at, has_path) = (d.mind.path_to, d.mind.path_at, d.mind.path.is_some());
-        if (!has_path || (horizontal(path_to, to) > REPATH_FT && now.sub(path_at) >= REPATH_EVERY))
-            && self.searches < PATH_SEARCHES_PER_TICK
-        {
+        let wants_path =
+            !has_path || (horizontal(path_to, to) > REPATH_FT && now.sub(path_at) >= REPATH_EVERY);
+        // While the ground on the way is still being made, it keeps to the way it has, or waits,
+        // rather than hold up the game.
+        let ready = !wants_path || g.is_none_or(|g| g.ready(from, to));
+        if !ready && !has_path {
+            self.say(m, from, yaw_was, still(), now);
+            return false;
+        }
+        if wants_path && ready && self.searches < PATH_SEARCHES_PER_TICK {
             self.searches += 1;
             let path = path_on(g, from, to, short, PATH_FAR_FT);
             planned = true;
