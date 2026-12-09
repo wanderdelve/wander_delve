@@ -35,6 +35,7 @@ pub mod servers;
 pub mod social;
 pub mod social_view;
 pub mod solo;
+pub mod spellbook;
 pub mod stage;
 pub mod targeting;
 pub mod theme;
@@ -106,6 +107,8 @@ mod servers_tests;
 mod social_tests;
 #[cfg(test)]
 mod solo_tests;
+#[cfg(test)]
+mod spellbook_tests;
 #[cfg(test)]
 mod stage_tests;
 #[cfg(test)]

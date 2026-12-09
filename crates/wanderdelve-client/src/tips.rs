@@ -62,6 +62,31 @@ pub fn attack_tip() -> Tip {
     }
 }
 
+/// The tooltip for one of your abilities, by id, as it comes to for you now, and whether to ask
+/// the server for its numbers again.
+pub fn your_ability_tip(
+    id: &str,
+    scene: &crate::scene::Scene,
+    book: &crate::hud::Book,
+    numbers: &mut Numbers,
+) -> Option<(Tip, bool)> {
+    if id == crate::bars::ATTACK {
+        return Some((attack_tip(), false));
+    }
+    let you = scene.you.as_ref()?;
+    let ability = book.class(&you.class)?.ability(id)?;
+    let ask = numbers.ask(id, scene.now());
+    let facts = Facts {
+        resources: Some(&scene.resources),
+        cooldown_left: scene
+            .cooldowns
+            .get(id)
+            .map_or(0.0, |(_, until)| until - scene.now()),
+        numbers: numbers.of(id),
+    };
+    Some((ability_tip(ability, &ability.description, &facts), ask))
+}
+
 /// Seconds as a tooltip says them: "1.5 sec", or "2 min" from a minute.
 pub fn seconds(s: f64) -> String {
     let short = |v: f64| format!("{}", (v * 10.0).round() / 10.0);

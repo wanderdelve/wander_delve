@@ -598,3 +598,42 @@ fn pictures_of_an_ability_landing() {
     std::fs::create_dir_all(&dir).unwrap();
     strip.save(dir.join("ability-landing.png")).unwrap();
 }
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screens over"]
+fn pictures_of_the_spellbook() {
+    use std::sync::Arc;
+    let class: wanderdelve_rules::combat::Class = serde_json::from_value(serde_json::json!({
+        "id": "cleric",
+        "abilities": [
+            {"id": "smite", "name": "Holy Smite", "level": 1},
+            {"id": "heal", "name": "Heal", "level": 1},
+            {"id": "renew", "name": "Renew", "level": 4},
+            {"id": "shield", "name": "Power Word: Shield", "level": 6},
+            {"id": "fortitude", "name": "Fortitude", "level": 6}
+        ]
+    }))
+    .unwrap();
+    let book = crate::hud::Book::of(&[Arc::new(class)]);
+    let mut scene = crate::scene::Scene::default();
+    scene.you = Some(wanderdelve_protocol::messages::Character {
+        id: 1,
+        class: "cleric".into(),
+        level: 6,
+        ..Default::default()
+    });
+    let mut spellbook = crate::spellbook::Spellbook::default();
+    spellbook.toggle();
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(640.0, 420.0))
+        .wgpu()
+        .build_ui(move |ui| {
+            crate::theme::install(ui.ctx());
+            spellbook.show(ui.ctx(), &scene, &book);
+        });
+    harness.run();
+    let image = harness.render().expect("the GPU draws the window");
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
+    std::fs::create_dir_all(&dir).unwrap();
+    image.save(dir.join("spellbook.png")).unwrap();
+}

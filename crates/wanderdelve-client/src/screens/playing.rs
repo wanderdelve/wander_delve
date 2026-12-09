@@ -96,6 +96,7 @@ struct Session {
     /// The people you know, and the Social window.
     social: crate::social::Social,
     social_window: crate::social_view::SocialWindow,
+    spellbook: crate::spellbook::Spellbook,
     /// Your mail, and the Mail window.
     mail: crate::mail::Mail,
     mail_window: crate::mail_view::MailWindow,
@@ -142,6 +143,7 @@ impl Session {
             keys: crate::character_keys::Keys::none(),
             social: crate::social::Social::default(),
             social_window: crate::social_view::SocialWindow::default(),
+            spellbook: crate::spellbook::Spellbook::default(),
             mail: crate::mail::Mail::default(),
             mail_window: crate::mail_view::MailWindow::default(),
             book,
@@ -444,6 +446,7 @@ impl PlayingScreen {
             looks,
             social,
             social_window,
+            spellbook,
             mail,
             mail_window,
             numbers,
@@ -464,6 +467,7 @@ impl PlayingScreen {
         if let Some(answer) = crate::social_view::invite_prompt(ui.ctx(), social, scene.now()) {
             conn.send(answer);
         }
+        spellbook.show(ui.ctx(), scene, book);
         for message in mail_window.show(ui.ctx(), mail, unix_now()) {
             conn.send(message);
         }
@@ -563,6 +567,9 @@ impl PlayingScreen {
             let pressed = steer(ui, &response, walking, keys.bindings(&shared.options.keys));
             if pressed.contains(&"keySettings") {
                 keys.open = !keys.open;
+            }
+            if pressed.contains(&"spellbook") {
+                spellbook.toggle();
             }
             if pressed.contains(&"social") {
                 let mut asked = crate::social_view::Asked::default();
@@ -709,6 +716,11 @@ impl PlayingScreen {
                 }
             }
             let hud_painter = ui.painter().with_clip_rect(rect);
+            // Tooltips show over everything, windows too.
+            let tips_painter = ui
+                .ctx()
+                .layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("tips")))
+                .with_clip_rect(rect);
             if let Some(camera) = walking.last_camera() {
                 hud::target_ring(&hud_painter, rect, scene, camera);
                 hud::plates(&hud_painter, rect, scene, camera);
@@ -722,39 +734,37 @@ impl PlayingScreen {
             });
             *slots = hud::bars(&hud_painter, rect, &shown_slots);
             hud::cast_bar(&hud_painter, rect, scene, book, &shown_slots);
-            // What's under the pointer says what it is: a status, or a slot's ability, whose
-            // numbers the server's asked for now and then while it shows.
-            let pointer = response.hover_pos();
+            // What's under the pointer says what it is: a status, or an ability on a slot or in
+            // the spellbook, whose numbers the server's asked for now and then while it shows.
+            let pointer = ui.ctx().pointer_hover_pos();
             let tip = pointer.and_then(|at| {
+                if let Some(id) = spellbook.hovered.as_deref() {
+                    return Some(id.to_string());
+                }
+                if !response.hovered() {
+                    return None;
+                }
                 if let Some(s) = hud::status_under(party_frames, at) {
                     let description = looks
                         .status(&s.class, &s.id)
                         .map_or("", |l| l.description.as_str());
-                    return Some(crate::tips::status_tip(s, description));
+                    crate::tips::draw(&tips_painter, rect, at, &crate::tips::status_tip(s, description));
+                    return None;
                 }
-                let (_, id) = slots.iter().find(|(r, _)| r.contains(at))?;
-                if id == crate::bars::ATTACK {
-                    return Some(crate::tips::attack_tip());
-                }
-                let you = scene.you.as_ref()?;
-                let ability = book.class(&you.class)?.ability(id)?;
-                if numbers.ask(id, scene.now()) {
+                slots
+                    .iter()
+                    .find(|(r, _)| r.contains(at))
+                    .map(|(_, id)| id.clone())
+            });
+            if let (Some(at), Some(id)) = (pointer, tip)
+                && let Some((tip, ask)) = crate::tips::your_ability_tip(&id, scene, book, numbers)
+            {
+                if ask {
                     conn.send(ClientMessage::AbilityNumbers(AbilityNumbersFromClient {
-                        ability: id.clone(),
+                        ability: id,
                     }));
                 }
-                let facts = crate::tips::Facts {
-                    resources: Some(&scene.resources),
-                    cooldown_left: scene
-                        .cooldowns
-                        .get(id)
-                        .map_or(0.0, |(_, until)| until - scene.now()),
-                    numbers: numbers.of(id),
-                };
-                Some(crate::tips::ability_tip(ability, &ability.description, &facts))
-            });
-            if let (Some(at), Some(tip)) = (pointer, tip) {
-                crate::tips::draw(&hud_painter, rect, at, &tip);
+                crate::tips::draw(&tips_painter, rect, at, &tip);
             }
             let (bars_left, bars_top) = hud::bottom_bars(rect, &shown_slots);
             let (left, bottom, width) = crate::log_view::place(rect, bars_left, bars_top);
