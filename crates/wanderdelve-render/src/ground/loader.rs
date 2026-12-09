@@ -159,6 +159,8 @@ struct Queue {
     wanted: VecDeque<(i64, i64)>,
     /// The tiles being read now.
     reading: HashSet<(i64, i64)>,
+    /// How many tiles read haven't been taken yet.
+    waiting: usize,
     stop: bool,
 }
 
@@ -208,13 +210,15 @@ impl Loader {
 
     /// A tile read, if one's done.
     pub fn next(&self) -> Option<Loaded> {
-        self.done.try_recv().ok()
+        let loaded = self.done.try_recv().ok()?;
+        self.queue.0.lock().expect("the ground's queue").waiting -= 1;
+        Some(loaded)
     }
 
     /// Whether any tile wanted is still to read.
     pub fn busy(&self) -> bool {
         let queue = self.queue.0.lock().expect("the ground's queue");
-        !queue.wanted.is_empty() || !queue.reading.is_empty()
+        !queue.wanted.is_empty() || !queue.reading.is_empty() || queue.waiting > 0
     }
 }
 
@@ -249,7 +253,9 @@ fn work(source: &dyn TileSource, queue: &(Mutex<Queue>, Condvar), done: &Sender<
             }
         };
         let ready = ready(&mut cache, tile);
-        // Sent before it's no longer reading, so a loader that's not busy has nothing to come.
+        // Counted as waiting before it's sent, and sent before it's no longer reading, so a loader
+        // that's not busy has nothing to come and nothing left untaken.
+        lock.lock().expect("the ground's queue").waiting += 1;
         let sent = done.send(Loaded { tile, ready });
         lock.lock().expect("the ground's queue").reading.remove(&tile);
         if sent.is_err() {
