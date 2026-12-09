@@ -37,6 +37,8 @@ pub struct Tile {
     pub level: Option<Vec<f32>>,
     /// Each cell's water type, an index into WATER_TYPES.
     pub kind: Vec<u8>,
+    /// How each cell's water runs, (x, z) ft/s, two to a cell; None where all of it's still.
+    pub flow: Option<Vec<f32>>,
     /// Each cell's road kind, 0 for none; None for no roads.
     pub road: Option<Vec<u8>>,
     /// The cave mouths reaching it.
@@ -126,6 +128,7 @@ fn read_tile(lines: &[&str], tx: i64, tz: i64, kinds: &[String]) -> Result<Tile>
         ..Default::default()
     };
     (t.level, t.kind) = read_water(&of("w"))?;
+    t.flow = read_flow(&of("v"))?;
     // Roads are kept as runs as biomes are.
     if let Some(roads) = of("r").first() {
         t.road = Some(read_runs(roads.as_bytes(), 2).map_err(|e| e.context("roads"))?);
@@ -379,6 +382,52 @@ fn read_water(lines: &[&str]) -> Result<(Option<Vec<f32>>, Vec<u8>)> {
     Ok((Some(level), kind))
 }
 
+/// How many ways round a flow's kept, and its speed's steps, ft/s (`v2/water.js`).
+const FLOW_WAYS: i64 = 64;
+const FLOW_STEP: f32 = 0.25;
+
+/// The flow a code stands for, (x, z) ft/s: its way round from east toward south, and its speed
+/// (`v2/water.js`'s `codeFlow`).
+pub fn code_flow(code: i64) -> (f32, f32) {
+    let (way, speed) = (code >> 6, (code & 63) as f32 * FLOW_STEP);
+    if speed == 0.0 {
+        return (0.0, 0.0);
+    }
+    let angle = way as f32 / FLOW_WAYS as f32 * std::f32::consts::TAU;
+    (speed * angle.cos(), speed * angle.sin())
+}
+
+/// A tile's flow from its v lines: each a chunk's index in 2 digits, then 2 digits a cell in row
+/// order, its flow code. None where there are none.
+fn read_flow(lines: &[&str]) -> Result<Option<Vec<f32>>> {
+    if lines.is_empty() {
+        return Ok(None);
+    }
+    let mut flow = vec![0f32; TILE_CELLS * TILE_CELLS * 2];
+    for line in lines {
+        let b = line.as_bytes();
+        let chunk = match read_digits(b, 2, 2) {
+            Ok(c)
+                if (c as usize) < TILE_CHUNKS * TILE_CHUNKS
+                    && b.len() == 5 + 2 * CHUNK_CELLS * CHUNK_CELLS =>
+            {
+                c as usize
+            }
+            _ => bail!("bad flow line {line:?}"),
+        };
+        let (ci, cj) = (
+            chunk % TILE_CHUNKS * CHUNK_CELLS,
+            chunk / TILE_CHUNKS * CHUNK_CELLS,
+        );
+        for n in 0..CHUNK_CELLS * CHUNK_CELLS {
+            let (x, z) = code_flow(read_digits(b, 5 + 2 * n, 2)?);
+            let k = (cj + n / CHUNK_CELLS) * TILE_CELLS + ci + n % CHUNK_CELLS;
+            (flow[2 * k], flow[2 * k + 1]) = (x, z);
+        }
+    }
+    Ok(Some(flow))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -444,7 +493,7 @@ mod tests {
     }
 
     #[test]
-    fn flow_and_paint_lines_are_skipped() {
+    fn flow_lines_are_read_and_paint_lines_skipped() {
         let plate = format!(
             "plate 14 0 0\ntile 0\nh c\n{}g AAAB\np AB1B\nm AA{}\nw AA EIAA\nv AA {}\n",
             "h fIAA\n".repeat(65),
@@ -454,6 +503,14 @@ mod tests {
         let tiles = read_plate(plate.as_bytes(), 0, 0).unwrap();
         assert_eq!(tiles[&0].level.as_ref().unwrap()[0], 0.0);
         assert_eq!(tiles[&0].kind[0], 4);
+        // QM: way 16 of 64, a quarter turn from east, so south, at 12 steps of a quarter foot.
+        let flow = tiles[&0].flow.as_ref().unwrap();
+        assert!(
+            flow[0].abs() < 1e-5 && (flow[1] - 3.0).abs() < 1e-5,
+            "{:?}",
+            &flow[..2]
+        );
+        assert_eq!(flow[2 * 8], 0.0, "chunk 1's cells are still");
     }
 
     #[test]

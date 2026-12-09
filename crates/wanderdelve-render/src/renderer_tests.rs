@@ -72,6 +72,8 @@ impl crate::ground::TileSource for Lawn {
             heights: vec![0.0; CELL_CORNERS * CELL_CORNERS],
             terrain: vec![0; TILE_CELLS * TILE_CELLS],
             level: None,
+            kind: Vec::new(),
+            flow: None,
             paint: None,
         })
     }

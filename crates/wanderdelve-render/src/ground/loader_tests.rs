@@ -19,6 +19,8 @@ impl TileSource for East {
             heights: vec![tx as f32; CELL_CORNERS * CELL_CORNERS],
             terrain: vec![0; TILE_CELLS * TILE_CELLS],
             level: None,
+            kind: Vec::new(),
+            flow: None,
             paint: None,
         })
     }

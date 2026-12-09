@@ -52,6 +52,10 @@ pub struct DrawnTile {
     pub terrain: Vec<u8>,
     /// The water's surface over each cell, NaN where it's dry; None for no water.
     pub level: Option<Vec<f32>>,
+    /// Each cell's water type, an index into `WATER_TYPES`, and how it runs, (x, z) ft/s two to a
+    /// cell, None where it's all still.
+    pub kind: Vec<u8>,
+    pub flow: Option<Vec<f32>>,
     /// Its paint, or None for a tile never painted.
     pub paint: Option<paint::Paint>,
 }
@@ -348,6 +352,8 @@ impl Ground {
                 heights: tile.heights.clone(),
                 terrain: tile.biome.clone(),
                 level: tile.level.clone(),
+                kind: tile.kind.clone(),
+                flow: tile.flow.clone(),
                 paint,
             })
         })?;
