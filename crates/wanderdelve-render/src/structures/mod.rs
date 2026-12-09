@@ -1,12 +1,15 @@
 //! Structures (the old client's `render/structureMeshes.js`): a structure's floors, walls and roofs,
 //! flat or sloped with their end walls, the stairs and ramps between its floors,
-//! its rails and parapets, and what each placement stands on,
+//! its rails and parapets, its openings dressed as their styles say, and what each placement
+//! stands on,
 //! as triangles in the surfaces its themes give them, made once in its own feet, then stood where
 //! each placement puts it, turned about its anchor.
 
 pub mod edges;
 pub mod faces;
 pub mod footings;
+pub mod openings;
+pub mod pieces;
 pub mod roofs;
 pub mod shapes;
 pub mod slopes;
@@ -23,12 +26,13 @@ use wanderdelve_ground::{
 };
 
 use crate::slabs::mesh::SlabVertex;
-use crate::structures::edges::{edge_faces, rail_runs};
+use crate::structures::edges::{edge_faces, rail_runs, rail_surface};
 use crate::structures::faces::{Faces, Part};
+use crate::structures::openings::{InWall, frame_faces, leaf_faces, portcullis_faces, window_faces};
 use crate::structures::roofs::sloped_roof_faces;
 use crate::structures::shapes::{difference, prism};
 use crate::structures::slopes::{flight_faces, step_faces};
-use crate::structures::themes::theme_of;
+use crate::structures::themes::{opening_style, theme_of};
 use crate::structures::walls::{WallContext, wall_faces, wall_joins};
 
 /// A structure's triangles, by surface, in its own feet.
@@ -108,9 +112,40 @@ pub fn build(structure: &Structure) -> Faces {
             inside,
             areas: &areas,
         };
+        let trim = rail_surface(outside);
         for (k, wall) in walls.iter().enumerate() {
             wall_faces(&mut faces, &cx, wall, &lines[k], &joins[k]);
+            // Its openings dressed as their styles say.
+            let (left_out, right_out) = cx.sides_out(wall);
+            let out_sign = if left_out {
+                1.0
+            } else if right_out {
+                -1.0
+            } else {
+                0.0
+            };
+            let theme = cx.wall_theme(wall);
+            let w = InWall {
+                structure,
+                floor,
+                wall,
+                line: &lines[k],
+                half: structure.wall_thickness(wall) / 2.0,
+                top: floor.y + wanderdelve_ground::wall_height(floor, wall),
+            };
+            for o in &wall.openings {
+                let style = opening_style(o, theme);
+                frame_faces(&mut faces, &w, o, style, &trim);
+                window_faces(&mut faces, &w, o, style, &trim, out_sign);
+                portcullis_faces(&mut faces, &w, o, style);
+            }
         }
+        // Its doors' leaves, their styles their openings' in walls with all the floor's walls.
+        let style_at = |w: usize, n: usize| {
+            let wall = &floor.walls[w];
+            opening_style(&wall.openings[n], cx.wall_theme(wall))
+        };
+        leaf_faces(&mut faces, structure, floor, &style_at);
     }
     // An end wall's inside wears the top floor's theme.
     let top = structure.floors.iter().max_by(|a, b| a.y.total_cmp(&b.y));

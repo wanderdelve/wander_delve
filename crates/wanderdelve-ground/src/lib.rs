@@ -91,9 +91,9 @@ pub use structures::{
     slope_parts, slope_rails, stands_on_ground, stilt_posts, wall_height,
 };
 pub use structures::{
-    Footprint, PlacedStructure, Placement, Plinth, PreparedStructure, Stilts, Structure, StructureConnection,
-    StructureFloor, StructureHull, StructureObject, StructureOpening, StructureRoof, StructureWall, Thing,
-    place, prepare, read_placed_structures,
+    Footprint, OpeningDoor, PlacedStructure, Placement, Plinth, PreparedStructure, Stilts, Structure,
+    StructureConnection, StructureFloor, StructureHull, StructureObject, StructureOpening, StructureRoof,
+    StructureWall, Thing, place, prepare, read_placed_structures,
 };
 pub use things::Blocking;
 

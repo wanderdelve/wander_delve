@@ -83,6 +83,8 @@ pub struct StructureObject {
     pub scale: f64,
     pub footprint: Option<Footprint>,
     pub height: Option<f64>,
+    /// A door's leaf's opening: [wall, n], the nth opening in the floor's wall.
+    pub opening: Option<[usize; 2]>,
 }
 
 /// A wall on a floor.
@@ -111,6 +113,20 @@ pub struct StructureOpening {
     pub glass: bool,
     /// The floor whose top its sill is from, when it isn't its wall's.
     pub floor: String,
+    /// Its style, over its wall's theme's.
+    pub style: String,
+    /// How its door hangs, when its style has one.
+    pub door: Option<OpeningDoor>,
+}
+
+/// How a door hangs in its opening: the side of its wall it swings to, the end of the opening it's
+/// hung from (`start` or `end`), and how far it's open.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct OpeningDoor {
+    pub side: String,
+    pub hinge: String,
+    pub open: Option<f64>,
 }
 
 /// Stairs, a ramp or a drop.

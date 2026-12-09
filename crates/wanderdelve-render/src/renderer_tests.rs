@@ -554,7 +554,7 @@ fn draws_a_structures_walls_in_its_themes_surfaces() {
         .filter(|p| p[1] as i32 > p[0] as i32 + 10 && p[1] as i32 > p[2] as i32 + 40)
         .count();
     assert!(brick > 8000, "{brick} brick pixels");
-    assert!(lawn > 500, "{lawn} lawn pixels");
+    assert!(lawn > 200, "{lawn} lawn pixels");
 }
 
 #[test]

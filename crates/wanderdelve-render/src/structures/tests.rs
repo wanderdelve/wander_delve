@@ -312,3 +312,80 @@ fn a_structure_on_stilts_stands_on_posts_into_the_ground() {
     assert!(hits(&faces, [8.3, -4.1, -2.0], [8.3, -4.1, 2.0]).is_empty());
     assert!(hits(&faces, [4.3, 3.0, -2.0], [4.3, 3.0, 2.0]).is_empty());
 }
+
+/// The cottage with its north window and south doorway in the styles given.
+fn styled(window: &str, door: &str) -> Structure {
+    let mut s = plan("cottage");
+    s.floors[0].walls[0].openings[0].style = window.into();
+    s.floors[0].walls[2].openings[0].style = door.into();
+    s
+}
+
+#[test]
+fn arched_heads_curve_over_their_openings() {
+    use super::pieces::head_curve;
+    let round = head_curve("round", 0.0, 4.0, 10.0, 10.0).unwrap();
+    assert_eq!(round.spring, 8.0);
+    assert_eq!(round.points[round.crown], [2.0, 10.0]);
+    assert_eq!(round.points[0], [0.0, 8.0]);
+    let pointed = head_curve("pointed", 0.0, 4.0, 10.0, 10.0).unwrap();
+    let crown = pointed.points[pointed.crown];
+    assert!((crown[0] - 2.0).abs() < 1e-9 && (crown[1] - 10.0).abs() < 1e-9);
+    assert!((pointed.spring - (10.0 - 2.0 * 3f64.sqrt())).abs() < 1e-9);
+    assert!(head_curve("flat", 0.0, 4.0, 10.0, 10.0).is_none());
+    // The wall fills a round-headed doorway's corners: 11 ft high, 8 wide, springing at 7 ft.
+    let faces = build(&styled("plain", "roundArch"));
+    assert_eq!(hits(&faces, [19.7, 10.5, 22.0], [19.7, 10.5, 24.6]).len(), 2);
+    assert!(hits(&faces, [16.3, 10.5, 22.0], [16.3, 10.5, 24.6]).is_empty());
+}
+
+#[test]
+fn a_framed_opening_is_lined_but_left_open() {
+    let bare = build(&styled("plain", "plain"));
+    let framed = build(&styled("frame", "frame"));
+    assert!(framed.triangles() > bare.triangles());
+    // The window's frame lines its sides a little way in; its middle's open.
+    assert!(hits(&bare, [12.02, 7.1, -2.0], [12.02, 7.1, 2.0]).is_empty());
+    assert!(!hits(&framed, [12.02, 7.1, -2.0], [12.02, 7.1, 2.0]).is_empty());
+    assert!(hits(&framed, [14.3, 7.1, -2.0], [14.3, 7.1, 2.0]).is_empty());
+}
+
+#[test]
+fn a_windows_style_sets_mullions_lattices_or_shutters_in_it() {
+    // A 4 ft window has two lights, a mullion between them at its middle, 14 ft along.
+    let mullioned = build(&styled("mullioned", "plain"));
+    assert!(!hits(&mullioned, [14.05, 7.1, -2.0], [14.05, 7.1, 2.0]).is_empty());
+    let latticed = build(&styled("latticed", "plain"));
+    assert!(latticed.triangles() > build(&styled("frame", "plain")).triangles() + 100);
+    // Shutters open flat on its outside either side.
+    let shuttered = build(&styled("shuttered", "plain"));
+    let framed = build(&styled("frame", "plain"));
+    assert!(hits(&framed, [10.3, 7.1, -0.62], [10.3, 7.1, -0.75]).is_empty());
+    assert!(!hits(&shuttered, [10.3, 7.1, -0.62], [10.3, 7.1, -0.75]).is_empty());
+}
+
+#[test]
+fn a_raised_portcullis_hangs_in_its_doorway() {
+    let faces = build(&styled("plain", "portcullis"));
+    let iron = json!("ironPlate");
+    // Its foot's 1.5 ft under the doorway's 11 ft head.
+    assert!(hits(&faces, [16.0, 10.0, 22.0], [16.0, 10.0, 24.6]).contains(&iron));
+    assert!(hits(&faces, [16.3, 5.1, 22.0], [16.3, 5.1, 24.6]).is_empty());
+}
+
+#[test]
+fn a_doors_leaves_hang_where_its_floor_writes_them() {
+    let mut s = styled("plain", "planked");
+    s.floors[0].doors = vec![
+        serde_json::from_value(json!({
+            "type": "door", "at": [16, 24], "yaw": 0, "footprint": {"rect": [8, 0.2]}, "opening": [2, 0]
+        }))
+        .unwrap(),
+    ];
+    let faces = build(&s);
+    let wood = json!("woodgrain");
+    assert_eq!(
+        hits(&faces, [16.3, 5.1, 22.0], [16.3, 5.1, 24.6]),
+        vec![wood.clone(), wood]
+    );
+}

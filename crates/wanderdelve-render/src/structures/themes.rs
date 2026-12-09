@@ -24,6 +24,27 @@ pub struct Theme {
     pub foundation: Value,
     /// Its trim: what its rails and trim wear, and which trim it has.
     pub trim: Value,
+    /// The styles its doorways and archways, and its windows and slits, wear.
+    pub door: String,
+    pub window: String,
+}
+
+/// An opening's style: its frame (none, square, broken or columns), its head (flat, round or
+/// pointed), its door (plank, double or iron), whether it has a raised portcullis, its glass, its
+/// mullions, lattice or shutters, and what its frame and bars wear over its theme's trim.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct Style {
+    pub id: String,
+    pub frame: String,
+    pub head: String,
+    pub door: String,
+    pub portcullis: bool,
+    pub glass: String,
+    pub mullions: bool,
+    pub lattice: bool,
+    pub shutters: bool,
+    pub surface: Option<Value>,
 }
 
 /// What a theme's walls wear outside and in.
@@ -34,15 +55,60 @@ pub struct Walls {
     pub inside: Value,
 }
 
-fn themes() -> &'static HashMap<String, Theme> {
-    static THEMES: OnceLock<HashMap<String, Theme>> = OnceLock::new();
-    THEMES.get_or_init(|| {
+struct Stock {
+    themes: HashMap<String, Theme>,
+    styles: HashMap<String, Style>,
+}
+
+fn stock() -> &'static Stock {
+    static STOCK_THEMES: OnceLock<Stock> = OnceLock::new();
+    STOCK_THEMES.get_or_init(|| {
         #[derive(Deserialize)]
-        struct Stock {
+        struct File {
             themes: Vec<Theme>,
+            styles: Vec<Style>,
         }
-        let stock: Stock = serde_json::from_str(STOCK).expect("the stock themes read");
-        stock.themes.into_iter().map(|t| (t.id.clone(), t)).collect()
+        let file: File = serde_json::from_str(STOCK).expect("the stock themes read");
+        Stock {
+            themes: file.themes.into_iter().map(|t| (t.id.clone(), t)).collect(),
+            styles: file.styles.into_iter().map(|s| (s.id.clone(), s)).collect(),
+        }
+    })
+}
+
+fn themes() -> &'static HashMap<String, Theme> {
+    &stock().themes
+}
+
+/// The style with the id, or the plain gap's for one this game hasn't got.
+pub fn style_of(id: &str) -> &'static Style {
+    let styles = &stock().styles;
+    styles.get(id).unwrap_or_else(|| &styles[PLAIN])
+}
+
+/// Whether an opening of the kind is a door's, a doorway or an archway.
+pub fn is_door(kind: &str) -> bool {
+    kind == "doorway" || kind == "archway"
+}
+
+/// Whether an opening of the kind is a window or a slit.
+pub fn is_window(kind: &str) -> bool {
+    kind == "window" || kind == "slit"
+}
+
+/// The style opening `o` wears in a wall whose theme is `theme`: a gap's always plain, its own
+/// over its theme's door or window style.
+pub fn opening_style(o: &wanderdelve_ground::StructureOpening, theme: &Theme) -> &'static Style {
+    if o.kind == "gap" {
+        return style_of(PLAIN);
+    }
+    if !o.style.is_empty() && stock().styles.contains_key(&o.style) {
+        return style_of(&o.style);
+    }
+    style_of(if is_door(&o.kind) {
+        &theme.door
+    } else {
+        &theme.window
     })
 }
 

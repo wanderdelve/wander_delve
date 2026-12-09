@@ -11,7 +11,8 @@ use wanderdelve_ground::{PlanEdge, Structure, StructureFloor, StructureWall, out
 
 use crate::slabs::mesh::V3;
 use crate::structures::faces::Faces;
-use crate::structures::themes::Theme;
+use crate::structures::openings::{curve_of, head_fill, opening_low};
+use crate::structures::themes::{Theme, opening_style};
 
 const EPS: f64 = 1e-9;
 /// How far a wall stops under its floor's top under an opening with no sill, so the floor's drawn
@@ -30,11 +31,19 @@ pub struct Line {
 
 impl Line {
     pub fn of(wall: &StructureWall) -> Line {
-        let edge = PlanEdge::new(wall.from, wall.to, wall.arc);
+        Line::along(PlanEdge::new(wall.from, wall.to, wall.arc))
+    }
+
+    pub fn along(edge: PlanEdge) -> Line {
         Line {
             length: edge.length,
             edge,
         }
+    }
+
+    /// Whether it's an arc.
+    pub fn arc(&self) -> bool {
+        self.edge.arc
     }
 
     pub fn point_at(&self, s: f64) -> [f64; 2] {
@@ -176,6 +185,29 @@ impl WallContext<'_> {
         self.areas.iter().any(|a| in_polygon(a, p))
     }
 
+    /// Whether a wall's left and right sides face out of the floor's areas, looked at just past its
+    /// faces at its middle.
+    pub fn sides_out(&self, wall: &StructureWall) -> (bool, bool) {
+        let half = self.structure.wall_thickness(wall) / 2.0;
+        let edge = PlanEdge::new(wall.from, wall.to, wall.arc);
+        let (a, m, b) = (edge.point_at(0.49), edge.point_at(0.5), edge.point_at(0.51));
+        let length = (b[0] - a[0]).hypot(b[1] - a[1]);
+        let length = if length > 0.0 { length } else { 1.0 };
+        let probe = [(b[1] - a[1]) / length, -(b[0] - a[0]) / length];
+        let out = |sign: f64| {
+            let reach = sign * (half + PROBE_FT);
+            !self.in_area([m[0] + probe[0] * reach, m[1] + probe[1] * reach])
+        };
+        (out(1.0), out(-1.0))
+    }
+
+    /// The theme a wall wears for its openings' styles: the outside's where either side faces out,
+    /// and the inside's otherwise.
+    pub fn wall_theme(&self, wall: &StructureWall) -> &Theme {
+        let (left, right) = self.sides_out(wall);
+        if left || right { self.outside } else { self.inside }
+    }
+
     /// Whether another floor's slab reaches up to height `top` over point `p`, so a wall's top
     /// there is hidden in it.
     fn covered(&self, top: f64, p: [f64; 2]) -> bool {
@@ -203,17 +235,7 @@ pub fn wall_faces(faces: &mut Faces, cx: &WallContext<'_>, wall: &StructureWall,
     let height = wall_height(floor, wall) + depth;
     let half = structure.wall_thickness(wall) / 2.0;
     let base = floor.y - depth;
-    // Its sides: whether each faces out of the floor's areas, looked at just past its middle.
-    let edge = PlanEdge::new(wall.from, wall.to, wall.arc);
-    let (a, m, b) = (edge.point_at(0.49), edge.point_at(0.5), edge.point_at(0.51));
-    let length = (b[0] - a[0]).hypot(b[1] - a[1]);
-    let length = if length > 0.0 { length } else { 1.0 };
-    let probe = [(b[1] - a[1]) / length, -(b[0] - a[0]) / length];
-    let out = |sign: f64| {
-        let reach = sign * (half + PROBE_FT);
-        !cx.in_area([m[0] + probe[0] * reach, m[1] + probe[1] * reach])
-    };
-    let (left_out, right_out) = (out(1.0), out(-1.0));
+    let (left_out, right_out) = cx.sides_out(wall);
     let side_wears = |out: bool| -> &Value {
         if out {
             &cx.outside.walls.outside
@@ -246,6 +268,23 @@ pub fn wall_faces(faces: &mut Faces, cx: &WallContext<'_>, wall: &StructureWall,
             (o.along, o.along + o.width, bottom, low + o.height)
         })
         .collect();
+    // An arched head fills its opening's corners over its curve.
+    let theme = cx.wall_theme(wall);
+    for o in &wall.openings {
+        let low = opening_low(structure, floor, o);
+        if let Some(curve) = curve_of(opening_style(o, theme), o, low) {
+            let high = low + o.height;
+            head_fill(
+                faces,
+                line,
+                &curve,
+                (o.along, o.along + o.width),
+                high,
+                half,
+                [left, right, rest],
+            );
+        }
+    }
     let mut cuts = vec![0.0, line.length];
     for &(from, to, _, _) in &openings {
         for s in [from, to] {

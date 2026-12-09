@@ -21,7 +21,7 @@ pub use foundations::{
 pub use hulls::StructureHull;
 pub use placed::{PlacedStructure, Placement, place, read_placed_structures};
 pub use plan::{
-    Footprint, Plinth, Stilts, Structure, StructureConnection, StructureFloor, StructureObject,
+    Footprint, OpeningDoor, Plinth, Stilts, Structure, StructureConnection, StructureFloor, StructureObject,
     StructureOpening, StructureRoof, StructureWall, Thing,
 };
 pub use roofs::{
