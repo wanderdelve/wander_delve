@@ -85,6 +85,40 @@ impl Folder {
         Ok(())
     }
 
+    /// Takes away folder `dir` and everything in it, if it's there.
+    pub fn remove_folder(&self, dir: &str) -> Result<(), Error> {
+        let path = self.path(dir)?;
+        if path.is_symlink() {
+            return Err(Error::Outside(dir.to_string()));
+        }
+        if let Some(real) = self.existing(dir)?
+            && real.is_dir()
+        {
+            std::fs::remove_dir_all(&real).map_err(|e| Error::Io(dir.to_string(), e))?;
+        }
+        Ok(())
+    }
+
+    /// Takes away the empty folders under folder `dir`, and `dir` itself if it's left empty.
+    pub fn prune(&self, dir: &str) -> Result<(), Error> {
+        for sub in self.folders(dir)? {
+            self.prune(&join(dir, &sub))?;
+        }
+        if dir.is_empty() {
+            return Ok(());
+        }
+        if let Some(real) = self.existing(dir)?
+            && real.is_dir()
+            && std::fs::read_dir(&real)
+                .map_err(|e| Error::Io(dir.to_string(), e))?
+                .next()
+                .is_none()
+        {
+            std::fs::remove_dir(&real).map_err(|e| Error::Io(dir.to_string(), e))?;
+        }
+        Ok(())
+    }
+
     /// The names of the files right in folder `dir` (`""` for the top), without the folder, in
     /// order; none when it hasn't got the folder.
     pub fn files(&self, dir: &str) -> Result<Vec<String>, Error> {
@@ -228,6 +262,12 @@ mod tests {
         assert!(f.files("records/none").unwrap().is_empty());
         f.remove("records/items/a/b.json").unwrap();
         assert!(f.read("records/items/a/b.json").unwrap().is_none());
+        f.write("records/lore/c.json", b"{}").unwrap();
+        f.prune("records").unwrap();
+        assert_eq!(f.folders("records").unwrap(), vec!["lore"]);
+        f.remove_folder("records").unwrap();
+        assert!(f.folders("").unwrap().is_empty());
+        f.remove_folder("records").unwrap();
         assert!(matches!(f.read("../x"), Err(Error::Name(_))));
         assert!(matches!(f.write("a/../../x", b""), Err(Error::Name(_))));
     }
@@ -256,6 +296,8 @@ mod tests {
         assert!(matches!(f.read("secret"), Err(Error::Outside(_))));
         assert!(matches!(f.write("out/new", b"x"), Err(Error::Outside(_))));
         assert!(matches!(f.write("secret", b"x"), Err(Error::Outside(_))));
+        assert!(matches!(f.remove_folder("out"), Err(Error::Outside(_))));
+        assert!(outside.path().join("secret").exists());
         assert!(!outside.path().join("new").exists());
         assert_eq!(
             std::fs::read_to_string(outside.path().join("secret")).unwrap(),

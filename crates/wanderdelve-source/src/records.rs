@@ -60,6 +60,7 @@ impl Records {
                 }
             }
         }
+        folder.prune(dir)?;
         for (kind, ids) in &self.kinds {
             for (id, record) in ids {
                 let path = format!("{dir}/{kind}/{id}{EXT}");
