@@ -7,14 +7,20 @@
 //! `bodies`), and its items, loot tables and what its professions add to loot (`items`,
 //! `professions`).
 
+pub mod areas;
 pub mod bodies;
 pub mod classes;
 pub mod creatures;
+pub mod dialogues;
+pub mod factions;
 pub mod files;
 pub mod items;
 pub mod kits;
 pub mod loot;
 pub mod professions;
+pub mod quests;
+#[cfg(test)]
+mod quests_tests;
 mod shipped {
     include!(concat!(env!("OUT_DIR"), "/shipped.rs"));
 }
@@ -83,6 +89,14 @@ pub struct World {
     pub profession_drops: BTreeMap<String, Vec<ProfessionDrop>>,
     /// Shared with each continent's ground, which reads its plates as they're wanted.
     pub files: Arc<Files>,
+    /// Each continent's areas, from its regions.json.
+    pub areas: BTreeMap<String, Vec<areas::Area>>,
+    /// Reputation factions, from factions.json, in order.
+    pub factions: Vec<factions::Faction>,
+    /// From dialogues/, by id.
+    pub dialogues: BTreeMap<String, dialogues::Dialogue>,
+    /// Each continent's quests, and where they're given and handed in.
+    pub quests: quests::Quests,
 }
 
 /// Where a character that lets go of its body goes as a ghost, and where its spirit healer stands:
@@ -244,6 +258,10 @@ impl World {
             items: Arc::new(library),
             loot_tables,
             profession_drops,
+            areas: areas::read_areas(&files, &keys),
+            factions: factions::read_factions(&files),
+            dialogues: dialogues::read_dialogues(&files),
+            quests: quests::read_quests(&files, &keys),
             files: Arc::new(files),
         })
     }
@@ -256,6 +274,16 @@ impl World {
     /// The creature with that id, or None.
     pub fn creature(&self, id: &str) -> Option<&Arc<Creature>> {
         find(&self.creatures, id)
+    }
+
+    /// The area with that id on a continent, or None.
+    pub fn area(&self, continent: &str, id: &str) -> Option<&areas::Area> {
+        self.areas.get(continent)?.iter().find(|a| a.id == id)
+    }
+
+    /// The faction with that id, or None.
+    pub fn faction(&self, id: &str) -> Option<&factions::Faction> {
+        self.factions.iter().find(|f| f.id == id)
     }
 
     /// The kind of NPC with that id, or None.
