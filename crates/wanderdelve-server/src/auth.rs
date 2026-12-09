@@ -85,9 +85,7 @@ pub fn log_in(saves: &Saves, who: &Credentials) -> Result<i64, String> {
     let mode = mode(saves)?;
     let known = saves.player(name).map_err(|e| e.to_string())?;
     match (mode, known) {
-        // On a trusted server a name alone will do, till its player sets a password by giving
-        // one; then it takes that password.
-        (Mode::Trusted, Some((id, Some(hash)))) => {
+        (_, Some((id, Some(hash)))) => {
             if verify(&who.password, &hash) {
                 Ok(id)
             } else if who.password.is_empty() {
@@ -96,6 +94,8 @@ pub fn log_in(saves: &Saves, who: &Credentials) -> Result<i64, String> {
                 Err(format!("that's not {name}'s password"))
             }
         }
+        // On a trusted server a name alone will do, till its player sets a password by giving
+        // one; then it takes that password.
         (Mode::Trusted, known) => {
             if who.password.is_empty() {
                 return match known {
@@ -107,13 +107,6 @@ pub fn log_in(saves: &Saves, who: &Credentials) -> Result<i64, String> {
             saves
                 .set_password(name, &hash(&who.password)?)
                 .map_err(|e| e.to_string())
-        }
-        (_, Some((id, Some(hash)))) => {
-            if verify(&who.password, &hash) {
-                Ok(id)
-            } else {
-                Err(format!("that's not {name}'s password"))
-            }
         }
         (Mode::Open, _) => {
             let shared = saves.setting(SHARED).map_err(|e| e.to_string())?;

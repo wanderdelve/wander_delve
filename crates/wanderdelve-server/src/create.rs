@@ -7,7 +7,6 @@ use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use serde::Deserialize;
 use wanderdelve_protocol::create::{Created, NewCharacter, Owned};
-use wanderdelve_protocol::login::Mode;
 
 use crate::AppState;
 
@@ -47,27 +46,10 @@ pub struct ListQuery {
 
 /// The player a request is for: the one it logs in as, or on a trusted server, the one it names.
 async fn player(state: &AppState, headers: &HeaderMap, named: &str) -> Result<String, (StatusCode, String)> {
-    match crate::auth::credentials(headers) {
-        Some(who) => {
-            let name = who.name.trim().to_string();
-            state
-                .saver
-                .log_in(who)
-                .await
-                .map(|_| name)
-                .map_err(|e| (StatusCode::UNAUTHORIZED, e))
-        }
-        None if state.about.login == Mode::Trusted => state
-            .saver
-            .log_in(crate::connection::by_name(named))
-            .await
-            .map(|_| named.trim().to_string())
-            .map_err(|e| (StatusCode::UNAUTHORIZED, e)),
-        None => Err((
-            StatusCode::UNAUTHORIZED,
-            "log in with your name and password".into(),
-        )),
-    }
+    state
+        .player(crate::auth::credentials(headers), named)
+        .await
+        .map_err(|e| (StatusCode::UNAUTHORIZED, e))
 }
 
 pub async fn list(

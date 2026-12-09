@@ -21,6 +21,7 @@ use game::{Game, GameHandle};
 use saver::Saver;
 use std::future::Future;
 use std::sync::Arc;
+use wanderdelve_protocol::login::{Credentials, Mode};
 use wanderdelve_saves::Saves;
 use wanderdelve_world::World;
 
@@ -40,6 +41,22 @@ pub struct AppState {
 }
 
 impl AppState {
+    /// Who a client plays as, once its login's checked as the server's mode says: the player it
+    /// logs in as, or on a trusted server, the one it names. Gives their name.
+    pub async fn player(&self, given: Option<Credentials>, named: &str) -> Result<String, String> {
+        let who = match given {
+            Some(who) => who,
+            None if self.about.login == Mode::Trusted => Credentials {
+                name: named.into(),
+                ..Credentials::default()
+            },
+            None => return Err("log in with your name and password".into()),
+        };
+        let name = who.name.trim().to_string();
+        self.saver.log_in(who).await?;
+        Ok(name)
+    }
+
     /// Starts the game and the saver for a world and its save file.
     pub fn start(world: Arc<World>, saves: Saves) -> AppState {
         AppState::start_logging(world, saves, &game::meter::Logging::default())
