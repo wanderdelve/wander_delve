@@ -186,8 +186,8 @@ fn read(ui: &mut egui::Ui, letter: &MailLetter, now: f64, send: &mut Vec<ClientM
         send.push(take(letter.id, "gold"));
     }
     for item in &letter.items {
-        let name = if item.stack > 1 {
-            format!("Take {} ×{}", item.name, item.stack)
+        let name = if item.count > 1 {
+            format!("Take {} ×{}", item.name, item.count)
         } else {
             format!("Take {}", item.name)
         };

@@ -18,7 +18,7 @@ fn letter(id: i64) -> MailLetter {
         items: vec![ShownItem {
             at: "mail:0".into(),
             name: "Linen Cloth".into(),
-            stack: 3,
+            count: 3,
             ..Default::default()
         }],
         expires_at: "1970-01-03T01:00:00Z".into(),
