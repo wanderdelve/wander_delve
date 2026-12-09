@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use wanderdelve_protocol::rails::Character;
 use wanderdelve_saves::Saves;
 
-use crate::net::Heard;
+use crate::net::{Heard, Login};
 use crate::scene::Scene;
 use crate::solo::Host;
 use crate::worlds_tests::zip_world;
@@ -25,7 +25,7 @@ fn the_app_runs_a_world_and_stopping_it_saves() {
 
     let host = Host::start(&world, &saves).unwrap();
     assert_eq!(host.world().name, "Fixture");
-    let mut ada = host.connect("Ada", || {});
+    let mut ada = host.connect(&Login::Named("Ada".into()), || {});
     let mut scene = Scene::default();
     let deadline = Instant::now() + Duration::from_secs(5);
     while scene.you.is_none() {

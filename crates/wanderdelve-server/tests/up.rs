@@ -257,10 +257,10 @@ async fn a_class_its_origin_cant_take_is_refused() {
 
 #[tokio::test]
 async fn a_client_in_memory_plays_the_same() {
-    use wanderdelve_server::connection::{Frame, in_memory};
+    use wanderdelve_server::connection::{Frame, Login, in_memory};
     let server = start().await;
     let state = server.state.clone();
-    let mut ada = in_memory(state.clone(), "Ada".into());
+    let mut ada = in_memory(state.clone(), Login::Named("Ada".into()));
     let Some(Frame::Text(welcome)) = ada.rx.recv().await else {
         panic!("no welcome")
     };
@@ -285,10 +285,102 @@ async fn a_client_in_memory_plays_the_same() {
         tokio::time::sleep(std::time::Duration::from_millis(5)).await;
     }
 
-    let mut nobody = in_memory(state, "Nobody".into());
+    let mut nobody = in_memory(state, Login::Named("Nobody".into()));
     let Some(Frame::Text(refused)) = nobody.rx.recv().await else {
         panic!("no refusal")
     };
     assert!(refused.contains("no character here is named Nobody"), "{refused}");
     assert_eq!(nobody.rx.recv().await, None);
+}
+
+/// What the server answers a GET of `path`, as JSON.
+async fn get(addr: std::net::SocketAddr, path: &str) -> serde_json::Value {
+    let mut conn = TcpStream::connect(addr).await.unwrap();
+    let request = format!("GET {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
+    conn.write_all(request.as_bytes()).await.unwrap();
+    let mut reply = String::new();
+    conn.read_to_string(&mut reply).await.unwrap();
+    let (_, json) = reply.split_once("\r\n\r\n").unwrap();
+    serde_json::from_str(json).unwrap()
+}
+
+/// Asks the server to make a character, giving its answer.
+async fn create(addr: std::net::SocketAddr, new: serde_json::Value) -> serde_json::Value {
+    let body = new.to_string();
+    let mut conn = TcpStream::connect(addr).await.unwrap();
+    let request = format!(
+        "POST /characters HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    conn.write_all(request.as_bytes()).await.unwrap();
+    let mut reply = String::new();
+    conn.read_to_string(&mut reply).await.unwrap();
+    let (_, json) = reply.split_once("\r\n\r\n").unwrap();
+    serde_json::from_str(json).unwrap()
+}
+
+#[tokio::test]
+async fn a_player_makes_characters_and_plays_one_at_a_time_by_their_name() {
+    let server = start_in(KNIGHTS).await;
+    let knight =
+        serde_json::json!({"player": " Nev ", "origin": "stock/human", "class": "stock/knight", "look": {}});
+    let first = create(server.addr, knight.clone()).await;
+    assert_eq!(first["error"], "");
+    let second = create(server.addr, knight.clone()).await;
+    let (first, second) = (first["id"].as_i64().unwrap(), second["id"].as_i64().unwrap());
+    assert_ne!(first, second);
+
+    let listed = get(server.addr, "/characters?player=NEV").await;
+    assert_eq!(
+        listed,
+        serde_json::json!([
+            {"id": first, "class": "stock/knight", "specialization": null, "level": 1},
+            {"id": second, "class": "stock/knight", "specialization": null, "level": 1},
+        ])
+    );
+
+    let monk = create(
+        server.addr,
+        serde_json::json!({"player": "Nev", "origin": "stock/human", "class": "stock/monk"}),
+    )
+    .await;
+    assert_eq!(monk["id"], 0);
+    assert_eq!(monk["error"], "that origin can't take \"stock/monk\" here");
+    let nameless = create(
+        server.addr,
+        serde_json::json!({"player": " ", "origin": "stock/human", "class": "stock/knight"}),
+    )
+    .await;
+    assert_eq!(nameless["error"], "give your name");
+
+    let play = |name: &str, id: i64| {
+        format!(
+            "ws://{}/play?name={name}&character={id}&version={}",
+            server.addr,
+            wanderdelve_protocol::PROTOCOL_VERSION
+        )
+    };
+    let mut nev = tokio_tungstenite::connect_async(play("nev", first))
+        .await
+        .unwrap()
+        .0;
+    let welcome = next(&mut nev).await;
+    assert_eq!(welcome["type"], "welcome");
+    assert_eq!(welcome["you"]["name"], "Nev");
+
+    let mut again = tokio_tungstenite::connect_async(play("Nev", second))
+        .await
+        .unwrap()
+        .0;
+    let refused = next(&mut again).await;
+    assert_eq!(refused["message"], "Nev is playing here already");
+
+    let mut someone = tokio_tungstenite::connect_async(play("Someone", second))
+        .await
+        .unwrap()
+        .0;
+    assert_eq!(
+        next(&mut someone).await["message"],
+        "Someone has no such character here"
+    );
 }

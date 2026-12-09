@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::sync::mpsc;
 use std::thread;
 use tokio::sync::oneshot;
+use wanderdelve_protocol::create::{NewCharacter, Owned};
 use wanderdelve_protocol::rails::{
     AchievementProgress, Ally, Character, Death, FoundSecret, Gear, GuildLine, Ignored, Kept,
     KnownProfession, LootedObject, Position, QuestProgress, ReadText, Standing, Summon,
@@ -13,6 +14,9 @@ use wanderdelve_saves::{Guild, KeptLetter, Progress, Saves, Seen};
 
 enum Ask {
     ByName(String, oneshot::Sender<Result<Option<Character>, String>>),
+    ToPlay(String, i64, oneshot::Sender<Result<Option<Character>, String>>),
+    Create(Box<NewCharacter>, oneshot::Sender<Result<i64, String>>),
+    CharactersOf(String, oneshot::Sender<Result<Vec<Owned>, String>>),
     SavePosition(i64, Position),
     SaveBuild(i64, String, BTreeMap<String, String>),
     SaveProgress(i64, Progress),
@@ -68,6 +72,33 @@ impl Saver {
         let (tx, rx) = oneshot::channel();
         self.tx
             .send(Ask::ByName(name.to_string(), tx))
+            .map_err(|_| "the saver has stopped".to_string())?;
+        rx.await.map_err(|_| "the saver has stopped".to_string())?
+    }
+
+    /// The player's character with this id, going by its player's name, if it's theirs.
+    pub async fn to_play(&self, player: &str, id: i64) -> Result<Option<Character>, String> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(Ask::ToPlay(player.to_string(), id, tx))
+            .map_err(|_| "the saver has stopped".to_string())?;
+        rx.await.map_err(|_| "the saver has stopped".to_string())?
+    }
+
+    /// A player's characters, highest level first.
+    pub async fn characters_of(&self, player: &str) -> Result<Vec<Owned>, String> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(Ask::CharactersOf(player.to_string(), tx))
+            .map_err(|_| "the saver has stopped".to_string())?;
+        rx.await.map_err(|_| "the saver has stopped".to_string())?
+    }
+
+    /// Makes a character from a player's choices, giving its id.
+    pub async fn create(&self, new: NewCharacter) -> Result<i64, String> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(Ask::Create(Box::new(new), tx))
             .map_err(|_| "the saver has stopped".to_string())?;
         rx.await.map_err(|_| "the saver has stopped".to_string())?
     }
@@ -235,6 +266,27 @@ fn run(mut saves: Saves, rx: mpsc::Receiver<Ask>) {
         match ask {
             Ask::ByName(name, reply) => {
                 let _ = reply.send(saves.character_by_name(&name).map_err(|e| e.to_string()));
+            }
+            Ask::ToPlay(player, id, reply) => {
+                let _ = reply.send(saves.to_play(&player, id).map_err(|e| e.to_string()));
+            }
+            Ask::CharactersOf(player, reply) => {
+                let listed = saves.characters_of(&player).map_err(|e| e.to_string());
+                let owned = listed.map(|listed| {
+                    listed
+                        .into_iter()
+                        .map(|c| Owned {
+                            id: c.id,
+                            class: c.class,
+                            specialization: c.specialization,
+                            level: c.level,
+                        })
+                        .collect()
+                });
+                let _ = reply.send(owned);
+            }
+            Ask::Create(new, reply) => {
+                let _ = reply.send(saves.create_character(&new).map_err(|e| e.to_string()));
             }
             Ask::SavePosition(id, pos) => {
                 if let Err(e) = saves.save_position(id, &pos) {

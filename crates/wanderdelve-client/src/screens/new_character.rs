@@ -1,31 +1,42 @@
-//! Making a character, as a series of screens: its origin, then its class, then how it looks.
+//! Making a character, as a series of screens: its origin, then its class, then how it looks, then
+//! Create, which asks the server to make it: the server given with `--server`, or the app's own.
 //! Its specialization is chosen in play. It has no name: a character is its class and level.
 
 use std::sync::Arc;
 
 use egui::{RichText, Vec2};
 use serde_json::{Map, Value, json};
+use wanderdelve_protocol::create::NewCharacter;
 
+use crate::loading::Loading;
 use crate::look::{BodyBase, CHOICES, COLORS, PARTS, SLIDERS, color_of};
+use crate::net;
 use crate::screen::{Nav, Screen};
-use crate::worlds::{ClassChoice, OriginChoice, WorldDetails};
+use crate::solo::Host;
+use crate::worlds::{ClassChoice, OriginChoice, WorldDetails, WorldEntry};
 use crate::{Shared, theme};
 
 /// What's been picked so far, carried from screen to screen.
 #[derive(Debug, Clone)]
 pub struct Draft {
+    /// The world's id, where it's made.
+    pub world_id: String,
     /// The world's name, to show where it's being made.
     pub world: String,
+    /// Whose it is: your name in the world.
+    pub player: String,
     pub details: Arc<WorldDetails>,
     pub origin: Option<OriginChoice>,
     pub class: Option<ClassChoice>,
 }
 
 impl Draft {
-    /// A new character for a world, nothing picked yet.
-    pub fn new(world: impl Into<String>, details: Arc<WorldDetails>) -> Draft {
+    /// A new character for `player` in a world, nothing picked yet.
+    pub fn new(world: &WorldEntry, player: &str, details: Arc<WorldDetails>) -> Draft {
         Draft {
-            world: world.into(),
+            world_id: world.id.clone(),
+            world: world.name.clone(),
+            player: player.trim().into(),
             details,
             origin: None,
             class: None,
@@ -191,6 +202,10 @@ pub struct LookStep {
     base: BodyBase,
     look: Map<String, Value>,
     rng: fastrand::Rng,
+    /// Asking the server to make it.
+    creating: Option<Loading<Result<i64, String>>>,
+    /// Why it wasn't made.
+    problem: Option<String>,
 }
 
 impl LookStep {
@@ -209,7 +224,32 @@ impl LookStep {
             base,
             look,
             rng,
+            creating: None,
+            problem: None,
         }
+    }
+
+    /// Asks the server to make the character: the one given, or the app's own, started for it.
+    fn create(&mut self, ctx: &egui::Context, shared: &Shared) {
+        let (Some(origin), Some(class)) = (&self.draft.origin, &self.draft.class) else {
+            return;
+        };
+        let new = NewCharacter {
+            player: self.draft.player.clone(),
+            origin: origin.id.clone(),
+            class: class.id.clone(),
+            look: self.look.clone(),
+        };
+        let server = shared.server.clone();
+        let files = shared.worlds.files(&self.draft.world_id);
+        self.problem = None;
+        self.creating = Some(Loading::start(ctx, move || match server {
+            Some(addr) => net::create(&addr, &new),
+            None => {
+                let (world, saves) = files.ok_or("this world can't be played alone")?;
+                Host::start(&world, &saves)?.create(new)
+            }
+        }));
     }
 
     /// The look as it stands, inside its body's rules.
@@ -329,7 +369,15 @@ impl Screen for LookStep {
         "New character"
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, _shared: &mut Shared) -> Nav {
+    fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
+        if let Some(made) = self.creating.as_ref().and_then(Loading::take) {
+            self.creating = None;
+            match made {
+                // Back past the steps, to Play, which lists it.
+                Ok(_) => return Nav::BackBy(3),
+                Err(why) => self.problem = Some(why),
+            }
+        }
         steps(ui, &self.draft, 2);
         let summary = match (&self.draft.origin, &self.draft.class) {
             (Some(origin), Some(class)) => format!("{} {}", origin.name, class.name),
@@ -346,10 +394,18 @@ impl Screen for LookStep {
                     if ui.button("Randomize").clicked() {
                         self.look = self.base.random(&mut self.rng);
                     }
-                    theme::primary_button(ui, "Create", false).on_disabled_hover_text(
-                        "Making a character needs the world running, which comes when the app can play.",
-                    );
+                    if self.creating.is_some() {
+                        ui.spinner();
+                    } else if self.draft.player.is_empty() {
+                        theme::primary_button(ui, "Create", false)
+                            .on_disabled_hover_text("Set your name in Play first.");
+                    } else if theme::primary_button(ui, "Create", true).clicked() {
+                        self.create(ui.ctx(), shared);
+                    }
                 });
+                if let Some(problem) = &self.problem {
+                    ui.label(theme::muted(format!("It wasn't made: {problem}.")));
+                }
             });
             ui.separator();
             egui::ScrollArea::vertical()

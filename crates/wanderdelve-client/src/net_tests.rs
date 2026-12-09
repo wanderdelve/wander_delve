@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use wanderdelve_protocol::PROTOCOL_VERSION;
 use wanderdelve_protocol::messages::ServerMessage;
 
-use crate::net::{Connection, Heard, connect, percent_encode, status};
+use crate::net::{Connection, Heard, Login, connect, percent_encode, status};
 use crate::scene::Scene;
 use crate::testing::Server;
 
@@ -38,13 +38,13 @@ fn closed(heard: &[Heard]) -> Option<&str> {
 #[test]
 fn you_enter_by_name_see_others_come_and_leave_by_dropping_the_connection() {
     let server = Server::at_sea();
-    let mut ada = connect(&server.addr, "Ada", || {});
+    let mut ada = connect(&server.addr, &Login::Named("Ada".into()), || {});
     let mut seen = Scene::default();
     hear_until(&mut ada, &mut seen, |s, _| s.you.is_some());
     assert_eq!(seen.you.as_ref().unwrap().name, "Ada");
     assert!(seen.near.is_empty());
 
-    let mut bob = connect(&server.addr, "Bob", || {});
+    let mut bob = connect(&server.addr, &Login::Named("Bob".into()), || {});
     let mut bobs = Scene::default();
     hear_until(&mut bob, &mut bobs, |s, _| !s.near.is_empty());
     assert_eq!(bobs.near.values().next().unwrap().name, "Ada");
@@ -64,7 +64,7 @@ fn you_enter_by_name_see_others_come_and_leave_by_dropping_the_connection() {
 #[test]
 fn a_refusal_closes_the_connection_saying_why() {
     let server = Server::at_sea();
-    let mut nobody = connect(&server.addr, "No Body", || {});
+    let mut nobody = connect(&server.addr, &Login::Named("No Body".into()), || {});
     let heard = hear_until(&mut nobody, &mut Scene::default(), |_, h| closed(h).is_some());
     assert_eq!(closed(&heard), Some("no character here is named No Body"));
     assert_eq!(nobody.closed(), Some("no character here is named No Body"));
@@ -78,7 +78,7 @@ fn a_server_that_isnt_there_closes_the_connection() {
         .local_addr()
         .unwrap()
         .to_string();
-    let mut conn = connect(&addr, "Ada", || {});
+    let mut conn = connect(&addr, &Login::Named("Ada".into()), || {});
     let heard = hear_until(&mut conn, &mut Scene::default(), |_, h| closed(h).is_some());
     assert!(
         closed(&heard).unwrap().starts_with("couldn't connect"),

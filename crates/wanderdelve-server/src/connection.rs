@@ -12,7 +12,9 @@ use axum::extract::{Query, State};
 use axum::response::Response;
 use futures_util::{Sink, SinkExt, Stream, StreamExt};
 use serde::Deserialize;
+use std::collections::HashSet;
 use std::pin::Pin;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::mpsc;
 use tokio::time::timeout;
@@ -35,8 +37,32 @@ pub const PING_PERIOD: Duration = Duration::from_secs(20);
 pub struct PlayQuery {
     #[serde(default)]
     name: String,
+    /// The character to play, the player `name`'s. Without it, `name` is the character's.
+    character: Option<i64>,
     /// The protocol version the client speaks.
     version: Option<u32>,
+}
+
+/// Who a client plays as.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Login {
+    /// The character with this name, as the browser client asks.
+    Named(String),
+    /// A player's character, by its id, as the app asks. It goes by its player's name, and a
+    /// player plays one character at a time.
+    Player { name: String, character: i64 },
+}
+
+impl PlayQuery {
+    fn login(&self) -> Login {
+        match self.character {
+            Some(character) => Login::Player {
+                name: self.name.clone(),
+                character,
+            },
+            None => Login::Named(self.name.clone()),
+        }
+    }
 }
 
 pub async fn play(
@@ -47,7 +73,7 @@ pub async fn play(
     ws.max_message_size(READ_LIMIT)
         .on_upgrade(move |socket| async move {
             let (sink, stream) = frames(socket);
-            play_over(sink, stream, q.name, q.version, state).await
+            play_over(sink, stream, q.login(), q.version, state).await
         })
 }
 
@@ -88,9 +114,9 @@ pub struct Client {
     pub rx: mpsc::Receiver<Frame>,
 }
 
-/// Plays the character named `name` over channels in memory, as the app's own server does. The
-/// play runs on the current tokio runtime till the client drops its end.
-pub fn in_memory(state: AppState, name: String) -> Client {
+/// Plays as `login` over channels in memory, as the app's own server does. The play runs on the
+/// current tokio runtime till the client drops its end.
+pub fn in_memory(state: AppState, login: Login) -> Client {
     let (to_server, from_client) = mpsc::channel::<Frame>(SEND_QUEUE);
     let (to_client, from_server) = mpsc::channel::<Frame>(SEND_QUEUE);
     let sink = futures_util::sink::unfold(to_client, |tx, frame: Frame| async move {
@@ -103,7 +129,7 @@ pub fn in_memory(state: AppState, name: String) -> Client {
     tokio::spawn(play_over(
         Box::pin(sink),
         Box::pin(stream),
-        name,
+        login,
         Some(PROTOCOL_VERSION),
         state,
     ));
@@ -118,13 +144,41 @@ pub fn in_memory(state: AppState, name: String) -> Client {
 pub async fn play_over(
     mut sink: FrameSink,
     stream: FrameStream,
-    name: String,
+    login: Login,
     version: Option<u32>,
     state: AppState,
 ) {
     match version {
         Some(v) if v != PROTOCOL_VERSION => refuse(&mut sink, &other_version(v)).await,
-        _ => connection(sink, stream, name, state).await,
+        _ => connection(sink, stream, login, state).await,
+    }
+}
+
+/// The players with a character in play, by id.
+#[derive(Clone, Default)]
+pub struct Online(Arc<Mutex<HashSet<i64>>>);
+
+impl Online {
+    /// Marks a player as playing, till the claim drops, unless they're playing already.
+    pub fn claim(&self, player: i64) -> Option<Claim> {
+        let mut online = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        online.insert(player).then(|| Claim {
+            online: self.clone(),
+            player,
+        })
+    }
+}
+
+/// A player playing, till it drops.
+pub struct Claim {
+    online: Online,
+    player: i64,
+}
+
+impl Drop for Claim {
+    fn drop(&mut self) {
+        let mut online = self.online.0.lock().unwrap_or_else(|e| e.into_inner());
+        online.remove(&self.player);
     }
 }
 
@@ -136,13 +190,34 @@ pub fn other_version(theirs: u32) -> String {
     )
 }
 
-async fn connection(mut sink: FrameSink, mut stream: FrameStream, name: String, state: AppState) {
-    let name = name.trim().to_string();
-    let character = match state.saver.by_name(&name).await {
-        Ok(Some(c)) => c,
-        Ok(None) if name.is_empty() => return refuse(&mut sink, "give a name to play as").await,
-        Ok(None) => return refuse(&mut sink, &format!("no character here is named {name}")).await,
-        Err(e) => return refuse(&mut sink, &format!("couldn't find your character: {e}")).await,
+async fn connection(mut sink: FrameSink, mut stream: FrameStream, login: Login, state: AppState) {
+    let found = match &login {
+        Login::Named(name) => state.saver.by_name(name.trim()).await,
+        Login::Player { name, character } => state.saver.to_play(name, *character).await,
+    };
+    let character = match (found, &login) {
+        (Ok(Some(c)), _) => c,
+        (Ok(None), Login::Named(name) | Login::Player { name, .. }) if name.trim().is_empty() => {
+            return refuse(&mut sink, "give a name to play as").await;
+        }
+        (Ok(None), Login::Named(name)) => {
+            return refuse(&mut sink, &format!("no character here is named {}", name.trim())).await;
+        }
+        (Ok(None), Login::Player { name, .. }) => {
+            return refuse(&mut sink, &format!("{} has no such character here", name.trim())).await;
+        }
+        (Err(e), _) => return refuse(&mut sink, &format!("couldn't find your character: {e}")).await,
+    };
+    // A player plays one character at a time, since it goes by their name.
+    let claim = match login {
+        Login::Player { .. } => match state.online.claim(character.user_id) {
+            Some(claim) => Some(claim),
+            None => {
+                let why = format!("{} is playing here already", character.name);
+                return refuse(&mut sink, &why).await;
+            }
+        },
+        Login::Named(_) => None,
     };
     let id = character.id;
     let mut character = character;
@@ -197,6 +272,7 @@ async fn connection(mut sink: FrameSink, mut stream: FrameStream, name: String, 
     }
     state.game.send(Event::Leave { id, session });
     drop(seat);
+    drop(claim);
     // The game lets go of the player's outbox as it leaves, which ends the writer.
     let _ = timeout(WRITE_WAIT, writer).await;
     tracing::info!(character = id, "left");

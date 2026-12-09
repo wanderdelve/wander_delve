@@ -93,12 +93,10 @@ fn readable(id: &str) -> String {
     }
 }
 
-/// One of your characters in a world. Lists show no names: characters are their class and level.
+/// One of your characters in a world. Characters have no names: they're their class and level.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CharacterEntry {
     pub id: i64,
-    /// The name its save has, which a server finds it by.
-    pub name: String,
     pub class: Option<String>,
     pub specialization: Option<String>,
     pub level: i64,
@@ -315,7 +313,6 @@ impl Worlds for ZipWorlds {
             .into_iter()
             .map(|c| CharacterEntry {
                 id: c.id,
-                name: c.name,
                 class: c.class,
                 specialization: c.specialization,
                 level: c.level,

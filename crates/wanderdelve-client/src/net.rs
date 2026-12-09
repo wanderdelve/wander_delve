@@ -11,8 +11,12 @@ use std::time::{Duration, Instant};
 use tungstenite::stream::MaybeTlsStream;
 use tungstenite::{Message, WebSocket};
 use wanderdelve_protocol::PROTOCOL_VERSION;
+use wanderdelve_protocol::create::{Created, NewCharacter, Owned};
 use wanderdelve_protocol::messages::{ClientMessage, ServerMessage};
 use wanderdelve_protocol::status::Status;
+pub use wanderdelve_server::connection::Login;
+
+use crate::worlds::CharacterEntry;
 
 /// How long the connection thread waits for the server before seeing to what the screen sends.
 const POLL: Duration = Duration::from_millis(10);
@@ -97,15 +101,16 @@ impl Connection {
     }
 }
 
-/// Connects to the server at `addr`, a host and port, to play as `name`. It connects on its own
-/// thread, so a failure comes as [`Heard::Closed`]. `wake` is called whenever there's something
-/// new to hear. Dropping the connection leaves the game.
-pub fn connect(addr: &str, name: &str, wake: impl Fn() + Send + 'static) -> Connection {
+/// Connects to the server at `addr`, a host and port, to play as `login` says. It connects on its
+/// own thread, so a failure comes as [`Heard::Closed`]. `wake` is called whenever there's
+/// something new to hear. Dropping the connection leaves the game.
+pub fn connect(addr: &str, login: &Login, wake: impl Fn() + Send + 'static) -> Connection {
     let (near, far) = Connection::pair();
-    let url = format!(
-        "ws://{addr}/play?name={}&version={PROTOCOL_VERSION}",
-        percent_encode(name)
-    );
+    let who = match login {
+        Login::Named(name) => format!("name={}", percent_encode(name)),
+        Login::Player { name, character } => format!("name={}&character={character}", percent_encode(name)),
+    };
+    let url = format!("ws://{addr}/play?{who}&version={PROTOCOL_VERSION}");
     std::thread::spawn(move || {
         let why = match tungstenite::connect(&url) {
             Ok((ws, _)) => run(ws, &far, &wake),
@@ -178,14 +183,63 @@ fn run(mut ws: WebSocket<MaybeTlsStream<TcpStream>>, far: &Far, wake: &dyn Fn())
     }
 }
 
+fn agent() -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .timeout_global(Some(PATIENCE))
+        .http_status_as_error(false)
+        .build()
+        .into()
+}
+
+/// A player's characters on the server at `addr`.
+pub fn characters(addr: &str, player: &str) -> Result<Vec<CharacterEntry>, String> {
+    if player.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    let url = format!(
+        "http://{addr}/characters?player={}",
+        percent_encode(player.trim())
+    );
+    let mut reply = agent()
+        .get(url)
+        .call()
+        .map_err(|e| format!("couldn't reach {addr}: {e}"))?;
+    let text = reply.body_mut().read_to_string().map_err(|e| e.to_string())?;
+    if !reply.status().is_success() {
+        return Err(text);
+    }
+    let owned: Vec<Owned> = serde_json::from_str(&text).map_err(|e| format!("{addr} answered oddly: {e}"))?;
+    Ok(owned
+        .into_iter()
+        .map(|c| CharacterEntry {
+            id: c.id,
+            class: c.class,
+            specialization: c.specialization,
+            level: c.level,
+        })
+        .collect())
+}
+
+/// Asks the server at `addr` to make a character, giving its id.
+pub fn create(addr: &str, new: &NewCharacter) -> Result<i64, String> {
+    let body = serde_json::to_string(new).map_err(|e| e.to_string())?;
+    let mut reply = agent()
+        .post(format!("http://{addr}/characters"))
+        .header("Content-Type", "application/json")
+        .send(body)
+        .map_err(|e| format!("couldn't reach {addr}: {e}"))?;
+    let text = reply.body_mut().read_to_string().map_err(|e| e.to_string())?;
+    let created: Created = serde_json::from_str(&text).map_err(|_| format!("{addr} answered: {text}"))?;
+    if created.id == 0 {
+        return Err(created.error);
+    }
+    Ok(created.id)
+}
+
 /// A server's status, and how long it took to answer.
 pub fn status(addr: &str) -> Result<(Status, Duration), String> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(PATIENCE))
-        .build()
-        .into();
     let start = Instant::now();
-    let mut reply = agent
+    let mut reply = agent()
         .get(format!("http://{addr}/status"))
         .call()
         .map_err(|e| format!("couldn't reach {addr}: {e}"))?;

@@ -414,6 +414,11 @@ impl Saves {
         }
     }
 
+    /// A player's characters, highest level first.
+    pub fn characters_of(&self, player: &str) -> Result<Vec<Listed>> {
+        listing::characters_of(&self.conn, player)
+    }
+
     /// The name of the player with this id, if there is one.
     pub fn player_name(&self, id: i64) -> Result<Option<String>> {
         Ok(self
@@ -454,7 +459,7 @@ impl Saves {
                 player,
                 serde_json::to_string(&new.look)?,
                 new.origin,
-                new.class
+                (!new.class.is_empty()).then_some(&new.class)
             ],
         )?;
         tx.commit()?;

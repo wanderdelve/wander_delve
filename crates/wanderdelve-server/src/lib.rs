@@ -2,6 +2,7 @@
 
 pub mod cli;
 pub mod connection;
+pub mod create;
 pub mod game;
 pub mod import;
 pub mod load_test;
@@ -10,7 +11,8 @@ pub mod saver;
 pub mod stamps;
 pub mod status;
 
-use axum::{Router, routing::get};
+use axum::Router;
+use axum::routing::get;
 use game::{Game, GameHandle};
 use saver::Saver;
 use std::future::Future;
@@ -28,6 +30,8 @@ pub struct AppState {
     /// What the server says about itself, and how many are playing.
     pub about: Arc<status::About>,
     pub playing: status::Playing,
+    /// The players with a character in play.
+    pub online: connection::Online,
 }
 
 impl AppState {
@@ -80,16 +84,19 @@ impl AppState {
             world,
             about: Arc::new(about),
             playing: status::Playing::default(),
+            online: connection::Online::default(),
         }
     }
 }
 
-/// The server's routes: the health check, its status, and the WebSocket players play over.
+/// The server's routes: the health check, its status, making characters, and the WebSocket
+/// players play over.
 pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/up", get(|| async { "ok" }))
         .route("/play", get(connection::play))
         .route("/status", get(status::status))
+        .route("/characters", get(create::list).post(create::route))
         .with_state(state)
 }
 

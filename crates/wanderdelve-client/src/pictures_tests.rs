@@ -140,7 +140,11 @@ fn pictures_of_making_a_character() {
         let steps: Vec<String> = steps.iter().map(|s| s.to_string()).collect();
         picture(
             name,
-            OriginStep::new(Draft::new("Emberwake", details.clone())),
+            OriginStep::new(Draft::new(
+                &crate::play_screen_tests::world("ember", "Emberwake"),
+                "Nev",
+                details.clone(),
+            )),
             shared,
             move |h| {
                 for step in &steps {

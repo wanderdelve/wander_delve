@@ -80,7 +80,8 @@ fn wait_until(
     }
 }
 
-/// A real game server on a thread of its own, with Ada and Bob, humans of no class.
+/// A real game server on a thread of its own, with Ada and Bob, humans of no class, and the
+/// player Nev, who has a human of no class too.
 pub struct Server {
     pub addr: String,
     stop: Option<tokio::sync::oneshot::Sender<()>>,
@@ -119,6 +120,13 @@ impl Server {
                 })
                 .unwrap();
         }
+        saves
+            .create_character(&wanderdelve_protocol::create::NewCharacter {
+                player: "Nev".into(),
+                origin: "stock/human".into(),
+                ..Default::default()
+            })
+            .unwrap();
         let world = Arc::new(wanderdelve_world::World::open(world).unwrap());
         let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
         let (addr_tx, addr_rx) = std::sync::mpsc::channel();

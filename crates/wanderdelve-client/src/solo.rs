@@ -5,13 +5,14 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use wanderdelve_protocol::create::NewCharacter;
 use wanderdelve_protocol::messages::ServerMessage;
 use wanderdelve_server::AppState;
 use wanderdelve_server::connection::{Frame, in_memory};
 use wanderdelve_server::status::About;
 use wanderdelve_world::World;
 
-use crate::net::{Connection, Far, Heard};
+use crate::net::{Connection, Far, Heard, Login};
 
 /// The game server, running in the app. Dropping it stops the game, saving everyone.
 pub struct Host {
@@ -40,20 +41,28 @@ impl Host {
         })
     }
 
+    /// Makes a character from a player's choices, giving its id.
+    pub fn create(&self, new: NewCharacter) -> Result<i64, String> {
+        let Some(runtime) = &self.runtime else {
+            return Err("the server has stopped".into());
+        };
+        runtime.block_on(wanderdelve_server::create::create(&self.state, new))
+    }
+
     /// The world it runs, which the app draws from too.
     pub fn world(&self) -> &Arc<World> {
         &self.state.world
     }
 
-    /// Plays the character named `name`. `wake` is called whenever there's something new to hear.
-    /// Dropping the connection leaves the game.
-    pub fn connect(&self, name: &str, wake: impl Fn() + Send + 'static) -> Connection {
+    /// Plays as `login` says. `wake` is called whenever there's something new to hear. Dropping
+    /// the connection leaves the game.
+    pub fn connect(&self, login: &Login, wake: impl Fn() + Send + 'static) -> Connection {
         let (near, far) = Connection::pair();
         let Some(runtime) = &self.runtime else { return near };
         let Far { rx: said, tx: heard } = far;
         let client = {
             let _in = runtime.enter();
-            in_memory(self.state.clone(), name.into())
+            in_memory(self.state.clone(), login.clone())
         };
         let (to_server, mut from_server) = (client.tx, client.rx);
 

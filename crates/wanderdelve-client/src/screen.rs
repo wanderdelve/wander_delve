@@ -32,6 +32,8 @@ pub enum Nav {
     Open(Box<dyn Screen>),
     /// Return to the screen under this one.
     Back,
+    /// Return this many screens down, as when a series of screens is done.
+    BackBy(usize),
     /// Close the app.
     Quit,
 }

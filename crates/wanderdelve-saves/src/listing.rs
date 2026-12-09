@@ -17,7 +17,6 @@ pub struct ReadOnly {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Listed {
     pub id: i64,
-    pub name: String,
     pub origin: Option<String>,
     pub class: Option<String>,
     pub specialization: Option<String>,
@@ -44,22 +43,26 @@ impl ReadOnly {
 
     /// The characters of the account with this handle, whatever its case, highest level first.
     pub fn characters_of(&self, handle: &str) -> Result<Vec<Listed>> {
-        let mut query = self.conn.prepare(
-            "SELECT id, name, origin, class, specialization, level FROM characters
-             WHERE handle = ?1 COLLATE NOCASE ORDER BY level DESC, id",
-        )?;
-        let rows = query.query_map(params![handle], |row| {
-            Ok(Listed {
-                id: row.get(0)?,
-                name: row.get(1)?,
-                origin: row.get(2)?,
-                class: row.get(3)?,
-                specialization: row.get(4)?,
-                level: row.get(5)?,
-            })
-        })?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
+        characters_of(&self.conn, handle)
     }
+}
+
+/// The characters of the account with this handle, whatever its case, highest level first.
+pub(crate) fn characters_of(conn: &Connection, handle: &str) -> Result<Vec<Listed>> {
+    let mut query = conn.prepare(
+        "SELECT id, origin, class, specialization, level FROM characters
+         WHERE handle = ?1 COLLATE NOCASE ORDER BY level DESC, id",
+    )?;
+    let rows = query.query_map(params![handle.trim()], |row| {
+        Ok(Listed {
+            id: row.get(0)?,
+            origin: row.get(1)?,
+            class: row.get(2)?,
+            specialization: row.get(3)?,
+            level: row.get(4)?,
+        })
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
 #[cfg(test)]
@@ -100,7 +103,6 @@ mod tests {
         assert_eq!(listed.iter().map(|c| c.id).collect::<Vec<_>>(), [2, 1]);
         assert_eq!(listed[0].class.as_deref(), Some("stock/knight"));
         assert_eq!(listed[0].specialization.as_deref(), Some("praesidium"));
-        assert_eq!(listed[0].name, "Bob");
         assert_eq!(listed[0].level, 24);
         assert!(listing.characters_of("nobody").unwrap().is_empty());
     }

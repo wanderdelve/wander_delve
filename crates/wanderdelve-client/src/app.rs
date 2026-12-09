@@ -66,17 +66,23 @@ impl App {
         match nav {
             Nav::Stay => return,
             Nav::Open(screen) => self.stack.push(screen),
-            Nav::Back => {
-                if self.stack.len() > 1 {
-                    self.stack.pop();
-                    if let Some(top) = self.stack.last_mut() {
-                        top.returned(&mut self.shared);
-                    }
-                }
-            }
+            Nav::Back => self.back_by(1),
+            Nav::BackBy(n) => self.back_by(n),
             Nav::Quit => self.quit = true,
         }
         ctx.request_repaint();
+    }
+
+    /// Closes `n` screens, never the first, and tells the one left on top.
+    fn back_by(&mut self, n: usize) {
+        let n = n.min(self.stack.len() - 1);
+        if n == 0 {
+            return;
+        }
+        self.stack.truncate(self.stack.len() - n);
+        if let Some(top) = self.stack.last_mut() {
+            top.returned(&mut self.shared);
+        }
     }
 
     /// Whether a screen asked to close the app.

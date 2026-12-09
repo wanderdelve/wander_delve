@@ -6,7 +6,8 @@ use wanderdelve_saves::Saves;
 
 use crate::worlds::{CharacterEntry, Worlds, ZipWorlds};
 
-/// The fixture world zipped into `dir` as `<id>.zip`, with `extra` files added beside its own.
+/// The fixture world zipped into `dir` as `<id>.zip`, with `extra` files added beside its own or
+/// in place of them.
 pub fn zip_world(dir: &Path, id: &str, extra: &[(&str, &[u8])]) -> PathBuf {
     let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
     let path = dir.join(format!("{id}.zip"));
@@ -25,6 +26,9 @@ pub fn zip_world(dir: &Path, id: &str, extra: &[(&str, &[u8])]) -> PathBuf {
                 .unwrap()
                 .to_string_lossy()
                 .replace('\\', "/");
+            if extra.iter().any(|(own, _)| *own == name) {
+                continue;
+            }
             zip.start_file(name, options).unwrap();
             zip.write_all(&std::fs::read(&path).unwrap()).unwrap();
         }
@@ -109,7 +113,6 @@ fn your_characters_come_from_the_worlds_save_file() {
     let mut saves = Saves::open(worlds.saves("fixture")).unwrap();
     let knight = Character {
         id: 4,
-        name: "Ada".into(),
         handle: "Nev".into(),
         class: Some("stock/knight".into()),
         specialization: Some("praesidium".into()),
@@ -123,7 +126,6 @@ fn your_characters_come_from_the_worlds_save_file() {
         worlds.characters("fixture", "nev"),
         Ok(vec![CharacterEntry {
             id: 4,
-            name: "Ada".into(),
             class: Some("stock/knight".into()),
             specialization: Some("praesidium".into()),
             level: 24,

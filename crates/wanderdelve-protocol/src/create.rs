@@ -1,7 +1,19 @@
-//! Making a character: what the app sends a server (`POST /characters`), and its answer. The
-//! server makes the character from these choices; the app never writes one itself.
+//! A player's characters on a server: listing them (`GET /characters?player=`), and making one
+//! (`POST /characters`). The server makes the character from the player's choices; the app never
+//! writes one itself.
 
 use serde::{Deserialize, Serialize};
+
+/// One of a player's characters, as Play lists it. Characters have no names: they're their class
+/// and level.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct Owned {
+    pub id: i64,
+    pub class: Option<String>,
+    pub specialization: Option<String>,
+    pub level: i64,
+}
 
 /// The choices a new character is made from.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]

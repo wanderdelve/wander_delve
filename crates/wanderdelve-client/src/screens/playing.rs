@@ -8,7 +8,7 @@ use wanderdelve_protocol::messages::{ClientMessage, PickFromClient};
 use wanderdelve_protocol::status::Status;
 
 use crate::loading::Loading;
-use crate::net::{self, Connection, Heard};
+use crate::net::{self, Connection, Heard, Login};
 use crate::scene::Scene;
 use crate::screen::{Nav, Screen};
 use crate::solo::Host;
@@ -19,7 +19,7 @@ pub struct PlayingScreen {
     /// The server's address, or none to play alone.
     addr: Option<String>,
     world: String,
-    name: String,
+    login: Login,
     stage: Stage,
 }
 
@@ -55,22 +55,22 @@ struct Checked {
 }
 
 impl PlayingScreen {
-    /// Plays the character named `name` in your world `world`, on the server at `addr`.
-    pub fn new(addr: &str, world: &str, name: &str) -> PlayingScreen {
+    /// Plays as `login` in your world `world`, on the server at `addr`.
+    pub fn new(addr: &str, world: &str, login: Login) -> PlayingScreen {
         PlayingScreen {
             addr: Some(addr.into()),
             world: world.into(),
-            name: name.into(),
+            login,
             stage: Stage::Waiting,
         }
     }
 
-    /// Plays the character named `name` in your world `world`, alone.
-    pub fn solo(world: &str, name: &str) -> PlayingScreen {
+    /// Plays as `login` in your world `world`, alone.
+    pub fn solo(world: &str, login: Login) -> PlayingScreen {
         PlayingScreen {
             addr: None,
             world: world.into(),
-            name: name.into(),
+            login,
             stage: Stage::Waiting,
         }
     }
@@ -99,7 +99,7 @@ impl PlayingScreen {
             Err(why) => return Stage::Ended(why),
         };
         let ctx = ctx.clone();
-        let conn = host.connect(&self.name, move || ctx.request_repaint());
+        let conn = host.connect(&self.login, move || ctx.request_repaint());
         Stage::Playing(Box::new(Session {
             server: "Alone".into(),
             message: String::new(),
@@ -131,7 +131,7 @@ impl PlayingScreen {
         match world {
             Some(id) if id == self.world => {
                 let ctx = ctx.clone();
-                let conn = net::connect(addr, &self.name, move || ctx.request_repaint());
+                let conn = net::connect(addr, &self.login, move || ctx.request_repaint());
                 Stage::Playing(Box::new(Session {
                     server: format!("{server} · {} ms", ping.as_millis()),
                     message: status.message,
