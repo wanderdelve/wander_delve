@@ -32,4 +32,4 @@ See [.agents/workflows.md](.agents/workflows.md) for more, and [.agents/architec
 
 ## License
 
-AGPL-3.0. See [LICENSE](LICENSE).
+AGPL-3.0 or later. See [LICENSE](LICENSE).

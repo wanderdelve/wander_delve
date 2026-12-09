@@ -6,7 +6,7 @@ members = ["crates/*"]
 [workspace.package]
 edition = "2024"
 rust-version = "1.100"
-license = "MIT"
+license = "AGPL-3.0-or-later"
 publish = false
 
 [workspace.lints.rust]
