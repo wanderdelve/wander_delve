@@ -17,6 +17,8 @@ pub struct Class {
     pub units: Vec<ClassUnit>,
     pub id: String,
     pub name: String,
+    /// What the class is like, a sentence or two for choosing one.
+    pub description: String,
     pub primary_stats: Vec<String>,
     pub resources: Vec<Resource>,
     pub abilities: Vec<Ability>,
@@ -75,6 +77,7 @@ pub struct Mastery {
 #[serde(default, rename_all = "camelCase")]
 pub struct Specialization {
     pub id: String,
+    pub name: String,
     pub status: String,
     pub abilities: Vec<String>,
     /// What it can hold in its off hand, in place of the class's. None when it doesn't say, which
