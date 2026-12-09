@@ -335,10 +335,19 @@ fn pictures_of_the_play_hud() {
                 crate::tips::draw(ui.painter(), rect, tile.center(), &lines);
             }
             let keys = crate::keys::KeyBindings::default();
-            let slots = crate::hud::slot_views(&scene, &book, |b, s| {
+            let mut slots = crate::hud::slot_views(&scene, &book, |b, s| {
                 crate::keys::label_of(keys.key_of(&crate::keys::slot_action(b, s)))
             });
+            // Slots out of reach, short of their cost, and stopped.
+            for (k, off) in [
+                (3, crate::usable::Off::Far),
+                (4, crate::usable::Off::Short),
+                (6, crate::usable::Off::Blocked),
+            ] {
+                slots[k].off = off;
+            }
             let slot_rects = crate::hud::bars(ui.painter(), rect, &slots);
+            crate::hud::cast_bar(ui.painter(), rect, &scene, &book, &slots);
             // An ability's tooltip over its slot, with its numbers in.
             if let Some((tile, _)) = slot_rects.iter().find(|(_, id)| id == "holy fire") {
                 let ability: wanderdelve_rules::combat::Ability = serde_json::from_value(serde_json::json!({
@@ -363,7 +372,6 @@ fn pictures_of_the_play_hud() {
                     crate::tips::ability_tip(&ability, "Burns the target with holy light for {hit}.", &facts);
                 crate::tips::draw(ui.painter(), rect, tile.center(), &tip);
             }
-            crate::hud::cast_bar(ui.painter(), rect, &scene, &book, &slots);
             let (bars_left, bars_top) = crate::hud::bottom_bars(rect, &slots);
             let (left, bottom, width) = crate::log_view::place(rect, bars_left, bars_top);
             egui::Area::new(egui::Id::unique("log"))

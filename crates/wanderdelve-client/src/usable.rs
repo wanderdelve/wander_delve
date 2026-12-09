@@ -1,0 +1,147 @@
+//! Whether you can use an ability now, as far as the client can tell, for greying its slot: by
+//! the same rules the server refuses a use with, for what the client knows.
+
+use std::collections::BTreeMap;
+
+use wanderdelve_protocol::messages::Character;
+use wanderdelve_rules::combat::{Ability, Facts, ResourceAmount, Unit, all, blocked, helpless};
+use wanderdelve_rules::combat::{MELEE_FT, MELEE_GAP_FT, PLAYER_REACH};
+
+use crate::hud::Book;
+use crate::scene::Scene;
+
+/// Why a slot's ability can't be used now, if it can't.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Off {
+    #[default]
+    No,
+    /// Something you're under, or one of its needs, stops it.
+    Blocked,
+    /// Your target's out of its range.
+    Far,
+    /// You're short of what it costs.
+    Short,
+}
+
+/// The controls the statuses on `c` put on it.
+pub fn controls_on(c: &Character, book: &Book) -> Vec<String> {
+    c.statuses
+        .iter()
+        .filter_map(|s| book.class(&s.class)?.status(&s.status))
+        .flat_map(|s| s.controls())
+        .collect()
+}
+
+/// What conditions ask about `c`, as you see it: the statuses you put on it, and how long they
+/// have left.
+fn unit_of(scene: &Scene, c: &Character, you: i64, state: Vec<String>) -> Unit {
+    let mine = c.statuses.iter().filter(|s| s.from == you);
+    Unit {
+        health: c.health,
+        max_health: c.max_health,
+        statuses: mine.clone().map(|s| (s.status.clone(), s.stacks)).collect(),
+        state,
+        ends: Some(
+            mine.filter_map(|s| Some((s.status.clone(), scene.left(c.id, s)?)))
+                .collect(),
+        ),
+        classification: String::new(),
+    }
+}
+
+/// What conditions are read against, for you and your target, from what the client knows.
+pub fn facts(scene: &Scene, book: &Book) -> Facts {
+    let Some(you) = scene.you.as_ref() else {
+        return Facts::default();
+    };
+    let controls = controls_on(you, book);
+    let mut state = vec!["outdoors".to_string()];
+    if helpless(&controls) {
+        state.push("controlled".into());
+    }
+    if controls.iter().any(|c| c == "stun") {
+        state.push("stunned".into());
+    }
+    if scene.casting.is_some() {
+        state.push("casting".into());
+    }
+    let now = scene.now();
+    let resources: BTreeMap<String, ResourceAmount> = scene
+        .resources
+        .iter()
+        .map(|(k, have)| {
+            let max = scene.max_resources.get(k).copied().unwrap_or(0.0);
+            (k.clone(), ResourceAmount { have: *have, max })
+        })
+        .collect();
+    Facts {
+        self_: unit_of(scene, you, you.id, state),
+        target: scene
+            .unit(you.target)
+            .filter(|_| you.target != 0)
+            .map(|t| unit_of(scene, t, you.id, Vec::new())),
+        resources,
+        cooling: scene
+            .cooldowns
+            .iter()
+            .filter(|(_, (_, until))| *until > now)
+            .map(|(id, _)| id.clone())
+            .collect(),
+        ..Facts::default()
+    }
+}
+
+/// How far a unit's body reaches from its center, at the size its statuses make it.
+fn reach_of(c: &Character) -> f64 {
+    own_reach(c) * if c.size != 0.0 { c.size } else { 1.0 }
+}
+
+fn own_reach(c: &Character) -> f64 {
+    if c.reach != 0.0 { c.reach } else { PLAYER_REACH }
+}
+
+/// How far a unit reaches out at others: its body's reach, and twice what growing added again.
+fn reach_from(c: &Character) -> f64 {
+    let own = reach_of(c);
+    own + 2.0 * (own - own_reach(c)).max(0.0)
+}
+
+/// How far `a` can use `ability` on `b`, center to center; 0 for no limit.
+pub fn reach(ability: &Ability, a: &Character, b: &Character) -> f64 {
+    if ability.range.melee {
+        MELEE_FT.max(reach_from(a) + reach_of(b) + MELEE_GAP_FT)
+    } else if ability.range.feet > 0.0 {
+        ability.range.feet + reach_from(a) + reach_of(b)
+    } else {
+        0.0
+    }
+}
+
+/// Why you can't use `ability` now, if you can't: held by a control or an unmet need first, then
+/// out of range of your target, then short of its cost.
+pub fn off(scene: &Scene, ability: &Ability, facts: &Facts, controls: &[String]) -> Off {
+    let Some(you) = scene.you.as_ref() else {
+        return Off::No;
+    };
+    if !blocked(controls, ability).is_empty() || all(&ability.requires, facts).is_some() {
+        return Off::Blocked;
+    }
+    let aimed = matches!(ability.target.as_str(), "enemy" | "ally");
+    if aimed
+        && you.target != you.id
+        && let Some(t) = scene.unit(you.target).filter(|_| you.target != 0)
+    {
+        let reach = reach(ability, you, t);
+        let (a, b) = (scene.shown_at(you), scene.shown_at(t));
+        let gap = ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt();
+        if reach > 0.0 && gap > reach {
+            return Off::Far;
+        }
+    }
+    let short = ability.cost.iter().any(|c| {
+        c.percent == 0.0
+            && c.amount > 0.0
+            && scene.resources.get(&c.resource).copied().unwrap_or(0.0) < c.amount
+    });
+    if short { Off::Short } else { Off::No }
+}

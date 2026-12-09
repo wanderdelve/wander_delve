@@ -279,7 +279,11 @@ pub fn draw(painter: &Painter, view: Rect, pointer: Pos2, tip: &Tip) {
         + words.as_ref().map_or(0.0, |g| g.size().y + 4.0);
     let mut at = pointer + vec2(16.0, 16.0);
     at.x = at.x.min(view.right() - W - PAD).max(view.left());
-    at.y = at.y.min(view.bottom() - height - PAD).max(view.top());
+    // One that won't fit below the pointer goes above it, clear of what it's about.
+    if at.y + height + PAD > view.bottom() {
+        at.y = pointer.y - 16.0 - height;
+    }
+    at.y = at.y.max(view.top());
     let rect = Rect::from_min_size(at, vec2(W, height));
     painter.rect(
         rect,

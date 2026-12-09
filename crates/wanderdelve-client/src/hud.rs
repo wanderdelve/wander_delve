@@ -580,6 +580,8 @@ pub struct SlotView {
     pub count: String,
     /// Whether a lockout on one of its schools holds it.
     pub locked: bool,
+    /// Why it can't be used now, if it can't.
+    pub off: crate::usable::Off,
 }
 
 /// Your bars as they are: as you've set them, or else what you know.
@@ -601,6 +603,9 @@ pub fn slot_views(scene: &Scene, book: &Book, label: impl Fn(usize, usize) -> St
     };
     let bars = your_bars(scene, book);
     let now = scene.now();
+    let facts = crate::usable::facts(scene, book);
+    let controls = crate::usable::controls_on(you, book);
+    let class = book.class(&you.class);
     let mut out = Vec::new();
     for (b, bar) in bars.iter().enumerate() {
         for (s, id) in bar.iter().enumerate() {
@@ -628,6 +633,11 @@ pub fn slot_views(scene: &Scene, book: &Book, label: impl Fn(usize, usize) -> St
                 },
                 count: crate::bars::cooldown_text(own.1 - now),
                 locked: locked.1 > now,
+                off: class
+                    .and_then(|c| c.ability(id))
+                    .map_or(crate::usable::Off::No, |a| {
+                        crate::usable::off(scene, a, &facts, &controls)
+                    }),
             });
         }
     }
@@ -665,6 +675,17 @@ pub fn bars(painter: &Painter, view: Rect, slots: &[SlotView]) -> Vec<(Rect, Str
             FontId::proportional(14.0),
             Color32::from_gray(0xee),
         );
+        // A slot you can't use now is shaded: red when your target's out of reach, blue when
+        // you're short of its cost, and dark when something stops it.
+        let shade = match v.off {
+            crate::usable::Off::No => None,
+            crate::usable::Off::Far => Some(Color32::from_rgba_unmultiplied(200, 30, 30, 110)),
+            crate::usable::Off::Short => Some(Color32::from_rgba_unmultiplied(40, 70, 220, 120)),
+            crate::usable::Off::Blocked => Some(Color32::from_black_alpha(150)),
+        };
+        if let Some(shade) = shade {
+            painter.rect_filled(tile.shrink(1.0), CornerRadius::same(3), shade);
+        }
         if v.to_go > 0.0 {
             sweep(painter, tile, 1.0 - v.to_go, 1.0);
         }
@@ -683,7 +704,11 @@ pub fn bars(painter: &Painter, view: Rect, slots: &[SlotView]) -> Vec<(Rect, Str
                 Align2::LEFT_TOP,
                 &v.key,
                 FontId::proportional(10.0),
-                KEY_TEXT,
+                if v.off == crate::usable::Off::Far {
+                    FAR_KEY
+                } else {
+                    KEY_TEXT
+                },
             );
         }
         let edge = if v.locked {
@@ -698,6 +723,9 @@ pub fn bars(painter: &Painter, view: Rect, slots: &[SlotView]) -> Vec<(Rect, Str
     }
     out
 }
+
+/// A slot's key, when your target's out of its reach.
+const FAR_KEY: Color32 = Color32::from_rgb(0xff, 0x50, 0x50);
 
 const CAST_W: f32 = 280.0;
 const CAST_H: f32 = 18.0;
