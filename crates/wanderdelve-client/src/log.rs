@@ -461,6 +461,27 @@ pub struct Typed {
 }
 
 impl Typed {
+    /// What was typed, kept in `path` a line each, or none when it doesn't read.
+    pub fn read(path: &std::path::Path) -> Typed {
+        let mut typed = Typed::default();
+        for line in std::fs::read_to_string(path).unwrap_or_default().lines() {
+            typed.add(line);
+        }
+        typed
+    }
+
+    /// Keeps what was typed in `path`, a line each.
+    pub fn save(&self, path: &std::path::Path) -> std::io::Result<()> {
+        let mut text = self.lines.join("\n");
+        text.push('\n');
+        std::fs::write(path, text)
+    }
+
+    /// How many lines were typed, and the last.
+    pub fn latest(&self) -> (usize, Option<&str>) {
+        (self.lines.len(), self.lines.last().map(String::as_str))
+    }
+
     pub fn add(&mut self, line: &str) {
         if !line.is_empty() && self.lines.last().map(String::as_str) != Some(line) {
             self.lines.push(line.into());

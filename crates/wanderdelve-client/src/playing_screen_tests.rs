@@ -514,8 +514,9 @@ fn drag(harness: &mut Harness<'static, App>, from: egui::Pos2, to: egui::Pos2) {
     harness.step();
 }
 
-#[test]
-fn alone_you_drag_an_ability_from_the_spellbook_onto_your_bars_and_they_keep() {
+/// Plays alone as a new knight, Nev's, in the fixture world, with the app's files in `dir`:
+/// the harness once you're in, the worlds, and the character's id.
+fn enter_alone_as_a_knight() -> (tempfile::TempDir, Harness<'static, App>, ZipWorlds, i64) {
     let (dir, mut shared) = fresh();
     let worlds = ZipWorlds::new(dir.path().join("worlds"));
     std::fs::create_dir_all(dir.path().join("worlds")).unwrap();
@@ -545,6 +546,12 @@ fn alone_you_drag_an_ability_from_the_spellbook_onto_your_bars_and_they_keep() {
     harness.get_by_label("Enter").click();
     harness.step();
     run_until(&mut harness, "entered", |h| h.query_by_label("Nev").is_some());
+    (dir, harness, worlds, id)
+}
+
+#[test]
+fn alone_you_drag_an_ability_from_the_spellbook_onto_your_bars_and_they_keep() {
+    let (_dir, mut harness, worlds, id) = enter_alone_as_a_knight();
 
     harness.key_press(egui::Key::P);
     run_until(&mut harness, "opened the spellbook", |h| {
@@ -589,4 +596,22 @@ fn alone_b_and_c_open_your_bags_and_what_you_wear() {
         h.query_by_label("Sort").is_none()
     });
     leave(&mut harness);
+}
+
+#[test]
+fn what_you_type_in_the_log_is_kept_for_next_time() {
+    let (dir, mut harness, _worlds, _id) = enter_alone_as_a_knight();
+    harness.key_press(egui::Key::Enter);
+    harness.step();
+    // The log's box, which takes the keyboard as it opens.
+    harness
+        .query_all_by_role(egui::accesskit::Role::TextInput)
+        .find(|n| n.is_focused())
+        .expect("the log's box is open")
+        .type_text("hello there");
+    harness.step();
+    harness.key_press(egui::Key::Enter);
+    harness.step();
+    let kept = std::fs::read_to_string(dir.path().join("typed.txt")).unwrap_or_default();
+    assert_eq!(kept, "hello there\n");
 }

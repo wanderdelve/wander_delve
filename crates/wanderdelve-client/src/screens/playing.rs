@@ -94,8 +94,10 @@ struct Session {
     /// The slots as they last showed, for picking one up, and the ability you're carrying.
     slot_views: Vec<hud::SlotView>,
     carry: Option<crate::arrange::Carry>,
-    /// Whether the log's size or text changed since the options were last saved.
-    log_look_changed: bool,
+    /// Whether the log's look or the meter changed since the options were last saved, and
+    /// whether what's kept of them and what you typed has been read.
+    interface_changed: bool,
+    kept_read: bool,
     /// The character's own keys, if it keeps them, and the Key settings window.
     keys: crate::character_keys::Keys,
     /// The people you know, and the Social window.
@@ -154,7 +156,8 @@ impl Session {
             slots: Vec::new(),
             slot_views: Vec::new(),
             carry: None,
-            log_look_changed: false,
+            interface_changed: false,
+            kept_read: false,
             keys: crate::character_keys::Keys::none(),
             social: crate::social::Social::default(),
             social_window: crate::social_view::SocialWindow::default(),
@@ -462,7 +465,8 @@ impl PlayingScreen {
             slots,
             slot_views,
             carry,
-            log_look_changed,
+            interface_changed,
+            kept_read,
             log,
             meter,
             keys,
@@ -481,6 +485,12 @@ impl PlayingScreen {
             numbers,
             ..
         } = session.as_mut();
+        // What you typed lately and the meter's state carry on from your last session.
+        if !*kept_read {
+            *kept_read = true;
+            log.typed = crate::log::Typed::read(&shared.folders.typed());
+            meter.open = shared.options.interface.meter_open;
+        }
         keys.poll();
         keys.window(ui.ctx(), &shared.options.keys, host.as_ref());
         let you = scene.you.as_ref().map_or(0, |you| you.id);
@@ -891,7 +901,13 @@ impl PlayingScreen {
                         .inner_margin(4)
                         .show(ui, |ui| {
                             crate::meter::show(ui, meter);
+                            if meter.open != shared.options.interface.meter_open {
+                                shared.options.interface.meter_open = meter.open;
+                                *interface_changed = true;
+                            }
                             let before = shared.options.interface.log.clone();
+                            let typed = log.typed.latest().0;
+                            let last_typed = log.typed.latest().1.map(str::to_owned);
                             if let Some(ask) = crate::log_view::show(
                                 ui,
                                 log,
@@ -901,14 +917,19 @@ impl PlayingScreen {
                             ) {
                                 conn.send(ask);
                             }
-                            *log_look_changed |= shared.options.interface.log != before;
+                            *interface_changed |= shared.options.interface.log != before;
+                            if log.typed.latest() != (typed, last_typed.as_deref())
+                                && let Err(e) = log.typed.save(&shared.folders.typed())
+                            {
+                                log.add(format!("Couldn't keep what you typed: {e}"), "error", "");
+                            }
                         });
                 });
-            // The log's size and text are kept once you let go of it.
-            if *log_look_changed && !ui.input(|i| i.pointer.any_down()) {
-                *log_look_changed = false;
+            // The log's look and the meter's state are kept once you let go of them.
+            if *interface_changed && !ui.input(|i| i.pointer.any_down()) {
+                *interface_changed = false;
                 if let Err(e) = shared.save_options() {
-                    log.add(format!("Couldn't keep the log's size: {e}"), "error", "");
+                    log.add(format!("Couldn't keep the log's look: {e}"), "error", "");
                 }
             }
             if let Some(panel) = death::panel(scene, walking.walker.at) {

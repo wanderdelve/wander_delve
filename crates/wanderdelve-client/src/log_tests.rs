@@ -222,3 +222,18 @@ fn a_line_you_type_is_said_sent_or_answered() {
     );
     assert_eq!(log.typed.up(""), "psst");
 }
+
+#[test]
+fn what_was_typed_reads_back_from_its_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("typed.txt");
+    assert_eq!(Typed::read(&path), Typed::default(), "none kept yet");
+    let mut typed = Typed::default();
+    typed.add("/invite Bob");
+    typed.add("hello");
+    typed.save(&path).unwrap();
+    let mut read = Typed::read(&path);
+    assert_eq!(read.latest(), (2, Some("hello")));
+    assert_eq!(read.up(""), "hello");
+    assert_eq!(read.up(""), "/invite Bob");
+}

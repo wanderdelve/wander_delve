@@ -83,6 +83,11 @@ impl Folders {
         self.root.join("known_servers")
     }
 
+    /// What you've typed in play's log lately, a line each.
+    pub fn typed(&self) -> PathBuf {
+        self.root.join("typed.txt")
+    }
+
     /// The app's logs.
     pub fn logs(&self) -> PathBuf {
         self.root.join("logs")

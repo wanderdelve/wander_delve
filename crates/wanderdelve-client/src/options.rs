@@ -194,6 +194,8 @@ pub struct Interface {
     /// a fight doesn't move one.
     pub lock_bars: bool,
     pub log: LogLook,
+    /// Whether the combat meter's list is open.
+    pub meter_open: bool,
 }
 
 /// The log's size and text, as you've set them in play.
