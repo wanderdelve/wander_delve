@@ -10,6 +10,7 @@
 pub mod achievements;
 pub mod areas;
 pub mod bodies;
+pub mod bodybase;
 pub mod classes;
 pub mod creatures;
 pub mod dialogues;

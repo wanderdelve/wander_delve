@@ -664,6 +664,8 @@ impl Game {
         } else {
             c.look.clone()
         };
+        // A look made or changed outside the builder is brought inside its origin's body.
+        let look = wanderdelve_world::bodybase::within_base(&look, self.world.made_as(&origin).as_ref());
         // What it has, before its fight, which counts what it wears. One still in has newer bags
         // than its save, if a save hasn't landed.
         let build = Build {
@@ -1482,6 +1484,27 @@ pub(crate) mod tests {
         assert_eq!(heard[0]["character"]["name"], "Bob");
         assert_eq!(heard[0]["character"]["level"], 3);
         assert_eq!(heard[0]["character"]["class"], "frst0001");
+    }
+
+    #[test]
+    fn a_look_is_brought_inside_its_origins_body_on_entering() {
+        let mut game = Game::new(test_world(), None).without_ground();
+        let mut tall = character(1, "Ada");
+        tall.look = serde_json::json!({"height": 9.0, "hair": "long"});
+        let mut wolf = character(2, "Bob");
+        wolf.look = serde_json::json!({"body": "wolf", "height": 3.0});
+        let (r1, _a) = enter(&mut game, tall);
+        let (r2, _b) = enter(&mut game, wolf);
+        assert!(r1.is_ok() && r2.is_ok(), "{r1:?} {r2:?}");
+        let look = &game.player(1).unwrap().look;
+        assert_eq!(
+            (look["height"].as_f64(), look["hair"].as_str()),
+            (Some(6.42), Some("long"))
+        );
+        assert_eq!(
+            game.player(2).unwrap().look,
+            serde_json::json!({"body": "wolf", "height": 3.0})
+        );
     }
 
     #[test]

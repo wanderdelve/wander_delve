@@ -1,0 +1,38 @@
+[
+  {
+    "what": "pins, clamps and limits",
+    "base": { "height": [3, 4], "legs": 0.3, "tail": "reptile", "ears": ["pointed", "long"], "hair": "bald" },
+    "look": { "height": 6, "legs": 0.5, "ears": "round", "hair": "long", "beard": "full" },
+    "want": { "height": 4, "legs": 0.3, "tail": "reptile", "ears": "pointed", "hair": "bald", "beard": "full" }
+  },
+  {
+    "what": "keeps what's inside, and fills what's missing",
+    "base": { "height": [3, 4], "ears": ["pointed", "long"] },
+    "look": { "height": 3.5, "ears": "long" },
+    "want": { "height": 3.5, "ears": "long" }
+  },
+  {
+    "what": "gives a missing slider the middle of its range",
+    "base": { "height": [3, 4] },
+    "look": {},
+    "want": { "height": 3.5 }
+  },
+  {
+    "what": "takes off jewelry and markings the base doesn't list",
+    "base": { "jewelry": ["necklace"], "face": ["scar", "warpaint"] },
+    "look": { "jewelry": ["earrings", "necklace"], "face": ["glasses"] },
+    "want": { "jewelry": ["necklace"], "face": [] }
+  },
+  {
+    "what": "keeps colors to the base's, whatever their case, and leaves the rest",
+    "base": { "colors": { "skin": ["#3a6a3a", "#8a3a2a"], "horn": "#202020" } },
+    "look": { "colors": { "skin": "#8A3A2A", "hair": "#ffffff" } },
+    "want": { "colors": { "skin": "#8A3A2A", "hair": "#ffffff", "horn": "#202020" } }
+  },
+  {
+    "what": "makes a color the base doesn't list its first",
+    "base": { "colors": { "skin": ["#3a6a3a", "#8a3a2a"] } },
+    "look": { "colors": { "skin": "#e0b48c" } },
+    "want": { "colors": { "skin": "#3a6a3a" } }
+  }
+]
