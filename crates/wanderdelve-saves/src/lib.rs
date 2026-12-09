@@ -297,6 +297,19 @@ const MIGRATIONS: &[&str] = &[
     INSERT OR IGNORE INTO players (id, name)
         SELECT user_id, handle FROM characters
         WHERE user_id != 0 AND handle != '' GROUP BY user_id;",
+    // Logins: each player's password, as an argon2id hash, the server's settings, among them how
+    // players log in, and the invites the host has handed out, each claimed by the first to use it.
+    "ALTER TABLE players ADD COLUMN password TEXT;
+    CREATE TABLE settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE invites (
+        id INTEGER PRIMARY KEY,
+        code TEXT NOT NULL,
+        made_at TEXT NOT NULL,
+        player_id INTEGER REFERENCES players (id)
+    ) STRICT;",
 ];
 
 /// A character's level and experience, as the game keeps them.
@@ -419,6 +432,78 @@ impl Saves {
         listing::characters_of(&self.conn, player)
     }
 
+    /// The player with this name, whatever its case: their id and password hash, if they've set one.
+    pub fn player(&self, name: &str) -> Result<Option<(i64, Option<String>)>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT id, password FROM players WHERE name = ?1",
+                [name.trim()],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?)
+    }
+
+    /// Sets a player's password hash, adding the player if they're new, and gives their id.
+    pub fn set_password(&self, name: &str, hash: &str) -> Result<i64> {
+        let tx = self.conn.unchecked_transaction()?;
+        let id = add_player(&tx, name)?;
+        tx.execute(
+            "UPDATE players SET password = ?2 WHERE id = ?1",
+            params![id, hash],
+        )?;
+        tx.commit()?;
+        Ok(id)
+    }
+
+    /// A server setting, if it's set.
+    pub fn setting(&self, key: &str) -> Result<Option<String>> {
+        Ok(self
+            .conn
+            .query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| r.get(0))
+            .optional()?)
+    }
+
+    /// Sets a server setting, or clears it.
+    pub fn set_setting(&self, key: &str, value: Option<&str>) -> Result<()> {
+        match value {
+            Some(value) => self.conn.execute(
+                "INSERT INTO settings (key, value) VALUES (?1, ?2)
+                 ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                params![key, value],
+            )?,
+            None => self.conn.execute("DELETE FROM settings WHERE key = ?1", [key])?,
+        };
+        Ok(())
+    }
+
+    /// Keeps an invite, by its code's hash, made at `made_at`, and gives its id.
+    pub fn add_invite(&self, code: &str, made_at: &str) -> Result<i64> {
+        self.conn.execute(
+            "INSERT INTO invites (code, made_at) VALUES (?1, ?2)",
+            params![code, made_at],
+        )?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    /// The invites no one has claimed: their ids and codes' hashes.
+    pub fn open_invites(&self) -> Result<Vec<(i64, String)>> {
+        let mut q = self
+            .conn
+            .prepare("SELECT id, code FROM invites WHERE player_id IS NULL ORDER BY id")?;
+        let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Gives an invite to a player, unless someone has it already. Says whether they got it.
+    pub fn claim_invite(&self, id: i64, player_id: i64) -> Result<bool> {
+        let changed = self.conn.execute(
+            "UPDATE invites SET player_id = ?2 WHERE id = ?1 AND player_id IS NULL",
+            params![id, player_id],
+        )?;
+        Ok(changed == 1)
+    }
+
     /// The name of the player with this id, if there is one.
     pub fn player_name(&self, id: i64) -> Result<Option<String>> {
         Ok(self
@@ -431,20 +516,11 @@ impl Saves {
     /// its id. It's level 1 with nothing, and enters where its origin starts. The game checks the
     /// choices against the world first.
     pub fn create_character(&self, new: &NewCharacter) -> Result<i64> {
-        let player = new.player.trim();
         let tx = self.conn.unchecked_transaction()?;
-        // A new player's id is past every account's, so no character from Rails is taken for theirs.
-        tx.execute(
-            "INSERT OR IGNORE INTO players (id, name) VALUES (
-                (SELECT MAX(COALESCE((SELECT MAX(id) FROM players), 0),
-                            COALESCE((SELECT MAX(user_id) FROM characters), 0)) + 1),
-                ?1)",
-            [player],
-        )?;
-        let (player_id, player): (i64, String) =
-            tx.query_row("SELECT id, name FROM players WHERE name = ?1", [player], |r| {
-                Ok((r.get(0)?, r.get(1)?))
-            })?;
+        let player_id = add_player(&tx, &new.player)?;
+        let player: String = tx.query_row("SELECT name FROM players WHERE id = ?1", [player_id], |r| {
+            r.get(0)
+        })?;
         let id: i64 = tx.query_row("SELECT COALESCE(MAX(id), 0) + 1 FROM characters", [], |r| {
             r.get(0)
         })?;
@@ -719,6 +795,20 @@ impl Saves {
 }
 
 /// Adds or updates one character from Rails' export.
+/// The player with this name, added if they're new, by id. A new player's id is past every
+/// account's, so no character from Rails is taken for theirs.
+fn add_player(conn: &Connection, name: &str) -> Result<i64> {
+    let name = name.trim();
+    conn.execute(
+        "INSERT OR IGNORE INTO players (id, name) VALUES (
+            (SELECT MAX(COALESCE((SELECT MAX(id) FROM players), 0),
+                        COALESCE((SELECT MAX(user_id) FROM characters), 0)) + 1),
+            ?1)",
+        [name],
+    )?;
+    Ok(conn.query_row("SELECT id FROM players WHERE name = ?1", [name], |r| r.get(0))?)
+}
+
 fn import(conn: &Connection, c: &Character) -> Result<()> {
     let pos = c.position.as_ref();
     conn.execute(
@@ -1114,15 +1204,41 @@ mod tests {
     }
 
     #[test]
+    fn players_keep_passwords_and_invites_go_to_the_first_to_claim_them() {
+        let saves = Saves::in_memory().unwrap();
+        assert_eq!(saves.player("Nev").unwrap(), None);
+        let nev = saves.set_password(" Nev ", "hash1").unwrap();
+        assert_eq!(saves.player("NEV").unwrap(), Some((nev, Some("hash1".into()))));
+        assert_eq!(saves.set_password("nev", "hash2").unwrap(), nev);
+        assert_eq!(saves.player("Nev").unwrap(), Some((nev, Some("hash2".into()))));
+
+        assert_eq!(saves.setting("login").unwrap(), None);
+        saves.set_setting("login", Some("open")).unwrap();
+        saves.set_setting("login", Some("invite")).unwrap();
+        assert_eq!(saves.setting("login").unwrap().as_deref(), Some("invite"));
+        saves.set_setting("login", None).unwrap();
+        assert_eq!(saves.setting("login").unwrap(), None);
+
+        let first = saves.add_invite("code1", "2026-12-09").unwrap();
+        let second = saves.add_invite("code2", "2026-12-09").unwrap();
+        assert!(saves.claim_invite(first, nev).unwrap());
+        assert!(!saves.claim_invite(first, nev).unwrap());
+        assert_eq!(saves.open_invites().unwrap(), [(second, "code2".to_string())]);
+    }
+
+    #[test]
     fn rails_accounts_become_players_by_handle() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("saves.sqlite");
         let saves = Saves::open(&path).unwrap();
         saves
             .conn
-            .pragma_update(None, "user_version", MIGRATIONS.len() as i64 - 1)
+            .pragma_update(None, "user_version", MIGRATIONS.len() as i64 - 2)
             .unwrap();
-        saves.conn.execute("DROP TABLE players", []).unwrap();
+        saves
+            .conn
+            .execute_batch("DROP TABLE invites; DROP TABLE settings; DROP TABLE players;")
+            .unwrap();
         saves
             .import_character(&Character {
                 user_id: 3,
