@@ -123,10 +123,29 @@ fn your_characters_come_from_the_worlds_save_file() {
         worlds.characters("fixture", "nev"),
         Ok(vec![CharacterEntry {
             id: 4,
+            name: "Ada".into(),
             class: Some("stock/knight".into()),
             specialization: Some("praesidium".into()),
             level: 24,
         }])
     );
     assert_eq!(worlds.characters("fixture", " "), Ok(Vec::new()));
+}
+
+#[test]
+fn a_world_is_found_by_its_hash_as_a_server_gives_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = zip_world(dir.path(), "fixture", &[]);
+    zip_world(dir.path(), "other", &[("extra.txt", b"more")]);
+    let hash = wanderdelve_world::files::Files::open(&path)
+        .unwrap()
+        .hash()
+        .unwrap();
+    let worlds = ZipWorlds::new(dir.path());
+    assert_eq!(worlds.by_hash(&hash).as_deref(), Some("fixture"));
+    assert_eq!(worlds.by_hash("nothing"), None);
+
+    // A world changed in place hashes again.
+    zip_world(dir.path(), "fixture", &[("extra.txt", b"changed")]);
+    assert_eq!(worlds.by_hash(&hash), None);
 }

@@ -48,6 +48,10 @@ impl Worlds for FakeWorlds {
             .map(|(_, c)| c.clone())
             .collect())
     }
+
+    fn by_hash(&self, _hash: &str) -> Option<String> {
+        None
+    }
 }
 
 pub fn world(id: &str, name: &str) -> WorldEntry {
@@ -66,6 +70,7 @@ pub fn knight_world() -> FakeWorlds {
             "Nev".into(),
             CharacterEntry {
                 id: 1,
+                name: "Ada".into(),
                 class: Some("stock/knight".into()),
                 specialization: Some("praesidium".into()),
                 level: 24,

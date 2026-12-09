@@ -2,9 +2,10 @@
 //! data folder's `worlds/`; when Packages come, another [`Worlds`] reads Games instead and the
 //! screens stay as they are.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 use wanderdelve_world::World;
@@ -92,10 +93,12 @@ fn readable(id: &str) -> String {
     }
 }
 
-/// One of your characters in a world. Characters have no names: they're their class and level.
+/// One of your characters in a world. Lists show no names: characters are their class and level.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CharacterEntry {
     pub id: i64,
+    /// The name its save has, which a server finds it by.
+    pub name: String,
     pub class: Option<String>,
     pub specialization: Option<String>,
     pub level: i64,
@@ -125,6 +128,10 @@ pub trait Worlds: Send + Sync {
 
     /// The characters of whoever has this name in a world.
     fn characters(&self, id: &str, name: &str) -> Result<Vec<CharacterEntry>, String>;
+
+    /// The world whose files hash to `hash`, as a server's status gives it, if there's one here.
+    /// This reads every world not read before, so it's slow: call it off the UI thread.
+    fn by_hash(&self, hash: &str) -> Option<String>;
 }
 
 /// The worlds as zips in a folder. Beside each `<id>.zip` are its save file, `<id>.sqlite`, and
@@ -132,7 +139,12 @@ pub trait Worlds: Send + Sync {
 #[derive(Debug, Clone)]
 pub struct ZipWorlds {
     dir: PathBuf,
+    /// Each zip's hash, as it was when last changed and how long it was then.
+    hashes: Arc<Mutex<HashMap<PathBuf, Hashed>>>,
 }
+
+/// A zip's hash, with when it last changed and how long it was then.
+type Hashed = (SystemTime, u64, String);
 
 /// The largest cover picture read.
 const MAX_COVER: usize = 8 << 20;
@@ -148,7 +160,41 @@ struct Settings {
 impl ZipWorlds {
     /// The world zips in `dir`.
     pub fn new(dir: impl Into<PathBuf>) -> ZipWorlds {
-        ZipWorlds { dir: dir.into() }
+        ZipWorlds {
+            dir: dir.into(),
+            hashes: Arc::default(),
+        }
+    }
+
+    /// The hash of a zip's files, read once for as long as it stays the same.
+    fn hash(&self, path: &Path) -> Option<String> {
+        let meta = std::fs::metadata(path).ok()?;
+        let stamp = (meta.modified().ok()?, meta.len());
+        let hashes = self.hashes.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((modified, len, hash)) = hashes.get(path)
+            && (*modified, *len) == stamp
+        {
+            return Some(hash.clone());
+        }
+        drop(hashes);
+        let hash = Files::open(path).ok()?.hash().ok()?;
+        self.hashes
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(path.to_owned(), (stamp.0, stamp.1, hash.clone()));
+        Some(hash)
+    }
+
+    /// The world zips in the folder, by id.
+    fn zips(&self) -> Vec<(String, PathBuf)> {
+        let Ok(dir) = std::fs::read_dir(&self.dir) else {
+            return Vec::new();
+        };
+        dir.filter_map(Result::ok)
+            .map(|entry| entry.path())
+            .filter(|path| is_zip(path))
+            .filter_map(|path| Some((path.file_stem()?.to_str()?.to_owned(), path)))
+            .collect()
     }
 
     fn zip(&self, id: &str) -> PathBuf {
@@ -219,22 +265,10 @@ impl Worlds for ZipWorlds {
     }
 
     fn list(&self) -> Vec<WorldEntry> {
-        let Ok(dir) = std::fs::read_dir(&self.dir) else {
-            return Vec::new();
-        };
-        let mut worlds: Vec<WorldEntry> = dir
-            .filter_map(Result::ok)
-            .map(|entry| entry.path())
-            .filter(|path| {
-                path.is_file()
-                    && path
-                        .extension()
-                        .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
-            })
-            .filter_map(|path| {
-                let id = path.file_stem()?.to_str()?.to_owned();
-                Some(self.entry(id, &path))
-            })
+        let mut worlds: Vec<WorldEntry> = self
+            .zips()
+            .into_iter()
+            .map(|(id, path)| self.entry(id, &path))
             .collect();
         worlds.sort_by(|a, b| {
             a.name
@@ -246,17 +280,8 @@ impl Worlds for ZipWorlds {
     }
 
     fn has_any(&self) -> bool {
-        std::fs::read_dir(&self.dir).is_ok_and(|mut dir| {
-            dir.any(|entry| {
-                entry.is_ok_and(|entry| {
-                    let path = entry.path();
-                    path.is_file()
-                        && path
-                            .extension()
-                            .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
-                })
-            })
-        })
+        std::fs::read_dir(&self.dir)
+            .is_ok_and(|mut dir| dir.any(|entry| entry.is_ok_and(|entry| is_zip(&entry.path()))))
     }
 
     fn details(&self, id: &str) -> Result<WorldDetails, String> {
@@ -287,12 +312,29 @@ impl Worlds for ZipWorlds {
             .into_iter()
             .map(|c| CharacterEntry {
                 id: c.id,
+                name: c.name,
                 class: c.class,
                 specialization: c.specialization,
                 level: c.level,
             })
             .collect())
     }
+
+    fn by_hash(&self, hash: &str) -> Option<String> {
+        let mut zips = self.zips();
+        zips.sort();
+        zips.into_iter()
+            .find(|(_, path)| self.hash(path).as_deref() == Some(hash))
+            .map(|(id, _)| id)
+    }
+}
+
+/// Whether `path` is a zip file.
+fn is_zip(path: &Path) -> bool {
+    path.is_file()
+        && path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
 }
 
 /// What a world read offers new characters.
