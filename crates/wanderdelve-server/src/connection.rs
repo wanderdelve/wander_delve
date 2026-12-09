@@ -1,6 +1,8 @@
 //! A player's WebSocket (`GET /play?name=`): finds its character in the save file, enters it into
 //! the game, then hands the game what the client says and writes out what the game sends, pinging
-//! to keep the connection alive. Logins are by name alone for now (plans/native-server.md).
+//! to keep the connection alive. Logins are by name alone for now (plans/native-server.md). A
+//! client on another protocol version (`&version=`) is refused, told which this server runs; one
+//! that doesn't say, as the browser client doesn't, is let in.
 
 use axum::extract::ws::{Message, Utf8Bytes, WebSocket, WebSocketUpgrade};
 use axum::extract::{Query, State};
@@ -10,6 +12,7 @@ use serde::Deserialize;
 use std::time::Duration;
 use tokio::sync::mpsc;
 use tokio::time::timeout;
+use wanderdelve_protocol::PROTOCOL_VERSION;
 use wanderdelve_protocol::messages::{ClientMessage, ErrorFromServer, PickClassFromServer, ServerMessage};
 use wanderdelve_protocol::rails::Character;
 use wanderdelve_world::World;
@@ -28,6 +31,8 @@ pub const PING_PERIOD: Duration = Duration::from_secs(20);
 pub struct PlayQuery {
     #[serde(default)]
     name: String,
+    /// The protocol version the client speaks.
+    version: Option<u32>,
 }
 
 pub async fn play(
@@ -36,7 +41,20 @@ pub async fn play(
     State(state): State<AppState>,
 ) -> Response {
     ws.max_message_size(READ_LIMIT)
-        .on_upgrade(move |socket| connection(socket, q.name, state))
+        .on_upgrade(move |socket| async move {
+            match q.version {
+                Some(v) if v != PROTOCOL_VERSION => refuse(socket, &other_version(v)).await,
+                _ => connection(socket, q.name, state).await,
+            }
+        })
+}
+
+/// Why a client on another protocol version can't play here.
+pub fn other_version(theirs: u32) -> String {
+    format!(
+        "this server runs version {} (protocol {PROTOCOL_VERSION}), and yours speaks protocol {theirs}",
+        env!("CARGO_PKG_VERSION")
+    )
 }
 
 async fn connection(socket: WebSocket, name: String, state: AppState) {

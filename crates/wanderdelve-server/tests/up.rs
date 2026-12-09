@@ -146,6 +146,29 @@ async fn send(ws: &mut Ws, text: &str) {
 }
 
 #[tokio::test]
+async fn a_client_on_another_protocol_version_is_refused_saying_which_this_runs() {
+    let server = start().await;
+    let theirs = wanderdelve_protocol::PROTOCOL_VERSION + 1;
+    let mut ada = connect(server.addr, &format!("Ada&version={theirs}")).await;
+    let refused = next(&mut ada).await;
+    assert_eq!(refused["type"], "error");
+    assert_eq!(
+        refused["message"],
+        wanderdelve_server::connection::other_version(theirs)
+    );
+    assert!(
+        refused["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("this server runs version ")
+    );
+    assert_eq!(next(&mut ada).await["type"], "<closed>");
+    let same = wanderdelve_protocol::PROTOCOL_VERSION;
+    let mut ada = connect(server.addr, &format!("Ada&version={same}")).await;
+    assert_eq!(next(&mut ada).await["type"], "welcome");
+}
+
+#[tokio::test]
 async fn a_character_with_no_class_picks_one_and_keeps_it() {
     let server = start_in(KNIGHTS).await;
     let mut ada = connect(server.addr, "Ada").await;
