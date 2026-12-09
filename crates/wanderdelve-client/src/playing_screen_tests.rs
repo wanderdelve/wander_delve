@@ -42,7 +42,7 @@ fn your_worlds(dir: &Path) -> ZipWorlds {
 fn run_until(harness: &mut Harness<'static, App>, what: &str, done: impl Fn(&Harness<'static, App>) -> bool) {
     let start = Instant::now();
     while !done(harness) {
-        assert!(start.elapsed() < Duration::from_secs(10), "never {what}");
+        assert!(start.elapsed() < testing::WAIT, "never {what}");
         std::thread::sleep(Duration::from_millis(5));
         harness.step();
     }

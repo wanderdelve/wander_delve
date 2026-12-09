@@ -16,7 +16,7 @@ fn hear_until(
     scene: &mut Scene,
     done: impl Fn(&Scene, &[Heard]) -> bool,
 ) -> Vec<Heard> {
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + crate::testing::WAIT;
     let mut all = Vec::new();
     while !done(scene, &all) {
         assert!(Instant::now() < deadline, "gave up waiting; heard {all:?}");
@@ -62,7 +62,7 @@ fn you_enter_by_name_see_others_come_and_leave_by_dropping_the_connection() {
 
     // Bob's character lingers a while in the world, but he's no longer playing.
     drop(bob);
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + crate::testing::WAIT;
     while status(&server.addr, &pins()).unwrap().0.players != 1 {
         assert!(Instant::now() < deadline, "Bob is still playing");
         std::thread::sleep(Duration::from_millis(5));

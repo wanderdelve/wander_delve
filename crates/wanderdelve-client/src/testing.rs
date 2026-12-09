@@ -59,6 +59,11 @@ pub fn disabled(harness: &Harness<'_, App>, label: &str) -> bool {
     harness.get_by_label(label).accesskit_node().is_disabled()
 }
 
+/// The longest a test waits on a server or another thread. A whole `bin/check` loads the machine
+/// enough that a server just started can take seconds to answer; a wait ends as soon as what
+/// it waits for happens, so only a failing test waits this long.
+pub const WAIT: Duration = Duration::from_secs(15);
+
 /// Runs frames until `label` shows, as work on other threads finishes.
 pub fn wait_for(harness: &mut Harness<'_, App>, label: &str) {
     wait_until(harness, label, "showed", |h| h.query_by_label(label).is_some());
@@ -96,7 +101,7 @@ fn wait_until(
 ) {
     let start = Instant::now();
     while !done(harness) {
-        assert!(start.elapsed() < Duration::from_secs(5), "{label:?} never {what}");
+        assert!(start.elapsed() < WAIT, "{label:?} never {what}");
         std::thread::sleep(Duration::from_millis(5));
         // A frame at a time: the work it waits for asks for frames of its own as it ends.
         harness.step();
