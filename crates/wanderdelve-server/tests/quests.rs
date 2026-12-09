@@ -35,12 +35,20 @@ async fn ask(ws: &mut Ws, mut m: Value, n: i64) -> Vec<Value> {
     m["ask"] = json!(n);
     ws.send(Message::Text(m.to_string().into())).await.unwrap();
     let heard = until(ws, "answered").await;
-    assert_eq!(last_of(&heard, "answered")["refused"], Value::Null, "{m}: {heard:?}");
+    assert_eq!(
+        last_of(&heard, "answered")["refused"],
+        Value::Null,
+        "{m}: {heard:?}"
+    );
     heard
 }
 
 fn last_of<'a>(heard: &'a [Value], t: &str) -> &'a Value {
-    heard.iter().rev().find(|m| m["type"] == t).unwrap_or_else(|| panic!("no {t} in {heard:?}"))
+    heard
+        .iter()
+        .rev()
+        .find(|m| m["type"] == t)
+        .unwrap_or_else(|| panic!("no {t} in {heard:?}"))
 }
 
 /// The id of the first character shown with something to talk about.
@@ -140,17 +148,32 @@ async fn a_bot_buys_from_an_npc_and_does_its_quest() {
 
     // It buys a potion.
     ask(&mut ws, json!({"type": "talkDo", "id": npc, "do": "vendor"}), 2).await;
-    let heard = ask(&mut ws, json!({"type": "buy", "id": npc, "slot": "vendor:0", "count": 1}), 3).await;
+    let heard = ask(
+        &mut ws,
+        json!({"type": "buy", "id": npc, "slot": "vendor:0", "count": 1}),
+        3,
+    )
+    .await;
     let inv = last_of(&heard, "inventory");
     let paid = 1000 - inv["gold"].as_i64().unwrap();
     assert!(paid > 0, "{inv}");
 
     // It talks again, leaving the shop, takes the quest, which its potion meets, and hands it in.
     ask(&mut ws, json!({"type": "talk", "id": npc}), 6).await;
-    let heard = ask(&mut ws, json!({"type": "questAccept", "id": npc, "quest": "potn0001"}), 4).await;
+    let heard = ask(
+        &mut ws,
+        json!({"type": "questAccept", "id": npc, "quest": "potn0001"}),
+        4,
+    )
+    .await;
     let log = last_of(&heard, "questLog");
     assert_eq!(log["quests"][0]["ready"], true, "{log}");
-    let heard = ask(&mut ws, json!({"type": "questHandIn", "id": npc, "quest": "potn0001"}), 5).await;
+    let heard = ask(
+        &mut ws,
+        json!({"type": "questHandIn", "id": npc, "quest": "potn0001"}),
+        5,
+    )
+    .await;
     let inv = last_of(&heard, "inventory");
     assert_eq!(inv["gold"], 1000 - paid + 500, "{inv}");
 
@@ -159,6 +182,10 @@ async fn a_bot_buys_from_an_npc_and_does_its_quest() {
     task.await.unwrap().unwrap();
     let kept = Saves::open(&path).unwrap().character(1).unwrap().unwrap();
     assert_eq!(kept.gold, 1000 - paid + 500);
-    let q = kept.quests.iter().find(|q| q.quest == "potn0001").expect("the quest's kept");
+    let q = kept
+        .quests
+        .iter()
+        .find(|q| q.quest == "potn0001")
+        .expect("the quest's kept");
     assert!(q.completed);
 }
