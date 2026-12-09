@@ -27,11 +27,26 @@ pub struct Slab {
     /// What it wears: a preset's name, or an object saying its colour and preset, pattern or tile.
     #[serde(default)]
     pub surface: serde_json::Value,
+    /// "stairs" for a flight drawn as `steps` treads and risers, else None.
+    #[serde(default)]
+    pub kind: Option<String>,
+    #[serde(default)]
+    pub steps: u32,
+    /// A flight's risers' surface: None for the treads', Some(null) for none, open.
+    #[serde(default, deserialize_with = "present")]
+    pub risers: Option<serde_json::Value>,
     /// The corners' least and greatest x, y and z.
     #[serde(skip)]
     pub(crate) low: Vec3,
     #[serde(skip)]
     pub(crate) high: Vec3,
+}
+
+/// A field that's there, null or not, as Some.
+fn present<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> std::result::Result<Option<serde_json::Value>, D::Error> {
+    Ok(Some(serde_json::Value::deserialize(d)?))
 }
 
 fn null_is_empty<'de, D: serde::Deserializer<'de>, T: Deserialize<'de> + Default>(

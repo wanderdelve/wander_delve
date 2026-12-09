@@ -427,3 +427,61 @@ fn draws_slabs_in_their_surfaces_pictures() {
     });
     assert!(boards > 8000, "{boards} board pixels");
 }
+
+/// The lawn, with a flight of stone stairs on it, its risers brick.
+struct Stairs;
+
+impl crate::ground::TileSource for Stairs {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        Lawn.tile(tx, tz)
+    }
+
+    fn plate_slabs(&self, px: i64, pz: i64) -> Vec<wanderdelve_ground::Slab> {
+        if (px, pz) != (0, 0) {
+            return Vec::new();
+        }
+        vec![
+            wanderdelve_ground::Slab::read(serde_json::json!({
+                "at": [100, 0, 100], "turn": [0, -35, 0], "kind": "stairs", "steps": 8,
+                "outline": [[0, 0], [6, 0], [6, 12], [0, 12]], "thickness": 1,
+                "surface": "stone", "risers": "brick",
+            }))
+            .unwrap(),
+        ]
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn draws_a_flight_of_stairs_as_its_steps() {
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(Stairs));
+    // In front of the flight, a little above, looking up it.
+    let camera = Camera {
+        at: Vec3::new(103.0, 5.0, 95.0),
+        heading: 0.0,
+        tilt: -15.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    renderer.settle(&gpu, &camera);
+    let picture = Offscreen::new(&gpu, 320, 180);
+    renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
+    let image = picture.read(&gpu);
+    if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+        image.save(format!("{dir}/stairs.png")).unwrap();
+    }
+    let pixels: Vec<[u8; 4]> = image.pixels().map(|p| p.0).collect();
+    // Brick risers facing us, and stone treads between them.
+    let brick = pixels
+        .iter()
+        .filter(|p| p[0] > p[1] + 30 && p[0] > p[2] + 30)
+        .count();
+    let stone = pixels
+        .iter()
+        .filter(|p| p[0].abs_diff(p[1]) < 10 && p[1].abs_diff(p[2]) < 12 && p[0] > 90)
+        .count();
+    assert!(brick > 1500, "{brick} brick pixels");
+    assert!(stone > 1500, "{stone} stone pixels");
+}

@@ -1,5 +1,5 @@
 //! Slabs (`slabs/`, `slabs.wgsl`): each plate's within sight, its mesh made on a thread of its
-//! own, and each surface's picture painted there the first time one wears it, kept in a layer of
+//! own, stairs as their steps, and each surface's picture painted there the first time one wears it, kept in a layer of
 //! one texture array.
 
 use std::collections::{HashMap, HashSet};
@@ -15,6 +15,7 @@ use crate::passes::{Context, Pass, Prepare, shader};
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
 use crate::slabs::mesh::{SlabVertex, slab_mesh};
 use crate::slabs::pictures::Picture;
+use crate::slabs::stairs::stairs_mesh;
 use crate::slabs::surfaces::{SIDE, Surface};
 
 /// How many surfaces' pictures are kept; slabs wearing any past these wear the first.
@@ -84,20 +85,32 @@ fn make(source: &Shared, plate: (i64, i64), painted: &mut HashSet<String>) -> Ma
         keys: Vec::new(),
         pictures: Vec::new(),
     };
-    for slab in source.plate_slabs(plate.0, plate.1) {
-        let surface = Surface::read(&slab.surface);
+    // A surface's layer, as an index into the plate's keys, and the feet its picture spans.
+    let mut wearing = |surface: &Surface, made: &mut Made| -> (u32, f64) {
         let key = surface.key();
         let picture = surface.picture();
-        let local = match made.keys.iter().position(|k| *k == key) {
-            Some(n) => n,
-            None => {
-                made.keys.push(key.clone());
-                made.keys.len() - 1
-            }
-        };
-        slab_mesh(&slab, local as u32, picture.feet, &mut made.corners);
+        let feet = picture.feet;
+        let local = made.keys.iter().position(|k| *k == key).unwrap_or_else(|| {
+            made.keys.push(key.clone());
+            made.keys.len() - 1
+        });
         if painted.insert(key.clone()) {
             made.pictures.push((key, picture));
+        }
+        (local as u32, feet)
+    };
+    for slab in source.plate_slabs(plate.0, plate.1) {
+        let surface = Surface::read(&slab.surface);
+        let treads = wearing(&surface, &mut made);
+        if slab.kind.as_deref() == Some("stairs") {
+            let risers = match &slab.risers {
+                None => Some(treads),
+                Some(serde_json::Value::Null) => None,
+                Some(risers) => Some(wearing(&Surface::read(risers), &mut made)),
+            };
+            stairs_mesh(&slab, treads, risers, &mut made.corners);
+        } else {
+            slab_mesh(&slab, treads.0, treads.1, &mut made.corners);
         }
     }
     made

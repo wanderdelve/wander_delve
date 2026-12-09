@@ -20,13 +20,13 @@ pub struct SlabVertex {
     pub pad: [f32; 3],
 }
 
-type V3 = [f64; 3];
+pub(crate) type V3 = [f64; 3];
 
-fn sub(a: V3, b: V3) -> V3 {
+pub(crate) fn sub(a: V3, b: V3) -> V3 {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 
-fn cross(a: V3, b: V3) -> V3 {
+pub(crate) fn cross(a: V3, b: V3) -> V3 {
     [
         a[1] * b[2] - a[2] * b[1],
         a[2] * b[0] - a[0] * b[2],
@@ -34,16 +34,55 @@ fn cross(a: V3, b: V3) -> V3 {
     ]
 }
 
-fn dot(a: V3, b: V3) -> f64 {
+pub(crate) fn dot(a: V3, b: V3) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
-fn scale(a: V3, s: f64) -> V3 {
+pub(crate) fn scale(a: V3, s: f64) -> V3 {
     [a[0] * s, a[1] * s, a[2] * s]
 }
 
-fn add(a: V3, b: V3) -> V3 {
+pub(crate) fn add(a: V3, b: V3) -> V3 {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}
+
+/// Adds a triangle to `out`, but for one with no area, wound to face about `facing`, with its own
+/// flat normal, `flat` its
+/// corners' places across picture `layer`, which spans `feet`.
+pub(crate) fn triangle(
+    out: &mut Vec<SlabVertex>,
+    corners: [V3; 3],
+    flat: [[f64; 2]; 3],
+    facing: V3,
+    layer: u32,
+    feet: f64,
+) {
+    let face = cross(sub(corners[1], corners[0]), sub(corners[2], corners[0]));
+    let order = if dot(face, facing) >= 0.0 {
+        [0, 1, 2]
+    } else {
+        [0, 2, 1]
+    };
+    let length = dot(face, face).sqrt();
+    // One with no area draws nothing.
+    if length < 1e-9 {
+        return;
+    }
+    let sign = if dot(face, facing) >= 0.0 { 1.0 } else { -1.0 };
+    let normal = if length > 0.0 {
+        scale(face, sign / length)
+    } else {
+        facing
+    };
+    for i in order {
+        out.push(SlabVertex {
+            at: corners[i].map(|v| v as f32),
+            layer,
+            normal: normal.map(|v| v as f32),
+            uv: [(flat[i][0] / feet) as f32, (flat[i][1] / feet) as f32],
+            ..Default::default()
+        });
+    }
 }
 
 /// Adds slab `slab`'s triangles to `out`, wearing picture `layer`, which spans `feet`.
@@ -55,28 +94,7 @@ pub fn slab_mesh(slab: &Slab, layer: u32, feet: f64, out: &mut Vec<SlabVertex>) 
         .collect();
     let tops: Vec<Vec<V3>> = loops.iter().map(|l| slab.face(l)).collect();
     let mut add_triangle = |corners: [V3; 3], flat: [[f64; 2]; 3], facing: V3| {
-        let face = cross(sub(corners[1], corners[0]), sub(corners[2], corners[0]));
-        let order = if dot(face, facing) >= 0.0 {
-            [0, 1, 2]
-        } else {
-            [0, 2, 1]
-        };
-        let length = dot(face, face).sqrt();
-        let sign = if dot(face, facing) >= 0.0 { 1.0 } else { -1.0 };
-        let normal = if length > 0.0 {
-            scale(face, sign / length)
-        } else {
-            facing
-        };
-        for i in order {
-            out.push(SlabVertex {
-                at: corners[i].map(|v| v as f32),
-                layer,
-                normal: normal.map(|v| v as f32),
-                uv: [(flat[i][0] / feet) as f32, (flat[i][1] / feet) as f32],
-                ..Default::default()
-            });
-        }
+        triangle(out, corners, flat, facing, layer, feet);
     };
     // The faces, holes left out: the triangles' corners count on through the holes' corners.
     let flat: Vec<[f64; 2]> = loops.iter().flat_map(|l| l.iter().copied()).collect();
