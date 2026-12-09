@@ -1,8 +1,8 @@
 //! What you know of the game around you, as the server tells it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
-use wanderdelve_protocol::messages::{Character, ServerMessage};
+use wanderdelve_protocol::messages::{Character, DeathFromServer, ServerMessage, ShownStatus};
 
 /// You and everyone near you.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -13,27 +13,163 @@ pub struct Scene {
     pub near: BTreeMap<i64, Character>,
     /// The classes you may pick from, when the server asks you to pick one.
     pub classes: Vec<String>,
+    /// Your resources, such as mana or rage, and their most, by name.
+    pub resources: BTreeMap<String, f64>,
+    pub max_resources: BTreeMap<String, f64>,
+    /// Where you stand with death, once the server's said, and when it said it.
+    pub death: Option<(DeathFromServer, f64)>,
+    /// The time now, in seconds on the caller's clock (`advance`), for what runs out.
+    now: f64,
+    /// When each unit's status was last heard of, by unit, status and who put it on, for how long
+    /// it has left.
+    heard: HashMap<(i64, String, i64), f64>,
 }
 
 impl Scene {
+    /// Moves the scene's clock on to `now`, in seconds.
+    pub fn advance(&mut self, now: f64) {
+        self.now = now;
+    }
+
+    /// How many seconds unit `id`'s status `s` has left, or None for one that doesn't run out.
+    pub fn left(&self, id: i64, s: &ShownStatus) -> Option<f64> {
+        if s.lasts <= 0.0 {
+            return None;
+        }
+        let heard = self
+            .heard
+            .get(&(id, s.status.clone(), s.from))
+            .copied()
+            .unwrap_or(self.now);
+        Some((s.lasts - (self.now - heard)).max(0.0))
+    }
+
+    /// How many seconds until you're let go of your body anyway, while you lie dead.
+    pub fn release_in(&self) -> Option<f64> {
+        let (death, heard) = self.death.as_ref()?;
+        (death.state == "dead" && death.release_in > 0.0)
+            .then(|| (death.release_in - (self.now - heard)).max(0.0))
+    }
+
+    /// The unit with id `id`, you or another.
+    pub fn unit(&self, id: i64) -> Option<&Character> {
+        if self.you_id() == Some(id) {
+            return self.you.as_ref();
+        }
+        self.near.get(&id)
+    }
+
+    /// Notes when a unit's statuses were heard, as it comes in whole.
+    fn heard_whole(&mut self, c: &Character) {
+        self.heard.retain(|k, _| k.0 != c.id);
+        for s in &c.statuses {
+            self.heard.insert((c.id, s.status.clone(), s.from), self.now);
+        }
+    }
+
     /// Takes in what the server said.
     pub fn hear(&mut self, message: &ServerMessage) {
         match message {
             ServerMessage::PickClass(m) => self.classes = m.classes.clone(),
             ServerMessage::Welcome(m) => {
                 self.classes.clear();
+                self.heard_whole(&m.you);
                 self.you = Some(m.you.clone());
             }
             ServerMessage::Snapshot(m) => {
+                let you = self.you_id();
+                self.heard.retain(|k, _| Some(k.0) == you);
                 self.near = m
                     .characters
                     .iter()
-                    .filter(|c| Some(c.id) != self.you_id())
+                    .filter(|c| Some(c.id) != you)
                     .map(|c| (c.id, c.clone()))
                     .collect();
+                for c in m.characters.iter().filter(|c| Some(c.id) != you) {
+                    self.heard_whole(c);
+                }
             }
             ServerMessage::Appear(m) if Some(m.character.id) != self.you_id() => {
+                self.heard_whole(&m.character);
                 self.near.insert(m.character.id, m.character.clone());
+            }
+            ServerMessage::Health(m) => {
+                if let Some(c) = self.character_mut(m.id) {
+                    c.health = m.health;
+                    c.max_health = m.max_health;
+                }
+            }
+            ServerMessage::Level(m) => {
+                if let Some(c) = self.character_mut(m.id) {
+                    c.level = m.level;
+                }
+            }
+            ServerMessage::Absorb(m) => {
+                if let Some(c) = self.character_mut(m.id) {
+                    c.absorb = m.absorb;
+                }
+            }
+            ServerMessage::Targeted(m) => {
+                if let Some(c) = self.character_mut(m.id) {
+                    c.target = m.target;
+                }
+            }
+            ServerMessage::Targetable(m) => {
+                if let Some(c) = self.character_mut(m.id) {
+                    c.untargetable = !m.targetable;
+                }
+            }
+            ServerMessage::StatusOn(m) => {
+                let now = self.now;
+                if let Some(c) = self.character_mut(m.id) {
+                    c.statuses.retain(|s| !(s.status == m.status && s.from == m.from));
+                    c.statuses.push(ShownStatus {
+                        status: m.status.clone(),
+                        from: m.from,
+                        class: m.class.clone(),
+                        stacks: m.stacks,
+                        lasts: m.lasts,
+                    });
+                    self.heard.insert((m.id, m.status.clone(), m.from), now);
+                }
+            }
+            ServerMessage::StatusChanged(m) => {
+                let now = self.now;
+                if let Some(c) = self.character_mut(m.id)
+                    && let Some(s) = c
+                        .statuses
+                        .iter_mut()
+                        .find(|s| s.status == m.status && s.from == m.from)
+                {
+                    s.stacks = m.stacks;
+                    s.lasts = m.lasts;
+                    self.heard.insert((m.id, m.status.clone(), m.from), now);
+                }
+            }
+            ServerMessage::StatusGone(m) => {
+                if let Some(c) = self.character_mut(m.id) {
+                    c.statuses.retain(|s| !(s.status == m.status && s.from == m.from));
+                }
+                self.heard.remove(&(m.id, m.status.clone(), m.from));
+            }
+            ServerMessage::Died(m) => {
+                if let Some(c) = self.character_mut(m.id) {
+                    c.dead = true;
+                    c.yielded = m.yielded;
+                    c.health = 0.0;
+                    c.statuses.clear();
+                }
+            }
+            ServerMessage::Death(m) => {
+                if let Some(you) = self.you.as_mut() {
+                    you.dead = m.state == "dead";
+                    you.ghost = m.state == "ghost";
+                }
+                self.death = Some((m.clone(), self.now));
+            }
+            ServerMessage::Resources(m) => {
+                self.resources = m.resources.clone();
+                self.max_resources = m.max.clone();
             }
             ServerMessage::Moved(m) => {
                 if let Some(c) = self.character_mut(m.id) {

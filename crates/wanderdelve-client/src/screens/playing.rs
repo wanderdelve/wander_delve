@@ -67,6 +67,8 @@ struct Session {
     lan: Option<Lan>,
     lan_password: String,
     lan_problem: Option<String>,
+    /// When the session began, the scene's clock's start.
+    began: Instant,
 }
 
 impl Session {
@@ -90,6 +92,7 @@ impl Session {
             lan: None,
             lan_password: wanderdelve_server::auth::passphrase().unwrap_or_default(),
             lan_problem: None,
+            began: Instant::now(),
         }
     }
 
@@ -274,6 +277,7 @@ impl Screen for PlayingScreen {
                 }
             }
             Stage::Playing(session) => {
+                session.scene.advance(session.began.elapsed().as_secs_f64());
                 for heard in session.conn.heard() {
                     match heard {
                         Heard::Message(message) => session.hear(&message),

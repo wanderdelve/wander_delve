@@ -62,3 +62,86 @@ fn others_come_move_and_go_and_you_are_never_among_them() {
     scene.hear(&ServerMessage::Vanish(VanishFromServer { id: 2 }));
     assert_eq!(scene.near.keys().collect::<Vec<_>>(), [&3]);
 }
+
+#[test]
+fn units_health_level_absorb_and_target_keep_up_with_the_server() {
+    use wanderdelve_protocol::messages::{
+        AbsorbFromServer, HealthFromServer, LevelFromServer, TargetedFromServer,
+    };
+    let mut scene = welcomed();
+    scene.hear(&ServerMessage::Appear(AppearFromServer {
+        character: named(2, "Bob"),
+    }));
+    scene.hear(&ServerMessage::Health(HealthFromServer {
+        id: 2,
+        health: 40.0,
+        max_health: 90.0,
+    }));
+    scene.hear(&ServerMessage::Level(LevelFromServer { id: 1, level: 7 }));
+    scene.hear(&ServerMessage::Absorb(AbsorbFromServer { id: 2, absorb: 12.0 }));
+    scene.hear(&ServerMessage::Targeted(TargetedFromServer { id: 1, target: 2 }));
+    let bob = scene.unit(2).unwrap();
+    assert_eq!((bob.health, bob.max_health, bob.absorb), (40.0, 90.0, 12.0));
+    let you = scene.unit(1).unwrap();
+    assert_eq!((you.level, you.target), (7, 2));
+}
+
+#[test]
+fn statuses_come_change_and_go_and_run_down() {
+    use wanderdelve_protocol::messages::{StatusChangedFromServer, StatusGoneFromServer, StatusOnFromServer};
+    let mut scene = welcomed();
+    scene.advance(10.0);
+    scene.hear(&ServerMessage::StatusOn(StatusOnFromServer {
+        id: 1,
+        status: "burning".into(),
+        from: 2,
+        class: "mage".into(),
+        stacks: 1,
+        lasts: 8.0,
+    }));
+    scene.advance(13.0);
+    let burning = scene.unit(1).unwrap().statuses[0].clone();
+    assert_eq!(scene.left(1, &burning), Some(5.0));
+    scene.hear(&ServerMessage::StatusChanged(StatusChangedFromServer {
+        id: 1,
+        status: "burning".into(),
+        from: 2,
+        stacks: 3,
+        lasts: 8.0,
+    }));
+    scene.advance(14.0);
+    let burning = scene.unit(1).unwrap().statuses[0].clone();
+    assert_eq!((burning.stacks, scene.left(1, &burning)), (3, Some(7.0)));
+    scene.hear(&ServerMessage::StatusGone(StatusGoneFromServer {
+        id: 1,
+        status: "burning".into(),
+        from: 2,
+    }));
+    assert!(scene.unit(1).unwrap().statuses.is_empty());
+}
+
+#[test]
+fn dying_lying_dead_and_letting_go() {
+    use wanderdelve_protocol::messages::{DeathFromServer, DiedFromServer};
+    let mut scene = welcomed();
+    scene.hear(&ServerMessage::Died(DiedFromServer {
+        id: 1,
+        yielded: false,
+    }));
+    assert!(scene.unit(1).unwrap().dead);
+    scene.advance(5.0);
+    scene.hear(&ServerMessage::Death(DeathFromServer {
+        state: "dead".into(),
+        corpse: None,
+        release_in: 300.0,
+    }));
+    scene.advance(65.0);
+    assert_eq!(scene.release_in(), Some(240.0));
+    scene.hear(&ServerMessage::Death(DeathFromServer {
+        state: "ghost".into(),
+        ..Default::default()
+    }));
+    let you = scene.unit(1).unwrap();
+    assert!(you.ghost && !you.dead);
+    assert_eq!(scene.release_in(), None);
+}
