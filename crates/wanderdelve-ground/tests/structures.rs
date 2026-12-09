@@ -67,6 +67,37 @@ fn walks_placed_structures() {
     );
 }
 
+#[test]
+fn gives_each_placed_structure_with_its_plan_from_its_anchors_plate() {
+    let placement = json!({"id": "strc0001", "structure": "stru0001", "at": [4088, 10, 100], "turn": 0, "tiles": [[7, 0], [8, 0]]});
+    let lost = json!({"id": "strc0002", "structure": "nothere1", "at": [4000, 10, 100], "turn": 0, "tiles": [[7, 0]]});
+    let dir = tempfile::tempdir().unwrap();
+    let g = ground_with(
+        dir.path(),
+        &[
+            (
+                "world.json",
+                r#"{"version":2,"continents":[{"key":"main"}]}"#.into(),
+            ),
+            ("structures/stru0001.json", cottage().to_string()),
+            (
+                "places/continents/main/placed/0_0.json",
+                json!({"version": 2, "structures": [placement, lost]}).to_string(),
+            ),
+            ("places/continents/main/placed/1_0.json", placed(&placement)),
+        ],
+    );
+    let found = g.plate_structures(0, 0).unwrap();
+    assert_eq!(found.len(), 1, "the one the world hasn't got is left out");
+    assert_eq!(found[0].0.id, "strc0001");
+    assert_eq!(found[0].1.floors.len(), 2);
+    assert!(
+        g.plate_structures(1, 0).unwrap().is_empty(),
+        "its anchor's in plate 0,0"
+    );
+    assert!(g.plate_structures(5, 5).unwrap().is_empty());
+}
+
 /// The cottage with `key` on its ground floor set to `objects`, placed at (100, 10, 100) turned
 /// `turn` degrees.
 fn cottage_with(dir: &Path, key: &str, objects: Value, turn: f64) -> Ground {

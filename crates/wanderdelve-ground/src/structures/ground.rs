@@ -13,13 +13,19 @@ impl Ground {
     /// None for one the world hasn't got or can't read.
     pub(crate) fn structure(&self, id: &str) -> Result<Option<Arc<PreparedStructure>>> {
         self.structures.get(&id.to_string(), || {
+            // Its navmesh is built the first time a search asks for it (PreparedStructure::mesh).
+            Ok(self.plan(id)?.map(|s| Arc::new(prepare(&s))))
+        })
+    }
+
+    /// The plan of the structure with the id, read from structures/<id>.json the first time it's
+    /// asked for, or None for one the world hasn't got or can't read.
+    pub(crate) fn plan(&self, id: &str) -> Result<Option<Arc<Structure>>> {
+        self.plans.get(&id.to_string(), || {
             let Some(data) = self.files.read(&format!("structures/{id}.json"))? else {
                 return Ok(None);
             };
-            // Its navmesh is built the first time a search asks for it (PreparedStructure::mesh).
-            Ok(serde_json::from_slice::<Structure>(&data)
-                .ok()
-                .map(|s| Arc::new(prepare(&s))))
+            Ok(serde_json::from_slice::<Structure>(&data).ok().map(Arc::new))
         })
     }
 

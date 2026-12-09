@@ -154,6 +154,8 @@ pub struct Ground {
     cave_objects: Cache<String, Result<Arc<Vec<placements::Placement>>>>,
     /// By tile: whether it or one beside it has caves.
     caves_beside: Cache<(i64, i64), bool>,
+    /// Structures' plans by id, None for one that can't be read.
+    plans: Cache<String, Option<Arc<Structure>>>,
     /// Structures by id, prepared for walking on, None for one that can't be read.
     structures: Cache<String, Option<Arc<PreparedStructure>>>,
     /// Built objects by id: whether you can see through them (sight.rs).
@@ -181,6 +183,7 @@ impl Ground {
             bakes: Cache::default(),
             cave_objects: Cache::default(),
             caves_beside: Cache::default(),
+            plans: Cache::default(),
             structures: Cache::default(),
             through: Cache::default(),
             meshes: Cache::default(),
@@ -263,6 +266,25 @@ impl Ground {
     /// plate.
     pub fn plate_slabs(&self, px: i64, pz: i64) -> Result<Vec<Slab>> {
         Ok(self.plate(px, pz)?.map(|p| p.slabs.clone()).unwrap_or_default())
+    }
+
+    /// The structures whose anchors are in plate (px, pz) that its placed file places, with their
+    /// plans, so each is given by one plate: one the world hasn't got or can't read is left out.
+    pub fn plate_structures(&self, px: i64, pz: i64) -> Result<Vec<(Placement, Arc<Structure>)>> {
+        let Some(plate) = self.plate(px, pz)? else {
+            return Ok(Vec::new());
+        };
+        let home = |v: f64| (v / PLATE_FT).floor() as i64;
+        let mut out = Vec::new();
+        for pl in &plate.structures {
+            if (home(pl.at[0]), home(pl.at[2])) != (px, pz) {
+                continue;
+            }
+            if let Some(plan) = self.plan(&pl.structure)? {
+                out.push((pl.clone(), plan));
+            }
+        }
+        Ok(out)
     }
 
     /// Runs `f` on each slab whose corners come within `by` feet of (x, z) across the ground.
