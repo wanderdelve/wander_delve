@@ -26,6 +26,18 @@ impl Terrain for Ground {
     }
 }
 
+/// Ground as paths find it, checking moves, as a sim's arena does.
+pub struct NavTerrain<'a>(pub &'a dyn wanderdelve_nav::NavGround);
+
+impl Terrain for NavTerrain<'_> {
+    fn at(&self, x: f64, z: f64) -> wanderdelve_ground::Result<Option<Sample>> {
+        self.0.at(x, z)
+    }
+    fn enters(&self, a: [f64; 3], b: [f64; 3]) -> wanderdelve_ground::Result<Option<String>> {
+        self.0.enters(a, b)
+    }
+}
+
 // Speeds and jumping, feet and seconds, as client/src/play/walker.js moves characters.
 pub const RUN_FT: f64 = 21.0;
 pub const WALK_FT: f64 = 7.5;

@@ -293,6 +293,30 @@ impl<S: CombatState> Combat<S> {
         self.resize_health(u, most, most);
     }
 
+    /// Has a player start a fight short of full, as a sim has it: with that share of its health,
+    /// and of each resource that fills up at rest (Player.SimStart).
+    pub fn start_short(&mut self, u: i64, health: f64, resources: f64) {
+        let Some(most) = self.units.get(&u).map(|v| v.max_health) else {
+            return;
+        };
+        self.resize_health(u, most * health, most);
+        let own = self.units[&u]
+            .fighter
+            .as_ref()
+            .map(|f| f.own_resources())
+            .unwrap_or_default();
+        for r in own {
+            let pool = self.pool(u, &r);
+            if pool.max > 0.0
+                && pool.regen > 0.0
+                && let Some(f) = self.units.get_mut(&u).and_then(|v| v.fighter.as_mut())
+            {
+                f.resources.insert(r.key.clone(), pool.max * resources);
+                f.res_changed = true;
+            }
+        }
+    }
+
     /// The most of each of its own resources a fighter can have, by resource.
     pub fn most(&self, u: i64) -> BTreeMap<String, f64> {
         let mut out = BTreeMap::new();

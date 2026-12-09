@@ -66,6 +66,9 @@ mod path_asks;
 pub mod restart;
 #[cfg(test)]
 mod restart_tests;
+pub mod sim;
+#[cfg(test)]
+mod sim_tests;
 mod social;
 #[cfg(test)]
 mod social_tests;
@@ -255,6 +258,8 @@ pub struct Game {
     /// Whether the ground's made ahead of players, and when it was last asked for near them.
     warming: bool,
     warmed_at: Time,
+    /// The gear a sim gives characters to wear in place of their bags', by character.
+    sim_gear: HashMap<i64, Vec<wanderdelve_rules::items::Item>>,
     /// The combat log, when it's on.
     logged: Option<meter::Logged>,
     /// The restart warnings still to give: when, and how many seconds they say are left.
@@ -295,6 +300,7 @@ impl Game {
             logged: None,
             warming: false,
             warmed_at: Time::ZERO,
+            sim_gear: HashMap::new(),
             guilds: guilds::Guilds::default(),
         };
         game.hook_clock();
@@ -415,10 +421,14 @@ impl Game {
 
     /// How long till the next press waiting on time can fire.
     fn next_wake(&self) -> Option<Duration> {
-        let wakes = self.wakes.lock().ok()?;
-        let first = wakes.iter().map(|(at, _)| *at).min()?;
-        let left = first.sub(self.time()).max(0);
+        let left = self.next_wake_at()?.sub(self.time()).max(0);
         Some(Duration::from_nanos(left as u64))
+    }
+
+    /// When the first press waiting on time is due, if one is.
+    fn next_wake_at(&self) -> Option<Time> {
+        let wakes = self.wakes.lock().ok()?;
+        wakes.iter().map(|(at, _)| *at).min()
     }
 
     /// Fires the presses whose wait is over.
@@ -693,6 +703,8 @@ impl Game {
             level,
             build,
             summons,
+            gear: self.sim_gear.get(&c.id).cloned().unwrap_or_default(),
+            fixed_gear: self.sim_gear.contains_key(&c.id),
             ..Entering::default()
         });
         self.next_session += 1;
@@ -956,10 +968,15 @@ impl Game {
                 return;
             };
             let from = p.at;
-            let ground = self
-                .grounds()
-                .get(&p.continent)
-                .map(|g| g.as_ref() as &dyn Terrain);
+            let arena = self.combat.state.arena.clone();
+            let nav = arena.as_deref().map(motion::NavTerrain);
+            let ground = match &nav {
+                Some(a) => Some(a as &dyn Terrain),
+                None => self
+                    .grounds()
+                    .get(&p.continent)
+                    .map(|g| g.as_ref() as &dyn Terrain),
+            };
             p.motion.check(&r, from, now, ground)
         };
         match verdict {

@@ -76,6 +76,8 @@ pub struct Layer {
     pub(crate) homes: Homes,
     /// What it's told of units since the combat log last read it, when the log's on.
     pub(crate) logging: Option<Vec<Vec<u8>>>,
+    /// The ground every continent has in place of its own, as a sim's arena, when there is one.
+    pub(crate) arena: Option<Arc<dyn NavGround>>,
 }
 
 impl Layer {
@@ -103,6 +105,7 @@ impl Layer {
             achievers: super::achievements::Achievers::default(),
             homes: Homes::default(),
             logging: None,
+            arena: None,
         }
     }
 
@@ -218,6 +221,10 @@ impl Layer {
 
     /// The place at (x, z) on a continent standing on the ground there, if the game knows it.
     fn standing(&self, continent: &str, x: f64, z: f64) -> Option<[f64; 3]> {
+        if let Some(a) = &self.arena {
+            let s = a.at(x, z).ok()??;
+            return Some([x, s.ground, z]);
+        }
         let s = Ground::at(self.grounds.get(continent)?, x, z).ok()?;
         Some([x, s.ground, z])
     }
@@ -434,6 +441,9 @@ impl CombatState for Layer {
     }
 
     fn ground(&self, continent: &str) -> Option<Arc<dyn NavGround>> {
+        if let Some(a) = &self.arena {
+            return Some(a.clone());
+        }
         self.grounds
             .get(continent)
             .map(|g| g.clone() as Arc<dyn NavGround>)
