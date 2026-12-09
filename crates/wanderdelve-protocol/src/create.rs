@@ -1,6 +1,8 @@
-//! A player's characters on a server: listing them (`GET /characters?player=`), and making one
-//! (`POST /characters`). The server makes the character from the player's choices; the app never
+//! A player's characters on a server: listing them (`GET /characters?player=`), making one
+//! (`POST /characters`), and a character's own keys (`GET` and `PUT /characters/{id}/keys`). The server makes the character from the player's choices; the app never
 //! writes one itself.
+
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
@@ -35,4 +37,13 @@ pub struct Created {
     pub id: i64,
     /// Why it wasn't made.
     pub error: String,
+}
+
+/// A character's keys: whether it keeps its own, and when it does, those that aren't their
+/// action's default, by action id (`Shift+Digit1`). One that doesn't plays with its player's.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct CharacterKeys {
+    pub own: bool,
+    pub keys: BTreeMap<String, String>,
 }

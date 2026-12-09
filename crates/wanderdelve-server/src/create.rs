@@ -41,11 +41,15 @@ pub fn check(world: &wanderdelve_world::World, new: &NewCharacter) -> Result<(),
 #[derive(Deserialize)]
 pub struct ListQuery {
     #[serde(default)]
-    player: String,
+    pub player: String,
 }
 
 /// The player a request is for: the one it logs in as, or on a trusted server, the one it names.
-async fn player(state: &AppState, headers: &HeaderMap, named: &str) -> Result<String, (StatusCode, String)> {
+pub async fn player(
+    state: &AppState,
+    headers: &HeaderMap,
+    named: &str,
+) -> Result<String, (StatusCode, String)> {
     state
         .player(crate::auth::credentials(headers), named)
         .await

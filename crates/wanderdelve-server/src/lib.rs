@@ -7,6 +7,7 @@ pub mod content;
 pub mod create;
 pub mod game;
 pub mod import;
+pub mod keys;
 pub mod lan;
 pub mod load_test;
 pub mod motion;
@@ -125,6 +126,7 @@ pub fn router(state: AppState) -> Router {
         .route("/play", get(connection::play))
         .route("/status", get(status::status))
         .route("/characters", get(create::list).post(create::route))
+        .route("/characters/{id}/keys", get(keys::get).put(keys::put))
         .route("/content/{hash}", get(content::route))
         .with_state(state)
 }

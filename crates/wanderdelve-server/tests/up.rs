@@ -530,3 +530,68 @@ async fn on_a_trusted_server_a_player_who_sets_a_password_needs_it_after() {
         serde_json::json!([])
     );
 }
+
+/// What the server answers a request: its status code and body.
+async fn ask(addr: std::net::SocketAddr, method: &str, path: &str, body: &str) -> (u16, String) {
+    let mut conn = TcpStream::connect(addr).await.unwrap();
+    let request = format!(
+        "{method} {path} HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    conn.write_all(request.as_bytes()).await.unwrap();
+    let mut reply = String::new();
+    conn.read_to_string(&mut reply).await.unwrap();
+    let code = reply.split(' ').nth(1).unwrap().parse().unwrap();
+    let body = reply.split_once("\r\n\r\n").unwrap().1.to_string();
+    (code, body)
+}
+
+#[tokio::test]
+async fn a_player_keeps_keys_for_their_character_till_it_goes_back_to_theirs() {
+    let server = start_taking(KNIGHTS, 40).await;
+    let made = ask(
+        server.addr,
+        "POST",
+        "/characters",
+        r#"{"player": "Nev", "origin": "stock/human", "class": "stock/knight"}"#,
+    )
+    .await;
+    let id = serde_json::from_str::<serde_json::Value>(&made.1).unwrap()["id"]
+        .as_i64()
+        .unwrap();
+    assert!(id > 0, "{made:?}");
+    let path = format!("/characters/{id}/keys?player=Nev");
+    let json = |s: &str| serde_json::from_str::<serde_json::Value>(s).unwrap_or_else(|e| panic!("{e}: {s}"));
+    let (code, body) = ask(server.addr, "GET", &path, "").await;
+    assert_eq!(
+        (code, json(&body)),
+        (200, serde_json::json!({"own": false, "keys": {}}))
+    );
+
+    let own = r#"{"own": true, "keys": {"jump": "KeyF"}}"#;
+    let (code, body) = ask(server.addr, "PUT", &path, own).await;
+    assert_eq!((code, json(&body)), (200, json(own)));
+    assert_eq!(json(&ask(server.addr, "GET", &path, "").await.1), json(own));
+
+    let (code, _) = ask(
+        server.addr,
+        "PUT",
+        &path,
+        r#"{"own": false, "keys": {"jump": "KeyF"}}"#,
+    )
+    .await;
+    assert_eq!(code, 200);
+    assert_eq!(json(&ask(server.addr, "GET", &path, "").await.1)["own"], false);
+
+    // Only its player may.
+    let (code, body) = ask(
+        server.addr,
+        "PUT",
+        &format!("/characters/{id}/keys?player=Sam"),
+        own,
+    )
+    .await;
+    assert_eq!((code, body.as_str()), (404, "Sam has no such character here"));
+    let (code, _) = ask(server.addr, "GET", "/characters/1/keys?player=Nev", "").await;
+    assert_eq!(code, 404, "Ada's isn't Nev's");
+}

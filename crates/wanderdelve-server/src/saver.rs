@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::sync::mpsc;
 use std::thread;
 use tokio::sync::oneshot;
-use wanderdelve_protocol::create::{NewCharacter, Owned};
+use wanderdelve_protocol::create::{CharacterKeys, NewCharacter, Owned};
 use wanderdelve_protocol::login::Credentials;
 use wanderdelve_protocol::rails::{
     AchievementProgress, Ally, Character, Death, FoundSecret, Gear, GuildLine, Ignored, Kept,
@@ -18,6 +18,12 @@ enum Ask {
     ToPlay(String, i64, oneshot::Sender<Result<Option<Character>, String>>),
     Create(Box<NewCharacter>, oneshot::Sender<Result<i64, String>>),
     CharactersOf(String, oneshot::Sender<Result<Vec<Owned>, String>>),
+    Keys(
+        String,
+        i64,
+        Option<CharacterKeys>,
+        oneshot::Sender<Result<CharacterKeys, String>>,
+    ),
     LogIn(Box<Credentials>, oneshot::Sender<Result<i64, String>>),
     SavePosition(i64, Position),
     SaveBuild(i64, String, BTreeMap<String, String>),
@@ -93,6 +99,20 @@ impl Saver {
         let (tx, rx) = oneshot::channel();
         self.tx
             .send(Ask::LogIn(Box::new(who), tx))
+            .map_err(|_| "the saver has stopped".to_string())?;
+        rx.await.map_err(|_| "the saver has stopped".to_string())?
+    }
+
+    /// The keys of a player's character, after setting them to `set` if given.
+    pub async fn keys(
+        &self,
+        player: &str,
+        id: i64,
+        set: Option<CharacterKeys>,
+    ) -> Result<CharacterKeys, String> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(Ask::Keys(player.to_string(), id, set, tx))
             .map_err(|_| "the saver has stopped".to_string())?;
         rx.await.map_err(|_| "the saver has stopped".to_string())?
     }
@@ -273,6 +293,22 @@ impl Saver {
     }
 }
 
+/// A player's character's keys, after setting them to `set` if given.
+fn keys(saves: &Saves, player: &str, id: i64, set: Option<CharacterKeys>) -> Result<CharacterKeys, String> {
+    if saves.to_play(player, id).map_err(|e| e.to_string())?.is_none() {
+        return Err(format!("{} has no such character here", player.trim()));
+    }
+    if let Some(set) = set {
+        let own = set.own.then_some(&set.keys);
+        saves.set_character_keys(id, own).map_err(|e| e.to_string())?;
+    }
+    let own = saves.character_keys(id).map_err(|e| e.to_string())?;
+    Ok(CharacterKeys {
+        own: own.is_some(),
+        keys: own.unwrap_or_default(),
+    })
+}
+
 fn run(mut saves: Saves, rx: mpsc::Receiver<Ask>) {
     for ask in rx {
         match ask {
@@ -281,6 +317,9 @@ fn run(mut saves: Saves, rx: mpsc::Receiver<Ask>) {
             }
             Ask::ToPlay(player, id, reply) => {
                 let _ = reply.send(saves.to_play(&player, id).map_err(|e| e.to_string()));
+            }
+            Ask::Keys(player, id, set, reply) => {
+                let _ = reply.send(keys(&saves, &player, id, set));
             }
             Ask::LogIn(who, reply) => {
                 let _ = reply.send(crate::auth::log_in(&saves, &who));
