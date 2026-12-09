@@ -325,6 +325,16 @@ impl<S: CombatState> Combat<S> {
         None
     }
 
+    /// A player's main resource, the first of its own that isn't points, as party frames show it:
+    /// its key, kind, what it has and the most it can.
+    pub fn main_resource(&self, u: i64) -> Option<(String, String, f64, f64)> {
+        let f = self.units.get(&u)?.fighter.as_ref()?;
+        let r = f.own_resources().into_iter().find(|r| r.kind != "points")?;
+        let have = f.resources.get(&r.key).copied().unwrap_or_default();
+        let max = self.pool(u, &r).max;
+        Some((r.key, r.kind, have, max))
+    }
+
     /// How a resource behaves for a fighter. Until the first tick that's its class's numbers.
     pub(crate) fn pool(&self, u: i64, r: &Resource) -> Pool {
         let Some(unit) = self.units.get(&u) else {

@@ -32,11 +32,16 @@ use layer::Layer;
 use path_asks::PathAsks;
 use wanderdelve_ground::Ground;
 
+mod commands;
 mod death;
 mod fight;
 mod layer;
 mod mobs;
+mod parties;
 mod path_asks;
+mod social;
+#[cfg(test)]
+mod social_tests;
 
 /// How often the game steps on.
 pub const TICK: Duration = Duration::from_millis(50);
@@ -181,6 +186,8 @@ pub struct Game {
     /// told where they are, by the clock.
     ahead: Option<Arc<wanderdelve_nav::PathAhead>>,
     ahead_at: f64,
+    /// Chat, ignores, allies, friends and zones.
+    social: social::Social,
 }
 
 impl Game {
@@ -208,6 +215,7 @@ impl Game {
             wakes: Arc::new(Mutex::new(Vec::new())),
             ahead: None,
             ahead_at: f64::NEG_INFINITY,
+            social: social::Social::default(),
         };
         game.hook_clock();
         game.read_lootables();
@@ -306,6 +314,7 @@ impl Game {
         self.wake_due();
         self.settle();
         self.look_ahead(now);
+        self.tell_parties();
     }
 
     /// How long till the next press waiting on time can fire.
@@ -490,6 +499,16 @@ impl Game {
     /// from where it is. It comes into combat with its class, as its origin plays it, its level,
     /// as far as the world's cap, and its build.
     fn enter(&mut self, c: Character, out: Outbox) -> Result<u64, String> {
+        let social = Character {
+            id: c.id,
+            name: c.name.clone(),
+            persona_id: c.persona_id,
+            user_id: c.user_id,
+            handle: c.handle.clone(),
+            ignores: c.ignores.clone(),
+            allies: c.allies.clone(),
+            ..Character::default()
+        };
         let origin = c.origin.clone().unwrap_or_default();
         if !origin.is_empty() && !self.world.offers(&origin) {
             return Err("this world no longer offers your character's origin".into());
@@ -640,6 +659,7 @@ impl Game {
         self.greet_loot(id);
         self.combat.greet_standings(id);
         self.combat.greet_quests(id);
+        self.social_enter(&social);
         self.settle();
         Ok(session)
     }
@@ -752,6 +772,11 @@ impl Game {
             ClientMessage::CraftOpen(m) => self.combat.open_crafting(id, &m.profession),
             ClientMessage::Craft(m) => self.combat.craft(id, &m.recipe, m.count, &m.slot),
             ClientMessage::Reel(_) => self.combat.reel(id),
+            ClientMessage::Chat(m) => self.chat(id, &m.kind, &m.text, &m.to),
+            ClientMessage::Emote(m) => self.emote(id, &m.expression),
+            ClientMessage::Command(m) => self.command(id, &m.line),
+            ClientMessage::Allies(_) => self.send_allies(id),
+            ClientMessage::Friends(_) => self.send_friends(id),
             // The rest come as the server comes to them.
             _ => {}
         }
@@ -833,6 +858,7 @@ impl Game {
         }
         self.place_unit(id);
         self.combat.credit_reach(id);
+        self.check_zone(id);
         if tile_of(was_at) != tile_of(r.at)
             || was_continent != self.player(id).map(|p| p.continent.clone()).unwrap_or_default()
         {
@@ -910,6 +936,7 @@ impl Game {
     /// Takes a player out, telling those near, and out of combat.
     fn remove(&mut self, id: i64) {
         self.save(id);
+        let social = self.player(id).is_some();
         let near = self.near(id);
         if let Some(e) = self.combat.state.by_id.remove(&id) {
             let _ = self.combat.state.ecs.despawn(e);
@@ -919,6 +946,9 @@ impl Game {
             self.send(o, &vanish);
         }
         self.combat.remove(id);
+        if social {
+            self.social_leave(id);
+        }
     }
 
     /// Drops a player, telling it why.

@@ -56,6 +56,8 @@ pub struct Layer {
     /// The player whose numbered request is being answered, and whether it's been refused
     /// anything meanwhile (asks.go).
     pub(crate) asked: std::cell::Cell<Option<(i64, bool)>>,
+    /// The parties, here so combat shares kills by them.
+    pub(crate) parties: super::parties::Parties,
 }
 
 impl Layer {
@@ -77,6 +79,7 @@ impl Layer {
             last_mob_id: 0,
             carrying: Vec::new(),
             asked: std::cell::Cell::new(None),
+            parties: super::parties::Parties::default(),
         }
     }
 
@@ -223,6 +226,11 @@ impl CombatState for Layer {
         if let Some(s) = &self.saver {
             s.save_quest(id, quest, progress.cloned());
         }
+    }
+
+    fn party_of(&self, id: i64) -> Vec<i64> {
+        let pt = self.parties.of.get(&id).and_then(|n| self.parties.list.get(n));
+        pt.map_or_else(|| vec![id], |pt| pt.members.iter().map(|m| m.0).collect())
     }
 
     fn save_profession(&mut self, id: i64, profession: &str, known: Option<&Known>) {

@@ -6,9 +6,10 @@ use std::sync::mpsc;
 use std::thread;
 use tokio::sync::oneshot;
 use wanderdelve_protocol::rails::{
-    Character, Death, Gear, KnownProfession, LootedObject, Position, QuestProgress, Standing, Summon,
+    Ally, Character, Death, Gear, Ignored, KnownProfession, LootedObject, Position, QuestProgress, Standing,
+    Summon,
 };
-use wanderdelve_saves::{Progress, Saves};
+use wanderdelve_saves::{Progress, Saves, Seen};
 
 enum Ask {
     ByName(String, oneshot::Sender<Result<Option<Character>, String>>),
@@ -22,6 +23,11 @@ enum Ask {
     SaveQuest(i64, String, Option<QuestProgress>),
     SaveStanding(i64, Standing),
     SaveProfession(i64, String, Option<KnownProfession>),
+    SaveIgnore(i64, Ignored, bool),
+    SaveAlly(i64, i64, Option<Ally>),
+    SaveFriends(i64, i64, bool),
+    SaveAskedFriend(i64, i64),
+    SaveSeen(i64, Seen),
     /// Answers once everything asked before it is done.
     Flush(oneshot::Sender<()>),
 }
@@ -103,6 +109,31 @@ impl Saver {
             .send(Ask::SaveProfession(id, profession.to_string(), known));
     }
 
+    /// Keeps a persona ignoring another, or stops it with on false.
+    pub fn save_ignore(&self, persona: i64, other: Ignored, on: bool) {
+        let _ = self.tx.send(Ask::SaveIgnore(persona, other, on));
+    }
+
+    /// Keeps a persona's ally, with its note, or forgets it with None.
+    pub fn save_ally(&self, persona: i64, other: i64, ally: Option<Ally>) {
+        let _ = self.tx.send(Ask::SaveAlly(persona, other, ally));
+    }
+
+    /// Keeps two accounts as friends, or forgets they are.
+    pub fn save_friends(&self, a: i64, b: i64, on: bool) {
+        let _ = self.tx.send(Ask::SaveFriends(a, b, on));
+    }
+
+    /// Keeps an account asking another to be friends.
+    pub fn save_friend_ask(&self, from: i64, to: i64) {
+        let _ = self.tx.send(Ask::SaveAskedFriend(from, to));
+    }
+
+    /// Keeps where an account was last seen.
+    pub fn save_seen(&self, user: i64, seen: Seen) {
+        let _ = self.tx.send(Ask::SaveSeen(user, seen));
+    }
+
     /// Waits till everything asked so far is done.
     pub async fn flush(&self) {
         let (tx, rx) = oneshot::channel();
@@ -153,6 +184,25 @@ fn run(mut saves: Saves, rx: mpsc::Receiver<Ask>) {
                 let done = saves.save_profession(id, &p, k.as_ref());
                 report(id, "a profession", done.map(|_| true))
             }
+            Ask::SaveIgnore(persona, o, on) => report(
+                persona,
+                "an ignore",
+                saves.save_ignore(persona, &o, on).map(|_| true),
+            ),
+            Ask::SaveAlly(persona, other, a) => report(
+                persona,
+                "an ally",
+                saves.save_ally(persona, other, a.as_ref()).map(|_| true),
+            ),
+            Ask::SaveFriends(a, b, on) => report(a, "a friend", saves.save_friends(a, b, on).map(|_| true)),
+            Ask::SaveAskedFriend(a, b) => {
+                report(a, "a friend's ask", saves.save_friend_ask(a, b).map(|_| true))
+            }
+            Ask::SaveSeen(user, seen) => report(
+                user,
+                "where it was seen",
+                saves.save_seen(user, &seen).map(|_| true),
+            ),
             Ask::Flush(reply) => {
                 let _ = reply.send(());
             }
