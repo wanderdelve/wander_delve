@@ -3,6 +3,7 @@
 //! a continent (#54). Short-lived: it goes once both worlds are converted.
 
 pub mod ground;
+pub mod placed;
 pub mod records;
 
 use std::fs;
@@ -54,6 +55,8 @@ pub fn convert(world: &Path, dump: &Path, out: &Path, slug: &str) -> Result<(Pac
         let mut plates = ground::read_plates(dump, &key)?;
         let (ground, seams) = ground::ground(&mut plates).with_context(|| format!("continent {key}"))?;
         land.ground = ground;
+        placed::put_plates(&mut land, &plates).with_context(|| format!("continent {key}"))?;
+        placed::put_caves(&mut land, dump).with_context(|| format!("continent {key}"))?;
         report.seams.push((key.clone(), seams));
         package.lands.insert(key, land);
     }

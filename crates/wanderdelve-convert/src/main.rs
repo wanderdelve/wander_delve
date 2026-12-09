@@ -23,6 +23,12 @@ fn main() -> ExitCode {
             );
             for (key, seams) in &report.seams {
                 let chunks = package.lands[key].ground.chunks().count();
+                let land = &package.lands[key];
+                println!(
+                    "{key}: {} placements, {} cave networks",
+                    land.placements.len(),
+                    land.caves.nets().count()
+                );
                 println!(
                     "{key}: {chunks} chunks; {} corners differed between a plate's tiles, {} between plates",
                     seams.in_plates, seams.between_plates
