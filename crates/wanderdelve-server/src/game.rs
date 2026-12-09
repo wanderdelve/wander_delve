@@ -36,6 +36,9 @@ mod commands;
 mod death;
 mod fight;
 mod layer;
+mod mail;
+#[cfg(test)]
+mod mail_tests;
 mod mobs;
 mod parties;
 mod path_asks;
@@ -315,6 +318,7 @@ impl Game {
         self.settle();
         self.look_ahead(now);
         self.tell_parties();
+        self.check_mail(now);
     }
 
     /// How long till the next press waiting on time can fire.
@@ -660,6 +664,7 @@ impl Game {
         self.combat.greet_standings(id);
         self.combat.greet_quests(id);
         self.social_enter(&social);
+        self.greet_mail(id);
         self.settle();
         Ok(session)
     }
@@ -700,6 +705,7 @@ impl Game {
             self.combat.state.asked.set(Some((id, false)));
         }
         self.answer_message(id, message);
+        self.open_asked_mail();
         self.settle();
         if ask > 0 {
             let refused = self.combat.state.asked.take().is_some_and(|(_, r)| r);
@@ -752,9 +758,14 @@ impl Game {
             ClientMessage::DestroyItem(m) => self.combat.destroy_item(id, &m.slot),
             ClientMessage::SortBags(_) => self.combat.sort_bags(id),
             ClientMessage::UseItem(m) => self.combat.use_item(id, &m.slot, m.target),
+            ClientMessage::UseObject(m) if m.key.starts_with("mailbox:") => self.use_mailbox(id, &m.key),
             ClientMessage::UseObject(m) => {
                 self.combat.use_object(id, &m.key);
             }
+            ClientMessage::SendMail(m) => self.send_mail(id, &m),
+            ClientMessage::TakeMail(m) => self.take_mail(id, m.id, &m.take),
+            ClientMessage::MailLetter(m) => self.mail_letter(id, m.id, &m.r#do),
+            ClientMessage::CloseMail(_) => self.close_mail(id),
             ClientMessage::Talk(m) => self.combat.talk(id, m.id),
             ClientMessage::TalkDo(m) => self.combat.talk_do(id, m.id, &m.r#do),
             ClientMessage::Buy(m) => self.combat.buy(id, m.id, &m.slot, m.count),
@@ -1063,6 +1074,9 @@ fn ask_of(m: &ClientMessage) -> i64 {
         ClientMessage::QuestHandIn(m) => m.ask,
         ClientMessage::QuestAbandon(m) => m.ask,
         ClientMessage::Train(m) => m.ask,
+        ClientMessage::SendMail(m) => m.ask,
+        ClientMessage::TakeMail(m) => m.ask,
+        ClientMessage::MailLetter(m) => m.ask,
         _ => 0,
     }
 }

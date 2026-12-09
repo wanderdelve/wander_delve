@@ -6,10 +6,10 @@ use std::sync::mpsc;
 use std::thread;
 use tokio::sync::oneshot;
 use wanderdelve_protocol::rails::{
-    Ally, Character, Death, Gear, Ignored, KnownProfession, LootedObject, Position, QuestProgress, Standing,
-    Summon,
+    Ally, Character, Death, Gear, GuildLine, Ignored, KnownProfession, LootedObject, Position, QuestProgress,
+    Standing, Summon,
 };
-use wanderdelve_saves::{Progress, Saves, Seen};
+use wanderdelve_saves::{Guild, KeptLetter, Progress, Saves, Seen};
 
 enum Ask {
     ByName(String, oneshot::Sender<Result<Option<Character>, String>>),
@@ -28,6 +28,10 @@ enum Ask {
     SaveFriends(i64, i64, bool),
     SaveAskedFriend(i64, i64),
     SaveSeen(i64, Seen),
+    SaveLetters(Vec<KeptLetter>, Option<(i64, Box<Gear>)>),
+    DropLetter(i64),
+    SaveGuild(Box<Guild>),
+    SaveGuildLine(i64, Box<GuildLine>, String, i64),
     /// Answers once everything asked before it is done.
     Flush(oneshot::Sender<()>),
 }
@@ -134,6 +138,29 @@ impl Saver {
         let _ = self.tx.send(Ask::SaveSeen(user, seen));
     }
 
+    /// Keeps letters as they are now, with a character's gear, both or neither.
+    pub fn save_letters(&self, letters: Vec<KeptLetter>, gear: Option<(i64, Gear)>) {
+        let _ = self
+            .tx
+            .send(Ask::SaveLetters(letters, gear.map(|(id, g)| (id, Box::new(g)))));
+    }
+
+    pub fn drop_letter(&self, id: i64) {
+        let _ = self.tx.send(Ask::DropLetter(id));
+    }
+
+    /// Keeps a guild's name, leader, members and applicants.
+    pub fn save_guild(&self, g: Guild) {
+        let _ = self.tx.send(Ask::SaveGuild(Box::new(g)));
+    }
+
+    /// Keeps a guild chat line, forgetting those before `keep_after` and past the newest `most`.
+    pub fn save_guild_line(&self, guild: i64, line: GuildLine, keep_after: String, most: i64) {
+        let _ = self
+            .tx
+            .send(Ask::SaveGuildLine(guild, Box::new(line), keep_after, most));
+    }
+
     /// Waits till everything asked so far is done.
     pub async fn flush(&self) {
         let (tx, rx) = oneshot::channel();
@@ -202,6 +229,20 @@ fn run(mut saves: Saves, rx: mpsc::Receiver<Ask>) {
                 user,
                 "where it was seen",
                 saves.save_seen(user, &seen).map(|_| true),
+            ),
+            Ask::SaveLetters(letters, gear) => report(
+                gear.as_ref().map_or(0, |g| g.0),
+                "letters",
+                saves
+                    .save_letters(&letters, gear.as_ref().map(|(id, g)| (*id, &**g)))
+                    .map(|_| true),
+            ),
+            Ask::DropLetter(id) => report(0, "a letter's going", saves.drop_letter(id).map(|_| true)),
+            Ask::SaveGuild(g) => report(0, "a guild", saves.save_guild(&g).map(|_| true)),
+            Ask::SaveGuildLine(guild, line, after, most) => report(
+                line.character,
+                "a guild chat line",
+                saves.save_guild_line(guild, &line, &after, most).map(|_| true),
             ),
             Ask::Flush(reply) => {
                 let _ = reply.send(());

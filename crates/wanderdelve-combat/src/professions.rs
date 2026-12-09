@@ -168,6 +168,20 @@ pub struct CraftState {
 }
 
 impl<S: CombatState> Combat<S> {
+    /// The mailboxes on a continent, in a steady order.
+    pub fn mailboxes(&self, continent: &str) -> Vec<Station> {
+        let all = self.crafts.world.stations.get(continent);
+        all.into_iter()
+            .flatten()
+            .filter(|s| {
+                s.tags
+                    .iter()
+                    .any(|t| t == wanderdelve_world::gathering::MAILBOX_TAG)
+            })
+            .cloned()
+            .collect()
+    }
+
     /// Uses a world's professions, and puts up its gathering nodes.
     pub fn set_profession_world(&mut self, w: Arc<ProfessionWorld>) {
         self.crafts.world = w;

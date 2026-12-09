@@ -31,8 +31,15 @@ impl AppState {
             tracing::warn!("couldn't read who's friends, allies and ignored: {e}");
             wanderdelve_saves::People::default()
         });
+        let letters = saves.letters().unwrap_or_else(|e| {
+            tracing::warn!("couldn't read the letters: {e}");
+            Vec::new()
+        });
         let saver = Saver::start(saves);
-        let game = Game::new(world, Some(saver.clone())).with_people(people).start();
+        let game = Game::new(world, Some(saver.clone()))
+            .with_people(people)
+            .with_letters(letters)
+            .start();
         AppState { game, saver }
     }
 }

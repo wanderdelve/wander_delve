@@ -208,6 +208,11 @@ impl<S: CombatState> Combat<S> {
             self.open_training(id, npc);
             return;
         }
+        if what == "mail" && self.offers(npc).iter().any(|o| o == "mail") {
+            self.end_talk(id);
+            self.state.open_mail(id, npc);
+            return;
+        }
         let why = match what {
             "vendor" => "They have nothing to sell.",
             "train" => "They have nothing to teach.",
