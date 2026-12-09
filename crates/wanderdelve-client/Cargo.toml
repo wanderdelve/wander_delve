@@ -19,6 +19,7 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
 toml = "1.2.3"
 tracing = "0.1.44"
+wanderdelve-render = { version = "0.1.0", path = "../wanderdelve-render" }
 wanderdelve-saves = { version = "0.1.0", path = "../wanderdelve-saves" }
 wanderdelve-world = { version = "0.1.0", path = "../wanderdelve-world" }
 

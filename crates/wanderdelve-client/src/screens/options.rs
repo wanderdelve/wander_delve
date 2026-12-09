@@ -3,6 +3,8 @@
 use egui::{Color32, RichText};
 
 use crate::keys::{ACTIONS, Bound, combo_of, label_of};
+use wanderdelve_render::Settings;
+
 use crate::options::{FrameCap, Quality, WindowMode};
 use crate::screen::{Nav, Screen};
 use crate::{Shared, theme};
@@ -121,8 +123,40 @@ fn graphics(ui: &mut egui::Ui, shared: &mut Shared) {
     let graphics = &mut shared.options.graphics;
     row(ui, "Quality", |ui, _| {
         for quality in Quality::ALL {
-            ui.selectable_value(&mut graphics.quality, quality, quality.label());
+            // Picking a quality sets what's drawn to its settings, which can be changed after.
+            if ui
+                .selectable_value(&mut graphics.quality, quality, quality.label())
+                .clicked()
+            {
+                graphics.detail = quality.settings();
+            }
         }
+    });
+    let detail = &mut graphics.detail;
+    row(ui, "Sight distance", |ui, label| {
+        let sights = Settings::SIGHTS.map(|ft| (ft, format!("{ft} ft")));
+        theme::choice(ui, label, &mut detail.sight_ft, sights);
+    });
+    row(ui, "Lights", |ui, label| {
+        let lights = Settings::LIGHTS.map(|n| (n, format!("{n} at once")));
+        theme::choice(ui, label, &mut detail.lights, lights);
+    });
+    row(ui, "Shadows", |ui, label| {
+        let shadows = Settings::SHADOWS.map(|px| (px, format!("{px} px")));
+        theme::choice(ui, label, &mut detail.shadow_px, shadows);
+    });
+    row(ui, "Far detail", |ui, label| {
+        let (least, most) = Settings::DETAIL;
+        ui.add(
+            egui::Slider::new(&mut detail.detail, least..=most)
+                .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
+                .custom_parser(|text| text.trim_end_matches('%').parse::<f64>().ok().map(|v| v / 100.0)),
+        )
+        .labelled_by(label);
+    });
+    row(ui, "Render scale", |ui, label| {
+        let scales = Settings::SCALES.map(|scale| (scale, format!("{:.0}%", scale * 100.0)));
+        theme::choice(ui, label, &mut detail.render_scale, scales);
     });
     row(ui, "Window", |ui, label| {
         let modes = WindowMode::ALL.map(|mode| (mode, mode.label().to_owned()));

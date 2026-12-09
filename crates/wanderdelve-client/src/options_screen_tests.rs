@@ -1,6 +1,8 @@
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 
+use wanderdelve_render::Settings;
+
 use crate::options::Quality;
 use crate::screens::start::Start;
 use crate::testing::{self, click};
@@ -31,6 +33,25 @@ fn a_change_saves_to_the_options_file() {
     harness.run();
     assert_eq!(harness.state().shared().options.graphics.quality, Quality::Low);
     assert_eq!(saved(&dir).graphics.quality, Quality::Low);
+    // Picking a quality sets what's drawn to its settings.
+    assert_eq!(saved(&dir).graphics.detail, Settings::LOW);
+}
+
+#[test]
+fn what_a_quality_draws_can_be_changed_after_picking_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut harness = harness(&dir);
+    click(&mut harness, "Sight distance");
+    click(&mut harness, "2500 ft");
+    let graphics = saved(&dir).graphics;
+    assert_eq!(graphics.quality, Quality::High);
+    assert_eq!(
+        graphics.detail,
+        Settings {
+            sight_ft: 2500.0,
+            ..Settings::HIGH
+        }
+    );
 }
 
 #[test]

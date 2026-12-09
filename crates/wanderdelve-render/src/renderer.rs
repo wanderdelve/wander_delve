@@ -4,9 +4,10 @@ use wgpu::util::DeviceExt;
 
 use crate::frame::FrameUniforms;
 use crate::passes::sky::SkyPass;
+use crate::passes::stretch::Stretch;
 use crate::passes::{Context, Pass};
 use crate::sky::Sky;
-use crate::{Camera, Fog, Gpu};
+use crate::{Camera, Fog, Gpu, Settings};
 
 /// What the renderer draws into. Not sRGB: colors are worked out in sRGB as the old client works
 /// them out, and written as they are.
@@ -18,26 +19,32 @@ pub const SAMPLES: u32 = 4;
 
 /// The renderer: its passes, in the order they draw, and what they share.
 pub struct Renderer {
-    pub fog: Fog,
+    pub settings: Settings,
+    /// Whether there's fog: without it, everything's drawn as clear as near.
+    pub fogged: bool,
     pub sky: Sky,
     uniforms: wgpu::Buffer,
     frame: wgpu::BindGroup,
     passes: Vec<Box<dyn Pass>>,
+    stretch: Stretch,
     targets: Option<Targets>,
 }
 
-/// The frame's own targets, many samples a pixel, resolved into what it's drawn for.
+/// The frame's own targets, many samples a pixel, resolved into what it's drawn for, or into a
+/// smaller picture stretched over it at a lower render scale.
 struct Targets {
     size: (u32, u32),
     color: wgpu::TextureView,
     depth: wgpu::TextureView,
+    smaller: Option<wgpu::TextureView>,
 }
 
 impl Renderer {
     /// A renderer with every pass's pipeline built.
     pub fn new(gpu: &Gpu) -> Renderer {
         let sky = Sky::day();
-        let fog = Fog::PLAY;
+        let settings = Settings::default();
+        let fog = settings.fog();
         let camera = Camera {
             at: glam::Vec3::ZERO,
             heading: 0.0,
@@ -79,11 +86,13 @@ impl Renderer {
         };
         let passes: Vec<Box<dyn Pass>> = vec![Box::new(SkyPass::new(&context))];
         Renderer {
-            fog,
+            settings,
+            fogged: true,
             sky,
             uniforms,
             frame,
             passes,
+            stretch: Stretch::new(&gpu.device),
             targets: None,
         }
     }
@@ -93,13 +102,28 @@ impl Renderer {
         self.passes.iter().map(|pass| pass.name()).collect()
     }
 
+    /// The fog, as the settings have it.
+    pub fn fog(&self) -> Fog {
+        if self.fogged {
+            self.settings.fog()
+        } else {
+            Fog::NONE
+        }
+    }
+
     /// Draws what `camera` sees into `target`, `size` pixels, of `COLOR_FORMAT`.
     pub fn draw(&mut self, gpu: &Gpu, camera: &Camera, target: &wgpu::TextureView, size: (u32, u32)) {
-        let uniforms = FrameUniforms::new(camera, self.fog, &self.sky);
+        let uniforms = FrameUniforms::new(camera, self.fog(), &self.sky);
         gpu.queue
             .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
-        if self.targets.as_ref().is_none_or(|targets| targets.size != size) {
-            self.targets = Some(Targets::new(gpu, size));
+        let drawn = self.settings.drawn(size);
+        let smaller = drawn != size;
+        if self
+            .targets
+            .as_ref()
+            .is_none_or(|targets| targets.size != drawn || targets.smaller.is_some() != smaller)
+        {
+            self.targets = Some(Targets::new(gpu, drawn, smaller));
         }
         let targets = self.targets.as_ref().expect("just made");
         let mut encoder = gpu.device.create_command_encoder(&Default::default());
@@ -109,7 +133,7 @@ impl Renderer {
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &targets.color,
                     depth_slice: None,
-                    resolve_target: Some(target),
+                    resolve_target: Some(targets.smaller.as_ref().unwrap_or(target)),
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
                         store: wgpu::StoreOp::Discard,
@@ -130,13 +154,16 @@ impl Renderer {
                 each.draw(&mut pass);
             }
         }
+        if let Some(smaller) = &targets.smaller {
+            self.stretch.draw(&gpu.device, &mut encoder, smaller, target);
+        }
         gpu.queue.submit([encoder.finish()]);
     }
 }
 
 impl Targets {
-    fn new(gpu: &Gpu, size: (u32, u32)) -> Targets {
-        let texture = |label, format| {
+    fn new(gpu: &Gpu, size: (u32, u32), smaller: bool) -> Targets {
+        let texture = |label, format, samples, usage| {
             gpu.device
                 .create_texture(&wgpu::TextureDescriptor {
                     label: Some(label),
@@ -146,18 +173,23 @@ impl Targets {
                         depth_or_array_layers: 1,
                     },
                     mip_level_count: 1,
-                    sample_count: SAMPLES,
+                    sample_count: samples,
                     dimension: wgpu::TextureDimension::D2,
                     format,
-                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                    usage,
                     view_formats: &[],
                 })
                 .create_view(&Default::default())
         };
+        let attachment = wgpu::TextureUsages::RENDER_ATTACHMENT;
         Targets {
             size,
-            color: texture("color", COLOR_FORMAT),
-            depth: texture("depth", DEPTH_FORMAT),
+            color: texture("color", COLOR_FORMAT, SAMPLES, attachment),
+            depth: texture("depth", DEPTH_FORMAT, SAMPLES, attachment),
+            smaller: smaller.then(|| {
+                let usage = attachment | wgpu::TextureUsages::TEXTURE_BINDING;
+                texture("smaller", COLOR_FORMAT, 1, usage)
+            }),
         }
     }
 }

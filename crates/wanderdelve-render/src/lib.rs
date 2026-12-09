@@ -12,6 +12,7 @@ pub mod gpu;
 pub mod offscreen;
 pub mod passes;
 pub mod renderer;
+pub mod settings;
 pub mod sky;
 pub mod views;
 
@@ -20,6 +21,7 @@ pub use frame::Fog;
 pub use gpu::Gpu;
 pub use offscreen::Offscreen;
 pub use renderer::Renderer;
+pub use settings::Settings;
 
 #[cfg(test)]
 mod budget_tests;
@@ -27,5 +29,9 @@ mod budget_tests;
 mod camera_tests;
 #[cfg(test)]
 mod renderer_tests;
+#[cfg(test)]
+mod settings_tests;
+#[cfg(test)]
+mod shaders_tests;
 #[cfg(test)]
 mod views_tests;

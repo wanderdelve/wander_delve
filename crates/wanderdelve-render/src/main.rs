@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, bail};
 use clap::{Parser, Subcommand};
 use wanderdelve_ground::Ground;
-use wanderdelve_render::{Fog, Gpu, Offscreen, Renderer, views};
+use wanderdelve_render::{Gpu, Offscreen, Renderer, views};
 use wanderdelve_world::World;
 
 #[derive(Parser)]
@@ -82,9 +82,7 @@ fn main() -> anyhow::Result<()> {
             let gpu = Gpu::headless()?;
             println!("drawing {}, continent {continent}, on {}", world.name, gpu.name());
             let mut renderer = Renderer::new(&gpu);
-            if no_fog {
-                renderer.fog = Fog::NONE;
-            }
+            renderer.fogged = !no_fog;
             let picture = Offscreen::new(&gpu, size.0, size.1);
             for (n, view) in list.iter().enumerate() {
                 let camera = view.camera(size.0 as f32 / size.1 as f32, height);

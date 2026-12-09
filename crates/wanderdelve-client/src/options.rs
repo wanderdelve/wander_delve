@@ -6,6 +6,7 @@ use std::io;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
+use wanderdelve_render::Settings;
 
 use crate::keys::KeyBindings;
 
@@ -28,6 +29,8 @@ pub struct Graphics {
     /// The screen's resolution in full screen, or `None` for the desktop's.
     pub resolution: Option<Resolution>,
     pub frame_cap: FrameCap,
+    /// How much the renderer draws and how finely: the quality's, or changed from it.
+    pub detail: Settings,
 }
 
 /// How much detail the game draws, traded for speed.
@@ -43,6 +46,16 @@ pub enum Quality {
 
 impl Quality {
     pub const ALL: [Quality; 4] = [Quality::Low, Quality::Medium, Quality::High, Quality::Ultra];
+
+    /// What the renderer draws at this quality, before any change.
+    pub fn settings(self) -> Settings {
+        match self {
+            Quality::Low => Settings::LOW,
+            Quality::Medium => Settings::MEDIUM,
+            Quality::High => Settings::HIGH,
+            Quality::Ultra => Settings::ULTRA,
+        }
+    }
 
     pub fn label(self) -> &'static str {
         match self {

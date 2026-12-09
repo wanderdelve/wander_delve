@@ -12,6 +12,8 @@ fn options_save_and_read_back() {
         height: 1440,
     });
     options.graphics.frame_cap = FrameCap::Fps144;
+    options.graphics.detail.sight_ft = 2500.0;
+    options.graphics.detail.render_scale = 0.75;
     options.audio.music = 15;
     options.keys.bind("map", "Shift+KeyM");
     options.save(&path).unwrap();
@@ -20,6 +22,7 @@ fn options_save_and_read_back() {
     assert!(text.contains(r#"resolution = "2560x1440""#), "{text}");
     assert!(text.contains(r#"frame_cap = "144""#), "{text}");
     assert!(text.contains(r#"map = "Shift+KeyM""#), "{text}");
+    assert!(text.contains("sight_ft = 2500.0"), "{text}");
 
     let loaded = Options::load(&path);
     assert_eq!(loaded.problem, None);
