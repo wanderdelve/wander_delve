@@ -211,19 +211,32 @@ fn pictures_of_the_play_hud() {
         ..Default::default()
     }));
     scene.hear(&ServerMessage::Snapshot(SnapshotFromServer {
-        characters: vec![Character {
-            id: -5,
-            name: "Mire Lurker".into(),
-            npc: true,
-            reaction: "hostile".into(),
-            level: 9,
-            health: 210.0,
-            max_health: 300.0,
-            target: 1,
-            statuses: vec![status("rend", 3, 12.0)],
-            ..Default::default()
-        }],
+        characters: vec![
+            Character {
+                id: -5,
+                name: "Mire Lurker".into(),
+                npc: true,
+                reaction: "hostile".into(),
+                level: 9,
+                health: 210.0,
+                max_health: 300.0,
+                target: 1,
+                statuses: vec![status("rend", 3, 12.0)],
+                ..Default::default()
+            },
+            Character {
+                id: -6,
+                name: "Bog Shaman".into(),
+                npc: true,
+                reaction: "hostile".into(),
+                level: 8,
+                health: 150.0,
+                max_health: 150.0,
+                ..Default::default()
+            },
+        ],
     }));
+    scene.focus = -6;
     use wanderdelve_protocol::messages::{
         PartyFromServer, PartyMember, PartyResource, PartyStatusFromServer,
     };

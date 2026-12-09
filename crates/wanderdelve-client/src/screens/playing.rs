@@ -595,6 +595,12 @@ impl PlayingScreen {
             if pressed.contains(&"target") {
                 pick = Some(targeting::next_target(&shown, target).unwrap_or(0));
             }
+            if pressed.contains(&"focus") {
+                scene.toggle_focus();
+            }
+            if pressed.contains(&"targetFocus") && scene.focus != 0 {
+                pick = Some(scene.focus);
+            }
             if response.clicked()
                 && let Some(pos) = response.interact_pointer_pos()
             {

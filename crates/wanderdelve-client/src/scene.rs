@@ -54,6 +54,10 @@ pub struct Scene {
     /// Where each unit is drawn this frame, by id, as walking eases it along: where things over
     /// them are placed. One not here is where the server last put it.
     pub shown: HashMap<i64, [f64; 3]>,
+    /// Your focus, a second unit you keep an eye on beside your target, or 0 for none. It stays
+    /// while you target other things and through your own death, and goes when its unit does: a
+    /// mob dying, or anyone leaving your area or the game.
+    pub focus: i64,
     /// The time now, in seconds on the caller's clock (`advance`), for what runs out.
     now: f64,
     /// When each unit's status was last heard of, by unit, status and who put it on, for how long
@@ -107,6 +111,13 @@ impl Scene {
         let (death, heard) = self.death.as_ref()?;
         (death.state == "dead" && death.release_in > 0.0)
             .then(|| (death.release_in - (self.now - heard)).max(0.0))
+    }
+
+    /// The Focus action: your target becomes your focus. With no target, or your focus targeted,
+    /// it clears.
+    pub fn toggle_focus(&mut self) {
+        let target = self.you.as_ref().map_or(0, |you| you.target);
+        self.focus = if target == self.focus { 0 } else { target };
     }
 
     /// The unit with id `id`, you or another.
@@ -216,6 +227,10 @@ impl Scene {
                 }
                 self.heard.remove(&(m.id, m.status.clone(), m.from));
             }
+            ServerMessage::Died(m) if m.id == self.focus && m.id < 0 => {
+                self.focus = 0;
+                self.hear(message);
+            }
             ServerMessage::Died(m) => {
                 if let Some(c) = self.character_mut(m.id) {
                     c.dead = true;
@@ -292,6 +307,10 @@ impl Scene {
                     c.at = m.at;
                     c.yaw = m.yaw;
                 }
+            }
+            ServerMessage::Vanish(m) if m.id == self.focus => {
+                self.focus = 0;
+                self.hear(message);
             }
             ServerMessage::Vanish(m) => {
                 self.near.remove(&m.id);

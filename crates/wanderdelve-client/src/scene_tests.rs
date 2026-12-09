@@ -275,3 +275,42 @@ fn a_unit_is_drawn_where_walking_eases_it_or_else_where_the_server_put_it() {
     scene.shown.insert(2, [4.0, 5.0, 6.0]);
     assert_eq!(scene.shown_at(&bob), [4.0, 5.0, 6.0]);
 }
+
+#[test]
+fn your_focus_is_your_target_till_its_unit_goes() {
+    use wanderdelve_protocol::messages::DiedFromServer;
+    let mut scene = welcomed();
+    scene.hear(&ServerMessage::Snapshot(SnapshotFromServer {
+        characters: vec![named(2, "Bob"), named(-5, "Wolf")],
+    }));
+    scene.toggle_focus();
+    assert_eq!(scene.focus, 0, "no target, no focus");
+    let target = |scene: &mut Scene, id| scene.you.as_mut().unwrap().target = id;
+    target(&mut scene, -5);
+    scene.toggle_focus();
+    assert_eq!(scene.focus, -5);
+    target(&mut scene, 2);
+    assert_eq!(scene.focus, -5, "it stays as you target others");
+    target(&mut scene, -5);
+    scene.toggle_focus();
+    assert_eq!(scene.focus, 0, "focusing your focus clears it");
+    // A player stays through dying; a mob goes, and anyone going out of sight.
+    target(&mut scene, 2);
+    scene.toggle_focus();
+    scene.hear(&ServerMessage::Died(DiedFromServer {
+        id: 2,
+        ..Default::default()
+    }));
+    assert_eq!(scene.focus, 2);
+    assert!(scene.unit(2).unwrap().dead, "the death's still heard");
+    scene.hear(&ServerMessage::Vanish(VanishFromServer { id: 2 }));
+    assert_eq!(scene.focus, 0);
+    assert!(scene.unit(2).is_none());
+    target(&mut scene, -5);
+    scene.toggle_focus();
+    scene.hear(&ServerMessage::Died(DiedFromServer {
+        id: -5,
+        ..Default::default()
+    }));
+    assert_eq!(scene.focus, 0);
+}

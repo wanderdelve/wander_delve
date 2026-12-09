@@ -468,8 +468,9 @@ fn draw_party(painter: &Painter, at: Pos2, view: &PartyView) -> Rect {
 }
 
 /// The frames along the top left of the view `view`: yours, then your target's and its
-/// target's, each beside the last, and your party's under yours. Gives where each party frame
-/// is, with its member's id, for a click to target them.
+/// target's, each beside the last, your focus's under where your target's goes, and your
+/// party's under yours. Gives where each party frame and your focus's is, with its unit's id,
+/// for a click to target them.
 pub fn frames(painter: &Painter, view: Rect, scene: &Scene, book: &Book) -> Vec<(Rect, i64)> {
     let Some(you) = scene.you.as_ref() else {
         return Vec::new();
@@ -485,14 +486,26 @@ pub fn frames(painter: &Painter, view: Rect, scene: &Scene, book: &Book) -> Vec<
         }
     }
     let mut below = at.y;
+    let mut row_bottom = at.y;
+    let mut beside = at.x;
     for (k, unit) in shown.into_iter().enumerate() {
         let rect = draw_frame(painter, at, &frame_view(scene, book, unit, you.level));
         if k == 0 {
             below = rect.bottom() + GAP;
+            beside = rect.right() + GAP;
         }
+        row_bottom = row_bottom.max(rect.bottom());
         at.x = rect.right() + GAP;
     }
     let mut party = Vec::new();
+    if let Some(focus) = scene.unit(scene.focus).filter(|_| scene.focus != 0) {
+        let rect = draw_frame(
+            painter,
+            pos2(beside, row_bottom + GAP),
+            &frame_view(scene, book, focus, you.level),
+        );
+        party.push((rect, focus.id));
+    }
     let mut at = pos2(view.left() + GAP, below);
     for member in scene
         .party
