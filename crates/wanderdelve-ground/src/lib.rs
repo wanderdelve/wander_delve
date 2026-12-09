@@ -87,8 +87,8 @@ pub use solids::{ObjectSolid, PlacedSolid, SightCut, SolidBody, SolidPlacement, 
 pub use structures::{
     BalconyEdge, PLINTH_EDGE_FT, PlanEdge, PlinthStep, RoofEnd, RoofFace, RoofShape, STAIR_STEP_FT,
     STRUCTURE_THICKNESS_FT, SlopeFlight, SlopeShape, SlopeStep, StiltPosts, balcony_edges, footprint_areas,
-    footprint_holes, ground_top, grown_points, height_on, outline_points, plinth_parts, roof_shape,
-    slope_parts, slope_rails, stands_on_ground, stilt_posts, wall_height,
+    footprint_holes, ground_top, grown_points, height_on, hull_facets, hull_thickness, outline_points,
+    plinth_parts, roof_shape, slope_parts, slope_rails, stands_on_ground, stilt_posts, wall_height,
 };
 pub use structures::{
     Footprint, OpeningDoor, PlacedStructure, Placement, Plinth, PreparedStructure, Stilts, Structure,

@@ -18,7 +18,7 @@ pub use foundations::{
     PLINTH_EDGE_FT, PlinthStep, StiltPosts, footprint_areas, footprint_holes, ground_top, outline_points,
     plinth_parts, stands_on_ground, stilt_posts,
 };
-pub use hulls::StructureHull;
+pub use hulls::{StructureHull, hull_facets, hull_thickness};
 pub use placed::{PlacedStructure, Placement, place, read_placed_structures};
 pub use plan::{
     Footprint, OpeningDoor, Plinth, Stilts, Structure, StructureConnection, StructureFloor, StructureObject,
@@ -37,7 +37,7 @@ use std::sync::OnceLock;
 
 use edges::PlanRing;
 use foundations::{plinth_slabs, stilt_walls};
-use hulls::{HULL_SHAPES, PlanFacet, hull_facets};
+use hulls::{HULL_SHAPES, PlanFacet};
 use roofs::{EDGE_FT, holds, nearest_on, shape_of};
 
 pub(crate) use navmesh::NAV_OUT_FT;

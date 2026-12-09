@@ -416,3 +416,22 @@ fn a_themes_trim_dresses_its_walls() {
     });
     assert!(faces.triangles() > plain.triangles() + 100);
 }
+
+#[test]
+fn a_ships_hull_is_planked_outside_and_in() {
+    let mut carrack = plan("carrack");
+    carrack.theme = "ship".into();
+    let faces = build(&carrack);
+    let ship = super::themes::theme_of("ship");
+    // Down through its middle: its deck, its hold's floor, then its keel's inside and outside.
+    let down = hits(&faces, [0.3, 40.0, 0.2], [0.3, -40.0, 0.2]);
+    assert!(down.contains(&ship.walls.outside) && down.contains(&ship.walls.inside));
+    // Across it amidships, through both sides.
+    let across = hits(&faces, [1.37, -2.13, -40.0], [1.37, -2.13, 40.0]);
+    assert_eq!(across.iter().filter(|s| **s == ship.walls.outside).count(), 2);
+    assert_eq!(across.iter().filter(|s| **s == ship.walls.inside).count(), 2);
+    // A ship with no hull shape this game has is drawn without one.
+    let mut odd = carrack.clone();
+    odd.hull.as_mut().unwrap().shape = "nosuch".into();
+    assert!(build(&odd).triangles() + 900 < faces.triangles());
+}

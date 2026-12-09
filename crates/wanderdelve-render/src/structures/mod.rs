@@ -1,6 +1,6 @@
 //! Structures (the old client's `render/structureMeshes.js`): a structure's floors, walls and roofs,
 //! flat or sloped with their end walls, the stairs and ramps between its floors,
-//! its rails and parapets, its trim, its openings dressed as their styles say, and what each placement
+//! its rails and parapets, a ship's hull, its trim, its openings dressed as their styles say, and what each placement
 //! stands on,
 //! as triangles in the surfaces its themes give them, made once in its own feet, then stood where
 //! each placement puts it, turned about its anchor.
@@ -8,6 +8,7 @@
 pub mod edges;
 pub mod faces;
 pub mod footings;
+pub mod hulls;
 pub mod openings;
 pub mod pieces;
 pub mod roofs;
@@ -29,6 +30,7 @@ use wanderdelve_ground::{
 use crate::slabs::mesh::SlabVertex;
 use crate::structures::edges::{edge_faces, rail_runs, rail_surface};
 use crate::structures::faces::{Faces, Part};
+use crate::structures::hulls::hull_faces;
 use crate::structures::openings::{InWall, frame_faces, leaf_faces, portcullis_faces, window_faces};
 use crate::structures::roofs::sloped_roof_faces;
 use crate::structures::shapes::{difference, prism};
@@ -151,6 +153,11 @@ pub fn build(structure: &Structure) -> Faces {
             opening_style(&wall.openings[n], cx.wall_theme(wall))
         };
         leaf_faces(&mut faces, structure, floor, &style_at);
+    }
+    if structure.kind == "ship"
+        && let Some(hull) = &structure.hull
+    {
+        hull_faces(&mut faces, hull, &outside.walls.outside, &outside.walls.inside);
     }
     // An end wall's inside wears the top floor's theme.
     let top = structure.floors.iter().max_by(|a, b| a.y.total_cmp(&b.y));

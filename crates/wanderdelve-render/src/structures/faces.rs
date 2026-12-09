@@ -4,7 +4,7 @@
 
 use serde_json::Value;
 
-use crate::slabs::mesh::{SlabVertex, V3, triangle};
+use crate::slabs::mesh::{SlabVertex, V3, add, cross, dot, sub, triangle};
 
 /// The triangles wearing one surface.
 #[derive(Debug, Clone)]
@@ -37,6 +37,29 @@ impl Faces {
     /// A triangle facing about `facing`, `flat` its corners' places across its picture in feet.
     pub fn tri(&mut self, surface: &Value, corners: [V3; 3], flat: [[f64; 2]; 3], facing: V3) {
         triangle(self.into(surface), corners, flat, facing, 0, 1.0);
+    }
+
+    /// A triangle lit smooth, each corner with its own unit normal, wound to face where they point.
+    pub fn smooth_tri(&mut self, surface: &Value, corners: [V3; 3], flat: [[f64; 2]; 3], normals: [V3; 3]) {
+        let face = cross(sub(corners[1], corners[0]), sub(corners[2], corners[0]));
+        if dot(face, face) < 1e-18 {
+            return;
+        }
+        let mean = add(add(normals[0], normals[1]), normals[2]);
+        let order = if dot(face, mean) >= 0.0 {
+            [0, 1, 2]
+        } else {
+            [0, 2, 1]
+        };
+        let into = self.into(surface);
+        for i in order {
+            into.push(SlabVertex {
+                at: corners[i].map(|v| v as f32),
+                normal: normals[i].map(|v| v as f32),
+                uv: flat[i].map(|v| v as f32),
+                ..Default::default()
+            });
+        }
     }
 
     /// A flat four-cornered piece facing about `facing`, as its two triangles.

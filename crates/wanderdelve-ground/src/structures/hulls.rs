@@ -46,6 +46,11 @@ pub struct StructureHull {
     pub scale: Option<f64>,
 }
 
+/// How thick a hull's planking is: its shape's, or none for a shape this game hasn't got.
+pub fn hull_thickness(h: &StructureHull) -> f64 {
+    HULL_SHAPES.get(&h.shape).map_or(0.0, |s| s.thickness)
+}
+
 /// A hull's stations at its scale, held to its shape's bounds, each point [x, y, half-width] leaning
 /// with its station's rake.
 fn hull_stations(h: &StructureHull) -> Option<Vec<Vec<Vec3>>> {
@@ -78,7 +83,7 @@ fn facing(tri: [Vec3; 3], out: Vec3) -> Option<[Vec3; 3]> {
 }
 
 /// A hull's skin as triangles facing out: its sides, its bottom and its transoms.
-pub(super) fn hull_facets(h: &StructureHull) -> Vec<[Vec3; 3]> {
+pub fn hull_facets(h: &StructureHull) -> Vec<[Vec3; 3]> {
     let Some(st) = hull_stations(h) else {
         return Vec::new();
     };
