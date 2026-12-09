@@ -118,9 +118,23 @@ where
     L::Addr: std::fmt::Debug,
 {
     let game = state.game.clone();
-    axum::serve(listener, router(state))
-        .with_graceful_shutdown(stop)
-        .await?;
+    serve_until(listener, state, stop).await?;
     game.stop().await;
     Ok(())
+}
+
+/// Serves the routes on `listener` until `stop` finishes, leaving the game running, as an app
+/// does that opens its own game to the network for a while.
+pub async fn serve_until<L>(
+    listener: L,
+    state: AppState,
+    stop: impl Future<Output = ()> + Send + 'static,
+) -> std::io::Result<()>
+where
+    L: axum::serve::Listener,
+    L::Addr: std::fmt::Debug,
+{
+    axum::serve(listener, router(state))
+        .with_graceful_shutdown(stop)
+        .await
 }

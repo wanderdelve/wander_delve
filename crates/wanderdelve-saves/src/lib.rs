@@ -461,6 +461,14 @@ impl Saves {
         Ok(id)
     }
 
+    /// Gives every player who has no password `hash`, so none can be claimed by name. Gives how
+    /// many it locked.
+    pub fn lock_passwordless(&self, hash: &str) -> Result<usize> {
+        Ok(self
+            .conn
+            .execute("UPDATE players SET password = ?1 WHERE password IS NULL", [hash])?)
+    }
+
     /// A server setting, if it's set.
     pub fn setting(&self, key: &str) -> Result<Option<String>> {
         Ok(self
@@ -1215,6 +1223,10 @@ mod tests {
         let nev = saves.set_password(" Nev ", "hash1").unwrap();
         assert_eq!(saves.player("NEV").unwrap(), Some((nev, Some("hash1".into()))));
         assert_eq!(saves.set_password("nev", "hash2").unwrap(), nev);
+        assert_eq!(saves.player("Nev").unwrap(), Some((nev, Some("hash2".into()))));
+        let ada = saves.add_player("Ada").unwrap();
+        assert_eq!(saves.lock_passwordless("locked").unwrap(), 1);
+        assert_eq!(saves.player("Ada").unwrap(), Some((ada, Some("locked".into()))));
         assert_eq!(saves.player("Nev").unwrap(), Some((nev, Some("hash2".into()))));
 
         assert_eq!(saves.setting("login").unwrap(), None);

@@ -123,6 +123,19 @@ pub fn credentials(headers: &HeaderMap) -> Option<Credentials> {
     })
 }
 
+/// Keeps the players already in `saves` for whoever plays in it here: each with no password gets
+/// one nobody knows, so no one can claim their name over the network.
+pub fn lock_players(saves: &Saves) -> Result<usize, String> {
+    let unknowable = hash(&code()?)?;
+    saves.lock_passwordless(&unknowable).map_err(|e| e.to_string())
+}
+
+/// A password for a host to share: 8 letters, in groups of 4, from an alphabet with nothing to
+/// mistake for anything else.
+pub fn passphrase() -> Result<String, String> {
+    Ok(code()?.chars().take(9).collect())
+}
+
 fn hash(secret: &str) -> Result<String, String> {
     Argon2::default()
         .hash_password(secret.as_bytes())
@@ -221,6 +234,19 @@ mod tests {
         set_mode(&saves, Mode::Open, Some("letmein")).unwrap();
         assert!(log_in(&saves, &who("Nev", "secret1", "")).is_err());
         assert_eq!(log_in(&saves, &who("Nev", "secret1", "letmein")).unwrap(), id);
+    }
+
+    #[test]
+    fn locked_players_cant_be_claimed_by_name() {
+        let saves = Saves::in_memory().unwrap();
+        log_in(&saves, &who("Nev", "", "")).unwrap();
+        assert_eq!(lock_players(&saves).unwrap(), 1);
+        set_mode(&saves, Mode::Open, Some("letmein")).unwrap();
+        assert!(log_in(&saves, &who("Nev", "secret1", "letmein")).is_err());
+        assert!(log_in(&saves, &who("Sam", "secret1", "letmein")).is_ok());
+        let phrase = passphrase().unwrap();
+        assert_eq!(phrase.len(), 9);
+        assert_eq!(phrase.chars().nth(4), Some('-'));
     }
 
     #[test]
