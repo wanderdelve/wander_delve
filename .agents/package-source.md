@@ -48,7 +48,7 @@ Folder and file names are lowercase letters, digits, `-`, `_` and `.`, and don't
 
 A record is a JSON object in a file of its own, `<kind>/<id>.json`. The kind is its folder. The id is its path under that, without `.json`, so an id can have folders in it (`items/custom_items/iron-ring.json` is item `custom_items/iron-ring`).
 
-Records are written with 2 spaces of indent, fields in the order they were made, and a newline at the end, so a change shows as the lines it changed. A record's fields are its kind's schema in `schema/`, as today's worlds have them, with any packed encoding written out as plain fields.
+Records are written with 2 spaces of indent, fields in the order they were made, an array of plain values (numbers, strings, `true`, `false`, `null`) on one line, and a newline at the end, so a change shows as the lines it changed. A record's fields are its kind's schema in `schema/`, as today's worlds have them, with any packed encoding written out as plain fields.
 
 ## Ground
 

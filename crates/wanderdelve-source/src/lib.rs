@@ -44,10 +44,64 @@ pub enum Error {
     Newer(u32),
 }
 
-/// A JSON value as the source writes it: 2 spaces of indent, fields in their order, and a newline at
-/// the end.
+/// A JSON value as the source writes it: 2 spaces of indent, fields in their order, an array of plain
+/// values (numbers, strings, true, false, null) on one line, and a newline at the end.
 pub fn pretty(value: &serde_json::Value) -> Vec<u8> {
-    let mut out = serde_json::to_vec_pretty(value).expect("a JSON value writes");
-    out.push(b'\n');
-    out
+    let mut out = String::new();
+    write_value(value, 0, &mut out);
+    out.push('\n');
+    out.into_bytes()
+}
+
+fn write_value(value: &serde_json::Value, indent: usize, out: &mut String) {
+    use serde_json::Value;
+    let plain = |v: &Value| !matches!(v, Value::Array(_) | Value::Object(_));
+    let scalar = |v: &Value| serde_json::to_string(v).expect("a JSON value writes");
+    match value {
+        Value::Array(items) if items.iter().all(plain) => {
+            out.push('[');
+            out.push_str(&items.iter().map(scalar).collect::<Vec<_>>().join(", "));
+            out.push(']');
+        }
+        Value::Array(items) => {
+            out.push_str("[\n");
+            for (i, item) in items.iter().enumerate() {
+                out.push_str(&" ".repeat(indent + 2));
+                write_value(item, indent + 2, out);
+                out.push_str(if i + 1 < items.len() { ",\n" } else { "\n" });
+            }
+            out.push_str(&" ".repeat(indent));
+            out.push(']');
+        }
+        Value::Object(fields) if fields.is_empty() => out.push_str("{}"),
+        Value::Object(fields) => {
+            out.push_str("{\n");
+            for (i, (key, v)) in fields.iter().enumerate() {
+                out.push_str(&" ".repeat(indent + 2));
+                out.push_str(&scalar(&Value::String(key.clone())));
+                out.push_str(": ");
+                write_value(v, indent + 2, out);
+                out.push_str(if i + 1 < fields.len() { ",\n" } else { "\n" });
+            }
+            out.push_str(&" ".repeat(indent));
+            out.push('}');
+        }
+        v => out.push_str(&scalar(v)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    #[test]
+    fn pretty_keeps_plain_arrays_on_a_line() {
+        let v = json!({"id": "r1", "points": [[1, 2.5], [3, 4]], "tags": ["a", "b\"c"], "none": [], "deep": {"x": {}, "y": [{"z": null}]}});
+        let text = String::from_utf8(super::pretty(&v)).unwrap();
+        assert_eq!(
+            text,
+            "{\n  \"id\": \"r1\",\n  \"points\": [\n    [1, 2.5],\n    [3, 4]\n  ],\n  \"tags\": [\"a\", \"b\\\"c\"],\n  \"none\": [],\n  \"deep\": {\n    \"x\": {},\n    \"y\": [\n      {\n        \"z\": null\n      }\n    ]\n  }\n}\n"
+        );
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&text).unwrap(), v);
+    }
 }
