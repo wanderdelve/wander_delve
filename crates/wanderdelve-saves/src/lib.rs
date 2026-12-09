@@ -7,6 +7,7 @@
 
 mod guilds;
 mod kept;
+mod keys;
 mod listing;
 mod mail;
 mod records;
@@ -328,6 +329,16 @@ const MIGRATIONS: &[&str] = &[
         WHERE other IN (SELECT old FROM moved);
     DELETE FROM allies WHERE persona IN (SELECT old FROM moved) OR other IN (SELECT old FROM moved);
     DROP TABLE moved;",
+    // Characters' own keys: a character that keeps its own has own_keys set, and a row for each
+    // action whose key isn't its default. One without plays with the player's keys, which the
+    // app keeps.
+    "ALTER TABLE characters ADD COLUMN own_keys INTEGER NOT NULL DEFAULT 0;
+    CREATE TABLE character_keys (
+        character_id INTEGER NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+        action TEXT NOT NULL,
+        combo TEXT NOT NULL,
+        PRIMARY KEY (character_id, action)
+    ) STRICT;",
 ];
 
 /// A character's level and experience, as the game keeps them.
@@ -1273,6 +1284,17 @@ mod tests {
         assert_eq!(saves.open_invites().unwrap(), [(second, "code2".to_string())]);
     }
 
+    /// Has a save file migrate again from the migration that holds `marker`, undoing those after it
+    /// that would fail run twice.
+    fn rewind_to(saves: &Saves, marker: &str) {
+        let at = MIGRATIONS.iter().position(|m| m.contains(marker)).unwrap();
+        saves
+            .conn
+            .execute_batch("DROP TABLE character_keys; ALTER TABLE characters DROP COLUMN own_keys;")
+            .unwrap();
+        saves.conn.pragma_update(None, "user_version", at as i64).unwrap();
+    }
+
     #[test]
     fn players_characters_made_before_personas_take_their_players() {
         let dir = tempfile::tempdir().unwrap();
@@ -1293,10 +1315,7 @@ mod tests {
                  INSERT INTO allies (persona, other, name, note) VALUES (9, -{id}, '#{id}', '');"
             ))
             .unwrap();
-        saves
-            .conn
-            .pragma_update(None, "user_version", MIGRATIONS.len() as i64 - 1)
-            .unwrap();
+        rewind_to(&saves, "CREATE TEMP TABLE moved");
         drop(saves);
         let saves = Saves::open(&path).unwrap();
         let persona = PLAYER_PERSONAS + player;
@@ -1322,12 +1341,9 @@ mod tests {
         let saves = Saves::open(&path).unwrap();
         saves
             .conn
-            .pragma_update(None, "user_version", MIGRATIONS.len() as i64 - 3)
-            .unwrap();
-        saves
-            .conn
             .execute_batch("DROP TABLE invites; DROP TABLE settings; DROP TABLE players;")
             .unwrap();
+        rewind_to(&saves, "CREATE TABLE players");
         saves
             .import_character(&Character {
                 user_id: 3,
