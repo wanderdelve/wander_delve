@@ -76,6 +76,10 @@ async fn connection(socket: WebSocket, name: String, state: AppState) {
             Err(why) => return refuse_split(sink, &why).await,
         }
     }
+    let Some(seat) = state.playing.sit(state.about.max_players) else {
+        let max = state.about.max_players;
+        return refuse_split(sink, &format!("the server is full: {max} of {max} are playing")).await;
+    };
     let (out, rx) = mpsc::channel(SEND_QUEUE);
     let session = match state.game.enter(character, out).await {
         Ok(s) => s,
@@ -110,6 +114,7 @@ async fn connection(socket: WebSocket, name: String, state: AppState) {
         }
     }
     state.game.send(Event::Leave { id, session });
+    drop(seat);
     // The game lets go of the player's outbox as it leaves, which ends the writer.
     let _ = timeout(WRITE_WAIT, writer).await;
     tracing::info!(character = id, "left");

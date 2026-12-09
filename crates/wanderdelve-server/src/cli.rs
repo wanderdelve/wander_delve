@@ -79,6 +79,15 @@ pub struct Serve {
     /// Tell players how each fight went, for play's combat meter: on when set to anything.
     #[arg(long, env = "COMBAT_METER")]
     pub combat_meter: Option<String>,
+    /// The server's name in players' server lists; the world's when blank.
+    #[arg(long, default_value = "")]
+    pub name: String,
+    /// A line shown under its name.
+    #[arg(long, default_value = "")]
+    pub message: String,
+    /// The most players it takes at once.
+    #[arg(long, default_value_t = crate::status::MAX_PLAYERS)]
+    pub max_players: usize,
 }
 
 #[cfg(test)]

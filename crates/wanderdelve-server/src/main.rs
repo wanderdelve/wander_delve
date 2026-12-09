@@ -56,7 +56,18 @@ async fn run(serve: Serve) -> anyhow::Result<()> {
         dir: serve.combat_log_dir.clone(),
         meter: serve.combat_meter.as_deref().is_some_and(|m| !m.is_empty()),
     };
-    let state = wanderdelve_server::AppState::start_logging(std::sync::Arc::new(world), saves, &logging);
+    let game = serve
+        .saves
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let mut about = wanderdelve_server::status::About::of(&world, &game);
+    if !serve.name.is_empty() {
+        about.name = serve.name.clone();
+    }
+    about.message = serve.message.clone();
+    about.max_players = serve.max_players;
+    let state = wanderdelve_server::AppState::start_about(std::sync::Arc::new(world), saves, &logging, about);
     let listener = TcpListener::bind((serve.host, serve.port))
         .await
         .with_context(|| format!("can't listen on {}:{}", serve.host, serve.port))?;

@@ -14,16 +14,21 @@ struct Server {
     _dir: tempfile::TempDir,
 }
 
+/// A world of sea, humans spawning in it.
+const PLAIN: &str = r#"{"version": 2, "continents": [{"key": "main"}],
+    "origins": [{"origin": "stock/human", "spawns": [{"continent": "main", "at": [10, 20]}]}]}"#;
+
 async fn start() -> Server {
-    start_in(
-        r#"{"version": 2, "continents": [{"key": "main"}],
-            "origins": [{"origin": "stock/human", "spawns": [{"continent": "main", "at": [10, 20]}]}]}"#,
-    )
-    .await
+    start_in(PLAIN).await
 }
 
 /// The server on a world of this world.json, with Ada and Bob, humans of no class.
 async fn start_in(world: &str) -> Server {
+    start_taking(world, wanderdelve_server::status::MAX_PLAYERS).await
+}
+
+/// That server, taking at most max players.
+async fn start_taking(world: &str, max: usize) -> Server {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("world.json"), world).unwrap();
     let saves = wanderdelve_saves::Saves::open(dir.path().join("saves.sqlite")).unwrap();
@@ -41,7 +46,9 @@ async fn start_in(world: &str) -> Server {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
-    let state = wanderdelve_server::AppState::start(world, saves);
+    let mut about = wanderdelve_server::status::About::of(&world, "saves");
+    about.max_players = max;
+    let state = wanderdelve_server::AppState::start_about(world, saves, &Default::default(), about);
     let task = tokio::spawn(wanderdelve_server::serve(listener, state, async {
         let _ = stopped.await;
     }));
@@ -143,6 +150,52 @@ const KNIGHTS: &str = r#"{"version": 2, "continents": [{"key": "main"}],
 
 async fn send(ws: &mut Ws, text: &str) {
     ws.send(Message::Text(text.into())).await.unwrap();
+}
+
+#[tokio::test]
+async fn status_says_what_the_server_runs_and_how_many_play() {
+    let server = start().await;
+    let status = || async {
+        let mut conn = TcpStream::connect(server.addr).await.unwrap();
+        conn.write_all(b"GET /status HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+            .await
+            .unwrap();
+        let mut reply = String::new();
+        conn.read_to_string(&mut reply).await.unwrap();
+        assert!(reply.starts_with("HTTP/1.1 200"), "{reply}");
+        let body = reply.split_once("\r\n\r\n").unwrap().1;
+        serde_json::from_str::<serde_json::Value>(body).unwrap()
+    };
+    let s = status().await;
+    assert_eq!(s["protocol"], wanderdelve_protocol::PROTOCOL_VERSION);
+    assert_eq!(
+        (s["players"].as_u64(), s["maxPlayers"].as_u64()),
+        (Some(0), Some(40))
+    );
+    assert_eq!(s["world"]["hash"].as_str().map(str::len), Some(64));
+    assert_eq!(s["packages"][0], s["world"]);
+    assert_eq!(s["downloads"], false);
+    let mut ada = connect(server.addr, "Ada").await;
+    assert_eq!(next(&mut ada).await["type"], "welcome");
+    assert_eq!(status().await["players"], 1);
+    drop(ada);
+    for _ in 0..100 {
+        if status().await["players"] == 0 {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    panic!("a player who left is still counted");
+}
+
+#[tokio::test]
+async fn a_full_server_refuses_another() {
+    let server = start_taking(PLAIN, 1).await;
+    let mut ada = connect(server.addr, "Ada").await;
+    assert_eq!(next(&mut ada).await["type"], "welcome");
+    let mut bob = connect(server.addr, "Bob").await;
+    let refused = next(&mut bob).await;
+    assert_eq!(refused["message"], "the server is full: 1 of 1 are playing");
 }
 
 #[tokio::test]

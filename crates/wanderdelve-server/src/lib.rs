@@ -8,6 +8,7 @@ pub mod load_test;
 pub mod motion;
 pub mod saver;
 pub mod stamps;
+pub mod status;
 
 use axum::{Router, routing::get};
 use game::{Game, GameHandle};
@@ -24,6 +25,9 @@ pub struct AppState {
     pub game: GameHandle,
     pub saver: Saver,
     pub world: Arc<World>,
+    /// What the server says about itself, and how many are playing.
+    pub about: Arc<status::About>,
+    pub playing: status::Playing,
 }
 
 impl AppState {
@@ -34,6 +38,17 @@ impl AppState {
 
     /// Starts them, logging fights as `logging` asks.
     pub fn start_logging(world: Arc<World>, saves: Saves, logging: &game::meter::Logging) -> AppState {
+        let about = status::About::of(&world, "");
+        AppState::start_about(world, saves, logging, about)
+    }
+
+    /// Starts them, logging fights as `logging` asks and saying `about` of the server.
+    pub fn start_about(
+        world: Arc<World>,
+        saves: Saves,
+        logging: &game::meter::Logging,
+        about: status::About,
+    ) -> AppState {
         let people = saves.people().unwrap_or_else(|e| {
             tracing::warn!("couldn't read who's friends, allies and ignored: {e}");
             wanderdelve_saves::People::default()
@@ -59,15 +74,22 @@ impl AppState {
             .with_logging(logging)
             .with_warming()
             .start();
-        AppState { game, saver, world }
+        AppState {
+            game,
+            saver,
+            world,
+            about: Arc::new(about),
+            playing: status::Playing::default(),
+        }
     }
 }
 
-/// The server's routes: the health check, and the WebSocket players play over.
+/// The server's routes: the health check, its status, and the WebSocket players play over.
 pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/up", get(|| async { "ok" }))
         .route("/play", get(connection::play))
+        .route("/status", get(status::status))
         .with_state(state)
 }
 
