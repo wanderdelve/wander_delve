@@ -132,6 +132,8 @@ impl crate::ground::TileSource for Highlands {
         let plate = Rendition {
             heights: vec![1000.0; RENDITION_CORNERS * RENDITION_CORNERS],
             peak: Some(vec![1000.0; PARTS]),
+            water: None,
+            steep: None,
         };
         let platter = Platter {
             plates: (0..64).map(|index| (index, plate.clone())).collect(),

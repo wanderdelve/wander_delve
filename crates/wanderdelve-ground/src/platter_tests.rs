@@ -22,6 +22,31 @@ fn renditions_read_as_the_old_client_reads_them() {
 }
 
 #[test]
+fn tiles_keep_their_parts_water_and_steepness() {
+    let platter = read_platter(include_bytes!("../../../testdata/platter/-1_0.platter")).unwrap();
+    let water = platter.tiles[&703].water.as_ref().unwrap();
+    assert_eq!(water.len(), 64);
+    assert_eq!(water[0], Some(0.0), "the sea, at 0 ft");
+    assert!(platter.tiles.values().all(|t| t.water.is_some()));
+    assert!(platter.plates.values().all(|p| p.water.is_none()));
+
+    // A tile with the fixture's heights, its last part wet at 1 ft, and its first two all steep.
+    let fixture = std::str::from_utf8(include_bytes!("../../../testdata/platter/-1_0.platter")).unwrap();
+    let heights = fixture.lines().find(|l| l.starts_with("t 703 ")).unwrap();
+    let text = format!(
+        "platter 8 0 0\n{}\ntw 703 {}IAE{}\nts 703 //{}\n",
+        heights,
+        "~~~".repeat(63),
+        "A".repeat(64),
+        "A".repeat(62),
+    );
+    let t = &read_platter(text.as_bytes()).unwrap().tiles[&703];
+    assert_eq!(t.water.as_ref().unwrap()[0], None);
+    assert_eq!(t.water.as_ref().unwrap()[63], Some(1.0));
+    assert_eq!(&t.steep.as_ref().unwrap()[..3], &[63, 63, 0]);
+}
+
+#[test]
 fn tiles_and_plates_find_their_platter() {
     assert_eq!(platter_of(0, 0), ((0, 0), 0));
     assert_eq!(platter_of(-1, 0), ((-1, 0), 63));

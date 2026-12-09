@@ -4,14 +4,15 @@
 //!   places/continents/<continent>/platters/<px>_<pz>.platter
 //!
 //! A rendition is a thing's ground an eighth of its size across: heights at the 9 × 9 corners of
-//! its 8 × 8 parts (a tile's chunks, a plate's tiles), and each part's highest point. Drawing reads
-//! those; a platter's other lines (each part's looks, water and steepness) are skipped till it
-//! needs them. A port of the old client's `v2/platter.js` reader.
+//! its 8 × 8 parts (a tile's chunks, a plate's tiles), and each part's highest point. A tile's
+//! rendition keeps its parts' water and steepness too, for the map. Its parts' looks are skipped
+//! till drawing needs them. A port of the old client's `v2/platter.js` reader.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::bail;
+use crate::digits::read_digits;
 use crate::error::{Error, Result};
 use crate::plate::{PLATE_TILES, heights_line};
 
@@ -23,6 +24,11 @@ pub const RENDITION_CORNERS: usize = 9;
 pub const PARTS: usize = 64;
 /// The versions read.
 const READS: [u32; 4] = [5, 6, 7, 8];
+/// A water level's offset, in quarter feet, and the mark of a dry part.
+const WATER_OFFSET: i64 = 32_768;
+const DRY: &[u8] = b"~~~";
+/// A part's steep share is in 63rds.
+pub const STEEP_STEPS: u8 = 63;
 
 /// A tile's or plate's ground from afar.
 #[derive(Clone, Debug, PartialEq)]
@@ -32,6 +38,12 @@ pub struct Rendition {
     /// Each of its 64 parts' highest point, feet, row by row; None in platters from before parts
     /// kept them.
     pub peak: Option<Vec<f32>>,
+    /// A tile's 64 parts' water levels, feet, None where a part's dry; None for a tile with no
+    /// water line.
+    pub water: Option<Vec<Option<f32>>>,
+    /// A tile's 64 parts' shares of cells too steep to climb, in 63rds; None for a tile with no
+    /// steep line.
+    pub steep: Option<Vec<u8>>,
 }
 
 /// A platter's renditions, by their index in it, row by row.
@@ -90,6 +102,8 @@ pub fn read_platter(data: &[u8]) -> Result<Platter> {
                 let rendition = Rendition {
                     heights: q.iter().map(|&v| v as f32 / 4.0).collect(),
                     peak: None,
+                    water: None,
+                    steep: None,
                 };
                 let into = if tag == "t" {
                     &mut platter.tiles
@@ -110,7 +124,32 @@ pub fn read_platter(data: &[u8]) -> Result<Platter> {
                     None => bail!("a {tag} line before its rendition, {index}"),
                 }
             }
-            "tw" | "tl" | "ts" | "tb" | "pl" | "pb" => {}
+            "tw" => {
+                let mut levels = Vec::with_capacity(PARTS);
+                for k in 0..PARTS {
+                    let p = at + k * 3;
+                    if bytes.get(p..p + 3) == Some(DRY) {
+                        levels.push(None);
+                    } else {
+                        let q = read_digits(bytes, p, 3)?;
+                        levels.push(Some((q - WATER_OFFSET) as f32 / 4.0));
+                    }
+                }
+                match platter.tiles.get_mut(&index) {
+                    Some(rendition) => rendition.water = Some(levels),
+                    None => bail!("a tw line before its rendition, {index}"),
+                }
+            }
+            "ts" => {
+                let shares = (0..PARTS)
+                    .map(|k| read_digits(bytes, at + k, 1).map(|v| v as u8))
+                    .collect::<Result<Vec<u8>>>()?;
+                match platter.tiles.get_mut(&index) {
+                    Some(rendition) => rendition.steep = Some(shares),
+                    None => bail!("a ts line before its rendition, {index}"),
+                }
+            }
+            "tl" | "tb" | "pl" | "pb" => {}
             _ => bail!("unknown platter line {tag:?}"),
         }
     }
