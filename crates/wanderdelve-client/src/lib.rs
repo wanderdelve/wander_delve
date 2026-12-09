@@ -32,6 +32,7 @@ pub mod net;
 pub mod options;
 pub mod others;
 pub mod pins;
+pub mod quests;
 pub mod reports;
 pub mod scene;
 pub mod screen;
@@ -42,6 +43,7 @@ pub mod social_view;
 pub mod solo;
 pub mod spellbook;
 pub mod stage;
+pub mod talk;
 pub mod targeting;
 pub mod theme;
 pub mod timeline;
@@ -112,6 +114,8 @@ mod play_screen_tests;
 #[cfg(test)]
 mod playing_screen_tests;
 #[cfg(test)]
+mod quests_tests;
+#[cfg(test)]
 mod reports_tests;
 #[cfg(test)]
 mod scene_tests;
@@ -127,6 +131,8 @@ mod spellbook_tests;
 mod stage_tests;
 #[cfg(test)]
 mod start_screen_tests;
+#[cfg(test)]
+mod talk_tests;
 #[cfg(test)]
 mod targeting_tests;
 #[cfg(test)]

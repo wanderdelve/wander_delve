@@ -245,6 +245,12 @@ impl World {
         }
     }
 
+    /// The world's dialogues by id, as `read` reads them, for a client that walks an NPC's talk
+    /// itself.
+    pub fn dialogues_in(files: &Files) -> BTreeMap<String, dialogues::Dialogue> {
+        dialogues::read_dialogues(files)
+    }
+
     /// The origins a world offers and its own, read from its files alone, for a client that reads
     /// a character's class as the server does without opening the whole world.
     pub fn origins_in(files: &Files) -> Origins {

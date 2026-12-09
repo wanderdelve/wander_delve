@@ -9,7 +9,7 @@ use crate::files::Files;
 
 /// A conversation a placed NPC has: lines by key, from `start`, each with the NPC's text and your
 /// choices. The first of its openings whose `when` holds for you starts it in place of `start`.
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct Dialogue {
     pub id: String,
@@ -19,7 +19,7 @@ pub struct Dialogue {
 }
 
 /// A line a dialogue starts at, when its `when` holds.
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct DialogueOpening {
     pub line: String,
@@ -28,7 +28,7 @@ pub struct DialogueOpening {
 
 /// What must all hold of your quests, by id, for an opening or a choice: those you've finished,
 /// haven't, have in your log, and haven't.
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct DialogueWhen {
     pub finished: Vec<String>,
@@ -38,7 +38,7 @@ pub struct DialogueWhen {
 }
 
 /// One thing an NPC says, and what you can say back. With no choices, it ends the conversation.
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct DialogueLine {
     pub text: String,
@@ -47,7 +47,7 @@ pub struct DialogueLine {
 
 /// Something you can say back: it goes to the line `next` names, or does `do` (vendor, train,
 /// home or close).
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct DialogueChoice {
     pub text: String,
