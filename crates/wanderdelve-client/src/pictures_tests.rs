@@ -100,6 +100,7 @@ fn pictures_of_the_play_screen() {
     let (_dir, mut shared) = fresh();
     shared.worlds = Arc::new(worlds);
     picture("play", PlayScreen::default(), shared, |h| {
+        crate::play_screen_tests::wait_for(h, "Emberwake");
         click(h, "Emberwake");
         std::thread::sleep(std::time::Duration::from_millis(50));
         h.run();

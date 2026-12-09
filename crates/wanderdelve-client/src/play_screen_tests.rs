@@ -110,14 +110,15 @@ pub fn wait_for(harness: &mut Harness<'_, App>, label: &str) {
 
 #[test]
 fn with_no_worlds_it_says_where_they_go() {
-    let harness = harness(FakeWorlds::default());
-    assert!(harness.query_by_label("No worlds yet.").is_some());
+    let mut harness = harness(FakeWorlds::default());
+    wait_for(&mut harness, "No worlds yet.");
     assert!(harness.query_by_label("Put world zips in /somewhere").is_some());
 }
 
 #[test]
 fn your_name_shows_your_characters_by_class_spec_and_level() {
     let mut harness = harness(knight_world());
+    wait_for(&mut harness, "Emberwake");
     harness.get_by_label("Emberwake").click();
     harness.run();
     assert!(
@@ -143,6 +144,7 @@ fn your_name_is_remembered_for_the_world() {
     let worlds = knight_world();
     worlds.names.lock().unwrap().insert("ember".into(), "Nev".into());
     let mut harness = harness(worlds);
+    wait_for(&mut harness, "Emberwake");
     harness.get_by_label("Emberwake").click();
     harness.run();
     wait_for(&mut harness, "Knight · Praesidium · level 24");
@@ -156,6 +158,7 @@ fn a_world_that_cant_be_played_says_why() {
         worlds: vec![broken],
         ..Default::default()
     });
+    wait_for(&mut harness, "Old World");
     harness.get_by_label("Old World").click();
     harness.run();
     assert!(

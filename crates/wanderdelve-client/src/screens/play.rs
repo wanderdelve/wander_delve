@@ -13,6 +13,8 @@ use crate::{Shared, theme};
 pub struct PlayScreen {
     /// The worlds found, once looked for.
     worlds: Option<Vec<WorldEntry>>,
+    /// Looking for worlds, which opens every zip, so it's done off the UI thread.
+    looking: Option<Loading<Vec<WorldEntry>>>,
     picked: Option<String>,
     /// What the picked world offers, once read.
     details: Option<Result<WorldDetails, String>>,
@@ -28,6 +30,7 @@ impl Default for PlayScreen {
     fn default() -> Self {
         PlayScreen {
             worlds: None,
+            looking: None,
             picked: None,
             details: None,
             reading: None,
@@ -45,8 +48,12 @@ impl Screen for PlayScreen {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
-        if self.worlds.is_none() {
-            self.look(shared);
+        if self.worlds.is_none() && self.looking.is_none() {
+            self.look(ui.ctx(), shared);
+        }
+        if let Some(worlds) = self.looking.as_ref().and_then(Loading::take) {
+            self.looking = None;
+            self.found(worlds);
         }
         if let Some((id, details)) = self.reading.as_ref().and_then(Loading::take) {
             self.reading = None;
@@ -75,9 +82,14 @@ impl Screen for PlayScreen {
 }
 
 impl PlayScreen {
-    /// Looks for worlds again, keeping the one picked if it's still there.
-    fn look(&mut self, shared: &Shared) {
-        let worlds = shared.worlds.list();
+    /// Looks for worlds again.
+    fn look(&mut self, ctx: &egui::Context, shared: &Shared) {
+        let worlds = shared.worlds.clone();
+        self.looking = Some(Loading::start(ctx, move || worlds.list()));
+    }
+
+    /// Shows the worlds found, keeping the one picked if it's still there.
+    fn found(&mut self, worlds: Vec<WorldEntry>) {
         let still_there = self
             .picked
             .as_ref()
@@ -127,12 +139,22 @@ impl PlayScreen {
         ui.horizontal(|ui| {
             ui.label(theme::section("Worlds"));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.small_button("Look again").clicked() {
-                    self.look(shared);
+                if ui
+                    .add_enabled(self.looking.is_none(), egui::Button::new("Look again").small())
+                    .clicked()
+                {
+                    self.look(ui.ctx(), shared);
                 }
             });
         });
-        let worlds = self.worlds.clone().unwrap_or_default();
+        let Some(worlds) = self.worlds.clone() else {
+            ui.add_space(12.0);
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(theme::muted("Looking for worlds…"));
+            });
+            return;
+        };
         if worlds.is_empty() {
             ui.add_space(12.0);
             ui.label("No worlds yet.");
