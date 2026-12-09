@@ -4,11 +4,12 @@ What of the Go server (`nevinera/delve`, `game-server/internal/game`) this one d
 
 ## Not ported
 
-- **Headless whole-game sim** (simhub.go, simrails.go): only needed for `internal/sim`-style scenarios.
+Nothing.
 
 ## Left out on purpose
 
 - **Layering** (layering.go): Go opened another copy of the world once a layer had 500 players. A server here runs its world once, for the players on it, so there's nothing to layer.
+- **The sim's Observer page and real-time runs** (`internal/sim` observe.go): the native client will show a running game.
 
 ## Ported differently
 

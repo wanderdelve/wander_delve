@@ -60,3 +60,16 @@ DELVE_GO_REPO=~/src/nev/delve scripts/sim-compare.py [--levels 10,30,60] [--runs
 ```
 
 `stock_rotations_do_what_gos_sim_does`, in `wanderdelve-combat`, checks three rotations against numbers stored from Go's sim, so it runs without the old repo.
+
+## Simulating play
+
+`wanderdelve-sim` plays whole fights headless, with bots on the game itself. Each command's `--help` lists its options:
+
+```sh
+cargo run --release -p wanderdelve-sim --bin wanderdelve-botsim -- --runs 50 setup.json   # spreads, comparisons, sweeps, weights
+cargo run --release -p wanderdelve-sim --bin wanderdelve-fight -- --world WORLD            # the stock group fights in fights/
+cargo run --release -p wanderdelve-sim --bin wanderdelve-balance -- --world WORLD           # the balance matrix, diffed against the last run
+cargo run --release -p wanderdelve-sim --bin wanderdelve-combatcompare -- --log combat.jsonl --world WORLD
+```
+
+A world offers the stock classes only when its `world.json` names them in `stockClasses`.
