@@ -582,8 +582,12 @@ impl JoinScreen {
 
         ui.add_space(12.0);
         let label = ui.label(theme::muted("Name"));
-        ui.add(egui::TextEdit::singleline(&mut self.name).desired_width(280.0))
-            .labelled_by(label.id);
+        ui.add(
+            egui::TextEdit::singleline(&mut self.name)
+                .id_salt("join name")
+                .desired_width(280.0),
+        )
+        .labelled_by(label.id);
         let mode = probed.status.login;
         {
             let label = ui.label(theme::muted(match mode {
@@ -593,6 +597,7 @@ impl JoinScreen {
             }));
             ui.add(
                 egui::TextEdit::singleline(&mut self.password)
+                    .id_salt("join password")
                     .password(true)
                     .desired_width(280.0),
             )
@@ -602,6 +607,7 @@ impl JoinScreen {
             let label = ui.label(theme::muted("The server's password, the first time"));
             ui.add(
                 egui::TextEdit::singleline(&mut self.shared_password)
+                    .id_salt("join shared password")
                     .password(true)
                     .desired_width(280.0),
             )
