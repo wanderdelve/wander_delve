@@ -48,6 +48,12 @@ pub struct Serve {
     /// listening on the network lets anyone there play any character.
     #[arg(long, default_value = "127.0.0.1")]
     pub host: IpAddr,
+    /// Where to log fights, a file a day, or nowhere.
+    #[arg(long, env = "COMBAT_LOG_DIR")]
+    pub combat_log_dir: Option<PathBuf>,
+    /// Tell players how each fight went, for play's combat meter: on when set to anything.
+    #[arg(long, env = "COMBAT_METER")]
+    pub combat_meter: Option<String>,
 }
 
 #[cfg(test)]

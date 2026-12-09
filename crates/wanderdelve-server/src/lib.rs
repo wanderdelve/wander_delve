@@ -27,6 +27,11 @@ pub struct AppState {
 impl AppState {
     /// Starts the game and the saver for a world and its save file.
     pub fn start(world: Arc<World>, saves: Saves) -> AppState {
+        AppState::start_logging(world, saves, &game::meter::Logging::default())
+    }
+
+    /// Starts them, logging fights as `logging` asks.
+    pub fn start_logging(world: Arc<World>, saves: Saves, logging: &game::meter::Logging) -> AppState {
         let people = saves.people().unwrap_or_else(|e| {
             tracing::warn!("couldn't read who's friends, allies and ignored: {e}");
             wanderdelve_saves::People::default()
@@ -49,6 +54,7 @@ impl AppState {
             .with_letters(letters)
             .with_guilds(guilds)
             .with_achievements(achievements)
+            .with_logging(logging)
             .start();
         AppState { game, saver }
     }
