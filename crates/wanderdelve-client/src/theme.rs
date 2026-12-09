@@ -174,3 +174,30 @@ pub fn body_frame() -> egui::Frame {
         .fill(BACKGROUND)
         .inner_margin(Margin::symmetric(32, 24))
 }
+
+/// How wide a drop-down is.
+const CHOICE_WIDTH: f32 = 220.0;
+
+/// A drop-down picking `value` from `choices`, each with its label, named by the label `label`.
+pub fn choice<T: PartialEq + Clone>(
+    ui: &mut egui::Ui,
+    label: egui::Id,
+    value: &mut T,
+    choices: impl IntoIterator<Item = (T, String)>,
+) {
+    let choices: Vec<(T, String)> = choices.into_iter().collect();
+    let shown = choices
+        .iter()
+        .find(|(choice, _)| choice == value)
+        .map_or_else(|| "Other".to_owned(), |(_, text)| text.clone());
+    egui::ComboBox::from_id_salt(label)
+        .selected_text(shown)
+        .width(CHOICE_WIDTH)
+        .show_ui(ui, |ui| {
+            for (choice, text) in choices {
+                ui.selectable_value(value, choice, text);
+            }
+        })
+        .response
+        .labelled_by(label);
+}

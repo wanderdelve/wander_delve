@@ -285,16 +285,11 @@ impl LookStep {
                         .unwrap_or_default()
                         .to_owned();
                     let before = current.clone();
-                    egui::ComboBox::from_id_salt(key)
-                        .selected_text(readable(&current))
-                        .width(200.0)
-                        .show_ui(ui, |ui| {
-                            for option in &options {
-                                ui.selectable_value(&mut current, option.clone(), readable(option));
-                            }
-                        })
-                        .response
-                        .labelled_by(name.id);
+                    let options = options.into_iter().map(|option| {
+                        let text = readable(&option);
+                        (option, text)
+                    });
+                    theme::choice(ui, name.id, &mut current, options);
                     if current != before {
                         self.look.insert(key.into(), json!(current));
                     }

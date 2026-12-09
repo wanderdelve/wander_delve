@@ -126,45 +126,21 @@ fn graphics(ui: &mut egui::Ui, shared: &mut Shared) {
     });
     row(ui, "Window", |ui, label| {
         let modes = WindowMode::ALL.map(|mode| (mode, mode.label().to_owned()));
-        choice(ui, label, &mut graphics.window, modes);
+        theme::choice(ui, label, &mut graphics.window, modes);
     });
     row(ui, "Resolution", |ui, label| {
         let mut resolutions = vec![(None, "Desktop's".to_owned())];
         resolutions.extend(shared.resolutions.iter().map(|r| (Some(*r), r.to_string())));
         ui.add_enabled_ui(graphics.window == WindowMode::Fullscreen, |ui| {
-            choice(ui, label, &mut graphics.resolution, resolutions);
+            theme::choice(ui, label, &mut graphics.resolution, resolutions);
         })
         .response
         .on_disabled_hover_text("Only full screen changes the resolution.");
     });
     row(ui, "Frame rate cap", |ui, label| {
         let caps = FrameCap::ALL.map(|cap| (cap, cap.label().to_owned()));
-        choice(ui, label, &mut graphics.frame_cap, caps);
+        theme::choice(ui, label, &mut graphics.frame_cap, caps);
     });
-}
-
-/// A drop-down picking `value` from `choices`, each with its label, named by the label `label`.
-fn choice<T: PartialEq + Clone>(
-    ui: &mut egui::Ui,
-    label: egui::Id,
-    value: &mut T,
-    choices: impl IntoIterator<Item = (T, String)>,
-) {
-    let choices: Vec<(T, String)> = choices.into_iter().collect();
-    let shown = choices
-        .iter()
-        .find(|(choice, _)| choice == value)
-        .map_or_else(|| "Other".to_owned(), |(_, text)| text.clone());
-    egui::ComboBox::from_id_salt(label)
-        .selected_text(shown)
-        .width(240.0)
-        .show_ui(ui, |ui| {
-            for (choice, text) in choices {
-                ui.selectable_value(value, choice, text);
-            }
-        })
-        .response
-        .labelled_by(label);
 }
 
 fn audio(ui: &mut egui::Ui, shared: &mut Shared) {
