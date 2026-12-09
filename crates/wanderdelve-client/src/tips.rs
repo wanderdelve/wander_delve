@@ -327,3 +327,48 @@ pub fn draw(painter: &Painter, view: Rect, pointer: Pos2, tip: &Tip) {
         painter.galley(pos2(left, y + 4.0), words, Color32::WHITE);
     }
 }
+
+/// How old an ability's numbers get before its tooltip asks for them again, in seconds, since
+/// what you have on you changes them.
+pub const NUMBERS_S: f64 = 2.0;
+
+/// What your abilities come to for you, as the server's worked them out for their tooltips, by
+/// id, with when each was last asked for.
+#[derive(Debug, Clone, Default)]
+pub struct Numbers {
+    by: std::collections::HashMap<String, (f64, Option<Vec<AbilityNumber>>)>,
+}
+
+impl Numbers {
+    /// Whether to ask for `id`'s numbers at `now`: never asked, or asked over NUMBERS_S ago. A
+    /// yes counts as asking.
+    pub fn ask(&mut self, id: &str, now: f64) -> bool {
+        match self.by.get_mut(id) {
+            Some((asked, _)) if now - *asked < NUMBERS_S => false,
+            Some((asked, _)) => {
+                *asked = now;
+                true
+            }
+            None => {
+                self.by.insert(id.to_string(), (now, None));
+                true
+            }
+        }
+    }
+
+    /// Keeps what the server says an ability comes to.
+    pub fn heard(&mut self, id: &str, numbers: &[AbilityNumber], now: f64) {
+        let entry = self.by.entry(id.to_string()).or_insert((now, None));
+        entry.1 = Some(numbers.to_vec());
+    }
+
+    /// An ability's numbers, the last the server said, if it has.
+    pub fn of(&self, id: &str) -> Option<&[AbilityNumber]> {
+        self.by.get(id).and_then(|(_, n)| n.as_deref())
+    }
+
+    /// Forgets them all, as your level or build changes.
+    pub fn clear(&mut self) {
+        self.by.clear();
+    }
+}

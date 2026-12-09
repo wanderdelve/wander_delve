@@ -88,9 +88,8 @@ struct Session {
     /// How the world's abilities look, and what's playing of them.
     looks: crate::looks::Looks,
     stage: crate::stage::Stage,
-    /// What your abilities come to for you, as the server's worked them out for their tooltips,
-    /// by id: None while it's been asked.
-    numbers: std::collections::HashMap<String, Option<Vec<wanderdelve_protocol::messages::AbilityNumber>>>,
+    /// What your abilities come to for you, for their tooltips.
+    numbers: crate::tips::Numbers,
     slots: Vec<(egui::Rect, String)>,
     /// The character's own keys, if it keeps them, and the Key settings window.
     keys: crate::character_keys::Keys,
@@ -138,7 +137,7 @@ impl Session {
             floats: crate::combat_text::Floats::default(),
             looks,
             stage: crate::stage::Stage::default(),
-            numbers: std::collections::HashMap::new(),
+            numbers: crate::tips::Numbers::default(),
             slots: Vec::new(),
             keys: crate::character_keys::Keys::none(),
             social: crate::social::Social::default(),
@@ -170,7 +169,7 @@ impl Session {
             ServerMessage::Used(m) => self.stage.used(m, &self.looks, &self.scene),
             ServerMessage::Stopped(m) => self.stage.stopped(m.id, self.scene.now()),
             ServerMessage::AbilityNumbers(m) => {
-                self.numbers.insert(m.ability.clone(), Some(m.numbers.clone()));
+                self.numbers.heard(&m.ability, &m.numbers, self.scene.now());
             }
             // What your abilities come to changes with your level and build.
             ServerMessage::Level(_) | ServerMessage::Build(_) => self.numbers.clear(),
@@ -718,7 +717,7 @@ impl PlayingScreen {
             *slots = hud::bars(&hud_painter, rect, &shown_slots);
             hud::cast_bar(&hud_painter, rect, scene, book, &shown_slots);
             // What's under the pointer says what it is: a status, or a slot's ability, whose
-            // numbers the server's asked for the first time.
+            // numbers the server's asked for now and then while it shows.
             let pointer = response.hover_pos();
             let tip = pointer.and_then(|at| {
                 if let Some(s) = hud::status_under(party_frames, at) {
@@ -733,8 +732,7 @@ impl PlayingScreen {
                 }
                 let you = scene.you.as_ref()?;
                 let ability = book.class(&you.class)?.ability(id)?;
-                if !numbers.contains_key(id) {
-                    numbers.insert(id.clone(), None);
+                if numbers.ask(id, scene.now()) {
                     conn.send(ClientMessage::AbilityNumbers(AbilityNumbersFromClient {
                         ability: id.clone(),
                     }));
@@ -745,7 +743,7 @@ impl PlayingScreen {
                         .cooldowns
                         .get(id)
                         .map_or(0.0, |(_, until)| until - scene.now()),
-                    numbers: numbers.get(id).and_then(|n| n.as_deref()),
+                    numbers: numbers.of(id),
                 };
                 Some(crate::tips::ability_tip(ability, &ability.description, &facts))
             });

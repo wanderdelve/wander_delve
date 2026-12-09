@@ -107,3 +107,20 @@ fn an_ability_tooltip_says_its_cost_range_cast_cooldown_and_what_it_does() {
         ]
     );
 }
+
+#[test]
+fn a_tooltip_asks_for_its_numbers_again_once_theyre_two_seconds_old() {
+    let mut numbers = crate::tips::Numbers::default();
+    assert!(numbers.ask("bolt", 0.0));
+    assert!(!numbers.ask("bolt", 1.0));
+    assert_eq!(numbers.of("bolt"), None);
+    numbers.heard("bolt", &[number("damage", "hit", 5.0, 6.0)], 1.2);
+    assert_eq!(numbers.of("bolt").map(<[_]>::len), Some(1));
+    assert!(numbers.ask("bolt", 2.1));
+    assert!(
+        numbers.of("bolt").is_some(),
+        "the last ones show while it asks again"
+    );
+    numbers.clear();
+    assert_eq!(numbers.of("bolt"), None);
+}
