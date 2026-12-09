@@ -106,6 +106,75 @@ pub(crate) fn read_zones(files: &Files, continents: &[String]) -> BTreeMap<Strin
     out
 }
 
+/// A named place in a zone, the heart of one of its regions. Locations never overlap. Its outline
+/// and its region's are areas in the continent's regions.json.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Location {
+    pub id: String,
+    pub name: String,
+    pub points: Vec<[f64; 2]>,
+    /// The land round it it stands for, or none before it's grown.
+    pub region: Vec<[f64; 2]>,
+}
+
+/// The location a spot is in, of a continent's.
+pub fn location_at(locations: &[Location], x: f64, z: f64) -> Option<&Location> {
+    locations.iter().find(|l| in_polygon(&l.points, [x, z]))
+}
+
+/// Each continent's named locations, from its layout.json, with their outlines and regions from
+/// its areas, leaving out any without a name or an outline.
+pub(crate) fn read_locations(
+    files: &Files,
+    continents: &[String],
+    areas: &BTreeMap<String, Vec<crate::areas::Area>>,
+) -> BTreeMap<String, Vec<Location>> {
+    #[derive(Deserialize, Default)]
+    #[serde(default, rename_all = "camelCase")]
+    struct Own {
+        id: String,
+        name: String,
+        area: String,
+        region_area: String,
+    }
+    #[derive(Deserialize, Default)]
+    #[serde(default)]
+    struct Layout {
+        locations: Vec<Own>,
+    }
+    let mut out = BTreeMap::new();
+    for c in continents {
+        let path = format!("places/continents/{c}/layout.json");
+        let Ok(Some(layout)) = files.json::<Layout>(&path) else {
+            continue;
+        };
+        let outline = |id: &str| -> Vec<[f64; 2]> {
+            areas
+                .get(c)
+                .and_then(|list| list.iter().find(|a| !id.is_empty() && a.id == id))
+                .map(|a| a.points.clone())
+                .unwrap_or_default()
+        };
+        let mut list = Vec::new();
+        for l in layout.locations {
+            let points = outline(&l.area);
+            if l.id.is_empty() || l.name.is_empty() || points.len() < 3 {
+                continue;
+            }
+            list.push(Location {
+                region: outline(&l.region_area),
+                id: l.id,
+                name: l.name,
+                points,
+            });
+        }
+        if !list.is_empty() {
+            out.insert(c.clone(), list);
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

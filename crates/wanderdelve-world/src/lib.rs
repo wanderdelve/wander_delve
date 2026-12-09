@@ -110,6 +110,8 @@ pub struct World {
     pub station_tags: std::collections::BTreeSet<String>,
     /// Each continent's zones, by continent.
     pub zones: BTreeMap<String, Vec<zones::Zone>>,
+    /// Each continent's named locations, by continent.
+    pub locations: BTreeMap<String, Vec<zones::Location>>,
     /// Each continent's gathering points, by continent.
     pub gathering: BTreeMap<String, gathering::Gathering>,
     /// The hour UTC daily quests open again: world.json's dailyReset, or 10.
@@ -265,6 +267,7 @@ impl World {
             .filter(|s| !s.is_empty())
             .collect();
         let zones = zones::read_zones(&files, &keys);
+        let areas = areas::read_areas(&files, &keys);
         let gathering = gathering::read_gathering(&files, &keys, &professions);
         let quests = quests::read_quests(&files, &keys);
         {
@@ -301,7 +304,8 @@ impl World {
             items: Arc::new(library),
             loot_tables,
             profession_drops,
-            areas: areas::read_areas(&files, &keys),
+            locations: zones::read_locations(&files, &keys, &areas),
+            areas,
             factions: factions::read_factions(&files),
             dialogues: dialogues::read_dialogues(&files),
             quests,
