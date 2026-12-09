@@ -123,10 +123,30 @@ impl Inventory {
             .find(|place| self.at(place).is_none())
     }
 
+    /// The carried slot of the first item you carry that's used as `ability`, an item's use as a
+    /// bar holds it.
+    pub fn carrying_use(&self, ability: &str) -> Option<&str> {
+        self.items
+            .iter()
+            .filter(|(at, _)| at.starts_with("bag:"))
+            .filter(|(_, item)| item.r#use == ability)
+            .min_by_key(|(at, _)| {
+                at.trim_start_matches("bag:")
+                    .parse::<usize>()
+                    .unwrap_or(usize::MAX)
+            })
+            .map(|(at, _)| at.as_str())
+    }
+
     /// What it costs to repair everything you wear and carry, in copper.
     pub fn repair_cost(&self) -> i64 {
         self.items.values().map(|i| i.repair_cost).sum()
     }
+}
+
+/// Whether a bar slot's id is an item's use, which is used from your bags.
+pub fn is_item_use(id: &str) -> bool {
+    id.starts_with("item:")
 }
 
 /// Whether a place is an equipment slot.

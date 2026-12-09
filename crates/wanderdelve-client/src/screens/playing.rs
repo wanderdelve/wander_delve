@@ -745,6 +745,19 @@ impl PlayingScreen {
                     }
                     continue;
                 }
+                // An item on a bar is used from your bags.
+                if crate::items::is_item_use(&ability) {
+                    match inventory.carrying_use(&ability) {
+                        Some(slot) => conn.send(ClientMessage::UseItem(
+                            wanderdelve_protocol::messages::UseItemFromClient {
+                                slot: slot.to_string(),
+                                target,
+                            },
+                        )),
+                        None => log.add("You have none left.", "error", ""),
+                    }
+                    continue;
+                }
                 conn.send(ClientMessage::Use(UseFromClient {
                     ability,
                     target,
