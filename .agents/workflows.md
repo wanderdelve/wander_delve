@@ -13,8 +13,8 @@ It runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `ca
 Export the characters, import them into a save file, and serve the world's folder or zip:
 
 ```sh
-cargo run -p delve-server -- import-characters characters.jsonl --saves tmp/saves.sqlite
-cargo run -p delve-server -- serve --world <folder|zip> --saves tmp/saves.sqlite --port <port>
+cargo run -p wanderdelve-server -- import-characters characters.jsonl --saves tmp/saves.sqlite
+cargo run -p wanderdelve-server -- serve --world <folder|zip> --saves tmp/saves.sqlite --port <port>
 ```
 
 The export comes from Rails, in the old repo: `bin/rails 'native:export_characters[owner/repo,tmp/characters.jsonl]'`.
@@ -27,11 +27,11 @@ The old repo's `script/native/walk-bot --world <folder> --name <character> --to 
 
 ## Schemas
 
-After a schema in `schema/` changes, run `cargo run -p delve-codegen` to rewrite `delve-protocol`'s types. `delve-codegen`'s test fails while they're stale. If the class schema changes, `delve-rules`' `class_refs_are_current` fails until `data/stock/class-refs.json` is rewritten from it.
+After a schema in `schema/` changes, run `cargo run -p wanderdelve-codegen` to rewrite `wanderdelve-protocol`'s types. `wanderdelve-codegen`'s test fails while they're stale. If the class schema changes, `wanderdelve-rules`' `class_refs_are_current` fails until `data/stock/class-refs.json` is rewritten from it.
 
 ## Simulating damage
 
-`cargo run -p delve-combat --bin delve-sim -- config.json` works out a class's damage on the native combat engine. It reads the Go server's `cmd/sim` config, and rolls the same dice. `--help` lists its options.
+`cargo run -p wanderdelve-combat --bin wanderdelve-sim -- config.json` works out a class's damage on the native combat engine. It reads the Go server's `cmd/sim` config, and rolls the same dice. `--help` lists its options.
 
 `scripts/sim-compare.py` holds it to the Go server's sim: for every stock class, specialization and rotation, at each level asked for, it runs both with the same setup and seeds and compares their damage a second. It builds Go's sim from the old repo, so it needs `DELVE_GO_REPO` set to a checkout of `nevinera/delve`, and skips without it:
 
@@ -39,4 +39,4 @@ After a schema in `schema/` changes, run `cargo run -p delve-codegen` to rewrite
 DELVE_GO_REPO=~/src/nev/delve scripts/sim-compare.py [--levels 10,30,60] [--runs 4x60s] [--class knight] [--details]
 ```
 
-`stock_rotations_do_what_gos_sim_does`, in `delve-combat`, checks three rotations against numbers stored from Go's sim, so it runs without the old repo.
+`stock_rotations_do_what_gos_sim_does`, in `wanderdelve-combat`, checks three rotations against numbers stored from Go's sim, so it runs without the old repo.

@@ -332,120 +332,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4583a4551df46e2792f82ceeac45e850d2e2d5debba0b91f102385cda5b11f06"
 
 [[package]]
-name = "delve-codegen"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "serde_json",
-]
-
-[[package]]
-name = "delve-combat"
-version = "0.1.0"
-dependencies = [
- "clap",
- "delve-ground",
- "delve-nav",
- "delve-protocol",
- "delve-rules",
- "delve-world",
- "serde",
- "serde_json",
- "tracing",
-]
-
-[[package]]
-name = "delve-ground"
-version = "0.1.0"
-dependencies = [
- "base64",
- "delve-world",
- "poly2tri-rs",
- "ruzstd",
- "serde",
- "serde_json",
- "solidmesh-clipper",
- "tempfile",
- "tracing",
-]
-
-[[package]]
-name = "delve-nav"
-version = "0.1.0"
-dependencies = [
- "delve-ground",
- "delve-world",
- "serde_json",
- "tempfile",
- "tracing",
-]
-
-[[package]]
-name = "delve-protocol"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "delve-rules"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "delve-saves"
-version = "0.1.0"
-dependencies = [
- "delve-protocol",
- "rusqlite",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "delve-server"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "axum",
- "clap",
- "delve-combat",
- "delve-ground",
- "delve-nav",
- "delve-protocol",
- "delve-rules",
- "delve-saves",
- "delve-world",
- "futures-util",
- "hecs",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-tungstenite 0.30.0",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "delve-world"
-version = "0.1.0"
-dependencies = [
- "delve-rules",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tracing",
- "zip",
-]
-
-[[package]]
 name = "digest"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1565,6 +1451,120 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "wanderdelve-codegen"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "serde_json",
+]
+
+[[package]]
+name = "wanderdelve-combat"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "serde",
+ "serde_json",
+ "tracing",
+ "wanderdelve-ground",
+ "wanderdelve-nav",
+ "wanderdelve-protocol",
+ "wanderdelve-rules",
+ "wanderdelve-world",
+]
+
+[[package]]
+name = "wanderdelve-ground"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "poly2tri-rs",
+ "ruzstd",
+ "serde",
+ "serde_json",
+ "solidmesh-clipper",
+ "tempfile",
+ "tracing",
+ "wanderdelve-world",
+]
+
+[[package]]
+name = "wanderdelve-nav"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tempfile",
+ "tracing",
+ "wanderdelve-ground",
+ "wanderdelve-world",
+]
+
+[[package]]
+name = "wanderdelve-protocol"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "wanderdelve-rules"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "wanderdelve-saves"
+version = "0.1.0"
+dependencies = [
+ "rusqlite",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "wanderdelve-protocol",
+]
+
+[[package]]
+name = "wanderdelve-server"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "clap",
+ "futures-util",
+ "hecs",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-tungstenite 0.30.0",
+ "tracing",
+ "tracing-subscriber",
+ "wanderdelve-combat",
+ "wanderdelve-ground",
+ "wanderdelve-nav",
+ "wanderdelve-protocol",
+ "wanderdelve-rules",
+ "wanderdelve-saves",
+ "wanderdelve-world",
+]
+
+[[package]]
+name = "wanderdelve-world"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+ "wanderdelve-rules",
+ "zip",
+]
 
 [[package]]
 name = "wasi"

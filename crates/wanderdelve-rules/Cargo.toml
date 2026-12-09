@@ -1,0 +1,15 @@
+[package]
+name = "wanderdelve-rules"
+version = "0.1.0"
+description = "The game's rules: items' levels, stats, prices and wear"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive", "rc"] }
+serde_json = { version = "1.0.157", features = ["raw_value"] }

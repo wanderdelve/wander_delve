@@ -1,0 +1,25 @@
+[package]
+name = "wanderdelve-combat"
+version = "0.1.0"
+description = "The combat engine: abilities, casts, statuses, hits, effect areas and triggers, over a state the server owns"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+clap = { version = "4.6.10", features = ["derive"] }
+wanderdelve-ground = { path = "../wanderdelve-ground" }
+wanderdelve-nav = { path = "../wanderdelve-nav" }
+wanderdelve-protocol = { path = "../wanderdelve-protocol" }
+wanderdelve-rules = { path = "../wanderdelve-rules" }
+wanderdelve-world = { path = "../wanderdelve-world" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.157"
+tracing = "0.1.44"
+
+[dev-dependencies]
+wanderdelve-nav = { path = "../wanderdelve-nav", features = ["testing"] }

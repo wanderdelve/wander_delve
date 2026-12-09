@@ -1,6 +1,6 @@
-# Delve's game server
+# WanderDelve's game server
 
-The game server for Delve, a 3D MMO played in the browser in tiled, height-mapped worlds. It's a Rust port of the Go game server in `nevinera/delve`, run on one world from a folder or zip, with its characters in a SQLite save file. It grows slice by slice toward doing all the Go server does.
+The game server for WanderDelve, a 3D MMO in tiled, height-mapped worlds. It's a Rust port of the Go game server in `nevinera/delve`, run on one world from a folder or zip, with its characters in a SQLite save file. It grows slice by slice toward doing all the Go server does.
 
 ## Where everything is
 
