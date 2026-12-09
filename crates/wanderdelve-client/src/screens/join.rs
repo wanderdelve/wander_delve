@@ -75,6 +75,10 @@ pub struct JoinScreen {
     name: String,
     password: String,
     shared_password: String,
+    /// Whether to remember the login in the keychain once the server takes it.
+    remember: bool,
+    /// The server whose remembered login, if any, has been filled in.
+    filled: Option<String>,
     /// Whether the command line's server has been taken in.
     started: bool,
 }
@@ -146,6 +150,19 @@ impl JoinScreen {
         }
         self.password = shared.password.clone();
         self.shared_password = shared.shared_password.clone();
+        self.remember = true;
+    }
+
+    /// Fills in the login remembered for the server at `address`, once as it's picked.
+    fn fill(&mut self, shared: &Shared, address: &str) {
+        if self.filled.as_deref() == Some(address) {
+            return;
+        }
+        self.filled = Some(address.to_string());
+        if let Some(login) = shared.keychain.get(address) {
+            self.name = login.name;
+            self.password = login.password;
+        }
     }
 
     /// The servers to list: on this network, then saved, then the others, each address once.
@@ -314,10 +331,12 @@ impl JoinScreen {
         self.keep(shared);
     }
 
+    /// Forgets a saved server, and the login remembered for it.
     fn forget(&mut self, shared: &Shared, address: &str) {
         if let Some(saved) = &mut self.saved {
             saved.retain(|s| s.address != address);
         }
+        shared.keychain.forget(address);
         self.keep(shared);
     }
 
@@ -412,6 +431,7 @@ impl JoinScreen {
 
     /// The picked server: what it runs, who to join as, and Join.
     fn pane(&mut self, ui: &mut egui::Ui, shared: &Shared, row: &Row) -> Nav {
+        self.fill(shared, &row.address);
         let last = self.probes.get(&row.address).and_then(|p| p.last.clone());
         let name = match &last {
             Some(Ok(p)) if !p.status.name.is_empty() => p.status.name.clone(),
@@ -500,6 +520,9 @@ impl JoinScreen {
             )
             .labelled_by(label.id);
         }
+        if mode != Mode::Trusted {
+            ui.checkbox(&mut self.remember, "Remember me on this computer");
+        }
         ui.add_space(12.0);
         let why_not = if probed.status.protocol != PROTOCOL_VERSION {
             Some("It runs another version of the game.")
@@ -527,6 +550,7 @@ impl JoinScreen {
             server: name,
             world_id: probed.world.clone().unwrap_or_default(),
             world: probed.status.world.name.clone(),
+            remember: self.remember,
             logs_in: (mode != Mode::Trusted).then(|| Credentials {
                 name: player.clone(),
                 password: self.password.clone(),

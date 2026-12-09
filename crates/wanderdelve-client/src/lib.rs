@@ -4,6 +4,7 @@
 pub mod app;
 pub mod camera_rig;
 pub mod folders;
+pub mod keychain;
 pub mod keys;
 pub mod lan;
 pub mod loading;
@@ -100,6 +101,8 @@ pub struct Shared {
     pub shared_password: String,
     /// The servers the app knows, by their certificates.
     pub pins: Arc<pins::Pins>,
+    /// Where logins are remembered: the OS's keychain in the app, memory in tests.
+    pub keychain: Arc<dyn keychain::Keychain>,
     /// Whether Join looks for servers on the local network. Tests don't.
     pub find_lan: bool,
     /// The port a game opened to the network listens on, if it's free. Tests take any.
@@ -133,6 +136,7 @@ impl Shared {
             options,
             resolutions: Vec::new(),
             server: None,
+            keychain: Arc::new(keychain::InMemory::default()),
             find_lan: true,
             lan_port: LAN_PORT,
             password: String::new(),

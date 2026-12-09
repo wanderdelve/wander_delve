@@ -39,6 +39,12 @@ fn saved_servers_are_listed_asked_how_they_are_and_can_be_forgotten() {
         }],
     )
     .unwrap();
+    let keychain = shared.keychain.clone();
+    let login = crate::keychain::Remembered {
+        name: "Nev".into(),
+        password: "secret1".into(),
+    };
+    keychain.set(&server.addr, &login).unwrap();
     let mut harness = join(shared);
     wait_for(&mut harness, "The club");
     testing::wait_until_shows(&mut harness, " / 40 playing");
@@ -53,6 +59,7 @@ fn saved_servers_are_listed_asked_how_they_are_and_can_be_forgotten() {
     harness.get_by_label("Forget").click();
     harness.run_steps(2);
     assert!(servers::load(&path).is_empty());
+    assert_eq!(keychain.get(&server.addr), None);
     assert!(harness.query_by_label("The club").is_none());
 }
 

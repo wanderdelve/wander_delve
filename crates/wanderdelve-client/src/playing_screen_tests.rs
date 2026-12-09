@@ -269,6 +269,17 @@ fn on_an_open_server_you_log_in_to_make_and_play_characters() {
     harness.step();
     run_until(&mut harness, "entered", |h| h.query_by_label("Nev").is_some());
     leave(&mut harness);
+
+    // The login it took is remembered, and filled in next time.
+    let mut shared = std::mem::replace(harness.state_mut().shared_mut(), testing::fileless());
+    let remembered = shared.keychain.get(&server.addr).unwrap();
+    assert_eq!(
+        (remembered.name.as_str(), remembered.password.as_str()),
+        ("Nev", "secret1")
+    );
+    shared.shared_password.clear();
+    let mut harness = testing::harness(App::new(JoinScreen::default(), shared));
+    testing::wait_for_enabled_button(&mut harness, "Join");
 }
 
 #[test]

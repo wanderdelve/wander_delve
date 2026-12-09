@@ -5,6 +5,7 @@ use std::sync::Arc;
 use egui::Vec2;
 use wanderdelve_protocol::login::Credentials;
 
+use crate::keychain::Remembered;
 use crate::loading::Loading;
 use crate::net::{self, Login};
 use crate::screen::{Nav, Screen};
@@ -27,6 +28,8 @@ pub struct Joined {
     pub player: String,
     /// The login it asks for, if it asks.
     pub logs_in: Option<Credentials>,
+    /// Whether to remember the login once the server takes it.
+    pub remember: bool,
 }
 
 /// The server screen.
@@ -62,6 +65,21 @@ impl ServerScreen {
         self.listing = Some(Loading::start(ctx, move || {
             net::characters(&joined.addr, &pins, &joined.player, joined.logs_in.as_ref())
         }));
+    }
+
+    /// Remembers the login the server took, if you asked to, once.
+    fn remember(&mut self, shared: &Shared) {
+        if !std::mem::take(&mut self.joined.remember) {
+            return;
+        }
+        let Some(login) = &self.joined.logs_in else { return };
+        let kept = Remembered {
+            name: login.name.clone(),
+            password: login.password.clone(),
+        };
+        if let Err(e) = shared.keychain.set(&self.joined.addr, &kept) {
+            tracing::warn!("{e}");
+        }
     }
 
     fn character_list(&mut self, ui: &mut egui::Ui) {
@@ -184,6 +202,9 @@ impl Screen for ServerScreen {
         }
         if let Some(characters) = self.listing.as_ref().and_then(Loading::take) {
             self.listing = None;
+            if characters.is_ok() {
+                self.remember(shared);
+            }
             self.characters = Some(characters);
             let still_there =
                 matches!(&self.characters, Some(Ok(c)) if c.iter().any(|c| Some(c.id) == self.character));
