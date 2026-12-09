@@ -11,6 +11,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+wanderdelve-ground = { version = "0.1.0", path = "../wanderdelve-ground" }
+wanderdelve-nav = { version = "0.1.0", path = "../wanderdelve-nav" }
 wanderdelve-protocol = { version = "0.1.0", path = "../wanderdelve-protocol" }
 wanderdelve-rules = { version = "0.1.0", path = "../wanderdelve-rules" }
 

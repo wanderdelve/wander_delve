@@ -4179,6 +4179,8 @@ name = "wanderdelve-sim"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+ "wanderdelve-ground",
+ "wanderdelve-nav",
  "wanderdelve-protocol",
  "wanderdelve-rules",
 ]
