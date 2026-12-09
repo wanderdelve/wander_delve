@@ -108,6 +108,8 @@ struct Session {
     items_windows: crate::items_view::ItemsWindows,
     /// What holds loot for you, what you've opened, and the rolls waiting on you.
     loot: crate::loot::Loot,
+    /// The shop open, while one is.
+    shop: crate::vendor::Shop,
 }
 
 impl Session {
@@ -159,6 +161,7 @@ impl Session {
             inventory: crate::items::Inventory::default(),
             items_windows: crate::items_view::ItemsWindows::default(),
             loot: crate::loot::Loot::default(),
+            shop: crate::vendor::Shop::default(),
             book,
         }
     }
@@ -174,6 +177,7 @@ impl Session {
         self.mail.hear(message);
         self.inventory.hear(message);
         self.loot.hear(message, self.scene.now());
+        self.shop.hear(message);
         if let ServerMessage::Hit(hit) = message
             && let Some((line, kind)) = crate::combat_text::hit_line(hit, &self.scene, &self.book)
         {
@@ -469,6 +473,7 @@ impl PlayingScreen {
             inventory,
             items_windows,
             loot,
+            shop,
             numbers,
             ..
         } = session.as_mut();
@@ -507,7 +512,10 @@ impl PlayingScreen {
                 class: y.class.clone(),
             });
         let target = scene.you.as_ref().map_or(0, |y| y.target);
-        let open = crate::items_view::Open::default();
+        for message in shop.show(ui.ctx(), inventory, scene.unit(target), here, wearer.level) {
+            conn.send(message);
+        }
+        let open = crate::items_view::Open { shop: shop.npc() };
         for message in items_windows.show(ui.ctx(), inventory, &wearer, target, open) {
             conn.send(message);
         }

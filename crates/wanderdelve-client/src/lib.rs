@@ -47,6 +47,7 @@ pub mod theme;
 pub mod timeline;
 pub mod tips;
 pub mod usable;
+pub mod vendor;
 pub mod walk_to;
 pub mod walker;
 pub mod walking;
@@ -136,6 +137,8 @@ mod timeline_tests;
 mod tips_tests;
 #[cfg(test)]
 mod usable_tests;
+#[cfg(test)]
+mod vendor_tests;
 #[cfg(test)]
 mod walk_to_tests;
 #[cfg(test)]
