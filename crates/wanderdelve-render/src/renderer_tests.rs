@@ -640,3 +640,78 @@ fn no_water_shows_over_a_hull_slab() {
     let [r, g, b, _] = image.get_pixel(5, 5).0;
     assert!(b > r, "water at the edge, got {r} {g} {b}");
 }
+
+/// A dungeon-themed room on the lawn, a doorway in its north wall and a floor over it.
+struct Dungeon;
+
+impl crate::ground::TileSource for Dungeon {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        Lawn.tile(tx, tz)
+    }
+    fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
+        Some(0.0)
+    }
+    fn plate_structures(
+        &self,
+        px: i64,
+        pz: i64,
+    ) -> Vec<(
+        wanderdelve_ground::Placement,
+        std::sync::Arc<wanderdelve_ground::Structure>,
+    )> {
+        if (px, pz) != (0, 0) {
+            return Vec::new();
+        }
+        let plan = serde_json::json!({
+            "id": "box", "theme": "dungeon", "floors": [
+                {"id": "ground", "y": 0, "height": 10, "areas": [[[0, 0], [30, 0], [30, 24], [0, 24]]],
+                 "walls": [
+                    {"from": [0, 0], "to": [30, 0], "openings": [{"type": "doorway", "along": 13, "width": 4, "height": 8}]},
+                    {"from": [30, 0], "to": [30, 24]}, {"from": [30, 24], "to": [0, 24]}, {"from": [0, 24], "to": [0, 0]}
+                 ]},
+                {"id": "upper", "y": 10, "height": 10, "areas": [[[0, 0], [30, 0], [30, 24], [0, 24]]], "walls": []}
+            ]
+        });
+        let placement = wanderdelve_ground::Placement {
+            id: "box".into(),
+            structure: "box".into(),
+            at: [100.0, 0.0, 100.0],
+            ..Default::default()
+        };
+        vec![(
+            placement,
+            std::sync::Arc::new(serde_json::from_value(plan).unwrap()),
+        )]
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn draws_the_marks_a_structures_theme_scatters() {
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(Dungeon));
+    // Inside the dungeon, looking down at its floor.
+    let camera = Camera {
+        at: Vec3::new(115.0, 8.0, 104.0),
+        heading: 0.0,
+        tilt: -45.0,
+        fov: 70.0,
+        aspect: 320.0 / 180.0,
+    };
+    renderer.settle(&gpu, &camera);
+    let picture = Offscreen::new(&gpu, 320, 180);
+    renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
+    let image = picture.read(&gpu);
+    if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+        image.save(format!("{dir}/marks.png")).unwrap();
+    }
+    // Blood and straw on its grey stone.
+    let red = image.pixels().filter(|p| p[0] as i32 > p[1] as i32 + 60).count();
+    let straw = image
+        .pixels()
+        .filter(|p| p[0] > 150 && p[1] > 120 && (p[2] as i32) < p[1] as i32 - 50)
+        .count();
+    assert!(red > 50, "{red} red pixels");
+    assert!(straw > 50, "{straw} straw pixels");
+}

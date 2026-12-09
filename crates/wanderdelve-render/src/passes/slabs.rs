@@ -1,7 +1,9 @@
 //! Slabs and structures (`slabs/`, `structures/`, `slabs.wgsl`): each plate's within sight, its mesh
 //! made on a thread of its own, stairs as their steps, and each surface's picture painted there the
 //! first time one wears it, kept in a layer of one texture array. After them, their lids
-//! (`slabs/lids.rs`) into depth only, hiding the sea and water inside boats.
+//! (`slabs/lids.rs`) into depth only, hiding the sea and water inside boats. Between them, the marks
+//! structures' themes scatter (`structures/marks.rs`), see-through over what they're on, their
+//! looks painted once into a texture array of their own.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -19,10 +21,13 @@ use crate::slabs::mesh::{SlabVertex, slab_mesh};
 use crate::slabs::pictures::Picture;
 use crate::slabs::stairs::stairs_mesh;
 use crate::slabs::surfaces::{SIDE, Surface};
+use crate::structures::marks::{look_pixels, mark_key, mark_keys};
 use crate::structures::{self, faces::Faces};
 
 /// How many surfaces' pictures are kept; slabs wearing any past these wear the first.
 const LAYERS: u32 = 48;
+/// How many pixels on a side each mark's look is stretched to.
+const MARK_SIDE: usize = 128;
 /// How much further than sight a plate's slabs are kept once made.
 const KEEP_SHARE: f32 = 1.5;
 
@@ -34,6 +39,8 @@ struct Made {
     keys: Vec<String>,
     pictures: Vec<(String, Picture)>,
     lids: Vec<[f32; 3]>,
+    /// Its marks, each corner's layer its look's.
+    marks: Vec<SlabVertex>,
 }
 
 /// The thread making plates' slabs, for one source.
@@ -96,8 +103,10 @@ fn make(
         keys: Vec::new(),
         pictures: Vec::new(),
         lids: Vec::new(),
+        marks: Vec::new(),
     };
     let water_at = |x: f64, z: f64| source.water_level(x, z);
+    let mark_layers = mark_keys();
     // A surface's layer, as an index into the plate's keys, and the feet its picture spans.
     let mut wearing = |surface: &Surface, made: &mut Made| -> (u32, f64) {
         let key = surface.key();
@@ -135,6 +144,11 @@ fn make(
         let ground = |x: f64, z: f64| source.ground_height(x, z);
         let footings = structures::footings(&plan, placement.at, placement.turn, &ground);
         for part in faces.parts.iter().chain(&footings.parts) {
+            if let Some(key) = mark_key(&part.surface) {
+                let layer = mark_layers.iter().position(|k| k == key).unwrap_or(0) as u32;
+                structures::place(part, placement.at, placement.turn, layer, 1.0, &mut made.marks);
+                continue;
+            }
             let (layer, feet) = wearing(&Surface::read(&part.surface), &mut made);
             structures::place(part, placement.at, placement.turn, layer, feet, &mut made.corners);
         }
@@ -145,6 +159,8 @@ fn make(
 pub struct SlabPass {
     pipeline: wgpu::RenderPipeline,
     lid_pipeline: wgpu::RenderPipeline,
+    mark_pipeline: wgpu::RenderPipeline,
+    marks_bind: wgpu::BindGroup,
     pictures: wgpu::Texture,
     bind: wgpu::BindGroup,
     worker: Option<Worker>,
@@ -154,6 +170,7 @@ pub struct SlabPass {
     asked: HashSet<(i64, i64)>,
     meshes: HashMap<(i64, i64), Option<(wgpu::Buffer, u32)>>,
     lids: HashMap<(i64, i64), (wgpu::Buffer, u32)>,
+    marks: HashMap<(i64, i64), (wgpu::Buffer, u32)>,
     drawn: Vec<(i64, i64)>,
 }
 
@@ -230,7 +247,11 @@ impl SlabPass {
             bind_group_layouts: &[Some(context.frame_layout), Some(&pictures_layout)],
             immediate_size: 0,
         });
-        let pipeline_of = |label: &str, writes: wgpu::ColorWrites, cull: Option<wgpu::Face>| {
+        let pipeline_of = |label: &str,
+                           fs: &str,
+                           target: wgpu::ColorTargetState,
+                           cull: Option<wgpu::Face>,
+                           depth_write: bool| {
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some(label),
                 layout: Some(&layout),
@@ -248,13 +269,9 @@ impl SlabPass {
                 },
                 fragment: Some(wgpu::FragmentState {
                     module: &module,
-                    entry_point: Some("fs"),
+                    entry_point: Some(fs),
                     compilation_options: Default::default(),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: COLOR_FORMAT,
-                        blend: None,
-                        write_mask: writes,
-                    })],
+                    targets: &[Some(target)],
                 }),
                 primitive: wgpu::PrimitiveState {
                     cull_mode: cull,
@@ -262,7 +279,7 @@ impl SlabPass {
                 },
                 depth_stencil: Some(wgpu::DepthStencilState {
                     format: DEPTH_FORMAT,
-                    depth_write_enabled: Some(true),
+                    depth_write_enabled: Some(depth_write),
                     depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
                     stencil: Default::default(),
                     bias: Default::default(),
@@ -275,12 +292,25 @@ impl SlabPass {
                 cache: None,
             })
         };
-        let pipeline = pipeline_of("slabs", wgpu::ColorWrites::ALL, Some(wgpu::Face::Back));
+        let target =
+            |blend: Option<wgpu::BlendState>, write_mask: wgpu::ColorWrites| wgpu::ColorTargetState {
+                format: COLOR_FORMAT,
+                blend,
+                write_mask,
+            };
+        let back = Some(wgpu::Face::Back);
+        let pipeline = pipeline_of("slabs", "fs", target(None, wgpu::ColorWrites::ALL), back, true);
         // Seen from above and below, colouring nothing.
-        let lid_pipeline = pipeline_of("lids", wgpu::ColorWrites::empty(), None);
+        let lid_pipeline = pipeline_of("lids", "fs", target(None, wgpu::ColorWrites::empty()), None, true);
+        // Over what they're on, leaving the depth as it is.
+        let blended = target(Some(wgpu::BlendState::ALPHA_BLENDING), wgpu::ColorWrites::ALL);
+        let mark_pipeline = pipeline_of("marks", "fs_marks", blended, back, false);
+        let marks_bind = mark_looks(context, &pictures_layout);
         SlabPass {
             pipeline,
             lid_pipeline,
+            mark_pipeline,
+            marks_bind,
             pictures,
             bind,
             worker: None,
@@ -288,6 +318,7 @@ impl SlabPass {
             asked: HashSet::new(),
             meshes: HashMap::new(),
             lids: HashMap::new(),
+            marks: HashMap::new(),
             drawn: Vec::new(),
         }
     }
@@ -330,6 +361,78 @@ impl SlabPass {
     }
 }
 
+/// The looks with keys `keys`, each stretched to MARK_SIDE square, one after another.
+fn painted_looks(keys: &[String]) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(keys.len() * MARK_SIDE * MARK_SIDE * 4);
+    for key in keys {
+        let Some(p) = look_pixels(key) else {
+            bytes.resize(bytes.len() + MARK_SIDE * MARK_SIDE * 4, 0);
+            continue;
+        };
+        for y in 0..MARK_SIDE {
+            for x in 0..MARK_SIDE {
+                let (sx, sy) = (x * p.w / MARK_SIDE, y * p.h / MARK_SIDE);
+                let i = (sy * p.w + sx) * 4;
+                bytes.extend_from_slice(&p.rgba[i..i + 4]);
+            }
+        }
+    }
+    bytes
+}
+
+/// Every mark's look, each stretched to MARK_SIDE square in a layer of one texture array, in the
+/// order `mark_keys` gives them, bound as the slabs' pictures are.
+fn mark_looks(context: &Context<'_>, layout: &wgpu::BindGroupLayout) -> wgpu::BindGroup {
+    let keys = mark_keys();
+    // Painted once, however many renderers there are.
+    static BYTES: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+    let bytes = BYTES.get_or_init(|| painted_looks(&keys));
+    let size = wgpu::Extent3d {
+        width: MARK_SIDE as u32,
+        height: MARK_SIDE as u32,
+        depth_or_array_layers: keys.len() as u32,
+    };
+    let texture = context.device.create_texture_with_data(
+        context.queue,
+        &wgpu::TextureDescriptor {
+            label: Some("mark looks"),
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        },
+        wgpu::util::TextureDataOrder::LayerMajor,
+        bytes,
+    );
+    let view = texture.create_view(&wgpu::TextureViewDescriptor {
+        dimension: Some(wgpu::TextureViewDimension::D2Array),
+        ..Default::default()
+    });
+    let clamp = context.device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("mark looks"),
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        ..Default::default()
+    });
+    context.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("mark looks"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::Sampler(&clamp),
+            },
+        ],
+    })
+}
+
 /// How far (x, z) is from what plate (px, pz)'s slabs can reach, across the ground.
 fn gap(plate: (i64, i64), x: f32, z: f32) -> f32 {
     let (size, reach) = (PLATE_FT as f32, SLAB_REACH_FT as f32);
@@ -360,6 +463,7 @@ impl Pass for SlabPass {
             self.asked.clear();
             self.meshes.clear();
             self.lids.clear();
+            self.marks.clear();
             self.layers.clear();
         }
         let made: Vec<Made> = self.worker.as_ref().expect("just made").done.try_iter().collect();
@@ -386,6 +490,18 @@ impl Pass for SlabPass {
             });
             self.meshes.insert(made.plate, mesh);
             self.lids.remove(&made.plate);
+            self.marks.remove(&made.plate);
+            if !made.marks.is_empty() {
+                let buffer = prepare
+                    .gpu
+                    .device
+                    .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                        label: Some("marks"),
+                        contents: bytemuck::cast_slice(&made.marks),
+                        usage: wgpu::BufferUsages::VERTEX,
+                    });
+                self.marks.insert(made.plate, (buffer, made.marks.len() as u32));
+            }
             if !made.lids.is_empty() {
                 let corners: Vec<SlabVertex> = made
                     .lids
@@ -422,6 +538,8 @@ impl Pass for SlabPass {
             .retain(|&plate, _| gap(plate, at.x, at.z) <= sight * KEEP_SHARE);
         self.lids
             .retain(|&plate, _| gap(plate, at.x, at.z) <= sight * KEEP_SHARE);
+        self.marks
+            .retain(|&plate, _| gap(plate, at.x, at.z) <= sight * KEEP_SHARE);
         self.asked
             .retain(|&plate| gap(plate, at.x, at.z) <= sight * KEEP_SHARE);
         self.drawn.clear();
@@ -450,6 +568,14 @@ impl Pass for SlabPass {
         pass.set_bind_group(1, &self.bind, &[]);
         for plate in &self.drawn {
             if let Some(Some((buffer, count))) = self.meshes.get(plate) {
+                pass.set_vertex_buffer(0, buffer.slice(..));
+                pass.draw(0..*count, 0..1);
+            }
+        }
+        pass.set_pipeline(&self.mark_pipeline);
+        pass.set_bind_group(1, &self.marks_bind, &[]);
+        for plate in &self.drawn {
+            if let Some((buffer, count)) = self.marks.get(plate) {
                 pass.set_vertex_buffer(0, buffer.slice(..));
                 pass.draw(0..*count, 0..1);
             }

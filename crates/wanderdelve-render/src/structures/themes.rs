@@ -26,6 +26,58 @@ pub struct Theme {
     /// The styles its doorways and archways, and its windows and slits, wear.
     pub door: String,
     pub window: String,
+    pub scatter: Scatter,
+}
+
+/// The marks a theme scatters on each surface it's worn on: each kind's density, marks per 100 sq
+/// ft, in the order the theme gives them.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct Scatter {
+    pub walls: Densities,
+    pub floors: Densities,
+    pub ceilings: Densities,
+}
+
+impl Scatter {
+    /// The densities on `surface`: "walls", "floors" or "ceilings".
+    pub fn on(&self, surface: &str) -> &Densities {
+        match surface {
+            "walls" => &self.walls,
+            "floors" => &self.floors,
+            _ => &self.ceilings,
+        }
+    }
+}
+
+/// Kinds and their densities, in the order they're written.
+#[derive(Debug, Clone, Default)]
+pub struct Densities(pub Vec<(String, f64)>);
+
+impl Densities {
+    pub fn of(&self, kind: &str) -> f64 {
+        self.0.iter().find(|(k, _)| k == kind).map_or(0.0, |(_, d)| *d)
+    }
+}
+
+impl<'de> Deserialize<'de> for Densities {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Densities, D::Error> {
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = Densities;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("kinds' densities")
+            }
+            fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<Densities, A::Error> {
+                let mut out = Vec::new();
+                while let Some((k, v)) = map.next_entry::<String, f64>()? {
+                    out.push((k, v));
+                }
+                Ok(Densities(out))
+            }
+        }
+        d.deserialize_map(Visitor)
+    }
 }
 
 /// A theme's trim: what it and rails wear; whether it has posts up outside corners, beams along the

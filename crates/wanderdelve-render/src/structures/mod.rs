@@ -1,6 +1,6 @@
 //! Structures (the old client's `render/structureMeshes.js`): a structure's floors, walls and roofs,
 //! flat or sloped with their end walls, the stairs and ramps between its floors,
-//! its rails and parapets, a ship's hull, its trim, its openings dressed as their styles say, and what each placement
+//! its rails and parapets, a ship's hull, its trim, the marks its themes scatter, its openings dressed as their styles say, and what each placement
 //! stands on,
 //! as triangles in the surfaces its themes give them, made once in its own feet, then stood where
 //! each placement puts it, turned about its anchor.
@@ -9,6 +9,8 @@ pub mod edges;
 pub mod faces;
 pub mod footings;
 pub mod hulls;
+pub mod mark_pixels;
+pub mod marks;
 pub mod openings;
 pub mod pieces;
 pub mod roofs;
@@ -31,6 +33,7 @@ use crate::slabs::mesh::SlabVertex;
 use crate::structures::edges::{edge_faces, rail_runs, rail_surface};
 use crate::structures::faces::{Faces, Part};
 use crate::structures::hulls::hull_faces;
+use crate::structures::marks::{slab_mark_faces, slab_scatter, wall_mark_faces, wall_scatter};
 use crate::structures::openings::{InWall, frame_faces, leaf_faces, portcullis_faces, window_faces};
 use crate::structures::roofs::sloped_roof_faces;
 use crate::structures::shapes::{difference, prism};
@@ -122,6 +125,8 @@ pub fn build(structure: &Structure) -> Faces {
         trim_faces(&mut faces, &cx, &walls, &lines, floor.y == ground_y);
         for (k, wall) in walls.iter().enumerate() {
             wall_faces(&mut faces, &cx, wall, &lines[k], &joins[k]);
+            let marks = wall_scatter(&cx, wall, &lines[k]);
+            wall_mark_faces(&mut faces, &cx, wall, &lines[k], &marks);
             // Its openings dressed as their styles say.
             let (left_out, right_out) = cx.sides_out(wall);
             let out_sign = if left_out {
@@ -154,6 +159,12 @@ pub fn build(structure: &Structure) -> Faces {
         };
         leaf_faces(&mut faces, structure, floor, &style_at);
     }
+    let marks = slab_scatter(
+        structure,
+        &|id| holes.get(id).cloned().unwrap_or_default(),
+        &floor_theme,
+    );
+    slab_mark_faces(&mut faces, &marks);
     if structure.kind == "ship"
         && let Some(hull) = &structure.hull
     {

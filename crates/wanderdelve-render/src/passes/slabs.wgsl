@@ -36,3 +36,15 @@ fn fs(in: SlabOut) -> @location(0) vec4<f32> {
     let shaded = to_srgb(lit(albedo, normalize(in.normal)));
     return vec4<f32>(fogged(shaded, in.at), 1.0);
 }
+
+// Marks (structures/marks.rs): each its look's picture over what it's on, see-through where the
+// look is, lit as slabs are. A look's top row is its picture's first.
+@fragment
+fn fs_marks(in: SlabOut) -> @location(0) vec4<f32> {
+    let picture = textureSample(pictures, repeat, vec2<f32>(in.uv.x, 1.0 - in.uv.y), in.layer);
+    if picture.a < 0.04 {
+        discard;
+    }
+    let shaded = to_srgb(lit(picture.rgb, normalize(in.normal)));
+    return vec4<f32>(fogged(shaded, in.at), picture.a);
+}
