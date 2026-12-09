@@ -1,0 +1,25 @@
+//! The game's renderer: draws a world on the GPU with wgpu, in feet, y up.
+//!
+//! A frame is a plain list of passes drawn in order (`Pass`), over one set of frame uniforms: the
+//! camera, the fog and the sky's colors. Depth is reversed-Z with no far plane, so it's as precise a
+//! mile off as at your feet. Every pipeline is built when its pass is made, so no frame waits on a
+//! shader compiling.
+
+pub mod camera;
+pub mod frame;
+pub mod gpu;
+pub mod offscreen;
+pub mod passes;
+pub mod renderer;
+pub mod sky;
+
+pub use camera::Camera;
+pub use frame::Fog;
+pub use gpu::Gpu;
+pub use offscreen::Offscreen;
+pub use renderer::Renderer;
+
+#[cfg(test)]
+mod camera_tests;
+#[cfg(test)]
+mod renderer_tests;

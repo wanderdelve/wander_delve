@@ -18,6 +18,8 @@ It opens a window on the start screen. `RUST_LOG` sets how much it logs (`info` 
 
 To look the screens over without a window, `cargo test -p wanderdelve-client -- --ignored pictures` draws each one on the GPU into `target/screens/`.
 
+Tests that draw on the GPU are ignored, since CI has none: run `cargo test -p wanderdelve-render -- --include-ignored` after changing the renderer.
+
 ## Running the server
 
 Export the characters, import them into a save file, and serve the world's folder or zip:

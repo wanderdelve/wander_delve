@@ -1,0 +1,19 @@
+[package]
+name = "wanderdelve-render"
+version = "0.1.0"
+description = "The game's renderer: draws a world on the GPU with wgpu"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = "1.0.105"
+bytemuck = { version = "1.25.2", features = ["derive"] }
+glam = { version = "0.30.10", features = ["bytemuck"] }
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+pollster = "1.0.3"
+wgpu = "30.0.2"
