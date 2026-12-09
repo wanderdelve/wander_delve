@@ -13,6 +13,7 @@ use wanderdelve_protocol::messages::{
 use super::runner::{Conn, Runner, TICK};
 use super::strategies::{Config, Null, Strategy, build};
 use super::test_grounds::Level;
+use crate::distance;
 
 /// A connection a test scripts: each read gives the next batch of messages, and it closes after
 /// the last.
@@ -274,4 +275,29 @@ fn the_runner_gives_the_bot_its_class_and_reports_before_acting() {
         })
         .collect();
     assert_eq!(kinds[..3], ["move", "attack", "use strike"]);
+}
+
+#[test]
+fn walks_a_route_and_quits_at_its_end() {
+    let config: Config = serde_json::from_value(json!({"to": [[20, 0], [20, 20]]})).unwrap();
+    let route = build("route", &config).unwrap();
+    let mut batches = vec![vec![welcome()]];
+    batches.extend((0..100).map(|_| vec![]));
+    let conn = run(route, batches);
+    assert!(!conn.batches.is_empty(), "never quit");
+    let last = conn.places().pop().unwrap();
+    assert!(distance(last, [20.0, 5.0, 20.0]) <= 3.0, "{last:?}");
+}
+
+#[test]
+fn a_route_needs_its_points() {
+    for config in [
+        json!({}),
+        json!({"to": []}),
+        json!({"to": [[1]]}),
+        json!({"to": [[1, 2]], "stop_feet": -1}),
+    ] {
+        let config: Config = serde_json::from_value(config).unwrap();
+        assert!(build("route", &config).is_err(), "{config:?}");
+    }
 }

@@ -33,7 +33,7 @@ impl std::error::Error for ConfigError {}
 pub type Config = Map<String, Value>;
 
 /// The strategies a bot can run, by name.
-const STRATEGIES: &[&str] = &["chat", "fight", "follow", "null"];
+const STRATEGIES: &[&str] = &["chat", "fight", "follow", "null", "route"];
 
 /// Makes the strategy with that name from its config.
 pub fn build(name: &str, config: &Config) -> Result<Box<dyn Strategy>, ConfigError> {
@@ -42,6 +42,7 @@ pub fn build(name: &str, config: &Config) -> Result<Box<dyn Strategy>, ConfigErr
         "follow" => Ok(Box::new(Follow::new(config)?)),
         "chat" => Ok(Box::new(Chat::new(config)?)),
         "fight" => Ok(Box::new(super::fight::Fight::new(config)?)),
+        "route" => Ok(Box::new(Route::new(config)?)),
         _ => Err(ConfigError(format!(
             "unknown strategy {name:?} (have: {})",
             STRATEGIES.join(", ")
@@ -156,6 +157,66 @@ impl Strategy for Follow {
             Some(t) if distance(c.at, t.at) <= self.notice => c.walk_to(t.at, self.stop),
             _ => c.stop(),
         }
+    }
+}
+
+/// Runs to each of its points in turn, by the server's way, and quits at the last, or starts over
+/// with loop. Config: {"to": [[x, z], ...], "loop": false, "stop_feet": 3}, the points in
+/// continent feet.
+pub struct Route {
+    points: Vec<[f64; 2]>,
+    looping: bool,
+    stop: f64,
+    next: usize,
+}
+
+impl Route {
+    fn new(config: &Config) -> Result<Route, ConfigError> {
+        let bad = || ConfigError("route needs to: a list of [x, z] points in continent feet".into());
+        let points = config
+            .get("to")
+            .and_then(Value::as_array)
+            .ok_or_else(bad)?
+            .iter()
+            .map(|p| {
+                match p
+                    .as_array()
+                    .map(|a| a.iter().map(Value::as_f64).collect::<Vec<_>>())
+                {
+                    Some(xz) if xz.len() == 2 => Some([xz[0]?, xz[1]?]),
+                    _ => None,
+                }
+            })
+            .collect::<Option<Vec<[f64; 2]>>>()
+            .filter(|points| !points.is_empty())
+            .ok_or_else(bad)?;
+        let stop = number(config, "stop_feet", 3.0)?;
+        let looping = config.get("loop").and_then(Value::as_bool).unwrap_or(false);
+        Ok(Route {
+            points,
+            looping,
+            stop,
+            next: 0,
+        })
+    }
+}
+
+impl Strategy for Route {
+    fn tick(&mut self, _: &mut State, c: &mut Controls, _: f64) {
+        let [x, z] = self.points[self.next];
+        let to = [x, c.at[1], z];
+        if distance(c.at, to) <= self.stop {
+            self.next += 1;
+            if self.next == self.points.len() {
+                if !self.looping {
+                    c.stop();
+                    return c.quit("it's walked its route");
+                }
+                self.next = 0;
+            }
+            return;
+        }
+        c.walk_to(to, self.stop);
     }
 }
 
