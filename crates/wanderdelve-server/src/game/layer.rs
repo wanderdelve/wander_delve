@@ -60,6 +60,8 @@ pub struct Layer {
     pub(crate) parties: super::parties::Parties,
     /// The game's letters, here so quests can mail rewards.
     pub(crate) mail: super::mail::Mail,
+    /// The readable placed objects and secrets.
+    pub(crate) texts: super::texts::Texts,
 }
 
 impl Layer {
@@ -83,6 +85,7 @@ impl Layer {
             asked: std::cell::Cell::new(None),
             parties: super::parties::Parties::default(),
             mail: super::mail::Mail::default(),
+            texts: super::texts::Texts::default(),
         }
     }
 
@@ -238,6 +241,22 @@ impl CombatState for Layer {
 
     fn mail_reward(&mut self, id: i64, m: &wanderdelve_world::quests::RewardMail) {
         self.send_reward_mail(id, m);
+    }
+
+    fn note_read(&mut self, id: i64, readable: &str) {
+        self.note_read_text(id, readable);
+    }
+
+    fn found_secret(&mut self, id: i64, continent: &str, object: &str) {
+        self.find_secret(id, continent, object);
+    }
+
+    fn read_object(&mut self, id: i64, continent: &str, object: &str, show: bool) {
+        if show {
+            self.texts.reading.push((id, object.into()));
+        } else {
+            self.note_read_text(id, &super::texts::object_key(continent, object));
+        }
     }
 
     fn open_mail(&mut self, id: i64, npc: i64) {

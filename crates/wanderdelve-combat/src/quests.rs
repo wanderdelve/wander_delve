@@ -9,7 +9,7 @@
 use wanderdelve_protocol::messages::{
     DialogueFromServer, LearnedFromServer, NpcQuest, QuestEntry, QuestFromServer, QuestLogFromServer,
     QuestMail, QuestMap, QuestMapSpot, QuestMark, QuestMarksFromServer, QuestMomentFromServer,
-    QuestObjective, ServerMessage, ShownItem,
+    QuestObjective, ReadTextFromServer, ServerMessage, ShownItem,
 };
 use wanderdelve_rules::combat::{
     CAP_MONEY_PER_XP, item_ability_id, quest_experience, quest_money, quest_share,
@@ -27,6 +27,15 @@ use crate::time::{SECOND, Time};
 use crate::xp::SHARE_FT;
 
 pub const OFFER: &str = "offer";
+
+/// A readable's look, parchment when it doesn't say.
+pub fn look_or(look: &str) -> String {
+    if look.is_empty() {
+        "parchment".into()
+    } else {
+        look.into()
+    }
+}
 pub const ACTIVE: &str = "active";
 pub const READY: &str = "ready";
 
@@ -869,6 +878,52 @@ impl<S: CombatState> Combat<S> {
     }
 
     /// Opens the quest an item starts, or says why it can't (readItem).
+    /// Shows a player an item's text from its bags (readText), with the quest it starts when it
+    /// can take that now, and keeps that it's read it.
+    pub(crate) fn read_item_text(&mut self, id: i64, item: &str, it: &wanderdelve_rules::items::Item) {
+        let readable = format!("item:{item}");
+        self.state.note_read(id, &readable);
+        let s = Side::Item(item.to_string());
+        let quest = self
+            .quests_of(&s)
+            .into_iter()
+            .find(|q| self.state_at(id, &s, q) == OFFER)
+            .map(|q| q.id)
+            .unwrap_or_default();
+        let m = ReadTextFromServer {
+            readable,
+            item: item.into(),
+            name: it.name.clone(),
+            text: it.text.clone(),
+            look: look_or(&it.look),
+            quest,
+            ..ReadTextFromServer::default()
+        };
+        self.send(id, &ServerMessage::ReadText(m));
+    }
+
+    /// The quest a placed object a player reads offers it now, if any, and the object's key: it
+    /// deals with the object then, so Accept takes the quest as the quest window's would.
+    pub fn object_offer(&mut self, id: i64, continent: &str, object: &str) -> Option<(String, String)> {
+        let w = self.lore.world.clone();
+        let o = w.object_named(continent, object)?.clone();
+        let s = Side::Object(Box::new(o.clone()), continent.to_string());
+        let q = self
+            .quests_of(&s)
+            .into_iter()
+            .find(|q| self.state_at(id, &s, q) == OFFER)?;
+        if self.lore(id).talk.is_some() {
+            self.end_talk(id);
+        }
+        let key = o.key();
+        self.lore_mut(id).talk = Some(Talking {
+            object: Some(o),
+            continent: continent.into(),
+            ..Talking::default()
+        });
+        Some((q.id, key))
+    }
+
     pub(crate) fn read_item(&mut self, id: i64, item: &str) {
         let s = Side::Item(item.to_string());
         let quests = self.quests_of(&s);

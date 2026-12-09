@@ -118,6 +118,7 @@ impl Game {
             }
         }
         self.combat.set_lootables(all);
+        self.read_texts();
         self.read_quest_objects();
         self.read_professions();
     }

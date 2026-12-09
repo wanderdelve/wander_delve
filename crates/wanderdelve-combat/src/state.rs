@@ -185,6 +185,10 @@ pub trait CombatState {
     /// A lootable object with text: with `show`, the player's shown its text, as it holds nothing
     /// for it (readObject); without, it's kept as read as it opens (noteRead).
     fn read_object(&mut self, _id: i64, _continent: &str, _object: &str, _show: bool) {}
+    /// A player's read a readable, by its key: item:<id> or object:<continent>:<id>.
+    fn note_read(&mut self, _id: i64, _readable: &str) {}
+    /// A player's opened a secret lootable object, which finds it.
+    fn found_secret(&mut self, _id: i64, _continent: &str, _object: &str) {}
 
     // Experience (xp.go). Combat keeps each player's; the server says what it needs and keeps it.
     /// The highest level a character reaches in this world.

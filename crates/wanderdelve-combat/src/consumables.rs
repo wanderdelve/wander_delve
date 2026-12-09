@@ -86,6 +86,10 @@ impl<S: CombatState> Combat<S> {
             return;
         };
         let (it, known) = self.loot.items.resolve(&e);
+        if known && !it.text.is_empty() {
+            self.read_item_text(id, &e.item, &it);
+            return;
+        }
         if self.lore.world.quests.items_start.contains_key(&e.item) {
             self.read_item(id, &e.item);
             return;
