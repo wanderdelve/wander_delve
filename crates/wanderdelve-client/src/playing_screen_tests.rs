@@ -10,6 +10,7 @@ use wanderdelve_saves::Saves;
 
 use crate::App;
 use crate::net::Login;
+use crate::screens::join::JoinScreen;
 use crate::screens::play::PlayScreen;
 use crate::screens::playing::PlayingScreen;
 use crate::testing::{self, Server, click, fresh, wait_for, wait_for_enabled};
@@ -53,6 +54,30 @@ fn leave(harness: &mut Harness<'static, App>) {
     harness.step();
 }
 
+/// Joins the server `shared` names as Nev, giving `password` if it asks, till it lists Nev's
+/// characters there.
+fn join_as_nev(shared: crate::Shared, password: &str) -> Harness<'static, App> {
+    let mut harness = testing::harness(App::new(JoinScreen::default(), shared));
+    wait_for(&mut harness, "Name");
+    let name = harness.get_by_label("Name");
+    name.focus();
+    name.type_text("Nev");
+    harness.run_steps(2);
+    if !password.is_empty() {
+        let field = harness.get_by_label("Password");
+        field.focus();
+        field.type_text(password);
+        harness.run_steps(2);
+    }
+    testing::wait_for_enabled_button(&mut harness, "Join");
+    harness.get_by_role_and_label(Role::Button, "Join").click();
+    harness.step();
+    run_until(&mut harness, "joined", |h| {
+        h.query_by_label("YOUR CHARACTERS").is_some()
+    });
+    harness
+}
+
 /// Picks Nev's character in Play and enters, till it's in the game going by Nev's name.
 fn enter_as_nev(harness: &mut Harness<'static, App>) {
     wait_for(harness, "Fixture");
@@ -74,11 +99,16 @@ fn enter_plays_your_character_on_the_server_and_leave_leaves() {
     shared.worlds = Arc::new(your_worlds(dir.path()));
     shared.server = Some(server.addr.clone());
 
-    let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
-    enter_as_nev(&mut harness);
+    let mut harness = join_as_nev(shared, "");
+    wait_for(&mut harness, "No class · level 1");
+    click(&mut harness, "No class · level 1");
+    wait_for_enabled(&mut harness, "Enter");
+    harness.get_by_label("Enter").click();
+    harness.step();
+    run_until(&mut harness, "entered", |h| h.query_by_label("Nev").is_some());
     assert!(harness.query_by_label_contains("Test server · ").is_some());
     leave(&mut harness);
-    assert_eq!(harness.state().titles(), ["Play"]);
+    assert_eq!(harness.state().titles(), ["Join", "Test server"]);
 }
 
 #[test]
@@ -111,11 +141,17 @@ fn knights_world() -> Vec<u8> {
     serde_json::to_vec(&info).unwrap()
 }
 
-/// Makes a human knight in Play, till Play lists it.
-fn make_a_knight(harness: &mut Harness<'static, App>) {
+/// Makes a human knight from Play, picking the fixture world first.
+fn make_a_knight_in_play(harness: &mut Harness<'static, App>) {
     wait_for(harness, "Fixture");
     harness.get_by_label("Fixture").click();
     harness.step();
+    make_a_knight(harness);
+    assert_eq!(harness.state().titles(), ["Play"]);
+}
+
+/// Makes a human knight, till the screen it was made from lists it.
+fn make_a_knight(harness: &mut Harness<'static, App>) {
     wait_for_enabled(harness, "New character");
     click(harness, "New character");
     harness.get_by_role_and_label(Role::Button, "Human").click();
@@ -127,7 +163,6 @@ fn make_a_knight(harness: &mut Harness<'static, App>) {
     run_until(harness, "listed the knight", |h| {
         h.query_by_label("Knight · level 1").is_some()
     });
-    assert_eq!(harness.state().titles(), ["Play"]);
 }
 
 #[test]
@@ -144,7 +179,7 @@ fn create_makes_a_character_alone_in_the_worlds_save_file() {
     shared.worlds = Arc::new(worlds.clone());
 
     let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
-    make_a_knight(&mut harness);
+    make_a_knight_in_play(&mut harness);
     let listed = worlds.characters("fixture", "Nev").unwrap();
     assert_eq!(listed[0].class.as_deref(), Some("stock/knight"));
 }
@@ -162,8 +197,9 @@ fn create_makes_a_character_on_the_server() {
     shared.worlds = Arc::new(worlds.clone());
     shared.server = Some(server.addr.clone());
 
-    let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
+    let mut harness = join_as_nev(shared, "");
     make_a_knight(&mut harness);
+    assert_eq!(harness.state().titles(), ["Join", "Test server"]);
     // It's the server's, not in the save file beside your copy of the world.
     assert_eq!(worlds.characters("fixture", "Nev"), Ok(Vec::new()));
 }
@@ -181,20 +217,29 @@ fn on_an_open_server_you_log_in_to_make_and_play_characters() {
     shared.worlds = Arc::new(worlds);
     shared.server = Some(server.addr.clone());
 
-    // Without a password, the server won't say who you are.
-    let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
-    wait_for(&mut harness, "Fixture");
-    harness.get_by_label("Fixture").click();
-    harness.step();
+    // Join won't go without a password.
+    let mut harness = testing::harness(App::new(JoinScreen::default(), shared));
+    wait_for(&mut harness, "Password");
+    assert!(
+        harness
+            .get_by_role_and_label(Role::Button, "Join")
+            .accesskit_node()
+            .is_disabled()
+    );
+    let mut shared = std::mem::replace(harness.state_mut().shared_mut(), testing::fileless());
+
+    // A wrong server password, the first time, is refused.
+    shared.shared_password = "wrong".into();
+    let mut harness = join_as_nev(shared, "secret1");
     run_until(&mut harness, "refused", |h| {
-        h.query_by_label_contains("log in with your name and password")
+        h.query_by_label_contains("give the server's password too")
             .is_some()
     });
+    assert!(testing::disabled(&harness, "New character"));
 
     let mut shared = std::mem::replace(harness.state_mut().shared_mut(), testing::fileless());
-    shared.password = "secret1".into();
     shared.shared_password = "letmein".into();
-    let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
+    let mut harness = join_as_nev(shared, "secret1");
     make_a_knight(&mut harness);
     click(&mut harness, "Knight · level 1");
     wait_for_enabled(&mut harness, "Enter");

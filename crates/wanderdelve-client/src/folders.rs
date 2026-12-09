@@ -73,6 +73,11 @@ impl Folders {
         self.root.join("worlds")
     }
 
+    /// The servers you've saved to join.
+    pub fn servers(&self) -> PathBuf {
+        self.root.join("servers.toml")
+    }
+
     /// The servers the app knows, by their certificates' fingerprints.
     pub fn known_servers(&self) -> PathBuf {
         self.root.join("known_servers")

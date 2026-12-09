@@ -1,0 +1,534 @@
+//! Join: the servers on this network and the ones you've saved, each asked how it is, and joining
+//! the one picked with your name and password.
+
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
+use egui::{RichText, Vec2};
+use wanderdelve_protocol::PROTOCOL_VERSION;
+use wanderdelve_protocol::login::{Credentials, Mode};
+use wanderdelve_protocol::status::Status;
+
+use crate::lan::Finder;
+use crate::loading::Loading;
+use crate::net;
+use crate::screen::{Nav, Screen};
+use crate::screens::server::{Joined, ServerScreen};
+use crate::servers::{self, Invite, Saved};
+use crate::{Shared, theme};
+
+/// How often each server listed is asked again how it is.
+const ASK_EVERY: Duration = Duration::from_secs(5);
+
+/// Where a server listed came from.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Kind {
+    Lan,
+    Saved,
+    /// Typed in, or given on the command line, this time only.
+    Other,
+}
+
+#[derive(Debug, Clone)]
+struct Row {
+    name: String,
+    address: String,
+    kind: Kind,
+}
+
+/// What a server said of itself, and what of it you have.
+#[derive(Debug, Clone)]
+struct Probed {
+    status: Status,
+    ping: Duration,
+    /// Your copy of the world it runs, if you have one.
+    world: Option<String>,
+    /// For each of its packages, whether you have it.
+    have: Vec<bool>,
+}
+
+#[derive(Default)]
+struct Probe {
+    last: Option<Result<Probed, String>>,
+    asking: Option<Loading<Result<Probed, String>>>,
+    asked: Option<Instant>,
+}
+
+/// A form open over the list.
+enum Form {
+    /// Adding a server to those saved: its name and address.
+    Add { name: String, address: String },
+    /// Connecting to an address, or an invite, once.
+    Connect { address: String },
+}
+
+/// The Join screen.
+#[derive(Default)]
+pub struct JoinScreen {
+    finder: Option<Finder>,
+    saved: Option<Vec<Saved>>,
+    others: Vec<String>,
+    probes: HashMap<String, Probe>,
+    picked: Option<String>,
+    form: Option<Form>,
+    problem: Option<String>,
+    name: String,
+    password: String,
+    shared_password: String,
+    /// Whether the command line's server has been taken in.
+    started: bool,
+}
+
+impl Screen for JoinScreen {
+    fn title(&self) -> &str {
+        "Join"
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
+        if !std::mem::replace(&mut self.started, true) {
+            self.start(shared);
+        }
+        let rows = self.rows();
+        self.ask(ui.ctx(), shared, &rows);
+
+        let mut nav = Nav::Stay;
+        ui.horizontal(|ui| {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.button("Connect to address").clicked() {
+                    self.form = Some(Form::Connect {
+                        address: String::new(),
+                    });
+                }
+                if ui.button("Add server").clicked() {
+                    self.form = Some(Form::Add {
+                        name: String::new(),
+                        address: String::new(),
+                    });
+                }
+            });
+        });
+        self.form(ui, shared);
+        if let Some(problem) = &self.problem {
+            ui.label(theme::muted(problem));
+        }
+        ui.add_space(8.0);
+        ui.horizontal_top(|ui| {
+            ui.vertical(|ui| {
+                ui.set_width((ui.available_width() - 380.0).max(400.0));
+                self.list(ui, &rows);
+            });
+            ui.separator();
+            ui.vertical(
+                |ui| match rows.iter().find(|r| Some(&r.address) == self.picked.as_ref()) {
+                    Some(row) => nav = self.pane(ui, shared, &row.clone()),
+                    None => {
+                        ui.add_space(40.0);
+                        ui.label(theme::muted("Pick a server."));
+                    }
+                },
+            );
+        });
+        nav
+    }
+}
+
+impl JoinScreen {
+    /// Reads the saved servers, starts looking on the network, and takes in the command line's
+    /// server and passwords.
+    fn start(&mut self, shared: &Shared) {
+        self.saved = Some(servers::load(&shared.folders.servers()));
+        if shared.find_lan {
+            self.finder = Some(Finder::start());
+        }
+        if let Some(server) = &shared.server {
+            self.others.push(server.clone());
+            self.picked = Some(server.clone());
+        }
+        self.password = shared.password.clone();
+        self.shared_password = shared.shared_password.clone();
+    }
+
+    /// The servers to list: on this network, then saved, then the others, each address once.
+    fn rows(&self) -> Vec<Row> {
+        let mut rows: Vec<Row> = Vec::new();
+        let mut add = |row: Row| {
+            if !rows.iter().any(|r| r.address == row.address) {
+                rows.push(row);
+            }
+        };
+        for found in self.finder.iter().flat_map(Finder::found) {
+            add(Row {
+                name: found.name,
+                address: found.addr,
+                kind: Kind::Lan,
+            });
+        }
+        for saved in self.saved.iter().flatten() {
+            add(Row {
+                name: saved.name.clone(),
+                address: saved.address.clone(),
+                kind: Kind::Saved,
+            });
+        }
+        for address in &self.others {
+            add(Row {
+                name: address.clone(),
+                address: address.clone(),
+                kind: Kind::Other,
+            });
+        }
+        rows
+    }
+
+    /// Asks each server listed how it is, every few seconds, and takes the answers in.
+    fn ask(&mut self, ctx: &egui::Context, shared: &Shared, rows: &[Row]) {
+        for row in rows {
+            let probe = self.probes.entry(row.address.clone()).or_default();
+            if let Some(answer) = probe.asking.as_ref().and_then(Loading::take) {
+                probe.asking = None;
+                probe.last = Some(answer);
+            }
+            let due = probe.asked.is_none_or(|at| at.elapsed() >= ASK_EVERY);
+            if probe.asking.is_none() && due {
+                probe.asked = Some(Instant::now());
+                let (addr, pins, worlds) = (row.address.clone(), shared.pins.clone(), shared.worlds.clone());
+                probe.asking = Some(Loading::start(ctx, move || {
+                    let (status, ping) = net::status(&addr, &pins)?;
+                    let world = worlds.by_hash(&status.world.hash);
+                    let have = status
+                        .packages
+                        .iter()
+                        .map(|p| worlds.by_hash(&p.hash).is_some())
+                        .collect();
+                    Ok(Probed {
+                        status,
+                        ping,
+                        world,
+                        have,
+                    })
+                }));
+            }
+        }
+        ctx.request_repaint_after(ASK_EVERY);
+    }
+
+    fn form(&mut self, ui: &mut egui::Ui, shared: &Shared) {
+        let Some(form) = &mut self.form else { return };
+        let mut done = None;
+        let mut cancel = false;
+        egui::Frame::group(ui.style()).show(ui, |ui| match form {
+            Form::Add { name, address } => {
+                ui.horizontal(|ui| {
+                    let label = ui.label("Server name");
+                    ui.add(egui::TextEdit::singleline(name).desired_width(200.0))
+                        .labelled_by(label.id);
+                    let label = ui.label("Address");
+                    ui.add(
+                        egui::TextEdit::singleline(address)
+                            .desired_width(220.0)
+                            .hint_text("host:port"),
+                    )
+                    .labelled_by(label.id);
+                    let ready = !name.trim().is_empty() && !address.trim().is_empty();
+                    if ui.add_enabled(ready, egui::Button::new("Save")).clicked() {
+                        done = Some(Saved {
+                            name: name.trim().into(),
+                            address: address.trim().into(),
+                        });
+                    }
+                    cancel = ui.button("Cancel").clicked();
+                });
+            }
+            Form::Connect { address } => {
+                ui.horizontal(|ui| {
+                    let label = ui.label("Address or invite");
+                    ui.add(
+                        egui::TextEdit::singleline(address)
+                            .desired_width(420.0)
+                            .hint_text("host:port, or wanderdelve://…"),
+                    )
+                    .labelled_by(label.id);
+                    if ui
+                        .add_enabled(!address.trim().is_empty(), egui::Button::new("Connect"))
+                        .clicked()
+                    {
+                        done = Some(Saved {
+                            name: String::new(),
+                            address: address.trim().into(),
+                        });
+                    }
+                    cancel = ui.button("Cancel").clicked();
+                });
+            }
+        });
+        let adding = matches!(form, Form::Add { .. });
+        if cancel {
+            self.form = None;
+        } else if let Some(server) = done {
+            self.form = None;
+            if adding {
+                self.save(shared, server.clone());
+                self.picked = Some(server.address);
+            } else {
+                self.connect(shared, &server.address);
+            }
+        }
+    }
+
+    /// Picks the server at `text`, an address or an invite, listing it this time only. An invite
+    /// says how to know the server, and gives the code you join with.
+    fn connect(&mut self, shared: &Shared, text: &str) {
+        let address = match Invite::parse(text) {
+            Some(invite) => {
+                if let Some(known) = shared.pins.get(&invite.address)
+                    && known != invite.fingerprint
+                {
+                    self.problem = Some(format!(
+                        "The invite is for another server than the one you knew at {}. Ask its host.",
+                        invite.address
+                    ));
+                    return;
+                }
+                shared.pins.set(&invite.address, &invite.fingerprint);
+                self.password = invite.code;
+                invite.address
+            }
+            None if text.starts_with("wanderdelve://") => {
+                self.problem = Some("That invite isn't whole. Copy all of it.".into());
+                return;
+            }
+            None => text.to_string(),
+        };
+        self.problem = None;
+        if !self.others.contains(&address) {
+            self.others.push(address.clone());
+        }
+        self.probes.remove(&address);
+        self.picked = Some(address);
+    }
+
+    fn save(&mut self, shared: &Shared, server: Saved) {
+        let saved = self.saved.get_or_insert_with(Vec::new);
+        saved.retain(|s| s.address != server.address);
+        saved.push(server);
+        self.keep(shared);
+    }
+
+    fn forget(&mut self, shared: &Shared, address: &str) {
+        if let Some(saved) = &mut self.saved {
+            saved.retain(|s| s.address != address);
+        }
+        self.keep(shared);
+    }
+
+    fn keep(&mut self, shared: &Shared) {
+        let saved = self.saved.clone().unwrap_or_default();
+        self.problem = servers::save(&shared.folders.servers(), &saved)
+            .err()
+            .map(|e| format!("Couldn't save the servers: {e}"));
+    }
+
+    fn list(&mut self, ui: &mut egui::Ui, rows: &[Row]) {
+        egui::ScrollArea::vertical()
+            .id_salt("servers")
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                for (kind, heading) in [
+                    (Kind::Lan, "On this network"),
+                    (Kind::Saved, "Saved servers"),
+                    (Kind::Other, "Others"),
+                ] {
+                    let of_kind: Vec<&Row> = rows.iter().filter(|r| r.kind == kind).collect();
+                    if of_kind.is_empty() && kind == Kind::Other {
+                        continue;
+                    }
+                    ui.add_space(8.0);
+                    ui.label(theme::section(heading));
+                    if of_kind.is_empty() {
+                        ui.label(theme::muted(match kind {
+                            Kind::Lan if self.finder.is_none() => "Not looking on this network.",
+                            Kind::Lan => {
+                                "None found yet. A firewall, or a guest network that keeps \
+                                 devices apart, can hide them: ask the host for their address."
+                            }
+                            _ => "None yet.",
+                        }));
+                    }
+                    for row in of_kind {
+                        self.row(ui, row);
+                    }
+                }
+            });
+    }
+
+    fn row(&mut self, ui: &mut egui::Ui, row: &Row) {
+        let picked = self.picked.as_ref() == Some(&row.address);
+        let last = self.probes.get(&row.address).and_then(|p| p.last.clone());
+        let line = match &last {
+            None => "asking…".to_string(),
+            Some(Err(_)) => "can't be reached".to_string(),
+            Some(Ok(p)) => {
+                let version = if p.status.protocol == PROTOCOL_VERSION {
+                    p.status.version.clone()
+                } else if p.status.protocol > PROTOCOL_VERSION {
+                    "needs a newer app".into()
+                } else {
+                    "needs an older app".into()
+                };
+                format!(
+                    "{} · {} · {} · {} / {} · {} ms",
+                    p.status.game,
+                    p.status.world.name,
+                    version,
+                    p.status.players,
+                    p.status.max_players,
+                    p.ping.as_millis()
+                )
+            }
+        };
+        let playable = matches!(&last, Some(Ok(p)) if p.status.protocol == PROTOCOL_VERSION);
+        let name = match &last {
+            Some(Ok(p)) if row.kind != Kind::Saved && !p.status.name.is_empty() => p.status.name.clone(),
+            _ => row.name.clone(),
+        };
+        let mut text = RichText::new(&name).size(16.0);
+        if picked {
+            text = text.color(theme::ACCENT);
+        } else if !playable {
+            text = text.color(theme::DISABLED);
+        }
+        let mut button = egui::Button::new(text).min_size(Vec2::new(ui.available_width().min(360.0), 40.0));
+        if picked {
+            button = button
+                .fill(theme::SELECTED)
+                .stroke(egui::Stroke::new(1.0, theme::ACCENT));
+        }
+        ui.horizontal(|ui| {
+            if ui.add(button).clicked() {
+                self.picked = Some(row.address.clone());
+            }
+            ui.label(theme::muted(line));
+        });
+    }
+
+    /// The picked server: what it runs, who to join as, and Join.
+    fn pane(&mut self, ui: &mut egui::Ui, shared: &Shared, row: &Row) -> Nav {
+        let last = self.probes.get(&row.address).and_then(|p| p.last.clone());
+        let name = match &last {
+            Some(Ok(p)) if !p.status.name.is_empty() => p.status.name.clone(),
+            _ => row.name.clone(),
+        };
+        ui.label(theme::heading(&name, 24.0));
+        ui.label(theme::muted(&row.address));
+        match shared.pins.get(&row.address) {
+            Some(print) => ui.label(theme::muted(format!(
+                "Certificate {}",
+                wanderdelve_protocol::tls::short(&print)
+            ))),
+            None => ui.label(theme::muted("Not met yet: the app will trust it the first time.")),
+        };
+        ui.horizontal(|ui| match row.kind {
+            Kind::Saved => {
+                if ui.small_button("Forget").clicked() {
+                    self.forget(shared, &row.address);
+                }
+            }
+            _ => {
+                if ui.small_button("Save").clicked() {
+                    self.save(
+                        shared,
+                        Saved {
+                            name: name.clone(),
+                            address: row.address.clone(),
+                        },
+                    );
+                }
+            }
+        });
+        let probed = match last {
+            None => {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(theme::muted("Asking the server…"));
+                });
+                return Nav::Stay;
+            }
+            Some(Err(err)) => {
+                ui.label(theme::muted(format!("It can't be reached: {err}")));
+                return Nav::Stay;
+            }
+            Some(Ok(probed)) => probed,
+        };
+        if !probed.status.message.is_empty() {
+            ui.label(&probed.status.message);
+        }
+        ui.add_space(8.0);
+        ui.label(theme::section("Packages"));
+        for (package, have) in probed.status.packages.iter().zip(&probed.have) {
+            ui.horizontal(|ui| {
+                ui.label(&package.name);
+                ui.label(theme::muted(if *have { "installed" } else { "not here" }));
+            });
+        }
+
+        ui.add_space(12.0);
+        let label = ui.label(theme::muted("Name"));
+        ui.add(egui::TextEdit::singleline(&mut self.name).desired_width(280.0))
+            .labelled_by(label.id);
+        let mode = probed.status.login;
+        if mode != Mode::Trusted {
+            let label = ui.label(theme::muted(match mode {
+                Mode::Invite => "Password, or your invite's code the first time",
+                _ => "Password",
+            }));
+            ui.add(
+                egui::TextEdit::singleline(&mut self.password)
+                    .password(true)
+                    .desired_width(280.0),
+            )
+            .labelled_by(label.id);
+        }
+        if mode == Mode::Open {
+            let label = ui.label(theme::muted("The server's password, the first time"));
+            ui.add(
+                egui::TextEdit::singleline(&mut self.shared_password)
+                    .password(true)
+                    .desired_width(280.0),
+            )
+            .labelled_by(label.id);
+        }
+        ui.add_space(12.0);
+        let why_not = if probed.status.protocol != PROTOCOL_VERSION {
+            Some("It runs another version of the game.")
+        } else if probed.world.is_none() {
+            Some("You don't have the world it runs.")
+        } else if self.name.trim().is_empty() {
+            Some("Say who you are.")
+        } else if mode != Mode::Trusted && self.password.is_empty() {
+            Some("Give your password.")
+        } else {
+            None
+        };
+        let join = theme::primary_button(ui, "Join", why_not.is_none());
+        if let Some(why) = why_not {
+            join.on_disabled_hover_text(why);
+            return Nav::Stay;
+        }
+        if !join.clicked() {
+            return Nav::Stay;
+        }
+        let player = self.name.trim().to_string();
+        Nav::open(ServerScreen::new(Joined {
+            addr: row.address.clone(),
+            server: name,
+            world_id: probed.world.clone().unwrap_or_default(),
+            world: probed.status.world.name.clone(),
+            logs_in: (mode != Mode::Trusted).then(|| Credentials {
+                name: player.clone(),
+                password: self.password.clone(),
+                shared: self.shared_password.clone(),
+            }),
+            player,
+        }))
+    }
+}

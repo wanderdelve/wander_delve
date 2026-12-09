@@ -14,14 +14,15 @@ fn harness(folders: Folders) -> Harness<'static, App> {
 }
 
 #[test]
-fn play_waits_for_a_world_and_the_rest_are_coming() {
+fn play_waits_for_a_world_join_is_ready_and_the_rest_are_coming() {
     let dir = tempfile::tempdir().unwrap();
     let folders = Folders::at(dir.path());
     folders.create().unwrap();
     let mut harness = harness(folders.clone());
     assert!(harness.query_by_label("WanderDelve").is_some());
     assert!(disabled(&harness, "Play"));
-    for coming in ["Join", "Manage", "Build"] {
+    assert!(!disabled(&harness, "Join"));
+    for coming in ["Manage", "Build"] {
         assert!(disabled(&harness, coming), "{coming}");
     }
     assert!(!disabled(&harness, "Options"));

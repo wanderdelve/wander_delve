@@ -33,13 +33,16 @@ pub fn fresh() -> (tempfile::TempDir, Shared) {
     let dir = tempfile::tempdir().unwrap();
     let folders = Folders::at(dir.path());
     folders.create().unwrap();
-    (dir, Shared::new(folders, Options::default()))
+    let mut shared = Shared::new(folders, Options::default());
+    shared.find_lan = false;
+    (dir, shared)
 }
 
 /// What the screens share, for tests that never touch a file.
 pub fn fileless() -> Shared {
     let mut shared = Shared::new(Folders::at("unused"), Options::default());
     shared.pins = Arc::new(crate::pins::Pins::default());
+    shared.find_lan = false;
     shared
 }
 
@@ -64,6 +67,22 @@ pub fn wait_for_enabled(harness: &mut Harness<'_, App>, label: &str) {
     wait_until(harness, label, "was enabled", |h| {
         h.query_by_label(label)
             .is_some_and(|node| !node.accesskit_node().is_disabled())
+    });
+}
+
+/// Runs frames until the button labelled `label` shows and can be used, for a label that shows
+/// elsewhere too, as a screen's title.
+pub fn wait_for_enabled_button(harness: &mut Harness<'_, App>, label: &str) {
+    wait_until(harness, label, "was enabled", |h| {
+        h.query_by_role_and_label(egui::accesskit::Role::Button, label)
+            .is_some_and(|node| !node.accesskit_node().is_disabled())
+    });
+}
+
+/// Runs frames until something whose label holds `text` shows.
+pub fn wait_until_shows(harness: &mut Harness<'_, App>, text: &str) {
+    wait_until(harness, text, "showed", |h| {
+        h.query_by_label_contains(text).is_some()
     });
 }
 

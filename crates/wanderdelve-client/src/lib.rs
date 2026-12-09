@@ -16,6 +16,7 @@ pub mod reports;
 pub mod scene;
 pub mod screen;
 pub mod screens;
+pub mod servers;
 pub mod solo;
 pub mod theme;
 pub mod walk_to;
@@ -29,6 +30,8 @@ mod app_tests;
 mod camera_rig_tests;
 #[cfg(test)]
 mod folders_tests;
+#[cfg(test)]
+mod join_screen_tests;
 #[cfg(test)]
 mod keys_tests;
 #[cfg(test)]
@@ -56,6 +59,8 @@ mod reports_tests;
 #[cfg(test)]
 mod scene_tests;
 #[cfg(test)]
+mod servers_tests;
+#[cfg(test)]
 mod solo_tests;
 #[cfg(test)]
 mod start_screen_tests;
@@ -76,7 +81,6 @@ pub use screen::{Nav, Screen};
 use std::sync::Arc;
 
 use options::Resolution;
-use wanderdelve_protocol::login::Credentials;
 use worlds::{Worlds, ZipWorlds};
 
 /// What every screen can reach.
@@ -89,13 +93,15 @@ pub struct Shared {
     pub resolutions: Vec<Resolution>,
     /// The worlds there are to play.
     pub worlds: Arc<dyn Worlds>,
-    /// The server to play on, as `host:port`, while the app can't find or start one itself.
+    /// A server for Join to pick first, as `host:port`, with your password on it and its shared
+    /// password filled in, as the command line gave them.
     pub server: Option<String>,
-    /// The servers the app knows, by their certificates.
-    pub pins: Arc<pins::Pins>,
-    /// Your password on that server, and its shared password, for a server that asks for them.
     pub password: String,
     pub shared_password: String,
+    /// The servers the app knows, by their certificates.
+    pub pins: Arc<pins::Pins>,
+    /// Whether Join looks for servers on the local network. Tests don't.
+    pub find_lan: bool,
     /// The world's view a screen wants drawn this frame, if one does.
     pub view: Option<WorldView>,
     /// The picture the window last drew the world's view into, for a screen to show.
@@ -122,20 +128,12 @@ impl Shared {
             options,
             resolutions: Vec::new(),
             server: None,
+            find_lan: true,
             password: String::new(),
             shared_password: String::new(),
             view: None,
             view_texture: None,
         }
-    }
-
-    /// The login to give the server as `name`, if you've a password for it.
-    pub fn login_as(&self, name: &str) -> Option<Credentials> {
-        (!self.password.is_empty()).then(|| Credentials {
-            name: name.trim().into(),
-            password: self.password.clone(),
-            shared: self.shared_password.clone(),
-        })
     }
 
     /// Saves the options to the data folder.

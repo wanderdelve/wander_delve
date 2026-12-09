@@ -3,6 +3,7 @@
 use egui::{Color32, Pos2, Rect, Vec2};
 
 use crate::screen::{Nav, Screen};
+use crate::screens::join::JoinScreen;
 use crate::screens::options::OptionsScreen;
 use crate::screens::play::PlayScreen;
 use crate::{Shared, theme};
@@ -76,8 +77,10 @@ impl Screen for Start {
             } else if play.clicked() {
                 nav = Nav::open(PlayScreen::default());
             }
+            if item(ui, "Join", true, false).clicked() {
+                nav = Nav::open(JoinScreen::default());
+            }
             for (name, coming) in [
-                ("Join", "Joining others' games comes with multiplayer."),
                 ("Manage", "Managing Games comes with Packages."),
                 ("Build", "Building comes with the editors."),
             ] {

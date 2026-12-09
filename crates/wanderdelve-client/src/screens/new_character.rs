@@ -12,8 +12,9 @@ use crate::loading::Loading;
 use crate::look::{BodyBase, CHOICES, COLORS, PARTS, SLIDERS, color_of};
 use crate::net;
 use crate::screen::{Nav, Screen};
+use crate::screens::server::Joined;
 use crate::solo::Host;
-use crate::worlds::{ClassChoice, OriginChoice, WorldDetails, WorldEntry};
+use crate::worlds::{ClassChoice, OriginChoice, WorldDetails};
 use crate::{Shared, theme};
 
 /// What's been picked so far, carried from screen to screen.
@@ -28,18 +29,22 @@ pub struct Draft {
     pub details: Arc<WorldDetails>,
     pub origin: Option<OriginChoice>,
     pub class: Option<ClassChoice>,
+    /// The server it's made on, or none to make it alone.
+    pub joined: Option<Joined>,
 }
 
 impl Draft {
-    /// A new character for `player` in a world, nothing picked yet.
-    pub fn new(world: &WorldEntry, player: &str, details: Arc<WorldDetails>) -> Draft {
+    /// A new character for `player` in your world `world_id`, called `world`, nothing picked yet,
+    /// made alone.
+    pub fn new(world_id: &str, world: &str, player: &str, details: Arc<WorldDetails>) -> Draft {
         Draft {
-            world_id: world.id.clone(),
-            world: world.name.clone(),
+            world_id: world_id.into(),
+            world: world.into(),
             player: player.trim().into(),
             details,
             origin: None,
             class: None,
+            joined: None,
         }
     }
 }
@@ -240,13 +245,12 @@ impl LookStep {
             class: class.id.clone(),
             look: self.look.clone(),
         };
-        let server = shared.server.clone();
+        let joined = self.draft.joined.clone();
         let pins = shared.pins.clone();
-        let who = shared.login_as(&self.draft.player);
         let files = shared.worlds.files(&self.draft.world_id);
         self.problem = None;
-        self.creating = Some(Loading::start(ctx, move || match server {
-            Some(addr) => net::create(&addr, &pins, &new, who.as_ref()),
+        self.creating = Some(Loading::start(ctx, move || match joined {
+            Some(joined) => net::create(&joined.addr, &pins, &new, joined.logs_in.as_ref()),
             None => {
                 let (world, saves) = files.ok_or("this world can't be played alone")?;
                 Host::start(&world, &saves)?.create(new)

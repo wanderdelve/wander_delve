@@ -1,11 +1,12 @@
-//! Play: pick a world, say who you are in it, and pick one of your characters.
+//! Play: pick one of your worlds, say who you are in it, and pick one of your characters to
+//! play alone.
 
 use std::collections::HashMap;
 
 use egui::{RichText, Vec2};
 
 use crate::loading::Loading;
-use crate::net::{self, Login};
+use crate::net::Login;
 use std::sync::Arc;
 
 use crate::screen::{Nav, Screen};
@@ -27,8 +28,6 @@ pub struct PlayScreen {
     /// Your name in the picked world, as you're typing it.
     name: String,
     characters: Result<Vec<CharacterEntry>, String>,
-    /// Asking the server for your characters: for which world and name, and its answer.
-    listing: Option<Loading<Listing>>,
     /// Whether the characters may have changed, as when one's been made.
     stale: bool,
     character: Option<i64>,
@@ -45,16 +44,12 @@ impl Default for PlayScreen {
             reading: None,
             name: String::new(),
             characters: Ok(Vec::new()),
-            listing: None,
             stale: false,
             character: None,
             covers: HashMap::new(),
         }
     }
 }
-
-/// Your characters as a server lists them: for which world and name, and its answer.
-type Listing = (String, String, Result<Vec<CharacterEntry>, String>);
 
 impl Screen for PlayScreen {
     fn title(&self) -> &str {
@@ -74,13 +69,7 @@ impl Screen for PlayScreen {
             self.found(worlds);
         }
         if std::mem::take(&mut self.stale) {
-            self.load_characters(ui.ctx(), shared);
-        }
-        if let Some((id, name, characters)) = self.listing.as_ref().and_then(Loading::take) {
-            self.listing = None;
-            if self.picked.as_deref() == Some(id.as_str()) && self.name.trim() == name {
-                self.listed(characters);
-            }
+            self.load_characters(shared);
         }
         if let Some((id, details)) = self.reading.as_ref().and_then(Loading::take) {
             self.reading = None;
@@ -139,7 +128,7 @@ impl PlayScreen {
         self.character = None;
         self.details = None;
         self.reading = None;
-        self.load_characters(ui.ctx(), shared);
+        self.load_characters(shared);
         if world.problem.is_none() {
             let worlds = shared.worlds.clone();
             let id = world.id.clone();
@@ -150,22 +139,10 @@ impl PlayScreen {
         }
     }
 
-    /// Reads your characters: from the world's save file, or with `--server`, from the server.
-    fn load_characters(&mut self, ctx: &egui::Context, shared: &Shared) {
-        let Some(id) = self.picked.clone() else { return };
-        let name = self.name.trim().to_string();
-        match &shared.server {
-            Some(addr) => {
-                let addr = addr.clone();
-                let who = shared.login_as(&name);
-                let pins = shared.pins.clone();
-                self.listing = Some(Loading::start(ctx, move || {
-                    let characters = net::characters(&addr, &pins, &name, who.as_ref());
-                    (id, name, characters)
-                }));
-            }
-            None => self.listed(shared.worlds.characters(&id, &name)),
-        }
+    /// Reads your characters from the world's save file.
+    fn load_characters(&mut self, shared: &Shared) {
+        let Some(id) = &self.picked else { return };
+        self.listed(shared.worlds.characters(id, self.name.trim()));
     }
 
     fn listed(&mut self, characters: Result<Vec<CharacterEntry>, String>) {
@@ -254,7 +231,7 @@ impl PlayScreen {
                         if let Err(err) = shared.worlds.set_player_name(&world.id, &self.name) {
                             tracing::warn!("couldn't save your name: {err}");
                         }
-                        self.load_characters(ui.ctx(), shared);
+                        self.load_characters(shared);
                     }
                 }
             });
@@ -270,14 +247,15 @@ impl PlayScreen {
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Max), |ui| {
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    nav = self.enter(ui, shared, world);
+                    nav = self.enter(ui, world);
                     match &self.details {
                         Some(Ok(details)) => {
                             if ui
                                 .add(egui::Button::new("New character").min_size(Vec2::new(0.0, 48.0)))
                                 .clicked()
                             {
-                                let draft = Draft::new(world, &self.name, Arc::new(details.clone()));
+                                let draft =
+                                    Draft::new(&world.id, &world.name, &self.name, Arc::new(details.clone()));
                                 nav = Nav::open(OriginStep::new(draft));
                             }
                         }
@@ -302,8 +280,8 @@ impl PlayScreen {
         nav
     }
 
-    /// The Enter button, which plays the character picked: on the server given, or alone.
-    fn enter(&self, ui: &mut egui::Ui, shared: &Shared, world: &WorldEntry) -> Nav {
+    /// The Enter button, which plays the character picked alone.
+    fn enter(&self, ui: &mut egui::Ui, world: &WorldEntry) -> Nav {
         let picked = self.characters.as_ref().ok().and_then(|characters| {
             characters
                 .iter()
@@ -320,10 +298,7 @@ impl PlayScreen {
             name: self.name.trim().to_string(),
             character: character.id,
         };
-        Nav::open(match &shared.server {
-            Some(server) => PlayingScreen::new(server, &world.id, login, shared.login_as(&self.name)),
-            None => PlayingScreen::solo(&world.id, login),
-        })
+        Nav::open(PlayingScreen::solo(&world.id, login))
     }
 
     fn character_list(&mut self, ui: &mut egui::Ui) {

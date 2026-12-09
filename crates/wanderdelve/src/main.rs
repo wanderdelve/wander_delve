@@ -23,15 +23,16 @@ struct Args {
     #[arg(long, env = "WANDERDELVE_DATA_DIR", value_name = "FOLDER")]
     data_dir: Option<PathBuf>,
 
-    /// A game server to play on, as host:port, running a world you have.
+    /// A game server for Join to pick first, as host:port.
     #[arg(long, env = "WANDERDELVE_SERVER", value_name = "ADDRESS")]
     server: Option<String>,
 
-    /// Your password on that server, if it asks for one.
+    /// Your password, filled in on Join.
     #[arg(long, env = "WANDERDELVE_PASSWORD", hide_env_values = true)]
     password: Option<String>,
 
-    /// The server's shared password, which a newcomer gives once on a server open to them.
+    /// A server's shared password, which a newcomer gives once on a server open to them, filled
+    /// in on Join.
     #[arg(long, env = "WANDERDELVE_SHARED_PASSWORD", hide_env_values = true)]
     shared_password: Option<String>,
 }
