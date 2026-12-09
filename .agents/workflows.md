@@ -47,11 +47,13 @@ cargo run -p wanderdelve-server -- logins --saves tmp/saves.sqlite --mode invite
 cargo run -p wanderdelve-server -- invite --saves tmp/saves.sqlite --address <host:port>
 ```
 
+The server speaks TLS with its own certificate, made the first time and kept in the save file. It logs the start of the certificate's fingerprint as it starts, and `invite` puts the whole of it in the invite. `--no-tls` serves plain HTTP and WebSockets instead, for the browser client and the load test, which don't speak TLS to it.
+
 The app logs in to such a server with `--password` (or `WANDERDELVE_PASSWORD`), and on an open one, `--shared-password` (or `WANDERDELVE_SHARED_PASSWORD`) the first time. The browser client logs in by name, so it plays only on a trusted server. Its port is `--port`, or `DELVE_GAME_PORT`.
 
 To play it in the app, serve a world whose zip is in the app's `worlds/` folder and start the app with `--server 127.0.0.1:<port>` (or `WANDERDELVE_SERVER`). Play then lists your characters on the server, and Create makes new ones there. Pick that world and a character, and Enter. The app checks that the server runs the same world, by its hash, and shows you and who's near.
 
-To play it in the browser, you need the old repo: start its Rails with `DELVE_LOCAL_WORLD` set to the same world's folder and open `/play-local?name=<character>&port=<port>`. The port defaults to `DELVE_NATIVE_PORT`, or the one after `DELVE_GAME_PORT`. The page reads the world's files from the folder through Rails and keeps nothing it changes (keys, the chat filter).
+To play it in the browser, you need the old repo: start its Rails with `DELVE_LOCAL_WORLD` set to the same world's folder and open `/play-local?name=<character>&port=<port>`, with the server started with `--no-tls`. The port defaults to `DELVE_NATIVE_PORT`, or the one after `DELVE_GAME_PORT`. The page reads the world's files from the folder through Rails and keeps nothing it changes (keys, the chat filter).
 
 The old repo's `script/native/walk-bot --world <folder> --name <character> --to x,z [--to x,z ...] [--loop] [--no-ground] [--port N]` walks a character there as a bot. `--no-ground` walks flat, keeping its height, for a world whose plates the Go reader can't read.
 
