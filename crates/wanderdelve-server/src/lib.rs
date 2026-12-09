@@ -35,10 +35,15 @@ impl AppState {
             tracing::warn!("couldn't read the letters: {e}");
             Vec::new()
         });
+        let guilds = saves.guilds().unwrap_or_else(|e| {
+            tracing::warn!("couldn't read the guilds: {e}");
+            Vec::new()
+        });
         let saver = Saver::start(saves);
         let game = Game::new(world, Some(saver.clone()))
             .with_people(people)
             .with_letters(letters)
+            .with_guilds(guilds)
             .start();
         AppState { game, saver }
     }

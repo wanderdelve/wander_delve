@@ -139,7 +139,7 @@ impl Game {
     }
 
     /// The players playing an account's characters.
-    fn playing_as(&self, user: i64) -> Vec<i64> {
+    pub(super) fn playing_as(&self, user: i64) -> Vec<i64> {
         if user == 0 {
             return Vec::new();
         }
@@ -280,7 +280,7 @@ impl Game {
             return self.answer(id, "error", "You're talking too fast. Wait a moment.");
         }
         if kind == "guild" {
-            return self.answer(id, "error", "You aren't in a guild.");
+            return self.guild_say(id, &text);
         }
         let line = |to: &str| {
             ServerMessage::Chat(ChatFromServer {

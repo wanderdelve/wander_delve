@@ -35,6 +35,9 @@ use wanderdelve_ground::Ground;
 mod commands;
 mod death;
 mod fight;
+mod guilds;
+#[cfg(test)]
+mod guilds_tests;
 mod layer;
 mod mail;
 #[cfg(test)]
@@ -191,6 +194,7 @@ pub struct Game {
     ahead_at: f64,
     /// Chat, ignores, allies, friends and zones.
     social: social::Social,
+    guilds: guilds::Guilds,
 }
 
 impl Game {
@@ -219,6 +223,7 @@ impl Game {
             ahead: None,
             ahead_at: f64::NEG_INFINITY,
             social: social::Social::default(),
+            guilds: guilds::Guilds::default(),
         };
         game.hook_clock();
         game.read_lootables();
@@ -788,6 +793,7 @@ impl Game {
             ClientMessage::Command(m) => self.command(id, &m.line),
             ClientMessage::Allies(_) => self.send_allies(id),
             ClientMessage::Friends(_) => self.send_friends(id),
+            ClientMessage::GuildChat(_) => self.send_guild_chat(id),
             ClientMessage::LootRoll(m) => self.combat.answer_roll(id, m.roll, &m.want),
             // The rest come as the server comes to them.
             _ => {}
