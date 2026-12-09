@@ -63,6 +63,11 @@ impl Folders {
         &self.cache
     }
 
+    /// The options file.
+    pub fn options(&self) -> PathBuf {
+        self.root.join("options.toml")
+    }
+
     /// The app's logs.
     pub fn logs(&self) -> PathBuf {
         self.root.join("logs")

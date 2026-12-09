@@ -1,0 +1,93 @@
+use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
+
+use crate::options::Quality;
+use crate::screens::start::Start;
+use crate::{App, Folders, Options, Shared};
+
+fn harness(dir: &tempfile::TempDir) -> Harness<'static, App> {
+    let folders = Folders::at(dir.path());
+    folders.create().unwrap();
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1280.0, 800.0))
+        .build_ui_state(
+            |ui, app: &mut App| {
+                crate::theme::install(ui.ctx());
+                app.ui(ui);
+            },
+            App::new(Start, Shared::new(folders, Options::default())),
+        );
+    harness.get_by_label("Options").click();
+    harness.run();
+    harness
+}
+
+fn saved(dir: &tempfile::TempDir) -> Options {
+    let loaded = Options::load(&dir.path().join("options.toml"));
+    assert_eq!(loaded.problem, None);
+    loaded.options
+}
+
+#[test]
+fn a_change_saves_to_the_options_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut harness = harness(&dir);
+    assert_eq!(harness.state().titles(), ["WanderDelve", "Options"]);
+
+    harness.get_by_label("Low").click();
+    harness.run();
+    assert_eq!(harness.state().shared().options.graphics.quality, Quality::Low);
+    assert_eq!(saved(&dir).graphics.quality, Quality::Low);
+}
+
+#[test]
+fn a_key_is_rebound_by_pressing_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut harness = harness(&dir);
+    harness.get_by_label("Keybindings").click();
+    harness.run();
+
+    harness.get_by_label("W").click();
+    harness.run();
+    assert!(harness.query_by_label("Press a key…").is_some());
+    harness.key_press(egui::Key::F);
+    harness.run();
+    assert_eq!(harness.state().shared().options.keys.key_of("forward"), "KeyF");
+    assert_eq!(saved(&dir).keys.key_of("forward"), "KeyF");
+
+    // Taking the backpack's key leaves it with none, and says so.
+    harness.get_by_label("F").click();
+    harness.run();
+    harness.key_press(egui::Key::B);
+    harness.run();
+    assert_eq!(saved(&dir).keys.key_of("bags"), "");
+    assert!(
+        harness
+            .query_by_label("B was Backpack's key, so Backpack has none now.")
+            .is_some()
+    );
+
+    harness.get_by_label("Reset all to defaults").click();
+    harness.run();
+    assert!(saved(&dir).keys.changes().is_empty());
+}
+
+#[test]
+fn escape_while_waiting_for_a_key_stops_waiting_and_stays() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut harness = harness(&dir);
+    harness.get_by_label("Keybindings").click();
+    harness.run();
+    harness.get_by_label("Space").click();
+    harness.run();
+
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    assert_eq!(harness.state().titles(), ["WanderDelve", "Options"]);
+    assert_eq!(harness.state().shared().options.keys.key_of("jump"), "Space");
+    assert!(harness.query_by_label("Press a key…").is_none());
+
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    assert_eq!(harness.state().titles(), ["WanderDelve"]);
+}

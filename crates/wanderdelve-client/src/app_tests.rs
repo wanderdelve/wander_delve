@@ -2,7 +2,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 
 use crate::screens::start::Start;
-use crate::{App, Folders, Nav, Screen, Shared};
+use crate::{App, Folders, Nav, Options, Screen, Shared};
 
 /// A screen with a button that opens another screen, named for how deep it is.
 struct Deeper(usize);
@@ -32,7 +32,10 @@ fn harness(app: App) -> Harness<'static, App> {
 
 #[test]
 fn screens_open_over_each_other_and_back_returns() {
-    let mut harness = harness(App::new(Deeper(0), Shared::new(Folders::at("unused"))));
+    let mut harness = harness(App::new(
+        Deeper(0),
+        Shared::new(Folders::at("unused"), Options::default()),
+    ));
     assert_eq!(harness.state().titles(), ["first"]);
 
     harness.get_by_label("Deeper").click();
@@ -48,7 +51,10 @@ fn screens_open_over_each_other_and_back_returns() {
 
 #[test]
 fn escape_goes_back_but_never_past_the_first_screen() {
-    let mut harness = harness(App::new(Deeper(0), Shared::new(Folders::at("unused"))));
+    let mut harness = harness(App::new(
+        Deeper(0),
+        Shared::new(Folders::at("unused"), Options::default()),
+    ));
     assert!(harness.query_by_label("‹ Back").is_none());
 
     harness.get_by_label("Deeper").click();
@@ -64,7 +70,10 @@ fn escape_goes_back_but_never_past_the_first_screen() {
 
 #[test]
 fn quit_on_the_start_screen_closes_the_app() {
-    let mut harness = harness(App::new(Start, Shared::new(Folders::at("unused"))));
+    let mut harness = harness(App::new(
+        Start,
+        Shared::new(Folders::at("unused"), Options::default()),
+    ));
     assert!(harness.query_by_label("WanderDelve").is_some());
     assert!(!harness.state().wants_quit());
 

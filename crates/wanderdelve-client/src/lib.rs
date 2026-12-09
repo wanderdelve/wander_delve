@@ -3,6 +3,8 @@
 
 pub mod app;
 pub mod folders;
+pub mod keys;
+pub mod options;
 pub mod screen;
 pub mod screens;
 pub mod theme;
@@ -12,22 +14,44 @@ mod app_tests;
 #[cfg(test)]
 mod folders_tests;
 #[cfg(test)]
+mod keys_tests;
+#[cfg(test)]
+mod options_screen_tests;
+#[cfg(test)]
+mod options_tests;
+#[cfg(test)]
 mod pictures_tests;
 
 pub use app::App;
 pub use folders::Folders;
+pub use options::Options;
 pub use screen::{Nav, Screen};
 
-/// What every screen can reach: the app's folders, and later the options.
+use options::Resolution;
+
+/// What every screen can reach.
 #[derive(Debug)]
 pub struct Shared {
     /// Where the app keeps its files.
     pub folders: Folders,
+    /// The options, as the Options screen last changed them.
+    pub options: Options,
+    /// The resolutions the screen can show in full screen, biggest first, as the window found them.
+    pub resolutions: Vec<Resolution>,
 }
 
 impl Shared {
     /// What the screens share, with the app's files in `folders`.
-    pub fn new(folders: Folders) -> Shared {
-        Shared { folders }
+    pub fn new(folders: Folders, options: Options) -> Shared {
+        Shared {
+            folders,
+            options,
+            resolutions: Vec::new(),
+        }
+    }
+
+    /// Saves the options to the data folder.
+    pub fn save_options(&self) -> std::io::Result<()> {
+        self.options.save(&self.folders.options())
     }
 }

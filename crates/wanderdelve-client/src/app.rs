@@ -90,4 +90,9 @@ impl App {
     pub fn shared(&self) -> &Shared {
         &self.shared
     }
+
+    /// What the screens share, to change.
+    pub fn shared_mut(&mut self) -> &mut Shared {
+        &mut self.shared
+    }
 }

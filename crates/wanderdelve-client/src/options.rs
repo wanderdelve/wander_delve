@@ -1,0 +1,266 @@
+//! The app's options, for this machine: graphics, audio and the default keys. They're kept in
+//! `options.toml` in the data folder, which people may edit by hand.
+
+use std::fmt;
+use std::io;
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+
+use crate::keys::KeyBindings;
+
+/// Every option. A file missing some of them, or holding ones we don't know, still reads.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Options {
+    pub graphics: Graphics,
+    pub audio: Audio,
+    /// The keys every character starts with. A character can change them in play.
+    pub keys: KeyBindings,
+}
+
+/// How the game draws. The renderer can't use most of them yet, but they're kept anyway.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Graphics {
+    pub quality: Quality,
+    pub window: WindowMode,
+    /// The screen's resolution in full screen, or `None` for the desktop's.
+    pub resolution: Option<Resolution>,
+    pub frame_cap: FrameCap,
+}
+
+/// How much detail the game draws, traded for speed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Quality {
+    Low,
+    Medium,
+    #[default]
+    High,
+    Ultra,
+}
+
+impl Quality {
+    pub const ALL: [Quality; 4] = [Quality::Low, Quality::Medium, Quality::High, Quality::Ultra];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Quality::Low => "Low",
+            Quality::Medium => "Medium",
+            Quality::High => "High",
+            Quality::Ultra => "Ultra",
+        }
+    }
+}
+
+/// How the game's window sits on the screen.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WindowMode {
+    /// A window among others.
+    #[default]
+    Windowed,
+    /// A window covering the screen, at the desktop's resolution.
+    Borderless,
+    /// The screen to itself, at the resolution chosen.
+    Fullscreen,
+}
+
+impl WindowMode {
+    pub const ALL: [WindowMode; 3] = [
+        WindowMode::Windowed,
+        WindowMode::Borderless,
+        WindowMode::Fullscreen,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            WindowMode::Windowed => "Window",
+            WindowMode::Borderless => "Borderless full screen",
+            WindowMode::Fullscreen => "Full screen",
+        }
+    }
+}
+
+/// A screen's size in pixels, kept as `1920x1080`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Resolution {
+    pub width: u32,
+    pub height: u32,
+}
+
+impl fmt::Display for Resolution {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}x{}", self.width, self.height)
+    }
+}
+
+impl std::str::FromStr for Resolution {
+    type Err = String;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        let bad = || format!("{text:?} isn't a resolution like 1920x1080");
+        let (width, height) = text.split_once('x').ok_or_else(bad)?;
+        Ok(Resolution {
+            width: width.trim().parse().map_err(|_| bad())?,
+            height: height.trim().parse().map_err(|_| bad())?,
+        })
+    }
+}
+
+impl Serialize for Resolution {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
+impl<'de> Deserialize<'de> for Resolution {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        text.parse().map_err(serde::de::Error::custom)
+    }
+}
+
+/// The most frames a second the game draws.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FrameCap {
+    /// As many as the display shows.
+    #[default]
+    #[serde(rename = "display")]
+    Display,
+    #[serde(rename = "30")]
+    Fps30,
+    #[serde(rename = "60")]
+    Fps60,
+    #[serde(rename = "120")]
+    Fps120,
+    #[serde(rename = "144")]
+    Fps144,
+    /// As many as the GPU can draw.
+    #[serde(rename = "unlimited")]
+    Unlimited,
+}
+
+impl FrameCap {
+    pub const ALL: [FrameCap; 6] = [
+        FrameCap::Display,
+        FrameCap::Fps30,
+        FrameCap::Fps60,
+        FrameCap::Fps120,
+        FrameCap::Fps144,
+        FrameCap::Unlimited,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            FrameCap::Display => "Display rate",
+            FrameCap::Fps30 => "30",
+            FrameCap::Fps60 => "60",
+            FrameCap::Fps120 => "120",
+            FrameCap::Fps144 => "144",
+            FrameCap::Unlimited => "Unlimited",
+        }
+    }
+}
+
+/// How loud each kind of sound is, in percent.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Audio {
+    /// Every sound, over the rest.
+    pub master: u8,
+    pub music: u8,
+    pub effects: u8,
+    pub ambience: u8,
+}
+
+impl Default for Audio {
+    fn default() -> Self {
+        Audio {
+            master: 100,
+            music: 60,
+            effects: 100,
+            ambience: 80,
+        }
+    }
+}
+
+impl Audio {
+    /// Keeps every volume within 0 to 100.
+    fn clamp(&mut self) {
+        for volume in [
+            &mut self.master,
+            &mut self.music,
+            &mut self.effects,
+            &mut self.ambience,
+        ] {
+            *volume = (*volume).min(100);
+        }
+    }
+}
+
+/// What reading the options file found.
+#[derive(Debug)]
+pub struct Loaded {
+    pub options: Options,
+    /// What was wrong with the file, if anything: it's set aside beside the new one, and the
+    /// options start from the defaults.
+    pub problem: Option<String>,
+}
+
+impl Options {
+    /// Reads the options from `path`. With no file there, they're the defaults. A file that
+    /// doesn't read is moved aside to `<path>.broken`, so saving doesn't lose it.
+    pub fn load(path: &Path) -> Loaded {
+        let text = match std::fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(err) if err.kind() == io::ErrorKind::NotFound => {
+                return Loaded {
+                    options: Options::default(),
+                    problem: None,
+                };
+            }
+            Err(err) => {
+                return Loaded {
+                    options: Options::default(),
+                    problem: Some(format!("couldn't read {}: {err}", path.display())),
+                };
+            }
+        };
+        match toml::from_str::<Options>(&text) {
+            Ok(mut options) => {
+                options.audio.clamp();
+                options.keys = KeyBindings::with_changes(options.keys.changes().clone());
+                Loaded {
+                    options,
+                    problem: None,
+                }
+            }
+            Err(err) => {
+                let aside = path.with_extension("toml.broken");
+                let moved = std::fs::rename(path, &aside);
+                let problem = match moved {
+                    Ok(()) => format!(
+                        "{} didn't read, so it's now {}: {err}",
+                        path.display(),
+                        aside.display()
+                    ),
+                    Err(_) => format!("{} didn't read: {err}", path.display()),
+                };
+                Loaded {
+                    options: Options::default(),
+                    problem: Some(problem),
+                }
+            }
+        }
+    }
+
+    /// Writes the options to `path`, whole or not at all.
+    pub fn save(&self, path: &Path) -> io::Result<()> {
+        let text = toml::to_string_pretty(self).map_err(io::Error::other)?;
+        let partial = path.with_extension("toml.partial");
+        std::fs::write(&partial, text)?;
+        std::fs::rename(&partial, path)
+    }
+}
