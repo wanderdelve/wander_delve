@@ -163,6 +163,37 @@ impl<S: CombatState> Combat<S> {
         }
     }
 
+    /// Builds a player's rested experience while it rests, and puts the Resting status on it in a
+    /// rest area, taking it off once it's left (Layer.showResting).
+    pub fn show_resting(&mut self, id: i64, now: Time) {
+        self.rest(id, now);
+        let Some(class) = self
+            .units
+            .get(&id)
+            .and_then(|u| u.fighter.as_ref())
+            .and_then(|f| f.class.clone())
+        else {
+            return;
+        };
+        let Some(s) = class.status(wanderdelve_rules::combat::RESTING_ID) else {
+            return;
+        };
+        let key = crate::StatusKey::new(wanderdelve_rules::combat::RESTING_ID, id);
+        let held = self.units.get(&id).is_some_and(|u| u.statuses.contains_key(&key));
+        let resting = self.state.resting(id);
+        if resting && !held {
+            let h = crate::Held::new(
+                std::sync::Arc::new(s.clone()),
+                &class.id,
+                Some(class.clone()),
+                now,
+            );
+            self.add_status(id, key, h, now);
+        } else if !resting && held {
+            self.take_off(id, &key);
+        }
+    }
+
     /// Moves a character to a level, healed up, and keeps it (Layer.setLevel).
     pub fn level_to(&mut self, id: i64, level: i64) {
         let now = self.now();

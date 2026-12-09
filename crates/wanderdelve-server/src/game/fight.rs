@@ -346,7 +346,7 @@ impl Game {
             self.send(id, &refuse("you can't change that in combat"));
             return;
         }
-        let resting = false;
+        let resting = wanderdelve_combat::CombatState::resting(&self.combat.state, id);
         if remakes(&f.build, &class.allowed(&b, f.level)) && !resting {
             self.send(id, &refuse(REST_TO_CHANGE));
             return;
@@ -777,6 +777,40 @@ mod tests {
             r#"{"type": "build", "specialization": "fire"}"#,
         );
         assert_eq!(ada.heard()[0]["why"], REST_TO_CHANGE);
+    }
+
+    #[test]
+    fn beside_an_innkeeper_a_character_rests_and_can_remake_a_choice() {
+        let mut world = world_with("[]");
+        Arc::get_mut(&mut world)
+            .unwrap()
+            .placed
+            .push(wanderdelve_world::creatures::Placed {
+                id: "inn".into(),
+                innkeeper: true,
+                continent: "main".into(),
+                at: wanderdelve_world::creatures::Spot([100.0, 0.0, 205.0]),
+                ..Default::default()
+            });
+        let (mut game, _) = clocked_on(world);
+        let (session, mut ada) = enter(&mut game, frost(1, "Ada"));
+        let session = session.unwrap();
+        game.tick();
+        let key = wanderdelve_combat::StatusKey::new(wanderdelve_rules::combat::RESTING_ID, 1);
+        assert!(game.combat.get(1).unwrap().statuses.contains_key(&key));
+        let f = game.combat.get_mut(1).unwrap().fighter.as_mut().unwrap();
+        f.build.specialization = "frost".into();
+        ada.heard();
+        say(
+            &mut game,
+            1,
+            session,
+            r#"{"type": "build", "specialization": "fire"}"#,
+        );
+        assert!(
+            of_type(&ada.heard(), "refused").is_empty(),
+            "a rest area lets it change"
+        );
     }
 
     #[test]

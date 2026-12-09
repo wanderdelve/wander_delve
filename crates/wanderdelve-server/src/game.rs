@@ -343,7 +343,16 @@ impl Game {
         self.tell_parties();
         self.check_mail(now);
         self.catch_up_achievements();
+        self.show_resting(time);
         self.settle();
+    }
+
+    /// Builds rested experience for players resting, and shows who's in a rest area.
+    fn show_resting(&mut self, now: Time) {
+        let ids: Vec<i64> = self.combat.state.by_id.keys().copied().collect();
+        for id in ids {
+            self.combat.show_resting(id, now);
+        }
     }
 
     /// How long till the next press waiting on time can fire.

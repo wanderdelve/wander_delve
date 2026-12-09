@@ -573,6 +573,11 @@ impl CombatState for Layer {
         self.world.level_cap
     }
 
+    fn resting(&self, id: i64) -> bool {
+        self.player(id)
+            .is_some_and(|p| self.world.resting(&p.continent, p.at[0], p.at[2]))
+    }
+
     fn save_progress(&mut self, id: i64, progress: &SavedProgress) {
         if let Some(saver) = &self.saver {
             saver.save_progress(
