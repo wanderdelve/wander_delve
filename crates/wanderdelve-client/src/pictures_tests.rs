@@ -223,7 +223,7 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
             max_health: 140.0,
             absorb: 20.0,
             target: -5,
-            statuses: vec![status("Power Word Shield", 1, 30.0), status("Fortitude", 1, 0.0)],
+            statuses: vec![status("Ward of Light", 1, 30.0), status("Fortitude", 1, 0.0)],
             ..Default::default()
         },
         ..Default::default()
@@ -657,4 +657,59 @@ fn pictures_of_the_spellbook() {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
     std::fs::create_dir_all(&dir).unwrap();
     image.save(dir.join("spellbook.png")).unwrap();
+}
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screens over"]
+fn pictures_of_grid_spots() {
+    use crate::grid::{CellView, draw};
+    use crate::grid_spots::{SpotMark, status_color};
+    let mark = |spot, name: &str, text: &str| SpotMark {
+        spot,
+        color: status_color(name),
+        text: text.into(),
+    };
+    let cell = |id, name: &str, health, spots| CellView {
+        id,
+        name: name.into(),
+        health,
+        color: egui::Color32::from_rgb(0x3a, 0x6b, 0xc8),
+        spots,
+        ..Default::default()
+    };
+    let cells = [
+        cell(
+            1,
+            "Ada",
+            0.9,
+            vec![mark("top", "Ward of Light", ""), mark("left", "Mending", "12")],
+        ),
+        cell(
+            2,
+            "Bob",
+            0.5,
+            vec![mark("left", "Mending", "3"), mark("bottomRight", "Bloom", "")],
+        ),
+        cell(
+            3,
+            "Cy",
+            0.2,
+            crate::grid_spots::SPOTS
+                .iter()
+                .map(|(spot, _)| mark(spot, spot, ""))
+                .collect(),
+        ),
+    ];
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(260.0, 70.0))
+        .wgpu()
+        .build_ui(|ui| {
+            crate::theme::install(ui.ctx());
+            draw(ui.painter(), egui::pos2(10.0, 10.0), &cells, false);
+        });
+    harness.run();
+    let image = harness.render().expect("the GPU draws the grid");
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
+    std::fs::create_dir_all(&dir).unwrap();
+    image.save(dir.join("grid-spots.png")).unwrap();
 }

@@ -57,6 +57,8 @@ pub struct CellView {
     pub border: Border,
     /// The kinds of status on them you can cure.
     pub cures: Vec<&'static str>,
+    /// What the spots round its edge show.
+    pub spots: Vec<crate::grid_spots::SpotMark>,
 }
 
 /// What's known of a member for their cell, beyond who they are.
@@ -74,6 +76,7 @@ pub struct Seen<'a> {
     /// Their class's colour, once it's known.
     pub color: Option<Color32>,
     pub cures: &'a [&'static str],
+    pub spots: &'a [crate::grid_spots::SpotMark],
 }
 
 /// A member's cell.
@@ -127,6 +130,7 @@ pub fn cell_view(member: &PartyMember, seen: Seen<'_>) -> CellView {
             Border::None
         },
         cures: if gone { Vec::new() } else { seen.cures.to_vec() },
+        spots: if gone { Vec::new() } else { seen.spots.to_vec() },
         state,
     }
 }
@@ -175,6 +179,10 @@ pub fn cells(scene: &Scene, book: &Book, looks: &Looks) -> Vec<CellView> {
         return Vec::new();
     }
     let kinds = book.class(&you.class).map(cure_kinds).unwrap_or_default();
+    let shown = book
+        .class(&you.class)
+        .map(crate::grid_spots::spot_statuses)
+        .unwrap_or_default();
     let here = scene.shown_at(you);
     party
         .members
@@ -187,6 +195,13 @@ pub fn cells(scene: &Scene, book: &Book, looks: &Looks) -> Vec<CellView> {
                 .map(|d| d.class.as_str())
                 .or(status.map(|s| s.class.as_str()));
             let cures = drawn.map(|d| cures_held(d, book, &kinds)).unwrap_or_default();
+            let spots = drawn
+                .map(|d| {
+                    crate::grid_spots::spots_on(&d.statuses, &scene.grid_spots, &shown, you.id, |s| {
+                        scene.left(d.id, s)
+                    })
+                })
+                .unwrap_or_default();
             cell_view(
                 m,
                 Seen {
@@ -204,6 +219,7 @@ pub fn cells(scene: &Scene, book: &Book, looks: &Looks) -> Vec<CellView> {
                     targeted: you.target == m.id,
                     color: class.and_then(|c| looks.class_color(c)),
                     cures: &cures,
+                    spots: &spots,
                 },
             )
         })
@@ -273,10 +289,50 @@ fn draw_cell(painter: &Painter, rect: Rect, c: &CellView) {
         let center = rect.left_top() + vec2(3.0 + 3.5 + k as f32 * 9.0, 3.0 + 3.5);
         painter.circle(center, 3.5, tone(color), Stroke::new(1.0, Color32::BLACK));
     }
+    for mark in &c.spots {
+        draw_spot(painter, rect, mark, tone(mark.color));
+    }
     let edge = match c.border {
         Border::Attacked => Stroke::new(2.0, Color32::from_rgb(0xe0, 0x3a, 0x30)),
         Border::Targeted => Stroke::new(2.0, Color32::WHITE),
         Border::None => Stroke::new(1.0, tone(Color32::from_white_alpha(51))),
     };
     painter.rect_stroke(rect, CornerRadius::same(3), edge, StrokeKind::Inside);
+}
+
+/// Where a spot sits on a cell: the middle of an edge or a corner, clockwise from the top.
+pub fn spot_at(rect: Rect, spot: &str) -> Pos2 {
+    let inset = 5.0;
+    let (l, r) = (rect.left() + inset, rect.right() - inset);
+    let (t, b) = (rect.top() + inset, rect.bottom() - inset);
+    let (cx, cy) = (rect.center().x, rect.center().y);
+    match spot {
+        "top" => pos2(cx, t),
+        "topRight" => pos2(r, t),
+        "right" => pos2(r, cy),
+        "bottomRight" => pos2(r, b),
+        "bottom" => pos2(cx, b),
+        "bottomLeft" => pos2(l, b),
+        _ => pos2(l, cy),
+    }
+}
+
+/// A spot's dot, or its seconds left in its colour.
+fn draw_spot(painter: &Painter, rect: Rect, mark: &crate::grid_spots::SpotMark, color: Color32) {
+    let at = spot_at(rect, mark.spot);
+    if mark.text.is_empty() {
+        painter.circle(at, 3.5, color, Stroke::new(1.0, Color32::BLACK));
+        return;
+    }
+    let font = FontId::proportional(10.0);
+    for d in [vec2(1.0, 1.0), vec2(-1.0, 1.0), vec2(1.0, -1.0), vec2(-1.0, -1.0)] {
+        painter.text(
+            at + d,
+            Align2::CENTER_CENTER,
+            &mark.text,
+            font.clone(),
+            Color32::BLACK,
+        );
+    }
+    painter.text(at, Align2::CENTER_CENTER, &mark.text, font, color);
 }

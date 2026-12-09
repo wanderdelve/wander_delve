@@ -35,6 +35,8 @@ pub struct Scene {
     /// Your party, while you're in one, and how each of its members last was, by id.
     pub party: Option<PartyFromServer>,
     pub party_status: BTreeMap<i64, PartyStatusFromServer>,
+    /// The statuses you picked for the spots round each party grid cell.
+    pub grid_spots: Vec<wanderdelve_protocol::messages::GridSpot>,
     /// Your build, the quest-taught abilities you know when the server's said, and your bars
     /// once it's said you've set them.
     pub build: wanderdelve_rules::combat::Build,
@@ -269,6 +271,7 @@ impl Scene {
             }
             ServerMessage::Learned(m) => self.learned = Some(m.abilities.iter().cloned().collect()),
             ServerMessage::Bars(m) => self.bars = Some(m.bars.clone()),
+            ServerMessage::GridSpots(m) => self.grid_spots = m.spots.clone(),
             ServerMessage::Queued(m) => self.queued = m.ability.clone(),
             ServerMessage::Attacking(m) => self.attacking = m.target,
             ServerMessage::Cooldown(m) => {
