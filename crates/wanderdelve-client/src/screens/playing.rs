@@ -126,6 +126,9 @@ struct Session {
     profession_windows: crate::professions_view::ProfessionWindows,
     /// The map and minimap.
     maps: crate::map_view::Maps,
+    /// Your achievements, standings and secrets, and their windows.
+    records: crate::records::Records,
+    record_windows: crate::records_view::RecordWindows,
 }
 
 impl Session {
@@ -192,6 +195,8 @@ impl Session {
             crafts: crate::professions::Crafts::default(),
             profession_windows: crate::professions_view::ProfessionWindows::default(),
             maps: crate::map_view::Maps::default(),
+            records: crate::records::Records::default(),
+            record_windows: crate::records_view::RecordWindows::default(),
             book,
         }
     }
@@ -211,6 +216,7 @@ impl Session {
         self.quests.hear(message, self.scene.now());
         self.crafts.hear(message, self.scene.now());
         self.maps.hear(message);
+        self.records.hear(message, self.scene.now());
         if let ServerMessage::DialogueEnd(m) = message
             && self.talking.as_ref().is_some_and(|t| t.npc == m.npc)
         {
@@ -523,6 +529,8 @@ impl PlayingScreen {
             profession_windows,
             maps,
             files,
+            records,
+            record_windows,
             numbers,
             ..
         } = session.as_mut();
@@ -605,6 +613,11 @@ impl PlayingScreen {
             conn.send(message);
         }
         crate::professions_view::using_bar(ui.ctx(), crafts, scene.now());
+        for message in record_windows.show(ui.ctx(), records) {
+            conn.send(message);
+        }
+        crate::records_view::toast(ui.ctx(), ui.ctx().content_rect(), records, scene.now());
+        crate::records_view::restart_notice(ui.ctx(), ui.ctx().content_rect(), records, scene.now());
         if let Some(walking) = walking.as_ref() {
             maps.keep(ui.ctx(), files.as_ref(), &walking.continent, &walking.ground);
             let party = scene.party.as_ref().map_or_else(Vec::new, |p| {
@@ -780,6 +793,14 @@ impl PlayingScreen {
             }
             if pressed.contains(&"map") {
                 maps.open = !maps.open;
+            }
+            if pressed.contains(&"achievements") {
+                for message in record_windows.toggle_achievements() {
+                    conn.send(message);
+                }
+            }
+            if pressed.contains(&"reputation") {
+                record_windows.reputation_open = !record_windows.reputation_open;
             }
             if pressed.contains(&"bags") {
                 items_windows.bags_open = !items_windows.bags_open;

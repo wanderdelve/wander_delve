@@ -717,3 +717,17 @@ fn m_opens_the_map() {
     });
     leave(&mut harness);
 }
+
+#[test]
+fn y_opens_your_achievements_and_u_your_reputation() {
+    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_knight();
+    harness.key_press(egui::Key::Y);
+    run_until(&mut harness, "opened the achievements", |h| {
+        h.query_by_label("Secrets found").is_some() && h.query_by_label("Asking…").is_none()
+    });
+    harness.key_press(egui::Key::U);
+    run_until(&mut harness, "opened the reputation", |h| {
+        h.query_by_label("You haven't met any factions yet.").is_some()
+    });
+    leave(&mut harness);
+}

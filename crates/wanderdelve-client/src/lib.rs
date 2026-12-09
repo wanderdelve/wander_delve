@@ -41,6 +41,7 @@ pub mod professions_view;
 pub mod quest_view;
 pub mod quests;
 pub mod records;
+pub mod records_view;
 pub mod reports;
 pub mod scene;
 pub mod screen;
@@ -139,6 +140,8 @@ mod quest_view_tests;
 mod quests_tests;
 #[cfg(test)]
 mod records_tests;
+#[cfg(test)]
+mod records_view_tests;
 #[cfg(test)]
 mod reports_tests;
 #[cfg(test)]
