@@ -9,7 +9,7 @@ fn draws_the_sky_pale_at_the_horizon_and_bluer_up_high() {
     let mut renderer = Renderer::new(&gpu);
     assert_eq!(
         renderer.passes(),
-        ["sky", "skyline", "sea", "caves", "slabs", "ground"]
+        ["sky", "skyline", "caves", "slabs", "sea", "ground"]
     );
     let picture = Offscreen::new(&gpu, 320, 180);
     let camera = Camera {
@@ -590,4 +590,53 @@ fn leaves_the_ground_out_where_a_structure_stands() {
         .count();
     assert!(lawn < 500, "{lawn} lawn pixels");
     assert!(boards > 20000, "{boards} floorboard pixels");
+}
+
+/// The lake, with a hull slab 4 ft down in it: the floor of a boat, dry over it.
+struct Boat;
+
+impl crate::ground::TileSource for Boat {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        Lake(0).tile(tx, tz)
+    }
+    fn water_level(&self, _x: f64, _z: f64) -> Option<f64> {
+        Some(0.0)
+    }
+    fn plate_slabs(&self, px: i64, pz: i64) -> Vec<wanderdelve_ground::Slab> {
+        if (px, pz) != (0, 0) {
+            return Vec::new();
+        }
+        let slab = serde_json::json!({
+            "at": [90, -4, 90], "turn": [0, 0, 0], "outline": [[0, 0], [20, 0], [20, 20], [0, 20]],
+            "thickness": 1, "hull": true, "surface": "woodgrain"
+        });
+        vec![wanderdelve_ground::Slab::read(slab).unwrap()]
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn no_water_shows_over_a_hull_slab() {
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(Boat));
+    let camera = Camera {
+        at: Vec3::new(100.0, 20.0, 88.0),
+        heading: 0.0,
+        tilt: -60.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    renderer.settle(&gpu, &camera);
+    let picture = Offscreen::new(&gpu, 320, 180);
+    renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
+    let image = picture.read(&gpu);
+    if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+        image.save(format!("{dir}/boat.png")).unwrap();
+    }
+    // The wood in the middle, warm, and the water round it, blue.
+    let [r, g, b, _] = image.get_pixel(160, 90).0;
+    assert!(r > b, "wood in the middle, got {r} {g} {b}");
+    let [r, g, b, _] = image.get_pixel(5, 5).0;
+    assert!(b > r, "water at the edge, got {r} {g} {b}");
 }

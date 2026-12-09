@@ -1,6 +1,7 @@
 //! Slabs and structures (`slabs/`, `structures/`, `slabs.wgsl`): each plate's within sight, its mesh
-//! made on a thread of its own, stairs as their steps, and each surface's picture painted there the first time one wears it, kept in a layer of
-//! one texture array.
+//! made on a thread of its own, stairs as their steps, and each surface's picture painted there the
+//! first time one wears it, kept in a layer of one texture array. After them, their lids
+//! (`slabs/lids.rs`) into depth only, hiding the sea and water inside boats.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -13,6 +14,7 @@ use crate::ground::loader::Shared;
 use crate::ground::noise::mips;
 use crate::passes::{Context, Pass, Prepare, shader};
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
+use crate::slabs::lids::{ship_lid, slab_lid};
 use crate::slabs::mesh::{SlabVertex, slab_mesh};
 use crate::slabs::pictures::Picture;
 use crate::slabs::stairs::stairs_mesh;
@@ -31,6 +33,7 @@ struct Made {
     corners: Vec<SlabVertex>,
     keys: Vec<String>,
     pictures: Vec<(String, Picture)>,
+    lids: Vec<[f32; 3]>,
 }
 
 /// The thread making plates' slabs, for one source.
@@ -92,7 +95,9 @@ fn make(
         corners: Vec::new(),
         keys: Vec::new(),
         pictures: Vec::new(),
+        lids: Vec::new(),
     };
+    let water_at = |x: f64, z: f64| source.water_level(x, z);
     // A surface's layer, as an index into the plate's keys, and the feet its picture spans.
     let mut wearing = |surface: &Surface, made: &mut Made| -> (u32, f64) {
         let key = surface.key();
@@ -108,6 +113,7 @@ fn make(
         (local as u32, feet)
     };
     for slab in source.plate_slabs(plate.0, plate.1) {
+        slab_lid(&slab, &water_at, &mut made.lids);
         let surface = Surface::read(&slab.surface);
         let treads = wearing(&surface, &mut made);
         if slab.kind.as_deref() == Some("stairs") {
@@ -122,6 +128,7 @@ fn make(
         }
     }
     for (placement, plan) in source.plate_structures(plate.0, plate.1) {
+        ship_lid(&placement, &plan, &water_at, &mut made.lids);
         let faces = built
             .entry(placement.structure.clone())
             .or_insert_with(|| structures::build(&plan));
@@ -137,6 +144,7 @@ fn make(
 
 pub struct SlabPass {
     pipeline: wgpu::RenderPipeline,
+    lid_pipeline: wgpu::RenderPipeline,
     pictures: wgpu::Texture,
     bind: wgpu::BindGroup,
     worker: Option<Worker>,
@@ -145,6 +153,7 @@ pub struct SlabPass {
     /// The plates asked for, and those made: their slabs and how many corners they have.
     asked: HashSet<(i64, i64)>,
     meshes: HashMap<(i64, i64), Option<(wgpu::Buffer, u32)>>,
+    lids: HashMap<(i64, i64), (wgpu::Buffer, u32)>,
     drawn: Vec<(i64, i64)>,
 }
 
@@ -221,53 +230,64 @@ impl SlabPass {
             bind_group_layouts: &[Some(context.frame_layout), Some(&pictures_layout)],
             immediate_size: 0,
         });
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("slabs"),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs"),
-                compilation_options: Default::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<SlabVertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![
-                        0 => Float32x3, 1 => Uint32, 2 => Float32x3, 3 => Float32x2
-                    ],
-                })],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs"),
-                compilation_options: Default::default(),
-                targets: &[Some(COLOR_FORMAT.into())],
-            }),
-            primitive: wgpu::PrimitiveState {
-                cull_mode: Some(wgpu::Face::Back),
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: wgpu::MultisampleState {
-                count: SAMPLES,
-                ..Default::default()
-            },
-            multiview_mask: None,
-            cache: None,
-        });
+        let pipeline_of = |label: &str, writes: wgpu::ColorWrites, cull: Option<wgpu::Face>| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some("vs"),
+                    compilation_options: Default::default(),
+                    buffers: &[Some(wgpu::VertexBufferLayout {
+                        array_stride: std::mem::size_of::<SlabVertex>() as u64,
+                        step_mode: wgpu::VertexStepMode::Vertex,
+                        attributes: &wgpu::vertex_attr_array![
+                            0 => Float32x3, 1 => Uint32, 2 => Float32x3, 3 => Float32x2
+                        ],
+                    })],
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some("fs"),
+                    compilation_options: Default::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: COLOR_FORMAT,
+                        blend: None,
+                        write_mask: writes,
+                    })],
+                }),
+                primitive: wgpu::PrimitiveState {
+                    cull_mode: cull,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH_FORMAT,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: wgpu::MultisampleState {
+                    count: SAMPLES,
+                    ..Default::default()
+                },
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        let pipeline = pipeline_of("slabs", wgpu::ColorWrites::ALL, Some(wgpu::Face::Back));
+        // Seen from above and below, colouring nothing.
+        let lid_pipeline = pipeline_of("lids", wgpu::ColorWrites::empty(), None);
         SlabPass {
             pipeline,
+            lid_pipeline,
             pictures,
             bind,
             worker: None,
             layers: HashMap::new(),
             asked: HashSet::new(),
             meshes: HashMap::new(),
+            lids: HashMap::new(),
             drawn: Vec::new(),
         }
     }
@@ -339,6 +359,7 @@ impl Pass for SlabPass {
             self.worker = Some(Worker::new(source.clone()));
             self.asked.clear();
             self.meshes.clear();
+            self.lids.clear();
             self.layers.clear();
         }
         let made: Vec<Made> = self.worker.as_ref().expect("just made").done.try_iter().collect();
@@ -364,6 +385,26 @@ impl Pass for SlabPass {
                 (buffer, made.corners.len() as u32)
             });
             self.meshes.insert(made.plate, mesh);
+            self.lids.remove(&made.plate);
+            if !made.lids.is_empty() {
+                let corners: Vec<SlabVertex> = made
+                    .lids
+                    .iter()
+                    .map(|&at| SlabVertex {
+                        at,
+                        ..Default::default()
+                    })
+                    .collect();
+                let buffer = prepare
+                    .gpu
+                    .device
+                    .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                        label: Some("lids"),
+                        contents: bytemuck::cast_slice(&corners),
+                        usage: wgpu::BufferUsages::VERTEX,
+                    });
+                self.lids.insert(made.plate, (buffer, corners.len() as u32));
+            }
         }
         let at = prepare.camera.at;
         let sight = prepare.settings.sight_ft;
@@ -378,6 +419,8 @@ impl Pass for SlabPass {
             ((at.z + reach) / size).floor() as i64,
         );
         self.meshes
+            .retain(|&plate, _| gap(plate, at.x, at.z) <= sight * KEEP_SHARE);
+        self.lids
             .retain(|&plate, _| gap(plate, at.x, at.z) <= sight * KEEP_SHARE);
         self.asked
             .retain(|&plate| gap(plate, at.x, at.z) <= sight * KEEP_SHARE);
@@ -407,6 +450,13 @@ impl Pass for SlabPass {
         pass.set_bind_group(1, &self.bind, &[]);
         for plate in &self.drawn {
             if let Some(Some((buffer, count))) = self.meshes.get(plate) {
+                pass.set_vertex_buffer(0, buffer.slice(..));
+                pass.draw(0..*count, 0..1);
+            }
+        }
+        pass.set_pipeline(&self.lid_pipeline);
+        for plate in &self.drawn {
+            if let Some((buffer, count)) = self.lids.get(plate) {
                 pass.set_vertex_buffer(0, buffer.slice(..));
                 pass.draw(0..*count, 0..1);
             }

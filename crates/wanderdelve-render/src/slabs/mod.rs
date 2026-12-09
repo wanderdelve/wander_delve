@@ -1,5 +1,6 @@
 //! Slabs: the flat pieces placed over the ground, floors, walls and roofs.
 
+pub mod lids;
 pub mod mesh;
 pub mod pictures;
 pub mod stairs;

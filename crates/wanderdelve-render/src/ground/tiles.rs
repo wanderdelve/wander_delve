@@ -46,6 +46,11 @@ pub trait TileSource {
     fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
         None
     }
+
+    /// The water's level at (x, z), or None where it's dry.
+    fn water_level(&self, _x: f64, _z: f64) -> Option<f64> {
+        None
+    }
 }
 
 /// A cave network: its slug, and the box its rock's in, continent feet, low corner then high.
@@ -130,6 +135,10 @@ impl TileSource for Ground {
 
     fn ground_height(&self, x: f64, z: f64) -> Option<f64> {
         self.height_at(x, z).ok().flatten()
+    }
+
+    fn water_level(&self, x: f64, z: f64) -> Option<f64> {
+        self.water_at(x, z).ok().flatten().map(|(level, _)| level)
     }
 
     fn plate_structures(&self, px: i64, pz: i64) -> Vec<(Placement, Arc<Structure>)> {

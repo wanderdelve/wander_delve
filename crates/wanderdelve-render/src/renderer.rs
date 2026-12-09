@@ -102,9 +102,10 @@ impl Renderer {
         let passes: Vec<Box<dyn Pass>> = vec![
             Box::new(SkyPass::new(&context)),
             Box::new(SkylinePass::new(&context)),
-            Box::new(SeaPass::new(&context)),
             Box::new(CavePass::new(&context)),
             Box::new(SlabPass::new(&context)),
+            // After the slabs' lids, which hide it inside boats.
+            Box::new(SeaPass::new(&context)),
             Box::new(GroundPass::new(&context)),
         ];
         Renderer {
