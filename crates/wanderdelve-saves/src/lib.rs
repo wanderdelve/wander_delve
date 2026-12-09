@@ -3,11 +3,13 @@
 //! The schema grows by migrations, run in order as the file opens; `PRAGMA user_version` counts how
 //! many have run. Characters come in from Rails' export for now (`import_character`); the server
 //! itself only updates them: where they are, their build, level and experience, their death, the
-//! summons that stay with them, what they carry and the lootable objects they've looted.
+//! summons that stay with them, what they wear and carry and the lootable objects they've looted.
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use std::path::Path;
-use wanderdelve_protocol::rails::{Character, Corpse, Death, Entry, Kept, LootedObject, Position, Summon};
+use wanderdelve_protocol::rails::{
+    Bag, Character, Corpse, Death, Entry, Gear, Kept, LootedObject, Position, Summon,
+};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -77,6 +79,29 @@ const MIGRATIONS: &[&str] = &[
         object TEXT NOT NULL,
         at TEXT NOT NULL,
         PRIMARY KEY (character_id, object)
+    ) STRICT;",
+    // 3: what a character wears, by equipment slot, the bags in its bag slots, and what's in each
+    // bag's slots.
+    "CREATE TABLE equipment (
+        character_id INTEGER NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+        slot TEXT NOT NULL,
+        entry TEXT NOT NULL,
+        PRIMARY KEY (character_id, slot)
+    ) STRICT;
+    CREATE TABLE bags (
+        character_id INTEGER NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+        bag_slot INTEGER NOT NULL,
+        item TEXT NOT NULL,
+        size INTEGER NOT NULL,
+        PRIMARY KEY (character_id, bag_slot)
+    ) STRICT;
+    CREATE TABLE bag_items (
+        character_id INTEGER NOT NULL,
+        bag_slot INTEGER NOT NULL,
+        slot INTEGER NOT NULL,
+        entry TEXT NOT NULL,
+        PRIMARY KEY (character_id, bag_slot, slot),
+        FOREIGN KEY (character_id, bag_slot) REFERENCES bags (character_id, bag_slot) ON DELETE CASCADE
     ) STRICT;",
 ];
 
@@ -180,7 +205,7 @@ impl Saves {
         self.whole(row)
     }
 
-    /// A character from its row, with what it carries and has looted.
+    /// A character from its row, with what it wears and carries and what it has looted.
     fn whole(&self, row: Option<CharacterRow>) -> Result<Option<Character>> {
         let Some(row) = row else { return Ok(None) };
         let mut c = row.into_character()?;
@@ -189,11 +214,39 @@ impl Saves {
             .prepare("SELECT slot, entry FROM backpack WHERE character_id = ?1 ORDER BY slot")?;
         for r in q.query_map([c.id], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))? {
             let (slot, entry) = r?;
-            let slot = usize::try_from(slot).unwrap_or(0);
-            if c.backpack.len() <= slot {
-                c.backpack.resize(slot + 1, None);
+            put_in(&mut c.backpack, slot, serde_json::from_str(&entry)?);
+        }
+        let mut q = self
+            .conn
+            .prepare("SELECT slot, entry FROM equipment WHERE character_id = ?1 ORDER BY slot")?;
+        for r in q.query_map([c.id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
+            let (slot, entry) = r?;
+            c.equipment.insert(slot, serde_json::from_str(&entry)?);
+        }
+        let mut q = self
+            .conn
+            .prepare("SELECT bag_slot, item, size FROM bags WHERE character_id = ?1 ORDER BY bag_slot")?;
+        for r in q.query_map([c.id], |r| {
+            Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?))
+        })? {
+            let (k, item, size) = r?;
+            let bag = Bag {
+                item: serde_json::from_str(&item)?,
+                slots: vec![None; usize::try_from(size).unwrap_or(0)],
+            };
+            put_in(&mut c.bags, k, bag);
+        }
+        let mut q = self.conn.prepare(
+            "SELECT bag_slot, slot, entry FROM bag_items WHERE character_id = ?1 ORDER BY bag_slot, slot",
+        )?;
+        for r in q.query_map([c.id], |r| {
+            Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?))
+        })? {
+            let (k, slot, entry) = r?;
+            let bag = usize::try_from(k).ok().and_then(|k| c.bags.get_mut(k)?.as_mut());
+            if let Some(bag) = bag {
+                put_in(&mut bag.slots, slot, serde_json::from_str(&entry)?);
             }
-            c.backpack[slot] = Some(serde_json::from_str(&entry)?);
         }
         let mut q = self
             .conn
@@ -247,11 +300,24 @@ impl Saves {
         Ok(n == 1)
     }
 
-    /// Keeps a character's gold and what's in its backpack's slots, all at once. Says whether
-    /// there was such a character.
+    /// Keeps a character's gold and what's in its backpack's slots, all at once, leaving what it
+    /// wears and its bags as they are. Says whether there was such a character.
     pub fn save_carried(&self, id: i64, gold: i64, backpack: &[Option<Entry>]) -> Result<bool> {
         let tx = self.conn.unchecked_transaction()?;
-        let n = save_carried(&tx, id, gold, backpack)?;
+        if tx.execute("UPDATE characters SET gold = ?2 WHERE id = ?1", params![id, gold])? != 1 {
+            return Ok(false);
+        }
+        tx.execute("DELETE FROM backpack WHERE character_id = ?1", [id])?;
+        save_backpack(&tx, id, backpack)?;
+        tx.commit()?;
+        Ok(true)
+    }
+
+    /// Keeps what a character wears and carries, its gold and whether it's had its starting gear,
+    /// all at once. Says whether there was such a character.
+    pub fn save_gear(&self, id: i64, gear: &Gear) -> Result<bool> {
+        let tx = self.conn.unchecked_transaction()?;
+        let n = save_gear(&tx, id, gear)?;
         tx.commit()?;
         Ok(n)
     }
@@ -385,7 +451,17 @@ fn import(conn: &Connection, c: &Character) -> Result<()> {
             serde_json::to_string(&kept.map_or(&[][..], |k| &k.summons[..]))?,
         ],
     )?;
-    save_carried(conn, c.id, c.gold, &c.backpack)?;
+    save_gear(
+        conn,
+        c.id,
+        &Gear {
+            equipment: c.equipment.clone(),
+            backpack: c.backpack.clone(),
+            bags: c.bags.clone(),
+            gold: c.gold,
+            starting_given: c.starting_given,
+        },
+    )?;
     conn.execute("DELETE FROM looted WHERE character_id = ?1", [c.id])?;
     for l in &c.looted {
         conn.execute(
@@ -396,10 +472,50 @@ fn import(conn: &Connection, c: &Character) -> Result<()> {
     Ok(())
 }
 
-/// Puts a character's gold and backpack's slots in place of what was there.
-fn save_carried(conn: &Connection, id: i64, gold: i64, backpack: &[Option<Entry>]) -> Result<bool> {
-    let n = conn.execute("UPDATE characters SET gold = ?2 WHERE id = ?1", params![id, gold])?;
+/// Puts what a character wears and carries in place of what was there.
+fn save_gear(conn: &Connection, id: i64, g: &Gear) -> Result<bool> {
+    let n = conn.execute(
+        "UPDATE characters SET gold = ?2, starting_given = ?3 WHERE id = ?1",
+        params![id, g.gold, g.starting_given],
+    )?;
+    if n != 1 {
+        return Ok(false);
+    }
     conn.execute("DELETE FROM backpack WHERE character_id = ?1", [id])?;
+    conn.execute("DELETE FROM equipment WHERE character_id = ?1", [id])?;
+    conn.execute("DELETE FROM bags WHERE character_id = ?1", [id])?;
+    save_backpack(conn, id, &g.backpack)?;
+    for (slot, e) in &g.equipment {
+        conn.execute(
+            "INSERT INTO equipment (character_id, slot, entry) VALUES (?1, ?2, ?3)",
+            params![id, slot, serde_json::to_string(e)?],
+        )?;
+    }
+    for (k, bag) in g.bags.iter().enumerate() {
+        let Some(bag) = bag else { continue };
+        conn.execute(
+            "INSERT INTO bags (character_id, bag_slot, item, size) VALUES (?1, ?2, ?3, ?4)",
+            params![
+                id,
+                k as i64,
+                serde_json::to_string(&bag.item)?,
+                bag.slots.len() as i64
+            ],
+        )?;
+        for (slot, e) in bag.slots.iter().enumerate() {
+            if let Some(e) = e {
+                conn.execute(
+                    "INSERT INTO bag_items (character_id, bag_slot, slot, entry) VALUES (?1, ?2, ?3, ?4)",
+                    params![id, k as i64, slot as i64, serde_json::to_string(e)?],
+                )?;
+            }
+        }
+    }
+    Ok(true)
+}
+
+/// Adds rows for a backpack's slots, into a backpack emptied first.
+fn save_backpack(conn: &Connection, id: i64, backpack: &[Option<Entry>]) -> Result<()> {
     for (slot, e) in backpack.iter().enumerate() {
         if let Some(e) = e {
             conn.execute(
@@ -408,7 +524,16 @@ fn save_carried(conn: &Connection, id: i64, gold: i64, backpack: &[Option<Entry>
             )?;
         }
     }
-    Ok(n == 1)
+    Ok(())
+}
+
+/// Puts a thing at a place in a list, growing it with empty places to reach it.
+fn put_in<T: Clone>(list: &mut Vec<Option<T>>, at: i64, t: T) {
+    let at = usize::try_from(at).unwrap_or(0);
+    if list.len() <= at {
+        list.resize(at + 1, None);
+    }
+    list[at] = Some(t);
 }
 
 const COLUMNS: &str = "id, user_id, persona_id, name, handle, look, origin, start, class, level, xp, rested,
@@ -631,7 +756,7 @@ mod tests {
     }
 
     #[test]
-    fn keeps_progress_death_summons_what_it_carries_and_what_it_looted() {
+    fn keeps_progress_death_summons_gear_and_what_it_looted() {
         let saves = Saves::in_memory().unwrap();
         saves.import_character(&ada()).unwrap();
         let progress = Progress {
@@ -662,7 +787,30 @@ mod tests {
             count: 3,
             ..Entry::default()
         };
-        assert!(saves.save_carried(7, 250, &[None, Some(cake.clone())]).unwrap());
+        let sword = Entry {
+            item: "stock/trainee-sword".into(),
+            worn: 4,
+            ..Entry::default()
+        };
+        let sack = Entry {
+            item: "stock/sack".into(),
+            ..Entry::default()
+        };
+        let gear = Gear {
+            equipment: [("mainHand".to_string(), sword)].into(),
+            backpack: vec![None, Some(cake.clone())],
+            bags: vec![
+                None,
+                Some(Bag {
+                    item: sack,
+                    slots: vec![None, Some(cake.clone()), None],
+                }),
+            ],
+            gold: 250,
+            starting_given: true,
+        };
+        assert!(saves.save_gear(7, &gear).unwrap());
+        assert!(!saves.save_gear(99, &gear).unwrap());
         let looted = LootedObject {
             object: "object:main:obj00001".into(),
             at: "2027-01-02T03:04:05Z".into(),
@@ -675,13 +823,16 @@ mod tests {
         assert_eq!(kept.death, Some(death));
         assert_eq!(kept.summons, vec![wolf]);
         assert_eq!((c.gold, c.backpack.clone()), (250, vec![None, Some(cake)]));
+        assert_eq!((&c.equipment, &c.bags), (&gear.equipment, &gear.bags));
+        assert!(c.starting_given);
         assert_eq!(c.looted, vec![looted]);
         // Coming back to life, and the summons going, leave nothing kept.
         saves.save_death(7, None).unwrap();
         saves.save_summons(7, &[]).unwrap();
-        saves.save_carried(7, 0, &[]).unwrap();
+        saves.save_gear(7, &Gear::default()).unwrap();
         let c = saves.character(7).unwrap().unwrap();
-        assert!(c.kept.is_none() && c.backpack.is_empty());
+        assert!(c.kept.is_none() && c.backpack.is_empty() && c.bags.is_empty());
+        assert!(c.equipment.is_empty() && !c.starting_given);
         // And importing brings what Rails kept.
         saves
             .import_character(&Character {
