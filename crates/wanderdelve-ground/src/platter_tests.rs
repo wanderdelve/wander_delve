@@ -1,0 +1,51 @@
+use serde_json::Value;
+
+use crate::platter::{platter_of, platter_of_plate, read_platter};
+
+#[test]
+fn renditions_read_as_the_old_client_reads_them() {
+    let platter = read_platter(include_bytes!("../../../testdata/platter/-1_0.platter")).unwrap();
+    let expected: Value =
+        serde_json::from_str(include_str!("../../../testdata/platter/expected.json")).unwrap();
+    for (key, map) in [("tiles", &platter.tiles), ("plates", &platter.plates)] {
+        let want = expected[key].as_array().unwrap();
+        assert_eq!(map.len(), want.len(), "{key}");
+        for entry in want {
+            let index = entry[0].as_u64().unwrap() as usize;
+            let heights: Vec<f32> = serde_json::from_value(entry[1].clone()).unwrap();
+            let peak: Option<Vec<f32>> = serde_json::from_value(entry[2].clone()).unwrap();
+            let got = &map[&index];
+            assert_eq!(got.heights, heights, "{key} {index}");
+            assert_eq!(got.peak, peak, "{key} {index}");
+        }
+    }
+}
+
+#[test]
+fn tiles_and_plates_find_their_platter() {
+    assert_eq!(platter_of(0, 0), ((0, 0), 0));
+    assert_eq!(platter_of(-1, 0), ((-1, 0), 63));
+    assert_eq!(platter_of(65, 66), ((1, 1), 2 * 64 + 1));
+    assert_eq!(platter_of_plate(-1, 9), ((-1, 1), 8 + 7));
+}
+
+#[test]
+fn other_files_and_versions_are_refused() {
+    assert!(read_platter(b"plate 1\n").is_err());
+    assert!(read_platter(b"platter 4 0 0\n").is_err());
+    assert!(read_platter(b"platter 8 0 0\nzz 1 x\n").is_err());
+}
+
+#[test]
+fn the_ground_reads_a_continents_platters_and_none_where_theres_no_file() {
+    let mut files = std::collections::BTreeMap::new();
+    files.insert("world.json".to_string(), br#"{"name": "platters"}"#.to_vec());
+    files.insert(
+        "places/continents/main/platters/-1_0.platter".to_string(),
+        include_bytes!("../../../testdata/platter/-1_0.platter").to_vec(),
+    );
+    let (_dir, ground) = crate::testworld::ground_of(&files);
+    let platter = ground.platter(-1, 0).unwrap().unwrap();
+    assert!(platter.tiles.contains_key(&703));
+    assert!(ground.platter(0, 0).unwrap().is_none());
+}

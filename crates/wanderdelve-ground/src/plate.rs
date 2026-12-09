@@ -205,7 +205,7 @@ fn unzstd(zipped: &[u8]) -> Result<Vec<u8>> {
 }
 
 /// Reads `count` heights in quarter feet from a line at `at` (its format letter).
-fn heights_line(text: &[u8], at: usize, count: usize) -> Result<Vec<i64>> {
+pub(crate) fn heights_line(text: &[u8], at: usize, count: usize) -> Result<Vec<i64>> {
     if at >= text.len() {
         bail!("empty heights line");
     }

@@ -27,6 +27,9 @@ mod paint_tests;
 mod placements;
 pub mod plate;
 mod platemesh;
+pub mod platter;
+#[cfg(test)]
+mod platter_tests;
 pub mod questobjects;
 mod sample;
 mod sight;
@@ -119,6 +122,8 @@ pub struct Ground {
     files: Arc<Files>,
     continent: String,
     plates: Cache<(i64, i64), Option<Arc<Plate>>>,
+    /// The platters read, None where there's no file.
+    platters: Cache<(i64, i64), Option<Arc<platter::Platter>>>,
     /// The world's own objects' sizes (kinds.rs).
     kinds: Cache<(), Arc<Kinds>>,
     /// What stands in each tile (fill.rs), by tile.
@@ -152,6 +157,7 @@ impl Ground {
             files,
             continent: continent.to_string(),
             plates: Cache::default(),
+            platters: Cache::default(),
             kinds: Cache::default(),
             filled: Cache::default(),
             cave_index: Cache::default(),
@@ -291,6 +297,20 @@ impl Ground {
                 p.objects = ThingBins::new(objects);
             }
             Ok(Some(Arc::new(p)))
+        })
+    }
+
+    /// Platter (px, pz)'s renditions, read the first time it's asked for, or None where it has no
+    /// file.
+    pub fn platter(&self, px: i64, pz: i64) -> Result<Option<Arc<platter::Platter>>> {
+        self.platters.get(&(px, pz), || {
+            let name = format!("places/continents/{}/platters/{px}_{pz}.platter", self.continent);
+            match self.files.read(&name)? {
+                Some(data) => Ok(Some(Arc::new(
+                    platter::read_platter(&data).map_err(|e| e.context(&name))?,
+                ))),
+                None => Ok(None),
+            }
         })
     }
 

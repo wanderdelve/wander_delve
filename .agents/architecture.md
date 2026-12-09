@@ -46,7 +46,7 @@ The game's own data and the fixtures came from the client and the Go server in `
 | `crates/wanderdelve-rules/testdata/` | items, combat and schema-reference cases | `game-server/internal/{items,combat,schemarefs}/testdata/` |
 | `crates/wanderdelve-ground/testdata/meshopt-codec.json` | mesh codec cases | `game-server/internal/meshopt/testdata/codec.json` |
 
-`testdata/paint/` is a real tile's paint and what the old client's reader makes of it; its README says how to make it again.
+`testdata/paint/` is a real tile's paint and what the old client's reader makes of it; its README says how to make it again. `testdata/ground-noise/`, `testdata/cliffs/` and `testdata/platter/` hold what the old client's ground noise, broken cliff faces and platter reader make, the same way.
 
 `crates/wanderdelve-source/testdata/package` is the package source fixture, made here rather than copied: `cargo run -p wanderdelve-source --example fixture` writes it again, and its tests check it reads as made and writes back byte for byte.
 
