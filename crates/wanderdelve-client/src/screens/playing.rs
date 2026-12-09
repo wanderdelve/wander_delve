@@ -122,6 +122,11 @@ impl Session {
         self.scene.hear(message);
         let you = self.scene.you.as_ref().map_or(0, |you| you.id);
         self.log.hear(message, you, self.scene.now());
+        if let ServerMessage::Hit(hit) = message
+            && let Some((line, kind)) = crate::combat_text::hit_line(hit, &self.scene, &self.book)
+        {
+            self.log.add(line, kind, "");
+        }
         if let ServerMessage::Welcome(m) = message {
             let clock = DayClock {
                 at: m.day.at,

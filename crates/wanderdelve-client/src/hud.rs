@@ -78,6 +78,15 @@ impl Book {
         }
     }
 
+    /// What an ability or status is called, by its class and id: an ability's name, else a
+    /// status's, else its id.
+    pub fn name_of(&self, class: &str, id: &str) -> String {
+        if let Some(a) = self.class(class).and_then(|c| c.ability(id)) {
+            return a.name.clone();
+        }
+        self.status(class, id).0
+    }
+
     /// A status's name and kind, by its class and id; its id, a buff, for one it hasn't got.
     pub fn status(&self, class: &str, id: &str) -> (String, String) {
         self.statuses
