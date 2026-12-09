@@ -14,7 +14,10 @@ mod roofs;
 mod slopes;
 
 pub use edges::PlanEdge;
-pub use foundations::outline_points;
+pub use foundations::{
+    PLINTH_EDGE_FT, PlinthStep, StiltPosts, ground_top, outline_points, plinth_parts, stands_on_ground,
+    stilt_posts,
+};
 pub use hulls::StructureHull;
 pub use placed::{PlacedStructure, Placement, place, read_placed_structures};
 pub use plan::{

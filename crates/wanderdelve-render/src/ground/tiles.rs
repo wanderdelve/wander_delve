@@ -41,6 +41,11 @@ pub trait TileSource {
     fn plate_structures(&self, _px: i64, _pz: i64) -> Vec<(Placement, Arc<Structure>)> {
         Vec::new()
     }
+
+    /// The ground's height at (x, z), or None off the tiles.
+    fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
+        None
+    }
 }
 
 /// A cave network: its slug, and the box its rock's in, continent feet, low corner then high.
@@ -121,6 +126,10 @@ impl TileSource for Ground {
             eprintln!("couldn't read plate {px}, {pz}'s slabs: {e}");
             Vec::new()
         })
+    }
+
+    fn ground_height(&self, x: f64, z: f64) -> Option<f64> {
+        self.height_at(x, z).ok().flatten()
     }
 
     fn plate_structures(&self, px: i64, pz: i64) -> Vec<(Placement, Arc<Structure>)> {

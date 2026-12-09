@@ -85,9 +85,10 @@ pub use sight::{RockAt, SIGHT_CHEST_FT, SightSolid, sight_clear};
 pub use slabs::{SLAB_REACH_FT, Slab};
 pub use solids::{ObjectSolid, PlacedSolid, SightCut, SolidBody, SolidPlacement, SolidRecipe};
 pub use structures::{
-    BalconyEdge, PlanEdge, RoofEnd, RoofFace, RoofShape, STAIR_STEP_FT, STRUCTURE_THICKNESS_FT, SlopeFlight,
-    SlopeShape, SlopeStep, balcony_edges, grown_points, height_on, outline_points, roof_shape, slope_parts,
-    slope_rails, wall_height,
+    BalconyEdge, PLINTH_EDGE_FT, PlanEdge, PlinthStep, RoofEnd, RoofFace, RoofShape, STAIR_STEP_FT,
+    STRUCTURE_THICKNESS_FT, SlopeFlight, SlopeShape, SlopeStep, StiltPosts, balcony_edges, ground_top,
+    grown_points, height_on, outline_points, plinth_parts, roof_shape, slope_parts, slope_rails,
+    stands_on_ground, stilt_posts, wall_height,
 };
 pub use structures::{
     Footprint, PlacedStructure, Placement, Plinth, PreparedStructure, Stilts, Structure, StructureConnection,

@@ -16,7 +16,7 @@ const STILT_DEEP: f64 = 1000.0;
 pub(super) const ARC_STEP_FT: f64 = 1.0;
 
 /// How far in from its floor's edge a plinth reaches, as plan.js's PLINTH_EDGE_FT.
-const PLINTH_EDGE_FT: f64 = 0.5;
+pub const PLINTH_EDGE_FT: f64 = 0.5;
 /// How far down each of its steps is from the one over it.
 const PLINTH_STEP_FT: f64 = 0.75;
 /// How many steps it has at each door, at most.
@@ -26,7 +26,7 @@ const PLINTH_DEEP: f64 = 1000.0;
 
 /// Whether a structure stands on the ground: only a solid foundation does; on stilts or none it's
 /// drawn and walked under it.
-fn stands_on_ground(s: &Structure) -> bool {
+pub fn stands_on_ground(s: &Structure) -> bool {
     !((!s.foundation.is_empty() && s.foundation != "solid") || (s.foundation.is_empty() && s.kind == "ship"))
 }
 
@@ -57,7 +57,7 @@ pub(super) fn footprint_holes(s: &Structure) -> Vec<Vec<Vec<f64>>> {
 
 /// The height of a structure's ground floor, its lowest at or over its anchor with areas, or 0 with
 /// none.
-pub(super) fn ground_top(s: &Structure) -> f64 {
+pub fn ground_top(s: &Structure) -> f64 {
     let (mut top, mut found) = (0.0, false);
     for f in &s.floors {
         if f.y >= 0.0 && !f.areas.is_empty() && (!found || f.y < top) {
@@ -84,12 +84,20 @@ pub fn outline_points(outline: &[Vec<f64>]) -> Vec<[f64; 2]> {
     out
 }
 
-/// A structure on stilts' posts, as plan.js's stiltPosts places them: at its ground floor's corners
-/// and every so far along its edges, each a wall of no length from under the floor down past the
-/// ground.
-pub(super) fn stilt_walls(s: &Structure) -> Vec<PlanWall> {
+/// A structure on stilts' posts, as plan.js's stiltPosts places them: their middles at its ground
+/// floor's corners and every so far along its edges, half as wide as each is, from its underside
+/// `top` down.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct StiltPosts {
+    pub posts: Vec<[f64; 2]>,
+    pub half: f64,
+    pub top: f64,
+}
+
+/// A structure's stilts, or None for one not on stilts.
+pub fn stilt_posts(s: &Structure) -> Option<StiltPosts> {
     if s.foundation != "stilts" {
-        return Vec::new();
+        return None;
     }
     let mut ground: Option<&StructureFloor> = None;
     for f in &s.floors {
@@ -97,14 +105,11 @@ pub(super) fn stilt_walls(s: &Structure) -> Vec<PlanWall> {
             ground = Some(f);
         }
     }
-    let Some(ground) = ground else {
-        return Vec::new();
-    };
+    let ground = ground?;
     let width = s.stilts.width.unwrap_or(STILT_FT);
     let gap = s.stilts.spacing.unwrap_or(STILT_GAP_FT);
-    let top = ground.y - s.floor_thickness(ground);
     let mut seen = std::collections::HashSet::new();
-    let mut out = Vec::new();
+    let mut posts = Vec::new();
     for area in &ground.areas {
         let ring = outline_points(area);
         for (n, &a) in ring.iter().enumerate() {
@@ -114,43 +119,60 @@ pub(super) fn stilt_walls(s: &Structure) -> Vec<PlanWall> {
                 let share = k as f64 / steps as f64;
                 let p = [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share];
                 let key = ((p[0] * 100.0).round() as i64, (p[1] * 100.0).round() as i64);
-                if !seen.insert(key) {
-                    continue;
+                if seen.insert(key) {
+                    posts.push(p);
                 }
-                out.push(PlanWall {
-                    edge: PlanEdge::new(p, p, 0.0),
-                    half: width / 2.0,
-                    bottom: top - STILT_DEEP,
-                    top,
-                    openings: Vec::new(),
-                    profile: None,
-                });
             }
         }
     }
-    out
+    Some(StiltPosts {
+        posts,
+        half: width / 2.0,
+        top: ground.y - s.floor_thickness(ground),
+    })
 }
 
-/// A structure's plinth, as plan.js's plinthParts and walk.js have it: a band round each ground
-/// floor from PLINTH_EDGE_FT in from its edge to Out ft past it, level with its top, and at each
-/// doorway in its outside walls PLINTH_STEPS steps down from it, each PLINTH_STEP_FT under the one
-/// before and Tread ft further out from the wall's face, all reaching down past the ground. Only on
-/// a solid foundation.
-pub(super) fn plinth_slabs(s: &Structure) -> Vec<PlanSlab> {
-    let Some(plinth) = &s.plinth else {
+/// A structure on stilts' posts for walking, each a wall of no length from under the floor down
+/// past the ground.
+pub(super) fn stilt_walls(s: &Structure) -> Vec<PlanWall> {
+    let Some(stilts) = stilt_posts(s) else {
         return Vec::new();
     };
+    stilts
+        .posts
+        .iter()
+        .map(|&p| PlanWall {
+            edge: PlanEdge::new(p, p, 0.0),
+            half: stilts.half,
+            bottom: stilts.top - STILT_DEEP,
+            top: stilts.top,
+            openings: Vec::new(),
+            profile: None,
+        })
+        .collect()
+}
+
+/// One of a plinth's steps down from a doorway: its outline, and its top.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlinthStep {
+    pub outline: Vec<[f64; 2]>,
+    pub top: f64,
+}
+
+/// A structure's plinth, as plan.js's plinthParts has it: how far it reaches past its ground
+/// floors' edges, and at each doorway in their walls PLINTH_STEPS steps down, each PLINTH_STEP_FT
+/// under the one before and Tread ft further out from the wall's face. None but on a solid
+/// foundation with a plinth.
+pub fn plinth_parts(s: &Structure) -> Option<(f64, Vec<PlinthStep>)> {
+    let plinth = s.plinth.as_ref()?;
     if !stands_on_ground(s) {
-        return Vec::new();
+        return None;
     }
     let out = plinth.out.unwrap_or(1.0);
     let tread = plinth.tread.unwrap_or(1.2);
     let top = ground_top(s);
-    let mut slabs = Vec::new();
-    for f in &s.floors {
-        if f.y != top || f.areas.is_empty() {
-            continue;
-        }
+    let mut steps = Vec::new();
+    for f in s.floors.iter().filter(|f| f.y == top && !f.areas.is_empty()) {
         let mut middle = [0.0, 0.0];
         let mut count = 0;
         for area in &f.areas {
@@ -161,17 +183,6 @@ pub(super) fn plinth_slabs(s: &Structure) -> Vec<PlanSlab> {
             }
         }
         middle = [middle[0] / count as f64, middle[1] / count as f64];
-        for area in &f.areas {
-            let inner = grown_points(&outline_points(area), -PLINTH_EDGE_FT);
-            let hole: Vec<Vec<f64>> = inner.iter().map(|p| vec![p[0], p[1]]).collect();
-            slabs.push(PlanSlab {
-                top: f.y,
-                bottom: f.y - PLINTH_DEEP,
-                out,
-                edges: PlanRing::new(area),
-                holes: vec![PlanRing::new(&hole)],
-            });
-        }
         for w in &f.walls {
             let length = (w.to[0] - w.from[0]).hypot(w.to[1] - w.from[1]);
             if w.arc != 0.0 || length < 1e-6 {
@@ -184,7 +195,7 @@ pub(super) fn plinth_slabs(s: &Structure) -> Vec<PlanSlab> {
             }
             let face = s.wall_thickness(w) / 2.0;
             let at = |a: f64, d: f64| {
-                vec![
+                [
                     w.from[0] + way[0] * a + outward[0] * d,
                     w.from[1] + way[1] * a + outward[1] * d,
                 ]
@@ -195,18 +206,48 @@ pub(super) fn plinth_slabs(s: &Structure) -> Vec<PlanSlab> {
                 }
                 let (a, b) = (o.along - 0.5, o.along + o.width + 0.5);
                 for k in 1..=PLINTH_STEPS {
-                    let step_top = f.y - k as f64 * PLINTH_STEP_FT;
                     let reach = out + k as f64 * tread;
-                    slabs.push(PlanSlab {
-                        top: step_top,
-                        bottom: step_top - PLINTH_DEEP,
-                        out: 0.0,
-                        edges: PlanRing::new(&[at(a, face), at(b, face), at(b, reach), at(a, reach)]),
-                        holes: Vec::new(),
+                    steps.push(PlinthStep {
+                        outline: vec![at(a, face), at(b, face), at(b, reach), at(a, reach)],
+                        top: f.y - k as f64 * PLINTH_STEP_FT,
                     });
                 }
             }
         }
+    }
+    Some((out, steps))
+}
+
+/// A structure's plinth for walking: a band round each ground floor from PLINTH_EDGE_FT in from its
+/// edge to its reach past it, level with its top, and its steps, all reaching down past the ground.
+pub(super) fn plinth_slabs(s: &Structure) -> Vec<PlanSlab> {
+    let Some((out, steps)) = plinth_parts(s) else {
+        return Vec::new();
+    };
+    let top = ground_top(s);
+    let mut slabs = Vec::new();
+    for f in s.floors.iter().filter(|f| f.y == top && !f.areas.is_empty()) {
+        for area in &f.areas {
+            let inner = grown_points(&outline_points(area), -PLINTH_EDGE_FT);
+            let hole: Vec<Vec<f64>> = inner.iter().map(|p| vec![p[0], p[1]]).collect();
+            slabs.push(PlanSlab {
+                top: f.y,
+                bottom: f.y - PLINTH_DEEP,
+                out,
+                edges: PlanRing::new(area),
+                holes: vec![PlanRing::new(&hole)],
+            });
+        }
+    }
+    for step in steps {
+        let outline: Vec<Vec<f64>> = step.outline.iter().map(|p| vec![p[0], p[1]]).collect();
+        slabs.push(PlanSlab {
+            top: step.top,
+            bottom: step.top - PLINTH_DEEP,
+            out: 0.0,
+            edges: PlanRing::new(&outline),
+            holes: Vec::new(),
+        });
     }
     slabs
 }

@@ -260,3 +260,55 @@ fn a_railed_flight_has_rails_up_its_sides() {
     with.connections[0].rail = true;
     assert!(build(&with).triangles() > without + 24);
 }
+
+/// A structure's footings at (100, 10, 200) unturned, over ground `ground(x, z)` in its own feet.
+fn footings_over(s: &Structure, ground: impl Fn(f64, f64) -> f64) -> Faces {
+    super::footings(s, [100.0, 10.0, 200.0], 0.0, &|x, z| {
+        Some(10.0 + ground(x - 100.0, z - 200.0))
+    })
+}
+
+#[test]
+fn on_a_slope_a_foundation_reaches_down_past_the_lowest_ground() {
+    let cottage = plan("cottage");
+    // Falling a foot in four to the south: 6.125 ft down at the foundation's outer face.
+    let faces = footings_over(&cottage, |_, z| -z / 4.0);
+    let stone = json!("stoneBlocks");
+    assert_eq!(
+        hits(&faces, [16.3, -9.9, 26.0], [16.3, -9.9, 22.0]),
+        vec![stone.clone(), stone]
+    );
+    assert!(hits(&faces, [16.3, -10.3, 26.0], [16.3, -10.3, 22.0]).is_empty());
+}
+
+#[test]
+fn on_level_ground_a_foundation_isnt_drawn_and_under_ground_a_kerb_holds_it_back() {
+    let cottage = plan("cottage");
+    assert_eq!(footings_over(&cottage, |_, _| 0.0).triangles(), 0);
+    // With the ground 2 ft over the floor, a kerb round its edge up to it.
+    let kerb = footings_over(&cottage, |_, _| 2.0);
+    assert_eq!(hits(&kerb, [16.3, 1.0, 1.0], [16.3, 1.0, -1.0]).len(), 2);
+    assert!(hits(&kerb, [16.3, 2.5, 1.0], [16.3, 2.5, -1.0]).is_empty());
+}
+
+#[test]
+fn a_plinth_steps_down_from_each_doorway() {
+    let mut cottage = plan("cottage");
+    cottage.plinth = Some(Default::default());
+    let faces = footings_over(&cottage, |_, z| -z / 4.0);
+    // Its band, a foot past the walls, level with the floor; and its steps down from the doorway
+    // in the south wall, the first 0.75 ft down and 2.2 ft out.
+    assert_eq!(hits(&faces, [5.3, 0.5, -0.5], [5.3, -0.5, -0.5]).len(), 1);
+    assert_eq!(hits(&faces, [16.3, -0.5, 26.0], [16.3, -1.0, 26.0]).len(), 1);
+}
+
+#[test]
+fn a_structure_on_stilts_stands_on_posts_into_the_ground() {
+    let stilted = plan("stilted");
+    let faces = footings_over(&stilted, |_, _| 0.0);
+    // Its floor's underside is 7 ft up; its posts reach 4 ft into the ground, every 8 ft.
+    assert_eq!(hits(&faces, [8.3, 3.0, -2.0], [8.3, 3.0, 2.0]).len(), 2);
+    assert_eq!(hits(&faces, [8.3, -3.9, -2.0], [8.3, -3.9, 2.0]).len(), 2);
+    assert!(hits(&faces, [8.3, -4.1, -2.0], [8.3, -4.1, 2.0]).is_empty());
+    assert!(hits(&faces, [4.3, 3.0, -2.0], [4.3, 3.0, 2.0]).is_empty());
+}

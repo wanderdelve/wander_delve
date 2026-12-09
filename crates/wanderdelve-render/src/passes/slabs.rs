@@ -125,7 +125,9 @@ fn make(
         let faces = built
             .entry(placement.structure.clone())
             .or_insert_with(|| structures::build(&plan));
-        for part in &faces.parts {
+        let ground = |x: f64, z: f64| source.ground_height(x, z);
+        let footings = structures::footings(&plan, placement.at, placement.turn, &ground);
+        for part in faces.parts.iter().chain(&footings.parts) {
             let (layer, feet) = wearing(&Surface::read(&part.surface), &mut made);
             structures::place(part, placement.at, placement.turn, layer, feet, &mut made.corners);
         }

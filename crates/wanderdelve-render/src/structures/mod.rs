@@ -1,11 +1,12 @@
 //! Structures (the old client's `render/structureMeshes.js`): a structure's floors, walls and roofs,
 //! flat or sloped with their end walls, the stairs and ramps between its floors,
-//! and its rails and parapets,
+//! its rails and parapets, and what each placement stands on,
 //! as triangles in the surfaces its themes give them, made once in its own feet, then stood where
 //! each placement puts it, turned about its anchor.
 
 pub mod edges;
 pub mod faces;
+pub mod footings;
 pub mod roofs;
 pub mod shapes;
 pub mod slopes;
@@ -145,6 +146,22 @@ pub fn build(structure: &Structure) -> Faces {
             );
         }
     }
+    faces
+}
+
+/// What structure `s` placed at `at`, turned `turn_deg`, stands on there, in its own feet:
+/// `ground(x, z)` is the ground's height in continent feet, or None off the tiles.
+pub fn footings(
+    s: &Structure,
+    at: [f64; 3],
+    turn_deg: f64,
+    ground: &dyn Fn(f64, f64) -> Option<f64>,
+) -> Faces {
+    let (sin, cos) = turn_deg.to_radians().sin_cos();
+    let height_at =
+        |x: f64, z: f64| ground(at[0] + x * cos - z * sin, at[2] + x * sin + z * cos).map(|h| h - at[1]);
+    let mut faces = Faces::default();
+    footings::footing_faces(&mut faces, s, &height_at);
     faces
 }
 
