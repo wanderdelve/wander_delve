@@ -4175,6 +4175,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "wanderdelve-sim"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "wanderdelve-protocol",
+ "wanderdelve-rules",
+]
+
+[[package]]
 name = "wanderdelve-source"
 version = "0.1.0"
 dependencies = [

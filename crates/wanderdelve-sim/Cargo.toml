@@ -1,0 +1,18 @@
+[package]
+name = "wanderdelve-sim"
+version = "0.1.0"
+description = "Bots that play the game, and sims that run them through it in-process to size combat"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+wanderdelve-protocol = { version = "0.1.0", path = "../wanderdelve-protocol" }
+wanderdelve-rules = { version = "0.1.0", path = "../wanderdelve-rules" }
+
+[dev-dependencies]
+serde_json = "1.0.157"
