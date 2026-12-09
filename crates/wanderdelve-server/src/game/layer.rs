@@ -115,6 +115,8 @@ impl Layer {
             self.asked.set(Some((asker, true)));
         }
         match self.player(id) {
+            // A lingering character's connection has ended: there's no one to tell.
+            Some(p) if p.linger_until.is_some() => true,
             Some(p) => p.out.try_send(Out::Text(text)).is_ok(),
             None => true,
         }
@@ -327,6 +329,10 @@ impl CombatState for Layer {
                 zone: zone.clone(),
             });
         }
+    }
+
+    fn acted(&mut self, id: i64, why: &str) {
+        self.stop_logging_off(id, why);
     }
 
     fn quest_done(&mut self, id: i64, quest: &str) {

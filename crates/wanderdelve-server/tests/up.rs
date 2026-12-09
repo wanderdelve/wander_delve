@@ -89,7 +89,7 @@ async fn up_answers_ok_and_stopping_ends_serving() {
 }
 
 #[tokio::test]
-async fn a_character_enters_by_name_and_sees_another_come_and_go() {
+async fn a_character_enters_by_name_and_sees_another_come() {
     let server = start().await;
     let mut ada = connect(server.addr, "ada").await;
     let welcome = next(&mut ada).await;
@@ -110,12 +110,6 @@ async fn a_character_enters_by_name_and_sees_another_come_and_go() {
         .await
         .unwrap();
     assert_eq!(next(&mut bob).await["type"], "pong");
-
-    bob.close(None).await.unwrap();
-    assert_eq!(
-        next(&mut ada).await,
-        serde_json::json!({"type": "vanish", "id": 2})
-    );
 }
 
 #[tokio::test]
