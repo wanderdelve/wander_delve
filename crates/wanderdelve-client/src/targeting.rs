@@ -9,6 +9,9 @@ use wanderdelve_render::Camera;
 pub const PICK_PX: f32 = 60.0;
 /// How far away you can pick a target, by Tab or a click.
 pub const TARGET_FT: f64 = 150.0;
+/// How far away your target can go before it's let go, further than TARGET_FT so it doesn't
+/// flicker at the edge. Your party is kept anywhere.
+pub const DROP_TARGET_FT: f64 = 200.0;
 /// How high over a unit's feet its chest is.
 const CHEST_FT: f64 = 3.0;
 
@@ -74,4 +77,10 @@ pub fn next_target(units: &[Seen], current: i64) -> Option<i64> {
     let at = ordered.iter().position(|u| u.id == current);
     let next = at.map_or(0, |k| (k + 1) % ordered.len().max(1));
     ordered.get(next).map(|u| u.id)
+}
+
+/// Whether you let go of your target `target`, `gap` feet away, or None for one not near you; a
+/// member of your party you keep anywhere.
+pub fn drops_target(gap: Option<f64>, in_party: bool) -> bool {
+    !in_party && gap.is_none_or(|g| g > DROP_TARGET_FT)
 }

@@ -1,4 +1,4 @@
-use crate::targeting::{Seen, next_target, pick_nearest};
+use crate::targeting::{Seen, drops_target, next_target, pick_nearest};
 
 fn unit(id: i64, x: f32, gap: f64) -> Seen {
     Seen {
@@ -36,4 +36,12 @@ fn tab_goes_nearest_to_furthest_and_back_round_past_the_dead() {
     assert_eq!(next_target(&units, 3), Some(1));
     assert_eq!(next_target(&units, 1), Some(2));
     assert_eq!(next_target(&[], 1), None);
+}
+
+#[test]
+fn a_target_too_far_off_or_gone_is_let_go_but_your_party_is_kept() {
+    assert!(!drops_target(Some(180.0), false));
+    assert!(drops_target(Some(220.0), false));
+    assert!(drops_target(None, false));
+    assert!(!drops_target(None, true));
 }

@@ -211,3 +211,12 @@ fn slots_show_what_you_know_with_their_keys_and_waits() {
     );
     assert_eq!(slots[2].ability, "");
 }
+
+#[test]
+fn nameplates_shrink_with_distance_but_your_targets_stays_large() {
+    use crate::hud::plate_scale;
+    assert_eq!(plate_scale(10.0, false), 1.0);
+    assert_eq!(plate_scale(85.0, false), 0.875);
+    assert_eq!(plate_scale(400.0, false), 0.75);
+    assert_eq!(plate_scale(400.0, true), 1.25);
+}

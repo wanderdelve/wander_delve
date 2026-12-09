@@ -320,3 +320,91 @@ fn pictures_of_the_play_hud() {
     std::fs::create_dir_all(&dir).unwrap();
     image.save(dir.join("play-hud.png")).unwrap();
 }
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screens over"]
+fn pictures_of_nameplates_and_the_target_ring() {
+    use wanderdelve_protocol::messages::{Character, ServerMessage, SnapshotFromServer, WelcomeFromServer};
+    let mut scene = crate::scene::Scene::default();
+    scene.hear(&ServerMessage::Welcome(WelcomeFromServer {
+        you: Character {
+            id: 1,
+            name: "Ada".into(),
+            level: 6,
+            target: -2,
+            ..Default::default()
+        },
+        ..Default::default()
+    }));
+    let unit = |id, name: &str, at: [f64; 3], npc, reaction: &str, level, health, dead| Character {
+        id,
+        name: name.into(),
+        at,
+        npc,
+        reaction: reaction.into(),
+        level,
+        health,
+        max_health: 100.0,
+        dead,
+        ..Default::default()
+    };
+    scene.hear(&ServerMessage::Snapshot(SnapshotFromServer {
+        characters: vec![
+            unit(
+                -2,
+                "Mire Lurker",
+                [4.0, 0.0, 30.0],
+                true,
+                "hostile",
+                6,
+                60.0,
+                false,
+            ),
+            unit(
+                -3,
+                "Bog Hulk",
+                [-14.0, 0.0, 60.0],
+                true,
+                "hostile",
+                10,
+                100.0,
+                false,
+            ),
+            unit(
+                -4,
+                "Fen Trader",
+                [16.0, 0.0, 45.0],
+                true,
+                "friendly",
+                6,
+                100.0,
+                false,
+            ),
+            unit(5, "Bob", [-6.0, 0.0, 22.0], false, "", 6, 80.0, false),
+            unit(-6, "Old Crab", [8.0, 0.0, 110.0], true, "neutral", 3, 0.0, true),
+        ],
+    }));
+    let camera = wanderdelve_render::Camera {
+        at: glam::Vec3::new(0.0, 10.0, -8.0),
+        heading: 0.0,
+        tilt: -12.0,
+        fov: 60.0,
+        aspect: 980.0 / 640.0,
+    };
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(980.0, 640.0))
+        .wgpu()
+        .build_ui(move |ui| {
+            crate::theme::install(ui.ctx());
+            let rect = ui.max_rect();
+            ui.painter()
+                .rect_filled(rect, 0.0, egui::Color32::from_rgb(70, 90, 70));
+            crate::hud::target_ring(ui.painter(), rect, &scene, &camera);
+            crate::hud::plates(ui.painter(), rect, &scene, &camera);
+        });
+    harness.run();
+    let image = harness.render().expect("the GPU draws the plates");
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
+    std::fs::create_dir_all(&dir).unwrap();
+    image.save(dir.join("nameplates.png")).unwrap();
+}

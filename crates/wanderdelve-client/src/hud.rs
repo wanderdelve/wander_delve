@@ -689,3 +689,140 @@ pub fn cast_bar(painter: &Painter, view: Rect, scene: &Scene, book: &Book, slots
         StrokeKind::Inside,
     );
 }
+
+/// Nameplates show out to this far from the camera, and stand this far over a unit's feet: a
+/// body's height and a little, while bodies aren't drawn.
+const PLATE_FT: f32 = 180.0;
+const PLATE_OVER_FT: f32 = 6.6;
+/// Nearer than this, plates are full size; further than PLATE_FAR_FT, smallest, at
+/// PLATE_SMALLEST of it. Your target's is larger, and doesn't shrink.
+const PLATE_NEAR_FT: f32 = 20.0;
+const PLATE_FAR_FT: f32 = 150.0;
+const PLATE_SMALLEST: f32 = 0.75;
+const PLATE_TARGET: f32 = 1.25;
+/// The name's size up close as a share of the view's height, and the least it gets.
+const NAME_SCREEN: f32 = 0.00926;
+const NAME_MIN_PX: f32 = 10.0;
+/// The ring under your target: its radius, its inner edge's share of it, and its colours.
+const RING_FT: f32 = 3.0;
+const RING_INNER: f32 = 0.85;
+const HOSTILE_RING: Color32 = Color32::from_rgba_premultiplied(204, 64, 51, 204);
+const FRIENDLY_RING: Color32 = Color32::from_rgba_premultiplied(204, 173, 62, 204);
+
+/// How big a nameplate draws, as a share of full size, `feet` from the camera.
+pub fn plate_scale(feet: f32, targeted: bool) -> f32 {
+    if targeted {
+        return PLATE_TARGET;
+    }
+    let t = ((feet - PLATE_NEAR_FT) / (PLATE_FAR_FT - PLATE_NEAR_FT)).clamp(0.0, 1.0);
+    1.0 - t * (1.0 - PLATE_SMALLEST)
+}
+
+/// Where a point in the world shows in the view `view`, in points, or None behind the camera.
+fn on_view(camera: &wanderdelve_render::Camera, view: Rect, p: glam::Vec3) -> Option<Pos2> {
+    let s = camera.to_screen(p)?;
+    Some(pos2(
+        view.left() + (s.x + 1.0) / 2.0 * view.width(),
+        view.top() + (1.0 - s.y) / 2.0 * view.height(),
+    ))
+}
+
+fn feet_of(c: &Character) -> glam::Vec3 {
+    glam::Vec3::new(c.at[0] as f32, c.at[1] as f32, c.at[2] as f32)
+}
+
+/// Everyone near you's nameplate over their head: their name, and a health bar in the colour
+/// their name takes, the furthest drawn first.
+pub fn plates(painter: &Painter, view: Rect, scene: &Scene, camera: &wanderdelve_render::Camera) {
+    let Some(you) = scene.you.as_ref() else {
+        return;
+    };
+    let mut shown: Vec<(f32, &Character)> = scene
+        .near
+        .values()
+        .map(|c| (feet_of(c).distance(camera.at), c))
+        .filter(|(d, _)| *d <= PLATE_FT)
+        .collect();
+    shown.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let name_px = (NAME_SCREEN * view.height()).max(NAME_MIN_PX);
+    for (feet, c) in shown {
+        let Some(at) = on_view(camera, view, feet_of(c) + glam::Vec3::Y * PLATE_OVER_FT) else {
+            continue;
+        };
+        let size = name_px * plate_scale(feet, c.id == you.target);
+        let alpha = if c.dead { 0.5 } else { 1.0 };
+        let (bar_w, bar_h) = (size * 7.6, (size * 0.6).max(3.0));
+        let bar = Rect::from_min_size(pos2(at.x - bar_w / 2.0, at.y - bar_h), vec2(bar_w, bar_h));
+        let mut name_at = bar.center_top() - vec2(0.0, 2.0);
+        let share = if c.max_health > 0.0 {
+            (c.health / c.max_health).clamp(0.0, 1.0) as f32
+        } else {
+            0.0
+        };
+        if !c.dead && c.max_health > 0.0 {
+            painter.rect_filled(bar.expand(1.0), 0.0, Color32::from_black_alpha(217));
+            painter.rect_filled(bar, 0.0, Color32::from_rgba_unmultiplied(40, 40, 40, 230));
+            painter.rect_filled(
+                Rect::from_min_size(bar.min, vec2(bar.width() * share, bar.height())),
+                0.0,
+                name_color(c, you.level),
+            );
+        } else {
+            name_at = bar.center_bottom();
+        }
+        let color = if c.dead {
+            Color32::from_gray(0x9a)
+        } else {
+            Color32::WHITE
+        };
+        let font = FontId::proportional(size);
+        for d in [vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, -1.0), vec2(0.0, 1.0)] {
+            painter.text(
+                name_at + d,
+                Align2::CENTER_BOTTOM,
+                &c.name,
+                font.clone(),
+                Color32::from_black_alpha((217.0 * alpha) as u8),
+            );
+        }
+        painter.text(
+            name_at,
+            Align2::CENTER_BOTTOM,
+            &c.name,
+            font,
+            color.gamma_multiply(alpha),
+        );
+    }
+}
+
+/// The ring on the ground under your target: red for a foe, gold for someone on your side.
+pub fn target_ring(painter: &Painter, view: Rect, scene: &Scene, camera: &wanderdelve_render::Camera) {
+    let Some(you) = scene.you.as_ref() else {
+        return;
+    };
+    let Some(target) = scene.near.get(&you.target) else {
+        return;
+    };
+    let friendly = !target.npc || target.reaction == "friendly";
+    let color = if friendly { FRIENDLY_RING } else { HOSTILE_RING };
+    let middle = feet_of(target) + glam::Vec3::Y * 0.2;
+    let around = |r: f32, k: usize| {
+        let a = k as f32 / 48.0 * std::f32::consts::TAU;
+        on_view(
+            camera,
+            view,
+            middle + glam::Vec3::new(a.cos() * r, 0.0, a.sin() * r),
+        )
+    };
+    for k in 0..48 {
+        let corners = [
+            around(RING_FT, k),
+            around(RING_FT, k + 1),
+            around(RING_FT * RING_INNER, k + 1),
+            around(RING_FT * RING_INNER, k),
+        ];
+        if let [Some(a), Some(b), Some(c), Some(d)] = corners {
+            painter.add(egui::Shape::convex_polygon(vec![a, b, c, d], color, Stroke::NONE));
+        }
+    }
+}

@@ -443,6 +443,22 @@ impl PlayingScreen {
             };
             let target = scene.you.as_ref().map_or(0, |you| you.target);
             let mut pick = None;
+            if target != 0
+                && let Some(you) = scene.you.as_ref()
+            {
+                let gap = scene.unit(target).map(|c| {
+                    (c.at[0] - you.at[0])
+                        .hypot(c.at[2] - you.at[2])
+                        .hypot(c.at[1] - you.at[1])
+                });
+                let in_party = scene
+                    .party
+                    .as_ref()
+                    .is_some_and(|p| p.members.iter().any(|m| m.id == target));
+                if targeting::drops_target(gap, in_party) {
+                    pick = Some(0);
+                }
+            }
             // Abilities to use: those whose slots' keys were pressed, or whose slot was clicked.
             let mut uses: Vec<String> = Vec::new();
             for action in &pressed {
@@ -524,6 +540,10 @@ impl PlayingScreen {
                 }
             }
             let hud_painter = ui.painter().with_clip_rect(rect);
+            if let Some(camera) = walking.last_camera() {
+                hud::target_ring(&hud_painter, rect, scene, camera);
+                hud::plates(&hud_painter, rect, scene, camera);
+            }
             *party_frames = hud::frames(&hud_painter, rect, scene, book);
             let keys = &shared.options.keys;
             let shown_slots = hud::slot_views(scene, book, |b, s| {
