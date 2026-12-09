@@ -4066,6 +4066,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "wanderdelve-convert"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "serde_json",
+ "tempfile",
+ "wanderdelve-source",
+]
+
+[[package]]
 name = "wanderdelve-ground"
 version = "0.1.0"
 dependencies = [

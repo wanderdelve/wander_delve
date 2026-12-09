@@ -1,0 +1,19 @@
+[package]
+name = "wanderdelve-convert"
+version = "0.1.0"
+description = "Converts a world in today's format to package source (#54); goes once both worlds are converted"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = "1.0.105"
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+wanderdelve-source = { path = "../wanderdelve-source" }
+
+[dev-dependencies]
+tempfile = "3.27.0"
