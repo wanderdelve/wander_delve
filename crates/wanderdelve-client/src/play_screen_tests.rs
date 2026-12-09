@@ -57,6 +57,10 @@ impl Worlds for FakeWorlds {
     fn files(&self, _id: &str) -> Option<(PathBuf, PathBuf)> {
         None
     }
+
+    fn install(&self, _name: &str, _zip: &[u8], _hash: &str) -> Result<String, String> {
+        Err("these worlds take no downloads".into())
+    }
 }
 
 pub fn world(id: &str, name: &str) -> WorldEntry {

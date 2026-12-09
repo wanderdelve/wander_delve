@@ -178,10 +178,10 @@ fn pins_are_kept_in_a_file() {
 
 #[test]
 fn answers_are_read_whole_or_in_chunks() {
-    let plain = "HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\nhi";
-    assert_eq!(answer(plain), Some((200, "hi".into())));
-    let chunked =
-        "HTTP/1.1 401 Unauthorized\r\ntransfer-encoding: chunked\r\n\r\n3\r\nnot\r\n4\r\n you\r\n0\r\n\r\n";
-    assert_eq!(answer(chunked), Some((401, "not you".into())));
-    assert_eq!(answer("garbage"), None);
+    let plain = b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\nhi";
+    assert_eq!(answer(plain), Some((200, b"hi".to_vec())));
+    let chunked: &[u8] =
+        b"HTTP/1.1 401 Unauthorized\r\ntransfer-encoding: chunked\r\n\r\n3\r\nnot\r\n4\r\n you\r\n0\r\n\r\n";
+    assert_eq!(answer(chunked), Some((401, b"not you".to_vec())));
+    assert_eq!(answer(b"garbage"), None);
 }

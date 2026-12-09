@@ -139,3 +139,42 @@ fn a_trusted_server_asks_only_your_name() {
     wait_for(&mut harness, "Name");
     assert!(harness.query_by_label("Password").is_none());
 }
+
+#[test]
+fn a_world_you_lack_downloads_from_the_server_and_then_you_can_join() {
+    let dir = tempfile::tempdir().unwrap();
+    let zip = crate::worlds_tests::zip_world(dir.path(), "fixture", &[]);
+    let server = Server::on(&zip);
+    let (data, mut shared) = fresh();
+    let worlds = crate::worlds::ZipWorlds::new(data.path().join("worlds"));
+    shared.worlds = std::sync::Arc::new(worlds.clone());
+    shared.server = Some(server.addr.clone());
+    let mut harness = join(shared);
+    testing::wait_until_shows(&mut harness, "Download its world (");
+    harness.get_by_label_contains("Download its world (").click();
+    harness.step();
+    testing::wait_until_shows(&mut harness, "Downloaded.");
+    type_into(&mut harness, "Name", "Nev");
+    testing::wait_for_enabled_button(&mut harness, "Join");
+
+    use crate::worlds::Worlds;
+    let hash = wanderdelve_world::files::Files::open(&zip)
+        .unwrap()
+        .hash()
+        .unwrap();
+    let id = worlds.by_hash(&hash).unwrap();
+    assert_eq!(id, format!("fixture-{}", &hash[..8]));
+}
+
+#[test]
+fn a_download_that_isnt_what_the_server_said_is_refused() {
+    use crate::worlds::Worlds;
+    let dir = tempfile::tempdir().unwrap();
+    let zip = crate::worlds_tests::zip_world(dir.path(), "fixture", &[]);
+    let bytes = std::fs::read(&zip).unwrap();
+    let worlds = crate::worlds::ZipWorlds::new(dir.path().join("worlds"));
+    let wrong = "0".repeat(64);
+    assert!(worlds.install("Fixture", &bytes, &wrong).is_err());
+    assert!(worlds.install("Fixture", b"not a zip", &wrong).is_err());
+    assert_eq!(std::fs::read_dir(dir.path().join("worlds")).unwrap().count(), 0);
+}

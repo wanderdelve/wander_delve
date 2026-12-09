@@ -59,7 +59,9 @@ impl Host {
             .enable_all()
             .build()
             .map_err(|e| format!("couldn't start the server: {e}"))?;
-        let about = About::of(&world, "");
+        let mut about = About::of(&world, "");
+        // Alone, there's no one to hand it out to till it's open to the network.
+        about.downloads = false;
         let state = AppState::start_about(world, saves, &Default::default(), about);
         Ok(Host {
             runtime: Some(runtime),
@@ -84,9 +86,13 @@ impl Host {
         let mut about = (*self.state.about).clone();
         about.name = name.to_string();
         about.login = Mode::Open;
+        about.downloads = true;
         let hash = about.world_hash.clone();
         let mut state = self.state.clone();
         state.about = Arc::new(about);
+        state.content = Some(wanderdelve_server::content::Content::pack(
+            self.state.world.clone(),
+        ));
 
         let _in = runtime.enter();
         let listener = runtime

@@ -133,6 +133,11 @@ pub trait Worlds: Send + Sync {
 
     /// Where a world's files and its save file are, for the app to run it, if it can.
     fn files(&self, id: &str) -> Option<(PathBuf, PathBuf)>;
+
+    /// Adds the world `name` from a zip downloaded from a server, if its files hash to `hash`,
+    /// giving its id. A zip with paths out of its folder, or too many or too big files, is
+    /// refused as reading any world is.
+    fn install(&self, name: &str, zip: &[u8], hash: &str) -> Result<String, String>;
 }
 
 /// The worlds as zips in a folder. Beside each `<id>.zip` are its save file, `<id>.sqlite`, and
@@ -322,6 +327,44 @@ impl Worlds for ZipWorlds {
 
     fn files(&self, id: &str) -> Option<(PathBuf, PathBuf)> {
         Some((self.zip(id), self.saves(id)))
+    }
+
+    fn install(&self, name: &str, zip: &[u8], hash: &str) -> Result<String, String> {
+        let slug: String = name
+            .to_lowercase()
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+            .collect();
+        let slug = slug.trim_matches('-');
+        let short = hash.get(..8).ok_or("the server gave no hash")?;
+        let id = if slug.is_empty() {
+            format!("world-{short}")
+        } else {
+            format!("{slug}-{short}")
+        };
+        std::fs::create_dir_all(&self.dir).map_err(|e| format!("couldn't make the worlds folder: {e}"))?;
+        let part = self.dir.join(format!(".{id}.part"));
+        std::fs::write(&part, zip).map_err(|e| format!("couldn't save the download: {e}"))?;
+        let checked = Files::open(&part)
+            .map_err(|e| format!("the download isn't a world: {e}"))
+            .and_then(|files| {
+                files
+                    .hash()
+                    .map_err(|e| format!("the download isn't a world: {e}"))
+            })
+            .and_then(|got| {
+                if got == hash {
+                    Ok(())
+                } else {
+                    Err("the download isn't what the server said it was".to_string())
+                }
+            });
+        if let Err(e) = checked {
+            let _ = std::fs::remove_file(&part);
+            return Err(e);
+        }
+        std::fs::rename(&part, self.zip(&id)).map_err(|e| format!("couldn't keep the download: {e}"))?;
+        Ok(id)
     }
 
     fn by_hash(&self, hash: &str) -> Option<String> {

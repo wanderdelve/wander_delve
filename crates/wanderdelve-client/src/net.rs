@@ -248,7 +248,7 @@ fn secure(addr: &str, pins: &Arc<Pins>) -> Result<Tls, String> {
 }
 
 /// Asks the server at `addr` for `path`, sending `body` if given, and gives the status code and
-/// what it answered.
+/// what it answered, as text.
 fn ask(
     addr: &str,
     pins: &Arc<Pins>,
@@ -256,6 +256,27 @@ fn ask(
     who: Option<&Credentials>,
     body: Option<&str>,
 ) -> Result<(u16, String), String> {
+    let (code, bytes) = ask_bytes(addr, pins, path, who, body, MAX_ANSWER, &|_| {})?;
+    Ok((code, String::from_utf8_lossy(&bytes).into_owned()))
+}
+
+/// The most an answer may hold, but a download.
+const MAX_ANSWER: u64 = 16 << 20;
+
+/// The most a download may hold.
+pub const MAX_DOWNLOAD: u64 = 1 << 30;
+
+/// Asks the server at `addr` for `path`, as [`ask`] does, giving its answer as bytes, refusing
+/// one over `max` bytes, and telling `got` how many have come so far.
+fn ask_bytes(
+    addr: &str,
+    pins: &Arc<Pins>,
+    path: &str,
+    who: Option<&Credentials>,
+    body: Option<&str>,
+    max: u64,
+    got: &dyn Fn(u64),
+) -> Result<(u16, Vec<u8>), String> {
     let mut tls = secure(addr, pins)?;
     let method = if body.is_some() { "POST" } else { "GET" };
     let mut request = format!("{method} {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n");
@@ -274,36 +295,68 @@ fn ask(
     tls.write_all(request.as_bytes()).map_err(lost)?;
     tls.flush().map_err(lost)?;
     let mut reply = Vec::new();
-    match tls.read_to_end(&mut reply) {
-        Ok(_) => {}
-        // Some servers hang up without saying goodbye; what they sent is all there is.
-        Err(e) if e.kind() == ErrorKind::UnexpectedEof => {}
-        Err(e) => return Err(lost(e)),
+    let mut chunk = vec![0; 64 << 10];
+    loop {
+        match tls.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => {
+                reply.extend_from_slice(&chunk[..n]);
+                if reply.len() as u64 > max + 64 * 1024 {
+                    return Err(format!("{addr} sent more than it should"));
+                }
+                got(reply.len() as u64);
+            }
+            // Some servers hang up without saying goodbye; what they sent is all there is.
+            Err(e) if e.kind() == ErrorKind::UnexpectedEof => break,
+            Err(e) if e.kind() == ErrorKind::Interrupted => {}
+            Err(e) => return Err(lost(e)),
+        }
     }
-    answer(&String::from_utf8_lossy(&reply)).ok_or_else(|| format!("{addr} isn't a game server"))
+    answer(&reply).ok_or_else(|| format!("{addr} isn't a game server"))
 }
 
 /// An HTTP reply's status code and body.
-pub(crate) fn answer(reply: &str) -> Option<(u16, String)> {
-    let (head, body) = reply.split_once("\r\n\r\n")?;
+pub(crate) fn answer(reply: &[u8]) -> Option<(u16, Vec<u8>)> {
+    let split = reply.windows(4).position(|w| w == b"\r\n\r\n")?;
+    let head = std::str::from_utf8(&reply[..split]).ok()?;
+    let body = &reply[split + 4..];
     let code = head.split(' ').nth(1)?.parse().ok()?;
     let chunked = head
         .lines()
         .any(|l| l.to_ascii_lowercase().starts_with("transfer-encoding:") && l.contains("chunked"));
     if !chunked {
-        return Some((code, body.to_string()));
+        return Some((code, body.to_vec()));
     }
     let mut rest = body;
-    let mut out = String::new();
+    let mut out = Vec::new();
     loop {
-        let (size, after) = rest.split_once("\r\n")?;
-        let size = usize::from_str_radix(size.trim(), 16).ok()?;
+        let line = rest.windows(2).position(|w| w == b"\r\n")?;
+        let size = usize::from_str_radix(std::str::from_utf8(&rest[..line]).ok()?.trim(), 16).ok()?;
+        rest = &rest[line + 2..];
         if size == 0 {
             return Some((code, out));
         }
-        out.push_str(after.get(..size)?);
-        rest = after.get(size + 2..)?;
+        out.extend_from_slice(rest.get(..size)?);
+        rest = rest.get(size + 2..)?;
     }
+}
+
+/// Downloads the content with `hash` from the server at `addr`, telling `got` how many bytes
+/// have come so far.
+pub fn download(addr: &str, pins: &Arc<Pins>, hash: &str, got: &dyn Fn(u64)) -> Result<Vec<u8>, String> {
+    let (code, bytes) = ask_bytes(
+        addr,
+        pins,
+        &format!("/content/{hash}"),
+        None,
+        None,
+        MAX_DOWNLOAD,
+        got,
+    )?;
+    if code != 200 {
+        return Err(String::from_utf8_lossy(&bytes).into_owned());
+    }
+    Ok(bytes)
 }
 
 /// A player's characters on the server at `addr`.

@@ -2,6 +2,8 @@
 //! the one picked with your name and password.
 
 use std::collections::HashMap;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use egui::{RichText, Vec2};
@@ -62,6 +64,15 @@ enum Form {
     Connect { address: String },
 }
 
+/// A world downloading from a server.
+struct Download {
+    address: String,
+    size: u64,
+    got: Arc<AtomicU64>,
+    done: Loading<Result<String, String>>,
+    ended: Option<Result<String, String>>,
+}
+
 /// The Join screen.
 #[derive(Default)]
 pub struct JoinScreen {
@@ -77,6 +88,8 @@ pub struct JoinScreen {
     shared_password: String,
     /// Whether to remember the login in the keychain once the server takes it.
     remember: bool,
+    /// A download of a server's world, from which server, how far along, and how it ended.
+    downloading: Option<Download>,
     /// The server whose remembered login, if any, has been filled in.
     filled: Option<String>,
     /// Whether the command line's server has been taken in.
@@ -324,6 +337,74 @@ impl JoinScreen {
         self.picked = Some(address);
     }
 
+    /// Offers the world a server runs, which you haven't got, with its size, and shows the
+    /// download as it goes.
+    fn download(&mut self, ui: &mut egui::Ui, shared: &Shared, address: &str, probed: &Probed) {
+        if let Some(download) = &mut self.downloading
+            && download.address == address
+        {
+            if let Some(ended) = download.done.take() {
+                if ended.is_ok()
+                    && let Some(probe) = self.probes.get_mut(address)
+                {
+                    // Asks again, to find the world just installed.
+                    probe.asked = None;
+                }
+                download.ended = Some(ended);
+            }
+            match &download.ended {
+                None => {
+                    let got = download.got.load(Ordering::Relaxed);
+                    let fraction = if download.size > 0 {
+                        got as f32 / download.size as f32
+                    } else {
+                        0.0
+                    };
+                    ui.add(
+                        egui::ProgressBar::new(fraction.min(1.0))
+                            .desired_width(280.0)
+                            .text(format!("Downloading… {}", megabytes(got))),
+                    );
+                    ui.ctx().request_repaint_after(Duration::from_millis(100));
+                    return;
+                }
+                Some(Ok(_)) => {
+                    ui.label(theme::muted("Downloaded."));
+                    return;
+                }
+                Some(Err(why)) => {
+                    ui.label(theme::muted(format!("The download failed: {why}")));
+                }
+            }
+        }
+        let size = probed.status.world.size;
+        let label = if size > 0 {
+            format!("Download its world ({})", megabytes(size))
+        } else {
+            "Download its world".to_string()
+        };
+        if ui.button(label).clicked() {
+            let got = Arc::new(AtomicU64::new(0));
+            let (addr, pins, worlds) = (address.to_string(), shared.pins.clone(), shared.worlds.clone());
+            let (name, hash, counter) = (
+                probed.status.world.name.clone(),
+                probed.status.world.hash.clone(),
+                got.clone(),
+            );
+            let done = Loading::start(ui.ctx(), move || {
+                let zip = net::download(&addr, &pins, &hash, &|n| counter.store(n, Ordering::Relaxed))?;
+                worlds.install(&name, &zip, &hash)
+            });
+            self.downloading = Some(Download {
+                address: address.to_string(),
+                size,
+                got,
+                done,
+                ended: None,
+            });
+        }
+    }
+
     fn save(&mut self, shared: &Shared, server: Saved) {
         let saved = self.saved.get_or_insert_with(Vec::new);
         saved.retain(|s| s.address != server.address);
@@ -464,6 +545,7 @@ impl JoinScreen {
                 }
             }
         });
+        let downloads = matches!(&last, Some(Ok(p)) if p.world.is_none() && p.status.downloads);
         let probed = match last {
             None => {
                 ui.horizontal(|ui| {
@@ -492,6 +574,10 @@ impl JoinScreen {
                 });
                 ui.label(theme::muted(if *have { "installed" } else { "not here" }));
             });
+        }
+
+        if downloads {
+            self.download(ui, shared, &row.address, &probed);
         }
 
         ui.add_space(12.0);
@@ -559,4 +645,9 @@ impl JoinScreen {
             player,
         }))
     }
+}
+
+/// A size in bytes, as megabytes.
+fn megabytes(bytes: u64) -> String {
+    format!("{:.1} MB", bytes as f64 / 1_000_000.0)
 }
