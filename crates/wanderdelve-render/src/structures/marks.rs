@@ -4,6 +4,7 @@
 //! as a theme's densities say. They're worked out from the structure's id and where each surface
 //! is, so a structure always comes out the same. Each is one of SCATTER_LOOKS looks painted for its
 //! kind (`mark_pixels.rs`) and stretched to its size, and is drawn as its own surface, a mark's.
+//! Windows' glass is drawn as marks are, in three looks of its own repeated across each pane.
 
 use serde_json::{Value, json};
 use wanderdelve_ground::{Structure, StructureFloor, StructureWall, outline_points, wall_height};
@@ -22,8 +23,15 @@ const PER_FT2: f64 = 1.0 / 100.0;
 const TRIES: usize = 4;
 /// How far a mark stands off what it's on, so it never fights it.
 const LIFT_FT: f64 = 0.03;
-/// Arcs' marks go in runs this long.
-const ARC_STEP_FT: f64 = 2.0;
+/// Arcs' marks and panes go in runs this long.
+const ARC_STEP_FT: f64 = 1.0;
+/// Glass: clear, a pale tint; leaded, diamond quarries LEADED_FT wide and half again as tall
+/// between dark cames; and stained, pieces of deep colours STAINED_FT square a repeat, between
+/// the same.
+const GLASS_KINDS: [&str; 3] = ["clear", "leaded", "stained"];
+const LEADED_FT: f64 = 0.5;
+const STAINED_FT: f64 = 2.0;
+const CAME: [u8; 4] = [40, 38, 36, 255];
 
 /// Where a wall's kind of mark sits on it.
 #[derive(Clone, Copy, PartialEq)]
@@ -109,8 +117,9 @@ fn shape(surface: &str, kind: &str) -> Option<&'static Shape> {
         .and_then(|(_, kinds)| kinds.iter().find(|k| k.kind == kind))
 }
 
-/// Every look marks can wear, by key: "surface|kind|look".
+/// Every look marks and glass can wear, by key: "surface|kind|look", glass's "glass|kind|0".
 pub fn mark_keys() -> Vec<String> {
+    let glass = GLASS_KINDS.iter().map(|k| format!("glass|{k}|0"));
     SHAPES
         .iter()
         .flat_map(|(surface, kinds)| {
@@ -118,13 +127,113 @@ pub fn mark_keys() -> Vec<String> {
                 .iter()
                 .flat_map(move |k| (0..SCATTER_LOOKS).map(move |look| format!("{surface}|{}|{look}", k.kind)))
         })
+        .chain(glass)
         .collect()
+}
+
+/// A glass's picture, one repeat of it, top row first as a mark's are.
+fn glass_pixels(kind: &str) -> Pixels {
+    let (size, pixel): (usize, &dyn Fn(f64, f64) -> [u8; 4]) = match kind {
+        "leaded" => (32, &|u, v| {
+            if (u - v).abs().min((u + v - 1.0).abs()) < 0.05 {
+                CAME
+            } else {
+                [190, 214, 222, 110]
+            }
+        }),
+        "stained" => (128, &stained_pixel),
+        _ => (4, &|_, _| [0x9f, 0xc6, 0xe0, 89]),
+    };
+    let mut rgba = Vec::with_capacity(size * size * 4);
+    for y in (0..size).rev() {
+        for x in 0..size {
+            rgba.extend(pixel(
+                (x as f64 + 0.5) / size as f64,
+                (y as f64 + 0.5) / size as f64,
+            ));
+        }
+    }
+    Pixels {
+        w: size,
+        h: size,
+        rgba,
+    }
+}
+
+/// Stained glass: the nearest of a few seeds, wrapping round the tile, picks each piece's colour,
+/// with a came where two pieces are about as near.
+fn stained_pixel(u: f64, v: f64) -> [u8; 4] {
+    const COLOURS: [[u8; 3]; 7] = [
+        [150, 24, 32],
+        [26, 52, 150],
+        [196, 150, 30],
+        [30, 110, 52],
+        [104, 34, 120],
+        [200, 90, 26],
+        [40, 120, 160],
+    ];
+    let wrap = |a: f64, b: f64| (a - b).abs().min(1.0 - (a - b).abs());
+    let mut d: Vec<(f64, usize)> = (0..14)
+        .map(|k| {
+            let f = k as f64;
+            let su = ((f * 91.7).sin() * 0.5 + 0.5) % 1.0;
+            let sv = ((f * 37.3 + 1.0).sin() * 0.5 + 0.5) % 1.0;
+            (wrap(u, su).hypot(wrap(v, sv)), k)
+        })
+        .collect();
+    d.sort_by(|p, q| p.0.total_cmp(&q.0));
+    if d[1].0 - d[0].0 < 0.018 {
+        return CAME;
+    }
+    let [r, g, b] = COLOURS[d[0].1 % COLOURS.len()];
+    [r, g, b, 215]
+}
+
+/// A pane of glass of `kind` down a wall's middle, across [s0, s1, y0, y1] of it, drawn facing
+/// both ways.
+pub fn glass_faces(faces: &mut Faces, line: &Line, arc: bool, kind: &str, [s0, s1, y0, y1]: [f64; 4]) {
+    let kind = if GLASS_KINDS.contains(&kind) {
+        kind
+    } else {
+        "clear"
+    };
+    let surface = json!({ "mark": format!("glass|{kind}|0") });
+    // One repeat of its picture, [across, up] in feet.
+    let tile = match kind {
+        "leaded" => [LEADED_FT, LEADED_FT * 1.5],
+        "stained" => [STAINED_FT, STAINED_FT],
+        _ => [1.0, 1.0],
+    };
+    let steps = if arc {
+        ((s1 - s0) / ARC_STEP_FT).ceil().max(1.0) as usize
+    } else {
+        1
+    };
+    for n in 0..steps {
+        let a = s0 + (s1 - s0) * n as f64 / steps as f64;
+        let b = s0 + (s1 - s0) * (n + 1) as f64 / steps as f64;
+        let (p, q) = (line.point_at(a), line.point_at(b));
+        let [wx, wz] = line.way_at((a + b) / 2.0);
+        let corners = [
+            [p[0], y0, p[1]],
+            [q[0], y0, q[1]],
+            [q[0], y1, q[1]],
+            [p[0], y1, p[1]],
+        ];
+        let flat = [[a, y0], [b, y0], [b, y1], [a, y1]].map(|[s, y]| [s / tile[0], y / tile[1]]);
+        for sign in [1.0, -1.0] {
+            faces.quad(&surface, corners, flat, [wz * sign, 0.0, -wx * sign]);
+        }
+    }
 }
 
 /// A look's pixels, its key as `mark_keys` gives it: painted for its kind at its kind's own size.
 pub fn look_pixels(key: &str) -> Option<Pixels> {
     let mut parts = key.split('|');
     let (surface, kind, look) = (parts.next()?, parts.next()?, parts.next()?.parse::<f64>().ok()?);
+    if surface == "glass" {
+        return Some(glass_pixels(kind));
+    }
     let size = shape(surface, kind)?.size;
     let spec = MarkSpec {
         kind: kind.into(),
@@ -671,7 +780,7 @@ mod tests {
     #[test]
     fn every_look_has_a_key_and_marks_wear_them() {
         let keys = mark_keys();
-        assert_eq!(keys.len(), 18 * SCATTER_LOOKS);
+        assert_eq!(keys.len(), 18 * SCATTER_LOOKS + 3);
         assert_eq!(mark_key(&mark_surface("walls", "damp", 2)), Some("walls|damp|2"));
         assert!(keys.contains(&"walls|damp|2".to_string()));
         assert_eq!(mark_key(&json!("stone")), None);

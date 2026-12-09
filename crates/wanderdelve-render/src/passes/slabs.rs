@@ -411,8 +411,11 @@ fn mark_looks(context: &Context<'_>, layout: &wgpu::BindGroupLayout) -> wgpu::Bi
         dimension: Some(wgpu::TextureViewDimension::D2Array),
         ..Default::default()
     });
-    let clamp = context.device.create_sampler(&wgpu::SamplerDescriptor {
+    // Repeating, for glass.
+    let repeat = context.device.create_sampler(&wgpu::SamplerDescriptor {
         label: Some("mark looks"),
+        address_mode_u: wgpu::AddressMode::Repeat,
+        address_mode_v: wgpu::AddressMode::Repeat,
         mag_filter: wgpu::FilterMode::Linear,
         min_filter: wgpu::FilterMode::Linear,
         ..Default::default()
@@ -427,7 +430,7 @@ fn mark_looks(context: &Context<'_>, layout: &wgpu::BindGroupLayout) -> wgpu::Bi
             },
             wgpu::BindGroupEntry {
                 binding: 1,
-                resource: wgpu::BindingResource::Sampler(&clamp),
+                resource: wgpu::BindingResource::Sampler(&repeat),
             },
         ],
     })

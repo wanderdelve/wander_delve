@@ -1,6 +1,6 @@
 //! Structures (the old client's `render/structureMeshes.js`): a structure's floors, walls and roofs,
 //! flat or sloped with their end walls, the stairs and ramps between its floors,
-//! its rails and parapets, a ship's hull, its trim, the marks its themes scatter, its openings dressed as their styles say, and what each placement
+//! its rails and parapets, a ship's hull, its trim, the marks its themes scatter, its openings dressed as their styles say and glazed, and what each placement
 //! stands on,
 //! as triangles in the surfaces its themes give them, made once in its own feet, then stood where
 //! each placement puts it, turned about its anchor.
@@ -33,7 +33,7 @@ use crate::slabs::mesh::SlabVertex;
 use crate::structures::edges::{edge_faces, rail_runs, rail_surface};
 use crate::structures::faces::{Faces, Part};
 use crate::structures::hulls::hull_faces;
-use crate::structures::marks::{slab_mark_faces, slab_scatter, wall_mark_faces, wall_scatter};
+use crate::structures::marks::{glass_faces, slab_mark_faces, slab_scatter, wall_mark_faces, wall_scatter};
 use crate::structures::openings::{InWall, frame_faces, leaf_faces, portcullis_faces, window_faces};
 use crate::structures::roofs::sloped_roof_faces;
 use crate::structures::shapes::{difference, prism};
@@ -147,6 +147,11 @@ pub fn build(structure: &Structure) -> Faces {
             };
             for o in &wall.openings {
                 let style = opening_style(o, theme);
+                if o.glass {
+                    let low = openings::opening_low(structure, floor, o);
+                    let pane = [o.along, o.along + o.width, low, low + o.height];
+                    glass_faces(&mut faces, &lines[k], wall.arc != 0.0, &style.glass, pane);
+                }
                 frame_faces(&mut faces, &w, o, style, &trim);
                 window_faces(&mut faces, &w, o, style, &trim, out_sign);
                 portcullis_faces(&mut faces, &w, o, style);

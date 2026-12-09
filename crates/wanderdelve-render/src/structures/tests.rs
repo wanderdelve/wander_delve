@@ -19,7 +19,16 @@ fn corners(v: &[SlabVertex]) -> impl Iterator<Item = [V3; 3]> + '_ {
 }
 
 /// The surfaces of the triangles the segment from `a` to `b` passes through.
+/// The solid surfaces the line from a to b passes through, leaving out see-through marks and glass.
 fn hits(faces: &Faces, a: V3, b: V3) -> Vec<Value> {
+    all_hits(faces, a, b)
+        .into_iter()
+        .filter(|s| super::marks::mark_key(s).is_none())
+        .collect()
+}
+
+/// Every surface the line from a to b passes through.
+fn all_hits(faces: &Faces, a: V3, b: V3) -> Vec<Value> {
     let d = sub(b, a);
     let mut out = Vec::new();
     for part in &faces.parts {
@@ -434,4 +443,20 @@ fn a_ships_hull_is_planked_outside_and_in() {
     let mut odd = carrack.clone();
     odd.hull.as_mut().unwrap().shape = "nosuch".into();
     assert!(build(&odd).triangles() + 900 < faces.triangles());
+}
+
+#[test]
+fn a_glazed_window_has_a_pane_of_its_styles_glass_facing_both_ways() {
+    let mut s = styled("roundLeaded", "plain");
+    s.floors[0].walls[0].openings[0].glass = true;
+    let faces = build(&s);
+    let leaded = json!({"mark": "glass|leaded|0"});
+    assert_eq!(
+        all_hits(&faces, [14.3, 7.1, -2.0], [14.3, 7.1, 2.0]),
+        vec![leaded.clone(), leaded]
+    );
+    let mut plain = styled("plain", "plain");
+    plain.floors[0].walls[0].openings[0].glass = true;
+    let clear = json!({"mark": "glass|clear|0"});
+    assert!(all_hits(&build(&plain), [14.3, 7.1, -2.0], [14.3, 7.1, 2.0]).contains(&clear));
 }
