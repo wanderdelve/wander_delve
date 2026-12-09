@@ -1,0 +1,161 @@
+//! How abilities and statuses look, read from the world's classes: what the game doesn't play
+//! but shows, as the old client's `abilities/timeline.js` reads it. Effects are stock visuals
+//! configured by their parameters, so no ability has art of its own.
+
+use std::collections::HashMap;
+
+use egui::Color32;
+use serde::Deserialize;
+use serde_json::{Map, Value};
+
+/// A stock visual as an ability or status sets it: its effect's name, when it plays and on whom,
+/// its colours and scale, how long it lasts, and the parameters it sets over the stock ones.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct Visual {
+    pub effect: String,
+    pub when: String,
+    pub on: Option<String>,
+    pub colors: Vec<String>,
+    pub scale: Option<f64>,
+    /// Seconds, "cast" for as long as the cast or channel, "status" for as long as a status.
+    pub duration: Value,
+    #[serde(flatten)]
+    pub params: Map<String, Value>,
+}
+
+impl Visual {
+    /// A parameter it sets, as a number.
+    pub fn number(&self, key: &str) -> Option<f64> {
+        self.params.get(key).and_then(Value::as_f64)
+    }
+
+    /// A parameter it sets, as text.
+    pub fn text(&self, key: &str) -> Option<&str> {
+        self.params.get(key).and_then(Value::as_str)
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct ChannelLook {
+    pub duration: f64,
+    pub ticks: i64,
+}
+
+/// What of an ability's effect shows: when it lands, and the area it covers.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct EffectLook {
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub affects: String,
+    pub radius: f64,
+    pub cone: Option<f64>,
+    pub around: Option<String>,
+    /// A move's kind, such as charge.
+    #[serde(rename = "kind")]
+    pub moves: String,
+    pub speed: Option<f64>,
+}
+
+/// What of an ability shows.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct AbilityLook {
+    pub id: String,
+    pub name: String,
+    pub target: String,
+    pub school: String,
+    pub schools: Vec<String>,
+    /// Feet, or "melee".
+    pub range: Value,
+    /// How fast what it throws flies, in feet a second, 0 for nothing thrown.
+    pub speed: f64,
+    pub cast_time: f64,
+    pub channel: Option<ChannelLook>,
+    pub animation: String,
+    pub shake: Option<f64>,
+    pub visuals: Vec<Visual>,
+    pub effects: Vec<EffectLook>,
+}
+
+impl AbilityLook {
+    pub fn melee(&self) -> bool {
+        self.range.as_str() == Some("melee")
+    }
+}
+
+/// What of a status shows: the aura it wears, if any.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct StatusLook {
+    pub id: String,
+    pub aura: Option<Visual>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+struct ClassLook {
+    id: String,
+    abilities: Vec<AbilityLook>,
+    statuses: Vec<StatusLook>,
+}
+
+/// How the world's abilities and statuses look, by class and id.
+#[derive(Debug, Clone, Default)]
+pub struct Looks {
+    abilities: HashMap<(String, String), AbilityLook>,
+    statuses: HashMap<(String, String), StatusLook>,
+}
+
+impl Looks {
+    /// From each class's JSON, leaving out any that doesn't read.
+    pub fn of(classes: &[Value]) -> Looks {
+        let mut looks = Looks::default();
+        for raw in classes {
+            let Ok(class) = ClassLook::deserialize(raw) else {
+                continue;
+            };
+            for a in class.abilities {
+                looks.abilities.insert((class.id.clone(), a.id.clone()), a);
+            }
+            for s in class.statuses {
+                looks.statuses.insert((class.id.clone(), s.id.clone()), s);
+            }
+        }
+        looks
+    }
+
+    pub fn ability(&self, class: &str, id: &str) -> Option<&AbilityLook> {
+        self.abilities.get(&(class.to_string(), id.to_string()))
+    }
+
+    pub fn status(&self, class: &str, id: &str) -> Option<&StatusLook> {
+        self.statuses.get(&(class.to_string(), id.to_string()))
+    }
+}
+
+/// A colour from its `#rrggbb`, or white for one that doesn't read.
+pub fn color(hex: &str) -> Color32 {
+    let n = hex
+        .strip_prefix('#')
+        .filter(|h| h.len() == 6)
+        .and_then(|h| u32::from_str_radix(h, 16).ok())
+        .unwrap_or(0xffffff);
+    Color32::from_rgb((n >> 16) as u8, (n >> 8) as u8, n as u8)
+}
+
+/// What a school looks like, when an ability doesn't pick its colours: main and trim.
+pub fn school_colors(school: &str) -> [Color32; 2] {
+    let [main, trim] = match school {
+        "holy" => ["#ffe9a0", "#ffffff"],
+        "fire" => ["#ff6a20", "#ffd040"],
+        "nature" => ["#58c850", "#d8f8a0"],
+        "frost" => ["#70c8ff", "#ffffff"],
+        "shadow" => ["#6a3aa0", "#c090f0"],
+        "arcane" => ["#c060f0", "#f8c8ff"],
+        _ => ["#c8c8c8", "#ffffff"],
+    };
+    [color(main), color(trim)]
+}

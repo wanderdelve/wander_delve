@@ -18,6 +18,7 @@ pub mod loading;
 pub mod log;
 pub mod log_view;
 pub mod look;
+pub mod looks;
 pub mod meter;
 pub mod net;
 pub mod options;
@@ -31,6 +32,7 @@ pub mod servers;
 pub mod solo;
 pub mod targeting;
 pub mod theme;
+pub mod timeline;
 pub mod walk_to;
 pub mod walker;
 pub mod walking;
@@ -96,6 +98,8 @@ mod start_screen_tests;
 mod targeting_tests;
 #[cfg(test)]
 mod testing;
+#[cfg(test)]
+mod timeline_tests;
 #[cfg(test)]
 mod walk_to_tests;
 #[cfg(test)]
