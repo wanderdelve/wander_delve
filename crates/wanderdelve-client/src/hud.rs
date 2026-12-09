@@ -727,8 +727,14 @@ pub fn your_bars(scene: &Scene, book: &Book) -> Vec<Vec<String>> {
 }
 
 /// Your bars' slots as they show: bar 1's every slot, and the others' only those that hold
-/// something. `label(bar, slot)` names the key that uses a slot.
-pub fn slot_views(scene: &Scene, book: &Book, label: impl Fn(usize, usize) -> String) -> Vec<SlotView> {
+/// something, or every one with `every`, while you carry an ability to put on them.
+/// `label(bar, slot)` names the key that uses a slot.
+pub fn slot_views(
+    scene: &Scene,
+    book: &Book,
+    every: bool,
+    label: impl Fn(usize, usize) -> String,
+) -> Vec<SlotView> {
     let Some(you) = scene.you.as_ref() else {
         return Vec::new();
     };
@@ -740,7 +746,7 @@ pub fn slot_views(scene: &Scene, book: &Book, label: impl Fn(usize, usize) -> St
     let mut out = Vec::new();
     for (b, bar) in bars.iter().enumerate() {
         for (s, id) in bar.iter().enumerate() {
-            if b > 0 && id.is_empty() {
+            if b > 0 && id.is_empty() && !every {
                 continue;
             }
             let (name, schools) = book.ability(&you.class, id);
@@ -786,7 +792,7 @@ pub fn slot_views(scene: &Scene, book: &Book, label: impl Fn(usize, usize) -> St
 
 /// Where a slot sits in the view `view`: the bottom bars centred along its foot, bar 1 lowest,
 /// and the right ones down its right side, the first furthest right.
-fn slot_rect(view: Rect, bar: usize, slot: usize) -> Rect {
+pub fn slot_rect(view: Rect, bar: usize, slot: usize) -> Rect {
     use crate::bars::BOTTOM_BARS;
     use crate::keys::BAR_SLOTS;
     if bar < BOTTOM_BARS {
@@ -799,6 +805,33 @@ fn slot_rect(view: Rect, bar: usize, slot: usize) -> Rect {
         let top = view.top() + 70.0 + slot as f32 * (RIGHT_SLOT_PX + SLOT_GAP);
         Rect::from_min_size(pos2(right - RIGHT_SLOT_PX, top), Vec2::splat(RIGHT_SLOT_PX))
     }
+}
+
+/// The slot under `pos`, as bar and slot, of those showing.
+pub fn slot_under(view: Rect, slots: &[SlotView], pos: Pos2) -> Option<(usize, usize)> {
+    slots
+        .iter()
+        .find(|v| slot_rect(view, v.bar, v.slot).contains(pos))
+        .map(|v| (v.bar, v.slot))
+}
+
+/// An ability's tile as you carry it, under the pointer.
+pub fn carried(painter: &Painter, at: Pos2, letters: &str) {
+    let tile = Rect::from_center_size(at, Vec2::splat(SLOT_PX));
+    painter.rect_filled(tile, CornerRadius::same(4), SLOT_FILL);
+    painter.text(
+        tile.center(),
+        Align2::CENTER_CENTER,
+        letters,
+        FontId::proportional(14.0),
+        Color32::from_gray(0xee),
+    );
+    painter.rect_stroke(
+        tile,
+        CornerRadius::same(4),
+        Stroke::new(2.0, KEY_TEXT),
+        StrokeKind::Inside,
+    );
 }
 
 /// Draws your action bars over the view `view`, and gives where each slot with an ability is,

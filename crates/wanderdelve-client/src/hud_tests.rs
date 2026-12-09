@@ -199,7 +199,7 @@ fn slots_show_what_you_know_with_their_keys_and_waits() {
         seconds: 2.0,
     }));
     scene.advance(4.0);
-    let slots = slot_views(&scene, &book, |b, s| format!("{}{}", b + 1, s + 1));
+    let slots = slot_views(&scene, &book, false, |b, s| format!("{}{}", b + 1, s + 1));
     assert_eq!(slots.len(), 12);
     let attack = &slots[0];
     assert_eq!(
@@ -221,7 +221,7 @@ fn slots_show_what_you_know_with_their_keys_and_waits() {
     scene.hear(&ServerMessage::Attacking(
         wanderdelve_protocol::messages::AttackingFromServer { target: -4 },
     ));
-    let slots = slot_views(&scene, &book, |b, s| format!("{}{}", b + 1, s + 1));
+    let slots = slot_views(&scene, &book, false, |b, s| format!("{}{}", b + 1, s + 1));
     assert!(slots[0].attacking.is_some(), "Attack marches while you attack");
 }
 

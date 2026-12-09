@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 use egui::{PointerButton, Vec2};
 use wanderdelve_ground::Ground;
 use wanderdelve_protocol::messages::{
-    AbilityNumbersFromClient, AcceptResurrectFromClient, AttackFromClient, ClientMessage, PickFromClient,
-    ReleaseFromClient, ResurrectFromClient, ServerMessage, TargetFromClient, UseFromClient,
+    AbilityNumbersFromClient, AcceptResurrectFromClient, AttackFromClient, BarsFromClient, ClientMessage,
+    PickFromClient, ReleaseFromClient, ResurrectFromClient, ServerMessage, TargetFromClient, UseFromClient,
 };
 use wanderdelve_protocol::status::Status;
 use wanderdelve_render::day_night::{DayClock, sky_at};
@@ -91,6 +91,9 @@ struct Session {
     /// What your abilities come to for you, for their tooltips.
     numbers: crate::tips::Numbers,
     slots: Vec<(egui::Rect, String)>,
+    /// The slots as they last showed, for picking one up, and the ability you're carrying.
+    slot_views: Vec<hud::SlotView>,
+    carry: Option<crate::arrange::Carry>,
     /// The character's own keys, if it keeps them, and the Key settings window.
     keys: crate::character_keys::Keys,
     /// The people you know, and the Social window.
@@ -140,6 +143,8 @@ impl Session {
             stage: crate::stage::Stage::default(),
             numbers: crate::tips::Numbers::default(),
             slots: Vec::new(),
+            slot_views: Vec::new(),
+            carry: None,
             keys: crate::character_keys::Keys::none(),
             social: crate::social::Social::default(),
             social_window: crate::social_view::SocialWindow::default(),
@@ -438,6 +443,8 @@ impl PlayingScreen {
             book,
             party_frames,
             slots,
+            slot_views,
+            carry,
             log,
             meter,
             keys,
@@ -468,6 +475,9 @@ impl PlayingScreen {
             conn.send(answer);
         }
         spellbook.show(ui.ctx(), scene, book);
+        if let Some(id) = spellbook.picked.take() {
+            *carry = Some(crate::arrange::Carry { id, from: None });
+        }
         for message in mail_window.show(ui.ctx(), mail, unix_now()) {
             conn.send(message);
         }
@@ -556,6 +566,7 @@ impl PlayingScreen {
                 ui.available_size().max(Vec2::splat(1.0)),
                 egui::Sense::click_and_drag(),
             );
+            response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Canvas, true, "World view"));
             let Some(walking) = walking else {
                 ui.painter().rect_filled(rect, 8.0, theme::PANEL);
                 return;
@@ -564,7 +575,26 @@ impl PlayingScreen {
             let dt = last_frame.map_or(0.0, |at| (now - at).as_secs_f64());
             *last_frame = Some(now);
             crate::log_view::open_on_keys(ui.ctx(), log);
-            let pressed = steer(ui, &response, walking, keys.bindings(&shared.options.keys));
+            // A drag that starts on a slot picks its ability up, rather than swinging the camera.
+            if carry.is_none()
+                && response.drag_started_by(PointerButton::Primary)
+                && let Some(origin) = ui.input(|i| i.pointer.press_origin())
+                && let Some(from) = hud::slot_under(rect, slot_views, origin)
+                && let Some(v) = slot_views.iter().find(|v| (v.bar, v.slot) == from)
+                && !v.ability.is_empty()
+            {
+                *carry = Some(crate::arrange::Carry {
+                    id: v.ability.clone(),
+                    from: Some(from),
+                });
+            }
+            let pressed = steer(
+                ui,
+                &response,
+                walking,
+                keys.bindings(&shared.options.keys),
+                carry.is_some(),
+            );
             if pressed.contains(&"keySettings") {
                 keys.open = !keys.open;
             }
@@ -729,15 +759,32 @@ impl PlayingScreen {
             }
             *party_frames = hud::frames(&hud_painter, rect, scene, book, looks, &shared.options.interface);
             let keys = keys.bindings(&shared.options.keys);
-            let shown_slots = hud::slot_views(scene, book, |b, s| {
+            let shown_slots = hud::slot_views(scene, book, carry.is_some(), |b, s| {
                 crate::keys::label_of(keys.key_of(&crate::keys::slot_action(b, s)))
             });
             *slots = hud::bars(&hud_painter, rect, &shown_slots);
             hud::cast_bar(&hud_painter, rect, scene, book, &shown_slots);
+            // What you carry follows the pointer, and goes where you let go of it.
+            if let Some(c) = carry.as_ref() {
+                let pointer = ui.input(|i| i.pointer.latest_pos());
+                if let Some(at) = pointer {
+                    let class = scene.you.as_ref().map_or("", |you| you.class.as_str());
+                    hud::carried(&tips_painter, at, &hud::initials(&book.ability(class, &c.id).0));
+                }
+                if ui.input(|i| i.pointer.any_released()) {
+                    let onto = pointer.and_then(|at| hud::slot_under(rect, &shown_slots, at));
+                    if let Some(bars) = crate::arrange::dropped(&hud::your_bars(scene, book), c, onto) {
+                        scene.bars = Some(bars.clone());
+                        conn.send(ClientMessage::Bars(BarsFromClient { bars, phone: false }));
+                    }
+                    *carry = None;
+                }
+            }
+            *slot_views = shown_slots.clone();
             // What's under the pointer says what it is: a status, or an ability on a slot or in
             // the spellbook, whose numbers the server's asked for now and then while it shows.
             let pointer = ui.ctx().pointer_hover_pos();
-            let tip = pointer.and_then(|at| {
+            let tip = pointer.filter(|_| carry.is_none()).and_then(|at| {
                 if let Some(id) = spellbook.hovered.as_deref() {
                     return Some(id.to_string());
                 }
@@ -802,13 +849,14 @@ impl PlayingScreen {
 /// Hands the keys and mouse to `walking`: moving keys held, toggles pressed, the view dragged
 /// with the left button to swing the camera or the right to turn, and the wheel over it to zoom.
 /// Keys go to a text field instead while one has them.
-/// Steers you by the keys held and the view dragged, and gives the actions whose keys were
+/// Steers you by the keys held and the view dragged, unless it drags what you carry, and gives the actions whose keys were
 /// pressed this frame.
 fn steer(
     ui: &egui::Ui,
     view: &egui::Response,
     walking: &mut Walking,
     keys: &KeyBindings,
+    carrying: bool,
 ) -> Vec<&'static str> {
     let mut actions = Vec::new();
     if ui.ctx().egui_wants_keyboard_input() {
@@ -841,7 +889,7 @@ fn steer(
     }
     let drag = if view.dragged_by(PointerButton::Secondary) {
         Some(Drag::Turn)
-    } else if view.dragged_by(PointerButton::Primary) {
+    } else if view.dragged_by(PointerButton::Primary) && !carrying {
         Some(Drag::Swing)
     } else {
         None

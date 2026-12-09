@@ -1,5 +1,5 @@
 //! The spellbook: a window of every ability you know, Attack first, each a tile like a slot's with
-//! its name and level beside it, for reading their tooltips and, later, putting them on your bars.
+//! its name and level beside it, for reading their tooltips and dragging them onto your bars.
 
 use egui::{Align2, Color32, CornerRadius, FontId, Sense, Stroke, StrokeKind, vec2};
 
@@ -51,6 +51,8 @@ const TILE_PX: f32 = 40.0;
 pub struct Spellbook {
     pub open: bool,
     pub hovered: Option<String>,
+    /// The ability you started dragging out of it this frame, to put on a slot.
+    pub picked: Option<String>,
 }
 
 impl Spellbook {
@@ -76,8 +78,12 @@ impl Spellbook {
                         .spacing([16.0, 6.0])
                         .show(ui, |ui| {
                             for (k, e) in list.iter().enumerate() {
-                                if self.tile(ui, e) {
+                                let tile = self.tile(ui, e);
+                                if tile.hovered() {
                                     self.hovered = Some(e.id.clone());
+                                }
+                                if tile.drag_started() {
+                                    self.picked = Some(e.id.clone());
                                 }
                                 if k % 2 == 1 {
                                     ui.end_row();
@@ -89,10 +95,10 @@ impl Spellbook {
         self.open = open;
     }
 
-    /// One ability's tile and name; whether the pointer's on it.
-    fn tile(&mut self, ui: &mut egui::Ui, e: &Entry) -> bool {
+    /// One ability's tile and name, dragged to put it on a slot.
+    fn tile(&mut self, ui: &mut egui::Ui, e: &Entry) -> egui::Response {
         ui.horizontal(|ui| {
-            let (rect, response) = ui.allocate_exact_size(vec2(TILE_PX, TILE_PX), Sense::hover());
+            let (rect, response) = ui.allocate_exact_size(vec2(TILE_PX, TILE_PX), Sense::drag());
             let painter = ui.painter();
             painter.rect_filled(
                 rect,
@@ -119,7 +125,7 @@ impl Spellbook {
                     ui.label(crate::theme::muted(format!("Level {}", e.level)));
                 }
             });
-            response.hovered()
+            response.on_hover_cursor(egui::CursorIcon::Grab)
         })
         .inner
     }

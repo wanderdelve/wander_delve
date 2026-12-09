@@ -1,0 +1,52 @@
+//! Arranging your action bars: carrying an ability from the spellbook or off a slot, and what
+//! dropping it does to the bars.
+
+/// What you're carrying: an ability, from a slot or from the spellbook.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Carry {
+    pub id: String,
+    /// The slot it came off, as bar and slot, or None from the spellbook.
+    pub from: Option<(usize, usize)>,
+}
+
+/// The bars with `id` put in a slot.
+pub fn placed(bars: &[Vec<String>], (bar, slot): (usize, usize), id: &str) -> Vec<Vec<String>> {
+    let mut out = bars.to_vec();
+    if let Some(s) = out.get_mut(bar).and_then(|b| b.get_mut(slot)) {
+        *s = id.to_string();
+    }
+    out
+}
+
+/// The bars with two slots' abilities swapped, so moving onto an empty slot leaves the first
+/// empty.
+pub fn swapped(bars: &[Vec<String>], a: (usize, usize), b: (usize, usize)) -> Vec<Vec<String>> {
+    let first = bars
+        .get(a.0)
+        .and_then(|bar| bar.get(a.1))
+        .cloned()
+        .unwrap_or_default();
+    let second = bars
+        .get(b.0)
+        .and_then(|bar| bar.get(b.1))
+        .cloned()
+        .unwrap_or_default();
+    placed(&placed(bars, a, &second), b, &first)
+}
+
+/// The bars after dropping what's carried on a slot, or off the bars with `onto` None: a slot
+/// moves or swaps, an ability from the spellbook takes the slot, and a slot dropped off the bars
+/// empties. None when nothing changes.
+pub fn dropped(
+    bars: &[Vec<String>],
+    carry: &Carry,
+    onto: Option<(usize, usize)>,
+) -> Option<Vec<Vec<String>>> {
+    match (carry.from, onto) {
+        (Some(from), Some(to)) if from == to => None,
+        (Some(from), Some(to)) => Some(swapped(bars, from, to)),
+        (Some(from), None) => Some(placed(bars, from, "")),
+        (None, Some(to)) => Some(placed(bars, to, &carry.id)),
+        (None, None) => None,
+    }
+}

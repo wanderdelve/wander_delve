@@ -493,3 +493,78 @@ fn the_social_window_keeps_allies_and_a_party_invite_is_answered() {
     assert!(harness.query_by_label("Only the leader invites.").is_some());
     leave(&mut harness);
 }
+
+/// Drags with the left button from `from` to `to`, a few frames along the way.
+fn drag(harness: &mut Harness<'static, App>, from: egui::Pos2, to: egui::Pos2) {
+    let button = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    harness.event(egui::Event::PointerMoved(from));
+    harness.step();
+    harness.event(button(from, true));
+    harness.step();
+    for k in 1..=8 {
+        harness.event(egui::Event::PointerMoved(from + (to - from) * (k as f32 / 8.0)));
+        harness.step();
+    }
+    harness.event(button(to, false));
+    harness.step();
+}
+
+#[test]
+fn alone_you_drag_an_ability_from_the_spellbook_onto_your_bars_and_they_keep() {
+    let (dir, mut shared) = fresh();
+    let worlds = ZipWorlds::new(dir.path().join("worlds"));
+    std::fs::create_dir_all(dir.path().join("worlds")).unwrap();
+    zip_world(
+        &dir.path().join("worlds"),
+        "fixture",
+        &[("world.json", &knights_world())],
+    );
+    let id = Saves::open(worlds.saves("fixture"))
+        .unwrap()
+        .create_character(&NewCharacter {
+            player: "Nev".into(),
+            origin: "stock/human".into(),
+            class: "stock/knight".into(),
+            ..Default::default()
+        })
+        .unwrap();
+    worlds.set_player_name("fixture", "Nev").unwrap();
+    shared.worlds = Arc::new(worlds.clone());
+    let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
+    wait_for(&mut harness, "Fixture");
+    harness.get_by_label("Fixture").click();
+    harness.step();
+    wait_for(&mut harness, "Knight · level 1");
+    click(&mut harness, "Knight · level 1");
+    wait_for_enabled(&mut harness, "Enter");
+    harness.get_by_label("Enter").click();
+    harness.step();
+    run_until(&mut harness, "entered", |h| h.query_by_label("Nev").is_some());
+
+    harness.key_press(egui::Key::P);
+    run_until(&mut harness, "opened the spellbook", |h| {
+        h.query_by_label("Undercut").is_some()
+    });
+    let name = harness.get_by_label("Undercut").rect();
+    let tile = name.min + egui::vec2(-28.0, 12.0);
+    // The bars' first slot, along the foot of the view.
+    let view = harness.get_by_label("World view").rect();
+    let slot = crate::hud::slot_rect(view, 0, 0).center();
+    drag(&mut harness, tile, slot);
+    // Then along the bar to its last slot, which was empty, so the first empties.
+    drag(&mut harness, slot, crate::hud::slot_rect(view, 0, 11).center());
+    leave(&mut harness);
+
+    let saved = Saves::open(worlds.saves("fixture"))
+        .unwrap()
+        .character(id)
+        .unwrap()
+        .unwrap();
+    let bars = saved.bars.expect("the bars were kept");
+    assert_eq!((bars[0][0].as_str(), bars[0][11].as_str()), ("", "underckn"));
+}

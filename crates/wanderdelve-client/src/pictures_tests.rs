@@ -368,7 +368,7 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
                 crate::tips::draw(ui.painter(), rect, tile.center(), &lines);
             }
             let keys = crate::keys::KeyBindings::default();
-            let mut slots = crate::hud::slot_views(&scene, &book, |b, s| {
+            let mut slots = crate::hud::slot_views(&scene, &book, false, |b, s| {
                 crate::keys::label_of(keys.key_of(&crate::keys::slot_action(b, s)))
             });
             // Slots out of reach, short of their cost, and stopped.
