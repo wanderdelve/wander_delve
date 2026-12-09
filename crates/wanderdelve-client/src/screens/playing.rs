@@ -364,6 +364,7 @@ impl PlayingScreen {
             book,
             party_frames,
             slots,
+            log,
             ..
         } = session.as_mut();
         let mut nav = Nav::Stay;
@@ -562,6 +563,19 @@ impl PlayingScreen {
             });
             *slots = hud::bars(&hud_painter, rect, &shown_slots);
             hud::cast_bar(&hud_painter, rect, scene, book, &shown_slots);
+            let (bars_left, bars_top) = hud::bottom_bars(rect, &shown_slots);
+            let (left, bottom, width) = crate::log_view::place(rect, bars_left, bars_top);
+            log.drop_quiet_whispers(scene.now());
+            egui::Area::new(egui::Id::unique("log"))
+                .pivot(egui::Align2::LEFT_BOTTOM)
+                .fixed_pos(egui::pos2(left, bottom))
+                .show(ui.ctx(), |ui| {
+                    egui::Frame::new()
+                        .fill(egui::Color32::from_black_alpha(110))
+                        .corner_radius(4)
+                        .inner_margin(4)
+                        .show(ui, |ui| crate::log_view::show(ui, log, width));
+                });
             if let Some(panel) = death::panel(scene, walking.walker.at) {
                 for ask in death_panel(ui, rect, &panel) {
                     if matches!(ask, ClientMessage::AcceptResurrect(_)) {

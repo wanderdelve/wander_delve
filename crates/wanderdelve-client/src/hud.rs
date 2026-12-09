@@ -664,11 +664,7 @@ pub fn cast_bar(painter: &Painter, view: Rect, scene: &Scene, book: &Book, slots
     let (Some(share), Some(cast)) = (scene.cast_share(), scene.casting.as_ref()) else {
         return;
     };
-    let top = slots
-        .iter()
-        .filter(|v| v.bar < crate::bars::BOTTOM_BARS)
-        .map(|v| slot_rect(view, v.bar, v.slot).top())
-        .fold(view.bottom() - 12.0, f32::min);
+    let top = bottom_bars(view, slots).1.min(view.bottom() - 12.0);
     let rect = Rect::from_center_size(
         pos2(view.center().x, top - 16.0 - CAST_H / 2.0),
         vec2(CAST_W, CAST_H),
@@ -834,4 +830,15 @@ pub fn target_ring(painter: &Painter, view: Rect, scene: &Scene, camera: &wander
             painter.add(egui::Shape::convex_polygon(vec![a, b, c, d], color, Stroke::NONE));
         }
     }
+}
+
+/// The left edge and top of the bottom action bars that show in `slots`, in the view `view`.
+pub fn bottom_bars(view: Rect, slots: &[SlotView]) -> (f32, f32) {
+    slots
+        .iter()
+        .filter(|v| v.bar < crate::bars::BOTTOM_BARS)
+        .map(|v| slot_rect(view, v.bar, v.slot))
+        .fold((view.right(), view.bottom()), |(l, t), r| {
+            (l.min(r.left()), t.min(r.top()))
+        })
 }

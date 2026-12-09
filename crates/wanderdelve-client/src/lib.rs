@@ -14,6 +14,7 @@ pub mod keys;
 pub mod lan;
 pub mod loading;
 pub mod log;
+pub mod log_view;
 pub mod look;
 pub mod net;
 pub mod options;
@@ -56,6 +57,8 @@ mod keys_tests;
 mod lan_tests;
 #[cfg(test)]
 mod log_tests;
+#[cfg(test)]
+mod log_view_tests;
 #[cfg(test)]
 mod look_tests;
 #[cfg(test)]

@@ -298,6 +298,14 @@ fn pictures_of_the_play_hud() {
     }));
     scene.advance(0.5);
     let book = crate::hud::Book::default();
+    let mut log = crate::log::Log::default();
+    log.add("You're in Mirefen now.", "status", "");
+    log.add("Bob says: anyone seen the lurker?", "say", "Bob");
+    log.add("You gain 40 experience.", "status", "");
+    log.add("That's out of range.", "error", "");
+    log.add("Bob yells: RUN", "yell", "Bob");
+    log.whisper("Cy", "Ada", "need a hand?", false, 0.0);
+    log.add("Ann: lfg mill", "zone", "Ann");
     let mut harness = Harness::builder()
         .with_size(egui::vec2(980.0, 640.0))
         .wgpu()
@@ -313,6 +321,18 @@ fn pictures_of_the_play_hud() {
             });
             crate::hud::bars(ui.painter(), rect, &slots);
             crate::hud::cast_bar(ui.painter(), rect, &scene, &book, &slots);
+            let (bars_left, bars_top) = crate::hud::bottom_bars(rect, &slots);
+            let (left, bottom, width) = crate::log_view::place(rect, bars_left, bars_top);
+            egui::Area::new(egui::Id::unique("log"))
+                .pivot(egui::Align2::LEFT_BOTTOM)
+                .fixed_pos(egui::pos2(left, bottom))
+                .show(ui.ctx(), |ui| {
+                    egui::Frame::new()
+                        .fill(egui::Color32::from_black_alpha(110))
+                        .corner_radius(4)
+                        .inner_margin(4)
+                        .show(ui, |ui| crate::log_view::show(ui, &mut log, width));
+                });
         });
     harness.run();
     let image = harness.render().expect("the GPU draws the frames");

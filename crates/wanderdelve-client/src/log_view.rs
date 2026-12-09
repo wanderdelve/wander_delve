@@ -1,0 +1,90 @@
+//! The log's window on the play screen, as the old client lays it out: at the bottom left of the
+//! view, its tabs over its lines, each line coloured by its type, kept short of the action bars.
+
+use egui::{Color32, RichText, ScrollArea};
+
+use crate::log::Log;
+
+/// Its least and most width, how far short of the action bars it stops, and its lines' height.
+const MIN_W: f32 = 220.0;
+const MAX_W: f32 = 440.0;
+const BAR_GAP: f32 = 8.0;
+const LINES_H: f32 = 140.0;
+/// Its text's size.
+const FONT_PX: f32 = 13.0;
+
+/// A line's colour, by its type.
+pub fn color_of(kind: &str) -> Color32 {
+    let hex = match kind {
+        "reply" => 0xffe070,
+        "error" => 0xff7a6a,
+        "combat" => 0xd8d8d8,
+        "debug" => 0xa8a8a8,
+        "say" => 0xf4f4f4,
+        "yell" => 0xff4a3d,
+        "zone" => 0xffc8a0,
+        "world" => 0xa8e0c8,
+        "party" => 0xa8b8ff,
+        "guild" => 0x7fe07a,
+        "whisper" => 0xff9cf0,
+        _ => 0xffffff,
+    };
+    Color32::from_rgb((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
+}
+
+/// Where the log goes in the view `view`, with the bottom action bars' left edge at `bars_left`
+/// and their top at `bars_top`: its left, its bottom and its width. Where there's too little
+/// room beside the bars it goes over them.
+pub fn place(view: egui::Rect, bars_left: f32, bars_top: f32) -> (f32, f32, f32) {
+    let left = view.left() + 12.0;
+    let room = bars_left - BAR_GAP - left;
+    if room >= MIN_W {
+        (left, view.bottom() - 16.0, room.min(MAX_W))
+    } else {
+        (left, bars_top - BAR_GAP, MIN_W)
+    }
+}
+
+/// Draws the log's tabs and lines, `width` wide, a click on a tab opening it.
+pub fn show(ui: &mut egui::Ui, log: &mut Log, width: f32) {
+    ui.set_width(width);
+    // Small and tight, as a log over the world is, whatever the screens' own style.
+    let style = ui.style_mut();
+    style.spacing.button_padding = egui::vec2(5.0, 1.0);
+    style.spacing.item_spacing = egui::vec2(4.0, 1.0);
+    style.spacing.interact_size.y = 16.0;
+    for (text, size) in [
+        (egui::TextStyle::Body, FONT_PX),
+        (egui::TextStyle::Button, FONT_PX),
+    ] {
+        if let Some(font) = style.text_styles.get_mut(&text) {
+            font.size = size;
+        }
+    }
+    ui.horizontal_wrapped(|ui| {
+        for k in 0..log.tabs.len() {
+            let tab = &log.tabs[k];
+            let name = if tab.unread {
+                RichText::new(format!("{} •", tab.name)).color(Color32::from_rgb(0xff, 0xd0, 0x70))
+            } else {
+                RichText::new(&tab.name)
+            };
+            if ui.selectable_label(k == log.open, name).clicked() {
+                log.show(k);
+            }
+        }
+    });
+    let open = log.open;
+    ScrollArea::vertical()
+        .id_salt(("log lines", log.tabs[open].id.as_str()))
+        .max_height(LINES_H)
+        .min_scrolled_height(LINES_H)
+        .stick_to_bottom(true)
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            ui.set_width(width - 12.0);
+            for line in &log.tabs[open].lines {
+                ui.label(RichText::new(&line.text).color(color_of(line.kind)));
+            }
+        });
+}
