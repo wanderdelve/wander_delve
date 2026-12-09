@@ -41,6 +41,8 @@ The export comes from Rails, in the old repo: `bin/rails 'native:export_characte
 
 `serve` listens on `127.0.0.1` unless `--host` says otherwise, since anyone who can reach it can play any character by name. Its port is `--port`, or `DELVE_GAME_PORT`.
 
+To play it in the app, serve a world whose zip is in the app's `worlds/` folder and start the app with `--server 127.0.0.1:<port>` (or `WANDERDELVE_SERVER`). Pick that world and a character whose name the server's save file has, and Enter. The app checks that the server runs the same world, by its hash, and shows you and who's near.
+
 To play it in the browser, you need the old repo: start its Rails with `DELVE_LOCAL_WORLD` set to the same world's folder and open `/play-local?name=<character>&port=<port>`. The port defaults to `DELVE_NATIVE_PORT`, or the one after `DELVE_GAME_PORT`. The page reads the world's files from the folder through Rails and keeps nothing it changes (keys, the chat filter).
 
 The old repo's `script/native/walk-bot --world <folder> --name <character> --to x,z [--to x,z ...] [--loop] [--no-ground] [--port N]` walks a character there as a bot. `--no-ground` walks flat, keeping its height, for a world whose plates the Go reader can't read.
