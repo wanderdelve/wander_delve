@@ -15,7 +15,7 @@ use wanderdelve_protocol::messages::{
     IgnoresFromServer, ServerMessage, ZoneFromServer,
 };
 use wanderdelve_protocol::rails::{Ally, Character, Ignored};
-use wanderdelve_saves::{People, Person, Seen, persona_of};
+use wanderdelve_saves::{PLAYER_PERSONAS, People, Person, Seen, persona_of};
 use wanderdelve_world::zones::zone_at;
 
 use super::Game;
@@ -116,13 +116,26 @@ impl Game {
     /// Uses what's kept of the game's people.
     pub fn with_people(mut self, people: People) -> Game {
         self.social = Social::new(people);
+        let people: Vec<Person> = self.social.people.values().cloned().collect();
+        for p in &people {
+            self.share_mailbox(p);
+        }
         self
     }
 
     /// Takes in the letters the save file keeps.
     pub fn with_letters(mut self, letters: Vec<wanderdelve_saves::KeptLetter>) -> Game {
+        let boxes = std::mem::take(&mut self.combat.state.mail.boxes);
         self.combat.state.mail = super::mail::Mail::new(letters);
+        self.combat.state.mail.boxes = boxes;
         self
+    }
+
+    /// Has a player's character read its player's mailbox.
+    fn share_mailbox(&mut self, p: &Person) {
+        if p.persona >= PLAYER_PERSONAS {
+            self.combat.state.mail.boxes.insert(p.id, p.persona);
+        }
     }
 
     pub(super) fn person(&self, id: i64) -> Person {
@@ -168,8 +181,12 @@ impl Game {
             .find(|id| same(&self.person(*id).name, name))
     }
 
-    /// The character called `name`, in any case, playing or not.
-    fn named(&self, name: &str) -> Option<Person> {
+    /// The character called `name`, in any case, playing or not. A player's characters all go by
+    /// its name: this finds the one playing, if one is.
+    pub(super) fn named(&self, name: &str) -> Option<Person> {
+        if let Some(id) = self.online_named(name) {
+            return Some(self.person(id));
+        }
         self.social.people.values().find(|p| same(&p.name, name)).cloned()
     }
 
@@ -180,16 +197,15 @@ impl Game {
     /// Takes a player's social side in as it enters, and tells it and those who keep it.
     pub(super) fn social_enter(&mut self, c: &Character) {
         let was_in = self.social.players.contains_key(&c.id);
-        self.social.people.insert(
-            c.id,
-            Person {
-                id: c.id,
-                name: c.name.clone(),
-                persona: persona_of(c.id, c.persona_id),
-                user_id: c.user_id,
-                handle: c.handle.clone(),
-            },
-        );
+        let person = Person {
+            id: c.id,
+            name: c.name.clone(),
+            persona: persona_of(c.id, c.persona_id),
+            user_id: c.user_id,
+            handle: c.handle.clone(),
+        };
+        self.share_mailbox(&person);
+        self.social.people.insert(c.id, person);
         if !was_in {
             let mine = Mine {
                 ignores: c.ignores.clone(),
@@ -438,7 +454,7 @@ impl Game {
         }
         let other = self
             .named(name)
-            .ok_or_else(|| format!("No character is called {name}."))?;
+            .ok_or_else(|| format!("No one is called {name}."))?;
         if other.persona == me.persona {
             return Err("You can't ignore yourself.".into());
         }
@@ -591,7 +607,7 @@ impl Game {
         }
         let other = self
             .named(name)
-            .ok_or_else(|| format!("No character is called {name}."))?;
+            .ok_or_else(|| format!("No one is called {name}."))?;
         let ally = Ally {
             id: other.persona,
             name: other.name.clone(),

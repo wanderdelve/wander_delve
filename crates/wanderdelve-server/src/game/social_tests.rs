@@ -151,7 +151,7 @@ fn ignoring_lists_refuses_and_stops() {
     game.command(1, "/ignore ada");
     assert_eq!(last_log(&mut a), "error: You can't ignore yourself.");
     game.command(1, "/ignore Zed");
-    assert_eq!(last_log(&mut a), "error: No character is called Zed.");
+    assert_eq!(last_log(&mut a), "error: No one is called Zed.");
     game.command(1, "/ignore dee");
     let heard = a.heard();
     assert_eq!(of_type(&heard, "ignores")[0]["names"], serde_json::json!(["Dee"]));
@@ -333,4 +333,30 @@ fn commands_start_with_a_slash_and_help_lists_them() {
     assert_eq!(last_log(&mut a), "error: There's no /dance. Try /help.");
     game.command(1, "/help");
     assert_eq!(logs(&mut a).len(), super::commands::COMMANDS.len());
+}
+
+#[test]
+fn a_player_is_found_by_name_whichever_character_it_plays() {
+    let (mut game, mut a, _b, _c) = three();
+    // Dee's player plays another character now, which goes by the same name and persona.
+    let dee = Character {
+        persona_id: 40,
+        user_id: 400,
+        handle: "dee-acct".into(),
+        position: at("main", 105.0, 200.0),
+        ..character(5, "Dee")
+    };
+    let (_, mut d) = enter(&mut game, dee);
+    d.heard();
+    game.chat(1, "whisper", "psst", "dee");
+    assert_eq!(chats(&mut d), ["whisper Ada: psst"]);
+    game.command(1, "/ally Dee");
+    let heard = a.heard();
+    let rows = &of_type(&heard, "allies")[0]["allies"];
+    assert_eq!(
+        (&rows[0]["name"], &rows[0]["online"]),
+        (&Value::from("Dee"), &Value::from(true))
+    );
+    game.command(1, "/ignore dee");
+    assert_eq!(last_log(&mut a), "reply: You're ignoring Dee now.");
 }

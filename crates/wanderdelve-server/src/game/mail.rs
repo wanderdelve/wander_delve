@@ -6,6 +6,9 @@
 //! from an NPC, is deleted after LIFETIME; one asking cash on delivery goes back after
 //! COD_LIFETIME unless it's paid. Quests mail rewards from NPCs, some after a delay.
 //!
+//! A player's characters share one mailbox: a letter to any of them is for them all, and any of
+//! them can read it, take from it or send it back. A character from Rails has its own.
+//!
 //! The game keeps every letter in memory, read from the save file as it starts. A change to a
 //! letter saves with its player's gear, so the save file has both or neither.
 
@@ -58,6 +61,9 @@ pub struct Mail {
     pub opening: Vec<(i64, i64)>,
     pub coming: Vec<(Time, i64)>,
     pub expired_at: f64,
+    /// Whose mailbox each player's character reads, as its player's persona: one not here has its
+    /// own.
+    pub boxes: BTreeMap<i64, i64>,
 }
 
 impl Mail {
@@ -73,13 +79,19 @@ impl Mail {
         self.letters.keys().next_back().map_or(1, |n| n + 1)
     }
 
-    /// A character's letters that have reached it by `now`, newest first.
+    /// The mailbox a character reads: its player's, or its own.
+    pub fn mailbox(&self, id: i64) -> i64 {
+        self.boxes.get(&id).copied().unwrap_or(id)
+    }
+
+    /// Whether a letter's in a character's mailbox, having reached it by `now`.
+    pub fn holds(&self, l: &KeptLetter, id: i64, now: Time) -> bool {
+        self.mailbox(l.recipient) == self.mailbox(id) && arrived(l, now)
+    }
+
+    /// The letters in a character's mailbox that have reached it by `now`, newest first.
     pub fn letters_of(&self, id: i64, now: Time) -> Vec<&KeptLetter> {
-        let mut out: Vec<&KeptLetter> = self
-            .letters
-            .values()
-            .filter(|l| l.recipient == id && arrived(l, now))
-            .collect();
+        let mut out: Vec<&KeptLetter> = self.letters.values().filter(|l| self.holds(l, id, now)).collect();
         out.sort_by(|a, b| b.sent_at.cmp(&a.sent_at).then(b.id.cmp(&a.id)));
         out
     }
@@ -336,7 +348,8 @@ impl Game {
     }
 
     /// Tells a character a letter's come, if it's playing, and shows its mail again if it's open.
-    fn mail_arrived(&mut self, id: i64) {
+    fn mail_arrived(&mut self, to: i64) {
+        let id = self.reading(to);
         if !self.combat.present(id) {
             return;
         }
@@ -403,8 +416,24 @@ impl Game {
         self.mail_changed(l.recipient);
     }
 
+    /// The character here reading a character's mailbox: one of its player's, or itself.
+    fn reading(&self, id: i64) -> i64 {
+        let mail = &self.combat.state.mail;
+        let mailbox = mail.mailbox(id);
+        if mailbox == id || self.combat.present(id) {
+            return id;
+        }
+        self.social
+            .players
+            .keys()
+            .copied()
+            .find(|o| mail.mailbox(*o) == mailbox && self.combat.present(*o))
+            .unwrap_or(id)
+    }
+
     /// Shows a player its mail again, if it's open, after a letter of its changed.
-    fn mail_changed(&mut self, id: i64) {
+    fn mail_changed(&mut self, to: i64) {
+        let id = self.reading(to);
         if self.combat.state.mail.open.contains_key(&id) && self.combat.present(id) {
             self.show_mail(id, false);
             self.count_unread(id);
@@ -509,15 +538,11 @@ impl Game {
     /// Why a character can't send a letter to who it names, or who it's for.
     fn recipient(&self, id: i64, to: &str) -> Result<(i64, String), String> {
         let now = self.now_time();
-        let Some(p) = self
-            .social
-            .people
-            .values()
-            .find(|p| p.name.eq_ignore_ascii_case(to.trim()))
-        else {
-            return Err(format!("No character is called {}.", to.trim()));
+        let Some(p) = self.named(to.trim()) else {
+            return Err(format!("No one is called {}.", to.trim()));
         };
-        if p.id == id {
+        let mail = &self.combat.state.mail;
+        if mail.mailbox(p.id) == mail.mailbox(id) {
             return Err("You can't send mail to yourself.".into());
         }
         if self.combat.state.mail.letters_of(p.id, now).len() >= INBOX {
@@ -570,7 +595,7 @@ impl Game {
             .mail
             .letters
             .get(&n)
-            .filter(|l| l.recipient == id && arrived(l, now))
+            .filter(|l| self.combat.state.mail.holds(l, id, now))
             .cloned()
     }
 

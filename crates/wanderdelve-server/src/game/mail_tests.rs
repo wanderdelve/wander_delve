@@ -152,10 +152,7 @@ fn mail_says_why_not() {
             letter("Bob", "Hi", 0, &["bag:5"]),
             "error: That item isn't in your bags.",
         ),
-        (
-            letter("Nobody", "Hi", 0, &[]),
-            "error: No character is called Nobody.",
-        ),
+        (letter("Nobody", "Hi", 0, &[]), "error: No one is called Nobody."),
         (
             SendMailFromClient {
                 cod: 200,
@@ -310,4 +307,43 @@ fn a_quest_mails_its_reward_once_its_delay_is_up() {
     let shown = a.heard();
     assert_eq!(letters(&shown), ["Old Tom Thanks 50 []"]);
     assert_eq!(of_type(&shown, "mail")[0]["letters"][0]["fromNpc"], true);
+}
+
+#[test]
+fn a_players_characters_share_one_mailbox() {
+    use wanderdelve_saves::{PLAYER_PERSONAS, People, Person};
+    let (game, mut a, _b, _) = posting();
+    let persona = PLAYER_PERSONAS + 9;
+    let other = Person {
+        id: 4,
+        name: "Nev".into(),
+        persona,
+        user_id: 9,
+        handle: "Nev".into(),
+    };
+    let people = People {
+        characters: vec![other],
+        ..People::default()
+    };
+    let mut game = game.with_people(people);
+    let nev = Character {
+        persona_id: persona,
+        user_id: 9,
+        handle: "Nev".into(),
+        position: at("main", 100.0, 100.0),
+        ..character(3, "Nev")
+    };
+    let (_, mut n) = enter(&mut game, nev);
+    n.heard();
+    game.use_mailbox(1, "mailbox:0");
+    game.send_mail(1, &letter("nev", "Hi", 0, &[]));
+    assert_eq!(logs(&a.heard()), ["reply: Your letter to Nev is on its way."]);
+    assert_eq!(logs(&n.heard()), ["status: You have new mail."]);
+    let now = game.time();
+    let for_nev = |id| game.combat.state.mail.letters_of(id, now).len();
+    assert_eq!((for_nev(3), for_nev(4)), (1, 1));
+
+    game.use_mailbox(3, "mailbox:0");
+    game.send_mail(3, &letter("NEV", "Me", 0, &[]));
+    assert_eq!(logs(&n.heard()), ["error: You can't send mail to yourself."]);
 }
