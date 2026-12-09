@@ -1,8 +1,9 @@
 //! A package's source, as authors keep it in git (`.agents/package-source.md`): its manifest
-//! (`manifest`), its records (`records`), and the files they're kept in (`files`), read only inside
+//! (`manifest`), its records (`records`), its ground's grid files (`grid`), and the files they're kept in (`files`), read only inside
 //! the package's folder.
 
 pub mod files;
+pub mod grid;
 pub mod manifest;
 pub mod records;
 
