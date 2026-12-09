@@ -84,6 +84,9 @@ mod tests {
         let mut land = Land::new("verdant").unwrap();
         land.records.insert("spawns", "s1", record).unwrap();
         land.ground.insert(0, 0, Chunk::flat(4));
+        land.placements
+            .add(crate::placements::Placement::new("built:tree", 10.0, 10.0))
+            .unwrap();
         p.lands.insert("verdant".to_string(), land);
         p.write(dir.path()).unwrap();
         let mut back = Package::read(dir.path()).unwrap();
@@ -91,6 +94,7 @@ mod tests {
         assert_eq!(back.records, p.records);
         assert_eq!(back.lands["verdant"].records, p.lands["verdant"].records);
         assert_eq!(back.lands["verdant"].ground.chunk(0, 0), Some(&Chunk::flat(4)));
+        assert_eq!(back.lands["verdant"].placements.len(), 1);
 
         back.lands.clear();
         back.write(dir.path()).unwrap();

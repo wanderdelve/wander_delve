@@ -1,0 +1,405 @@
+//! Placements: the trees and objects standing in a Land, a JSON line each, a file a 4,096 ft chunk
+//! (`placements/<cx>_<cz>.jsonl`), ordered by z, then x, then kind. A cave network's objects are
+//! kept the same way in a file of its own.
+
+use crate::Error;
+use crate::files::Folder;
+use crate::grid::CELLS;
+use crate::records::is_word;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+use std::cmp::Ordering;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// A chunk's side, feet.
+pub const CHUNK_FT: f64 = (CELLS * 8) as f64;
+/// The smallest step in a placement's turn: a 64th of a turn.
+pub const TURN_STEP: f64 = 360.0 / 64.0;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Placement {
+    /// A stock object, `built:<id>`, or one of the package's own.
+    pub kind: String,
+    /// `[x, z]` on the ground, or `[x, y, z]` at a height of its own; feet, in quarter feet.
+    pub at: Vec<f64>,
+    /// On the ground, how far over it it stands, feet, -8 to 7.75.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub lift: f64,
+    /// Degrees, in 64ths of a turn.
+    pub turn: f64,
+    /// A factor of its kind's size as built.
+    pub scale: f64,
+    /// Placed by hand, so tools that fill an area leave it alone.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub by_hand: bool,
+    /// Its own blocking, where it overrides its kind's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blocking: Option<Blocking>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    /// Its settings of its own, with its id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settings: Option<Map<String, Value>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Blocking {
+    None,
+    Low,
+    Full,
+}
+
+fn is_zero(v: &f64) -> bool {
+    *v == 0.0
+}
+
+fn is_false(v: &bool) -> bool {
+    !*v
+}
+
+impl Placement {
+    /// A placement on the ground at (x, z), unturned and at its kind's size.
+    pub fn new(kind: &str, x: f64, z: f64) -> Self {
+        Placement {
+            kind: kind.to_string(),
+            at: vec![x, z],
+            lift: 0.0,
+            turn: 0.0,
+            scale: 1.0,
+            by_hand: false,
+            blocking: None,
+            id: None,
+            settings: None,
+        }
+    }
+
+    pub fn x(&self) -> f64 {
+        self.at[0]
+    }
+
+    pub fn z(&self) -> f64 {
+        self.at[self.at.len() - 1]
+    }
+
+    /// Its height of its own, if it has one.
+    pub fn y(&self) -> Option<f64> {
+        (self.at.len() == 3).then(|| self.at[1])
+    }
+
+    /// The 4,096 ft chunk it stands in.
+    pub fn chunk(&self) -> (i32, i32) {
+        let c = |v: f64| (v / CHUNK_FT).floor() as i32;
+        (c(self.x()), c(self.z()))
+    }
+
+    /// What's wrong with it, if anything.
+    pub fn check(&self) -> Result<(), String> {
+        let quarter = |v: f64| v.is_finite() && (v * 4.0).fract() == 0.0;
+        if self.kind.is_empty() || self.kind.chars().any(char::is_whitespace) {
+            return Err(format!("{:?} isn't a kind", self.kind));
+        }
+        if !(self.at.len() == 2 || self.at.len() == 3) || !self.at.iter().all(|&v| quarter(v)) {
+            return Err(format!(
+                "its at {:?} isn't [x, z] or [x, y, z] in quarter feet",
+                self.at
+            ));
+        }
+        if self.lift != 0.0
+            && (self.y().is_some() || !quarter(self.lift) || !(-8.0..=7.75).contains(&self.lift))
+        {
+            return Err(format!(
+                "its lift {} isn't -8 to 7.75 ft in quarters, on the ground",
+                self.lift
+            ));
+        }
+        if !(0.0..360.0).contains(&self.turn) || (self.turn / TURN_STEP).fract() != 0.0 {
+            return Err(format!("its turn {} isn't 64ths of a turn", self.turn));
+        }
+        if !self.scale.is_finite() || !(0.25..=5.0).contains(&self.scale) {
+            return Err(format!("its scale {} isn't a quarter to 5", self.scale));
+        }
+        match (&self.id, &self.settings) {
+            (Some(id), Some(_)) if is_word(id) => Ok(()),
+            (Some(id), Some(_)) => Err(format!("{id:?} isn't an id")),
+            (None, None) => Ok(()),
+            _ => Err("it has an id without settings, or settings without an id".to_string()),
+        }
+    }
+
+    /// The order placements are kept in: by z, then x, then kind, then the rest as written.
+    pub fn order(&self, other: &Self) -> Ordering {
+        self.z()
+            .total_cmp(&other.z())
+            .then(self.x().total_cmp(&other.x()))
+            .then(self.kind.cmp(&other.kind))
+            .then_with(|| line(self).cmp(&line(other)))
+    }
+}
+
+fn line(p: &Placement) -> String {
+    serde_json::to_string(p).expect("a placement is JSON")
+}
+
+/// Placements as a file: a line each, in order.
+pub fn write_lines(placements: &[Placement]) -> Vec<u8> {
+    let mut sorted: Vec<&Placement> = placements.iter().collect();
+    sorted.sort_by(|a, b| a.order(b));
+    let mut out = Vec::new();
+    for p in sorted {
+        out.extend_from_slice(line(p).as_bytes());
+        out.push(b'\n');
+    }
+    out
+}
+
+/// Reads placements from a file, a line each, each checked. `name` is for errors.
+pub fn read_lines(bytes: &[u8], name: &str) -> Result<Vec<Placement>, Error> {
+    let text = std::str::from_utf8(bytes)
+        .map_err(|_| Error::Invalid(name.to_string(), "isn't UTF-8".to_string()))?;
+    let mut out = Vec::new();
+    for (n, l) in text.lines().enumerate() {
+        if l.trim().is_empty() {
+            continue;
+        }
+        let at = format!("{name}:{}", n + 1);
+        let p: Placement = serde_json::from_str(l).map_err(|e| Error::Json(at.clone(), e))?;
+        p.check().map_err(|why| Error::Invalid(at, why))?;
+        out.push(p);
+    }
+    Ok(out)
+}
+
+/// A Land's placements, by the chunk they stand in.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Placements {
+    chunks: BTreeMap<(i32, i32), Vec<Placement>>,
+    /// The chunks changed since they were read or saved.
+    dirty: BTreeSet<(i32, i32)>,
+}
+
+impl Placements {
+    /// The placements in chunk (cx, cz), in no set order.
+    pub fn chunk(&self, cx: i32, cz: i32) -> &[Placement] {
+        self.chunks.get(&(cx, cz)).map_or(&[], Vec::as_slice)
+    }
+
+    /// Chunk (cx, cz)'s placements to change, marked changed. Each has to stay in the chunk.
+    pub fn chunk_mut(&mut self, cx: i32, cz: i32) -> &mut Vec<Placement> {
+        self.dirty.insert((cx, cz));
+        self.chunks.entry((cx, cz)).or_default()
+    }
+
+    /// Adds a placement, checked, to the chunk it stands in.
+    pub fn add(&mut self, p: Placement) -> Result<(), String> {
+        p.check()?;
+        let (cx, cz) = p.chunk();
+        self.chunk_mut(cx, cz).push(p);
+        Ok(())
+    }
+
+    /// Every placement, chunk by chunk.
+    pub fn all(&self) -> impl Iterator<Item = &Placement> {
+        self.chunks.values().flatten()
+    }
+
+    pub fn len(&self) -> usize {
+        self.chunks.values().map(Vec::len).sum()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    pub fn changed(&self) -> bool {
+        !self.dirty.is_empty()
+    }
+
+    pub(crate) fn read(folder: &Folder, dir: &str) -> Result<Self, Error> {
+        let mut out = Placements::default();
+        for file in folder.files(dir)? {
+            let path = format!("{dir}/{file}");
+            let at = file
+                .strip_suffix(".jsonl")
+                .and_then(crate::land::chunk_coords)
+                .ok_or_else(|| Error::Name(path.clone()))?;
+            let bytes = folder.read(&path)?.expect("a file just listed is there");
+            let placements = read_lines(&bytes, &path)?;
+            if let Some(p) = placements.iter().find(|p| p.chunk() != at) {
+                return Err(Error::Invalid(
+                    path,
+                    format!("holds a {} at {:?}, outside its chunk", p.kind, p.at),
+                ));
+            }
+            out.chunks.insert(at, placements);
+        }
+        Ok(out)
+    }
+
+    pub(crate) fn write(&mut self, folder: &Folder, dir: &str) -> Result<(), Error> {
+        for &(cx, cz) in &self.dirty {
+            let path = format!("{dir}/{cx}_{cz}.jsonl");
+            let placements = self.chunks.get(&(cx, cz)).map_or(&[][..], Vec::as_slice);
+            if let Some(p) = placements.iter().find(|p| p.chunk() != (cx, cz)) {
+                return Err(Error::Invalid(
+                    path,
+                    format!("would hold a {} at {:?}, outside its chunk", p.kind, p.at),
+                ));
+            }
+            if placements.is_empty() {
+                folder.remove(&path)?;
+            } else {
+                folder.write(&path, &write_lines(placements))?;
+            }
+        }
+        self.chunks.retain(|_, v| !v.is_empty());
+        self.dirty.clear();
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn tree(x: f64, z: f64) -> Placement {
+        Placement::new("built:b0mt8cr7", x, z)
+    }
+
+    #[test]
+    fn lines_round_trip_in_order() {
+        let mut chair = Placement::new("built:bfur0035", 12040.0, 18226.0);
+        chair.at = vec![12040.0, 61.5, 18226.0];
+        chair.by_hand = true;
+        chair.blocking = Some(Blocking::Low);
+        chair.id = Some("objpfz92".to_string());
+        chair.settings = Some(
+            json!({"template": "bfur0035", "plain": false})
+                .as_object()
+                .unwrap()
+                .clone(),
+        );
+        let mut lifted = tree(12034.25, 18220.5);
+        lifted.turn = 90.0;
+        lifted.lift = -1.5;
+        lifted.scale = 1.2311444133449163;
+        let bytes = write_lines(&[chair.clone(), lifted.clone()]);
+        let text = String::from_utf8(bytes.clone()).unwrap();
+        assert_eq!(
+            text,
+            "{\"kind\":\"built:b0mt8cr7\",\"at\":[12034.25,18220.5],\"lift\":-1.5,\"turn\":90.0,\"scale\":1.2311444133449163}\n\
+             {\"kind\":\"built:bfur0035\",\"at\":[12040.0,61.5,18226.0],\"turn\":0.0,\"scale\":1.0,\"byHand\":true,\"blocking\":\"low\",\"id\":\"objpfz92\",\"settings\":{\"template\":\"bfur0035\",\"plain\":false}}\n"
+        );
+        assert_eq!(read_lines(&bytes, "x").unwrap(), vec![lifted, chair]);
+    }
+
+    #[test]
+    fn bad_placements_are_refused() {
+        let ok = tree(1.0, 2.0);
+        assert!(ok.check().is_ok());
+        let cases = [
+            Placement {
+                kind: String::new(),
+                ..ok.clone()
+            },
+            Placement {
+                at: vec![1.0],
+                ..ok.clone()
+            },
+            Placement {
+                at: vec![1.1, 2.0],
+                ..ok.clone()
+            },
+            Placement {
+                at: vec![f64::NAN, 2.0],
+                ..ok.clone()
+            },
+            Placement {
+                lift: 9.0,
+                ..ok.clone()
+            },
+            Placement {
+                lift: 1.0,
+                at: vec![1.0, 2.0, 3.0],
+                ..ok.clone()
+            },
+            Placement {
+                turn: 360.0,
+                ..ok.clone()
+            },
+            Placement {
+                turn: 1.0,
+                ..ok.clone()
+            },
+            Placement {
+                scale: 0.0,
+                ..ok.clone()
+            },
+            Placement {
+                id: Some("a".to_string()),
+                ..ok.clone()
+            },
+            Placement {
+                settings: Some(Map::new()),
+                ..ok.clone()
+            },
+            Placement {
+                id: Some("A B".to_string()),
+                settings: Some(Map::new()),
+                ..ok.clone()
+            },
+        ];
+        for bad in cases {
+            assert!(bad.check().is_err(), "{bad:?}");
+        }
+        assert!(matches!(
+            read_lines(
+                b"{\"kind\":\"k\",\"at\":[0,0],\"turn\":0,\"scale\":1,\"x\":1}",
+                "f"
+            ),
+            Err(Error::Json(..))
+        ));
+        assert!(matches!(
+            read_lines(b"{\"kind\":\"k\",\"at\":[0,0],\"turn\":7,\"scale\":1}", "f"),
+            Err(Error::Invalid(..))
+        ));
+        assert!(matches!(read_lines(&[0xff], "f"), Err(Error::Invalid(..))));
+        assert!(read_lines(b"\n\n", "f").unwrap().is_empty());
+    }
+
+    #[test]
+    fn chunks_go_by_where_they_stand() {
+        assert_eq!(tree(0.0, 4095.75).chunk(), (0, 0));
+        assert_eq!(tree(4096.0, -0.25).chunk(), (1, -1));
+        let dir = tempfile::tempdir().unwrap();
+        let f = Folder::open(dir.path()).unwrap();
+        let mut p = Placements::default();
+        p.add(tree(5.0, 5.0)).unwrap();
+        p.add(tree(-5.0, 5.0)).unwrap();
+        assert!(p.add(tree(0.1, 0.0)).is_err());
+        p.write(&f, "places").unwrap();
+        assert_eq!(f.files("places").unwrap(), vec!["-1_0.jsonl", "0_0.jsonl"]);
+        let mut back = Placements::read(&f, "places").unwrap();
+        assert_eq!(back.len(), 2);
+        assert_eq!(back.chunk(-1, 0)[0].x(), -5.0);
+        assert!(!back.changed());
+
+        // A placement moved out of its chunk isn't written there.
+        back.chunk_mut(0, 0)[0].at = vec![5000.0, 5.0];
+        assert!(back.write(&f, "places").is_err());
+        back.chunk_mut(0, 0).clear();
+        back.write(&f, "places").unwrap();
+        assert_eq!(f.files("places").unwrap(), vec!["-1_0.jsonl"]);
+        assert_eq!(back.all().count(), 1);
+
+        // Nor read from one.
+        f.write("places/3_0.jsonl", &write_lines(&[tree(5.0, 5.0)]))
+            .unwrap();
+        assert!(matches!(Placements::read(&f, "places"), Err(Error::Invalid(..))));
+        f.remove("places/3_0.jsonl").unwrap();
+        f.write("places/x.jsonl", b"").unwrap();
+        assert!(matches!(Placements::read(&f, "places"), Err(Error::Name(..))));
+    }
+}

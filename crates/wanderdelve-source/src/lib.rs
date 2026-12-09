@@ -1,6 +1,6 @@
 //! A package's source, as authors keep it in git (`.agents/package-source.md`), read and written whole
 //! (`package`): its manifest
-//! (`manifest`), its records (`records`), its Lands (`land`) and their ground's grid files (`grid`), and the files they're kept in (`files`), read only inside
+//! (`manifest`), its records (`records`), its Lands (`land`), their ground's grid files (`grid`) and their placements (`placements`), and the files they're kept in (`files`), read only inside
 //! the package's folder.
 
 pub mod files;
@@ -8,11 +8,13 @@ pub mod grid;
 pub mod land;
 pub mod manifest;
 pub mod package;
+pub mod placements;
 pub mod records;
 
 pub use land::{Chunk, Ground, Land};
 pub use manifest::{Dependency, Kind, Manifest, Version};
 pub use package::Package;
+pub use placements::{Placement, Placements};
 pub use records::Records;
 
 /// The version of the source format this crate reads and writes.

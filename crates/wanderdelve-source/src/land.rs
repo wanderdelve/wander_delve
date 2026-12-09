@@ -1,5 +1,5 @@
-//! A Land, held whole as an editor holds it: its settings (`land.json`), its records, and its
-//! ground's layers chunk by chunk. Saving writes only the chunks and layers that changed.
+//! A Land, held whole as an editor holds it: its settings (`land.json`), its records, its ground's
+//! layers chunk by chunk, and its placements (`placements`). Saving writes only the chunks and layers that changed.
 //!
 //! Places are in cells and corners from the Land's origin: corner (gx, gz) is at
 //! (gx * 8, gz * 8) ft, and cell (gx, gz) is the 8 ft square from it. A corner on a chunk's edge is
@@ -9,6 +9,7 @@ use crate::files::Folder;
 use crate::grid::{
     self, Blend, CELLS, CORNERS, Cell, Flows, Layer, MOST_BLEND, MOST_FLOW, Paint, SMALL, Water,
 };
+use crate::placements::Placements;
 use crate::records::{Records, is_word};
 use crate::{Error, pretty};
 use serde_json::{Map, Value};
@@ -370,6 +371,11 @@ fn cell(i: i64, j: i64) -> usize {
 /// A chunk file's coordinates and extension: `-1_2.heights` gives ((-1, 2), "heights").
 fn chunk_name(file: &str) -> Option<((i32, i32), &str)> {
     let (stem, ext) = file.split_once('.')?;
+    Some((chunk_coords(stem)?, ext))
+}
+
+/// A chunk's coordinates from its name: `-1_2` gives (-1, 2).
+pub(crate) fn chunk_coords(stem: &str) -> Option<(i32, i32)> {
     let (x, z) = stem.split_once('_')?;
     let number = |s: &str| {
         let digits = s.strip_prefix('-').unwrap_or(s);
@@ -380,16 +386,17 @@ fn chunk_name(file: &str) -> Option<((i32, i32), &str)> {
             && s != "-0";
         if plain { s.parse::<i32>().ok() } else { None }
     };
-    Some(((number(x)?, number(z)?), ext))
+    Some((number(x)?, number(z)?))
 }
 
-/// A Land: its key (its folder's name), settings, records and ground.
+/// A Land: its key (its folder's name), settings, records, ground and placements.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Land {
     pub key: String,
     pub settings: Map<String, Value>,
     pub records: Records,
     pub ground: Ground,
+    pub placements: Placements,
 }
 
 impl Land {
@@ -402,6 +409,7 @@ impl Land {
             settings: Map::new(),
             records: Records::default(),
             ground: Ground::default(),
+            placements: Placements::default(),
         })
     }
 
@@ -422,6 +430,7 @@ impl Land {
         }
         land.records = Records::read(folder, &format!("{dir}/records"))?;
         land.ground = Ground::read(folder, &format!("{dir}/ground"))?;
+        land.placements = Placements::read(folder, &format!("{dir}/placements"))?;
         Ok(land)
     }
 
@@ -434,7 +443,8 @@ impl Land {
             folder.write(&format!("{dir}/land.json"), &settings)?;
         }
         self.records.write(folder, &format!("{dir}/records"))?;
-        self.ground.write(folder, &format!("{dir}/ground"))
+        self.ground.write(folder, &format!("{dir}/ground"))?;
+        self.placements.write(folder, &format!("{dir}/placements"))
     }
 }
 

@@ -105,18 +105,18 @@ Then the flows: a `u32` count, then each flowing water chunk's index, a `u32`, a
 
 ## Placements
 
-`<cx>_<cz>.jsonl` holds the trees and objects standing in the chunk, by where they stand, a JSON object a line, ordered by z, then x, then kind:
+`<cx>_<cz>.jsonl` holds the trees and objects standing in the chunk, by where they stand, a JSON object a line, ordered by z, then x, then kind, fields in the order below:
 
 ```json
-{"kind":"built:b0mt8cr7","at":[12034.25,18220.5],"turn":90,"scale":1.0}
-{"kind":"built:bfur0035","at":[12040,61.5,18226],"turn":0,"scale":1.0,"byHand":true,"id":"objpfz92","settings":{"template":"bfur0035","plain":false}}
+{"kind":"built:b0mt8cr7","at":[12034.25,18220.5],"turn":90.0,"scale":1.0}
+{"kind":"built:bfur0035","at":[12040.0,61.5,18226.0],"turn":0.0,"scale":1.0,"byHand":true,"id":"objpfz92","settings":{"template":"bfur0035","plain":false}}
 ```
 
 - `kind`: a stock object, `built:<id>`, or one of the package's own.
 - `at`: `[x, z]` on the ground, or `[x, y, z]` at a height of its own. Feet, in quarter feet.
 - `lift`: on the ground, how far over it it stands, feet, -8 to 7.75, left out for 0.
 - `turn`: degrees, in 64ths of a turn (5.625°).
-- `scale`: a factor of its kind's size as built.
+- `scale`: a factor of its kind's size as built, a quarter to 5.
 - `byHand`: `true` where it was placed by hand, so tools that fill an area leave it alone.
 - `blocking`: `none`, `low` or `full`, where it overrides its kind's.
 - `id` and `settings`: where it has settings of its own.
