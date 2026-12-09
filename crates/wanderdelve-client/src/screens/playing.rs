@@ -331,6 +331,20 @@ impl PlayingScreen {
                 for character in scene.near.values() {
                     ui.label(format!("{} · {}", character.name, at(character.at)));
                 }
+                if let Some(walking) = walking.as_mut() {
+                    ui.add_space(12.0);
+                    let label = if walking.walk_to.on {
+                        "Walk to: on"
+                    } else {
+                        "Walk to: off"
+                    };
+                    if ui.button(label).clicked() {
+                        walking.walk_to.toggle(&mut walking.walker);
+                    }
+                    if let Some(why) = &walking.walk_to.why {
+                        ui.label(theme::muted(why.as_str()));
+                    }
+                }
                 ui.add_space(16.0);
                 if ui.button("Leave").clicked() {
                     nav = Nav::Back;
@@ -349,6 +363,15 @@ impl PlayingScreen {
             let dt = last_frame.map_or(0.0, |at| (now - at).as_secs_f64());
             *last_frame = Some(now);
             steer(ui, &response, walking, shared);
+            if response.clicked()
+                && let Some(pos) = response.interact_pointer_pos()
+            {
+                let x = (pos.x - rect.left()) / rect.width() * 2.0 - 1.0;
+                let y = 1.0 - (pos.y - rect.top()) / rect.height() * 2.0;
+                if let Some(ask) = walking.click(x, y) {
+                    conn.send(ask);
+                }
+            }
             if let Some(report) = walking.step(dt) {
                 conn.send(report);
             }

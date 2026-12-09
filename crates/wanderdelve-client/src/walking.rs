@@ -14,6 +14,7 @@ use crate::camera_rig::{Drag, Rig, eye_of};
 use crate::keys::{KeyBindings, code_of};
 use crate::others::Others;
 use crate::reports::Reporter;
+use crate::walk_to::{WalkTo, ground_hit};
 use crate::walker::{Controls, Walker};
 
 /// How tall a body is when its look doesn't say.
@@ -64,6 +65,9 @@ pub struct Walking {
     pub others: Others,
     pub reporter: Reporter,
     pub held: Held,
+    pub walk_to: WalkTo,
+    /// The camera as last placed, for clicks on the view.
+    camera: Option<Camera>,
     you: i64,
     eye_ft: f64,
     /// The client's clock for reports, seconds.
@@ -83,6 +87,8 @@ impl Walking {
             others: Others::default(),
             reporter: Reporter::default(),
             held: Held::new(),
+            walk_to: WalkTo::default(),
+            camera: None,
             you: you.id,
             eye_ft: eye_of(height),
             // Never 0, which reports take as no time at all.
@@ -93,6 +99,9 @@ impl Walking {
     /// Takes in what the server said.
     pub fn hear(&mut self, message: &ServerMessage) {
         self.reporter.hear(message, self.you, &mut self.walker);
+        if let ServerMessage::Path(path) = message {
+            self.walk_to.heard(path, &mut self.walker);
+        }
         self.others.hear(message, Some(self.you));
     }
 
@@ -126,6 +135,20 @@ impl Walking {
         self.clock += dt;
         self.rig.look_back = self.held.contains("lookBack");
         let controls = controls_of(&self.held, self.rig.swim_pitch());
+        let yours = [
+            "forward",
+            "back",
+            "turnLeft",
+            "turnRight",
+            "strafeLeft",
+            "strafeRight",
+        ]
+        .iter()
+        .any(|id| self.held.contains(id))
+            || self.rig.dragging == Some(Drag::Turn);
+        if self.walk_to.frame(&mut self.walker, yours) {
+            self.reporter.report_soon();
+        }
         self.walker.step(dt, &controls, &*self.ground);
         self.rig.follow(dt, self.walker.motion.speed > 0.0);
         self.others.frame(dt, &*self.ground, &self.walker);
@@ -134,12 +157,28 @@ impl Walking {
 
     /// The camera, `dt` on, for a view `aspect` wide over high.
     pub fn camera(&mut self, dt: f64, aspect: f32) -> Camera {
-        self.rig.place(
-            dt.min(LONGEST_STEP),
-            &self.walker,
-            self.eye_ft,
+        let dt = dt.min(LONGEST_STEP);
+        let camera = self
+            .rig
+            .place(dt, &self.walker, self.eye_ft, &*self.ground, aspect);
+        self.camera = Some(camera);
+        camera
+    }
+
+    /// A click on the view at (`x`, `y`), each -1 to 1 left to right and bottom to top: with
+    /// walk-to on, asks the way to the ground there.
+    pub fn click(&mut self, x: f32, y: f32) -> Option<ClientMessage> {
+        if !self.walk_to.on {
+            return None;
+        }
+        let camera = self.camera?;
+        let way = camera.ray(x, y);
+        let from = camera.at;
+        let spot = ground_hit(
             &*self.ground,
-            aspect,
-        )
+            [from.x.into(), from.y.into(), from.z.into()],
+            [way.x.into(), way.y.into(), way.z.into()],
+        )?;
+        self.walk_to.ask(spot)
     }
 }

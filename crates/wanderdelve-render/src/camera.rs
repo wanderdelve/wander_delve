@@ -1,6 +1,6 @@
 //! Where the camera is and which way it looks, as the old client's views give it.
 
-use glam::{EulerRot, Mat4, Quat, Vec3};
+use glam::{EulerRot, Mat4, Quat, Vec3, Vec4};
 
 /// How near the camera starts drawing, in feet.
 pub const NEAR_FT: f32 = 0.5;
@@ -49,6 +49,13 @@ impl Camera {
     /// From the world to the screen.
     pub fn view_projection(&self) -> Mat4 {
         self.projection() * self.view()
+    }
+
+    /// The way through the point (`x`, `y`) on the screen, each -1 to 1 left to right and bottom
+    /// to top, from the camera: a unit vector.
+    pub fn ray(&self, x: f32, y: f32) -> Vec3 {
+        let near = self.view_projection().inverse() * Vec4::new(x, y, 1.0, 1.0);
+        (near.truncate() / near.w - self.at).normalize()
     }
 
     /// From the screen back to a direction in the world, for things infinitely far off like the

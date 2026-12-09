@@ -130,3 +130,14 @@ fn the_server_puts_you_back_carries_you_and_slows_you() {
     );
     assert_eq!(w.speed_share, 0.5);
 }
+
+#[test]
+fn a_corner_steered_round_is_reported_at_once() {
+    let w = Walker::new([0.0; 3], 0.0, &Flat);
+    let mut r = Reporter::default();
+    let still = Controls::default();
+    r.next(&w, &still, 0.0);
+    assert_eq!(kind(&r.next(&w, &still, 100.0)), "");
+    r.report_soon();
+    assert_eq!(kind(&r.next(&w, &still, 100.0)), "heartbeat");
+}

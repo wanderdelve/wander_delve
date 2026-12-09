@@ -106,6 +106,14 @@ impl Reporter {
         Some(message)
     }
 
+    /// Has the next frame report where you are, whatever's due: as you turn a corner you were
+    /// steered round, so the line between reports doesn't cut it.
+    pub fn report_soon(&mut self) {
+        if let Some(last) = &mut self.last {
+            last.ms = f64::NEG_INFINITY;
+        }
+    }
+
     /// Takes what the server says about you, character `you`: where it's put you, a trip it's
     /// carrying you on, and how fast you go. Says whether it was about you.
     pub fn hear(&mut self, message: &ServerMessage, you: i64, walker: &mut Walker) -> bool {

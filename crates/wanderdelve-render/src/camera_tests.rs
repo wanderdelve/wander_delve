@@ -66,3 +66,13 @@ fn the_sky_runs_from_the_pale_horizon_to_deep_blue_overhead() {
     // Bluer higher up: the red goes out of it.
     assert!(sky.color(Vec3::new(1.0, 0.3, 0.0).normalize()).x < sky.horizon().x);
 }
+
+#[test]
+fn a_ray_through_the_screen_lands_where_the_place_it_passes_is_drawn() {
+    let camera = camera(30.0, -20.0);
+    assert!(close(camera.ray(0.0, 0.0), camera.forward()));
+    let place = Vec3::new(90.0, 0.0, 240.0);
+    let shown = on_screen(&camera, place);
+    let ray = camera.ray(shown.x, shown.y);
+    assert!(close(ray, (place - camera.at).normalize()), "{ray}");
+}

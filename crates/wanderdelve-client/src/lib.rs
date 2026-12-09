@@ -16,6 +16,7 @@ pub mod screen;
 pub mod screens;
 pub mod solo;
 pub mod theme;
+pub mod walk_to;
 pub mod walker;
 pub mod walking;
 pub mod worlds;
@@ -56,6 +57,8 @@ mod solo_tests;
 mod start_screen_tests;
 #[cfg(test)]
 mod testing;
+#[cfg(test)]
+mod walk_to_tests;
 #[cfg(test)]
 mod walker_tests;
 #[cfg(test)]
