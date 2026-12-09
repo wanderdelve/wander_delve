@@ -109,6 +109,33 @@ impl Connection {
     }
 }
 
+/// A bot plays over a connection as the app does.
+impl wanderdelve_bots::Conn for Connection {
+    fn read(&mut self) -> Vec<ServerMessage> {
+        self.heard()
+            .into_iter()
+            .filter_map(|h| match h {
+                Heard::Message(m) => Some(*m),
+                Heard::Closed(_) => None,
+            })
+            .collect()
+    }
+
+    fn send(&mut self, m: ClientMessage) {
+        Connection::send(self, m);
+    }
+
+    fn closed(&self) -> Option<String> {
+        self.closed.clone()
+    }
+
+    /// Leaves: the connection's thread closes the WebSocket once nothing can send on it.
+    fn close(&mut self) {
+        self.tx = channel().0;
+        self.closed.get_or_insert_with(|| "you left".into());
+    }
+}
+
 /// Connects to the server at `addr`, a host and port, to play as `login` says, logging in as
 /// `logs_in` if given. It connects on its own thread, so a failure comes as [`Heard::Closed`].
 /// `wake` is called whenever there's something new to hear. Dropping the connection leaves the

@@ -4919,6 +4919,7 @@ version = "0.1.0"
 dependencies = [
  "apple-native-keyring-store",
  "base64 0.22.1",
+ "clap",
  "directories",
  "egui",
  "egui_kittest",
@@ -4936,7 +4937,9 @@ dependencies = [
  "toml",
  "tracing",
  "tungstenite 0.30.0",
+ "wanderdelve-bots",
  "wanderdelve-ground",
+ "wanderdelve-nav",
  "wanderdelve-protocol",
  "wanderdelve-render",
  "wanderdelve-saves",

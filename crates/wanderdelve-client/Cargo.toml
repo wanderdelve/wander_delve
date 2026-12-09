@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 base64 = "0.22.1"
+clap = { version = "4.6.10", features = ["derive", "env"] }
 directories = "6.0.0"
 egui = "0.38.0"
 fastrand = "2.5.0"
@@ -28,7 +29,9 @@ toml = "1.2.3"
 tracing = "0.1.44"
 tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
 
+wanderdelve-bots = { version = "0.1.0", path = "../wanderdelve-bots" }
 wanderdelve-ground = { version = "0.1.0", path = "../wanderdelve-ground" }
+wanderdelve-nav = { version = "0.1.0", path = "../wanderdelve-nav" }
 wanderdelve-protocol = { version = "0.1.0", path = "../wanderdelve-protocol" }
 wanderdelve-render = { version = "0.1.0", path = "../wanderdelve-render" }
 wanderdelve-saves = { version = "0.1.0", path = "../wanderdelve-saves" }
