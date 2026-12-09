@@ -52,7 +52,7 @@ fn a_wall_is_solid_but_for_its_openings() {
     assert_eq!(hits(&faces, [6.3, 7.1, -2.0], [6.3, 7.1, 2.0]).len(), 2);
     // The south wall's doorway, 12 to 20 ft along from its east end, 11 ft high.
     assert!(hits(&faces, [16.0, 5.0, 22.0], [16.0, 5.0, 26.0]).is_empty());
-    assert_eq!(hits(&faces, [16.3, 12.1, 22.0], [16.3, 12.1, 26.0]).len(), 2);
+    assert_eq!(hits(&faces, [16.3, 12.1, 22.0], [16.3, 12.1, 24.6]).len(), 2);
 }
 
 #[test]
@@ -138,4 +138,39 @@ fn a_placement_turns_its_structure_about_its_anchor() {
     assert!((to.at[2] - (200.0 + from.at[0])).abs() < 1e-3);
     assert_eq!(to.layer, 3);
     assert!((to.uv[0] - from.uv[0] / 2.0).abs() < 1e-6);
+}
+
+#[test]
+fn a_gable_roof_slopes_to_its_ridge_over_its_overhang_with_end_walls() {
+    let faces = build(&plan("cottage"));
+    let thatch = json!("thatch");
+    // Over the middle, and over the 2 ft overhang: its top and its underside.
+    assert_eq!(
+        hits(&faces, [20.3, 40.0, 12.1], [20.3, 22.0, 12.1]),
+        vec![thatch.clone(), thatch.clone()]
+    );
+    assert_eq!(
+        hits(&faces, [20.3, 40.0, -1.4], [20.3, 10.0, -1.4]),
+        vec![thatch.clone(), thatch]
+    );
+    // Its underside rises 40° from the eaves at 13 ft: at 5 ft in, it's over 17 ft.
+    let low = hits(&faces, [20.3, 17.0, 5.0], [20.3, 17.6, 5.0]);
+    assert_eq!(low.len(), 1, "the underside, crossed going up");
+    // The end walls fill the gables, but not past the roof.
+    assert_eq!(
+        hits(&faces, [-3.0, 18.1, 12.3], [3.0, 18.1, 12.3]),
+        vec![json!("plaster"), json!("plaster")]
+    );
+    assert!(hits(&faces, [-3.0, 18.1, 1.3], [3.0, 18.1, 1.3]).is_empty());
+}
+
+#[test]
+fn a_roof_wears_its_own_surface_over_its_themes() {
+    let mut plan = plan("cottage");
+    plan.roofs[0].surface = Some(json!("slateTiles"));
+    let faces = build(&plan);
+    assert_eq!(
+        hits(&faces, [20.3, 40.0, 12.1], [20.3, 22.0, 12.1]),
+        vec![json!("slateTiles"), json!("slateTiles")]
+    );
 }

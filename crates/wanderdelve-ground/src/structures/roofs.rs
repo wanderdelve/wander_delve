@@ -47,6 +47,8 @@ pub struct RoofShape {
     pub thickness: f64,
     pub faces: Vec<RoofFace>,
     pub ends: Vec<RoofEnd>,
+    /// A sloped roof's outline grown by its overhang, round its faces' outer edges.
+    pub out: Vec<[f64; 2]>,
 }
 
 pub fn height_on(plane: [f64; 3], x: f64, z: f64) -> f64 {
@@ -496,6 +498,7 @@ pub fn shape_of(r: &StructureRoof, s: &Structure) -> RoofShape {
     let mut shape = RoofShape {
         thickness,
         faces,
+        out,
         ..Default::default()
     };
     if r.style == "gable" || r.style == "shed" {

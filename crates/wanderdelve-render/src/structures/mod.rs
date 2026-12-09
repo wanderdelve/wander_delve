@@ -1,8 +1,10 @@
-//! Structures (the old client's `render/structureMeshes.js`): a structure's floors, walls and roofs
+//! Structures (the old client's `render/structureMeshes.js`): a structure's floors, walls and roofs,
+//! flat or sloped with their end walls,
 //! as triangles in the surfaces its themes give them, made once in its own feet, then stood where
 //! each placement puts it, turned about its anchor.
 
 pub mod faces;
+pub mod roofs;
 pub mod shapes;
 pub mod themes;
 pub mod walls;
@@ -14,6 +16,7 @@ use wanderdelve_ground::{Structure, grown_points, outline_points, roof_shape};
 
 use crate::slabs::mesh::SlabVertex;
 use crate::structures::faces::{Faces, Part};
+use crate::structures::roofs::sloped_roof_faces;
 use crate::structures::shapes::{difference, prism};
 use crate::structures::themes::theme_of;
 use crate::structures::walls::{WallContext, wall_faces, wall_joins};
@@ -57,21 +60,37 @@ pub fn build(structure: &Structure) -> Faces {
             wall_faces(&mut faces, &cx, wall, &lines[k], &joins[k]);
         }
     }
+    // An end wall's inside wears the top floor's theme.
+    let top = structure.floors.iter().max_by(|a, b| a.y.total_cmp(&b.y));
+    let top_theme = theme_of(match top {
+        Some(f) if !f.theme.is_empty() => &f.theme,
+        _ => &structure.theme,
+    });
     for roof in &structure.roofs {
         let shape = roof_shape(roof, structure);
         if shape.flat {
             let ring = grown_points(&outline_points(&roof.outline), roof.overhang);
-            let surface = if roof.style == "balcony" {
+            // A balcony's walked on, so it wears the theme's floor.
+            let surface = roof.surface.as_ref().unwrap_or(if roof.style == "balcony" {
                 &outside.floor
             } else {
                 &outside.roof
-            };
+            });
             prism(
                 &mut faces,
                 surface,
                 &[vec![ring]],
                 roof.y + shape.thickness,
                 shape.thickness,
+            );
+        } else {
+            sloped_roof_faces(
+                &mut faces,
+                &shape,
+                roof.y,
+                roof.surface.as_ref().unwrap_or(&outside.roof),
+                &outside.walls.outside,
+                &top_theme.walls.inside,
             );
         }
     }

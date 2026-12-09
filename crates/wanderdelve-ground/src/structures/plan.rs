@@ -152,6 +152,8 @@ pub struct StructureRoof {
     pub clip: f64,
     pub thickness: Option<f64>,
     pub edge: String,
+    /// What it wears in place of its theme's roof, as a slab's surface is written.
+    pub surface: Option<serde_json::Value>,
 }
 
 /// A stock theme's thicknesses: a wall's, a floor's and a roof's that don't give their own.
