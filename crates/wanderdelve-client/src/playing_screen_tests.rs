@@ -169,11 +169,47 @@ fn create_makes_a_character_on_the_server() {
 }
 
 #[test]
+fn on_an_open_server_you_log_in_to_make_and_play_characters() {
+    let dir = tempfile::tempdir().unwrap();
+    let zip = zip_world(dir.path(), "fixture", &[("world.json", &knights_world())]);
+    let server = Server::open_on(&zip);
+    let (data, mut shared) = fresh();
+    std::fs::create_dir_all(data.path().join("worlds")).unwrap();
+    std::fs::copy(&zip, data.path().join("worlds/fixture.zip")).unwrap();
+    let worlds = ZipWorlds::new(data.path().join("worlds"));
+    worlds.set_player_name("fixture", "Nev").unwrap();
+    shared.worlds = Arc::new(worlds);
+    shared.server = Some(server.addr.clone());
+
+    // Without a password, the server won't say who you are.
+    let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
+    wait_for(&mut harness, "Fixture");
+    harness.get_by_label("Fixture").click();
+    harness.step();
+    run_until(&mut harness, "refused", |h| {
+        h.query_by_label_contains("log in with your name and password")
+            .is_some()
+    });
+
+    let mut shared = std::mem::replace(harness.state_mut().shared_mut(), testing::fileless());
+    shared.password = "secret1".into();
+    shared.shared_password = "letmein".into();
+    let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
+    make_a_knight(&mut harness);
+    click(&mut harness, "Knight · level 1");
+    wait_for_enabled(&mut harness, "Enter");
+    harness.get_by_label("Enter").click();
+    harness.step();
+    run_until(&mut harness, "entered", |h| h.query_by_label("Nev").is_some());
+    leave(&mut harness);
+}
+
+#[test]
 fn a_server_running_a_world_you_dont_have_says_so() {
     let server = Server::at_sea();
     let (_dir, mut shared) = fresh();
     shared.server = Some(server.addr.clone());
-    let playing = PlayingScreen::new(&server.addr, "fixture", Login::Named("Ada".into()));
+    let playing = PlayingScreen::new(&server.addr, "fixture", Login::Named("Ada".into()), None);
     let mut harness = testing::harness(App::new(playing, shared));
     wait_for(&mut harness, "You're out of the game");
     assert!(harness.query_by_label_contains("Test server runs").is_some());
@@ -188,7 +224,7 @@ fn a_server_that_isnt_there_says_so() {
         .unwrap()
         .to_string();
     let (_dir, shared) = fresh();
-    let playing = PlayingScreen::new(&addr, "fixture", Login::Named("Ada".into()));
+    let playing = PlayingScreen::new(&addr, "fixture", Login::Named("Ada".into()), None);
     let mut harness = testing::harness(App::new(playing, shared));
     wait_for(&mut harness, "You're out of the game");
     assert!(

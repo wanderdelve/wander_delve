@@ -157,8 +157,9 @@ impl PlayScreen {
         match &shared.server {
             Some(addr) => {
                 let addr = addr.clone();
+                let who = shared.login_as(&name);
                 self.listing = Some(Loading::start(ctx, move || {
-                    let characters = net::characters(&addr, &name);
+                    let characters = net::characters(&addr, &name, who.as_ref());
                     (id, name, characters)
                 }));
             }
@@ -319,7 +320,7 @@ impl PlayScreen {
             character: character.id,
         };
         Nav::open(match &shared.server {
-            Some(server) => PlayingScreen::new(server, &world.id, login),
+            Some(server) => PlayingScreen::new(server, &world.id, login, shared.login_as(&self.name)),
             None => PlayingScreen::solo(&world.id, login),
         })
     }

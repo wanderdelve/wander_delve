@@ -4138,6 +4138,7 @@ dependencies = [
 name = "wanderdelve-client"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "directories",
  "egui",
  "egui_kittest",

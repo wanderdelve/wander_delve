@@ -108,6 +108,15 @@ impl Server {
         Server::running(world, tempfile::tempdir().unwrap())
     }
 
+    /// The server on the world at `world`, open to newcomers who give its password, letmein.
+    pub fn open_on(world: &Path) -> Server {
+        let dir = tempfile::tempdir().unwrap();
+        let saves = wanderdelve_saves::Saves::open(dir.path().join("saves.sqlite")).unwrap();
+        wanderdelve_server::auth::set_mode(&saves, wanderdelve_protocol::login::Mode::Open, Some("letmein"))
+            .unwrap();
+        Server::running(world, dir)
+    }
+
     fn running(world: &Path, dir: tempfile::TempDir) -> Server {
         let saves = wanderdelve_saves::Saves::open(dir.path().join("saves.sqlite")).unwrap();
         for (id, name) in [(1, "Ada"), (2, "Bob")] {

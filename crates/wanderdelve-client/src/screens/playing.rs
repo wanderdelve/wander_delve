@@ -18,6 +18,7 @@ use crate::screen::{Nav, Screen};
 use crate::solo::Host;
 use crate::walking::{Walking, held_in};
 use crate::{Shared, WorldView, theme};
+use wanderdelve_protocol::login::Credentials;
 
 /// The Playing screen. Leaving it leaves the game.
 pub struct PlayingScreen {
@@ -25,6 +26,8 @@ pub struct PlayingScreen {
     addr: Option<String>,
     world: String,
     login: Login,
+    /// The login the server asks for, if it asks.
+    logs_in: Option<Credentials>,
     stage: Stage,
 }
 
@@ -114,12 +117,14 @@ struct Checked {
 }
 
 impl PlayingScreen {
-    /// Plays as `login` in your world `world`, on the server at `addr`.
-    pub fn new(addr: &str, world: &str, login: Login) -> PlayingScreen {
+    /// Plays as `login` in your world `world`, on the server at `addr`, logging in as `logs_in` if
+    /// it asks.
+    pub fn new(addr: &str, world: &str, login: Login, logs_in: Option<Credentials>) -> PlayingScreen {
         PlayingScreen {
             addr: Some(addr.into()),
             world: world.into(),
             login,
+            logs_in,
             stage: Stage::Waiting,
         }
     }
@@ -130,6 +135,7 @@ impl PlayingScreen {
             addr: None,
             world: world.into(),
             login,
+            logs_in: None,
             stage: Stage::Waiting,
         }
     }
@@ -206,7 +212,9 @@ impl PlayingScreen {
         match world {
             Some(id) if id == self.world => {
                 let ctx = ctx.clone();
-                let conn = net::connect(addr, &self.login, move || ctx.request_repaint());
+                let conn = net::connect(addr, &self.login, self.logs_in.as_ref(), move || {
+                    ctx.request_repaint()
+                });
                 Stage::Playing(Box::new(Session::new(
                     format!("{server} · {} ms", ping.as_millis()),
                     status.message,

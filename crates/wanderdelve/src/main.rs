@@ -26,6 +26,14 @@ struct Args {
     /// A game server to play on, as host:port, running a world you have.
     #[arg(long, env = "WANDERDELVE_SERVER", value_name = "ADDRESS")]
     server: Option<String>,
+
+    /// Your password on that server, if it asks for one.
+    #[arg(long, env = "WANDERDELVE_PASSWORD", hide_env_values = true)]
+    password: Option<String>,
+
+    /// The server's shared password, which a newcomer gives once on a server open to them.
+    #[arg(long, env = "WANDERDELVE_SHARED_PASSWORD", hide_env_values = true)]
+    shared_password: Option<String>,
 }
 
 impl Args {
@@ -51,6 +59,8 @@ fn main() -> anyhow::Result<()> {
     }
     let mut shared = Shared::new(folders, loaded.options);
     shared.server = args.server;
+    shared.password = args.password.unwrap_or_default();
+    shared.shared_password = args.shared_password.unwrap_or_default();
     shell::run(App::new(Start::default(), shared))
 }
 

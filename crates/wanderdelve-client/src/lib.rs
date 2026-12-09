@@ -72,6 +72,7 @@ pub use screen::{Nav, Screen};
 use std::sync::Arc;
 
 use options::Resolution;
+use wanderdelve_protocol::login::Credentials;
 use worlds::{Worlds, ZipWorlds};
 
 /// What every screen can reach.
@@ -86,6 +87,9 @@ pub struct Shared {
     pub worlds: Arc<dyn Worlds>,
     /// The server to play on, as `host:port`, while the app can't find or start one itself.
     pub server: Option<String>,
+    /// Your password on that server, and its shared password, for a server that asks for them.
+    pub password: String,
+    pub shared_password: String,
     /// The world's view a screen wants drawn this frame, if one does.
     pub view: Option<WorldView>,
     /// The picture the window last drew the world's view into, for a screen to show.
@@ -109,9 +113,20 @@ impl Shared {
             options,
             resolutions: Vec::new(),
             server: None,
+            password: String::new(),
+            shared_password: String::new(),
             view: None,
             view_texture: None,
         }
+    }
+
+    /// The login to give the server as `name`, if you've a password for it.
+    pub fn login_as(&self, name: &str) -> Option<Credentials> {
+        (!self.password.is_empty()).then(|| Credentials {
+            name: name.trim().into(),
+            password: self.password.clone(),
+            shared: self.shared_password.clone(),
+        })
     }
 
     /// Saves the options to the data folder.

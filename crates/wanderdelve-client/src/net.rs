@@ -8,10 +8,12 @@ use std::net::TcpStream;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
+use tungstenite::client::IntoClientRequest;
 use tungstenite::stream::MaybeTlsStream;
 use tungstenite::{Message, WebSocket};
 use wanderdelve_protocol::PROTOCOL_VERSION;
 use wanderdelve_protocol::create::{Created, NewCharacter, Owned};
+use wanderdelve_protocol::login::{Credentials, SHARED_HEADER};
 use wanderdelve_protocol::messages::{ClientMessage, ServerMessage};
 use wanderdelve_protocol::status::Status;
 pub use wanderdelve_server::connection::Login;
@@ -101,18 +103,33 @@ impl Connection {
     }
 }
 
-/// Connects to the server at `addr`, a host and port, to play as `login` says. It connects on its
-/// own thread, so a failure comes as [`Heard::Closed`]. `wake` is called whenever there's
-/// something new to hear. Dropping the connection leaves the game.
-pub fn connect(addr: &str, login: &Login, wake: impl Fn() + Send + 'static) -> Connection {
+/// Connects to the server at `addr`, a host and port, to play as `login` says, logging in as
+/// `logs_in` if given. It connects on its own thread, so a failure comes as [`Heard::Closed`].
+/// `wake` is called whenever there's something new to hear. Dropping the connection leaves the
+/// game.
+pub fn connect(
+    addr: &str,
+    login: &Login,
+    logs_in: Option<&Credentials>,
+    wake: impl Fn() + Send + 'static,
+) -> Connection {
     let (near, far) = Connection::pair();
     let who = match login {
         Login::Named(name) => format!("name={}", percent_encode(name)),
         Login::Player { name, character } => format!("name={}&character={character}", percent_encode(name)),
     };
     let url = format!("ws://{addr}/play?{who}&version={PROTOCOL_VERSION}");
+    let headers = logs_in.map(login_headers);
     std::thread::spawn(move || {
-        let why = match tungstenite::connect(&url) {
+        let request = url.into_client_request().map(|mut request| {
+            for (name, value) in headers.into_iter().flatten() {
+                if let Ok(value) = value.parse() {
+                    request.headers_mut().insert(name, value);
+                }
+            }
+            request
+        });
+        let why = match request.and_then(tungstenite::connect) {
             Ok((ws, _)) => run(ws, &far, &wake),
             Err(e) => format!("couldn't connect: {e}"),
         };
@@ -183,6 +200,16 @@ fn run(mut ws: WebSocket<MaybeTlsStream<TcpStream>>, far: &Far, wake: &dyn Fn())
     }
 }
 
+/// The headers that give a login: basic auth, and the shared password.
+fn login_headers(who: &Credentials) -> [(&'static str, String); 2] {
+    use base64::Engine;
+    let basic = base64::engine::general_purpose::STANDARD.encode(format!("{}:{}", who.name, who.password));
+    [
+        ("authorization", format!("Basic {basic}")),
+        (SHARED_HEADER, who.shared.clone()),
+    ]
+}
+
 fn agent() -> ureq::Agent {
     ureq::Agent::config_builder()
         .timeout_global(Some(PATIENCE))
@@ -192,7 +219,11 @@ fn agent() -> ureq::Agent {
 }
 
 /// A player's characters on the server at `addr`.
-pub fn characters(addr: &str, player: &str) -> Result<Vec<CharacterEntry>, String> {
+pub fn characters(
+    addr: &str,
+    player: &str,
+    who: Option<&Credentials>,
+) -> Result<Vec<CharacterEntry>, String> {
     if player.trim().is_empty() {
         return Ok(Vec::new());
     }
@@ -200,8 +231,11 @@ pub fn characters(addr: &str, player: &str) -> Result<Vec<CharacterEntry>, Strin
         "http://{addr}/characters?player={}",
         percent_encode(player.trim())
     );
-    let mut reply = agent()
-        .get(url)
+    let mut request = agent().get(url);
+    for (name, value) in who.map(login_headers).into_iter().flatten() {
+        request = request.header(name, value);
+    }
+    let mut reply = request
         .call()
         .map_err(|e| format!("couldn't reach {addr}: {e}"))?;
     let text = reply.body_mut().read_to_string().map_err(|e| e.to_string())?;
@@ -221,10 +255,13 @@ pub fn characters(addr: &str, player: &str) -> Result<Vec<CharacterEntry>, Strin
 }
 
 /// Asks the server at `addr` to make a character, giving its id.
-pub fn create(addr: &str, new: &NewCharacter) -> Result<i64, String> {
+pub fn create(addr: &str, new: &NewCharacter, who: Option<&Credentials>) -> Result<i64, String> {
     let body = serde_json::to_string(new).map_err(|e| e.to_string())?;
-    let mut reply = agent()
-        .post(format!("http://{addr}/characters"))
+    let mut request = agent().post(format!("http://{addr}/characters"));
+    for (name, value) in who.map(login_headers).into_iter().flatten() {
+        request = request.header(name, value);
+    }
+    let mut reply = request
         .header("Content-Type", "application/json")
         .send(body)
         .map_err(|e| format!("couldn't reach {addr}: {e}"))?;
