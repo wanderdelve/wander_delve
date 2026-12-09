@@ -3,6 +3,8 @@
 
 use egui::{Color32, RichText, ScrollArea};
 
+use wanderdelve_protocol::messages::ClientMessage;
+
 use crate::log::Log;
 
 /// Its least and most width, how far short of the action bars it stops, and its lines' height.
@@ -45,8 +47,9 @@ pub fn place(view: egui::Rect, bars_left: f32, bars_top: f32) -> (f32, f32, f32)
     }
 }
 
-/// Draws the log's tabs and lines, `width` wide, a click on a tab opening it.
-pub fn show(ui: &mut egui::Ui, log: &mut Log, width: f32) {
+/// Draws the log's tabs and lines, `width` wide, a click on a tab opening it, and under them the
+/// box you type in while it's open, at `now` in seconds. Gives what a line typed asks to send.
+pub fn show(ui: &mut egui::Ui, log: &mut Log, width: f32, now: f64) -> Option<ClientMessage> {
     ui.set_width(width);
     // Small and tight, as a log over the world is, whatever the screens' own style.
     let style = ui.style_mut();
@@ -87,4 +90,71 @@ pub fn show(ui: &mut egui::Ui, log: &mut Log, width: f32) {
                 ui.label(RichText::new(&line.text).color(color_of(line.kind)));
             }
         });
+    typing(ui, log, now)
+}
+
+/// Opens the box to type in on Enter, or on a slash with the slash in it, while nothing else
+/// takes the keyboard.
+pub fn open_on_keys(ctx: &egui::Context, log: &mut Log) {
+    if log.typing.is_some() || ctx.egui_wants_keyboard_input() {
+        return;
+    }
+    ctx.input_mut(|i| {
+        if i.consume_key(egui::Modifiers::NONE, egui::Key::Enter) {
+            log.typing = Some(String::new());
+        } else if i.consume_key(egui::Modifiers::NONE, egui::Key::Slash) {
+            log.typing = Some("/".into());
+            // The slash typed comes as text too; the box has it already.
+            i.events
+                .retain(|e| !matches!(e, egui::Event::Text(t) if t == "/"));
+        }
+    });
+}
+
+/// The box you type in: Enter takes its line and closes it, Escape closes it, and up and down
+/// go back through what you've typed.
+fn typing(ui: &mut egui::Ui, log: &mut Log, now: f64) -> Option<ClientMessage> {
+    let mut text = log.typing.take()?;
+    let (up, down, escape) = ui.input_mut(|i| {
+        (
+            i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowUp),
+            i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown),
+            i.consume_key(egui::Modifiers::NONE, egui::Key::Escape),
+        )
+    });
+    if escape {
+        return None;
+    }
+    if up {
+        text = log.typed.up(&text);
+    } else if down {
+        text = log.typed.down();
+    }
+    let hint = log.hint();
+    let response = ui.add(
+        egui::TextEdit::singleline(&mut text)
+            .hint_text(hint)
+            .char_limit(255)
+            .desired_width(f32::INFINITY),
+    );
+    if response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+        return log.submit(&text, now);
+    }
+    if !response.has_focus() && !response.lost_focus() {
+        response.request_focus();
+    }
+    if (up || down)
+        && let Some(mut state) = egui::TextEdit::load_state(ui.ctx(), response.id)
+    {
+        let end = egui::text::CCursor::new(text.chars().count());
+        state
+            .cursor
+            .set_char_range(Some(egui::text::CCursorRange::one(end)));
+        state.store(ui.ctx(), response.id);
+    }
+    if response.lost_focus() {
+        return None;
+    }
+    log.typing = Some(text);
+    None
 }

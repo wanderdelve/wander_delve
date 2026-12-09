@@ -181,3 +181,44 @@ fn the_log_hears_lines_chat_emotes_and_what_you_walk_into_and_gain() {
     );
     assert_eq!(log.tabs[6].lines[0].text, "Bob whispers: psst");
 }
+
+#[test]
+fn a_line_you_type_is_said_sent_or_answered() {
+    use wanderdelve_protocol::messages::{ChatFromClient, ClientMessage, CommandFromClient, EmoteFromClient};
+    let mut log = Log::default();
+    assert_eq!(log.hint(), "Say");
+    assert_eq!(
+        log.submit("/y hey", 0.0),
+        Some(ClientMessage::Chat(ChatFromClient {
+            kind: "yell".into(),
+            text: "hey".into(),
+            to: String::new(),
+        }))
+    );
+    assert_eq!(log.hint(), "Yell");
+    assert_eq!(log.submit("/s", 0.0), None);
+    assert_eq!(log.hint(), "Say");
+    assert_eq!(
+        log.submit("/who", 0.0),
+        Some(ClientMessage::Command(CommandFromClient { line: "/who".into() }))
+    );
+    assert_eq!(
+        log.submit("/grin", 0.0),
+        Some(ClientMessage::Emote(EmoteFromClient {
+            expression: "grin".into()
+        }))
+    );
+    assert_eq!(log.submit("/r hi", 0.0), None);
+    assert_eq!(log.tabs[0].lines[0].kind, "error");
+    assert_eq!(log.submit("/w Bob", 0.0), None);
+    assert_eq!(log.hint(), "To Bob");
+    assert_eq!(
+        log.submit("psst", 0.0),
+        Some(ClientMessage::Chat(ChatFromClient {
+            kind: "whisper".into(),
+            text: "psst".into(),
+            to: "Bob".into(),
+        }))
+    );
+    assert_eq!(log.typed.up(""), "psst");
+}

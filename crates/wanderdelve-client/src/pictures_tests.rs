@@ -331,7 +331,7 @@ fn pictures_of_the_play_hud() {
                         .fill(egui::Color32::from_black_alpha(110))
                         .corner_radius(4)
                         .inner_margin(4)
-                        .show(ui, |ui| crate::log_view::show(ui, &mut log, width));
+                        .show(ui, |ui| crate::log_view::show(ui, &mut log, width, 0.0));
                 });
         });
     harness.run();

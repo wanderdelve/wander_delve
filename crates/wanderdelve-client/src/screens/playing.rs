@@ -441,6 +441,7 @@ impl PlayingScreen {
             let now = Instant::now();
             let dt = last_frame.map_or(0.0, |at| (now - at).as_secs_f64());
             *last_frame = Some(now);
+            crate::log_view::open_on_keys(ui.ctx(), log);
             let pressed = steer(ui, &response, walking, shared);
             // Who shows where, for picking a target.
             let shown = match (walking.last_camera(), scene.you.as_ref()) {
@@ -574,7 +575,11 @@ impl PlayingScreen {
                         .fill(egui::Color32::from_black_alpha(110))
                         .corner_radius(4)
                         .inner_margin(4)
-                        .show(ui, |ui| crate::log_view::show(ui, log, width));
+                        .show(ui, |ui| {
+                            if let Some(ask) = crate::log_view::show(ui, log, width, scene.now()) {
+                                conn.send(ask);
+                            }
+                        });
                 });
             if let Some(panel) = death::panel(scene, walking.walker.at) {
                 for ask in death_panel(ui, rect, &panel) {

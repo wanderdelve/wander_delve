@@ -5,7 +5,9 @@
 
 use std::collections::VecDeque;
 
-use wanderdelve_protocol::messages::ServerMessage;
+use wanderdelve_protocol::messages::{
+    ChatFromClient, ClientMessage, CommandFromClient, EmoteFromClient, ServerMessage,
+};
 
 /// How many lines a tab keeps, and how many typed lines are kept to step back through.
 pub const LINES: usize = 200;
@@ -82,6 +84,8 @@ pub struct Log {
     pub open: usize,
     pub reply_to: String,
     pub typed: Typed,
+    /// What's in the box you type in, while it's open.
+    pub typing: Option<String>,
     /// The zone and location you're in, by id, to name them as you walk into new ones.
     zone: String,
     location: String,
@@ -107,6 +111,7 @@ impl Default for Log {
             open: 0,
             reply_to: String::new(),
             typed: Typed::default(),
+            typing: None,
             zone: String::new(),
             location: String::new(),
         }
@@ -237,6 +242,50 @@ impl Log {
         self.tabs
             .retain(|t| t.id == open || t.kinds[0] != "whisper" || now - t.last <= WHISPER_S);
         self.open = self.tabs.iter().position(|t| t.id == open).unwrap_or(0);
+    }
+
+    /// Takes a line you typed, at `now` in seconds: says it, sends its command or emote, opens a
+    /// whisper tab, picks a kind of chat, or shows an error. Gives what to send the server.
+    pub fn submit(&mut self, text: &str, now: f64) -> Option<ClientMessage> {
+        self.typed.add(text.trim());
+        let tab = self.tab();
+        match read_line(text, tab.kind, &tab.to, &self.reply_to) {
+            Typing::Nothing => None,
+            Typing::Chat { kind, text, to } => {
+                if let Some(picked) = TYPES.iter().find(|t| **t == kind) {
+                    self.say_as(picked);
+                }
+                Some(ClientMessage::Chat(ChatFromClient { kind, text, to }))
+            }
+            Typing::SayAs(kind) => {
+                self.say_as(kind);
+                None
+            }
+            Typing::WhisperTab(name) => {
+                let at = self.whisper_tab(&name, now);
+                self.show(at);
+                None
+            }
+            Typing::Emote(expression) => Some(ClientMessage::Emote(EmoteFromClient { expression })),
+            Typing::Command(line) => Some(ClientMessage::Command(CommandFromClient { line })),
+            Typing::Error(text) => {
+                self.add(text, "error", "");
+                None
+            }
+        }
+    }
+
+    /// The kind of chat a line with no slash goes as in the open tab, as the box's hint says it.
+    pub fn hint(&self) -> String {
+        let tab = self.tab();
+        match tab.kind {
+            "whisper" => format!("To {}", tab.to),
+            kind => {
+                let mut name = kind.to_string();
+                name[..1].make_ascii_uppercase();
+                name
+            }
+        }
     }
 
     /// Opens tab `at`, reading what it had.
