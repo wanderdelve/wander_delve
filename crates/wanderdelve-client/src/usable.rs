@@ -132,8 +132,7 @@ pub fn off(scene: &Scene, ability: &Ability, facts: &Facts, controls: &[String])
         && let Some(t) = scene.unit(you.target).filter(|_| you.target != 0)
     {
         let reach = reach(ability, you, t);
-        let (a, b) = (scene.shown_at(you), scene.shown_at(t));
-        let gap = ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt();
+        let gap = distance(scene.shown_at(you), scene.shown_at(t));
         if reach > 0.0 && gap > reach {
             return Off::Far;
         }
@@ -164,4 +163,9 @@ fn opens_window(c: &Condition) -> bool {
 /// execute or a reset, and all of them hold.
 pub fn glows(ability: &Ability, facts: &Facts) -> bool {
     ability.requires.iter().any(opens_window) && all(&ability.requires, facts).is_none()
+}
+
+/// How far apart two spots are, in feet.
+pub fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
+    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
 }

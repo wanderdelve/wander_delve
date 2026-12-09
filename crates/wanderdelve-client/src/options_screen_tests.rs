@@ -107,14 +107,26 @@ fn escape_while_waiting_for_a_key_stops_waiting_and_stays() {
 }
 
 #[test]
-fn minimal_frames_are_an_interface_option() {
+fn the_frames_and_party_grid_are_interface_options() {
     let dir = tempfile::tempdir().unwrap();
     let mut harness = harness(&dir);
-    assert!(!harness.state().shared().options.interface.minimal_frames);
+    assert_eq!(
+        harness.state().shared().options.interface,
+        crate::options::Interface::default()
+    );
     click(&mut harness, "Interface");
-    harness
-        .get_by_role_and_label(egui::accesskit::Role::CheckBox, "Minimal frames")
-        .click();
-    harness.run();
-    assert!(saved(&dir).interface.minimal_frames);
+    for label in [
+        "Minimal frames",
+        "Party grid",
+        "Grid in a column",
+        "Hide party frames",
+    ] {
+        harness
+            .get_by_role_and_label(egui::accesskit::Role::CheckBox, label)
+            .click();
+        harness.run();
+    }
+    let interface = saved(&dir).interface;
+    assert!(interface.minimal_frames && interface.grid_frames);
+    assert!(interface.grid_vertical && interface.hide_party_frames);
 }

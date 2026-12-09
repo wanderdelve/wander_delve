@@ -579,9 +579,18 @@ fn draw_party(painter: &Painter, at: Pos2, view: &PartyView, look: &FrameLook) -
 
 /// The frames along the top left of the view `view`: yours, then your target's and its
 /// target's, each beside the last, your focus's under where your target's goes, and your
-/// party's under yours. Gives where each party frame and your focus's is, with its unit's id,
-/// for a click to target them, and every status's tile.
-pub fn frames(painter: &Painter, view: Rect, scene: &Scene, book: &Book, look: &FrameLook) -> Shown {
+/// party's under yours, then the party grid, as `interface` has them. Gives where each party
+/// frame, grid cell and your focus's is, with its unit's id, for a click to target them, and
+/// every status's tile.
+pub fn frames(
+    painter: &Painter,
+    view: Rect,
+    scene: &Scene,
+    book: &Book,
+    looks: &crate::looks::Looks,
+    interface: &crate::options::Interface,
+) -> Shown {
+    let look = &FrameLook::of(interface.minimal_frames);
     let mut out = Shown::default();
     let Some(you) = scene.you.as_ref() else {
         return out;
@@ -615,16 +624,12 @@ pub fn frames(painter: &Painter, view: Rect, scene: &Scene, book: &Book, look: &
         row_bottom = row_bottom.max(rect.bottom());
         at.x = rect.right() + GAP;
     }
-    if let Some(focus) = scene.unit(scene.focus).filter(|_| scene.focus != 0) {
-        let rect = draw(pos2(beside, row_bottom + GAP), focus, &mut out);
-        out.targets.push((rect, focus.id));
-    }
     let mut at = pos2(view.left() + GAP, below);
     for member in scene
         .party
         .iter()
         .flat_map(|p| &p.members)
-        .filter(|m| m.id != you.id)
+        .filter(|m| m.id != you.id && !interface.hide_party_frames)
     {
         let near = scene.near.contains_key(&member.id);
         let rect = draw_party(
@@ -635,6 +640,28 @@ pub fn frames(painter: &Painter, view: Rect, scene: &Scene, book: &Book, look: &
         );
         out.targets.push((rect, member.id));
         at.y = rect.bottom() + if look.boxed { 4.0 } else { 8.0 };
+    }
+    if interface.grid_frames {
+        let cells = crate::grid::cells(scene, book, looks);
+        out.targets
+            .extend(crate::grid::draw(painter, at, &cells, interface.grid_vertical));
+    }
+    // Your focus's frame goes under your target's, and further down past any party frame or
+    // grid cell it would cover.
+    if let Some(focus) = scene.unit(scene.focus).filter(|_| scene.focus != 0) {
+        let view = frame_view(scene, book, focus, you.level);
+        let size = vec2(look.width, frame_height(view.statuses.len(), look));
+        let mut spot = pos2(beside, row_bottom + GAP);
+        while let Some(under) = out
+            .targets
+            .iter()
+            .map(|(r, _)| *r)
+            .find(|r| r.intersects(Rect::from_min_size(spot, size).expand(GAP / 2.0 - 0.5)))
+        {
+            spot.y = under.bottom() + GAP;
+        }
+        let rect = draw(spot, focus, &mut out);
+        out.targets.push((rect, focus.id));
     }
     out
 }

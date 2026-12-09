@@ -100,8 +100,15 @@ pub struct StatusLook {
 #[serde(default)]
 struct ClassLook {
     id: String,
+    colors: ClassColors,
     abilities: Vec<AbilityLook>,
     statuses: Vec<StatusLook>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+struct ClassColors {
+    major: String,
 }
 
 /// How the world's abilities and statuses look, by class and id.
@@ -109,6 +116,8 @@ struct ClassLook {
 pub struct Looks {
     abilities: HashMap<(String, String), AbilityLook>,
     statuses: HashMap<(String, String), StatusLook>,
+    /// Each class's own colour, by id.
+    classes: HashMap<String, Color32>,
 }
 
 impl Looks {
@@ -119,6 +128,9 @@ impl Looks {
             let Ok(class) = ClassLook::deserialize(raw) else {
                 continue;
             };
+            if !class.colors.major.is_empty() {
+                looks.classes.insert(class.id.clone(), color(&class.colors.major));
+            }
             for a in class.abilities {
                 looks.abilities.insert((class.id.clone(), a.id.clone()), a);
             }
@@ -135,6 +147,11 @@ impl Looks {
 
     pub fn status(&self, class: &str, id: &str) -> Option<&StatusLook> {
         self.statuses.get(&(class.to_string(), id.to_string()))
+    }
+
+    /// A class's own colour, if it has one.
+    pub fn class_color(&self, class: &str) -> Option<Color32> {
+        self.classes.get(class).copied()
     }
 }
 

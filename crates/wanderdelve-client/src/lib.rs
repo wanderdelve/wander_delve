@@ -9,6 +9,7 @@ pub mod character_keys;
 pub mod combat_text;
 pub mod death;
 pub mod folders;
+pub mod grid;
 pub mod hud;
 pub mod keychain;
 pub mod keys;
@@ -59,6 +60,8 @@ mod combat_text_tests;
 mod death_tests;
 #[cfg(test)]
 mod folders_tests;
+#[cfg(test)]
+mod grid_tests;
 #[cfg(test)]
 mod hud_tests;
 #[cfg(test)]

@@ -200,10 +200,32 @@ fn audio(ui: &mut egui::Ui, shared: &mut Shared) {
 
 fn interface(ui: &mut egui::Ui, shared: &mut Shared) {
     let interface = &mut shared.options.interface;
-    row(ui, "Minimal frames", |ui, label| {
-        ui.checkbox(&mut interface.minimal_frames, "No box, small text, thin bars")
-            .labelled_by(label);
-    });
+    for (label, on, what) in [
+        (
+            "Minimal frames",
+            &mut interface.minimal_frames,
+            "No box, small text, thin bars",
+        ),
+        (
+            "Party grid",
+            &mut interface.grid_frames,
+            "A small cell for each member",
+        ),
+        (
+            "Grid in a column",
+            &mut interface.grid_vertical,
+            "Down, not along",
+        ),
+        (
+            "Hide party frames",
+            &mut interface.hide_party_frames,
+            "As for the grid in their place",
+        ),
+    ] {
+        row(ui, label, |ui, label| {
+            ui.checkbox(on, what).labelled_by(label);
+        });
+    }
 }
 
 impl OptionsScreen {

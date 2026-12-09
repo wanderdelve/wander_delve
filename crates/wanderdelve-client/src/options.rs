@@ -184,6 +184,12 @@ impl FrameCap {
 pub struct Interface {
     /// Unit frames with no box behind them, smaller text and thin bars, hiding less of the world.
     pub minimal_frames: bool,
+    /// The party grid, a small cell for each member, under the party frames.
+    pub grid_frames: bool,
+    /// Hides the party frames, as for the grid in their place.
+    pub hide_party_frames: bool,
+    /// Lays the grid down a column, not along a row.
+    pub grid_vertical: bool,
 }
 
 /// How loud each kind of sound is, in percent.

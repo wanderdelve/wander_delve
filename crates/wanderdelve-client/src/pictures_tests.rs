@@ -185,11 +185,24 @@ fn pictures_of_the_join_screen() {
 #[test]
 #[ignore = "needs a GPU; run by hand to look the screens over"]
 fn pictures_of_the_play_hud() {
-    play_hud_picture(crate::hud::FrameLook::FULL, "play-hud.png");
-    play_hud_picture(crate::hud::FrameLook::MINIMAL, "play-hud-minimal.png");
+    use crate::options::Interface;
+    play_hud_picture(Interface::default(), "play-hud.png");
+    let minimal = Interface {
+        minimal_frames: true,
+        grid_frames: true,
+        hide_party_frames: true,
+        ..Interface::default()
+    };
+    play_hud_picture(minimal, "play-hud-minimal.png");
+    let both = Interface {
+        grid_frames: true,
+        grid_vertical: true,
+        ..Interface::default()
+    };
+    play_hud_picture(both, "play-hud-grid.png");
 }
 
-fn play_hud_picture(look: crate::hud::FrameLook, name: &str) {
+fn play_hud_picture(interface: crate::options::Interface, name: &str) {
     use wanderdelve_protocol::messages::{
         Character, ServerMessage, ShownStatus, SnapshotFromServer, WelcomeFromServer,
     };
@@ -275,13 +288,25 @@ fn play_hud_picture(look: crate::hud::FrameLook, name: &str) {
         zone: zone.into(),
         ..Default::default()
     };
-    for s in [
-        at(2, 90.0, "mana", "", "Mirefen"),
-        at(3, 0.0, "rage", "dead", ""),
-        at(4, 60.0, "energy", "", ""),
+    for (s, class) in [
+        (at(2, 90.0, "mana", "", "Mirefen"), "druid"),
+        (at(3, 0.0, "rage", "dead", ""), "knight"),
+        (at(4, 60.0, "energy", "", ""), "monk"),
     ] {
-        scene.hear(&ServerMessage::PartyStatus(s));
+        scene.hear(&ServerMessage::PartyStatus(PartyStatusFromServer {
+            class: class.into(),
+            ..s
+        }));
     }
+    let looks = crate::looks::Looks::of(
+        &[
+            ("cleric", "#2b3a6b"),
+            ("druid", "#3f7d4a"),
+            ("knight", "#4a5f80"),
+            ("monk", "#2e7d5b"),
+        ]
+        .map(|(id, major)| serde_json::json!({"id": id, "colors": {"major": major}})),
+    );
     use wanderdelve_protocol::messages::{BarsFromServer, CooldownFromServer, UsedFromServer};
     let bar = |ids: &[&str]| ids.iter().map(|id| id.to_string()).collect::<Vec<_>>();
     scene.hear(&ServerMessage::Bars(BarsFromServer {
@@ -335,7 +360,7 @@ fn play_hud_picture(look: crate::hud::FrameLook, name: &str) {
             let rect = ui.max_rect();
             ui.painter()
                 .rect_filled(rect, 0.0, egui::Color32::from_rgb(70, 90, 70));
-            let shown = crate::hud::frames(ui.painter(), rect, &scene, &book, &look);
+            let shown = crate::hud::frames(ui.painter(), rect, &scene, &book, &looks, &interface);
             // A tooltip over your target's first status.
             if let Some((tile, s)) = shown.statuses.iter().find(|(_, s)| s.id == "rend") {
                 let lines =
