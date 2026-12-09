@@ -5,6 +5,7 @@ pub mod app;
 pub mod camera_rig;
 pub mod folders;
 pub mod keys;
+pub mod lan;
 pub mod loading;
 pub mod look;
 pub mod net;
@@ -30,6 +31,8 @@ mod camera_rig_tests;
 mod folders_tests;
 #[cfg(test)]
 mod keys_tests;
+#[cfg(test)]
+mod lan_tests;
 #[cfg(test)]
 mod look_tests;
 #[cfg(test)]
