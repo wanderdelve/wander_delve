@@ -5,6 +5,10 @@
 //! itself only updates them: where they are, their build, level and experience, their death, the
 //! summons that stay with them, what they wear and carry and the lootable objects they've looted.
 
+mod listing;
+
+pub use listing::{Listed, ReadOnly};
+
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use std::path::Path;
 use wanderdelve_protocol::rails::{
