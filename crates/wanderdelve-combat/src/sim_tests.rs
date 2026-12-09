@@ -1,4 +1,4 @@
-//! The simulator's tests, as Go's sim_test.go has them. Heal sizes come later.
+//! The simulator's tests, as Go's sim_test.go has them.
 
 use std::sync::Arc;
 
@@ -607,4 +607,51 @@ fn summons_fight_a_pack() {
     let r = simulate(&setup, &strategy("priority", &["callWolf"], Some(true)), 30.0, 1);
     assert!(get(&r.by_ability, "wolf:attack") > 0.0, "{:?}", r.by_ability);
     assert!(get(&r.by_ability, "attack") > 0.0, "{:?}", r.by_ability);
+}
+
+/// A healer's heals: each one it knows, its cast time, cost and what a cast heals, and its mana.
+#[test]
+fn the_sim_sizes_heals() {
+    let s = setup_with(|v| {
+        add(
+            v,
+            "abilities",
+            json!([
+                {"id": "bigmend", "name": "Big Mend", "level": 1, "target": "ally", "castTime": 2.5,
+                 "cost": [{"resource": "mana", "amount": 50}],
+                 "effects": [{"type": "heal", "affects": "target", "amount": 100}]},
+                {"id": "dab", "name": "Dab", "level": 1, "target": "ally",
+                 "effects": [{"type": "heal", "affects": "target", "amount": 10}]},
+                {"id": "later", "name": "Later", "level": 30, "target": "ally",
+                 "effects": [{"type": "heal", "affects": "target", "amount": 10}]}
+            ]),
+        )
+    });
+    let got = crate::sim_heals::sim_heals(&s, 1);
+    assert!(
+        got.resource == "mana" && got.max >= 1000.0 && got.regen > 0.0 && got.heals.len() == 3,
+        "{got:?}"
+    );
+    let (mend, dab) = (&got.heals[1], &got.heals[2]);
+    // 100 a cast grown by the game's level curve, and a little more for crits, which do double.
+    // Go's tests flatten that curve; the sim here plays the game's own.
+    let grown = wanderdelve_rules::combat::DEFAULT_LEVEL_CURVE.at(1);
+    assert!(
+        mend.id == "bigmend"
+            && mend.cast_time == 2.5
+            && mend.cost == 50.0
+            && !mend.instant
+            && (100.0 * grown..=125.0 * grown).contains(&mend.average)
+            && mend.casts >= 20,
+        "{mend:?}"
+    );
+    assert!(
+        dab.id == "dab"
+            && dab.instant
+            && dab.cast_time == wanderdelve_rules::combat::GCD_SECONDS
+            && dab.cost == 0.0
+            && (10.0 * grown..=12.5 * grown).contains(&dab.average),
+        "{dab:?}"
+    );
+    assert!(crate::sim_heals::sim_max_health(&s) > 0.0);
 }

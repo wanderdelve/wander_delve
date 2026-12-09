@@ -43,7 +43,7 @@ const DONT_KNOW: &str = "you don't know that";
 /// Seconds between a mob's swings, when its creature doesn't say.
 const MOB_SWING_SECONDS: f64 = 2.0;
 /// The player's id.
-const ME: i64 = 1;
+pub(crate) const ME: i64 = 1;
 
 /// Who fights and what.
 #[derive(Debug, Clone, Default)]
@@ -134,7 +134,7 @@ impl SimResult {
 #[derive(Default)]
 pub struct SimState {
     /// The target and the rest of its pack.
-    pack: Vec<i64>,
+    pub(crate) pack: Vec<i64>,
     /// What the character's summoned, with each one's unit.
     summons: Vec<(i64, String)>,
     /// The last mob's id given out.
@@ -467,7 +467,7 @@ pub fn simulate(setup: &SimSetup, strategy: &SimStrategy, length: f64, seed: u64
 }
 
 /// A setup's character, in its gear, at a level, knowing every ability quests teach.
-fn sim_player(setup: &SimSetup, level: i64) -> Entering {
+pub(crate) fn sim_player(setup: &SimSetup, level: i64) -> Entering {
     let class = &setup.class;
     let gear = match &setup.gear {
         Some(g) => g.clone(),
@@ -515,7 +515,7 @@ pub fn mob_gear(level: i64) -> Vec<Mod> {
 
 /// `n` normal mobs at a level: the first `dist` ft in front of the character, at the origin, and
 /// the rest PACK_SPREAD ft around it.
-fn sim_pack(level: i64, dist: f64, n: i64) -> Vec<Unit> {
+pub(crate) fn sim_pack(level: i64, dist: f64, n: i64) -> Vec<Unit> {
     (0..n)
         .map(|i| {
             let mut at = [0.0, 0.0, dist];

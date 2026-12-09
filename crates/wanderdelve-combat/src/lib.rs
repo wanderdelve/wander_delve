@@ -53,6 +53,7 @@ mod reputation;
 pub mod sharing;
 mod sight;
 pub mod sim;
+pub mod sim_heals;
 mod state;
 mod statuses;
 mod stealth;
