@@ -11,6 +11,10 @@ pub trait Screen {
     /// Draws the screen for a frame, and says where to go next.
     fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav;
 
+    /// Called when the screen comes back to the top, as the one over it closes, so it can look
+    /// again at what may have changed.
+    fn returned(&mut self, _shared: &mut Shared) {}
+
     /// Whether the app draws a header with Back and the title over this screen. The first
     /// screen draws its own.
     fn has_header(&self) -> bool {

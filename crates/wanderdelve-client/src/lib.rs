@@ -31,6 +31,8 @@ mod pictures_tests;
 #[cfg(test)]
 mod play_screen_tests;
 #[cfg(test)]
+mod start_screen_tests;
+#[cfg(test)]
 mod worlds_tests;
 
 pub use app::App;

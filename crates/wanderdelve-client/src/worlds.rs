@@ -109,6 +109,11 @@ pub trait Worlds: Send + Sync {
     /// The worlds there are, by name.
     fn list(&self) -> Vec<WorldEntry>;
 
+    /// Whether there's any world at all, quicker than listing them.
+    fn has_any(&self) -> bool {
+        !self.list().is_empty()
+    }
+
     /// What a world offers. This reads the whole world, so it's slow: call it off the UI thread.
     fn details(&self, id: &str) -> Result<WorldDetails, String>;
 
@@ -238,6 +243,20 @@ impl Worlds for ZipWorlds {
                 .then_with(|| a.id.cmp(&b.id))
         });
         worlds
+    }
+
+    fn has_any(&self) -> bool {
+        std::fs::read_dir(&self.dir).is_ok_and(|mut dir| {
+            dir.any(|entry| {
+                entry.is_ok_and(|entry| {
+                    let path = entry.path();
+                    path.is_file()
+                        && path
+                            .extension()
+                            .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
+                })
+            })
+        })
     }
 
     fn details(&self, id: &str) -> Result<WorldDetails, String> {

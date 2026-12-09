@@ -69,6 +69,9 @@ impl App {
             Nav::Back => {
                 if self.stack.len() > 1 {
                     self.stack.pop();
+                    if let Some(top) = self.stack.last_mut() {
+                        top.returned(&mut self.shared);
+                    }
                 }
             }
             Nav::Quit => self.quit = true,

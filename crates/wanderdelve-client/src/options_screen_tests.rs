@@ -15,7 +15,7 @@ fn harness(dir: &tempfile::TempDir) -> Harness<'static, App> {
                 crate::theme::install(ui.ctx());
                 app.ui(ui);
             },
-            App::new(Start, Shared::new(folders, Options::default())),
+            App::new(Start::default(), Shared::new(folders, Options::default())),
         );
     harness.get_by_label("Options").click();
     harness.run();

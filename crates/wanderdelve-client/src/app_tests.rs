@@ -71,7 +71,7 @@ fn escape_goes_back_but_never_past_the_first_screen() {
 #[test]
 fn quit_on_the_start_screen_closes_the_app() {
     let mut harness = harness(App::new(
-        Start,
+        Start::default(),
         Shared::new(Folders::at("unused"), Options::default()),
     ));
     assert!(harness.query_by_label("WanderDelve").is_some());

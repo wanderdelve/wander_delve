@@ -55,21 +55,23 @@ pub fn click(harness: &mut Harness<'_, App>, label: &str) {
 #[ignore = "needs a GPU; run by hand to look the screens over"]
 fn pictures_of_the_start_screen() {
     let (_dir, shared) = fresh();
-    picture("start", Start, shared, |_| {});
+    picture("start", Start::default(), shared, |_| {});
 }
 
 #[test]
 #[ignore = "needs a GPU; run by hand to look the screens over"]
 fn pictures_of_the_options_screen() {
     let (_dir, shared) = fresh();
-    picture("options-graphics", Start, shared, |h| click(h, "Options"));
+    picture("options-graphics", Start::default(), shared, |h| {
+        click(h, "Options")
+    });
     let (_dir, shared) = fresh();
-    picture("options-audio", Start, shared, |h| {
+    picture("options-audio", Start::default(), shared, |h| {
         click(h, "Options");
         click(h, "Audio");
     });
     let (_dir, shared) = fresh();
-    picture("options-keys", Start, shared, |h| {
+    picture("options-keys", Start::default(), shared, |h| {
         click(h, "Options");
         click(h, "Keybindings");
         click(h, "W");

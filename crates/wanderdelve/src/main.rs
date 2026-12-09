@@ -45,7 +45,7 @@ fn main() -> anyhow::Result<()> {
     if let Some(problem) = loaded.problem {
         tracing::warn!("{problem}");
     }
-    shell::run(App::new(Start, Shared::new(folders, loaded.options)))
+    shell::run(App::new(Start::default(), Shared::new(folders, loaded.options)))
 }
 
 /// Logs to the terminal and to a file a day in the logs folder, keeping a week of them. Logs
