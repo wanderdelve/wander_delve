@@ -375,15 +375,14 @@ impl JoinScreen {
                 } else {
                     "needs an older app".into()
                 };
-                format!(
-                    "{} · {} · {} · {} / {} · {} ms",
-                    p.status.game,
-                    p.status.world.name,
-                    version,
-                    p.status.players,
-                    p.status.max_players,
-                    p.ping.as_millis()
-                )
+                let players = format!("{} / {} playing", p.status.players, p.status.max_players);
+                let ping = format!("{} ms", p.ping.as_millis());
+                [&p.status.game, &p.status.world.name, &version, &players, &ping]
+                    .into_iter()
+                    .filter(|part| !part.is_empty())
+                    .map(String::as_str)
+                    .collect::<Vec<_>>()
+                    .join(" · ")
             }
         };
         let playable = matches!(&last, Some(Ok(p)) if p.status.protocol == PROTOCOL_VERSION);
@@ -466,7 +465,11 @@ impl JoinScreen {
         ui.label(theme::section("Packages"));
         for (package, have) in probed.status.packages.iter().zip(&probed.have) {
             ui.horizontal(|ui| {
-                ui.label(&package.name);
+                ui.label(if package.name.is_empty() {
+                    package.hash.get(..12).unwrap_or(&package.hash)
+                } else {
+                    &package.name
+                });
                 ui.label(theme::muted(if *have { "installed" } else { "not here" }));
             });
         }
@@ -512,6 +515,7 @@ impl JoinScreen {
         let join = theme::primary_button(ui, "Join", why_not.is_none());
         if let Some(why) = why_not {
             join.on_disabled_hover_text(why);
+            ui.label(theme::muted(why));
             return Nav::Stay;
         }
         if !join.clicked() {

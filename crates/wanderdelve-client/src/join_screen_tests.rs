@@ -41,7 +41,7 @@ fn saved_servers_are_listed_asked_how_they_are_and_can_be_forgotten() {
     .unwrap();
     let mut harness = join(shared);
     wait_for(&mut harness, "The club");
-    testing::wait_until_shows(&mut harness, " / 40 · ");
+    testing::wait_until_shows(&mut harness, " / 40 playing");
     harness.get_by_label("The club").click();
     harness.run_steps(2);
     assert!(harness.query_by_label("Test server").is_some());

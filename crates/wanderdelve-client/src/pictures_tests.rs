@@ -155,3 +155,29 @@ fn pictures_of_making_a_character() {
     shot("new-class", &["Elf"]);
     shot("new-look", &["Elf", "Cleric"]);
 }
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screens over"]
+fn pictures_of_the_join_screen() {
+    let server = crate::testing::Server::at_sea();
+    let (_dir, shared) = fresh();
+    crate::servers::save(
+        &shared.folders.servers(),
+        &[
+            crate::servers::Saved {
+                name: "The club".into(),
+                address: server.addr.clone(),
+            },
+            crate::servers::Saved {
+                name: "Sam's old box".into(),
+                address: "127.0.0.1:1".into(),
+            },
+        ],
+    )
+    .unwrap();
+    picture("join", crate::screens::join::JoinScreen::default(), shared, |h| {
+        crate::testing::wait_until_shows(h, " / 40 playing");
+        h.get_by_label("The club").click();
+        h.run_steps(3);
+    });
+}
