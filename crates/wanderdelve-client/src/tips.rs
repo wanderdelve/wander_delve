@@ -53,6 +53,15 @@ pub fn status_tip(s: &StatusView, description: &str) -> Tip {
     }
 }
 
+/// Attack's tooltip.
+pub fn attack_tip() -> Tip {
+    Tip {
+        name: "Attack".into(),
+        words: "Auto-attack your target, or stop.".into(),
+        ..Tip::default()
+    }
+}
+
 /// Seconds as a tooltip says them: "1.5 sec", or "2 min" from a minute.
 pub fn seconds(s: f64) -> String {
     let short = |v: f64| format!("{}", (v * 10.0).round() / 10.0);

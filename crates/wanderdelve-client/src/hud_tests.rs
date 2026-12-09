@@ -201,18 +201,28 @@ fn slots_show_what_you_know_with_their_keys_and_waits() {
     scene.advance(4.0);
     let slots = slot_views(&scene, &book, |b, s| format!("{}{}", b + 1, s + 1));
     assert_eq!(slots.len(), 12);
-    let smite = &slots[0];
+    let attack = &slots[0];
+    assert_eq!(
+        (attack.ability.as_str(), attack.letters.as_str(), attack.attacking),
+        ("attack", "AT", None)
+    );
+    let smite = &slots[1];
     assert_eq!(
         (smite.ability.as_str(), smite.letters.as_str(), smite.key.as_str()),
-        ("smite", "HS", "11")
+        ("smite", "HS", "12")
     );
     assert!(!smite.locked && smite.to_go == 0.0);
-    let heal = &slots[1];
+    let heal = &slots[2];
     assert_eq!(
         (heal.letters.as_str(), heal.count.as_str(), heal.to_go),
         ("HE", "4.0", 0.5)
     );
-    assert_eq!(slots[2].ability, "");
+    assert_eq!(slots[3].ability, "");
+    scene.hear(&ServerMessage::Attacking(
+        wanderdelve_protocol::messages::AttackingFromServer { target: -4 },
+    ));
+    let slots = slot_views(&scene, &book, |b, s| format!("{}{}", b + 1, s + 1));
+    assert!(slots[0].attacking.is_some(), "Attack marches while you attack");
 }
 
 #[test]

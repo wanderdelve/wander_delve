@@ -68,3 +68,12 @@ fn a_wait_shows_its_time_and_how_much_is_still_to_go() {
     assert_eq!(to_go(wait, 6.0), 0.5);
     assert_eq!(to_go(wait, 12.0), 0.0);
 }
+
+#[test]
+fn attack_starts_on_your_target_and_stops_while_youre_attacking() {
+    use crate::bars::attack_toggle;
+    assert_eq!(attack_toggle(0, -4), Ok(-4));
+    assert_eq!(attack_toggle(-4, -4), Ok(0));
+    assert_eq!(attack_toggle(-4, 0), Ok(0));
+    assert_eq!(attack_toggle(0, 0), Err("you need an enemy targeted"));
+}

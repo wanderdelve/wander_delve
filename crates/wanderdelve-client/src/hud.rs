@@ -66,6 +66,9 @@ impl Book {
     /// An ability's name and its schools, by its class and id; its id and none, for one it
     /// hasn't got.
     pub fn ability(&self, class: &str, id: &str) -> (String, Vec<String>) {
+        if id == crate::bars::ATTACK {
+            return ("Attack".into(), Vec::new());
+        }
         match self.class(class).and_then(|c| c.ability(id)) {
             Some(a) => {
                 let mut schools = a.schools.clone();
@@ -586,6 +589,8 @@ pub struct SlotView {
     pub glow: bool,
     /// Whether it's waiting to fire as soon as it can.
     pub queued: bool,
+    /// For Attack while you're auto-attacking, how far its border's dashes have marched, in px.
+    pub attacking: Option<f32>,
 }
 
 /// Your bars as they are: as you've set them, or else what you know.
@@ -596,6 +601,7 @@ pub fn your_bars(scene: &Scene, book: &Book) -> Vec<Vec<String>> {
         .and_then(|you| Some((you, book.class(&you.class)?)))
         .map(|(you, c)| crate::bars::known(c, you.level, &scene.build, scene.learned.as_ref()))
         .unwrap_or_default();
+    let known: Vec<&str> = std::iter::once(crate::bars::ATTACK).chain(known).collect();
     crate::bars::bars_for(scene.bars.as_ref(), &known)
 }
 
@@ -620,7 +626,13 @@ pub fn slot_views(scene: &Scene, book: &Book, label: impl Fn(usize, usize) -> St
             let ability = class.and_then(|c| c.ability(id));
             let own = scene.cooldowns.get(id).copied().unwrap_or_default();
             let locked = crate::bars::later(schools.iter().filter_map(|s| scene.lockouts.get(s).copied()));
-            let wait = crate::bars::later([own, locked, scene.gcd]);
+            // Attack waits on no global cooldown.
+            let gcd = if id == crate::bars::ATTACK {
+                Default::default()
+            } else {
+                scene.gcd
+            };
+            let wait = crate::bars::later([own, locked, gcd]);
             out.push(SlotView {
                 bar: b,
                 slot: s,
@@ -643,6 +655,8 @@ pub fn slot_views(scene: &Scene, book: &Book, label: impl Fn(usize, usize) -> St
                 }),
                 glow: ability.is_some_and(|a| crate::usable::glows(a, &facts)),
                 queued: !id.is_empty() && *id == scene.queued,
+                attacking: (id == crate::bars::ATTACK && scene.attacking != 0)
+                    .then(|| ((now * MARCH_PX_S) % (2.0 * DASH_PX as f64)) as f32),
             });
         }
     }
@@ -733,6 +747,9 @@ pub fn bars(painter: &Painter, view: Rect, slots: &[SlotView]) -> Vec<(Rect, Str
             Stroke::new(1.0, SLOT_EDGE)
         };
         painter.rect_stroke(tile, CornerRadius::same(4), edge, StrokeKind::Inside);
+        if let Some(march) = v.attacking {
+            marching(painter, tile.shrink(1.5), march);
+        }
         if v.queued {
             painter.rect_stroke(
                 tile.expand(2.0),
@@ -746,6 +763,41 @@ pub fn bars(painter: &Painter, view: Rect, slots: &[SlotView]) -> Vec<(Rect, Str
         }
     }
     out
+}
+
+/// Attack's dashes while you auto-attack: how long each is, and how fast they march round.
+const DASH_PX: f32 = 4.0;
+const MARCH_PX_S: f64 = 16.0;
+const ATTACKING: Color32 = Color32::from_rgb(0xff, 0xe0, 0x60);
+
+/// A dashed yellow border round `r`, its dashes `march` px along clockwise.
+fn marching(painter: &Painter, r: Rect, march: f32) {
+    let corners = [
+        r.left_top(),
+        r.right_top(),
+        r.right_bottom(),
+        r.left_bottom(),
+        r.left_top(),
+    ];
+    let stroke = Stroke::new(2.5, ATTACKING);
+    // How far round the border each side starts, with the march added: dashes lie where that's
+    // within the first half of each two dash lengths.
+    let mut from = march;
+    for side in corners.windows(2) {
+        let (a, b) = (side[0], side[1]);
+        let length = (b - a).length();
+        let dir = (b - a) / length;
+        let phase = from.rem_euclid(2.0 * DASH_PX);
+        if phase < DASH_PX {
+            painter.line_segment([a, a + dir * (DASH_PX - phase).min(length)], stroke);
+        }
+        let mut t = 2.0 * DASH_PX - phase;
+        while t < length {
+            painter.line_segment([a + dir * t, a + dir * (t + DASH_PX).min(length)], stroke);
+            t += 2.0 * DASH_PX;
+        }
+        from += length;
+    }
 }
 
 /// A queued slot's outline.

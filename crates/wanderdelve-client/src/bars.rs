@@ -37,6 +37,19 @@ pub fn default_bars(known: &[&str]) -> Vec<Vec<String>> {
     bars
 }
 
+/// The Attack slot's id: auto-attack your target, or stop. Everyone has it, first.
+pub const ATTACK: &str = "attack";
+
+/// Who pressing Attack starts you auto-attacking, 0 to stop, while you're attacking
+/// `attacking` and have `target` targeted; or why it can't.
+pub fn attack_toggle(attacking: i64, target: i64) -> Result<i64, &'static str> {
+    match (attacking, target) {
+        (0, 0) => Err("you need an enemy targeted"),
+        (0, t) => Ok(t),
+        _ => Ok(0),
+    }
+}
+
 /// The bars to show: those you've set, in full, or else the default.
 pub fn bars_for(saved: Option<&Vec<Vec<String>>>, known: &[&str]) -> Vec<Vec<String>> {
     let Some(saved) = saved else {

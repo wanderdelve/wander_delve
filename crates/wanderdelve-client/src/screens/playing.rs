@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 use egui::{PointerButton, Vec2};
 use wanderdelve_ground::Ground;
 use wanderdelve_protocol::messages::{
-    AbilityNumbersFromClient, AcceptResurrectFromClient, ClientMessage, PickFromClient, ReleaseFromClient,
-    ResurrectFromClient, ServerMessage, TargetFromClient, UseFromClient,
+    AbilityNumbersFromClient, AcceptResurrectFromClient, AttackFromClient, ClientMessage, PickFromClient,
+    ReleaseFromClient, ResurrectFromClient, ServerMessage, TargetFromClient, UseFromClient,
 };
 use wanderdelve_protocol::status::Status;
 use wanderdelve_render::day_night::{DayClock, sky_at};
@@ -648,6 +648,13 @@ impl PlayingScreen {
             }
             let target = scene.you.as_ref().map_or(0, |you| you.target);
             for ability in uses {
+                if ability == crate::bars::ATTACK {
+                    match crate::bars::attack_toggle(scene.attacking, target) {
+                        Ok(target) => conn.send(ClientMessage::Attack(AttackFromClient { target })),
+                        Err(why) => log.add(why, "error", ""),
+                    }
+                    continue;
+                }
                 conn.send(ClientMessage::Use(UseFromClient {
                     ability,
                     target,
@@ -721,6 +728,9 @@ impl PlayingScreen {
                     return Some(crate::tips::status_tip(s, description));
                 }
                 let (_, id) = slots.iter().find(|(r, _)| r.contains(at))?;
+                if id == crate::bars::ATTACK {
+                    return Some(crate::tips::attack_tip());
+                }
                 let you = scene.you.as_ref()?;
                 let ability = book.class(&you.class)?.ability(id)?;
                 if !numbers.contains_key(id) {

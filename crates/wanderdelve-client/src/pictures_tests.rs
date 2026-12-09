@@ -287,7 +287,7 @@ fn pictures_of_the_play_hud() {
                 "heal",
                 "flash heal",
                 "renew",
-                "",
+                "attack",
                 "shield",
                 "fortitude",
             ]),
@@ -298,6 +298,9 @@ fn pictures_of_the_play_hud() {
         ],
         phone: false,
     }));
+    scene.hear(&ServerMessage::Attacking(
+        wanderdelve_protocol::messages::AttackingFromServer { target: -2 },
+    ));
     scene.hear(&ServerMessage::Cooldown(CooldownFromServer {
         ability: "holy fire".into(),
         seconds: 14.0,
