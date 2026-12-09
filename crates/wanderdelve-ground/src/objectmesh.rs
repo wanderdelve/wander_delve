@@ -6,6 +6,8 @@
 //! neither has any. Objects placed in caves are looked at the same way, over the cave's floor
 //! (floor_under). A port of the Go server's objectmesh.go.
 
+use std::collections::HashMap;
+
 use crate::navmesh::NavMesh;
 use crate::plate::PLATE_TILES;
 use crate::slabmesh::{SlabFace, ThingKey, add_face_pieces, face};
@@ -192,6 +194,7 @@ fn round_corners(corners: &[[f64; 3]]) -> Vec<[f64; 3]> {
 /// The faces a mob gets to: those some of which is a step over the ground, and then those whose
 /// lowest is a step over the highest of one it gets to, and within a gap of it.
 fn reached_faces(faces: Vec<ObjectFace>) -> Vec<ObjectFace> {
+    let near = FaceGrid::new(&faces);
     let mut reached = vec![false; faces.len()];
     let mut todo = Vec::new();
     for (k, f) in faces.iter().enumerate() {
@@ -200,9 +203,12 @@ fn reached_faces(faces: Vec<ObjectFace>) -> Vec<ObjectFace> {
             todo.push(k);
         }
     }
+    let mut found = Vec::new();
     while let Some(i) = todo.pop() {
         let a = &faces[i];
-        for (k, b) in faces.iter().enumerate() {
+        near.within_gap(a, &mut found);
+        for &k in &found {
+            let b = &faces[k];
             if reached[k] || b.low > a.high + MOB_STEP_FT {
                 continue;
             }
@@ -224,12 +230,144 @@ fn reached_faces(faces: Vec<ObjectFace>) -> Vec<ObjectFace> {
         .collect()
 }
 
+/// Faces by the cells of a grid their boxes cover, so those near a face are found without
+/// going over every face.
+struct FaceGrid {
+    cells: HashMap<(i64, i64), Vec<usize>>,
+    /// Faces with no box to place, checked against every face.
+    everywhere: Vec<usize>,
+}
+
+/// A grid cell's width, in feet.
+const FACE_CELL_FT: f64 = 16.0;
+
+impl FaceGrid {
+    fn new(faces: &[ObjectFace]) -> FaceGrid {
+        let mut g = FaceGrid {
+            cells: HashMap::new(),
+            everywhere: Vec::new(),
+        };
+        for (k, f) in faces.iter().enumerate() {
+            match cells_of(f.box_, 0.0) {
+                Some((x0, z0, x1, z1)) => {
+                    for x in x0..=x1 {
+                        for z in z0..=z1 {
+                            g.cells.entry((x, z)).or_default().push(k);
+                        }
+                    }
+                }
+                None => g.everywhere.push(k),
+            }
+        }
+        g
+    }
+
+    /// The faces whose cells come within a gap of the face's box, some maybe more than once.
+    fn within_gap(&self, f: &ObjectFace, out: &mut Vec<usize>) {
+        out.clear();
+        out.extend_from_slice(&self.everywhere);
+        let Some((x0, z0, x1, z1)) = cells_of(f.box_, MOB_GAP_FT) else {
+            out.extend(self.cells.values().flatten());
+            return;
+        };
+        for x in x0..=x1 {
+            for z in z0..=z1 {
+                if let Some(c) = self.cells.get(&(x, z)) {
+                    out.extend_from_slice(c);
+                }
+            }
+        }
+    }
+}
+
+/// The cells a box covers, grown by `grow` all round, or None for a box that isn't finite or
+/// covers too many cells to list.
+fn cells_of(b: [f64; 4], grow: f64) -> Option<(i64, i64, i64, i64)> {
+    if !b.iter().all(|v| v.is_finite()) || b[2] < b[0] || b[3] < b[1] {
+        return None;
+    }
+    let cell = |v: f64| (v / FACE_CELL_FT).floor() as i64;
+    let (x0, z0, x1, z1) = (
+        cell(b[0] - grow),
+        cell(b[1] - grow),
+        cell(b[2] + grow),
+        cell(b[3] + grow),
+    );
+    ((x1 - x0 + 1) * (z1 - z0 + 1) <= 4096).then_some((x0, z0, x1, z1))
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::{Value, json};
 
     use crate::kinds::KINDS_PATH;
     use crate::testworld::{Object, ground_of, height_at_fixture, place_into, world_files};
+
+    /// A face over a box, at a height, maybe a step over the ground.
+    fn face_at(n: u64, box_: [f64; 4], low: f64, stepped: bool) -> super::ObjectFace {
+        super::ObjectFace {
+            corners: Vec::new(),
+            owner: (String::new(), n, 0),
+            low,
+            high: low + 2.0,
+            box_,
+            stepped,
+            high0: false,
+        }
+    }
+
+    /// The faces reached by going over every face from each, as it was done before the grid.
+    fn reached_by_scan(faces: &[super::ObjectFace]) -> Vec<u64> {
+        let mut reached: Vec<bool> = faces.iter().map(|f| f.stepped).collect();
+        let mut todo: Vec<usize> = (0..faces.len()).filter(|&k| reached[k]).collect();
+        while let Some(i) = todo.pop() {
+            let a = &faces[i];
+            for (k, b) in faces.iter().enumerate() {
+                let near = b.box_[0] <= a.box_[2] + crate::MOB_GAP_FT
+                    && a.box_[0] <= b.box_[2] + crate::MOB_GAP_FT
+                    && b.box_[1] <= a.box_[3] + crate::MOB_GAP_FT
+                    && a.box_[1] <= b.box_[3] + crate::MOB_GAP_FT;
+                if !reached[k] && b.low <= a.high + crate::MOB_STEP_FT && near {
+                    reached[k] = true;
+                    todo.push(k);
+                }
+            }
+        }
+        (0..faces.len())
+            .filter(|&k| reached[k])
+            .map(|k| faces[k].owner.1)
+            .collect()
+    }
+
+    #[test]
+    fn the_grid_reaches_the_faces_a_scan_of_them_all_does() {
+        let mut seed = 7u64;
+        let mut roll = |n: f64| {
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (seed >> 33) as f64 / (1u64 << 31) as f64 * n
+        };
+        let faces: Vec<super::ObjectFace> = (0..400)
+            .map(|n| {
+                let (x, z, w, d) = (roll(300.0) - 20.0, roll(300.0) - 20.0, roll(30.0), roll(30.0));
+                face_at(n, [x, z, x + w, z + d], roll(40.0), roll(1.0) < 0.1)
+            })
+            .chain([face_at(
+                400,
+                [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY],
+                1.0,
+                false,
+            )])
+            .collect();
+        let want = reached_by_scan(&faces);
+        let got: Vec<u64> = super::reached_faces(faces)
+            .into_iter()
+            .map(|f| f.owner.1)
+            .collect();
+        assert!(want.len() > 10 && want.len() < 400, "{}", want.len());
+        assert_eq!(got, want);
+    }
 
     /// A crate stood beside a tall one is stepped onto from the ground, and the tall one from it: the
     /// tall one's top is a piece of the plate's mesh, and the low one's, which a walk stands on as
