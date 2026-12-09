@@ -3,10 +3,10 @@
 
 use axum::Json;
 use axum::extract::State;
-use serde::Serialize;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use wanderdelve_protocol::PROTOCOL_VERSION;
+use wanderdelve_protocol::status::{Package, Status};
 use wanderdelve_world::World;
 
 use crate::AppState;
@@ -77,55 +77,28 @@ impl Drop for Seat {
     }
 }
 
-/// The status a server gives.
-#[derive(Debug, Serialize, serde::Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct Status {
-    pub name: String,
-    pub message: String,
-    /// The app's version, which players read, and the protocol's, which must match theirs.
-    pub version: String,
-    pub protocol: u32,
-    pub players: usize,
-    pub max_players: usize,
-    pub game: String,
-    pub world: Package,
-    /// Whether players may download what it runs from it.
-    pub downloads: bool,
-    /// Everything it runs, for the info button. Just the world, until packages.
-    pub packages: Vec<Package>,
-}
-
-/// Something a server runs, named, with the hash of its files.
-#[derive(Clone, Debug, Serialize, serde::Deserialize, PartialEq)]
-pub struct Package {
-    pub name: String,
-    pub hash: String,
-}
-
-impl Status {
-    pub fn of(about: &About, players: usize) -> Status {
-        let world = Package {
-            name: about.world.clone(),
-            hash: about.world_hash.clone(),
-        };
-        Status {
-            name: about.name.clone(),
-            message: about.message.clone(),
-            version: env!("CARGO_PKG_VERSION").into(),
-            protocol: PROTOCOL_VERSION,
-            players,
-            max_players: about.max_players,
-            game: about.game.clone(),
-            packages: vec![world.clone()],
-            world,
-            downloads: false,
-        }
+/// The status this server gives.
+pub fn status_of(about: &About, players: usize) -> Status {
+    let world = Package {
+        name: about.world.clone(),
+        hash: about.world_hash.clone(),
+    };
+    Status {
+        name: about.name.clone(),
+        message: about.message.clone(),
+        version: env!("CARGO_PKG_VERSION").into(),
+        protocol: PROTOCOL_VERSION,
+        players,
+        max_players: about.max_players,
+        game: about.game.clone(),
+        packages: vec![world.clone()],
+        world,
+        downloads: false,
     }
 }
 
 pub async fn status(State(state): State<AppState>) -> Json<Status> {
-    Json(Status::of(&state.about, state.playing.count()))
+    Json(status_of(&state.about, state.playing.count()))
 }
 
 #[cfg(test)]

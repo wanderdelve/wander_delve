@@ -1,0 +1,30 @@
+//! What a server says about itself at `GET /status`, to anyone and before any login, for the Join
+//! screen's list.
+
+use serde::{Deserialize, Serialize};
+
+/// The status a server gives.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Status {
+    pub name: String,
+    pub message: String,
+    /// The app's version, which players read, and the protocol's, which must match theirs.
+    pub version: String,
+    pub protocol: u32,
+    pub players: usize,
+    pub max_players: usize,
+    pub game: String,
+    pub world: Package,
+    /// Whether players may download what it runs from it.
+    pub downloads: bool,
+    /// Everything it runs, for the info button. Just the world, until packages.
+    pub packages: Vec<Package>,
+}
+
+/// Something a server runs, named, with the hash of its files.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct Package {
+    pub name: String,
+    pub hash: String,
+}

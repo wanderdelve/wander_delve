@@ -1,8 +1,9 @@
 //! The game's messages, and the characters Rails exports, as types written from `schema/` by
-//! wanderdelve-codegen.
+//! wanderdelve-codegen; and a server's status, written by hand.
 
 pub mod messages;
 pub mod rails;
+pub mod status;
 
 /// The version of the messages client and server speak. A client and server on different
 /// versions can't play together: the server refuses the client, saying which it runs. Bump it
