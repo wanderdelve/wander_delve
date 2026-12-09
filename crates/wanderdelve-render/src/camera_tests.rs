@@ -83,3 +83,13 @@ fn a_ray_through_the_screen_lands_where_the_place_it_passes_is_drawn() {
     let ray = camera.ray(shown.x, shown.y);
     assert!(close(ray, (place - camera.at).normalize()), "{ray}");
 }
+
+#[test]
+fn a_point_ahead_shows_on_the_screen_and_one_behind_doesnt() {
+    let c = camera(0.0, 0.0);
+    let ahead = c.to_screen(Vec3::new(100.0, 6.0, 250.0)).unwrap();
+    assert!(ahead.length() < 1e-4);
+    let right = c.to_screen(Vec3::new(90.0, 6.0, 250.0)).unwrap();
+    assert!(right.x > 0.0 && right.y.abs() < 1e-4);
+    assert!(c.to_screen(Vec3::new(100.0, 6.0, 150.0)).is_none());
+}

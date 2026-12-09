@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use egui::{PointerButton, Vec2};
 use wanderdelve_ground::Ground;
-use wanderdelve_protocol::messages::{ClientMessage, PickFromClient, ServerMessage};
+use wanderdelve_protocol::messages::{ClientMessage, PickFromClient, ServerMessage, TargetFromClient};
 use wanderdelve_protocol::status::Status;
 use wanderdelve_render::day_night::{DayClock, sky_at};
 use wanderdelve_render::sky::Sky;
@@ -19,6 +19,7 @@ use crate::pins::Pins;
 use crate::scene::Scene;
 use crate::screen::{Nav, Screen};
 use crate::solo::{Host, Lan};
+use crate::targeting;
 use crate::walking::{Walking, held_in};
 use crate::{Shared, WorldView, theme};
 use wanderdelve_protocol::login::Credentials;
@@ -410,15 +411,44 @@ impl PlayingScreen {
             let now = Instant::now();
             let dt = last_frame.map_or(0.0, |at| (now - at).as_secs_f64());
             *last_frame = Some(now);
-            steer(ui, &response, walking, shared);
+            let pressed = steer(ui, &response, walking, shared);
+            // Who shows where, for picking a target.
+            let shown = match (walking.last_camera(), scene.you.as_ref()) {
+                (Some(camera), Some(you)) => targeting::seen(
+                    scene.near.values(),
+                    camera,
+                    [rect.left(), rect.top()],
+                    [rect.width(), rect.height()],
+                    you.at,
+                ),
+                _ => Vec::new(),
+            };
+            let target = scene.you.as_ref().map_or(0, |you| you.target);
+            let mut pick = None;
+            if pressed.contains(&"target") {
+                pick = Some(targeting::next_target(&shown, target).unwrap_or(0));
+            }
             if response.clicked()
                 && let Some(pos) = response.interact_pointer_pos()
             {
-                let x = (pos.x - rect.left()) / rect.width() * 2.0 - 1.0;
-                let y = 1.0 - (pos.y - rect.top()) / rect.height() * 2.0;
-                if let Some(ask) = walking.click(x, y) {
-                    conn.send(ask);
+                // A click on someone targets them; elsewhere it lets go of your target, and walks
+                // there where walking to a click is on.
+                let picked = targeting::pick_nearest(&shown, pos.x, pos.y);
+                pick = Some(picked.unwrap_or(0));
+                if picked.is_none() {
+                    let x = (pos.x - rect.left()) / rect.width() * 2.0 - 1.0;
+                    let y = 1.0 - (pos.y - rect.top()) / rect.height() * 2.0;
+                    if let Some(ask) = walking.click(x, y) {
+                        conn.send(ask);
+                    }
                 }
+            }
+            if let Some(picked) = pick
+                && picked != target
+                && let Some(you) = scene.you.as_mut()
+            {
+                you.target = picked;
+                conn.send(ClientMessage::Target(TargetFromClient { target: picked }));
             }
             if let Some(report) = walking.step(dt) {
                 conn.send(report);
@@ -458,8 +488,11 @@ impl PlayingScreen {
 /// Hands the keys and mouse to `walking`: moving keys held, toggles pressed, the view dragged
 /// with the left button to swing the camera or the right to turn, and the wheel over it to zoom.
 /// Keys go to a text field instead while one has them.
-fn steer(ui: &egui::Ui, view: &egui::Response, walking: &mut Walking, shared: &Shared) {
+/// Steers you by the keys held and the view dragged, and gives the actions whose keys were
+/// pressed this frame.
+fn steer(ui: &egui::Ui, view: &egui::Response, walking: &mut Walking, shared: &Shared) -> Vec<&'static str> {
     let keys = &shared.options.keys;
+    let mut actions = Vec::new();
     if ui.ctx().egui_wants_keyboard_input() {
         walking.held.clear();
     } else {
@@ -485,6 +518,7 @@ fn steer(ui: &egui::Ui, view: &egui::Response, walking: &mut Walking, shared: &S
         walking.held = held;
         for action in pressed {
             walking.pressed(action);
+            actions.push(action);
         }
     }
     let drag = if view.dragged_by(PointerButton::Secondary) {
@@ -502,6 +536,7 @@ fn steer(ui: &egui::Ui, view: &egui::Response, walking: &mut Walking, shared: &S
             walking.wheel(f64::from(wheel));
         }
     }
+    actions
 }
 
 /// A place, as `x 10, y -4, z 20` in whole feet.

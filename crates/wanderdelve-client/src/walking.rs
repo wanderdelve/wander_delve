@@ -106,6 +106,11 @@ impl Walking {
     }
 
     /// Keys pressed this frame that toggle: walking or running, autorun and sitting.
+    /// The camera the world was last drawn from, once it has been.
+    pub fn last_camera(&self) -> Option<&Camera> {
+        self.camera.as_ref()
+    }
+
     pub fn pressed(&mut self, action: &str) {
         match action {
             "walkRun" => self.walker.toggle_gait(),

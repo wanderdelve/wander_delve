@@ -20,6 +20,7 @@ pub mod screen;
 pub mod screens;
 pub mod servers;
 pub mod solo;
+pub mod targeting;
 pub mod theme;
 pub mod walk_to;
 pub mod walker;
@@ -68,6 +69,8 @@ mod servers_tests;
 mod solo_tests;
 #[cfg(test)]
 mod start_screen_tests;
+#[cfg(test)]
+mod targeting_tests;
 #[cfg(test)]
 mod testing;
 #[cfg(test)]

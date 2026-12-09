@@ -1,0 +1,39 @@
+use crate::targeting::{Seen, next_target, pick_nearest};
+
+fn unit(id: i64, x: f32, gap: f64) -> Seen {
+    Seen {
+        id,
+        x,
+        y: 100.0,
+        gap,
+        on_screen: true,
+        dead: false,
+    }
+}
+
+#[test]
+fn a_click_picks_the_nearest_chest_within_reach() {
+    let units = [unit(1, 100.0, 20.0), unit(2, 140.0, 30.0), unit(3, 300.0, 10.0)];
+    assert_eq!(pick_nearest(&units, 130.0, 100.0), Some(2));
+    assert_eq!(pick_nearest(&units, 220.0, 100.0), None);
+    let far = [unit(4, 100.0, 200.0)];
+    assert_eq!(pick_nearest(&far, 100.0, 100.0), None);
+}
+
+#[test]
+fn tab_goes_nearest_to_furthest_and_back_round_past_the_dead() {
+    let mut dead = unit(4, 0.0, 5.0);
+    dead.dead = true;
+    let units = [
+        unit(1, 0.0, 30.0),
+        unit(2, 0.0, 10.0),
+        unit(3, 0.0, 20.0),
+        dead,
+        unit(5, 0.0, 400.0),
+    ];
+    assert_eq!(next_target(&units, 0), Some(2));
+    assert_eq!(next_target(&units, 2), Some(3));
+    assert_eq!(next_target(&units, 3), Some(1));
+    assert_eq!(next_target(&units, 1), Some(2));
+    assert_eq!(next_target(&[], 1), None);
+}

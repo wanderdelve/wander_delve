@@ -51,6 +51,13 @@ impl Camera {
         self.projection() * self.view()
     }
 
+    /// Where point `p` in the world shows on the screen, each of x and y -1 to 1 left to right and
+    /// bottom to top, or None for a point behind the camera.
+    pub fn to_screen(&self, p: Vec3) -> Option<glam::Vec2> {
+        let clip = self.view_projection() * p.extend(1.0);
+        (clip.w > 1e-4).then(|| glam::Vec2::new(clip.x / clip.w, clip.y / clip.w))
+    }
+
     /// The way through the point (`x`, `y`) on the screen, each -1 to 1 left to right and bottom
     /// to top, from the camera: a unit vector.
     pub fn ray(&self, x: f32, y: f32) -> Vec3 {
