@@ -27,8 +27,12 @@ pub struct AppState {
 impl AppState {
     /// Starts the game and the saver for a world and its save file.
     pub fn start(world: Arc<World>, saves: Saves) -> AppState {
+        let people = saves.people().unwrap_or_else(|e| {
+            tracing::warn!("couldn't read who's friends, allies and ignored: {e}");
+            wanderdelve_saves::People::default()
+        });
         let saver = Saver::start(saves);
-        let game = Game::new(world, Some(saver.clone())).start();
+        let game = Game::new(world, Some(saver.clone())).with_people(people).start();
         AppState { game, saver }
     }
 }
