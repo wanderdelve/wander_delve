@@ -18,9 +18,8 @@ pub const WHISPER_S: f64 = 600.0;
 /// What a line is, which colours it and picks its tab: reply, an answer to what you typed or did;
 /// status, what's happened to you or the world; error; combat, what's landed in a fight; debug,
 /// the server's combat debug lines; and each kind of chat.
-pub const TYPES: [&str; 12] = [
+pub const TYPES: [&str; 11] = [
     "reply", "status", "error", "combat", "debug", "say", "yell", "zone", "world", "party", "whisper",
-    "guild",
 ];
 
 /// A line's type, as one of TYPES: the server's older `system` and anything else unknown are
@@ -106,7 +105,6 @@ impl Default for Log {
                 tab("zone", "Zone", &["zone"], &["zone"], &["zone"]),
                 tab("world", "World", &["world"], &["world"], &["world"]),
                 tab("party", "Party", &["party"], &["party"], &["party"]),
-                tab("guild", "Guild", &["guild"], &["guild"], &["guild"]),
             ],
             open: 0,
             reply_to: String::new(),
@@ -124,7 +122,6 @@ impl Log {
     pub fn hear(&mut self, message: &ServerMessage, you: i64, now: f64) {
         match message {
             ServerMessage::Log(m) => self.add(m.text.clone(), &m.kind, ""),
-            ServerMessage::GuildChat(m) => self.set_guild(m, you),
             ServerMessage::Chat(m) if m.kind == "whisper" => {
                 self.whisper(&m.name, &m.to, &m.text, m.id == you, now)
             }
@@ -177,32 +174,6 @@ impl Log {
     }
 
     /// Adds a line of type `kind`, said by `who` (empty for you or no one), to its tab.
-    /// Your guild's recent chat, as the server sends it when the guild tab opens: the tab's lines
-    /// become it, oldest first, or say you're in none.
-    pub fn set_guild(&mut self, m: &wanderdelve_protocol::messages::GuildChatFromServer, you: i64) {
-        let Some(at) = self.tabs.iter().position(|t| t.id == "guild") else {
-            return;
-        };
-        self.tabs[at].lines.clear();
-        if m.guild.is_empty() {
-            self.add_to(at, "You aren't in a guild.".into(), "status", false, "");
-        }
-        for line in &m.lines {
-            let who = if line.id == 0 || line.id == you {
-                ""
-            } else {
-                line.name.as_str()
-            };
-            self.add_to(
-                at,
-                chat_line("guild", &line.name, &line.text),
-                "guild",
-                false,
-                who,
-            );
-        }
-    }
-
     pub fn add(&mut self, text: impl Into<String>, kind: &str, who: &str) {
         let kind = type_of(kind);
         let at = self
@@ -362,7 +333,6 @@ fn chat_kind(name: &str) -> Option<&'static str> {
         "z" | "zone" => "zone",
         "a" | "world" => "world",
         "p" | "party" => "party",
-        "g" | "guild" => "guild",
         _ => return None,
     })
 }
@@ -388,7 +358,7 @@ pub fn emote_line(name: &str, expression: &str) -> String {
 /// What the log shows for a line someone said.
 pub fn chat_line(kind: &str, name: &str, text: &str) -> String {
     match kind {
-        "zone" | "world" | "party" | "guild" => format!("{name}: {text}"),
+        "zone" | "world" | "party" => format!("{name}: {text}"),
         "yell" => format!("{name} yells: {text}"),
         _ => format!("{name} says: {text}"),
     }

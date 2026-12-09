@@ -27,13 +27,13 @@ fn whispers_get_a_tab_each_and_quiet_ones_go() {
     log.whisper("Ada", "cy", "hello", true, 100.0);
     assert_eq!(log.reply_to, "Bob");
     let names: Vec<&str> = log.tabs.iter().map(|t| t.name.as_str()).collect();
-    assert_eq!(names[6..], ["Bob", "cy"]);
-    assert_eq!(log.tabs[6].lines[0].text, "Bob whispers: psst");
-    assert!(log.tabs[6].unread);
-    assert_eq!(log.tabs[7].lines[0].text, "To cy: hello");
-    log.show(7);
+    assert_eq!(names[5..], ["Bob", "cy"]);
+    assert_eq!(log.tabs[5].lines[0].text, "Bob whispers: psst");
+    assert!(log.tabs[5].unread);
+    assert_eq!(log.tabs[6].lines[0].text, "To cy: hello");
+    log.show(6);
     log.drop_quiet_whispers(800.0);
-    assert_eq!(log.tabs.len(), 7);
+    assert_eq!(log.tabs.len(), 6);
     assert_eq!(log.tab().name, "cy");
 }
 
@@ -80,7 +80,6 @@ fn typed_lines_say_chat_pick_kinds_whisper_emote_or_command() {
 fn chat_and_emotes_read_as_the_old_client_words_them() {
     assert_eq!(chat_line("say", "Bob", "hi"), "Bob says: hi");
     assert_eq!(chat_line("yell", "Bob", "hi"), "Bob yells: hi");
-    assert_eq!(chat_line("guild", "Bob", "hi"), "Bob: hi");
     assert_eq!(emote_line("Bob", "grin"), "Bob grins.");
     assert_eq!(emote_line("Bob", "wink"), "Bob makes a face.");
 }
@@ -179,7 +178,7 @@ fn the_log_hears_lines_chat_emotes_and_what_you_walk_into_and_gain() {
             ("You gain 40 experience (20 rested bonus).", ""),
         ]
     );
-    assert_eq!(log.tabs[6].lines[0].text, "Bob whispers: psst");
+    assert_eq!(log.tabs[5].lines[0].text, "Bob whispers: psst");
 }
 
 #[test]

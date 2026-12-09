@@ -3,7 +3,7 @@
 
 use egui::{Color32, RichText, ScrollArea};
 
-use wanderdelve_protocol::messages::{ClientMessage, CommandFromClient, GuildChatFromClient};
+use wanderdelve_protocol::messages::{ClientMessage, CommandFromClient};
 
 use crate::log::Log;
 
@@ -45,7 +45,6 @@ pub fn color_of(kind: &str) -> Color32 {
         "zone" => 0xffc8a0,
         "world" => 0xa8e0c8,
         "party" => 0xa8b8ff,
-        "guild" => 0x7fe07a,
         "whisper" => 0xff9cf0,
         _ => 0xffffff,
     };
@@ -108,8 +107,7 @@ pub fn line_ask(log: &mut Log, ask: LineAsk, who: &str, now: f64) -> Option<Clie
 
 /// Draws the log's tabs and lines, `width` wide, a click on a tab opening it, and under them the
 /// box you type in while it's open, at `now` in seconds. A right click on a line someone said
-/// gives a menu of what to do with them. Gives what a line typed or the menu asks to send, or a
-/// request for the guild's recent chat as its tab opens.
+/// gives a menu of what to do with them. Gives what a line typed or the menu asks to send.
 pub fn show(
     ui: &mut egui::Ui,
     log: &mut Log,
@@ -171,7 +169,6 @@ pub fn show(
             }
         }
     });
-    let mut opened = None;
     ui.horizontal_wrapped(|ui| {
         for k in 0..log.tabs.len() {
             let tab = &log.tabs[k];
@@ -182,14 +179,9 @@ pub fn show(
             };
             if ui.selectable_label(k == log.open, name).clicked() {
                 log.show(k);
-                opened = Some(k);
             }
         }
     });
-    // The guild tab asks for the guild's recent chat as it opens.
-    let guild = opened
-        .filter(|k| log.tabs[*k].id == "guild")
-        .map(|_| ClientMessage::GuildChat(GuildChatFromClient {}));
     let open = log.open;
     let mut asked = None;
     ScrollArea::vertical()
@@ -220,7 +212,7 @@ pub fn show(
     {
         return Some(message);
     }
-    typing(ui, log, now).or(guild)
+    typing(ui, log, now)
 }
 
 /// Opens the box to type in on Enter, or on a slash with the slash in it, while nothing else

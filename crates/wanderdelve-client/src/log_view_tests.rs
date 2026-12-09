@@ -123,47 +123,6 @@ fn a_right_click_on_a_line_someone_said_asks_what_to_do_with_them() {
 }
 
 #[test]
-fn the_guild_tab_asks_for_the_guilds_recent_chat_as_it_opens() {
-    use wanderdelve_protocol::messages::{
-        ClientMessage, GuildChatFromClient, GuildChatFromServer, GuildChatLine, ServerMessage,
-    };
-    let mut harness = typing_harness();
-    harness.run();
-    harness.get_by_label("Guild").click();
-    harness.run();
-    assert_eq!(
-        harness.state().1,
-        [ClientMessage::GuildChat(GuildChatFromClient {})]
-    );
-    let line = |id, name: &str, text: &str| GuildChatLine {
-        id,
-        name: name.into(),
-        text: text.into(),
-        ..Default::default()
-    };
-    harness.state_mut().0.hear(
-        &ServerMessage::GuildChat(GuildChatFromServer {
-            guild: "Lanterns".into(),
-            lines: vec![line(2, "Bob", "evening"), line(1, "Ada", "hi Bob")],
-        }),
-        1,
-        0.0,
-    );
-    harness.run();
-    assert!(harness.query_by_label("Bob: evening").is_some());
-    let tab = harness.state().0.tab();
-    let who: Vec<&str> = tab.lines.iter().map(|l| l.who.as_str()).collect();
-    assert_eq!(who, ["Bob", ""], "your own lines have no menu");
-    harness
-        .state_mut()
-        .0
-        .hear(&ServerMessage::GuildChat(GuildChatFromServer::default()), 1, 0.0);
-    harness.run();
-    assert!(harness.query_by_label("You aren't in a guild.").is_some());
-    assert!(harness.query_by_label("Bob: evening").is_none());
-}
-
-#[test]
 fn the_log_keeps_the_size_you_set_within_the_view() {
     use crate::log_view::sized;
     use crate::options::LogLook;
