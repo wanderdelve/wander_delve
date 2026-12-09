@@ -17,7 +17,7 @@ use wanderdelve_world::loot::Lootable;
 use wanderdelve_world::quests::{Act, Objective, POOL_PREFIX, Quest, QuestObject, SourceItem, there};
 
 use crate::combat::Combat;
-use crate::lore::USED_PREFIX;
+use crate::lore::{USED_PREFIX, Using};
 use crate::quests::{Side, from_object, object_reach};
 use crate::state::CombatState;
 use crate::time::{Time, seconds};
@@ -321,12 +321,16 @@ impl<S: CombatState> Combat<S> {
     /// Starts using an object (useObject), or opens the quests it gives or takes. It says
     /// whether the object was one for quests.
     pub fn use_object(&mut self, id: i64, key: &str) -> bool {
-        if !self.present(id) || self.lore(id).using.is_some() {
+        if !self.present(id) || self.lore(id).using.as_ref().is_some_and(|u| u.craft.is_none()) {
             return true;
         }
+        self.stop_using(id); // a craft under way
         if self.fallen(id) {
             let why = self.dead_message(id);
             self.answer(id, "error", why);
+            return true;
+        }
+        if self.start_gather(id, key) {
             return true;
         }
         if let Some((o, continent)) = self.quest_object_at(id, key)
@@ -350,7 +354,11 @@ impl<S: CombatState> Combat<S> {
             return true;
         }
         let until = self.now().add(seconds(u.time));
-        self.lore_mut(id).using = Some((key.to_string(), until));
+        self.lore_mut(id).using = Some(Using {
+            key: key.to_string(),
+            until,
+            ..Using::default()
+        });
         let m = ObjectUsingFromServer {
             label: u.label.clone(),
             time: u.time,
@@ -374,12 +382,21 @@ impl<S: CombatState> Combat<S> {
     /// Finishes uses that are due and brings back objects that are, as combat ticks.
     pub(crate) fn check_object_uses(&mut self, now: Time) {
         for id in self.player_ids() {
-            if let Some((key, until)) = self.lore(id).using {
+            if let Some(using) = self.lore(id).using {
+                let due = !using.until.after(now);
                 if self.fallen(id) {
                     self.stop_using(id);
-                } else if !until.after(now) {
+                } else if self.check_gather(id) {
+                    // hurt, so it stopped
+                } else if due && using.gather {
                     self.stop_using(id);
-                    if let Some(u) = self.usable_objects(id).remove(&key) {
+                    self.finish_gather(id, &using.key);
+                } else if due && let Some(job) = using.craft {
+                    self.lore_mut(id).using = None;
+                    self.craft_done(id, job);
+                } else if due {
+                    self.stop_using(id);
+                    if let Some(u) = self.usable_objects(id).remove(&using.key) {
                         self.finish_using(id, &u);
                     }
                 }

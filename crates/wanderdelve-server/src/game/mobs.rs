@@ -101,6 +101,7 @@ impl Game {
             c.classification = k.classification.clone();
         }
         c.talk = self.combat.talk_of(id);
+        c.skinnable = c.dead && self.combat.can_be_skinned(id);
         Some(c)
     }
 

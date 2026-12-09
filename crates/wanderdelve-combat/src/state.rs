@@ -153,14 +153,8 @@ pub trait CombatState {
     fn hides_from(&self, _id: i64, _from: i64) -> bool {
         false
     }
-    /// A player's skill in a profession.
-    fn skill(&self, _id: i64, _profession: &str) -> i64 {
-        0
-    }
-    /// A profession's name, by its id.
-    fn profession_name(&self, profession: &str) -> String {
-        profession.to_string()
-    }
+    /// Keeps a profession a player has, or forgets it with None.
+    fn save_profession(&mut self, _id: i64, _profession: &str, _known: Option<&crate::professions::Known>) {}
     /// The quest items a player's quests have a mob drop for it (Layer.questDrops).
     fn quest_drops(&mut self, _mob: i64, _player: i64) -> Vec<Entry> {
         Vec::new()

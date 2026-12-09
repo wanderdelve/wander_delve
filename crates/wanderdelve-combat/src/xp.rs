@@ -325,6 +325,13 @@ impl<S: CombatState> Combat<S> {
     pub(crate) fn killed(&mut self, m: i64, by: &[i64], now: Time) {
         let groups = self.kill_groups(m, by);
         self.drop_loot(m, &groups);
+        if self.can_be_skinned(m) {
+            let msg = ServerMessage::Skinnable(wanderdelve_protocol::messages::SkinnableFromServer {
+                id: m,
+                has: true,
+            });
+            self.tell_of(m, &msg);
+        }
         self.state.killed(m, by, now);
         let Some(d) = self.units.get(&m).and_then(|u| u.mob.as_ref()) else {
             return;

@@ -79,7 +79,7 @@ impl<S: CombatState> Combat<S> {
     }
 
     /// Uses what's in a carried slot, on a target unless it's used on yourself.
-    fn use_item_at(&mut self, id: i64, place: &str, target: i64) {
+    pub(crate) fn use_item_at(&mut self, id: i64, place: &str, target: i64) {
         let e = self.bags(id).at(place);
         let Some(e) = e.filter(|_| bag_slot(place).is_some()) else {
             self.answer(id, "error", "There's nothing there.");
@@ -98,8 +98,20 @@ impl<S: CombatState> Combat<S> {
             self.make_from(id, &e.item, &it);
             return;
         }
+        if known && !it.teaches.is_empty() {
+            self.use_recipe_item(id, place, &it.teaches);
+            return;
+        }
         if known && it.enchant.is_some() {
             self.enchant_with(id, place, &e.item, &it);
+            return;
+        }
+        if known && it.gather_tool.is_some() {
+            self.cast_line(id, &it);
+            return;
+        }
+        if known && it.boost.is_some() {
+            self.use_boost(id, place, &e.item, &it);
             return;
         }
         let Some(f) = self.units.get(&id).and_then(|u| u.fighter.as_ref()) else {

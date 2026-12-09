@@ -187,9 +187,9 @@ impl<S: CombatState> Combat<S> {
         }
         if let Some(need) = &it.requires_profession {
             s.requires_profession = Some(ShownProfessionNeed {
-                name: self.state.profession_name(&need.profession),
+                name: self.profession_name(&need.profession),
                 skill: need.skill,
-                ready: self.state.skill(id, &need.profession) >= need.skill,
+                ready: self.skill_in(id, &need.profession) >= need.skill,
             });
         }
         if let Some(en) = &it.enchanted {
@@ -211,6 +211,9 @@ impl<S: CombatState> Combat<S> {
         s.starts_quest = self.loot.quest_starters.contains(&e.item);
         s.readable = !it.text.is_empty();
         s.wanted = self.wanted_items(id).contains(&e.item);
+        if !it.teaches.is_empty() {
+            s.teaches = self.shown_teaches_for(id, &it.teaches);
+        }
         if let Some(m) = &it.makes {
             s.makes = true;
             s.use_text = self.makes_text(m);
@@ -651,13 +654,13 @@ impl<S: CombatState> Combat<S> {
             ));
         }
         let need = it.requires_profession.as_ref()?;
-        if self.state.skill(id, &need.profession) >= need.skill {
+        if self.skill_in(id, &need.profession) >= need.skill {
             return None;
         }
         Some(format!(
             "You need {} {} to {doing} {}.",
             need.skill,
-            self.state.profession_name(&need.profession),
+            self.profession_name(&need.profession),
             it.name
         ))
     }

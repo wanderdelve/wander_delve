@@ -173,7 +173,7 @@ impl<S: CombatState> Combat<S> {
             return false;
         }
         if let Some(need) = &q.requires_profession
-            && self.state.skill(id, &need.profession) < need.skill
+            && self.skill_in(id, &need.profession) < need.skill
         {
             return false;
         }
