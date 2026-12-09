@@ -1,12 +1,13 @@
 //! Structures (the old client's `render/structureMeshes.js`): a structure's floors, walls and roofs,
 //! flat or sloped with their end walls, the stairs and ramps between its floors,
-//! its rails and parapets, a ship's hull, its trim, the marks its themes scatter, its openings dressed as their styles say and glazed, and what each placement
+//! its rails and parapets, a ship's hull, its light fixtures, its trim, the marks its themes scatter, its openings dressed as their styles say and glazed, and what each placement
 //! stands on,
 //! as triangles in the surfaces its themes give them, made once in its own feet, then stood where
 //! each placement puts it, turned about its anchor.
 
 pub mod edges;
 pub mod faces;
+pub mod fixtures;
 pub mod footings;
 pub mod hulls;
 pub mod mark_pixels;
@@ -32,6 +33,7 @@ use wanderdelve_ground::{
 use crate::slabs::mesh::SlabVertex;
 use crate::structures::edges::{edge_faces, rail_runs, rail_surface};
 use crate::structures::faces::{Faces, Part};
+use crate::structures::fixtures::fixture_faces;
 use crate::structures::hulls::hull_faces;
 use crate::structures::marks::{glass_faces, slab_mark_faces, slab_scatter, wall_mark_faces, wall_scatter};
 use crate::structures::openings::{InWall, frame_faces, leaf_faces, portcullis_faces, window_faces};
@@ -185,6 +187,7 @@ pub fn build(structure: &Structure) -> Faces {
         &floor_theme,
     );
     slab_mark_faces(&mut faces, &marks);
+    fixture_faces(&mut faces, structure);
     if structure.kind == "ship"
         && let Some(hull) = &structure.hull
     {

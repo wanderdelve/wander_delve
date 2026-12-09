@@ -505,3 +505,23 @@ fn a_walls_paint_covers_its_themes_walls() {
     let across = hits(&build(&s), [5.3, 5.1, 8.1], [15.3, 5.1, 8.1]);
     assert!(across.contains(&json!("marble")), "{across:?}");
 }
+
+#[test]
+fn a_floors_light_fixtures_are_drawn_where_its_lights_are() {
+    let mut s = roomed();
+    s.floors[0].lights = serde_json::from_value(json!([
+        {"kind": "chandelier", "at": [15, 8], "up": 9},
+        {"kind": "sconce", "at": [10.5, 4], "up": 6, "yaw": 90},
+        {"kind": "brazier", "at": [5, 4], "up": 0}
+    ]))
+    .unwrap();
+    let faces = build(&s);
+    let iron = json!("ironPlate");
+    // The chandelier's ring, 1.6 ft round its chain at 9 ft, and the chain up to the ceiling.
+    assert!(hits(&faces, [14.0, 9.2, 8.1], [14.0, 8.8, 8.1]).contains(&iron));
+    assert!(hits(&faces, [14.9, 9.6, 8.03], [15.2, 9.6, 8.03]).contains(&iron));
+    // The sconce's bracket out from the wall's east face, and the brazier's stand and bowl.
+    assert!(hits(&faces, [10.6, 6.0, 3.9], [10.6, 6.0, 4.2]).contains(&iron));
+    assert!(hits(&faces, [4.5, 1.0, 4.03], [5.5, 1.0, 4.03]).contains(&iron));
+    assert!(hits(&faces, [4.3, 2.7, 3.0], [4.3, 2.7, 5.0]).contains(&iron));
+}
