@@ -35,7 +35,8 @@ fn play_waits_for_a_world_and_the_rest_are_coming() {
     harness.run();
     assert!(!disabled(&harness, "Play"));
 
+    // Play goes on looking for worlds on another thread, so the screen doesn't settle yet.
     harness.get_by_label("Play").click();
-    harness.run();
+    harness.run_steps(2);
     assert_eq!(harness.state().titles(), ["WanderDelve", "Play"]);
 }

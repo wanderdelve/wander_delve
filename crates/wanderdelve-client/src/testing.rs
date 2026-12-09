@@ -73,6 +73,7 @@ fn wait_until(
     while !done(harness) {
         assert!(start.elapsed() < Duration::from_secs(5), "{label:?} never {what}");
         std::thread::sleep(Duration::from_millis(5));
-        harness.run();
+        // A frame at a time: the work it waits for asks for frames of its own as it ends.
+        harness.step();
     }
 }
