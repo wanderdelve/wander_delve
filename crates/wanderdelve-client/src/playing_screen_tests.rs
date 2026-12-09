@@ -47,6 +47,12 @@ fn run_until(harness: &mut Harness<'static, App>, what: &str, done: impl Fn(&Har
     }
 }
 
+/// Clicks Leave. Messages may still be arriving, asking for frames, so this runs one.
+fn leave(harness: &mut Harness<'static, App>) {
+    harness.get_by_label("Leave").click();
+    harness.step();
+}
+
 /// Picks Nev's character in Play and enters, till it's in the game going by Nev's name.
 fn enter_as_nev(harness: &mut Harness<'static, App>) {
     wait_for(harness, "Fixture");
@@ -71,7 +77,7 @@ fn enter_plays_your_character_on_the_server_and_leave_leaves() {
     let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
     enter_as_nev(&mut harness);
     assert!(harness.query_by_label_contains("Test server · ").is_some());
-    click(&mut harness, "Leave");
+    leave(&mut harness);
     assert_eq!(harness.state().titles(), ["Play"]);
 }
 
@@ -84,7 +90,7 @@ fn with_no_server_enter_plays_alone_and_leaving_saves() {
     let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
     enter_as_nev(&mut harness);
     assert!(harness.query_by_label("Alone").is_some());
-    click(&mut harness, "Leave");
+    leave(&mut harness);
     assert_eq!(harness.state().titles(), ["Play"]);
 
     // It never moved, so what's saved to the world's own save file is its health and when it was

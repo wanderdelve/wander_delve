@@ -25,6 +25,35 @@ pub enum Command {
     /// Plays bots against a server run from this program, and reports the CPU, memory and bytes
     /// sent each player costs it.
     LoadTest(LoadTestArgs),
+    /// Sets how players log in to the server a save file is for. Run it while the server's
+    /// stopped.
+    Logins(Logins),
+    /// Makes an invite for a friend to join an invite-only server, and prints it.
+    Invite(Invite),
+}
+
+#[derive(Debug, clap::Args)]
+pub struct Logins {
+    /// The SQLite save file, made if there's none.
+    #[arg(long)]
+    pub saves: PathBuf,
+    /// trusted: by name alone. open: newcomers give the server's shared password once, and their
+    /// own after that. invite: newcomers join with an invite's code.
+    #[arg(long, value_parser = ["trusted", "open", "invite"])]
+    pub mode: String,
+    /// The shared password for an open server, read from here rather than typed in.
+    #[arg(long, env = "WANDERDELVE_SHARED_PASSWORD", hide_env_values = true)]
+    pub shared_password: Option<String>,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct Invite {
+    /// The SQLite save file.
+    #[arg(long)]
+    pub saves: PathBuf,
+    /// Where friends reach the server, as host:port.
+    #[arg(long)]
+    pub address: String,
 }
 
 #[derive(Debug, clap::Args)]
@@ -69,8 +98,8 @@ pub struct Serve {
     /// The port players connect to.
     #[arg(long, env = "DELVE_GAME_PORT", default_value_t = 8090)]
     pub port: u16,
-    /// The address to listen on. Only this machine by default: logins are by name alone for now, so
-    /// listening on the network lets anyone there play any character.
+    /// The address to listen on. Only this machine by default: while logins are trusted (see
+    /// `logins`), anyone who can reach the server can play as anyone.
     #[arg(long, default_value = "127.0.0.1")]
     pub host: IpAddr,
     /// Where to log fights, a file a day, or nowhere.
@@ -124,6 +153,16 @@ mod tests {
     fn serve_needs_both_a_world_and_saves() {
         assert!(parse(&["serve", "--world", "w"]).is_err());
         assert!(parse(&["serve", "--saves", "s.sqlite"]).is_err());
+    }
+
+    #[test]
+    fn logins_take_a_mode_it_knows() {
+        let cli = parse(&["logins", "--saves", "s.sqlite", "--mode", "open"]).unwrap();
+        let Command::Logins(logins) = cli.command else {
+            panic!("not logins")
+        };
+        assert_eq!(logins.mode, "open");
+        assert!(parse(&["logins", "--saves", "s.sqlite", "--mode", "nobody"]).is_err());
     }
 
     #[test]

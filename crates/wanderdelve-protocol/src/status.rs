@@ -16,6 +16,8 @@ pub struct Status {
     pub max_players: usize,
     pub game: String,
     pub world: Package,
+    /// How players log in.
+    pub login: crate::login::Mode,
     /// Whether players may download what it runs from it.
     pub downloads: bool,
     /// Everything it runs, for the info button. Just the world, until packages.

@@ -4,9 +4,10 @@
 
 use axum::Json;
 use axum::extract::{Query, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use serde::Deserialize;
 use wanderdelve_protocol::create::{Created, NewCharacter, Owned};
+use wanderdelve_protocol::login::Mode;
 
 use crate::AppState;
 
@@ -22,16 +23,7 @@ pub async fn create(state: &AppState, mut new: NewCharacter) -> Result<i64, Stri
 
 /// Why the world won't make a character from these choices, if it won't.
 pub fn check(world: &wanderdelve_world::World, new: &NewCharacter) -> Result<(), String> {
-    let player = new.player.trim();
-    if player.is_empty() {
-        return Err("give your name".into());
-    }
-    if player.chars().count() > MAX_NAME {
-        return Err(format!("a name is at most {MAX_NAME} letters"));
-    }
-    if player.chars().any(|c| c.is_control()) || player.starts_with('#') {
-        return Err("that name has letters a name can't have".into());
-    }
+    check_name(new.player.trim())?;
     if !world.origins.iter().any(|o| o.origin == new.origin) {
         return Err(format!("this world offers no origin \"{}\"", new.origin));
     }
@@ -53,19 +45,63 @@ pub struct ListQuery {
     player: String,
 }
 
+/// The player a request is for: the one it logs in as, or on a trusted server, the one it names.
+async fn player(state: &AppState, headers: &HeaderMap, named: &str) -> Result<String, (StatusCode, String)> {
+    match crate::auth::credentials(headers) {
+        Some(who) => {
+            let name = who.name.trim().to_string();
+            state
+                .saver
+                .log_in(who)
+                .await
+                .map(|_| name)
+                .map_err(|e| (StatusCode::UNAUTHORIZED, e))
+        }
+        None if state.about.login == Mode::Trusted => Ok(named.trim().to_string()),
+        None => Err((
+            StatusCode::UNAUTHORIZED,
+            "log in with your name and password".into(),
+        )),
+    }
+}
+
 pub async fn list(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Query(q): Query<ListQuery>,
 ) -> Result<Json<Vec<Owned>>, (StatusCode, String)> {
+    let player = player(&state, &headers, &q.player).await?;
     state
         .saver
-        .characters_of(&q.player)
+        .characters_of(&player)
         .await
         .map(Json)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))
 }
 
-pub async fn route(State(state): State<AppState>, Json(new): Json<NewCharacter>) -> Json<Created> {
+/// Why a player can't go by this name, if they can't.
+pub fn check_name(name: &str) -> Result<(), String> {
+    if name.is_empty() {
+        return Err("give your name".into());
+    }
+    if name.chars().count() > MAX_NAME {
+        return Err(format!("a name is at most {MAX_NAME} letters"));
+    }
+    if name.chars().any(|c| c.is_control() || c == ':') || name.starts_with('#') {
+        return Err("that name has letters a name can't have".into());
+    }
+    Ok(())
+}
+
+pub async fn route(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(mut new): Json<NewCharacter>,
+) -> Json<Created> {
+    new.player = match player(&state, &headers, &new.player).await {
+        Ok(player) => player,
+        Err((_, error)) => return Json(Created { id: 0, error }),
+    };
     Json(match create(&state, new).await {
         Ok(id) => Created {
             id,

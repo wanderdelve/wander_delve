@@ -6,6 +6,7 @@ use std::sync::mpsc;
 use std::thread;
 use tokio::sync::oneshot;
 use wanderdelve_protocol::create::{NewCharacter, Owned};
+use wanderdelve_protocol::login::Credentials;
 use wanderdelve_protocol::rails::{
     AchievementProgress, Ally, Character, Death, FoundSecret, Gear, GuildLine, Ignored, Kept,
     KnownProfession, LootedObject, Position, QuestProgress, ReadText, Standing, Summon,
@@ -17,6 +18,7 @@ enum Ask {
     ToPlay(String, i64, oneshot::Sender<Result<Option<Character>, String>>),
     Create(Box<NewCharacter>, oneshot::Sender<Result<i64, String>>),
     CharactersOf(String, oneshot::Sender<Result<Vec<Owned>, String>>),
+    LogIn(Box<Credentials>, oneshot::Sender<Result<i64, String>>),
     SavePosition(i64, Position),
     SaveBuild(i64, String, BTreeMap<String, String>),
     SaveProgress(i64, Progress),
@@ -81,6 +83,16 @@ impl Saver {
         let (tx, rx) = oneshot::channel();
         self.tx
             .send(Ask::ToPlay(player.to_string(), id, tx))
+            .map_err(|_| "the saver has stopped".to_string())?;
+        rx.await.map_err(|_| "the saver has stopped".to_string())?
+    }
+
+    /// Checks a login, claiming the name on a first join as the server's mode allows. Gives the
+    /// player's id.
+    pub async fn log_in(&self, who: Credentials) -> Result<i64, String> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(Ask::LogIn(Box::new(who), tx))
             .map_err(|_| "the saver has stopped".to_string())?;
         rx.await.map_err(|_| "the saver has stopped".to_string())?
     }
@@ -269,6 +281,9 @@ fn run(mut saves: Saves, rx: mpsc::Receiver<Ask>) {
             }
             Ask::ToPlay(player, id, reply) => {
                 let _ = reply.send(saves.to_play(&player, id).map_err(|e| e.to_string()));
+            }
+            Ask::LogIn(who, reply) => {
+                let _ = reply.send(crate::auth::log_in(&saves, &who));
             }
             Ask::CharactersOf(player, reply) => {
                 let listed = saves.characters_of(&player).map_err(|e| e.to_string());

@@ -4,7 +4,8 @@ use anyhow::{Context, bail};
 use clap::Parser;
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
-use wanderdelve_server::cli::{Cli, Command, ImportCharacters, LoadTestArgs, Serve};
+use wanderdelve_protocol::login::Mode;
+use wanderdelve_server::cli::{Cli, Command, ImportCharacters, Invite, LoadTestArgs, Logins, Serve};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -15,7 +16,49 @@ async fn main() -> anyhow::Result<()> {
         Command::Serve(serve) => run(serve).await,
         Command::ImportCharacters(import) => import_characters(&import),
         Command::LoadTest(args) => load_test(args).await,
+        Command::Logins(logins) => set_logins(logins),
+        Command::Invite(invite) => make_invite(&invite),
     }
+}
+
+fn set_logins(logins: Logins) -> anyhow::Result<()> {
+    let mode = Mode::parse(&logins.mode).context("no such mode")?;
+    let saves = wanderdelve_saves::Saves::open(&logins.saves)
+        .with_context(|| format!("can't open the save file {}", logins.saves.display()))?;
+    let shared = match (mode, logins.shared_password) {
+        (Mode::Open, None) => {
+            eprint!("The server's shared password: ");
+            let mut line = String::new();
+            std::io::stdin().read_line(&mut line)?;
+            Some(line.trim_end_matches(['\r', '\n']).to_string())
+        }
+        (_, shared) => shared,
+    };
+    wanderdelve_server::auth::set_mode(&saves, mode, shared.as_deref()).map_err(anyhow::Error::msg)?;
+    println!(
+        "players log in to {} as {} now",
+        logins.saves.display(),
+        mode.as_str()
+    );
+    Ok(())
+}
+
+fn make_invite(invite: &Invite) -> anyhow::Result<()> {
+    let saves = wanderdelve_saves::Saves::open(&invite.saves)
+        .with_context(|| format!("can't open the save file {}", invite.saves.display()))?;
+    if wanderdelve_server::auth::mode(&saves).map_err(anyhow::Error::msg)? != Mode::Invite {
+        eprintln!("this server isn't invite-only, so the invite does nothing till it is (see logins)");
+    }
+    let since_epoch = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?;
+    let nanos = i64::try_from(since_epoch.as_nanos()).unwrap_or(i64::MAX);
+    let made_at = wanderdelve_server::stamps::stamp(wanderdelve_combat::Time(nanos));
+    let code = wanderdelve_server::auth::invite(&saves, &made_at).map_err(anyhow::Error::msg)?;
+    println!(
+        "{}",
+        wanderdelve_server::auth::invite_link(&invite.address, &code)
+    );
+    println!("They join with any name they like and {code} as their password.");
+    Ok(())
 }
 
 async fn load_test(args: LoadTestArgs) -> anyhow::Result<()> {

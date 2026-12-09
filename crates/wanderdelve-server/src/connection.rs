@@ -9,6 +9,7 @@
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Query, State};
+use axum::http::HeaderMap;
 use axum::response::Response;
 use futures_util::{Sink, SinkExt, Stream, StreamExt};
 use serde::Deserialize;
@@ -19,6 +20,7 @@ use std::time::Duration;
 use tokio::sync::mpsc;
 use tokio::time::timeout;
 use wanderdelve_protocol::PROTOCOL_VERSION;
+use wanderdelve_protocol::login::{Credentials, Mode};
 use wanderdelve_protocol::messages::{ClientMessage, ErrorFromServer, PickClassFromServer, ServerMessage};
 use wanderdelve_protocol::rails::Character;
 use wanderdelve_world::World;
@@ -67,14 +69,42 @@ impl PlayQuery {
 
 pub async fn play(
     ws: WebSocketUpgrade,
+    headers: HeaderMap,
     Query(q): Query<PlayQuery>,
     State(state): State<AppState>,
 ) -> Response {
+    let gate = Gate::Socket(crate::auth::credentials(&headers));
     ws.max_message_size(READ_LIMIT)
         .on_upgrade(move |socket| async move {
             let (sink, stream) = frames(socket);
-            play_over(sink, stream, q.login(), q.version, state).await
+            play_over(sink, stream, q.login(), q.version, gate, state).await
         })
+}
+
+/// What vouches for a client.
+#[derive(Debug, Clone)]
+pub enum Gate {
+    /// It's the app the server runs in, playing alone.
+    Inside,
+    /// It's come over the network, with the login it gave, if it gave one.
+    Socket(Option<Credentials>),
+}
+
+/// Who a client plays as, once its login's checked as the server's mode says.
+async fn vouch(state: &AppState, gate: Gate, login: Login) -> Result<Login, String> {
+    match gate {
+        Gate::Inside => Ok(login),
+        Gate::Socket(None) if state.about.login == Mode::Trusted => Ok(login),
+        Gate::Socket(None) => Err("log in with your name and password".into()),
+        Gate::Socket(Some(who)) => {
+            let Login::Player { character, .. } = login else {
+                return Err("pick one of your characters to play".into());
+            };
+            let name = who.name.trim().to_string();
+            state.saver.log_in(who).await?;
+            Ok(Login::Player { name, character })
+        }
+    }
 }
 
 /// What passes between a client and the server.
@@ -131,6 +161,7 @@ pub fn in_memory(state: AppState, login: Login) -> Client {
         Box::pin(stream),
         login,
         Some(PROTOCOL_VERSION),
+        Gate::Inside,
         state,
     ));
     Client {
@@ -146,11 +177,12 @@ pub async fn play_over(
     stream: FrameStream,
     login: Login,
     version: Option<u32>,
+    gate: Gate,
     state: AppState,
 ) {
     match version {
         Some(v) if v != PROTOCOL_VERSION => refuse(&mut sink, &other_version(v)).await,
-        _ => connection(sink, stream, login, state).await,
+        _ => connection(sink, stream, login, gate, state).await,
     }
 }
 
@@ -190,7 +222,11 @@ pub fn other_version(theirs: u32) -> String {
     )
 }
 
-async fn connection(mut sink: FrameSink, mut stream: FrameStream, login: Login, state: AppState) {
+async fn connection(mut sink: FrameSink, mut stream: FrameStream, login: Login, gate: Gate, state: AppState) {
+    let login = match vouch(&state, gate, login).await {
+        Ok(login) => login,
+        Err(why) => return refuse(&mut sink, &why).await,
+    };
     let found = match &login {
         Login::Named(name) => state.saver.by_name(name.trim()).await,
         Login::Player { name, character } => state.saver.to_play(name, *character).await,

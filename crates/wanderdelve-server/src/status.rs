@@ -6,6 +6,7 @@ use axum::extract::State;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use wanderdelve_protocol::PROTOCOL_VERSION;
+use wanderdelve_protocol::login::Mode;
 use wanderdelve_protocol::status::{Package, Status};
 use wanderdelve_world::World;
 
@@ -27,6 +28,8 @@ pub struct About {
     /// Its world's name and the hash of its files.
     pub world: String,
     pub world_hash: String,
+    /// How players log in, as its save file says.
+    pub login: Mode,
 }
 
 impl About {
@@ -43,6 +46,7 @@ impl About {
             game: game.into(),
             world: world.name.clone(),
             world_hash,
+            login: Mode::Trusted,
         }
     }
 }
@@ -93,6 +97,7 @@ pub fn status_of(about: &About, players: usize) -> Status {
         game: about.game.clone(),
         packages: vec![world.clone()],
         world,
+        login: about.login,
         downloads: false,
     }
 }

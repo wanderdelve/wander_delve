@@ -1,5 +1,6 @@
 //! The game server: the WebSocket players play over, and what it runs on (plans/native-server.md).
 
+pub mod auth;
 pub mod cli;
 pub mod connection;
 pub mod create;
@@ -51,8 +52,12 @@ impl AppState {
         world: Arc<World>,
         saves: Saves,
         logging: &game::meter::Logging,
-        about: status::About,
+        mut about: status::About,
     ) -> AppState {
+        about.login = auth::mode(&saves).unwrap_or_else(|e| {
+            tracing::warn!("couldn't read how players log in, so they log in by name: {e}");
+            Default::default()
+        });
         let people = saves.people().unwrap_or_else(|e| {
             tracing::warn!("couldn't read who's friends, allies and ignored: {e}");
             wanderdelve_saves::People::default()

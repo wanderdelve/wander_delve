@@ -444,6 +444,11 @@ impl Saves {
             .optional()?)
     }
 
+    /// The player with this name, added if they're new, by id.
+    pub fn add_player(&self, name: &str) -> Result<i64> {
+        add_player(&self.conn, name)
+    }
+
     /// Sets a player's password hash, adding the player if they're new, and gives their id.
     pub fn set_password(&self, name: &str, hash: &str) -> Result<i64> {
         let tx = self.conn.unchecked_transaction()?;

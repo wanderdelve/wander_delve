@@ -30,9 +30,15 @@ async fn start_in(world: &str) -> Server {
 
 /// That server, taking at most max players.
 async fn start_taking(world: &str, max: usize) -> Server {
+    start_with(world, max, |_| {}).await
+}
+
+/// That server, its save file set up by `setup` first.
+async fn start_with(world: &str, max: usize, setup: impl FnOnce(&wanderdelve_saves::Saves)) -> Server {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("world.json"), world).unwrap();
     let saves = wanderdelve_saves::Saves::open(dir.path().join("saves.sqlite")).unwrap();
+    setup(&saves);
     for (id, name) in [(1, "Ada"), (2, "Bob")] {
         saves
             .import_character(&Character {
@@ -295,21 +301,38 @@ async fn a_client_in_memory_plays_the_same() {
 
 /// What the server answers a GET of `path`, as JSON.
 async fn get(addr: std::net::SocketAddr, path: &str) -> serde_json::Value {
+    get_as(addr, path, "").await
+}
+
+/// The headers that log in as `name` with `password`, and give the shared password `shared`.
+fn login(name: &str, password: &str, shared: &str) -> String {
+    use base64::Engine;
+    let basic = base64::engine::general_purpose::STANDARD.encode(format!("{name}:{password}"));
+    format!("Authorization: Basic {basic}\r\nwanderdelve-shared-password: {shared}\r\n")
+}
+
+/// What the server answers a GET of `path` with these headers: its JSON, or its plain text.
+async fn get_as(addr: std::net::SocketAddr, path: &str, headers: &str) -> serde_json::Value {
     let mut conn = TcpStream::connect(addr).await.unwrap();
-    let request = format!("GET {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
+    let request = format!("GET {path} HTTP/1.1\r\nHost: x\r\n{headers}Connection: close\r\n\r\n");
     conn.write_all(request.as_bytes()).await.unwrap();
     let mut reply = String::new();
     conn.read_to_string(&mut reply).await.unwrap();
-    let (_, json) = reply.split_once("\r\n\r\n").unwrap();
-    serde_json::from_str(json).unwrap()
+    let (_, body) = reply.split_once("\r\n\r\n").unwrap();
+    serde_json::from_str(body).unwrap_or_else(|_| serde_json::json!(body))
 }
 
 /// Asks the server to make a character, giving its answer.
 async fn create(addr: std::net::SocketAddr, new: serde_json::Value) -> serde_json::Value {
+    create_as(addr, new, "").await
+}
+
+/// Asks the server to make a character with these headers, giving its answer.
+async fn create_as(addr: std::net::SocketAddr, new: serde_json::Value, headers: &str) -> serde_json::Value {
     let body = new.to_string();
     let mut conn = TcpStream::connect(addr).await.unwrap();
     let request = format!(
-        "POST /characters HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        "POST /characters HTTP/1.1\r\nHost: x\r\n{headers}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
     );
     conn.write_all(request.as_bytes()).await.unwrap();
@@ -383,4 +406,63 @@ async fn a_player_makes_characters_and_plays_one_at_a_time_by_their_name() {
         next(&mut someone).await["message"],
         "Someone has no such character here"
     );
+}
+
+#[tokio::test]
+async fn an_open_server_lets_in_only_those_who_log_in() {
+    let server = start_with(KNIGHTS, 40, |saves| {
+        wanderdelve_server::auth::set_mode(saves, wanderdelve_protocol::login::Mode::Open, Some("letmein"))
+            .unwrap();
+    })
+    .await;
+    assert_eq!(get(server.addr, "/status").await["login"], "open");
+    assert_eq!(
+        get(server.addr, "/characters?player=Nev").await,
+        "log in with your name and password"
+    );
+
+    let knight = serde_json::json!({"origin": "stock/human", "class": "stock/knight"});
+    let refused = create_as(server.addr, knight.clone(), &login("Nev", "secret1", "wrong")).await;
+    assert_eq!(
+        refused["error"],
+        "Nev is new here: give the server's password too"
+    );
+    let made = create_as(server.addr, knight, &login("Nev", "secret1", "letmein")).await;
+    let id = made["id"].as_i64().unwrap();
+    assert!(id > 0, "{made}");
+    let listed = get_as(server.addr, "/characters", &login("nev", "secret1", "")).await;
+    assert_eq!(listed[0]["id"], id);
+
+    let play = |name: &str, password: &str| {
+        use base64::Engine;
+        use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+        let url = format!(
+            "ws://{}/play?character={id}&version={}",
+            server.addr,
+            wanderdelve_protocol::PROTOCOL_VERSION
+        );
+        let mut request = url.into_client_request().unwrap();
+        let basic = base64::engine::general_purpose::STANDARD.encode(format!("{name}:{password}"));
+        request
+            .headers_mut()
+            .insert("authorization", format!("Basic {basic}").parse().unwrap());
+        request
+    };
+    let mut wrong = tokio_tungstenite::connect_async(play("Nev", "secret2"))
+        .await
+        .unwrap()
+        .0;
+    assert_eq!(next(&mut wrong).await["message"], "that's not Nev's password");
+    let mut ada = connect(server.addr, "Ada").await;
+    assert_eq!(
+        next(&mut ada).await["message"],
+        "log in with your name and password"
+    );
+
+    let mut nev = tokio_tungstenite::connect_async(play("Nev", "secret1"))
+        .await
+        .unwrap()
+        .0;
+    let welcome = next(&mut nev).await;
+    assert_eq!(welcome["you"]["name"], "Nev", "{welcome}");
 }
