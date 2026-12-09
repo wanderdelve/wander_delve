@@ -20,6 +20,7 @@ use wanderdelve_protocol::messages::{Move, MovedFromServer, ServerMessage, Vanis
 use wanderdelve_protocol::rails::{self, LootedObject, Position};
 use wanderdelve_world::{Lootable, World};
 
+use super::achievements::Deed;
 use super::{Clock, Out, Player, nearby, time_of};
 use crate::saver::Saver;
 use crate::stamps::{parse_stamp, stamp};
@@ -62,6 +63,8 @@ pub struct Layer {
     pub(crate) mail: super::mail::Mail,
     /// The readable placed objects and secrets.
     pub(crate) texts: super::texts::Texts,
+    /// Where each character stands with the achievements, and what's waiting to be counted.
+    pub(crate) achievers: super::achievements::Achievers,
 }
 
 impl Layer {
@@ -86,6 +89,7 @@ impl Layer {
             parties: super::parties::Parties::default(),
             mail: super::mail::Mail::default(),
             texts: super::texts::Texts::default(),
+            achievers: super::achievements::Achievers::default(),
         }
     }
 
@@ -297,6 +301,50 @@ impl CombatState for Layer {
         if let Some(s) = &self.saver {
             s.save_profession(id, profession, known.map(|k| saved_profession(profession, k)));
         }
+        self.achievers.deeds.push(Deed::Check(id, &["skill", "recipes"]));
+    }
+
+    fn counted_kill(
+        &mut self,
+        players: &[i64],
+        creature: &wanderdelve_world::creatures::Creature,
+        continent: &str,
+        at: [f64; 3],
+    ) {
+        let zone = self
+            .world
+            .zones
+            .get(continent)
+            .and_then(|z| wanderdelve_world::zones::zone_at(z, at[0], at[2]))
+            .map(|z| z.id.clone())
+            .unwrap_or_default();
+        for &id in players {
+            self.achievers.deeds.push(Deed::Kill {
+                id,
+                creature: creature.id.clone(),
+                classification: creature.classification.clone(),
+                rare: creature.rare,
+                zone: zone.clone(),
+            });
+        }
+    }
+
+    fn quest_done(&mut self, id: i64, quest: &str) {
+        self.achievers.deeds.push(Deed::Quest(id, quest.into()));
+    }
+
+    fn worked(&mut self, id: i64, kind: &str, profession: &str, node: &str) {
+        let kind = if kind == "craft" { "craft" } else { "gather" };
+        self.achievers.deeds.push(Deed::Work {
+            id,
+            kind,
+            profession: profession.into(),
+            node: node.into(),
+        });
+    }
+
+    fn counted_coin(&mut self, id: i64, copper: i64) {
+        self.achievers.deeds.push(Deed::Coin(id, copper));
     }
 
     fn save_standing(&mut self, id: i64, standing: &wanderdelve_protocol::rails::Standing) {
@@ -547,6 +595,7 @@ impl CombatState for Layer {
         {
             p.level = level;
         }
+        self.achievers.deeds.push(Deed::Check(id, &["level"]));
     }
 
     /// Those near where a mob is now and weren't near where it was see it come; those it's left

@@ -346,9 +346,18 @@ impl<S: CombatState> Combat<S> {
             return;
         }
         let reputation = d.placing.reputation_of(d.creature.as_deref());
+        let creature = d.creature.clone();
+        let (continent, at) = self
+            .units
+            .get(&m)
+            .map(|u| (u.body.continent.clone(), u.body.at))
+            .unwrap_or_default();
         for g in &groups {
             self.credit_quest_kill(m, &g.players);
             self.state.kill_shared(m, &g.players, now);
+            if let Some(c) = &creature {
+                self.state.counted_kill(&g.players, c, &continent, at);
+            }
             self.share_xp(m, g);
             for &p in &g.players {
                 self.change_standings(p, &reputation);

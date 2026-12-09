@@ -476,6 +476,7 @@ impl<S: CombatState> Combat<S> {
             }
             let msg = ServerMessage::Skinnable(SkinnableFromServer { id: m, has: false });
             self.tell_of(m, &msg);
+            self.state.worked(id, "gather", &pr.id, "");
             self.gather_skill_up(id, &pr, need, gray);
             return;
         }
@@ -491,6 +492,7 @@ impl<S: CombatState> Combat<S> {
             live.goes_at.get_or_insert(now.add(NODE_LINGER));
         }
         self.send_nodes(id);
+        self.state.worked(id, "gather", &pr.id, &n.node.id);
         self.gather_skill_up(id, &pr, n.node.needs_skill(), n.node.grays_at());
     }
 

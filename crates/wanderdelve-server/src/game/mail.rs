@@ -23,6 +23,7 @@ use wanderdelve_world::gathering::Station;
 use wanderdelve_world::quests::RewardMail;
 
 use super::Game;
+use super::achievements::Deed;
 use super::death::{carried_entry, gear_of, kept_entry};
 use super::layer::Layer;
 use crate::stamps::{parse_stamp, stamp};
@@ -102,7 +103,7 @@ fn arrived(l: &KeptLetter, now: Time) -> bool {
     parse_stamp(&l.sent_at).is_none_or(|t| !now.before(t))
 }
 
-fn after(now: Time, secs: i64) -> String {
+pub(super) fn after(now: Time, secs: i64) -> String {
     stamp(now.add(secs * SECOND))
 }
 
@@ -621,6 +622,9 @@ impl Game {
         }
         if gold > 0 {
             self.combat.add_gold(id, gold);
+            if r.sender == 0 {
+                self.combat.state.achievers.deeds.push(Deed::Coin(id, gold));
+            }
             self.answer(id, "status", &format!("You receive {}.", coin_words(gold)));
         }
         r.gold -= gold;
