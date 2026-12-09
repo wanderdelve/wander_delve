@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::sync::mpsc;
 use std::thread;
 use tokio::sync::oneshot;
-use wanderdelve_protocol::rails::{Character, Death, Gear, LootedObject, Position, Summon};
+use wanderdelve_protocol::rails::{Character, Death, Gear, LootedObject, Position, QuestProgress, Standing, Summon};
 use wanderdelve_saves::{Progress, Saves};
 
 enum Ask {
@@ -17,6 +17,8 @@ enum Ask {
     SaveSummons(i64, Vec<Summon>),
     SaveGear(i64, Box<Gear>),
     SaveLooted(i64, LootedObject),
+    SaveQuest(i64, String, Option<QuestProgress>),
+    SaveStanding(i64, Standing),
     /// Answers once everything asked before it is done.
     Flush(oneshot::Sender<()>),
 }
@@ -81,6 +83,16 @@ impl Saver {
         let _ = self.tx.send(Ask::SaveLooted(id, looted));
     }
 
+    /// Keeps where a character is with a quest, or forgets it with None.
+    pub fn save_quest(&self, id: i64, quest: &str, progress: Option<QuestProgress>) {
+        let _ = self.tx.send(Ask::SaveQuest(id, quest.to_string(), progress));
+    }
+
+    /// Keeps a character's standing with a faction.
+    pub fn save_standing(&self, id: i64, standing: Standing) {
+        let _ = self.tx.send(Ask::SaveStanding(id, standing));
+    }
+
     /// Waits till everything asked so far is done.
     pub async fn flush(&self) {
         let (tx, rx) = oneshot::channel();
@@ -119,6 +131,14 @@ fn run(saves: Saves, rx: mpsc::Receiver<Ask>) {
             Ask::SaveSummons(id, list) => report(id, "summons", saves.save_summons(id, &list)),
             Ask::SaveGear(id, gear) => report(id, "what it wears and carries", saves.save_gear(id, &gear)),
             Ask::SaveLooted(id, l) => report(id, "what it looted", saves.save_looted(id, &l).map(|_| true)),
+            Ask::SaveQuest(id, quest, p) => {
+                let done = match p {
+                    Some(p) => saves.save_quest(id, &p),
+                    None => saves.drop_quest(id, &quest),
+                };
+                report(id, "a quest", done.map(|_| true))
+            }
+            Ask::SaveStanding(id, s) => report(id, "a standing", saves.save_standing(id, &s).map(|_| true)),
             Ask::Flush(reply) => {
                 let _ = reply.send(());
             }

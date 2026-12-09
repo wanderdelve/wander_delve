@@ -177,8 +177,8 @@ impl<S: CombatState> Combat<S> {
         }
         if let Some(need) = &it.requires_standing {
             s.requires_standing = Some(ShownStandingNeed {
-                text: self.state.standing_words(&need.faction, &need.standing),
-                ready: self.state.has_standing(id, &need.faction, &need.standing),
+                text: self.standing_words(&need.faction, &need.standing),
+                ready: self.has_standing(id, &need.faction, &need.standing),
             });
         }
         if let Some(need) = &it.requires_profession {
@@ -238,6 +238,7 @@ impl<S: CombatState> Combat<S> {
     /// What a player has changed: the server tells it and keeps it (bagsChanged).
     pub(crate) fn bags_changed(&mut self, id: i64) {
         self.state.carried_changed(id);
+        self.quest_bags_changed(id);
     }
 
     /// Whether a place is worn gear that has to stay on while its wearer fights.
@@ -631,11 +632,11 @@ impl<S: CombatState> Combat<S> {
     /// needs. `doing` is "use" or "wear".
     pub(crate) fn lacks_profession(&self, id: i64, it: &Item, doing: &str) -> Option<String> {
         if let Some(need) = &it.requires_standing
-            && !self.state.has_standing(id, &need.faction, &need.standing)
+            && !self.has_standing(id, &need.faction, &need.standing)
         {
             return Some(format!(
                 "You need to be {} to {doing} {}.",
-                self.state.standing_words(&need.faction, &need.standing),
+                self.standing_words(&need.faction, &need.standing),
                 it.name
             ));
         }

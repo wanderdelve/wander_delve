@@ -332,9 +332,14 @@ impl<S: CombatState> Combat<S> {
         if d.creature.is_none() || d.training {
             return;
         }
+        let reputation = d.placing.reputation_of(d.creature.as_deref());
         for g in &groups {
+            self.credit_quest_kill(m, &g.players);
             self.state.kill_shared(m, &g.players, now);
             self.share_xp(m, g);
+            for &p in &g.players {
+                self.change_standings(p, &reputation);
+            }
         }
     }
 }

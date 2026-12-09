@@ -178,6 +178,9 @@ impl<S: CombatState> Combat<S> {
             f.look = look.clone();
         }
         self.insert(u);
+        if !p.fixed_gear {
+            self.relearn(p.id);
+        }
         if p.fixed_gear || p.class.is_none() {
             return look;
         }

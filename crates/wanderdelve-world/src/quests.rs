@@ -406,6 +406,11 @@ impl Quests {
             .filter_map(|id| self.by_id.get(id))
     }
 
+    /// A world's quests from a list, each with its continent set, and what follows from them.
+    pub fn new(quests: Vec<Quest>) -> Self {
+        Self::settle(quests.into_iter().map(|q| (q.id.clone(), q)).collect())
+    }
+
     fn settle(mut by_id: BTreeMap<String, Quest>) -> Self {
         let mut led: Vec<(String, String)> = Vec::new();
         let mut groups: BTreeMap<String, Vec<String>> = BTreeMap::new();

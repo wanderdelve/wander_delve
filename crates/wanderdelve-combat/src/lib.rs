@@ -32,12 +32,15 @@ mod hits;
 mod inventory;
 pub mod loot;
 pub mod lootables;
+pub mod lore;
 mod minds;
 mod mobs;
 mod moves;
 mod patrol;
 mod placed;
+pub mod quests;
 mod queue;
+mod reputation;
 mod sight;
 pub mod sim;
 mod state;
@@ -46,11 +49,13 @@ mod stealth;
 mod summons;
 mod swings;
 mod tactics;
+mod talk;
 mod threat;
 pub mod time;
 mod triggers;
 pub mod typical;
 mod unit;
+mod vendor;
 mod water;
 pub mod xp;
 
@@ -78,6 +83,8 @@ mod harness;
 mod lifetimes_tests;
 #[cfg(test)]
 mod loot_tests;
+#[cfg(test)]
+mod lore_tests;
 #[cfg(test)]
 mod minds_tests;
 #[cfg(test)]
