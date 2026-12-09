@@ -62,6 +62,8 @@ pub struct Recorder {
     /// Summons shown, each with its summoner, and those taken away.
     pub appeared: Vec<(i64, i64)>,
     pub vanished: Vec<i64>,
+    /// How many times what a player wears or carries changed.
+    pub carried: usize,
 }
 
 impl Recorder {
@@ -102,6 +104,10 @@ impl CombatState for Recorder {
 
     fn send(&mut self, player: i64, m: &ServerMessage) {
         self.hear(player, m);
+    }
+
+    fn carried_changed(&mut self, _id: i64) {
+        self.carried += 1;
     }
 
     fn debugs(&self, player: i64) -> bool {

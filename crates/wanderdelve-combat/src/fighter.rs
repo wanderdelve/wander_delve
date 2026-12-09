@@ -7,8 +7,7 @@ use std::sync::Arc;
 use serde_json::Value;
 use tracing::warn;
 use wanderdelve_protocol::messages::{
-    BuildFromServer, GearFromServer, LevelFromServer, Move, ResourcesFromServer, ServerMessage,
-    StatusOnFromServer,
+    BuildFromServer, LevelFromServer, Move, ResourcesFromServer, ServerMessage, StatusOnFromServer,
 };
 use wanderdelve_rules::combat::{Build, Class, Pool, Resource, pool_of, sheet, start_resource, stats_for};
 use wanderdelve_rules::items::Item;
@@ -37,8 +36,10 @@ pub struct Entering {
     pub class: Option<Arc<Class>>,
     pub level: i64,
     pub build: Build,
-    /// What it wears, as the server has worked it out: worn gear it can wear, in slot order.
+    /// Gear to wear in place of its bags', in slot order, as a sim gives it: worn when
+    /// fixed_gear says so.
     pub gear: Vec<Item>,
+    pub fixed_gear: bool,
     /// The byQuest abilities it knows.
     pub learned: BTreeSet<String>,
     /// Its summons that stay, as they were kept, to come back with it once it's alive and in.
@@ -79,7 +80,10 @@ pub fn enter_fight(p: &Entering) -> (Unit, Value) {
     f.res_changed = true; // so the first tick tells the player where they stand
     f.own_weapons = holds_own_weapon(&look);
     grant_statuses(&mut u, &f, Time::ZERO);
-    f.gear = p.gear.clone();
+    if p.fixed_gear {
+        f.gear = p.gear.clone();
+        f.fixed_gear = true;
+    }
     equip(&mut u, &f.gear);
     if let Some(changed) = wear_gear(&look, &f.gear, f.own_weapons) {
         look = changed;
@@ -174,6 +178,21 @@ impl<S: CombatState> Combat<S> {
             f.look = look.clone();
         }
         self.insert(u);
+        if p.fixed_gear || p.class.is_none() {
+            return look;
+        }
+        // What it wears comes from its bags, which may hold gear its statuses let it wear.
+        self.dress(p.id);
+        let Some(u) = self.units.get_mut(&p.id) else {
+            return look;
+        };
+        let f = u.fighter.as_mut().expect("a fighter");
+        if let Some(changed) = wear_gear(&p.look, &f.gear, f.own_weapons) {
+            f.look = changed;
+        }
+        let look = f.look.clone();
+        u.max_health = geared(u).max_health;
+        u.health = u.max_health;
         look
     }
 
@@ -243,17 +262,8 @@ impl<S: CombatState> Combat<S> {
             talents: f.build.talents.clone(),
         });
         self.send(u, &m);
-        let unit = self.units.get_mut(&u).expect("a unit");
-        let f = unit.fighter.as_mut().expect("a fighter");
-        let gear = f.gear.clone();
-        let changed = wear_gear(&f.look, &gear, f.own_weapons);
-        equip(unit, &gear);
-        if let Some(look) = changed {
-            if let Some(f) = unit.fighter.as_mut() {
-                f.look = look.clone();
-            }
-            self.tell_of(u, &ServerMessage::Gear(GearFromServer { id: u, look }));
-        }
+        self.dress(u);
+        self.show_gear(u);
     }
 
     /// Moves a character to a level, healed up. Experience, quests and saving it are the

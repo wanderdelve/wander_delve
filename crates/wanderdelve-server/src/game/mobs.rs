@@ -274,6 +274,14 @@ mod tests {
         assert!(u.health < u.max_health, "it hits her");
     }
 
+    /// The item an inventory shows at a place.
+    fn placed<'a>(inventory: &'a Value, at: &str) -> &'a Value {
+        inventory["items"]
+            .as_array()
+            .and_then(|items| items.iter().find(|it| it["at"] == at))
+            .unwrap_or(&Value::Null)
+    }
+
     #[test]
     fn a_player_who_kills_a_goblin_gets_experience_and_loot_and_keeps_them() {
         let mut f = fight(r#""health": 0.01, "loot": {"items": [{"item": "stock/oat-cake", "chance": 1}]}"#);
@@ -294,12 +302,12 @@ mod tests {
         let heard = f.ada.heard();
         let inventory = of_type(&heard, "inventory");
         let last = inventory.last().unwrap();
-        assert_eq!(last["items"][0]["name"], "Oat Cake", "heard {heard:?}");
+        assert_eq!(placed(last, "bag:0")["name"], "Oat Cake", "heard {heard:?}");
         assert!(last["gold"].as_i64().unwrap() > 0);
         let saved = f.saved();
         assert!(saved.xp > 0);
         assert_eq!(saved.backpack[0].as_ref().unwrap().item, "stock/oat-cake");
-        assert_eq!(saved.gold, f.game.combat.carried(1).gold);
+        assert_eq!(saved.gold, f.game.combat.bags(1).gold);
     }
 
     #[test]
@@ -344,12 +352,13 @@ mod tests {
         assert_eq!(of_type(&heard, "xp")[0]["xp"], 40);
         let inventory = of_type(&heard, "inventory")[0];
         assert_eq!(
-            inventory["items"][0]["name"], "Oat Cake",
+            placed(inventory, "bag:1")["name"],
+            "Oat Cake",
             "a written item, not rolled"
         );
         assert_eq!(
-            (&inventory["gold"], &inventory["items"][0]["at"]),
-            (&Value::from(50), &Value::from("bag:1"))
+            (&inventory["gold"], &placed(inventory, "chest")["name"]),
+            (&Value::from(50), &Value::from("Trainee's Cloth Robe"))
         );
     }
 

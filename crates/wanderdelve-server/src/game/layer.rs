@@ -52,6 +52,9 @@ pub struct Layer {
     pub(crate) last_mob_id: i64,
     /// Players whose carrying changed, to tell and keep once combat's done.
     pub(crate) carrying: Vec<i64>,
+    /// The player whose numbered request is being answered, and whether it's been refused
+    /// anything meanwhile (asks.go).
+    pub(crate) asked: std::cell::Cell<Option<(i64, bool)>>,
 }
 
 impl Layer {
@@ -72,6 +75,7 @@ impl Layer {
             appearing: Vec::new(),
             last_mob_id: 0,
             carrying: Vec::new(),
+            asked: std::cell::Cell::new(None),
         }
     }
 
@@ -90,6 +94,12 @@ impl Layer {
         let Ok(text) = serde_json::to_string(m) else {
             return true;
         };
+        if let Some((asker, false)) = self.asked.get()
+            && asker == id
+            && refusal(m)
+        {
+            self.asked.set(Some((asker, true)));
+        }
         match self.player(id) {
             Some(p) => p.out.try_send(Out::Text(text)).is_ok(),
             None => true,
@@ -502,4 +512,13 @@ impl CombatState for Layer {
 /// A moment combat keeps as the game's clock reads it, seconds.
 fn seconds_of(t: Time) -> f64 {
     t.0 as f64 / 1e9
+}
+
+/// Whether a message refuses a player what it asked: a refusal, or an error in its log.
+fn refusal(m: &ServerMessage) -> bool {
+    match m {
+        ServerMessage::Refused(_) => true,
+        ServerMessage::Log(l) => l.kind == "error",
+        _ => false,
+    }
 }

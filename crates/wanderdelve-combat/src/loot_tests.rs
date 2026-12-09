@@ -11,8 +11,9 @@ use wanderdelve_world::{
     Creature, DropFrom, FixedLoot, Loot, LootBand, LootItem, LootPool, LootTable, Lootable, ProfessionDrop,
 };
 
+use crate::bags::Bags;
 use crate::harness::{Fight, class_of, frost, goblin};
-use crate::loot::{Carried, Holder, LOOT_REACH_FT, LootBag, gold_drop, junk_ids};
+use crate::loot::{Holder, LOOT_REACH_FT, LootBag, gold_drop, junk_ids};
 
 const MEAN: i64 = -2;
 const CALM: i64 = -3;
@@ -129,7 +130,7 @@ fn a_body_holds_gold_junk_and_gear_and_you_take_them_all() {
         "first item = {first:?}"
     );
     f.cm.take_loot(p, MEAN, "", "all");
-    let c = f.cm.carried(p);
+    let c = f.cm.bags(p);
     assert!(
         c.gold > 0 && c.used() == 2,
         "gold {}, carrying {}",
@@ -188,10 +189,10 @@ fn each_killer_has_its_own_bag() {
     f.cm.get_mut(other).unwrap().body.at = at;
     f.cm.take_loot(other, MEAN, "", "gold");
     assert!(
-        f.cm.carried(other).gold != 0 && f.cm.carried(p).gold == 0 && bag(&f, MEAN, p).unwrap().gold != 0,
+        f.cm.bags(other).gold != 0 && f.cm.bags(p).gold == 0 && bag(&f, MEAN, p).unwrap().gold != 0,
         "gold: {} and {}",
-        f.cm.carried(other).gold,
-        f.cm.carried(p).gold
+        f.cm.bags(other).gold,
+        f.cm.bags(p).gold
     );
 }
 
@@ -231,23 +232,23 @@ fn a_full_backpack_leaves_the_item_on_the_body() {
     let (mut f, p) = loot_fight();
     f.set_dice(0.04);
     kill(&mut f, p);
-    let mut full = Carried::default();
+    let mut full = Bags::default();
     for slot in full.backpack.iter_mut() {
         *slot = Some(Entry {
             item: "stock/trainee-sword".into(),
             ..Entry::default()
         });
     }
-    f.cm.set_carried(p, full);
+    f.cm.set_bags(p, full);
     f.heard(p, &[]);
     f.cm.take_loot(p, MEAN, "", "all");
     let got = errors_heard(&mut f, p);
     assert!(got.contains("full"), "errors = {got:?}");
     let b = bag(&f, MEAN, p).expect("a bag");
     assert!(
-        b.gold == 0 && b.items[0].is_some() && f.cm.carried(p).gold != 0,
+        b.gold == 0 && b.items[0].is_some() && f.cm.bags(p).gold != 0,
         "bag = {b:?}, gold {}",
-        f.cm.carried(p).gold
+        f.cm.bags(p).gold
     );
 }
 
@@ -387,15 +388,15 @@ fn opening_one_body_shows_what_the_bodies_near_it_hold_and_takes_from_them_all()
     let gold = shown[0]["gold"].as_i64().unwrap();
     f.cm.take_loot(p, MEAN, "", "loot:2");
     assert!(
-        f.cm.carried(p).used() == 1 && bag(&f, near, p).unwrap().items[0].is_none(),
+        f.cm.bags(p).used() == 1 && bag(&f, near, p).unwrap().items[0].is_none(),
         "taking the near body's item left it there, carrying {}",
-        f.cm.carried(p).used()
+        f.cm.bags(p).used()
     );
     f.cm.take_loot(p, MEAN, "", "all");
     assert!(
-        bag(&f, MEAN, p).is_none() && bag(&f, near, p).is_none() && f.cm.carried(p).gold == gold,
+        bag(&f, MEAN, p).is_none() && bag(&f, near, p).is_none() && f.cm.bags(p).gold == gold,
         "gold {} of {gold}",
-        f.cm.carried(p).gold
+        f.cm.bags(p).gold
     );
     assert_eq!(f.heard(p, &["lootable"]).len(), 2);
     assert!(bag(&f, far, p).is_some(), "took from a body too far off");
@@ -511,7 +512,7 @@ fn a_lootable_object_fills_again_after_its_refill() {
     let key = (p, "object:main:crat0001".to_string());
     assert_eq!(f.cm.state.looted.get(&key), Some(&opened));
     f.cm.take_loot(p, 0, "loot:crat0001", "all");
-    assert_eq!(f.cm.carried(p).holding("cake0001"), 3);
+    assert_eq!(f.cm.bags(p).holding("cake0001"), 3);
     let got = f.heard(p, &["lootable"]);
     assert!(
         got.len() == 1 && got[0]["key"] == "loot:crat0001" && got[0]["has"] == false,
@@ -540,7 +541,7 @@ fn a_lootable_object_that_fills_once_and_one_to_read() {
     f.wait(1e6);
     f.cm.open_loot(p, 0, "loot:chst0001");
     assert_eq!(last_log(&mut f, p), "error: It's empty.");
-    assert_eq!(f.cm.carried(p).holding("cake0001"), 1);
+    assert_eq!(f.cm.bags(p).holding("cake0001"), 1);
 
     f.cm.get_mut(p).unwrap().body.at = [100.0, 0.0, 100.0];
     f.cm.open_loot(p, 0, "loot:stch0001");

@@ -486,6 +486,7 @@ fn sim_player(setup: &SimSetup, level: i64) -> Entering {
         level,
         build: setup.build.clone(),
         gear,
+        fixed_gear: true,
         learned: class
             .abilities
             .iter()

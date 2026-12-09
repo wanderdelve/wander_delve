@@ -3,8 +3,8 @@
 //! summons and what it carries put back as it enters, what it's told of them then, and its
 //! asking to let go of its body.
 
+use wanderdelve_combat::bags::{Bag, Bags};
 use wanderdelve_combat::death::KeptDeath;
-use wanderdelve_combat::loot::{BACKPACK_SLOTS, Carried};
 use wanderdelve_protocol::messages::{AppearFromServer, ServerMessage};
 use wanderdelve_protocol::rails::{self, Kept};
 
@@ -13,7 +13,7 @@ use crate::stamps::parse_stamp;
 
 impl Game {
     /// Puts back what a character kept as it enters: its experience, built on with the rest it
-    /// had while away, its death and what it carries.
+    /// had while away, its death.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn restore(
         &mut self,
@@ -23,8 +23,6 @@ impl Game {
         rested: f64,
         resting: bool,
         kept: &Kept,
-        gold: i64,
-        backpack: &[Option<rails::Entry>],
     ) {
         let now = self.time();
         self.combat
@@ -38,17 +36,6 @@ impl Game {
             }),
         });
         self.combat.restore_death(id, death.as_ref(), now);
-        let mut carried = Carried {
-            gold,
-            backpack: backpack
-                .iter()
-                .map(|e| e.as_ref().and_then(carried_entry))
-                .collect(),
-        };
-        carried
-            .backpack
-            .resize(BACKPACK_SLOTS.max(carried.backpack.len()), None);
-        self.combat.set_carried(id, carried);
     }
 
     /// Tells a fallen player it's dead or a ghost, and shows a ghost's body to those near it
@@ -71,10 +58,10 @@ impl Game {
         }
     }
 
-    /// Tells a player entering what it carries and where the lootable objects on its continent
+    /// Tells a player entering what it wears and carries and where the lootable objects on its continent
     /// are (greetLootables, sendBags).
     pub(super) fn greet_loot(&mut self, id: i64) {
-        self.combat.send_carried(id);
+        self.combat.send_bags(id);
         if let Some(m) = self.combat.lootables_for(id) {
             self.send(id, &m);
         }
@@ -102,22 +89,74 @@ impl Game {
         true
     }
 
-    /// Keeps a player's gold and what's in its backpack.
-    pub(super) fn save_carried(&mut self, id: i64) {
-        let c = self.combat.carried(id);
-        let backpack = c
-            .backpack
-            .iter()
-            .map(|e| {
-                e.as_ref()
-                    .and_then(|e| serde_json::to_value(e).ok())
-                    .and_then(|v| serde_json::from_value(v).ok())
-            })
-            .collect();
+    /// Keeps what a player wears and carries.
+    pub(super) fn save_gear(&mut self, id: i64) {
+        let gear = gear_of(&self.combat.bags(id));
         if let Some(saver) = self.saver() {
-            saver.save_carried(id, c.gold, backpack);
+            saver.save_gear(id, gear);
         }
     }
+}
+
+/// What a character had, as combat keeps it, from what was saved.
+pub(super) fn bags_from(c: &rails::Character) -> Bags {
+    let slots = |list: &[Option<rails::Entry>]| -> Vec<Option<wanderdelve_rules::items::Entry>> {
+        list.iter().map(|e| e.as_ref().and_then(carried_entry)).collect()
+    };
+    Bags {
+        worn: c
+            .equipment
+            .iter()
+            .filter_map(|(slot, e)| Some((slot.clone(), carried_entry(e)?)))
+            .collect(),
+        backpack: slots(&c.backpack),
+        bags: c
+            .bags
+            .iter()
+            .map(|b| {
+                let b = b.as_ref()?;
+                Some(Bag {
+                    item: carried_entry(&b.item)?,
+                    slots: slots(&b.slots),
+                })
+            })
+            .collect(),
+        gold: c.gold,
+        starting_given: c.starting_given,
+    }
+}
+
+/// What to keep of what a player has.
+fn gear_of(b: &Bags) -> rails::Gear {
+    let slots = |list: &[Option<wanderdelve_rules::items::Entry>]| -> Vec<Option<rails::Entry>> {
+        list.iter().map(|e| e.as_ref().and_then(kept_entry)).collect()
+    };
+    rails::Gear {
+        equipment: b
+            .worn
+            .iter()
+            .filter_map(|(slot, e)| Some((slot.clone(), kept_entry(e)?)))
+            .collect(),
+        backpack: slots(&b.backpack),
+        bags: b
+            .bags
+            .iter()
+            .map(|bag| {
+                let bag = bag.as_ref()?;
+                Some(rails::Bag {
+                    item: kept_entry(&bag.item)?,
+                    slots: slots(&bag.slots),
+                })
+            })
+            .collect(),
+        gold: b.gold,
+        starting_given: b.starting_given,
+    }
+}
+
+/// An entry as the save file keeps it.
+fn kept_entry(e: &wanderdelve_rules::items::Entry) -> Option<rails::Entry> {
+    serde_json::from_value(serde_json::to_value(e).ok()?).ok()
 }
 
 /// A slot's entry as kept, as combat carries it: one whose rolled names no template is a written

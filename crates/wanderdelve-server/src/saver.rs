@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::sync::mpsc;
 use std::thread;
 use tokio::sync::oneshot;
-use wanderdelve_protocol::rails::{Character, Death, Entry, LootedObject, Position, Summon};
+use wanderdelve_protocol::rails::{Character, Death, Gear, LootedObject, Position, Summon};
 use wanderdelve_saves::{Progress, Saves};
 
 enum Ask {
@@ -15,7 +15,7 @@ enum Ask {
     SaveProgress(i64, Progress),
     SaveDeath(i64, Option<Death>),
     SaveSummons(i64, Vec<Summon>),
-    SaveCarried(i64, i64, Vec<Option<Entry>>),
+    SaveGear(i64, Box<Gear>),
     SaveLooted(i64, LootedObject),
     /// Answers once everything asked before it is done.
     Flush(oneshot::Sender<()>),
@@ -71,9 +71,9 @@ impl Saver {
         let _ = self.tx.send(Ask::SaveSummons(id, summons));
     }
 
-    /// Keeps a character's gold and what's in its backpack.
-    pub fn save_carried(&self, id: i64, gold: i64, backpack: Vec<Option<Entry>>) {
-        let _ = self.tx.send(Ask::SaveCarried(id, gold, backpack));
+    /// Keeps what a character wears and carries, and its gold.
+    pub fn save_gear(&self, id: i64, gear: Gear) {
+        let _ = self.tx.send(Ask::SaveGear(id, Box::new(gear)));
     }
 
     /// Keeps when a character last looted a lootable placed object.
@@ -117,9 +117,7 @@ fn run(saves: Saves, rx: mpsc::Receiver<Ask>) {
             Ask::SaveProgress(id, p) => report(id, "progress", saves.save_progress(id, &p)),
             Ask::SaveDeath(id, d) => report(id, "death", saves.save_death(id, d.as_ref())),
             Ask::SaveSummons(id, list) => report(id, "summons", saves.save_summons(id, &list)),
-            Ask::SaveCarried(id, gold, backpack) => {
-                report(id, "what it carries", saves.save_carried(id, gold, &backpack));
-            }
+            Ask::SaveGear(id, gear) => report(id, "what it wears and carries", saves.save_gear(id, &gear)),
             Ask::SaveLooted(id, l) => report(id, "what it looted", saves.save_looted(id, &l).map(|_| true)),
             Ask::Flush(reply) => {
                 let _ = reply.send(());

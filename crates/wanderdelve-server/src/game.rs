@@ -16,8 +16,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::{mpsc as tmpsc, oneshot};
 use wanderdelve_combat::{Combat, Entering, Time};
 use wanderdelve_protocol::messages::{
-    Character as Shown, ClientMessage, ClientMove, CorrectFromServer, DayClock, ErrorFromServer, Move,
-    MovedFromServer, PongFromServer, ServerMessage, SnapshotFromServer, VanishFromServer, WelcomeFromServer,
+    AnsweredFromServer, AskingFromServer, Character as Shown, ClientMessage, ClientMove, CorrectFromServer,
+    DayClock, ErrorFromServer, Move, MovedFromServer, PongFromServer, ServerMessage, SnapshotFromServer,
+    VanishFromServer, WelcomeFromServer,
 };
 use wanderdelve_protocol::rails::{Character, Position, Summon};
 use wanderdelve_rules::combat::Build;
@@ -355,8 +356,8 @@ impl Game {
                 }
             }
             for id in carrying {
-                self.combat.send_carried(id);
-                self.save_carried(id);
+                self.combat.send_bags(id);
+                self.save_gear(id);
             }
             for r in relocated {
                 // Combat turns it as it moves it.
@@ -509,6 +510,7 @@ impl Game {
             ),
             _ => return Err("this world has no spawn point".into()),
         };
+        let was_in = self.player(c.id).is_some();
         if let Some(old) = self.player(c.id) {
             (continent, at, yaw) = (old.continent.clone(), old.at, old.yaw);
         }
@@ -537,8 +539,20 @@ impl Game {
         let look = if c.look.is_null() {
             serde_json::json!({})
         } else {
-            c.look
+            c.look.clone()
         };
+        // What it has, before its fight, which counts what it wears. One still in has newer bags
+        // than its save, if a save hasn't landed.
+        let build = Build {
+            specialization: c.specialization.clone().unwrap_or_default(),
+            talents: c.talents.clone(),
+        };
+        if !was_in {
+            self.combat.set_bags(c.id, death::bags_from(&c));
+        }
+        if self.combat.give_starting(c.id, class.as_deref(), &build, level) {
+            self.save_gear(c.id);
+        }
         let look = self.combat.add_player(&Entering {
             id: c.id,
             name: c.name.clone(),
@@ -549,10 +563,7 @@ impl Game {
             look,
             class: class.clone(),
             level,
-            build: Build {
-                specialization: c.specialization.clone().unwrap_or_default(),
-                talents: c.talents.clone(),
-            },
+            build,
             summons,
             ..Entering::default()
         });
@@ -565,8 +576,6 @@ impl Game {
             c.rested,
             c.resting,
             &kept,
-            c.gold,
-            &c.backpack,
         );
         let death = self.combat.death(c.id).cloned().unwrap_or_default();
         let p = Player {
@@ -659,6 +668,21 @@ impl Game {
         if self.session_of(id) != Some(session) {
             return;
         }
+        let ask = ask_of(&message);
+        if ask > 0 {
+            self.send(id, &ServerMessage::Asking(AskingFromServer { ask }));
+            self.combat.state.asked.set(Some((id, false)));
+        }
+        self.answer_message(id, message);
+        self.settle();
+        if ask > 0 {
+            let refused = self.combat.state.asked.take().is_some_and(|(_, r)| r);
+            self.send(id, &ServerMessage::Answered(AnsweredFromServer { ask, refused }));
+        }
+    }
+
+    /// Does what a player asked.
+    fn answer_message(&mut self, id: i64, message: ClientMessage) {
         match message {
             ClientMessage::Ping(_) => self.send(id, &ServerMessage::Pong(PongFromServer {})),
             ClientMessage::Move(m) if self.lying_dead(id, Some(m.at)) => {}
@@ -698,10 +722,12 @@ impl Game {
             ClientMessage::OpenLoot(m) => self.combat.open_loot(id, m.id, &m.key),
             ClientMessage::TakeLoot(m) => self.combat.take_loot(id, m.id, &m.key, &m.slot),
             ClientMessage::Pet(m) if !self.combat.fallen(id) => self.combat.pet_order(id, &m, self.time()),
+            ClientMessage::MoveItem(m) => self.combat.move_item(id, &m.from, &m.to, m.count),
+            ClientMessage::DestroyItem(m) => self.combat.destroy_item(id, &m.slot),
+            ClientMessage::SortBags(_) => self.combat.sort_bags(id),
             // The rest come as the server comes to them.
             _ => {}
         }
-        self.settle();
     }
 
     /// Checks where a player says it is and how it moves, and if that adds up, keeps it and tells
@@ -935,6 +961,19 @@ pub fn day_at(now: SystemTime) -> DayClock {
     DayClock {
         at: since / DAY_LENGTH.as_secs_f64(),
         length: DAY_LENGTH.as_secs() as i64,
+    }
+}
+
+/// The number the client gave a request it shows the outcome of before the server answers, or 0.
+fn ask_of(m: &ClientMessage) -> i64 {
+    match m {
+        ClientMessage::Build(m) => m.ask,
+        ClientMessage::FindPath(m) => m.ask,
+        ClientMessage::Pet(m) => m.ask,
+        ClientMessage::MoveItem(m) => m.ask,
+        ClientMessage::DestroyItem(m) => m.ask,
+        ClientMessage::TakeLoot(m) => m.ask,
+        _ => 0,
     }
 }
 

@@ -517,6 +517,56 @@ mod tests {
     }
 
     #[test]
+    fn numbered_item_moves_are_answered_and_refusals_said() {
+        let (mut game, _, session, mut ada) = fighting();
+        let heard = ada.heard();
+        let worn = of_type(&heard, "inventory")[0]["items"].clone();
+        assert!(
+            worn.as_array().unwrap().iter().any(|it| it["at"] == "chest"),
+            "starting gear: {worn}"
+        );
+        say(
+            &mut game,
+            1,
+            session,
+            r#"{"type": "moveItem", "ask": 3, "from": "chest", "to": "bag:0"}"#,
+        );
+        let types: Vec<Value> = ada.heard().iter().map(|m| m["type"].clone()).collect();
+        assert_eq!(types.first(), Some(&Value::from("asking")));
+        assert!(types.contains(&Value::from("inventory")), "{types:?}");
+        let heard = ada.heard();
+        assert!(heard.is_empty(), "{heard:?}");
+        say(
+            &mut game,
+            1,
+            session,
+            r#"{"type": "moveItem", "ask": 4, "from": "bag:9", "to": "head"}"#,
+        );
+        let heard = ada.heard();
+        let answered = of_type(&heard, "answered");
+        assert_eq!(
+            (&answered[0]["ask"], &answered[0]["refused"]),
+            (&Value::from(4), &Value::from(true))
+        );
+        say(&mut game, 1, session, r#"{"type": "sortBags"}"#);
+        say(
+            &mut game,
+            1,
+            session,
+            r#"{"type": "destroyItem", "slot": "bag:0"}"#,
+        );
+        let heard = ada.heard();
+        let last = of_type(&heard, "inventory").last().unwrap()["items"].clone();
+        assert!(
+            !last
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|it| it["at"] == "chest" || it["at"] == "bag:0")
+        );
+    }
+
+    #[test]
     fn an_ability_used_on_the_dummy_hits_it() {
         let (mut game, clock, session, mut ada) = fighting();
         ada.heard();

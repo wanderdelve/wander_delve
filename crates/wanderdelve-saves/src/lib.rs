@@ -300,19 +300,6 @@ impl Saves {
         Ok(n == 1)
     }
 
-    /// Keeps a character's gold and what's in its backpack's slots, all at once, leaving what it
-    /// wears and its bags as they are. Says whether there was such a character.
-    pub fn save_carried(&self, id: i64, gold: i64, backpack: &[Option<Entry>]) -> Result<bool> {
-        let tx = self.conn.unchecked_transaction()?;
-        if tx.execute("UPDATE characters SET gold = ?2 WHERE id = ?1", params![id, gold])? != 1 {
-            return Ok(false);
-        }
-        tx.execute("DELETE FROM backpack WHERE character_id = ?1", [id])?;
-        save_backpack(&tx, id, backpack)?;
-        tx.commit()?;
-        Ok(true)
-    }
-
     /// Keeps what a character wears and carries, its gold and whether it's had its starting gear,
     /// all at once. Says whether there was such a character.
     pub fn save_gear(&self, id: i64, gear: &Gear) -> Result<bool> {

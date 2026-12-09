@@ -99,8 +99,8 @@ pub trait CombatState {
     fn aloft(&self, _id: i64) -> bool {
         false
     }
-    /// A status came onto a player or went off it, for what it changes outside combat: the gear it
-    /// may wear, the nodes it sees.
+    /// A status came onto a player or went off it, for what it changes outside combat: the nodes
+    /// it sees. Combat counts the gear it may wear again itself.
     fn status_changed(&mut self, _id: i64, _status: &Status) {}
 
     // Death and coming back (death.go). Combat keeps whether a player's alive, dead or a ghost,
@@ -133,11 +133,31 @@ pub trait CombatState {
     /// countKill and changeStandings).
     fn kill_shared(&mut self, _mob: i64, _players: &[i64], _now: Time) {}
 
-    // Loot (loot.go, lootables.go). Until bags come, combat keeps what players carry.
-    /// What a player carries changed: the server tells it and keeps it (Layer.bagsChanged).
+    // Loot and bags (loot.go, lootables.go, bags.go). Combat keeps what players wear and carry.
+    /// What a player wears or carries changed: the server tells it and keeps it (Layer.bagsChanged).
     fn carried_changed(&mut self, _id: i64) {}
     /// A player was given copper, for what counts coin (achievements).
     fn counted_coin(&mut self, _id: i64, _copper: i64) {}
+
+    // What items ask of a player outside combat: a standing with a faction (reputation.go) and a
+    // profession's skill (professions.go). Those come with their slices; until then, a player
+    // has neither.
+    /// Whether a player has at least a standing with a faction.
+    fn has_standing(&self, _id: i64, _faction: &str, _standing: &str) -> bool {
+        false
+    }
+    /// A standing with a faction in words, as an item that needs it says.
+    fn standing_words(&self, faction: &str, standing: &str) -> String {
+        format!("{standing} with {faction}")
+    }
+    /// A player's skill in a profession.
+    fn skill(&self, _id: i64, _profession: &str) -> i64 {
+        0
+    }
+    /// A profession's name, by its id.
+    fn profession_name(&self, profession: &str) -> String {
+        profession.to_string()
+    }
     /// The quest items a player's quests have a mob drop for it (Layer.questDrops).
     fn quest_drops(&mut self, _mob: i64, _player: i64) -> Vec<Entry> {
         Vec::new()

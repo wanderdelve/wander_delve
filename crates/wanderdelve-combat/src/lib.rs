@@ -16,6 +16,7 @@
 //! comes in through hooks on the state or on combat, marked where they are.
 
 mod amounts;
+pub mod bags;
 mod casting;
 mod combat;
 pub mod combatlog;
@@ -26,6 +27,7 @@ mod facts;
 mod fighter;
 pub mod gear;
 mod hits;
+mod inventory;
 pub mod loot;
 pub mod lootables;
 mod minds;
@@ -52,6 +54,8 @@ pub mod xp;
 
 #[cfg(test)]
 mod amounts_tests;
+#[cfg(test)]
+mod bags_tests;
 #[cfg(test)]
 mod combat_tests;
 #[cfg(test)]

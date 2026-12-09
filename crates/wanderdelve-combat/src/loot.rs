@@ -3,19 +3,17 @@
 //! add. A player opens a body within reach, which shows what the bodies near it hold for it too,
 //! and takes from them. Lootable placed objects hold bags too (lootables.rs).
 //!
-//! What's taken goes into a player's Carried, a stand-in for its bags: gold and a backpack of
-//! slots. Bags come later, in place of Carried, carry and add_gold, which are all that touch it.
+//! What's taken goes into a player's bags (inventory.rs).
 //! A party's shared bag, its loot rules and rolls come with parties: share_loot is where.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use wanderdelve_protocol::messages::{
-    InventoryFromServer, LootFromServer, LootableFromServer, ServerMessage, ShownItem,
-};
+use wanderdelve_protocol::messages::{LootFromServer, LootableFromServer, ServerMessage};
 use wanderdelve_rules::items::{Entry, Library, Wanted};
 use wanderdelve_world::{Loot, Lootable, ProfessionDrop};
 
+use crate::bags::Bags;
 use crate::combat::{Combat, distance};
 use crate::lootables::{LOOT_PREFIX, ObjectHolder};
 use crate::state::CombatState;
@@ -26,8 +24,6 @@ pub const LOOT_REACH_FT: f64 = 20.0;
 /// Opening one shows what the bodies this near it hold for you too.
 pub const AREA_LOOT_FT: f64 = 45.0;
 pub const JUNK_PREFIX: &str = "stock/junk-";
-/// How many slots a backpack has.
-pub const BACKPACK_SLOTS: usize = 20;
 
 /// What a creature with no `loot` of its own drops.
 pub fn default_loot() -> Loot {
@@ -71,39 +67,6 @@ pub enum Holder {
     Object(String),
 }
 
-/// What a player carries, until bags come: its gold, in copper, and its backpack's slots.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Carried {
-    pub gold: i64,
-    pub backpack: Vec<Option<Entry>>,
-}
-
-impl Default for Carried {
-    fn default() -> Carried {
-        Carried {
-            gold: 0,
-            backpack: vec![None; BACKPACK_SLOTS],
-        }
-    }
-}
-
-impl Carried {
-    /// How many of a written item it carries.
-    pub fn holding(&self, item: &str) -> i64 {
-        self.backpack
-            .iter()
-            .flatten()
-            .filter(|e| e.rolled.is_none() && e.item == item)
-            .map(|e| e.count.max(1))
-            .sum()
-    }
-
-    /// How many slots hold something.
-    pub fn used(&self) -> usize {
-        self.backpack.iter().flatten().count()
-    }
-}
-
 /// What combat keeps of loot: the world's items and what its professions add to kills, lootable
 /// objects and what they hold, what each player has open and carries.
 #[derive(Default)]
@@ -117,7 +80,14 @@ pub struct LootState {
     pub objects: BTreeMap<String, ObjectHolder>,
     /// The holders each player has open, the first being what it opened.
     pub looting: BTreeMap<i64, Vec<Holder>>,
-    pub carried: BTreeMap<i64, Carried>,
+    /// What each player wears and carries.
+    pub bags: BTreeMap<i64, Bags>,
+    /// The items the world's quests ask for, which sort as quest items.
+    pub quest_items: BTreeSet<String>,
+    /// The items the world's recipes take, which sort as materials.
+    pub materials: BTreeSet<String>,
+    /// The items that start a quest.
+    pub quest_starters: BTreeSet<String>,
 }
 
 /// The copper a mob of a level drops, for a roll from 0 up to 1. The drop runs from 30% under to
@@ -166,51 +136,6 @@ impl<S: CombatState> Combat<S> {
     /// Gives combat what each of the world's professions adds to kills, by profession id.
     pub fn set_profession_drops(&mut self, drops: BTreeMap<String, Vec<ProfessionDrop>>) {
         self.loot.professions = drops;
-    }
-
-    /// What a player carries, until bags come.
-    pub fn carried(&self, id: i64) -> Carried {
-        self.loot.carried.get(&id).cloned().unwrap_or_default()
-    }
-
-    /// Puts what a player carries as it enters.
-    pub fn set_carried(&mut self, id: i64, c: Carried) {
-        self.loot.carried.insert(id, c);
-    }
-
-    /// Tells a player what it carries: its backpack's slots, bag:0 and on, and its gold, as bags'
-    /// inventory message does (sendBags).
-    pub fn send_carried(&mut self, id: i64) {
-        let c = self.carried(id);
-        let items = c
-            .backpack
-            .iter()
-            .enumerate()
-            .filter_map(|(i, e)| e.as_ref().map(|e| self.shown_item(id, &format!("bag:{i}"), e)))
-            .collect();
-        let m = ServerMessage::Inventory(InventoryFromServer { items, gold: c.gold });
-        self.send(id, &m);
-    }
-
-    /// Puts `count` of an item in a player's backpack, or says its bags are full (Layer.give).
-    pub(crate) fn carry(&mut self, id: i64, e: &Entry, count: i64) -> Result<(), String> {
-        let c = self.loot.carried.entry(id).or_default();
-        let Some(slot) = c.backpack.iter_mut().find(|s| s.is_none()) else {
-            return Err("Your bags are full.".to_string());
-        };
-        let mut e = e.clone();
-        e.count = if count > 1 { count } else { 0 };
-        *slot = Some(e);
-        self.state.carried_changed(id);
-        Ok(())
-    }
-
-    /// Gives a player copper (Layer.addGold).
-    pub(crate) fn add_gold(&mut self, id: i64, copper: i64) {
-        let c = self.loot.carried.entry(id).or_default();
-        c.gold = (c.gold + copper).max(0);
-        self.state.counted_coin(id, copper);
-        self.state.carried_changed(id);
     }
 
     /// The bag a holder has for a player.
@@ -694,36 +619,13 @@ impl<S: CombatState> Combat<S> {
             return Ok(());
         };
         let count = e.count.max(1);
-        self.carry(id, &e, count)?;
+        self.give(id, &e, count)?;
         if let Some(bag) = self.bag_mut(h, id) {
             bag.items[n] = None;
         }
         let (it, _) = self.loot.items.resolve(&e);
         self.answer(id, "status", &format!("You receive {}.", it.name));
         Ok(())
-    }
-
-    /// An item in a slot as a player is shown it: a stand-in for bags' shownItem, with what loot
-    /// needs to show.
-    pub(crate) fn shown_item(&self, id: i64, at: &str, e: &Entry) -> ShownItem {
-        let (it, known) = self.loot.items.resolve(e);
-        let it = it.for_wearer(&self.first_primary(id));
-        ShownItem {
-            at: at.to_string(),
-            name: it.name.clone(),
-            quality: it.quality.clone(),
-            item_level: it.item_level,
-            slot: it.slot.clone(),
-            armor_type: it.armor_type.clone(),
-            weapon_type: it.weapon_type.clone(),
-            icon: it.icon.clone(),
-            description: it.description.clone(),
-            stats: it.stats.iter().map(|(k, v)| (k.clone(), *v)).collect(),
-            colors: it.colors.clone(),
-            count: e.count.max(1),
-            lost: !known,
-            ..ShownItem::default()
-        }
     }
 
     /// Shows a player what the holders it has open hold for it, as the first of them.
