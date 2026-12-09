@@ -1,8 +1,10 @@
-//! Draws the ground within sight: each tile from one shared grid, raised by its heights.
+//! Draws the ground within sight: each tile's CDLOD nodes from one shared grid, raised by its
+//! heights.
 
 use wanderdelve_ground::{CELL_CORNERS, TILE_CELLS, TILE_FT};
 use wgpu::util::DeviceExt;
 
+use crate::ground::cdlod::{self, Bounds, Frustum, Node, Ranges};
 use crate::ground::colors;
 use crate::ground::tiles::{Slots, TileSource, within};
 use crate::passes::{Context, Pass, Prepare, shader};
@@ -16,13 +18,21 @@ pub fn capacity() -> u32 {
     side * side
 }
 
-/// A tile drawn, as the shader reads it.
+/// A node drawn, as the shader reads it.
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct Instance {
     origin: [f32; 2],
+    local: [f32; 2],
+    morph: [f32; 2],
+    level: u32,
     layer: u32,
-    _pad: u32,
+}
+
+/// The most nodes a frame draws: every tile kept, all at the finest level.
+fn most_nodes(capacity: u32) -> u32 {
+    let per_tile = (TILE_CELLS / wanderdelve_ground::CHUNK_CELLS).pow(2) as u32;
+    capacity * per_tile
 }
 
 pub struct GroundPass {
@@ -35,6 +45,9 @@ pub struct GroundPass {
     instances: wgpu::Buffer,
     drawn: u32,
     slots: Slots,
+    /// Each slot's tile's bounds, for choosing its nodes.
+    bounds: Vec<Option<Bounds>>,
+    nodes: Vec<Node>,
 }
 
 impl GroundPass {
@@ -101,7 +114,7 @@ impl GroundPass {
                 },
             ],
         });
-        let grid = grid_indices();
+        let grid = cdlod::grid_indices();
         let indices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("ground grid"),
             contents: bytemuck::cast_slice(&grid),
@@ -109,7 +122,7 @@ impl GroundPass {
         });
         let instances = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("ground tiles"),
-            size: u64::from(capacity) * std::mem::size_of::<Instance>() as u64,
+            size: u64::from(most_nodes(capacity)) * std::mem::size_of::<Instance>() as u64,
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -129,7 +142,9 @@ impl GroundPass {
                 buffers: &[Some(wgpu::VertexBufferLayout {
                     array_stride: std::mem::size_of::<Instance>() as u64,
                     step_mode: wgpu::VertexStepMode::Instance,
-                    attributes: &wgpu::vertex_attr_array![0 => Float32x2, 1 => Uint32],
+                    attributes: &wgpu::vertex_attr_array![
+                        0 => Float32x2, 1 => Float32x2, 2 => Float32x2, 3 => Uint32, 4 => Uint32
+                    ],
                 })],
             },
             fragment: Some(wgpu::FragmentState {
@@ -167,6 +182,8 @@ impl GroundPass {
             instances,
             drawn: 0,
             slots: Slots::new(capacity),
+            bounds: vec![None; capacity as usize],
+            nodes: Vec::new(),
         }
     }
 
@@ -183,6 +200,7 @@ impl GroundPass {
             Some(paint) => colors::painted(paint),
             None => colors::unpainted(&drawn.terrain),
         };
+        self.bounds[slot as usize] = Some(Bounds::of(&drawn.heights));
         let rgba: Vec<u8> = cells.iter().flat_map(|[r, g, b]| [*r, *g, *b, 255]).collect();
         let write = |texture: &wgpu::Texture, side: u32, bytes: &[u8], texel: u32| {
             gpu.queue.write_texture(
@@ -215,26 +233,6 @@ impl GroundPass {
     }
 }
 
-/// The grid's triangles over a tile's corners, each cell two of them, split as the game splits
-/// them: corner to corner from northwest to southeast where its column and row add up even, and
-/// from northeast to southwest where they're odd.
-pub fn grid_indices() -> Vec<u32> {
-    let side = CELL_CORNERS as u32;
-    let mut out = Vec::with_capacity(TILE_CELLS * TILE_CELLS * 6);
-    for j in 0..TILE_CELLS as u32 {
-        for i in 0..TILE_CELLS as u32 {
-            let nw = j * side + i;
-            let (ne, sw, se) = (nw + 1, nw + side, nw + side + 1);
-            if (i + j) % 2 == 0 {
-                out.extend([nw, ne, se, nw, se, sw]);
-            } else {
-                out.extend([nw, ne, sw, ne, se, sw]);
-            }
-        }
-    }
-    out
-}
-
 impl Pass for GroundPass {
     fn name(&self) -> &'static str {
         "ground"
@@ -250,13 +248,26 @@ impl Pass for GroundPass {
         for tile in self.slots.update(&wanted) {
             self.load(prepare.gpu, source, tile);
         }
+        let ranges = Ranges::new(prepare.settings.detail);
+        let frustum = Frustum::of(prepare.camera.view_projection());
+        self.nodes.clear();
+        for (tile, slot) in self.slots.kept() {
+            if let Some(bounds) = &self.bounds[slot as usize] {
+                cdlod::select(tile, slot, bounds, at, Some(&frustum), &ranges, &mut self.nodes);
+            }
+        }
         let instances: Vec<Instance> = self
-            .slots
-            .kept()
-            .map(|((tx, tz), slot)| Instance {
-                origin: [(tx as f64 * TILE_FT) as f32, (tz as f64 * TILE_FT) as f32],
-                layer: slot,
-                _pad: 0,
+            .nodes
+            .iter()
+            .map(|node| {
+                let (morph_from, morph_to) = ranges.morph[node.level as usize];
+                Instance {
+                    origin: [node.origin[0] - node.local[0], node.origin[1] - node.local[1]],
+                    local: node.local,
+                    morph: [morph_from, morph_to],
+                    level: node.level,
+                    layer: node.layer,
+                }
             })
             .collect();
         prepare
@@ -272,7 +283,7 @@ impl Pass for GroundPass {
         }
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(1, &self.group, &[]);
-        pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
+        pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint16);
         pass.set_vertex_buffer(0, self.instances.slice(..));
         pass.draw_indexed(0..self.index_count, 0, 0..self.drawn);
     }
