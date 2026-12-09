@@ -5,6 +5,7 @@
 //! mile off as at your feet. Every pipeline is built when its pass is made, so no frame waits on a
 //! shader compiling.
 
+pub mod budget;
 pub mod camera;
 pub mod frame;
 pub mod gpu;
@@ -20,6 +21,8 @@ pub use gpu::Gpu;
 pub use offscreen::Offscreen;
 pub use renderer::Renderer;
 
+#[cfg(test)]
+mod budget_tests;
 #[cfg(test)]
 mod camera_tests;
 #[cfg(test)]
