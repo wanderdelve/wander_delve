@@ -564,6 +564,14 @@ impl Saves {
         Ok(n == 1)
     }
 
+    /// Keeps the innkeeper a character calls home, or none.
+    pub fn save_home(&self, id: i64, home: &str) -> Result<()> {
+        let home = (!home.is_empty()).then_some(home);
+        self.conn
+            .execute("UPDATE characters SET home = ?2 WHERE id = ?1", params![id, home])?;
+        Ok(())
+    }
+
     /// Keeps the summons that stay with a character. Says whether there was such a character.
     pub fn save_summons(&self, id: i64, summons: &[Summon]) -> Result<bool> {
         let n = self.conn.execute(

@@ -35,6 +35,13 @@ pub(crate) struct Relocated {
     pub was_at: [f64; 3],
 }
 
+/// Homes made, by player and innkeeper, and players sent home.
+#[derive(Default)]
+pub(crate) struct Homes {
+    pub made: Vec<(i64, String)>,
+    pub going: Vec<i64>,
+}
+
 pub struct Layer {
     pub(crate) world: Arc<World>,
     /// The game's clock, for when things are kept.
@@ -65,6 +72,8 @@ pub struct Layer {
     pub(crate) texts: super::texts::Texts,
     /// Where each character stands with the achievements, and what's waiting to be counted.
     pub(crate) achievers: super::achievements::Achievers,
+    /// Homes made and players sent home, for the game to see to.
+    pub(crate) homes: Homes,
 }
 
 impl Layer {
@@ -90,6 +99,7 @@ impl Layer {
             mail: super::mail::Mail::default(),
             texts: super::texts::Texts::default(),
             achievers: super::achievements::Achievers::default(),
+            homes: Homes::default(),
         }
     }
 
@@ -329,6 +339,14 @@ impl CombatState for Layer {
                 zone: zone.clone(),
             });
         }
+    }
+
+    fn send_home(&mut self, id: i64) {
+        self.homes.going.push(id);
+    }
+
+    fn make_home(&mut self, id: i64, placed: &str) {
+        self.homes.made.push((id, placed.into()));
     }
 
     fn acted(&mut self, id: i64, why: &str) {

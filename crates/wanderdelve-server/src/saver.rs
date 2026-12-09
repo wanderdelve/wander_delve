@@ -19,6 +19,7 @@ enum Ask {
     SaveDeath(i64, Option<Death>),
     SaveSummons(i64, Vec<Summon>),
     SaveKept(i64, Box<Kept>),
+    SaveHome(i64, String),
     SaveGear(i64, Box<Gear>),
     SaveLooted(i64, LootedObject),
     SaveQuest(i64, String, Option<QuestProgress>),
@@ -93,6 +94,10 @@ impl Saver {
     /// Keeps a character's health, cooldowns and own statuses.
     pub fn save_kept(&self, id: i64, kept: Kept) {
         let _ = self.tx.send(Ask::SaveKept(id, Box::new(kept)));
+    }
+
+    pub fn save_home(&self, id: i64, home: String) {
+        let _ = self.tx.send(Ask::SaveHome(id, home));
     }
 
     pub fn save_summons(&self, id: i64, summons: Vec<Summon>) {
@@ -238,6 +243,7 @@ fn run(mut saves: Saves, rx: mpsc::Receiver<Ask>) {
             Ask::SaveProgress(id, p) => report(id, "progress", saves.save_progress(id, &p)),
             Ask::SaveDeath(id, d) => report(id, "death", saves.save_death(id, d.as_ref())),
             Ask::SaveKept(id, k) => report(id, "health and statuses", saves.save_kept(id, &k).map(|_| true)),
+            Ask::SaveHome(id, h) => report(id, "home", saves.save_home(id, &h).map(|_| true)),
             Ask::SaveSummons(id, list) => report(id, "summons", saves.save_summons(id, &list)),
             Ask::SaveGear(id, gear) => report(id, "what it wears and carries", saves.save_gear(id, &gear)),
             Ask::SaveLooted(id, l) => report(id, "what it looted", saves.save_looted(id, &l).map(|_| true)),
