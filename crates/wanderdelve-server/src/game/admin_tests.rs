@@ -1,0 +1,114 @@
+//! commands_test.go's and inspect_test.go's tests of /inspect, /spar and the admin commands.
+
+use serde_json::Value;
+use wanderdelve_protocol::rails::Character;
+
+use super::Game;
+use super::tests::{Conn, at, character, enter, test_world};
+
+fn logs(heard: &[Value]) -> Vec<String> {
+    heard
+        .iter()
+        .filter(|m| m["type"] == "log")
+        .map(|m| m["text"].as_str().unwrap_or("").to_string())
+        .collect()
+}
+
+fn frost(id: i64, name: &str, admin: bool) -> Character {
+    Character {
+        class: Some("frst0001".into()),
+        system_admin: admin,
+        ..character(id, name)
+    }
+}
+
+fn two() -> (Game, Conn, Conn) {
+    let mut game = Game::new(test_world(), None).without_ground();
+    let (_, mut a) = enter(&mut game, frost(1, "Ada", true));
+    let (_, mut b) = enter(&mut game, frost(2, "Bob", false));
+    a.heard();
+    b.heard();
+    (game, a, b)
+}
+
+#[test]
+fn only_admins_use_admin_commands_or_see_them_in_help() {
+    let (mut game, mut a, mut b) = two();
+    game.command(2, "/level 10");
+    assert_eq!(logs(&b.heard()), ["You can't use /level."]);
+    game.command(2, "/help");
+    let bobs = logs(&b.heard());
+    game.command(1, "/help");
+    let adas = logs(&a.heard());
+    assert!(!bobs.iter().any(|l| l.starts_with("/level")));
+    assert!(adas.iter().any(|l| l.starts_with("/level")));
+    assert_eq!(adas.len(), bobs.len() + 5);
+}
+
+#[test]
+fn an_admin_sets_its_level_gives_itself_things_and_teleports() {
+    let (mut game, mut a, _) = two();
+    game.command(1, "/level 12");
+    assert!(logs(&a.heard()).contains(&"You're level 12 now, in this world.".to_string()));
+    assert_eq!(game.combat.get(1).unwrap().fighter.as_ref().unwrap().level, 12);
+    game.command(1, "/give stock/linen-cloth 3");
+    game.command(1, "/give gold 50");
+    game.command(1, "/give nothing");
+    let heard = logs(&a.heard());
+    assert!(
+        heard.contains(&"You have 50 copper more.".to_string()),
+        "{heard:?}"
+    );
+    assert!(heard.contains(&"The world has no item nothing.".to_string()));
+    assert_eq!(game.combat.bags(1).gold, 50);
+    game.command(1, "/teleport 10 20 isle");
+    game.command(1, "/teleport 10 20 nowhere");
+    let heard = logs(&a.heard());
+    assert_eq!(
+        heard,
+        [
+            "Teleported to 10, 20 on isle.",
+            "This world has no continent \"nowhere\"."
+        ]
+    );
+    let p = game.player(1).unwrap();
+    assert_eq!((p.continent.as_str(), p.at[0], p.at[2]), ("isle", 10.0, 20.0));
+}
+
+#[test]
+fn you_inspect_someone_near_and_spar_with_dummies() {
+    let (mut game, mut a, _) = two();
+    game.command(1, "/inspect bob");
+    let heard = a.heard();
+    let shown = heard
+        .iter()
+        .find(|m| m["type"] == "inspected")
+        .expect("Bob inspected");
+    assert_eq!(
+        (&shown["name"], &shown["class"]),
+        (&Value::from("Bob"), &Value::from("Frost"))
+    );
+    game.command(1, "/inspect ada");
+    game.command(1, "/inspect cy");
+    assert_eq!(
+        logs(&a.heard()),
+        [
+            "That's you: your character window shows what you wear.",
+            "No one called cy is near you."
+        ]
+    );
+    let (_, _far) = enter(
+        &mut game,
+        Character {
+            position: at("isle", 0.0, 0.0),
+            ..frost(3, "Cy", false)
+        },
+    );
+    a.heard();
+    game.command(1, "/inspect cy");
+    assert_eq!(logs(&a.heard()), ["Cy is too far away to inspect."]);
+    game.command(1, "/spar");
+    assert!(game.combat.get(1).unwrap().fighter.as_ref().unwrap().sparring);
+    game.command(1, "/spar off");
+    assert!(!game.combat.get(1).unwrap().fighter.as_ref().unwrap().sparring);
+}

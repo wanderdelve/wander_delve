@@ -621,7 +621,8 @@ impl Game {
             self.answer(id, "status", &format!("You receive {}.", it.name));
         }
         if gold > 0 {
-            self.combat.add_gold(id, gold);
+            // Only copper from an NPC counts as earned.
+            self.combat.change_bags(id, |b| b.gold += gold);
             if r.sender == 0 {
                 self.combat.state.achievers.deeds.push(Deed::Coin(id, gold));
             }

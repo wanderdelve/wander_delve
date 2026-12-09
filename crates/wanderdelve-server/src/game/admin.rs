@@ -1,0 +1,300 @@
+//! The commands for everyone that work on characters (/inspect and /spar), and those only system
+//! admins may use (game/commands.go, inspect.go, bags.go's /give and reputation.go's
+//! /reputation): setting a level, holding weapons, teleporting, and giving items, copper and
+//! standing.
+
+use wanderdelve_protocol::messages::{InspectedFromServer, ServerMessage};
+use wanderdelve_rules::items::{EQUIPMENT_SLOTS, OFF_HANDS, ONE_HANDED, TWO_HANDED};
+
+use super::Game;
+use super::home::NO_SPAWN_TEXT;
+
+/// How near someone has to be to inspect them, in feet.
+pub const INSPECT_REACH_FT: f64 = 90.0;
+/// The highest level /level takes.
+pub const MAX_LEVEL: i64 = 100;
+
+/// The commands only system admins may use, with how to use each.
+pub const ADMIN_COMMANDS: &[(&str, &str)] = &[
+    ("give", "/give <item id> [count], or /give gold <copper>"),
+    ("level", "/level <1 to 100>"),
+    ("reputation", "/reputation <faction> <points, less for a loss>"),
+    (
+        "teleport",
+        "/teleport <x> <z> [continent], /teleport spawn or /teleport home",
+    ),
+    ("weapon", "/weapon <main hand> [off hand]"),
+];
+
+fn usage(name: &str) -> String {
+    let all = super::commands::COMMANDS.iter().chain(ADMIN_COMMANDS);
+    let usage = all
+        .filter(|(n, _)| *n == name)
+        .map(|(_, u)| *u)
+        .next()
+        .unwrap_or("");
+    format!("Use {usage}.")
+}
+
+/// On or off from a command's arguments: none flips `now`.
+fn on_off(args: &[&str], now: bool) -> Option<bool> {
+    match args {
+        [] => Some(!now),
+        [a] if a.eq_ignore_ascii_case("on") => Some(true),
+        [a] if a.eq_ignore_ascii_case("off") => Some(false),
+        _ => None,
+    }
+}
+
+impl Game {
+    /// Whether a player may use the admin commands.
+    pub(super) fn is_admin(&self, id: i64) -> bool {
+        self.player(id).is_some_and(|p| p.admin)
+    }
+
+    /// Shows a player what someone near it wears (/inspect).
+    pub(super) fn inspect(&mut self, id: i64, args: &[&str]) -> Result<(), String> {
+        let [name] = args else {
+            return Err("Use /inspect and one name.".into());
+        };
+        let Some((me, continent, at)) = self
+            .player(id)
+            .map(|p| (p.name.clone(), p.continent.clone(), p.at))
+        else {
+            return Ok(());
+        };
+        if name.eq_ignore_ascii_case(&me) {
+            return Err("That's you: your character window shows what you wear.".into());
+        }
+        let found = self
+            .combat
+            .state
+            .by_id
+            .keys()
+            .copied()
+            .find(|o| self.player(*o).is_some_and(|p| p.name.eq_ignore_ascii_case(name)));
+        let Some(o) = found else {
+            return Err(format!("No one called {name} is near you."));
+        };
+        let (o_name, o_continent, o_at, title) = {
+            let p = self.player(o).expect("found playing");
+            (p.name.clone(), p.continent.clone(), p.at, p.title.clone())
+        };
+        let far = (o_at[0] - at[0]).hypot(o_at[2] - at[2]).hypot(o_at[1] - at[1]);
+        if o_continent != continent || far > INSPECT_REACH_FT {
+            return Err(format!("{o_name} is too far away to inspect."));
+        }
+        let f = self.combat.get(o).and_then(|u| u.fighter.as_ref());
+        let worn = self.combat.bags(o).worn;
+        let mut m = InspectedFromServer {
+            id: o,
+            name: o_name,
+            level: f.map_or(0, |f| f.level),
+            class: f
+                .and_then(|f| f.class.as_ref())
+                .map(|c| c.name.clone())
+                .unwrap_or_default(),
+            title: self
+                .world
+                .achievements
+                .get(&title)
+                .map(|a| a.title.clone())
+                .unwrap_or_default(),
+            items: Vec::new(),
+        };
+        for slot in EQUIPMENT_SLOTS {
+            if let Some(e) = worn.get(*slot) {
+                let mut s = self.combat.shown_item(o, slot, e);
+                (s.price, s.sell_price, s.durability, s.repair_cost) = (0, 0, [0, 0], 0);
+                m.items.push(s);
+            }
+        }
+        self.send(id, &ServerMessage::Inspected(m));
+        Ok(())
+    }
+
+    /// Has training dummies in reach swing back at a player, or stop (/spar).
+    pub(super) fn spar(&mut self, id: i64, args: &[&str]) -> Result<(), String> {
+        let now = self
+            .combat
+            .get(id)
+            .and_then(|u| u.fighter.as_ref())
+            .is_some_and(|f| f.sparring);
+        let on = on_off(args, now).ok_or_else(|| "usage: /spar [on or off]".to_string())?;
+        self.combat.set_sparring(id, on);
+        let text = if on {
+            "Training dummies in reach now swing back at you, for 5% of your health. They won't kill you."
+        } else {
+            "Training dummies have stopped swinging at you."
+        };
+        self.answer(id, "reply", text);
+        Ok(())
+    }
+
+    /// Runs an admin command, if `name` is one. None when it isn't.
+    pub(super) fn admin_command(&mut self, id: i64, name: &str, args: &[&str]) -> Option<Result<(), String>> {
+        if !ADMIN_COMMANDS.iter().any(|(n, _)| *n == name) {
+            return None;
+        }
+        if !self.is_admin(id) {
+            return Some(Err(format!("You can't use /{name}.")));
+        }
+        Some(match name {
+            "give" => self.give_command(id, args),
+            "level" => self.level_command(id, args),
+            "reputation" => self.reputation_command(id, args),
+            "teleport" => self.teleport_command(id, args),
+            _ => self.weapon_command(id, args),
+        })
+    }
+
+    fn level_command(&mut self, id: i64, args: &[&str]) -> Result<(), String> {
+        let level = match args {
+            [n] => n.parse::<i64>().ok().filter(|l| (1..=MAX_LEVEL).contains(l)),
+            _ => None,
+        }
+        .ok_or_else(|| usage("level"))?;
+        if self
+            .combat
+            .get(id)
+            .and_then(|u| u.fighter.as_ref())
+            .is_none_or(|f| f.class.is_none())
+        {
+            return Err("Pick a class first.".into());
+        }
+        let level = level.min(self.world.level_cap);
+        self.combat.reset_xp(id);
+        self.combat.level_to(id, level);
+        self.answer(id, "reply", &format!("You're level {level} now, in this world."));
+        Ok(())
+    }
+
+    fn weapon_command(&mut self, id: i64, args: &[&str]) -> Result<(), String> {
+        let (main, off) = match args {
+            [m] => (m.to_lowercase(), "none".to_string()),
+            [m, o] => (m.to_lowercase(), o.to_lowercase()),
+            _ => return Err(usage("weapon")),
+        };
+        if !TWO_HANDED.contains(&main.as_str()) && main != "none" && !ONE_HANDED.contains(&main.as_str()) {
+            let mains: Vec<&str> = ["none"]
+                .iter()
+                .chain(ONE_HANDED)
+                .chain(TWO_HANDED)
+                .copied()
+                .collect();
+            return Err(format!("There's no {main}. Main hands: {}.", mains.join(", ")));
+        }
+        if off != "none" && !OFF_HANDS.contains(&off.as_str()) {
+            let offs: Vec<&str> = ["none"].iter().chain(OFF_HANDS).copied().collect();
+            return Err(format!("There's no {off}. Off hands: {}.", offs.join(", ")));
+        }
+        if off != "none" && TWO_HANDED.contains(&main.as_str()) {
+            return Err(format!("A {main} takes both hands."));
+        }
+        self.combat.hold_weapons(id, &main, &off);
+        self.answer(
+            id,
+            "reply",
+            &format!("You're holding {main} and {off} until you leave."),
+        );
+        Ok(())
+    }
+
+    fn teleport_command(&mut self, id: i64, args: &[&str]) -> Result<(), String> {
+        let Some((home, spawn, here)) = self
+            .player(id)
+            .map(|p| (p.home.clone(), p.spawn.clone(), p.continent.clone()))
+        else {
+            return Ok(());
+        };
+        let (continent, x, z) = match args {
+            [w] if w.eq_ignore_ascii_case("spawn") => {
+                let (c, at) = spawn.ok_or(NO_SPAWN_TEXT)?;
+                (c, at[0], at[1])
+            }
+            [w] if w.eq_ignore_ascii_case("home") => {
+                let inn = self
+                    .world
+                    .placed
+                    .iter()
+                    .find(|p| p.innkeeper && !home.is_empty() && p.id == home);
+                match (inn, spawn) {
+                    (Some(inn), _) => (inn.continent.clone(), inn.at.0[0], inn.at.0[2]),
+                    (None, Some((c, at))) => (c, at[0], at[1]),
+                    (None, None) => return Err(NO_SPAWN_TEXT.into()),
+                }
+            }
+            [x, z] | [x, z, _] => {
+                let (Ok(x), Ok(z)) = (x.parse::<f64>(), z.parse::<f64>()) else {
+                    return Err(usage("teleport"));
+                };
+                if !x.is_finite() || !z.is_finite() {
+                    return Err(usage("teleport"));
+                }
+                let c = args.get(2).map_or(here, |c| c.to_string());
+                (c, x, z)
+            }
+            _ => return Err(usage("teleport")),
+        };
+        if !self.world.continents.iter().any(|c| c.key == continent) {
+            return Err(format!("This world has no continent \"{continent}\"."));
+        }
+        let at = self.standing(&continent, x, z);
+        self.combat.teleport(id, &continent, at);
+        let text = format!("Teleported to {:.0}, {:.0} on {continent}.", at[0], at[2]);
+        self.answer(id, "reply", &text);
+        Ok(())
+    }
+
+    fn give_command(&mut self, id: i64, args: &[&str]) -> Result<(), String> {
+        let count = match args {
+            [_] => 1,
+            [_, n] => n
+                .parse::<i64>()
+                .ok()
+                .filter(|n| *n >= 1)
+                .ok_or_else(|| usage("give"))?,
+            _ => return Err(usage("give")),
+        };
+        if args[0] == "gold" {
+            if args.len() != 2 {
+                return Err(usage("give"));
+            }
+            self.combat.add_gold(id, count);
+            self.answer(id, "reply", &format!("You have {count} copper more."));
+            return Ok(());
+        }
+        let Some(it) = self.world.items.items.get(args[0]).cloned() else {
+            return Err(format!("The world has no item {}.", args[0]));
+        };
+        let e = wanderdelve_rules::items::Entry {
+            item: it.id.clone(),
+            ..Default::default()
+        };
+        self.combat.give(id, &e, count)?;
+        self.answer(id, "reply", &format!("You have {count} {} more.", it.name));
+        Ok(())
+    }
+
+    fn reputation_command(&mut self, id: i64, args: &[&str]) -> Result<(), String> {
+        let [name @ .., amount] = args else {
+            return Err(usage("reputation"));
+        };
+        let amount = amount
+            .parse::<i64>()
+            .ok()
+            .filter(|_| !name.is_empty())
+            .ok_or_else(|| usage("reputation"))?;
+        let name = name.join(" ");
+        let Some(f) = self.combat.faction_named(&name) else {
+            return Err(format!("This world has no faction called {name}."));
+        };
+        if self.combat.change_standing(id, &f.id, amount, "") == 0 {
+            return Err(format!(
+                "Your standing with {} can't go any further that way.",
+                f.name
+            ));
+        }
+        Ok(())
+    }
+}
