@@ -35,6 +35,8 @@ use wanderdelve_ground::Ground;
 mod commands;
 mod death;
 mod fight;
+#[cfg(test)]
+mod fight_tests;
 mod guilds;
 #[cfg(test)]
 mod guilds_tests;
@@ -126,8 +128,8 @@ pub struct Player {
     /// How it's been shown each stealthed unit near it, by id.
     shades: HashMap<i64, &'static str>,
     /// Its action bars as it set them, and its phone's.
-    bars: Option<Vec<Vec<String>>>,
-    phone_bars: Option<Vec<Vec<String>>>,
+    pub bars: Option<Vec<Vec<String>>>,
+    pub phone_bars: Option<Vec<Vec<String>>>,
     /// Whether it lies dead, or is a ghost, as others see it; and where a ghost's body lies.
     dead: bool,
     ghost: bool,
@@ -793,6 +795,7 @@ impl Game {
                 self.read_object(id, &m.key)
             }
             ClientMessage::Library(_) => self.send_library(id),
+            ClientMessage::Bars(m) => self.set_bars(id, m.bars, m.phone),
             ClientMessage::FoundSecrets(_) => self.send_found_secrets(id),
             ClientMessage::UseObject(m) => {
                 self.combat.use_object(id, &m.key);
