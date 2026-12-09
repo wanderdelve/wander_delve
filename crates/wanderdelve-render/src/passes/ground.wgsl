@@ -97,7 +97,12 @@ fn drawn_broken(c: vec2<i32>, layer: u32, corner: vec2<f32>) -> bool {
     if any(c < vec2<i32>(0)) || any(c > vec2<i32>(63)) {
         return false;
     }
-    return textureLoad(cliff_cells, c, layer, 0).g >= 0.0 && broken(c, layer, corner) > 0.0;
+    let reach = textureLoad(cliff_cells, c, layer, 0).g;
+    // A cell a cave mouth reaches is always drawn by its pieces.
+    if reach < -1.5 {
+        return true;
+    }
+    return reach >= 0.0 && broken(c, layer, corner) > 0.0;
 }
 
 struct CliffIn {

@@ -12,7 +12,7 @@
 
 use std::collections::HashMap;
 
-use wanderdelve_ground::{CELL_CORNERS, CELL_FT, TILE_CELLS};
+use wanderdelve_ground::{CELL_CORNERS, CELL_FT, MouthPieces, TILE_CELLS};
 
 use crate::ground::loader::BORDERED;
 
@@ -413,4 +413,84 @@ pub fn cliff_faces(heights: &[f32], x0: f64, z0: f64) -> Option<CliffFaces> {
         reach: reach_of,
         corners,
     })
+}
+
+/// How the cells cave mouths reach are marked: always left out of the ground, and drawn by their
+/// pieces among the broken faces.
+pub const MOUTH_CELL: CellReach = [0.0, -2.0];
+
+/// A tile's broken faces, `faces`, with the pieces of the cells cave mouths reach in place of those
+/// cells' own, for a tile whose northwest corner is at world (x0, z0).
+pub fn with_mouth(
+    faces: Option<CliffFaces>,
+    mouth: Option<&MouthPieces>,
+    x0: f64,
+    z0: f64,
+) -> Option<CliffFaces> {
+    let Some(mouth) = mouth else { return faces };
+    let cells = TILE_CELLS;
+    let mut faces = faces.unwrap_or_else(|| CliffFaces {
+        cells: Vec::new(),
+        reach: vec![NOT_BROKEN; cells * cells],
+        corners: Vec::new(),
+    });
+    let cut: std::collections::HashSet<usize> = mouth.cells.iter().copied().collect();
+    let cell_of = |v: &CliffVertex| ((v.cell >> 4 & 63) + (v.cell >> 10 & 63) * cells as u32) as usize;
+    faces.corners = faces
+        .corners
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .filter(|t| !cut.contains(&cell_of(&t[0])))
+        .flatten()
+        .copied()
+        .collect();
+    faces.cells.retain(|c| !cut.contains(c));
+    for &c in &mouth.cells {
+        faces.reach[c] = MOUTH_CELL;
+        faces.cells.push(c);
+    }
+    faces.cells.sort_unstable();
+    for t in mouth.corners.as_chunks::<3>().0 {
+        let u = [0, 1, 2].map(|m| t[1][m] - t[0][m]);
+        let v = [0, 1, 2].map(|m| t[2][m] - t[0][m]);
+        let mut n = [
+            u[1] * v[2] - u[2] * v[1],
+            u[2] * v[0] - u[0] * v[2],
+            u[0] * v[1] - u[1] * v[0],
+        ];
+        if n[1] < 0.0 {
+            n = n.map(|v| -v);
+        }
+        let length = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-6);
+        let normal = n.map(|v| v / length);
+        let middle = [0, 2].map(|m| (t[0][m] + t[1][m] + t[2][m]) / 3.0 / CELL_FT as f32);
+        let (ca, cb) = (middle[0] as u32, middle[1] as u32);
+        for corner in t {
+            corners_push(&mut faces.corners, x0, z0, corner, normal, ca | cb << 6);
+        }
+    }
+    Some(faces)
+}
+
+/// Adds a piece's corner, `corner` [x, height, z] from its tile's corner, unpushed, on none of its
+/// cell's edges, so the shader never slides it.
+fn corners_push(
+    out: &mut Vec<CliffVertex>,
+    x0: f64,
+    z0: f64,
+    corner: &[f32; 3],
+    normal: [f32; 3],
+    cell: u32,
+) {
+    out.push(CliffVertex {
+        origin: [x0 as f32, z0 as f32],
+        height: corner[1],
+        push: [0.0; 3],
+        normal,
+        smooth: normal,
+        local: [corner[0], corner[2]],
+        cell: cell << 4,
+        layer: 0,
+    });
 }

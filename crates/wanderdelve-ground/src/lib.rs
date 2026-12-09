@@ -58,6 +58,19 @@ pub struct DrawnTile {
     pub flow: Option<Vec<f32>>,
     /// Its paint, or None for a tile never painted.
     pub paint: Option<paint::Paint>,
+    /// The cells cave mouths reach, drawn in pieces, or None where none do.
+    pub mouth: Option<MouthPieces>,
+}
+
+/// The cells of a tile that cave mouths reach, which are drawn in pieces in their place, leaving
+/// out those inside the mouths.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MouthPieces {
+    /// The cells, j * TILE_CELLS + i.
+    pub cells: Vec<usize>,
+    /// Their pieces outside the mouths, three corners a triangle, each [x, height, z] in feet from
+    /// the tile's northwest corner.
+    pub corners: Vec<[f32; 3]>,
 }
 
 pub use biomes::{BIOMES, BiomeWater, WATER_TYPES, biome_name, biome_tags, biome_water};
@@ -87,7 +100,7 @@ use wanderdelve_world::files::Files;
 use cache::Cache;
 use faces::{face_height, face_slope, splits_down};
 use kinds::Kinds;
-use mouths::{PIECE_FT, TILE_PIECES, half_at, piece_face};
+use mouths::{PIECE_FT, TILE_PIECES, half_at, piece_face, triangle_corners};
 use navfurniture::NavShut;
 use navmesh::NavMesh;
 use plate::{Tile, read_plate};
@@ -355,9 +368,65 @@ impl Ground {
                 kind: tile.kind.clone(),
                 flow: tile.flow.clone(),
                 paint,
+                mouth: Self::mouth_pieces(tile, tx, tz),
             })
         })?;
         tile.transpose()
+    }
+
+    /// The pieces of tile (tx, tz)'s cells that cave mouths reach, or None where none do.
+    fn mouth_pieces(t: &Tile, tx: i64, tz: i64) -> Option<MouthPieces> {
+        if t.cut.is_empty() {
+            return None;
+        }
+        let mut cells: Vec<usize> = t.cut.iter().map(|&c| c as usize).collect();
+        cells.sort_unstable();
+        let mut corners = Vec::new();
+        for &c in &cells {
+            let (ci, cj) = ((c % TILE_CELLS) as i64, (c / TILE_CELLS) as i64);
+            for pj in 2 * cj..2 * cj + 2 {
+                for pi in 2 * ci..2 * ci + 2 {
+                    for half in 0..2 {
+                        if t.holes.contains(&((pj * TILE_PIECES + pi) * 2 + half as i64)) {
+                            continue;
+                        }
+                        for [du, dv] in triangle_corners(pi, pj, half) {
+                            let (qi, qj) = (pi + du, pj + dv);
+                            let y =
+                                Self::piece_corner(t, tx, tz, qi + tx * TILE_PIECES, qj + tz * TILE_PIECES);
+                            corners.push([
+                                (qi as f64 * PIECE_FT) as f32,
+                                y as f32,
+                                (qj as f64 * PIECE_FT) as f32,
+                            ]);
+                        }
+                    }
+                }
+            }
+        }
+        Some(MouthPieces { cells, corners })
+    }
+
+    /// The height of tile `t`'s ground at 4 ft point (si, sj), continent feet over PIECE_FT, in a
+    /// cell a mouth reaches: a mouth's point's height where it has one, else on the cell's face.
+    fn piece_corner(t: &Tile, tx: i64, tz: i64, si: i64, sj: i64) -> f64 {
+        let side = TILE_PIECES + 1;
+        let (pi, pj) = (si - tx * TILE_PIECES, sj - tz * TILE_PIECES);
+        if let Some(&r) = t.rim.get(&(pj * side + pi)) {
+            return r;
+        }
+        let last = TILE_CELLS as i64 - 1;
+        let (ci, cj) = (last.min(pi / 2), last.min(pj / 2));
+        let (cu, cv) = (ci as usize, cj as usize);
+        face_height(
+            t.corner(cu, cv),
+            t.corner(cu + 1, cv),
+            t.corner(cu, cv + 1),
+            t.corner(cu + 1, cv + 1),
+            pi as f64 / 2.0 - ci as f64,
+            pj as f64 / 2.0 - cj as f64,
+            splits_down(ci, cj),
+        )
     }
 
     /// Runs `f` on tile (tx, tz), or gives None where there's none.
@@ -389,25 +458,7 @@ impl Ground {
             // A cell a cave mouth reaches is stood on its pieces, which meet the mouth's edge at its
             // heights.
             if t.cut.contains(&((j * TILE_CELLS + i) as i64)) {
-                let side = TILE_PIECES + 1;
-                return piece_face(x, z, |si, sj| {
-                    let (pi, pj) = (si - tx * TILE_PIECES, sj - tz * TILE_PIECES);
-                    if let Some(&r) = t.rim.get(&(pj * side + pi)) {
-                        return r;
-                    }
-                    let last = TILE_CELLS as i64 - 1;
-                    let (ci, cj) = (last.min(pi / 2), last.min(pj / 2));
-                    let (cu, cv) = (ci as usize, cj as usize);
-                    face_height(
-                        t.corner(cu, cv),
-                        t.corner(cu + 1, cv),
-                        t.corner(cu, cv + 1),
-                        t.corner(cu + 1, cv + 1),
-                        pi as f64 / 2.0 - ci as f64,
-                        pj as f64 / 2.0 - cj as f64,
-                        splits_down(ci, cj),
-                    )
-                });
+                return piece_face(x, z, |si, sj| Self::piece_corner(t, tx, tz, si, sj));
             }
             let (nw, ne) = (t.corner(i, j), t.corner(i + 1, j));
             let (sw, se) = (t.corner(i, j + 1), t.corner(i + 1, j + 1));

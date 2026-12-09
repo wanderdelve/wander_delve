@@ -22,6 +22,7 @@ impl TileSource for East {
             kind: Vec::new(),
             flow: None,
             paint: None,
+            mouth: None,
         })
     }
 }

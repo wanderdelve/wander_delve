@@ -63,3 +63,24 @@ fn each_corner_knows_its_triangles_cell_and_which_of_its_edges_its_on() {
         assert!(reach[1] >= 4.0 * 2f32.sqrt(), "{reach:?}");
     }
 }
+
+#[test]
+fn a_mouths_pieces_take_its_cells_from_the_broken_faces() {
+    use crate::ground::cliffs::{MOUTH_CELL, NOT_BROKEN, with_mouth};
+    use wanderdelve_ground::MouthPieces;
+    let mouth = MouthPieces {
+        cells: vec![65],
+        corners: vec![[8.0, 1.0, 8.0], [12.0, 1.0, 8.0], [8.0, 2.0, 12.0]],
+    };
+    assert!(with_mouth(None, None, 0.0, 0.0).is_none());
+    let faces = with_mouth(None, Some(&mouth), 512.0, 256.0).unwrap();
+    assert_eq!(faces.cells, vec![65]);
+    assert_eq!(faces.reach[65], MOUTH_CELL);
+    assert_eq!(faces.reach[64], NOT_BROKEN);
+    assert_eq!(faces.corners.len(), 3);
+    let v = faces.corners[1];
+    assert_eq!(v.at(), [524.0, 1.0, 264.0]);
+    assert_eq!(v.push, [0.0; 3]);
+    assert_eq!(v.cell, (1 | 1 << 6) << 4, "cell 1, 1, on none of its edges");
+    assert!(v.normal[1] > 0.0, "faces up: {:?}", v.normal);
+}

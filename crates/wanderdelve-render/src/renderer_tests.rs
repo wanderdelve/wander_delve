@@ -78,6 +78,7 @@ impl crate::ground::TileSource for Lawn {
             kind: Vec::new(),
             flow: None,
             paint: None,
+            mouth: None,
         })
     }
 }
@@ -244,6 +245,7 @@ impl crate::ground::TileSource for Lake {
             kind: vec![1; TILE_CELLS * TILE_CELLS],
             flow: None,
             paint: None,
+            mouth: None,
         })
     }
 }
@@ -346,4 +348,40 @@ fn inside_a_cave_its_rock_is_drawn_all_round() {
     let row: Vec<u8> = (0..320).map(|x| image.get_pixel(x, 40).0[0]).collect();
     let (lo, hi) = (row.iter().min().unwrap(), row.iter().max().unwrap());
     assert!(hi - lo > 4, "flat rock, {lo} to {hi}");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn down_a_tunnel_under_sea_level_its_floor_shows_and_the_day_through_its_mouth() {
+    use wanderdelve_world::files::Files;
+    let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
+    let ground = wanderdelve_ground::Ground::new(std::sync::Arc::new(Files::open(&world).unwrap()), "main");
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(ground));
+    // Down the fixture's tunnel, its floor a few feet under sea level, looking back up to its mouth.
+    let camera = Camera {
+        at: Vec3::new(538.0, 0.5, 345.0),
+        heading: 180.0,
+        tilt: 5.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    renderer.settle(&gpu, &camera);
+    let picture = Offscreen::new(&gpu, 320, 180);
+    renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
+    let image = picture.read(&gpu);
+    if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+        image.save(format!("{dir}/tunnel.png")).unwrap();
+    }
+    // The floor at the bottom, not the open sea.
+    let [r, g, b, _] = image.get_pixel(160, 170).0;
+    assert!(b <= r + 24 && g <= r + 8, "the sea's over the floor: {r} {g} {b}");
+    // The sky through the mouth, up ahead.
+    let sky = (0..320)
+        .flat_map(|x| (0..60).map(move |y| (x, y)))
+        .map(|(x, y)| image.get_pixel(x, y).0)
+        .filter(|p| p[2] > 180 && p[2] > p[0] + 60)
+        .count();
+    assert!(sky > 500, "{sky} pixels of sky");
 }

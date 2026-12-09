@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use serde::Deserialize;
-use wanderdelve_ground::{Blocking, EMPTY_FT, Footprint, Ground, Thing};
+use wanderdelve_ground::{Blocking, EMPTY_FT, Footprint, Ground, TILE_FT, Thing};
 use wanderdelve_world::files::Files;
 
 fn testdata() -> PathBuf {
@@ -539,4 +539,33 @@ fn bakes_answer_as_the_client_does() {
         air >= 50 && blocked >= 50,
         "only {air} spans and {blocked} blocked lines"
     );
+}
+
+#[test]
+fn draws_the_cells_a_mouth_reaches_in_pieces_round_its_hole() {
+    let g = ground();
+    let tile = g.drawn_tile(1, 0).unwrap().unwrap();
+    let mouth = tile.mouth.expect("the tunnel's mouth reaches tile 1, 0");
+    assert!(!mouth.cells.is_empty());
+    assert_eq!(mouth.corners.len() % 3, 0);
+    let (x0, z0) = (TILE_FT, 0.0);
+    for t in mouth.corners.chunks(3) {
+        let (x, z) = (
+            x0 + f64::from(t[0][0] + t[1][0] + t[2][0]) / 3.0,
+            z0 + f64::from(t[0][2] + t[1][2] + t[2][2]) / 3.0,
+        );
+        assert!(!g.in_mouth(x, z).unwrap(), "a piece at {x}, {z} is in the mouth");
+        let cell = (((z - z0) / 8.0) as usize) * 64 + ((x - x0) / 8.0) as usize;
+        assert!(
+            mouth.cells.contains(&cell),
+            "a piece at {x}, {z} is out of the cells"
+        );
+        // On the ground there, as walking finds it.
+        let y = f64::from(t[0][1] + t[1][1] + t[2][1]) / 3.0;
+        assert!(
+            (g.height_at(x, z).unwrap().unwrap() - y).abs() < 1e-3,
+            "at {x}, {z}"
+        );
+    }
+    assert!(g.drawn_tile(0, 1).unwrap().unwrap().mouth.is_none());
 }

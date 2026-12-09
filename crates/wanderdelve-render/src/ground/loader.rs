@@ -11,7 +11,7 @@ use wanderdelve_ground::{CELL_CORNERS, DrawnTile, TILE_FT};
 
 use crate::ground::TileSource;
 use crate::ground::cdlod::Bounds;
-use crate::ground::cliffs::{CliffFaces, cliff_faces};
+use crate::ground::cliffs::{CliffFaces, cliff_faces, with_mouth};
 use crate::ground::colors;
 use crate::ground::paint_maps::{self, PaintMaps};
 use crate::ground::water::{WaterVertex, water_surface};
@@ -95,7 +95,8 @@ fn ready(cache: &mut Cache<'_>, tile: (i64, i64)) -> Option<Ready> {
     let heights = bordered(&drawn.heights, |di, dj| {
         near(di, dj).map(|t| t.heights.as_slice())
     });
-    let cliffs = cliff_faces(&heights, tile.0 as f64 * TILE_FT, tile.1 as f64 * TILE_FT);
+    let (x0, z0) = (tile.0 as f64 * TILE_FT, tile.1 as f64 * TILE_FT);
+    let cliffs = with_mouth(cliff_faces(&heights, x0, z0), drawn.mouth.as_ref(), x0, z0);
     let water = water_surface(tile, near);
     Some(Ready {
         bounds: Bounds::of(&drawn.heights),
