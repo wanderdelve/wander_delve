@@ -1,4 +1,5 @@
-//! Playing on a server: checking it runs the world you picked, then being in it.
+//! Playing: on a server, once it's checked that it runs the world you picked, or alone, on the
+//! app's own server.
 
 use std::time::Duration;
 
@@ -10,11 +11,13 @@ use crate::loading::Loading;
 use crate::net::{self, Connection, Heard};
 use crate::scene::Scene;
 use crate::screen::{Nav, Screen};
+use crate::solo::Host;
 use crate::{Shared, theme};
 
 /// The Playing screen. Leaving it leaves the game.
 pub struct PlayingScreen {
-    addr: String,
+    /// The server's address, or none to play alone.
+    addr: Option<String>,
     world: String,
     name: String,
     stage: Stage,
@@ -25,6 +28,8 @@ enum Stage {
     Waiting,
     /// Asking the server what it runs.
     Checking(Loading<Result<Checked, String>>),
+    /// Starting the app's own server.
+    Starting(Loading<Result<Host, String>>),
     Playing(Box<Session>),
     /// It ended, and why.
     Ended(String),
@@ -32,10 +37,14 @@ enum Stage {
 
 /// Being in the game.
 struct Session {
-    status: Status,
-    ping: Duration,
+    /// Where you play, as the screen says it.
+    server: String,
+    /// What the server says of itself.
+    message: String,
     conn: Connection,
     scene: Scene,
+    /// The app's own server, when playing alone. It stops as you leave, saving everyone.
+    _host: Option<Host>,
 }
 
 /// What the server said, and which of your worlds it runs.
@@ -49,15 +58,32 @@ impl PlayingScreen {
     /// Plays the character named `name` in your world `world`, on the server at `addr`.
     pub fn new(addr: &str, world: &str, name: &str) -> PlayingScreen {
         PlayingScreen {
-            addr: addr.into(),
+            addr: Some(addr.into()),
             world: world.into(),
             name: name.into(),
             stage: Stage::Waiting,
         }
     }
 
-    fn check(&mut self, ctx: &egui::Context, shared: &Shared) {
-        let addr = self.addr.clone();
+    /// Plays the character named `name` in your world `world`, alone.
+    pub fn solo(world: &str, name: &str) -> PlayingScreen {
+        PlayingScreen {
+            addr: None,
+            world: world.into(),
+            name: name.into(),
+            stage: Stage::Waiting,
+        }
+    }
+
+    fn start(&mut self, ctx: &egui::Context, shared: &Shared) {
+        let Some(addr) = self.addr.clone() else {
+            let files = shared.worlds.files(&self.world);
+            self.stage = Stage::Starting(Loading::start(ctx, move || {
+                let (world, saves) = files.ok_or("this world can't be played alone")?;
+                Host::start(&world, &saves)
+            }));
+            return;
+        };
         let worlds = shared.worlds.clone();
         self.stage = Stage::Checking(Loading::start(ctx, move || {
             let (status, ping) = net::status(&addr)?;
@@ -66,14 +92,34 @@ impl PlayingScreen {
         }));
     }
 
+    /// Plays on the app's own server, once it's started.
+    fn started(&self, ctx: &egui::Context, host: Result<Host, String>) -> Stage {
+        let host = match host {
+            Ok(host) => host,
+            Err(why) => return Stage::Ended(why),
+        };
+        let ctx = ctx.clone();
+        let conn = host.connect(&self.name, move || ctx.request_repaint());
+        Stage::Playing(Box::new(Session {
+            server: "Alone".into(),
+            message: String::new(),
+            conn,
+            scene: Scene::default(),
+            _host: Some(host),
+        }))
+    }
+
     /// Connects, if the server runs the world picked.
     fn checked(&self, ctx: &egui::Context, checked: Result<Checked, String>) -> Stage {
+        let Some(addr) = &self.addr else {
+            return Stage::Ended("there's no server to play on".into());
+        };
         let Checked { status, ping, world } = match checked {
             Ok(checked) => checked,
             Err(why) => return Stage::Ended(why),
         };
         let server = if status.name.is_empty() {
-            &self.addr
+            addr
         } else {
             &status.name
         };
@@ -85,12 +131,13 @@ impl PlayingScreen {
         match world {
             Some(id) if id == self.world => {
                 let ctx = ctx.clone();
-                let conn = net::connect(&self.addr, &self.name, move || ctx.request_repaint());
+                let conn = net::connect(addr, &self.name, move || ctx.request_repaint());
                 Stage::Playing(Box::new(Session {
-                    status,
-                    ping,
+                    server: format!("{server} · {} ms", ping.as_millis()),
+                    message: status.message,
                     conn,
                     scene: Scene::default(),
+                    _host: None,
                 }))
             }
             Some(_) => Stage::Ended(format!("{server} runs another of your worlds, {theirs}.")),
@@ -106,10 +153,15 @@ impl Screen for PlayingScreen {
 
     fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
         match &mut self.stage {
-            Stage::Waiting => self.check(ui.ctx(), shared),
+            Stage::Waiting => self.start(ui.ctx(), shared),
             Stage::Checking(loading) => {
                 if let Some(checked) = loading.take() {
                     self.stage = self.checked(ui.ctx(), checked);
+                }
+            }
+            Stage::Starting(loading) => {
+                if let Some(host) = loading.take() {
+                    self.stage = self.started(ui.ctx(), host);
                 }
             }
             Stage::Playing(session) => {
@@ -127,10 +179,14 @@ impl Screen for PlayingScreen {
         }
 
         match &self.stage {
-            Stage::Waiting | Stage::Checking(_) => {
+            Stage::Waiting | Stage::Checking(_) | Stage::Starting(_) => {
+                let doing = match &self.addr {
+                    Some(addr) => format!("Reaching {addr}…"),
+                    None => "Starting the world…".into(),
+                };
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label(theme::muted(format!("Reaching {}…", self.addr)));
+                    ui.label(theme::muted(doing));
                 });
                 Nav::Stay
             }
@@ -154,19 +210,20 @@ impl PlayingScreen {
             return Nav::Stay;
         };
         let Session {
-            status,
-            ping,
+            server,
+            message,
             conn,
             scene,
+            ..
         } = session.as_mut();
         let mut nav = Nav::Stay;
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
                 ui.set_width(300.0);
                 ui.label(theme::section("Server"));
-                ui.label(format!("{} · {} ms", status.name, ping.as_millis()));
-                if !status.message.is_empty() {
-                    ui.label(theme::muted(&status.message));
+                ui.label(server.as_str());
+                if !message.is_empty() {
+                    ui.label(theme::muted(message.as_str()));
                 }
                 ui.add_space(12.0);
                 if !scene.classes.is_empty() {

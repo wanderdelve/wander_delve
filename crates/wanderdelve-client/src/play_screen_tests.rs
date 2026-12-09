@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use egui_kittest::Harness;
@@ -50,6 +51,10 @@ impl Worlds for FakeWorlds {
     }
 
     fn by_hash(&self, _hash: &str) -> Option<String> {
+        None
+    }
+
+    fn files(&self, _id: &str) -> Option<(PathBuf, PathBuf)> {
         None
     }
 }

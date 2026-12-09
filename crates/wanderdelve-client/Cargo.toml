@@ -17,6 +17,7 @@ fastrand = "2.5.0"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "net", "sync", "time"] }
 toml = "1.2.3"
 tracing = "0.1.44"
 tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
@@ -24,11 +25,10 @@ ureq = { version = "3.6.0", default-features = false }
 wanderdelve-protocol = { version = "0.1.0", path = "../wanderdelve-protocol" }
 wanderdelve-render = { version = "0.1.0", path = "../wanderdelve-render" }
 wanderdelve-saves = { version = "0.1.0", path = "../wanderdelve-saves" }
+wanderdelve-server = { version = "0.1.0", path = "../wanderdelve-server" }
 wanderdelve-world = { version = "0.1.0", path = "../wanderdelve-world" }
 
 [dev-dependencies]
 egui_kittest = { version = "0.38.0", features = ["wgpu", "snapshot"] }
 tempfile = "3.27.0"
-tokio = { version = "1.54.1", features = ["rt-multi-thread", "net", "sync"] }
-wanderdelve-server = { version = "0.1.0", path = "../wanderdelve-server" }
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }

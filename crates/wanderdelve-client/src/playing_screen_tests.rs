@@ -1,6 +1,8 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
+use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use wanderdelve_protocol::rails::Character;
 use wanderdelve_saves::Saves;
@@ -16,13 +18,11 @@ fn fixture() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world")
 }
 
-#[test]
-fn enter_plays_your_character_on_the_server_and_leave_leaves() {
-    let server = Server::on(&fixture());
-    let (dir, mut shared) = fresh();
-    let worlds = ZipWorlds::new(dir.path().join("worlds"));
-    std::fs::create_dir_all(dir.path().join("worlds")).unwrap();
-    zip_world(&dir.path().join("worlds"), "fixture", &[]);
+/// The fixture world among your worlds, with Ada, a human of no class, yours as Nev.
+fn your_worlds(dir: &Path) -> ZipWorlds {
+    let worlds = ZipWorlds::new(dir.join("worlds"));
+    std::fs::create_dir_all(dir.join("worlds")).unwrap();
+    zip_world(&dir.join("worlds"), "fixture", &[]);
     Saves::open(worlds.saves("fixture"))
         .unwrap()
         .import_characters(&[Character {
@@ -35,42 +35,78 @@ fn enter_plays_your_character_on_the_server_and_leave_leaves() {
         }])
         .unwrap();
     worlds.set_player_name("fixture", "Nev").unwrap();
-    shared.worlds = Arc::new(worlds);
-    shared.server = Some(server.addr.clone());
+    worlds
+}
 
-    let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
-    wait_for(&mut harness, "Fixture");
+/// Picks Ada in Play and enters, picking her a class if asked, till she's in the game. Gives the
+/// class picked, if one was.
+fn enter_as_ada(harness: &mut Harness<'static, App>) -> Option<String> {
+    wait_for(harness, "Fixture");
     harness.get_by_label("Fixture").click();
     harness.run();
-    wait_for(&mut harness, "No class · level 1");
-    click(&mut harness, "No class · level 1");
-    wait_for_enabled(&mut harness, "Enter");
-    // The next screen spins while it reaches the server, so this runs a frame, not till still.
+    wait_for(harness, "No class · level 1");
+    click(harness, "No class · level 1");
+    wait_for_enabled(harness, "Enter");
+    // The next screen spins while it starts, so this runs a frame, not till still.
     harness.get_by_label("Enter").click();
     harness.step();
 
-    let start = std::time::Instant::now();
+    let start = Instant::now();
     while harness.query_by_label("Ada").is_none() && harness.query_by_label("PICK A CLASS").is_none() {
-        assert!(
-            start.elapsed() < std::time::Duration::from_secs(5),
-            "never entered"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(5));
+        assert!(start.elapsed() < Duration::from_secs(10), "never entered");
+        std::thread::sleep(Duration::from_millis(5));
         harness.step();
     }
+    let mut picked = None;
     if harness.query_by_label("PICK A CLASS").is_some() {
         let class = harness
             .query_all_by_role(egui::accesskit::Role::Button)
             .filter_map(|node| node.accesskit_node().label())
             .find(|label| label.starts_with("stock/"))
             .unwrap();
-        click(&mut harness, &class);
+        click(harness, &class);
+        picked = Some(class);
     }
-    wait_for(&mut harness, "Ada");
+    wait_for(harness, "Ada");
     assert!(harness.query_by_label("NEAR YOU").is_some());
+    picked
+}
 
+#[test]
+fn enter_plays_your_character_on_the_server_and_leave_leaves() {
+    let server = Server::on(&fixture());
+    let (dir, mut shared) = fresh();
+    shared.worlds = Arc::new(your_worlds(dir.path()));
+    shared.server = Some(server.addr.clone());
+
+    let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
+    enter_as_ada(&mut harness);
+    assert!(harness.query_by_label_contains("Test server · ").is_some());
     click(&mut harness, "Leave");
     assert_eq!(harness.state().titles(), ["Play"]);
+}
+
+#[test]
+fn with_no_server_enter_plays_alone_and_leaving_saves() {
+    let (dir, mut shared) = fresh();
+    let worlds = your_worlds(dir.path());
+    shared.worlds = Arc::new(worlds.clone());
+
+    let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
+    let picked = enter_as_ada(&mut harness);
+    assert!(harness.query_by_label("Alone").is_some());
+    click(&mut harness, "Leave");
+    assert_eq!(harness.state().titles(), ["Play"]);
+
+    // She never moved, so what's saved to the world's own save file is her health and when she
+    // was last seen, and any class she picked.
+    let ada = Saves::open(worlds.saves("fixture"))
+        .unwrap()
+        .character(1)
+        .unwrap()
+        .unwrap();
+    assert!(ada.kept.is_some());
+    assert_eq!(ada.class, picked);
 }
 
 #[test]

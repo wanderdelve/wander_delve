@@ -11,6 +11,7 @@ pub mod options;
 pub mod scene;
 pub mod screen;
 pub mod screens;
+pub mod solo;
 pub mod theme;
 pub mod worlds;
 
@@ -38,6 +39,8 @@ mod play_screen_tests;
 mod playing_screen_tests;
 #[cfg(test)]
 mod scene_tests;
+#[cfg(test)]
+mod solo_tests;
 #[cfg(test)]
 mod start_screen_tests;
 #[cfg(test)]

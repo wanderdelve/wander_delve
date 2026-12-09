@@ -132,6 +132,9 @@ pub trait Worlds: Send + Sync {
     /// The world whose files hash to `hash`, as a server's status gives it, if there's one here.
     /// This reads every world not read before, so it's slow: call it off the UI thread.
     fn by_hash(&self, hash: &str) -> Option<String>;
+
+    /// Where a world's files and its save file are, for the app to run it, if it can.
+    fn files(&self, id: &str) -> Option<(PathBuf, PathBuf)>;
 }
 
 /// The worlds as zips in a folder. Beside each `<id>.zip` are its save file, `<id>.sqlite`, and
@@ -318,6 +321,10 @@ impl Worlds for ZipWorlds {
                 level: c.level,
             })
             .collect())
+    }
+
+    fn files(&self, id: &str) -> Option<(PathBuf, PathBuf)> {
+        Some((self.zip(id), self.saves(id)))
     }
 
     fn by_hash(&self, hash: &str) -> Option<String> {

@@ -262,26 +262,24 @@ impl PlayScreen {
         nav
     }
 
-    /// The Enter button, which plays the character picked on the server given.
+    /// The Enter button, which plays the character picked: on the server given, or alone.
     fn enter(&self, ui: &mut egui::Ui, shared: &Shared, world: &WorldEntry) -> Nav {
         let picked = self.characters.as_ref().ok().and_then(|characters| {
             characters
                 .iter()
                 .find(|character| Some(character.id) == self.character)
         });
-        let (Some(server), Some(character)) = (&shared.server, picked) else {
-            let why = if shared.server.is_none() {
-                "The app can't start a world yet: start it with --server to play on one."
-            } else {
-                "Pick a character."
-            };
-            theme::primary_button(ui, "Enter", false).on_disabled_hover_text(why);
+        let Some(character) = picked else {
+            theme::primary_button(ui, "Enter", false).on_disabled_hover_text("Pick a character.");
             return Nav::Stay;
         };
-        if theme::primary_button(ui, "Enter", true).clicked() {
-            return Nav::open(PlayingScreen::new(server, &world.id, &character.name));
+        if !theme::primary_button(ui, "Enter", true).clicked() {
+            return Nav::Stay;
         }
-        Nav::Stay
+        Nav::open(match &shared.server {
+            Some(server) => PlayingScreen::new(server, &world.id, &character.name),
+            None => PlayingScreen::solo(&world.id, &character.name),
+        })
     }
 
     fn character_list(&mut self, ui: &mut egui::Ui) {
