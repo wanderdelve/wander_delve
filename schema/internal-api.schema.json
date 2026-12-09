@@ -366,7 +366,7 @@
         "personaId": {
           "type": "integer",
           "x-go-name": "PersonaID",
-          "description": "its persona's id, which allies, ignores and guild chat go by"
+          "description": "its persona's id, which allies and ignores go by"
         },
         "name": {
           "type": "string"
@@ -1621,125 +1621,6 @@
       ],
       "type": "object",
       "x-go": "TitlePick"
-    },
-    "guildLine": {
-      "additionalProperties": false,
-      "description": "A line said in guild chat: by a member's character, or from the guild chat page as the member's handle, with character 0.",
-      "properties": {
-        "id": {
-          "type": "integer",
-          "x-go-name": "ID"
-        },
-        "userId": {
-          "type": "integer",
-          "x-go-name": "UserID",
-          "description": "the account that said it"
-        },
-        "character": {
-          "type": "integer",
-          "description": "the character that said it, or 0 from the guild chat page"
-        },
-        "name": {
-          "type": "string",
-          "description": "the character's name, or the account's handle from the guild chat page"
-        },
-        "text": {
-          "type": "string",
-          "maxLength": 255
-        },
-        "at": {
-          "type": "string",
-          "description": "when it was said, ISO 8601"
-        },
-        "fromPage": {
-          "type": "boolean",
-          "description": "whether it was said from the guild chat page"
-        }
-      },
-      "required": [
-        "id",
-        "userId",
-        "character",
-        "name",
-        "text",
-        "at",
-        "fromPage"
-      ],
-      "type": "object",
-      "x-go": "GuildLine"
-    },
-    "guildLines": {
-      "additionalProperties": false,
-      "description": "An account's guild's latest lines, up to 100, oldest first; guild 0 and none when it's in no guild.",
-      "properties": {
-        "guild": {
-          "type": "integer",
-          "description": "the guild's id, or 0 for none"
-        },
-        "name": {
-          "type": "string",
-          "description": "the guild's name"
-        },
-        "lines": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/guildLine"
-          }
-        }
-      },
-      "required": [
-        "guild",
-        "name",
-        "lines"
-      ],
-      "type": "object",
-      "x-go": "GuildLines"
-    },
-    "guildSay": {
-      "additionalProperties": false,
-      "description": "A line an account says in its guild's chat, as its character, or with character 0 from the guild chat page.",
-      "properties": {
-        "character": {
-          "type": "integer",
-          "description": "the character saying it, or 0 from the guild chat page"
-        },
-        "text": {
-          "type": "string",
-          "maxLength": 255
-        }
-      },
-      "required": [
-        "character",
-        "text"
-      ],
-      "type": "object",
-      "x-go": "GuildSay"
-    },
-    "guildSaid": {
-      "additionalProperties": false,
-      "description": "A line said in guild chat, as kept, and the accounts in the guild, who hear it.",
-      "properties": {
-        "guild": {
-          "type": "integer"
-        },
-        "members": {
-          "type": "array",
-          "items": {
-            "type": "integer"
-          },
-          "description": "the guild's members' accounts"
-        },
-        "line": {
-          "$ref": "#/$defs/guildLine"
-        }
-      },
-      "required": [
-        "guild",
-        "members",
-        "line"
-      ],
-      "type": "object",
-      "x-go": "GuildSaid"
     }
   }
 }

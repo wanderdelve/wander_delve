@@ -441,13 +441,12 @@ pub struct EmoteFromClient {
 }
 
 /// `client.chat`: You said something. kind is say (heard within 180 ft by those on your layer), yell (within
-/// 900 ft), zone (by everyone in your zone, if you're in one), world (by everyone in the world) whisper (by
-/// the character named to, if they're in this world) or guild (by every member of your account's guild
-/// playing, in any world, and on the guild chat page). Zone, world and whisper chat reach every layer of the
-/// world. The server sends chat to everyone who hears it, you too
+/// 900 ft), zone (by everyone in your zone, if you're in one), world (by everyone in the world) or whisper
+/// (by the character named to, if they're in this world). Zone, world and whisper chat reach every layer of
+/// the world. The server sends chat to everyone who hears it, you too
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ChatFromClient {
-    /// say, yell, zone, world, party, whisper or guild
+    /// say, yell, zone, world, party or whisper
     #[serde(default)]
     pub kind: String,
     /// cut to 255 characters
@@ -997,11 +996,10 @@ pub struct EmoteFromServer {
     pub seconds: f64,
 }
 
-/// `server.chat`: Character id, named name, said text, as kind say, yell, zone, world, party, whisper or
-/// guild. A guild line said from the guild chat page has id 0, and name the account's handle
+/// `server.chat`: Character id, named name, said text, as kind say, yell, zone, world, party or whisper
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ChatFromServer {
-    /// say, yell, zone, world, party, whisper or guild
+    /// say, yell, zone, world, party or whisper
     #[serde(default)]
     pub kind: String,
     #[serde(default)]
@@ -1143,18 +1141,6 @@ pub struct IgnoresFromServer {
 pub struct FriendsFromServer {
     #[serde(default)]
     pub friends: Vec<FriendRow>,
-}
-
-/// `server.guildChat`: Your account's guild's recent chat, up to 100 lines from the last week, oldest first;
-/// guild empty when you're in no guild. New lines come as chat of kind guild. Ignoring someone doesn't hide
-/// guild chat
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct GuildChatFromServer {
-    /// the guild's name, or empty
-    #[serde(default)]
-    pub guild: String,
-    #[serde(default)]
-    pub lines: Vec<GuildChatLine>,
 }
 
 /// `server.gridSpots`: The statuses you've picked for the spots round each party grid cell, as you enter and
@@ -1406,21 +1392,6 @@ pub struct FriendRow {
     pub here: bool,
     #[serde(default, rename = "seenAt")]
     pub seen_at: String,
-}
-
-/// `guildChatLine`: A line said in guild chat: by a member's character, id, or from the guild chat page, id 0
-/// and name the account's handle
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct GuildChatLine {
-    #[serde(default)]
-    pub id: i64,
-    #[serde(default)]
-    pub name: String,
-    #[serde(default)]
-    pub text: String,
-    /// when it was said, ISO 8601
-    #[serde(default)]
-    pub at: String,
 }
 
 /// `allyRow`: An ally: who they are, your note on them, and while they're online, where they are and what
@@ -1994,11 +1965,6 @@ pub struct GridSpotsFromClient {
     #[serde(default)]
     pub spots: Vec<GridSpot>,
 }
-
-/// `client.guildChat`: You ask for your guild's recent chat, as the chat's guild tab opens. The server
-/// answers with `guildChat`
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct GuildChatFromClient {}
 
 /// `client.sendMail`: You send a letter from the mail you have open, to a character in this world by name: a
 /// subject, a body, copper, and the items in your bags at `items`, up to 12, which leave your bags. With
@@ -3415,8 +3381,6 @@ pub enum ServerMessage {
     Allies(AlliesFromServer),
     #[serde(rename = "friends")]
     Friends(FriendsFromServer),
-    #[serde(rename = "guildChat")]
-    GuildChat(GuildChatFromServer),
     #[serde(rename = "gridSpots")]
     GridSpots(GridSpotsFromServer),
     #[serde(rename = "mail")]
@@ -3583,8 +3547,6 @@ pub enum ClientMessage {
     Allies(AlliesFromClient),
     #[serde(rename = "friends")]
     Friends(FriendsFromClient),
-    #[serde(rename = "guildChat")]
-    GuildChat(GuildChatFromClient),
     #[serde(rename = "gridSpots")]
     GridSpots(GridSpotsFromClient),
     #[serde(rename = "sendMail")]

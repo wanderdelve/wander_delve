@@ -9,6 +9,7 @@ Nothing.
 ## Left out on purpose
 
 - **Layering** (layering.go): Go opened another copy of the world once a layer had 500 players. A server here runs its world once, for the players on it, so there's nothing to layer.
+- **Guilds** (guilds.go and the guild chat): WanderDelve has none, so there's no `/guild`, guild chat or `guildChat`.
 - **The sim's Observer page and real-time runs** (`internal/sim` observe.go): the native client will show a running game.
 
 ## Added

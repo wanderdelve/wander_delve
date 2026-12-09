@@ -351,9 +351,6 @@
           "$ref": "#/$defs/client.friends"
         },
         {
-          "$ref": "#/$defs/client.guildChat"
-        },
-        {
           "$ref": "#/$defs/client.gridSpots"
         },
         {
@@ -607,9 +604,6 @@
         },
         {
           "$ref": "#/$defs/server.friends"
-        },
-        {
-          "$ref": "#/$defs/server.guildChat"
         },
         {
           "$ref": "#/$defs/server.gridSpots"
@@ -1320,13 +1314,13 @@
     },
     "client.chat": {
       "additionalProperties": false,
-      "description": "You said something. kind is say (heard within 180 ft by those on your layer), yell (within 900 ft), zone (by everyone in your zone, if you're in one), world (by everyone in the world) whisper (by the character named to, if they're in this world) or guild (by every member of your account's guild playing, in any world, and on the guild chat page). Zone, world and whisper chat reach every layer of the world. The server sends chat to everyone who hears it, you too",
+      "description": "You said something. kind is say (heard within 180 ft by those on your layer), yell (within 900 ft), zone (by everyone in your zone, if you're in one), world (by everyone in the world) or whisper (by the character named to, if they're in this world). Zone, world and whisper chat reach every layer of the world. The server sends chat to everyone who hears it, you too",
       "properties": {
         "type": {
           "const": "chat"
         },
         "kind": {
-          "description": "say, yell, zone, world, party, whisper or guild",
+          "description": "say, yell, zone, world, party or whisper",
           "type": "string"
         },
         "text": {
@@ -2491,13 +2485,13 @@
     },
     "server.chat": {
       "additionalProperties": false,
-      "description": "Character id, named name, said text, as kind say, yell, zone, world, party, whisper or guild. A guild line said from the guild chat page has id 0, and name the account's handle",
+      "description": "Character id, named name, said text, as kind say, yell, zone, world, party or whisper",
       "properties": {
         "type": {
           "const": "chat"
         },
         "kind": {
-          "description": "say, yell, zone, world, party, whisper or guild",
+          "description": "say, yell, zone, world, party or whisper",
           "type": "string"
         },
         "id": {
@@ -2805,32 +2799,6 @@
       ],
       "type": "object",
       "x-go": "friendList"
-    },
-    "server.guildChat": {
-      "additionalProperties": false,
-      "description": "Your account's guild's recent chat, up to 100 lines from the last week, oldest first; guild empty when you're in no guild. New lines come as chat of kind guild. Ignoring someone doesn't hide guild chat",
-      "properties": {
-        "type": {
-          "const": "guildChat"
-        },
-        "guild": {
-          "type": "string",
-          "description": "the guild's name, or empty"
-        },
-        "lines": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/guildChatLine"
-          }
-        }
-      },
-      "required": [
-        "type",
-        "guild",
-        "lines"
-      ],
-      "type": "object",
-      "x-go": "guildChatList"
     },
     "server.gridSpots": {
       "additionalProperties": false,
@@ -3353,33 +3321,6 @@
       ],
       "type": "object",
       "x-go": "friendRow"
-    },
-    "guildChatLine": {
-      "additionalProperties": false,
-      "description": "A line said in guild chat: by a member's character, id, or from the guild chat page, id 0 and name the account's handle",
-      "properties": {
-        "id": {
-          "type": "integer"
-        },
-        "name": {
-          "type": "string"
-        },
-        "text": {
-          "type": "string"
-        },
-        "at": {
-          "type": "string",
-          "description": "when it was said, ISO 8601"
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "text",
-        "at"
-      ],
-      "type": "object",
-      "x-go": "guildChatLine"
     },
     "allyRow": {
       "additionalProperties": false,
@@ -4606,19 +4547,6 @@
       "required": [
         "type",
         "spots"
-      ],
-      "type": "object"
-    },
-    "client.guildChat": {
-      "additionalProperties": false,
-      "description": "You ask for your guild's recent chat, as the chat's guild tab opens. The server answers with `guildChat`",
-      "properties": {
-        "type": {
-          "const": "guildChat"
-        }
-      },
-      "required": [
-        "type"
       ],
       "type": "object"
     },

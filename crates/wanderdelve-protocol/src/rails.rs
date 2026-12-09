@@ -152,7 +152,7 @@ pub struct Character {
     /// same persona isn't taken for the one before
     #[serde(default)]
     pub id: i64,
-    /// its persona's id, which allies, ignores and guild chat go by
+    /// its persona's id, which allies and ignores go by
     #[serde(default, rename = "personaId")]
     pub persona_id: i64,
     #[serde(default)]
@@ -703,68 +703,6 @@ pub struct AccountCharacter {
 pub struct TitlePick {
     #[serde(default)]
     pub title: String,
-}
-
-/// `guildLine`: A line said in guild chat: by a member's character, or from the guild chat page as the
-/// member's handle, with character 0.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct GuildLine {
-    #[serde(default)]
-    pub id: i64,
-    /// the account that said it
-    #[serde(default, rename = "userId")]
-    pub user_id: i64,
-    /// the character that said it, or 0 from the guild chat page
-    #[serde(default)]
-    pub character: i64,
-    /// the character's name, or the account's handle from the guild chat page
-    #[serde(default)]
-    pub name: String,
-    #[serde(default)]
-    pub text: String,
-    /// when it was said, ISO 8601
-    #[serde(default)]
-    pub at: String,
-    /// whether it was said from the guild chat page
-    #[serde(default, rename = "fromPage")]
-    pub from_page: bool,
-}
-
-/// `guildLines`: An account's guild's latest lines, up to 100, oldest first; guild 0 and none when it's in no
-/// guild.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct GuildLines {
-    /// the guild's id, or 0 for none
-    #[serde(default)]
-    pub guild: i64,
-    /// the guild's name
-    #[serde(default)]
-    pub name: String,
-    #[serde(default)]
-    pub lines: Vec<GuildLine>,
-}
-
-/// `guildSay`: A line an account says in its guild's chat, as its character, or with character 0 from the
-/// guild chat page.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct GuildSay {
-    /// the character saying it, or 0 from the guild chat page
-    #[serde(default)]
-    pub character: i64,
-    #[serde(default)]
-    pub text: String,
-}
-
-/// `guildSaid`: A line said in guild chat, as kept, and the accounts in the guild, who hear it.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct GuildSaid {
-    #[serde(default)]
-    pub guild: i64,
-    /// the guild's members' accounts
-    #[serde(default)]
-    pub members: Vec<i64>,
-    #[serde(default)]
-    pub line: GuildLine,
 }
 
 /// `EntryRolled`.
