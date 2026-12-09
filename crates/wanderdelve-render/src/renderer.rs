@@ -2,8 +2,9 @@
 
 use wgpu::util::DeviceExt;
 
+use crate::budget::Budget;
 use crate::frame::FrameUniforms;
-use crate::ground::TileSource;
+use crate::ground::loader::Shared;
 use crate::passes::ground::GroundPass;
 use crate::passes::sky::SkyPass;
 use crate::passes::stretch::Stretch;
@@ -25,6 +26,11 @@ pub struct Renderer {
     /// Whether there's fog: without it, everything's drawn as clear as near.
     pub fogged: bool,
     pub sky: Sky,
+    /// Where the ground comes from, or None for none.
+    pub ground: Option<Shared>,
+    /// The frame's time for making what's drawn. The frame loop begins each frame in it; outside
+    /// one, as in tools and tests, there's no limit.
+    pub budget: Budget,
     uniforms: wgpu::Buffer,
     frame: wgpu::BindGroup,
     passes: Vec<Box<dyn Pass>>,
@@ -94,6 +100,8 @@ impl Renderer {
             settings,
             fogged: true,
             sky,
+            ground: None,
+            budget: Budget::default(),
             uniforms,
             frame,
             passes,
@@ -116,25 +124,39 @@ impl Renderer {
         }
     }
 
-    /// Draws what `camera` sees of the ground from `tiles`, if any, into `target`, `size` pixels,
-    /// of `COLOR_FORMAT`.
-    pub fn draw(
-        &mut self,
-        gpu: &Gpu,
-        camera: &Camera,
-        tiles: Option<&dyn TileSource>,
-        target: &wgpu::TextureView,
-        size: (u32, u32),
-    ) {
-        let prepare = Prepare {
+    /// Makes ready what `camera` sees, as a frame does.
+    fn prepare(&mut self, gpu: &Gpu, camera: &Camera) {
+        let mut prepare = Prepare {
             gpu,
             camera,
             settings: &self.settings,
-            tiles,
+            ground: self.ground.as_ref(),
+            budget: &mut self.budget,
         };
         for each in &mut self.passes {
-            each.prepare(&prepare);
+            each.prepare(&mut prepare);
         }
+    }
+
+    /// Whether any pass is still making ready what it would draw.
+    pub fn busy(&self) -> bool {
+        self.passes.iter().any(|pass| pass.busy())
+    }
+
+    /// Waits till everything `camera` sees is ready to draw, as tools do before a picture.
+    pub fn settle(&mut self, gpu: &Gpu, camera: &Camera) {
+        self.prepare(gpu, camera);
+        while self.busy() {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            self.prepare(gpu, camera);
+        }
+        // What finished as the last look was taken.
+        self.prepare(gpu, camera);
+    }
+
+    /// Draws what `camera` sees into `target`, `size` pixels, of `COLOR_FORMAT`.
+    pub fn draw(&mut self, gpu: &Gpu, camera: &Camera, target: &wgpu::TextureView, size: (u32, u32)) {
+        self.prepare(gpu, camera);
         let uniforms = FrameUniforms::new(camera, self.fog(), &self.sky);
         gpu.queue
             .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));

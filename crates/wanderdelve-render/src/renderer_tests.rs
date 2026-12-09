@@ -16,7 +16,7 @@ fn draws_the_sky_pale_at_the_horizon_and_bluer_up_high() {
         fov: 60.0,
         aspect: 320.0 / 180.0,
     };
-    renderer.draw(&gpu, &camera, None, &picture.view(), (320, 180));
+    renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
     let image = picture.read(&gpu);
     let horizon = renderer.sky.horizon() * 255.0;
     let middle = image.get_pixel(160, 90);
@@ -44,7 +44,7 @@ fn a_lower_render_scale_still_fills_the_picture() {
     };
     let draw = |renderer: &mut Renderer| {
         let picture = Offscreen::new(&gpu, 320, 180);
-        renderer.draw(&gpu, &camera, None, &picture.view(), (320, 180));
+        renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
         picture.read(&gpu)
     };
     let full = draw(&mut renderer);
@@ -60,4 +60,43 @@ fn a_lower_render_scale_still_fills_the_picture() {
             assert!(a[c].abs_diff(b[c]) <= 6, "({x}, {y}): {a:?} vs {b:?}");
         }
     }
+}
+
+/// Flat grass everywhere, at sea level.
+struct Lawn;
+
+impl crate::ground::TileSource for Lawn {
+    fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        use wanderdelve_ground::{CELL_CORNERS, TILE_CELLS};
+        Some(wanderdelve_ground::DrawnTile {
+            heights: vec![0.0; CELL_CORNERS * CELL_CORNERS],
+            terrain: vec![0; TILE_CELLS * TILE_CELLS],
+            level: None,
+            paint: None,
+        })
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn draws_the_ground_once_its_tiles_are_read() {
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(Lawn));
+    let picture = Offscreen::new(&gpu, 320, 180);
+    let camera = Camera {
+        at: Vec3::new(100.0, 6.0, 100.0),
+        heading: 0.0,
+        tilt: -20.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    renderer.settle(&gpu, &camera);
+    assert!(!renderer.busy());
+    renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
+    let image = picture.read(&gpu);
+    let [r, g, b, _] = image.get_pixel(160, 170).0;
+    assert!(g > r && g > b, "grass at the bottom, got {r} {g} {b}");
+    let sky = image.get_pixel(160, 0).0;
+    assert!(sky[2] > sky[1], "sky at the top, got {sky:?}");
 }

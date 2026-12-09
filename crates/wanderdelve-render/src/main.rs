@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail};
 use clap::{Parser, Subcommand};
+use std::sync::Arc;
+
 use wanderdelve_ground::Ground;
 use wanderdelve_render::{Gpu, Offscreen, Renderer, views};
 use wanderdelve_world::World;
@@ -76,17 +78,19 @@ fn main() -> anyhow::Result<()> {
                     None => bail!("the world has no continents"),
                 },
             };
-            let ground = Ground::new(world.files.clone(), &continent);
+            let ground = Arc::new(Ground::new(world.files.clone(), &continent));
             let height = |x: f64, z: f64| ground.height_at(x, z).ok().flatten().unwrap_or(views::EMPTY_FT);
             std::fs::create_dir_all(&out)?;
             let gpu = Gpu::headless()?;
             println!("drawing {}, continent {continent}, on {}", world.name, gpu.name());
             let mut renderer = Renderer::new(&gpu);
             renderer.fogged = !no_fog;
+            renderer.ground = Some(ground.clone());
             let picture = Offscreen::new(&gpu, size.0, size.1);
             for (n, view) in list.iter().enumerate() {
                 let camera = view.camera(size.0 as f32 / size.1 as f32, height);
-                renderer.draw(&gpu, &camera, Some(&ground), &picture.view(), size);
+                renderer.settle(&gpu, &camera);
+                renderer.draw(&gpu, &camera, &picture.view(), size);
                 let file = out.join(view.file_name(n));
                 picture.read(&gpu).save(&file)?;
                 println!("{}", file.display());

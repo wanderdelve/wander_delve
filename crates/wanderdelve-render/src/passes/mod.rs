@@ -1,6 +1,7 @@
 //! The passes a frame draws, in order.
 
-use crate::ground::TileSource;
+use crate::budget::Budget;
+use crate::ground::loader::Shared;
 use crate::{Camera, Gpu, Settings};
 
 pub mod ground;
@@ -20,7 +21,9 @@ pub struct Prepare<'a> {
     pub camera: &'a Camera,
     pub settings: &'a Settings,
     /// Where the ground comes from, or None for no ground.
-    pub tiles: Option<&'a dyn TileSource>,
+    pub ground: Option<&'a Shared>,
+    /// The frame's time for making what's drawn.
+    pub budget: &'a mut Budget,
 }
 
 /// One pass of a frame. It builds its pipelines when it's made, so drawing never waits on a
@@ -28,7 +31,11 @@ pub struct Prepare<'a> {
 /// targets with the frame's uniforms bound as group 0.
 pub trait Pass {
     fn name(&self) -> &'static str;
-    fn prepare(&mut self, _prepare: &Prepare<'_>) {}
+    fn prepare(&mut self, _prepare: &mut Prepare<'_>) {}
+    /// Whether it's still making ready what it would draw.
+    fn busy(&self) -> bool {
+        false
+    }
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>);
 }
 

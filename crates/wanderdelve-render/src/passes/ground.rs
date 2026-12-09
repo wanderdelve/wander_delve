@@ -5,8 +5,11 @@ use wanderdelve_ground::{CELL_CORNERS, TILE_CELLS, TILE_FT};
 use wgpu::util::DeviceExt;
 
 use crate::ground::cdlod::{self, Bounds, Frustum, Node, Ranges};
-use crate::ground::colors;
-use crate::ground::tiles::{Slots, TileSource, within};
+use std::collections::HashSet;
+
+use crate::budget::Part;
+use crate::ground::loader::{Loaded, Loader, Ready};
+use crate::ground::tiles::{Slots, within};
 use crate::passes::{Context, Pass, Prepare, shader};
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
 use crate::{Gpu, Settings};
@@ -48,6 +51,10 @@ pub struct GroundPass {
     /// Each slot's tile's bounds, for choosing its nodes.
     bounds: Vec<Option<Bounds>>,
     nodes: Vec<Node>,
+    loader: Option<Loader>,
+    /// A tile read but not yet uploaded, for want of time.
+    held: Option<Loaded>,
+    part: Option<Part>,
 }
 
 impl GroundPass {
@@ -184,53 +191,38 @@ impl GroundPass {
             slots: Slots::new(capacity),
             bounds: vec![None; capacity as usize],
             nodes: Vec::new(),
+            loader: None,
+            held: None,
+            part: None,
         }
     }
+}
 
-    /// Puts tile (tx, tz) in its slot on the GPU, or notes it missing.
-    fn load(&mut self, gpu: &Gpu, source: &dyn TileSource, tile: (i64, i64)) {
-        let Some(drawn) = source.tile(tile.0, tile.1) else {
-            self.slots.missing(tile);
-            return;
-        };
-        let Some(slot) = self.slots.take(tile) else {
-            return;
-        };
-        let cells = match &drawn.paint {
-            Some(paint) => colors::painted(paint),
-            None => colors::unpainted(&drawn.terrain),
-        };
-        self.bounds[slot as usize] = Some(Bounds::of(&drawn.heights));
-        let rgba: Vec<u8> = cells.iter().flat_map(|[r, g, b]| [*r, *g, *b, 255]).collect();
-        let write = |texture: &wgpu::Texture, side: u32, bytes: &[u8], texel: u32| {
-            gpu.queue.write_texture(
-                wgpu::TexelCopyTextureInfo {
-                    texture,
-                    mip_level: 0,
-                    origin: wgpu::Origin3d { x: 0, y: 0, z: slot },
-                    aspect: wgpu::TextureAspect::All,
-                },
-                bytes,
-                wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(side * texel),
-                    rows_per_image: Some(side),
-                },
-                wgpu::Extent3d {
-                    width: side,
-                    height: side,
-                    depth_or_array_layers: 1,
-                },
-            );
-        };
-        write(
-            &self.heights,
-            CELL_CORNERS as u32,
-            bytemuck::cast_slice(&drawn.heights),
-            4,
+/// Puts a tile's heights and colours in `slot` of the ground's arrays.
+fn upload(gpu: &Gpu, heights: &wgpu::Texture, colors: &wgpu::Texture, slot: u32, ready: &Ready) {
+    let write = |texture: &wgpu::Texture, side: u32, bytes: &[u8]| {
+        gpu.queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d { x: 0, y: 0, z: slot },
+                aspect: wgpu::TextureAspect::All,
+            },
+            bytes,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(side * 4),
+                rows_per_image: Some(side),
+            },
+            wgpu::Extent3d {
+                width: side,
+                height: side,
+                depth_or_array_layers: 1,
+            },
         );
-        write(&self.colors, TILE_CELLS as u32, &rgba, 4);
-    }
+    };
+    write(heights, CELL_CORNERS as u32, bytemuck::cast_slice(&ready.heights));
+    write(colors, TILE_CELLS as u32, &ready.rgba);
 }
 
 impl Pass for GroundPass {
@@ -238,16 +230,47 @@ impl Pass for GroundPass {
         "ground"
     }
 
-    fn prepare(&mut self, prepare: &Prepare<'_>) {
-        let Some(source) = prepare.tiles else {
+    fn prepare(&mut self, prepare: &mut Prepare<'_>) {
+        let Some(source) = prepare.ground else {
+            self.loader = None;
             self.drawn = 0;
             return;
         };
+        if !self.loader.as_ref().is_some_and(|loader| loader.reads(source)) {
+            let capacity = self.slots.capacity();
+            self.loader = Some(Loader::new(source.clone()));
+            self.slots = Slots::new(capacity);
+            self.bounds = vec![None; capacity as usize];
+            self.held = None;
+        }
+        let loader = self.loader.as_ref().expect("just made");
         let at = prepare.camera.at;
         let wanted = within(at.x, at.z, prepare.settings.sight_ft);
-        for tile in self.slots.update(&wanted) {
-            self.load(prepare.gpu, source, tile);
+        loader.want(&self.slots.update(&wanted));
+        let wanted: HashSet<_> = wanted.into_iter().collect();
+        let part = *self
+            .part
+            .get_or_insert_with(|| prepare.budget.share("ground", 1.0));
+        let mut turn = prepare.budget.turn(part);
+        while let Some(loaded) = self.held.take().or_else(|| loader.next()) {
+            if !wanted.contains(&loaded.tile) {
+                continue;
+            }
+            if !turn.more() {
+                self.held = Some(loaded);
+                break;
+            }
+            match loaded.ready {
+                None => self.slots.missing(loaded.tile),
+                Some(ready) => {
+                    if let Some(slot) = self.slots.take(loaded.tile) {
+                        upload(prepare.gpu, &self.heights, &self.colors, slot, &ready);
+                        self.bounds[slot as usize] = Some(ready.bounds);
+                    }
+                }
+            }
         }
+        drop(turn);
         let ranges = Ranges::new(prepare.settings.detail);
         let frustum = Frustum::of(prepare.camera.view_projection());
         self.nodes.clear();
@@ -275,6 +298,10 @@ impl Pass for GroundPass {
             .queue
             .write_buffer(&self.instances, 0, bytemuck::cast_slice(&instances));
         self.drawn = instances.len() as u32;
+    }
+
+    fn busy(&self) -> bool {
+        self.held.is_some() || self.loader.as_ref().is_some_and(Loader::busy)
     }
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
