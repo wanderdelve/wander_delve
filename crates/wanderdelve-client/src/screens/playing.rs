@@ -960,6 +960,16 @@ fn steer(
     carrying: bool,
 ) -> Vec<&'static str> {
     let mut actions = Vec::new();
+    // Tab moves egui's focus on to the next widget. Pressed with nothing focused, it's play's
+    // key, so play takes the focus back.
+    let focused = ui.memory(|m| m.focused());
+    if walking.focused.is_none()
+        && let Some(id) = focused
+        && ui.input(|i| i.key_pressed(egui::Key::Tab))
+    {
+        ui.memory_mut(|m| m.surrender_focus(id));
+    }
+    walking.focused = ui.memory(|m| m.focused());
     if ui.ctx().egui_wants_keyboard_input() {
         walking.held.clear();
     } else {

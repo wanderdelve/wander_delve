@@ -68,6 +68,9 @@ pub struct Walking {
     pub walk_to: WalkTo,
     /// The camera as last placed, for clicks on the view.
     camera: Option<Camera>,
+    /// The widget that had the keys last frame, if any, to tell Tab for play from Tab between
+    /// fields.
+    pub focused: Option<egui::Id>,
     you: i64,
     eye_ft: f64,
     /// The client's clock for reports, seconds.
@@ -90,6 +93,7 @@ impl Walking {
             held: Held::new(),
             walk_to: WalkTo::default(),
             camera: None,
+            focused: None,
             you: you.id,
             eye_ft: eye_of(height),
             // Never 0, which reports take as no time at all.
