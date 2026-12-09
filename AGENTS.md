@@ -19,7 +19,7 @@ The world formats and the game protocol are still documented in the old repo, `n
 - The game server owns character state. The client never writes position, status or flags.
 - The walkable slope limit for characters is 50°, measured on the ground's face. Mobs walk up to 70° and step up 4 ft.
 - Signed credentials for entering the game are "tokens", never "tickets".
-- Keep the files in `data/`, `schema/` and the `testdata/` folders byte for byte as the client and the Go server have them. Tests read them as they are.
+- Keep the files in `data/`, `schema/` and the `testdata/` folders byte for byte as the client and the Go server have them. Tests read them as they are. The one change is messages we add to `schema/` for the native client, which `.agents/parity.md` lists.
 - Small images built into the game, like the ability effects' textures, can live here, credited in `ATTRIBUTIONS.md`. Models, audio and large art live in their own repos.
 - `bin/check` has to pass before a commit: formatting, clippy with warnings as errors, and every test.
 

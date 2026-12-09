@@ -11,6 +11,12 @@ Nothing.
 - **Layering** (layering.go): Go opened another copy of the world once a layer had 500 players. A server here runs its world once, for the players on it, so there's nothing to layer.
 - **The sim's Observer page and real-time runs** (`internal/sim` observe.go): the native client will show a running game.
 
+## Added
+
+Messages the native client uses that the Go server doesn't have:
+
+- `gridSpots`, to read and set the statuses in the spots round each party grid cell. The old client kept them through Rails.
+
 ## Ported differently
 
 - The achievements version is a hash of the achievements as this server reads them, not Go's. Characters brought over catch up once, on first entering.

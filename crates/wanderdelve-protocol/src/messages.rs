@@ -1157,6 +1157,29 @@ pub struct GuildChatFromServer {
     pub lines: Vec<GuildChatLine>,
 }
 
+/// `server.gridSpots`: The statuses you've picked for the spots round each party grid cell, as you enter and
+/// after you set them
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct GridSpotsFromServer {
+    #[serde(default)]
+    pub spots: Vec<GridSpot>,
+}
+
+/// `gridSpot`: A spot round a party grid cell and the status of yours it shows. spot is top, topRight, right,
+/// bottomRight, bottom, bottomLeft or left; color a #rrggbb colour, or empty for the status's own; show dot
+/// or number, its seconds left
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct GridSpot {
+    #[serde(default)]
+    pub spot: String,
+    #[serde(default)]
+    pub status: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub color: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub show: String,
+}
+
 /// `server.allies`: Your allies, in every world, oldest first: on entering, when the list changes, when one
 /// comes online or goes offline, and when you ask. One who ignores you shows as offline
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -1963,6 +1986,14 @@ pub struct AlliesFromClient {}
 /// reads them again from your account. The server answers with `friends`
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct FriendsFromClient {}
+
+/// `client.gridSpots`: You set the statuses shown in the spots round each party grid cell, all of them at
+/// once, up to 7. The server keeps them on your character and answers with `gridSpots`
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct GridSpotsFromClient {
+    #[serde(default)]
+    pub spots: Vec<GridSpot>,
+}
 
 /// `client.guildChat`: You ask for your guild's recent chat, as the chat's guild tab opens. The server
 /// answers with `guildChat`
@@ -3386,6 +3417,8 @@ pub enum ServerMessage {
     Friends(FriendsFromServer),
     #[serde(rename = "guildChat")]
     GuildChat(GuildChatFromServer),
+    #[serde(rename = "gridSpots")]
+    GridSpots(GridSpotsFromServer),
     #[serde(rename = "mail")]
     Mail(MailFromServer),
     #[serde(rename = "newMail")]
@@ -3552,6 +3585,8 @@ pub enum ClientMessage {
     Friends(FriendsFromClient),
     #[serde(rename = "guildChat")]
     GuildChat(GuildChatFromClient),
+    #[serde(rename = "gridSpots")]
+    GridSpots(GridSpotsFromClient),
     #[serde(rename = "sendMail")]
     SendMail(SendMailFromClient),
     #[serde(rename = "takeMail")]

@@ -354,6 +354,9 @@
           "$ref": "#/$defs/client.guildChat"
         },
         {
+          "$ref": "#/$defs/client.gridSpots"
+        },
+        {
           "$ref": "#/$defs/client.sendMail"
         },
         {
@@ -607,6 +610,9 @@
         },
         {
           "$ref": "#/$defs/server.guildChat"
+        },
+        {
+          "$ref": "#/$defs/server.gridSpots"
         },
         {
           "$ref": "#/$defs/server.mail"
@@ -2826,6 +2832,49 @@
       "type": "object",
       "x-go": "guildChatList"
     },
+    "server.gridSpots": {
+      "additionalProperties": false,
+      "description": "The statuses you've picked for the spots round each party grid cell, as you enter and after you set them",
+      "properties": {
+        "type": {
+          "const": "gridSpots"
+        },
+        "spots": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/gridSpot"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "spots"
+      ],
+      "type": "object"
+    },
+    "gridSpot": {
+      "additionalProperties": false,
+      "description": "A spot round a party grid cell and the status of yours it shows. spot is top, topRight, right, bottomRight, bottom, bottomLeft or left; color a #rrggbb colour, or empty for the status's own; show dot or number, its seconds left",
+      "properties": {
+        "spot": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        },
+        "show": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "spot",
+        "status"
+      ],
+      "type": "object"
+    },
     "server.allies": {
       "additionalProperties": false,
       "description": "Your allies, in every world, oldest first: on entering, when the list changes, when one comes online or goes offline, and when you ask. One who ignores you shows as offline",
@@ -4536,6 +4585,27 @@
       },
       "required": [
         "type"
+      ],
+      "type": "object"
+    },
+    "client.gridSpots": {
+      "additionalProperties": false,
+      "description": "You set the statuses shown in the spots round each party grid cell, all of them at once, up to 7. The server keeps them on your character and answers with `gridSpots`",
+      "properties": {
+        "type": {
+          "const": "gridSpots"
+        },
+        "spots": {
+          "type": "array",
+          "maxItems": 7,
+          "items": {
+            "$ref": "#/$defs/gridSpot"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "spots"
       ],
       "type": "object"
     },
