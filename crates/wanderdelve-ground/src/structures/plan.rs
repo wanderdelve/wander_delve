@@ -70,6 +70,21 @@ pub struct StructureFloor {
     /// The rooms its walls close that are drawn, the latest holding where they overlap.
     #[serde(deserialize_with = "null_default")]
     pub rooms: Vec<StructureRoom>,
+    /// Its light fixtures.
+    #[serde(deserialize_with = "null_default")]
+    pub lights: Vec<StructureLight>,
+}
+
+/// A light fixture on a floor: a sconce, chandelier, brazier, candle or lamp, at [x, z], `up` over
+/// the floor's top, facing `yaw` degrees (0 faces +z, 90 +x), with its own light over its kind's.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct StructureLight {
+    pub kind: String,
+    pub at: [f64; 2],
+    pub up: f64,
+    pub yaw: f64,
+    pub light: Option<serde_json::Value>,
 }
 
 /// A room drawn on a floor: its outline, as an area's, and its own theme, or "" for the floor's.

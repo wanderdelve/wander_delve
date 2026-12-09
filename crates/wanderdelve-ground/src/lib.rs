@@ -92,8 +92,8 @@ pub use structures::{
 };
 pub use structures::{
     Footprint, OpeningDoor, PlacedStructure, Placement, Plinth, PreparedStructure, Stilts, Structure,
-    StructureConnection, StructureFloor, StructureHull, StructureObject, StructureOpening, StructureRoof,
-    StructureRoom, StructureWall, Thing, WallPaint, place, prepare, read_placed_structures,
+    StructureConnection, StructureFloor, StructureHull, StructureLight, StructureObject, StructureOpening,
+    StructureRoof, StructureRoom, StructureWall, Thing, WallPaint, place, prepare, read_placed_structures,
 };
 pub use things::Blocking;
 
