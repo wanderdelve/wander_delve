@@ -217,6 +217,18 @@ impl World {
         }
     }
 
+    /// The JSON of each of the world's classes, as `classes_in` reads them, for what reads more
+    /// of them than the game plays, such as how abilities look. Those that aren't JSON are left out.
+    pub fn class_jsons_in(files: &Files) -> Vec<serde_json::Value> {
+        let Ok(Some(info)) = files.json::<WorldJson>("world.json") else {
+            return Vec::new();
+        };
+        classes::class_sources(files, &info.stock_classes.unwrap_or_default())
+            .into_iter()
+            .filter_map(|(_, raw)| serde_json::from_slice(&raw).ok())
+            .collect()
+    }
+
     pub fn read(files: Files) -> Result<Self, Error> {
         let info: WorldJson = files
             .json("world.json")?
@@ -529,8 +541,12 @@ mod tests {
             .collect();
         assert!(!ids.is_empty());
         assert_eq!(ids, whole);
+        let jsons = World::class_jsons_in(&files);
+        assert_eq!(jsons.len(), ids.len());
+        assert_eq!(jsons[0]["id"], ids[0].as_str());
         std::fs::write(dir.path().join("world.json"), "{nope").unwrap();
         assert!(World::classes_in(&Files::open(dir.path()).unwrap()).is_empty());
+        assert!(World::class_jsons_in(&Files::open(dir.path()).unwrap()).is_empty());
     }
 
     #[test]

@@ -68,9 +68,10 @@ fn class_from(raw: &[u8]) -> Result<Class, serde_json::Error> {
     Ok(c)
 }
 
-/// The world's own classes, `classes/<id>.json` in order of path, leaving out any it can't read,
-/// then the stock ones `stock` lists, in its order, once each.
-pub(crate) fn read_classes(files: &Files, stock: &[String]) -> Vec<Arc<Class>> {
+/// Where each of the world's classes comes from, and its JSON: its own, `classes/<id>.json` in
+/// order of path, leaving out any it can't read, then the stock ones `stock` lists, in its order,
+/// once each.
+pub(crate) fn class_sources(files: &Files, stock: &[String]) -> Vec<(String, Vec<u8>)> {
     let mut out = Vec::new();
     let paths = files.list("classes").unwrap_or_else(|e| {
         tracing::warn!(err = %e, "worlds: listing the classes");
@@ -78,26 +79,10 @@ pub(crate) fn read_classes(files: &Files, stock: &[String]) -> Vec<Arc<Class>> {
     });
     for path in paths.iter().filter(|p| p.ends_with(".json")) {
         // One bad class shouldn't keep everyone out of the world.
-        let raw = match files.read(path) {
-            Ok(Some(raw)) => raw,
-            Ok(None) => continue,
-            Err(e) => {
-                tracing::warn!(err = %e, "worlds: skipping a class");
-                continue;
-            }
-        };
-        match class_from(&raw) {
-            Ok(c) => {
-                // What it names that it doesn't have does nothing in play, but whoever made it
-                // should hear.
-                if let Ok(problems) = reference_problems(&String::from_utf8_lossy(&raw)) {
-                    for p in problems {
-                        tracing::warn!("worlds: {path}: {p}");
-                    }
-                }
-                out.push(Arc::new(c));
-            }
-            Err(e) => tracing::warn!("worlds: skipping a class: {path}: {e}"),
+        match files.read(path) {
+            Ok(Some(raw)) => out.push((path.clone(), raw)),
+            Ok(None) => {}
+            Err(e) => tracing::warn!(err = %e, "worlds: skipping a class"),
         }
     }
     let mut seen = Vec::new();
@@ -113,9 +98,29 @@ pub(crate) fn read_classes(files: &Files, stock: &[String]) -> Vec<Arc<Class>> {
             continue;
         }
         seen.push(id);
-        match class_from(raw.as_bytes()) {
-            Ok(c) => out.push(Arc::new(c)),
-            Err(e) => tracing::warn!("worlds: skipping stock class {id}: {e}"),
+        out.push((id.clone(), raw.as_bytes().to_vec()));
+    }
+    out
+}
+
+/// The world's classes, from `class_sources`, leaving out any that don't read.
+pub(crate) fn read_classes(files: &Files, stock: &[String]) -> Vec<Arc<Class>> {
+    let mut out = Vec::new();
+    for (path, raw) in class_sources(files, stock) {
+        match class_from(&raw) {
+            Ok(c) => {
+                // What it names that it doesn't have does nothing in play, but whoever made it
+                // should hear. The stock ones are the game's own.
+                if !path.starts_with(STOCK_PREFIX)
+                    && let Ok(problems) = reference_problems(&String::from_utf8_lossy(&raw))
+                {
+                    for p in problems {
+                        tracing::warn!("worlds: {path}: {p}");
+                    }
+                }
+                out.push(Arc::new(c));
+            }
+            Err(e) => tracing::warn!("worlds: skipping a class: {path}: {e}"),
         }
     }
     out
