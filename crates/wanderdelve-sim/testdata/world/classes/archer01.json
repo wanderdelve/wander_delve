@@ -1,0 +1,153 @@
+{
+ "id": "archer01",
+ "name": "Archer",
+ "description": "A test class that shoots from range and pins.",
+ "colors": {
+  "major": "#7a5a34",
+  "minor": "#e0c080"
+ },
+ "primaryStats": [
+  "agility"
+ ],
+ "resources": [
+  {
+   "key": "energy",
+   "name": "Energy",
+   "kind": "energy",
+   "color": "#f0d040"
+  }
+ ],
+ "armor": [
+  {
+   "type": "leather",
+   "level": 1
+  }
+ ],
+ "weapons": [
+  "sword",
+  "axe",
+  "mace",
+  "dagger",
+  "fist",
+  "greatsword",
+  "greataxe",
+  "maul",
+  "polearm",
+  "staff",
+  "bow",
+  "crossbow",
+  "gun",
+  "wand"
+ ],
+ "offhands": [
+  "shield",
+  "orb"
+ ],
+ "abilities": [
+  {
+   "id": "shot0arc",
+   "name": "Shot",
+   "icon": "arrow",
+   "level": 1,
+   "target": "enemy",
+   "range": 60,
+   "school": "physical",
+   "cost": [
+    {
+     "resource": "energy",
+     "amount": 25
+    }
+   ],
+   "effects": [
+    {
+     "type": "damage",
+     "affects": "target",
+     "amount": {
+      "attackPower": 0.5
+     }
+    }
+   ],
+   "animation": "attack",
+   "gcd": 1
+  },
+  {
+   "id": "pin00arc",
+   "name": "Pin",
+   "icon": "net",
+   "level": 1,
+   "target": "enemy",
+   "range": 60,
+   "school": "physical",
+   "cooldown": 6,
+   "cost": [
+    {
+     "resource": "energy",
+     "amount": 20
+    }
+   ],
+   "effects": [
+    {
+     "type": "status",
+     "affects": "target",
+     "status": "spin0arc"
+    }
+   ],
+   "animation": "attack",
+   "gcd": 1
+  },
+  {
+   "id": "sap00arc",
+   "name": "Sap",
+   "icon": "sleep",
+   "level": 1,
+   "target": "enemy",
+   "range": 30,
+   "school": "physical",
+   "cost": [
+    {
+     "resource": "energy",
+     "amount": 10
+    }
+   ],
+   "effects": [
+    {
+     "type": "status",
+     "affects": "target",
+     "status": "ssap0arc"
+    }
+   ],
+   "animation": "attack",
+   "gcd": 1
+  }
+ ],
+ "statuses": [
+  {
+   "id": "spin0arc",
+   "name": "Pinned",
+   "kind": "debuff",
+   "icon": "net",
+   "duration": 3,
+   "stacking": "replace",
+   "effects": [
+    {
+     "type": "control",
+     "control": "root"
+    }
+   ]
+  },
+  {
+   "id": "ssap0arc",
+   "name": "Sapped",
+   "kind": "debuff",
+   "icon": "sleep",
+   "duration": 8,
+   "stacking": "replace",
+   "effects": [
+    {
+     "type": "control",
+     "control": "incapacitate"
+    }
+   ]
+  }
+ ]
+}

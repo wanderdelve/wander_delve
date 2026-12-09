@@ -76,6 +76,9 @@ impl SimGame {
         let mut wear = Pcg::new(s.seed ^ 0x5bd1e995, s.seed);
         game.combat.set_roll(Box::new(move || dice.float64()));
         game.combat.set_wear_rolls(Box::new(move || wear.float64()));
+        if s.ground.is_some() {
+            game = game.without_ground();
+        }
         game.combat.state.arena = s.ground;
         SimGame { game, clock }
     }
@@ -125,6 +128,18 @@ impl SimGame {
                 conn.closed = Some(why);
             }
         }
+    }
+
+    /// Hands the game a message a bot sent.
+    pub fn send_message(&mut self, conn: &mut SimConn, message: ClientMessage) {
+        if conn.closed.is_some() {
+            return;
+        }
+        self.game.handle(Event::Message {
+            id: conn.id,
+            session: conn.session,
+            message,
+        });
     }
 
     /// What the game has sent a bot since it last read.

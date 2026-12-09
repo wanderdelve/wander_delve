@@ -2,15 +2,27 @@
 //! and debug lines (every moved message) at 2.
 
 use std::io::Write;
+use std::sync::{Arc, Mutex};
 
+/// A log, which copies share: a sim's runs log to the one it's given.
+#[derive(Clone)]
 pub struct Log {
     pub verbosity: u8,
-    out: Box<dyn Write + Send>,
+    out: Arc<Mutex<Box<dyn Write + Send>>>,
 }
 
 impl Log {
     pub fn new(out: Box<dyn Write + Send>, verbosity: u8) -> Log {
-        Log { verbosity, out }
+        Log {
+            verbosity,
+            out: Arc::new(Mutex::new(out)),
+        }
+    }
+
+    fn line(&self, line: &str) {
+        if let Ok(mut out) = self.out.lock() {
+            let _ = writeln!(out, "{line}");
+        }
     }
 
     /// A log that writes nothing.
@@ -19,22 +31,22 @@ impl Log {
     }
 
     pub fn info(&mut self, line: &str) {
-        let _ = writeln!(self.out, "{line}");
+        self.line(line);
     }
 
     pub fn warn(&mut self, line: &str) {
-        let _ = writeln!(self.out, "WARN: {line}");
+        self.line(&format!("WARN: {line}"));
     }
 
     pub fn verbose(&mut self, line: impl FnOnce() -> String) {
         if self.verbosity >= 1 {
-            let _ = writeln!(self.out, "{}", line());
+            self.line(&line());
         }
     }
 
     pub fn debug(&mut self, line: impl FnOnce() -> String) {
         if self.verbosity >= 2 {
-            let _ = writeln!(self.out, "{}", line());
+            self.line(&line());
         }
     }
 }

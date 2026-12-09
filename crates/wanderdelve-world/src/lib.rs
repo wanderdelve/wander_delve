@@ -67,6 +67,7 @@ pub const DEFAULT_DAILY_RESET: u32 = 10;
 pub const INN_RADIUS_FT: f64 = 15.0;
 
 /// A world, read.
+#[derive(Clone)]
 pub struct World {
     pub name: String,
     /// The continents' keys, in world.json's order.

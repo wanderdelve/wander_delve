@@ -3,3 +3,4 @@
 //! and internal/sim).
 
 pub mod bot;
+pub mod sim;
