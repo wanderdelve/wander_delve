@@ -7,7 +7,8 @@ use std::time::{Duration, Instant};
 use egui::{PointerButton, Vec2};
 use wanderdelve_ground::Ground;
 use wanderdelve_protocol::messages::{
-    ClientMessage, PickFromClient, ServerMessage, TargetFromClient, UseFromClient,
+    AcceptResurrectFromClient, ClientMessage, PickFromClient, ReleaseFromClient, ResurrectFromClient,
+    ServerMessage, TargetFromClient, UseFromClient,
 };
 use wanderdelve_protocol::status::Status;
 use wanderdelve_render::day_night::{DayClock, sky_at};
@@ -23,7 +24,7 @@ use crate::screen::{Nav, Screen};
 use crate::solo::{Host, Lan};
 use crate::walking::{Walking, held_in};
 use crate::{Shared, WorldView, theme};
-use crate::{hud, targeting};
+use crate::{death, hud, targeting};
 use wanderdelve_protocol::login::Credentials;
 
 /// The Playing screen. Leaving it leaves the game.
@@ -432,12 +433,12 @@ impl PlayingScreen {
             let pressed = steer(ui, &response, walking, shared);
             // Who shows where, for picking a target.
             let shown = match (walking.last_camera(), scene.you.as_ref()) {
-                (Some(camera), Some(you)) => targeting::seen(
+                (Some(camera), Some(_)) => targeting::seen(
                     scene.near.values(),
                     camera,
                     [rect.left(), rect.top()],
                     [rect.width(), rect.height()],
-                    you.at,
+                    walking.walker.at,
                 ),
                 _ => Vec::new(),
             };
@@ -551,6 +552,14 @@ impl PlayingScreen {
             });
             *slots = hud::bars(&hud_painter, rect, &shown_slots);
             hud::cast_bar(&hud_painter, rect, scene, book, &shown_slots);
+            if let Some(panel) = death::panel(scene, walking.walker.at) {
+                for ask in death_panel(ui, rect, &panel) {
+                    if matches!(ask, ClientMessage::AcceptResurrect(_)) {
+                        scene.offer = None;
+                    }
+                    conn.send(ask);
+                }
+            }
             // The world moves on every frame.
             ui.ctx().request_repaint();
         });
@@ -679,4 +688,46 @@ fn slot_at(scene: &Scene, book: &hud::Book, bar: usize, slot: usize) -> Option<S
         .get(slot)
         .filter(|id| !id.is_empty())
         .cloned()
+}
+
+/// The death panel over the top of the view `view`, and what its buttons ask of the server.
+fn death_panel(ui: &mut egui::Ui, view: egui::Rect, panel: &death::Panel) -> Vec<ClientMessage> {
+    let mut asks = Vec::new();
+    egui::Area::new(egui::Id::unique("death"))
+        .fixed_pos(view.center_top() + Vec2::new(-170.0, 90.0))
+        .show(ui.ctx(), |ui| {
+            egui::Frame::popup(ui.style()).show(ui, |ui| {
+                ui.set_width(340.0);
+                ui.vertical_centered(|ui| {
+                    ui.label(&panel.line);
+                    if panel.release && ui.button("Release spirit").clicked() {
+                        asks.push(ClientMessage::Release(ReleaseFromClient {}));
+                    }
+                    if panel.resurrect
+                        && ui
+                            .add_enabled(panel.can_resurrect, egui::Button::new("Resurrect"))
+                            .clicked()
+                    {
+                        asks.push(ClientMessage::Resurrect(ResurrectFromClient { healer: false }));
+                    }
+                    if panel.healer && ui.button("Resurrect here, weakened").clicked() {
+                        asks.push(ClientMessage::Resurrect(ResurrectFromClient { healer: true }));
+                    }
+                    if let Some(offer) = &panel.offer {
+                        ui.separator();
+                        ui.label(offer);
+                        ui.horizontal(|ui| {
+                            for (label, accept) in [("Accept", true), ("Decline", false)] {
+                                if ui.button(label).clicked() {
+                                    asks.push(ClientMessage::AcceptResurrect(AcceptResurrectFromClient {
+                                        accept,
+                                    }));
+                                }
+                            }
+                        });
+                    }
+                });
+            });
+        });
+    asks
 }

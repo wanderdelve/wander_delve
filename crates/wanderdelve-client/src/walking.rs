@@ -77,7 +77,8 @@ pub struct Walking {
 impl Walking {
     /// You, as the server welcomed you, on `continent`'s ground.
     pub fn new(ground: Arc<Ground>, you: &Character, continent: &str) -> Walking {
-        let walker = Walker::new(you.at, you.yaw, &*ground);
+        let mut walker = Walker::new(you.at, you.yaw, &*ground);
+        walker.dead = you.dead;
         let height = you.look.get("height").and_then(|h| h.as_f64()).unwrap_or(BODY_FT);
         Walking {
             continent: continent.into(),
@@ -103,14 +104,18 @@ impl Walking {
             self.walk_to.heard(path, &mut self.walker);
         }
         self.others.hear(message, Some(self.you));
+        // Lying dead, you can't move; a ghost can.
+        if let ServerMessage::Death(m) = message {
+            self.walker.dead = m.state == "dead";
+        }
     }
 
-    /// Keys pressed this frame that toggle: walking or running, autorun and sitting.
     /// The camera the world was last drawn from, once it has been.
     pub fn last_camera(&self) -> Option<&Camera> {
         self.camera.as_ref()
     }
 
+    /// Keys pressed this frame that toggle: walking or running, autorun and sitting.
     pub fn pressed(&mut self, action: &str) {
         match action {
             "walkRun" => self.walker.toggle_gait(),

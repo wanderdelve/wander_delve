@@ -5,6 +5,7 @@ pub mod app;
 pub mod bars;
 pub mod bot;
 pub mod camera_rig;
+pub mod death;
 pub mod folders;
 pub mod hud;
 pub mod keychain;
@@ -37,6 +38,8 @@ mod bars_tests;
 mod bot_tests;
 #[cfg(test)]
 mod camera_rig_tests;
+#[cfg(test)]
+mod death_tests;
 #[cfg(test)]
 mod folders_tests;
 #[cfg(test)]

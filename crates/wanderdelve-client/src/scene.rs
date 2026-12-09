@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use wanderdelve_protocol::messages::{
-    Character, DeathFromServer, PartyFromServer, PartyStatusFromServer, ServerMessage, ShownStatus,
+    Character, DeathFromServer, NamedSpot, PartyFromServer, PartyStatusFromServer, ServerMessage, ShownStatus,
 };
 
 /// A cast or channel of yours under way.
@@ -45,6 +45,10 @@ pub struct Scene {
     pub cooldowns: HashMap<String, crate::bars::Wait>,
     pub lockouts: HashMap<String, crate::bars::Wait>,
     pub gcd: crate::bars::Wait,
+    /// Where ghosts on your continent can be brought back by a spirit healer, and someone's offer
+    /// to bring you back, by their name, with when it runs out.
+    pub graveyards: Vec<NamedSpot>,
+    pub offer: Option<(String, f64)>,
     /// What you're casting or channelling, while you are.
     pub casting: Option<Cast>,
     /// The time now, in seconds on the caller's clock (`advance`), for what runs out.
@@ -211,6 +215,9 @@ impl Scene {
                     you.dead = m.state == "dead";
                     you.ghost = m.state == "ghost";
                 }
+                if m.state == "alive" {
+                    self.offer = None;
+                }
                 self.death = Some((m.clone(), self.now));
             }
             ServerMessage::Party(m) => {
@@ -260,6 +267,8 @@ impl Scene {
                 }
             }
             ServerMessage::Stopped(m) if Some(m.id) == self.you_id() => self.casting = None,
+            ServerMessage::Graveyards(m) => self.graveyards = m.graveyards.clone(),
+            ServerMessage::ResurrectOffer(m) => self.offer = Some((m.name.clone(), self.now + m.expires_in)),
             ServerMessage::Resources(m) => {
                 self.resources = m.resources.clone();
                 self.max_resources = m.max.clone();

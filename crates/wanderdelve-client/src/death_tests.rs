@@ -1,0 +1,89 @@
+use wanderdelve_protocol::messages::{
+    Character, Corpse, DeathFromServer, GraveyardsFromServer, NamedSpot, ResurrectOfferFromServer,
+    ServerMessage, WelcomeFromServer,
+};
+
+use crate::death::{clock, panel};
+use crate::scene::Scene;
+
+fn dying(state: &str, corpse: Option<[f64; 3]>) -> Scene {
+    let mut scene = Scene::default();
+    scene.hear(&ServerMessage::Welcome(WelcomeFromServer {
+        you: Character {
+            id: 1,
+            ..Default::default()
+        },
+        ..Default::default()
+    }));
+    scene.hear(&ServerMessage::Graveyards(GraveyardsFromServer {
+        graveyards: vec![NamedSpot {
+            id: "g".into(),
+            name: "Chapel".into(),
+            at: [500.0, 0.0, 0.0],
+        }],
+    }));
+    scene.hear(&ServerMessage::Death(DeathFromServer {
+        state: state.into(),
+        corpse: corpse.map(|at| Corpse {
+            at,
+            ..Default::default()
+        }),
+        release_in: 90.0,
+    }));
+    scene
+}
+
+#[test]
+fn a_clock_shows_minutes_and_seconds() {
+    assert_eq!(clock(0.0), "0:00");
+    assert_eq!(clock(61.2), "1:02");
+    assert_eq!(clock(-4.0), "0:00");
+}
+
+#[test]
+fn lying_dead_you_can_release_your_spirit_in_time() {
+    assert_eq!(panel(&dying("alive", None), [0.0; 3]), None);
+    let mut scene = dying("dead", None);
+    scene.advance(30.0);
+    let shown = panel(&scene, [0.0; 3]).unwrap();
+    assert!(shown.release && !shown.resurrect);
+    assert_eq!(shown.line, "You died. You'll release your spirit in 1:00.");
+}
+
+#[test]
+fn a_ghost_comes_back_near_its_body_or_by_a_spirit_healer() {
+    let scene = dying("ghost", Some([100.0, 0.0, 0.0]));
+    let far = panel(&scene, [300.0, 0.0, 0.0]).unwrap();
+    assert!(far.resurrect && !far.can_resurrect && !far.healer && !far.release);
+    assert_eq!(far.line, "Your body is 200 ft away.");
+    let near = panel(&scene, [10.0, 0.0, 0.0]).unwrap();
+    assert!(near.can_resurrect);
+    assert!(panel(&scene, [490.0, 0.0, 0.0]).unwrap().healer);
+}
+
+#[test]
+fn an_offer_to_bring_you_back_shows_until_it_runs_out_or_you_live() {
+    let mut scene = dying("dead", None);
+    scene.hear(&ServerMessage::ResurrectOffer(ResurrectOfferFromServer {
+        from: 2,
+        name: "Bob".into(),
+        expires_in: 60.0,
+    }));
+    scene.advance(5.0);
+    assert_eq!(
+        panel(&scene, [0.0; 3]).unwrap().offer.as_deref(),
+        Some("Bob wants to bring you back to life (0:55).")
+    );
+    scene.advance(61.0);
+    assert_eq!(panel(&scene, [0.0; 3]).unwrap().offer, None);
+    scene.hear(&ServerMessage::ResurrectOffer(ResurrectOfferFromServer {
+        from: 2,
+        name: "Bob".into(),
+        expires_in: 60.0,
+    }));
+    scene.hear(&ServerMessage::Death(DeathFromServer {
+        state: "alive".into(),
+        ..Default::default()
+    }));
+    assert!(scene.offer.is_none());
+}
