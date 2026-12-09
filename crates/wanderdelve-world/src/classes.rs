@@ -42,7 +42,13 @@ const STOCK_ORIGINS: &[(&str, &str)] = &[
 pub struct Origin {
     pub id: String,
     pub name: String,
+    /// What its people are like, a sentence or two for choosing one.
+    pub description: String,
     pub body: String,
+    /// How its characters may look: each setting a rule over the person base's
+    /// (`data/stock/person-base.json`): a number or a string pins it, `[low, high]` bounds a
+    /// slider and a list of strings limits a choice. `colors` holds a rule for each color.
+    pub look: serde_json::Map<String, serde_json::Value>,
     pub abilities: Vec<Ability>,
     pub statuses: Vec<Status>,
     pub passives: Vec<Passive>,

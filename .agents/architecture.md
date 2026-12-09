@@ -28,6 +28,7 @@ The game's own data and the fixtures came from the client and the Go server in `
 | `data/stock/rotations/` | the stock classes' rotations, for the sim | `client/src/classes/stock/rotations/` |
 | `data/stock/creatures/`, `kits/`, `professions/` | stock creatures, kits and professions | `game-server/internal/worlds/stock/`, `kits/`, `professions/` |
 | `data/stock/items.json`, `item-templates.json`, `loot-tables.json` | stock items, templates and loot tables | `game-server/internal/worlds/stock-*.json` |
+| `data/stock/person-base.json` | the rules a person's look is kept inside, under its origin's | `game-server/internal/worlds/person-base.json` (the client's `character/personBase.json` too) |
 | `data/stock/kinds.json`, `body-sizes.json` | object kinds, body sizes | `game-server/internal/worlds/stock-kinds.json`, `bodySizes.json` |
 | `data/stock/biomes.json`, `templates.json` | stock biomes and templates | `client/src/world/builtin/` |
 | `data/stock/hulls.json`, `themes.json` | ship hulls and structure themes | `client/src/world/structures/` |
