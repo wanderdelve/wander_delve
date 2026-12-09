@@ -565,6 +565,15 @@ impl Saves {
     }
 
     /// Keeps the innkeeper a character calls home, or none.
+    /// Keeps the class a character chose.
+    pub fn save_class(&self, id: i64, class: &str) -> Result<()> {
+        self.conn.execute(
+            "UPDATE characters SET class = ?2 WHERE id = ?1",
+            params![id, class],
+        )?;
+        Ok(())
+    }
+
     pub fn save_home(&self, id: i64, home: &str) -> Result<()> {
         let home = (!home.is_empty()).then_some(home);
         self.conn

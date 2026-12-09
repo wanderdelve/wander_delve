@@ -10,7 +10,9 @@ use serde::Deserialize;
 use std::time::Duration;
 use tokio::sync::mpsc;
 use tokio::time::timeout;
-use wanderdelve_protocol::messages::{ClientMessage, ErrorFromServer, ServerMessage};
+use wanderdelve_protocol::messages::{ClientMessage, ErrorFromServer, PickClassFromServer, ServerMessage};
+use wanderdelve_protocol::rails::Character;
+use wanderdelve_world::World;
 
 use crate::AppState;
 use crate::game::{Event, Out, SEND_QUEUE};
@@ -46,17 +48,26 @@ async fn connection(socket: WebSocket, name: String, state: AppState) {
         Err(e) => return refuse(socket, &format!("couldn't find your character: {e}")).await,
     };
     let id = character.id;
+    let mut character = character;
+    let (mut sink, mut stream) = socket.split();
+    let classes = classes_to_pick(&state.world, &character);
+    if !classes.is_empty() {
+        match pick_class(&mut sink, &mut stream, &state, &character, classes).await {
+            Ok(Some(class)) => character.class = Some(class),
+            Ok(None) => return, // it left without choosing
+            Err(why) => return refuse_split(sink, &why).await,
+        }
+    }
     let (out, rx) = mpsc::channel(SEND_QUEUE);
     let session = match state.game.enter(character, out).await {
         Ok(s) => s,
         Err(why) => {
             tracing::warn!(character = id, %why, "couldn't enter");
-            return refuse(socket, &why).await;
+            return refuse_split(sink, &why).await;
         }
     };
     tracing::info!(character = id, "entered");
 
-    let (sink, mut stream) = socket.split();
     let writer = tokio::spawn(write(sink, rx));
     loop {
         let raw = match timeout(READ_WAIT, stream.next()).await {
@@ -121,6 +132,70 @@ async fn write(mut sink: futures_util::stream::SplitSink<WebSocket, Message>, mu
 }
 
 /// Tells the client why it can't play, and closes.
+type Sink = futures_util::stream::SplitSink<WebSocket, Message>;
+type Stream = futures_util::stream::SplitStream<WebSocket>;
+
+/// The ids of the classes a character entering has to choose from: none if it has a class the
+/// world still has, or the world has no classes. Only those its origin allows here.
+pub fn classes_to_pick(world: &World, c: &Character) -> Vec<String> {
+    if c.class.as_deref().is_some_and(|id| world.class(id).is_some()) {
+        return Vec::new();
+    }
+    let origin = c.origin.clone().unwrap_or_default();
+    world
+        .classes
+        .iter()
+        .filter(|k| world.allows(&origin, &k.id))
+        .map(|k| k.id.clone())
+        .collect()
+}
+
+/// Asks a character with no class here to choose one, waits for the answer, and keeps it. The
+/// client sends heartbeats while its player makes up their mind; everything else waits. None if
+/// it leaves without choosing.
+async fn pick_class(
+    sink: &mut Sink,
+    stream: &mut Stream,
+    state: &AppState,
+    c: &Character,
+    classes: Vec<String>,
+) -> Result<Option<String>, String> {
+    let ask = ServerMessage::PickClass(PickClassFromServer { classes });
+    let text = serde_json::to_string(&ask).map_err(|e| e.to_string())?;
+    if !matches!(
+        timeout(WRITE_WAIT, sink.send(Message::Text(Utf8Bytes::from(text)))).await,
+        Ok(Ok(()))
+    ) {
+        return Ok(None);
+    }
+    loop {
+        let raw = match timeout(READ_WAIT, stream.next()).await {
+            Ok(Some(Ok(Message::Text(t)))) => t,
+            Ok(Some(Ok(Message::Close(_)) | Err(_)) | None) | Err(_) => return Ok(None),
+            Ok(Some(Ok(_))) => continue,
+        };
+        let Ok(ClientMessage::Pick(m)) = serde_json::from_str::<ClientMessage>(&raw) else {
+            continue;
+        };
+        if state.world.class(&m.class).is_none() {
+            return Err(format!("this world has no class \"{}\"", m.class));
+        }
+        if !state.world.allows(c.origin.as_deref().unwrap_or(""), &m.class) {
+            return Err(format!("your character's origin can't take \"{}\" here", m.class));
+        }
+        state.saver.save_class(c.id, m.class.clone());
+        return Ok(Some(m.class));
+    }
+}
+
+/// Tells a client why it can't play, and closes its connection.
+async fn refuse_split(mut sink: Sink, why: &str) {
+    if let Ok(text) = serde_json::to_string(&ServerMessage::Error(ErrorFromServer { message: why.into() })) {
+        let _ = timeout(WRITE_WAIT, sink.send(Message::Text(Utf8Bytes::from(text)))).await;
+    }
+    let _ = timeout(WRITE_WAIT, sink.close()).await;
+}
+
 async fn refuse(mut socket: WebSocket, why: &str) {
     if let Ok(text) = serde_json::to_string(&ServerMessage::Error(ErrorFromServer { message: why.into() })) {
         let _ = timeout(WRITE_WAIT, socket.send(Message::Text(Utf8Bytes::from(text)))).await;

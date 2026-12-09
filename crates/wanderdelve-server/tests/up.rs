@@ -15,13 +15,17 @@ struct Server {
 }
 
 async fn start() -> Server {
-    let dir = tempfile::tempdir().unwrap();
-    std::fs::write(
-        dir.path().join("world.json"),
+    start_in(
         r#"{"version": 2, "continents": [{"key": "main"}],
             "origins": [{"origin": "stock/human", "spawns": [{"continent": "main", "at": [10, 20]}]}]}"#,
     )
-    .unwrap();
+    .await
+}
+
+/// The server on a world of this world.json, with Ada and Bob, humans of no class.
+async fn start_in(world: &str) -> Server {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("world.json"), world).unwrap();
     let saves = wanderdelve_saves::Saves::open(dir.path().join("saves.sqlite")).unwrap();
     for (id, name) in [(1, "Ada"), (2, "Bob")] {
         saves
@@ -130,4 +134,45 @@ async fn refuses_a_name_it_doesnt_know_and_drops_a_bad_message() {
         .unwrap();
     assert_eq!(next(&mut ada).await["message"], "bad message");
     assert_eq!(next(&mut ada).await["type"], "<closed>");
+}
+
+/// A world whose humans can be knights, and nothing else.
+const KNIGHTS: &str = r#"{"version": 2, "continents": [{"key": "main"}],
+    "stockClasses": ["stock/knight", "stock/monk"],
+    "origins": [{"origin": "stock/human", "classes": ["stock/knight"], "spawns": [{"continent": "main", "at": [10, 20]}]}]}"#;
+
+async fn send(ws: &mut Ws, text: &str) {
+    ws.send(Message::Text(text.into())).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_character_with_no_class_picks_one_and_keeps_it() {
+    let server = start_in(KNIGHTS).await;
+    let mut ada = connect(server.addr, "Ada").await;
+    let ask = next(&mut ada).await;
+    assert_eq!(ask["type"], "pickClass");
+    assert_eq!(ask["classes"], serde_json::json!(["stock/knight"]));
+    send(&mut ada, r#"{"type":"heartbeat","t":0,"at":[0,0,0]}"#).await;
+    send(&mut ada, r#"{"type":"pick","class":"stock/knight"}"#).await;
+    let welcome = next(&mut ada).await;
+    assert_eq!(welcome["type"], "welcome");
+    assert_eq!(welcome["you"]["class"], "stock/knight");
+    drop(ada);
+
+    let mut again = connect(server.addr, "Ada").await;
+    assert_eq!(next(&mut again).await["type"], "welcome", "it kept the class");
+}
+
+#[tokio::test]
+async fn a_class_its_origin_cant_take_is_refused() {
+    let server = start_in(KNIGHTS).await;
+    let mut bob = connect(server.addr, "Bob").await;
+    assert_eq!(next(&mut bob).await["type"], "pickClass");
+    send(&mut bob, r#"{"type":"pick","class":"stock/monk"}"#).await;
+    let refused = next(&mut bob).await;
+    assert_eq!(
+        refused["message"],
+        "your character's origin can't take \"stock/monk\" here"
+    );
+    assert_eq!(next(&mut bob).await["type"], "<closed>");
 }

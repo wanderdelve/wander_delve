@@ -23,6 +23,7 @@ use wanderdelve_world::World;
 pub struct AppState {
     pub game: GameHandle,
     pub saver: Saver,
+    pub world: Arc<World>,
 }
 
 impl AppState {
@@ -50,7 +51,7 @@ impl AppState {
             Vec::new()
         });
         let saver = Saver::start(saves);
-        let game = Game::new(world, Some(saver.clone()))
+        let game = Game::new(world.clone(), Some(saver.clone()))
             .with_people(people)
             .with_letters(letters)
             .with_guilds(guilds)
@@ -58,7 +59,7 @@ impl AppState {
             .with_logging(logging)
             .with_warming()
             .start();
-        AppState { game, saver }
+        AppState { game, saver, world }
     }
 }
 
