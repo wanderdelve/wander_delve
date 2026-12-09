@@ -6,8 +6,9 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use wanderdelve_combat::{Held, SHADE_HIDDEN, SHADE_SEEN, StatusKey, Use, time::secs};
 use wanderdelve_protocol::messages::{
-    AppearFromServer, BarsFromServer, BuildFromServer, Character as Shown, CooldownFromServer, LogFromServer,
-    RefusedFromServer, ServerMessage, ShownStatus, StealthFromServer, TargetedFromServer, VanishFromServer,
+    AppearFromServer, BarsFromServer, BuildFromServer, Character as Shown, CooldownFromServer, GridSpot,
+    GridSpotsFromServer, LogFromServer, RefusedFromServer, ServerMessage, ShownStatus, StealthFromServer,
+    TargetedFromServer, VanishFromServer,
 };
 use wanderdelve_rules::combat::{Build, PLAYER_REACH, SITTING_ID, from_item, remakes};
 
@@ -180,10 +181,17 @@ impl Game {
         }
     }
 
-    /// Tells a player with a class what it's kept: its cooldowns, its build, its experience and
-    /// its bars.
+    /// Tells a player its grid spots, if it's picked any, and, with a class, what it's kept: its cooldowns, its build,
+    /// its experience and its bars.
     pub(super) fn greet_fight(&mut self, id: i64) {
         let now = self.time();
+        if let Some(m) = self
+            .player(id)
+            .filter(|p| !p.grid_spots.is_empty())
+            .map(|p| grid_spots_message(&p.grid_spots))
+        {
+            self.send(id, &m);
+        }
         let Some(f) = self.combat.get(id).and_then(|u| u.fighter.as_ref()) else {
             return;
         };
@@ -451,6 +459,67 @@ impl Game {
             saver.save_bars(id, b, ph);
         }
     }
+
+    /// Keeps the statuses a player picked for its grid spots, a spot named twice taking the
+    /// last, and tells it what it kept. Spots it doesn't know, and statuses or colours that
+    /// can't be, are left out.
+    pub(super) fn set_grid_spots(&mut self, id: i64, spots: Vec<GridSpot>) {
+        let mut kept: Vec<wanderdelve_protocol::rails::GridSpot> = Vec::new();
+        for s in spots.into_iter().take(GRID_SPOTS.len()) {
+            let color_ok = s.color.is_empty()
+                || (s.color.len() == 7
+                    && s.color.starts_with('#')
+                    && s.color[1..].chars().all(|c| c.is_ascii_hexdigit()));
+            if !GRID_SPOTS.contains(&s.spot.as_str())
+                || s.status.is_empty()
+                || s.status.len() > MAX_SLOT_LEN
+                || !color_ok
+            {
+                continue;
+            }
+            kept.retain(|k| k.spot != s.spot);
+            kept.push(wanderdelve_protocol::rails::GridSpot {
+                spot: s.spot,
+                status: s.status,
+                color: s.color,
+                show: if s.show == "number" { "number" } else { "dot" }.into(),
+            });
+        }
+        kept.sort_by(|a, b| a.spot.cmp(&b.spot));
+        let Some(mut p) = self.player_mut(id) else { return };
+        p.grid_spots = kept.clone();
+        drop(p);
+        self.send(id, &grid_spots_message(&kept));
+        if let Some(saver) = self.saver() {
+            saver.save_grid_spots(id, kept);
+        }
+    }
+}
+
+/// The spots round a party grid cell. The top left shows what you can cure, so it isn't one.
+const GRID_SPOTS: [&str; 7] = [
+    "top",
+    "topRight",
+    "right",
+    "bottomRight",
+    "bottom",
+    "bottomLeft",
+    "left",
+];
+
+/// The gridSpots message telling a player its spots.
+fn grid_spots_message(spots: &[wanderdelve_protocol::rails::GridSpot]) -> ServerMessage {
+    ServerMessage::GridSpots(GridSpotsFromServer {
+        spots: spots
+            .iter()
+            .map(|s| GridSpot {
+                spot: s.spot.clone(),
+                status: s.status.clone(),
+                color: s.color.clone(),
+                show: s.show.clone(),
+            })
+            .collect(),
+    })
 }
 
 #[cfg(test)]

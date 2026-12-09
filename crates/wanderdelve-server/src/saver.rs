@@ -54,6 +54,7 @@ enum Ask {
     SaveAchievementsVersion(i64, String),
     SaveTitle(i64, String),
     SaveBars(i64, Option<Vec<Vec<String>>>, Option<Vec<Vec<String>>>),
+    SaveGridSpots(i64, Vec<wanderdelve_protocol::rails::GridSpot>),
     /// Answers once everything asked before it is done.
     Flush(oneshot::Sender<()>),
 }
@@ -264,6 +265,11 @@ impl Saver {
         let _ = self.tx.send(Ask::SaveBars(id, bars, phone));
     }
 
+    /// Keeps a character's grid spots.
+    pub fn save_grid_spots(&self, id: i64, spots: Vec<wanderdelve_protocol::rails::GridSpot>) {
+        let _ = self.tx.send(Ask::SaveGridSpots(id, spots));
+    }
+
     /// Keeps a guild's name, leader, members and applicants.
     pub fn save_guild(&self, g: Guild) {
         let _ = self.tx.send(Ask::SaveGuild(Box::new(g)));
@@ -417,6 +423,9 @@ fn run(mut saves: Saves, rx: mpsc::Receiver<Ask>) {
                 "bars",
                 saves.save_bars(id, b.as_ref(), p.as_ref()).map(|_| true),
             ),
+            Ask::SaveGridSpots(id, spots) => {
+                report(id, "grid spots", saves.set_grid_spots(id, &spots).map(|_| true))
+            }
             Ask::DropLetter(id) => report(0, "a letter's going", saves.drop_letter(id).map(|_| true)),
             Ask::SaveGuild(g) => report(0, "a guild", saves.save_guild(&g).map(|_| true)),
             Ask::SaveGuildLine(guild, line, after, most) => report(

@@ -258,6 +258,9 @@ pub struct Character {
     /// the id of the achievement whose title it picked in this world, or empty for none
     #[serde(default)]
     pub title: String,
+    /// the statuses it picked for the spots round each party grid cell
+    #[serde(default, rename = "gridSpots", skip_serializing_if = "is_default")]
+    pub grid_spots: Vec<GridSpot>,
 }
 
 /// `progress`: A character's level, its experience into it, and its rested experience, with whether it's
@@ -341,6 +344,20 @@ pub struct IgnoreResult {
     pub name: String,
     #[serde(default)]
     pub dropped: Vec<String>,
+}
+
+/// `gridSpot`: A spot round a party grid cell and the status of its character's it shows, as the gridSpots
+/// message has it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct GridSpot {
+    #[serde(default)]
+    pub spot: String,
+    #[serde(default)]
+    pub status: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub color: String,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub show: String,
 }
 
 /// `ally`: A character another keeps as an ally, with its note, as the character endpoint, the allies

@@ -627,6 +627,13 @@
         "title": {
           "type": "string",
           "description": "the id of the achievement whose title it picked in this world, or empty for none"
+        },
+        "gridSpots": {
+          "type": "array",
+          "description": "the statuses it picked for the spots round each party grid cell",
+          "items": {
+            "$ref": "#/$defs/gridSpot"
+          }
         }
       },
       "required": [
@@ -860,6 +867,29 @@
       ],
       "type": "object",
       "x-go": "IgnoreResult"
+    },
+    "gridSpot": {
+      "additionalProperties": false,
+      "description": "A spot round a party grid cell and the status of its character's it shows, as the gridSpots message has it.",
+      "properties": {
+        "spot": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        },
+        "show": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "spot",
+        "status"
+      ],
+      "type": "object"
     },
     "ally": {
       "additionalProperties": false,

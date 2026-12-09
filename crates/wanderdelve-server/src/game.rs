@@ -155,6 +155,8 @@ pub struct Player {
     /// Its action bars as it set them, and its phone's.
     pub bars: Option<Vec<Vec<String>>>,
     pub phone_bars: Option<Vec<Vec<String>>>,
+    /// The statuses it picked for the spots round each party grid cell.
+    pub grid_spots: Vec<wanderdelve_protocol::rails::GridSpot>,
     /// Whether it lies dead, or is a ghost, as others see it; and where a ghost's body lies.
     dead: bool,
     ghost: bool,
@@ -742,6 +744,7 @@ impl Game {
             shades: HashMap::new(),
             bars: c.bars,
             phone_bars: c.phone_bars,
+            grid_spots: c.grid_spots,
             dead: death.state == wanderdelve_combat::death::Life::Dead,
             ghost: death.state == wanderdelve_combat::death::Life::Ghost,
             corpse: death
@@ -916,6 +919,7 @@ impl Game {
             ClientMessage::Achievements(m) => self.ask_achievements(id, &m.view),
             ClientMessage::Title(m) => self.pick_title(id, &m.achievement),
             ClientMessage::Bars(m) => self.set_bars(id, m.bars, m.phone),
+            ClientMessage::GridSpots(m) => self.set_grid_spots(id, m.spots),
             ClientMessage::FoundSecrets(_) => self.send_found_secrets(id),
             ClientMessage::UseObject(m) => {
                 self.combat.use_object(id, &m.key);

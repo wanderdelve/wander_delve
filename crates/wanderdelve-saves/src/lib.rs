@@ -12,6 +12,7 @@ mod listing;
 mod mail;
 mod records;
 mod social;
+mod spots;
 
 pub use guilds::Guild;
 pub use listing::{Listed, ReadOnly};
@@ -338,6 +339,16 @@ const MIGRATIONS: &[&str] = &[
         action TEXT NOT NULL,
         combo TEXT NOT NULL,
         PRIMARY KEY (character_id, action)
+    ) STRICT;",
+    // Grid spots: the statuses a character picked for the spots round each party grid cell, a
+    // row each, with a colour (empty for the status's own) and how it shows.
+    "CREATE TABLE grid_spots (
+        character_id INTEGER NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+        spot TEXT NOT NULL,
+        status TEXT NOT NULL,
+        color TEXT NOT NULL,
+        show TEXT NOT NULL,
+        PRIMARY KEY (character_id, spot)
     ) STRICT;",
 ];
 
@@ -700,6 +711,7 @@ impl Saves {
         self.social_of(&mut c)?;
         self.records_of(&mut c)?;
         self.kept_of(&mut c)?;
+        c.grid_spots = self.grid_spots(c.id)?;
         Ok(Some(c))
     }
 
@@ -1290,7 +1302,7 @@ mod tests {
         let at = MIGRATIONS.iter().position(|m| m.contains(marker)).unwrap();
         saves
             .conn
-            .execute_batch("DROP TABLE character_keys; ALTER TABLE characters DROP COLUMN own_keys;")
+            .execute_batch("DROP TABLE grid_spots; DROP TABLE character_keys; ALTER TABLE characters DROP COLUMN own_keys;")
             .unwrap();
         saves.conn.pragma_update(None, "user_version", at as i64).unwrap();
     }
