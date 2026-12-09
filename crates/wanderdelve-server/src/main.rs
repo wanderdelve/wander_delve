@@ -119,11 +119,20 @@ async fn run(serve: Serve) -> anyhow::Result<()> {
     }
     about.message = serve.message.clone();
     about.max_players = serve.max_players;
+    let announce = (!serve.host.is_loopback() && !serve.no_announce)
+        .then(|| (about.name.clone(), about.world_hash.clone()));
     let state = wanderdelve_server::AppState::start_about(std::sync::Arc::new(world), saves, &logging, about);
     let listener = TcpListener::bind((serve.host, serve.port))
         .await
         .with_context(|| format!("can't listen on {}:{}", serve.host, serve.port))?;
     tracing::info!(addr = %listener.local_addr()?, world = %serve.world.display(), "starting game server");
+    let port = listener.local_addr()?.port();
+    let _announcer = announce.map(|(name, hash)| {
+        let ips = wanderdelve_server::lan::interfaces();
+        let addrs: Vec<String> = ips.iter().map(|(ip, _)| format!("{ip}:{port}")).collect();
+        tracing::info!(addresses = %addrs.join(", "), "announcing the server on the local network; players can also type one of these addresses");
+        wanderdelve_server::lan::Announcer::start(&name, &hash, port, wanderdelve_server::lan::Targets::Broadcast)
+    });
     let game = state.game.clone();
     match tls {
         Some(config) => {

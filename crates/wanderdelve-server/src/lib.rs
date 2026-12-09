@@ -6,6 +6,7 @@ pub mod connection;
 pub mod create;
 pub mod game;
 pub mod import;
+pub mod lan;
 pub mod load_test;
 pub mod motion;
 pub mod saver;

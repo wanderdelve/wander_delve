@@ -121,6 +121,10 @@ pub struct Serve {
     /// test's bots. Passwords then cross the network as they are.
     #[arg(long)]
     pub no_tls: bool,
+    /// Don't tell the local network the server's here. It does by mDNS and a broadcast beacon
+    /// when it listens beyond this machine.
+    #[arg(long)]
+    pub no_announce: bool,
 }
 
 #[cfg(test)]

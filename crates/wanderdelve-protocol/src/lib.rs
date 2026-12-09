@@ -3,6 +3,7 @@
 //! written by hand.
 
 pub mod create;
+pub mod lan;
 pub mod login;
 pub mod messages;
 pub mod rails;

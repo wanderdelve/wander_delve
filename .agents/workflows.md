@@ -47,7 +47,7 @@ cargo run -p wanderdelve-server -- logins --saves tmp/saves.sqlite --mode invite
 cargo run -p wanderdelve-server -- invite --saves tmp/saves.sqlite --address <host:port>
 ```
 
-The server speaks TLS with its own certificate, made the first time and kept in the save file. It logs the start of the certificate's fingerprint as it starts, and `invite` puts the whole of it in the invite. `--no-tls` serves plain HTTP and WebSockets instead, for the browser client and the load test, which don't speak TLS to it.
+The server speaks TLS with its own certificate, made the first time and kept in the save file. It logs the start of the certificate's fingerprint as it starts, and `invite` puts the whole of it in the invite. Listening beyond this machine (`--host 0.0.0.0`), the server announces itself on the local network and logs the addresses players can type; `--no-announce` keeps it quiet. `--no-tls` serves plain HTTP and WebSockets instead, for the browser client and the load test, which don't speak TLS to it.
 
 The app logs in to such a server with `--password` (or `WANDERDELVE_PASSWORD`), and on an open one, `--shared-password` (or `WANDERDELVE_SHARED_PASSWORD`) the first time. The browser client logs in by name, so it plays only on a trusted server. Its port is `--port`, or `DELVE_GAME_PORT`.
 
