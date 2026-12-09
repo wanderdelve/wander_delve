@@ -3,12 +3,16 @@
 //! to keep the connection alive. Logins are by name alone for now (plans/native-server.md). A
 //! client on another protocol version (`&version=`) is refused, told which this server runs; one
 //! that doesn't say, as the browser client doesn't, is let in.
+//!
+//! The play itself runs over [`Frame`]s, so the app's own server plays the same over channels in
+//! memory ([`in_memory`]).
 
-use axum::extract::ws::{Message, Utf8Bytes, WebSocket, WebSocketUpgrade};
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Query, State};
 use axum::response::Response;
-use futures_util::{SinkExt, StreamExt};
+use futures_util::{Sink, SinkExt, Stream, StreamExt};
 use serde::Deserialize;
+use std::pin::Pin;
 use std::time::Duration;
 use tokio::sync::mpsc;
 use tokio::time::timeout;
@@ -42,11 +46,86 @@ pub async fn play(
 ) -> Response {
     ws.max_message_size(READ_LIMIT)
         .on_upgrade(move |socket| async move {
-            match q.version {
-                Some(v) if v != PROTOCOL_VERSION => refuse(socket, &other_version(v)).await,
-                _ => connection(socket, q.name, state).await,
-            }
+            let (sink, stream) = frames(socket);
+            play_over(sink, stream, q.name, q.version, state).await
         })
+}
+
+/// What passes between a client and the server.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Frame {
+    Text(String),
+    /// Something that only keeps the connection alive, such as a ping.
+    Ping,
+}
+
+/// Where the server writes frames to a client.
+pub type FrameSink = Pin<Box<dyn Sink<Frame, Error = ()> + Send>>;
+/// What the server reads from a client, ending as the client goes.
+pub type FrameStream = Pin<Box<dyn Stream<Item = Frame> + Send>>;
+
+/// A WebSocket as frames.
+fn frames(socket: WebSocket) -> (FrameSink, FrameStream) {
+    let (sink, stream) = socket.split();
+    let sink = sink.sink_map_err(|_| ()).with(|frame: Frame| async move {
+        Ok::<_, ()>(match frame {
+            Frame::Text(t) => Message::Text(t.into()),
+            Frame::Ping => Message::Ping(Default::default()),
+        })
+    });
+    let stream = stream
+        .take_while(|m| std::future::ready(matches!(m, Ok(m) if !matches!(m, Message::Close(_)))))
+        .map(|m| match m {
+            Ok(Message::Text(t)) => Frame::Text(t.to_string()),
+            _ => Frame::Ping,
+        });
+    (Box::pin(sink), Box::pin(stream))
+}
+
+/// A client's end of a connection in memory: what it sends the server, and what it hears.
+pub struct Client {
+    pub tx: mpsc::Sender<Frame>,
+    pub rx: mpsc::Receiver<Frame>,
+}
+
+/// Plays the character named `name` over channels in memory, as the app's own server does. The
+/// play runs on the current tokio runtime till the client drops its end.
+pub fn in_memory(state: AppState, name: String) -> Client {
+    let (to_server, from_client) = mpsc::channel::<Frame>(SEND_QUEUE);
+    let (to_client, from_server) = mpsc::channel::<Frame>(SEND_QUEUE);
+    let sink = futures_util::sink::unfold(to_client, |tx, frame: Frame| async move {
+        tx.send(frame).await.map_err(|_| ())?;
+        Ok::<_, ()>(tx)
+    });
+    let stream = futures_util::stream::unfold(from_client, |mut rx| async move {
+        rx.recv().await.map(|frame| (frame, rx))
+    });
+    tokio::spawn(play_over(
+        Box::pin(sink),
+        Box::pin(stream),
+        name,
+        Some(PROTOCOL_VERSION),
+        state,
+    ));
+    Client {
+        tx: to_server,
+        rx: from_server,
+    }
+}
+
+/// Plays a client over frames: checks its version, finds its character, and plays it till the
+/// client goes.
+pub async fn play_over(
+    mut sink: FrameSink,
+    stream: FrameStream,
+    name: String,
+    version: Option<u32>,
+    state: AppState,
+) {
+    match version {
+        Some(v) if v != PROTOCOL_VERSION => refuse(&mut sink, &other_version(v)).await,
+        _ => connection(sink, stream, name, state).await,
+    }
 }
 
 /// Why a client on another protocol version can't play here.
@@ -57,35 +136,38 @@ pub fn other_version(theirs: u32) -> String {
     )
 }
 
-async fn connection(socket: WebSocket, name: String, state: AppState) {
+async fn connection(mut sink: FrameSink, mut stream: FrameStream, name: String, state: AppState) {
     let name = name.trim().to_string();
     let character = match state.saver.by_name(&name).await {
         Ok(Some(c)) => c,
-        Ok(None) if name.is_empty() => return refuse(socket, "give a name to play as").await,
-        Ok(None) => return refuse(socket, &format!("no character here is named {name}")).await,
-        Err(e) => return refuse(socket, &format!("couldn't find your character: {e}")).await,
+        Ok(None) if name.is_empty() => return refuse(&mut sink, "give a name to play as").await,
+        Ok(None) => return refuse(&mut sink, &format!("no character here is named {name}")).await,
+        Err(e) => return refuse(&mut sink, &format!("couldn't find your character: {e}")).await,
     };
     let id = character.id;
     let mut character = character;
-    let (mut sink, mut stream) = socket.split();
     let classes = classes_to_pick(&state.world, &character);
     if !classes.is_empty() {
         match pick_class(&mut sink, &mut stream, &state, &character, classes).await {
             Ok(Some(class)) => character.class = Some(class),
             Ok(None) => return, // it left without choosing
-            Err(why) => return refuse_split(sink, &why).await,
+            Err(why) => return refuse(&mut sink, &why).await,
         }
     }
     let Some(seat) = state.playing.sit(state.about.max_players) else {
         let max = state.about.max_players;
-        return refuse_split(sink, &format!("the server is full: {max} of {max} are playing")).await;
+        return refuse(
+            &mut sink,
+            &format!("the server is full: {max} of {max} are playing"),
+        )
+        .await;
     };
     let (out, rx) = mpsc::channel(SEND_QUEUE);
     let session = match state.game.enter(character, out).await {
         Ok(s) => s,
         Err(why) => {
             tracing::warn!(character = id, %why, "couldn't enter");
-            return refuse_split(sink, &why).await;
+            return refuse(&mut sink, &why).await;
         }
     };
     tracing::info!(character = id, "entered");
@@ -93,9 +175,9 @@ async fn connection(socket: WebSocket, name: String, state: AppState) {
     let writer = tokio::spawn(write(sink, rx));
     loop {
         let raw = match timeout(READ_WAIT, stream.next()).await {
-            Ok(Some(Ok(Message::Text(t)))) => t,
-            Ok(Some(Ok(Message::Close(_)) | Err(_)) | None) | Err(_) => break,
-            Ok(Some(Ok(_))) => continue, // pings, pongs and binary frames
+            Ok(Some(Frame::Text(t))) => t,
+            Ok(None) | Err(_) => break,
+            Ok(Some(Frame::Ping)) => continue,
         };
         match serde_json::from_str::<ClientMessage>(&raw) {
             Ok(message) => {
@@ -122,20 +204,20 @@ async fn connection(socket: WebSocket, name: String, state: AppState) {
 
 /// Writes what the game sends, and pings, till the game's done with the player or the client can't
 /// be reached.
-async fn write(mut sink: futures_util::stream::SplitSink<WebSocket, Message>, mut rx: mpsc::Receiver<Out>) {
+async fn write(mut sink: FrameSink, mut rx: mpsc::Receiver<Out>) {
     let mut ping = tokio::time::interval(PING_PERIOD);
     ping.tick().await;
     loop {
         tokio::select! {
             m = rx.recv() => match m {
                 Some(Out::Text(t)) => {
-                    if !matches!(timeout(WRITE_WAIT, sink.send(Message::Text(t.into()))).await, Ok(Ok(()))) {
+                    if !matches!(timeout(WRITE_WAIT, sink.send(Frame::Text(t))).await, Ok(Ok(()))) {
                         return;
                     }
                 }
                 Some(Out::Close(last)) => {
                     if let Some(last) = last {
-                        let _ = timeout(WRITE_WAIT, sink.send(Message::Text(last.into()))).await;
+                        let _ = timeout(WRITE_WAIT, sink.send(Frame::Text(last))).await;
                     }
                     let _ = timeout(WRITE_WAIT, sink.close()).await;
                     return;
@@ -146,17 +228,13 @@ async fn write(mut sink: futures_util::stream::SplitSink<WebSocket, Message>, mu
                 }
             },
             _ = ping.tick() => {
-                if !matches!(timeout(WRITE_WAIT, sink.send(Message::Ping(Default::default()))).await, Ok(Ok(()))) {
+                if !matches!(timeout(WRITE_WAIT, sink.send(Frame::Ping)).await, Ok(Ok(()))) {
                     return;
                 }
             }
         }
     }
 }
-
-/// Tells the client why it can't play, and closes.
-type Sink = futures_util::stream::SplitSink<WebSocket, Message>;
-type Stream = futures_util::stream::SplitStream<WebSocket>;
 
 /// The ids of the classes a character entering has to choose from: none if it has a class the
 /// world still has, or the world has no classes. Only those its origin allows here.
@@ -177,8 +255,8 @@ pub fn classes_to_pick(world: &World, c: &Character) -> Vec<String> {
 /// client sends heartbeats while its player makes up their mind; everything else waits. None if
 /// it leaves without choosing.
 async fn pick_class(
-    sink: &mut Sink,
-    stream: &mut Stream,
+    sink: &mut FrameSink,
+    stream: &mut FrameStream,
     state: &AppState,
     c: &Character,
     classes: Vec<String>,
@@ -186,16 +264,16 @@ async fn pick_class(
     let ask = ServerMessage::PickClass(PickClassFromServer { classes });
     let text = serde_json::to_string(&ask).map_err(|e| e.to_string())?;
     if !matches!(
-        timeout(WRITE_WAIT, sink.send(Message::Text(Utf8Bytes::from(text)))).await,
+        timeout(WRITE_WAIT, sink.send(Frame::Text(text))).await,
         Ok(Ok(()))
     ) {
         return Ok(None);
     }
     loop {
         let raw = match timeout(READ_WAIT, stream.next()).await {
-            Ok(Some(Ok(Message::Text(t)))) => t,
-            Ok(Some(Ok(Message::Close(_)) | Err(_)) | None) | Err(_) => return Ok(None),
-            Ok(Some(Ok(_))) => continue,
+            Ok(Some(Frame::Text(t))) => t,
+            Ok(None) | Err(_) => return Ok(None),
+            Ok(Some(Frame::Ping)) => continue,
         };
         let Ok(ClientMessage::Pick(m)) = serde_json::from_str::<ClientMessage>(&raw) else {
             continue;
@@ -212,16 +290,9 @@ async fn pick_class(
 }
 
 /// Tells a client why it can't play, and closes its connection.
-async fn refuse_split(mut sink: Sink, why: &str) {
+async fn refuse(sink: &mut FrameSink, why: &str) {
     if let Ok(text) = serde_json::to_string(&ServerMessage::Error(ErrorFromServer { message: why.into() })) {
-        let _ = timeout(WRITE_WAIT, sink.send(Message::Text(Utf8Bytes::from(text)))).await;
+        let _ = timeout(WRITE_WAIT, sink.send(Frame::Text(text))).await;
     }
     let _ = timeout(WRITE_WAIT, sink.close()).await;
-}
-
-async fn refuse(mut socket: WebSocket, why: &str) {
-    if let Ok(text) = serde_json::to_string(&ServerMessage::Error(ErrorFromServer { message: why.into() })) {
-        let _ = timeout(WRITE_WAIT, socket.send(Message::Text(Utf8Bytes::from(text)))).await;
-    }
-    let _ = timeout(WRITE_WAIT, socket.close()).await;
 }

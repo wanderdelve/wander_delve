@@ -11,6 +11,7 @@ struct Server {
     addr: std::net::SocketAddr,
     stop: tokio::sync::oneshot::Sender<()>,
     task: tokio::task::JoinHandle<std::io::Result<()>>,
+    state: wanderdelve_server::AppState,
     _dir: tempfile::TempDir,
 }
 
@@ -49,13 +50,14 @@ async fn start_taking(world: &str, max: usize) -> Server {
     let mut about = wanderdelve_server::status::About::of(&world, "saves");
     about.max_players = max;
     let state = wanderdelve_server::AppState::start_about(world, saves, &Default::default(), about);
-    let task = tokio::spawn(wanderdelve_server::serve(listener, state, async {
+    let task = tokio::spawn(wanderdelve_server::serve(listener, state.clone(), async {
         let _ = stopped.await;
     }));
     Server {
         addr,
         stop,
         task,
+        state,
         _dir: dir,
     }
 }
@@ -251,4 +253,42 @@ async fn a_class_its_origin_cant_take_is_refused() {
         "your character's origin can't take \"stock/monk\" here"
     );
     assert_eq!(next(&mut bob).await["type"], "<closed>");
+}
+
+#[tokio::test]
+async fn a_client_in_memory_plays_the_same() {
+    use wanderdelve_server::connection::{Frame, in_memory};
+    let server = start().await;
+    let state = server.state.clone();
+    let mut ada = in_memory(state.clone(), "Ada".into());
+    let Some(Frame::Text(welcome)) = ada.rx.recv().await else {
+        panic!("no welcome")
+    };
+    assert!(welcome.contains(r#""type":"welcome""#), "{welcome}");
+    assert_eq!(state.playing.count(), 1);
+    ada.tx
+        .send(Frame::Text(r#"{"type":"ping"}"#.into()))
+        .await
+        .unwrap();
+    loop {
+        match ada.rx.recv().await {
+            Some(Frame::Text(t)) if t.contains(r#""type":"pong""#) => break,
+            Some(_) => continue,
+            None => panic!("closed before the pong"),
+        }
+    }
+
+    drop(ada.tx);
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
+    while state.playing.count() != 0 {
+        assert!(tokio::time::Instant::now() < deadline, "Ada is still playing");
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
+
+    let mut nobody = in_memory(state, "Nobody".into());
+    let Some(Frame::Text(refused)) = nobody.rx.recv().await else {
+        panic!("no refusal")
+    };
+    assert!(refused.contains("no character here is named Nobody"), "{refused}");
+    assert_eq!(nobody.rx.recv().await, None);
 }
