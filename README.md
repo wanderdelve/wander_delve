@@ -2,7 +2,7 @@
 
 The game server for WanderDelve, a 3D MMO. It runs one world from a folder or zip, keeps its characters in a SQLite file, and plays them over a WebSocket: movement on the world's real ground, paths, combat, mobs, death, experience, loot, gear and bags.
 
-It's a Rust port of the Go game server in `nevinera/delve`, and still growing toward all it does.
+It's a Rust port of the Go game server in `nevinera/delve`, and still growing toward all it does. The game app that plays it is starting here too: so far a window with its first screens.
 
 ## Build and test
 
@@ -16,6 +16,7 @@ bin/check    # cargo fmt --check, cargo clippy --all-targets -D warnings, cargo 
 ## Run
 
 ```sh
+cargo run -p wanderdelve    # the game app
 cargo run -p wanderdelve-server -- import-characters characters.jsonl --saves saves.sqlite
 cargo run -p wanderdelve-server -- serve --world <folder|zip> --saves saves.sqlite --port 8090
 ```
