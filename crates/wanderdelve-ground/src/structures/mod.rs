@@ -22,7 +22,7 @@ pub use hulls::{StructureHull, hull_facets, hull_thickness};
 pub use placed::{PlacedStructure, Placement, place, read_placed_structures};
 pub use plan::{
     Footprint, OpeningDoor, Plinth, Stilts, Structure, StructureConnection, StructureFloor, StructureObject,
-    StructureOpening, StructureRoof, StructureWall, Thing,
+    StructureOpening, StructureRoof, StructureRoom, StructureWall, Thing, WallPaint,
 };
 pub use roofs::{
     BalconyEdge, RoofEnd, RoofFace, RoofShape, balcony_edges, grown_points, height_on,

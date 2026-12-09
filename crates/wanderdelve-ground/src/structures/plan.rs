@@ -67,6 +67,27 @@ pub struct StructureFloor {
     pub objects: Vec<StructureObject>,
     #[serde(deserialize_with = "null_default")]
     pub doors: Vec<StructureObject>,
+    /// The rooms its walls close that are drawn, the latest holding where they overlap.
+    #[serde(deserialize_with = "null_default")]
+    pub rooms: Vec<StructureRoom>,
+}
+
+/// A room drawn on a floor: its outline, as an area's, and its own theme, or "" for the floor's.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct StructureRoom {
+    #[serde(deserialize_with = "null_default")]
+    pub outline: Vec<Vec<f64>>,
+    pub theme: String,
+}
+
+/// What a wall's sides are painted, each a surface as a slab's is written, in place of their
+/// themes' walls.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct WallPaint {
+    pub left: Option<serde_json::Value>,
+    pub right: Option<serde_json::Value>,
 }
 
 /// An object built into a floor, a fireplace or an altar, kept as a placed file keeps one, in the
@@ -99,6 +120,7 @@ pub struct StructureWall {
     pub rail: bool,
     #[serde(deserialize_with = "null_default")]
     pub openings: Vec<StructureOpening>,
+    pub paint: Option<WallPaint>,
 }
 
 /// An opening through a wall.
