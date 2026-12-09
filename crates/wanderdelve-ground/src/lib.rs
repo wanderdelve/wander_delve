@@ -22,7 +22,7 @@ mod navmesh;
 mod navsearch;
 mod objectmesh;
 mod placements;
-mod plate;
+pub mod plate;
 mod platemesh;
 pub mod questobjects;
 mod sample;

@@ -4073,6 +4073,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "wanderdelve-ground",
  "wanderdelve-source",
 ]
 

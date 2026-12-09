@@ -8,7 +8,8 @@ use std::io::Read;
 use crate::biomes::{BIOME_TERRAINS, BIOMES};
 use crate::digits::{DIGIT_CHARS, digits_to_bytes, read_digits};
 use crate::mouths::{Mouth, cut, holes, read_mouth_line};
-use crate::placements::{Placement, read_kinds, read_placements};
+pub use crate::placements::Placement;
+use crate::placements::{read_kinds, read_placements};
 use crate::{Error, Result, bail};
 
 pub const CELL_FT: f64 = 8.0;

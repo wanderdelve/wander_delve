@@ -2,6 +2,7 @@
 //! continent) to package source, as `.agents/package-source.md` has it: one World package, a Land
 //! a continent (#54). Short-lived: it goes once both worlds are converted.
 
+pub mod check;
 pub mod ground;
 pub mod placed;
 pub mod records;
