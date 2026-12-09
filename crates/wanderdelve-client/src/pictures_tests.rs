@@ -347,6 +347,7 @@ fn pictures_of_the_play_hud() {
                 slots[k].off = off;
             }
             slots[1].glow = true;
+            slots[2].queued = true;
             let slot_rects = crate::hud::bars(ui.painter(), rect, &slots);
             crate::hud::cast_bar(ui.painter(), rect, &scene, &book, &slots);
             // An ability's tooltip over its slot, with its numbers in.

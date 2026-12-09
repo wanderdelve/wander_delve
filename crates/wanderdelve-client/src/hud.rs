@@ -584,6 +584,8 @@ pub struct SlotView {
     pub off: crate::usable::Off,
     /// Whether it glows, for a window its needs ask for being open.
     pub glow: bool,
+    /// Whether it's waiting to fire as soon as it can.
+    pub queued: bool,
 }
 
 /// Your bars as they are: as you've set them, or else what you know.
@@ -640,6 +642,7 @@ pub fn slot_views(scene: &Scene, book: &Book, label: impl Fn(usize, usize) -> St
                     crate::usable::off(scene, a, &facts, &controls)
                 }),
                 glow: ability.is_some_and(|a| crate::usable::glows(a, &facts)),
+                queued: !id.is_empty() && *id == scene.queued,
             });
         }
     }
@@ -730,12 +733,23 @@ pub fn bars(painter: &Painter, view: Rect, slots: &[SlotView]) -> Vec<(Rect, Str
             Stroke::new(1.0, SLOT_EDGE)
         };
         painter.rect_stroke(tile, CornerRadius::same(4), edge, StrokeKind::Inside);
+        if v.queued {
+            painter.rect_stroke(
+                tile.expand(2.0),
+                CornerRadius::same(5),
+                Stroke::new(2.0, QUEUED_EDGE),
+                StrokeKind::Inside,
+            );
+        }
         if !v.ability.is_empty() {
             out.push((tile, v.ability.clone()));
         }
     }
     out
 }
+
+/// A queued slot's outline.
+const QUEUED_EDGE: Color32 = Color32::from_gray(0xf0);
 
 /// A glowing slot's edge.
 const GLOW_EDGE: Color32 = Color32::from_rgb(0xff, 0xd2, 0x5a);

@@ -1,6 +1,6 @@
 use wanderdelve_protocol::messages::{
-    AppearFromServer, Character, MovedFromServer, PickClassFromServer, ServerMessage, SnapshotFromServer,
-    VanishFromServer, WelcomeFromServer,
+    AppearFromServer, AttackingFromServer, Character, MovedFromServer, PickClassFromServer, QueuedFromServer,
+    ServerMessage, SnapshotFromServer, VanishFromServer, WelcomeFromServer,
 };
 
 use crate::scene::Scene;
@@ -313,4 +313,17 @@ fn your_focus_is_your_target_till_its_unit_goes() {
         ..Default::default()
     }));
     assert_eq!(scene.focus, 0);
+}
+
+#[test]
+fn the_scene_keeps_what_waits_to_fire_and_who_you_auto_attack() {
+    let mut scene = Scene::default();
+    scene.hear(&ServerMessage::Queued(QueuedFromServer {
+        ability: "smite".into(),
+    }));
+    scene.hear(&ServerMessage::Attacking(AttackingFromServer { target: -4 }));
+    assert_eq!((scene.queued.as_str(), scene.attacking), ("smite", -4));
+    scene.hear(&ServerMessage::Queued(QueuedFromServer::default()));
+    scene.hear(&ServerMessage::Attacking(AttackingFromServer::default()));
+    assert_eq!((scene.queued.as_str(), scene.attacking), ("", 0));
 }

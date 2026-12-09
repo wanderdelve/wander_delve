@@ -58,6 +58,10 @@ pub struct Scene {
     /// while you target other things and through your own death, and goes when its unit does: a
     /// mob dying, or anyone leaving your area or the game.
     pub focus: i64,
+    /// The ability you pressed that waits to fire as soon as it can, or "" for none.
+    pub queued: String,
+    /// Who you're auto-attacking, or 0 for no one.
+    pub attacking: i64,
     /// The time now, in seconds on the caller's clock (`advance`), for what runs out.
     now: f64,
     /// When each unit's status was last heard of, by unit, status and who put it on, for how long
@@ -265,6 +269,8 @@ impl Scene {
             }
             ServerMessage::Learned(m) => self.learned = Some(m.abilities.iter().cloned().collect()),
             ServerMessage::Bars(m) => self.bars = Some(m.bars.clone()),
+            ServerMessage::Queued(m) => self.queued = m.ability.clone(),
+            ServerMessage::Attacking(m) => self.attacking = m.target,
             ServerMessage::Cooldown(m) => {
                 if m.seconds > 0.0 {
                     self.cooldowns
