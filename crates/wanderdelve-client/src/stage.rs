@@ -9,6 +9,7 @@ use egui::Color32;
 use glam::Vec3;
 use wanderdelve_protocol::messages::UsedFromServer;
 use wanderdelve_render::particles::{Emitted, ParticleSpec, Particles, SharedParticles};
+use wanderdelve_render::shapes::{ShapeSpec, SharedShapes, fade_at};
 
 use crate::looks::{ChannelLook, Looks, Visual};
 use crate::scene::Scene;
@@ -16,6 +17,8 @@ use crate::timeline::{Event, MELEE_FT, On, Timeline, timeline};
 
 /// How high a unit's chest is over its feet, in feet, till bodies are drawn.
 pub const CHEST_FT: f32 = 3.5;
+/// How tall a unit is, for what's sized or raised by it, till bodies are drawn.
+pub const UNIT_FT: f32 = 6.0;
 /// How many lets-go a lasting effect keeps, to fade them out.
 const MOST_EMITTED: usize = 64;
 
@@ -81,11 +84,27 @@ struct Emitter {
     held_by: Option<u64>,
 }
 
-/// Everything playing, and the particles they've let go, which the renderer draws.
+/// A shape visual playing: where it stands, and where a beam reaches to.
+struct Showing {
+    spec: ShapeSpec,
+    colors: [[f32; 3]; 2],
+    scale: f32,
+    place: Place,
+    to: Option<Place>,
+    /// Which way it faces, as a turn round up.
+    yaw: f32,
+    began: f64,
+    held_by: Option<u64>,
+}
+
+/// Everything playing, and the particles they've let go and the shapes they show, which the
+/// renderer draws.
 pub struct Stage {
     runs: Vec<Run>,
     emitters: Vec<Emitter>,
+    showing: Vec<Showing>,
     pub particles: SharedParticles,
+    pub shapes: SharedShapes,
     next_id: u64,
 }
 
@@ -94,7 +113,9 @@ impl Default for Stage {
         Stage {
             runs: Vec::new(),
             emitters: Vec::new(),
+            showing: Vec::new(),
             particles: Arc::new(Mutex::new(Particles::default())),
+            shapes: Arc::new(Mutex::new(Vec::new())),
             next_id: 0,
         }
     }
@@ -116,7 +137,7 @@ fn feet(scene: &Scene, id: i64) -> Option<Vec3> {
 impl Stage {
     /// Whether anything's playing.
     pub fn busy(&self) -> bool {
-        !self.runs.is_empty() || !self.emitters.is_empty()
+        !self.runs.is_empty() || !self.emitters.is_empty() || !self.showing.is_empty()
     }
 
     /// Starts playing what's seen as someone uses an ability, now, as the server says they did:
@@ -163,6 +184,8 @@ impl Stage {
             .map(|r| r.id)
             .collect();
         self.runs.retain(|r| !cut.contains(&r.id));
+        self.showing
+            .retain(|s| !s.held_by.is_some_and(|id| cut.contains(&id)));
         let mut particles = self.particles.lock().expect("particles");
         self.emitters.retain(|e| {
             let held = e.held_by.is_some_and(|id| cut.contains(&id));
@@ -223,6 +246,34 @@ impl Stage {
             }
             now - e.began < e.length
         });
+        drop(particles);
+        let mut drawn = Vec::new();
+        self.showing.retain(|s| {
+            let length = s.spec.duration.max(0.02);
+            let played = now - s.began;
+            if played >= length {
+                return false;
+            }
+            let Some(at) = where_is(scene, s.place, now) else {
+                return false;
+            };
+            let to = s.to.and_then(|p| where_is(scene, p, now));
+            let u = (played / length) as f32;
+            let turn = glam::Quat::from_rotation_y(s.yaw);
+            drawn.extend(s.spec.draws(
+                u,
+                played as f32,
+                fade_at(&s.spec.fade, u),
+                at,
+                to,
+                turn,
+                UNIT_FT,
+                s.scale,
+                s.colors,
+            ));
+            true
+        });
+        *self.shapes.lock().expect("shapes") = drawn;
     }
 
     fn fire(&mut self, scene: &Scene, by: Fired, event: Event) {
@@ -252,6 +303,21 @@ impl Stage {
                 visual,
             } => {
                 let Some(mut spec) = ParticleSpec::of(&visual.effect, &visual.params, scale) else {
+                    let unit = unit_of(on);
+                    let held = duration.is_some() && visual.duration.as_str() == Some("cast");
+                    self.show(
+                        scene,
+                        &visual,
+                        on,
+                        unit,
+                        caster,
+                        spot,
+                        colors,
+                        scale,
+                        duration,
+                        at,
+                        held.then_some(id),
+                    );
                     return;
                 };
                 // A held one lets go for as long as the cast lasts.
@@ -288,7 +354,13 @@ impl Stage {
                 let held = duration.is_some() && visual.duration.as_str() == Some("cast");
                 self.start(spec, colors, place, ahead, floor, at, held.then_some(id));
             }
-            Event::Projectile { until, trails, .. } => {
+            Event::Projectile {
+                until,
+                trails,
+                visual,
+                colors,
+                scale,
+            } => {
                 let Some(from) = feet(scene, caster) else {
                     return;
                 };
@@ -303,12 +375,97 @@ impl Stage {
                     began: at,
                     until: began + until,
                 };
+                if let Some(mut spec) = ShapeSpec::of(&visual.effect, &visual.params) {
+                    spec.duration = until - (at - began);
+                    self.showing.push(Showing {
+                        spec,
+                        colors: [rgb(colors[0]), rgb(colors[1])],
+                        scale: scale as f32,
+                        place: flying,
+                        to: None,
+                        yaw,
+                        began: at,
+                        held_by: None,
+                    });
+                }
                 for (visual, colors) in trails {
                     trail(self, &visual, colors, flying, ahead, at);
                 }
             }
             Event::Area { .. } | Event::Shake { .. } => {}
         }
+    }
+
+    /// Shows a shape visual on `unit`, or the ground: where it is as it starts, unless it says
+    /// to follow. A beam reaches from the caster's chest to its target's, and a cone or slash on
+    /// the caster faces where the caster does.
+    #[allow(clippy::too_many_arguments)]
+    fn show(
+        &mut self,
+        scene: &Scene,
+        visual: &Visual,
+        on: On,
+        unit: i64,
+        caster: i64,
+        spot: Option<Vec3>,
+        colors: [Color32; 2],
+        scale: f64,
+        duration: Option<f64>,
+        at: f64,
+        held_by: Option<u64>,
+    ) {
+        let Some(mut spec) = ShapeSpec::of(&visual.effect, &visual.params) else {
+            return;
+        };
+        if let Some(d) = duration {
+            spec.duration = d;
+        }
+        let follows = visual
+            .params
+            .get("follow")
+            .and_then(|f| f.as_bool())
+            .unwrap_or(false);
+        let chest = |id: i64| feet(scene, id).map(|p| p + Vec3::Y * CHEST_FT);
+        let thrown = matches!(spec.name.as_str(), "bolt" | "arrow");
+        let up = if thrown { CHEST_FT } else { 0.0 };
+        let place = match on {
+            On::Ground => spot
+                .or_else(|| feet(scene, unit))
+                .map(|p| Place::At(p + Vec3::Y * up)),
+            _ if follows => Some(Place::On(unit, up)),
+            _ => feet(scene, unit).map(|p| Place::At(p + Vec3::Y * up)),
+        };
+        let Some(place) = place else {
+            return;
+        };
+        let (place, to) = if spec.name == "beam" {
+            let Some(hand) = chest(caster) else {
+                return;
+            };
+            let to = match on {
+                On::Ground => spot.map(Place::At),
+                _ => Some(Place::On(unit, CHEST_FT)),
+            };
+            (Place::At(hand), to)
+        } else {
+            (place, None)
+        };
+        let faces = matches!(spec.name.as_str(), "cone" | "slash") && on == On::Caster;
+        let yaw = if faces {
+            scene.unit(caster).map_or(0.0, |c| c.yaw as f32)
+        } else {
+            0.0
+        };
+        self.showing.push(Showing {
+            spec,
+            colors: [rgb(colors[0]), rgb(colors[1])],
+            scale: scale as f32,
+            place,
+            to,
+            yaw,
+            began: at,
+            held_by,
+        });
     }
 
     #[allow(clippy::too_many_arguments)]

@@ -36,10 +36,14 @@ fn looks() -> Looks {
             {"id": "bolt", "target": "enemy", "school": "fire", "range": 90, "speed": 60,
              "visuals": [
                 {"effect": "embers", "when": "flight"},
-                {"effect": "sparks", "when": "impact", "count": 10}
+                {"effect": "sparks", "when": "impact", "count": 10},
+                {"effect": "burst", "when": "impact"}
              ]},
             {"id": "focus", "target": "enemy", "school": "arcane", "range": 90,
-             "visuals": [{"effect": "motes", "when": "cast", "duration": "cast"}]}
+             "visuals": [
+                {"effect": "motes", "when": "cast", "duration": "cast"},
+                {"effect": "glow", "when": "cast", "duration": "cast"}
+             ]}
         ]
     })])
 }
@@ -140,4 +144,56 @@ fn an_unknown_ability_plays_nothing() {
         &scene,
     );
     assert!(!stage.busy());
+}
+
+/// Where each shape shown now stands.
+fn shown(stage: &Stage) -> Vec<Vec3> {
+    stage
+        .shapes
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|s| glam::Mat4::from_cols_array_2d(&s.look.model).w_axis.truncate())
+        .collect()
+}
+
+#[test]
+fn a_thrown_bolt_flies_as_a_shape_and_bursts_on_its_target() {
+    let mut scene = scene();
+    let mut stage = Stage::default();
+    stage.used(&used("bolt", 0.0), &looks(), &scene);
+    scene.advance(0.25);
+    stage.frame(&scene);
+    let flying = shown(&stage);
+    assert_eq!(flying.len(), 2, "the bolt's two layers");
+    assert!(
+        flying
+            .iter()
+            .all(|p| (p.x - 15.0).abs() < 0.5 && (p.y - CHEST_FT).abs() < 0.01),
+        "{flying:?}"
+    );
+    scene.advance(0.6);
+    stage.frame(&scene);
+    let landed = shown(&stage);
+    assert_eq!(landed.len(), 2, "the burst's, the bolt gone");
+    assert!(
+        landed.iter().all(|p| p.x == 30.0 && p.y == 3.0),
+        "half a body up, {landed:?}"
+    );
+    scene.advance(5.0);
+    stage.frame(&scene);
+    assert!(shown(&stage).is_empty());
+}
+
+#[test]
+fn a_held_shape_goes_when_its_cast_is_cut_short() {
+    let mut scene = scene();
+    let mut stage = Stage::default();
+    stage.used(&used("focus", 2.0), &looks(), &scene);
+    scene.advance(1.0);
+    stage.frame(&scene);
+    assert_eq!(shown(&stage).len(), 2, "the glow round the caster");
+    stage.stopped(1, 1.0);
+    stage.frame(&scene);
+    assert!(shown(&stage).is_empty());
 }

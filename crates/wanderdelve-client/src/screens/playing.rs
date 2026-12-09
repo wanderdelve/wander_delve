@@ -596,6 +596,7 @@ impl PlayingScreen {
                 sky,
                 ground: walking.ground.clone(),
                 particles: Some(stage.particles.clone()),
+                shapes: Some(stage.shapes.clone()),
             });
             match shared.view_texture {
                 Some(texture) => {

@@ -159,6 +159,8 @@ pub struct WorldView {
     pub ground: wanderdelve_render::ground::loader::Shared,
     /// Ability effects' particles, if any.
     pub particles: Option<wanderdelve_render::particles::SharedParticles>,
+    /// Ability effects' shapes, if any.
+    pub shapes: Option<wanderdelve_render::shapes::SharedShapes>,
 }
 
 /// The usual port for a game opened to the network: the server's own default.

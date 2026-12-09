@@ -486,16 +486,18 @@ fn pictures_of_an_ability_landing() {
     let gpu = Gpu::headless().unwrap();
     let mut renderer = Renderer::new(&gpu);
     renderer.particles = Some(stage.particles.clone());
+    renderer.shapes = Some(stage.shapes.clone());
     // From the side, looking at where it lands.
     let camera = Camera {
-        at: glam::Vec3::new(30.0, 6.0, -24.0),
+        at: glam::Vec3::new(15.0, 6.0, -30.0),
         heading: 0.0,
         tilt: -5.0,
         fov: 60.0,
         aspect: 1.0,
     };
-    let mut strip = image::RgbaImage::new(3 * 360, 360);
-    for (n, t) in [2.72, 2.85, 3.1].into_iter().enumerate() {
+    let moments = [1.6, 2.2, 2.72, 2.85, 3.1];
+    let mut strip = image::RgbaImage::new(moments.len() as u32 * 360, 360);
+    for (n, t) in moments.into_iter().enumerate() {
         let mut step: f64 = 0.0;
         while step < t {
             step = (step + 1.0 / 60.0).min(t);
