@@ -375,7 +375,7 @@ pub fn tracker(ctx: &egui::Context, view: egui::Rect, quests: &Quests) {
         return;
     }
     egui::Area::new(egui::Id::unique("quest tracker"))
-        .fixed_pos(view.right_top() + egui::vec2(-240.0, 220.0))
+        .fixed_pos(view.right_top() + egui::vec2(-240.0, 250.0))
         .interactable(false)
         .show(ctx, |ui| {
             ui.set_width(230.0);
