@@ -260,7 +260,7 @@ pub struct Placed {
     pub innkeeper: bool,
     /// An innkeeper's rest area, in the continent's regions.json.
     pub rest_area: String,
-    /// That area's corners, [x, z] in continent feet, or none. Not read yet.
+    /// That area's corners, [x, z] in continent feet, or none.
     #[serde(skip)]
     pub rest: Vec<[f64; 2]>,
     #[serde(skip)]

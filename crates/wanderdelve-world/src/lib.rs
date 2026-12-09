@@ -62,6 +62,9 @@ pub const MAX_LEVEL: i64 = 60;
 /// The hour UTC daily quests open again, when world.json doesn't say.
 pub const DEFAULT_DAILY_RESET: u32 = 10;
 
+/// How near an innkeeper with no rest area of its own you rest, in feet.
+pub const INN_RADIUS_FT: f64 = 15.0;
+
 /// A world, read.
 pub struct World {
     pub name: String,
@@ -325,7 +328,36 @@ impl World {
         };
         let files = w.files.clone();
         w.achievements = achievements::read_achievements(&w, &files);
+        for i in 0..w.placed.len() {
+            let p = &w.placed[i];
+            if !p.innkeeper || p.rest_area.is_empty() {
+                continue;
+            }
+            match w.area(&p.continent, &p.rest_area).map(|a| a.points.clone()) {
+                Some(points) => w.placed[i].rest = points,
+                None => tracing::warn!(
+                    "innkeeper {} points at a rest area there isn't: {}",
+                    p.id,
+                    p.rest_area
+                ),
+            }
+        }
         Ok(w)
+    }
+
+    /// Whether a place on a continent is in an innkeeper's rest area: inside its outline, or near
+    /// it when it has none.
+    pub fn resting(&self, continent: &str, x: f64, z: f64) -> bool {
+        self.placed
+            .iter()
+            .filter(|p| p.innkeeper && p.continent == continent)
+            .any(|p| {
+                if p.rest.len() >= 3 {
+                    areas::in_polygon(&p.rest, [x, z])
+                } else {
+                    (x - p.at.0[0]).hypot(z - p.at.0[2]) <= INN_RADIUS_FT
+                }
+            })
     }
 
     /// The class with that id, if the world has it.
