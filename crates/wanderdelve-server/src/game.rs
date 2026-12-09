@@ -35,6 +35,9 @@ use wanderdelve_ground::Ground;
 mod achievements;
 #[cfg(test)]
 mod achievements_tests;
+mod admin;
+#[cfg(test)]
+mod admin_tests;
 mod commands;
 mod death;
 mod fight;
@@ -157,6 +160,8 @@ pub struct Player {
     /// When it's logged off, while it's logging off; whether it has; and when it leaves the
     /// world, while it lingers after its connection ended.
     pub log_off_at: Option<Time>,
+    /// Whether it may use the admin commands.
+    pub admin: bool,
     /// The placed id of the innkeeper it calls home, or empty.
     pub home: String,
     pub logged_off: bool,
@@ -703,6 +708,7 @@ impl Game {
             saved_kept: String::new(),
             log_off_at: None,
             home: c.home.clone().unwrap_or_default(),
+            admin: c.system_admin,
             logged_off: false,
             linger_until: None,
             read: c

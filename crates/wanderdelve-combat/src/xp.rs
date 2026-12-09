@@ -194,6 +194,13 @@ impl<S: CombatState> Combat<S> {
         }
     }
 
+    /// Takes away a player's experience toward its next level (/level).
+    pub fn reset_xp(&mut self, id: i64) {
+        if let Some(u) = self.units.get_mut(&id) {
+            u.progress.xp = 0;
+        }
+    }
+
     /// Moves a character to a level, healed up, and keeps it (Layer.setLevel).
     pub fn level_to(&mut self, id: i64, level: i64) {
         let now = self.now();

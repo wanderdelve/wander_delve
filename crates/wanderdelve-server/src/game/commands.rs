@@ -20,6 +20,10 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("guild", super::guilds::GUILD_HELP),
     ("help", "/help"),
     ("ignore", "/ignore <name>, or /ignore to list who you ignore"),
+    (
+        "inspect",
+        "/inspect <name>, someone near you, to see what they wear",
+    ),
     ("invite", "/invite <name>, to your party"),
     ("kick", "/kick <name>, from the party you lead"),
     ("leave", "/leave, your party"),
@@ -28,6 +32,7 @@ pub const COMMANDS: &[(&str, &str)] = &[
         "/loot free, round, or group [quality], for the party you lead",
     ),
     ("promote", "/promote <name>, to lead your party"),
+    ("spar", "/spar [on or off]"),
     ("unally", "/unally <name>"),
     ("unfriend", "/unfriend <handle>"),
     ("unignore", "/unignore <name>"),
@@ -53,11 +58,17 @@ impl Game {
             "friend" => self.befriend(id, args),
             "guild" => self.guild_command(id, args),
             "help" => {
-                for (_, usage) in COMMANDS {
+                let admin = self.is_admin(id);
+                let shown = super::admin::ADMIN_COMMANDS.iter().filter(|_| admin);
+                let mut all: Vec<_> = COMMANDS.iter().chain(shown).collect();
+                all.sort();
+                for (_, usage) in all {
                     self.answer(id, "reply", usage);
                 }
                 Ok(())
             }
+            "inspect" => self.inspect(id, args),
+            "spar" => self.spar(id, args),
             "ignore" => self.ignore(id, args),
             "invite" => self.invite(id, args),
             "kick" => self.kick(id, args),
@@ -67,7 +78,9 @@ impl Game {
             "unally" => self.unally(id, args),
             "unfriend" => self.unfriend(id, args),
             "unignore" => self.unignore(id, args),
-            _ => Err(format!("There's no /{name}. Try /help.")),
+            _ => self
+                .admin_command(id, &name, args)
+                .unwrap_or_else(|| Err(format!("There's no /{name}. Try /help."))),
         };
         if let Err(why) = done {
             self.answer(id, "error", &why);

@@ -609,6 +609,26 @@ impl<S: CombatState> Combat<S> {
         }
     }
 
+    /// Has a player hold these weapons till it leaves, whatever its gear holds (/weapon), and
+    /// tells those near if that changed its look.
+    pub fn hold_weapons(&mut self, id: i64, main: &str, off: &str) {
+        let Some(f) = self.units.get_mut(&id).and_then(|u| u.fighter.as_mut()) else {
+            return;
+        };
+        f.own_weapons = true;
+        if let Some(look) = crate::gear::wear(&f.look, main, off) {
+            f.look = look.clone();
+            self.tell_of(id, &ServerMessage::Gear(GearFromServer { id, look }));
+        }
+    }
+
+    /// Whether a player trains with dummies that swing back (/spar), set to `on`.
+    pub fn set_sparring(&mut self, id: i64, on: bool) {
+        if let Some(f) = self.units.get_mut(&id).and_then(|u| u.fighter.as_mut()) {
+            f.sparring = on;
+        }
+    }
+
     /// Shows a player's armor and what its gear holds, unless it picked its own weapons, and
     /// tells those near if that changed its look (wearGear).
     pub(crate) fn show_gear(&mut self, id: i64) {
