@@ -36,11 +36,11 @@ use crate::structures::hulls::hull_faces;
 use crate::structures::marks::{glass_faces, slab_mark_faces, slab_scatter, wall_mark_faces, wall_scatter};
 use crate::structures::openings::{InWall, frame_faces, leaf_faces, portcullis_faces, window_faces};
 use crate::structures::roofs::sloped_roof_faces;
-use crate::structures::shapes::{difference, prism};
+use crate::structures::shapes::{difference, intersection, prism, rings};
 use crate::structures::slopes::{flight_faces, step_faces};
 use crate::structures::themes::{opening_style, theme_of};
 use crate::structures::trim::trim_faces;
-use crate::structures::walls::{WallContext, wall_faces, wall_joins};
+use crate::structures::walls::{WallContext, rooms_of, wall_faces, wall_joins};
 
 /// A structure's triangles, by surface, in its own feet.
 pub fn build(structure: &Structure) -> Faces {
@@ -98,14 +98,28 @@ pub fn build(structure: &Structure) -> Faces {
     for floor in &structure.floors {
         let inside = floor_theme(&floor.id);
         let areas: Vec<Vec<[f64; 2]>> = floor.areas.iter().map(|a| outline_points(a)).collect();
+        let rooms = rooms_of(floor);
         let polygons = difference(&areas, &holes[floor.id.as_str()]);
-        prism(
-            &mut faces,
-            &inside.floor,
-            &polygons,
-            floor.y,
-            structure.floor_thickness(floor),
-        );
+        // Each room with a theme of its own in that theme's floor, holding only what no later one
+        // does, and the rest in the floor's.
+        let depth = structure.floor_thickness(floor);
+        let mut themed = Vec::new();
+        for (k, room) in rooms.iter().enumerate() {
+            let Some(theme) = room.theme else {
+                continue;
+            };
+            let later: Vec<Vec<[f64; 2]>> = rooms[..k].iter().map(|r| r.points.clone()).collect();
+            let own = rings(&difference(std::slice::from_ref(&room.points), &later));
+            let piece = intersection(&rings(&polygons), &own);
+            prism(&mut faces, &theme.floor, &piece, floor.y, depth);
+            themed.extend(own);
+        }
+        let rest = if themed.is_empty() {
+            polygons
+        } else {
+            difference(&rings(&polygons), &themed)
+        };
+        prism(&mut faces, &inside.floor, &rest, floor.y, depth);
         // Rails along a floor's edges are drawn as balconies' are, and walls join without them.
         for rail in floor.walls.iter().filter(|w| w.rail) {
             for e in rail_runs(structure, floor, rail) {
@@ -120,6 +134,7 @@ pub fn build(structure: &Structure) -> Faces {
             outside,
             inside,
             areas: &areas,
+            rooms: &rooms,
         };
         let trim = rail_surface(outside);
         trim_faces(&mut faces, &cx, &walls, &lines, floor.y == ground_y);

@@ -27,18 +27,27 @@ fn points(path: &Path) -> Vec<[f64; 2]> {
 
 /// What of the outlines `areas` the outlines `cuts` don't cover, as polygons with their holes.
 pub fn difference(areas: &[Vec<[f64; 2]>], cuts: &[Vec<[f64; 2]>]) -> Vec<Polygon> {
+    clip(ClipType::Difference, areas, cuts)
+}
+
+/// What of the outlines `areas` the outlines `within` cover too, as polygons with their holes.
+pub fn intersection(areas: &[Vec<[f64; 2]>], within: &[Vec<[f64; 2]>]) -> Vec<Polygon> {
+    clip(ClipType::Intersection, areas, within)
+}
+
+/// Polygons' rings, outlines and holes alike, as `difference` and `intersection` take them.
+pub fn rings(polygons: &[Polygon]) -> Vec<Vec<[f64; 2]>> {
+    polygons.iter().flatten().cloned().collect()
+}
+
+fn clip(kind: ClipType, areas: &[Vec<[f64; 2]>], cuts: &[Vec<[f64; 2]>]) -> Vec<Polygon> {
     let mut c = Clipper::new();
     let subject: Vec<Path> = areas.iter().map(|a| path(a)).collect();
     let clip: Vec<Path> = cuts.iter().map(|a| path(a)).collect();
     let _ = c.add_paths(&subject, PolyType::Subject, true);
     let _ = c.add_paths(&clip, PolyType::Clip, true);
     let mut tree = PolyTree::new();
-    let _ = c.execute_tree(
-        ClipType::Difference,
-        &mut tree,
-        PolyFillType::NonZero,
-        PolyFillType::NonZero,
-    );
+    let _ = c.execute_tree(kind, &mut tree, PolyFillType::NonZero, PolyFillType::NonZero);
     let mut out = Vec::new();
     fn outline(tree: &PolyTree, node: usize, out: &mut Vec<Polygon>) {
         let mut polygon = vec![points(tree.contour(node))];

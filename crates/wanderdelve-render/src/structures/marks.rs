@@ -13,7 +13,7 @@ use crate::structures::faces::Faces;
 use crate::structures::mark_pixels::{MarkSpec, Pixels, mark_pixels};
 use crate::structures::openings::opening_low;
 use crate::structures::themes::Theme;
-use crate::structures::walls::{Line, WallContext, in_polygon};
+use crate::structures::walls::{Line, WallContext, in_polygon, rooms_of, theme_at};
 
 /// How many looks each kind of mark has.
 pub const SCATTER_LOOKS: usize = 4;
@@ -324,13 +324,13 @@ pub fn wall_scatter(cx: &WallContext<'_>, wall: &StructureWall, line: &Line) -> 
     if wall.rail {
         return Vec::new();
     }
-    let (left_out, right_out) = cx.sides_out(wall);
+    let [left_side, right_side] = cx.sides(wall);
     let length = line.length;
     let height = wall_height(floor, wall);
     let openings = opening_boxes(structure, floor, wall);
     let mut out = Vec::new();
-    for (side, out_there) in [("left", left_out), ("right", right_out)] {
-        let theme: &Theme = if out_there { cx.outside } else { cx.inside };
+    for (side, there) in [("left", left_side), ("right", right_side)] {
+        let (theme, out_there): (&Theme, bool) = (there.theme, there.out);
         let mut taken: Vec<[f64; 4]> = Vec::new();
         for (kind, density) in &theme.scatter.walls.0 {
             let Some(shape) = shape("walls", kind) else {
@@ -618,16 +618,23 @@ pub fn slab_scatter(
                 .map(|o| o.y)
                 .fold(f64::INFINITY, f64::min)
         };
-        let theme = theme_of_floor(&floor.id);
+        let inside = theme_of_floor(&floor.id);
+        let rooms = rooms_of(floor);
+        let themes: Vec<&Theme> = std::iter::once(inside)
+            .chain(rooms.iter().filter_map(|r| r.theme))
+            .collect();
         for (surface, kinds) in &SHAPES[1..] {
             for shape in kinds.iter() {
-                let density = theme.scatter.on(surface).of(shape.kind);
-                if density <= 0.0 {
+                // Kinds go at their densest theme's rate, and each place keeps them as often as
+                // its own theme's density over that.
+                let density = |t: &Theme| t.scatter.on(surface).of(shape.kind);
+                let most = themes.iter().map(|t| density(t)).fold(0.0, f64::max);
+                if most <= 0.0 {
                     continue;
                 }
                 let mut random =
                     random_from(&format!("{}|{}|{surface}|{}", structure.id, floor.id, shape.kind));
-                for _ in 0..how_many(box_area * density * PER_FT2, &mut random) {
+                for _ in 0..how_many(box_area * most * PER_FT2, &mut random) {
                     let look = (random() * SCATTER_LOOKS as f64).floor() as usize;
                     let size = sized(shape, &mut random, f64::INFINITY, f64::INFINITY);
                     let turn = if shape.square {
@@ -636,9 +643,8 @@ pub fn slab_scatter(
                         random() * std::f64::consts::TAU
                     };
                     let at = [x0 + random() * (x1 - x0), z0 + random() * (z1 - z0)];
-                    // How often a room's own theme keeps it; with no rooms, always.
-                    let _keep = random();
-                    if !slab.covers(at) {
+                    let keep = random();
+                    if !slab.covers(at) || keep * most >= density(theme_at(&rooms, inside, at)) {
                         continue;
                     }
                     let points = corners(at, size, turn);
@@ -715,21 +721,56 @@ mod tests {
         .unwrap()
     }
 
+    /// A cottage box with a dungeon room in its west half, a wall between.
+    fn roomed_box() -> Structure {
+        serde_json::from_value(json!({
+            "id": "box", "theme": "cottage", "floors": [
+                {"id": "ground", "y": 0, "height": 10, "areas": [[[0, 0], [20, 0], [20, 16], [0, 16]]],
+                 "rooms": [{"outline": [[0, 0], [10, 0], [10, 16], [0, 16]], "theme": "dungeon"}],
+                 "walls": [
+                    {"from": [0, 0], "to": [20, 0]}, {"from": [20, 0], "to": [20, 16]},
+                    {"from": [20, 16], "to": [0, 16]}, {"from": [0, 16], "to": [0, 0]}, {"from": [10, 0], "to": [10, 16]}
+                 ]},
+                {"id": "upper", "y": 10, "height": 10, "areas": [[[0, 0], [20, 0], [20, 16], [0, 16]]], "walls": []}
+            ]
+        }))
+        .unwrap()
+    }
+
     #[test]
     fn scatters_as_the_old_client_does() {
-        let s = dungeon_box();
+        assert_eq!(
+            scattered(&dungeon_box()),
+            include_str!("scatter_expected.txt").lines().collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn scatters_each_rooms_own_marks_as_the_old_client_does() {
+        assert_eq!(
+            scattered(&roomed_box()),
+            include_str!("scatter_rooms_expected.txt")
+                .lines()
+                .collect::<Vec<_>>()
+        );
+    }
+
+    /// A structure's ground floor's marks, written as the old client's were dumped.
+    fn scattered(s: &Structure) -> Vec<String> {
         let floor = &s.floors[0];
-        let theme = theme_of("dungeon");
+        let theme = theme_of(&s.theme);
         let areas: Vec<Vec<[f64; 2]>> = floor.areas.iter().map(|a| outline_points(a)).collect();
+        let rooms = rooms_of(floor);
         let cx = WallContext {
-            structure: &s,
+            structure: s,
             floor,
             outside: theme,
             inside: theme,
             areas: &areas,
+            rooms: &rooms,
         };
         let walls: Vec<_> = floor.walls.iter().collect();
-        let (lines, _) = wall_joins(&walls, &s);
+        let (lines, _) = wall_joins(&walls, s);
         let r = |v: f64| format!("{}", (v * 1e6).round() / 1e6);
         let mut got = Vec::new();
         for (k, w) in walls.iter().enumerate() {
@@ -746,7 +787,7 @@ mod tests {
                 ));
             }
         }
-        for m in slab_scatter(&s, &|_| Vec::new(), &|_| theme) {
+        for m in slab_scatter(s, &|_| Vec::new(), &|_| theme) {
             got.push(format!(
                 "S {} {} {} {} {} {} {} {} {}",
                 m.kind,
@@ -760,8 +801,7 @@ mod tests {
                 r(m.turn)
             ));
         }
-        let expected: Vec<&str> = include_str!("scatter_expected.txt").lines().collect();
-        assert_eq!(got, expected);
+        got
     }
 
     #[test]

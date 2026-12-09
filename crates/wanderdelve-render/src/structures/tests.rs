@@ -460,3 +460,48 @@ fn a_glazed_window_has_a_pane_of_its_styles_glass_facing_both_ways() {
     let clear = json!({"mark": "glass|clear|0"});
     assert!(all_hits(&build(&plain), [14.3, 7.1, -2.0], [14.3, 7.1, 2.0]).contains(&clear));
 }
+
+/// A plain box with a dungeon room in its west half, a wall between.
+fn roomed() -> Structure {
+    serde_json::from_value(json!({
+        "id": "box", "theme": "plain", "floors": [
+            {"id": "ground", "y": 0, "height": 10, "areas": [[[0, 0], [20, 0], [20, 16], [0, 16]]],
+             "rooms": [{"outline": [[0, 0], [10, 0], [10, 16], [0, 16]], "theme": "dungeon"}],
+             "walls": [{"from": [10, 0], "to": [10, 16]}]}
+        ]
+    }))
+    .unwrap()
+}
+
+#[test]
+fn a_room_with_a_theme_wears_its_floor_and_walls() {
+    use super::themes::theme_of;
+    let (plain, dungeon) = (theme_of("plain"), theme_of("dungeon"));
+    let faces = build(&roomed());
+    // Floors, down through each half.
+    assert_eq!(
+        hits(&faces, [5.3, 2.0, 8.1], [5.3, -2.0, 8.1]),
+        vec![dungeon.floor.clone(); 2]
+    );
+    assert_eq!(
+        hits(&faces, [15.3, 2.0, 8.1], [15.3, -2.0, 8.1]),
+        vec![plain.floor.clone(); 2]
+    );
+    // The wall between: its west side the dungeon's inside walls, its east the plain's.
+    assert_eq!(
+        hits(&faces, [5.3, 5.1, 8.1], [10.0, 5.1, 8.1]),
+        vec![dungeon.walls.inside.clone()]
+    );
+    assert_eq!(
+        hits(&faces, [15.3, 5.1, 8.1], [10.0, 5.1, 8.1]),
+        vec![plain.walls.inside.clone()]
+    );
+}
+
+#[test]
+fn a_walls_paint_covers_its_themes_walls() {
+    let mut s = roomed();
+    s.floors[0].walls[0].paint = serde_json::from_value(json!({"left": "marble"})).unwrap();
+    let across = hits(&build(&s), [5.3, 5.1, 8.1], [15.3, 5.1, 8.1]);
+    assert!(across.contains(&json!("marble")), "{across:?}");
+}

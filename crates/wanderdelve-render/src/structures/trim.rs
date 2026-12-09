@@ -172,9 +172,9 @@ pub fn trim_faces(
             }
         }
         // Inside trim on each side facing into the floor.
-        for (out, sign) in [(left_out, 1.0), (right_out, -1.0)] {
-            if !out {
-                inside_trim(faces, cx, wall, line, cx.inside, sign);
+        for (side, sign) in cx.sides(wall).into_iter().zip([1.0, -1.0]) {
+            if !side.out {
+                inside_trim(faces, cx, wall, line, side.theme, sign);
             }
         }
         if !trim.corners || outs.is_empty() {

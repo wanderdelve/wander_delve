@@ -12,7 +12,7 @@ use wanderdelve_ground::{PlanEdge, Structure, StructureFloor, StructureWall, out
 use crate::slabs::mesh::V3;
 use crate::structures::faces::Faces;
 use crate::structures::openings::{curve_of, head_fill, opening_low};
-use crate::structures::themes::{Theme, opening_style};
+use crate::structures::themes::{Theme, opening_style, theme_of};
 
 const EPS: f64 = 1e-9;
 /// How far a wall stops under its floor's top under an opening with no sill, so the floor's drawn
@@ -170,6 +170,41 @@ pub fn in_polygon(points: &[[f64; 2]], [x, z]: [f64; 2]) -> bool {
     inside
 }
 
+/// A room drawn on a floor: its own theme, if it has one, and its outline's corners.
+pub struct Room {
+    pub theme: Option<&'static Theme>,
+    pub points: Vec<[f64; 2]>,
+}
+
+/// A floor's rooms that have outlines, the latest first, as it holds where they overlap.
+pub fn rooms_of(floor: &StructureFloor) -> Vec<Room> {
+    floor
+        .rooms
+        .iter()
+        .rev()
+        .filter(|r| !r.outline.is_empty())
+        .map(|r| Room {
+            theme: (!r.theme.is_empty()).then(|| theme_of(&r.theme)),
+            points: outline_points(&r.outline),
+        })
+        .collect()
+}
+
+/// The theme inside at `p` with a floor's `rooms` and its own theme `inside`: the room's it's in
+/// where that room has one, or else the floor's.
+pub fn theme_at<'a>(rooms: &[Room], inside: &'a Theme, p: [f64; 2]) -> &'a Theme {
+    match rooms.iter().find(|r| in_polygon(&r.points, p)) {
+        Some(Room { theme: Some(t), .. }) => t,
+        _ => inside,
+    }
+}
+
+/// A wall's side: whether it faces out of its floor's areas, and the theme it wears.
+pub struct Side<'a> {
+    pub out: bool,
+    pub theme: &'a Theme,
+}
+
 /// What drawing a floor's walls needs of it and its structure.
 pub struct WallContext<'a> {
     pub structure: &'a Structure,
@@ -178,34 +213,56 @@ pub struct WallContext<'a> {
     pub inside: &'a Theme,
     /// The floor's areas' corners.
     pub areas: &'a [Vec<[f64; 2]>],
+    /// Its rooms, the latest first.
+    pub rooms: &'a [Room],
 }
 
-impl WallContext<'_> {
+impl<'a> WallContext<'a> {
     fn in_area(&self, p: [f64; 2]) -> bool {
         self.areas.iter().any(|a| in_polygon(a, p))
     }
 
-    /// Whether a wall's left and right sides face out of the floor's areas, looked at just past its
-    /// faces at its middle.
-    pub fn sides_out(&self, wall: &StructureWall) -> (bool, bool) {
+    /// The theme inside at `p`.
+    pub fn theme_at(&self, p: [f64; 2]) -> &'a Theme {
+        theme_at(self.rooms, self.inside, p)
+    }
+
+    /// A wall's left and right sides, looked at just past its faces at its middle: the outside's
+    /// theme where it faces out, and else the room's there.
+    pub fn sides(&self, wall: &StructureWall) -> [Side<'a>; 2] {
         let half = self.structure.wall_thickness(wall) / 2.0;
         let edge = PlanEdge::new(wall.from, wall.to, wall.arc);
         let (a, m, b) = (edge.point_at(0.49), edge.point_at(0.5), edge.point_at(0.51));
         let length = (b[0] - a[0]).hypot(b[1] - a[1]);
         let length = if length > 0.0 { length } else { 1.0 };
         let probe = [(b[1] - a[1]) / length, -(b[0] - a[0]) / length];
-        let out = |sign: f64| {
+        let side = |sign: f64| {
             let reach = sign * (half + PROBE_FT);
-            !self.in_area([m[0] + probe[0] * reach, m[1] + probe[1] * reach])
+            let at = [m[0] + probe[0] * reach, m[1] + probe[1] * reach];
+            let out = !self.in_area(at);
+            Side {
+                out,
+                theme: if out { self.outside } else { self.theme_at(at) },
+            }
         };
-        (out(1.0), out(-1.0))
+        [side(1.0), side(-1.0)]
+    }
+
+    /// Whether a wall's left and right sides face out of the floor's areas.
+    pub fn sides_out(&self, wall: &StructureWall) -> (bool, bool) {
+        let [left, right] = self.sides(wall);
+        (left.out, right.out)
     }
 
     /// The theme a wall wears for its openings' styles: the outside's where either side faces out,
-    /// and the inside's otherwise.
-    pub fn wall_theme(&self, wall: &StructureWall) -> &Theme {
-        let (left, right) = self.sides_out(wall);
-        if left || right { self.outside } else { self.inside }
+    /// and its left side's otherwise.
+    pub fn wall_theme(&self, wall: &StructureWall) -> &'a Theme {
+        let [left, right] = self.sides(wall);
+        if left.out || right.out {
+            self.outside
+        } else {
+            left.theme
+        }
     }
 
     /// Whether another floor's slab reaches up to height `top` over point `p`, so a wall's top
@@ -235,15 +292,21 @@ pub fn wall_faces(faces: &mut Faces, cx: &WallContext<'_>, wall: &StructureWall,
     let height = wall_height(floor, wall) + depth;
     let half = structure.wall_thickness(wall) / 2.0;
     let base = floor.y - depth;
-    let (left_out, right_out) = cx.sides_out(wall);
-    let side_wears = |out: bool| -> &Value {
-        if out {
-            &cx.outside.walls.outside
-        } else {
-            &cx.inside.walls.inside
-        }
+    let [left_side, right_side] = cx.sides(wall);
+    let (left_out, right_out) = (left_side.out, right_side.out);
+    // Each side its paint, or its theme's walls, outside or in.
+    let paint = wall.paint.as_ref();
+    let side_wears = |side: &Side<'_>, paint: Option<&Value>| -> Value {
+        paint.cloned().unwrap_or_else(|| {
+            if side.out {
+                side.theme.walls.outside.clone()
+            } else {
+                side.theme.walls.inside.clone()
+            }
+        })
     };
-    let (left, right) = (side_wears(left_out), side_wears(right_out));
+    let left = &side_wears(&left_side, paint.and_then(|p| p.left.as_ref()));
+    let right = &side_wears(&right_side, paint.and_then(|p| p.right.as_ref()));
     let rest = if left_out || right_out {
         &cx.outside.walls.outside
     } else {
