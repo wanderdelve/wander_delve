@@ -124,6 +124,7 @@ impl Log {
     pub fn hear(&mut self, message: &ServerMessage, you: i64, now: f64) {
         match message {
             ServerMessage::Log(m) => self.add(m.text.clone(), &m.kind, ""),
+            ServerMessage::GuildChat(m) => self.set_guild(m, you),
             ServerMessage::Chat(m) if m.kind == "whisper" => {
                 self.whisper(&m.name, &m.to, &m.text, m.id == you, now)
             }
@@ -176,6 +177,32 @@ impl Log {
     }
 
     /// Adds a line of type `kind`, said by `who` (empty for you or no one), to its tab.
+    /// Your guild's recent chat, as the server sends it when the guild tab opens: the tab's lines
+    /// become it, oldest first, or say you're in none.
+    pub fn set_guild(&mut self, m: &wanderdelve_protocol::messages::GuildChatFromServer, you: i64) {
+        let Some(at) = self.tabs.iter().position(|t| t.id == "guild") else {
+            return;
+        };
+        self.tabs[at].lines.clear();
+        if m.guild.is_empty() {
+            self.add_to(at, "You aren't in a guild.".into(), "status", false, "");
+        }
+        for line in &m.lines {
+            let who = if line.id == 0 || line.id == you {
+                ""
+            } else {
+                line.name.as_str()
+            };
+            self.add_to(
+                at,
+                chat_line("guild", &line.name, &line.text),
+                "guild",
+                false,
+                who,
+            );
+        }
+    }
+
     pub fn add(&mut self, text: impl Into<String>, kind: &str, who: &str) {
         let kind = type_of(kind);
         let at = self

@@ -3,7 +3,7 @@
 
 use egui::{Color32, RichText, ScrollArea};
 
-use wanderdelve_protocol::messages::{ClientMessage, CommandFromClient};
+use wanderdelve_protocol::messages::{ClientMessage, CommandFromClient, GuildChatFromClient};
 
 use crate::log::Log;
 
@@ -90,7 +90,8 @@ pub fn line_ask(log: &mut Log, ask: LineAsk, who: &str, now: f64) -> Option<Clie
 
 /// Draws the log's tabs and lines, `width` wide, a click on a tab opening it, and under them the
 /// box you type in while it's open, at `now` in seconds. A right click on a line someone said
-/// gives a menu of what to do with them. Gives what a line typed or the menu asks to send.
+/// gives a menu of what to do with them. Gives what a line typed or the menu asks to send, or a
+/// request for the guild's recent chat as its tab opens.
 pub fn show(ui: &mut egui::Ui, log: &mut Log, width: f32, now: f64) -> Option<ClientMessage> {
     ui.set_width(width);
     // Small and tight, as a log over the world is, whatever the screens' own style.
@@ -106,6 +107,7 @@ pub fn show(ui: &mut egui::Ui, log: &mut Log, width: f32, now: f64) -> Option<Cl
             font.size = size;
         }
     }
+    let mut opened = None;
     ui.horizontal_wrapped(|ui| {
         for k in 0..log.tabs.len() {
             let tab = &log.tabs[k];
@@ -116,9 +118,14 @@ pub fn show(ui: &mut egui::Ui, log: &mut Log, width: f32, now: f64) -> Option<Cl
             };
             if ui.selectable_label(k == log.open, name).clicked() {
                 log.show(k);
+                opened = Some(k);
             }
         }
     });
+    // The guild tab asks for the guild's recent chat as it opens.
+    let guild = opened
+        .filter(|k| log.tabs[*k].id == "guild")
+        .map(|_| ClientMessage::GuildChat(GuildChatFromClient {}));
     let open = log.open;
     let mut asked = None;
     ScrollArea::vertical()
@@ -149,7 +156,7 @@ pub fn show(ui: &mut egui::Ui, log: &mut Log, width: f32, now: f64) -> Option<Cl
     {
         return Some(message);
     }
-    typing(ui, log, now)
+    typing(ui, log, now).or(guild)
 }
 
 /// Opens the box to type in on Enter, or on a slash with the slash in it, while nothing else
