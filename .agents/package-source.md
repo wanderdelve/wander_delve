@@ -14,6 +14,7 @@ lands/<land>/records/<kind>/<id>.json
 lands/<land>/ground/<cx>_<cz>.<layer>
 lands/<land>/placements/<cx>_<cz>.jsonl
 lands/<land>/caves/<network>.voxels
+lands/<land>/caves/<network>.objects.jsonl
 assets/...
 ```
 
@@ -121,8 +122,8 @@ Then the flows: a `u32` count, then each flowing water chunk's index, a `u32`, a
 - `blocking`: `none`, `low` or `full`, where it overrides its kind's.
 - `id` and `settings`: where it has settings of its own.
 
-Objects placed in a cave network go in its file in `caves/`, as `<network>.objects.jsonl`, the same way.
+Objects placed in a cave network go in `caves/<network>.objects.jsonl` the same way, but from the network's origin, so moving a network changes only its origin.
 
 ## Cave networks
 
-A network's record (`records/cave-networks/<network>.json`) holds its box, origin, entrances and score, as today's cave layout has them. Its air is `caves/<network>.voxels`: a 16-byte header as a grid chunk's, with layer 6 and its form 0, and `cx` and `cz` 0; then its origin, 3 `i32` feet, a multiple of 8 across and 4 up; its box from the origin, 6 `i32` feet (x, y, z of the low corner, then of the high one), multiples of 4; then for each 4 ft column in the box, row by row from the north, a `u8` count of its spans and each span lowest first, as 3 `u16`: its floor in voxels over the box's bottom, its height in voxels, and 1 where it's open to the sky, else 0.
+A network's record (`records/cave-networks/<network>.json`) holds its box, origin, entrances and score, as today's cave layout has them. Its air is `caves/<network>.voxels`: a 16-byte header as a grid chunk's, with layer 6 and its form 0, and `cx` and `cz` 0; then its origin, 3 `i32` feet, a multiple of 8 across and 4 up; its box from the origin, 6 `i32` feet (x, y, z of the low corner, then of the high one), multiples of 4; then for each 4 ft column in the box, row by row from the north, a `u8` count of its spans and each span lowest first, as 3 `u16`: its floor in voxels over the box's bottom, its height in voxels, and 1 where it's open to the sky, else 0. Spans in a column have rock between them, at least a voxel, and stay in the box. A box holds at most 2,048 x 2,048 columns.

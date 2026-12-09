@@ -1,8 +1,9 @@
 //! A package's source, as authors keep it in git (`.agents/package-source.md`), read and written whole
 //! (`package`): its manifest
-//! (`manifest`), its records (`records`), its Lands (`land`), their ground's grid files (`grid`) and their placements (`placements`), and the files they're kept in (`files`), read only inside
+//! (`manifest`), its records (`records`), its Lands (`land`), their ground's grid files (`grid`) their placements (`placements`) and their cave networks (`caves`), and the files they're kept in (`files`), read only inside
 //! the package's folder.
 
+pub mod caves;
 pub mod files;
 pub mod grid;
 pub mod land;
@@ -11,6 +12,7 @@ pub mod package;
 pub mod placements;
 pub mod records;
 
+pub use caves::{Cave, Caves, Span, Voxels};
 pub use land::{Chunk, Ground, Land};
 pub use manifest::{Dependency, Kind, Manifest, Version};
 pub use package::Package;

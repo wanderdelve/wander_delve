@@ -1,10 +1,11 @@
 //! A Land, held whole as an editor holds it: its settings (`land.json`), its records, its ground's
-//! layers chunk by chunk, and its placements (`placements`). Saving writes only the chunks and layers that changed.
+//! layers chunk by chunk, its placements (`placements`) and its cave networks (`caves`). Saving writes only the chunks and layers that changed.
 //!
 //! Places are in cells and corners from the Land's origin: corner (gx, gz) is at
 //! (gx * 8, gz * 8) ft, and cell (gx, gz) is the 8 ft square from it. A corner on a chunk's edge is
 //! kept in each chunk it's on, and setting it sets it in each.
 
+use crate::caves::Caves;
 use crate::files::Folder;
 use crate::grid::{
     self, Blend, CELLS, CORNERS, Cell, Flows, Layer, MOST_BLEND, MOST_FLOW, Paint, SMALL, Water,
@@ -389,7 +390,7 @@ pub(crate) fn chunk_coords(stem: &str) -> Option<(i32, i32)> {
     Some((number(x)?, number(z)?))
 }
 
-/// A Land: its key (its folder's name), settings, records, ground and placements.
+/// A Land: its key (its folder's name), settings, records, ground, placements and cave networks.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Land {
     pub key: String,
@@ -397,6 +398,7 @@ pub struct Land {
     pub records: Records,
     pub ground: Ground,
     pub placements: Placements,
+    pub caves: Caves,
 }
 
 impl Land {
@@ -410,6 +412,7 @@ impl Land {
             records: Records::default(),
             ground: Ground::default(),
             placements: Placements::default(),
+            caves: Caves::default(),
         })
     }
 
@@ -431,6 +434,7 @@ impl Land {
         land.records = Records::read(folder, &format!("{dir}/records"))?;
         land.ground = Ground::read(folder, &format!("{dir}/ground"))?;
         land.placements = Placements::read(folder, &format!("{dir}/placements"))?;
+        land.caves = Caves::read(folder, &format!("{dir}/caves"))?;
         Ok(land)
     }
 
@@ -444,7 +448,8 @@ impl Land {
         }
         self.records.write(folder, &format!("{dir}/records"))?;
         self.ground.write(folder, &format!("{dir}/ground"))?;
-        self.placements.write(folder, &format!("{dir}/placements"))
+        self.placements.write(folder, &format!("{dir}/placements"))?;
+        self.caves.write(folder, &format!("{dir}/caves"))
     }
 }
 
