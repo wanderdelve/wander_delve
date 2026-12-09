@@ -94,6 +94,9 @@ struct Session {
     /// The people you know, and the Social window.
     social: crate::social::Social,
     social_window: crate::social_view::SocialWindow,
+    /// Your mail, and the Mail window.
+    mail: crate::mail::Mail,
+    mail_window: crate::mail_view::MailWindow,
 }
 
 impl Session {
@@ -136,6 +139,8 @@ impl Session {
             keys: crate::character_keys::Keys::none(),
             social: crate::social::Social::default(),
             social_window: crate::social_view::SocialWindow::default(),
+            mail: crate::mail::Mail::default(),
+            mail_window: crate::mail_view::MailWindow::default(),
             book,
         }
     }
@@ -148,6 +153,7 @@ impl Session {
         self.log.hear(message, you, self.scene.now());
         self.meter.hear(message);
         self.social.hear(message, self.scene.now());
+        self.mail.hear(message);
         if let ServerMessage::Hit(hit) = message
             && let Some((line, kind)) = crate::combat_text::hit_line(hit, &self.scene, &self.book)
         {
@@ -424,6 +430,8 @@ impl PlayingScreen {
             looks,
             social,
             social_window,
+            mail,
+            mail_window,
             ..
         } = session.as_mut();
         keys.poll();
@@ -440,6 +448,18 @@ impl PlayingScreen {
         }
         if let Some(answer) = crate::social_view::invite_prompt(ui.ctx(), social, scene.now()) {
             conn.send(answer);
+        }
+        for message in mail_window.show(ui.ctx(), mail, unix_now()) {
+            conn.send(message);
+        }
+        let here = walking
+            .as_ref()
+            .map(|w| w.walker.at)
+            .or(scene.you.as_ref().map(|y| y.at));
+        if let Some(at) = here
+            && let Some(ask) = crate::mail_view::check_mail(ui.ctx(), mail, at)
+        {
+            conn.send(ask);
         }
         let mut nav = Nav::Stay;
         ui.horizontal_top(|ui| {
@@ -469,6 +489,15 @@ impl PlayingScreen {
                     }
                     None => {
                         ui.label(theme::muted("Entering…"));
+                    }
+                }
+                match mail.unread {
+                    0 => {}
+                    1 => {
+                        ui.label(theme::muted("You have an unread letter."));
+                    }
+                    n => {
+                        ui.label(theme::muted(format!("You have {n} unread letters.")));
                     }
                 }
                 ui.add_space(12.0);
