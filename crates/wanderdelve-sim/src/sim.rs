@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::sync::{Arc, Mutex};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use wanderdelve_combat::typical::{Typical, typical_gear};
 use wanderdelve_nav::NavGround;
@@ -164,7 +164,8 @@ pub struct Layout {
 }
 
 /// How one seeded run went.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Run {
     pub seed: u64,
     /// Every creature died, every character died, the character ran till the creature gave

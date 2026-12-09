@@ -5,6 +5,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use serde::Serialize;
+
 use wanderdelve_rules::combat::rating_per_point;
 use wanderdelve_rules::items::SECONDARIES;
 
@@ -28,7 +30,8 @@ pub fn secondary(stat: &str) -> bool {
 }
 
 /// What a point of one stat is worth.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Weight {
     pub stat: String,
     /// How much of it the runs added, the gain in the measure for each point, and the 95%
@@ -43,7 +46,8 @@ pub struct Weight {
 }
 
 /// The stat weights for a setup's own character.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Weights {
     /// What's weighed: "dps", or "hps" for a healer; base its mean over the plain runs.
     pub measure: String,

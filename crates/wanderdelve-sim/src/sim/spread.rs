@@ -2,6 +2,8 @@
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
+
+use serde::Serialize;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::{Run, Setup, Spikes, Threat, once};
@@ -39,7 +41,7 @@ pub fn many(s: &Setup, n: usize, first: u64) -> Result<Vec<Run>, String> {
 }
 
 /// How a number came out over runs: its median, 10th and 90th percentiles, and worst.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
 pub struct Spread {
     pub median: f64,
     pub p10: f64,
@@ -92,7 +94,8 @@ pub(super) fn mean(values: &[f64]) -> f64 {
 }
 
 /// What a setup's runs come to.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Summary {
     pub runs: usize,
     pub wins: usize,
@@ -143,7 +146,8 @@ pub struct Summary {
 }
 
 /// One character's medians over runs, and how often it died.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MemberSummary {
     pub name: String,
     pub role: String,

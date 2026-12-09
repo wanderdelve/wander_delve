@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use wanderdelve_combat::typical::Typical;
 use wanderdelve_protocol::messages::ServerMessage;
 use wanderdelve_rules::combat::Class;
@@ -35,7 +35,7 @@ pub struct Member {
     /// Stats added to what it wears, as the setup's.
     pub extra: BTreeMap<String, f64>,
     #[serde(skip)]
-    pub(super) class_def: Option<Arc<Class>>,
+    pub(crate) class_def: Option<Arc<Class>>,
 }
 
 impl Setup {
@@ -115,7 +115,8 @@ fn or(s: &str, fallback: &str) -> String {
 }
 
 /// How one character in a run did.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MemberRun {
     pub name: String,
     pub class: String,
@@ -140,7 +141,7 @@ pub struct MemberRun {
 /// How spiky damage taken is: the damage in each 5 s window, sliding along every quarter second
 /// something was fighting the group, as a share of most health. worst is the worst window, p95
 /// the 95th percentile, and mean the average, so worst over mean is how spiky it is.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
 pub struct Spikes {
     pub worst: f64,
     pub p95: f64,

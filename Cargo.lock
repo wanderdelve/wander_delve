@@ -4178,6 +4178,7 @@ dependencies = [
 name = "wanderdelve-sim"
 version = "0.1.0"
 dependencies = [
+ "clap",
  "serde",
  "serde_json",
  "wanderdelve-combat",

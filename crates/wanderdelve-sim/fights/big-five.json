@@ -1,0 +1,50 @@
+{
+  "about": "A big pull: five, the caster healing them marked for crowd control and killed last.",
+  "level": 20,
+  "gear": "uncommon",
+  "mobs": [
+    {
+      "creature": "stock/boric-brute"
+    },
+    {
+      "creature": "stock/boric-archer"
+    },
+    {
+      "creature": "stock/boric-brute"
+    },
+    {
+      "creature": "stock/boric-brute"
+    },
+    {
+      "creature": "stock/boric-mystic",
+      "cc": true
+    }
+  ],
+  "group": [
+    {
+      "role": "tank",
+      "class": "stock/knight",
+      "spec": "praesidium"
+    },
+    {
+      "role": "healer",
+      "class": "stock/cleric",
+      "spec": "slumber"
+    },
+    {
+      "role": "damage",
+      "class": "stock/monk",
+      "spec": "artist"
+    },
+    {
+      "role": "damage",
+      "class": "stock/druid",
+      "spec": "storm"
+    },
+    {
+      "role": "damage",
+      "class": "stock/cleric",
+      "spec": "nightmare"
+    }
+  ]
+}

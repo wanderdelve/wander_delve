@@ -1,0 +1,43 @@
+{
+  "about": "A plain pull: three same-level melee, none marked for crowd control, killed one at a time.",
+  "level": 20,
+  "gear": "uncommon",
+  "mobs": [
+    {
+      "creature": "stock/gnoll-ravager"
+    },
+    {
+      "creature": "stock/gnoll-spearman"
+    },
+    {
+      "creature": "stock/gnoll-ravager"
+    }
+  ],
+  "group": [
+    {
+      "role": "tank",
+      "class": "stock/knight",
+      "spec": "praesidium"
+    },
+    {
+      "role": "healer",
+      "class": "stock/cleric",
+      "spec": "slumber"
+    },
+    {
+      "role": "damage",
+      "class": "stock/monk",
+      "spec": "artist"
+    },
+    {
+      "role": "damage",
+      "class": "stock/druid",
+      "spec": "storm"
+    },
+    {
+      "role": "damage",
+      "class": "stock/cleric",
+      "spec": "nightmare"
+    }
+  ]
+}

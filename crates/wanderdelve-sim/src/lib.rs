@@ -4,3 +4,5 @@
 
 pub mod bot;
 pub mod sim;
+pub mod table;
+pub mod tools;

@@ -4,6 +4,8 @@
 
 use std::collections::BTreeMap;
 
+use serde::Serialize;
+
 use wanderdelve_server::game::sim::SimUnit;
 
 /// How long from engaging counts as the opening.
@@ -11,7 +13,8 @@ pub const OPENING_SECONDS: f64 = 5.0;
 
 /// How a run's tank did on threat. A lead is the tank's threat over the top damage dealer's on
 /// the same mob, less one: 0.5 is half as much again, and under 0 is behind.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Threat {
     /// Whether there was a tank and a damage dealer to compare.
     pub sampled: bool,

@@ -1,0 +1,44 @@
+{
+  "about": "Two tough melee, twice the health and half again the damage, with nothing to crowd control.",
+  "level": 20,
+  "gear": "uncommon",
+  "mobs": [
+    {
+      "creature": "stock/gnoll-packleader",
+      "health": 2,
+      "damage": 1.5
+    },
+    {
+      "creature": "stock/gnoll-packleader",
+      "health": 2,
+      "damage": 1.5
+    }
+  ],
+  "group": [
+    {
+      "role": "tank",
+      "class": "stock/knight",
+      "spec": "praesidium"
+    },
+    {
+      "role": "healer",
+      "class": "stock/cleric",
+      "spec": "slumber"
+    },
+    {
+      "role": "damage",
+      "class": "stock/monk",
+      "spec": "artist"
+    },
+    {
+      "role": "damage",
+      "class": "stock/druid",
+      "spec": "storm"
+    },
+    {
+      "role": "damage",
+      "class": "stock/cleric",
+      "spec": "nightmare"
+    }
+  ]
+}

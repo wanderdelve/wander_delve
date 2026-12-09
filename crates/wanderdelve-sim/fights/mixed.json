@@ -1,0 +1,43 @@
+{
+  "about": "Two melee and a caster that heals them, the caster killed first.",
+  "level": 20,
+  "gear": "uncommon",
+  "mobs": [
+    {
+      "creature": "stock/boric-mystic"
+    },
+    {
+      "creature": "stock/boric-brute"
+    },
+    {
+      "creature": "stock/boric-brute"
+    }
+  ],
+  "group": [
+    {
+      "role": "tank",
+      "class": "stock/knight",
+      "spec": "praesidium"
+    },
+    {
+      "role": "healer",
+      "class": "stock/cleric",
+      "spec": "slumber"
+    },
+    {
+      "role": "damage",
+      "class": "stock/monk",
+      "spec": "artist"
+    },
+    {
+      "role": "damage",
+      "class": "stock/druid",
+      "spec": "storm"
+    },
+    {
+      "role": "damage",
+      "class": "stock/cleric",
+      "spec": "nightmare"
+    }
+  ]
+}
