@@ -61,7 +61,7 @@ pub struct DrawnTile {
 }
 
 pub use biomes::{BIOMES, BiomeWater, WATER_TYPES, biome_name, biome_tags, biome_water};
-pub use caves::{BakeCrossing, BakeSpan, CAVE_ROCK, CaveBake, NetSpan};
+pub use caves::{BakeCrossing, BakeSpan, CAVE_ROCK, CaveBake, CaveBox, NetSpan};
 pub use error::{Error, Result};
 pub use kinds::{KindEntry, STOCK_KINDS};
 pub use navsearch::{Entrance, Way, pull_taut};

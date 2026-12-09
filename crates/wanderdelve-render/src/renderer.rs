@@ -5,6 +5,7 @@ use wgpu::util::DeviceExt;
 use crate::budget::Budget;
 use crate::frame::FrameUniforms;
 use crate::ground::loader::Shared;
+use crate::passes::caves::CavePass;
 use crate::passes::ground::GroundPass;
 use crate::passes::sea::SeaPass;
 use crate::passes::sky::SkyPass;
@@ -101,6 +102,7 @@ impl Renderer {
             Box::new(SkyPass::new(&context)),
             Box::new(SkylinePass::new(&context)),
             Box::new(SeaPass::new(&context)),
+            Box::new(CavePass::new(&context)),
             Box::new(GroundPass::new(&context)),
         ];
         Renderer {

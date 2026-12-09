@@ -77,12 +77,25 @@ pub struct CaveBox {
     pub bounds: Option<[i64; 6]>,
     #[serde(default)]
     pub origin: [i64; 3],
+    /// Dug by hand rather than natural, which changes how its rock looks.
+    #[serde(default)]
+    pub hewn: bool,
 }
 
 /// A network's bake: its sections by [sx, sz], from its network's origin, in continent feet.
 pub struct CaveBake {
     origin: [i64; 3],
     pub(crate) sections: HashMap<(i64, i64), BakeSection>,
+}
+
+impl CaveBake {
+    /// Each section's mesh, in continent feet: three numbers a corner, and three corners a
+    /// triangle, wound to face the air.
+    pub fn meshes(&self) -> impl Iterator<Item = (&[f64], &[u32])> {
+        self.sections
+            .values()
+            .map(|s| (s.positions.as_slice(), s.indices.as_slice()))
+    }
 }
 
 /// A section's mesh, in continent feet: three numbers a corner, and three corners a triangle,
@@ -563,7 +576,7 @@ pub struct NetSpan {
 
 impl Ground {
     /// The continent's cave networks with files, from its cave layout, read once.
-    pub(crate) fn cave_boxes(&self) -> Result<Arc<Vec<CaveBox>>> {
+    pub fn cave_boxes(&self) -> Result<Arc<Vec<CaveBox>>> {
         self.cave_index.get(&(), || {
             let name = format!("places/continents/{}/caves/layout.json", self.continent);
             let Some(data) = self.files.read(&name)? else {

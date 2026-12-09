@@ -1,0 +1,165 @@
+// Caves' rock (ground/caves.rs), as the old client's create/caveMaterial.js draws it. Caves are lit
+// evenly from everywhere, a little darker than the night sky lights the surface, so what faces up
+// is a little lighter than what faces down. Each theme gives the stone its own grain, made from
+// noise over continent feet: a height that shades the colour and tilts the way the rock seems to
+// face. Jagged rock is drawn flat across each face, so it breaks into facets; smooth rock has a wet
+// sheen at glancing angles. Rock a character can walk on is worn: lighter, its grain half gone.
+// Near a mouth's lip the rock takes on the ground's colour and the day's light. Caves fade into
+// the dark with distance instead of into the sky. Inside a mouth, what lies along the ground is
+// drawn as the ground.
+
+// What cave rock's colours are lit by, linear; the dark it fades into, sRGB, and over what feet.
+const LIGHT = vec3<f32>(0.0976, 0.1095, 0.1683);
+const FOG = vec3<f32>(0.0471, 0.0510, 0.0706);
+const FOG_FT = vec2<f32>(20.0, 160.0);
+// The light on what faces down, and up.
+const SHADE = vec2<f32>(0.5, 1.2);
+// Walkable rock's light and the grain it keeps; the cosines either side of 50 degrees, 1.5 apart.
+const WORN_LIGHT: f32 = 1.2;
+const WORN_GRAIN: f32 = 0.5;
+const WORN_EDGE = vec2<f32>(0.6225, 0.6626);
+// The day's light on rock at a mouth's lip, and on what faces down and up.
+const DAY_LIGHT: f32 = 0.85;
+const DAY_SHADE = vec2<f32>(0.55, 1.0);
+
+struct CaveIn {
+    @location(0) at: vec3<f32>,
+    @location(1) theme: f32,
+    @location(2) normal: vec3<f32>,
+    @location(3) day: f32,
+    @location(4) color: vec3<f32>,
+    @location(5) ground: f32,
+    @location(6) ground_color: vec3<f32>,
+}
+
+struct CaveOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) at: vec3<f32>,
+    @location(1) theme: f32,
+    @location(2) normal: vec3<f32>,
+    @location(3) day: f32,
+    @location(4) color: vec3<f32>,
+    @location(5) ground: f32,
+    @location(6) ground_color: vec3<f32>,
+}
+
+@vertex
+fn vs(in: CaveIn) -> CaveOut {
+    var out: CaveOut;
+    out.clip = frame.view_projection * vec4<f32>(in.at, 1.0);
+    out.at = in.at;
+    out.theme = in.theme;
+    out.normal = in.normal;
+    out.day = in.day;
+    out.color = in.color;
+    out.ground = in.ground;
+    out.ground_color = in.ground_color;
+    return out;
+}
+
+fn cave_hash(q: vec3<f32>) -> f32 {
+    var p = fract(q * 0.3183099 + 0.1);
+    p *= 17.0;
+    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+fn cave_noise(x: vec3<f32>) -> f32 {
+    let i = floor(x);
+    var f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+        mix(
+            mix(cave_hash(i), cave_hash(i + vec3<f32>(1.0, 0.0, 0.0)), f.x),
+            mix(cave_hash(i + vec3<f32>(0.0, 1.0, 0.0)), cave_hash(i + vec3<f32>(1.0, 1.0, 0.0)), f.x),
+            f.y,
+        ),
+        mix(
+            mix(cave_hash(i + vec3<f32>(0.0, 0.0, 1.0)), cave_hash(i + vec3<f32>(1.0, 0.0, 1.0)), f.x),
+            mix(cave_hash(i + vec3<f32>(0.0, 1.0, 1.0)), cave_hash(i + vec3<f32>(1.0, 1.0, 1.0)), f.x),
+            f.y,
+        ),
+        f.z,
+    );
+}
+
+fn cave_fbm(q: vec3<f32>) -> f32 {
+    var p = q;
+    var sum = 0.0;
+    var amp = 0.5;
+    for (var i = 0; i < 4; i++) {
+        sum += amp * cave_noise(p);
+        p *= 2.03;
+        amp *= 0.5;
+    }
+    return sum / 0.9375;
+}
+
+// How far the blend between a mouth's rock and the ground round it strays at p: about -0.7 to 0.7.
+fn lip_noise(p: vec3<f32>) -> f32 {
+    return (0.65 * cave_noise(p * 0.45) + 0.35 * cave_noise(p * 1.3) - 0.5) * 1.4;
+}
+
+// The stone's height at p, about 0 to 1, and how strongly it tilts the surface.
+fn cave_stone(p: vec3<f32>, theme: f32) -> vec2<f32> {
+    if theme < 0.5 {
+        // Jagged: rough grain over the facets.
+        return vec2<f32>(cave_fbm(p * 1.1), 0.5);
+    }
+    if theme < 1.5 {
+        // Smooth: broad swells, barely any grain.
+        return vec2<f32>(0.75 * cave_fbm(p * 0.12) + 0.25 * cave_noise(p * 0.6), 0.5);
+    }
+    if theme < 2.5 {
+        // Carved: slanting chisel strokes over fine grain.
+        let strokes = cave_noise(vec3<f32>(p.x * 0.7 + p.y * 2.2, p.y * 0.25, p.z * 0.7 + p.y * 2.2));
+        return vec2<f32>(0.55 * strokes + 0.45 * cave_fbm(p * 1.6), 0.45);
+    }
+    // Mined: level gouges from picks.
+    let gouges = cave_noise(vec3<f32>(p.x * 0.45, p.y * 2.4, p.z * 0.45));
+    return vec2<f32>(0.6 * gouges + 0.4 * cave_fbm(p * 0.9), 1.0);
+}
+
+// The normal n tilted by the stone's height h at p, by how the height changes across the surface.
+fn cave_bump(n: vec3<f32>, p: vec3<f32>, theme: f32, h: f32, strength: f32) -> vec3<f32> {
+    let e = 0.05;
+    let grad = vec3<f32>(
+        cave_stone(p + vec3<f32>(e, 0.0, 0.0), theme).x - h,
+        cave_stone(p + vec3<f32>(0.0, e, 0.0), theme).x - h,
+        cave_stone(p + vec3<f32>(0.0, 0.0, e), theme).x - h,
+    ) / e;
+    return normalize(n - (grad - dot(grad, n) * n) * strength);
+}
+
+@fragment
+fn fs(in: CaveOut) -> @location(0) vec4<f32> {
+    let facet_raw = normalize(cross(dpdx(in.at), dpdy(in.at)));
+    let smooth_n = normalize(in.normal);
+    let facet = select(facet_raw, -facet_raw, dot(facet_raw, smooth_n) < 0.0);
+    let ft = length(in.at - frame.camera.xyz);
+    if in.ground > 0.5 {
+        // Along the ground in a mouth: drawn as the ground, lit by the day.
+        let shaded = to_srgb(lit(in.color, smooth_n));
+        return vec4<f32>(fogged(shaded, in.at), 1.0);
+    }
+    let stone = cave_stone(in.at, in.theme);
+    let jagged = in.theme < 0.5;
+    let base = select(smooth_n, facet, jagged);
+    let worn = smoothstep(WORN_EDGE.x, WORN_EDGE.y, facet.y);
+    // By a mouth's lip, the rock takes on the ground's colour, and its grain fades.
+    let to_ground = clamp(in.day * (0.5 - lip_noise(in.at)), 0.0, 1.0);
+    let own = mix(in.color * mix(1.0, WORN_LIGHT, worn), in.ground_color, to_ground);
+    let grain_share = (1.0 - to_ground) * mix(1.0, WORN_GRAIN, worn);
+    let n = cave_bump(base, in.at, in.theme, stone.x, stone.y * grain_share);
+    let grain = 1.0 + 0.4 * (stone.x - 0.5) * grain_share;
+    var color = LIGHT * own * grain * mix(SHADE.x, SHADE.y, n.y * 0.5 + 0.5);
+    let sun = frame.sky_misc.x;
+    let day_lit = pow(own, vec3<f32>(2.2)) * DAY_LIGHT * grain * mix(DAY_SHADE.x, DAY_SHADE.y, n.y * 0.5 + 0.5);
+    color = mix(color, day_lit, in.day * sun);
+    if abs(in.theme - 1.0) < 0.5 {
+        let to_eye = normalize(frame.camera.xyz - in.at);
+        let glance = pow(1.0 - max(dot(n, to_eye), 0.0), 4.0);
+        color += vec3<f32>(0.16, 0.18, 0.22) * glance;
+    }
+    let shown = mix(to_srgb(color), FOG, smoothstep(FOG_FT.x, FOG_FT.y, ft));
+    return vec4<f32>(shown, 1.0);
+}

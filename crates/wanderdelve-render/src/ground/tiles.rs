@@ -3,8 +3,13 @@
 
 use std::collections::{HashMap, HashSet};
 
+use std::cell::RefCell;
+
 use wanderdelve_ground::platter::Platters;
-use wanderdelve_ground::{DrawnTile, Ground, TILE_FT};
+use wanderdelve_ground::{CELL_FT, DrawnTile, Ground, TILE_CELLS, TILE_FT};
+
+use crate::ground::caves::{CaveGround, CaveVertex, cave_mesh, theme_of};
+use crate::ground::colors;
 
 /// Where the ground's tiles come from.
 pub trait TileSource {
@@ -14,6 +19,58 @@ pub trait TileSource {
     /// Every platter of the continent, the ground from afar, by where each is.
     fn platters(&self) -> Platters {
         Vec::new()
+    }
+
+    /// The continent's cave networks.
+    fn caves(&self) -> Vec<CaveNetwork> {
+        Vec::new()
+    }
+
+    /// Cave network `slug`'s rock, a triangle list, or None where it has none drawn.
+    fn cave_mesh(&self, _slug: &str) -> Option<Vec<CaveVertex>> {
+        None
+    }
+}
+
+/// A cave network: its slug, and the box its rock's in, continent feet, low corner then high.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CaveNetwork {
+    pub slug: String,
+    pub bounds: [f32; 6],
+}
+
+/// Each tile's cells' colours, by tile, None where there's no tile.
+type TileColors = HashMap<(i64, i64), Option<Vec<[u8; 3]>>>;
+
+/// The ground round a cave, for its mesh, keeping each tile's colours it reads.
+struct GroundRound<'a> {
+    ground: &'a Ground,
+    colors: RefCell<TileColors>,
+}
+
+impl CaveGround for GroundRound<'_> {
+    fn height_at(&self, x: f64, z: f64) -> Option<f64> {
+        self.ground.height_at(x, z).ok().flatten()
+    }
+
+    fn in_mouth(&self, x: f64, z: f64) -> bool {
+        self.ground.in_mouth(x, z).unwrap_or(false)
+    }
+
+    fn color_at(&self, x: f64, z: f64) -> [f32; 3] {
+        let (tx, tz) = ((x / TILE_FT).floor() as i64, (z / TILE_FT).floor() as i64);
+        let mut colors = self.colors.borrow_mut();
+        let cells = colors.entry((tx, tz)).or_insert_with(|| {
+            let tile = self.ground.drawn_tile(tx, tz).ok().flatten()?;
+            Some(match &tile.paint {
+                Some(paint) => colors::painted(paint),
+                None => colors::unpainted(&tile.terrain),
+            })
+        });
+        let Some(cells) = cells else { return [0.5; 3] };
+        let i = (((x - tx as f64 * TILE_FT) / CELL_FT) as usize).min(TILE_CELLS - 1);
+        let j = (((z - tz as f64 * TILE_FT) / CELL_FT) as usize).min(TILE_CELLS - 1);
+        cells[j * TILE_CELLS + i].map(|v| f32::from(v) / 255.0)
     }
 }
 
@@ -30,6 +87,40 @@ impl TileSource for Ground {
             eprintln!("couldn't read the platters: {e}");
             Vec::new()
         })
+    }
+
+    fn caves(&self) -> Vec<CaveNetwork> {
+        let boxes = self.cave_boxes().unwrap_or_else(|e| {
+            eprintln!("couldn't read the cave layout: {e}");
+            Default::default()
+        });
+        boxes
+            .iter()
+            .filter_map(|b| {
+                Some(CaveNetwork {
+                    slug: b.slug.clone(),
+                    bounds: b.bounds?.map(|v| v as f32),
+                })
+            })
+            .collect()
+    }
+
+    fn cave_mesh(&self, slug: &str) -> Option<Vec<CaveVertex>> {
+        let bake = self.cave_bake_of(slug).unwrap_or_else(|e| {
+            eprintln!("couldn't read cave {slug}'s bake: {e}");
+            None
+        })?;
+        let hewn = self
+            .cave_boxes()
+            .ok()?
+            .iter()
+            .find(|b| b.slug == slug)
+            .is_some_and(|b| b.hewn);
+        let round = GroundRound {
+            ground: self,
+            colors: RefCell::new(HashMap::new()),
+        };
+        Some(cave_mesh(bake.meshes(), theme_of(hewn), &round))
     }
 }
 

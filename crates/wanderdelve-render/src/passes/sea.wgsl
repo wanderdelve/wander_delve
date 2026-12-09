@@ -6,6 +6,15 @@ const REACH_FT: f32 = 6000.0;
 const BELOW_FT: f32 = 2.0;
 const COLOR = vec3<f32>(0.1804, 0.3765, 0.5490);
 
+// The boxes of the cave networks near, west, north, east and south edges, which the sea's left
+// out over: their rock may lie under it.
+struct Holes {
+    count: vec4<u32>,
+    boxes: array<vec4<f32>, 16>,
+}
+
+@group(1) @binding(0) var<uniform> holes: Holes;
+
 struct SeaOut {
     @builtin(position) clip: vec4<f32>,
     @location(0) at: vec3<f32>,
@@ -27,6 +36,12 @@ fn vs(@builtin(vertex_index) i: u32) -> SeaOut {
 
 @fragment
 fn fs(in: SeaOut) -> @location(0) vec4<f32> {
+    for (var k = 0u; k < holes.count.x; k++) {
+        let b = holes.boxes[k];
+        if all(in.at.xz >= b.xy) && all(in.at.xz <= b.zw) {
+            discard;
+        }
+    }
     let shaded = to_srgb(lit(to_linear(COLOR), vec3<f32>(0.0, 1.0, 0.0)));
     return vec4<f32>(fogged(shaded, in.at), 1.0);
 }

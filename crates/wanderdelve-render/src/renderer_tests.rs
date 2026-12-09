@@ -7,7 +7,7 @@ use crate::{Camera, Gpu, Offscreen, Renderer, Settings};
 fn draws_the_sky_pale_at_the_horizon_and_bluer_up_high() {
     let gpu = Gpu::headless().unwrap();
     let mut renderer = Renderer::new(&gpu);
-    assert_eq!(renderer.passes(), ["sky", "skyline", "sea", "ground"]);
+    assert_eq!(renderer.passes(), ["sky", "skyline", "sea", "caves", "ground"]);
     let picture = Offscreen::new(&gpu, 320, 180);
     let camera = Camera {
         at: Vec3::new(0.0, 6.0, 0.0),
@@ -309,4 +309,41 @@ fn where_a_biome_has_lava_it_glows_through_a_crust() {
         .count();
     assert!(glowing > near.len() / 50, "{glowing} glowing of {}", near.len());
     assert!(crust > near.len() / 10, "{crust} crust of {}", near.len());
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn inside_a_cave_its_rock_is_drawn_all_round() {
+    use wanderdelve_world::files::Files;
+    let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
+    let ground = wanderdelve_ground::Ground::new(std::sync::Arc::new(Files::open(&world).unwrap()), "main");
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(ground));
+    // In the fixture's domed cave, under the ground.
+    let camera = Camera {
+        at: Vec3::new(550.0, -16.0, 438.0),
+        heading: 0.0,
+        tilt: -10.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    renderer.settle(&gpu, &camera);
+    assert!(!renderer.busy());
+    let picture = Offscreen::new(&gpu, 320, 180);
+    renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
+    let image = picture.read(&gpu);
+    if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+        image.save(format!("{dir}/cave.png")).unwrap();
+    }
+    // Dim rock everywhere, in the caves' cool light: no sky, no grass.
+    for (x, y) in [(0, 0), (319, 0), (160, 90), (0, 179), (319, 179), (160, 10)] {
+        let [r, g, b, _] = image.get_pixel(x, y).0;
+        assert!(r < 160 && g < 160 && b < 160, "({x}, {y}) is bright: {r} {g} {b}");
+        assert!(b <= r + 24 && g <= r + 8, "({x}, {y}) isn't rock: {r} {g} {b}");
+    }
+    // And it's shaded, not one flat colour.
+    let row: Vec<u8> = (0..320).map(|x| image.get_pixel(x, 40).0[0]).collect();
+    let (lo, hi) = (row.iter().min().unwrap(), row.iter().max().unwrap());
+    assert!(hi - lo > 4, "flat rock, {lo} to {hi}");
 }
