@@ -84,8 +84,8 @@ impl Drop for Worker {
 
 fn work(source: &dyn TileSource, state: &(Mutex<State>, Condvar), done: &Sender<Vec<[f32; 3]>>) {
     let (lock, wake) = state;
-    let mut skyline = Skyline::default();
-    let platter = |px: i64, pz: i64| source.platter(px, pz);
+    // Every platter, read once: a continent's take a few milliseconds.
+    let mut skyline = Skyline::new(source.platters());
     loop {
         let (eye, start_ft) = {
             let mut state = lock.lock().expect("the skyline's state");
@@ -101,7 +101,7 @@ fn work(source: &dyn TileSource, state: &(Mutex<State>, Condvar), done: &Sender<
             }
         };
         // Sent before it's no longer working, so a worker that's not busy has nothing to come.
-        let sent = match skyline.update(eye, start_ft, &platter) {
+        let sent = match skyline.update(eye, start_ft) {
             Some(faces) => done.send(faces).is_ok(),
             None => true,
         };

@@ -60,22 +60,20 @@ fn bands_double_from_where_the_ground_stops() {
 #[test]
 fn the_skyline_is_worked_out_again_only_once_the_eye_has_moved_far_enough() {
     let (platter, _) = fixture();
-    let platter = Arc::new(platter);
-    let read = |px: i64, pz: i64| ((px, pz) == (-1, 0)).then(|| platter.clone());
-    let mut skyline = Skyline::default();
-    let faces = skyline.update([-2500.0, 40.0, 6400.0], 1500.0, &read).unwrap();
+    let mut skyline = Skyline::new(vec![((-1, 0), Arc::new(platter))]);
+    let faces = skyline.update([-2500.0, 40.0, 6400.0], 1500.0).unwrap();
     assert!(!faces.is_empty());
     assert!(faces.len().is_multiple_of(3));
     // The nearest band's redone after 50 ft, no sooner.
-    assert!(skyline.update([-2480.0, 40.0, 6400.0], 1500.0, &read).is_none());
-    assert!(skyline.update([-2440.0, 40.0, 6400.0], 1500.0, &read).is_some());
+    assert!(skyline.update([-2480.0, 40.0, 6400.0], 1500.0).is_none());
+    assert!(skyline.update([-2440.0, 40.0, 6400.0], 1500.0).is_some());
     // A new sight redoes them all.
-    assert!(skyline.update([-2440.0, 40.0, 6400.0], 2500.0, &read).is_some());
+    assert!(skyline.update([-2440.0, 40.0, 6400.0], 2500.0).is_some());
 }
 
 #[test]
 fn no_platters_no_skyline() {
-    let mut skyline = Skyline::default();
-    let faces = skyline.update([0.0, 0.0, 0.0], 1500.0, &|_, _| None).unwrap();
+    let mut skyline = Skyline::new(Vec::new());
+    let faces = skyline.update([0.0, 0.0, 0.0], 1500.0).unwrap();
     assert!(faces.is_empty());
 }

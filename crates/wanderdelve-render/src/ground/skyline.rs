@@ -15,7 +15,9 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use wanderdelve_ground::platter::{PARTS, PLATTER_PLATES, Platter, RENDITION_CORNERS, Rendition, platter_of};
+use wanderdelve_ground::platter::{
+    PARTS, PLATTER_PLATES, Platter, Platters, RENDITION_CORNERS, Rendition, platter_of,
+};
 use wanderdelve_ground::{PLATE_TILES, TILE_FT};
 
 /// How far apart the near and far grids' points are.
@@ -41,8 +43,6 @@ const RECENTRE_TILES: i64 = 4;
 /// How far the eye goes before a band's outline is worked out again, as a share of how far off the
 /// band starts: about the same turn of the view for each, so further bands are redone less often.
 const REDO_SHARE: f64 = 1.0 / 30.0;
-/// How far each way from the eye's platter platters are read.
-const PLATTER_REACH: i64 = 2;
 
 /// Where each band starts, the nearest at `start_ft`, where the ground stops.
 pub fn bands_ft(start_ft: f64) -> [f64; BANDS] {
@@ -274,9 +274,6 @@ pub fn profile_faces(profiles: &Profiles, eye: [f64; 3], wanted: &[bool; BANDS])
     out
 }
 
-/// Where the skyline's platters come from: platter (px, pz), or None where there's none.
-pub type PlatterOf<'a> = dyn Fn(i64, i64) -> Option<Arc<Platter>> + 'a;
-
 /// A band's outline: the eye it was worked out from, and its faces' corners.
 type Band = ([f64; 3], Vec<[f32; 3]>);
 
@@ -285,9 +282,8 @@ type Band = ([f64; 3], Vec<[f32; 3]>);
 #[derive(Default)]
 pub struct Skyline {
     start_ft: f64,
-    platters: HashMap<(i64, i64), Option<Arc<Platter>>>,
-    /// The platter round which they were read.
-    around: Option<(i64, i64)>,
+    /// The continent's platters, all of them.
+    platters: HashMap<(i64, i64), Arc<Platter>>,
     near: Option<((i64, i64), Grid)>,
     far: Option<Grid>,
     /// Each band's eye and faces, nearest first.
@@ -295,9 +291,17 @@ pub struct Skyline {
 }
 
 impl Skyline {
+    /// The skyline of the land in `platters`, a continent's.
+    pub fn new(platters: Platters) -> Skyline {
+        Skyline {
+            platters: platters.into_iter().collect(),
+            ..Default::default()
+        }
+    }
+
     /// The skyline's faces from `eye`, its nearest band starting `start_ft` off, or None where
     /// they're as they were.
-    pub fn update(&mut self, eye: [f64; 3], start_ft: f64, platter: &PlatterOf<'_>) -> Option<Vec<[f32; 3]>> {
+    pub fn update(&mut self, eye: [f64; 3], start_ft: f64) -> Option<Vec<[f32; 3]>> {
         let tile = (
             (eye[0] / TILE_FT).floor() as i64,
             (eye[2] / TILE_FT).floor() as i64,
@@ -307,16 +311,6 @@ impl Skyline {
             self.start_ft = start_ft;
             changed = true;
         }
-        let (home, _) = platter_of(tile.0, tile.1);
-        if self.around != Some(home) {
-            for qz in home.1 - PLATTER_REACH..=home.1 + PLATTER_REACH {
-                for qx in home.0 - PLATTER_REACH..=home.0 + PLATTER_REACH {
-                    self.platters.entry((qx, qz)).or_insert_with(|| platter(qx, qz));
-                }
-            }
-            self.around = Some(home);
-            self.near = None;
-        }
         if self
             .near
             .as_ref()
@@ -324,14 +318,10 @@ impl Skyline {
         {
             let read = |tx: i64, tz: i64| {
                 let (at, index) = platter_of(tx, tz);
-                self.platters.get(&at)?.as_ref()?.tiles.get(&index)
+                self.platters.get(&at)?.tiles.get(&index)
             };
             self.near = Some((tile, near_grid(read, tile, NEAR_TILES)));
-            let mut read: Vec<_> = self
-                .platters
-                .iter()
-                .filter_map(|(at, p)| p.as_deref().map(|p| (*at, p)))
-                .collect();
+            let mut read: Vec<_> = self.platters.iter().map(|(at, p)| (*at, &**p)).collect();
             read.sort_by_key(|(at, _)| (at.1, at.0));
             self.far = Some(far_grid(&read, inside_near(tile, NEAR_TILES)));
             changed = true;

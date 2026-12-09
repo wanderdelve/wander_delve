@@ -109,11 +109,8 @@ impl crate::ground::TileSource for Highlands {
         None
     }
 
-    fn platter(&self, px: i64, pz: i64) -> Option<std::sync::Arc<wanderdelve_ground::platter::Platter>> {
+    fn platters(&self) -> wanderdelve_ground::platter::Platters {
         use wanderdelve_ground::platter::{PARTS, Platter, RENDITION_CORNERS, Rendition};
-        if (px, pz) != (0, 0) {
-            return None;
-        }
         let plate = Rendition {
             heights: vec![1000.0; RENDITION_CORNERS * RENDITION_CORNERS],
             peak: Some(vec![1000.0; PARTS]),
@@ -122,7 +119,7 @@ impl crate::ground::TileSource for Highlands {
             plates: (0..64).map(|index| (index, plate.clone())).collect(),
             ..Default::default()
         };
-        Some(std::sync::Arc::new(platter))
+        vec![((0, 0), std::sync::Arc::new(platter))]
     }
 }
 

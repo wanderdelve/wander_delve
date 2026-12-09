@@ -48,4 +48,7 @@ fn the_ground_reads_a_continents_platters_and_none_where_theres_no_file() {
     let platter = ground.platter(-1, 0).unwrap().unwrap();
     assert!(platter.tiles.contains_key(&703));
     assert!(ground.platter(0, 0).unwrap().is_none());
+    let all = ground.platters().unwrap();
+    assert_eq!(all.len(), 1);
+    assert_eq!(all[0].0, (-1, 0));
 }

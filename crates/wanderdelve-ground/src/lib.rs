@@ -314,6 +314,27 @@ impl Ground {
         })
     }
 
+    /// Every platter of the continent, by where it is, in order.
+    pub fn platters(&self) -> Result<platter::Platters> {
+        let dir = format!("places/continents/{}/platters", self.continent);
+        let mut out = Vec::new();
+        for name in self.files.list(&dir)? {
+            let Some(at) = name
+                .rsplit('/')
+                .next()
+                .and_then(|file| file.strip_suffix(".platter"))
+                .and_then(|stem| stem.split_once('_'))
+                .and_then(|(px, pz)| Some((px.parse().ok()?, pz.parse().ok()?)))
+            else {
+                continue;
+            };
+            if let Some(platter) = self.platter(at.0, at.1)? {
+                out.push((at, platter));
+            }
+        }
+        Ok(out)
+    }
+
     /// What drawing needs of tile (tx, tz), or None where there's no tile.
     pub fn drawn_tile(&self, tx: i64, tz: i64) -> Result<Option<DrawnTile>> {
         let tile = self.with_tile(tx, tz, |tile| {

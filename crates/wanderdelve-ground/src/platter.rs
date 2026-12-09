@@ -9,6 +9,7 @@
 //! needs them. A port of the old client's `v2/platter.js` reader.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use crate::bail;
 use crate::error::{Error, Result};
@@ -39,6 +40,9 @@ pub struct Platter {
     pub tiles: HashMap<usize, Rendition>,
     pub plates: HashMap<usize, Rendition>,
 }
+
+/// A continent's platters, each by where it is.
+pub type Platters = Vec<((i64, i64), Arc<Platter>)>;
 
 /// The platter tile (tx, tz) is in, and its index there.
 pub fn platter_of(tx: i64, tz: i64) -> ((i64, i64), usize) {
