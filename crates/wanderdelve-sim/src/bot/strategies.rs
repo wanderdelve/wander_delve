@@ -11,6 +11,11 @@ use super::state::{State, distance};
 /// with the time in seconds.
 pub trait Strategy {
     fn tick(&mut self, s: &mut State, c: &mut Controls, now: f64);
+
+    /// The fight strategy, when this is one, for a sim to set and read.
+    fn fight(&mut self) -> Option<&mut super::fight::Fight> {
+        None
+    }
 }
 
 /// A strategy's config that doesn't make sense.
@@ -28,7 +33,7 @@ impl std::error::Error for ConfigError {}
 pub type Config = Map<String, Value>;
 
 /// The strategies a bot can run, by name.
-const STRATEGIES: &[&str] = &["chat", "follow", "null"];
+const STRATEGIES: &[&str] = &["chat", "fight", "follow", "null"];
 
 /// Makes the strategy with that name from its config.
 pub fn build(name: &str, config: &Config) -> Result<Box<dyn Strategy>, ConfigError> {
@@ -36,6 +41,7 @@ pub fn build(name: &str, config: &Config) -> Result<Box<dyn Strategy>, ConfigErr
         "null" => Ok(Box::new(Null)),
         "follow" => Ok(Box::new(Follow::new(config)?)),
         "chat" => Ok(Box::new(Chat::new(config)?)),
+        "fight" => Ok(Box::new(super::fight::Fight::new(config)?)),
         _ => Err(ConfigError(format!(
             "unknown strategy {name:?} (have: {})",
             STRATEGIES.join(", ")
@@ -51,7 +57,7 @@ impl Strategy for Null {
 }
 
 /// Reads a config's start_at, [x, z] in continent feet, or None without one.
-fn start_at(config: &Config) -> Result<Option<[f64; 2]>, ConfigError> {
+pub(super) fn start_at(config: &Config) -> Result<Option<[f64; 2]>, ConfigError> {
     let Some(v) = config.get("start_at") else {
         return Ok(None);
     };
@@ -174,5 +180,14 @@ pub fn number(config: &Config, key: &str, fallback: f64) -> Result<f64, ConfigEr
     match n {
         Some(n) if n >= 0.0 => Ok(n),
         _ => Err(ConfigError(format!("{key} must be a number, zero or more"))),
+    }
+}
+
+/// Reads a config true or false, or the fallback when the key isn't there.
+pub fn flag(config: &Config, key: &str, fallback: bool) -> Result<bool, ConfigError> {
+    match config.get(key) {
+        None => Ok(fallback),
+        Some(Value::Bool(b)) => Ok(*b),
+        Some(_) => Err(ConfigError(format!("{key} must be true or false"))),
     }
 }

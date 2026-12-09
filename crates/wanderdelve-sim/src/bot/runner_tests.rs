@@ -247,3 +247,31 @@ fn loots_what_it_can_and_greeds_on_rolls() {
     ];
     assert_eq!(got, want.iter().collect::<Vec<_>>());
 }
+
+#[test]
+fn the_runner_gives_the_bot_its_class_and_reports_before_acting() {
+    let class = super::fight_tests::fighter();
+    let mut r = runner(Box::new(super::fight_tests::fight(json!({}))));
+    r.class = Box::new(move |id| (id == class.id).then(|| class.clone()));
+    let conn = run_with(
+        &mut r,
+        vec![
+            vec![
+                json!({"type": "welcome", "layer": 1, "you": {"id": 1, "name": "Botty", "class": "fght0001", "level": 1, "continent": "main", "at": [0, 5, 0], "yaw": 0, "health": 100, "maxHealth": 100}}),
+                json!({"type": "snapshot", "characters": [{"id": -1, "name": "Goblin", "continent": "main", "at": [0, 7, 6], "yaw": 0, "health": 50, "maxHealth": 50}]}),
+            ],
+            vec![],
+        ],
+    );
+    let kinds: Vec<String> = conn
+        .sent
+        .iter()
+        .filter_map(|m| match m {
+            ClientMessage::Move(_) => Some("move".to_string()),
+            ClientMessage::Use(u) => Some(format!("use {}", u.ability)),
+            ClientMessage::Attack(_) => Some("attack".to_string()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(kinds[..3], ["move", "attack", "use strike"]);
+}

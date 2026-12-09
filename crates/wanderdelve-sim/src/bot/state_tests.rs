@@ -118,3 +118,21 @@ fn it_keeps_its_own_casts_cooldowns_and_resources() {
     );
     assert_eq!((s.me.as_ref().unwrap().continent.as_str(), s.moved), ("isle", 1));
 }
+
+#[test]
+fn a_forced_move_puts_whoever_it_moved_where_it_says() {
+    let mut s = entered();
+    heard(
+        &mut s,
+        1.0,
+        json!({"type": "forced", "id": 1, "kind": "charge", "from": [0, 0, 0], "at": [10, 0, 20], "yaw": 1.5, "seconds": 0.4}),
+    );
+    heard(
+        &mut s,
+        1.0,
+        json!({"type": "forced", "id": -1, "kind": "knock", "from": [0, 0, 0], "at": [5, 0, 5], "yaw": 0, "seconds": 0.4}),
+    );
+    let me = s.me.as_ref().unwrap();
+    assert_eq!((me.at, me.yaw), ([10.0, 0.0, 20.0], 1.5));
+    assert_eq!(s.unit(-1).unwrap().at, [5.0, 0.0, 5.0]);
+}

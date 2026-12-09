@@ -4,7 +4,16 @@
 mod controls;
 #[cfg(test)]
 mod controls_tests;
+mod fight;
+#[cfg(test)]
+mod fight_tests;
 mod log;
+mod roles;
+#[cfg(test)]
+mod roles_tests;
+mod rotations;
+#[cfg(test)]
+mod rotations_tests;
 mod runner;
 #[cfg(test)]
 mod runner_tests;
@@ -14,12 +23,17 @@ mod state_tests;
 mod strategies;
 #[cfg(test)]
 mod test_grounds;
+mod upkeep;
+#[cfg(test)]
+mod upkeep_tests;
 mod walk;
 #[cfg(test)]
 mod walk_tests;
 
 pub use controls::Controls;
+pub use fight::Fight;
 pub use log::Log;
 pub use runner::{ClassOf, Conn, GroundOf, Runner, TICK};
 pub use state::{Lasting, State, distance};
 pub use strategies::{Config, ConfigError, Strategy, build};
+pub use upkeep::{SLOPPINESSES, Sloppiness};
