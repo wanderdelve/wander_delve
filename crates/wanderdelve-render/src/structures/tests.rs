@@ -68,7 +68,10 @@ fn a_walls_sides_wear_the_outside_and_the_inside_walls() {
 
 #[test]
 fn walls_meeting_at_a_corner_are_mitred() {
-    let faces = build(&plan("cottage"));
+    // Plain, so no trim covers its corners.
+    let mut cottage = plan("cottage");
+    cottage.theme = "plain".into();
+    let faces = build(&cottage);
     let all: Vec<V3> = faces
         .parts
         .iter()
@@ -388,4 +391,28 @@ fn a_doors_leaves_hang_where_its_floor_writes_them() {
         hits(&faces, [16.3, 5.1, 22.0], [16.3, 5.1, 24.6]),
         vec![wood.clone(), wood]
     );
+}
+
+#[test]
+fn a_themes_trim_dresses_its_walls() {
+    let faces = build(&plan("cottage"));
+    let (wood, stone) = (json!("woodgrain"), json!("stone"));
+    // A post up the corner at 0, 0, standing out past both faces.
+    assert!(hits(&faces, [-0.6, 6.1, -2.0], [-0.6, 6.1, 0.3]).contains(&wood));
+    // A beam along the top of the east wall's outside, and a base course along its foot.
+    assert!(hits(&faces, [33.0, 12.6, 12.3], [32.0, 12.6, 12.3]).contains(&wood));
+    assert!(hits(&faces, [33.0, 1.0, 12.3], [32.0, 1.0, 12.3]).contains(&stone));
+    assert!(hits(&faces, [33.0, 6.1, 12.3], [32.0, 6.1, 12.3]).len() == 1);
+    // A sill under the north window, standing out on both sides.
+    assert!(hits(&faces, [14.3, 3.85, -2.0], [14.3, 3.85, 2.0]).contains(&wood));
+    // A baseboard inside, but none across the doorway.
+    assert!(hits(&faces, [5.3, 0.3, 22.0], [5.3, 0.3, 23.5]).contains(&wood));
+    assert!(hits(&faces, [16.3, 0.3, 22.0], [16.3, 0.3, 23.5]).is_empty());
+    // Plain has no trim at all.
+    let plain = build(&{
+        let mut p = plan("cottage");
+        p.theme = "plain".into();
+        p
+    });
+    assert!(faces.triangles() > plain.triangles() + 100);
 }

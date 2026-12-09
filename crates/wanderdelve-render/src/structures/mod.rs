@@ -1,6 +1,6 @@
 //! Structures (the old client's `render/structureMeshes.js`): a structure's floors, walls and roofs,
 //! flat or sloped with their end walls, the stairs and ramps between its floors,
-//! its rails and parapets, its openings dressed as their styles say, and what each placement
+//! its rails and parapets, its trim, its openings dressed as their styles say, and what each placement
 //! stands on,
 //! as triangles in the surfaces its themes give them, made once in its own feet, then stood where
 //! each placement puts it, turned about its anchor.
@@ -14,6 +14,7 @@ pub mod roofs;
 pub mod shapes;
 pub mod slopes;
 pub mod themes;
+pub mod trim;
 pub mod walls;
 
 #[cfg(test)]
@@ -22,7 +23,7 @@ mod tests;
 use std::collections::HashMap;
 
 use wanderdelve_ground::{
-    Structure, balcony_edges, grown_points, outline_points, roof_shape, slope_parts, slope_rails,
+    Structure, balcony_edges, ground_top, grown_points, outline_points, roof_shape, slope_parts, slope_rails,
 };
 
 use crate::slabs::mesh::SlabVertex;
@@ -33,6 +34,7 @@ use crate::structures::roofs::sloped_roof_faces;
 use crate::structures::shapes::{difference, prism};
 use crate::structures::slopes::{flight_faces, step_faces};
 use crate::structures::themes::{opening_style, theme_of};
+use crate::structures::trim::trim_faces;
 use crate::structures::walls::{WallContext, wall_faces, wall_joins};
 
 /// A structure's triangles, by surface, in its own feet.
@@ -86,6 +88,8 @@ pub fn build(structure: &Structure) -> Faces {
             step_faces(&mut faces, &step.outline, step.top, step.bottom, surface);
         }
     }
+    // Its ground floors, the lowest at or over its anchor, take its base course.
+    let ground_y = ground_top(structure);
     for floor in &structure.floors {
         let inside = floor_theme(&floor.id);
         let areas: Vec<Vec<[f64; 2]>> = floor.areas.iter().map(|a| outline_points(a)).collect();
@@ -113,6 +117,7 @@ pub fn build(structure: &Structure) -> Faces {
             areas: &areas,
         };
         let trim = rail_surface(outside);
+        trim_faces(&mut faces, &cx, &walls, &lines, floor.y == ground_y);
         for (k, wall) in walls.iter().enumerate() {
             wall_faces(&mut faces, &cx, wall, &lines[k], &joins[k]);
             // Its openings dressed as their styles say.

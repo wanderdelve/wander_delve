@@ -46,8 +46,8 @@ fn bar(faces: &mut Faces, surface: &Value, e: &BalconyEdge, bottom: f64, top: f6
 pub fn rail_surface(theme: &Theme) -> Value {
     theme
         .trim
-        .get("surface")
-        .cloned()
+        .surface
+        .clone()
         .unwrap_or_else(|| Value::from(RAIL_SURFACE))
 }
 

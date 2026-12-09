@@ -22,11 +22,39 @@ pub struct Theme {
     pub stairs: Value,
     pub ramp: Value,
     pub foundation: Value,
-    /// Its trim: what its rails and trim wear, and which trim it has.
-    pub trim: Value,
+    pub trim: Trim,
     /// The styles its doorways and archways, and its windows and slits, wear.
     pub door: String,
     pub window: String,
+}
+
+/// A theme's trim: what it and rails wear; whether it has posts up outside corners, beams along the
+/// tops of outside faces and sills under windows; the surface of a base course along the ground
+/// floor's outside, and how high and proud it stands (a height of "floor" is the whole floor's);
+/// how proud its corner posts stand; and its inside trim.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Trim {
+    pub surface: Option<Value>,
+    pub corners: bool,
+    pub beams: bool,
+    pub sills: bool,
+    pub base: Option<Value>,
+    pub base_height: Option<Value>,
+    pub base_proud: Option<f64>,
+    pub corner_proud: Option<f64>,
+    pub inside: Option<InsideTrim>,
+}
+
+/// Inside trim along a wall's sides facing into its floor: a baseboard, a chair rail and a crown
+/// moulding, in its own surface or else its theme's trim's.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct InsideTrim {
+    pub baseboard: bool,
+    pub chair_rail: bool,
+    pub crown: bool,
+    pub surface: Option<Value>,
 }
 
 /// An opening's style: its frame (none, square, broken or columns), its head (flat, round or
