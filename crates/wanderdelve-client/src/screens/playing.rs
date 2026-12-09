@@ -8,6 +8,8 @@ use egui::{PointerButton, Vec2};
 use wanderdelve_ground::Ground;
 use wanderdelve_protocol::messages::{ClientMessage, PickFromClient, ServerMessage};
 use wanderdelve_protocol::status::Status;
+use wanderdelve_render::day_night::{DayClock, sky_at};
+use wanderdelve_render::sky::Sky;
 use wanderdelve_world::files::Files;
 
 use crate::camera_rig::Drag;
@@ -57,6 +59,8 @@ struct Session {
     /// You in the world, once the server's welcomed you, and when the last frame was.
     walking: Option<Walking>,
     last_frame: Option<Instant>,
+    /// The time of day, as the server last said it, and when it said it.
+    day: Option<(DayClock, Instant)>,
     /// The app's own server, when playing alone. It stops as you leave, saving everyone.
     _host: Option<Host>,
 }
@@ -77,6 +81,7 @@ impl Session {
             files,
             walking: None,
             last_frame: None,
+            day: None,
             _host: host,
         }
     }
@@ -85,6 +90,14 @@ impl Session {
     /// continent as it takes you there.
     fn hear(&mut self, message: &ServerMessage) {
         self.scene.hear(message);
+        if let ServerMessage::Welcome(m) = message {
+            let clock = DayClock {
+                at: m.day.at,
+                length: m.day.length as f64,
+                since: 0.0,
+            };
+            self.day = Some((clock, Instant::now()));
+        }
         let continent = match message {
             ServerMessage::Welcome(m) => Some(&m.you.continent),
             ServerMessage::Teleport(m) => Some(&m.continent),
@@ -305,6 +318,7 @@ impl PlayingScreen {
             scene,
             walking,
             last_frame,
+            day,
             ..
         } = session.as_mut();
         let mut nav = Nav::Stay;
@@ -395,9 +409,14 @@ impl PlayingScreen {
                 (rect.height() * pixels).round().max(1.0) as u32,
             );
             let camera = walking.camera(dt, rect.width() / rect.height().max(1.0));
+            // Everyone sees the same sky: the server's time of day, run on by this clock.
+            let sky = day.as_ref().map_or_else(Sky::day, |(clock, said)| {
+                Sky::at(&sky_at(clock.cycles(now.duration_since(*said).as_secs_f64())))
+            });
             shared.view = Some(WorldView {
                 size,
                 camera,
+                sky,
                 ground: walking.ground.clone(),
             });
             match shared.view_texture {

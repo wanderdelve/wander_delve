@@ -213,6 +213,7 @@ impl Open {
             }
         });
         world.renderer.settings = graphics.detail;
+        world.renderer.sky = view.sky;
         if !world
             .renderer
             .ground

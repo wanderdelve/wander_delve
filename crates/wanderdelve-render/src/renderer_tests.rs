@@ -149,3 +149,54 @@ fn draws_far_land_on_the_skyline_darker_than_the_sky() {
     // Still mostly the sky's colour, in the haze.
     assert!(land[2] > land[0], "{land:?}");
 }
+
+#[test]
+#[ignore = "needs a GPU"]
+fn by_night_the_ground_darkens_and_greys_under_the_full_moon() {
+    use crate::day_night::{MIDDAY, MIDNIGHT, sky_at};
+    use crate::sky::Sky;
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(Lawn));
+    let draw = |renderer: &mut Renderer, cycles: f64, name: &str| {
+        renderer.sky = Sky::at(&sky_at(cycles));
+        // Looking toward the moon, tilted to see both it and the ground.
+        let moon = renderer.sky.moon_dir;
+        let camera = Camera {
+            at: Vec3::new(100.0, 6.0, 100.0),
+            heading: moon.x.atan2(moon.z).to_degrees(),
+            tilt: moon.y.asin().to_degrees() - 25.0,
+            fov: 60.0,
+            aspect: 320.0 / 180.0,
+        };
+        renderer.settle(&gpu, &camera);
+        let picture = Offscreen::new(&gpu, 320, 180);
+        renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
+        let image = picture.read(&gpu);
+        if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+            image.save(format!("{dir}/{name}.png")).unwrap();
+        }
+        image
+    };
+    let full_moon = 3.0 + MIDNIGHT;
+    let night = draw(&mut renderer, full_moon, "night");
+    let day = draw(&mut renderer, 3.0 + MIDDAY, "day");
+    draw(&mut renderer, 3.0 + 0.04, "dawn");
+    draw(&mut renderer, 3.0 + 80.0 / 110.0, "dusk");
+    let brightness = |p: [u8; 4]| u32::from(p[0]) + u32::from(p[1]) + u32::from(p[2]);
+    let (lawn_day, lawn_night) = (day.get_pixel(160, 175).0, night.get_pixel(160, 175).0);
+    // Darker, though nights are lit well enough to play in.
+    assert!(
+        brightness(lawn_night) < brightness(lawn_day),
+        "{lawn_night:?} vs {lawn_day:?}"
+    );
+    // Greyer: less green over the rest than by day.
+    let green = |p: [u8; 4]| f32::from(p[1]) / (f32::from(p[0]) + f32::from(p[2]) + 1.0);
+    assert!(
+        green(lawn_night) < green(lawn_day),
+        "{lawn_night:?} vs {lawn_day:?}"
+    );
+    // The moon, bright, up in the sky.
+    let brightest = night.pixels().map(|p| brightness(p.0)).max().unwrap();
+    assert!(brightest > 600, "{brightest}");
+}

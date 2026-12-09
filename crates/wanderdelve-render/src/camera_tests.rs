@@ -62,7 +62,14 @@ fn the_sky_runs_from_the_pale_horizon_to_deep_blue_overhead() {
     let sky = Sky::day();
     assert_eq!(sky.color(Vec3::X), sky.horizon());
     assert_eq!(sky.color(Vec3::NEG_Y), sky.horizon());
-    assert!(close(sky.color(Vec3::Y), sky.bands[4]));
+    // Overhead, but for the glow of the sun high in the south.
+    let glowless = Sky {
+        glow_amount: Vec3::ZERO,
+        ..sky
+    };
+    assert!(close(glowless.color(Vec3::Y), sky.bands[4]));
+    let north = Vec3::new(sky.sun_dir.x, sky.sun_dir.y, -sky.sun_dir.z);
+    assert!(sky.color(sky.sun_dir).x > sky.color(north).x, "the sun's glow");
     // Bluer higher up: the red goes out of it.
     assert!(sky.color(Vec3::new(1.0, 0.3, 0.0).normalize()).x < sky.horizon().x);
 }

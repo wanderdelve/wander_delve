@@ -7,6 +7,7 @@
 
 pub mod budget;
 pub mod camera;
+pub mod day_night;
 pub mod frame;
 pub mod gpu;
 pub mod ground;
@@ -29,6 +30,8 @@ pub use settings::Settings;
 mod budget_tests;
 #[cfg(test)]
 mod camera_tests;
+#[cfg(test)]
+mod day_night_tests;
 #[cfg(test)]
 mod looks_tests;
 #[cfg(test)]

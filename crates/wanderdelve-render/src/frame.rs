@@ -1,9 +1,10 @@
 //! What every pass of a frame shares: the camera, the fog and the sky, as one uniform buffer.
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec3, Vec4};
+use glam::{Mat4, Quat, Vec3, Vec4};
 
 use crate::Camera;
+use crate::day_night::PATH_TILT;
 use crate::sky::Sky;
 
 /// Fog fades what's drawn into the sky's color behind it, evenly with straight-line distance from
@@ -59,6 +60,18 @@ pub struct FrameUniforms {
     /// The sky's light from above and from below, linear and times its brightness, w unused.
     pub sky_above: Vec4,
     pub sky_below: Vec4,
+    /// The way toward the moon, w unused, and its light, linear and times its brightness.
+    pub moon_dir: Vec4,
+    pub moon: Vec4,
+    /// The glow round the sun, sRGB, and how much: x right round it, y near it, z along the
+    /// horizon.
+    pub glow: Vec4,
+    pub glow_amount: Vec4,
+    /// x how far up the sun's disc is, y how bright the stars are, z how far colors go toward
+    /// moonlit blue-grey.
+    pub sky_misc: Vec4,
+    /// From the sky's way to the stars' places on it, turned round the pole with the day.
+    pub star_turn: Mat4,
 }
 
 impl FrameUniforms {
@@ -73,8 +86,21 @@ impl FrameUniforms {
             sun: (linear(sky.sun.0) * sky.sun.1).extend(0.0),
             sky_above: (linear(sky.sky_light.0) * sky.sky_light.1).extend(0.0),
             sky_below: (linear(sky.ground_light) * sky.sky_light.1).extend(0.0),
+            moon_dir: sky.moon_dir.extend(0.0),
+            moon: (linear(sky.moon.0) * sky.moon.1).extend(0.0),
+            glow: sky.glow.extend(0.0),
+            glow_amount: sky.glow_amount.extend(0.0),
+            sky_misc: Vec4::new(sky.sun_up, sky.stars, sky.grade, 0.0),
+            star_turn: star_turn(sky.turn),
         }
     }
+}
+
+/// The stars turn round the pole the sun's path circles, the way the sun does.
+fn star_turn(turn: f32) -> Mat4 {
+    let tilt = PATH_TILT as f32;
+    let pole = Vec3::new(0.0, -tilt.sin(), tilt.cos());
+    Mat4::from_quat(Quat::from_axis_angle(pole, -turn))
 }
 
 /// An sRGB colour as linear light.

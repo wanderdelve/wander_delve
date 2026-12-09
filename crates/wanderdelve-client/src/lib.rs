@@ -104,6 +104,8 @@ pub struct Shared {
 pub struct WorldView {
     pub size: (u32, u32),
     pub camera: wanderdelve_render::Camera,
+    /// The sky at this moment.
+    pub sky: wanderdelve_render::sky::Sky,
     pub ground: wanderdelve_render::ground::loader::Shared,
 }
 
