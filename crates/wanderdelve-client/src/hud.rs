@@ -1006,8 +1006,8 @@ pub fn cast_bar(painter: &Painter, view: Rect, scene: &Scene, book: &Book, slots
 
 /// Nameplates show out to this far from the camera, and stand this far over a unit's feet: a
 /// body's height and a little, while bodies aren't drawn.
-const PLATE_FT: f32 = 180.0;
-const PLATE_OVER_FT: f32 = 6.6;
+pub(crate) const PLATE_FT: f32 = 180.0;
+pub(crate) const PLATE_OVER_FT: f32 = 6.6;
 /// Nearer than this, plates are full size; further than PLATE_FAR_FT, smallest, at
 /// PLATE_SMALLEST of it. Your target's is larger, and doesn't shrink.
 const PLATE_NEAR_FT: f32 = 20.0;
@@ -1015,8 +1015,8 @@ const PLATE_FAR_FT: f32 = 150.0;
 const PLATE_SMALLEST: f32 = 0.75;
 const PLATE_TARGET: f32 = 1.25;
 /// The name's size up close as a share of the view's height, and the least it gets.
-const NAME_SCREEN: f32 = 0.00926;
-const NAME_MIN_PX: f32 = 10.0;
+pub(crate) const NAME_SCREEN: f32 = 0.00926;
+pub(crate) const NAME_MIN_PX: f32 = 10.0;
 /// The ring under your target: its radius, its inner edge's share of it, and its colours.
 const RING_FT: f32 = 3.0;
 const RING_INNER: f32 = 0.85;
@@ -1033,7 +1033,7 @@ pub fn plate_scale(feet: f32, targeted: bool) -> f32 {
 }
 
 /// Where a point in the world shows in the view `view`, in points, or None behind the camera.
-fn on_view(camera: &wanderdelve_render::Camera, view: Rect, p: glam::Vec3) -> Option<Pos2> {
+pub(crate) fn on_view(camera: &wanderdelve_render::Camera, view: Rect, p: glam::Vec3) -> Option<Pos2> {
     let s = camera.to_screen(p)?;
     Some(pos2(
         view.left() + (s.x + 1.0) / 2.0 * view.width(),
@@ -1041,7 +1041,7 @@ fn on_view(camera: &wanderdelve_render::Camera, view: Rect, p: glam::Vec3) -> Op
     ))
 }
 
-fn feet_of(scene: &Scene, c: &Character) -> glam::Vec3 {
+pub(crate) fn feet_of(scene: &Scene, c: &Character) -> glam::Vec3 {
     let at = scene.shown_at(c);
     glam::Vec3::new(at[0] as f32, at[1] as f32, at[2] as f32)
 }

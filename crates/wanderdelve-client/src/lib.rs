@@ -32,6 +32,7 @@ pub mod net;
 pub mod options;
 pub mod others;
 pub mod pins;
+pub mod quest_view;
 pub mod quests;
 pub mod reports;
 pub mod scene;
@@ -113,6 +114,8 @@ mod pictures_tests;
 mod play_screen_tests;
 #[cfg(test)]
 mod playing_screen_tests;
+#[cfg(test)]
+mod quest_view_tests;
 #[cfg(test)]
 mod quests_tests;
 #[cfg(test)]

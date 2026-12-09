@@ -114,6 +114,11 @@ struct Session {
     loot: crate::loot::Loot,
     /// The shop open, while one is.
     shop: crate::vendor::Shop,
+    /// Your quests, the talk you're in, the world's dialogues it walks, and the quest windows.
+    quests: crate::quests::Quests,
+    talking: Option<crate::talk::Talking>,
+    dialogues: std::collections::BTreeMap<String, wanderdelve_world::dialogues::Dialogue>,
+    quest_windows: crate::quest_view::QuestWindows,
 }
 
 impl Session {
@@ -124,6 +129,10 @@ impl Session {
         files: Option<Arc<Files>>,
         host: Option<Host>,
     ) -> Session {
+        let dialogues = files
+            .as_ref()
+            .map(|f| wanderdelve_world::World::dialogues_in(f))
+            .unwrap_or_default();
         let book = files
             .as_ref()
             .map(|f| hud::Book::of(&wanderdelve_world::World::classes_in(f)))
@@ -168,6 +177,10 @@ impl Session {
             items_windows: crate::items_view::ItemsWindows::default(),
             loot: crate::loot::Loot::default(),
             shop: crate::vendor::Shop::default(),
+            quests: crate::quests::Quests::default(),
+            talking: None,
+            dialogues,
+            quest_windows: crate::quest_view::QuestWindows::default(),
             book,
         }
     }
@@ -184,6 +197,12 @@ impl Session {
         self.inventory.hear(message);
         self.loot.hear(message, self.scene.now());
         self.shop.hear(message);
+        self.quests.hear(message, self.scene.now());
+        if let ServerMessage::DialogueEnd(m) = message
+            && self.talking.as_ref().is_some_and(|t| t.npc == m.npc)
+        {
+            self.talking = None;
+        }
         if let ServerMessage::Hit(hit) = message
             && let Some((line, kind)) = crate::combat_text::hit_line(hit, &self.scene, &self.book)
         {
@@ -482,6 +501,10 @@ impl PlayingScreen {
             items_windows,
             loot,
             shop,
+            quests,
+            talking,
+            dialogues,
+            quest_windows,
             numbers,
             ..
         } = session.as_mut();
@@ -526,7 +549,23 @@ impl PlayingScreen {
                 class: y.class.clone(),
             });
         let target = scene.you.as_ref().map_or(0, |y| y.target);
-        for message in shop.show(ui.ctx(), inventory, scene.unit(target), here, wearer.level) {
+        for message in shop.show(ui.ctx(), inventory, scene.unit(target), wearer.level) {
+            // Closing the shop ends the talk that opened it.
+            if matches!(&message, ClientMessage::Talk(t) if t.id == 0) {
+                *talking = None;
+            }
+            conn.send(message);
+        }
+        for message in crate::quest_view::talk_window(ui.ctx(), talking, quests) {
+            conn.send(message);
+        }
+        if talking.is_none()
+            && shop.npc().is_none()
+            && let Some(npc) = crate::quest_view::talk_prompt(ui.ctx(), scene.unit(target), here)
+        {
+            start_talk(npc, dialogues, quests, talking, conn);
+        }
+        for message in quest_windows.show(ui.ctx(), quests, wearer.level) {
             conn.send(message);
         }
         let open = crate::items_view::Open { shop: shop.npc() };
@@ -653,6 +692,9 @@ impl PlayingScreen {
             if pressed.contains(&"spellbook") {
                 spellbook.toggle();
             }
+            if pressed.contains(&"quests") {
+                quest_windows.log_open = !quest_windows.log_open;
+            }
             if pressed.contains(&"bags") {
                 items_windows.bags_open = !items_windows.bags_open;
             }
@@ -730,9 +772,17 @@ impl PlayingScreen {
                     uses.push(id);
                 } else {
                     pick = Some(picked.unwrap_or(0));
-                    // A click on a body that holds something for you opens it.
+                    // A click on a body that holds something for you opens it, and one on an NPC
+                    // in reach that talks, talks to it.
                     if let Some(body) = picked.filter(|id| loot.bodies.contains(id)) {
                         conn.send(crate::loot_view::open_body(body));
+                    }
+                    if let Some(npc) = picked
+                        .and_then(|id| scene.unit(id))
+                        .filter(|c| crate::talk::can_talk(c, walking.walker.at))
+                        .cloned()
+                    {
+                        start_talk(&npc, dialogues, quests, talking, conn);
                     }
                 }
                 if picked.is_none() && uses.is_empty() {
@@ -829,6 +879,7 @@ impl PlayingScreen {
             if let Some(camera) = walking.last_camera() {
                 hud::target_ring(&hud_painter, rect, scene, camera);
                 hud::plates(&hud_painter, rect, scene, camera);
+                crate::quest_view::marks(&hud_painter, rect, scene, quests, camera);
                 floats.age(scene.now());
                 crate::combat_text::draw(&hud_painter, rect, scene, camera, floats);
             }
@@ -1014,6 +1065,23 @@ fn steer(
         }
     }
     actions
+}
+
+/// Starts talking to `npc`, ending any talk you were in, and sends what that asks.
+fn start_talk(
+    npc: &wanderdelve_protocol::messages::Character,
+    dialogues: &std::collections::BTreeMap<String, wanderdelve_world::dialogues::Dialogue>,
+    quests: &crate::quests::Quests,
+    talking: &mut Option<crate::talk::Talking>,
+    conn: &Connection,
+) {
+    if let Some((talk, send)) = crate::talk::Talking::start(npc, dialogues, quests, |n| fastrand::usize(..n))
+    {
+        *talking = Some(talk);
+        for message in send {
+            conn.send(message);
+        }
+    }
 }
 
 /// The time in seconds since 1970, for how long ago friends were last on.

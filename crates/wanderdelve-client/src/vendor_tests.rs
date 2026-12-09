@@ -60,7 +60,7 @@ fn harness(shop: Shop, target: Character) -> Harness<'static, Shown> {
             |ui, (shop, target, sent): &mut Shown| {
                 let ctx = ui.ctx().clone();
                 crate::theme::install(&ctx);
-                sent.extend(shop.show(&ctx, &carrying(), Some(target), Some([0.0, 0.0, 0.0]), 1));
+                sent.extend(shop.show(&ctx, &carrying(), Some(target), 1));
             },
             (shop, target, Vec::new()),
         );
@@ -73,22 +73,6 @@ fn sent(harness: &mut Harness<'static, Shown>) -> Vec<serde_json::Value> {
         .iter()
         .map(|m| serde_json::to_value(m).unwrap())
         .collect()
-}
-
-#[test]
-fn a_vendor_in_reach_offers_its_goods_and_one_out_of_reach_doesnt() {
-    let harness_far = harness(Shop::default(), vendor([30.0, 0.0, 0.0]));
-    assert!(harness_far.query_by_label_contains("Browse").is_none());
-    let mut harness = harness(Shop::default(), vendor([10.0, 0.0, 5.0]));
-    harness.get_by_label("Browse Hilde's goods").click();
-    harness.run();
-    assert_eq!(
-        sent(&mut harness),
-        [
-            serde_json::json!({"type": "talk", "id": 5}),
-            serde_json::json!({"type": "talkDo", "id": 5, "do": "vendor"}),
-        ]
-    );
 }
 
 #[test]

@@ -1,20 +1,16 @@
-//! Vendors. With a vendor targeted within reach, a Browse goods button talks to it and opens its
-//! shop. The Shop window lists what it sells, each bought with a click, so many at a time, and
+//! Vendors. Talking to one opens its shop (talk.rs). The Shop window lists what it sells, each bought with a click, so many at a time, and
 //! sells your junk or repairs your gear when it repairs. A right-click in your bags, or a picked
 //! item's Sell button, sells to it. Walking off, or closing the window, ends the talk.
 
 use egui::RichText;
 use wanderdelve_protocol::messages::{
-    BuyFromClient, Character, ClientMessage, RepairFromClient, ServerMessage, TalkDoFromClient,
-    TalkFromClient, VendorFromServer,
+    BuyFromClient, Character, ClientMessage, RepairFromClient, ServerMessage, TalkFromClient,
+    VendorFromServer,
 };
 
 use crate::items::Inventory;
 use crate::items_view::{SLOT, sell, slot_cell};
 use crate::theme;
-
-/// How near an NPC you have to be to talk to it, in feet.
-pub const TALK_REACH_FT: f64 = 20.0;
 
 /// The shop open, while one is, and how many to buy at a time.
 #[derive(Debug)]
@@ -47,41 +43,17 @@ impl Shop {
         self.open.as_ref().map(|o| o.npc)
     }
 
-    /// Draws the Shop window while a shop's open, and otherwise a Browse goods button while
-    /// `target` is a living vendor within reach of `at`, giving what to send.
+    /// Draws the Shop window while a shop's open, giving what to send. `target` names the shop
+    /// when it's its vendor.
     pub fn show(
         &mut self,
         ctx: &egui::Context,
         inv: &Inventory,
         target: Option<&Character>,
-        at: Option<[f64; 3]>,
         level: i64,
     ) -> Vec<ClientMessage> {
         let mut send = Vec::new();
         let Some(open) = self.open.clone() else {
-            if let (Some(t), Some(at)) = (target, at)
-                && t.vendor
-                && !t.dead
-                && (t.at[0] - at[0]).hypot(t.at[2] - at[2]) <= TALK_REACH_FT
-            {
-                egui::Area::new(egui::Id::unique("browse goods"))
-                    .anchor(egui::Align2::CENTER_TOP, [0.0, 250.0])
-                    .show(ctx, |ui| {
-                        egui::Frame::popup(ui.style()).show(ui, |ui| {
-                            if ui.button(format!("Browse {}'s goods", t.name)).clicked() {
-                                send.push(ClientMessage::Talk(TalkFromClient {
-                                    id: t.id,
-                                    ..Default::default()
-                                }));
-                                send.push(ClientMessage::TalkDo(TalkDoFromClient {
-                                    id: t.id,
-                                    r#do: "vendor".into(),
-                                    ..Default::default()
-                                }));
-                            }
-                        });
-                    });
-            }
             return send;
         };
         let title = target

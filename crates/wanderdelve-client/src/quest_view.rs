@@ -1,0 +1,458 @@
+//! What shows of quests and talks: the Talk window, with what an NPC says, its quests for you and
+//! your choices; the Quest window, a quest as an NPC, object or item tells it, to accept or hand in
+//! with its rewards; the Quest log (L), to read and give up the quests you're on; the tracker at the
+//! view's right with their objectives; the moments as an objective's done; and the marks over
+//! NPCs' heads.
+
+use egui::{Color32, RichText};
+use wanderdelve_protocol::messages::{
+    ClientMessage, QuestAbandonFromClient, QuestAcceptFromClient, QuestEntry, QuestFromServer,
+    QuestHandInFromClient, QuestObjective, QuestOpenFromClient, ShownItem,
+};
+
+use crate::items_view::slot_cell;
+use crate::quests::{self, Quests};
+use crate::scene::Scene;
+use crate::talk::{self, Talking};
+use crate::theme;
+
+/// The most quests the tracker shows.
+pub const TRACKED: usize = 5;
+
+/// The windows' state between frames.
+#[derive(Debug, Default)]
+pub struct QuestWindows {
+    /// The quest log's open, and the quest picked in it, and whether you've asked to give it up.
+    pub log_open: bool,
+    picked: Option<String>,
+    abandoning: bool,
+    /// The reward picked of a quest's choice, by quest.
+    choice: Option<(String, usize)>,
+}
+
+/// Draws the Talk window while a talk's shown, giving what to send. The talk ends when it's
+/// closed or a choice ends it.
+pub fn talk_window(
+    ctx: &egui::Context,
+    talking: &mut Option<Talking>,
+    quests: &Quests,
+) -> Vec<ClientMessage> {
+    let mut send = Vec::new();
+    let Some(t) = talking.as_mut().filter(|t| t.shown) else {
+        return send;
+    };
+    let mut open = true;
+    let mut over = false;
+    egui::Window::new("Talk")
+        .open(&mut open)
+        .resizable(false)
+        .default_pos([60.0, 140.0])
+        .default_width(360.0)
+        .show(ctx, |ui| {
+            ui.set_max_width(360.0);
+            ui.label(RichText::new(&t.name).strong());
+            if !t.text().is_empty() {
+                ui.label(t.text());
+            }
+            let offered = t.quests(quests).to_vec();
+            if !offered.is_empty() {
+                ui.add_space(6.0);
+                for q in &offered {
+                    let color = if q.state == "active" {
+                        theme::MUTED
+                    } else {
+                        theme::ACCENT
+                    };
+                    let words = format!("{} ({})", q.name, quests::state_words(&q.state));
+                    if ui.button(RichText::new(words).color(color)).clicked() {
+                        send.push(ClientMessage::QuestOpen(QuestOpenFromClient {
+                            id: t.npc,
+                            quest: q.id.clone(),
+                            ..Default::default()
+                        }));
+                    }
+                }
+            }
+            ui.add_space(6.0);
+            for choice in t.choices(quests) {
+                if ui.button(&choice.text).clicked() {
+                    let (more, ended) = t.choose(&choice.act);
+                    send.extend(more);
+                    over |= ended;
+                }
+            }
+            if ui.button("Goodbye").clicked() {
+                send.push(talk::leave());
+                over = true;
+            }
+        });
+    if !open {
+        send.push(talk::leave());
+        over = true;
+    }
+    if over {
+        *talking = None;
+    }
+    send
+}
+
+/// A Talk to button while `target` is an NPC you can talk to from `at`, giving it once clicked.
+pub fn talk_prompt<'a>(
+    ctx: &egui::Context,
+    target: Option<&'a wanderdelve_protocol::messages::Character>,
+    at: Option<[f64; 3]>,
+) -> Option<&'a wanderdelve_protocol::messages::Character> {
+    let (t, at) = (target?, at?);
+    if !talk::can_talk(t, at) {
+        return None;
+    }
+    let mut clicked = false;
+    egui::Area::new(egui::Id::unique("talk to"))
+        .anchor(egui::Align2::CENTER_TOP, [0.0, 250.0])
+        .show(ctx, |ui| {
+            egui::Frame::popup(ui.style()).show(ui, |ui| {
+                clicked = ui.button(format!("Talk to {}", t.name)).clicked();
+            });
+        });
+    clicked.then_some(t)
+}
+
+impl QuestWindows {
+    /// Draws the Quest window while you look at a quest, and the Quest log while it's open,
+    /// giving what to send. `level` is yours, for tooltips.
+    pub fn show(&mut self, ctx: &egui::Context, quests: &mut Quests, level: i64) -> Vec<ClientMessage> {
+        let mut send = Vec::new();
+        if let Some(q) = quests.open.clone() {
+            let mut open = true;
+            let mut done = false;
+            egui::Window::new("Quest")
+                .open(&mut open)
+                .resizable(false)
+                .default_pos([440.0, 140.0])
+                .default_width(380.0)
+                .show(ctx, |ui| {
+                    ui.set_max_width(380.0);
+                    done = self.quest(ui, &q, level, &mut send);
+                });
+            if !open || done {
+                quests.open = None;
+            }
+        }
+        if self.log_open {
+            let mut open = true;
+            egui::Window::new("Quest log")
+                .open(&mut open)
+                .default_size([520.0, 420.0])
+                .show(ctx, |ui| self.log(ui, quests, level, &mut send));
+            self.log_open = open;
+        }
+        send
+    }
+
+    /// A quest an NPC, object or item tells, with Accept or Complete as its state allows. Gives
+    /// whether it's done with.
+    fn quest(
+        &mut self,
+        ui: &mut egui::Ui,
+        q: &QuestFromServer,
+        level: i64,
+        send: &mut Vec<ClientMessage>,
+    ) -> bool {
+        ui.label(RichText::new(&q.name).strong().color(theme::ACCENT));
+        if !q.text.is_empty() {
+            ui.label(&q.text);
+        }
+        if q.state != "offer" && !q.objectives.is_empty() {
+            ui.add_space(4.0);
+            objectives(ui, &q.objectives);
+        } else if !q.summary.is_empty() {
+            ui.add_space(4.0);
+            ui.label(theme::muted(&q.summary));
+        }
+        let picked = self
+            .choice
+            .as_ref()
+            .filter(|(id, _)| *id == q.id)
+            .map(|(_, k)| *k);
+        let chose = rewards(ui, q.xp, q.money, &q.items, &q.choice, picked, level);
+        if let Some(k) = chose {
+            self.choice = Some((q.id.clone(), k));
+        }
+        if q.cost > 0 {
+            ui.label(theme::muted(format!(
+                "Handing it in costs {}.",
+                crate::mail::coin_words(q.cost)
+            )));
+        }
+        if let Some(mail) = &q.mail {
+            ui.label(theme::muted(format!("{} will send you a letter.", mail.from)));
+        }
+        for r in &q.reputation {
+            ui.label(theme::muted(format!("{} {:+}", r.name, r.amount)));
+        }
+        ui.add_space(6.0);
+        let mut done = false;
+        ui.horizontal(|ui| match q.state.as_str() {
+            "offer" | "repeat" => {
+                if ui.button("Accept").clicked() {
+                    send.push(ClientMessage::QuestAccept(QuestAcceptFromClient {
+                        id: q.npc,
+                        object: q.object.clone(),
+                        item: q.item.clone(),
+                        quest: q.id.clone(),
+                        ..Default::default()
+                    }));
+                    done = true;
+                }
+            }
+            "ready" | "repeatReady" => {
+                let choose = !q.choice.is_empty();
+                let chosen = self
+                    .choice
+                    .as_ref()
+                    .filter(|(id, _)| *id == q.id)
+                    .map(|(_, k)| *k);
+                if choose && chosen.is_none() {
+                    ui.label(theme::muted("Pick your reward."));
+                }
+                if ui
+                    .add_enabled(!choose || chosen.is_some(), egui::Button::new("Complete"))
+                    .clicked()
+                {
+                    send.push(ClientMessage::QuestHandIn(QuestHandInFromClient {
+                        id: q.npc,
+                        object: q.object.clone(),
+                        item: q.item.clone(),
+                        quest: q.id.clone(),
+                        choice: chosen.unwrap_or(0) as i64,
+                        ..Default::default()
+                    }));
+                    done = true;
+                }
+            }
+            _ => {}
+        });
+        done
+    }
+
+    fn log(&mut self, ui: &mut egui::Ui, quests: &Quests, level: i64, send: &mut Vec<ClientMessage>) {
+        if quests.log.is_empty() {
+            ui.label(theme::muted("You aren't on any quests."));
+            return;
+        }
+        if !quests.log.iter().any(|q| Some(&q.id) == self.picked.as_ref()) {
+            self.picked = quests.log.first().map(|q| q.id.clone());
+            self.abandoning = false;
+        }
+        ui.horizontal_top(|ui| {
+            ui.vertical(|ui| {
+                ui.set_width(180.0);
+                for q in &quests.log {
+                    let mut words = format!("[{}] {}", q.level, q.name);
+                    if q.ready {
+                        words += " (ready)";
+                    }
+                    if ui
+                        .selectable_label(self.picked.as_ref() == Some(&q.id), words)
+                        .clicked()
+                    {
+                        self.picked = Some(q.id.clone());
+                        self.abandoning = false;
+                    }
+                }
+            });
+            ui.separator();
+            let Some(q) = quests.log.iter().find(|q| Some(&q.id) == self.picked.as_ref()) else {
+                return;
+            };
+            ui.vertical(|ui| {
+                ui.set_width(300.0);
+                self.entry(ui, q, level, send);
+            });
+        });
+    }
+
+    fn entry(&mut self, ui: &mut egui::Ui, q: &QuestEntry, level: i64, send: &mut Vec<ClientMessage>) {
+        ui.label(RichText::new(&q.name).strong().color(theme::ACCENT));
+        if !q.summary.is_empty() {
+            ui.label(&q.summary);
+        }
+        ui.add_space(4.0);
+        objectives(ui, &q.objectives);
+        if !q.turn_in.is_empty() {
+            ui.label(theme::muted(format!("Hand it in to {}.", q.turn_in)));
+        } else if !q.turn_in_object.is_empty() {
+            ui.label(theme::muted(format!("Hand it in at the {}.", q.turn_in_object)));
+        }
+        egui::CollapsingHeader::new("Description")
+            .id_salt(("quest text", q.id.as_str()))
+            .show(ui, |ui| ui.label(&q.text));
+        rewards(ui, q.xp, q.money, &q.items, &q.choice, None, level);
+        ui.add_space(6.0);
+        if self.abandoning {
+            ui.label(format!("Give up {}?", q.name));
+            ui.horizontal(|ui| {
+                if ui.button("Give it up").clicked() {
+                    send.push(ClientMessage::QuestAbandon(QuestAbandonFromClient {
+                        quest: q.id.clone(),
+                        ..Default::default()
+                    }));
+                    self.abandoning = false;
+                }
+                if ui.button("Keep it").clicked() {
+                    self.abandoning = false;
+                }
+            });
+        } else if ui.button("Abandon").clicked() {
+            self.abandoning = true;
+        }
+    }
+}
+
+/// A quest's objectives, a line each, grey once done.
+fn objectives(ui: &mut egui::Ui, objectives: &[QuestObjective]) {
+    for o in objectives {
+        let line = quests::objective_line(&o.text, o.have, o.need);
+        let color = if o.have >= o.need {
+            theme::MUTED
+        } else {
+            theme::TEXT
+        };
+        ui.label(RichText::new(format!("• {line}")).color(color));
+    }
+}
+
+/// A quest's rewards: experience, copper, the items it gives and those to choose one of, giving
+/// the choice clicked. `picked` is the one chosen so far.
+fn rewards(
+    ui: &mut egui::Ui,
+    xp: i64,
+    money: i64,
+    items: &[ShownItem],
+    choice: &[ShownItem],
+    picked: Option<usize>,
+    level: i64,
+) -> Option<usize> {
+    if xp == 0 && money == 0 && items.is_empty() && choice.is_empty() {
+        return None;
+    }
+    ui.add_space(4.0);
+    ui.label(theme::section("Rewards"));
+    let mut paid = Vec::new();
+    if xp > 0 {
+        paid.push(format!("{xp} experience"));
+    }
+    if money > 0 {
+        paid.push(crate::mail::coin_words(money));
+    }
+    if !paid.is_empty() {
+        ui.label(paid.join(", "));
+    }
+    if !items.is_empty() {
+        ui.horizontal_wrapped(|ui| {
+            for item in items {
+                slot_cell(ui, &item.at, Some(item), false, level);
+            }
+        });
+    }
+    let mut chose = None;
+    if !choice.is_empty() {
+        ui.label(theme::muted("Choose one:"));
+        ui.horizontal_wrapped(|ui| {
+            for (k, item) in choice.iter().enumerate() {
+                if slot_cell(ui, &item.at, Some(item), picked == Some(k), level).clicked() {
+                    chose = Some(k);
+                }
+            }
+        });
+    }
+    chose
+}
+
+/// The tracker at the right of the view: the first few quests you're on, with their objectives.
+pub fn tracker(ctx: &egui::Context, view: egui::Rect, quests: &Quests) {
+    if quests.log.is_empty() {
+        return;
+    }
+    egui::Area::new(egui::Id::unique("quest tracker"))
+        .fixed_pos(view.right_top() + egui::vec2(-240.0, 220.0))
+        .interactable(false)
+        .show(ctx, |ui| {
+            ui.set_width(230.0);
+            for q in quests.log.iter().take(TRACKED) {
+                let name = if q.ready {
+                    format!("{} (ready)", q.name)
+                } else {
+                    q.name.clone()
+                };
+                ui.label(RichText::new(name).color(theme::ACCENT).size(13.0));
+                for o in &q.objectives {
+                    let color = if o.have >= o.need {
+                        theme::MUTED
+                    } else {
+                        theme::TEXT
+                    };
+                    ui.label(
+                        RichText::new(format!("  {}", quests::objective_line(&o.text, o.have, o.need)))
+                            .color(color)
+                            .size(12.0),
+                    );
+                }
+            }
+        });
+}
+
+/// The moments showing as objectives are done, over the view's top.
+pub fn moments(ctx: &egui::Context, view: egui::Rect, quests: &mut Quests, now: f64) {
+    let shown = quests.moments_at(now).to_vec();
+    if shown.is_empty() {
+        return;
+    }
+    egui::Area::new(egui::Id::unique("quest moments"))
+        .fixed_pos(view.center_top() + egui::vec2(-200.0, 120.0))
+        .interactable(false)
+        .show(ctx, |ui| {
+            ui.set_width(400.0);
+            ui.vertical_centered(|ui| {
+                for m in &shown {
+                    ui.label(RichText::new(&m.name).color(theme::ACCENT).size(15.0));
+                    ui.label(RichText::new(&m.text).color(Color32::WHITE).size(14.0));
+                }
+            });
+        });
+    ctx.request_repaint_after(std::time::Duration::from_millis(250));
+}
+
+/// The marks over NPCs' heads, over their nameplates.
+pub fn marks(
+    painter: &egui::Painter,
+    view: egui::Rect,
+    scene: &Scene,
+    quests: &Quests,
+    camera: &wanderdelve_render::Camera,
+) {
+    let size = (crate::hud::NAME_SCREEN * view.height()).max(crate::hud::NAME_MIN_PX) * 2.4;
+    for c in scene.near.values() {
+        let Some((mark, color)) = quests.marks.get(&c.id).and_then(|m| quests::mark_of(&m.mark)) else {
+            continue;
+        };
+        let feet = crate::hud::feet_of(scene, c);
+        if feet.distance(camera.at) > crate::hud::PLATE_FT {
+            continue;
+        }
+        let over = feet + glam::Vec3::Y * crate::hud::PLATE_OVER_FT;
+        let Some(at) = crate::hud::on_view(camera, view, over) else {
+            continue;
+        };
+        let at = at - egui::vec2(0.0, size * 0.9);
+        let font = egui::FontId::proportional(size);
+        painter.text(
+            at + egui::vec2(1.5, 1.5),
+            egui::Align2::CENTER_BOTTOM,
+            mark,
+            font.clone(),
+            Color32::BLACK,
+        );
+        painter.text(at, egui::Align2::CENTER_BOTTOM, mark, font, color);
+    }
+}

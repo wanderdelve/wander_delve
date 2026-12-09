@@ -615,3 +615,84 @@ fn what_you_type_in_the_log_is_kept_for_next_time() {
     let kept = std::fs::read_to_string(dir.path().join("typed.txt")).unwrap_or_default();
     assert_eq!(kept, "hello there\n");
 }
+
+#[test]
+fn alone_you_talk_to_an_npc_take_its_quest_and_see_it_in_your_log() {
+    let (dir, mut shared) = fresh();
+    let worlds = ZipWorlds::new(dir.path().join("worlds"));
+    std::fs::create_dir_all(dir.path().join("worlds")).unwrap();
+    let npc = br#"{"id": "capt0001", "name": "Captain Hollis", "look": {"body": "human"}}"#;
+    let spawns =
+        br#"{"version": 1, "placed": [{"id": "hols", "npc": "capt0001", "at": [260, 0, 55], "levels": 5,
+        "vendor": {"sells": ["stock/small-health-potion"]}}]}"#;
+    let quests = br#"{"quests": [{"id": "potn0001", "name": "A Potion for the Captain", "giver": "hols",
+        "text": {"offer": "Bring me a potion.", "done": "Thanks."},
+        "objectives": [{"id": "a", "bring": "stock/small-health-potion", "count": 1}],
+        "rewards": {"money": 500}}]}"#;
+    zip_world(
+        &dir.path().join("worlds"),
+        "fixture",
+        &[
+            ("world.json", &knights_world()),
+            ("npcs/capt0001.json", npc),
+            ("places/continents/main/spawns.json", spawns),
+            ("places/continents/main/quests.json", quests),
+        ],
+    );
+    Saves::open(worlds.saves("fixture"))
+        .unwrap()
+        .create_character(&NewCharacter {
+            player: "Nev".into(),
+            origin: "stock/human".into(),
+            class: "stock/knight".into(),
+            ..Default::default()
+        })
+        .unwrap();
+    worlds.set_player_name("fixture", "Nev").unwrap();
+    shared.worlds = Arc::new(worlds);
+    let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
+    wait_for(&mut harness, "Fixture");
+    harness.get_by_label("Fixture").click();
+    harness.step();
+    wait_for(&mut harness, "Knight · level 1");
+    click(&mut harness, "Knight · level 1");
+    wait_for_enabled(&mut harness, "Enter");
+    harness.get_by_label("Enter").click();
+    harness.step();
+    run_until(&mut harness, "entered", |h| h.query_by_label("Nev").is_some());
+
+    // Tab targets the captain, standing by, who has a quest for you.
+    run_until(&mut harness, "targeted the captain", |h| {
+        if h.query_by_label("Talk to Captain Hollis").is_some() {
+            return true;
+        }
+        h.event(egui::Event::Key {
+            key: egui::Key::Tab,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        });
+        false
+    });
+    tap(&mut harness, "Talk to Captain Hollis");
+    run_until(&mut harness, "saw the quest", |h| {
+        h.query_by_label("A Potion for the Captain (new)").is_some()
+    });
+    tap(&mut harness, "A Potion for the Captain (new)");
+    run_until(&mut harness, "read the quest", |h| {
+        h.query_by_label("Bring me a potion.").is_some()
+    });
+    tap(&mut harness, "Accept");
+
+    // It's in your log, under way.
+    run_until(&mut harness, "took the quest", |h| {
+        h.query_by_label_contains("A Potion for the Captain (under way)")
+            .is_some()
+    });
+    harness.key_press(egui::Key::L);
+    run_until(&mut harness, "opened the log", |h| {
+        h.query_by_label("Abandon").is_some()
+    });
+    leave(&mut harness);
+}
