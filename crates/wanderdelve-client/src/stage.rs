@@ -1,0 +1,382 @@
+//! Plays what's seen as abilities are used, a port of the old client's `abilities/stage.js`: each
+//! `Used` the server sends runs its ability's timeline (`timeline.rs`) from that moment, on the
+//! units as they're drawn, and a `Stopped` cuts it short. Particle visuals let particles go into
+//! the renderer's field; shapes, projectiles' bolts, areas and auras come as they're drawn.
+
+use std::sync::{Arc, Mutex};
+
+use egui::Color32;
+use glam::Vec3;
+use wanderdelve_protocol::messages::UsedFromServer;
+use wanderdelve_render::particles::{Emitted, ParticleSpec, Particles, SharedParticles};
+
+use crate::looks::{ChannelLook, Looks, Visual};
+use crate::scene::Scene;
+use crate::timeline::{Event, MELEE_FT, On, Timeline, timeline};
+
+/// How high a unit's chest is over its feet, in feet, till bodies are drawn.
+pub const CHEST_FT: f32 = 3.5;
+/// How many lets-go a lasting effect keeps, to fade them out.
+const MOST_EMITTED: usize = 64;
+
+/// An ability being played.
+struct Run {
+    caster: i64,
+    target: Option<i64>,
+    spot: Option<Vec3>,
+    began: f64,
+    line: Timeline,
+    next: usize,
+    /// Each run's own, for what it holds.
+    id: u64,
+}
+
+/// Who and what an event that's fired belongs to: its run's caster, target and spot, when the
+/// run began and when the event's due, and the run's id.
+#[derive(Debug, Clone, Copy)]
+struct Fired {
+    caster: i64,
+    target: Option<i64>,
+    spot: Option<Vec3>,
+    began: f64,
+    at: f64,
+    id: u64,
+}
+
+/// Where an emitter lets particles go from.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Place {
+    /// On a unit as it's drawn, this far up.
+    On(i64, f32),
+    /// Where something thrown is.
+    Flying {
+        from: Vec3,
+        to: Target,
+        began: f64,
+        until: f64,
+    },
+    At(Vec3),
+}
+
+/// What a thrown thing flies to: a unit's chest, or a spot.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Target {
+    Unit(i64),
+    Spot(Vec3),
+}
+
+/// A particle visual playing.
+struct Emitter {
+    spec: ParticleSpec,
+    colors: [[f32; 3]; 2],
+    place: Place,
+    way: Vec3,
+    floor: Option<f32>,
+    began: f64,
+    /// How long it lets go, at its rate.
+    length: f64,
+    sent: usize,
+    emitted: Vec<Emitted>,
+    /// The run whose cast or channel it lasts for, if any.
+    held_by: Option<u64>,
+}
+
+/// Everything playing, and the particles they've let go, which the renderer draws.
+pub struct Stage {
+    runs: Vec<Run>,
+    emitters: Vec<Emitter>,
+    pub particles: SharedParticles,
+    next_id: u64,
+}
+
+impl Default for Stage {
+    fn default() -> Stage {
+        Stage {
+            runs: Vec::new(),
+            emitters: Vec::new(),
+            particles: Arc::new(Mutex::new(Particles::default())),
+            next_id: 0,
+        }
+    }
+}
+
+fn rgb(c: Color32) -> [f32; 3] {
+    [c.r() as f32 / 255.0, c.g() as f32 / 255.0, c.b() as f32 / 255.0]
+}
+
+fn vec(at: [f64; 3]) -> Vec3 {
+    Vec3::new(at[0] as f32, at[1] as f32, at[2] as f32)
+}
+
+/// Where a unit's drawn, its feet, or None for one that isn't near.
+fn feet(scene: &Scene, id: i64) -> Option<Vec3> {
+    scene.unit(id).map(|c| vec(scene.shown_at(c)))
+}
+
+impl Stage {
+    /// Whether anything's playing.
+    pub fn busy(&self) -> bool {
+        !self.runs.is_empty() || !self.emitters.is_empty()
+    }
+
+    /// Starts playing what's seen as someone uses an ability, now, as the server says they did:
+    /// with the cast time and channel it says.
+    pub fn used(&mut self, m: &UsedFromServer, looks: &Looks, scene: &Scene) {
+        let Some(look) = looks.ability(&m.class, &m.ability) else {
+            return;
+        };
+        let mut look = look.clone();
+        look.cast_time = m.cast_time;
+        if let Some(c) = &m.channel {
+            look.channel = Some(ChannelLook {
+                duration: c.duration,
+                ticks: c.ticks,
+            });
+        }
+        let target = (m.target != 0).then_some(m.target);
+        let spot = m.spot.map(vec);
+        let from = feet(scene, m.id);
+        let to = target.and_then(|t| feet(scene, t)).or(spot);
+        let distance = match (from, to) {
+            (Some(a), Some(b)) => a.distance(b) as f64,
+            _ => MELEE_FT,
+        };
+        self.next_id += 1;
+        self.runs.push(Run {
+            caster: m.id,
+            target,
+            spot,
+            began: scene.now(),
+            line: timeline(&look, distance),
+            next: 0,
+            id: self.next_id,
+        });
+    }
+
+    /// Cuts short what `caster`'s casting or channelling: what it holds fades, and what it's let go
+    /// already carries on.
+    pub fn stopped(&mut self, caster: i64, now: f64) {
+        let cut: Vec<u64> = self
+            .runs
+            .iter()
+            .filter(|r| r.caster == caster && now - r.began < r.line.cast_ends)
+            .map(|r| r.id)
+            .collect();
+        self.runs.retain(|r| !cut.contains(&r.id));
+        let mut particles = self.particles.lock().expect("particles");
+        self.emitters.retain(|e| {
+            let held = e.held_by.is_some_and(|id| cut.contains(&id));
+            if held {
+                for &emitted in &e.emitted {
+                    particles.fade_out(emitted);
+                }
+            }
+            !held
+        });
+    }
+
+    /// Plays on to `scene`'s now: fires what's due, and lets go what's due of each emitter.
+    pub fn frame(&mut self, scene: &Scene) {
+        let now = scene.now();
+        let mut particles = self.particles.lock().expect("particles");
+        particles.time = now as f32;
+        let mut fired = Vec::new();
+        for run in &mut self.runs {
+            while let Some(e) = run.line.events.get(run.next)
+                && run.began + e.at <= now
+            {
+                let fired_by = Fired {
+                    caster: run.caster,
+                    target: run.target,
+                    spot: run.spot,
+                    began: run.began,
+                    at: run.began + e.at,
+                    id: run.id,
+                };
+                fired.push((fired_by, e.event.clone()));
+                run.next += 1;
+            }
+        }
+        self.runs.retain(|r| now - r.began < r.line.duration);
+        drop(particles);
+        for (by, event) in fired {
+            self.fire(scene, by, event);
+        }
+        let mut particles = self.particles.lock().expect("particles");
+        self.emitters.retain_mut(|e| {
+            let Some(from) = where_is(scene, e.place, now) else {
+                return false;
+            };
+            let u = if e.length > 0.0 {
+                (now - e.began) / e.length
+            } else {
+                1.0
+            };
+            let due = e.spec.due_by(u);
+            if due > e.sent {
+                e.emitted
+                    .push(particles.emit(&e.spec, due - e.sent, from, e.colors, e.way, e.floor));
+                if e.emitted.len() > MOST_EMITTED {
+                    e.emitted.remove(0);
+                }
+                e.sent = due;
+            }
+            now - e.began < e.length
+        });
+    }
+
+    fn fire(&mut self, scene: &Scene, by: Fired, event: Event) {
+        let Fired {
+            caster,
+            target,
+            spot,
+            began,
+            at,
+            id,
+        } = by;
+        let unit_of = |on: On| {
+            if on == On::Caster {
+                caster
+            } else {
+                target.unwrap_or(caster)
+            }
+        };
+        let yaw = scene.unit(caster).map_or(0.0, |c| c.yaw as f32);
+        let ahead = Vec3::new(yaw.sin(), 0.0, yaw.cos());
+        match event {
+            Event::Visual {
+                on,
+                colors,
+                scale,
+                duration,
+                visual,
+            } => {
+                let Some(mut spec) = ParticleSpec::of(&visual.effect, &visual.params, scale) else {
+                    return;
+                };
+                // A held one lets go for as long as the cast lasts.
+                if let Some(d) = duration
+                    && spec.rate > 0.0
+                {
+                    spec.duration = d;
+                }
+                let place = match on {
+                    On::Ground => match spot.or_else(|| feet(scene, unit_of(on))) {
+                        Some(p) => Place::At(p),
+                        None => return,
+                    },
+                    _ => {
+                        let up = if spec.at == "chest" { CHEST_FT } else { 0.0 };
+                        // Particles follow who they're on unless they say not to.
+                        let follows = visual
+                            .params
+                            .get("follow")
+                            .and_then(|f| f.as_bool())
+                            .unwrap_or(true);
+                        let unit = unit_of(on);
+                        match (follows, feet(scene, unit)) {
+                            (true, Some(_)) => Place::On(unit, up),
+                            (false, Some(p)) => Place::At(p + Vec3::Y * up),
+                            _ => return,
+                        }
+                    }
+                };
+                let floor = match place {
+                    Place::At(p) if on == On::Ground => Some(p.y),
+                    _ => feet(scene, unit_of(on)).map(|p| p.y),
+                };
+                let held = duration.is_some() && visual.duration.as_str() == Some("cast");
+                self.start(spec, colors, place, ahead, floor, at, held.then_some(id));
+            }
+            Event::Projectile { until, trails, .. } => {
+                let Some(from) = feet(scene, caster) else {
+                    return;
+                };
+                let to = match (target, spot) {
+                    (Some(t), _) => Target::Unit(t),
+                    (None, Some(s)) => Target::Spot(s),
+                    _ => return,
+                };
+                let flying = Place::Flying {
+                    from: from + Vec3::Y * CHEST_FT,
+                    to,
+                    began: at,
+                    until: began + until,
+                };
+                for (visual, colors) in trails {
+                    trail(self, &visual, colors, flying, ahead, at);
+                }
+            }
+            Event::Area { .. } | Event::Shake { .. } => {}
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn start(
+        &mut self,
+        spec: ParticleSpec,
+        colors: [Color32; 2],
+        place: Place,
+        ahead: Vec3,
+        floor: Option<f32>,
+        at: f64,
+        held_by: Option<u64>,
+    ) {
+        let way = if spec.direction == "forward" {
+            ahead
+        } else {
+            Vec3::Y
+        };
+        self.emitters.push(Emitter {
+            length: spec.emits_for().max(0.02),
+            spec,
+            colors: [rgb(colors[0]), rgb(colors[1])],
+            place,
+            way,
+            floor,
+            began: at,
+            sent: 0,
+            emitted: Vec::new(),
+            held_by,
+        });
+    }
+}
+
+/// A trail following what's thrown, letting go for its flight unless it says how long.
+fn trail(stage: &mut Stage, visual: &Visual, colors: [Color32; 2], flying: Place, ahead: Vec3, at: f64) {
+    let Some(mut spec) = ParticleSpec::of(&visual.effect, &visual.params, visual.scale.unwrap_or(1.0)) else {
+        return;
+    };
+    if let Place::Flying { until, began, .. } = flying
+        && visual.duration.as_f64().is_none()
+        && spec.rate > 0.0
+    {
+        spec.duration = until - began;
+    }
+    stage.start(spec, colors, flying, ahead, None, at, None);
+}
+
+/// Where a place is now, or None once what it's on has gone.
+fn where_is(scene: &Scene, place: Place, now: f64) -> Option<Vec3> {
+    match place {
+        Place::On(unit, up) => feet(scene, unit).map(|p| p + Vec3::Y * up),
+        Place::At(p) => Some(p),
+        Place::Flying {
+            from,
+            to,
+            began,
+            until,
+        } => {
+            let end = match to {
+                Target::Unit(t) => feet(scene, t).map(|p| p + Vec3::Y * CHEST_FT)?,
+                Target::Spot(s) => s,
+            };
+            let u = if until > began {
+                ((now - began) / (until - began)).clamp(0.0, 1.0)
+            } else {
+                1.0
+            };
+            Some(from.lerp(end, u as f32))
+        }
+    }
+}

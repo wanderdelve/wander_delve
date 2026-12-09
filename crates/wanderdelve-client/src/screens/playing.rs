@@ -85,6 +85,9 @@ struct Session {
     meter: crate::meter::Meter,
     /// The words floating over who hits landed on.
     floats: crate::combat_text::Floats,
+    /// How the world's abilities look, and what's playing of them.
+    looks: crate::looks::Looks,
+    stage: crate::stage::Stage,
     slots: Vec<(egui::Rect, String)>,
     /// The character's own keys, if it keeps them, and the Key settings window.
     keys: crate::character_keys::Keys,
@@ -101,6 +104,10 @@ impl Session {
         let book = files
             .as_ref()
             .map(|f| hud::Book::of(&wanderdelve_world::World::classes_in(f)))
+            .unwrap_or_default();
+        let looks = files
+            .as_ref()
+            .map(|f| crate::looks::Looks::of(&wanderdelve_world::World::class_jsons_in(f)))
             .unwrap_or_default();
         Session {
             server,
@@ -120,6 +127,8 @@ impl Session {
             log: crate::log::Log::default(),
             meter: crate::meter::Meter::default(),
             floats: crate::combat_text::Floats::default(),
+            looks,
+            stage: crate::stage::Stage::default(),
             slots: Vec::new(),
             keys: crate::character_keys::Keys::none(),
             book,
@@ -140,6 +149,11 @@ impl Session {
         }
         if let ServerMessage::Hit(hit) = message {
             self.floats.hit(hit, &self.book, self.scene.now());
+        }
+        match message {
+            ServerMessage::Used(m) => self.stage.used(m, &self.looks, &self.scene),
+            ServerMessage::Stopped(m) => self.stage.stopped(m.id, self.scene.now()),
+            _ => {}
         }
         if let ServerMessage::Welcome(m) = message {
             let clock = DayClock {
@@ -387,6 +401,7 @@ impl PlayingScreen {
             meter,
             keys,
             floats,
+            stage,
             ..
         } = session.as_mut();
         keys.poll();
@@ -570,6 +585,7 @@ impl PlayingScreen {
             if let Some(you) = scene.you.as_ref() {
                 scene.shown.insert(you.id, walking.walker.at);
             }
+            stage.frame(scene);
             // Everyone sees the same sky: the server's time of day, run on by this clock.
             let sky = day.as_ref().map_or_else(Sky::day, |(clock, said)| {
                 Sky::at(&sky_at(clock.cycles(now.duration_since(*said).as_secs_f64())))
@@ -579,6 +595,7 @@ impl PlayingScreen {
                 camera,
                 sky,
                 ground: walking.ground.clone(),
+                particles: Some(stage.particles.clone()),
             });
             match shared.view_texture {
                 Some(texture) => {

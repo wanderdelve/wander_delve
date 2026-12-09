@@ -1,0 +1,143 @@
+use glam::Vec3;
+use serde_json::json;
+use wanderdelve_protocol::messages::{
+    Channel, Character, ServerMessage, SnapshotFromServer, UsedFromServer, WelcomeFromServer,
+};
+
+use crate::looks::Looks;
+use crate::scene::Scene;
+use crate::stage::{CHEST_FT, Stage};
+
+fn at(id: i64, x: f64) -> Character {
+    Character {
+        id,
+        at: [x, 0.0, 0.0],
+        ..Default::default()
+    }
+}
+
+/// You at the origin, and a foe 30 ft east.
+fn scene() -> Scene {
+    let mut scene = Scene::default();
+    scene.hear(&ServerMessage::Welcome(WelcomeFromServer {
+        you: at(1, 0.0),
+        ..Default::default()
+    }));
+    scene.hear(&ServerMessage::Snapshot(SnapshotFromServer {
+        characters: vec![at(1, 0.0), at(2, 30.0)],
+    }));
+    scene
+}
+
+fn looks() -> Looks {
+    Looks::of(&[json!({
+        "id": "mage",
+        "abilities": [
+            {"id": "bolt", "target": "enemy", "school": "fire", "range": 90, "speed": 60,
+             "visuals": [
+                {"effect": "embers", "when": "flight"},
+                {"effect": "sparks", "when": "impact", "count": 10}
+             ]},
+            {"id": "focus", "target": "enemy", "school": "arcane", "range": 90,
+             "visuals": [{"effect": "motes", "when": "cast", "duration": "cast"}]}
+        ]
+    })])
+}
+
+fn used(ability: &str, cast_time: f64) -> UsedFromServer {
+    UsedFromServer {
+        id: 1,
+        class: "mage".into(),
+        ability: ability.into(),
+        target: 2,
+        cast_time,
+        ..Default::default()
+    }
+}
+
+/// The particles born since `from`, and where they started.
+fn born(stage: &Stage, from: f32) -> Vec<Vec3> {
+    let field = stage.particles.lock().unwrap();
+    field
+        .ring()
+        .iter()
+        .filter(|p| p.birth >= from)
+        .map(|p| Vec3::from(p.origin))
+        .collect()
+}
+
+#[test]
+fn a_thrown_bolt_trails_embers_to_its_target_and_sparks_as_it_lands() {
+    let mut scene = scene();
+    let mut stage = Stage::default();
+    scene.advance(10.0);
+    stage.used(&used("bolt", 0.0), &looks(), &scene);
+    // Half way: the trail's over the middle of the way.
+    scene.advance(10.25);
+    stage.frame(&scene);
+    let trail = born(&stage, 10.2);
+    assert!(!trail.is_empty());
+    assert!(
+        trail
+            .iter()
+            .all(|p| (p.x - 15.0).abs() < 3.0 && (p.y - CHEST_FT).abs() < 3.0),
+        "{trail:?}"
+    );
+    // Arrived: its sparks are on the target's chest.
+    scene.advance(10.55);
+    stage.frame(&scene);
+    let sparks: Vec<Vec3> = born(&stage, 10.55).into_iter().filter(|p| p.x == 30.0).collect();
+    assert_eq!(sparks.len(), 10);
+    assert_eq!(sparks[0].y, CHEST_FT);
+    scene.advance(20.0);
+    stage.frame(&scene);
+    assert!(!stage.busy(), "all played out");
+}
+
+#[test]
+fn what_a_cast_holds_lasts_the_cast_and_fades_if_it_is_cut_short() {
+    let mut scene = scene();
+    let mut stage = Stage::default();
+    scene.advance(1.0);
+    stage.used(&used("focus", 2.0), &looks(), &scene);
+    scene.advance(1.0);
+    stage.frame(&scene);
+    scene.advance(1.5);
+    stage.frame(&scene);
+    let first = born(&stage, 0.0).len();
+    assert!(first > 5, "motes at the cast's rate, {first}");
+    stage.stopped(1, 1.5);
+    let field = stage.particles.lock().unwrap();
+    assert!(
+        field
+            .ring()
+            .iter()
+            .filter(|p| p.birth > 0.0)
+            .all(|p| p.look[3] <= 1.5)
+    );
+    drop(field);
+    scene.advance(1.9);
+    stage.frame(&scene);
+    assert_eq!(born(&stage, 0.0).len(), first, "no more after it's cut");
+    assert!(!stage.busy());
+}
+
+#[test]
+fn an_unknown_ability_plays_nothing() {
+    let scene = scene();
+    let mut stage = Stage::default();
+    stage.used(&used("nope", 0.0), &looks(), &scene);
+    stage.used(
+        &UsedFromServer {
+            channel: Some(Channel {
+                duration: 3.0,
+                ticks: 3,
+                ..Default::default()
+            }),
+            ..used("nope", 0.0)
+        },
+        &looks(),
+        &scene,
+    );
+    assert!(!stage.busy());
+}

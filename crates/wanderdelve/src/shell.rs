@@ -222,6 +222,7 @@ impl Open {
         {
             world.renderer.ground = Some(view.ground.clone());
         }
+        world.renderer.particles = view.particles;
         if world.picture.as_ref().is_none_or(|(_, size)| *size != view.size) {
             let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
                 label: Some("world's view"),

@@ -30,6 +30,7 @@ pub mod screen;
 pub mod screens;
 pub mod servers;
 pub mod solo;
+pub mod stage;
 pub mod targeting;
 pub mod theme;
 pub mod timeline;
@@ -93,6 +94,8 @@ mod servers_tests;
 #[cfg(test)]
 mod solo_tests;
 #[cfg(test)]
+mod stage_tests;
+#[cfg(test)]
 mod start_screen_tests;
 #[cfg(test)]
 mod targeting_tests;
@@ -154,6 +157,8 @@ pub struct WorldView {
     /// The sky at this moment.
     pub sky: wanderdelve_render::sky::Sky,
     pub ground: wanderdelve_render::ground::loader::Shared,
+    /// Ability effects' particles, if any.
+    pub particles: Option<wanderdelve_render::particles::SharedParticles>,
 }
 
 /// The usual port for a game opened to the network: the server's own default.

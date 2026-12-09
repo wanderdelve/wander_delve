@@ -444,3 +444,69 @@ fn pictures_of_nameplates_and_the_target_ring() {
     std::fs::create_dir_all(&dir).unwrap();
     image.save(dir.join("nameplates.png")).unwrap();
 }
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screens over"]
+fn pictures_of_an_ability_landing() {
+    use wanderdelve_protocol::messages::{
+        Character, ServerMessage, SnapshotFromServer, UsedFromServer, WelcomeFromServer,
+    };
+    use wanderdelve_render::{Camera, Gpu, Offscreen, Renderer};
+
+    let raw =
+        std::fs::read(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/stock/classes/druid.json"))
+            .unwrap();
+    let looks = crate::looks::Looks::of(&[serde_json::from_slice(&raw).unwrap()]);
+    let at = |id, x| Character {
+        id,
+        at: [x, 0.0, 0.0],
+        ..Default::default()
+    };
+    let mut scene = crate::scene::Scene::default();
+    scene.hear(&ServerMessage::Welcome(WelcomeFromServer {
+        you: at(1, 0.0),
+        ..Default::default()
+    }));
+    scene.hear(&ServerMessage::Snapshot(SnapshotFromServer {
+        characters: vec![at(1, 0.0), at(2, 30.0)],
+    }));
+    let mut stage = crate::stage::Stage::default();
+    stage.used(
+        &UsedFromServer {
+            id: 1,
+            class: "stock/druid".into(),
+            ability: "ballligh".into(),
+            target: 2,
+            cast_time: 1.5,
+            ..Default::default()
+        },
+        &looks,
+        &scene,
+    );
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    renderer.particles = Some(stage.particles.clone());
+    // From the side, looking at where it lands.
+    let camera = Camera {
+        at: glam::Vec3::new(30.0, 6.0, -24.0),
+        heading: 0.0,
+        tilt: -5.0,
+        fov: 60.0,
+        aspect: 1.0,
+    };
+    let mut strip = image::RgbaImage::new(3 * 360, 360);
+    for (n, t) in [2.72, 2.85, 3.1].into_iter().enumerate() {
+        let mut step: f64 = 0.0;
+        while step < t {
+            step = (step + 1.0 / 60.0).min(t);
+            scene.advance(step);
+            stage.frame(&scene);
+        }
+        let picture = Offscreen::new(&gpu, 360, 360);
+        renderer.draw(&gpu, &camera, &picture.view(), (360, 360));
+        image::imageops::replace(&mut strip, &picture.read(&gpu), (n * 360) as i64, 0);
+    }
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
+    std::fs::create_dir_all(&dir).unwrap();
+    strip.save(dir.join("ability-landing.png")).unwrap();
+}
