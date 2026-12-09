@@ -311,7 +311,7 @@ impl<S: CombatState> Combat<S> {
     }
 
     /// The first of a player's class's primary stats, which gear rolls for.
-    pub(crate) fn first_primary(&self, id: i64) -> String {
+    pub fn first_primary(&self, id: i64) -> String {
         self.units
             .get(&id)
             .and_then(|u| u.class())

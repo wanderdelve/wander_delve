@@ -17,7 +17,10 @@ pub const MAX_LEVEL: i64 = 100;
 /// The commands only system admins may use, with how to use each.
 pub const ADMIN_COMMANDS: &[(&str, &str)] = &[
     ("combatdebug", "/combatdebug [on or off]"),
-    ("give", "/give <item id> [count], or /give gold <copper>"),
+    (
+        "give",
+        "/give <item id> [count], /give gold <copper>, or /give rolled <level> [slot]",
+    ),
     ("level", "/level <1 to 100>"),
     ("reputation", "/reputation <faction> <points, less for a loss>"),
     (
@@ -264,6 +267,9 @@ impl Game {
     }
 
     fn give_command(&mut self, id: i64, args: &[&str]) -> Result<(), String> {
+        if args.first() == Some(&"rolled") {
+            return self.give_rolled(id, &args[1..]);
+        }
         let count = match args {
             [_] => 1,
             [_, n] => n
@@ -290,6 +296,35 @@ impl Game {
         };
         self.combat.give(id, &e, count)?;
         self.answer(id, "reply", &format!("You have {count} {} more.", it.name));
+        Ok(())
+    }
+
+    /// Gives gear rolled for a level and, if it says, a slot.
+    fn give_rolled(&mut self, id: i64, args: &[&str]) -> Result<(), String> {
+        let level = args
+            .first()
+            .and_then(|l| l.parse::<i64>().ok())
+            .filter(|l| *l >= 1);
+        let (Some(level), true) = (level, args.len() <= 2) else {
+            return Err(usage("give"));
+        };
+        let wanted = wanderdelve_rules::items::Wanted {
+            level,
+            slot: args.get(1).map(|s| s.to_string()).unwrap_or_default(),
+            primary: self.combat.first_primary(id),
+        };
+        let world = self.world.clone();
+        let combat = &mut self.combat;
+        let Some(e) = world.items.roll(&wanted, &mut || combat.dice()) else {
+            return Err(format!("The world has no gear for level {level} there."));
+        };
+        self.combat.give(id, &e, 1)?;
+        let (it, _) = self.world.items.resolve(&e);
+        let text = format!(
+            "You have {}, {}, item level {}.",
+            it.name, it.quality, it.item_level
+        );
+        self.answer(id, "reply", &text);
         Ok(())
     }
 

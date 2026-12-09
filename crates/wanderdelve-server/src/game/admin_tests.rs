@@ -63,6 +63,16 @@ fn an_admin_sets_its_level_gives_itself_things_and_teleports() {
         "{heard:?}"
     );
     assert!(heard.contains(&"The world has no item nothing.".to_string()));
+    game.command(1, "/give rolled 10 chest");
+    game.command(1, "/give rolled 9999");
+    game.command(1, "/give rolled none");
+    let heard = logs(&a.heard());
+    assert!(
+        heard[0].starts_with("You have ") && heard[0].contains("item level"),
+        "{heard:?}"
+    );
+    assert_eq!(heard[1], "The world has no gear for level 9999 there.");
+    assert!(heard[2].starts_with("Use /give"), "{heard:?}");
     assert_eq!(game.combat.bags(1).gold, 50);
     game.command(1, "/teleport 10 20 isle");
     game.command(1, "/teleport 10 20 nowhere");

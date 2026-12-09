@@ -191,6 +191,11 @@ impl<S: CombatState> Combat<S> {
     }
 
     /// Changes the dice.
+    /// A roll of combat's dice, from 0 up to 1.
+    pub fn dice(&mut self) -> f64 {
+        (self.roll)()
+    }
+
     pub fn set_roll(&mut self, roll: Box<dyn FnMut() -> f64 + Send>) {
         self.roll = roll;
     }
