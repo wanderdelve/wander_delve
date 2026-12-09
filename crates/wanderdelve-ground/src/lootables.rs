@@ -17,8 +17,132 @@ use crate::plate::{PLATE_VERSION, read_plate};
 #[serde(default)]
 struct Settings {
     text: String,
+    look: String,
+    #[serde(rename = "inLibrary")]
+    in_library: bool,
+    set: String,
+    label: String,
     loot: Option<ObjectLoot>,
     secret: serde_json::Value,
+}
+
+/// A placed object with text to read, as a sign, plaque or gravestone is (worlds/readables.go).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Readable {
+    pub id: String,
+    pub r#type: String,
+    pub x: f64,
+    pub z: f64,
+    /// How far its edge is from its middle, feet.
+    pub edge: f64,
+    pub text: String,
+    /// Empty for parchment.
+    pub look: String,
+    /// Whether reading it keeps it in the Library, and the Library set it's gathered into.
+    pub in_library: bool,
+    pub set: String,
+    /// The short line its hover tooltip shows.
+    pub label: String,
+    pub secret: bool,
+}
+
+/// A placed object marked secret, with loot or text, that each character finds once
+/// (worlds/secrets.go).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Secret {
+    pub id: String,
+    pub r#type: String,
+    pub label: String,
+    pub x: f64,
+    pub z: f64,
+    /// Its height, as in a cave or on a slab, or None on the ground.
+    pub y: Option<f64>,
+    /// The zone it's in, or empty.
+    pub zone: String,
+    /// It counts toward its zone's "found N of M".
+    pub counted: bool,
+    /// It has loot, so opening it finds it; otherwise reading it does.
+    pub loot: bool,
+}
+
+/// A placed object's settings, or None for one with none or that can't be read.
+fn settings_of(continent: &str, p: &Placement) -> Option<Settings> {
+    let raw = p.settings.as_ref()?;
+    match serde_json::from_str(raw) {
+        Ok(s) => Some(s),
+        Err(e) => {
+            tracing::warn!("worlds: skipping {continent}'s {}: {e}", p.id);
+            None
+        }
+    }
+}
+
+/// The placed objects with text on a continent, and the secrets among its placed objects, each
+/// in id order (readReadables, readSecrets). A secret with neither loot nor text is left out.
+pub fn read_texts(world: &World, ground: &Ground, lootables: &[Lootable]) -> (Vec<Readable>, Vec<Secret>) {
+    let continent = &ground.continent;
+    let (mut readables, mut secrets) = (Vec::new(), Vec::new());
+    for p in ground.tile_objects() {
+        if p.id.is_empty() {
+            continue;
+        }
+        let Some(s) = settings_of(continent, &p) else {
+            continue;
+        };
+        let (secret, counted) = secret_kind(&s.secret);
+        if !s.text.is_empty() {
+            readables.push(Readable {
+                id: p.id.clone(),
+                r#type: p.kind.clone(),
+                x: p.x,
+                z: p.z,
+                edge: ground.object_edge(&p),
+                text: s.text.clone(),
+                look: s.look.clone(),
+                in_library: s.in_library,
+                set: s.set.clone(),
+                label: s.label.clone(),
+                secret,
+            });
+        }
+        if !secret {
+            continue;
+        }
+        let loot = lootables.iter().any(|l| l.id == p.id);
+        if !loot && s.text.is_empty() {
+            tracing::warn!("worlds: secret {} on {continent} has neither loot nor text", p.id);
+            continue;
+        }
+        let zone = world
+            .zones
+            .get(continent)
+            .and_then(|z| wanderdelve_world::zones::zone_at(z, p.x, p.z))
+            .map(|z| z.id.clone())
+            .unwrap_or_default();
+        secrets.push(Secret {
+            id: p.id.clone(),
+            r#type: p.kind.clone(),
+            label: s.label.clone(),
+            x: p.x,
+            z: p.z,
+            y: p.absolute.then_some(p.y),
+            zone,
+            counted,
+            loot,
+        });
+    }
+    readables.sort_by(|a, b| a.id.cmp(&b.id));
+    secrets.sort_by(|a, b| a.id.cmp(&b.id));
+    (readables, secrets)
+}
+
+/// Whether a placed object's `secret` makes it one, and whether it's counted.
+fn secret_kind(raw: &serde_json::Value) -> (bool, bool) {
+    match raw {
+        serde_json::Value::Bool(on) => (*on, *on),
+        serde_json::Value::String(w) if w == "uncounted" => (true, false),
+        _ => (false, false),
+    }
 }
 
 /// A placed object's `loot`, as its settings have it.
@@ -302,5 +426,58 @@ mod tests {
         assert_eq!(own.refill, DEFAULT_REFILL);
         assert!(secret.secret && secret.never && secret.table.is_none());
         assert_eq!(secret.items[0].counts(), (2, 2), "the least of its count");
+    }
+
+    /// As the Go server's TestReadReadables and TestReadSecrets.
+    #[test]
+    fn reads_the_placed_objects_with_text_and_the_secrets() {
+        let mut files = world_files("world");
+        let object = |id: &str, x: f64, settings: &str| Object {
+            kind: "built:b09i95cn".into(),
+            x,
+            z: 10.0,
+            scale: 1.0,
+            id: id.into(),
+            settings: settings.into(),
+            ..Default::default()
+        };
+        let objects = [
+            object("obj00001", 10.0, r#"{"text":"A plain sign."}"#),
+            object(
+                "obj00002",
+                20.0,
+                r##"{"text":"# Here lies Wren","look":"stone","label":"A Grave","inLibrary":true,"set":"Graves of the Vale","secret":"uncounted"}"##,
+            ),
+            object(
+                "obj00003",
+                30.0,
+                r#"{"secret":true,"loot":{"items":[{"item":"stock/oat-cake"}]}}"#,
+            ),
+            object("obj00004", 40.0, r#"{"secret":true}"#),
+        ];
+        let plate = "places/continents/main/plates/0_0.plate";
+        let text = place_into(std::str::from_utf8(&files[plate]).unwrap(), &objects);
+        files.insert(plate.into(), text.into_bytes());
+        let (dir, g) = ground_of(&files);
+        let world = World::open(dir.path()).unwrap();
+        let lootables = read_lootables(&world, &g);
+        let (readables, secrets) = read_texts(&world, &g, &lootables);
+        let ids: Vec<&str> = readables.iter().map(|r| r.id.as_str()).collect();
+        assert_eq!(ids, ["obj00001", "obj00002"]);
+        let grave = &readables[1];
+        assert!(grave.in_library && grave.secret && grave.edge > 0.0);
+        assert_eq!(
+            (grave.look.as_str(), grave.label.as_str(), grave.set.as_str()),
+            ("stone", "A Grave", "Graves of the Vale")
+        );
+        let ids: Vec<(&str, bool, bool)> = secrets
+            .iter()
+            .map(|s| (s.id.as_str(), s.counted, s.loot))
+            .collect();
+        assert_eq!(
+            ids,
+            [("obj00002", false, false), ("obj00003", true, true)],
+            "one with neither is left out"
+        );
     }
 }
