@@ -6,13 +6,15 @@ mod arena;
 mod balance;
 mod config;
 mod extra;
+mod fights;
 mod group;
 mod spread;
 mod threat;
 mod weights;
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::io::Write;
+use std::sync::{Arc, Mutex};
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -31,6 +33,10 @@ pub use arena::{ARENA, Arena, MIDDLE};
 pub use balance::{Outcome, Scenario, measure, read_scenarios};
 pub use config::{Config, load_once, read_config};
 pub use extra::{WEAPON_DAMAGE, with_extra};
+pub use fights::{
+    FightFile, FightMember, FightMob, LoggedFight, Played, Rotations, percentile, read_fight, read_fights,
+    rotations_in,
+};
 pub use group::{Member, MemberRun, SPIKE_WINDOW, Spikes};
 pub use spread::{MemberSummary, Spread, Summary, many, spread_of, summarize};
 pub use threat::{OPENING_SECONDS, Threat};
@@ -91,6 +97,8 @@ pub struct Setup {
     pub limit: f64,
     /// Where the bot logs the fight, or None for nowhere.
     pub log: Option<Log>,
+    /// Where the game writes its combat log of the fights, or None for nowhere.
+    pub combat_log: Option<Arc<Mutex<dyn Write + Send>>>,
 }
 
 impl Setup {
@@ -122,6 +130,7 @@ impl Setup {
             bags: BTreeMap::new(),
             limit: 0.0,
             log: None,
+            combat_log: None,
         }
     }
 }
@@ -346,6 +355,9 @@ pub fn once(s: &Setup, seed: u64) -> Result<Run, String> {
         seed,
         ground: Some(s.ground()),
     });
+    if let Some(out) = &s.combat_log {
+        game.log_fights(Box::new(Shared(out.clone())));
+    }
     let mut g = Group::new(packs);
     let mut marked = Vec::new();
     for (i, m) in members.iter().enumerate() {
@@ -438,6 +450,25 @@ impl Setup {
             return Ok(());
         }
         Ok(())
+    }
+}
+
+/// A writer that runs share.
+struct Shared(Arc<Mutex<dyn Write + Send>>);
+
+impl Write for Shared {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        self.0
+            .lock()
+            .map_err(|_| std::io::Error::other("a poisoned log"))?
+            .write(b)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.0
+            .lock()
+            .map_err(|_| std::io::Error::other("a poisoned log"))?
+            .flush()
     }
 }
 

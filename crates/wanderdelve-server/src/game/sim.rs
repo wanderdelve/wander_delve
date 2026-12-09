@@ -89,6 +89,16 @@ impl SimGame {
         self
     }
 
+    /// Logs fights to out, as the server's combat log does.
+    pub fn log_fights(&mut self, out: Box<dyn std::io::Write + Send>) {
+        self.game.combat.state.logging = Some(Vec::new());
+        self.game.logged = Some(super::meter::Logged {
+            log: wanderdelve_combat::combatlog::CombatLog::new(Some(out)),
+            ended: Arc::new(Mutex::new(Vec::new())),
+            last_fight: std::collections::HashMap::new(),
+        });
+    }
+
     /// Has a character wear these items, whatever its bags hold, from when it enters.
     pub fn wear(&mut self, id: i64, gear: Vec<Item>) {
         self.game.sim_gear.insert(id, gear);

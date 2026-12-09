@@ -6,11 +6,11 @@ use wanderdelve_world::World;
 use super::*;
 
 /// The test world, read once for all the tests, as configs naming it share it.
-fn fixture() -> Arc<World> {
+pub(super) fn fixture() -> Arc<World> {
     config::load_once(&Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/world")).expect("the test world")
 }
 
-fn boar() -> Setup {
+pub(super) fn boar() -> Setup {
     Setup {
         class: "adventur".into(),
         creature: "stock/boar".into(),
