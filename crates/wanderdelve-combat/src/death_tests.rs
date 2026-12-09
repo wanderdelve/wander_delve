@@ -16,14 +16,14 @@ use crate::{Duration, Held, StatusKey};
 const MEAN: i64 = -2;
 
 /// Frost with what every class has, as graveyardWorld gives its classes.
-fn frost_builtins() -> Arc<Class> {
+pub(crate) fn frost_builtins() -> Arc<Class> {
     let mut c: Class = serde_json::from_value(frost()).expect("a class");
     c.with_builtins();
     Arc::new(c)
 }
 
 /// graveyardWorld: fightingWorld with a graveyard far from its mobs, and another farther.
-fn graveyard_world() -> Fight {
+pub(crate) fn graveyard_world() -> Fight {
     let mut f = Fight::goblins_alone(0.5, goblin("gobl0001", "Goblin", "hostile"));
     f.cm.state.graveyards = vec![
         Graveyard {
@@ -41,7 +41,7 @@ fn graveyard_world() -> Fight {
 }
 
 /// Lays a player down dead at (2000, 0, 2000).
-fn kill_at_2000(f: &mut Fight, p: i64) {
+pub(crate) fn kill_at_2000(f: &mut Fight, p: i64) {
     f.cm.teleport(p, "main", [2000.0, 0.0, 2000.0]);
     f.cm.set_health(p, 0.0);
     let now = f.now();
@@ -85,11 +85,7 @@ fn a_dead_player_lies_still_and_cant_act() {
         heard[0]["text"] == "You died." && types[1..] == ["died", "death"] && heard[2]["releaseIn"] == 360.0,
         "it heard {heard:?}"
     );
-    assert!(
-        f.cm.state.wear_shares == [(p, crate::death::DEATH_WEAR)] && f.cm.state.fell == [p],
-        "worn {:?}",
-        f.cm.state.wear_shares
-    );
+    assert_eq!(f.cm.state.fell, [p]);
 }
 
 #[test]

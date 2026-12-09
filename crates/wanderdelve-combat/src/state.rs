@@ -72,8 +72,6 @@ pub trait CombatState {
     }
     /// A unit's ability went off at a target, for what counts uses (quests).
     fn cast_on(&mut self, _id: i64, _ability: &Ability, _target: i64) {}
-    /// A player's gear wears a point in a fight (durability.go).
-    fn wear(&mut self, _id: i64, _kind: &str) {}
     /// How a mob of a faction stands to a unit on the players' side: whether they're enemies, and
     /// whether it attacks on sight, or None where no faction has a say (reputation.go).
     fn stance(&self, _mob: i64, _faction: &str, _other: i64) -> Option<(bool, bool)> {
@@ -123,8 +121,6 @@ pub trait CombatState {
     /// Shows a ghost's body, lying where it fell, to those near it, or with `gone` takes it away
     /// from them (Layer.showBody). Its id is death.rs's corpse_id.
     fn show_body(&mut self, _id: i64, _corpse: &Corpse, _gone: bool) {}
-    /// A player's worn gear loses a share of each piece's most durability (Layer.wearShare).
-    fn wear_share(&mut self, _id: i64, _share: f64) {}
     /// A placed mob was killed, by those who share the kill. Loot and experience are combat's;
     /// this is the server's part of what a kill does, skinning (killed's canBeSkinned).
     fn killed(&mut self, _mob: i64, _by: &[i64], _now: Time) {}

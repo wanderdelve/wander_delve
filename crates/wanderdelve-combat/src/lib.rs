@@ -21,6 +21,7 @@ mod casting;
 mod combat;
 pub mod combatlog;
 pub mod death;
+mod durability;
 mod effect_areas;
 mod effects;
 mod facts;
@@ -62,6 +63,8 @@ mod combat_tests;
 mod combatlog_tests;
 #[cfg(test)]
 mod death_tests;
+#[cfg(test)]
+mod durability_tests;
 #[cfg(test)]
 mod effect_areas_tests;
 #[cfg(test)]

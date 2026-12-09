@@ -556,7 +556,7 @@ impl<S: CombatState> Combat<S> {
         if !self.units.get(&u).is_some_and(|u| u.player) || (self.wear_rolls)() >= chance {
             return;
         }
-        self.state.wear(u, kind);
+        self.wear(u, kind);
     }
 }
 

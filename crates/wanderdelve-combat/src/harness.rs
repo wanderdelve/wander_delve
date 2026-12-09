@@ -27,8 +27,6 @@ pub struct Recorder {
     pub graveyards: Vec<crate::death::Graveyard>,
     /// Each ghost's body shown (false) or taken away (true), in order.
     pub bodies: Vec<(i64, bool)>,
-    /// Each share of durability a player's gear lost.
-    pub wear_shares: Vec<(i64, f64)>,
     /// Each player's death as the state was last told it.
     pub deaths: BTreeMap<i64, crate::death::Death>,
     /// Those who lay dead, as the state heard.
@@ -48,7 +46,6 @@ pub struct Recorder {
     /// Each mob that came back: where it is, and where it fell.
     pub came_back: Vec<(i64, [f64; 3], [f64; 3])>,
     pub debugging: BTreeSet<i64>,
-    pub worn: Vec<(i64, String)>,
     pub killed: Vec<(i64, Vec<i64>)>,
     pub relocated: Vec<(i64, [f64; 3])>,
     /// Each player's speed and swimming speed, as shares of plain, as its motion would hold them.
@@ -156,10 +153,6 @@ impl CombatState for Recorder {
         self.bodies.push((id, gone));
     }
 
-    fn wear_share(&mut self, id: i64, share: f64) {
-        self.wear_shares.push((id, share));
-    }
-
     fn may_open(&self, _id: i64, _continent: &str, lootable: &wanderdelve_world::Lootable) -> bool {
         !self.closed.contains(&lootable.id)
     }
@@ -191,10 +184,6 @@ impl CombatState for Recorder {
 
     fn came_back(&mut self, mob: &Seen, _fell_on: &str, fell: [f64; 3]) {
         self.came_back.push((mob.id, mob.at, fell));
-    }
-
-    fn wear(&mut self, id: i64, kind: &str) {
-        self.worn.push((id, kind.to_string()));
     }
 
     fn set_speed(&mut self, id: i64, speed: f64, swim: f64, _now: Time) -> bool {
