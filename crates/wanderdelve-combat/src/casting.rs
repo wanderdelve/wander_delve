@@ -697,6 +697,7 @@ impl<S: CombatState> Combat<S> {
             c.spent = spent;
         }
         self.fire(Event::new("cast", u, target).ctx(&ctx), now);
+        self.credit_act(u, &a, target);
         self.state.cast_on(u, &a, target);
         if a.cooldown > 0.0
             && let Some(f) = self.units.get_mut(&u).and_then(|v| v.fighter.as_mut())

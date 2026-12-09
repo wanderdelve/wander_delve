@@ -267,6 +267,8 @@ pub struct MobPart {
     pub mind: Mind,
     /// The way it walks at peace, if it has one (patrol.go).
     pub patrol: Patrolling,
+    /// The act objectives it's counted toward while it lives, by player, quest and objective.
+    pub acted_on: std::collections::BTreeSet<String>,
     /// The players talking to it, an NPC, each with when it started, counted in talks (talk.go).
     pub talkers: BTreeMap<i64, i64>,
     /// How many talks it's had, to tell which of those talking started last.

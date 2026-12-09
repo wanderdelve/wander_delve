@@ -639,6 +639,7 @@ impl<S: CombatState> Combat<S> {
         self.fall(now);
         self.forget_casts();
         self.check_talks();
+        self.check_object_uses(now);
         self.fail_late_quests();
     }
 

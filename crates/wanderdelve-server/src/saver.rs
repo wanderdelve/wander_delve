@@ -5,7 +5,9 @@ use std::collections::BTreeMap;
 use std::sync::mpsc;
 use std::thread;
 use tokio::sync::oneshot;
-use wanderdelve_protocol::rails::{Character, Death, Gear, LootedObject, Position, QuestProgress, Standing, Summon};
+use wanderdelve_protocol::rails::{
+    Character, Death, Gear, LootedObject, Position, QuestProgress, Standing, Summon,
+};
 use wanderdelve_saves::{Progress, Saves};
 
 enum Ask {
