@@ -5,10 +5,14 @@
 //! itself only updates them: where they are, their build, level and experience, their death, the
 //! summons that stay with them, what they wear and carry and the lootable objects they've looted.
 
+mod guilds;
 mod listing;
+mod mail;
 mod social;
 
+pub use guilds::Guild;
 pub use listing::{Listed, ReadOnly};
+pub use mail::KeptLetter;
 pub use social::{People, Person, Seen, persona_of};
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
@@ -179,6 +183,57 @@ const MIGRATIONS: &[&str] = &[
         zone TEXT NOT NULL,
         level INTEGER NOT NULL,
         seen_at TEXT NOT NULL
+    ) STRICT;",
+    // 7: letters, between characters or from an NPC by name, each item on one a row; guilds of
+    // accounts, their members and who's applied, in order, and their chat lines.
+    "CREATE TABLE letters (
+        id INTEGER PRIMARY KEY,
+        key TEXT NOT NULL UNIQUE,
+        sender INTEGER NOT NULL,
+        from_name TEXT NOT NULL,
+        recipient INTEGER NOT NULL,
+        subject TEXT NOT NULL,
+        body TEXT NOT NULL,
+        gold INTEGER NOT NULL,
+        cod INTEGER NOT NULL,
+        read INTEGER NOT NULL,
+        returned INTEGER NOT NULL,
+        payment INTEGER NOT NULL,
+        sent_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE letter_items (
+        letter INTEGER NOT NULL REFERENCES letters (id) ON DELETE CASCADE,
+        slot INTEGER NOT NULL,
+        entry TEXT NOT NULL,
+        PRIMARY KEY (letter, slot)
+    ) STRICT;
+    CREATE TABLE guilds (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        name_key TEXT NOT NULL UNIQUE,
+        leader INTEGER NOT NULL,
+        leader_since TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE guild_members (
+        user_id INTEGER PRIMARY KEY,
+        guild INTEGER NOT NULL REFERENCES guilds (id) ON DELETE CASCADE,
+        place INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE guild_applications (
+        guild INTEGER NOT NULL REFERENCES guilds (id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL,
+        place INTEGER NOT NULL,
+        PRIMARY KEY (guild, user_id)
+    ) STRICT;
+    CREATE TABLE guild_lines (
+        id INTEGER PRIMARY KEY,
+        guild INTEGER NOT NULL REFERENCES guilds (id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL,
+        character INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        text TEXT NOT NULL,
+        at TEXT NOT NULL
     ) STRICT;",
 ];
 
@@ -684,7 +739,7 @@ fn save_standing(conn: &Connection, id: i64, s: &Standing) -> Result<()> {
 }
 
 /// Puts what a character wears and carries in place of what was there.
-fn save_gear(conn: &Connection, id: i64, g: &Gear) -> Result<bool> {
+pub(crate) fn save_gear(conn: &Connection, id: i64, g: &Gear) -> Result<bool> {
     let n = conn.execute(
         "UPDATE characters SET gold = ?2, starting_given = ?3 WHERE id = ?1",
         params![id, g.gold, g.starting_given],
