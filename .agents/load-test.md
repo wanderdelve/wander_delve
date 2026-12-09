@@ -9,9 +9,9 @@ cargo build --release -p wanderdelve-server
 target/release/wanderdelve-server load-test --world <folder|zip> --bots 20 --secs 90 --port <port>
 ```
 
-It makes a save file with a character for each bot, at `--level` (10 by default) and in the world's first class. It serves the world from that file in a child process on `--port`, which defaults to `DELVE_GAME_PORT`. Each bot enters, wanders within 150 ft of the spawn, runs at mobs within 120 ft and fights them, and talks every 30 s. Once a second it reads the server's CPU time and memory from `ps`. `--server-log <file>` keeps the server's log, at the level `RUST_LOG` asks for.
+It makes a save file with a character for each bot, at `--level` (10 by default) and in the world's first class. It serves the world from that file in a child process on `--port`, which defaults to `DELVE_GAME_PORT`. Each bot is one of `wanderdelve-bots`' runners: it enters, wanders within 150 ft of the spawn, fights mobs within 120 ft with its class's abilities, and talks every 30 s. It finds its way by asking the server (`findPath`), as players' walk-to does. Once a second it reads the server's CPU time and memory from `ps`. `--server-log <file>` keeps the server's log, at the level `RUST_LOG` asks for.
 
-"Settled" is the run's second half, after the ground near everyone has been made. Per player divides that by the bots still playing. The bots walk straight at where they're going, so the server corrects some for walking into buildings or up cliffs, and drops a few.
+"Settled" is the run's second half, after the ground near everyone has been made. Per player divides that by the bots still playing. The server log shows bots dropped in the last second: they've stopped reading as the run ends, and don't count.
 
 ## Results
 
@@ -19,9 +19,9 @@ Measured on 2026-12-09, on an Apple M6 with 12 cores, against the testbed world 
 
 | bots | settled CPU, % of a core | per player | memory | sent to each player |
 |---|---|---|---|---|
-| 1 | 16 | 16% | 330 MB | 8 KB/s |
-| 20 (17 playing) | 32 | 1.9% | 370 MB | 12 KB/s |
-| 40 (37 playing) | 41 | 1.1% | 425 MB | 19 KB/s |
+| 1 | 7 | 7% | 370 MB | 8 KB/s |
+| 20 (19.6 playing) | 33 | 1.7% | 395 MB | 12 KB/s |
+| 40 (39.1 playing) | 32 | 0.8% | 420 MB | 18 KB/s |
 
 An idle server with no one on uses no CPU and about 60 MB.
 

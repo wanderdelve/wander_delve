@@ -208,6 +208,13 @@ impl Fight {
     }
 }
 
+impl Fight {
+    /// Whether it has a mob to fight now.
+    pub fn is_fighting(&self) -> bool {
+        self.fighting
+    }
+}
+
 impl Strategy for Fight {
     fn tick(&mut self, s: &mut State, c: &mut Controls, now: f64) {
         if s.me.is_none() || self.starting(s, c) || self.fleeing(s, c, now) {

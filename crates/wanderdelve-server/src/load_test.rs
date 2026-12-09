@@ -3,20 +3,23 @@
 //!
 //! It makes a save file with a character for each bot, serves the world from it in a child
 //! process, and has each bot enter, wander near the spawn, run at mobs it sees and fight them,
-//! and talk now and then. Once a second it reads the server's CPU time and memory from `ps`.
+//! and talk now and then. The bots are `wanderdelve-bots`', finding their way by the server's. Once a second it reads the server's CPU time and memory from `ps`.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, bail};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use tokio_tungstenite::tungstenite::Message;
+use wanderdelve_bots::{Config, Conn, Controls, Fight, Runner, State, Strategy, TICK, distance};
 use wanderdelve_ground::Ground;
+use wanderdelve_nav::NavGround;
+use wanderdelve_protocol::messages::{ClientMessage, ServerMessage};
 use wanderdelve_protocol::rails::Character;
 use wanderdelve_world::World;
 
@@ -24,13 +27,6 @@ use wanderdelve_world::World;
 const WANDER_FT: f64 = 150.0;
 /// How far a bot runs to a mob it sees, in feet.
 const CHASE_FT: f64 = 120.0;
-/// How near a mob a bot stops to fight it, in feet.
-const FIGHT_FT: f64 = 6.0;
-/// A bot's speed, a little under a run so reports stay inside what the server allows.
-const SPEED_FT: f64 = 18.0;
-/// How often a bot moves and reports, as the play client reports twice a second on the move.
-const STEP: Duration = Duration::from_millis(100);
-const REPORT_EVERY: f64 = 0.5;
 
 /// What the load test is asked for.
 #[derive(Debug, Clone)]
@@ -300,13 +296,8 @@ fn cpu_secs(time: &str) -> f64 {
         + days * 86_400.0
 }
 
-/// What a bot knows of a mob it's seen.
-struct Seen {
-    at: [f64; 3],
-    hostile: bool,
-}
-
-/// Plays one bot till the deadline.
+/// Plays one bot till the deadline: the bots' own runner, roaming near its spawn and fighting what
+/// it finds, over the WebSocket.
 async fn play(
     port: u16,
     name: String,
@@ -320,21 +311,7 @@ async fn play(
         .with_context(|| format!("{name} couldn't connect"))?;
     // Reading and writing go on apart, so a server slow to read never stops the bot reading.
     let (mut sink, mut stream) = ws.split();
-    let welcome = loop {
-        let m = next_text(&mut stream, &counts)
-            .await?
-            .with_context(|| format!("{name} was closed on entering"))?;
-        if m["type"] == "welcome" {
-            break m;
-        }
-        if m["type"] == "error" {
-            bail!("{name} was refused: {}", m["message"]);
-        }
-    };
-    counts.entered.fetch_add(1, Ordering::Relaxed);
-    counts.playing.fetch_add(1, Ordering::Relaxed);
-    let _still = Playing(counts.clone());
-    let (heard_tx, mut heard) = tokio::sync::mpsc::unbounded_channel::<anyhow::Result<Value>>();
+    let (heard_tx, heard) = tokio::sync::mpsc::unbounded_channel::<anyhow::Result<Value>>();
     let reading = counts.clone();
     tokio::spawn(async move {
         loop {
@@ -346,149 +323,159 @@ async fn play(
             }
         }
     });
-    let (out, mut outgoing) = tokio::sync::mpsc::unbounded_channel::<Value>();
+    let (out, mut outgoing) = tokio::sync::mpsc::unbounded_channel::<ClientMessage>();
     let writer = tokio::spawn(async move {
         while let Some(m) = outgoing.recv().await {
-            if sink.send(Message::Text(m.to_string().into())).await.is_err() {
+            let Ok(text) = serde_json::to_string(&m) else {
+                continue;
+            };
+            if sink.send(Message::Text(text.into())).await.is_err() {
                 return;
             }
         }
         let _ = sink.close().await;
     });
-    let you = &welcome["you"];
-    let mut continent = you["continent"].as_str().unwrap_or("main").to_string();
-    let mut ground = Ground::new(world.files.clone(), &continent);
-    let mut at = three(&you["at"]);
-    let home = at;
-    let start = Instant::now();
-    let clock = |s: Instant| s.elapsed().as_secs_f64();
-    let mut mobs: HashMap<i64, Seen> = HashMap::new();
-    let mut fighting: Option<i64> = None;
-    let mut goal = wander_to(home, i, 0);
-    let mut legs = 0;
-    let (mut last_report, mut last_swing, mut next_say) = (0.0, 0.0, 10.0 + (i % 20) as f64);
-    let mut dead = false;
-    let mut step = tokio::time::interval(STEP);
-    let ability = world.classes.first().and_then(|c| {
-        c.abilities
-            .iter()
-            .find(|a| a.target == "enemy")
-            .map(|a| a.id.clone())
-    });
-    while Instant::now() < deadline {
-        tokio::select! {
-            m = heard.recv() => {
-                let Some(m) = m else { bail!("{name} was disconnected") };
-                let m = m.with_context(|| format!("{name} was dropped"))?;
-                match m["type"].as_str().unwrap_or("") {
-                    "appear" => see(&mut mobs, &m["character"]),
-                    "snapshot" => for c in m["characters"].as_array().into_iter().flatten() { see(&mut mobs, c) },
-                    "moved" => if let Some(s) = mobs.get_mut(&m["id"].as_i64().unwrap_or(0)) { s.at = three(&m["at"]) },
-                    "vanish" => { mobs.remove(&m["id"].as_i64().unwrap_or(0)); }
-                    "died" => {
-                        let id = m["id"].as_i64().unwrap_or(0);
-                        mobs.remove(&id);
-                        if fighting == Some(id) { fighting = None; }
-                        if id == i as i64 + 1 {
-                            dead = true;
-                            let _ = out.send(json!({"type": "release"}));
-                        }
-                    }
-                    "correct" => {
-                        // Something's in the way: go somewhere else.
-                        at = three(&m["at"]);
-                        fighting = None;
-                        legs += 1;
-                        goal = wander_to(home, i, legs);
-                    }
-                    "teleport" => {
-                        at = three(&m["at"]);
-                        if let Some(c) = m["continent"].as_str().filter(|c| *c != continent) {
-                            continent = c.to_string();
-                            ground = Ground::new(world.files.clone(), &continent);
-                        }
-                        mobs.clear();
-                        fighting = None;
-                    }
-                    "error" => bail!("{name} was dropped: {}", m["message"]),
-                    _ => {}
-                }
+    // A runner isn't Send, so each plays on a thread of its own, a tick at a time.
+    let played = tokio::task::spawn_blocking(move || {
+        let mut runner = Runner::new(Box::new(Roam::new(i, &name)?));
+        let grounds: Mutex<HashMap<String, Arc<dyn NavGround>>> = Mutex::new(HashMap::new());
+        let files = world.files.clone();
+        runner.ground = Box::new(move |continent| {
+            let mut grounds = grounds.lock().unwrap_or_else(|e| e.into_inner());
+            let ground = grounds
+                .entry(continent.to_string())
+                .or_insert_with(|| Arc::new(Ground::new(files.clone(), continent)));
+            Some(ground.clone())
+        });
+        let classes = world.classes.clone();
+        runner.class = Box::new(move |id| classes.iter().find(|c| c.id == id).cloned());
+        let mut conn = Channels {
+            heard,
+            out,
+            closed: None,
+            counts,
+            entered: false,
+        };
+        let start = Instant::now();
+        while Instant::now() < deadline {
+            runner.step(&mut conn, start.elapsed().as_secs_f64());
+            if let Some(why) = &conn.closed {
+                bail!("{name} was dropped: {why}");
             }
-            _ = step.tick() => {
-                let t = clock(start);
-                if fighting.is_none() && !dead {
-                    fighting = nearest(&mobs, at).map(|(id, _)| id);
+            std::thread::sleep(Duration::from_secs_f64(TICK));
+        }
+        Ok(())
+    })
+    .await
+    .context("a bot stopped")?;
+    let _ = writer.await;
+    played
+}
+
+/// A bot's connection: what the WebSocket's reader heard, and what's to write. It counts the bot
+/// in to those playing as it enters, and out as it goes.
+struct Channels {
+    heard: tokio::sync::mpsc::UnboundedReceiver<anyhow::Result<Value>>,
+    out: tokio::sync::mpsc::UnboundedSender<ClientMessage>,
+    closed: Option<String>,
+    counts: Arc<Counts>,
+    entered: bool,
+}
+
+impl Conn for Channels {
+    fn read(&mut self) -> Vec<ServerMessage> {
+        use tokio::sync::mpsc::error::TryRecvError;
+        let mut heard = Vec::new();
+        while self.closed.is_none() {
+            match self.heard.try_recv() {
+                Ok(Ok(m)) => {
+                    match m["type"].as_str() {
+                        Some("welcome") if !self.entered => {
+                            self.entered = true;
+                            self.counts.entered.fetch_add(1, Ordering::Relaxed);
+                            self.counts.playing.fetch_add(1, Ordering::Relaxed);
+                        }
+                        Some("error") => self.closed = Some(m["message"].to_string()),
+                        _ => {}
+                    }
+                    if let Ok(m) = serde_json::from_value(m) {
+                        heard.push(m);
+                    }
                 }
-                let target = fighting.and_then(|id| mobs.get(&id).map(|s| s.at)).unwrap_or(goal);
-                let (dx, dz) = (target[0] - at[0], target[2] - at[2]);
-                let dist = dx.hypot(dz);
-                let stop = if fighting.is_some() { FIGHT_FT } else { 3.0 };
-                let yaw = dx.atan2(dz);
-                if dist > stop {
-                    let go = (SPEED_FT * STEP.as_secs_f64()).min(dist - stop);
-                    let (x, z) = (at[0] + dx / dist * go, at[2] + dz / dist * go);
-                    at = ground.standing(x, z).unwrap_or([x, at[1], z]);
-                } else if fighting.is_none() {
-                    legs += 1;
-                    goal = wander_to(home, i, legs);
-                }
-                if t - last_report >= REPORT_EVERY {
-                    last_report = t;
-                    let moving = dist > stop;
-                    let _ = out.send(json!({"type": "move", "t": t * 1000.0, "at": at, "yaw": yaw,
-                        "move": {"forward": i64::from(moving), "gait": "run"}}));
-                }
-                if let (Some(id), Some(a)) = (fighting, &ability)
-                    && dist <= stop + 4.0 && t - last_swing >= 1.5
-                {
-                    last_swing = t;
-                    let _ = out.send(json!({"type": "attack", "target": id}));
-                    let _ = out.send(json!({"type": "use", "ability": a, "target": id}));
-                }
-                if t >= next_say {
-                    next_say = t + 30.0;
-                    let _ = out.send(json!({"type": "chat", "kind": "say", "text": format!("{name} passing through")}));
-                }
+                Ok(Err(e)) => self.closed = Some(format!("{e:#}")),
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => self.closed = Some("disconnected".into()),
             }
         }
+        heard
     }
-    drop(out);
-    let _ = writer.await;
-    Ok(())
+
+    fn send(&mut self, m: ClientMessage) {
+        let _ = self.out.send(m);
+    }
+
+    fn closed(&self) -> Option<String> {
+        self.closed.clone()
+    }
+
+    fn close(&mut self) {
+        self.closed.get_or_insert_with(|| "it left".into());
+    }
 }
 
-/// Counts a bot out of those playing as it stops.
-struct Playing(Arc<Counts>);
-
-impl Drop for Playing {
+impl Drop for Channels {
     fn drop(&mut self) {
-        self.0.playing.fetch_sub(1, Ordering::Relaxed);
+        if self.entered {
+            self.counts.playing.fetch_sub(1, Ordering::Relaxed);
+        }
     }
 }
 
-/// Notes a unit a bot sees, if it's a mob that's alive.
-fn see(mobs: &mut HashMap<i64, Seen>, c: &Value) {
-    let id = c["id"].as_i64().unwrap_or(0);
-    if id >= 0 || c["dead"].as_bool().unwrap_or(false) {
-        return;
-    }
-    let hostile = c["reaction"].as_str().is_none_or(|r| r != "friendly");
-    mobs.insert(
-        id,
-        Seen {
-            at: three(&c["at"]),
-            hostile,
-        },
-    );
+/// How a load test bot plays: it fights mobs within CHASE_FT, wanders near its spawn while there
+/// are none, and talks every 30 s.
+struct Roam {
+    fight: Fight,
+    name: String,
+    bot: usize,
+    home: Option<[f64; 3]>,
+    leg: usize,
+    next_say: f64,
 }
 
-/// The nearest hostile mob near enough to run at.
-fn nearest(mobs: &HashMap<i64, Seen>, at: [f64; 3]) -> Option<(i64, f64)> {
-    mobs.iter()
-        .filter(|(_, s)| s.hostile)
-        .map(|(&id, s)| (id, (s.at[0] - at[0]).hypot(s.at[2] - at[2])))
-        .filter(|&(_, d)| d <= CHASE_FT)
-        .min_by(|a, b| a.1.total_cmp(&b.1))
+impl Roam {
+    fn new(bot: usize, name: &str) -> anyhow::Result<Roam> {
+        let config: Config = serde_json::from_value(json!({"notice_feet": CHASE_FT}))?;
+        Ok(Roam {
+            fight: Fight::new(&config).map_err(|e| anyhow::anyhow!("{e}"))?,
+            name: name.to_string(),
+            bot,
+            home: None,
+            leg: 0,
+            next_say: 10.0 + (bot % 20) as f64,
+        })
+    }
+}
+
+impl Strategy for Roam {
+    fn tick(&mut self, s: &mut State, c: &mut Controls, now: f64) {
+        if s.me.is_none() {
+            return;
+        }
+        let home = *self.home.get_or_insert(c.at);
+        self.fight.tick(s, c, now);
+        if !self.fight.is_fighting() {
+            let mut goal = wander_to(home, self.bot, self.leg);
+            if distance(c.at, goal) <= 3.0 {
+                self.leg += 1;
+                goal = wander_to(home, self.bot, self.leg);
+            }
+            c.walk_to(goal, 3.0);
+        }
+        if now >= self.next_say {
+            self.next_say = now + 30.0;
+            c.chat("say", &format!("{} passing through", self.name), "");
+        }
+    }
 }
 
 /// Where a bot wanders next: a spot near its spawn, different for each bot and leg.
@@ -496,11 +483,6 @@ fn wander_to(home: [f64; 3], bot: usize, leg: usize) -> [f64; 3] {
     let seed = (bot as f64 * 2.399 + leg as f64 * 1.618) % std::f64::consts::TAU;
     let r = WANDER_FT * (0.3 + 0.7 * ((bot * 7 + leg * 13) % 10) as f64 / 10.0);
     [home[0] + r * seed.cos(), home[1], home[2] + r * seed.sin()]
-}
-
-fn three(v: &Value) -> [f64; 3] {
-    let n = |i: usize| v[i].as_f64().unwrap_or(0.0);
-    [n(0), n(1), n(2)]
 }
 
 type Ws = tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
