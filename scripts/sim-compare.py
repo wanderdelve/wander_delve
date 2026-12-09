@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Holds the native simulator (delve-sim) to the Go server's (cmd/sim).
+"""Holds the native simulator (wanderdelve-sim) to the Go server's (cmd/sim).
 
 For every stock class, specialization and rotation, at each level asked for, it runs both sims
 with the same setup, fight lengths and seeds, and compares their mean damage a second. Rotations
@@ -13,7 +13,7 @@ Go's sim lives in the old repo, nevinera/delve: DELVE_GO_REPO is its checkout. W
 says so and skips.
 
 It builds Go's sim with fused multiply-adds off (they round differently from Rust's separate ones
-on arm64) and delve-sim in release. It exits 1 if any case is off by more than the tolerance.
+on arm64) and wanderdelve-sim in release. It exits 1 if any case is off by more than the tolerance.
 """
 
 import argparse
@@ -41,11 +41,11 @@ def build(out, go_repo):
         stderr=subprocess.DEVNULL,
     )
     subprocess.run(
-        ["cargo", "build", "--release", "-q", "-p", "delve-combat", "--bin", "delve-sim"],
+        ["cargo", "build", "--release", "-q", "-p", "wanderdelve-combat", "--bin", "wanderdelve-sim"],
         cwd=ROOT,
         check=True,
     )
-    return go, os.path.join(ROOT, "target", "release", "delve-sim")
+    return go, os.path.join(ROOT, "target", "release", "wanderdelve-sim")
 
 
 def run(binary, config, rotations, level, pack, runs):

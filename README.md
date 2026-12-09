@@ -1,6 +1,6 @@
 # wander_delve
 
-The game server for Delve, a 3D MMO played in the browser. It runs one world from a folder or zip, keeps its characters in a SQLite file, and plays them over a WebSocket: movement on the world's real ground, paths, combat, mobs, death, experience and loot.
+The game server for WanderDelve, a 3D MMO. It runs one world from a folder or zip, keeps its characters in a SQLite file, and plays them over a WebSocket: movement on the world's real ground, paths, combat, mobs, death, experience and loot.
 
 It's a Rust port of the Go game server in `nevinera/delve`, and still growing toward all it does.
 
@@ -16,8 +16,8 @@ bin/check    # cargo fmt --check, cargo clippy --all-targets -D warnings, cargo 
 ## Run
 
 ```sh
-cargo run -p delve-server -- import-characters characters.jsonl --saves saves.sqlite
-cargo run -p delve-server -- serve --world <folder|zip> --saves saves.sqlite --port 8090
+cargo run -p wanderdelve-server -- import-characters characters.jsonl --saves saves.sqlite
+cargo run -p wanderdelve-server -- serve --world <folder|zip> --saves saves.sqlite --port 8090
 ```
 
 See [.agents/workflows.md](.agents/workflows.md) for more, and [.agents/architecture.md](.agents/architecture.md) for how it's built.

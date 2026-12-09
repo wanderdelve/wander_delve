@@ -1,0 +1,24 @@
+[package]
+name = "wanderdelve-ground"
+version = "0.1.0"
+description = "A continent's ground as the game walks it: heights, water, biomes, cave mouths, slabs, structures, trees and objects"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+wanderdelve-world = { path = "../wanderdelve-world" }
+poly2tri-rs = "0.1"
+ruzstd = "0.8"
+tracing = "0.1.44"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.157"
+solidmesh-clipper = "0.2"
+
+[dev-dependencies]
+base64 = "0.22"
+tempfile = "3"

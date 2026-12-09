@@ -1,0 +1,27 @@
+[package]
+name = "wanderdelve-nav"
+version = "0.1.0"
+description = "Finding ways over a continent's ground, through caves and into structures, as walkers of each size and climb walk it"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+wanderdelve-ground = { path = "../wanderdelve-ground" }
+tracing = "0.1.44"
+wanderdelve-world = { path = "../wanderdelve-world", optional = true }
+serde_json = { version = "1.0.157", optional = true }
+tempfile = { version = "3", optional = true }
+
+[features]
+# The grounds and fixture worlds the tests walk, for other crates' tests of walkers to use.
+testing = ["dep:wanderdelve-world", "dep:serde_json", "dep:tempfile"]
+
+[dev-dependencies]
+wanderdelve-world = { path = "../wanderdelve-world" }
+serde_json = "1.0.157"
+tempfile = "3"

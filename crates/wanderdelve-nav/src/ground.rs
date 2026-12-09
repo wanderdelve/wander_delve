@@ -1,0 +1,279 @@
+//! What pathing asks of the ground, and the grounds walkers walk: a world's ground as one that
+//! strides walks it (StrideGround), kept in or out of water (KeptGround), or watched for the dips it
+//! steps across (DipWatch). Each wrapper says what it wraps (NavGround::wraps), as the Go server's
+//! type switches look through its strideGround, keptGround and dipWatch.
+
+use std::any::Any;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+
+use wanderdelve_ground::{
+    Entrance, Ground, MeshEntry, MeshPiece, MeshSpot, MeshStep, Result, SWIM_DEPTH, Sample, Way,
+};
+
+/// Something kept with the ground (Keeper).
+pub type KeptThing = Arc<dyn Any + Send + Sync>;
+
+/// The ground of the continent a walker is on, as pathing and moves ask about it (the Go server's
+/// game.Ground), and what more it has: its meshes, its structures and a place to keep what's worked
+/// out about it. A wrapper says what it wraps, and has none of these itself.
+pub trait NavGround: Send + Sync {
+    /// The ground at (x, z), or None off the land.
+    fn at(&self, x: f64, z: f64) -> Result<Option<Sample>>;
+    /// What the straight move from a to b runs into, or None.
+    fn enters(&self, a: [f64; 3], b: [f64; 3]) -> Result<Option<String>>;
+    /// Whether someone with their feet at from can see what has its feet at to.
+    fn sees(&self, from: [f64; 3], to: [f64; 3]) -> Result<bool>;
+    /// The ground this one wraps, and how, or None for one that wraps none.
+    fn wraps(&self) -> Option<(&dyn NavGround, Wrap<'_>)> {
+        None
+    }
+    /// Where what's worked out about the ground is kept, if it keeps any (keeper in the Go server).
+    fn keeper(&self) -> Option<&dyn Keeper> {
+        None
+    }
+    /// Its caves' and slabs' meshes, if it has them (meshGround and pieceGround).
+    fn meshes(&self) -> Option<&dyn MeshGround> {
+        None
+    }
+    /// The structures on it, if it has them (structureGround).
+    fn structures(&self) -> Option<&dyn StructureGround> {
+        None
+    }
+}
+
+/// How a ground wraps another.
+#[derive(Debug, Clone, Copy)]
+pub enum Wrap<'a> {
+    /// As a walker that strides walks it (StrideGround).
+    Stride { stride: f64, radius: f64, mob: bool },
+    /// Kept in water or out of it (KeptGround).
+    Kept { aquatic: bool },
+    /// Noting when its walker steps across a dip (DipWatch).
+    DipWatch(&'a AtomicBool),
+}
+
+/// Ground that keeps what's worked out about it (Ground::keep).
+pub trait Keeper {
+    /// What's kept under `name`, made by start the first time it's asked for.
+    fn keep(&self, name: &str, start: &mut dyn FnMut() -> KeptThing) -> KeptThing;
+}
+
+/// Ground with caves' and slabs' meshes, and the pieces in them (wanderdelve_ground's platemesh.rs).
+pub trait MeshGround {
+    fn mesh_at(&self, x: f64, y: f64, z: f64) -> Result<Option<MeshSpot>>;
+    fn mesh_floor(&self, s: MeshSpot, x: f64, z: f64) -> Result<f64>;
+    fn mesh_steps(&self, s: MeshSpot) -> Result<Vec<MeshStep>>;
+    fn mesh_entries(&self, x: f64, z: f64, within: f64, every: f64, inset: f64) -> Result<Vec<MeshEntry>>;
+    fn mesh_pieces(&self, x0: f64, z0: f64, x1: f64, z1: f64) -> Result<Vec<MeshPiece>>;
+    fn mesh_pieces_over(&self, x0: f64, z0: f64, x1: f64, z1: f64) -> Result<Vec<MeshPiece>>;
+    fn mesh_middle(&self, s: MeshSpot) -> Result<[f64; 3]>;
+}
+
+/// Ground that finds ways into and through the structures on it (wanderdelve_ground's navsearch.rs).
+pub trait StructureGround {
+    fn way_inside(&self, from: [f64; 3], to: [f64; 3], radius: f64) -> Result<(Way, bool)>;
+    fn entrances_near(&self, x: f64, z: f64, by: f64) -> Result<Vec<Entrance>>;
+    fn in_structure(&self, x: f64, z: f64) -> Result<bool>;
+}
+
+impl NavGround for Ground {
+    fn at(&self, x: f64, z: f64) -> Result<Option<Sample>> {
+        Ground::at(self, x, z).map(Some) // off the tiles is sea
+    }
+    fn enters(&self, a: [f64; 3], b: [f64; 3]) -> Result<Option<String>> {
+        Ground::enters(self, a, b)
+    }
+    fn sees(&self, from: [f64; 3], to: [f64; 3]) -> Result<bool> {
+        Ground::sees(self, from, to)
+    }
+    fn keeper(&self) -> Option<&dyn Keeper> {
+        Some(self)
+    }
+    fn meshes(&self) -> Option<&dyn MeshGround> {
+        Some(self)
+    }
+    fn structures(&self) -> Option<&dyn StructureGround> {
+        Some(self)
+    }
+}
+
+impl Keeper for Ground {
+    fn keep(&self, name: &str, start: &mut dyn FnMut() -> KeptThing) -> KeptThing {
+        Ground::keep(self, name, || start())
+    }
+}
+
+impl MeshGround for Ground {
+    fn mesh_at(&self, x: f64, y: f64, z: f64) -> Result<Option<MeshSpot>> {
+        Ground::mesh_at(self, x, y, z)
+    }
+    fn mesh_floor(&self, s: MeshSpot, x: f64, z: f64) -> Result<f64> {
+        Ground::mesh_floor(self, s, x, z)
+    }
+    fn mesh_steps(&self, s: MeshSpot) -> Result<Vec<MeshStep>> {
+        Ground::mesh_steps(self, s)
+    }
+    fn mesh_entries(&self, x: f64, z: f64, within: f64, every: f64, inset: f64) -> Result<Vec<MeshEntry>> {
+        Ground::mesh_entries(self, x, z, within, every, inset)
+    }
+    fn mesh_pieces(&self, x0: f64, z0: f64, x1: f64, z1: f64) -> Result<Vec<MeshPiece>> {
+        Ground::mesh_pieces(self, x0, z0, x1, z1)
+    }
+    fn mesh_pieces_over(&self, x0: f64, z0: f64, x1: f64, z1: f64) -> Result<Vec<MeshPiece>> {
+        Ground::mesh_pieces_over(self, x0, z0, x1, z1)
+    }
+    fn mesh_middle(&self, s: MeshSpot) -> Result<[f64; 3]> {
+        Ground::mesh_middle(self, s)
+    }
+}
+
+impl StructureGround for Ground {
+    fn way_inside(&self, from: [f64; 3], to: [f64; 3], radius: f64) -> Result<(Way, bool)> {
+        Ground::way_inside(self, from, to, radius)
+    }
+    fn entrances_near(&self, x: f64, z: f64, by: f64) -> Result<Vec<Entrance>> {
+        Ground::entrances_near(self, x, z, by)
+    }
+    fn in_structure(&self, x: f64, z: f64) -> Result<bool> {
+        Ground::in_structure(self, x, z)
+    }
+}
+
+/// A reference to ground is that ground.
+impl<T: NavGround + ?Sized> NavGround for &T {
+    fn at(&self, x: f64, z: f64) -> Result<Option<Sample>> {
+        (**self).at(x, z)
+    }
+    fn enters(&self, a: [f64; 3], b: [f64; 3]) -> Result<Option<String>> {
+        (**self).enters(a, b)
+    }
+    fn sees(&self, from: [f64; 3], to: [f64; 3]) -> Result<bool> {
+        (**self).sees(from, to)
+    }
+    fn wraps(&self) -> Option<(&dyn NavGround, Wrap<'_>)> {
+        (**self).wraps()
+    }
+    fn keeper(&self) -> Option<&dyn Keeper> {
+        (**self).keeper()
+    }
+    fn meshes(&self) -> Option<&dyn MeshGround> {
+        (**self).meshes()
+    }
+    fn structures(&self) -> Option<&dyn StructureGround> {
+        (**self).structures()
+    }
+}
+
+/// Shared ground is that ground.
+impl<T: NavGround + ?Sized> NavGround for Arc<T> {
+    fn at(&self, x: f64, z: f64) -> Result<Option<Sample>> {
+        (**self).at(x, z)
+    }
+    fn enters(&self, a: [f64; 3], b: [f64; 3]) -> Result<Option<String>> {
+        (**self).enters(a, b)
+    }
+    fn sees(&self, from: [f64; 3], to: [f64; 3]) -> Result<bool> {
+        (**self).sees(from, to)
+    }
+    fn wraps(&self) -> Option<(&dyn NavGround, Wrap<'_>)> {
+        (**self).wraps()
+    }
+    fn keeper(&self) -> Option<&dyn Keeper> {
+        (**self).keeper()
+    }
+    fn meshes(&self) -> Option<&dyn MeshGround> {
+        (**self).meshes()
+    }
+    fn structures(&self) -> Option<&dyn StructureGround> {
+        (**self).structures()
+    }
+}
+
+/// Ground as a walker that strides walks it: it steps across a dip whose sides are too steep to
+/// climb, when the far side is within its stride (stepsOver), and in a structure goes only where it's
+/// wide enough for its body's radius. One that climbs as a mob walks steeper ground than a character
+/// and steps up higher (wanderdelve_ground::mob_climb, wanderdelve_ground::MOB_STEP_FT). A walker's stride and
+/// radius are its body's reach times STRIDE_SHARE and RADIUS_SHARE.
+#[derive(Debug, Clone)]
+pub struct StrideGround<G> {
+    pub ground: G,
+    pub stride: f64,
+    pub radius: f64,
+    pub mob: bool,
+}
+
+impl<G: NavGround> NavGround for StrideGround<G> {
+    fn at(&self, x: f64, z: f64) -> Result<Option<Sample>> {
+        self.ground.at(x, z)
+    }
+    fn enters(&self, a: [f64; 3], b: [f64; 3]) -> Result<Option<String>> {
+        self.ground.enters(a, b)
+    }
+    fn sees(&self, from: [f64; 3], to: [f64; 3]) -> Result<bool> {
+        self.ground.sees(from, to)
+    }
+    fn wraps(&self) -> Option<(&dyn NavGround, Wrap<'_>)> {
+        Some((
+            &self.ground,
+            Wrap::Stride {
+                stride: self.stride,
+                radius: self.radius,
+                mob: self.mob,
+            },
+        ))
+    }
+}
+
+/// Ground a walker keeps in water on, where it's aquatic, or out of it: the rest is as the edge of
+/// the land to it (the Go server's keptGround, for mobs).
+#[derive(Debug, Clone)]
+pub struct KeptGround<G> {
+    pub ground: G,
+    pub aquatic: bool,
+}
+
+impl<G: NavGround> NavGround for KeptGround<G> {
+    fn at(&self, x: f64, z: f64) -> Result<Option<Sample>> {
+        let Some(s) = self.ground.at(x, z)? else {
+            return Ok(None);
+        };
+        let deep = !s.water.is_nan() && s.water - SWIM_DEPTH > s.ground;
+        Ok((deep == self.aquatic).then_some(s))
+    }
+    fn enters(&self, a: [f64; 3], b: [f64; 3]) -> Result<Option<String>> {
+        self.ground.enters(a, b)
+    }
+    fn sees(&self, from: [f64; 3], to: [f64; 3]) -> Result<bool> {
+        self.ground.sees(from, to)
+    }
+    fn wraps(&self) -> Option<(&dyn NavGround, Wrap<'_>)> {
+        Some((
+            &self.ground,
+            Wrap::Kept {
+                aquatic: self.aquatic,
+            },
+        ))
+    }
+}
+
+/// Ground that notes when a walker on it steps across a dip (stepsOver).
+pub(crate) struct DipWatch<'a, G> {
+    pub(crate) ground: G,
+    pub(crate) dips: &'a AtomicBool,
+}
+
+impl<G: NavGround> NavGround for DipWatch<'_, G> {
+    fn at(&self, x: f64, z: f64) -> Result<Option<Sample>> {
+        self.ground.at(x, z)
+    }
+    fn enters(&self, a: [f64; 3], b: [f64; 3]) -> Result<Option<String>> {
+        self.ground.enters(a, b)
+    }
+    fn sees(&self, from: [f64; 3], to: [f64; 3]) -> Result<bool> {
+        self.ground.sees(from, to)
+    }
+    fn wraps(&self) -> Option<(&dyn NavGround, Wrap<'_>)> {
+        Some((&self.ground, Wrap::DipWatch(self.dips)))
+    }
+}
