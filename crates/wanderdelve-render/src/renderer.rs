@@ -90,6 +90,7 @@ impl Renderer {
         });
         let context = Context {
             device: &gpu.device,
+            queue: &gpu.queue,
             frame_layout: &frame_layout,
         };
         let passes: Vec<Box<dyn Pass>> = vec![

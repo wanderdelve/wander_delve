@@ -1,10 +1,49 @@
 // The ground: CDLOD nodes, each drawn from one grid of 8 × 8 quads, a node at level L spanning
 // 2^L cells a quad. Each corner is raised to its height from its tile's layer of the heights
 // array. Over the last part of its level's range, a corner slides onto the next level's grid, so
-// where a node meets a coarser one their edges agree. Flat-shaded, each cell in its colour.
+// where a node meets a coarser one their edges agree. Flat-shaded. Near, ground shows its paint
+// every 2 ft and a grain, as the old client's ground material draws it (render/groundMaterial.js),
+// but in each look's colour rather than its texture; further off, each cell shows its colour.
 
 @group(1) @binding(0) var heights: texture_2d_array<f32>;
 @group(1) @binding(1) var colors: texture_2d_array<f32>;
+// Each chunk's looks (x255, 255 none), then its patchy looks' shares 8 texels east.
+@group(1) @binding(2) var paint_chunks: texture_2d_array<f32>;
+// The weights of the looks over the base, every 2 ft.
+@group(1) @binding(3) var paint_weights: texture_2d_array<f32>;
+// A tiling noise: speckle in red, soft blotches in green, patches in blue.
+@group(1) @binding(4) var noise: texture_2d<f32>;
+// Each look's colour, sRGB.
+@group(1) @binding(5) var looks: texture_2d<f32>;
+@group(1) @binding(6) var clamped: sampler;
+@group(1) @binding(7) var repeat: sampler;
+
+struct Ground {
+    // How far paint's drawn in detail, in feet.
+    near: vec4<f32>,
+    // The patch noise's value each share, in 63rds, of it is over.
+    cuts: array<vec4<f32>, 16>,
+}
+@group(1) @binding(8) var<uniform> ground: Ground;
+
+const CHUNK_FT: f32 = 64.0;
+const CHUNKS: f32 = 8.0;
+const CHUNK_SPOTS: f32 = 32.0;
+const SPOTS_SIDE: f32 = 256.0;
+// How far the grain's three layers stretch, in feet.
+const GRAIN_FT = vec3<f32>(9.0, 48.0, 210.0);
+// The patch noise's tile, so its patches are about 90 ft across.
+const PATCH_NOISE_FT: f32 = 720.0;
+// How much a look's height counts against its weight in a blend, and how soft the blend is. Every
+// look's height is a half, till the looks have textures.
+const HEIGHT_REACH: f32 = 0.6;
+const HEIGHT_SOFT: f32 = 0.2;
+// How much of the ground's grain shows over paint.
+const PAINT_GRAIN: f32 = 0.35;
+// Where faces start to turn to their sides for the grain, and where they all have, as cosines of
+// 45° and 62° off flat.
+const STEEP_FROM: f32 = 0.7071;
+const STEEP_FULL: f32 = 0.4695;
 
 const GRID: u32 = 8u;
 const CELL_FT: f32 = 8.0;
@@ -63,13 +102,118 @@ fn vs(in: In) -> Out {
     return out;
 }
 
+// The noise at p's planes weighed by w, at scale s and offset o, its slopes by dx and dy, the
+// pixel's steps in the world.
+struct Laid {
+    w: vec3<f32>,
+    dx: vec3<f32>,
+    dy: vec3<f32>,
+}
+
+fn laid(p: vec3<f32>, at: Laid, s: f32, o: f32) -> vec4<f32> {
+    let top = textureSampleGrad(noise, repeat, p.xz * s + o, at.dx.xz * s, at.dy.xz * s);
+    let east = textureSampleGrad(noise, repeat, p.zy * s + o, at.dx.zy * s, at.dy.zy * s);
+    let south = textureSampleGrad(noise, repeat, p.xy * s + o, at.dx.xy * s, at.dy.xy * s);
+    return top * at.w.y + east * at.w.x + south * at.w.z;
+}
+
+// The flat noise at p.xz, scale s and offset o.
+fn flat_noise(p: vec2<f32>, at: Laid, s: f32, o: f32) -> vec4<f32> {
+    return textureSampleGrad(noise, repeat, p * s + o, at.dx.xz * s, at.dy.xz * s);
+}
+
+// Which planes to lay the noise from, by how steep a face of normal n is.
+fn sideways(n: vec3<f32>) -> vec3<f32> {
+    let steep = smoothstep(STEEP_FROM, STEEP_FULL, n.y);
+    var w = pow(abs(n), vec3<f32>(4.0));
+    w /= w.x + w.y + w.z;
+    return mix(vec3<f32>(0.0, 1.0, 0.0), w, steep);
+}
+
+fn look(id: f32) -> vec3<f32> {
+    return to_linear(textureLoad(looks, vec2<u32>(u32(id + 0.5), 0u), 0).rgb);
+}
+
+fn cut(share: f32) -> f32 {
+    let n = u32(share * 63.0 + 0.5);
+    return ground.cuts[n / 4u][n % 4u];
+}
+
+// How much of a look over another shows, weighed t, by their heights.
+fn height_blend(under: f32, over: f32, t: f32) -> f32 {
+    let a = over * HEIGHT_REACH + t;
+    let b = under * HEIGHT_REACH + 1.0 - t;
+    let most = max(a, b) - HEIGHT_SOFT;
+    let wa = max(a - most, 0.0);
+    let wb = max(b - most, 0.0);
+    return wa / (wa + wb);
+}
+
+// Whether a patchy look shows at p, share (0 to 1) of the ground being its patches.
+fn patchy(p: vec2<f32>, at: Laid, share: f32) -> f32 {
+    if share <= 0.0 {
+        return 1.0;
+    }
+    let n = flat_noise(p, at, 1.0 / PATCH_NOISE_FT, 0.53).b + (flat_noise(p, at, 0.07, 0.19).r - 0.5) * 0.04;
+    let c = cut(share);
+    return smoothstep(c - 0.015, c + 0.015, n);
+}
+
+// The painted ground's colour at p, local across its tile, linear; or none, where the tile has no
+// paint, as w < 0.
+fn painted(p: vec3<f32>, local: vec2<f32>, layer: u32, at: Laid) -> vec4<f32> {
+    let chunks = clamp(local / CHUNK_FT, vec2<f32>(0.0), vec2<f32>(CHUNKS - 0.0001));
+    let chunk = vec2<u32>(chunks);
+    let ids = textureLoad(paint_chunks, chunk, layer, 0) * 255.0;
+    if ids.x > 254.0 {
+        return vec4<f32>(0.0, 0.0, 0.0, -1.0);
+    }
+    let shares = textureLoad(paint_chunks, chunk + vec2<u32>(8u, 0u), layer, 0).rgb;
+    // Its spot's weights, kept inside its chunk's spots so the next chunk's don't blend in.
+    let within = chunks - vec2<f32>(chunk);
+    let spots = clamp(within * CHUNK_SPOTS, vec2<f32>(0.5), vec2<f32>(CHUNK_SPOTS - 0.5)) + vec2<f32>(chunk) * CHUNK_SPOTS;
+    let weights = textureSampleLevel(paint_weights, clamped, spots / SPOTS_SIDE, layer, 0.0).rgb;
+    var under = look(ids.x);
+    for (var l = 1u; l < 4u; l++) {
+        if ids[l] > 254.0 {
+            break;
+        }
+        var t = weights[l - 1u] * patchy(p.xz, at, shares[l - 1u]);
+        if t <= 0.0 {
+            continue;
+        }
+        // Edges between looks wander a few feet, so they aren't smooth curves.
+        if t < 1.0 {
+            let wander = flat_noise(p.xz, at, 0.025, 0.11 * f32(l)).g - 0.5;
+            t = clamp(t + wander * 4.0 * t * (1.0 - t), 0.0, 1.0);
+        }
+        under = mix(under, look(ids[l]), height_blend(0.5, 0.5, t));
+    }
+    return vec4<f32>(under, 1.0);
+}
+
 @fragment
 fn fs(in: Out) -> @location(0) vec4<f32> {
+    let p = in.from_camera + frame.camera.xyz;
     // Each face's own slope, so each triangle shades as the flat face it is.
     var normal = normalize(cross(dpdy(in.from_camera), dpdx(in.from_camera)));
     normal = select(normal, -normal, normal.y < 0.0);
+    let at = Laid(sideways(normal), dpdx(in.from_camera), dpdy(in.from_camera));
     let cell = vec2<u32>(clamp(floor(in.local / CELL_FT), vec2<f32>(0.0), vec2<f32>(63.0)));
-    let albedo = to_linear(textureLoad(colors, cell, in.layer, 0).rgb);
+    let far = to_linear(textureLoad(colors, cell, in.layer, 0).rgb);
+    var albedo = far;
+    let near = 1.0 - smoothstep(ground.near.x * 0.85, ground.near.x, length(in.from_camera));
+    if near > 0.0 {
+        let paint = painted(p, in.local, in.layer, at);
+        var grain = vec3<f32>(laid(p, at, 1.0 / GRAIN_FT.x, 0.0).r, laid(p, at, 1.0 / GRAIN_FT.y, 0.31).g, laid(p, at, 1.0 / GRAIN_FT.z, 0.67).g);
+        var detail = far;
+        if paint.w >= 0.0 {
+            detail = paint.rgb;
+            grain = mix(vec3<f32>(0.5), grain, PAINT_GRAIN);
+        }
+        detail *= 0.6 + 0.3 * grain.x + 0.35 * grain.y + 0.25 * grain.z;
+        albedo = mix(far, detail, near);
+    }
     let color = to_srgb(lit(albedo, normal));
-    return vec4<f32>(fogged(color, in.from_camera + frame.camera.xyz), 1.0);
+    return vec4<f32>(fogged(color, p), 1.0);
 }

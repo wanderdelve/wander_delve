@@ -12,6 +12,7 @@ pub mod stretch;
 /// in every pass) and the targets' formats.
 pub struct Context<'a> {
     pub device: &'a wgpu::Device,
+    pub queue: &'a wgpu::Queue,
     pub frame_layout: &'a wgpu::BindGroupLayout,
 }
 

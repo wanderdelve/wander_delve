@@ -9,7 +9,10 @@ use std::collections::HashSet;
 
 use crate::budget::Part;
 use crate::ground::loader::{Loaded, Loader, Ready};
+use crate::ground::noise;
+use crate::ground::paint_maps::{CHUNKS, CHUNKS_WIDE, SPOTS_SIDE};
 use crate::ground::tiles::{Slots, within};
+use crate::looks::LOOKS;
 use crate::passes::{Context, Pass, Prepare, shader};
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
 use crate::{Gpu, Settings};
@@ -32,6 +35,16 @@ struct Instance {
     layer: u32,
 }
 
+/// What the ground shader's told each frame, as it reads it.
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct GroundUniforms {
+    /// How far paint's drawn in detail, in feet, then unused.
+    near: [f32; 4],
+    /// The patch noise's value each share of it is over, 4 shares a vector.
+    cuts: [[f32; 4]; 16],
+}
+
 /// The most nodes a frame draws: every tile kept, all at the finest level.
 fn most_nodes(capacity: u32) -> u32 {
     let per_tile = (TILE_CELLS / wanderdelve_ground::CHUNK_CELLS).pow(2) as u32;
@@ -42,6 +55,9 @@ pub struct GroundPass {
     pipeline: wgpu::RenderPipeline,
     heights: wgpu::Texture,
     colors: wgpu::Texture,
+    chunks: wgpu::Texture,
+    weights: wgpu::Texture,
+    uniforms: wgpu::Buffer,
     group: wgpu::BindGroup,
     indices: wgpu::Buffer,
     index_count: u32,
@@ -61,12 +77,12 @@ impl GroundPass {
     pub fn new(context: &Context<'_>) -> GroundPass {
         let device = context.device;
         let capacity = capacity();
-        let array = |label, size, format| {
+        let array = |label, (width, height), format| {
             device.create_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
                 size: wgpu::Extent3d {
-                    width: size,
-                    height: size,
+                    width,
+                    height,
                     depth_or_array_layers: capacity,
                 },
                 mip_level_count: 1,
@@ -79,47 +95,165 @@ impl GroundPass {
         };
         let heights = array(
             "ground heights",
-            CELL_CORNERS as u32,
+            (CELL_CORNERS as u32, CELL_CORNERS as u32),
             wgpu::TextureFormat::R32Float,
         );
         let colors = array(
             "ground colors",
-            TILE_CELLS as u32,
+            (TILE_CELLS as u32, TILE_CELLS as u32),
             wgpu::TextureFormat::Rgba8Unorm,
         );
-        let entry = |binding, filterable| wgpu::BindGroupLayoutEntry {
+        let chunks = array(
+            "ground paint chunks",
+            (CHUNKS_WIDE as u32, CHUNKS as u32),
+            wgpu::TextureFormat::Rgba8Unorm,
+        );
+        let weights = array(
+            "ground paint weights",
+            (SPOTS_SIDE as u32, SPOTS_SIDE as u32),
+            wgpu::TextureFormat::Rgba8Unorm,
+        );
+        let levels = noise::mips(&noise::DETAIL, noise::SIZE);
+        let noise_texture = context.device.create_texture_with_data(
+            context.queue,
+            &wgpu::TextureDescriptor {
+                label: Some("ground noise"),
+                size: wgpu::Extent3d {
+                    width: noise::SIZE as u32,
+                    height: noise::SIZE as u32,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: levels.len() as u32,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba8Unorm,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+            },
+            wgpu::util::TextureDataOrder::MipMajor,
+            &levels.concat(),
+        );
+        let look_bytes: Vec<u8> = LOOKS.rgb.iter().flat_map(|&[r, g, b]| [r, g, b, 255]).collect();
+        let looks_texture = context.device.create_texture_with_data(
+            context.queue,
+            &wgpu::TextureDescriptor {
+                label: Some("ground looks"),
+                size: wgpu::Extent3d {
+                    width: LOOKS.rgb.len() as u32,
+                    height: 1,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba8Unorm,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+            },
+            wgpu::util::TextureDataOrder::LayerMajor,
+            &look_bytes,
+        );
+        let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("ground"),
+            size: std::mem::size_of::<GroundUniforms>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let entry = |binding, filterable, dimension| wgpu::BindGroupLayoutEntry {
             binding,
             visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
             ty: wgpu::BindingType::Texture {
                 sample_type: wgpu::TextureSampleType::Float { filterable },
-                view_dimension: wgpu::TextureViewDimension::D2Array,
+                view_dimension: dimension,
                 multisampled: false,
             },
             count: None,
         };
+        let sampler_entry = |binding| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+            count: None,
+        };
+        let array_d = wgpu::TextureViewDimension::D2Array;
+        let flat_d = wgpu::TextureViewDimension::D2;
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("ground"),
-            entries: &[entry(0, false), entry(1, true)],
+            entries: &[
+                entry(0, false, array_d),
+                entry(1, true, array_d),
+                entry(2, true, array_d),
+                entry(3, true, array_d),
+                entry(4, true, flat_d),
+                entry(5, true, flat_d),
+                sampler_entry(6),
+                sampler_entry(7),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 8,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+            ],
         });
-        let view = |texture: &wgpu::Texture| {
+        let view = |texture: &wgpu::Texture, dimension| {
             texture.create_view(&wgpu::TextureViewDescriptor {
-                dimension: Some(wgpu::TextureViewDimension::D2Array),
+                dimension: Some(dimension),
                 ..Default::default()
             })
         };
+        let clamped = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("ground clamped"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
+        let repeat = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("ground repeat"),
+            address_mode_u: wgpu::AddressMode::Repeat,
+            address_mode_v: wgpu::AddressMode::Repeat,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            anisotropy_clamp: 16,
+            ..Default::default()
+        });
+        let views = [
+            view(&heights, array_d),
+            view(&colors, array_d),
+            view(&chunks, array_d),
+            view(&weights, array_d),
+            view(&noise_texture, flat_d),
+            view(&looks_texture, flat_d),
+        ];
+        let mut entries: Vec<wgpu::BindGroupEntry<'_>> = views
+            .iter()
+            .enumerate()
+            .map(|(n, v)| wgpu::BindGroupEntry {
+                binding: n as u32,
+                resource: wgpu::BindingResource::TextureView(v),
+            })
+            .collect();
+        entries.push(wgpu::BindGroupEntry {
+            binding: 6,
+            resource: wgpu::BindingResource::Sampler(&clamped),
+        });
+        entries.push(wgpu::BindGroupEntry {
+            binding: 7,
+            resource: wgpu::BindingResource::Sampler(&repeat),
+        });
+        entries.push(wgpu::BindGroupEntry {
+            binding: 8,
+            resource: uniforms.as_entire_binding(),
+        });
         let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("ground"),
             layout: &layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&view(&heights)),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(&view(&colors)),
-                },
-            ],
+            entries: &entries,
         });
         let grid = cdlod::grid_indices();
         let indices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -183,6 +317,9 @@ impl GroundPass {
             pipeline,
             heights,
             colors,
+            chunks,
+            weights,
+            uniforms,
             group,
             index_count: grid.len() as u32,
             indices,
@@ -198,9 +335,17 @@ impl GroundPass {
     }
 }
 
-/// Puts a tile's heights and colours in `slot` of the ground's arrays.
-fn upload(gpu: &Gpu, heights: &wgpu::Texture, colors: &wgpu::Texture, slot: u32, ready: &Ready) {
-    let write = |texture: &wgpu::Texture, side: u32, bytes: &[u8]| {
+/// The ground's arrays, each a layer a tile.
+struct Arrays<'a> {
+    heights: &'a wgpu::Texture,
+    colors: &'a wgpu::Texture,
+    chunks: &'a wgpu::Texture,
+    weights: &'a wgpu::Texture,
+}
+
+/// Puts a tile's heights, colours and paint in `slot` of the ground's arrays.
+fn upload(gpu: &Gpu, arrays: &Arrays<'_>, slot: u32, ready: &Ready) {
+    let write = |texture: &wgpu::Texture, (width, height): (u32, u32), bytes: &[u8]| {
         gpu.queue.write_texture(
             wgpu::TexelCopyTextureInfo {
                 texture,
@@ -211,18 +356,31 @@ fn upload(gpu: &Gpu, heights: &wgpu::Texture, colors: &wgpu::Texture, slot: u32,
             bytes,
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: Some(side * 4),
-                rows_per_image: Some(side),
+                bytes_per_row: Some(width * 4),
+                rows_per_image: Some(height),
             },
             wgpu::Extent3d {
-                width: side,
-                height: side,
+                width,
+                height,
                 depth_or_array_layers: 1,
             },
         );
     };
-    write(heights, CELL_CORNERS as u32, bytemuck::cast_slice(&ready.heights));
-    write(colors, TILE_CELLS as u32, &ready.rgba);
+    let corners = CELL_CORNERS as u32;
+    write(
+        arrays.heights,
+        (corners, corners),
+        bytemuck::cast_slice(&ready.heights),
+    );
+    let cells = TILE_CELLS as u32;
+    write(arrays.colors, (cells, cells), &ready.rgba);
+    write(
+        arrays.chunks,
+        (CHUNKS_WIDE as u32, CHUNKS as u32),
+        &ready.maps.chunks,
+    );
+    let spots = SPOTS_SIDE as u32;
+    write(arrays.weights, (spots, spots), &ready.maps.weights);
 }
 
 impl Pass for GroundPass {
@@ -264,7 +422,13 @@ impl Pass for GroundPass {
                 None => self.slots.missing(loaded.tile),
                 Some(ready) => {
                     if let Some(slot) = self.slots.take(loaded.tile) {
-                        upload(prepare.gpu, &self.heights, &self.colors, slot, &ready);
+                        let arrays = Arrays {
+                            heights: &self.heights,
+                            colors: &self.colors,
+                            chunks: &self.chunks,
+                            weights: &self.weights,
+                        };
+                        upload(prepare.gpu, &arrays, slot, &ready);
                         self.bounds[slot as usize] = Some(ready.bounds);
                     }
                 }
@@ -272,6 +436,15 @@ impl Pass for GroundPass {
         }
         drop(turn);
         let ranges = Ranges::new(prepare.settings.detail);
+        let cuts = noise::patch_cuts(&noise::DETAIL);
+        let uniforms = GroundUniforms {
+            near: [ranges.range[1], 0.0, 0.0, 0.0],
+            cuts: std::array::from_fn(|n| std::array::from_fn(|c| cuts[n * 4 + c])),
+        };
+        prepare
+            .gpu
+            .queue
+            .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
         let frustum = Frustum::of(prepare.camera.view_projection());
         self.nodes.clear();
         for (tile, slot) in self.slots.kept() {

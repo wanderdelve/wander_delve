@@ -10,6 +10,7 @@ use std::thread::JoinHandle;
 use crate::ground::TileSource;
 use crate::ground::cdlod::Bounds;
 use crate::ground::colors;
+use crate::ground::paint_maps::{self, PaintMaps};
 
 /// A tile ready for the GPU.
 pub struct Ready {
@@ -17,6 +18,8 @@ pub struct Ready {
     /// Its cells' colours, sRGB with alpha, in row order.
     pub rgba: Vec<u8>,
     pub bounds: Bounds,
+    /// Its paint, to draw near.
+    pub maps: PaintMaps,
 }
 
 /// A tile read: ready, or None where there's no ground.
@@ -122,14 +125,15 @@ fn work(source: &dyn TileSource, queue: &(Mutex<Queue>, Condvar), done: &Sender<
             }
         };
         let ready = source.tile(tile.0, tile.1).map(|drawn| {
-            let cells = match &drawn.paint {
-                Some(paint) => colors::painted(paint),
-                None => colors::unpainted(&drawn.terrain),
+            let (cells, maps) = match &drawn.paint {
+                Some(paint) => (colors::painted(paint), paint_maps::painted(paint)),
+                None => (colors::unpainted(&drawn.terrain), paint_maps::unpainted()),
             };
             Ready {
                 bounds: Bounds::of(&drawn.heights),
                 rgba: cells.iter().flat_map(|&[r, g, b]| [r, g, b, 255]).collect(),
                 heights: drawn.heights,
+                maps,
             }
         });
         // Sent before it's no longer reading, so a loader that's not busy has nothing to come.

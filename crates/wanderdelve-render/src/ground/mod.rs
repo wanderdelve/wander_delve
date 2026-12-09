@@ -3,6 +3,8 @@
 pub mod cdlod;
 pub mod colors;
 pub mod loader;
+pub mod noise;
+pub mod paint_maps;
 pub mod tiles;
 
 #[cfg(test)]
@@ -11,6 +13,10 @@ mod cdlod_tests;
 mod colors_tests;
 #[cfg(test)]
 mod loader_tests;
+#[cfg(test)]
+mod noise_tests;
+#[cfg(test)]
+mod paint_maps_tests;
 #[cfg(test)]
 mod tiles_tests;
 
