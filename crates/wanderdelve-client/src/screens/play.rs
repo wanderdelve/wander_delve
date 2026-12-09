@@ -5,7 +5,10 @@ use std::collections::HashMap;
 use egui::{RichText, Vec2};
 
 use crate::loading::Loading;
+use std::sync::Arc;
+
 use crate::screen::{Nav, Screen};
+use crate::screens::new_character::{Draft, OriginStep};
 use crate::worlds::{CharacterEntry, WorldDetails, WorldEntry};
 use crate::{Shared, theme};
 
@@ -62,7 +65,7 @@ impl Screen for PlayScreen {
             }
         }
 
-        let nav = Nav::Stay;
+        let mut nav = Nav::Stay;
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
                 ui.set_width(340.0);
@@ -70,7 +73,7 @@ impl Screen for PlayScreen {
             });
             ui.separator();
             ui.vertical(|ui| match self.picked_world().cloned() {
-                Some(world) => self.world_pane(ui, shared, &world),
+                Some(world) => nav = self.world_pane(ui, shared, &world),
                 None => {
                     ui.add_space(40.0);
                     ui.label(theme::muted("Pick a world."));
@@ -186,7 +189,8 @@ impl PlayScreen {
             });
     }
 
-    fn world_pane(&mut self, ui: &mut egui::Ui, shared: &mut Shared, world: &WorldEntry) {
+    fn world_pane(&mut self, ui: &mut egui::Ui, shared: &mut Shared, world: &WorldEntry) -> Nav {
+        let mut nav = Nav::Stay;
         ui.horizontal(|ui| {
             self.cover(ui, world);
             ui.vertical(|ui| {
@@ -215,7 +219,7 @@ impl PlayScreen {
             });
         });
         if world.problem.is_some() {
-            return;
+            return nav;
         }
 
         ui.add_space(16.0);
@@ -227,9 +231,35 @@ impl PlayScreen {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     theme::primary_button(ui, "Enter", false)
                         .on_disabled_hover_text("The app can't play worlds yet.");
+                    match &self.details {
+                        Some(Ok(details)) => {
+                            if ui
+                                .add(egui::Button::new("New character").min_size(Vec2::new(0.0, 48.0)))
+                                .clicked()
+                            {
+                                let draft = Draft::new(&world.name, Arc::new(details.clone()));
+                                nav = Nav::open(OriginStep::new(draft));
+                            }
+                        }
+                        Some(Err(err)) => {
+                            ui.add_enabled(
+                                false,
+                                egui::Button::new("New character").min_size(Vec2::new(0.0, 48.0)),
+                            )
+                            .on_disabled_hover_text(format!("The world didn't read: {err}"));
+                        }
+                        None => {
+                            ui.add_enabled(
+                                false,
+                                egui::Button::new("New character").min_size(Vec2::new(0.0, 48.0)),
+                            )
+                            .on_disabled_hover_text("Reading the world…");
+                        }
+                    }
                 });
             });
         });
+        nav
     }
 
     fn character_list(&mut self, ui: &mut egui::Ui) {

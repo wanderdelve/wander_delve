@@ -5,6 +5,7 @@ pub mod app;
 pub mod folders;
 pub mod keys;
 pub mod loading;
+pub mod look;
 pub mod options;
 pub mod screen;
 pub mod screens;
@@ -17,6 +18,10 @@ mod app_tests;
 mod folders_tests;
 #[cfg(test)]
 mod keys_tests;
+#[cfg(test)]
+mod look_tests;
+#[cfg(test)]
+mod new_character_tests;
 #[cfg(test)]
 mod options_screen_tests;
 #[cfg(test)]

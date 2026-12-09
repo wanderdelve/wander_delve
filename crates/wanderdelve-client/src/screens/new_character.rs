@@ -1,0 +1,448 @@
+//! Making a character, as a series of screens: its origin, then its class, then how it looks.
+//! Its specialization is chosen in play. It has no name: a character is its class and level.
+
+use std::sync::Arc;
+
+use egui::{RichText, Vec2};
+use serde_json::{Map, Value, json};
+
+use crate::look::{BodyBase, CHOICES, COLORS, PARTS, SLIDERS, color_of};
+use crate::screen::{Nav, Screen};
+use crate::worlds::{ClassChoice, OriginChoice, WorldDetails};
+use crate::{Shared, theme};
+
+/// What's been picked so far, carried from screen to screen.
+#[derive(Debug, Clone)]
+pub struct Draft {
+    /// The world's name, to show where it's being made.
+    pub world: String,
+    pub details: Arc<WorldDetails>,
+    pub origin: Option<OriginChoice>,
+    pub class: Option<ClassChoice>,
+}
+
+impl Draft {
+    /// A new character for a world, nothing picked yet.
+    pub fn new(world: impl Into<String>, details: Arc<WorldDetails>) -> Draft {
+        Draft {
+            world: world.into(),
+            details,
+            origin: None,
+            class: None,
+        }
+    }
+}
+
+/// A big button for one of the things to pick from, with a line about it.
+fn option_card(ui: &mut egui::Ui, name: &str, about: &str, picked: bool) -> egui::Response {
+    let fill = if picked { theme::SELECTED } else { theme::PANEL };
+    let stroke = egui::Stroke::new(1.0, if picked { theme::ACCENT } else { theme::RULE });
+    let frame = egui::Frame::new()
+        .fill(fill)
+        .stroke(stroke)
+        .corner_radius(8)
+        .inner_margin(egui::Margin::symmetric(16, 12));
+    let shown = frame.show(ui, |ui| {
+        ui.set_width(ui.available_width().min(720.0));
+        ui.label(theme::strong(name).size(17.0));
+        if !about.is_empty() {
+            ui.label(theme::muted(about));
+        }
+    });
+    let response = ui
+        .interact(
+            shown.response.rect,
+            ui.scope_id().with(("option", name)),
+            egui::Sense::click(),
+        )
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, picked, name));
+    response
+}
+
+/// The step's place in the series, over its choices.
+fn steps(ui: &mut egui::Ui, draft: &Draft, at: usize) {
+    ui.horizontal(|ui| {
+        for (i, step) in ["Origin", "Class", "Look"].iter().enumerate() {
+            let text = RichText::new(format!("{}. {step}", i + 1));
+            ui.label(if i == at {
+                text.color(theme::ACCENT)
+            } else {
+                text.color(theme::MUTED)
+            });
+            if i < 2 {
+                ui.label(theme::muted("›"));
+            }
+        }
+        ui.label(theme::muted(format!("  in {}", draft.world)));
+    });
+    ui.add_space(8.0);
+}
+
+/// The first step: what the character is made as.
+pub struct OriginStep {
+    draft: Draft,
+}
+
+impl OriginStep {
+    pub fn new(draft: Draft) -> OriginStep {
+        OriginStep { draft }
+    }
+}
+
+impl Screen for OriginStep {
+    fn title(&self) -> &str {
+        "New character"
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, _shared: &mut Shared) -> Nav {
+        steps(ui, &self.draft, 0);
+        let origins = self.draft.details.origins.clone();
+        if origins.is_empty() {
+            ui.label("This world offers no origins to make a character as.");
+            return Nav::Stay;
+        }
+        let mut nav = Nav::Stay;
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            for origin in &origins {
+                let names: Vec<&str> = origin
+                    .classes
+                    .iter()
+                    .filter_map(|id| {
+                        self.draft
+                            .details
+                            .classes
+                            .iter()
+                            .find(|class| &class.id == id)
+                            .map(|class| class.name.as_str())
+                    })
+                    .collect();
+                let about = format!(
+                    "{} Classes: {}.",
+                    origin.description,
+                    if names.is_empty() {
+                        "none".to_owned()
+                    } else {
+                        names.join(", ")
+                    }
+                );
+                let picked = self.draft.origin.as_ref().map(|o| &o.id) == Some(&origin.id);
+                if option_card(ui, &origin.name, about.trim(), picked).clicked() {
+                    self.draft.origin = Some(origin.clone());
+                    self.draft.class = None;
+                    nav = Nav::open(ClassStep::new(self.draft.clone()));
+                }
+            }
+        });
+        nav
+    }
+}
+
+/// The second step: the character's class.
+pub struct ClassStep {
+    draft: Draft,
+}
+
+impl ClassStep {
+    pub fn new(draft: Draft) -> ClassStep {
+        ClassStep { draft }
+    }
+}
+
+impl Screen for ClassStep {
+    fn title(&self) -> &str {
+        "New character"
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, _shared: &mut Shared) -> Nav {
+        steps(ui, &self.draft, 1);
+        let Some(origin) = self.draft.origin.clone() else {
+            return Nav::Back;
+        };
+        let classes: Vec<ClassChoice> = self
+            .draft
+            .details
+            .classes
+            .iter()
+            .filter(|class| origin.classes.contains(&class.id))
+            .cloned()
+            .collect();
+        if classes.is_empty() {
+            ui.label(format!("{} can't take any of this world's classes.", origin.name));
+            return Nav::Stay;
+        }
+        let mut nav = Nav::Stay;
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            for class in &classes {
+                let picked = self.draft.class.as_ref().map(|c| &c.id) == Some(&class.id);
+                if option_card(ui, &class.name, &class.description, picked).clicked() {
+                    self.draft.class = Some(class.clone());
+                    nav = Nav::open(LookStep::new(self.draft.clone()));
+                }
+            }
+        });
+        nav
+    }
+}
+
+/// The last step: the character's body and look, then Create.
+pub struct LookStep {
+    draft: Draft,
+    base: BodyBase,
+    look: Map<String, Value>,
+    rng: fastrand::Rng,
+}
+
+impl LookStep {
+    pub fn new(draft: Draft) -> LookStep {
+        let base = BodyBase::of(
+            &draft
+                .origin
+                .as_ref()
+                .map(|origin| origin.look.clone())
+                .unwrap_or_default(),
+        );
+        let mut rng = fastrand::Rng::new();
+        let look = base.random(&mut rng);
+        LookStep {
+            draft,
+            base,
+            look,
+            rng,
+        }
+    }
+
+    /// The look as it stands, inside its body's rules.
+    pub fn look(&self) -> &Map<String, Value> {
+        &self.look
+    }
+
+    fn controls(&mut self, ui: &mut egui::Ui) {
+        let body = self
+            .draft
+            .origin
+            .as_ref()
+            .map_or("humanoid", |origin| origin.body.as_str())
+            .to_owned();
+        ui.label(theme::section("Body"));
+        ui.horizontal(|ui| {
+            ui.add(egui::Button::selectable(true, readable(&body)));
+        });
+
+        ui.add_space(8.0);
+        ui.label(theme::section("Shape"));
+        egui::Grid::new("sliders")
+            .num_columns(2)
+            .spacing([16.0, 6.0])
+            .show(ui, |ui| {
+                for (key, label) in SLIDERS {
+                    let Some((low, high)) = self.base.slider(key) else {
+                        continue;
+                    };
+                    let name = ui.label(theme::muted(label));
+                    let mut value = self.look.get(key).and_then(Value::as_f64).unwrap_or(low);
+                    let mut slider = egui::Slider::new(&mut value, low..=high)
+                        .step_by(0.01)
+                        .fixed_decimals(2);
+                    if key == "height" {
+                        slider = slider.suffix(" ft");
+                    }
+                    if ui.add(slider).labelled_by(name.id).changed() {
+                        self.look.insert(key.into(), json!(value));
+                    }
+                    ui.end_row();
+                }
+            });
+
+        ui.add_space(8.0);
+        ui.label(theme::section("Features"));
+        egui::Grid::new("choices")
+            .num_columns(2)
+            .spacing([16.0, 6.0])
+            .show(ui, |ui| {
+                let choices = CHOICES
+                    .iter()
+                    .filter_map(|(key, label, all)| Some((*key, *label, self.base.choice(key, all)?)))
+                    .chain(
+                        PARTS
+                            .iter()
+                            .filter_map(|(key, label)| Some((*key, *label, self.base.part(key)?))),
+                    )
+                    .map(|(key, label, options)| {
+                        (
+                            key,
+                            label,
+                            options.into_iter().map(str::to_owned).collect::<Vec<_>>(),
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                for (key, label, options) in choices {
+                    let name = ui.label(theme::muted(label));
+                    let mut current = self
+                        .look
+                        .get(key)
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_owned();
+                    let before = current.clone();
+                    egui::ComboBox::from_id_salt(key)
+                        .selected_text(readable(&current))
+                        .width(200.0)
+                        .show_ui(ui, |ui| {
+                            for option in &options {
+                                ui.selectable_value(&mut current, option.clone(), readable(option));
+                            }
+                        })
+                        .response
+                        .labelled_by(name.id);
+                    if current != before {
+                        self.look.insert(key.into(), json!(current));
+                    }
+                    ui.end_row();
+                }
+            });
+
+        ui.add_space(8.0);
+        ui.label(theme::section("Colors"));
+        for (part, label, palette) in COLORS {
+            let Some(swatches) = self.base.palette(part, palette) else {
+                continue;
+            };
+            let swatches: Vec<String> = swatches.into_iter().map(str::to_owned).collect();
+            ui.label(theme::muted(label));
+            let current = self.look["colors"][part].as_str().unwrap_or_default().to_owned();
+            for row in swatches.chunks(10) {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    for swatch in row {
+                        if swatch_button(ui, swatch, swatch.eq_ignore_ascii_case(&current))
+                            .on_hover_text(format!("{label} {swatch}"))
+                            .clicked()
+                            && let Some(colors) = self.look.get_mut("colors").and_then(Value::as_object_mut)
+                        {
+                            colors.insert(part.into(), json!(swatch));
+                        }
+                    }
+                });
+            }
+        }
+    }
+}
+
+impl Screen for LookStep {
+    fn title(&self) -> &str {
+        "New character"
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, _shared: &mut Shared) -> Nav {
+        steps(ui, &self.draft, 2);
+        let summary = match (&self.draft.origin, &self.draft.class) {
+            (Some(origin), Some(class)) => format!("{} {}", origin.name, class.name),
+            _ => return Nav::Back,
+        };
+        ui.horizontal_top(|ui| {
+            ui.vertical(|ui| {
+                ui.set_width(360.0);
+                ui.label(theme::heading(&summary, 26.0));
+                ui.add_space(8.0);
+                figure(ui, &self.look);
+                ui.add_space(12.0);
+                ui.horizontal(|ui| {
+                    if ui.button("Randomize").clicked() {
+                        self.look = self.base.random(&mut self.rng);
+                    }
+                    theme::primary_button(ui, "Create", false).on_disabled_hover_text(
+                        "Making a character needs the world running, which comes when the app can play.",
+                    );
+                });
+            });
+            ui.separator();
+            egui::ScrollArea::vertical()
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    ui.vertical(|ui| self.controls(ui));
+                });
+        });
+        self.look = self.base.within(&self.look);
+        Nav::Stay
+    }
+}
+
+/// A color swatch to click, outlined when it's the one picked.
+fn swatch_button(ui: &mut egui::Ui, hex: &str, picked: bool) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(24.0), egui::Sense::click());
+    let painter = ui.painter();
+    painter.rect_filled(rect, 4.0, color_of(hex));
+    let stroke = if picked {
+        egui::Stroke::new(2.0, theme::ACCENT)
+    } else if response.hovered() {
+        egui::Stroke::new(1.0, theme::TEXT)
+    } else {
+        egui::Stroke::new(1.0, theme::RULE)
+    };
+    painter.rect_stroke(rect, 4.0, stroke, egui::StrokeKind::Outside);
+    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, picked, hex));
+    response
+}
+
+/// A stand-in for the character until the renderer can draw it: a flat figure in its colors,
+/// as tall and broad as its sliders make it.
+fn figure(ui: &mut egui::Ui, look: &Map<String, Value>) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(360.0, 380.0), egui::Sense::hover());
+    let painter = ui.painter_at(rect);
+    painter.rect_filled(rect, 8.0, theme::PANEL);
+    let number = |key: &str, or: f64| look.get(key).and_then(Value::as_f64).unwrap_or(or) as f32;
+    let color = |part: &str| color_of(look["colors"][part].as_str().unwrap_or_default());
+
+    // Seven feet fills the frame; a broader build is wider.
+    let tall = (number("height", 6.0) / 7.5).clamp(0.2, 1.0) * (rect.height() - 40.0);
+    let broad = 0.8 + 0.4 * number("build", 0.5);
+    let feet = rect.center_bottom() - Vec2::new(0.0, 20.0);
+    let unit = tall / 8.0;
+    let head = egui::Pos2::new(feet.x, feet.y - tall + unit * 0.5);
+    let shoulders = unit * 1.1 * broad;
+
+    // Legs, then body, then arms, then head and hair.
+    let legs = egui::Rect::from_min_max(
+        egui::Pos2::new(feet.x - shoulders * 0.6, feet.y - unit * 3.8),
+        egui::Pos2::new(feet.x + shoulders * 0.6, feet.y),
+    );
+    painter.rect_filled(legs, 4.0, color("secondary"));
+    let body = egui::Rect::from_min_max(
+        egui::Pos2::new(feet.x - shoulders, head.y + unit * 0.6),
+        egui::Pos2::new(feet.x + shoulders, feet.y - unit * 3.6),
+    );
+    painter.rect_filled(body, 6.0, color("primary"));
+    for side in [-1.0, 1.0] {
+        let arm = egui::Rect::from_center_size(
+            egui::Pos2::new(
+                feet.x + side * (shoulders + unit * 0.25),
+                body.center().y + unit * 0.3,
+            ),
+            Vec2::new(unit * 0.45, body.height() + unit * 0.4),
+        );
+        painter.rect_filled(arm, 4.0, color("skin"));
+    }
+    painter.circle_filled(head, unit * 0.5, color("skin"));
+    if look.get("hair").and_then(Value::as_str) != Some("bald") {
+        painter.circle_filled(head - Vec2::new(0.0, unit * 0.22), unit * 0.42, color("hair"));
+    }
+    painter.text(
+        rect.left_top() + Vec2::new(12.0, 10.0),
+        egui::Align2::LEFT_TOP,
+        "Stand-in until the renderer draws characters",
+        egui::FontId::proportional(12.0),
+        theme::MUTED,
+    );
+}
+
+/// An id or option as people read it: `faceLength` stays, `stock/human` reads `Human`, `topknot`
+/// reads `Topknot`.
+fn readable(id: &str) -> String {
+    let last = id.rsplit('/').next().unwrap_or(id);
+    let mut chars = last.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
+}

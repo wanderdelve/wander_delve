@@ -109,3 +109,69 @@ fn pictures_of_the_play_screen() {
     let (_dir, shared) = fresh();
     picture("play-empty", PlayScreen::default(), shared, |_| {});
 }
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screens over"]
+fn pictures_of_making_a_character() {
+    use crate::screens::new_character::{Draft, OriginStep};
+    use crate::worlds::{ClassChoice, OriginChoice, WorldDetails};
+    use serde_json::Value;
+    use std::sync::Arc;
+
+    let json = |text: &str| serde_json::from_str::<Value>(text).unwrap();
+    let classes: Vec<ClassChoice> = [
+        include_str!("../../../data/stock/classes/knight.json"),
+        include_str!("../../../data/stock/classes/cleric.json"),
+        include_str!("../../../data/stock/classes/druid.json"),
+        include_str!("../../../data/stock/classes/monk.json"),
+    ]
+    .into_iter()
+    .map(|text| {
+        let class = json(text);
+        ClassChoice {
+            id: class["id"].as_str().unwrap().into(),
+            name: class["name"].as_str().unwrap().into(),
+            description: class["description"].as_str().unwrap_or_default().into(),
+            specializations: Default::default(),
+        }
+    })
+    .collect();
+    let origins: Vec<OriginChoice> = [
+        include_str!("../../../data/stock/origins/human.json"),
+        include_str!("../../../data/stock/origins/elf.json"),
+        include_str!("../../../data/stock/origins/dwarf.json"),
+    ]
+    .into_iter()
+    .map(|text| {
+        let origin = json(text);
+        OriginChoice {
+            id: origin["id"].as_str().unwrap().into(),
+            name: origin["name"].as_str().unwrap().into(),
+            description: origin["description"].as_str().unwrap_or_default().into(),
+            body: origin["body"].as_str().unwrap_or_default().into(),
+            look: origin["look"].as_object().cloned().unwrap_or_default(),
+            classes: classes.iter().map(|c| c.id.clone()).collect(),
+        }
+    })
+    .collect();
+    let details = Arc::new(WorldDetails { origins, classes });
+    let shot = |name: &str, steps: &[&str]| {
+        let (_dir, shared) = fresh();
+        let steps: Vec<String> = steps.iter().map(|s| s.to_string()).collect();
+        picture(
+            name,
+            OriginStep::new(Draft::new("Emberwake", details.clone())),
+            shared,
+            move |h| {
+                for step in &steps {
+                    h.get_by_role_and_label(egui::accesskit::Role::Button, step)
+                        .click();
+                    h.run();
+                }
+            },
+        );
+    };
+    shot("new-origin", &[]);
+    shot("new-class", &["Elf"]);
+    shot("new-look", &["Elf", "Cleric"]);
+}

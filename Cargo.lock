@@ -4019,6 +4019,7 @@ dependencies = [
  "directories",
  "egui",
  "egui_kittest",
+ "fastrand",
  "image",
  "serde",
  "serde_json",

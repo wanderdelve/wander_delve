@@ -40,6 +40,8 @@ pub struct OriginChoice {
     pub description: String,
     /// The body its characters have.
     pub body: String,
+    /// How its characters may look, as rules over the person base's (see `look.rs`).
+    pub look: serde_json::Map<String, serde_json::Value>,
     /// The classes its characters can take, by id.
     pub classes: Vec<String>,
 }
@@ -303,8 +305,9 @@ pub fn details_of(world: &World) -> WorldDetails {
             Some(OriginChoice {
                 id: offered.origin.clone(),
                 name: origin.name.clone(),
-                description: String::new(),
+                description: origin.description.clone(),
                 body: origin.body.clone(),
+                look: origin.look.clone(),
                 classes: open,
             })
         })
