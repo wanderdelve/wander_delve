@@ -1,0 +1,128 @@
+# Package source
+
+What authors keep in git: the source a package is built from. The compactor builds a release zip from it, with tiles and everything derived from them. Nothing in the source is derived: no tiles, plates, platters, bakes, navmeshes or road cells. `wanderdelve-source` reads and writes it.
+
+Coordinates are feet in the Land, x east and z south, y up. Heights are quarter feet.
+
+## The folder
+
+```
+package.json
+records/<kind>/<id>.json
+lands/<land>/land.json
+lands/<land>/records/<kind>/<id>.json
+lands/<land>/ground/<cx>_<cz>.<layer>
+lands/<land>/placements/<cx>_<cz>.jsonl
+lands/<land>/caves/<network>.voxels
+assets/...
+```
+
+- `records/` holds the package's own records: creatures, NPCs, dialogues, items, classes, professions, lore, structures, templates, notes and the rest.
+- A Land is a continent. `land.json` holds its own settings. Its `records/` hold what's placed in it or drawn on it: quests, spawns, regions, roads, worn areas, zones, gathering, slabs, structures placed, cave networks.
+- `ground/` holds its grids, a file a chunk and layer. `placements/` holds its trees and objects. `caves/` holds each cave network's air.
+- `assets/` holds files read as they are, such as music and icons, by their paths.
+
+Folder and file names are lowercase letters, digits, `-` and `_`, and don't start with `-` or `_`. A chunk's name is its coordinates, which may be negative.
+
+## package.json
+
+```json
+{
+  "slug": "emberwake",
+  "kind": "world",
+  "name": "Emberwake",
+  "version": "0.1.0",
+  "format": 1,
+  "dependencies": []
+}
+```
+
+- `slug` names the package everywhere: in ids from other packages (`<slug>:<id>`) and in its installed file's name.
+- `kind` is `world`, `system`, `land`, `dungeon` or `assets`.
+- `version` is semver, `major.minor.patch`.
+- `format` is the source format's version, `1`. A reader refuses one newer than it knows.
+- Each dependency is `{ "slug", "version" }` for a package it builds on, the lowest version it works with, or `{ "slug", "hash" }` for an asset package pinned by its zip's hash.
+
+## Records
+
+A record is a JSON object in a file of its own, `<kind>/<id>.json`. The kind is its folder. The id is its path under that, without `.json`, so an id can have folders in it (`items/custom_items/iron-ring.json` is item `custom_items/iron-ring`).
+
+Records are written with 2 spaces of indent, fields in the order they were made, and a newline at the end, so a change shows as the lines it changed. A record's fields are its kind's schema in `schema/`, as today's worlds have them, with any packed encoding written out as plain fields.
+
+## Ground
+
+A Land's ground is a grid of 8 ft cells, kept in chunks of 512 x 512 cells, 4,096 ft a side. Chunk `(cx, cz)` covers x from `cx * 4096` to `(cx + 1) * 4096`, and z the same. A Land has the chunks it has ground in; past them is open sea.
+
+Each layer is a file a chunk, `<cx>_<cz>.<layer>`. Every file is uncompressed little-endian binary, so git keeps small deltas between saves. It starts with a 16-byte header:
+
+| Bytes | |
+| --- | --- |
+| 0-3 | `WDGR` |
+| 4-5 | format version, `1` |
+| 6 | layer: 1 heights, 2 terrain, 3 paint, 4 seeds, 5 water |
+| 7 | form: 0 every value, 1 one value throughout |
+| 8-11 | `cx`, signed |
+| 12-15 | `cz`, signed |
+
+A reader refuses a file whose header doesn't match its name, or whose body isn't its layer's size. A chunk that's one value throughout is written in form 1, the header and that value once, so open sea costs a few bytes.
+
+### Heights
+
+`.heights`: the corners of the chunk's cells, 513 rows of 513, row by row from the north, each an `i32` of quarter feet. The last row and column repeat the first ones of the chunks to the south and east, so a chunk reads alone; writers keep them the same.
+
+### Terrain
+
+`.terrain`: each cell's terrain, 512 rows of 512, each a `u16`: the biome's id (0-4095) times 16, plus its sub-biome (0 for the biome's own ground, 1-15 for the sub-biome in the biome's list). Painting the seeds works the cells out again; tools may write a sub-biome into single cells.
+
+### Paint
+
+`.paint`: how the ground is painted, for each of the chunk's 64 x 64 paint chunks of 64 ft, row by row, 254 bytes each:
+
+| Bytes | |
+| --- | --- |
+| 0-7 | its looks, up to 4 `u16` look ids, the base first; `0xFFFF` for none |
+| 8-10 | each look over the base, its patches in 63rds (0 for none) |
+| 11-253 | each look over the base, its 9 x 9 points' weights, 0-15, row by row |
+
+Then the blend maps: a `u32` count, then each one's cell, a `u32` index in the chunk row by row, and its 4 x 4 spots, each a `u16` of the first look's weight plus 16 times the second's plus 256 times the third's. They're in order of cell.
+
+### Seeds
+
+`.seeds`: the biomes painted, for each of the 64 x 64 seed chunks of 64 ft, row by row, each a `u16` as terrain has it.
+
+### Water
+
+`.water`: for each of the 64 x 64 water chunks of 64 ft, row by row, 16 bytes:
+
+| Bytes | |
+| --- | --- |
+| 0 | type: 0 none, 1 sea, 2 lake, 3 pond, 4 swamp, 5 river |
+| 1-3 | 0 |
+| 4-7 | level, an `i32` of quarter feet |
+| 8-15 | its 8 x 8 cells' wet flags, a `u64`, bit `n` for cell `n` row by row |
+
+Then the flows: a `u32` count, then each flowing water chunk's index, a `u32`, and its 64 cells' flows row by row, each a `u16`: its way times 64 plus its speed. The way is one of 64 steps round from east toward south, and the speed is in quarter feet a second, to 15.75. They're in order of index.
+
+## Placements
+
+`<cx>_<cz>.jsonl` holds the trees and objects standing in the chunk, by where they stand, a JSON object a line, ordered by z, then x, then kind:
+
+```json
+{"kind":"built:b0mt8cr7","at":[12034.25,18220.5],"turn":90,"scale":1.0}
+{"kind":"built:bfur0035","at":[12040,61.5,18226],"turn":0,"scale":1.0,"byHand":true,"id":"objpfz92","settings":{"template":"bfur0035","plain":false}}
+```
+
+- `kind`: a stock object, `built:<id>`, or one of the package's own.
+- `at`: `[x, z]` on the ground, or `[x, y, z]` at a height of its own. Feet, in quarter feet.
+- `lift`: on the ground, how far over it it stands, feet, -8 to 7.75, left out for 0.
+- `turn`: degrees, in 64ths of a turn (5.625°).
+- `scale`: a factor of its kind's size as built.
+- `byHand`: `true` where it was placed by hand, so tools that fill an area leave it alone.
+- `blocking`: `none`, `low` or `full`, where it overrides its kind's.
+- `id` and `settings`: where it has settings of its own.
+
+Objects placed in a cave network go in its file in `caves/`, as `<network>.objects.jsonl`, the same way.
+
+## Cave networks
+
+A network's record (`records/cave-networks/<network>.json`) holds its box, origin, entrances and score, as today's cave layout has them. Its air is `caves/<network>.voxels`: a 16-byte header as a grid chunk's, with layer 6 and its form 0, and `cx` and `cz` 0; then its origin, 3 `i32` feet, a multiple of 8 across and 4 up; its box from the origin, 6 `i32` feet (x, y, z of the low corner, then of the high one), multiples of 4; then for each 4 ft column in the box, row by row from the north, a `u8` count of its spans and each span lowest first, as 3 `u16`: its floor in voxels over the box's bottom, its height in voxels, and 1 where it's open to the sky, else 0.
