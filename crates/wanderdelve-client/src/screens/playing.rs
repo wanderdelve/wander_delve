@@ -80,6 +80,8 @@ struct Session {
     party_frames: Vec<(egui::Rect, i64)>,
     /// The log's lines, in their tabs.
     log: crate::log::Log,
+    /// How your last few fights went, when the server says.
+    meter: crate::meter::Meter,
     slots: Vec<(egui::Rect, String)>,
 }
 
@@ -111,6 +113,7 @@ impl Session {
             began: Instant::now(),
             party_frames: Vec::new(),
             log: crate::log::Log::default(),
+            meter: crate::meter::Meter::default(),
             slots: Vec::new(),
             book,
         }
@@ -122,6 +125,7 @@ impl Session {
         self.scene.hear(message);
         let you = self.scene.you.as_ref().map_or(0, |you| you.id);
         self.log.hear(message, you, self.scene.now());
+        self.meter.hear(message);
         if let ServerMessage::Hit(hit) = message
             && let Some((line, kind)) = crate::combat_text::hit_line(hit, &self.scene, &self.book)
         {
@@ -365,6 +369,7 @@ impl PlayingScreen {
             party_frames,
             slots,
             log,
+            meter,
             ..
         } = session.as_mut();
         let mut nav = Nav::Stay;
@@ -576,6 +581,7 @@ impl PlayingScreen {
                         .corner_radius(4)
                         .inner_margin(4)
                         .show(ui, |ui| {
+                            crate::meter::show(ui, meter);
                             if let Some(ask) = crate::log_view::show(ui, log, width, scene.now()) {
                                 conn.send(ask);
                             }

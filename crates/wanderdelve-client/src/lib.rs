@@ -16,6 +16,7 @@ pub mod loading;
 pub mod log;
 pub mod log_view;
 pub mod look;
+pub mod meter;
 pub mod net;
 pub mod options;
 pub mod others;
@@ -61,6 +62,8 @@ mod log_tests;
 mod log_view_tests;
 #[cfg(test)]
 mod look_tests;
+#[cfg(test)]
+mod meter_tests;
 #[cfg(test)]
 mod net_tests;
 #[cfg(test)]
