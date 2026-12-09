@@ -16,6 +16,7 @@ pub const MAX_LEVEL: i64 = 100;
 
 /// The commands only system admins may use, with how to use each.
 pub const ADMIN_COMMANDS: &[(&str, &str)] = &[
+    ("combatdebug", "/combatdebug [on or off]"),
     ("give", "/give <item id> [count], or /give gold <copper>"),
     ("level", "/level <1 to 100>"),
     ("reputation", "/reputation <faction> <points, less for a loss>"),
@@ -140,12 +141,28 @@ impl Game {
             return Some(Err(format!("You can't use /{name}.")));
         }
         Some(match name {
+            "combatdebug" => self.combat_debug_command(id, args),
             "give" => self.give_command(id, args),
             "level" => self.level_command(id, args),
             "reputation" => self.reputation_command(id, args),
             "teleport" => self.teleport_command(id, args),
             _ => self.weapon_command(id, args),
         })
+    }
+
+    fn combat_debug_command(&mut self, id: i64, args: &[&str]) -> Result<(), String> {
+        let now = self.player(id).is_some_and(|p| p.combat_debug);
+        let on = on_off(args, now).ok_or_else(|| usage("combatdebug"))?;
+        if let Some(mut p) = self.player_mut(id) {
+            p.combat_debug = on;
+        }
+        let text = if on {
+            "Combat debug is on."
+        } else {
+            "Combat debug is off."
+        };
+        self.answer(id, "reply", text);
+        Ok(())
     }
 
     fn level_command(&mut self, id: i64, args: &[&str]) -> Result<(), String> {
