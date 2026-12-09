@@ -29,12 +29,9 @@ A cloud vCPU is slower than one of these cores, so expect around twice the CPU t
 
 ## Hot spots
 
-- **Ground near new arrivals.** The first players in a place wait while the server makes the ground near them: the meshes of the objects there, and what mobs can climb onto. That takes about 7 s at one to two cores, on the game's thread, so the game stalls meanwhile. Finding what mobs can climb onto was quadratic in a plate's faces, and it isn't now, which halved this. What's left is spread over clipping polygons, ground lookups and hashing in the ground caches.
+- **Ground near new arrivals.** Making the ground near a place takes a few seconds the first time: the meshes of its objects, and what mobs can climb onto. Go did that on the game's thread and held the game up; here it's made on a thread of its own, ahead of where players are, and mobs near new arrivals stand still till it's ready. Finding what mobs can climb onto was also quadratic in a plate's faces, and isn't now.
 - **The world's own cost.** The first player wakes the mobs near them, which costs about 15% of a core. Each player after that costs 1% to 2%. Mobs looked for players by going over every unit each tick, and now keep the players apart.
 - **Memory** is mostly the ground caches: 60 MB idle, about 300 MB once the ground near the spawn is made.
 - **Bytes sent** grow with how many are near each other, since everyone here crowds one spawn: 12 KB/s each for 20, which comes to under 2 Mbit/s in all.
 
-Worth doing later, none of it needed for the target:
-
-- Make ground off the game's thread, or ahead of time, so the first arrivals don't stall the game.
-- Use a faster hash than SipHash for the ground caches' keys.
+A faster hash for the ground caches' keys was tried, and made no measurable difference.
