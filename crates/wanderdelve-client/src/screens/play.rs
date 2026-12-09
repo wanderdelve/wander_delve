@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use crate::screen::{Nav, Screen};
 use crate::screens::new_character::{Draft, OriginStep};
+use crate::screens::playing::PlayingScreen;
 use crate::worlds::{CharacterEntry, WorldDetails, WorldEntry};
 use crate::{Shared, theme};
 
@@ -229,8 +230,7 @@ impl PlayScreen {
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Max), |ui| {
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    theme::primary_button(ui, "Enter", false)
-                        .on_disabled_hover_text("The app can't play worlds yet.");
+                    nav = self.enter(ui, shared, world);
                     match &self.details {
                         Some(Ok(details)) => {
                             if ui
@@ -260,6 +260,28 @@ impl PlayScreen {
             });
         });
         nav
+    }
+
+    /// The Enter button, which plays the character picked on the server given.
+    fn enter(&self, ui: &mut egui::Ui, shared: &Shared, world: &WorldEntry) -> Nav {
+        let picked = self.characters.as_ref().ok().and_then(|characters| {
+            characters
+                .iter()
+                .find(|character| Some(character.id) == self.character)
+        });
+        let (Some(server), Some(character)) = (&shared.server, picked) else {
+            let why = if shared.server.is_none() {
+                "The app can't start a world yet: start it with --server to play on one."
+            } else {
+                "Pick a character."
+            };
+            theme::primary_button(ui, "Enter", false).on_disabled_hover_text(why);
+            return Nav::Stay;
+        };
+        if theme::primary_button(ui, "Enter", true).clicked() {
+            return Nav::open(PlayingScreen::new(server, &world.id, &character.name));
+        }
+        Nav::Stay
     }
 
     fn character_list(&mut self, ui: &mut egui::Ui) {

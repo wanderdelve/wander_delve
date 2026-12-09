@@ -35,6 +35,8 @@ mod pictures_tests;
 #[cfg(test)]
 mod play_screen_tests;
 #[cfg(test)]
+mod playing_screen_tests;
+#[cfg(test)]
 mod scene_tests;
 #[cfg(test)]
 mod start_screen_tests;
@@ -63,6 +65,8 @@ pub struct Shared {
     pub resolutions: Vec<Resolution>,
     /// The worlds there are to play.
     pub worlds: Arc<dyn Worlds>,
+    /// The server to play on, as `host:port`, while the app can't find or start one itself.
+    pub server: Option<String>,
 }
 
 impl Shared {
@@ -73,6 +77,7 @@ impl Shared {
             folders,
             options,
             resolutions: Vec::new(),
+            server: None,
         }
     }
 

@@ -22,6 +22,10 @@ struct Args {
     /// The folder to keep everything in, in place of the standard one for this OS.
     #[arg(long, env = "WANDERDELVE_DATA_DIR", value_name = "FOLDER")]
     data_dir: Option<PathBuf>,
+
+    /// A game server to play on, as host:port, running a world you have.
+    #[arg(long, env = "WANDERDELVE_SERVER", value_name = "ADDRESS")]
+    server: Option<String>,
 }
 
 impl Args {
@@ -45,7 +49,9 @@ fn main() -> anyhow::Result<()> {
     if let Some(problem) = loaded.problem {
         tracing::warn!("{problem}");
     }
-    shell::run(App::new(Start::default(), Shared::new(folders, loaded.options)))
+    let mut shared = Shared::new(folders, loaded.options);
+    shared.server = args.server;
+    shell::run(App::new(Start::default(), shared))
 }
 
 /// Logs to the terminal and to a file a day in the logs folder, keeping a week of them. Logs
@@ -85,7 +91,7 @@ mod tests {
 
     #[test]
     fn without_data_dir_the_folders_are_the_standard_ones() {
-        let args = Args { data_dir: None };
+        let args = Args::try_parse_from(["wanderdelve"]).unwrap();
         assert_eq!(args.folders().unwrap(), Folders::standard().unwrap());
     }
 
