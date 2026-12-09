@@ -123,6 +123,18 @@ impl Inventory {
             .find(|place| self.at(place).is_none())
     }
 
+    /// The first item you carry that's used as `ability`, and how many of it you carry in all.
+    pub fn of_use(&self, ability: &str) -> Option<(&ShownItem, i64)> {
+        let first = self.at(self.carrying_use(ability)?)?;
+        let count = self
+            .items
+            .iter()
+            .filter(|(at, item)| at.starts_with("bag:") && item.r#use == ability)
+            .map(|(_, item)| item.count.max(1))
+            .sum();
+        Some((first, count))
+    }
+
     /// The carried slot of the first item you carry that's used as `ability`, an item's use as a
     /// bar holds it.
     pub fn carrying_use(&self, ability: &str) -> Option<&str> {

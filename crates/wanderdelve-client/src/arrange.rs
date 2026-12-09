@@ -9,6 +9,15 @@ pub struct Carry {
     pub from: Option<(usize, usize)>,
 }
 
+/// What dragging the item at `place` out of your bags carries to the bars: its use, if it has one.
+pub fn from_bags(inventory: &crate::items::Inventory, place: &str) -> Option<Carry> {
+    let item = inventory.at(place)?;
+    (!item.r#use.is_empty()).then(|| Carry {
+        id: item.r#use.clone(),
+        from: None,
+    })
+}
+
 /// Whether you can pick an ability up off a slot: always, unless you've locked the bars, and
 /// then while the spellbook's open.
 pub fn can_pick_up(locked: bool, spellbook_open: bool) -> bool {

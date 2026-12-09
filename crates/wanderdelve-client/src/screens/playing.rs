@@ -569,6 +569,12 @@ impl PlayingScreen {
             conn.send(message);
         }
         let open = crate::items_view::Open { shop: shop.npc() };
+        // A usable item dragged out of your bags can go on your bars, as an ability does.
+        if carry.is_none()
+            && let Some(place) = egui::DragAndDrop::payload::<String>(ui.ctx())
+        {
+            *carry = crate::arrange::from_bags(inventory, &place);
+        }
         for message in items_windows.show(ui.ctx(), inventory, &wearer, target, open) {
             conn.send(message);
         }
@@ -895,7 +901,11 @@ impl PlayingScreen {
                 let pointer = ui.input(|i| i.pointer.latest_pos());
                 if let Some(at) = pointer {
                     let class = scene.you.as_ref().map_or("", |you| you.class.as_str());
-                    hud::carried(&tips_painter, at, &hud::initials(&book.ability(class, &c.id).0));
+                    let name = match inventory.of_use(&c.id) {
+                        Some((item, _)) => item.name.clone(),
+                        None => book.ability(class, &c.id).0,
+                    };
+                    hud::carried(&tips_painter, at, &hud::initials(&name));
                 }
                 if ui.input(|i| i.pointer.any_released()) {
                     let onto = pointer.and_then(|at| hud::slot_under(rect, &shown_slots, at));

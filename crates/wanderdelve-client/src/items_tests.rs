@@ -141,6 +141,13 @@ fn an_item_on_a_bar_is_used_from_the_first_slot_carrying_it() {
     let inv = inventory(vec![potion("bag:12"), potion("bag:3"), potion("head")]);
     assert_eq!(inv.carrying_use("item:stock/health-potion"), Some("bag:3"));
     assert_eq!(inv.carrying_use("item:stock/oat-cake"), None);
+    let (first, count) = inv.of_use("item:stock/health-potion").unwrap();
+    assert_eq!(
+        (first.at.as_str(), count),
+        ("bag:3", 2),
+        "what you wear isn't counted"
+    );
+    assert!(inv.of_use("item:stock/oat-cake").is_none());
     assert!(crate::items::is_item_use("item:stock/oat-cake"));
     assert!(!crate::items::is_item_use("fireball"));
 }
