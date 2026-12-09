@@ -1,0 +1,313 @@
+//! The worlds the app can play, behind one interface, [`Worlds`]. Today they're world zips in the
+//! data folder's `worlds/`; when Packages come, another [`Worlds`] reads Games instead and the
+//! screens stay as they are.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use serde::{Deserialize, Serialize};
+use wanderdelve_world::World;
+use wanderdelve_world::files::Files;
+
+/// A world the app found, as the list shows it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorldEntry {
+    /// What the app knows it by: today the zip's name without `.zip`.
+    pub id: String,
+    /// Its name, as it gives it.
+    pub name: String,
+    /// Its `cover.png`, if it has one.
+    pub cover: Option<Arc<[u8]>>,
+    /// Why it can't be played, if it can't.
+    pub problem: Option<String>,
+}
+
+/// What a world offers new characters, and what its classes and specializations are called.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct WorldDetails {
+    /// The origins characters can be made as, in the world's order.
+    pub origins: Vec<OriginChoice>,
+    /// Every class the world has, in its order.
+    pub classes: Vec<ClassChoice>,
+}
+
+/// An origin a world offers.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct OriginChoice {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    /// The body its characters have.
+    pub body: String,
+    /// The classes its characters can take, by id.
+    pub classes: Vec<String>,
+}
+
+/// A class a world has.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ClassChoice {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    /// Its specializations' names, by id.
+    pub specializations: BTreeMap<String, String>,
+}
+
+impl WorldDetails {
+    /// What a character is called in lists: its class, its specialization if it has one, and its
+    /// level, as `Knight · Praesidium · level 24`.
+    pub fn describe(&self, character: &CharacterEntry) -> String {
+        let class = self
+            .classes
+            .iter()
+            .find(|class| Some(&class.id) == character.class.as_ref());
+        let class_name = match (class, &character.class) {
+            (Some(class), _) => class.name.clone(),
+            (None, Some(id)) => readable(id),
+            (None, None) => "No class".to_owned(),
+        };
+        let mut parts = vec![class_name];
+        if let Some(spec) = &character.specialization {
+            let name = class
+                .and_then(|class| class.specializations.get(spec))
+                .cloned()
+                .unwrap_or_else(|| readable(spec));
+            parts.push(name);
+        }
+        parts.push(format!("level {}", character.level));
+        parts.join(" · ")
+    }
+}
+
+/// An id made readable when there's nothing better: `stock/knight` reads `Knight`.
+fn readable(id: &str) -> String {
+    let last = id.rsplit('/').next().unwrap_or(id);
+    let mut chars = last.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
+}
+
+/// One of your characters in a world. Characters have no names: they're their class and level.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CharacterEntry {
+    pub id: i64,
+    pub class: Option<String>,
+    pub specialization: Option<String>,
+    pub level: i64,
+}
+
+/// Where the worlds come from.
+pub trait Worlds: Send + Sync {
+    /// Says where worlds go, for when there are none.
+    fn where_they_go(&self) -> String;
+
+    /// The worlds there are, by name.
+    fn list(&self) -> Vec<WorldEntry>;
+
+    /// What a world offers. This reads the whole world, so it's slow: call it off the UI thread.
+    fn details(&self, id: &str) -> Result<WorldDetails, String>;
+
+    /// Your name in a world, if you've set one.
+    fn player_name(&self, id: &str) -> Option<String>;
+
+    /// Sets your name in a world.
+    fn set_player_name(&self, id: &str, name: &str) -> Result<(), String>;
+
+    /// The characters of whoever has this name in a world.
+    fn characters(&self, id: &str, name: &str) -> Result<Vec<CharacterEntry>, String>;
+}
+
+/// The worlds as zips in a folder. Beside each `<id>.zip` are its save file, `<id>.sqlite`, and
+/// what you've set for it, `<id>.toml`.
+#[derive(Debug, Clone)]
+pub struct ZipWorlds {
+    dir: PathBuf,
+}
+
+/// The largest cover picture read.
+const MAX_COVER: usize = 8 << 20;
+
+/// What `<id>.toml` holds.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Settings {
+    /// Your name in this world.
+    name: Option<String>,
+}
+
+impl ZipWorlds {
+    /// The world zips in `dir`.
+    pub fn new(dir: impl Into<PathBuf>) -> ZipWorlds {
+        ZipWorlds { dir: dir.into() }
+    }
+
+    fn zip(&self, id: &str) -> PathBuf {
+        self.dir.join(format!("{id}.zip"))
+    }
+
+    fn settings_path(&self, id: &str) -> PathBuf {
+        self.dir.join(format!("{id}.toml"))
+    }
+
+    /// A world's save file, which the server it plays on keeps.
+    pub fn saves(&self, id: &str) -> PathBuf {
+        self.dir.join(format!("{id}.sqlite"))
+    }
+
+    fn settings(&self, id: &str) -> Settings {
+        std::fs::read_to_string(self.settings_path(id))
+            .ok()
+            .and_then(|text| toml::from_str(&text).ok())
+            .unwrap_or_default()
+    }
+
+    fn entry(&self, id: String, path: &Path) -> WorldEntry {
+        let files = match Files::open(path) {
+            Ok(files) => files,
+            Err(err) => {
+                return WorldEntry {
+                    name: id.clone(),
+                    id,
+                    cover: None,
+                    problem: Some(err.to_string()),
+                };
+            }
+        };
+        let (name, problem) = match files.json::<serde_json::Value>("world.json") {
+            Ok(Some(info)) => {
+                let name = info["name"].as_str().unwrap_or_default().trim().to_owned();
+                let problem = match info["version"].as_i64() {
+                    Some(2) => None,
+                    version => Some(format!(
+                        "it's a version {} world, and this app reads version 2",
+                        version.map_or("unknown".to_owned(), |v| v.to_string())
+                    )),
+                };
+                (name, problem)
+            }
+            Ok(None) => (String::new(), Some("it has no world.json".to_owned())),
+            Err(err) => (String::new(), Some(err.to_string())),
+        };
+        let cover = files
+            .read("cover.png")
+            .ok()
+            .flatten()
+            .filter(|bytes| bytes.len() <= MAX_COVER)
+            .map(Arc::from);
+        WorldEntry {
+            name: if name.is_empty() { id.clone() } else { name },
+            id,
+            cover,
+            problem,
+        }
+    }
+}
+
+impl Worlds for ZipWorlds {
+    fn where_they_go(&self) -> String {
+        format!("Put world zips in {}", self.dir.display())
+    }
+
+    fn list(&self) -> Vec<WorldEntry> {
+        let Ok(dir) = std::fs::read_dir(&self.dir) else {
+            return Vec::new();
+        };
+        let mut worlds: Vec<WorldEntry> = dir
+            .filter_map(Result::ok)
+            .map(|entry| entry.path())
+            .filter(|path| {
+                path.is_file()
+                    && path
+                        .extension()
+                        .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
+            })
+            .filter_map(|path| {
+                let id = path.file_stem()?.to_str()?.to_owned();
+                Some(self.entry(id, &path))
+            })
+            .collect();
+        worlds.sort_by(|a, b| {
+            a.name
+                .to_lowercase()
+                .cmp(&b.name.to_lowercase())
+                .then_with(|| a.id.cmp(&b.id))
+        });
+        worlds
+    }
+
+    fn details(&self, id: &str) -> Result<WorldDetails, String> {
+        let world = World::open(&self.zip(id)).map_err(|err| err.to_string())?;
+        Ok(details_of(&world))
+    }
+
+    fn player_name(&self, id: &str) -> Option<String> {
+        self.settings(id).name.filter(|name| !name.is_empty())
+    }
+
+    fn set_player_name(&self, id: &str, name: &str) -> Result<(), String> {
+        let mut settings = self.settings(id);
+        let name = name.trim();
+        settings.name = (!name.is_empty()).then(|| name.to_owned());
+        let text = toml::to_string_pretty(&settings).map_err(|err| err.to_string())?;
+        std::fs::write(self.settings_path(id), text).map_err(|err| err.to_string())
+    }
+
+    fn characters(&self, id: &str, name: &str) -> Result<Vec<CharacterEntry>, String> {
+        let path = self.saves(id);
+        if name.trim().is_empty() || !path.exists() {
+            return Ok(Vec::new());
+        }
+        let saves = wanderdelve_saves::ReadOnly::open(&path).map_err(|err| err.to_string())?;
+        let listed = saves.characters_of(name.trim()).map_err(|err| err.to_string())?;
+        Ok(listed
+            .into_iter()
+            .map(|c| CharacterEntry {
+                id: c.id,
+                class: c.class,
+                specialization: c.specialization,
+                level: c.level,
+            })
+            .collect())
+    }
+}
+
+/// What a world read offers new characters.
+pub fn details_of(world: &World) -> WorldDetails {
+    let classes: Vec<ClassChoice> = world
+        .classes
+        .iter()
+        .map(|class| ClassChoice {
+            id: class.id.clone(),
+            name: class.name.clone(),
+            description: class.description.clone(),
+            specializations: class
+                .specializations
+                .iter()
+                .map(|spec| (spec.id.clone(), spec.name.clone()))
+                .collect(),
+        })
+        .collect();
+    let origins = world
+        .origins
+        .iter()
+        .filter_map(|offered| {
+            let origin = world.origin(&offered.origin)?;
+            let open: Vec<String> = classes
+                .iter()
+                .filter(|class| world.allows(&offered.origin, &class.id))
+                .map(|class| class.id.clone())
+                .collect();
+            Some(OriginChoice {
+                id: offered.origin.clone(),
+                name: origin.name.clone(),
+                description: String::new(),
+                body: origin.body.clone(),
+                classes: open,
+            })
+        })
+        .collect();
+    WorldDetails { origins, classes }
+}

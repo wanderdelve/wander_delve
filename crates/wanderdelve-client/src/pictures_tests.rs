@@ -75,3 +75,36 @@ fn pictures_of_the_options_screen() {
         click(h, "W");
     });
 }
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screens over"]
+fn pictures_of_the_play_screen() {
+    use crate::play_screen_tests::{knight_world, world};
+    use crate::screens::play::PlayScreen;
+    use std::sync::Arc;
+
+    let mut cover = Vec::new();
+    image::RgbaImage::from_fn(320, 180, |x, y| {
+        image::Rgba([(40 + x / 4) as u8, (50 + y / 3) as u8, 70, 255])
+    })
+    .write_to(&mut std::io::Cursor::new(&mut cover), image::ImageFormat::Png)
+    .unwrap();
+    let mut worlds = knight_world();
+    worlds.worlds[0].cover = Some(cover.into());
+    worlds.worlds.push(world("testbed", "Testbed"));
+    let mut broken = world("old", "Old World");
+    broken.problem = Some("it's a version 1 world".into());
+    worlds.worlds.push(broken);
+    worlds.names.lock().unwrap().insert("ember".into(), "Nev".into());
+
+    let (_dir, mut shared) = fresh();
+    shared.worlds = Arc::new(worlds);
+    picture("play", PlayScreen::default(), shared, |h| {
+        click(h, "Emberwake");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        h.run();
+        click(h, "Knight · Praesidium · level 24");
+    });
+    let (_dir, shared) = fresh();
+    picture("play-empty", PlayScreen::default(), shared, |_| {});
+}

@@ -1,0 +1,132 @@
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use wanderdelve_protocol::rails::Character;
+use wanderdelve_saves::Saves;
+
+use crate::worlds::{CharacterEntry, Worlds, ZipWorlds};
+
+/// The fixture world zipped into `dir` as `<id>.zip`, with `extra` files added beside its own.
+pub fn zip_world(dir: &Path, id: &str, extra: &[(&str, &[u8])]) -> PathBuf {
+    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
+    let path = dir.join(format!("{id}.zip"));
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+    let options = zip::write::SimpleFileOptions::default();
+    let mut stack = vec![fixture.clone()];
+    while let Some(folder) = stack.pop() {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            let name = path
+                .strip_prefix(&fixture)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            zip.start_file(name, options).unwrap();
+            zip.write_all(&std::fs::read(&path).unwrap()).unwrap();
+        }
+    }
+    for (name, bytes) in extra {
+        zip.start_file(*name, options).unwrap();
+        zip.write_all(bytes).unwrap();
+    }
+    zip.finish().unwrap();
+    path
+}
+
+/// A PNG two pixels square.
+pub fn tiny_png() -> Vec<u8> {
+    let mut bytes = Vec::new();
+    image::RgbaImage::from_pixel(2, 2, image::Rgba([200, 150, 60, 255]))
+        .write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png)
+        .unwrap();
+    bytes
+}
+
+#[test]
+fn world_zips_list_by_name_with_their_covers() {
+    let dir = tempfile::tempdir().unwrap();
+    zip_world(dir.path(), "fixture", &[("cover.png", &tiny_png())]);
+    std::fs::write(dir.path().join("broken.zip"), b"not a zip").unwrap();
+    std::fs::write(dir.path().join("notes.txt"), b"not a world").unwrap();
+
+    let worlds = ZipWorlds::new(dir.path());
+    let list = worlds.list();
+    assert_eq!(list.len(), 2);
+    assert_eq!(list[0].id, "broken");
+    assert!(list[0].problem.is_some());
+    assert_eq!(list[1].id, "fixture");
+    assert_eq!(list[1].name, "Fixture");
+    assert_eq!(list[1].problem, None);
+    assert_eq!(list[1].cover.as_deref(), Some(tiny_png().as_slice()));
+}
+
+#[test]
+fn no_folder_means_no_worlds() {
+    let dir = tempfile::tempdir().unwrap();
+    let worlds = ZipWorlds::new(dir.path().join("missing"));
+    assert!(worlds.list().is_empty());
+    assert!(worlds.where_they_go().contains("missing"));
+}
+
+#[test]
+fn a_worlds_details_name_its_origins_and_classes() {
+    let dir = tempfile::tempdir().unwrap();
+    zip_world(dir.path(), "fixture", &[]);
+    let details = ZipWorlds::new(dir.path()).details("fixture").unwrap();
+    assert_eq!(details.origins.len(), 1);
+    assert_eq!(details.origins[0].id, "stock/human");
+    assert_eq!(details.origins[0].name, "Human");
+    assert_eq!(details.origins[0].body, "humanoid");
+    for class in &details.classes {
+        assert!(details.origins[0].classes.contains(&class.id));
+    }
+}
+
+#[test]
+fn your_name_is_kept_beside_the_world() {
+    let dir = tempfile::tempdir().unwrap();
+    zip_world(dir.path(), "fixture", &[]);
+    let worlds = ZipWorlds::new(dir.path());
+    assert_eq!(worlds.player_name("fixture"), None);
+    worlds.set_player_name("fixture", "  Nev ").unwrap();
+    assert_eq!(worlds.player_name("fixture").as_deref(), Some("Nev"));
+    assert!(dir.path().join("fixture.toml").exists());
+    worlds.set_player_name("fixture", "").unwrap();
+    assert_eq!(worlds.player_name("fixture"), None);
+}
+
+#[test]
+fn your_characters_come_from_the_worlds_save_file() {
+    let dir = tempfile::tempdir().unwrap();
+    zip_world(dir.path(), "fixture", &[]);
+    let worlds = ZipWorlds::new(dir.path());
+    assert_eq!(worlds.characters("fixture", "Nev"), Ok(Vec::new()));
+
+    let mut saves = Saves::open(worlds.saves("fixture")).unwrap();
+    let knight = Character {
+        id: 4,
+        name: "Ada".into(),
+        handle: "Nev".into(),
+        class: Some("stock/knight".into()),
+        specialization: Some("praesidium".into()),
+        level: 24,
+        ..Default::default()
+    };
+    saves.import_characters(&[knight]).unwrap();
+    drop(saves);
+
+    assert_eq!(
+        worlds.characters("fixture", "nev"),
+        Ok(vec![CharacterEntry {
+            id: 4,
+            class: Some("stock/knight".into()),
+            specialization: Some("praesidium".into()),
+            level: 24,
+        }])
+    );
+    assert_eq!(worlds.characters("fixture", " "), Ok(Vec::new()));
+}

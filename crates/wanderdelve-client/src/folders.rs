@@ -47,7 +47,7 @@ impl Folders {
 
     /// Makes the folders that don't exist yet.
     pub fn create(&self) -> io::Result<()> {
-        for dir in [&self.root, &self.cache, &self.logs()] {
+        for dir in [&self.root, &self.cache, &self.logs(), &self.worlds()] {
             std::fs::create_dir_all(dir)?;
         }
         Ok(())
@@ -66,6 +66,11 @@ impl Folders {
     /// The options file.
     pub fn options(&self) -> PathBuf {
         self.root.join("options.toml")
+    }
+
+    /// The world zips Play lists, with their save files, until Games replace them.
+    pub fn worlds(&self) -> PathBuf {
+        self.root.join("worlds")
     }
 
     /// The app's logs.

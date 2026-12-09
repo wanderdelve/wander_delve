@@ -4019,9 +4019,16 @@ dependencies = [
  "directories",
  "egui",
  "egui_kittest",
+ "image",
  "serde",
+ "serde_json",
  "tempfile",
  "toml",
+ "tracing",
+ "wanderdelve-protocol",
+ "wanderdelve-saves",
+ "wanderdelve-world",
+ "zip",
 ]
 
 [[package]]

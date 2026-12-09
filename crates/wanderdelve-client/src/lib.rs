@@ -4,10 +4,12 @@
 pub mod app;
 pub mod folders;
 pub mod keys;
+pub mod loading;
 pub mod options;
 pub mod screen;
 pub mod screens;
 pub mod theme;
+pub mod worlds;
 
 #[cfg(test)]
 mod app_tests;
@@ -21,16 +23,22 @@ mod options_screen_tests;
 mod options_tests;
 #[cfg(test)]
 mod pictures_tests;
+#[cfg(test)]
+mod play_screen_tests;
+#[cfg(test)]
+mod worlds_tests;
 
 pub use app::App;
 pub use folders::Folders;
 pub use options::Options;
 pub use screen::{Nav, Screen};
 
+use std::sync::Arc;
+
 use options::Resolution;
+use worlds::{Worlds, ZipWorlds};
 
 /// What every screen can reach.
-#[derive(Debug)]
 pub struct Shared {
     /// Where the app keeps its files.
     pub folders: Folders,
@@ -38,12 +46,15 @@ pub struct Shared {
     pub options: Options,
     /// The resolutions the screen can show in full screen, biggest first, as the window found them.
     pub resolutions: Vec<Resolution>,
+    /// The worlds there are to play.
+    pub worlds: Arc<dyn Worlds>,
 }
 
 impl Shared {
     /// What the screens share, with the app's files in `folders`.
     pub fn new(folders: Folders, options: Options) -> Shared {
         Shared {
+            worlds: Arc::new(ZipWorlds::new(folders.worlds())),
             folders,
             options,
             resolutions: Vec::new(),
