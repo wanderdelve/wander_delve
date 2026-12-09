@@ -12,7 +12,7 @@ use wanderdelve_protocol::messages::{
     ObjectUsingFromServer, PoolObject, QuestObject as ShownObject, QuestObjectsFromServer, ServerMessage,
 };
 use wanderdelve_rules::combat::{Ability, item_ability_id};
-use wanderdelve_rules::items::Entry;
+use wanderdelve_rules::items::{Entry, Item, ItemUsed, Makes};
 use wanderdelve_world::loot::Lootable;
 use wanderdelve_world::quests::{Act, Objective, POOL_PREFIX, Quest, QuestObject, SourceItem, there};
 
@@ -563,5 +563,145 @@ impl<S: CombatState> Combat<S> {
     /// The label an objective's drop shows on an object.
     fn objective_label(&self, o: &Objective, q: &Quest) -> String {
         self.objective_text(o, q)
+    }
+}
+
+/// How near an object of its `near` type an item has to be used to make another.
+pub const MAKE_NEAR_FT: f64 = 30.0;
+
+impl<S: CombatState> Combat<S> {
+    /// The items a player's open quests want more of: those it's to bring more of than it
+    /// holds, and source items it holds too few of.
+    pub(crate) fn wanted_items(&self, id: i64) -> BTreeSet<String> {
+        let w = &self.lore.world;
+        let Some(lore) = self.lore.players.get(&id) else {
+            return BTreeSet::new();
+        };
+        let b = self.bags(id);
+        let mut out = BTreeSet::new();
+        for (qid, state) in &lore.quests {
+            let Some(q) = w.quests.get(qid).filter(|_| state.open()) else {
+                continue;
+            };
+            for o in &q.objectives {
+                if !o.bring.is_empty() && b.holding(&o.bring) < o.need() {
+                    out.insert(o.bring.clone());
+                }
+            }
+        }
+        out.extend(self.open_sources(id).into_iter().map(|(_, s)| s.item));
+        out
+    }
+
+    pub(crate) fn wanted_key(&self, id: i64) -> String {
+        self.wanted_items(id).into_iter().collect::<Vec<_>>().join("\n")
+    }
+
+    /// Sends a player its bags again when what its quests want has changed since they were last
+    /// sent, so their marks follow.
+    pub(crate) fn send_wanted(&mut self, id: i64) {
+        if self
+            .lore
+            .players
+            .get(&id)
+            .is_some_and(|l| l.wanted_sent != self.wanted_key(id))
+        {
+            self.send_bags(id);
+        }
+    }
+
+    /// Uses an item, by the id its bags hold it as, to make what its `makes` says: near an object of a type, if it names one,
+    /// using up the item and what else it takes, and only maybe working.
+    pub(crate) fn make_from(&mut self, id: i64, item: &str, it: &Item) {
+        let Some(m) = &it.makes else { return };
+        let level = self
+            .units
+            .get(&id)
+            .and_then(|u| u.fighter.as_ref())
+            .map_or(0, |f| f.level);
+        if it.required_level > 0 && level < it.required() {
+            let why = format!("You need to be level {} to use {}.", it.required(), it.name);
+            self.answer(id, "error", &why);
+            return;
+        }
+        let Some(u) = self.units.get(&id) else { return };
+        let (continent, at) = (u.body.continent.clone(), u.body.at);
+        if !m.near.is_empty()
+            && self
+                .lore
+                .world
+                .objects_near(&continent, &m.near, at[0], at[2], MAKE_NEAR_FT)
+                .is_empty()
+        {
+            self.answer(id, "error", "You can't use that here.");
+            return;
+        }
+        let mut used = vec![ItemUsed {
+            item: item.to_string(),
+            ..ItemUsed::default()
+        }];
+        used.extend(m.uses.iter().cloned());
+        let mut need: BTreeMap<String, i64> = BTreeMap::new();
+        for u in &used {
+            *need.entry(u.item.clone()).or_default() += u.amount();
+        }
+        let b = self.bags(id);
+        for (item, n) in &need {
+            if b.holding(item) < *n {
+                let why = format!("You need {n} {}.", self.item_name(item));
+                self.answer(id, "error", &why);
+                return;
+            }
+        }
+        if let Some(b) = self.loot.bags.get_mut(&id) {
+            for u in &used {
+                b.take_item(&u.item, u.amount());
+            }
+        }
+        if (self.roll)() >= m.odds() {
+            self.bags_changed(id);
+            self.answer(id, "status", &format!("{} came to nothing.", it.name));
+            return;
+        }
+        let made = Entry {
+            item: m.item.clone(),
+            ..Entry::default()
+        };
+        if let Err(why) = self.give(id, &made, m.amount()) {
+            for u in &used {
+                let back = Entry {
+                    item: u.item.clone(),
+                    ..Entry::default()
+                };
+                let _ = self.give(id, &back, u.amount()); // fits: it was just taken
+            }
+            self.answer(id, "error", &why);
+            return;
+        }
+        self.quests_changed(id);
+    }
+
+    /// What using an item that makes another does, in words.
+    pub(crate) fn makes_text(&self, m: &Makes) -> String {
+        let made = self.item_name(&m.item);
+        let mut text = if m.amount() > 1 {
+            format!("Makes {} {made}", m.amount())
+        } else {
+            format!("Makes {made}")
+        };
+        for (k, u) in m.uses.iter().enumerate() {
+            let sep = if k == 0 {
+                ", using "
+            } else if k == m.uses.len() - 1 {
+                " and "
+            } else {
+                ", "
+            };
+            text += &format!("{sep}{} {}", u.amount(), self.item_name(&u.item));
+        }
+        if m.odds() < 1.0 {
+            text += ", if it works";
+        }
+        text + "."
     }
 }

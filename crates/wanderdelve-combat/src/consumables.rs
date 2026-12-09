@@ -94,6 +94,10 @@ impl<S: CombatState> Combat<S> {
             self.answer(id, "error", &why);
             return;
         }
+        if known && it.makes.is_some() {
+            self.make_from(id, &e.item, &it);
+            return;
+        }
         if known && it.enchant.is_some() {
             self.enchant_with(id, place, &e.item, &it);
             return;
