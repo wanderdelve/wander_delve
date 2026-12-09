@@ -8,6 +8,7 @@ pub mod loading;
 pub mod look;
 pub mod net;
 pub mod options;
+pub mod reports;
 pub mod scene;
 pub mod screen;
 pub mod screens;
@@ -38,6 +39,8 @@ mod pictures_tests;
 mod play_screen_tests;
 #[cfg(test)]
 mod playing_screen_tests;
+#[cfg(test)]
+mod reports_tests;
 #[cfg(test)]
 mod scene_tests;
 #[cfg(test)]
