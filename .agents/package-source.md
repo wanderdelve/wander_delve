@@ -22,7 +22,7 @@ assets/...
 - `ground/` holds its grids, a file a chunk and layer. `placements/` holds its trees and objects. `caves/` holds each cave network's air.
 - `assets/` holds files read as they are, such as music and icons, by their paths.
 
-Folder and file names are lowercase letters, digits, `-` and `_`, and don't start with `-` or `_`. A chunk's name is its coordinates, which may be negative.
+Folder and file names are lowercase letters, digits, `-`, `_` and `.`, and don't start with `.`. Readers skip any other name, such as `.git`, and refuse paths out of the folder. A chunk's name is its coordinates, which may be negative.
 
 ## package.json
 
@@ -37,11 +37,11 @@ Folder and file names are lowercase letters, digits, `-` and `_`, and don't star
 }
 ```
 
-- `slug` names the package everywhere: in ids from other packages (`<slug>:<id>`) and in its installed file's name.
+- `slug` names the package everywhere: in ids from other packages (`<slug>:<id>`) and in its installed file's name. It's lowercase letters, digits and `-`, starting with a letter.
 - `kind` is `world`, `system`, `land`, `dungeon` or `assets`.
 - `version` is semver, `major.minor.patch`.
 - `format` is the source format's version, `1`. A reader refuses one newer than it knows.
-- Each dependency is `{ "slug", "version" }` for a package it builds on, the lowest version it works with, or `{ "slug", "hash" }` for an asset package pinned by its zip's hash.
+- Each dependency is `{ "slug", "version" }` for a package it builds on, the lowest version it works with, or `{ "slug", "hash" }` for an asset package pinned by its zip's SHA-256, 64 lowercase hex digits.
 
 ## Records
 

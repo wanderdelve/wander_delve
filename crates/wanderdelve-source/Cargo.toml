@@ -1,0 +1,19 @@
+[package]
+name = "wanderdelve-source"
+version = "0.1.0"
+description = "A package's source, as authors keep it in git: its manifest, records, ground grids, placements and caves"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+thiserror = "2.0.21"
+
+[dev-dependencies]
+tempfile = "3.27.0"

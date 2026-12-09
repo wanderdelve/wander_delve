@@ -1,0 +1,275 @@
+//! `package.json`: what a package is, which version, in which source format, and what it builds on.
+
+use crate::files::{Folder, is_name};
+use crate::{Error, FORMAT};
+use serde::{Deserialize, Serialize};
+use std::fmt;
+use std::str::FromStr;
+
+pub const MANIFEST: &str = "package.json";
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Manifest {
+    pub slug: String,
+    pub kind: Kind,
+    pub name: String,
+    pub version: Version,
+    /// The source format it's in.
+    pub format: u32,
+    #[serde(default)]
+    pub dependencies: Vec<Dependency>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    World,
+    System,
+    Land,
+    Dungeon,
+    Assets,
+}
+
+/// A package this one builds on: by slug and the lowest version it works with, or an asset package
+/// pinned by its zip's hash.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Dependency {
+    pub slug: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<Version>,
+    /// The zip's SHA-256, 64 lowercase hex digits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hash: Option<String>,
+}
+
+/// A semver version, `major.minor.patch`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Version {
+    pub major: u32,
+    pub minor: u32,
+    pub patch: u32,
+}
+
+impl Manifest {
+    /// A new package's manifest, at version 0.1.0 in this format, with no dependencies.
+    pub fn new(slug: &str, kind: Kind, name: &str) -> Self {
+        Manifest {
+            slug: slug.to_string(),
+            kind,
+            name: name.to_string(),
+            version: Version {
+                major: 0,
+                minor: 1,
+                patch: 0,
+            },
+            format: FORMAT,
+            dependencies: Vec::new(),
+        }
+    }
+
+    /// The package's manifest, checked.
+    pub fn read(folder: &Folder) -> Result<Self, Error> {
+        let bytes = folder
+            .read(MANIFEST)?
+            .ok_or_else(|| Error::Invalid(MANIFEST.to_string(), "the package hasn't got one".to_string()))?;
+        // The format first, so a newer package says so rather than failing on a field it added.
+        let format = serde_json::from_slice::<serde_json::Value>(&bytes)
+            .map_err(|e| Error::Json(MANIFEST.to_string(), e))?
+            .get("format")
+            .and_then(serde_json::Value::as_u64);
+        if let Some(format) = format
+            && format > u64::from(FORMAT)
+        {
+            return Err(Error::Newer(u32::try_from(format).unwrap_or(u32::MAX)));
+        }
+        let manifest: Manifest =
+            serde_json::from_slice(&bytes).map_err(|e| Error::Json(MANIFEST.to_string(), e))?;
+        manifest.check()?;
+        Ok(manifest)
+    }
+
+    /// Writes the manifest, once it's checked.
+    pub fn write(&self, folder: &Folder) -> Result<(), Error> {
+        self.check()?;
+        folder.write(
+            MANIFEST,
+            &crate::pretty(&serde_json::to_value(self).expect("a manifest is JSON")),
+        )
+    }
+
+    /// What's wrong with it, if anything.
+    pub fn check(&self) -> Result<(), Error> {
+        let bad = |why: String| Err(Error::Invalid(MANIFEST.to_string(), why));
+        if !is_slug(&self.slug) {
+            return bad(format!(
+                "{:?} isn't a slug: lowercase letters, digits and -",
+                self.slug
+            ));
+        }
+        if self.name.trim().is_empty() {
+            return bad("it has no name".to_string());
+        }
+        if self.format == 0 || self.format > FORMAT {
+            return bad(format!("format {} isn't one this app reads", self.format));
+        }
+        for d in &self.dependencies {
+            if !is_slug(&d.slug) {
+                return bad(format!("dependency {:?} isn't a slug", d.slug));
+            }
+            if d.slug == self.slug {
+                return bad("it depends on itself".to_string());
+            }
+            match (&d.version, &d.hash) {
+                (Some(_), None) => {}
+                (None, Some(hash)) if is_hash(hash) => {}
+                (None, Some(hash)) => {
+                    return bad(format!("{}'s hash {hash:?} isn't a SHA-256 in hex", d.slug));
+                }
+                _ => {
+                    return bad(format!(
+                        "dependency {} needs a version or a hash, not both",
+                        d.slug
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Lowercase letters, digits and `-`, starting with a letter.
+pub fn is_slug(slug: &str) -> bool {
+    is_name(slug)
+        && slug.starts_with(|c: char| c.is_ascii_lowercase())
+        && slug
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+fn is_hash(hash: &str) -> bool {
+    hash.len() == 64
+        && hash
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+impl fmt::Display for Version {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}.{}.{}", self.major, self.minor, self.patch)
+    }
+}
+
+impl FromStr for Version {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, String> {
+        let parts: Vec<&str> = s.split('.').collect();
+        let number = |p: &str| {
+            // No leading zeros, signs or spaces, as semver has it.
+            if p.is_empty() || (p.len() > 1 && p.starts_with('0')) || !p.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+            p.parse().ok()
+        };
+        match parts[..] {
+            [a, b, c] => match (number(a), number(b), number(c)) {
+                (Some(major), Some(minor), Some(patch)) => Ok(Version { major, minor, patch }),
+                _ => Err(format!("{s:?} isn't a version, major.minor.patch")),
+            },
+            _ => Err(format!("{s:?} isn't a version, major.minor.patch")),
+        }
+    }
+}
+
+impl Serialize for Version {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.collect_str(self)
+    }
+}
+
+impl<'de> Deserialize<'de> for Version {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        String::deserialize(d)?.parse().map_err(serde::de::Error::custom)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn folder() -> (tempfile::TempDir, Folder) {
+        let dir = tempfile::tempdir().unwrap();
+        let f = Folder::open(dir.path()).unwrap();
+        (dir, f)
+    }
+
+    #[test]
+    fn round_trips() {
+        let (_dir, f) = folder();
+        let mut m = Manifest::new("emberwake", Kind::World, "Emberwake");
+        m.dependencies.push(Dependency {
+            slug: "stock-objects".to_string(),
+            version: None,
+            hash: Some("ab".repeat(32)),
+        });
+        m.dependencies.push(Dependency {
+            slug: "system".to_string(),
+            version: Some("1.2.3".parse().unwrap()),
+            hash: None,
+        });
+        m.write(&f).unwrap();
+        assert_eq!(Manifest::read(&f).unwrap(), m);
+        let text = String::from_utf8(f.read(MANIFEST).unwrap().unwrap()).unwrap();
+        assert!(text.starts_with("{\n  \"slug\": \"emberwake\",\n  \"kind\": \"world\",\n"));
+        assert!(text.contains("\"version\": \"0.1.0\""));
+        assert!(text.ends_with("}\n"));
+    }
+
+    #[test]
+    fn versions_are_semver() {
+        assert_eq!("10.0.2".parse::<Version>().unwrap().to_string(), "10.0.2");
+        for bad in ["1.2", "1.2.3.4", "01.2.3", "1.-2.3", "1.2.x", " 1.2.3", ""] {
+            assert!(bad.parse::<Version>().is_err(), "{bad}");
+        }
+        assert!("1.10.0".parse::<Version>().unwrap() > "1.9.9".parse().unwrap());
+    }
+
+    #[test]
+    fn a_newer_format_says_to_upgrade() {
+        let (_dir, f) = folder();
+        f.write(
+            MANIFEST,
+            br#"{"slug":"x","kind":"world","name":"X","version":"1.0.0","format":2,"shiny":true}"#,
+        )
+        .unwrap();
+        assert!(matches!(Manifest::read(&f), Err(Error::Newer(2))));
+    }
+
+    #[test]
+    fn bad_manifests_are_refused() {
+        let (_dir, f) = folder();
+        assert!(matches!(Manifest::read(&f), Err(Error::Invalid(..))));
+        let cases = [
+            r#"{"slug":"Bad","kind":"world","name":"X","version":"1.0.0","format":1}"#,
+            r#"{"slug":"x","kind":"world","name":" ","version":"1.0.0","format":1}"#,
+            r#"{"slug":"x","kind":"world","name":"X","version":"1.0.0","format":0}"#,
+            r#"{"slug":"x","kind":"world","name":"X","version":"1.0.0","format":1,"dependencies":[{"slug":"y"}]}"#,
+            r#"{"slug":"x","kind":"world","name":"X","version":"1.0.0","format":1,"dependencies":[{"slug":"x","version":"1.0.0"}]}"#,
+            r#"{"slug":"x","kind":"world","name":"X","version":"1.0.0","format":1,"dependencies":[{"slug":"y","hash":"abc"}]}"#,
+        ];
+        for case in cases {
+            f.write(MANIFEST, case.as_bytes()).unwrap();
+            assert!(matches!(Manifest::read(&f), Err(Error::Invalid(..))), "{case}");
+        }
+        for case in [
+            r#"{"slug":"x","kind":"planet","name":"X","version":"1.0.0","format":1}"#,
+            r#"{"slug":"x","kind":"world","name":"X","version":"1.0","format":1}"#,
+            r#"{"slug":"x","kind":"world","name":"X","version":"1.0.0","format":1,"extra":1}"#,
+        ] {
+            f.write(MANIFEST, case.as_bytes()).unwrap();
+            assert!(matches!(Manifest::read(&f), Err(Error::Json(..))), "{case}");
+        }
+    }
+}
