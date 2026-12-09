@@ -358,6 +358,8 @@ pub fn draw_frame(painter: &Painter, at: Pos2, view: &FrameView, look: &FrameLoo
 pub struct Shown {
     pub targets: Vec<(Rect, i64)>,
     pub statuses: Vec<(Rect, StatusView)>,
+    /// Where the party grid is, while it shows.
+    pub grid: Option<Rect>,
 }
 
 /// The status whose tile is under `pointer`, if any.
@@ -658,8 +660,9 @@ pub fn frames(
     }
     if interface.grid_frames {
         let cells = crate::grid::cells(scene, book, looks);
-        out.targets
-            .extend(crate::grid::draw(painter, at, &cells, interface.grid_vertical));
+        let drawn = crate::grid::draw(painter, at, &cells, interface.grid_vertical);
+        out.grid = drawn.iter().map(|(r, _)| *r).reduce(|a, b| a.union(b));
+        out.targets.extend(drawn);
     }
     // Your focus's frame goes under your target's, and further down past any party frame or
     // grid cell it would cover.

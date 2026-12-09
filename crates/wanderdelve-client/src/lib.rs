@@ -12,6 +12,7 @@ pub mod death;
 pub mod folders;
 pub mod grid;
 pub mod grid_spots;
+pub mod grid_spots_view;
 pub mod hud;
 pub mod items;
 pub mod items_view;
@@ -77,6 +78,8 @@ mod death_tests;
 mod folders_tests;
 #[cfg(test)]
 mod grid_spots_tests;
+#[cfg(test)]
+mod grid_spots_view_tests;
 #[cfg(test)]
 mod grid_tests;
 #[cfg(test)]

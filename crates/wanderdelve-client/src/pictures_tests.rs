@@ -713,3 +713,54 @@ fn pictures_of_grid_spots() {
     std::fs::create_dir_all(&dir).unwrap();
     image.save(dir.join("grid-spots.png")).unwrap();
 }
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screens over"]
+fn pictures_of_the_grid_spots_window() {
+    use wanderdelve_protocol::messages::{Character, GridSpot, ServerMessage, WelcomeFromServer};
+    let class: wanderdelve_rules::combat::Class = serde_json::from_value(serde_json::json!({
+        "id": "cleric",
+        "abilities": [
+            {"id": "mend", "target": "ally", "effects": [{"type": "status", "affects": "target", "status": "mending"}]},
+            {"id": "ward", "target": "ally", "effects": [{"type": "status", "affects": "target", "status": "ward"}]}
+        ],
+        "statuses": [{"id": "mending", "name": "Mending"}, {"id": "ward", "name": "Ward of Light"}]
+    }))
+    .unwrap();
+    let book = crate::hud::Book::of(&[std::sync::Arc::new(class)]);
+    let mut scene = crate::scene::Scene::default();
+    scene.hear(&ServerMessage::Welcome(WelcomeFromServer {
+        you: Character {
+            id: 1,
+            class: "cleric".into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    }));
+    scene.grid_spots = vec![
+        GridSpot {
+            spot: "top".into(),
+            status: "ward".into(),
+            ..Default::default()
+        },
+        GridSpot {
+            spot: "left".into(),
+            status: "mending".into(),
+            color: "#ff8040".into(),
+            show: "number".into(),
+        },
+    ];
+    let mut window = crate::grid_spots_view::SpotsWindow { open: true };
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(620.0, 420.0))
+        .wgpu()
+        .build_ui(|ui| {
+            crate::theme::install(ui.ctx());
+            window.show(ui.ctx(), &mut scene, &book);
+        });
+    harness.run();
+    let image = harness.render().expect("the GPU draws the window");
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
+    std::fs::create_dir_all(&dir).unwrap();
+    image.save(dir.join("grid-spots-window.png")).unwrap();
+}

@@ -104,6 +104,8 @@ struct Session {
     social: crate::social::Social,
     social_window: crate::social_view::SocialWindow,
     spellbook: crate::spellbook::Spellbook,
+    /// The Grid spots window, opened under the party grid.
+    spots_window: crate::grid_spots_view::SpotsWindow,
     /// Your mail, and the Mail window.
     mail: crate::mail::Mail,
     mail_window: crate::mail_view::MailWindow,
@@ -174,6 +176,7 @@ impl Session {
             social: crate::social::Social::default(),
             social_window: crate::social_view::SocialWindow::default(),
             spellbook: crate::spellbook::Spellbook::default(),
+            spots_window: crate::grid_spots_view::SpotsWindow::default(),
             mail: crate::mail::Mail::default(),
             mail_window: crate::mail_view::MailWindow::default(),
             inventory: crate::items::Inventory::default(),
@@ -501,6 +504,7 @@ impl PlayingScreen {
             social,
             social_window,
             spellbook,
+            spots_window,
             mail,
             mail_window,
             inventory,
@@ -538,6 +542,23 @@ impl PlayingScreen {
             conn.send(answer);
         }
         spellbook.show(ui.ctx(), scene, book);
+        if let Some(ask) = spots_window.show(ui.ctx(), scene, book) {
+            conn.send(ask);
+        }
+        // Under the party grid, a button to pick what its spots show.
+        if let Some(grid) = party_frames.grid {
+            egui::Area::new(egui::Id::unique("grid spots button"))
+                .fixed_pos(grid.left_bottom() + egui::vec2(0.0, 4.0))
+                .show(ui.ctx(), |ui| {
+                    if ui
+                        .small_button("Spots")
+                        .on_hover_text("Pick what the spots round each cell show")
+                        .clicked()
+                    {
+                        spots_window.open = !spots_window.open;
+                    }
+                });
+        }
         if let Some(id) = spellbook.picked.take() {
             *carry = Some(crate::arrange::Carry { id, from: None });
         }
