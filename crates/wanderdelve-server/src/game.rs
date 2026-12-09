@@ -725,6 +725,7 @@ impl Game {
             ClientMessage::MoveItem(m) => self.combat.move_item(id, &m.from, &m.to, m.count),
             ClientMessage::DestroyItem(m) => self.combat.destroy_item(id, &m.slot),
             ClientMessage::SortBags(_) => self.combat.sort_bags(id),
+            ClientMessage::UseItem(m) => self.combat.use_item(id, &m.slot, m.target),
             // The rest come as the server comes to them.
             _ => {}
         }

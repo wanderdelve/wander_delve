@@ -256,13 +256,7 @@ impl Game {
             return;
         }
         if from_item(ability) {
-            self.send(
-                id,
-                &ServerMessage::Refused(RefusedFromServer {
-                    ability: ability.to_string(),
-                    why: "you have none".into(),
-                }),
-            );
+            self.combat.use_carried(id, ability, target);
             return;
         }
         let aimed = self

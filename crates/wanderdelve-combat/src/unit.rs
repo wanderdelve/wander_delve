@@ -483,8 +483,8 @@ pub struct Casting {
     pub extra: f64,
     /// A dying mob's onDeath use, which lands though its caster's dead.
     pub last: bool,
-    /// Called as it lets go, for an item's use to use the item up then; false stops it.
-    pub paid: Option<Box<dyn FnMut() -> bool + Send>>,
+    /// What it spends as it lets go, for an item's use: with none left, it stops.
+    pub paid: Option<crate::consumables::UseUp>,
 }
 
 impl Casting {

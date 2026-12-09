@@ -213,6 +213,10 @@ impl Layer {
 }
 
 impl CombatState for Layer {
+    fn hides_from(&self, id: i64, from: i64) -> bool {
+        Layer::hides_from(self, id, from)
+    }
+
     fn tell_of(&mut self, about: &Seen, m: &ServerMessage) {
         if about.player {
             self.tell(about.id, m);

@@ -137,8 +137,8 @@ impl<S: CombatState> Combat<S> {
         self.use_then(u, m, None)
     }
 
-    /// use_ability, calling `paid` as the cast lets go, which stops it by saying false.
-    pub fn use_then(&mut self, u: i64, m: &Use, paid: Option<Box<dyn FnMut() -> bool + Send>>) -> bool {
+    /// use_ability, spending `paid` as the cast lets go, which stops it when there's none left.
+    pub fn use_then(&mut self, u: i64, m: &Use, paid: Option<crate::consumables::UseUp>) -> bool {
         if !self.casts_now(self.uref(u)) {
             return false;
         }
@@ -639,8 +639,8 @@ impl<S: CombatState> Combat<S> {
             why = CANT_SEE.to_string();
         }
         if why.is_empty()
-            && let Some(paid) = self.casts.get_mut(&key).and_then(|c| c.paid.as_mut())
-            && !paid()
+            && let Some(paid) = self.casts.get(&key).and_then(|c| c.paid.clone())
+            && !self.use_up(u, &paid)
         {
             why = "you no longer have it".to_string();
         }

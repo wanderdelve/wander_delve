@@ -184,7 +184,7 @@ fn armor(f: &Fight, p: i64) -> f64 {
 }
 
 /// Puts p in a fight: a dummy out of the way has just been hit by it.
-fn in_a_fight(f: &mut Fight, p: i64) {
+pub(crate) fn in_a_fight(f: &mut Fight, p: i64) {
     f.cm.add_dummy(-99, "elsewhere", [0.0, 0.0, 0.0]);
     let now = f.now();
     f.cm.get_mut(-99)

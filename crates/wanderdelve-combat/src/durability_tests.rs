@@ -9,8 +9,8 @@ use wanderdelve_rules::items::{Entry, Item, Library};
 use crate::bags::Bags;
 use crate::death::Life;
 use crate::death_tests::{frost_builtins, graveyard_world, kill_at_2000};
-use crate::hits::{AVOID_WEAR_CHANCE, WEAR_CHANCE};
 use crate::harness::Fight;
+use crate::hits::{AVOID_WEAR_CHANCE, WEAR_CHANCE};
 
 fn library(robe: serde_json::Value) -> Library {
     let mut l = Library::default();
