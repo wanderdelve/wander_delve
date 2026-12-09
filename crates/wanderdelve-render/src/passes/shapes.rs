@@ -227,12 +227,14 @@ impl Pass for ShapePass {
     fn prepare(&mut self, prepare: &mut Prepare<'_>) {
         self.draws.clear();
         let Some(shared) = prepare.shapes else {
+            self.meshes.retain(|key, _| key[0] != 5);
             return;
         };
         let Ok(shapes) = shared.lock() else {
             return;
         };
         if shapes.is_empty() {
+            self.meshes.retain(|key, _| key[0] != 5);
             return;
         }
         let device = &prepare.gpu.device;
@@ -272,6 +274,9 @@ impl Pass for ShapePass {
             .gpu
             .queue
             .write_buffer(&self.looks, 0, bytemuck::cast_slice(&looks));
+        // A mesh of a shape's own goes once it isn't drawn.
+        let drawn: std::collections::HashSet<[u32; 4]> = self.draws.iter().map(|(key, _)| *key).collect();
+        self.meshes.retain(|key, _| key[0] != 5 || drawn.contains(key));
     }
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {

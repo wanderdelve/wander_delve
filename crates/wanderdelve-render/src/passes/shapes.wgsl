@@ -65,7 +65,10 @@ fn fs(in: ShapeOut) -> @location(0) vec4<f32> {
     let at = base * in.repeat_scroll.xy + scroll * time;
     // A second, slower look at the same texture, so it doesn't read as one image sliding by.
     let second = textureSample(textures, textures_sampler, at * 0.61 + 0.37 - scroll * time * 0.4, layer).r;
-    let shape = min(1.0, textureSample(textures, textures_sampler, at, layer).r * (0.6 + 0.8 * second));
+    var shape = min(1.0, textureSample(textures, textures_sampler, at, layer).r * (0.6 + 0.8 * second));
+    if in.misc.z > 0.0 {
+        shape = 1.0;
+    }
     var alpha = shape * in.color.a;
     let edge = in.play.y;
     if edge > 0.0 {

@@ -42,19 +42,31 @@ pub fn repeating_layer(name: &str) -> u32 {
 /// A shape with a radius of 1. A cylinder stands up y from its foot, a cone reaches along z from
 /// its point, a ring lies flat starting `inner` of the way out, and an arc stands facing z from
 /// `start` round `sweep` radians.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Geometry {
+    /// A mesh of its own, such as a decal laid over the ground.
+    Mesh(Arc<Mesh>),
     Sphere,
     Cylinder,
     Cone,
-    Ring { inner: f32 },
-    Arc { inner: f32, start: f32, sweep: f32 },
+    Ring {
+        inner: f32,
+    },
+    Arc {
+        inner: f32,
+        start: f32,
+        sweep: f32,
+    },
 }
 
 impl Geometry {
     /// A key that's the same for the same mesh.
     pub fn key(&self) -> [u32; 4] {
         match *self {
+            Geometry::Mesh(ref mesh) => {
+                let at = Arc::as_ptr(mesh) as usize as u64;
+                [5, at as u32, (at >> 32) as u32, 0]
+            }
             Geometry::Sphere => [0, 0, 0, 0],
             Geometry::Cylinder => [1, 0, 0, 0],
             Geometry::Cone => [2, 0, 0, 0],
@@ -66,6 +78,9 @@ impl Geometry {
     /// Its mesh: each corner's place, the way it faces and where it is on the texture, and the
     /// triangles.
     pub fn mesh(&self) -> (Vec<ShapeVertex>, Vec<u32>) {
+        if let Geometry::Mesh(mesh) = self {
+            return (mesh.corners.clone(), mesh.triangles.clone());
+        }
         let mut v = Vec::new();
         let mut ix = Vec::new();
         // A grid of `across` by `up` steps, each corner made by `at`.
@@ -112,6 +127,7 @@ impl Geometry {
                 let r = inner + (1.0 - inner) * w;
                 ([a.cos() * r, 0.0, -a.sin() * r], [0.0, 1.0, 0.0])
             }),
+            Geometry::Mesh(_) => {}
             Geometry::Arc { inner, start, sweep } => grid(48, 1, &|u, w| {
                 let a = start + sweep * u;
                 let r = inner + (1.0 - inner) * w;
@@ -119,6 +135,85 @@ impl Geometry {
             }),
         }
         (v, ix)
+    }
+}
+
+/// A mesh of a shape's own.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Mesh {
+    pub corners: Vec<ShapeVertex>,
+    pub triangles: Vec<u32>,
+}
+
+/// How far apart a decal's points that follow the ground are, and how far over it it lies, in
+/// feet.
+const STEP_FT: f32 = 1.5;
+const LIFT_FT: f32 = 0.2;
+
+/// A disc laid over the ground round `center`, turned `turn` round up, its texture running across
+/// round it and up out from its middle: `radius` feet across, starting `inner` of the way out, or
+/// a slice from `start` for `sweep` radians. A whole disc's texture starts half way up in its
+/// middle, so only its rim fades. `height_at` gives the ground's height, or None where it doesn't
+/// know, where it lies at the center's.
+pub fn disc(
+    radius: f32,
+    inner: f32,
+    start: f32,
+    sweep: f32,
+    center: Vec3,
+    turn: f32,
+    height_at: &dyn Fn(f32, f32) -> Option<f32>,
+) -> Mesh {
+    let columns = ((sweep * radius / STEP_FT).ceil() as u32).clamp(48, 96);
+    let rows = ((radius * (1.0 - inner) / STEP_FT).ceil() as u32).max(1);
+    let (cos, sin) = (turn.cos(), turn.sin());
+    let mut mesh = Mesh::default();
+    for row in 0..=rows {
+        for column in 0..=columns {
+            let (u, w) = (column as f32 / columns as f32, row as f32 / rows as f32);
+            let r = radius * (inner + (1.0 - inner) * w);
+            let angle = start + sweep * u;
+            let (x, z) = (r * angle.cos(), -r * angle.sin());
+            let ground =
+                height_at(center.x + x * cos + z * sin, center.z - x * sin + z * cos).unwrap_or(center.y);
+            mesh.corners.push(ShapeVertex {
+                place: [x, ground - center.y + LIFT_FT, z],
+                normal: [0.0, 1.0, 0.0],
+                uv: [u, if inner == 0.0 { 0.5 + 0.5 * w } else { w }],
+            });
+            if row < rows && column < columns {
+                let here = row * (columns + 1) + column;
+                mesh.triangles.extend_from_slice(&[
+                    here,
+                    here + columns + 1,
+                    here + 1,
+                    here + 1,
+                    here + columns + 1,
+                    here + columns + 2,
+                ]);
+            }
+        }
+    }
+    mesh
+}
+
+/// How opaque an effect area's shown at first, and for how long, in seconds.
+pub const AREA_OPACITY: f32 = 0.35;
+pub const AREA_S: f64 = 0.8;
+
+/// What an area effect covers, `mesh` from `disc` at `center` turned `turn`, in `color`, as
+/// opaque as `opacity`.
+pub fn area(mesh: Arc<Mesh>, center: Vec3, turn: f32, color: [f32; 3], opacity: f32) -> Shape {
+    Shape {
+        geometry: Geometry::Mesh(mesh),
+        look: ShapeLook {
+            model: (Mat4::from_translation(center) * Mat4::from_rotation_y(turn)).to_cols_array_2d(),
+            color: [color[0], color[1], color[2], opacity],
+            hot: [color[0], color[1], color[2], 1.0],
+            repeat_scroll: [1.0, 1.0, 0.0, 0.0],
+            play: [0.0; 4],
+            misc: [0.0, 0.0, 1.0, 0.0],
+        },
     }
 }
 
@@ -132,7 +227,7 @@ pub struct ShapeVertex {
 }
 
 /// One shape to draw: its mesh and how it's drawn (`passes/shapes.wgsl`).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Shape {
     pub geometry: Geometry,
     pub look: ShapeLook,
@@ -152,7 +247,7 @@ pub struct ShapeLook {
     /// Seconds it's played, how much fades at its edges, how much shows only where it turns
     /// away, and 1 to fade toward its start.
     pub play: [f32; 4],
-    /// 1 to lay the texture flat, and the texture's layer.
+    /// 1 to lay the texture flat, the texture's layer, and 1 for none, all one colour.
     pub misc: [f32; 4],
 }
 
@@ -216,6 +311,9 @@ pub struct ShapeSpec {
     pub rise: Option<f32>,
     pub raise: Option<f32>,
     pub grow: Option<f32>,
+    /// A decal's radius, in feet, and its own colours, if it keeps them.
+    pub radius: Option<f32>,
+    pub colors: Option<[[f32; 3]; 2]>,
     pub layers: Vec<Layer>,
 }
 
@@ -223,6 +321,17 @@ pub struct ShapeSpec {
 pub const SHAPE_EFFECTS: [&str; 9] = [
     "bolt", "burst", "ring", "glow", "swirl", "beam", "slash", "cone", "shield",
 ];
+
+/// The stock effects laid over the ground.
+pub const DECALS: [&str; 2] = ["decal", "scorch"];
+
+fn hex(c: u32) -> [f32; 3] {
+    [
+        ((c >> 16) & 255) as f32 / 255.0,
+        ((c >> 8) & 255) as f32 / 255.0,
+        (c & 255) as f32 / 255.0,
+    ]
+}
 
 fn layer(shape: &str, texture: &str) -> Layer {
     Layer {
@@ -242,6 +351,8 @@ impl ShapeSpec {
             rise: None,
             raise: None,
             grow: None,
+            radius: None,
+            colors: None,
             layers,
         };
         Some(match name {
@@ -468,8 +579,117 @@ impl ShapeSpec {
                     ],
                 )
             },
+            "decal" => ShapeSpec {
+                radius: Some(5.0),
+                ..spec(
+                    2.0,
+                    "hold",
+                    vec![
+                        Layer {
+                            inner: 0.0,
+                            repeat: [3.0, 0.5],
+                            scroll: [0.25, 0.0],
+                            edge: 0.2,
+                            opacity: 0.35,
+                            ..layer("decal", "swirl")
+                        },
+                        Layer {
+                            inner: 0.68,
+                            repeat: [6.0, 1.0],
+                            scroll: [-0.3, 0.0],
+                            edge: 0.35,
+                            opacity: 0.6,
+                            ..layer("decal", "streaks")
+                        },
+                        Layer {
+                            inner: 0.92,
+                            edge: 0.5,
+                            trim: true,
+                            opacity: 0.9,
+                            ..layer("decal", "plain")
+                        },
+                    ],
+                )
+            },
+            "scorch" => ShapeSpec {
+                radius: Some(3.0),
+                colors: Some([hex(0x100c08), hex(0x1c130c)]),
+                ..spec(
+                    6.0,
+                    "hold",
+                    vec![Layer {
+                        inner: 0.0,
+                        flat: true,
+                        edge: 0.4,
+                        solid: 1.0,
+                        opacity: 0.9,
+                        ..layer("decal", "energy")
+                    }],
+                )
+            },
             _ => return None,
         })
+    }
+
+    /// A decal's meshes, a layer each, laid over the ground round `center`, `scale` times its
+    /// size.
+    pub fn decal_meshes(
+        &self,
+        scale: f32,
+        center: Vec3,
+        height_at: &dyn Fn(f32, f32) -> Option<f32>,
+    ) -> Vec<Arc<Mesh>> {
+        let radius = self.radius.unwrap_or(5.0) * scale;
+        self.layers
+            .iter()
+            .map(|l| {
+                Arc::new(disc(
+                    radius,
+                    l.inner,
+                    0.0,
+                    std::f32::consts::TAU,
+                    center,
+                    0.0,
+                    height_at,
+                ))
+            })
+            .collect()
+    }
+
+    /// A decal's shapes `time` seconds in, as much seen as `seen`, on its meshes from
+    /// `decal_meshes`, in its own colours if it keeps them, or else `colors`.
+    pub fn decal_draws(
+        &self,
+        time: f32,
+        seen: f32,
+        center: Vec3,
+        meshes: &[Arc<Mesh>],
+        colors: [[f32; 3]; 2],
+    ) -> Vec<Shape> {
+        let colors = self.colors.unwrap_or(colors);
+        self.layers
+            .iter()
+            .zip(meshes)
+            .map(|(l, mesh)| {
+                let color = if l.trim { colors[1] } else { colors[0] };
+                Shape {
+                    geometry: Geometry::Mesh(mesh.clone()),
+                    look: ShapeLook {
+                        model: Mat4::from_translation(center).to_cols_array_2d(),
+                        color: [color[0], color[1], color[2], l.opacity * seen],
+                        hot: [colors[1][0], colors[1][1], colors[1][2], l.solid],
+                        repeat_scroll: [l.repeat[0], l.repeat[1], l.scroll[0], l.scroll[1]],
+                        play: [time, l.edge, l.rim, if l.trail { 1.0 } else { 0.0 }],
+                        misc: [
+                            if l.flat { 1.0 } else { 0.0 },
+                            repeating_layer(&l.texture) as f32,
+                            0.0,
+                            0.0,
+                        ],
+                    },
+                }
+            })
+            .collect()
     }
 
     /// A stock effect with a visual's parameters laid over it; those about the texture and shape
@@ -502,6 +722,23 @@ impl ShapeSpec {
         }
         if let Some(f) = text("fade") {
             spec.fade = f.into();
+        }
+        if let Some(r) = num("radius") {
+            spec.radius = Some(r as f32);
+        }
+        // A decal's spin turns it, in turns a second.
+        if let Some(spin) = num("spin") {
+            for l in &mut spec.layers {
+                l.scroll[0] = spin as f32 * l.repeat[0];
+            }
+        }
+        // It keeps its own colours unless the visual sets some.
+        if params
+            .get("colors")
+            .and_then(Value::as_array)
+            .is_some_and(|c| c.len() == 2)
+        {
+            spec.colors = None;
         }
         Some(spec)
     }

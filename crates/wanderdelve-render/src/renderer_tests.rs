@@ -801,10 +801,27 @@ fn ability_shapes_show_over_the_sea() {
         let to = (*name == "beam").then_some(at + Vec3::new(0.0, 8.0, 0.0));
         shapes.extend(spec.draws(0.45, 0.3, 1.0, at, to, glam::Quat::IDENTITY, 6.0, 0.5, colors));
     }
+    // Laid over the sea's flat, nearer.
+    let flat = |_: f32, _: f32| Some(-2.0);
+    for (n, name) in crate::shapes::DECALS.iter().enumerate() {
+        let spec = ShapeSpec::stock(name).unwrap();
+        let at = Vec3::new(8.0 - 16.0 * n as f32, -2.0, -12.0);
+        let meshes = spec.decal_meshes(0.8, at, &flat);
+        shapes.extend(spec.decal_draws(0.3, 1.0, at, &meshes, colors));
+    }
+    // A slice of an area ahead of where it's centred, turned away from the camera.
+    let (center, turn) = (Vec3::new(0.0, -2.0, -14.0), -std::f32::consts::FRAC_PI_2);
+    let slice = std::sync::Arc::new(crate::shapes::disc(6.0, 0.0, -0.5, 1.0, center, turn, &flat));
+    shapes.push(crate::shapes::area(slice, center, turn, [1.0, 0.4, 0.1], 0.35));
     renderer.shapes = Some(std::sync::Arc::new(std::sync::Mutex::new(shapes)));
     let lit = draw(&mut renderer);
     std::fs::create_dir_all("../../target/screens").unwrap();
     lit.save("../../target/screens/shapes.png").unwrap();
+    // The area's orange, where it lies.
+    let spot = camera.to_screen(Vec3::new(0.0, -1.8, -10.0)).unwrap();
+    let (x, y) = ((spot.x + 1.0) * 360.0, (1.0 - spot.y) * 180.0);
+    let area = lit.get_pixel(x as u32, y as u32).0;
+    assert!(area[0] > area[2], "the area at {x}, {y} is {area:?}");
     let changed = plain.pixels().zip(lit.pixels()).filter(|(a, b)| a != b).count();
     assert!(changed > 2000, "{changed} pixels changed");
 }
