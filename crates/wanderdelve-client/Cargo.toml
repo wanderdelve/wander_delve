@@ -22,6 +22,7 @@ toml = "1.2.3"
 tracing = "0.1.44"
 tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
 ureq = { version = "3.6.0", default-features = false }
+wanderdelve-ground = { version = "0.1.0", path = "../wanderdelve-ground" }
 wanderdelve-protocol = { version = "0.1.0", path = "../wanderdelve-protocol" }
 wanderdelve-render = { version = "0.1.0", path = "../wanderdelve-render" }
 wanderdelve-saves = { version = "0.1.0", path = "../wanderdelve-saves" }

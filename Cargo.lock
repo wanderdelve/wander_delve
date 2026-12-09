@@ -4086,6 +4086,7 @@ dependencies = [
  "tracing",
  "tungstenite 0.30.0",
  "ureq",
+ "wanderdelve-ground",
  "wanderdelve-protocol",
  "wanderdelve-render",
  "wanderdelve-saves",
