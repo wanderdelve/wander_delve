@@ -9,6 +9,7 @@ use crate::keychain::Remembered;
 use crate::loading::Loading;
 use crate::net::{self, Login};
 use crate::screen::{Nav, Screen};
+use crate::screens::characters;
 use crate::screens::new_character::{Draft, OriginStep};
 use crate::screens::playing::PlayingScreen;
 use crate::worlds::{CharacterEntry, WorldDetails};
@@ -95,48 +96,27 @@ impl ServerScreen {
                 ui.label(theme::muted(format!("The server said: {err}")));
                 return;
             }
-            Some(Ok(characters)) => characters.clone(),
+            Some(Ok(characters)) => characters,
         };
-        if characters.is_empty() {
-            ui.label(theme::muted("You have no characters here yet."));
-            return;
-        }
         let details = match &self.details {
             Some(Ok(details)) => details.clone(),
             _ => WorldDetails::default(),
         };
-        for character in &characters {
-            let picked = self.character == Some(character.id);
-            let mut button = egui::Button::new(theme::strong(details.describe(character)).size(16.0))
-                .min_size(Vec2::new(ui.available_width().min(640.0), 44.0));
-            if picked {
-                button = button
-                    .fill(theme::SELECTED)
-                    .stroke(egui::Stroke::new(1.0, theme::ACCENT));
-            }
-            if ui.add(button).clicked() {
-                self.character = Some(character.id);
-            }
-        }
+        characters::pick(ui, characters, &details, &mut self.character);
     }
 
     /// The Enter button, which plays the character picked.
     fn enter(&self, ui: &mut egui::Ui) -> Nav {
-        let picked = self
-            .characters
-            .as_ref()
-            .and_then(|c| c.as_ref().ok())
-            .and_then(|characters| characters.iter().find(|c| Some(c.id) == self.character));
-        let Some(character) = picked else {
-            theme::primary_button(ui, "Enter", false).on_disabled_hover_text("Pick a character.");
+        let characters = match &self.characters {
+            Some(Ok(characters)) => characters.as_slice(),
+            _ => &[],
+        };
+        let Some(character) = characters::enter(ui, characters, self.character) else {
             return Nav::Stay;
         };
-        if !theme::primary_button(ui, "Enter", true).clicked() {
-            return Nav::Stay;
-        }
         let login = Login::Player {
             name: self.joined.player.clone(),
-            character: character.id,
+            character,
         };
         Nav::open(PlayingScreen::new(
             &self.joined.addr,

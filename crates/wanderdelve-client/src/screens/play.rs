@@ -10,6 +10,7 @@ use crate::net::Login;
 use std::sync::Arc;
 
 use crate::screen::{Nav, Screen};
+use crate::screens::characters;
 use crate::screens::new_character::{Draft, OriginStep};
 use crate::screens::playing::PlayingScreen;
 use crate::worlds::{CharacterEntry, WorldDetails, WorldEntry};
@@ -282,21 +283,13 @@ impl PlayScreen {
 
     /// The Enter button, which plays the character picked alone.
     fn enter(&self, ui: &mut egui::Ui, world: &WorldEntry) -> Nav {
-        let picked = self.characters.as_ref().ok().and_then(|characters| {
-            characters
-                .iter()
-                .find(|character| Some(character.id) == self.character)
-        });
-        let Some(character) = picked else {
-            theme::primary_button(ui, "Enter", false).on_disabled_hover_text("Pick a character.");
+        let characters = self.characters.as_deref().unwrap_or_default();
+        let Some(character) = characters::enter(ui, characters, self.character) else {
             return Nav::Stay;
         };
-        if !theme::primary_button(ui, "Enter", true).clicked() {
-            return Nav::Stay;
-        }
         let login = Login::Player {
             name: self.name.trim().to_string(),
-            character: character.id,
+            character,
         };
         Nav::open(PlayingScreen::solo(&world.id, login))
     }
@@ -307,33 +300,17 @@ impl PlayScreen {
             return;
         }
         let characters = match &self.characters {
-            Ok(characters) => characters.clone(),
+            Ok(characters) => characters,
             Err(err) => {
                 ui.label(theme::muted(format!("Couldn't read the characters: {err}")));
                 return;
             }
         };
-        if characters.is_empty() {
-            ui.label(theme::muted("You have no characters here yet."));
-            return;
-        }
         let details = match &self.details {
             Some(Ok(details)) => details.clone(),
             _ => WorldDetails::default(),
         };
-        for character in &characters {
-            let picked = self.character == Some(character.id);
-            let mut button = egui::Button::new(theme::strong(details.describe(character)).size(16.0))
-                .min_size(Vec2::new(ui.available_width().min(640.0), 44.0));
-            if picked {
-                button = button
-                    .fill(theme::SELECTED)
-                    .stroke(egui::Stroke::new(1.0, theme::ACCENT));
-            }
-            if ui.add(button).clicked() {
-                self.character = Some(character.id);
-            }
-        }
+        characters::pick(ui, characters, &details, &mut self.character);
     }
 
     fn cover(&mut self, ui: &mut egui::Ui, world: &WorldEntry) {
