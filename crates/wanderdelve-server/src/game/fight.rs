@@ -420,6 +420,39 @@ fn shown_status(key: &StatusKey, held: &Held, now: wanderdelve_combat::Time) -> 
     }
 }
 
+/// How many action bars a character keeps, four along the bottom and two down the right, and a
+/// phone's; how many buttons a bar holds, and how long a button's id can be.
+pub const MAX_BARS: usize = 6;
+pub const MAX_PHONE_BARS: usize = 6;
+pub const MAX_BAR_SLOTS: usize = 12;
+pub const MAX_SLOT_LEN: usize = 64;
+
+impl Game {
+    /// Keeps a character's action bars (bars), if they're the right size. They only say where its
+    /// buttons go, so they don't need to be abilities it knows. A phone keeps its own.
+    pub(super) fn set_bars(&mut self, id: i64, bars: Vec<Vec<String>>, phone: bool) {
+        let most = if phone { MAX_PHONE_BARS } else { MAX_BARS };
+        if bars.len() > most
+            || bars
+                .iter()
+                .any(|b| b.len() > MAX_BAR_SLOTS || b.iter().any(|s| s.len() > MAX_SLOT_LEN))
+        {
+            return;
+        }
+        let Some(mut p) = self.player_mut(id) else { return };
+        if phone {
+            p.phone_bars = Some(bars);
+        } else {
+            p.bars = Some(bars);
+        }
+        let (b, ph) = (p.bars.clone(), p.phone_bars.clone());
+        drop(p);
+        if let Some(saver) = self.saver() {
+            saver.save_bars(id, b, ph);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::tests::{Conn, at, character, client, clocked_on, enter, world_with};
