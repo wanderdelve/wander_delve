@@ -5,6 +5,7 @@
 //! and links out of the folder are refused, and a zip's files are read only up to a size cap whatever
 //! the zip says they hold, so a zip bomb can't fill memory.
 
+use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::Read;
@@ -170,6 +171,53 @@ impl Files {
         Ok(out)
     }
 
+    /// Every file's path in the world, in order, leaving out hidden ones (`.git`) in a folder.
+    pub fn all(&self) -> Result<Vec<String>, FilesError> {
+        let mut out = match self {
+            Files::Folder(root) => {
+                let mut out = Vec::new();
+                let mut dirs = vec![(root.clone(), String::new())];
+                while let Some((dir, prefix)) = dirs.pop() {
+                    let shown = dir.display().to_string();
+                    for e in std::fs::read_dir(&dir).map_err(|e| FilesError::Io(shown.clone(), e))? {
+                        let e = e.map_err(|e| FilesError::Io(shown.clone(), e))?;
+                        let Some(name) = e.file_name().to_str().map(str::to_string) else {
+                            continue;
+                        };
+                        let kind = e.file_type().map_err(|e| FilesError::Io(shown.clone(), e))?;
+                        if name.starts_with('.') || kind.is_symlink() && !e.path().is_file() {
+                            continue;
+                        }
+                        let path = format!("{prefix}{name}");
+                        if kind.is_dir() {
+                            dirs.push((e.path(), format!("{path}/")));
+                        } else {
+                            out.push(path);
+                        }
+                    }
+                }
+                out
+            }
+            Files::Zip { index, .. } => index.keys().cloned().collect(),
+        };
+        out.sort();
+        Ok(out)
+    }
+
+    /// A hash of the world's files, their paths and bytes, the same for a folder and a zip of it:
+    /// what a client and a server check to know they have the same world. Hex SHA-256.
+    pub fn hash(&self) -> Result<String, FilesError> {
+        let mut h = Sha256::new();
+        for path in self.all()? {
+            let bytes = self.read(&path)?.unwrap_or_default();
+            h.update(path.as_bytes());
+            h.update([0]);
+            h.update((bytes.len() as u64).to_le_bytes());
+            h.update(&bytes);
+        }
+        Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
+    }
+
     /// A JSON file, read into `T`, or None when the world hasn't got it.
     pub fn json<T: serde::de::DeserializeOwned>(&self, name: &str) -> Result<Option<T>, crate::Error> {
         match self.read(name)? {
@@ -224,6 +272,25 @@ mod tests {
         }
         z.finish().unwrap();
         tmp
+    }
+
+    #[test]
+    fn a_folder_and_a_zip_of_it_hash_the_same() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("world.json"), "{}").unwrap();
+        std::fs::create_dir_all(dir.path().join("places/deep")).unwrap();
+        std::fs::write(dir.path().join("places/deep/a.json"), "[1]").unwrap();
+        std::fs::create_dir(dir.path().join(".git")).unwrap();
+        std::fs::write(dir.path().join(".git/HEAD"), "ref").unwrap();
+        let folder = Files::open(dir.path()).unwrap();
+        assert_eq!(folder.all().unwrap(), ["places/deep/a.json", "world.json"]);
+        let zip = zip_of(&[("top/world.json", "{}"), ("top/places/deep/a.json", "[1]")]);
+        let zipped = Files::open(zip.path()).unwrap();
+        let hash = folder.hash().unwrap();
+        assert_eq!(hash.len(), 64);
+        assert_eq!(zipped.hash().unwrap(), hash);
+        let other = zip_of(&[("world.json", "{}"), ("places/deep/a.json", "[2]")]);
+        assert_ne!(Files::open(other.path()).unwrap().hash().unwrap(), hash);
     }
 
     #[test]
