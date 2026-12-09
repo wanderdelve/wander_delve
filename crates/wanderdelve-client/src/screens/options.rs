@@ -1,4 +1,4 @@
-//! Options, for this machine: graphics, audio and the default keys.
+//! Options, for this machine: graphics, audio, the interface and the default keys.
 
 use egui::{Color32, RichText};
 
@@ -25,16 +25,23 @@ enum Section {
     #[default]
     Graphics,
     Audio,
+    Interface,
     Keys,
 }
 
 impl Section {
-    const ALL: [Section; 3] = [Section::Graphics, Section::Audio, Section::Keys];
+    const ALL: [Section; 4] = [
+        Section::Graphics,
+        Section::Audio,
+        Section::Interface,
+        Section::Keys,
+    ];
 
     fn label(self) -> &'static str {
         match self {
             Section::Graphics => "Graphics",
             Section::Audio => "Audio",
+            Section::Interface => "Interface",
             Section::Keys => "Keybindings",
         }
     }
@@ -72,6 +79,7 @@ impl Screen for OptionsScreen {
                 match self.section {
                     Section::Graphics => graphics(ui, shared),
                     Section::Audio => audio(ui, shared),
+                    Section::Interface => interface(ui, shared),
                     Section::Keys => self.keys(ui, shared),
                 }
                 if let Some(problem) = &self.save_failed {
@@ -188,6 +196,14 @@ fn audio(ui: &mut egui::Ui, shared: &mut Shared) {
                 .labelled_by(label);
         });
     }
+}
+
+fn interface(ui: &mut egui::Ui, shared: &mut Shared) {
+    let interface = &mut shared.options.interface;
+    row(ui, "Minimal frames", |ui, label| {
+        ui.checkbox(&mut interface.minimal_frames, "No box, small text, thin bars")
+            .labelled_by(label);
+    });
 }
 
 impl OptionsScreen {

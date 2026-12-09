@@ -1,4 +1,4 @@
-//! The app's options, for this machine: graphics, audio and the default keys. They're kept in
+//! The app's options, for this machine: graphics, audio, the interface and the default keys. They're kept in
 //! `options.toml` in the data folder, which people may edit by hand.
 
 use std::fmt;
@@ -16,6 +16,7 @@ use crate::keys::KeyBindings;
 pub struct Options {
     pub graphics: Graphics,
     pub audio: Audio,
+    pub interface: Interface,
     /// The keys every character starts with. A character can change them in play.
     pub keys: KeyBindings,
 }
@@ -175,6 +176,14 @@ impl FrameCap {
             FrameCap::Unlimited => "Unlimited",
         }
     }
+}
+
+/// How the play screen's interface shows.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Interface {
+    /// Unit frames with no box behind them, smaller text and thin bars, hiding less of the world.
+    pub minimal_frames: bool,
 }
 
 /// How loud each kind of sound is, in percent.

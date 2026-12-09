@@ -709,7 +709,8 @@ impl PlayingScreen {
                 floats.age(scene.now());
                 crate::combat_text::draw(&hud_painter, rect, scene, camera, floats);
             }
-            *party_frames = hud::frames(&hud_painter, rect, scene, book);
+            let look = hud::FrameLook::of(shared.options.interface.minimal_frames);
+            *party_frames = hud::frames(&hud_painter, rect, scene, book, &look);
             let keys = keys.bindings(&shared.options.keys);
             let shown_slots = hud::slot_views(scene, book, |b, s| {
                 crate::keys::label_of(keys.key_of(&crate::keys::slot_action(b, s)))

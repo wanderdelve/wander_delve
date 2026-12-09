@@ -105,3 +105,16 @@ fn escape_while_waiting_for_a_key_stops_waiting_and_stays() {
     harness.run();
     assert_eq!(harness.state().titles(), ["WanderDelve"]);
 }
+
+#[test]
+fn minimal_frames_are_an_interface_option() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut harness = harness(&dir);
+    assert!(!harness.state().shared().options.interface.minimal_frames);
+    click(&mut harness, "Interface");
+    harness
+        .get_by_role_and_label(egui::accesskit::Role::CheckBox, "Minimal frames")
+        .click();
+    harness.run();
+    assert!(saved(&dir).interface.minimal_frames);
+}

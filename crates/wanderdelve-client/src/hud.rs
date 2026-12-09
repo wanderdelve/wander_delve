@@ -203,33 +203,109 @@ pub fn frame_view(scene: &Scene, book: &Book, unit: &Character, your_level: i64)
     }
 }
 
+/// How the unit frames look: boxed, with numbers on their bars, or minimal, with no box, smaller
+/// text and thin bars, hiding less of the world.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FrameLook {
+    pub boxed: bool,
+    pub width: f32,
+    pub pad: f32,
+    pub name_px: f32,
+    pub health_h: f32,
+    pub party_width: f32,
+    pub party_health_h: f32,
+}
+
+impl FrameLook {
+    pub const FULL: FrameLook = FrameLook {
+        boxed: true,
+        width: FRAME_W,
+        pad: PAD,
+        name_px: 14.0,
+        health_h: HEALTH_H,
+        party_width: PARTY_W,
+        party_health_h: PARTY_HEALTH_H,
+    };
+    pub const MINIMAL: FrameLook = FrameLook {
+        boxed: false,
+        width: 140.0,
+        pad: 0.0,
+        name_px: 11.0,
+        health_h: 5.0,
+        party_width: 110.0,
+        party_health_h: 5.0,
+    };
+
+    /// The look for the minimal frames option.
+    pub fn of(minimal: bool) -> FrameLook {
+        if minimal {
+            FrameLook::MINIMAL
+        } else {
+            FrameLook::FULL
+        }
+    }
+
+    /// Draws a box behind a frame, if it has one, faded by `fade`.
+    fn back(&self, painter: &Painter, rect: Rect, fade: impl Fn(Color32) -> Color32) {
+        if self.boxed {
+            painter.rect(
+                rect,
+                CornerRadius::same(4),
+                fade(FRAME_FILL),
+                Stroke::new(1.0, fade(FRAME_EDGE)),
+                StrokeKind::Inside,
+            );
+        }
+    }
+
+    /// Writes `text`, with a dark shadow round it where there's no box behind it to read on.
+    fn text(&self, painter: &Painter, at: Pos2, align: Align2, text: &str, px: f32, color: Color32) {
+        if !self.boxed {
+            let shadow = Color32::from_black_alpha(color.a().min(220));
+            for d in [vec2(1.0, 1.0), vec2(-1.0, 1.0), vec2(1.0, -1.0), vec2(-1.0, -1.0)] {
+                painter.text(at + d, align, text, FontId::proportional(px), shadow);
+            }
+        }
+        painter.text(at, align, text, FontId::proportional(px), color);
+    }
+
+    /// How far a frame's bar sits under its top: its name's line and a little more.
+    fn name_h(&self) -> f32 {
+        self.name_px + 5.0
+    }
+}
+
 /// How tall a frame is with `statuses` statuses, rowed to its width.
-fn frame_height(statuses: usize) -> f32 {
-    let per_row = ((FRAME_W - 2.0 * PAD + 3.0) / (STATUS_PX + 3.0)).floor().max(1.0) as usize;
+fn frame_height(statuses: usize, look: &FrameLook) -> f32 {
+    let per_row = ((look.width - 2.0 * look.pad + 3.0) / (STATUS_PX + 3.0))
+        .floor()
+        .max(1.0) as usize;
     let rows = statuses.div_ceil(per_row);
-    PAD * 2.0 + 16.0 + 3.0 + HEALTH_H + rows as f32 * (STATUS_PX + 3.0) + if rows > 0 { 1.0 } else { 0.0 }
+    look.pad * 2.0
+        + look.name_h()
+        + look.health_h
+        + rows as f32 * (STATUS_PX + 3.0)
+        + if rows > 0 { 1.0 } else { 0.0 }
 }
 
 /// Draws a frame with its top left at `at`, and gives the rect it covers and each of its
 /// statuses' tiles.
-pub fn draw_frame(painter: &Painter, at: Pos2, view: &FrameView) -> (Rect, Vec<Rect>) {
-    let rect = Rect::from_min_size(at, vec2(FRAME_W, frame_height(view.statuses.len())));
-    painter.rect(
-        rect,
-        CornerRadius::same(4),
-        FRAME_FILL,
-        Stroke::new(1.0, FRAME_EDGE),
-        StrokeKind::Inside,
-    );
-    let inner = rect.shrink(PAD);
-    painter.text(
+pub fn draw_frame(painter: &Painter, at: Pos2, view: &FrameView, look: &FrameLook) -> (Rect, Vec<Rect>) {
+    let rect = Rect::from_min_size(at, vec2(look.width, frame_height(view.statuses.len(), look)));
+    look.back(painter, rect, |c| c);
+    let inner = rect.shrink(look.pad);
+    look.text(
+        painter,
         inner.left_top(),
         Align2::LEFT_TOP,
         &view.name,
-        FontId::proportional(14.0),
+        look.name_px,
         view.color,
     );
-    let bar = Rect::from_min_size(inner.left_top() + vec2(0.0, 19.0), vec2(inner.width(), HEALTH_H));
+    let bar = Rect::from_min_size(
+        inner.left_top() + vec2(0.0, look.name_h()),
+        vec2(inner.width(), look.health_h),
+    );
     painter.rect_filled(bar, CornerRadius::same(2), HEALTH_BACK);
     let fill = Rect::from_min_size(bar.min, vec2(bar.width() * view.health, bar.height()));
     painter.rect_filled(fill, CornerRadius::same(2), HEALTH_FILL);
@@ -238,13 +314,15 @@ pub fn draw_frame(painter: &Painter, at: Pos2, view: &FrameView) -> (Rect, Vec<R
         let to = (from + bar.width() * view.absorb).min(bar.max.x);
         painter.rect_filled(Rect::from_x_y_ranges(from..=to, bar.y_range()), 0.0, ABSORB_FILL);
     }
-    painter.text(
-        bar.center(),
-        Align2::CENTER_CENTER,
-        &view.text,
-        FontId::proportional(11.0),
-        Color32::WHITE,
-    );
+    if look.boxed {
+        painter.text(
+            bar.center(),
+            Align2::CENTER_CENTER,
+            &view.text,
+            FontId::proportional(11.0),
+            Color32::WHITE,
+        );
+    }
     let mut spot = pos2(inner.left(), bar.bottom() + 4.0);
     let mut tiles = Vec::new();
     for s in &view.statuses {
@@ -429,34 +507,31 @@ pub fn party_view(member: &PartyMember, status: Option<&PartyStatusFromServer>, 
 }
 
 /// Draws a party frame with its top left at `at`, and gives the rect it covers.
-fn draw_party(painter: &Painter, at: Pos2, view: &PartyView) -> Rect {
-    let h = 4.0 * 2.0
-        + 15.0
-        + 3.0
-        + PARTY_HEALTH_H
+fn draw_party(painter: &Painter, at: Pos2, view: &PartyView, look: &FrameLook) -> Rect {
+    let pad = if look.boxed { vec2(6.0, 4.0) } else { Vec2::ZERO };
+    let name_px = if look.boxed { 12.0 } else { 10.0 };
+    let h = pad.y * 2.0
+        + name_px
+        + 6.0
+        + look.party_health_h
         + if view.resource.is_some() { 6.0 } else { 0.0 }
         + if view.place.is_empty() { 0.0 } else { 14.0 };
-    let rect = Rect::from_min_size(at, vec2(PARTY_W, h));
+    let rect = Rect::from_min_size(at, vec2(look.party_width, h));
     let faded = !view.state.is_empty();
     let fade = |c: Color32| if faded { c.gamma_multiply(0.55) } else { c };
-    painter.rect(
-        rect,
-        CornerRadius::same(4),
-        fade(FRAME_FILL),
-        Stroke::new(1.0, fade(FRAME_EDGE)),
-        StrokeKind::Inside,
-    );
-    let inner = rect.shrink2(vec2(6.0, 4.0));
-    painter.text(
+    look.back(painter, rect, fade);
+    let inner = rect.shrink2(pad);
+    look.text(
+        painter,
         inner.left_top(),
         Align2::LEFT_TOP,
         &view.name,
-        FontId::proportional(12.0),
+        name_px,
         fade(Color32::from_gray(0xee)),
     );
     let bar = Rect::from_min_size(
-        inner.left_top() + vec2(0.0, 18.0),
-        vec2(inner.width(), PARTY_HEALTH_H),
+        inner.left_top() + vec2(0.0, name_px + 6.0),
+        vec2(inner.width(), look.party_health_h),
     );
     painter.rect_filled(bar, CornerRadius::same(2), fade(Color32::from_white_alpha(26)));
     let fill = if matches!(view.state.as_str(), "away" | "ghost") {
@@ -469,13 +544,15 @@ fn draw_party(painter: &Painter, at: Pos2, view: &PartyView) -> Rect {
         CornerRadius::same(2),
         fade(fill),
     );
-    painter.text(
-        bar.center(),
-        Align2::CENTER_CENTER,
-        &view.text,
-        FontId::proportional(10.0),
-        fade(Color32::WHITE),
-    );
+    if look.boxed {
+        painter.text(
+            bar.center(),
+            Align2::CENTER_CENTER,
+            &view.text,
+            FontId::proportional(10.0),
+            fade(Color32::WHITE),
+        );
+    }
     let mut y = bar.bottom();
     if let Some((share, color)) = view.resource {
         let back = Rect::from_min_size(pos2(bar.left(), y + 2.0), vec2(bar.width(), 4.0));
@@ -488,11 +565,12 @@ fn draw_party(painter: &Painter, at: Pos2, view: &PartyView) -> Rect {
         y = back.bottom();
     }
     if !view.place.is_empty() {
-        painter.text(
+        look.text(
+            painter,
             pos2(bar.left(), y + 2.0),
             Align2::LEFT_TOP,
             &view.place,
-            FontId::proportional(10.0),
+            10.0,
             fade(Color32::from_gray(0xaa)),
         );
     }
@@ -503,7 +581,7 @@ fn draw_party(painter: &Painter, at: Pos2, view: &PartyView) -> Rect {
 /// target's, each beside the last, your focus's under where your target's goes, and your
 /// party's under yours. Gives where each party frame and your focus's is, with its unit's id,
 /// for a click to target them, and every status's tile.
-pub fn frames(painter: &Painter, view: Rect, scene: &Scene, book: &Book) -> Shown {
+pub fn frames(painter: &Painter, view: Rect, scene: &Scene, book: &Book, look: &FrameLook) -> Shown {
     let mut out = Shown::default();
     let Some(you) = scene.you.as_ref() else {
         return out;
@@ -524,7 +602,7 @@ pub fn frames(painter: &Painter, view: Rect, scene: &Scene, book: &Book) -> Show
     // A frame drawn, its statuses' tiles kept for their tooltips.
     let draw = |at: Pos2, unit: &Character, out: &mut Shown| {
         let view = frame_view(scene, book, unit, you.level);
-        let (rect, tiles) = draw_frame(painter, at, &view);
+        let (rect, tiles) = draw_frame(painter, at, &view, look);
         out.statuses.extend(tiles.into_iter().zip(view.statuses));
         rect
     };
@@ -553,9 +631,10 @@ pub fn frames(painter: &Painter, view: Rect, scene: &Scene, book: &Book) -> Show
             painter,
             at,
             &party_view(member, scene.party_status.get(&member.id), near),
+            look,
         );
         out.targets.push((rect, member.id));
-        at.y = rect.bottom() + 4.0;
+        at.y = rect.bottom() + if look.boxed { 4.0 } else { 8.0 };
     }
     out
 }

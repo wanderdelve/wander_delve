@@ -185,6 +185,11 @@ fn pictures_of_the_join_screen() {
 #[test]
 #[ignore = "needs a GPU; run by hand to look the screens over"]
 fn pictures_of_the_play_hud() {
+    play_hud_picture(crate::hud::FrameLook::FULL, "play-hud.png");
+    play_hud_picture(crate::hud::FrameLook::MINIMAL, "play-hud-minimal.png");
+}
+
+fn play_hud_picture(look: crate::hud::FrameLook, name: &str) {
     use wanderdelve_protocol::messages::{
         Character, ServerMessage, ShownStatus, SnapshotFromServer, WelcomeFromServer,
     };
@@ -330,7 +335,7 @@ fn pictures_of_the_play_hud() {
             let rect = ui.max_rect();
             ui.painter()
                 .rect_filled(rect, 0.0, egui::Color32::from_rgb(70, 90, 70));
-            let shown = crate::hud::frames(ui.painter(), rect, &scene, &book);
+            let shown = crate::hud::frames(ui.painter(), rect, &scene, &book, &look);
             // A tooltip over your target's first status.
             if let Some((tile, s)) = shown.statuses.iter().find(|(_, s)| s.id == "rend") {
                 let lines =
@@ -394,7 +399,7 @@ fn pictures_of_the_play_hud() {
     let image = harness.render().expect("the GPU draws the frames");
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
     std::fs::create_dir_all(&dir).unwrap();
-    image.save(dir.join("play-hud.png")).unwrap();
+    image.save(dir.join(name)).unwrap();
 }
 
 #[test]
