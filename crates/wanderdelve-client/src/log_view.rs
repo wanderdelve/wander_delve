@@ -3,7 +3,7 @@
 
 use egui::{Color32, RichText, ScrollArea};
 
-use wanderdelve_protocol::messages::ClientMessage;
+use wanderdelve_protocol::messages::{ClientMessage, CommandFromClient};
 
 use crate::log::Log;
 
@@ -47,8 +47,50 @@ pub fn place(view: egui::Rect, bars_left: f32, bars_top: f32) -> (f32, f32, f32)
     }
 }
 
+/// What the menu on a line someone said does with them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LineAsk {
+    Whisper,
+    Invite,
+    Ally,
+    Ignore,
+}
+
+impl LineAsk {
+    pub const ALL: [LineAsk; 4] = [LineAsk::Whisper, LineAsk::Invite, LineAsk::Ally, LineAsk::Ignore];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            LineAsk::Whisper => "Whisper",
+            LineAsk::Invite => "Invite to party",
+            LineAsk::Ally => "Add as ally",
+            LineAsk::Ignore => "Ignore",
+        }
+    }
+}
+
+/// Does what a line's menu asks of `who`: a whisper opens their tab to type in, and the rest
+/// ask the server, as the Social window does.
+pub fn line_ask(log: &mut Log, ask: LineAsk, who: &str, now: f64) -> Option<ClientMessage> {
+    let command = match ask {
+        LineAsk::Whisper => {
+            let at = log.whisper_tab(who, now);
+            log.show(at);
+            log.typing.get_or_insert_with(String::new);
+            return None;
+        }
+        LineAsk::Invite => "invite",
+        LineAsk::Ally => "ally",
+        LineAsk::Ignore => "ignore",
+    };
+    Some(ClientMessage::Command(CommandFromClient {
+        line: format!("/{command} {who}"),
+    }))
+}
+
 /// Draws the log's tabs and lines, `width` wide, a click on a tab opening it, and under them the
-/// box you type in while it's open, at `now` in seconds. Gives what a line typed asks to send.
+/// box you type in while it's open, at `now` in seconds. A right click on a line someone said
+/// gives a menu of what to do with them. Gives what a line typed or the menu asks to send.
 pub fn show(ui: &mut egui::Ui, log: &mut Log, width: f32, now: f64) -> Option<ClientMessage> {
     ui.set_width(width);
     // Small and tight, as a log over the world is, whatever the screens' own style.
@@ -78,6 +120,7 @@ pub fn show(ui: &mut egui::Ui, log: &mut Log, width: f32, now: f64) -> Option<Cl
         }
     });
     let open = log.open;
+    let mut asked = None;
     ScrollArea::vertical()
         .id_salt(("log lines", log.tabs[open].id.as_str()))
         .max_height(LINES_H)
@@ -87,9 +130,25 @@ pub fn show(ui: &mut egui::Ui, log: &mut Log, width: f32, now: f64) -> Option<Cl
         .show(ui, |ui| {
             ui.set_width(width - 12.0);
             for line in &log.tabs[open].lines {
-                ui.label(RichText::new(&line.text).color(color_of(line.kind)));
+                let shown = ui.label(RichText::new(&line.text).color(color_of(line.kind)));
+                if !line.who.is_empty() {
+                    shown.context_menu(|ui| {
+                        ui.label(RichText::new(&line.who).strong());
+                        for ask in LineAsk::ALL {
+                            if ui.button(ask.label()).clicked() {
+                                asked = Some((ask, line.who.clone()));
+                                ui.close();
+                            }
+                        }
+                    });
+                }
             }
         });
+    if let Some((ask, who)) = asked
+        && let Some(message) = line_ask(log, ask, &who, now)
+    {
+        return Some(message);
+    }
     typing(ui, log, now)
 }
 

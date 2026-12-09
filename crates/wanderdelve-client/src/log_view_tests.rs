@@ -85,3 +85,33 @@ fn a_slash_opens_the_box_with_it_and_escape_closes_it() {
     assert!(harness.state().0.typing.is_none());
     assert!(harness.state().1.is_empty());
 }
+
+#[test]
+fn a_right_click_on_a_line_someone_said_asks_what_to_do_with_them() {
+    use wanderdelve_protocol::messages::{ClientMessage, CommandFromClient};
+    let mut harness = typing_harness();
+    harness.state_mut().0.add("Bob says: hi", "say", "Bob");
+    harness.state_mut().0.add("You're in Mirefen now.", "status", "");
+    harness.run();
+    // A line no one said has no menu.
+    harness.get_by_label("You're in Mirefen now.").click_secondary();
+    harness.run();
+    assert!(harness.query_by_label("Ignore").is_none());
+    harness.get_by_label("Bob says: hi").click_secondary();
+    harness.run();
+    harness.get_by_label("Invite to party").click();
+    harness.run();
+    assert_eq!(
+        harness.state().1,
+        [ClientMessage::Command(CommandFromClient {
+            line: "/invite Bob".into()
+        })]
+    );
+    harness.get_by_label("Bob says: hi").click_secondary();
+    harness.run();
+    harness.get_by_label("Whisper").click();
+    harness.run();
+    let log = &harness.state().0;
+    assert_eq!(log.tabs[log.open].name, "Bob");
+    assert!(log.typing.is_some(), "ready to type to them");
+}
