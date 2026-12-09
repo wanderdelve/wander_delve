@@ -269,6 +269,8 @@ pub struct MobPart {
     pub patrol: Patrolling,
     /// The act objectives it's counted toward while it lives, by player, quest and objective.
     pub acted_on: std::collections::BTreeSet<String>,
+    /// Its body's been skinned.
+    pub skinned: bool,
     /// The players talking to it, an NPC, each with when it started, counted in talks (talk.go).
     pub talkers: BTreeMap<i64, i64>,
     /// How many talks it's had, to tell which of those talking started last.

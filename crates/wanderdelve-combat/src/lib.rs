@@ -20,13 +20,16 @@ pub mod bags;
 mod casting;
 mod combat;
 pub mod combatlog;
-mod consumables;
+pub(crate) mod consumables;
+pub mod crafting;
 pub mod death;
 mod durability;
 mod effect_areas;
 mod effects;
 mod facts;
 mod fighter;
+pub mod fishing;
+pub mod gathering;
 pub mod gear;
 mod hits;
 mod inventory;
@@ -38,6 +41,7 @@ mod mobs;
 mod moves;
 mod patrol;
 mod placed;
+pub mod professions;
 pub mod questobjects;
 pub mod quests;
 mod queue;
@@ -94,6 +98,8 @@ mod moves_tests;
 mod patrol_tests;
 #[cfg(test)]
 mod placed_tests;
+#[cfg(test)]
+mod professions_tests;
 #[cfg(test)]
 mod questobjects_tests;
 #[cfg(test)]

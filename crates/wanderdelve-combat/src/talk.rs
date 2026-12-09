@@ -64,7 +64,11 @@ impl<S: CombatState> Combat<S> {
             .offers(m)
             .into_iter()
             .map(|o| NpcOffer {
-                text: offer_text(&o).into(),
+                text: if o == "train" {
+                    self.train_text(m)
+                } else {
+                    offer_text(&o).into()
+                },
                 r#do: o,
             })
             .collect();
@@ -85,6 +89,9 @@ impl<S: CombatState> Combat<S> {
         let mut out = Vec::new();
         if d.placing.vendor.is_some() {
             out.push("vendor".to_string());
+        }
+        if self.trains(m) {
+            out.push("train".to_string());
         }
         if d.placing.mail {
             out.push("mail".to_string());
@@ -195,6 +202,10 @@ impl<S: CombatState> Combat<S> {
         }
         if what == "vendor" && self.offers(npc).iter().any(|o| o == "vendor") {
             self.open_shop(id, npc);
+            return;
+        }
+        if what == "train" && self.trains(npc) {
+            self.open_training(id, npc);
             return;
         }
         let why = match what {

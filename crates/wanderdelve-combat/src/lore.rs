@@ -189,6 +189,20 @@ pub struct Talking {
     pub training: bool,
 }
 
+/// An object a player's busy using, a node or body it's gathering from, or a recipe it's making.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Using {
+    /// The object's, node's or body's key; none for a craft.
+    pub key: String,
+    pub until: Time,
+    /// What it's making, when it's crafting.
+    pub craft: Option<crate::professions::CraftJob>,
+    /// It's gathering from a node or skinning a body, which being hurt stops: `health` is the
+    /// most it's had since it began.
+    pub gather: bool,
+    pub health: f64,
+}
+
 /// What the world's people know of a player.
 #[derive(Debug, Clone, Default)]
 pub struct Lore {
@@ -197,8 +211,8 @@ pub struct Lore {
     pub talk: Option<Talking>,
     /// When it was last told a faction keeps it out.
     pub kept_out_at: Time,
-    /// An object it's busy using, and when it's done.
-    pub using: Option<(String, Time)>,
+    /// What it's busy using, gathering or making, and when it's done.
+    pub using: Option<Using>,
     /// Objects used up for it till a time, by key, for quests whose objects come back.
     pub used_till: BTreeMap<String, Time>,
     /// The items its quests wanted when its bags were last sent, to tell when that changes.

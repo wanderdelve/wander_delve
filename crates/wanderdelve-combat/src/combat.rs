@@ -136,6 +136,7 @@ pub struct Combat<S> {
     pub(crate) loot: crate::loot::LootState,
     /// The world's quests and people, and what they know of each player (lore.rs).
     pub(crate) lore: crate::lore::LoreState,
+    pub(crate) crafts: crate::professions::CraftState,
 }
 
 impl<S: CombatState> Combat<S> {
@@ -167,6 +168,7 @@ impl<S: CombatState> Combat<S> {
             searches: 0,
             loot: crate::loot::LootState::default(),
             lore: crate::lore::LoreState::default(),
+            crafts: crate::professions::CraftState::default(),
         }
     }
 
@@ -639,6 +641,8 @@ impl<S: CombatState> Combat<S> {
         self.fall(now);
         self.forget_casts();
         self.check_talks();
+        self.check_fishing(now);
+        self.check_nodes(now);
         self.check_object_uses(now);
         self.fail_late_quests();
     }
