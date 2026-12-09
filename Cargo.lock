@@ -4077,6 +4077,7 @@ dependencies = [
  "egui",
  "egui_kittest",
  "fastrand",
+ "glam",
  "image",
  "serde",
  "serde_json",

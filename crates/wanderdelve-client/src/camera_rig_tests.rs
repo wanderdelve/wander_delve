@@ -1,0 +1,120 @@
+use wanderdelve_ground::Sample;
+
+use crate::camera_rig::{
+    DISTANCE_FT, Drag, MAX_FT, MIN_FT, PITCH, Rig, eye_of, follow_step, reach_step, swim_pitch,
+};
+use crate::walker::{WalkGround, Walker};
+
+/// Ground of a height at each point, and a wall along z = `wall`.
+struct Land {
+    height: fn(f64, f64) -> f64,
+    wall: Option<f64>,
+}
+
+impl WalkGround for Land {
+    fn sample(&self, x: f64, z: f64) -> Option<Sample> {
+        Some(Sample {
+            ground: (self.height)(x, z),
+            water: f64::NAN,
+            ..Default::default()
+        })
+    }
+
+    fn blocks(&self, a: [f64; 3], b: [f64; 3]) -> bool {
+        self.wall.is_some_and(|w| (a[2] < w) != (b[2] < w))
+    }
+}
+
+const FLAT: Land = Land {
+    height: |_, _| 0.0,
+    wall: None,
+};
+
+#[test]
+fn swings_back_as_the_old_client_does() {
+    let mut s = (1.0, 0.0);
+    for _ in 0..30 {
+        s = follow_step(s.0, s.1, 1.0 / 60.0);
+    }
+    assert!((s.0 - 0.22228768812336086).abs() < 1e-12);
+    assert!((s.1 + 0.9409002671888288).abs() < 1e-12);
+    assert!((swim_pitch(0.9) - std::f64::consts::FRAC_PI_4).abs() < 1e-12);
+    assert!((swim_pitch(-0.5) + 1.3744467859455345).abs() < 1e-12);
+    assert_eq!(swim_pitch(0.4), 0.0);
+}
+
+#[test]
+fn comes_in_at_once_and_goes_out_after_a_moment() {
+    assert_eq!(reach_step(20.0, 5.0, 0.0, 0.016), 5.0);
+    assert_eq!(reach_step(5.0, 20.0, 0.1, 0.016), 5.0);
+    let out = reach_step(5.0, 20.0, 0.5, 0.016);
+    assert!(out > 5.0 && out < 20.0);
+}
+
+#[test]
+fn looks_at_you_from_behind_and_above() {
+    let walker = Walker::new([0.0; 3], 0.0, &FLAT);
+    let mut rig = Rig::default();
+    let camera = rig.place(0.0, &walker, eye_of(6.0), &FLAT, 1.5);
+    let up = 5.5 + DISTANCE_FT * PITCH.sin();
+    assert!((camera.at.y as f64 - up).abs() < 1e-4, "{camera:?}");
+    assert!((camera.at.z as f64 + DISTANCE_FT * PITCH.cos()).abs() < 1e-4);
+    assert_eq!(camera.heading, 0.0);
+    assert!((camera.tilt as f64 + PITCH.to_degrees()).abs() < 1e-4);
+    // Looking back, it's in front.
+    rig.look_back = true;
+    let camera = rig.place(0.0, &walker, 5.5, &FLAT, 1.5);
+    assert!(camera.at.z > 0.0);
+}
+
+#[test]
+fn stops_short_of_a_ridge_and_a_wall_behind_you() {
+    // A ridge 30 ft high behind you, from z = -8 to -12.
+    let hill = Land {
+        height: |_, z| if (-12.0..-8.0).contains(&z) { 30.0 } else { 0.0 },
+        wall: None,
+    };
+    let walker = Walker::new([0.0; 3], 0.0, &hill);
+    let camera = Rig::default().place(0.0, &walker, 5.5, &hill, 1.5);
+    // At most onto its near edge.
+    assert!(camera.at.z > -9.0, "{camera:?}");
+    let wall = Land {
+        height: |_, _| 0.0,
+        wall: Some(-6.0),
+    };
+    let camera = Rig::default().place(0.0, &walker, 5.5, &wall, 1.5);
+    assert!(camera.at.z > -6.0, "{camera:?}");
+}
+
+#[test]
+fn drags_swing_it_or_turn_you_and_the_wheel_zooms() {
+    let mut walker = Walker::new([0.0; 3], 0.0, &FLAT);
+    let mut rig = Rig::default();
+    rig.drag(100.0, 0.0, Drag::Swing, &mut walker);
+    assert!(rig.swung < 0.0);
+    assert_eq!(walker.yaw, 0.0);
+    rig.drag(100.0, 50.0, Drag::Turn, &mut walker);
+    assert!(walker.yaw < 0.0);
+    assert_eq!(rig.swung, 0.0);
+    assert!(rig.pitch > PITCH);
+    rig.zoom(100_000.0);
+    assert_eq!(rig.distance, MAX_FT);
+    rig.zoom(-100_000.0);
+    assert_eq!(rig.distance, MIN_FT);
+}
+
+#[test]
+fn a_swung_camera_drifts_back_once_you_move() {
+    let walker = Walker::new([0.0; 3], 0.0, &FLAT);
+    let mut rig = Rig::default();
+    rig.swung = 1.0;
+    for _ in 0..20 {
+        rig.follow(1.0 / 60.0, true);
+    }
+    assert_eq!(rig.swung, 1.0, "not before half a second");
+    for _ in 0..120 {
+        rig.follow(1.0 / 60.0, true);
+    }
+    assert!(rig.swung.abs() < 0.05, "{}", rig.swung);
+    let _ = walker;
+}
