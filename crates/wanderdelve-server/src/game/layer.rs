@@ -7,9 +7,10 @@
 //! showing those a move took near each other, and showing players the units that came near them,
 //! which takes what combat holds of each.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use wanderdelve_combat::death::{Corpse, Death, Graveyard, Life, corpse_id};
+use wanderdelve_combat::professions::Known;
 use wanderdelve_combat::xp::SavedProgress;
 use wanderdelve_combat::{CombatState, Seen, Time};
 use wanderdelve_ground::Ground;
@@ -21,7 +22,7 @@ use wanderdelve_world::{Lootable, World};
 
 use super::{Clock, Out, Player, nearby, time_of};
 use crate::saver::Saver;
-use crate::stamps::stamp;
+use crate::stamps::{parse_stamp, stamp};
 
 /// A player a move effect put somewhere else, whom those it's come near are still to see.
 pub(crate) struct Relocated {
@@ -221,6 +222,12 @@ impl CombatState for Layer {
     ) {
         if let Some(s) = &self.saver {
             s.save_quest(id, quest, progress.cloned());
+        }
+    }
+
+    fn save_profession(&mut self, id: i64, profession: &str, known: Option<&Known>) {
+        if let Some(s) = &self.saver {
+            s.save_profession(id, profession, known.map(|k| saved_profession(profession, k)));
         }
     }
 
@@ -541,5 +548,34 @@ fn refusal(m: &ServerMessage) -> bool {
         ServerMessage::Refused(_) => true,
         ServerMessage::Log(l) => l.kind == "error",
         _ => false,
+    }
+}
+
+/// A character's saved professions as combat keeps them, by id.
+pub(super) fn known_professions(saved: &[rails::KnownProfession]) -> BTreeMap<String, Known> {
+    saved
+        .iter()
+        .map(|k| {
+            let known = Known {
+                skill: k.skill,
+                rank: k.rank.clone(),
+                recipes: k.recipes.iter().cloned().collect(),
+                inspiration: k.inspiration,
+                inspiration_at: k.inspiration_at.as_deref().and_then(parse_stamp),
+            };
+            (k.id.clone(), known)
+        })
+        .collect()
+}
+
+/// A profession as the save file keeps it.
+fn saved_profession(id: &str, k: &Known) -> rails::KnownProfession {
+    rails::KnownProfession {
+        id: id.to_string(),
+        skill: k.skill,
+        rank: k.rank.clone(),
+        recipes: k.recipes.iter().cloned().collect(),
+        inspiration: k.inspiration,
+        inspiration_at: k.inspiration_at.map(stamp),
     }
 }

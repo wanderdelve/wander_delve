@@ -119,6 +119,28 @@ impl Game {
         }
         self.combat.set_lootables(all);
         self.read_quest_objects();
+        self.read_professions();
+    }
+
+    /// The world's professions for combat, with each continent's zones, gathering points, and
+    /// the stations and fishing pools on its ground.
+    fn read_professions(&mut self) {
+        let grounds = self.grounds().clone();
+        let w = &self.world;
+        let mut stations = BTreeMap::new();
+        let mut pools = BTreeMap::new();
+        for (key, g) in grounds.iter() {
+            stations.insert(key.clone(), wanderdelve_ground::stations::read_stations(w, g));
+            pools.insert(key.clone(), wanderdelve_ground::stations::read_pools(w, g));
+        }
+        self.combat
+            .set_profession_world(Arc::new(wanderdelve_combat::professions::ProfessionWorld {
+                professions: w.professions.clone(),
+                zones: w.zones.clone(),
+                gathering: w.gathering.clone(),
+                stations,
+                pools,
+            }));
     }
 
     /// The world's quests, dialogues, factions and areas for combat, with the objects quests use
