@@ -43,6 +43,9 @@ mod fight_tests;
 mod guilds;
 #[cfg(test)]
 mod guilds_tests;
+mod home;
+#[cfg(test)]
+mod home_tests;
 mod keeping;
 #[cfg(test)]
 mod keeping_tests;
@@ -154,6 +157,8 @@ pub struct Player {
     /// When it's logged off, while it's logging off; whether it has; and when it leaves the
     /// world, while it lingers after its connection ended.
     pub log_off_at: Option<Time>,
+    /// The placed id of the innkeeper it calls home, or empty.
+    pub home: String,
     pub logged_off: bool,
     pub linger_until: Option<Time>,
     /// What it's read and the secrets it's found, by key, each with the zone it was in; the
@@ -406,6 +411,7 @@ impl Game {
     fn settle(&mut self) {
         loop {
             self.count_deeds();
+            self.settle_homes();
             let relocated = std::mem::take(&mut self.combat.state.relocated);
             let behind = std::mem::take(&mut self.combat.state.behind);
             let appearing = std::mem::take(&mut self.combat.state.appearing);
@@ -696,6 +702,7 @@ impl Game {
             saved_summons: kept.summons.clone(),
             saved_kept: String::new(),
             log_off_at: None,
+            home: c.home.clone().unwrap_or_default(),
             logged_off: false,
             linger_until: None,
             read: c
@@ -739,6 +746,7 @@ impl Game {
         self.social_enter(&social);
         self.greet_mail(id);
         self.greet_texts(id);
+        self.greet_home(id);
         self.start_achievements(id, &c.achievements, &c.achievements_version);
         self.settle();
         Ok(session)

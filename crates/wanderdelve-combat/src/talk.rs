@@ -213,6 +213,14 @@ impl<S: CombatState> Combat<S> {
             self.state.open_mail(id, npc);
             return;
         }
+        if what == "home" && self.offers(npc).iter().any(|o| o == "home") {
+            let placed = (self.units.get(&npc).and_then(|u| u.mob.as_ref()))
+                .map(|d| d.placing.id.clone())
+                .unwrap_or_default();
+            self.end_talk(id);
+            self.state.make_home(id, &placed);
+            return;
+        }
         let why = match what {
             "vendor" => "They have nothing to sell.",
             "train" => "They have nothing to teach.",

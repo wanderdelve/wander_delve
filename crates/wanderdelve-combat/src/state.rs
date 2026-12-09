@@ -66,6 +66,8 @@ pub trait CombatState {
     fn acted(&mut self, _id: i64, _why: &str) {}
     /// A player used its way home.
     fn send_home(&mut self, _id: i64) {}
+    /// A player asked an innkeeper, placed as `placed`, to make its place the player's home.
+    fn make_home(&mut self, _id: i64, _placed: &str) {}
     /// The players of a party, `id` among them, or `id` alone.
     fn party_of(&self, id: i64) -> Vec<i64> {
         vec![id]
