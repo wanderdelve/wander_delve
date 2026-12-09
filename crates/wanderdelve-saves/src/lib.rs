@@ -5,7 +5,6 @@
 //! itself only updates them: where they are, their build, level and experience, their death, the
 //! summons that stay with them, what they wear and carry and the lootable objects they've looted.
 
-mod guilds;
 mod kept;
 mod keys;
 mod listing;
@@ -14,7 +13,6 @@ mod records;
 mod social;
 mod spots;
 
-pub use guilds::Guild;
 pub use listing::{Listed, ReadOnly};
 pub use mail::KeptLetter;
 pub use social::{PLAYER_PERSONAS, People, Person, Seen, persona_of};
@@ -350,6 +348,11 @@ const MIGRATIONS: &[&str] = &[
         show TEXT NOT NULL,
         PRIMARY KEY (character_id, spot)
     ) STRICT;",
+    // No guilds: they and all that was kept of them go.
+    "DROP TABLE IF EXISTS guild_lines;
+    DROP TABLE IF EXISTS guild_applications;
+    DROP TABLE IF EXISTS guild_members;
+    DROP TABLE IF EXISTS guilds;",
 ];
 
 /// A character's level and experience, as the game keeps them.
@@ -1305,6 +1308,20 @@ mod tests {
             .execute_batch("DROP TABLE grid_spots; DROP TABLE character_keys; ALTER TABLE characters DROP COLUMN own_keys;")
             .unwrap();
         saves.conn.pragma_update(None, "user_version", at as i64).unwrap();
+    }
+
+    #[test]
+    fn a_save_file_keeps_no_guilds() {
+        let saves = Saves::in_memory().unwrap();
+        let guilds: i64 = saves
+            .conn
+            .query_row(
+                "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name LIKE 'guild%'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(guilds, 0);
     }
 
     #[test]
