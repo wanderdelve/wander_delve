@@ -21,7 +21,10 @@ pub use plan::{
     Footprint, Plinth, Stilts, Structure, StructureConnection, StructureFloor, StructureObject,
     StructureOpening, StructureRoof, StructureWall, Thing,
 };
-pub use roofs::{RoofEnd, RoofFace, RoofShape, grown_points, height_on, shape_of as roof_shape};
+pub use roofs::{
+    BalconyEdge, RoofEnd, RoofFace, RoofShape, balcony_edges, grown_points, height_on,
+    shape_of as roof_shape, slope_rails,
+};
 pub use slopes::{STAIR_STEP_FT, SlopeFlight, SlopeShape, SlopeStep, slope_parts};
 
 use std::borrow::Cow;
@@ -32,7 +35,7 @@ use std::sync::OnceLock;
 use edges::PlanRing;
 use foundations::{footprint_areas, footprint_holes, plinth_slabs, stilt_walls};
 use hulls::{HULL_SHAPES, PlanFacet, hull_facets};
-use roofs::{EDGE_FT, balcony_edges, holds, nearest_on, shape_of, slope_rails};
+use roofs::{EDGE_FT, holds, nearest_on, shape_of};
 
 pub(crate) use navmesh::NAV_OUT_FT;
 pub(crate) use roofs::plane_through;

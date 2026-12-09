@@ -96,12 +96,6 @@ fn floors_leave_their_holes_and_drops_open() {
 }
 
 #[test]
-fn a_rail_isnt_drawn_as_a_wall() {
-    let faces = build(&plan("courtyard"));
-    assert!(hits(&faces, [-2.0, 2.0, 15.0], [2.0, 2.0, 15.0]).is_empty());
-}
-
-#[test]
 fn a_flat_roof_is_a_slab_grown_by_its_overhang() {
     let s: Structure = serde_json::from_value(json!({
         "theme": "brick",
@@ -223,4 +217,46 @@ fn a_switchbacks_landing_and_a_spirals_steps_are_slabs() {
         hits(&faces, [15.3, 7.05, 3.1], [15.3, 6.95, 3.1]),
         vec![json!("woodgrain")]
     );
+}
+
+#[test]
+fn a_rail_wall_is_a_bar_on_posts() {
+    let faces = build(&plan("courtyard"));
+    let wood = json!("woodgrain");
+    // Its bar, 2.75 to 3 ft up, all along it; its posts no more than 4 ft apart, at 0, 3.75, ...
+    assert_eq!(
+        hits(&faces, [-2.0, 2.9, 16.9], [2.0, 2.9, 16.9]),
+        vec![wood.clone(), wood.clone()]
+    );
+    assert!(hits(&faces, [-2.0, 1.5, 16.9], [2.0, 1.5, 16.9]).is_empty());
+    assert_eq!(
+        hits(&faces, [-2.0, 1.5, 15.05], [2.0, 1.5, 15.05]),
+        vec![wood.clone(), wood]
+    );
+}
+
+#[test]
+fn a_balconys_open_sides_have_its_rail_or_parapet() {
+    let faces = build(&plan("balconied"));
+    // The south balcony's rail, round its far edge at z 26, its top at 14 ft.
+    assert_eq!(hits(&faces, [10.3, 13.9, 24.0], [10.3, 13.9, 28.0]).len(), 2);
+    // The east one's parapet, in the outside walls, all the way up.
+    assert_eq!(
+        hits(&faces, [24.0, 12.0, 10.3], [28.0, 12.0, 10.3]),
+        vec![json!("plaster"), json!("plaster")]
+    );
+    // Neither runs along the wall it's against.
+    assert!(hits(&faces, [20.6, 12.0, 10.3], [21.5, 12.0, 10.3]).is_empty());
+}
+
+#[test]
+fn a_railed_flight_has_rails_up_its_sides() {
+    let mut with = plan("switchback");
+    let without = {
+        let mut p = with.clone();
+        p.connections[0].rail = false;
+        build(&p).triangles()
+    };
+    with.connections[0].rail = true;
+    assert!(build(&with).triangles() > without + 24);
 }

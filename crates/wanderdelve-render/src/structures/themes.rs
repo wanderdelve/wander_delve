@@ -22,6 +22,8 @@ pub struct Theme {
     pub stairs: Value,
     pub ramp: Value,
     pub foundation: Value,
+    /// Its trim: what its rails and trim wear, and which trim it has.
+    pub trim: Value,
 }
 
 /// What a theme's walls wear outside and in.

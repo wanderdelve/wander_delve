@@ -1,8 +1,10 @@
 //! Structures (the old client's `render/structureMeshes.js`): a structure's floors, walls and roofs,
-//! flat or sloped with their end walls, and the stairs and ramps between its floors,
+//! flat or sloped with their end walls, the stairs and ramps between its floors,
+//! and its rails and parapets,
 //! as triangles in the surfaces its themes give them, made once in its own feet, then stood where
 //! each placement puts it, turned about its anchor.
 
+pub mod edges;
 pub mod faces;
 pub mod roofs;
 pub mod shapes;
@@ -15,9 +17,12 @@ mod tests;
 
 use std::collections::HashMap;
 
-use wanderdelve_ground::{Structure, grown_points, outline_points, roof_shape, slope_parts};
+use wanderdelve_ground::{
+    Structure, balcony_edges, grown_points, outline_points, roof_shape, slope_parts, slope_rails,
+};
 
 use crate::slabs::mesh::SlabVertex;
+use crate::structures::edges::{edge_faces, rail_runs};
 use crate::structures::faces::{Faces, Part};
 use crate::structures::roofs::sloped_roof_faces;
 use crate::structures::shapes::{difference, prism};
@@ -69,6 +74,9 @@ pub fn build(structure: &Structure) -> Faces {
         for f in &parts.flights {
             flight_faces(&mut faces, f, ramp, steps, surface);
         }
+        for e in slope_rails(c, structure) {
+            edge_faces(&mut faces, &e, outside);
+        }
         for step in &parts.steps {
             step_faces(&mut faces, &step.outline, step.top, step.bottom, surface);
         }
@@ -84,6 +92,12 @@ pub fn build(structure: &Structure) -> Faces {
             floor.y,
             structure.floor_thickness(floor),
         );
+        // Rails along a floor's edges are drawn as balconies' are, and walls join without them.
+        for rail in floor.walls.iter().filter(|w| w.rail) {
+            for e in rail_runs(structure, floor, rail) {
+                edge_faces(&mut faces, &e, outside);
+            }
+        }
         let walls: Vec<_> = floor.walls.iter().filter(|w| !w.rail).collect();
         let (lines, joins) = wall_joins(&walls, structure);
         let cx = WallContext {
@@ -117,6 +131,9 @@ pub fn build(structure: &Structure) -> Faces {
                 roof.y + shape.thickness,
                 shape.thickness,
             );
+            for e in balcony_edges(roof, structure) {
+                edge_faces(&mut faces, &e, outside);
+            }
         } else {
             sloped_roof_faces(
                 &mut faces,

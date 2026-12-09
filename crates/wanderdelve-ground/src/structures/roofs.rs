@@ -509,13 +509,13 @@ pub fn shape_of(r: &StructureRoof, s: &Structure) -> RoofShape {
 
 /// A balcony's rail or parapet along one side.
 #[derive(Debug, Clone)]
-pub(super) struct BalconyEdge {
-    pub(super) rail: bool,
-    pub(super) from: [f64; 2],
-    pub(super) to: [f64; 2],
-    pub(super) half: f64,
-    pub(super) bottom: f64,
-    pub(super) top: f64,
+pub struct BalconyEdge {
+    pub rail: bool,
+    pub from: [f64; 2],
+    pub to: [f64; 2],
+    pub half: f64,
+    pub bottom: f64,
+    pub top: f64,
 }
 
 /// A wall's line and half its thickness, for what's against it.
@@ -526,7 +526,7 @@ fn wall_lines(f: &StructureFloor, s: &Structure) -> Vec<(PlanEdge, f64)> {
         .collect()
 }
 
-pub(super) fn balcony_edges(r: &StructureRoof, s: &Structure) -> Vec<BalconyEdge> {
+pub fn balcony_edges(r: &StructureRoof, s: &Structure) -> Vec<BalconyEdge> {
     if r.style != "balcony" || (r.edge != "rail" && r.edge != "parapet") {
         return Vec::new();
     }
@@ -572,7 +572,7 @@ const EXIT_FT: f64 = 0.3;
 /// A flight's or ramp's rail with Rail round its footprint in the floor it climbs to (slopes.rs),
 /// but its exits, as roofs.js's slopeRails: only where that floor is (its areas, less its own holes)
 /// and not against its walls, looked at in RAIL_CELL_FT runs.
-pub(super) fn slope_rails(c: &StructureConnection, s: &Structure) -> Vec<BalconyEdge> {
+pub fn slope_rails(c: &StructureConnection, s: &Structure) -> Vec<BalconyEdge> {
     if !c.rail || (c.kind != "stairs" && c.kind != "ramp") {
         return Vec::new();
     }
