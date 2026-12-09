@@ -101,6 +101,43 @@ fn a_frame_shows_its_units_name_health_absorb_and_statuses() {
         ("LF", 2, true)
     );
     assert!((burning.run.unwrap() - 0.4).abs() < 1e-6);
+    assert_eq!((burning.class.as_str(), burning.id.as_str()), ("mage", "burning"));
+    assert_eq!(burning.name, "Living Flame");
+    assert_eq!(burning.left, Some(6.0));
+}
+
+#[test]
+fn a_status_tooltip_says_its_name_stacks_time_left_and_what_it_does() {
+    let s = crate::hud::StatusView {
+        name: "Living Flame".into(),
+        stacks: 2,
+        left: Some(65.2),
+        ..Default::default()
+    };
+    let lines = crate::hud::status_tip_lines(&s, "Burns for 4 a second.");
+    assert_eq!(
+        lines,
+        (
+            "Living Flame".into(),
+            "2 stacks  1:06 left".into(),
+            "Burns for 4 a second.".into()
+        )
+    );
+    let once = crate::hud::StatusView {
+        name: "Fortitude".into(),
+        stacks: 1,
+        ..Default::default()
+    };
+    assert_eq!(crate::hud::status_tip_lines(&once, "").1, "");
+    let shown = crate::hud::Shown {
+        statuses: vec![(
+            egui::Rect::from_min_size(egui::pos2(10.0, 10.0), egui::vec2(20.0, 20.0)),
+            s.clone(),
+        )],
+        ..Default::default()
+    };
+    assert_eq!(crate::hud::status_under(&shown, egui::pos2(15.0, 15.0)), Some(&s));
+    assert_eq!(crate::hud::status_under(&shown, egui::pos2(35.0, 15.0)), None);
 }
 
 #[test]

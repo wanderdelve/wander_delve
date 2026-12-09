@@ -327,7 +327,15 @@ fn pictures_of_the_play_hud() {
             let rect = ui.max_rect();
             ui.painter()
                 .rect_filled(rect, 0.0, egui::Color32::from_rgb(70, 90, 70));
-            crate::hud::frames(ui.painter(), rect, &scene, &book);
+            let shown = crate::hud::frames(ui.painter(), rect, &scene, &book);
+            // A tooltip over your target's first status.
+            if let Some((tile, s)) = shown.statuses.iter().find(|(_, s)| s.id == "rend") {
+                let lines = crate::hud::status_tip_lines(
+                    s,
+                    "Bleeds for a share of the attack's damage every 3 seconds.",
+                );
+                crate::hud::tooltip(ui.painter(), rect, tile.center(), &lines);
+            }
             let keys = crate::keys::KeyBindings::default();
             let slots = crate::hud::slot_views(&scene, &book, |b, s| {
                 crate::keys::label_of(keys.key_of(&crate::keys::slot_action(b, s)))

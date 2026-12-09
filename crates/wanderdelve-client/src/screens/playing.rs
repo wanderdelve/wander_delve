@@ -78,7 +78,7 @@ struct Session {
     book: hud::Book,
     /// Where the party frames were last drawn, by member, for a click to target them, and the
     /// action slots, by ability, for a click to use it.
-    party_frames: Vec<(egui::Rect, i64)>,
+    party_frames: hud::Shown,
     /// The log's lines, in their tabs.
     log: crate::log::Log,
     /// How your last few fights went, when the server says.
@@ -129,7 +129,7 @@ impl Session {
             lan_password: wanderdelve_server::auth::passphrase().unwrap_or_default(),
             lan_problem: None,
             began: Instant::now(),
-            party_frames: Vec::new(),
+            party_frames: hud::Shown::default(),
             log: crate::log::Log::default(),
             meter: crate::meter::Meter::default(),
             floats: crate::combat_text::Floats::default(),
@@ -607,6 +607,7 @@ impl PlayingScreen {
                 // A click on someone targets them; elsewhere it lets go of your target, and walks
                 // there where walking to a click is on.
                 let on_frame = party_frames
+                    .targets
                     .iter()
                     .find(|(r, _)| r.contains(pos))
                     .map(|(_, id)| *id);
@@ -698,6 +699,20 @@ impl PlayingScreen {
                 crate::keys::label_of(keys.key_of(&crate::keys::slot_action(b, s)))
             });
             *slots = hud::bars(&hud_painter, rect, &shown_slots);
+            // What's under the pointer says what it is.
+            if let Some(pointer) = response.hover_pos()
+                && let Some(s) = hud::status_under(party_frames, pointer)
+            {
+                let description = looks
+                    .status(&s.class, &s.id)
+                    .map_or("", |l| l.description.as_str());
+                hud::tooltip(
+                    &hud_painter,
+                    rect,
+                    pointer,
+                    &hud::status_tip_lines(s, description),
+                );
+            }
             hud::cast_bar(&hud_painter, rect, scene, book, &shown_slots);
             let (bars_left, bars_top) = hud::bottom_bars(rect, &shown_slots);
             let (left, bottom, width) = crate::log_view::place(rect, bars_left, bars_top);

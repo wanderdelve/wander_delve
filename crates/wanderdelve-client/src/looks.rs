@@ -91,6 +91,8 @@ impl AbilityLook {
 #[serde(default)]
 pub struct StatusLook {
     pub id: String,
+    pub name: String,
+    pub description: String,
     pub aura: Option<Visual>,
 }
 

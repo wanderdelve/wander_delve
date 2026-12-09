@@ -114,7 +114,7 @@ fn looks_come_from_the_classes_json() {
     let looks = Looks::of(&[json!({
         "id": "druid",
         "abilities": [{"id": "spark", "visuals": [{"effect": "motes", "when": "impact", "texture": "star"}]}],
-        "statuses": [{"id": "roots", "aura": {"effect": "decal", "duration": "status"}}]
+        "statuses": [{"id": "roots", "description": "Held fast.", "aura": {"effect": "decal", "duration": "status"}}]
     })]);
     let spark = looks.ability("druid", "spark").unwrap();
     assert_eq!(spark.visuals[0].text("texture"), Some("star"));
@@ -129,6 +129,7 @@ fn looks_come_from_the_classes_json() {
         "decal"
     );
     assert!(looks.ability("druid", "nope").is_none());
+    assert_eq!(looks.status("druid", "roots").unwrap().description, "Held fast.");
 }
 
 #[test]

@@ -123,8 +123,13 @@ pub fn name_color(unit: &Character, your_level: i64) -> Color32 {
 }
 
 /// A status as its tile shows it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct StatusView {
+    /// Its class and id, its name, and the seconds it has left, if it runs out.
+    pub class: String,
+    pub id: String,
+    pub name: String,
+    pub left: Option<f64>,
     pub letters: String,
     pub stacks: i64,
     pub debuff: bool,
@@ -167,11 +172,14 @@ pub fn frame_view(scene: &Scene, book: &Book, unit: &Character, your_level: i64)
             if kind == "hidden" {
                 return None;
             }
-            let run = scene
-                .left(unit.id, s)
-                .map(|left| (1.0 - left / s.lasts.max(1e-9)).clamp(0.0, 1.0) as f32);
+            let left = scene.left(unit.id, s);
+            let run = left.map(|left| (1.0 - left / s.lasts.max(1e-9)).clamp(0.0, 1.0) as f32);
             Some(StatusView {
+                class: s.class.clone(),
+                id: s.status.clone(),
+                left,
                 letters: initials(&name),
+                name,
                 stacks: s.stacks,
                 debuff: kind == "debuff",
                 run,
@@ -199,8 +207,9 @@ fn frame_height(statuses: usize) -> f32 {
     PAD * 2.0 + 16.0 + 3.0 + HEALTH_H + rows as f32 * (STATUS_PX + 3.0) + if rows > 0 { 1.0 } else { 0.0 }
 }
 
-/// Draws a frame with its top left at `at`, and gives the rect it covers.
-pub fn draw_frame(painter: &Painter, at: Pos2, view: &FrameView) -> Rect {
+/// Draws a frame with its top left at `at`, and gives the rect it covers and each of its
+/// statuses' tiles.
+pub fn draw_frame(painter: &Painter, at: Pos2, view: &FrameView) -> (Rect, Vec<Rect>) {
     let rect = Rect::from_min_size(at, vec2(FRAME_W, frame_height(view.statuses.len())));
     painter.rect(
         rect,
@@ -234,14 +243,97 @@ pub fn draw_frame(painter: &Painter, at: Pos2, view: &FrameView) -> Rect {
         Color32::WHITE,
     );
     let mut spot = pos2(inner.left(), bar.bottom() + 4.0);
+    let mut tiles = Vec::new();
     for s in &view.statuses {
         if spot.x + STATUS_PX > inner.right() + 0.5 {
             spot = pos2(inner.left(), spot.y + STATUS_PX + 3.0);
         }
-        draw_status(painter, Rect::from_min_size(spot, Vec2::splat(STATUS_PX)), s);
+        let tile = Rect::from_min_size(spot, Vec2::splat(STATUS_PX));
+        draw_status(painter, tile, s);
+        tiles.push(tile);
         spot.x += STATUS_PX + 3.0;
     }
-    rect
+    (rect, tiles)
+}
+
+/// What the frames show that's under the pointer: each frame a click on targets, with its
+/// unit's id, and each status's tile, for its tooltip.
+#[derive(Debug, Clone, Default)]
+pub struct Shown {
+    pub targets: Vec<(Rect, i64)>,
+    pub statuses: Vec<(Rect, StatusView)>,
+}
+
+/// The status whose tile is under `pointer`, if any.
+pub fn status_under(shown: &Shown, pointer: Pos2) -> Option<&StatusView> {
+    shown
+        .statuses
+        .iter()
+        .find(|(r, _)| r.contains(pointer))
+        .map(|(_, s)| s)
+}
+
+/// What a status's tooltip says: its name, how many stacks it has and how long it has left,
+/// and what it does.
+pub fn status_tip_lines(s: &StatusView, description: &str) -> (String, String, String) {
+    let stacks = if s.stacks > 1 {
+        format!("{} stacks", s.stacks)
+    } else {
+        String::new()
+    };
+    let left = s
+        .left
+        .map_or(String::new(), |l| format!("{} left", crate::death::clock(l)));
+    let row = [stacks, left]
+        .into_iter()
+        .filter(|t| !t.is_empty())
+        .collect::<Vec<_>>()
+        .join("  ");
+    (s.name.clone(), row, description.to_string())
+}
+
+/// A tooltip's fill: nearly opaque, so what's under it doesn't show through.
+const TIP_FILL: Color32 = Color32::from_rgba_premultiplied(16, 14, 19, 245);
+
+/// A tooltip's box by `pointer`, kept inside `view`: a name, a row under it and wrapped words.
+pub fn tooltip(painter: &Painter, view: Rect, pointer: Pos2, lines: &(String, String, String)) {
+    const W: f32 = 240.0;
+    let (name, row, words) = lines;
+    let ink = |text: &str, size: f32, color: Color32| {
+        painter.layout(text.to_string(), FontId::proportional(size), color, W - 2.0 * PAD)
+    };
+    let name = ink(name, 14.0, KEY_TEXT);
+    let row = (!row.is_empty()).then(|| ink(row, 12.0, Color32::from_gray(200)));
+    let words = (!words.is_empty()).then(|| ink(words, 12.0, Color32::WHITE));
+    let height = PAD * 2.0
+        + name.size().y
+        + row.as_ref().map_or(0.0, |g| g.size().y + 2.0)
+        + words.as_ref().map_or(0.0, |g| g.size().y + 4.0);
+    let mut at = pointer + vec2(16.0, 16.0);
+    at.x = at.x.min(view.right() - W - GAP);
+    at.y = at.y.min(view.bottom() - height - GAP);
+    let rect = Rect::from_min_size(at, vec2(W, height));
+    painter.rect(
+        rect,
+        CornerRadius::same(4),
+        TIP_FILL,
+        Stroke::new(1.0, FRAME_EDGE),
+        StrokeKind::Inside,
+    );
+    let mut y = rect.top() + PAD;
+    let x = rect.left() + PAD;
+    let h = name.size().y;
+    painter.galley(pos2(x, y), name, Color32::WHITE);
+    y += h;
+    if let Some(row) = row {
+        y += 2.0;
+        let h = row.size().y;
+        painter.galley(pos2(x, y), row, Color32::WHITE);
+        y += h;
+    }
+    if let Some(words) = words {
+        painter.galley(pos2(x, y + 4.0), words, Color32::WHITE);
+    }
 }
 
 /// A status's tile: its letters, a sweep over the share of its time that's run, and its stacks.
@@ -470,10 +562,11 @@ fn draw_party(painter: &Painter, at: Pos2, view: &PartyView) -> Rect {
 /// The frames along the top left of the view `view`: yours, then your target's and its
 /// target's, each beside the last, your focus's under where your target's goes, and your
 /// party's under yours. Gives where each party frame and your focus's is, with its unit's id,
-/// for a click to target them.
-pub fn frames(painter: &Painter, view: Rect, scene: &Scene, book: &Book) -> Vec<(Rect, i64)> {
+/// for a click to target them, and every status's tile.
+pub fn frames(painter: &Painter, view: Rect, scene: &Scene, book: &Book) -> Shown {
+    let mut out = Shown::default();
     let Some(you) = scene.you.as_ref() else {
-        return Vec::new();
+        return out;
     };
     let mut at = view.left_top() + vec2(GAP, GAP);
     let mut shown = vec![you];
@@ -488,8 +581,15 @@ pub fn frames(painter: &Painter, view: Rect, scene: &Scene, book: &Book) -> Vec<
     let mut below = at.y;
     let mut row_bottom = at.y;
     let mut beside = at.x;
+    // A frame drawn, its statuses' tiles kept for their tooltips.
+    let draw = |at: Pos2, unit: &Character, out: &mut Shown| {
+        let view = frame_view(scene, book, unit, you.level);
+        let (rect, tiles) = draw_frame(painter, at, &view);
+        out.statuses.extend(tiles.into_iter().zip(view.statuses));
+        rect
+    };
     for (k, unit) in shown.into_iter().enumerate() {
-        let rect = draw_frame(painter, at, &frame_view(scene, book, unit, you.level));
+        let rect = draw(at, unit, &mut out);
         if k == 0 {
             below = rect.bottom() + GAP;
             beside = rect.right() + GAP;
@@ -497,14 +597,9 @@ pub fn frames(painter: &Painter, view: Rect, scene: &Scene, book: &Book) -> Vec<
         row_bottom = row_bottom.max(rect.bottom());
         at.x = rect.right() + GAP;
     }
-    let mut party = Vec::new();
     if let Some(focus) = scene.unit(scene.focus).filter(|_| scene.focus != 0) {
-        let rect = draw_frame(
-            painter,
-            pos2(beside, row_bottom + GAP),
-            &frame_view(scene, book, focus, you.level),
-        );
-        party.push((rect, focus.id));
+        let rect = draw(pos2(beside, row_bottom + GAP), focus, &mut out);
+        out.targets.push((rect, focus.id));
     }
     let mut at = pos2(view.left() + GAP, below);
     for member in scene
@@ -519,10 +614,10 @@ pub fn frames(painter: &Painter, view: Rect, scene: &Scene, book: &Book) -> Vec<
             at,
             &party_view(member, scene.party_status.get(&member.id), near),
         );
-        party.push((rect, member.id));
+        out.targets.push((rect, member.id));
         at.y = rect.bottom() + 4.0;
     }
-    party
+    out
 }
 
 /// An action slot's side, and the gap between slots, along the bottom and down the right.
