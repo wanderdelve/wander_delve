@@ -12,7 +12,8 @@ pub use listing::{Listed, ReadOnly};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use std::path::Path;
 use wanderdelve_protocol::rails::{
-    Bag, Character, Corpse, Death, Entry, Gear, Kept, LootedObject, Position, QuestProgress, Standing, Summon,
+    Bag, Character, Corpse, Death, Entry, Gear, Kept, KnownProfession, LootedObject, Position, QuestProgress,
+    Standing, Summon,
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -125,6 +126,24 @@ const MIGRATIONS: &[&str] = &[
         inactive INTEGER NOT NULL,
         watched INTEGER NOT NULL,
         PRIMARY KEY (character_id, faction)
+    ) STRICT;",
+    // 5: the professions a character has, a row each with its skill, rank and moments of
+    // inspiration, and the recipes it knows in each, a row each.
+    "CREATE TABLE professions (
+        character_id INTEGER NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+        profession TEXT NOT NULL,
+        skill INTEGER NOT NULL,
+        rank TEXT NOT NULL,
+        inspiration INTEGER NOT NULL,
+        inspiration_at TEXT,
+        PRIMARY KEY (character_id, profession)
+    ) STRICT;
+    CREATE TABLE known_recipes (
+        character_id INTEGER NOT NULL,
+        profession TEXT NOT NULL,
+        recipe TEXT NOT NULL,
+        PRIMARY KEY (character_id, profession, recipe),
+        FOREIGN KEY (character_id, profession) REFERENCES professions (character_id, profession) ON DELETE CASCADE
     ) STRICT;",
 ];
 
@@ -316,6 +335,30 @@ impl Saves {
         })? {
             c.standings.push(r?);
         }
+        let mut q = self.conn.prepare(
+            "SELECT profession, skill, rank, inspiration, inspiration_at FROM professions
+             WHERE character_id = ?1 ORDER BY profession",
+        )?;
+        for r in q.query_map([c.id], |r| {
+            Ok(KnownProfession {
+                id: r.get(0)?,
+                skill: r.get(1)?,
+                rank: r.get(2)?,
+                inspiration: r.get(3)?,
+                inspiration_at: r.get(4)?,
+                recipes: Vec::new(),
+            })
+        })? {
+            c.professions.push(r?);
+        }
+        let mut q = self.conn.prepare(
+            "SELECT recipe FROM known_recipes WHERE character_id = ?1 AND profession = ?2 ORDER BY recipe",
+        )?;
+        for p in &mut c.professions {
+            for r in q.query_map(params![c.id, p.id], |r| r.get::<_, String>(0))? {
+                p.recipes.push(r?);
+            }
+        }
         Ok(Some(c))
     }
 
@@ -330,6 +373,15 @@ impl Saves {
             "DELETE FROM quests WHERE character_id = ?1 AND quest = ?2",
             params![id, quest],
         )?;
+        Ok(())
+    }
+
+    /// Keeps a profession a character has, by its id, in place of what was kept, or forgets it
+    /// with None.
+    pub fn save_profession(&mut self, id: i64, profession: &str, k: Option<&KnownProfession>) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        save_profession(&tx, id, profession, k)?;
+        tx.commit()?;
         Ok(())
     }
 
@@ -533,6 +585,10 @@ fn import(conn: &Connection, c: &Character) -> Result<()> {
     for s in &c.standings {
         save_standing(conn, c.id, s)?;
     }
+    conn.execute("DELETE FROM professions WHERE character_id = ?1", [c.id])?;
+    for p in &c.professions {
+        save_profession(conn, c.id, &p.id, Some(p))?;
+    }
     conn.execute("DELETE FROM looted WHERE character_id = ?1", [c.id])?;
     for l in &c.looted {
         conn.execute(
@@ -556,6 +612,26 @@ fn save_quest(conn: &Connection, id: i64, p: &QuestProgress) -> Result<()> {
             p.failed
         ],
     )?;
+    Ok(())
+}
+
+fn save_profession(conn: &Connection, id: i64, profession: &str, k: Option<&KnownProfession>) -> Result<()> {
+    conn.execute(
+        "DELETE FROM professions WHERE character_id = ?1 AND profession = ?2",
+        params![id, profession],
+    )?;
+    let Some(k) = k else { return Ok(()) };
+    conn.execute(
+        "INSERT INTO professions (character_id, profession, skill, rank, inspiration, inspiration_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![id, profession, k.skill, k.rank, k.inspiration, k.inspiration_at],
+    )?;
+    let mut q = conn.prepare(
+        "INSERT OR IGNORE INTO known_recipes (character_id, profession, recipe) VALUES (?1, ?2, ?3)",
+    )?;
+    for r in &k.recipes {
+        q.execute(params![id, profession, r])?;
+    }
     Ok(())
 }
 
@@ -986,6 +1062,46 @@ mod tests {
         saves.save_standing(7, &war).unwrap();
         let c = saves.character(7).unwrap().unwrap();
         assert_eq!((c.quests, c.standings), (vec![done], vec![war]));
+    }
+
+    #[test]
+    fn professions_and_their_recipes_are_kept_and_imported() {
+        let mut saves = Saves::in_memory().unwrap();
+        let mining = KnownProfession {
+            id: "mining".into(),
+            skill: 40,
+            rank: "Apprentice".into(),
+            recipes: vec!["smelt-copper".into()],
+            ..Default::default()
+        };
+        saves
+            .import_character(&Character {
+                professions: vec![mining.clone()],
+                ..ada()
+            })
+            .unwrap();
+        assert_eq!(
+            saves.character(7).unwrap().unwrap().professions,
+            vec![mining.clone()]
+        );
+        let smithing = KnownProfession {
+            id: "blacksmithing".into(),
+            skill: 1,
+            rank: "Apprentice".into(),
+            recipes: vec!["b".into(), "a".into()],
+            inspiration: 1,
+            inspiration_at: Some("2026-12-09T05:00:00Z".into()),
+        };
+        saves
+            .save_profession(7, "blacksmithing", Some(&smithing))
+            .unwrap();
+        saves.save_profession(7, "mining", None).unwrap();
+        let kept = saves.character(7).unwrap().unwrap().professions;
+        let sorted = KnownProfession {
+            recipes: vec!["a".into(), "b".into()],
+            ..smithing
+        };
+        assert_eq!(kept, vec![sorted]);
     }
 
     #[test]
