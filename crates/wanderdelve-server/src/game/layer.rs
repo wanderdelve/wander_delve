@@ -352,6 +352,10 @@ impl CombatState for Layer {
         self.homes.made.push((id, placed.into()));
     }
 
+    fn debugs(&self, id: i64) -> bool {
+        self.player(id).is_some_and(|p| p.combat_debug)
+    }
+
     fn acted(&mut self, id: i64, why: &str) {
         self.stop_logging_off(id, why);
     }

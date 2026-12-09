@@ -42,7 +42,10 @@ fn only_admins_use_admin_commands_or_see_them_in_help() {
     let adas = logs(&a.heard());
     assert!(!bobs.iter().any(|l| l.starts_with("/level")));
     assert!(adas.iter().any(|l| l.starts_with("/level")));
-    assert_eq!(adas.len(), bobs.len() + 5);
+    assert_eq!(adas.len(), bobs.len() + 6);
+    game.command(1, "/combatdebug");
+    assert_eq!(logs(&a.heard()), ["Combat debug is on."]);
+    assert!(game.player(1).unwrap().combat_debug);
 }
 
 #[test]
