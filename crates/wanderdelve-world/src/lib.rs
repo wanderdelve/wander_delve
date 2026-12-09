@@ -14,6 +14,7 @@ pub mod creatures;
 pub mod dialogues;
 pub mod factions;
 pub mod files;
+pub mod gathering;
 pub mod items;
 pub mod kits;
 pub mod loot;
@@ -21,6 +22,8 @@ pub mod professions;
 pub mod quests;
 #[cfg(test)]
 mod quests_tests;
+mod recipesources;
+pub mod zones;
 mod shipped {
     include!(concat!(env!("OUT_DIR"), "/shipped.rs"));
 }
@@ -100,6 +103,15 @@ pub struct World {
     pub dialogues: BTreeMap<String, dialogues::Dialogue>,
     /// Each continent's quests, and where they're given and handed in.
     pub quests: quests::Quests,
+    /// Its professions, by id, with the recipes it has the makings of.
+    pub professions: BTreeMap<String, Arc<professions::Profession>>,
+    /// The station tags its professions' recipes need, before those it hasn't the makings of
+    /// are left out, as stations are read.
+    pub station_tags: std::collections::BTreeSet<String>,
+    /// Each continent's zones, by continent.
+    pub zones: BTreeMap<String, Vec<zones::Zone>>,
+    /// Each continent's gathering points, by continent.
+    pub gathering: BTreeMap<String, gathering::Gathering>,
     /// The hour UTC daily quests open again: world.json's dailyReset, or 10.
     pub daily_reset: u32,
 }
@@ -206,7 +218,7 @@ impl World {
         let classes = classes::read_classes(&files, &info.stock_classes.unwrap_or_default());
         let own_origins = classes::read_origins(&files);
         let mut professions = professions::read_professions(&files, &info.professions.unwrap_or_default());
-        let library = items::read_items(
+        let mut library = items::read_items(
             &files,
             &info.item_collections.unwrap_or_default(),
             &info.item_template_collections.unwrap_or_default(),
@@ -223,9 +235,9 @@ impl World {
                 Arc::new(c)
             })
             .collect();
-        let profession_drops = professions
-            .into_iter()
-            .map(|(id, p)| (id, full_drop_ids(p.drops, &library)))
+        let mut profession_drops: BTreeMap<String, Vec<loot::ProfessionDrop>> = professions
+            .iter_mut()
+            .map(|(id, p)| (id.clone(), full_drop_ids(std::mem::take(&mut p.drops), &library)))
             .collect();
         let loot_tables = items::read_loot_tables(&files);
         let abilities = creatures::read_game_data(&files, "abilities", |a: &Ability| a.id.as_str());
@@ -247,6 +259,31 @@ impl World {
             creatures::read_placed_mobs(&files, &keys, &|id| find(&creatures, id).is_some(), &|id| {
                 find(&npcs, id).is_some()
             });
+        let station_tags = professions
+            .values()
+            .flat_map(|p| p.recipes.iter().map(|r| r.station.clone()))
+            .filter(|s| !s.is_empty())
+            .collect();
+        let zones = zones::read_zones(&files, &keys);
+        let gathering = gathering::read_gathering(&files, &keys, &professions);
+        let quests = quests::read_quests(&files, &keys);
+        {
+            let creature = |id: &str| find(&creatures, id).map(|c| c.as_ref());
+            let givers = recipesources::Givers {
+                placed: &placed,
+                creature: &creature,
+                drops: &profession_drops.clone(),
+                gathering: &gathering,
+                zones: &zones,
+                quests: &quests,
+            };
+            recipesources::keep_recipes_with_sources(
+                &mut professions,
+                &mut library,
+                &mut profession_drops,
+                &givers,
+            );
+        }
         Ok(World {
             name: info.name,
             continents: info.continents,
@@ -267,7 +304,11 @@ impl World {
             areas: areas::read_areas(&files, &keys),
             factions: factions::read_factions(&files),
             dialogues: dialogues::read_dialogues(&files),
-            quests: quests::read_quests(&files, &keys),
+            quests,
+            professions: professions.into_iter().map(|(k, p)| (k, Arc::new(p))).collect(),
+            station_tags,
+            zones,
+            gathering,
             daily_reset: info
                 .daily_reset
                 .filter(|h| (0..24).contains(h))

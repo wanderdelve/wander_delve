@@ -1,0 +1,88 @@
+{
+  "about": "Which recipes a world keeps, from what something other than a recipe gives (given), and the items that open into others (items). recipesources.go and client/src/professions/recipeSources.js both read it.",
+  "cases": [
+    {
+      "name": "a recipe is there when something gives what it uses",
+      "given": ["ore", "hammer"],
+      "recipes": [
+        { "profession": "smith", "id": "bar", "reagents": [{ "item": "ore", "count": 2 }], "tool": "hammer", "makes": { "item": "bar" } },
+        { "profession": "smith", "id": "gem", "reagents": [{ "item": "rough", "count": 1 }], "makes": { "item": "gem" } },
+        { "profession": "smith", "id": "pick", "reagents": [{ "item": "ore", "count": 1 }], "tool": "anvil-key", "makes": { "item": "pick" } }
+      ],
+      "kept": ["smith/bar"]
+    },
+    {
+      "name": "what a recipe makes or breaks down into gives, in a chain, and what opens into something gives it",
+      "given": ["ore", "crate"],
+      "items": [{ "id": "crate", "makes": { "item": "nails" } }],
+      "recipes": [
+        { "profession": "smith", "id": "bar", "reagents": [{ "item": "ore", "count": 1 }], "makes": { "item": "bar" } },
+        { "profession": "smith", "id": "blade", "reagents": [{ "item": "bar", "count": 1 }, { "item": "nails", "count": 1 }], "makes": { "item": "blade" } },
+        { "profession": "smith", "id": "salvage", "reagents": [], "breaksDown": [{ "qualities": ["common"], "levels": [1, 60], "loot": [{ "item": "scrap" }] }] },
+        { "profession": "smith", "id": "plate", "reagents": [{ "item": "scrap", "count": 1 }], "makes": { "item": "plate" } },
+        { "profession": "smith", "id": "lost", "reagents": [{ "item": "slag", "count": 1 }], "makes": { "item": "lost" } },
+        { "profession": "smith", "id": "after-lost", "reagents": [{ "item": "lost", "count": 1 }], "makes": { "item": "after" } }
+      ],
+      "kept": ["smith/bar", "smith/blade", "smith/plate", "smith/salvage"]
+    },
+    {
+      "name": "with the giving profession, its component recipe is there and the if-needed one isn't",
+      "given": ["hide", "ore"],
+      "recipes": [
+        { "profession": "leather", "id": "crystal-hide", "onlyIfUsed": true, "reagents": [{ "item": "hide", "count": 4 }], "makes": { "item": "crystal-hide" } },
+        { "profession": "smith", "id": "crystal-hide-stand-in", "ifNeeded": true, "reagents": [{ "item": "ore", "count": 8 }], "makes": { "item": "crystal-hide" } },
+        { "profession": "smith", "id": "crystal-plate", "reagents": [{ "item": "crystal-hide", "count": 1 }, { "item": "ore", "count": 4 }], "makes": { "item": "crystal-plate" } }
+      ],
+      "kept": ["leather/crystal-hide", "smith/crystal-plate"]
+    },
+    {
+      "name": "without the giving profession, the if-needed recipe stands in",
+      "given": ["ore"],
+      "recipes": [
+        { "profession": "leather", "id": "crystal-hide", "onlyIfUsed": true, "reagents": [{ "item": "hide", "count": 4 }], "makes": { "item": "crystal-hide" } },
+        { "profession": "smith", "id": "crystal-hide-stand-in", "ifNeeded": true, "reagents": [{ "item": "ore", "count": 8 }], "makes": { "item": "crystal-hide" } },
+        { "profession": "smith", "id": "crystal-plate", "reagents": [{ "item": "crystal-hide", "count": 1 }, { "item": "ore", "count": 4 }], "makes": { "item": "crystal-plate" } }
+      ],
+      "kept": ["smith/crystal-hide-stand-in", "smith/crystal-plate"]
+    },
+    {
+      "name": "without the using profession, the component recipe goes, and a tool counts as a use",
+      "given": ["hide", "ore"],
+      "recipes": [
+        { "profession": "leather", "id": "crystal-hide", "onlyIfUsed": true, "reagents": [{ "item": "hide", "count": 4 }], "makes": { "item": "crystal-hide" } },
+        { "profession": "leather", "id": "jerkin", "reagents": [{ "item": "hide", "count": 2 }], "makes": { "item": "jerkin" } },
+        { "profession": "leather", "id": "awl", "onlyIfUsed": true, "reagents": [{ "item": "hide", "count": 1 }], "makes": { "item": "awl" } },
+        { "profession": "leather", "id": "belt", "reagents": [{ "item": "hide", "count": 1 }], "tool": "awl", "makes": { "item": "belt" } }
+      ],
+      "kept": ["leather/awl", "leather/belt", "leather/jerkin"]
+    },
+    {
+      "name": "a world's own profession without an if-needed recipe loses the coupled one",
+      "given": ["ore"],
+      "recipes": [
+        { "profession": "runes", "id": "rune-plate", "reagents": [{ "item": "crystal-hide", "count": 1 }, { "item": "ore", "count": 1 }], "makes": { "item": "rune-plate" } },
+        { "profession": "runes", "id": "rune", "reagents": [{ "item": "ore", "count": 1 }], "makes": { "item": "rune" } }
+      ],
+      "kept": ["runes/rune"]
+    },
+    {
+      "name": "if-needed recipes don't give for each other",
+      "given": ["ore"],
+      "recipes": [
+        { "profession": "smith", "id": "electrum", "ifNeeded": true, "reagents": [{ "item": "gold", "count": 2 }], "makes": { "item": "electrum" } },
+        { "profession": "smith", "id": "gold", "ifNeeded": true, "reagents": [{ "item": "ore", "count": 5 }], "makes": { "item": "gold" } },
+        { "profession": "smith", "id": "ring", "reagents": [{ "item": "electrum", "count": 1 }], "makes": { "item": "ring" } }
+      ],
+      "kept": ["smith/gold"]
+    },
+    {
+      "name": "an if-needed recipe whose item something else gives isn't there",
+      "given": ["ore", "gold"],
+      "recipes": [
+        { "profession": "smith", "id": "gold", "ifNeeded": true, "reagents": [{ "item": "ore", "count": 5 }], "makes": { "item": "gold" } },
+        { "profession": "smith", "id": "ring", "reagents": [{ "item": "gold", "count": 1 }], "makes": { "item": "ring" } }
+      ],
+      "kept": ["smith/ring"]
+    }
+  ]
+}
