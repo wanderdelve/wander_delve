@@ -39,7 +39,15 @@ cargo run -p wanderdelve-server -- serve --world <folder|zip> --saves tmp/saves.
 
 The export comes from Rails, in the old repo: `bin/rails 'native:export_characters[owner/repo,tmp/characters.jsonl]'`.
 
-`serve` listens on `127.0.0.1` unless `--host` says otherwise, since anyone who can reach it can play any character by name. Its port is `--port`, or `DELVE_GAME_PORT`.
+`serve` listens on `127.0.0.1` unless `--host` says otherwise, since while logins are trusted, anyone who can reach it can play as anyone. Set how players log in while it's stopped:
+
+```sh
+cargo run -p wanderdelve-server -- logins --saves tmp/saves.sqlite --mode open    # asks for the shared password, or reads WANDERDELVE_SHARED_PASSWORD
+cargo run -p wanderdelve-server -- logins --saves tmp/saves.sqlite --mode invite
+cargo run -p wanderdelve-server -- invite --saves tmp/saves.sqlite --address <host:port>
+```
+
+The app logs in to such a server with `--password` (or `WANDERDELVE_PASSWORD`), and on an open one, `--shared-password` (or `WANDERDELVE_SHARED_PASSWORD`) the first time. The browser client logs in by name, so it plays only on a trusted server. Its port is `--port`, or `DELVE_GAME_PORT`.
 
 To play it in the app, serve a world whose zip is in the app's `worlds/` folder and start the app with `--server 127.0.0.1:<port>` (or `WANDERDELVE_SERVER`). Play then lists your characters on the server, and Create makes new ones there. Pick that world and a character, and Enter. The app checks that the server runs the same world, by its hash, and shows you and who's near.
 
