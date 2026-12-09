@@ -104,8 +104,14 @@ impl Ground {
     /// How far a placed object's edge is from its middle: its kind's footprint's at its scale, or
     /// 0 for a kind it doesn't know (objectEdge).
     fn object_edge(&self, p: &Placement) -> f64 {
-        match self.built_kind(&p.kind) {
-            Ok(Some(k)) => k.footprint.scaled(p.scale).edge(),
+        self.kind_edge(&p.kind, p.scale)
+    }
+
+    /// How far an object of a kind's edge is from its middle at a scale, or 0 for a kind it
+    /// doesn't know.
+    pub fn kind_edge(&self, kind: &str, scale: f64) -> f64 {
+        match self.built_kind(kind) {
+            Ok(Some(k)) => k.footprint.scaled(scale).edge(),
             _ => 0.0,
         }
     }

@@ -16,12 +16,12 @@ use crate::bags::Bags;
 use crate::harness::{Fight, frost};
 use crate::lore::{QuestState, QuestWorld};
 
-const HOLS: i64 = -10;
+pub(crate) const HOLS: i64 = -10;
 const GARD: i64 = -11;
-const MEAN: i64 = -12;
+pub(crate) const MEAN: i64 = -12;
 const SHOP: i64 = -13;
 
-fn quests() -> Vec<Quest> {
+pub(crate) fn quests() -> Vec<Quest> {
     let list = json!([
         {"id": "kill0001", "name": "Goblin Trouble", "giver": "hols", "next": "pelt0002",
          "text": {"offer": "Kill it.", "waiting": "Still alive?", "done": "Thanks."},
@@ -45,7 +45,7 @@ fn quests() -> Vec<Quest> {
         .collect()
 }
 
-fn library() -> Library {
+pub(crate) fn library() -> Library {
     let mut l = Library::default();
     let it = |v| serde_json::from_value::<Item>(v).unwrap();
     l.add_items(
@@ -59,7 +59,7 @@ fn library() -> Library {
     l
 }
 
-fn world() -> QuestWorld {
+pub(crate) fn world() -> QuestWorld {
     let restore: Dialogue = serde_json::from_value(json!({"id": "rest0001", "start": "hi", "lines": {
         "hi": {"text": "Rest.", "choices": [{"text": "Heal me", "restore": true}, {"text": "Shop", "do": "vendor"}]}}}))
     .unwrap();
@@ -85,7 +85,7 @@ fn world() -> QuestWorld {
     }
 }
 
-fn npc(id: &str, name: &str) -> Arc<Creature> {
+pub(crate) fn npc(id: &str, name: &str) -> Arc<Creature> {
     Arc::new(Creature {
         id: id.into(),
         name: name.into(),
@@ -96,7 +96,7 @@ fn npc(id: &str, name: &str) -> Arc<Creature> {
     })
 }
 
-fn placing(id: &str, at: [f64; 2]) -> Placed {
+pub(crate) fn placing(id: &str, at: [f64; 2]) -> Placed {
     Placed {
         id: id.into(),
         continent: "main".into(),
@@ -108,9 +108,14 @@ fn placing(id: &str, at: [f64; 2]) -> Placed {
 
 /// A level 5 frost mage in the world, with Hollis, the guard, the goblin and a shopkeeper.
 fn quester() -> (Fight, i64) {
+    quester_in(world())
+}
+
+/// quester's mage and NPCs, in a world of quests of a test's own.
+pub(crate) fn quester_in(world: QuestWorld) -> (Fight, i64) {
     let mut f = Fight::new();
     f.cm.set_items(Arc::new(library()));
-    f.cm.set_quest_world(Arc::new(world()));
+    f.cm.set_quest_world(Arc::new(world));
     f.cm.add_placed(
         HOLS,
         &placing("hols", [200.0, 200.0]),
@@ -148,12 +153,12 @@ fn quester() -> (Fight, i64) {
     (f, p)
 }
 
-fn stand_by(f: &mut Fight, p: i64, m: i64) {
+pub(crate) fn stand_by(f: &mut Fight, p: i64, m: i64) {
     let at = f.at(m);
     f.cm.get_mut(p).unwrap().body.at = [at[0] + 5.0, 0.0, at[2]];
 }
 
-fn talk_to(f: &mut Fight, p: i64, m: i64) {
+pub(crate) fn talk_to(f: &mut Fight, p: i64, m: i64) {
     stand_by(f, p, m);
     f.cm.talk(p, m);
     assert_eq!(
@@ -163,7 +168,7 @@ fn talk_to(f: &mut Fight, p: i64, m: i64) {
     );
 }
 
-fn quest(f: &Fight, p: i64, id: &str) -> Option<QuestState> {
+pub(crate) fn quest(f: &Fight, p: i64, id: &str) -> Option<QuestState> {
     f.cm.lore(p).quests.get(id).cloned()
 }
 
@@ -194,7 +199,7 @@ fn texts(heard: &[Value], kind: &str) -> Vec<String> {
         .collect()
 }
 
-fn give(f: &mut Fight, p: i64, item: &str, n: i64) {
+pub(crate) fn give(f: &mut Fight, p: i64, item: &str, n: i64) {
     let e = Entry {
         item: item.into(),
         ..Entry::default()

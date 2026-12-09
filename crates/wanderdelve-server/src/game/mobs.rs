@@ -117,6 +117,24 @@ impl Game {
             }
         }
         self.combat.set_lootables(all);
+        self.read_quest_objects();
+    }
+
+    /// The world's quests, dialogues, factions and areas for combat, with the objects quests use
+    /// on each continent's ground.
+    fn read_quest_objects(&mut self) {
+        let grounds = self.grounds().clone();
+        let refs = grounds.iter().map(|(k, g)| (k.clone(), g.as_ref())).collect();
+        let w = &self.world;
+        self.combat
+            .set_quest_world(Arc::new(wanderdelve_combat::lore::QuestWorld {
+                quests: w.quests.clone(),
+                dialogues: w.dialogues.clone(),
+                factions: w.factions.clone(),
+                areas: w.areas.clone(),
+                objects: wanderdelve_ground::questobjects::read_quest_objects(w, &refs),
+                daily_reset: w.daily_reset,
+            }));
     }
 
     /// Tells the builder where the players are, every PATH_AHEAD_EVERY, starting it as the first
