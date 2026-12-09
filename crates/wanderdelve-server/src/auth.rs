@@ -50,9 +50,10 @@ pub fn invite(saves: &Saves, made_at: &str) -> Result<String, String> {
     Ok(code)
 }
 
-/// An invite to hand a friend: where the server is, and the code to join with.
-pub fn invite_link(address: &str, code: &str) -> String {
-    format!("wanderdelve://{address}/invite/{code}")
+/// An invite to hand a friend: where the server is, the code to join with, and the fingerprint of
+/// the server's certificate, so their app knows it's the one.
+pub fn invite_link(address: &str, code: &str, fingerprint: &str) -> String {
+    format!("wanderdelve://{address}/invite/{code}?fingerprint={fingerprint}")
 }
 
 /// Checks a login, and on a first join claims the name as the mode allows. Gives the player's id.

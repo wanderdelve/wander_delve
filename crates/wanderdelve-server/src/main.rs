@@ -53,10 +53,9 @@ fn make_invite(invite: &Invite) -> anyhow::Result<()> {
     let nanos = i64::try_from(since_epoch.as_nanos()).unwrap_or(i64::MAX);
     let made_at = wanderdelve_server::stamps::stamp(wanderdelve_combat::Time(nanos));
     let code = wanderdelve_server::auth::invite(&saves, &made_at).map_err(anyhow::Error::msg)?;
-    println!(
-        "{}",
-        wanderdelve_server::auth::invite_link(&invite.address, &code)
-    );
+    let identity = wanderdelve_server::tls::identity(&saves).map_err(anyhow::Error::msg)?;
+    let link = wanderdelve_server::auth::invite_link(&invite.address, &code, &identity.fingerprint());
+    println!("{link}");
     println!("They join with any name they like and {code} as their password.");
     Ok(())
 }
@@ -95,6 +94,16 @@ async fn run(serve: Serve) -> anyhow::Result<()> {
         .with_context(|| format!("can't read the world at {}", serve.world.display()))?;
     let saves = wanderdelve_saves::Saves::open(&serve.saves)
         .with_context(|| format!("can't open the save file {}", serve.saves.display()))?;
+    let tls = if serve.no_tls {
+        None
+    } else {
+        let identity = wanderdelve_server::tls::identity(&saves).map_err(anyhow::Error::msg)?;
+        tracing::info!(
+            fingerprint = %wanderdelve_protocol::tls::short(&identity.fingerprint()),
+            "speaking TLS with the server's own certificate"
+        );
+        Some(identity.server_config().map_err(anyhow::Error::msg)?)
+    };
     let logging = wanderdelve_server::game::meter::Logging {
         dir: serve.combat_log_dir.clone(),
         meter: serve.combat_meter.as_deref().is_some_and(|m| !m.is_empty()),
@@ -116,7 +125,13 @@ async fn run(serve: Serve) -> anyhow::Result<()> {
         .with_context(|| format!("can't listen on {}:{}", serve.host, serve.port))?;
     tracing::info!(addr = %listener.local_addr()?, world = %serve.world.display(), "starting game server");
     let game = state.game.clone();
-    wanderdelve_server::serve(listener, state, stop_asked(game)).await?;
+    match tls {
+        Some(config) => {
+            let listener = wanderdelve_server::tls::TlsListener::new(listener, config)?;
+            wanderdelve_server::serve(listener, state, stop_asked(game)).await?;
+        }
+        None => wanderdelve_server::serve(listener, state, stop_asked(game)).await?,
+    }
     tracing::info!("stopped");
     Ok(())
 }

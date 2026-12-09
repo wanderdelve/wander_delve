@@ -117,6 +117,10 @@ pub struct Serve {
     /// The most players it takes at once.
     #[arg(long, default_value_t = crate::status::MAX_PLAYERS)]
     pub max_players: usize,
+    /// Speak plain HTTP and WebSockets rather than TLS, for the browser client and the load
+    /// test's bots. Passwords then cross the network as they are.
+    #[arg(long)]
+    pub no_tls: bool,
 }
 
 #[cfg(test)]

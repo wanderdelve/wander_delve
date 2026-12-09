@@ -11,6 +11,7 @@ pub mod motion;
 pub mod saver;
 pub mod stamps;
 pub mod status;
+pub mod tls;
 
 use axum::Router;
 use axum::routing::get;
@@ -18,7 +19,6 @@ use game::{Game, GameHandle};
 use saver::Saver;
 use std::future::Future;
 use std::sync::Arc;
-use tokio::net::TcpListener;
 use wanderdelve_saves::Saves;
 use wanderdelve_world::World;
 
@@ -105,12 +105,17 @@ pub fn router(state: AppState) -> Router {
         .with_state(state)
 }
 
-/// Serves the routes on `listener` until `stop` finishes, then stops the game, saving everyone.
-pub async fn serve(
-    listener: TcpListener,
+/// Serves the routes on `listener`, plain or TLS, until `stop` finishes, then stops the game,
+/// saving everyone.
+pub async fn serve<L>(
+    listener: L,
     state: AppState,
     stop: impl Future<Output = ()> + Send + 'static,
-) -> std::io::Result<()> {
+) -> std::io::Result<()>
+where
+    L: axum::serve::Listener,
+    L::Addr: std::fmt::Debug,
+{
     let game = state.game.clone();
     axum::serve(listener, router(state))
         .with_graceful_shutdown(stop)

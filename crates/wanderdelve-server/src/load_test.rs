@@ -153,6 +153,7 @@ pub async fn run(t: &LoadTest) -> anyhow::Result<Report> {
         .arg("--saves")
         .arg(&saves_path)
         .args(["--port", &t.port.to_string()])
+        .arg("--no-tls")
         .stdout(match &t.server_log {
             Some(p) => Stdio::from(std::fs::File::create(p).context("can't make the server's log")?),
             None => Stdio::null(),
