@@ -4902,6 +4902,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "wanderdelve-bots"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "wanderdelve-ground",
+ "wanderdelve-nav",
+ "wanderdelve-protocol",
+ "wanderdelve-rules",
+]
+
+[[package]]
 name = "wanderdelve-client"
 version = "0.1.0"
 dependencies = [
@@ -5086,6 +5098,7 @@ dependencies = [
  "clap",
  "serde",
  "serde_json",
+ "wanderdelve-bots",
  "wanderdelve-combat",
  "wanderdelve-ground",
  "wanderdelve-nav",

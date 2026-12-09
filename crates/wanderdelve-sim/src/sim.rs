@@ -27,7 +27,7 @@ use wanderdelve_rules::items::Item;
 use wanderdelve_server::game::sim::{SimConn, SimGame, SimSetup};
 use wanderdelve_world::World;
 
-use crate::bot::{Config as BotConfig, Conn, Log, Runner, build};
+use wanderdelve_bots::{Config as BotConfig, Conn, Log, Runner, build};
 
 pub use arena::{ARENA, Arena, MIDDLE};
 pub use balance::{Outcome, Scenario, measure, read_scenarios};

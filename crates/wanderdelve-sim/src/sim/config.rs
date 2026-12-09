@@ -10,7 +10,7 @@ use wanderdelve_rules::items::Item;
 use wanderdelve_world::World;
 
 use super::{Layout, Member, Setup, Unit};
-use crate::bot::Config as BotConfig;
+use wanderdelve_bots::Config as BotConfig;
 
 /// A sim's setup as a file has it, with its world by path, relative to the file.
 #[derive(Clone, Debug, Default, Deserialize)]

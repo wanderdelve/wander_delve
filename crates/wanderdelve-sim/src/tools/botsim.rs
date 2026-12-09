@@ -43,12 +43,12 @@ use serde_json::{Value, json};
 use wanderdelve_rules::rotation;
 
 use super::{numbers, print, put, spread_row};
-use crate::bot::Log;
 use crate::sim::{
     Layout, Run, Setup, Summary, WEIGHTS_DELTA, WEIGHTS_SPREAD, Weights, many, once, read_config, summarize,
     weigh,
 };
 use crate::table::Table;
+use wanderdelve_bots::Log;
 
 #[derive(Parser, Debug)]
 #[command(

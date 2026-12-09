@@ -15,7 +15,7 @@ use wanderdelve_world::{Continent, OfferedOrigin, Spawn};
 
 use super::tests::{boar, fixture};
 use super::*;
-use crate::bot::{Controls, State, Strategy};
+use wanderdelve_bots::{Controls, State, Strategy};
 
 #[test]
 fn a_bot_engages_from_range() {
@@ -289,7 +289,7 @@ fn a_bot_walks_round_a_wall_and_in_by_the_door() {
         })
         .expect("a player");
     let inside = [130.0, 0.0, 0.0];
-    let mut runner = crate::bot::Runner::new(Box::new(WalkTo(inside)));
+    let mut runner = wanderdelve_bots::Runner::new(Box::new(WalkTo(inside)));
     runner.ground = Box::new(move |_| Some(ground.clone()));
     let (mut ways, mut corrected) = (0, 0);
     let mut at = [0.0; 3];

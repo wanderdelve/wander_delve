@@ -1,7 +1,7 @@
 [package]
 name = "wanderdelve-sim"
 version = "0.1.0"
-description = "Bots that play the game, and sims that run them through it in-process to size combat"
+description = "Sims that run bots through the game in-process to size combat"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
+wanderdelve-bots = { version = "0.1.0", path = "../wanderdelve-bots" }
 wanderdelve-combat = { version = "0.1.0", path = "../wanderdelve-combat" }
 wanderdelve-ground = { version = "0.1.0", path = "../wanderdelve-ground" }
 wanderdelve-nav = { version = "0.1.0", path = "../wanderdelve-nav" }

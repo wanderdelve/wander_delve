@@ -13,7 +13,7 @@ use wanderdelve_server::game::sim::{SimConn, SimUnit};
 use super::spread::mean;
 use super::threat::ThreatTally;
 use super::{Run, Setup};
-use crate::bot::{Config as BotConfig, Runner};
+use wanderdelve_bots::{Config as BotConfig, Runner};
 
 /// Another character in a group sim, beside the setup's own. A field left blank is the setup's
 /// character's.
@@ -441,7 +441,7 @@ impl Group {
 /// A sim's connection as the runner asks whether it's closed.
 struct Closed<'a>(&'a SimConn);
 
-impl crate::bot::Conn for Closed<'_> {
+impl wanderdelve_bots::Conn for Closed<'_> {
     fn read(&mut self) -> Vec<ServerMessage> {
         Vec::new()
     }

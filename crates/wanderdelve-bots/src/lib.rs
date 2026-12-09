@@ -1,5 +1,7 @@
-//! A bot: what it knows of the game from the server's messages, how it moves and acts, and the
-//! strategies that drive it.
+//! Bots that play the game as players do (the Go server's internal/bot): what a bot knows of the
+//! game from the server's messages, how it moves and acts, and the strategies that drive it. A bot
+//! plays over any connection that meets `Conn`: the sims' in memory, the load test's WebSocket or
+//! the app's.
 
 mod controls;
 #[cfg(test)]

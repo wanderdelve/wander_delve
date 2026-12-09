@@ -17,7 +17,7 @@ use wanderdelve_rules::rotation;
 use wanderdelve_world::World;
 
 use super::{Member, Run, Setup, Unit};
-use crate::bot::Config as BotConfig;
+use wanderdelve_bots::Config as BotConfig;
 
 /// One fight from a combat log.
 #[derive(Clone, Debug, Default)]

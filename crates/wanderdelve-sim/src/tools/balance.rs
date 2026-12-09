@@ -853,21 +853,22 @@ impl Book {
     /// Has the setup's character and each of its group play by their rotations, saying which
     /// rotation its own character plays, or that it plays in class order.
     fn give(&mut self, s: &mut Setup) -> Result<String, String> {
-        let mut with = |bot: &mut crate::bot::Config, class: &str, spec: &str| -> Result<String, String> {
-            let name = self.name.clone();
-            let Some((path, f)) = self.file(class)? else {
-                return Ok(String::new());
+        let mut with =
+            |bot: &mut wanderdelve_bots::Config, class: &str, spec: &str| -> Result<String, String> {
+                let name = self.name.clone();
+                let Some((path, f)) = self.file(class)? else {
+                    return Ok(String::new());
+                };
+                let Some(r) = f.named(spec, &name) else {
+                    return Ok(String::new());
+                };
+                bot.insert("rotation".into(), Value::from(r.name.clone()));
+                bot.insert(
+                    "rotations".into(),
+                    Value::from(path.to_string_lossy().into_owned()),
+                );
+                Ok(r.name.clone())
             };
-            let Some(r) = f.named(spec, &name) else {
-                return Ok(String::new());
-            };
-            bot.insert("rotation".into(), Value::from(r.name.clone()));
-            bot.insert(
-                "rotations".into(),
-                Value::from(path.to_string_lossy().into_owned()),
-            );
-            Ok(r.name.clone())
-        };
         let mine = with(&mut s.bot, &s.class.clone(), &s.specialization.clone())?;
         for m in &mut s.group {
             with(&mut m.bot, &m.class.clone(), &m.specialization.clone())?;
