@@ -26,8 +26,7 @@ async fn main() -> anyhow::Result<()> {
 
 fn set_logins(logins: Logins) -> anyhow::Result<()> {
     let mode = Mode::parse(&logins.mode).context("no such mode")?;
-    let saves = wanderdelve_saves::Saves::open(&logins.saves)
-        .with_context(|| format!("can't open the save file {}", logins.saves.display()))?;
+    let saves = open_saves(&logins.saves)?;
     let shared = match (mode, logins.shared_password) {
         (Mode::Open, None) => {
             eprint!("The server's shared password: ");
@@ -47,8 +46,7 @@ fn set_logins(logins: Logins) -> anyhow::Result<()> {
 }
 
 fn set_password(password: &Password) -> anyhow::Result<()> {
-    let saves = wanderdelve_saves::Saves::open(&password.saves)
-        .with_context(|| format!("can't open the save file {}", password.saves.display()))?;
+    let saves = open_saves(&password.saves)?;
     let (secret, made_up) = match &password.password {
         Some(given) => (given.clone(), false),
         None => (
@@ -66,8 +64,7 @@ fn set_password(password: &Password) -> anyhow::Result<()> {
 }
 
 fn make_invite(invite: &Invite) -> anyhow::Result<()> {
-    let saves = wanderdelve_saves::Saves::open(&invite.saves)
-        .with_context(|| format!("can't open the save file {}", invite.saves.display()))?;
+    let saves = open_saves(&invite.saves)?;
     if wanderdelve_server::auth::mode(&saves).map_err(anyhow::Error::msg)? != Mode::Invite {
         eprintln!("this server isn't invite-only, so the invite does nothing till it is (see logins)");
     }
@@ -101,8 +98,7 @@ fn import_characters(import: &ImportCharacters) -> anyhow::Result<()> {
     let text = std::fs::read_to_string(&import.file)
         .with_context(|| format!("can't read {}", import.file.display()))?;
     let characters = wanderdelve_server::import::parse_export(&text)?;
-    let mut saves = wanderdelve_saves::Saves::open(&import.saves)
-        .with_context(|| format!("can't open the save file {}", import.saves.display()))?;
+    let mut saves = open_saves(&import.saves)?;
     let count = saves.import_characters(&characters)?;
     println!("imported {count} characters into {}", import.saves.display());
     Ok(())
@@ -114,8 +110,7 @@ async fn run(serve: Serve) -> anyhow::Result<()> {
     }
     let world = wanderdelve_world::World::open(&serve.world)
         .with_context(|| format!("can't read the world at {}", serve.world.display()))?;
-    let saves = wanderdelve_saves::Saves::open(&serve.saves)
-        .with_context(|| format!("can't open the save file {}", serve.saves.display()))?;
+    let saves = open_saves(&serve.saves)?;
     let tls = if serve.no_tls {
         None
     } else {
@@ -201,4 +196,9 @@ async fn stop_asked(game: wanderdelve_server::game::GameHandle) {
         () = ctrl_c => {}
         () = term => {}
     }
+}
+
+fn open_saves(path: &std::path::Path) -> anyhow::Result<wanderdelve_saves::Saves> {
+    wanderdelve_saves::Saves::open(path)
+        .with_context(|| format!("can't open the save file {}", path.display()))
 }
