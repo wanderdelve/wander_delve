@@ -472,6 +472,7 @@ impl<S: CombatState> Combat<S> {
             id,
             &ServerMessage::QuestLog(QuestLogFromServer { quests, finished }),
         );
+        self.send_wanted(id);
     }
 
     /// Tells a player what's changed, after a quest or its objectives have.

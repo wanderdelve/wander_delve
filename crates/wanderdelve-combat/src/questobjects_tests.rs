@@ -18,6 +18,8 @@ fn more_quests() -> Vec<Quest> {
         {"id": "ears0001", "name": "Goblin Ears", "giver": "hols",
          "objectives": [{"id": "a", "bring": "pelt0001", "count": 1,
                          "drops": [{"creature": "gobl0001", "chance": 1}]}]},
+        {"id": "furs0001", "name": "Furs", "giver": "hols",
+         "objectives": [{"id": "a", "bring": "pelt0001", "count": 3}]},
         {"id": "zapp0001", "name": "Shock It", "giver": "hols",
          "objectives": [{"id": "a", "count": 1, "text": "Zap a goblin",
                          "act": [{"ability": "zap", "creature": "gobl0001"}]}]}
@@ -151,4 +153,75 @@ fn casting_at_a_creature_counts_toward_an_act() {
     f.use_on(p, "zap", MEAN);
     f.tick();
     assert_eq!(done(&f, p, "zapp0001"), 1);
+}
+
+/// The lore library with a kit that makes a ring from it and two pelts, by a well.
+fn with_kit(f: &mut crate::harness::Fight) {
+    let mut l = crate::lore_tests::library();
+    let kit = json!({"id": "kit00001", "name": "Kit", "quality": "common", "stack": 5,
+        "makes": {"item": "ring0001", "uses": [{"item": "pelt0001", "count": 2}], "near": "well"}});
+    l.add_items("test", vec![serde_json::from_value(kit).unwrap()]);
+    f.cm.set_items(std::sync::Arc::new(l));
+}
+
+fn slot_of(f: &crate::harness::Fight, p: i64, item: &str) -> String {
+    let b = f.cm.bags(p);
+    let k = b
+        .carried()
+        .position(|e| e.as_ref().is_some_and(|e| e.item == item))
+        .unwrap();
+    format!("bag:{k}")
+}
+
+#[test]
+fn an_item_makes_another_near_its_object_using_what_it_takes() {
+    let (mut f, p) = objects_quester();
+    with_kit(&mut f);
+    give(&mut f, p, "kit00001", 1);
+    give(&mut f, p, "pelt0001", 1);
+    f.cm.get_mut(p).unwrap().body.at = [400.0, 0.0, 400.0];
+    f.heard(p, &[]);
+    let kit = slot_of(&f, p, "kit00001");
+    f.cm.use_item(p, &kit, 0);
+    stand_by(&mut f, p, HOLS);
+    f.cm.use_item(p, &kit, 0);
+    give(&mut f, p, "pelt0001", 1);
+    f.cm.use_item(p, &kit, 0);
+    let said: Vec<_> = f.heard(p, &["log"]).iter().map(|m| m["text"].clone()).collect();
+    assert_eq!(said, ["You can't use that here.", "You need 2 Pelt."]);
+    let b = f.cm.bags(p);
+    assert_eq!(
+        (
+            b.holding("kit00001"),
+            b.holding("pelt0001"),
+            b.holding("ring0001")
+        ),
+        (0, 0, 1)
+    );
+    let shown = f.cm.shown_item(
+        p,
+        "bag:0",
+        &wanderdelve_rules::items::Entry {
+            item: "kit00001".into(),
+            ..Default::default()
+        },
+    );
+    assert!(shown.makes);
+    assert_eq!(shown.use_text, "Makes Ring, using 2 Pelt.");
+}
+
+#[test]
+fn bags_mark_what_quests_want_and_come_again_as_that_changes() {
+    let (mut f, p) = objects_quester();
+    give(&mut f, p, "pelt0001", 1);
+    f.heard(p, &[]);
+    take(&mut f, p, "ears0001");
+    assert!(f.heard(p, &["inventory"]).is_empty(), "it has the one it needs");
+    take(&mut f, p, "furs0001");
+    let wanted = |m: &serde_json::Value| m["items"][0]["wanted"] == true;
+    let sent = f.heard(p, &["inventory"]);
+    assert!(sent.last().is_some_and(wanted), "it wants 3");
+    give(&mut f, p, "pelt0001", 2);
+    let sent = f.heard(p, &["inventory"]);
+    assert!(sent.last().is_some_and(|m| !wanted(m)), "it has them all");
 }
