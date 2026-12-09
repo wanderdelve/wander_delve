@@ -8,7 +8,7 @@
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use std::path::Path;
 use wanderdelve_protocol::rails::{
-    Bag, Character, Corpse, Death, Entry, Gear, Kept, LootedObject, Position, Summon,
+    Bag, Character, Corpse, Death, Entry, Gear, Kept, LootedObject, Position, QuestProgress, Standing, Summon,
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -102,6 +102,25 @@ const MIGRATIONS: &[&str] = &[
         entry TEXT NOT NULL,
         PRIMARY KEY (character_id, bag_slot, slot),
         FOREIGN KEY (character_id, bag_slot) REFERENCES bags (character_id, bag_slot) ON DELETE CASCADE
+    ) STRICT;",
+    // 4: the quests a character is on or has finished, a row each with its objectives' counts,
+    // and its standing with each faction it's met.
+    "CREATE TABLE quests (
+        character_id INTEGER NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+        quest TEXT NOT NULL,
+        objectives TEXT NOT NULL,
+        completed INTEGER NOT NULL,
+        failed INTEGER NOT NULL,
+        PRIMARY KEY (character_id, quest)
+    ) STRICT;
+    CREATE TABLE standings (
+        character_id INTEGER NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+        faction TEXT NOT NULL,
+        points INTEGER NOT NULL,
+        at_war INTEGER NOT NULL,
+        inactive INTEGER NOT NULL,
+        watched INTEGER NOT NULL,
+        PRIMARY KEY (character_id, faction)
     ) STRICT;",
 ];
 
@@ -259,7 +278,60 @@ impl Saves {
         })? {
             c.looted.push(r?);
         }
+        let mut q = self.conn.prepare(
+            "SELECT quest, objectives, completed, failed FROM quests WHERE character_id = ?1 ORDER BY quest",
+        )?;
+        for r in q.query_map([c.id], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get(2)?,
+                r.get(3)?,
+            ))
+        })? {
+            let (quest, objectives, completed, failed) = r?;
+            c.quests.push(QuestProgress {
+                quest,
+                objectives: serde_json::from_str(&objectives)?,
+                completed,
+                failed,
+            });
+        }
+        let mut q = self.conn.prepare(
+            "SELECT faction, points, at_war, inactive, watched FROM standings WHERE character_id = ?1
+             ORDER BY faction",
+        )?;
+        for r in q.query_map([c.id], |r| {
+            Ok(Standing {
+                faction: r.get(0)?,
+                points: r.get(1)?,
+                at_war: r.get(2)?,
+                inactive: r.get(3)?,
+                watched: r.get(4)?,
+            })
+        })? {
+            c.standings.push(r?);
+        }
         Ok(Some(c))
+    }
+
+    /// Keeps where a character is with a quest, in place of what was kept.
+    pub fn save_quest(&self, id: i64, p: &QuestProgress) -> Result<()> {
+        save_quest(&self.conn, id, p)
+    }
+
+    /// Forgets a quest a character dropped.
+    pub fn drop_quest(&self, id: i64, quest: &str) -> Result<()> {
+        self.conn.execute(
+            "DELETE FROM quests WHERE character_id = ?1 AND quest = ?2",
+            params![id, quest],
+        )?;
+        Ok(())
+    }
+
+    /// Keeps a character's standing with a faction.
+    pub fn save_standing(&self, id: i64, s: &Standing) -> Result<()> {
+        save_standing(&self.conn, id, s)
     }
 
     /// Keeps a character's level and experience. Says whether there was such a character.
@@ -449,6 +521,14 @@ fn import(conn: &Connection, c: &Character) -> Result<()> {
             starting_given: c.starting_given,
         },
     )?;
+    conn.execute("DELETE FROM quests WHERE character_id = ?1", [c.id])?;
+    for p in &c.quests {
+        save_quest(conn, c.id, p)?;
+    }
+    conn.execute("DELETE FROM standings WHERE character_id = ?1", [c.id])?;
+    for s in &c.standings {
+        save_standing(conn, c.id, s)?;
+    }
     conn.execute("DELETE FROM looted WHERE character_id = ?1", [c.id])?;
     for l in &c.looted {
         conn.execute(
@@ -456,6 +536,33 @@ fn import(conn: &Connection, c: &Character) -> Result<()> {
             params![c.id, l.object, l.at],
         )?;
     }
+    Ok(())
+}
+
+fn save_quest(conn: &Connection, id: i64, p: &QuestProgress) -> Result<()> {
+    conn.execute(
+        "INSERT INTO quests (character_id, quest, objectives, completed, failed) VALUES (?1, ?2, ?3, ?4, ?5)
+         ON CONFLICT (character_id, quest) DO UPDATE SET objectives = excluded.objectives,
+            completed = excluded.completed, failed = excluded.failed",
+        params![
+            id,
+            p.quest,
+            serde_json::to_string(&p.objectives)?,
+            p.completed,
+            p.failed
+        ],
+    )?;
+    Ok(())
+}
+
+fn save_standing(conn: &Connection, id: i64, s: &Standing) -> Result<()> {
+    conn.execute(
+        "INSERT INTO standings (character_id, faction, points, at_war, inactive, watched)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+         ON CONFLICT (character_id, faction) DO UPDATE SET points = excluded.points,
+            at_war = excluded.at_war, inactive = excluded.inactive, watched = excluded.watched",
+        params![id, s.faction, s.points, s.at_war, s.inactive, s.watched],
+    )?;
     Ok(())
 }
 
@@ -828,6 +935,53 @@ mod tests {
             })
             .unwrap();
         assert_eq!(saves.character(7).unwrap().unwrap().kept, Some(kept));
+    }
+
+    #[test]
+    fn quests_and_standings_are_kept_and_imported() {
+        let saves = Saves::in_memory().unwrap();
+        let on = QuestProgress {
+            quest: "rats0001".into(),
+            objectives: [("kills:rat00001".to_string(), 3)].into(),
+            ..Default::default()
+        };
+        let known = Standing {
+            faction: "facttimb".into(),
+            points: 250,
+            watched: true,
+            ..Default::default()
+        };
+        saves
+            .import_character(&Character {
+                quests: vec![on.clone()],
+                standings: vec![known.clone()],
+                ..ada()
+            })
+            .unwrap();
+        let c = saves.character(7).unwrap().unwrap();
+        assert_eq!((c.quests, c.standings), (vec![on.clone()], vec![known]));
+        let done = QuestProgress {
+            completed: true,
+            objectives: Default::default(),
+            ..on
+        };
+        saves.save_quest(7, &done).unwrap();
+        let other = QuestProgress {
+            quest: "wolf0001".into(),
+            failed: true,
+            ..Default::default()
+        };
+        saves.save_quest(7, &other).unwrap();
+        saves.drop_quest(7, "wolf0001").unwrap();
+        let war = Standing {
+            faction: "facttimb".into(),
+            points: -100,
+            at_war: true,
+            ..Default::default()
+        };
+        saves.save_standing(7, &war).unwrap();
+        let c = saves.character(7).unwrap().unwrap();
+        assert_eq!((c.quests, c.standings), (vec![done], vec![war]));
     }
 
     #[test]
