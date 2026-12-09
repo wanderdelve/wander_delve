@@ -19,6 +19,7 @@ pub use social::{People, Person, Seen, persona_of};
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use std::path::Path;
+use wanderdelve_protocol::create::NewCharacter;
 use wanderdelve_protocol::rails::{
     Bag, Character, Corpse, Death, Entry, Gear, Kept, KnownProfession, LootedObject, Position, QuestProgress,
     Standing, Summon,
@@ -287,6 +288,15 @@ const MIGRATIONS: &[&str] = &[
         counts TEXT NOT NULL,
         PRIMARY KEY (character_id, position)
     ) STRICT;",
+    // Players: the people characters belong to, by their name in the Game. A character's user_id
+    // is its player's id. Characters exported from Rails become their accounts' by handle.
+    "CREATE TABLE players (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL UNIQUE COLLATE NOCASE
+    ) STRICT;
+    INSERT OR IGNORE INTO players (id, name)
+        SELECT user_id, handle FROM characters
+        WHERE user_id != 0 AND handle != '' GROUP BY user_id;",
 ];
 
 /// A character's level and experience, as the game keeps them.
@@ -387,6 +397,68 @@ impl Saves {
             )
             .optional()?;
         self.whole(row)
+    }
+
+    /// The player's character with this id, to play, going by its player's name. None if there's
+    /// no such character, or it isn't that player's.
+    pub fn to_play(&self, player: &str, id: i64) -> Result<Option<Character>> {
+        let Some(mut c) = self.character(id)? else {
+            return Ok(None);
+        };
+        match self.player_name(c.user_id)? {
+            Some(name) if name.eq_ignore_ascii_case(player.trim()) => {
+                c.name = name;
+                Ok(Some(c))
+            }
+            _ => Ok(None),
+        }
+    }
+
+    /// The name of the player with this id, if there is one.
+    pub fn player_name(&self, id: i64) -> Result<Option<String>> {
+        Ok(self
+            .conn
+            .query_row("SELECT name FROM players WHERE id = ?1", [id], |r| r.get(0))
+            .optional()?)
+    }
+
+    /// Makes a character from a player's choices, and the player if they're new here, and gives
+    /// its id. It's level 1 with nothing, and enters where its origin starts. The game checks the
+    /// choices against the world first.
+    pub fn create_character(&self, new: &NewCharacter) -> Result<i64> {
+        let player = new.player.trim();
+        let tx = self.conn.unchecked_transaction()?;
+        // A new player's id is past every account's, so no character from Rails is taken for theirs.
+        tx.execute(
+            "INSERT OR IGNORE INTO players (id, name) VALUES (
+                (SELECT MAX(COALESCE((SELECT MAX(id) FROM players), 0),
+                            COALESCE((SELECT MAX(user_id) FROM characters), 0)) + 1),
+                ?1)",
+            [player],
+        )?;
+        let (player_id, player): (i64, String) =
+            tx.query_row("SELECT id, name FROM players WHERE name = ?1", [player], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })?;
+        let id: i64 = tx.query_row("SELECT COALESCE(MAX(id), 0) + 1 FROM characters", [], |r| {
+            r.get(0)
+        })?;
+        // Characters go by their player's name; the one the file keeps only has to be its own.
+        tx.execute(
+            "INSERT INTO characters (id, user_id, name, handle, look, origin, class)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                id,
+                player_id,
+                format!("#{id}"),
+                player,
+                serde_json::to_string(&new.look)?,
+                new.origin,
+                new.class
+            ],
+        )?;
+        tx.commit()?;
+        Ok(id)
     }
 
     /// A character from its row, with what it wears and carries and what it has looted.
@@ -1000,6 +1072,63 @@ mod tests {
             }),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn a_player_makes_characters_that_go_by_their_name() {
+        let saves = Saves::in_memory().unwrap();
+        saves.import_character(&ada()).unwrap();
+        let new = NewCharacter {
+            player: " Nev ".into(),
+            origin: "stock/human".into(),
+            class: "stock/knight".into(),
+            look: json!({"hair": "red"}).as_object().unwrap().clone(),
+        };
+        let first = saves.create_character(&new).unwrap();
+        let second = saves
+            .create_character(&NewCharacter {
+                player: "NEV".into(),
+                ..new.clone()
+            })
+            .unwrap();
+        assert_eq!((first, second), (8, 9));
+
+        let c = saves.to_play("nev", first).unwrap().unwrap();
+        assert_eq!(c.name, "Nev");
+        assert_eq!(c.handle, "Nev");
+        assert_eq!(c.origin.as_deref(), Some("stock/human"));
+        assert_eq!(c.class.as_deref(), Some("stock/knight"));
+        assert_eq!(c.look, json!({"hair": "red"}));
+        assert_eq!(c.level, 1);
+        assert_eq!(c.position, None);
+        assert_eq!(saves.to_play("Nev", second).unwrap().unwrap().user_id, c.user_id);
+
+        assert_eq!(saves.to_play("someone", first).unwrap(), None);
+        assert_eq!(saves.to_play("Nev", 7).unwrap(), None, "Ada has no player");
+        assert_eq!(saves.to_play("Nev", 99).unwrap(), None);
+    }
+
+    #[test]
+    fn rails_accounts_become_players_by_handle() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("saves.sqlite");
+        let saves = Saves::open(&path).unwrap();
+        saves
+            .conn
+            .pragma_update(None, "user_version", MIGRATIONS.len() as i64 - 1)
+            .unwrap();
+        saves.conn.execute("DROP TABLE players", []).unwrap();
+        saves
+            .import_character(&Character {
+                user_id: 3,
+                handle: "Nev".into(),
+                ..ada()
+            })
+            .unwrap();
+        drop(saves);
+        let saves = Saves::open(&path).unwrap();
+        assert_eq!(saves.player_name(3).unwrap().as_deref(), Some("Nev"));
+        assert_eq!(saves.to_play("nev", 7).unwrap().unwrap().name, "Nev");
     }
 
     #[test]

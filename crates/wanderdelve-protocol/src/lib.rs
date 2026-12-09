@@ -1,6 +1,7 @@
 //! The game's messages, and the characters Rails exports, as types written from `schema/` by
-//! wanderdelve-codegen; and a server's status, written by hand.
+//! wanderdelve-codegen; and a server's status and making characters, written by hand.
 
+pub mod create;
 pub mod messages;
 pub mod rails;
 pub mod status;
