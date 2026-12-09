@@ -29,6 +29,8 @@ pub mod scene;
 pub mod screen;
 pub mod screens;
 pub mod servers;
+pub mod social;
+pub mod social_view;
 pub mod solo;
 pub mod stage;
 pub mod targeting;
@@ -91,6 +93,8 @@ mod reports_tests;
 mod scene_tests;
 #[cfg(test)]
 mod servers_tests;
+#[cfg(test)]
+mod social_tests;
 #[cfg(test)]
 mod solo_tests;
 #[cfg(test)]

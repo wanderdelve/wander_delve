@@ -436,3 +436,60 @@ fn tap(harness: &mut Harness<'static, App>, label: &str) {
     harness.step();
     harness.step();
 }
+
+#[test]
+fn the_social_window_keeps_allies_and_a_party_invite_is_answered() {
+    use wanderdelve_protocol::messages::{ClientMessage, CommandFromClient};
+    let server = Server::on(&fixture());
+    let (dir, mut shared) = fresh();
+    shared.worlds = Arc::new(your_worlds(dir.path()));
+    shared.server = Some(server.addr.clone());
+    let mut harness = join_as_nev(shared, "");
+    wait_for(&mut harness, "No class · level 1");
+    click(&mut harness, "No class · level 1");
+    wait_for_enabled(&mut harness, "Enter");
+    harness.get_by_label("Enter").click();
+    harness.step();
+    run_until(&mut harness, "entered", |h| h.query_by_label("Nev").is_some());
+    let pins = Arc::new(crate::pins::Pins::default());
+    let ada = crate::net::connect(&server.addr, &pins, &Login::Named("Ada".into()), None, || {});
+
+    // O opens Social, on Friends; Allies adds Ada by name.
+    harness.key_press(egui::Key::O);
+    run_until(&mut harness, "opened Social", |h| {
+        h.query_by_label("Add friend").is_some()
+    });
+    tap(&mut harness, "Allies");
+    harness.get_by_label("Name").focus();
+    harness.get_by_label("Name").type_text("Ada");
+    harness.step();
+    tap(&mut harness, "Add ally");
+    run_until(&mut harness, "added Ada", |h| {
+        h.query_by_label("1 of 100").is_some()
+    });
+    let rows: Vec<String> = harness
+        .query_all_by_label_contains("Ada · ")
+        .filter_map(|n| n.accesskit_node().label())
+        .collect();
+    assert!(rows.iter().any(|r| r.starts_with("Ada · Level 1")), "{rows:?}");
+
+    // Ada invites Nev, who accepts, and the Party tab lists them both.
+    ada.send(ClientMessage::Command(CommandFromClient {
+        line: "/invite Nev".into(),
+    }));
+    run_until(&mut harness, "was invited", |h| {
+        h.query_by_label_contains("Ada invites you to a party.").is_some()
+    });
+    tap(&mut harness, "Accept");
+    harness
+        .get_by_role_and_label(Role::Window, "Social")
+        .get_by_label("Party")
+        .click();
+    harness.step();
+    run_until(&mut harness, "joined Ada's party", |h| {
+        h.query_by_label("Ada (leader)").is_some()
+    });
+    assert!(harness.query_by_label("Nev (you)").is_some());
+    assert!(harness.query_by_label("Only the leader invites.").is_some());
+    leave(&mut harness);
+}

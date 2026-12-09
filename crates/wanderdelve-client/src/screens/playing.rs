@@ -91,6 +91,9 @@ struct Session {
     slots: Vec<(egui::Rect, String)>,
     /// The character's own keys, if it keeps them, and the Key settings window.
     keys: crate::character_keys::Keys,
+    /// The people you know, and the Social window.
+    social: crate::social::Social,
+    social_window: crate::social_view::SocialWindow,
 }
 
 impl Session {
@@ -131,6 +134,8 @@ impl Session {
             stage: crate::stage::Stage::default(),
             slots: Vec::new(),
             keys: crate::character_keys::Keys::none(),
+            social: crate::social::Social::default(),
+            social_window: crate::social_view::SocialWindow::default(),
             book,
         }
     }
@@ -142,6 +147,7 @@ impl Session {
         let you = self.scene.you.as_ref().map_or(0, |you| you.id);
         self.log.hear(message, you, self.scene.now());
         self.meter.hear(message);
+        self.social.hear(message, self.scene.now());
         if let ServerMessage::Hit(hit) = message
             && let Some((line, kind)) = crate::combat_text::hit_line(hit, &self.scene, &self.book)
         {
@@ -416,10 +422,25 @@ impl PlayingScreen {
             floats,
             stage,
             looks,
+            social,
+            social_window,
             ..
         } = session.as_mut();
         keys.poll();
         keys.window(ui.ctx(), &shared.options.keys, host.as_ref());
+        let you = scene.you.as_ref().map_or(0, |you| you.id);
+        let asked = social_window.show(ui.ctx(), social, scene.party.as_ref(), you, unix_now());
+        for message in asked.send {
+            conn.send(message);
+        }
+        if let Some(name) = asked.whisper {
+            let at = log.whisper_tab(&name, scene.now());
+            log.show(at);
+            log.typing.get_or_insert_with(String::new);
+        }
+        if let Some(answer) = crate::social_view::invite_prompt(ui.ctx(), social, scene.now()) {
+            conn.send(answer);
+        }
         let mut nav = Nav::Stay;
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
@@ -498,6 +519,13 @@ impl PlayingScreen {
             let pressed = steer(ui, &response, walking, keys.bindings(&shared.options.keys));
             if pressed.contains(&"keySettings") {
                 keys.open = !keys.open;
+            }
+            if pressed.contains(&"social") {
+                let mut asked = crate::social_view::Asked::default();
+                social_window.toggle(&mut asked);
+                for message in asked.send {
+                    conn.send(message);
+                }
             }
             // Who shows where, for picking a target.
             let shown = match (walking.last_camera(), scene.you.as_ref()) {
@@ -725,6 +753,13 @@ fn steer(
         }
     }
     actions
+}
+
+/// The time in seconds since 1970, for how long ago friends were last on.
+fn unix_now() -> f64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_secs_f64())
 }
 
 /// A place, as `x 10, y -4, z 20` in whole feet.
