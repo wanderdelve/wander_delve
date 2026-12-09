@@ -150,12 +150,25 @@ pub trait CombatState {
     /// get its experience, is quest credit, kills counted and standing (killed's creditKill,
     /// countKill and changeStandings).
     fn kill_shared(&mut self, _mob: i64, _players: &[i64], _now: Time) {}
+    /// Players who shared a kill killed a creature where it fell, for what counts kills
+    /// (achievements' countKill).
+    fn counted_kill(
+        &mut self,
+        _players: &[i64],
+        _creature: &wanderdelve_world::creatures::Creature,
+        _continent: &str,
+        _at: [f64; 3],
+    ) {
+    }
 
     // Loot and bags (loot.go, lootables.go, bags.go). Combat keeps what players wear and carry.
     /// What a player wears or carries changed: the server tells it and keeps it (Layer.bagsChanged).
     fn carried_changed(&mut self, _id: i64) {}
     /// A player was given copper, for what counts coin (achievements).
     fn counted_coin(&mut self, _id: i64, _copper: i64) {}
+    /// A player gathered, "gather", or made, "craft", something with a profession, and for a node
+    /// gathered, its kind, for what counts work (achievements).
+    fn worked(&mut self, _id: i64, _kind: &str, _profession: &str, _node: &str) {}
 
     // What items ask of a player outside combat: a standing with a faction (reputation.go) and a
     // profession's skill (professions.go). Those come with their slices; until then, a player

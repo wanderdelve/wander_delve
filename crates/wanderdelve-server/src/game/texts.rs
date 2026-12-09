@@ -391,6 +391,7 @@ impl Game {
         if let Some(saver) = self.saver() {
             saver.save_discovered(id, location.into());
         }
+        self.check_achievements(id, false, &["explore"]);
         true
     }
 }

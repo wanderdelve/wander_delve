@@ -32,6 +32,9 @@ use layer::Layer;
 use path_asks::PathAsks;
 use wanderdelve_ground::Ground;
 
+mod achievements;
+#[cfg(test)]
+mod achievements_tests;
 mod commands;
 mod death;
 mod fight;
@@ -147,6 +150,9 @@ pub struct Player {
     pub discovered: BTreeSet<String>,
     pub zone: String,
     pub location: String,
+    /// The origin it was made as, and the achievement whose title it picked.
+    pub origin: String,
+    pub title: String,
 }
 
 /// A handle connections use to reach the game.
@@ -336,6 +342,8 @@ impl Game {
         self.look_ahead(now);
         self.tell_parties();
         self.check_mail(now);
+        self.catch_up_achievements();
+        self.settle();
     }
 
     /// How long till the next press waiting on time can fire.
@@ -371,6 +379,7 @@ impl Game {
     /// and drops the players who couldn't keep up with what it told them.
     fn settle(&mut self) {
         loop {
+            self.count_deeds();
             let relocated = std::mem::take(&mut self.combat.state.relocated);
             let behind = std::mem::take(&mut self.combat.state.behind);
             let appearing = std::mem::take(&mut self.combat.state.appearing);
@@ -670,6 +679,8 @@ impl Game {
             discovered: c.discovered.iter().cloned().collect(),
             zone: String::new(),
             location: String::new(),
+            origin: c.origin.clone().unwrap_or_default(),
+            title: c.title.clone(),
         };
         let id = p.id;
         let session = p.session;
@@ -696,6 +707,7 @@ impl Game {
         self.social_enter(&social);
         self.greet_mail(id);
         self.greet_texts(id);
+        self.start_achievements(id, &c.achievements, &c.achievements_version);
         self.settle();
         Ok(session)
     }
@@ -795,6 +807,8 @@ impl Game {
                 self.read_object(id, &m.key)
             }
             ClientMessage::Library(_) => self.send_library(id),
+            ClientMessage::Achievements(m) => self.ask_achievements(id, &m.view),
+            ClientMessage::Title(m) => self.pick_title(id, &m.achievement),
             ClientMessage::Bars(m) => self.set_bars(id, m.bars, m.phone),
             ClientMessage::FoundSecrets(_) => self.send_found_secrets(id),
             ClientMessage::UseObject(m) => {

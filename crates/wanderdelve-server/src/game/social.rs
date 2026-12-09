@@ -125,7 +125,7 @@ impl Game {
         self
     }
 
-    fn person(&self, id: i64) -> Person {
+    pub(super) fn person(&self, id: i64) -> Person {
         self.social.people.get(&id).cloned().unwrap_or_default()
     }
 

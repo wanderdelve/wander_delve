@@ -433,6 +433,7 @@ impl<S: CombatState> Combat<S> {
             }
             self.save_profession(id, &pr.id);
         }
+        self.state.worked(id, "craft", &pr.id, "");
         let text = if m.amount() > 1 {
             format!("You create {} {}.", m.amount(), made.name)
         } else {

@@ -231,6 +231,7 @@ impl<S: CombatState> Combat<S> {
             };
             self.answer(id, "status", &format!("You catch {name}."));
             self.bags_changed(id);
+            self.state.worked(id, "gather", &pr.id, "");
             self.raise_skill(id, pr, water_skill_up_chance(own));
             return;
         }

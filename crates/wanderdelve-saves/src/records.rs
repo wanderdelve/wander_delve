@@ -28,6 +28,33 @@ impl Saves {
         save_achievement(&self.conn, id, a)
     }
 
+    /// Where every character stands with each achievement, by character, for the panel's view
+    /// of an account's characters together.
+    pub fn all_achievements(&self) -> Result<Vec<(i64, AchievementProgress)>> {
+        let mut q = self.conn.prepare(
+            "SELECT character_id, achievement, count, parts, earned_at FROM achievements ORDER BY character_id, achievement",
+        )?;
+        let rows: Vec<(i64, String, i64, String, Option<String>)> = q
+            .query_map([], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+            })?
+            .collect::<std::result::Result<_, _>>()?;
+        let mut out = Vec::new();
+        for (character, id, count, parts, earned_at) in rows {
+            let parts = serde_json::from_str(&parts)?;
+            out.push((
+                character,
+                AchievementProgress {
+                    id,
+                    count,
+                    parts,
+                    earned_at,
+                },
+            ));
+        }
+        Ok(out)
+    }
+
     /// Keeps the version of the world's achievements a character was last checked against.
     pub fn save_achievements_version(&self, id: i64, version: &str) -> Result<()> {
         self.conn.execute(
@@ -212,7 +239,8 @@ mod tests {
         let kept = saves.character(1).unwrap().unwrap();
         assert_eq!(kept.discovered, ["loc1", "loc2"]);
         assert_eq!((kept.read, kept.found), (vec![read], vec![found]));
-        assert_eq!(kept.achievements, vec![earned]);
+        assert_eq!(kept.achievements, vec![earned.clone()]);
+        assert_eq!(saves.all_achievements().unwrap(), vec![(1, earned)]);
         assert_eq!(
             (kept.title.as_str(), kept.achievements_version.as_str()),
             ("stock/kills/10", "v2")
