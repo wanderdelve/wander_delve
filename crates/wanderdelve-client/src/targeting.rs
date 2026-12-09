@@ -27,10 +27,10 @@ pub struct Seen {
     pub dead: bool,
 }
 
-/// How each of `units` shows from `camera` in a view `size` points across, its top left at
+/// How each of `units`, drawn where each says, shows from `camera` in a view `size` points across, its top left at
 /// `corner`, with you at `you`: those that can be targeted and are in front of the camera.
 pub fn seen<'a>(
-    units: impl IntoIterator<Item = &'a Character>,
+    units: impl IntoIterator<Item = (&'a Character, [f64; 3])>,
     camera: &Camera,
     corner: [f32; 2],
     size: [f32; 2],
@@ -38,11 +38,11 @@ pub fn seen<'a>(
 ) -> Vec<Seen> {
     units
         .into_iter()
-        .filter(|c| !c.untargetable)
-        .filter_map(|c| {
-            let chest = glam::Vec3::new(c.at[0] as f32, (c.at[1] + CHEST_FT) as f32, c.at[2] as f32);
+        .filter(|(c, _)| !c.untargetable)
+        .filter_map(|(c, at)| {
+            let chest = glam::Vec3::new(at[0] as f32, (at[1] + CHEST_FT) as f32, at[2] as f32);
             let p = camera.to_screen(chest)?;
-            let gap = (c.at[0] - you[0]).hypot(c.at[2] - you[2]).hypot(c.at[1] - you[1]);
+            let gap = (at[0] - you[0]).hypot(at[2] - you[2]).hypot(at[1] - you[1]);
             Some(Seen {
                 id: c.id,
                 x: corner[0] + (p.x + 1.0) / 2.0 * size[0],

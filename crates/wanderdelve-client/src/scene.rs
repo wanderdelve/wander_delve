@@ -51,6 +51,9 @@ pub struct Scene {
     pub offer: Option<(String, f64)>,
     /// What you're casting or channelling, while you are.
     pub casting: Option<Cast>,
+    /// Where each unit is drawn this frame, by id, as walking eases it along: where things over
+    /// them are placed. One not here is where the server last put it.
+    pub shown: HashMap<i64, [f64; 3]>,
     /// The time now, in seconds on the caller's clock (`advance`), for what runs out.
     now: f64,
     /// When each unit's status was last heard of, by unit, status and who put it on, for how long
@@ -59,6 +62,11 @@ pub struct Scene {
 }
 
 impl Scene {
+    /// Where unit `c` is drawn.
+    pub fn shown_at(&self, c: &Character) -> [f64; 3] {
+        self.shown.get(&c.id).copied().unwrap_or(c.at)
+    }
+
     /// The time now, in seconds on the scene's clock.
     pub fn now(&self) -> f64 {
         self.now

@@ -466,7 +466,7 @@ impl PlayingScreen {
             // Who shows where, for picking a target.
             let shown = match (walking.last_camera(), scene.you.as_ref()) {
                 (Some(camera), Some(_)) => targeting::seen(
-                    scene.near.values(),
+                    scene.near.values().map(|c| (c, scene.shown_at(c))),
                     camera,
                     [rect.left(), rect.top()],
                     [rect.width(), rect.height()],
@@ -553,6 +553,16 @@ impl PlayingScreen {
                 (rect.height() * pixels).round().max(1.0) as u32,
             );
             let camera = walking.camera(dt, rect.width() / rect.height().max(1.0));
+            // Where everyone's drawn this frame, for what's placed over them.
+            scene.shown = walking
+                .others
+                .drawn
+                .iter()
+                .map(|(id, d)| (*id, d.shown))
+                .collect();
+            if let Some(you) = scene.you.as_ref() {
+                scene.shown.insert(you.id, walking.walker.at);
+            }
             // Everyone sees the same sky: the server's time of day, run on by this clock.
             let sky = day.as_ref().map_or_else(Sky::day, |(clock, said)| {
                 Sky::at(&sky_at(clock.cycles(now.duration_since(*said).as_secs_f64())))

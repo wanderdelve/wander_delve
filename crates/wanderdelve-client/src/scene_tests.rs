@@ -265,3 +265,13 @@ fn a_hit_leaves_who_it_lands_on_with_its_health() {
     let you = scene.unit(1).unwrap();
     assert_eq!((you.health, you.max_health), (88.0, 100.0));
 }
+
+#[test]
+fn a_unit_is_drawn_where_walking_eases_it_or_else_where_the_server_put_it() {
+    let mut scene = welcomed();
+    let mut bob = named(2, "Bob");
+    bob.at = [1.0, 2.0, 3.0];
+    assert_eq!(scene.shown_at(&bob), [1.0, 2.0, 3.0]);
+    scene.shown.insert(2, [4.0, 5.0, 6.0]);
+    assert_eq!(scene.shown_at(&bob), [4.0, 5.0, 6.0]);
+}

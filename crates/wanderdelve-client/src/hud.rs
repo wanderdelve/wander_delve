@@ -732,8 +732,9 @@ fn on_view(camera: &wanderdelve_render::Camera, view: Rect, p: glam::Vec3) -> Op
     ))
 }
 
-fn feet_of(c: &Character) -> glam::Vec3 {
-    glam::Vec3::new(c.at[0] as f32, c.at[1] as f32, c.at[2] as f32)
+fn feet_of(scene: &Scene, c: &Character) -> glam::Vec3 {
+    let at = scene.shown_at(c);
+    glam::Vec3::new(at[0] as f32, at[1] as f32, at[2] as f32)
 }
 
 /// Everyone near you's nameplate over their head: their name, and a health bar in the colour
@@ -745,13 +746,13 @@ pub fn plates(painter: &Painter, view: Rect, scene: &Scene, camera: &wanderdelve
     let mut shown: Vec<(f32, &Character)> = scene
         .near
         .values()
-        .map(|c| (feet_of(c).distance(camera.at), c))
+        .map(|c| (feet_of(scene, c).distance(camera.at), c))
         .filter(|(d, _)| *d <= PLATE_FT)
         .collect();
     shown.sort_by(|a, b| b.0.total_cmp(&a.0));
     let name_px = (NAME_SCREEN * view.height()).max(NAME_MIN_PX);
     for (feet, c) in shown {
-        let Some(at) = on_view(camera, view, feet_of(c) + glam::Vec3::Y * PLATE_OVER_FT) else {
+        let Some(at) = on_view(camera, view, feet_of(scene, c) + glam::Vec3::Y * PLATE_OVER_FT) else {
             continue;
         };
         let size = name_px * plate_scale(feet, c.id == you.target);
@@ -810,7 +811,7 @@ pub fn target_ring(painter: &Painter, view: Rect, scene: &Scene, camera: &wander
     };
     let friendly = !target.npc || target.reaction == "friendly";
     let color = if friendly { FRIENDLY_RING } else { HOSTILE_RING };
-    let middle = feet_of(target) + glam::Vec3::Y * 0.2;
+    let middle = feet_of(scene, target) + glam::Vec3::Y * 0.2;
     let around = |r: f32, k: usize| {
         let a = k as f32 / 48.0 * std::f32::consts::TAU;
         on_view(
