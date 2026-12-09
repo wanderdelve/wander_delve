@@ -38,6 +38,10 @@ pub struct People {
     pub seen: Vec<(i64, Seen)>,
 }
 
+/// Where players' personas start: a character made for a player goes by PLAYER_PERSONAS past its
+/// player's id, well past any persona from Rails.
+pub const PLAYER_PERSONAS: i64 = 1 << 40;
+
 /// The persona a character goes by: its own, or for one with none, its id made negative, so it
 /// can't be taken for another's.
 pub fn persona_of(id: i64, persona: i64) -> i64 {
@@ -48,10 +52,13 @@ impl Saves {
     /// Everything social the game keeps in memory.
     pub fn people(&self) -> Result<People> {
         let mut out = People::default();
-        let mut q = self
-            .conn
-            .prepare("SELECT id, name, persona_id, user_id, handle FROM characters ORDER BY id")?;
-        for r in q.query_map([], |r| {
+        // A player's character goes by its player's name.
+        let mut q = self.conn.prepare(
+            "SELECT c.id, CASE WHEN c.persona_id >= ?1 THEN COALESCE(p.name, c.name) ELSE c.name END,
+                c.persona_id, c.user_id, c.handle
+             FROM characters c LEFT JOIN players p ON p.id = c.user_id ORDER BY c.id",
+        )?;
+        for r in q.query_map([PLAYER_PERSONAS], |r| {
             Ok(Person {
                 id: r.get(0)?,
                 name: r.get(1)?,

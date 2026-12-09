@@ -15,7 +15,7 @@ mod social;
 pub use guilds::Guild;
 pub use listing::{Listed, ReadOnly};
 pub use mail::KeptLetter;
-pub use social::{People, Person, Seen, persona_of};
+pub use social::{PLAYER_PERSONAS, People, Person, Seen, persona_of};
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use std::path::Path;
@@ -310,6 +310,24 @@ const MIGRATIONS: &[&str] = &[
         made_at TEXT NOT NULL,
         player_id INTEGER REFERENCES players (id)
     ) STRICT;",
+    // Players' personas: a character made for a player goes by its player's persona,
+    // PLAYER_PERSONAS past the player's id, so who it ignores and keeps as allies, and who ignores
+    // it, hold for all its player's characters.
+    "CREATE TEMP TABLE moved AS SELECT -id AS old, 1099511627776 + user_id AS new FROM characters
+        WHERE persona_id = 0 AND user_id != 0 AND name LIKE '#%';
+    UPDATE characters SET persona_id = 1099511627776 + user_id
+        WHERE persona_id = 0 AND user_id != 0 AND name LIKE '#%';
+    UPDATE OR IGNORE ignores SET persona = (SELECT new FROM moved WHERE old = persona)
+        WHERE persona IN (SELECT old FROM moved);
+    UPDATE OR IGNORE ignores SET other = (SELECT new FROM moved WHERE old = other)
+        WHERE other IN (SELECT old FROM moved);
+    DELETE FROM ignores WHERE persona IN (SELECT old FROM moved) OR other IN (SELECT old FROM moved);
+    UPDATE OR IGNORE allies SET persona = (SELECT new FROM moved WHERE old = persona)
+        WHERE persona IN (SELECT old FROM moved);
+    UPDATE OR IGNORE allies SET other = (SELECT new FROM moved WHERE old = other)
+        WHERE other IN (SELECT old FROM moved);
+    DELETE FROM allies WHERE persona IN (SELECT old FROM moved) OR other IN (SELECT old FROM moved);
+    DROP TABLE moved;",
 ];
 
 /// A character's level and experience, as the game keeps them.
@@ -539,11 +557,12 @@ impl Saves {
         })?;
         // Characters go by their player's name; the one the file keeps only has to be its own.
         tx.execute(
-            "INSERT INTO characters (id, user_id, name, handle, look, origin, class)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            "INSERT INTO characters (id, user_id, persona_id, name, handle, look, origin, class)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![
                 id,
                 player_id,
+                PLAYER_PERSONAS + player_id,
                 format!("#{id}"),
                 player,
                 serde_json::to_string(&new.look)?,
@@ -1210,6 +1229,17 @@ mod tests {
         assert_eq!(c.level, 1);
         assert_eq!(c.position, None);
         assert_eq!(saves.to_play("Nev", second).unwrap().unwrap().user_id, c.user_id);
+        assert_eq!(c.persona_id, PLAYER_PERSONAS + c.user_id);
+        let people = saves.people().unwrap();
+        let nevs: Vec<_> = people
+            .characters
+            .iter()
+            .filter(|p| p.user_id == c.user_id)
+            .collect();
+        assert_eq!(nevs.len(), 2);
+        assert!(nevs.iter().all(|p| p.name == "Nev" && p.persona == c.persona_id));
+        let ada = people.characters.iter().find(|p| p.id == 7).unwrap();
+        assert_eq!(ada.name, "Ada", "a character from Rails keeps its own name");
 
         assert_eq!(saves.to_play("someone", first).unwrap(), None);
         assert_eq!(saves.to_play("Nev", 7).unwrap(), None, "Ada has no player");
@@ -1244,13 +1274,55 @@ mod tests {
     }
 
     #[test]
+    fn players_characters_made_before_personas_take_their_players() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("saves.sqlite");
+        let saves = Saves::open(&path).unwrap();
+        let new = NewCharacter {
+            player: "Nev".into(),
+            origin: "stock/human".into(),
+            ..Default::default()
+        };
+        let id = saves.create_character(&new).unwrap();
+        let player = saves.character(id).unwrap().unwrap().user_id;
+        saves
+            .conn
+            .execute_batch(&format!(
+                "UPDATE characters SET persona_id = 0;
+                 INSERT INTO ignores (persona, other, name) VALUES (-{id}, 5, 'Bo');
+                 INSERT INTO allies (persona, other, name, note) VALUES (9, -{id}, '#{id}', '');"
+            ))
+            .unwrap();
+        saves
+            .conn
+            .pragma_update(None, "user_version", MIGRATIONS.len() as i64 - 1)
+            .unwrap();
+        drop(saves);
+        let saves = Saves::open(&path).unwrap();
+        let persona = PLAYER_PERSONAS + player;
+        assert_eq!(saves.character(id).unwrap().unwrap().persona_id, persona);
+        let ignore: (i64, i64) = saves
+            .conn
+            .query_row("SELECT persona, other FROM ignores", [], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap();
+        assert_eq!(ignore, (persona, 5));
+        let other: i64 = saves
+            .conn
+            .query_row("SELECT other FROM allies", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(other, persona);
+    }
+
+    #[test]
     fn rails_accounts_become_players_by_handle() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("saves.sqlite");
         let saves = Saves::open(&path).unwrap();
         saves
             .conn
-            .pragma_update(None, "user_version", MIGRATIONS.len() as i64 - 2)
+            .pragma_update(None, "user_version", MIGRATIONS.len() as i64 - 3)
             .unwrap();
         saves
             .conn
