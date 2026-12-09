@@ -29,6 +29,7 @@ pub mod loot;
 pub mod loot_view;
 pub mod mail;
 pub mod mail_view;
+pub mod map;
 pub mod meter;
 pub mod net;
 pub mod options;
@@ -104,6 +105,8 @@ mod look_tests;
 mod loot_tests;
 #[cfg(test)]
 mod mail_tests;
+#[cfg(test)]
+mod map_tests;
 #[cfg(test)]
 mod meter_tests;
 #[cfg(test)]

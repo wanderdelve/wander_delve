@@ -245,6 +245,18 @@ impl World {
         }
     }
 
+    /// One continent's zones and named locations, as `read` reads them, for a client's map.
+    pub fn zones_in(files: &Files, continent: &str) -> (Vec<zones::Zone>, Vec<zones::Location>) {
+        let keys = [continent.to_string()];
+        let areas = areas::read_areas(files, &keys);
+        let mut zones = zones::read_zones(files, &keys);
+        let mut locations = zones::read_locations(files, &keys, &areas);
+        (
+            zones.remove(continent).unwrap_or_default(),
+            locations.remove(continent).unwrap_or_default(),
+        )
+    }
+
     /// The world's dialogues by id, as `read` reads them, for a client that walks an NPC's talk
     /// itself.
     pub fn dialogues_in(files: &Files) -> BTreeMap<String, dialogues::Dialogue> {

@@ -1,0 +1,115 @@
+//! The map's fog, picture and view.
+
+use std::collections::BTreeSet;
+
+use egui::{Color32, Pos2, Rect, vec2};
+use wanderdelve_ground::platter::{PARTS, Platter, RENDITION_CORNERS, Rendition};
+use wanderdelve_world::zones::{Location, Zone};
+
+use crate::map::{FOG_FT, View, bounds, fog, platter_picture};
+
+fn square(x0: f64, z0: f64, side: f64) -> Vec<[f64; 2]> {
+    vec![[x0, z0], [x0 + side, z0], [x0 + side, z0 + side], [x0, z0 + side]]
+}
+
+fn zone(id: &str, points: Vec<[f64; 2]>) -> Zone {
+    Zone {
+        id: id.into(),
+        points,
+        ..Default::default()
+    }
+}
+
+fn location(id: &str, region: Vec<[f64; 2]>) -> Location {
+    Location {
+        id: id.into(),
+        region,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn a_discovered_region_clears_and_the_rest_of_its_zone_stays_fogged() {
+    // Two zones side by side, 4,000 ft each; the west one has two regions, the east none.
+    let zones = [
+        zone("west", square(0.0, 0.0, 4000.0)),
+        zone("east", square(4000.0, 0.0, 4000.0)),
+    ];
+    let locations = [
+        location("farm", square(0.0, 0.0, 2000.0)),
+        location("wood", square(2000.0, 2000.0, 2000.0)),
+    ];
+    let none = fog(&zones, &locations, &BTreeSet::new(), FOG_FT).unwrap();
+    assert_eq!(none.at(1000.0, 1000.0), 1.0, "nothing found: all fogged");
+
+    let found = BTreeSet::from(["farm".to_string()]);
+    let f = fog(&zones, &locations, &found, FOG_FT).unwrap();
+    assert_eq!(f.at(500.0, 500.0), 0.0, "the farm's found");
+    assert_eq!(f.at(3500.0, 3500.0), 1.0, "the wood isn't");
+    assert_eq!(f.at(200.0, 2300.0), 0.0, "nearest the farm, so cleared with it");
+    assert_eq!(
+        f.at(6000.0, 2000.0),
+        1.0,
+        "a zone with no regions is fogged whole"
+    );
+    assert_eq!(f.at(-5000.0, 0.0), 0.0, "outside every zone, no fog");
+    // Between the cleared farm side and the fogged wood side, it fades.
+    let row: Vec<f32> = (0..64).map(|k| f.at(k as f64 * 64.0, 1000.0)).collect();
+    assert!(row.iter().any(|&v| v > 0.1 && v < 0.9), "the edge fades: {row:?}");
+}
+
+#[test]
+fn no_zones_no_fog() {
+    assert!(fog(&[], &[], &BTreeSet::new(), FOG_FT).is_none());
+}
+
+#[test]
+fn the_picture_is_wet_steep_land_and_fog() {
+    let corners = vec![0.0; RENDITION_CORNERS * RENDITION_CORNERS];
+    let mut water = vec![None; PARTS];
+    water[0] = Some(0.0);
+    let mut steep = vec![0u8; PARTS];
+    steep[1] = 63;
+    let tile = Rendition {
+        heights: corners,
+        peak: None,
+        water: Some(water),
+        steep: Some(steep),
+    };
+    let platter = Platter {
+        tiles: [(0, tile)].into(),
+        ..Default::default()
+    };
+    let image = platter_picture((0, 0), &platter, None);
+    assert_eq!(image[(0, 0)], Color32::from_rgb(140, 178, 206), "wet");
+    assert_eq!(image[(1, 0)], Color32::from_rgb(96, 86, 76), "steep");
+    assert_eq!(image[(2, 0)], Color32::from_rgb(233, 226, 206), "land");
+    assert_eq!(image[(8, 0)], Color32::TRANSPARENT, "no tile");
+
+    let zones = [zone("all", square(-1000.0, -1000.0, 4000.0))];
+    let fogged = fog(&zones, &[], &BTreeSet::new(), FOG_FT).unwrap();
+    let image = platter_picture((0, 0), &platter, Some(&fogged));
+    assert_eq!(image[(2, 0)], Color32::from_rgb(228, 214, 181), "parchment");
+    assert_ne!(image[(0, 0)], Color32::from_rgb(140, 178, 206), "inked water");
+}
+
+#[test]
+fn the_view_fits_pans_and_zooms_round_the_pointer() {
+    let rect = Rect::from_min_size(Pos2::ZERO, vec2(400.0, 200.0));
+    let mut v = View::fit([0.0, 0.0], [1000.0, 1000.0], rect.size());
+    assert_eq!(v.center, [500.0, 500.0]);
+    assert!((v.scale - 0.18).abs() < 1e-6, "fit to the shorter side");
+    let p = v.to_screen(rect, 500.0, 500.0);
+    assert_eq!(p, rect.center());
+    let under = v.to_feet(rect, Pos2::new(300.0, 50.0));
+    v.zoom_at(rect, Pos2::new(300.0, 50.0), 2.0);
+    let after = v.to_feet(rect, Pos2::new(300.0, 50.0));
+    assert!((under[0] - after[0]).abs() < 1e-3 && (under[1] - after[1]).abs() < 1e-3);
+    let before = v.center;
+    v.pan(vec2(v.scale * 10.0, 0.0));
+    assert!((before[0] - v.center[0] - 10.0).abs() < 1e-3);
+    assert_eq!(
+        bounds(&[[1.0, 5.0], [-2.0, 3.0]]),
+        Some(([-2.0, 3.0], [1.0, 5.0]))
+    );
+}
