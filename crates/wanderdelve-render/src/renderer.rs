@@ -6,6 +6,7 @@ use crate::budget::Budget;
 use crate::frame::FrameUniforms;
 use crate::ground::loader::Shared;
 use crate::passes::ground::GroundPass;
+use crate::passes::sea::SeaPass;
 use crate::passes::sky::SkyPass;
 use crate::passes::skyline::SkylinePass;
 use crate::passes::stretch::Stretch;
@@ -99,6 +100,7 @@ impl Renderer {
         let passes: Vec<Box<dyn Pass>> = vec![
             Box::new(SkyPass::new(&context)),
             Box::new(SkylinePass::new(&context)),
+            Box::new(SeaPass::new(&context)),
             Box::new(GroundPass::new(&context)),
         ];
         Renderer {

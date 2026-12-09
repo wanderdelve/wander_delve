@@ -5,6 +5,7 @@ use crate::ground::loader::Shared;
 use crate::{Camera, Gpu, Settings};
 
 pub mod ground;
+pub mod sea;
 pub mod sky;
 pub mod skyline;
 pub mod stretch;
@@ -51,6 +52,7 @@ pub fn sources() -> Vec<(&'static str, String)> {
     vec![
         ("sky", source(include_str!("sky.wgsl"))),
         ("skyline", source(include_str!("skyline.wgsl"))),
+        ("sea", source(include_str!("sea.wgsl"))),
         ("ground", source(include_str!("ground.wgsl"))),
         ("water", source(include_str!("water.wgsl"))),
         ("stretch", include_str!("stretch.wgsl").to_owned()),

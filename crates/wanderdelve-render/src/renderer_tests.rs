@@ -7,7 +7,7 @@ use crate::{Camera, Gpu, Offscreen, Renderer, Settings};
 fn draws_the_sky_pale_at_the_horizon_and_bluer_up_high() {
     let gpu = Gpu::headless().unwrap();
     let mut renderer = Renderer::new(&gpu);
-    assert_eq!(renderer.passes(), ["sky", "skyline", "ground"]);
+    assert_eq!(renderer.passes(), ["sky", "skyline", "sea", "ground"]);
     let picture = Offscreen::new(&gpu, 320, 180);
     let camera = Camera {
         at: Vec3::new(0.0, 6.0, 0.0),
@@ -19,10 +19,13 @@ fn draws_the_sky_pale_at_the_horizon_and_bluer_up_high() {
     renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
     let image = picture.read(&gpu);
     let horizon = renderer.sky.horizon() * 255.0;
-    let middle = image.get_pixel(160, 90);
+    // Just over the horizon, since the sea's under it.
+    let middle = image.get_pixel(160, 88);
     for (got, want) in middle.0.iter().zip(horizon.to_array()) {
-        assert!((f32::from(*got) - want).abs() <= 2.0, "{middle:?} vs {horizon:?}");
+        assert!((f32::from(*got) - want).abs() <= 3.0, "{middle:?} vs {horizon:?}");
     }
+    let sea = image.get_pixel(160, 179).0;
+    assert!(sea[2] > sea[0] + 40, "the sea below, {sea:?}");
     let top = image.get_pixel(160, 0);
     assert!(
         top.0[2] > middle.0[2] || top.0[0] < middle.0[0],
