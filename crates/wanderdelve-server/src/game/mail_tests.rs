@@ -287,3 +287,27 @@ fn an_unpaid_letter_goes_back_once_its_time_is_up() {
     assert_eq!((back.len(), back[0].returned, back[0].cod), (1, true, 0));
     assert!(logs(&a.heard()).contains(&"status: You have new mail.".to_string()));
 }
+
+#[test]
+fn a_quest_mails_its_reward_once_its_delay_is_up() {
+    let (mut game, mut a, _b, clock) = posting();
+    let m = wanderdelve_world::quests::RewardMail {
+        from: "Old Tom".into(),
+        subject: "Thanks".into(),
+        money: 50,
+        delay: 60,
+        ..Default::default()
+    };
+    game.combat.state.send_reward_mail(1, &m);
+    assert_eq!(logs(&a.heard()), ["status: Old Tom will send you a letter."]);
+    game.tick();
+    assert!(of_type(&a.heard(), "newMail").is_empty(), "not yet");
+    *clock.lock().unwrap() += 61.0;
+    game.tick();
+    let heard = a.heard();
+    assert_eq!(of_type(&heard, "newMail")[0]["unread"], 1);
+    game.use_mailbox(1, "mailbox:0");
+    let shown = a.heard();
+    assert_eq!(letters(&shown), ["Old Tom Thanks 50 []"]);
+    assert_eq!(of_type(&shown, "mail")[0]["letters"][0]["fromNpc"], true);
+}
