@@ -3,20 +3,98 @@
 
 mod shell;
 
+use std::path::PathBuf;
+
+use anyhow::{Context as _, anyhow};
 use clap::Parser;
+use tracing_appender::non_blocking::WorkerGuard;
+use tracing_appender::rolling::{RollingFileAppender, Rotation};
 use tracing_subscriber::EnvFilter;
+use tracing_subscriber::prelude::*;
 use wanderdelve_client::screens::start::Start;
-use wanderdelve_client::{App, Shared};
+use wanderdelve_client::{App, Folders, Shared};
 
 /// WanderDelve, the game.
-#[derive(Parser)]
+#[derive(Parser, Debug)]
 #[command(version)]
-struct Args {}
+struct Args {
+    /// The folder to keep everything in, in place of the standard one for this OS.
+    #[arg(long, env = "WANDERDELVE_DATA_DIR", value_name = "FOLDER")]
+    data_dir: Option<PathBuf>,
+}
+
+impl Args {
+    fn folders(&self) -> anyhow::Result<Folders> {
+        match &self.data_dir {
+            Some(dir) => Ok(Folders::at(dir)),
+            None => Folders::standard().ok_or_else(|| anyhow!("found no home folder; pass --data-dir")),
+        }
+    }
+}
 
 fn main() -> anyhow::Result<()> {
-    let Args {} = Args::parse();
-    tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")))
+    let args = Args::parse();
+    let folders = args.folders()?;
+    folders
+        .create()
+        .with_context(|| format!("couldn't make {}", folders.root().display()))?;
+    let _log = log_to(&folders)?;
+    tracing::info!(root = %folders.root().display(), "keeping files in");
+    shell::run(App::new(Start, Shared::new(folders)))
+}
+
+/// Logs to the terminal and to a file a day in the logs folder, keeping a week of them. Logs
+/// reach the file until the guard drops.
+fn log_to(folders: &Folders) -> anyhow::Result<WorkerGuard> {
+    let files = RollingFileAppender::builder()
+        .rotation(Rotation::DAILY)
+        .filename_prefix("wanderdelve")
+        .filename_suffix("log")
+        .max_log_files(7)
+        .build(folders.logs())
+        .context("couldn't start the log file")?;
+    let (file, guard) = tracing_appender::non_blocking(files);
+    tracing_subscriber::registry()
+        .with(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")))
+        .with(tracing_subscriber::fmt::layer().with_writer(std::io::stderr))
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_ansi(false)
+                .with_writer(file),
+        )
         .init();
-    shell::run(App::new(Start, Shared::default()))
+    Ok(guard)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn data_dir_moves_every_folder() {
+        let args = Args::try_parse_from(["wanderdelve", "--data-dir", "/games/wd"]).unwrap();
+        let folders = args.folders().unwrap();
+        assert_eq!(folders.root(), PathBuf::from("/games/wd"));
+        assert_eq!(folders.cache(), PathBuf::from("/games/wd/cache"));
+    }
+
+    #[test]
+    fn without_data_dir_the_folders_are_the_standard_ones() {
+        let args = Args { data_dir: None };
+        assert_eq!(args.folders().unwrap(), Folders::standard().unwrap());
+    }
+
+    #[test]
+    fn log_files_land_in_the_logs_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let folders = Folders::at(dir.path());
+        folders.create().unwrap();
+        let guard = log_to(&folders).unwrap();
+        tracing::info!("a line for the file");
+        drop(guard);
+        let logs: Vec<_> = std::fs::read_dir(folders.logs()).unwrap().collect();
+        assert_eq!(logs.len(), 1);
+        let text = std::fs::read_to_string(logs[0].as_ref().unwrap().path()).unwrap();
+        assert!(text.contains("a line for the file"));
+    }
 }

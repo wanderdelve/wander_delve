@@ -18,7 +18,11 @@ egui-wgpu = "0.38.0"
 egui-winit = "0.38.0"
 pollster = "1.0.3"
 tracing = "0.1.44"
+tracing-appender = "0.2.5"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 wanderdelve-client = { version = "0.1.0", path = "../wanderdelve-client" }
 wgpu = "30.0.2"
 winit = "0.30.13"
+
+[dev-dependencies]
+tempfile = "3.27.0"

@@ -14,7 +14,7 @@ It runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `ca
 cargo run -p wanderdelve
 ```
 
-It opens a window on the start screen. `RUST_LOG` sets how much it logs (`info` by default).
+It opens a window on the start screen. `RUST_LOG` sets how much it logs (`info` by default). It keeps its files in the standard folder for the OS, such as `~/Library/Application Support/WanderDelve`; `--data-dir <folder>` or `WANDERDELVE_DATA_DIR` moves them, as for a portable install or a test.
 
 To look the screens over without a window, `cargo test -p wanderdelve-client -- --ignored pictures` draws each one on the GPU into `target/screens/`.
 

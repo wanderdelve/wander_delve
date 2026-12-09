@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use egui_kittest::Harness;
 
 use crate::screens::start::Start;
-use crate::{App, Screen, Shared};
+use crate::{App, Folders, Screen, Shared};
 
 /// Draws `screen` in a 1280 by 800 window and saves it as `<name>.png`.
 pub fn picture(name: &str, screen: impl Screen + 'static, shared: Shared) {
@@ -31,5 +31,5 @@ pub fn picture(name: &str, screen: impl Screen + 'static, shared: Shared) {
 #[test]
 #[ignore = "needs a GPU; run by hand to look the screens over"]
 fn pictures_of_the_start_screen() {
-    picture("start", Start, Shared::default());
+    picture("start", Start, Shared::new(Folders::at("unused")));
 }
