@@ -41,24 +41,41 @@ async fn run(serve: Serve) -> anyhow::Result<()> {
         .await
         .with_context(|| format!("can't listen on {}:{}", serve.host, serve.port))?;
     tracing::info!(addr = %listener.local_addr()?, world = %serve.world.display(), "starting game server");
-    wanderdelve_server::serve(listener, state, stop_asked()).await?;
+    let game = state.game.clone();
+    wanderdelve_server::serve(listener, state, stop_asked(game)).await?;
     tracing::info!("stopped");
     Ok(())
 }
 
-/// Finishes on Ctrl-C, or on SIGTERM where there is one.
-async fn stop_asked() {
+/// Finishes at once on Ctrl-C. On SIGTERM, where there is one, as a deploy sends, it warns
+/// everyone playing and finishes a minute later, or at a second signal; with no one playing, at
+/// once.
+async fn stop_asked(game: wanderdelve_server::game::GameHandle) {
     let ctrl_c = async {
         let _ = tokio::signal::ctrl_c().await;
     };
     #[cfg(unix)]
-    let term = async {
-        if let Ok(mut term) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
-            term.recv().await;
+    let term = async move {
+        let Ok(mut term) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) else {
+            return std::future::pending().await;
+        };
+        term.recv().await;
+        let warn = wanderdelve_server::game::restart::RESTART_WARNING_SECS;
+        let playing = game.restarting(warn).await;
+        if playing == 0 {
+            return;
+        }
+        tracing::info!(playing, wait = warn, "stopping: warning everyone playing first");
+        tokio::select! {
+            () = tokio::time::sleep(std::time::Duration::from_secs(warn as u64)) => {}
+            _ = term.recv() => {}
         }
     };
     #[cfg(not(unix))]
-    let term = std::future::pending::<()>();
+    let term = {
+        let _ = game;
+        std::future::pending::<()>()
+    };
     tokio::select! {
         () = ctrl_c => {}
         () = term => {}

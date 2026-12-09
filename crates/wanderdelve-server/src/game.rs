@@ -62,6 +62,9 @@ mod mail_tests;
 mod mobs;
 mod parties;
 mod path_asks;
+pub mod restart;
+#[cfg(test)]
+mod restart_tests;
 mod social;
 #[cfg(test)]
 mod social_tests;
@@ -117,6 +120,8 @@ pub enum Event {
     Drop { id: i64, session: u64, why: String },
     /// Stop: answered once everyone's position is saved.
     Stop(oneshot::Sender<()>),
+    /// The server restarts in this many seconds: warn everyone, answering how many are playing.
+    Restarting(i64, oneshot::Sender<usize>),
 }
 
 /// A player in the game.
@@ -202,6 +207,15 @@ impl GameHandle {
         rx.await.unwrap_or_else(|_| Err("the game has stopped".into()))
     }
 
+    /// Warns everyone playing that the server restarts in `secs` seconds, and says how many are.
+    pub async fn restarting(&self, secs: i64) -> usize {
+        let (reply, rx) = oneshot::channel();
+        if !self.send(Event::Restarting(secs, reply)) {
+            return 0;
+        }
+        rx.await.unwrap_or(0)
+    }
+
     /// Stops the game, saving everyone first.
     pub async fn stop(&self) {
         let (reply, rx) = oneshot::channel();
@@ -235,6 +249,8 @@ pub struct Game {
     ahead_at: f64,
     /// What's kept of characters that left lately.
     left: keeping::Left,
+    /// The restart warnings still to give: when, and how many seconds they say are left.
+    restart_warnings: Vec<(Time, i64)>,
     /// Chat, ignores, allies, friends and zones.
     social: social::Social,
     guilds: guilds::Guilds,
@@ -267,6 +283,7 @@ impl Game {
             ahead_at: f64::NEG_INFINITY,
             social: social::Social::default(),
             left: keeping::Left::default(),
+            restart_warnings: Vec::new(),
             guilds: guilds::Guilds::default(),
         };
         game.hook_clock();
@@ -371,6 +388,7 @@ impl Game {
         self.catch_up_achievements();
         self.show_resting(time);
         self.leavings(time);
+        self.warn_of_restart(time);
         self.settle();
     }
 
@@ -520,6 +538,9 @@ impl Game {
                 if self.session_of(id) == Some(session) {
                     self.drop_player(id, &why);
                 }
+            }
+            Event::Restarting(secs, reply) => {
+                let _ = reply.send(self.restarting(secs));
             }
             Event::Stop(reply) => {
                 self.stop();
