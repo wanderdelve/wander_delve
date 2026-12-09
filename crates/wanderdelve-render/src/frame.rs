@@ -7,11 +7,13 @@ use crate::Camera;
 use crate::sky::Sky;
 
 /// Fog fades what's drawn into the sky's color behind it, evenly with straight-line distance from
-/// the camera, so turning doesn't move it: none at `start_ft`, solid by `end_ft`.
+/// the camera, so turning doesn't move it: none at `start_ft`, as thick as it gets by `end_ft`. It
+/// stops at `cap`, short of solid, so far land's outlines show through it (`passes/skyline.rs`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Fog {
     pub start_ft: f32,
     pub end_ft: f32,
+    pub cap: f32,
 }
 
 impl Fog {
@@ -19,17 +21,22 @@ impl Fog {
     pub const PLAY: Fog = Fog {
         start_ft: 375.0,
         end_ft: 1500.0,
+        cap: Fog::CAP,
     };
 
     /// No fog at all.
     pub const NONE: Fog = Fog {
         start_ft: f32::MAX / 4.0,
         end_ft: f32::MAX / 2.0,
+        cap: 1.0,
     };
+
+    /// How thick play's fog gets, at most.
+    pub const CAP: f32 = 0.85;
 
     /// How fogged something `ft` away is, 0 to 1.
     pub fn at(&self, ft: f32) -> f32 {
-        ((ft - self.start_ft) / (self.end_ft - self.start_ft)).clamp(0.0, 1.0)
+        ((ft - self.start_ft) / (self.end_ft - self.start_ft)).clamp(0.0, 1.0) * self.cap
     }
 }
 
@@ -41,7 +48,7 @@ pub struct FrameUniforms {
     pub sky_from_clip: Mat4,
     /// The camera's place, w unused.
     pub camera: Vec4,
-    /// x where fog starts, y where it's solid, in feet.
+    /// x where fog starts, y where it's thickest, in feet, and z how thick that is.
     pub fog: Vec4,
     /// The sky's colors from the horizon up, in sRGB, w unused.
     pub bands: [Vec4; 5],
@@ -60,7 +67,7 @@ impl FrameUniforms {
             view_projection: camera.view_projection(),
             sky_from_clip: camera.sky_from_clip(),
             camera: camera.at.extend(1.0),
-            fog: Vec4::new(fog.start_ft, fog.end_ft, 0.0, 0.0),
+            fog: Vec4::new(fog.start_ft, fog.end_ft, fog.cap, 0.0),
             bands: sky.bands.map(|band| band.extend(1.0)),
             sun_dir: sky.sun_dir.extend(0.0),
             sun: (linear(sky.sun.0) * sky.sun.1).extend(0.0),

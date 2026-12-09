@@ -6,6 +6,7 @@ pub mod colors;
 pub mod loader;
 pub mod noise;
 pub mod paint_maps;
+pub mod skyline;
 pub mod tiles;
 
 #[cfg(test)]
@@ -20,6 +21,8 @@ mod loader_tests;
 mod noise_tests;
 #[cfg(test)]
 mod paint_maps_tests;
+#[cfg(test)]
+mod skyline_tests;
 #[cfg(test)]
 mod tiles_tests;
 

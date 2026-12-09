@@ -66,6 +66,7 @@ impl Settings {
         Fog {
             start_ft: self.sight_ft * 0.25,
             end_ft: self.sight_ft,
+            cap: Fog::CAP,
         }
     }
 

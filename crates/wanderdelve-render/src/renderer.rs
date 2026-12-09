@@ -7,6 +7,7 @@ use crate::frame::FrameUniforms;
 use crate::ground::loader::Shared;
 use crate::passes::ground::GroundPass;
 use crate::passes::sky::SkyPass;
+use crate::passes::skyline::SkylinePass;
 use crate::passes::stretch::Stretch;
 use crate::passes::{Context, Pass, Prepare};
 use crate::sky::Sky;
@@ -95,6 +96,7 @@ impl Renderer {
         };
         let passes: Vec<Box<dyn Pass>> = vec![
             Box::new(SkyPass::new(&context)),
+            Box::new(SkylinePass::new(&context)),
             Box::new(GroundPass::new(&context)),
         ];
         Renderer {

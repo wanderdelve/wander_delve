@@ -2,19 +2,33 @@
 //! texture arrays.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
+use wanderdelve_ground::platter::Platter;
 use wanderdelve_ground::{DrawnTile, Ground, TILE_FT};
 
 /// Where the ground's tiles come from.
 pub trait TileSource {
     /// Tile (tx, tz) as drawing needs it, or None where there's no tile.
     fn tile(&self, tx: i64, tz: i64) -> Option<DrawnTile>;
+
+    /// Platter (px, pz), the ground from afar, or None where there's none.
+    fn platter(&self, _px: i64, _pz: i64) -> Option<Arc<Platter>> {
+        None
+    }
 }
 
 impl TileSource for Ground {
     fn tile(&self, tx: i64, tz: i64) -> Option<DrawnTile> {
         self.drawn_tile(tx, tz).unwrap_or_else(|e| {
             eprintln!("couldn't read tile {tx}, {tz}: {e}");
+            None
+        })
+    }
+
+    fn platter(&self, px: i64, pz: i64) -> Option<Arc<Platter>> {
+        Ground::platter(self, px, pz).unwrap_or_else(|e| {
+            eprintln!("couldn't read platter {px}, {pz}: {e}");
             None
         })
     }

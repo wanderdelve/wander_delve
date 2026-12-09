@@ -29,7 +29,7 @@ fn sky_color(dir: vec3<f32>) -> vec3<f32> {
 fn fogged(color: vec3<f32>, place: vec3<f32>) -> vec3<f32> {
     let along = place - frame.camera.xyz;
     let ft = length(along);
-    let fog = clamp((ft - frame.fog.x) / (frame.fog.y - frame.fog.x), 0.0, 1.0);
+    let fog = clamp((ft - frame.fog.x) / (frame.fog.y - frame.fog.x), 0.0, 1.0) * frame.fog.z;
     return mix(color, sky_color(along / max(ft, 0.0001)), fog);
 }
 

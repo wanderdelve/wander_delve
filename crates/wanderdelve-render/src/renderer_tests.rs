@@ -7,7 +7,7 @@ use crate::{Camera, Gpu, Offscreen, Renderer, Settings};
 fn draws_the_sky_pale_at_the_horizon_and_bluer_up_high() {
     let gpu = Gpu::headless().unwrap();
     let mut renderer = Renderer::new(&gpu);
-    assert_eq!(renderer.passes(), ["sky", "ground"]);
+    assert_eq!(renderer.passes(), ["sky", "skyline", "ground"]);
     let picture = Offscreen::new(&gpu, 320, 180);
     let camera = Camera {
         at: Vec3::new(0.0, 6.0, 0.0),
@@ -99,4 +99,56 @@ fn draws_the_ground_once_its_tiles_are_read() {
     assert!(g > r && g > b, "grass at the bottom, got {r} {g} {b}");
     let sky = image.get_pixel(160, 0).0;
     assert!(sky[2] > sky[1], "sky at the top, got {sky:?}");
+}
+
+/// No tiles near, but a platter of land 1,000 ft high all over, seen from afar.
+struct Highlands;
+
+impl crate::ground::TileSource for Highlands {
+    fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        None
+    }
+
+    fn platter(&self, px: i64, pz: i64) -> Option<std::sync::Arc<wanderdelve_ground::platter::Platter>> {
+        use wanderdelve_ground::platter::{PARTS, Platter, RENDITION_CORNERS, Rendition};
+        if (px, pz) != (0, 0) {
+            return None;
+        }
+        let plate = Rendition {
+            heights: vec![1000.0; RENDITION_CORNERS * RENDITION_CORNERS],
+            peak: Some(vec![1000.0; PARTS]),
+        };
+        let platter = Platter {
+            plates: (0..64).map(|index| (index, plate.clone())).collect(),
+            ..Default::default()
+        };
+        Some(std::sync::Arc::new(platter))
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn draws_far_land_on_the_skyline_darker_than_the_sky() {
+    let gpu = Gpu::headless().unwrap();
+    let camera = Camera {
+        at: Vec3::new(16000.0, 6.0, 16000.0),
+        heading: 0.0,
+        tilt: 0.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    let draw = |ground: Option<crate::ground::loader::Shared>| {
+        let mut renderer = Renderer::new(&gpu);
+        renderer.ground = ground;
+        renderer.settle(&gpu, &camera);
+        let picture = Offscreen::new(&gpu, 320, 180);
+        renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
+        picture.read(&gpu).get_pixel(160, 88).0
+    };
+    let sky = draw(None);
+    let land = draw(Some(std::sync::Arc::new(Highlands)));
+    // Two miles off, it's faint.
+    assert!(land[0] + 4 < sky[0], "{land:?} vs {sky:?}");
+    // Still mostly the sky's colour, in the haze.
+    assert!(land[2] > land[0], "{land:?}");
 }

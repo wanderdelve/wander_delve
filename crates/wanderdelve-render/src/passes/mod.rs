@@ -6,6 +6,7 @@ use crate::{Camera, Gpu, Settings};
 
 pub mod ground;
 pub mod sky;
+pub mod skyline;
 pub mod stretch;
 
 /// What a pass needs to build its pipelines: the device, the frame's bind group layout (group 0
@@ -49,6 +50,7 @@ pub fn source(own: &str) -> String {
 pub fn sources() -> Vec<(&'static str, String)> {
     vec![
         ("sky", source(include_str!("sky.wgsl"))),
+        ("skyline", source(include_str!("skyline.wgsl"))),
         ("ground", source(include_str!("ground.wgsl"))),
         ("stretch", include_str!("stretch.wgsl").to_owned()),
     ]
