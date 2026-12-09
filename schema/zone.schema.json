@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "zone.schema.json",
+  "title": "places/continents/<c>/zones/<zone id>.json",
+  "description": "What's planned for one zone, for the people and agents writing a world. The game never reads it.",
+  "type": "object",
+  "required": ["version"],
+  "properties": {
+    "version": { "const": 1 },
+    "notes": {
+      "type": "object",
+      "description": "Notes on the zone and on what's in it, as in notes.json: under a key for each kind of note, notes by the id of what they're about.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-zA-Z0-9]*$",
+        "description": "the kind of note, such as zones, hubs, camps, dungeons, areas, npcs, quests or chains"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": { "pattern": "^[^\\s:]+$" },
+        "additionalProperties": { "$ref": "notes.schema.json#/$defs/note" }
+      }
+    },
+    "forces": {
+      "type": "array",
+      "description": "The forces at work in the zone, such as an invasion or a corruption, each where it acts from and where it pushes.",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "color", "loci", "strokes"],
+        "properties": {
+          "id": { "$ref": "common.schema.json#/$defs/id" },
+          "name": { "type": "string" },
+          "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "description": "what it's drawn in" },
+          "notes": { "type": "string" },
+          "loci": {
+            "type": "array",
+            "maxItems": 16,
+            "description": "the places its activity comes from, [x, z] in feet",
+            "items": { "$ref": "#/$defs/point" }
+          },
+          "strokes": {
+            "type": "array",
+            "description": "freehand lines from where it acts to where it pushes, each drawn with an arrowhead at its last point",
+            "items": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/point" } }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "$defs": {
+    "point": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
+  },
+  "additionalProperties": false
+}

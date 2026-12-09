@@ -1,0 +1,610 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "profession.schema.json",
+  "title": "a profession",
+  "description": "A profession: the game's own, or a world's, which world.json lists in professions. Its items are an item collection with the profession's id.",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "kind",
+    "ranks"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "$ref": "#/$defs/professionId"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "enum": [
+        "primary",
+        "secondary"
+      ],
+      "description": "a character has two primary professions and every secondary one"
+    },
+    "icon": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "ranks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/rank"
+      }
+    },
+    "needs": {
+      "type": "array",
+      "description": "professions the world has to have for this one, by id; a world without them leaves it out",
+      "items": {
+        "$ref": "#/$defs/professionId"
+      }
+    },
+    "gathers": {
+      "type": "object",
+      "required": [
+        "from"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "enum": [
+            "node",
+            "corpse",
+            "water"
+          ],
+          "description": "nodes, the bodies of creatures marked skinnable, or water"
+        },
+        "tool": {
+          "$ref": "common.schema.json#/$defs/itemRef",
+          "description": "an item that has to be in your bags"
+        }
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/node"
+      }
+    },
+    "corpses": {
+      "type": "array",
+      "description": "what gathering from corpses gets from the bodies of skinnable creatures: the first entry that fits each",
+      "items": {
+        "$ref": "#/$defs/corpse"
+      }
+    },
+    "catches": {
+      "type": "array",
+      "description": "for one that gathers from water, what it catches: a catch picks one of those that fit where the line lands, by weight",
+      "items": {
+        "$ref": "#/$defs/catch"
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "item.schema.json"
+      }
+    },
+    "drops": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/drop"
+      }
+    },
+    "recipes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/recipe"
+      }
+    },
+    "notes": {
+      "type": "string",
+      "description": "free-form notes on intent and backstory; the game never reads them"
+    }
+  },
+  "$defs": {
+    "professionId": {
+      "description": "A profession's id, which is also its items' collection id: lowercase letters, digits, _ and -, and not stock.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]*$",
+      "not": {
+        "const": "stock"
+      }
+    },
+    "rank": {
+      "type": "object",
+      "required": [
+        "name",
+        "max",
+        "level"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300,
+          "description": "the highest skill it reaches"
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "the character level a trainer teaches it at"
+        },
+        "cost": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "what a trainer charges, in copper"
+        },
+        "requiresStanding": {
+          "$ref": "factions.schema.json#/$defs/standingNeed",
+          "description": "a standing with a faction its trainers teach it only from"
+        }
+      }
+    },
+    "node": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "level",
+        "object",
+        "loot"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "its level: it needs 5 times this in skill unless skill says otherwise"
+        },
+        "skill": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300,
+          "description": "the skill it needs, in place of 5 times its level"
+        },
+        "gray": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300,
+          "description": "the skill where gathering it stops giving skill; 100 over what it needs by default"
+        },
+        "object": {
+          "type": "string",
+          "minLength": 1,
+          "description": "the object it looks like, built:<id>: a stock one or the world's own"
+        },
+        "themes": {
+          "type": "array",
+          "description": "the biome tags and kinds of place it grows or lies in, such as swamp, riverbank or graveyard, for whoever places it",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "loot": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/loot"
+          }
+        }
+      }
+    },
+    "corpse": {
+      "type": "object",
+      "required": [
+        "id",
+        "loot"
+      ],
+      "additionalProperties": false,
+      "description": "what the bodies of some skinnable creatures give; any skill gathers from creatures up to level 10, then a body needs 10 times the level less 100 up to level 20 and 5 times the level after, up to 300, and stops giving skill 100 over that",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+        },
+        "from": {
+          "$ref": "#/$defs/drop/properties/from",
+          "description": "the creatures it's for, by one of these; every skinnable one when left out"
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "the creature levels it's for; every level by default"
+        },
+        "loot": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/loot"
+          }
+        }
+      }
+    },
+    "loot": {
+      "type": "object",
+      "required": [
+        "item"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "item": {
+          "$ref": "common.schema.json#/$defs/itemRef"
+        },
+        "count": {
+          "type": "array",
+          "description": "[min, max]; 1 by default",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "chance": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "description": "always by default"
+        }
+      }
+    },
+    "drop": {
+      "type": "object",
+      "required": [
+        "id",
+        "from",
+        "chance"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "tiered"
+          ]
+        },
+        {
+          "required": [
+            "item"
+          ]
+        }
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+        },
+        "from": {
+          "type": "object",
+          "description": "the creatures it drops from, by one of these",
+          "minProperties": 1,
+          "maxProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "type": "string",
+              "description": "a creature type, such as humanoid"
+            },
+            "family": {
+              "type": "string"
+            },
+            "creature": {
+              "type": "string",
+              "description": "one creature, by id"
+            },
+            "tag": {
+              "type": "string"
+            }
+          }
+        },
+        "tiered": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "common.schema.json#/$defs/itemRef"
+          },
+          "description": "drops the one with the highest item level at or under the gear for the creature's level (5 item levels a level), or the lowest"
+        },
+        "item": {
+          "$ref": "common.schema.json#/$defs/itemRef",
+          "description": "one item it always drops"
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "the creature levels it drops from; every level by default"
+        },
+        "chance": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "count": {
+          "type": "array",
+          "description": "[min, max]; 1 by default",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      }
+    },
+    "recipe": {
+      "type": "object",
+      "required": [
+        "id",
+        "learn",
+        "gray",
+        "reagents"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "makes"
+          ]
+        },
+        {
+          "required": [
+            "breaksDown"
+          ]
+        }
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+        },
+        "name": {
+          "type": "string",
+          "description": "the made item's name by default"
+        },
+        "learn": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300,
+          "description": "the skill it needs"
+        },
+        "gray": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300,
+          "description": "where it stops giving skill; orange, yellow and green fall evenly before it"
+        },
+        "cost": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "what a trainer charges to teach it, in copper; without one, only a recipe item or a quest teaches it"
+        },
+        "requiresStanding": {
+          "$ref": "factions.schema.json#/$defs/standingNeed",
+          "description": "a standing with a faction its trainers teach it only from"
+        },
+        "reagents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "item"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "item": {
+                "$ref": "common.schema.json#/$defs/itemRef"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "1 by default"
+              }
+            }
+          }
+        },
+        "tool": {
+          "$ref": "common.schema.json#/$defs/itemRef",
+          "description": "an item that has to be in your bags, not used up"
+        },
+        "station": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a tag a placed object within 30 ft has to have, such as anvil or smelter"
+        },
+        "time": {
+          "type": "number",
+          "minimum": 0,
+          "description": "seconds to make it"
+        },
+        "makes": {
+          "type": "object",
+          "required": [
+            "item"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "item": {
+              "$ref": "common.schema.json#/$defs/itemRef"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "1 by default"
+            }
+          }
+        },
+        "needs": {
+          "type": "array",
+          "description": "professions the world has to have, every one, for this recipe; a world without them leaves it out, with the items that teach it",
+          "items": {
+            "$ref": "#/$defs/professionId"
+          }
+        },
+        "without": {
+          "type": "array",
+          "description": "professions the world mustn't have, any, for this recipe; a world with one leaves it out, with the items that teach it",
+          "items": {
+            "$ref": "#/$defs/professionId"
+          }
+        },
+        "ifNeeded": {
+          "type": "boolean",
+          "description": "the recipe's there only when nothing else in the world gives what it makes, so it stands in for another profession's component"
+        },
+        "onlyIfUsed": {
+          "type": "boolean",
+          "description": "the recipe's there only when some recipe in the world uses what it makes, as a reagent or a tool"
+        },
+        "inspiration": {
+          "type": "boolean",
+          "description": "making it costs a moment of inspiration from its profession's pool, which gains one every 24 hours up to 7"
+        },
+        "breaksDown": {
+          "type": "array",
+          "minItems": 1,
+          "description": "turns gear you hold into materials, by the first of these its quality and item level fit",
+          "items": {
+            "type": "object",
+            "required": [
+              "qualities",
+              "levels",
+              "loot"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "skill": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 300,
+                "description": "the skill breaking it down needs, 1 by default; it can raise your skill until you're 50 past it"
+              },
+              "qualities": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "common.schema.json#/$defs/quality"
+                }
+              },
+              "levels": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "loot": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/loot"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "catch": {
+      "type": "object",
+      "required": [
+        "id",
+        "item"
+      ],
+      "additionalProperties": false,
+      "description": "something a profession that gathers from water catches; fishing where you lack the skill a zone takes, 5 times its lowest level less 25, loses some",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+        },
+        "item": {
+          "$ref": "common.schema.json#/$defs/itemRef"
+        },
+        "count": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "how many, [min, max]; 1 by default"
+        },
+        "weight": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "how likely it is among those that fit; 1 by default"
+        },
+        "waters": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "sea",
+              "lake",
+              "pond",
+              "swamp",
+              "river"
+            ]
+          },
+          "description": "the water types it's in; every one when left out"
+        },
+        "biomes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the biome tags of the biomes it's in; every one when left out"
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "the zone levels it's in, by the zone's lowest level; every level by default, and a spot outside a zone is level 1"
+        },
+        "pool": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*$",
+          "description": "a node of this profession: it's caught only from that node, where a world places its object in the water, and a line within 12 ft of one fishes only its catches"
+        }
+      }
+    }
+  }
+}

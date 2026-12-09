@@ -1,0 +1,1605 @@
+{
+ "styles": [
+  {
+   "id": "plain",
+   "name": "Plain gap",
+   "frame": "none"
+  },
+  {
+   "id": "frame",
+   "name": "Framed",
+   "frame": "square"
+  },
+  {
+   "id": "colonnade",
+   "name": "Colonnade",
+   "frame": "columns"
+  },
+  {
+   "id": "ruined",
+   "name": "Broken frame",
+   "frame": "broken"
+  },
+  {
+   "id": "roundArch",
+   "name": "Round arch",
+   "frame": "square",
+   "head": "round"
+  },
+  {
+   "id": "pointedArch",
+   "name": "Pointed arch",
+   "frame": "square",
+   "head": "pointed"
+  },
+  {
+   "id": "planked",
+   "name": "Plank door",
+   "frame": "square",
+   "door": "plank"
+  },
+  {
+   "id": "doubleDoors",
+   "name": "Double doors",
+   "frame": "square",
+   "door": "double"
+  },
+  {
+   "id": "ironBound",
+   "name": "Iron-bound door",
+   "frame": "square",
+   "door": "iron"
+  },
+  {
+   "id": "portcullis",
+   "name": "Raised portcullis",
+   "frame": "square",
+   "portcullis": true
+  },
+  {
+   "id": "logDoor",
+   "name": "Log-framed door",
+   "frame": "square",
+   "door": "plank",
+   "surface": "logs"
+  },
+  {
+   "id": "roundDoor",
+   "name": "Round-arched door",
+   "frame": "square",
+   "head": "round",
+   "door": "plank"
+  },
+  {
+   "id": "pointedDoor",
+   "name": "Pointed-arched door",
+   "frame": "square",
+   "head": "pointed",
+   "door": "plank"
+  },
+  {
+   "id": "roundLeaded",
+   "name": "Round-arched leaded",
+   "frame": "square",
+   "head": "round",
+   "glass": "leaded"
+  },
+  {
+   "id": "pointedLeaded",
+   "name": "Pointed-arched leaded",
+   "frame": "square",
+   "head": "pointed",
+   "glass": "leaded"
+  },
+  {
+   "id": "cathedralDoors",
+   "name": "Cathedral doors",
+   "frame": "square",
+   "head": "pointed",
+   "door": "double",
+   "surface": "marble"
+  },
+  {
+   "id": "keepGate",
+   "name": "Keep gate",
+   "frame": "square",
+   "door": "iron",
+   "portcullis": true
+  },
+  {
+   "id": "mullioned",
+   "name": "Mullioned",
+   "frame": "square",
+   "mullions": true
+  },
+  {
+   "id": "leaded",
+   "name": "Leaded panes",
+   "frame": "square",
+   "glass": "leaded"
+  },
+  {
+   "id": "stained",
+   "name": "Stained glass",
+   "frame": "square",
+   "head": "pointed",
+   "glass": "stained",
+   "mullions": true
+  },
+  {
+   "id": "latticed",
+   "name": "Latticed screen",
+   "frame": "square",
+   "head": "round",
+   "lattice": true
+  },
+  {
+   "id": "shuttered",
+   "name": "Shuttered",
+   "frame": "square",
+   "shutters": true
+  }
+ ],
+ "themes": [
+  {
+   "id": "plain",
+   "name": "Plain",
+   "walls": {
+    "outside": "plaster",
+    "inside": "plaster"
+   },
+   "floor": "floorboards",
+   "roof": "slateTiles",
+   "stairs": "woodgrain",
+   "ramp": "stone",
+   "foundation": "stoneBlocks",
+   "trim": {},
+   "door": "plain",
+   "window": "plain",
+   "light": "candle",
+   "thickness": {
+    "wall": 1,
+    "floor": 1,
+    "roof": 1
+   },
+   "objects": {
+    "builtIn": [
+     "b0b7405w",
+     "b1b2tcrz"
+    ],
+    "furnishing": [
+     "bvill009",
+     "b0ypqb48",
+     "b1gac5dt",
+     "b1oprcgf",
+     "b1qscayi",
+     "b0vzfcm2"
+    ]
+   }
+  },
+  {
+   "id": "cottage",
+   "name": "Cottage",
+   "walls": {
+    "outside": "plaster",
+    "inside": "plaster"
+   },
+   "floor": "floorboards",
+   "roof": "thatch",
+   "stairs": "woodgrain",
+   "ramp": "stone",
+   "foundation": "stoneBlocks",
+   "trim": {
+    "surface": "woodgrain",
+    "corners": true,
+    "beams": true,
+    "sills": true,
+    "base": "stone",
+    "inside": {
+     "baseboard": true
+    }
+   },
+   "door": "planked",
+   "window": "shuttered",
+   "light": "candle",
+   "thickness": {
+    "wall": 1,
+    "floor": 1,
+    "roof": 1
+   },
+   "objects": {
+    "builtIn": [
+     "b0b7405w",
+     "b1b2tcrz"
+    ],
+    "furnishing": [
+     "b1gac5dt",
+     "b0vej6yg",
+     "b0lccgng",
+     "bhome012",
+     "b1emjghy",
+     "b0ypqb48",
+     "bhome009",
+     "bhome015",
+     "bhome014",
+     "bhome007",
+     "bhome010"
+    ]
+   },
+   "scatter": {
+    "walls": {
+     "cracks": 0.2,
+     "damp": 0.2
+    },
+    "floors": {
+     "stains": 0.3,
+     "straw": 0.2
+    },
+    "ceilings": {
+     "soot": 0.4,
+     "cobwebs": 0.2
+    }
+   }
+  },
+  {
+   "id": "timber",
+   "name": "Timber frame",
+   "walls": {
+    "outside": "plaster",
+    "inside": "plaster"
+   },
+   "floor": "floorboards",
+   "roof": "clayTiles",
+   "stairs": "woodgrain",
+   "ramp": "stone",
+   "foundation": "stoneBlocks",
+   "trim": {
+    "surface": "woodgrain",
+    "corners": true,
+    "beams": true,
+    "sills": true,
+    "base": "stoneBlocks",
+    "inside": {
+     "baseboard": true,
+     "chairRail": true
+    }
+   },
+   "door": "planked",
+   "window": "mullioned",
+   "light": "lamp",
+   "thickness": {
+    "wall": 1,
+    "floor": 1,
+    "roof": 1
+   },
+   "objects": {
+    "builtIn": [
+     "b0b7405w"
+    ],
+    "furnishing": [
+     "b0vej6yg",
+     "bhome004",
+     "b0vif0r6",
+     "b0pvyeh8",
+     "b0ypqb48",
+     "b0sgk1od",
+     "b0ec06m2",
+     "b0bgt2ve",
+     "b077sbp9",
+     "b1qscayi"
+    ]
+   },
+   "scatter": {
+    "walls": {
+     "cracks": 0.3,
+     "damp": 0.1
+    },
+    "floors": {
+     "stains": 0.3
+    },
+    "ceilings": {
+     "soot": 0.3,
+     "cobwebs": 0.2
+    }
+   }
+  },
+  {
+   "id": "brick",
+   "name": "Brick",
+   "walls": {
+    "outside": "brick",
+    "inside": "plaster"
+   },
+   "floor": "floorboards",
+   "roof": "clayTiles",
+   "stairs": "woodgrain",
+   "ramp": "stone",
+   "foundation": "stoneBlocks",
+   "trim": {
+    "surface": "stoneBlocks",
+    "corners": true,
+    "sills": true,
+    "base": "stoneBlocks",
+    "inside": {
+     "baseboard": true,
+     "crown": true
+    }
+   },
+   "door": "roundDoor",
+   "window": "roundLeaded",
+   "light": "lamp",
+   "thickness": {
+    "wall": 1,
+    "floor": 1,
+    "roof": 1
+   },
+   "objects": {
+    "builtIn": [
+     "b0b7405w",
+     "b06pun0t"
+    ],
+    "furnishing": [
+     "b0vej6yg",
+     "b0oowbpv",
+     "b0sgk1od",
+     "b1emjghy",
+     "b18cratz",
+     "b1kv8lmp",
+     "b15lwh1u",
+     "b077sbp9",
+     "b0b0drsn"
+    ]
+   },
+   "scatter": {
+    "walls": {
+     "cracks": 0.2,
+     "damp": 0.2
+    },
+    "floors": {
+     "stains": 0.2
+    },
+    "ceilings": {
+     "soot": 0.3
+    }
+   }
+  },
+  {
+   "id": "cabin",
+   "name": "Log cabin",
+   "walls": {
+    "outside": "logs",
+    "inside": "logs"
+   },
+   "floor": "floorboards",
+   "roof": "shingles",
+   "stairs": "woodgrain",
+   "ramp": "stone",
+   "foundation": "stoneBlocks",
+   "trim": {
+    "surface": "woodgrain",
+    "corners": true
+   },
+   "door": "logDoor",
+   "window": "shuttered",
+   "light": "candle",
+   "thickness": {
+    "wall": 1,
+    "floor": 1,
+    "roof": 1
+   },
+   "objects": {
+    "builtIn": [
+     "b0b7405w",
+     "b1b2tcrz"
+    ],
+    "furnishing": [
+     "bhome002",
+     "b0d5xo6l",
+     "b1pxswdq",
+     "b0i1ucon",
+     "b1oprcgf",
+     "b0h5y5bg",
+     "bvill017",
+     "b12dnele"
+    ]
+   },
+   "scatter": {
+    "walls": {
+     "cobwebs": 0.2
+    },
+    "floors": {
+     "stains": 0.3,
+     "straw": 0.2
+    },
+    "ceilings": {
+     "soot": 0.5,
+     "cobwebs": 0.3
+    }
+   }
+  },
+  {
+   "id": "stone",
+   "name": "Stone hall",
+   "walls": {
+    "outside": "stoneBlocks",
+    "inside": "stone"
+   },
+   "floor": "flagstones",
+   "roof": "slateTiles",
+   "stairs": "stone",
+   "ramp": "stone",
+   "foundation": "stoneBlocks",
+   "trim": {
+    "surface": "stone",
+    "corners": true,
+    "sills": true,
+    "base": "roughRock",
+    "inside": {
+     "baseboard": true
+    }
+   },
+   "door": "pointedDoor",
+   "window": "pointedLeaded",
+   "light": "sconce",
+   "thickness": {
+    "wall": 2,
+    "floor": 1.5,
+    "roof": 1
+   },
+   "objects": {
+    "builtIn": [
+     "b0b7405w",
+     "b1doh7fl"
+    ],
+    "furnishing": [
+     "b1manlvr",
+     "b0pvyeh8",
+     "b1ua51ld",
+     "b1kv8lmp",
+     "b0m3718z",
+     "b13hyie2",
+     "b1oprcgf"
+    ]
+   },
+   "scatter": {
+    "walls": {
+     "cracks": 0.4,
+     "damp": 0.2
+    },
+    "floors": {
+     "stains": 0.2
+    },
+    "ceilings": {
+     "soot": 0.4,
+     "cobwebs": 0.3
+    }
+   }
+  },
+  {
+   "id": "dungeon",
+   "name": "Dungeon",
+   "walls": {
+    "outside": "dirtyStone",
+    "inside": "dirtyStone"
+   },
+   "floor": "flagstones",
+   "roof": "roughRock",
+   "stairs": "dirtyStone",
+   "ramp": "dirtyStone",
+   "foundation": "roughRock",
+   "trim": {
+    "surface": "roughRock",
+    "corners": true,
+    "base": "roughRock"
+   },
+   "door": "roundArch",
+   "window": "plain",
+   "light": "brazier",
+   "thickness": {
+    "wall": 2,
+    "floor": 1.5,
+    "roof": 1.5
+   },
+   "objects": {
+    "builtIn": [
+     "b0u1kdna",
+     "b11lgaue",
+     "b0aegcos",
+     "b0oj0u89",
+     "b0ycfb1u",
+     "b02ltfwd",
+     "b1doh7fl"
+    ],
+    "furnishing": [
+     "b0f7dczv",
+     "b1djleu6",
+     "b0zjuog2",
+     "b023aso8",
+     "b0ldn7zq",
+     "b0edvz0e",
+     "b15h1eh0",
+     "b1ih3l0t",
+     "b13452ye",
+     "b04mcwn7",
+     "b0x9tw20",
+     "bvill016",
+     "b1pxswdq"
+    ]
+   },
+   "scatter": {
+    "walls": {
+     "cracks": 1,
+     "damp": 0.8,
+     "moss": 0.5,
+     "blood": 0.4,
+     "scrawl": 0.4,
+     "soot": 0.3,
+     "cobwebs": 0.5
+    },
+    "floors": {
+     "cracks": 0.8,
+     "stains": 0.8,
+     "blood": 0.5,
+     "straw": 0.6,
+     "scorch": 0.2
+    },
+    "ceilings": {
+     "cracks": 0.5,
+     "damp": 0.6,
+     "cobwebs": 0.6,
+     "soot": 0.3
+    }
+   }
+  },
+  {
+   "id": "cathedral",
+   "name": "Cathedral",
+   "walls": {
+    "outside": "stoneBlocks",
+    "inside": "stone"
+   },
+   "floor": "marble",
+   "roof": "slateTiles",
+   "stairs": "marble",
+   "ramp": "marble",
+   "foundation": "stoneBlocks",
+   "trim": {
+    "surface": "marble",
+    "corners": true,
+    "sills": true,
+    "base": "stoneBlocks",
+    "inside": {
+     "baseboard": true,
+     "crown": true
+    }
+   },
+   "door": "cathedralDoors",
+   "window": "stained",
+   "light": "chandelier",
+   "thickness": {
+    "wall": 2,
+    "floor": 1.5,
+    "roof": 1
+   },
+   "objects": {
+    "builtIn": [
+     "b0a3lof3",
+     "b1bhke80",
+     "b0l2pi5a",
+     "b1ela2ow"
+    ],
+    "furnishing": [
+     "b0hayj26",
+     "b1ukgv0l",
+     "b0qpgbfq",
+     "b13hyie2",
+     "b14sk8ay",
+     "b09qz2v4",
+     "b0n4yzg2",
+     "b05eb6yk",
+     "b00fgh95"
+    ]
+   },
+   "scatter": {
+    "walls": {
+     "fresco": 0.3,
+     "cracks": 0.1
+    },
+    "ceilings": {
+     "painted": 0.4
+    }
+   }
+  },
+  {
+   "id": "keep",
+   "name": "Keep",
+   "walls": {
+    "outside": "stoneBlocks",
+    "inside": "stone"
+   },
+   "floor": "flagstones",
+   "roof": "slateTiles",
+   "stairs": "stone",
+   "ramp": "stone",
+   "foundation": "roughRock",
+   "trim": {
+    "surface": "stone",
+    "corners": true,
+    "base": "roughRock"
+   },
+   "door": "keepGate",
+   "window": "plain",
+   "light": "brazier",
+   "thickness": {
+    "wall": 3,
+    "floor": 1.5,
+    "roof": 1.5
+   },
+   "objects": {
+    "builtIn": [
+     "b0b7405w",
+     "b1doh7fl",
+     "b1s0j2wg"
+    ],
+    "furnishing": [
+     "b1kcy510",
+     "b0pvyeh8",
+     "b0i1ucon",
+     "b1ua51ld",
+     "b0kuynca",
+     "bband006",
+     "b1u21b88",
+     "b1p7h1g0",
+     "b0hkdxy2",
+     "b1vsor82",
+     "b05zskmq",
+     "b1oprcgf",
+     "bvill001",
+     "bfort008"
+    ]
+   },
+   "scatter": {
+    "walls": {
+     "cracks": 0.3,
+     "damp": 0.3,
+     "soot": 0.2,
+     "cobwebs": 0.2
+    },
+    "floors": {
+     "straw": 0.4,
+     "stains": 0.3
+    },
+    "ceilings": {
+     "soot": 0.4,
+     "cobwebs": 0.3
+    }
+   }
+  },
+  {
+   "id": "temple",
+   "name": "Temple",
+   "walls": {
+    "outside": "marble",
+    "inside": "marble"
+   },
+   "floor": "marble",
+   "roof": "clayTiles",
+   "stairs": "marble",
+   "ramp": "marble",
+   "foundation": "marble",
+   "trim": {
+    "surface": "marble",
+    "corners": true,
+    "beams": true,
+    "base": "marble",
+    "inside": {
+     "baseboard": true,
+     "crown": true
+    }
+   },
+   "door": "colonnade",
+   "window": "colonnade",
+   "light": "brazier",
+   "thickness": {
+    "wall": 2,
+    "floor": 1.5,
+    "roof": 1
+   },
+   "objects": {
+    "builtIn": [
+     "b1ra297v",
+     "b0q6w5as",
+     "b0l2pi5a",
+     "b1jsrh87",
+     "b00fgroz"
+    ],
+    "furnishing": [
+     "b088au0o",
+     "b14sk8ay",
+     "b0520txr",
+     "b0rfol2w",
+     "b09qz2v4",
+     "b07mwbwc",
+     "b182bp5k",
+     "b0qpgbfq",
+     "b0ij0wvk",
+     "b0v6ybcz",
+     "b0s0x0ne",
+     "b0ti43n0"
+    ]
+   },
+   "scatter": {
+    "walls": {
+     "fresco": 0.5,
+     "cracks": 0.2
+    },
+    "floors": {
+     "cracks": 0.2
+    },
+    "ceilings": {
+     "painted": 0.5
+    }
+   }
+  },
+  {
+   "id": "hewn",
+   "name": "Hewn rock",
+   "walls": {
+    "outside": "roughRock",
+    "inside": "roughRock"
+   },
+   "floor": "packedEarth",
+   "roof": "roughRock",
+   "stairs": "roughRock",
+   "ramp": "roughRock",
+   "foundation": "roughRock",
+   "trim": {
+    "surface": "woodgrain"
+   },
+   "door": "frame",
+   "window": "plain",
+   "light": "brazier",
+   "thickness": {
+    "wall": 3,
+    "floor": 1.5,
+    "roof": 2
+   },
+   "objects": {
+    "builtIn": [
+     "b1b2tcrz",
+     "bcave004"
+    ],
+    "furnishing": [
+     "bcave026",
+     "bcave002",
+     "b1oprcgf",
+     "b1pxswdq",
+     "b01tbbs0",
+     "bvill001"
+    ]
+   },
+   "scatter": {
+    "walls": {
+     "cracks": 0.6,
+     "soot": 0.3,
+     "moss": 0.3,
+     "damp": 0.3
+    },
+    "floors": {
+     "cracks": 0.3,
+     "straw": 0.4,
+     "stains": 0.3
+    },
+    "ceilings": {
+     "soot": 0.4,
+     "cracks": 0.3,
+     "cobwebs": 0.3
+    }
+   }
+  },
+  {
+   "id": "adobe",
+   "name": "Adobe",
+   "walls": {
+    "outside": "sandstone",
+    "inside": "plaster"
+   },
+   "floor": "packedEarth",
+   "roof": "packedEarth",
+   "stairs": "sandstone",
+   "ramp": "sandstone",
+   "foundation": "sandstone",
+   "trim": {
+    "surface": "woodgrain",
+    "beams": true
+   },
+   "door": "roundDoor",
+   "window": "latticed",
+   "light": "lamp",
+   "thickness": {
+    "wall": 1.5,
+    "floor": 1,
+    "roof": 1
+   },
+   "objects": {
+    "builtIn": [
+     "b0544ooh"
+    ],
+    "furnishing": [
+     "b05cou1l",
+     "b0ldoonx",
+     "b01tbbs0",
+     "b0dzwh3x",
+     "b0042di0",
+     "b1s7wgg6",
+     "b077sbp9"
+    ]
+   },
+   "scatter": {
+    "walls": {
+     "cracks": 0.4
+    },
+    "floors": {
+     "straw": 0.3
+    },
+    "ceilings": {
+     "soot": 0.3
+    }
+   }
+  },
+  {
+   "id": "ruin",
+   "name": "Ruin",
+   "walls": {
+    "outside": "dirtyStone",
+    "inside": "dirtyStone"
+   },
+   "floor": "cobblestone",
+   "roof": "roughRock",
+   "stairs": "dirtyStone",
+   "ramp": "dirtyStone",
+   "foundation": "roughRock",
+   "trim": {
+    "surface": "roughRock",
+    "corners": true
+   },
+   "door": "ruined",
+   "window": "ruined",
+   "light": "brazier",
+   "thickness": {
+    "wall": 2,
+    "floor": 1.5,
+    "roof": 1
+   },
+   "objects": {
+    "builtIn": [
+     "bruin006",
+     "bruin011"
+    ],
+    "furnishing": [
+     "bruin008",
+     "bruin014",
+     "bruin013",
+     "b04mcwn7",
+     "b0nsuuc6",
+     "bwood013",
+     "b0ti43n0",
+     "b1rfwvip",
+     "b0akm1ql"
+    ]
+   },
+   "scatter": {
+    "walls": {
+     "cracks": 1.2,
+     "moss": 1,
+     "damp": 0.6,
+     "scrawl": 0.3,
+     "cobwebs": 0.4,
+     "soot": 0.2
+    },
+    "floors": {
+     "cracks": 1,
+     "stains": 0.4,
+     "scorch": 0.3,
+     "straw": 0.2
+    },
+    "ceilings": {
+     "cracks": 0.8,
+     "damp": 0.5,
+     "cobwebs": 0.6
+    }
+   }
+  },
+  {
+   "id": "burned",
+   "name": "Burned",
+   "walls": {
+    "outside": {
+     "color": "#5a554e",
+     "preset": "stoneBlocks"
+    },
+    "inside": {
+     "color": "#4e4842",
+     "preset": "plaster"
+    }
+   },
+   "floor": {
+    "color": "#4a4440",
+    "preset": "floorboards"
+   },
+   "roof": {
+    "color": "#3a3430",
+    "preset": "shingles"
+   },
+   "stairs": {
+    "color": "#2e2622",
+    "preset": "woodgrain"
+   },
+   "ramp": "dirtyStone",
+   "foundation": {
+    "color": "#5a554e",
+    "preset": "stoneBlocks"
+   },
+   "trim": {
+    "surface": {
+     "color": "#2e2622",
+     "preset": "woodgrain"
+    },
+    "corners": false,
+    "beams": true
+   },
+   "door": "ruined",
+   "window": "ruined",
+   "light": "none",
+   "thickness": {
+    "wall": 1.5,
+    "floor": 1,
+    "roof": 1
+   },
+   "objects": {
+    "builtIn": [
+     "b1ojx1wn",
+     "b1b2tcrz"
+    ],
+    "furnishing": [
+     "b0akm1ql",
+     "b09qn8no",
+     "b0a0mucn",
+     "b16e224c",
+     "b18rfy4r",
+     "b191fjtq",
+     "b19bf5ip",
+     "b1rsi7kg",
+     "bruin014",
+     "b1559ckm",
+     "bwood013",
+     "b1hq7w6l"
+    ]
+   },
+   "scatter": {
+    "walls": {
+     "soot": 1.4,
+     "cracks": 0.6,
+     "cobwebs": 0.2
+    },
+    "floors": {
+     "scorch": 1.2,
+     "stains": 0.4,
+     "cracks": 0.3
+    },
+    "ceilings": {
+     "soot": 1.4,
+     "cracks": 0.3
+    }
+   }
+  },
+  {
+   "id": "burned-brick",
+   "name": "Burned brick",
+   "walls": {
+    "outside": {
+     "color": "#6e3e30",
+     "preset": "brick"
+    },
+    "inside": {
+     "color": "#4e4842",
+     "preset": "plaster"
+    }
+   },
+   "floor": {
+    "color": "#4a4440",
+    "preset": "floorboards"
+   },
+   "roof": {
+    "color": "#3a3430",
+    "preset": "shingles"
+   },
+   "stairs": {
+    "color": "#2e2622",
+    "preset": "woodgrain"
+   },
+   "ramp": "dirtyStone",
+   "foundation": {
+    "color": "#5a554e",
+    "preset": "stoneBlocks"
+   },
+   "trim": {
+    "surface": {
+     "color": "#2e2622",
+     "preset": "woodgrain"
+    },
+    "corners": false,
+    "beams": true
+   },
+   "door": "ruined",
+   "window": "ruined",
+   "light": "none",
+   "thickness": {
+    "wall": 1.5,
+    "floor": 1,
+    "roof": 1
+   },
+   "objects": {
+    "builtIn": [
+     "b1ojx1wn",
+     "b1b2tcrz"
+    ],
+    "furnishing": [
+     "b0akm1ql",
+     "b09qn8no",
+     "b0a0mucn",
+     "b16e224c",
+     "b18rfy4r",
+     "b191fjtq",
+     "b19bf5ip",
+     "b1rsi7kg",
+     "bruin014",
+     "b1559ckm",
+     "bwood013",
+     "b1hq7w6l"
+    ]
+   },
+   "scatter": {
+    "walls": {
+     "soot": 1.4,
+     "cracks": 0.6,
+     "cobwebs": 0.2
+    },
+    "floors": {
+     "scorch": 1.2,
+     "stains": 0.4,
+     "cracks": 0.3
+    },
+    "ceilings": {
+     "soot": 1.4,
+     "cracks": 0.3
+    }
+   }
+  },
+  {
+   "id": "crypt",
+   "name": "Crypt",
+   "walls": {
+    "outside": "stoneBlocks",
+    "inside": "dirtyStone"
+   },
+   "floor": "flagstones",
+   "roof": "stoneBlocks",
+   "stairs": "dirtyStone",
+   "ramp": "dirtyStone",
+   "foundation": "roughRock",
+   "trim": {
+    "surface": "stone",
+    "corners": true,
+    "base": "roughRock"
+   },
+   "door": "ironBound",
+   "window": "plain",
+   "light": "candle",
+   "thickness": {
+    "wall": 2,
+    "floor": 1.5,
+    "roof": 1.5
+   },
+   "objects": {
+    "builtIn": [
+     "b0zqhliq",
+     "b013491z",
+     "b0g4ukku",
+     "b0w46jg7",
+     "b136ooz6",
+     "b0u1kdna"
+    ],
+    "furnishing": [
+     "b04ckfvd",
+     "b1wuy1kn",
+     "b0ulqiop",
+     "b04mcwn7",
+     "b0nsuuc6",
+     "b0bzol04",
+     "b0ti43n0",
+     "bcave001",
+     "b0qpgbfq",
+     "b00n876n",
+     "b0n4yzg2",
+     "b088au0o",
+     "bwood013"
+    ]
+   },
+   "scatter": {
+    "walls": {
+     "cracks": 0.6,
+     "damp": 0.6,
+     "moss": 0.3,
+     "cobwebs": 0.8,
+     "scrawl": 0.2
+    },
+    "floors": {
+     "cracks": 0.5,
+     "stains": 0.4
+    },
+    "ceilings": {
+     "cobwebs": 0.8,
+     "damp": 0.4,
+     "cracks": 0.4
+    }
+   }
+  },
+  {
+   "id": "mine",
+   "name": "Mine",
+   "walls": {
+    "outside": "roughRock",
+    "inside": "roughRock"
+   },
+   "floor": "packedEarth",
+   "roof": "roughRock",
+   "stairs": "woodgrain",
+   "ramp": "packedEarth",
+   "foundation": "roughRock",
+   "trim": {
+    "surface": "woodgrain",
+    "corners": true,
+    "beams": true
+   },
+   "door": "frame",
+   "window": "plain",
+   "light": "lamp",
+   "thickness": {
+    "wall": 3,
+    "floor": 1.5,
+    "roof": 2
+   },
+   "objects": {
+    "builtIn": [
+     "bcave010",
+     "bcave019",
+     "bcave009"
+    ],
+    "furnishing": [
+     "bcave008",
+     "b191knjd",
+     "bcave012",
+     "bcave011",
+     "bcave018",
+     "bcave015",
+     "bcave017",
+     "bvill005",
+     "bvill001",
+     "bvill016",
+     "b0oo2700",
+     "b14ucv34"
+    ]
+   },
+   "scatter": {
+    "walls": {
+     "cracks": 0.5,
+     "soot": 0.4,
+     "damp": 0.4,
+     "scrawl": 0.3
+    },
+    "floors": {
+     "cracks": 0.4,
+     "straw": 0.3,
+     "stains": 0.4,
+     "scorch": 0.2
+    },
+    "ceilings": {
+     "soot": 0.5,
+     "damp": 0.3,
+     "cobwebs": 0.3
+    }
+   }
+  },
+  {
+   "id": "abbey",
+   "name": "Abbey",
+   "walls": {
+    "outside": "stone",
+    "inside": "plaster"
+   },
+   "floor": "flagstones",
+   "roof": "shingles",
+   "stairs": "stone",
+   "ramp": "stone",
+   "foundation": "stoneBlocks",
+   "trim": {
+    "surface": "woodgrain",
+    "corners": true,
+    "sills": true,
+    "base": "stoneBlocks",
+    "inside": {
+     "baseboard": true
+    }
+   },
+   "door": "roundDoor",
+   "window": "roundLeaded",
+   "light": "candle",
+   "thickness": {
+    "wall": 2,
+    "floor": 1,
+    "roof": 1
+   },
+   "objects": {
+    "builtIn": [
+     "b0b7405w",
+     "b1bhke80",
+     "b1ra297v"
+    ],
+    "furnishing": [
+     "b1ukgv0l",
+     "b18cratz",
+     "b03o2m3w",
+     "b0pvyeh8",
+     "b0i1ucon",
+     "b0hayj26",
+     "b1ua51ld",
+     "bhome002",
+     "b1s7wgg6",
+     "b0vzfcm2",
+     "b0qpgbfq",
+     "b13hyie2",
+     "b1jbquel",
+     "b0v20e8s",
+     "b0zb7on0",
+     "b1kv8lmp",
+     "b1axi6io",
+     "b15lwh1u",
+     "b0s0x0ne"
+    ]
+   },
+   "scatter": {
+    "walls": {
+     "cracks": 0.15,
+     "damp": 0.2,
+     "fresco": 0.1
+    },
+    "floors": {
+     "straw": 0.4
+    },
+    "ceilings": {
+     "soot": 0.3
+    }
+   }
+  },
+  {
+   "id": "terrace",
+   "name": "Open terrace",
+   "walls": {
+    "outside": "stoneBlocks",
+    "inside": "stone"
+   },
+   "floor": "flagstones",
+   "roof": "slateTiles",
+   "stairs": "stone",
+   "ramp": "stone",
+   "foundation": "stoneBlocks",
+   "trim": {
+    "surface": "stone"
+   },
+   "door": "frame",
+   "window": "plain",
+   "light": "none",
+   "thickness": {
+    "wall": 2,
+    "floor": 1.5,
+    "roof": 1
+   }
+  },
+  {
+   "id": "deck",
+   "name": "Open deck",
+   "walls": {
+    "outside": "woodgrain",
+    "inside": "woodgrain"
+   },
+   "floor": "floorboards",
+   "roof": "shingles",
+   "stairs": "woodgrain",
+   "ramp": "woodgrain",
+   "foundation": "stoneBlocks",
+   "trim": {
+    "surface": "woodgrain"
+   },
+   "door": "frame",
+   "window": "plain",
+   "light": "none",
+   "thickness": {
+    "wall": 1,
+    "floor": 1,
+    "roof": 1
+   }
+  },
+  {
+   "id": "yard",
+   "name": "Open yard",
+   "walls": {
+    "outside": "roughRock",
+    "inside": "roughRock"
+   },
+   "floor": "packedEarth",
+   "roof": "shingles",
+   "stairs": "stone",
+   "ramp": "packedEarth",
+   "foundation": "stoneBlocks",
+   "trim": {
+    "surface": "roughRock"
+   },
+   "door": "frame",
+   "window": "plain",
+   "light": "none",
+   "thickness": {
+    "wall": 1,
+    "floor": 1,
+    "roof": 1
+   }
+  },
+  {
+   "id": "barn",
+   "name": "Barn",
+   "walls": {
+    "outside": "woodgrain",
+    "inside": "woodgrain"
+   },
+   "floor": "packedEarth",
+   "roof": "shingles",
+   "stairs": "woodgrain",
+   "ramp": "packedEarth",
+   "foundation": "stoneBlocks",
+   "trim": {
+    "surface": "woodgrain",
+    "corners": true,
+    "beams": true
+   },
+   "door": "planked",
+   "window": "shuttered",
+   "light": "lamp",
+   "thickness": {
+    "wall": 1,
+    "floor": 1,
+    "roof": 1
+   },
+   "scatter": {
+    "floors": {
+     "straw": 1,
+     "stains": 0.3
+    },
+    "ceilings": {
+     "cobwebs": 0.4
+    }
+   }
+  },
+  {
+   "id": "reed",
+   "name": "Reed",
+   "walls": {
+    "outside": {
+     "color": "#b0a066",
+     "preset": "thatch"
+    },
+    "inside": {
+     "color": "#9a8a5a",
+     "preset": "thatch"
+    }
+   },
+   "floor": {
+    "color": "#a08060",
+    "preset": "floorboards"
+   },
+   "roof": {
+    "color": "#a89458",
+    "preset": "thatch"
+   },
+   "stairs": "woodgrain",
+   "ramp": "packedEarth",
+   "foundation": "logs",
+   "trim": {
+    "surface": {
+     "color": "#8c7a4c",
+     "preset": "thatch"
+    },
+    "corners": true,
+    "beams": false
+   },
+   "door": "pointedArch",
+   "window": "latticed",
+   "light": "lamp",
+   "thickness": {
+    "wall": 1,
+    "floor": 1,
+    "roof": 1
+   },
+   "objects": {
+    "builtIn": [
+     "b1b2tcrz"
+    ],
+    "furnishing": [
+     "b0jwa4yg",
+     "b178bwrc",
+     "b1he750l",
+     "bmark008",
+     "bcoas010",
+     "b12lf7ly",
+     "bband005",
+     "b1pxswdq",
+     "b1559ckm",
+     "bmark002",
+     "b077sbp9",
+     "b1g67qbs"
+    ]
+   },
+   "scatter": {
+    "walls": {
+     "damp": 0.4,
+     "moss": 0.2,
+     "cobwebs": 0.1
+    },
+    "floors": {
+     "straw": 0.6,
+     "stains": 0.2
+    },
+    "ceilings": {
+     "damp": 0.3,
+     "cobwebs": 0.2
+    }
+   }
+  },
+  {
+   "id": "savage",
+   "name": "Savage",
+   "walls": {
+    "outside": {
+     "color": "#4e3a28",
+     "preset": "logs"
+    },
+    "inside": {
+     "color": "#3a2c22",
+     "preset": "logs"
+    }
+   },
+   "floor": {
+    "color": "#6a5238",
+    "preset": "packedEarth"
+   },
+   "roof": {
+    "color": "#7a5236",
+    "preset": "plaster"
+   },
+   "stairs": "logs",
+   "ramp": "packedEarth",
+   "foundation": {
+    "color": "#4e3a28",
+    "preset": "logs"
+   },
+   "trim": {
+    "surface": {
+     "color": "#33261c",
+     "preset": "logs"
+    },
+    "corners": true,
+    "beams": true
+   },
+   "door": "frame",
+   "window": "plain",
+   "light": "brazier",
+   "thickness": {
+    "wall": 1.5,
+    "floor": 1,
+    "roof": 1
+   },
+   "objects": {
+    "builtIn": [
+     "bband004",
+     "b11yezx6",
+     "b1qc9tsg",
+     "b1suvli2"
+    ],
+    "furnishing": [
+     "b0d5xo6l",
+     "bcave026",
+     "b1s7wgg6",
+     "b0pvoum5",
+     "bmark003",
+     "b15hymtw",
+     "bfort009",
+     "b1eghxrq",
+     "b0ulqiop",
+     "b0x9tw20",
+     "bwood010",
+     "b094ibix",
+     "b0h5y5bg",
+     "b1pkc5d1"
+    ]
+   },
+   "scatter": {
+    "walls": {
+     "soot": 1.2,
+     "blood": 0.2,
+     "scrawl": 0.3,
+     "cobwebs": 0.1
+    },
+    "floors": {
+     "straw": 0.4,
+     "stains": 0.4,
+     "blood": 0.2,
+     "scorch": 0.3
+    },
+    "ceilings": {
+     "soot": 1.6,
+     "cobwebs": 0.2
+    }
+   }
+  },
+  {
+   "id": "ship",
+   "name": "Ship",
+   "walls": {
+    "outside": {
+     "color": "#4a3424",
+     "preset": "floorboards"
+    },
+    "inside": "woodgrain"
+   },
+   "floor": "floorboards",
+   "roof": "floorboards",
+   "stairs": "woodgrain",
+   "ramp": "woodgrain",
+   "foundation": "stoneBlocks",
+   "trim": {
+    "surface": "woodgrain"
+   },
+   "door": "planked",
+   "window": "shuttered",
+   "light": "lamp",
+   "thickness": {
+    "wall": 0.5,
+    "floor": 1,
+    "roof": 0.5
+   },
+   "objects": {
+    "builtIn": [
+     "b089lokm",
+     "b1q552oi",
+     "b0xnctnn",
+     "bfort005"
+    ],
+    "furnishing": [
+     "bvill001",
+     "bvill005",
+     "bcoas008",
+     "b1lyhd1t",
+     "b1oprcgf",
+     "b19i9p9v"
+    ]
+   },
+   "scatter": {
+    "floors": {
+     "stains": 0.3
+    },
+    "ceilings": {
+     "cobwebs": 0.2
+    }
+   }
+  }
+ ]
+}

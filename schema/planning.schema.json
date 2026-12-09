@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "planning.schema.json",
+  "title": "places/continents/<c>/planning.json",
+  "description": "A continent's planning lines, among them the water planned, and pins, drawn in /create to plan with. Nothing in play reads it.",
+  "type": "object",
+  "required": [
+    "version",
+    "lines",
+    "pins"
+  ],
+  "properties": {
+    "version": {
+      "const": 2
+    },
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "points"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^line[0-9a-z]{4}$"
+          },
+          "points": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                { "type": "number" },
+                { "type": "number" }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "description": "[x, z] in continent feet."
+          },
+          "color": {
+            "$ref": "#/$defs/color"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          "style": {
+            "enum": [
+              "solid",
+              "dashed",
+              "dotted"
+            ]
+          },
+          "mode": {
+            "$ref": "#/$defs/mode"
+          },
+          "water": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Where water should be: a line this many ft wide on the ground, drawn as planned water rather than in its color, width and style. Nothing bakes it."
+          }
+        }
+      }
+    },
+    "pins": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "x",
+          "z"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^pin[0-9a-z]{5}$"
+          },
+          "x": {
+            "type": "number"
+          },
+          "z": {
+            "type": "number"
+          },
+          "color": {
+            "$ref": "#/$defs/color"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "content": {
+            "type": "string",
+            "description": "Markdown, of any length."
+          },
+          "mode": {
+            "$ref": "#/$defs/mode"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "color": {
+      "enum": [
+        "black",
+        "white",
+        "red",
+        "dark orange",
+        "bright green",
+        "magenta",
+        "gray",
+        "pink"
+      ]
+    },
+    "mode": {
+      "enum": [
+        "continental",
+        "regional"
+      ],
+      "description": "The /create scale it belongs to: continental for the continent's, regional for the region's. Without one, it's continental."
+    }
+  }
+}

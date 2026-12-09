@@ -1,0 +1,235 @@
+//! effectAreas_test.go's tests of effect areas and auras.
+
+use serde_json::{Value, json};
+
+use crate::effect_areas::EffectShape;
+use crate::facts::reach_of;
+use crate::harness::{Fight, frost_with};
+
+/// A fight with an ability that puts an effect area down, a status to keep, and the dummy at the
+/// player's feet (effectAreas_test.go's effectAreaFight).
+fn effect_area_fight(mut e: Value) -> (Fight, i64) {
+    e["type"] = json!("effectArea");
+    if e.get("affects").is_none() {
+        e["affects"] = json!("enemies");
+    }
+    let (mut f, p) = Fight::fighting_as(frost_with(
+        json!([{"id": "inside", "name": "Inside", "kind": "debuff", "duration": 1}]),
+        json!([{"id": "lay", "name": "Lay", "target": "self", "gcd": 0, "effects": [e]}]),
+    ));
+    let at = f.cm.get(p).unwrap().body.at;
+    f.cm.get_mut(-1).unwrap().body.at = at;
+    (f, p)
+}
+
+fn ouch_every(n: f64) -> Value {
+    json!({"type": "damage", "affects": "self", "amount": n})
+}
+
+#[test]
+fn effect_area_ticks_then_ends() {
+    let (mut f, p) =
+        effect_area_fight(json!({"radius": 10, "lasts": 3, "every": 1, "effect": ouch_every(5.0)}));
+    let was = f.damage(-1);
+    f.heard(p, &[]);
+    f.use_(p, "lay");
+    f.pass(0.05);
+    let got = f.heard(p, &["effectArea"]);
+    assert!(
+        got.len() == 1
+            && got[0]["radius"] == 10.0
+            && got[0]["lasts"] == 3.0
+            && got[0]["affects"] == "enemies",
+        "effect area = {got:?}"
+    );
+    f.pass(2.1);
+    assert_eq!(f.damage(-1) - was, 10.0, "in 2 s");
+    f.pass(3.0);
+    let got = f.damage(-1) - was;
+    assert!(got <= 15.0, "dealt {got}, more than its 3 ticks");
+    assert!(f.cm.areas.is_empty(), "it stayed");
+    assert_eq!(f.heard(p, &["effectAreaGone"]).len(), 1);
+}
+
+#[test]
+fn effect_area_keeps_a_status_on_those_inside() {
+    let (mut f, p) = effect_area_fight(json!({"radius": 10, "lasts": 5, "status": "inside"}));
+    f.use_(p, "lay");
+    f.pass(0.1);
+    assert!(f.holds(-1, "inside", p), "no status");
+    f.pass(2.0); // past its own 1 s
+    assert!(f.holds(-1, "inside", p), "it ran out while still inside");
+    f.cm.get_mut(-1).unwrap().body.at[0] += 50.0;
+    f.pass(0.1);
+    assert!(!f.holds(-1, "inside", p), "it stayed after leaving");
+    f.cm.get_mut(-1).unwrap().body.at[0] -= 50.0;
+    f.pass(0.1);
+    assert!(f.holds(-1, "inside", p), "not back on coming back");
+    f.pass(4.0);
+    assert!(!f.holds(-1, "inside", p), "it outlasted the effect area");
+}
+
+#[test]
+fn effect_area_on_enter_lands_once() {
+    let (mut f, p) = effect_area_fight(json!({"radius": 10, "lasts": 5, "onEnter": ouch_every(7.0)}));
+    let was = f.damage(-1);
+    f.use_(p, "lay");
+    f.pass(1.0);
+    assert_eq!(f.damage(-1) - was, 7.0);
+}
+
+#[test]
+fn effect_area_limit_ends_the_oldest() {
+    let (mut f, p) = effect_area_fight(json!({"radius": 10, "lasts": 50, "limit": 2}));
+    for _ in 0..3 {
+        f.use_(p, "lay");
+        f.pass(0.05);
+    }
+    assert_eq!(f.cm.areas.len(), 2);
+}
+
+#[test]
+fn effect_area_copies_only_stack_if_they_overlap() {
+    for overlaps in [false, true] {
+        let (mut f, p) = effect_area_fight(
+            json!({"radius": 10, "lasts": 50, "every": 1, "effect": ouch_every(5.0), "overlaps": overlaps}),
+        );
+        f.use_(p, "lay");
+        f.pass(0.05);
+        f.use_(p, "lay");
+        f.pass(0.05);
+        let was = f.damage(-1);
+        f.pass(1.2);
+        let want = if overlaps { 10.0 } else { 5.0 };
+        assert_eq!(f.damage(-1) - was, want, "overlaps {overlaps}");
+    }
+}
+
+#[test]
+fn line_only_covers_its_strip() {
+    let (mut f, p) =
+        effect_area_fight(json!({"radius": 30, "width": 4, "line": true, "lasts": 50, "status": "inside"}));
+    f.cm.get_mut(p).unwrap().body.yaw = 0.0;
+    let start = f.cm.get(p).unwrap().body.at;
+    f.use_(p, "lay");
+    f.pass(0.05);
+    let body = reach_of(f.cm.get(-1)); // it's inside while any part of its body is
+    for (dx, dz, want) in [
+        (0.0, 20.0, true),
+        (1.5, 20.0, true),
+        (2.0 + body - 0.5, 20.0, true),
+        (2.0 + body + 0.5, 20.0, false),
+        (0.0, 30.0 + body - 0.5, true),
+        (0.0, 30.0 + body + 0.5, false),
+        (0.0, -body - 0.5, false),
+    ] {
+        f.cm.get_mut(-1).unwrap().body.at = [start[0] + dx, start[1], start[2] + dz];
+        f.pass(0.1);
+        assert_eq!(f.holds(-1, "inside", p), want, "at {dx}, {dz}");
+    }
+}
+
+#[test]
+fn leaving_ends_your_effect_areas() {
+    let (mut f, p) = effect_area_fight(json!({"radius": 10, "lasts": 50}));
+    f.use_(p, "lay");
+    f.pass(0.05);
+    f.cm.remove(p);
+    f.pass(0.1);
+    assert!(f.cm.areas.is_empty(), "it stayed");
+}
+
+#[test]
+fn aura_keeps_a_status_on_those_near() {
+    let class = frost_with(
+        json!([
+            {"id": "glow", "name": "Glow", "kind": "buff", "duration": 5,
+             "effects": [{"type": "aura", "radius": 30, "affects": "allies", "status": "warm"}]},
+            {"id": "warm", "name": "Warm", "kind": "buff"}
+        ]),
+        json!([{"id": "shine", "name": "Shine", "target": "self", "gcd": 0,
+            "effects": [{"type": "status", "affects": "self", "status": "glow"}]}]),
+    );
+    let (mut f, p) = Fight::fighting_as(class.clone());
+    let other = f.enter(2, Some(class), 1);
+    f.tick();
+    f.use_(p, "shine");
+    let at = f.cm.get(p).unwrap().body.at;
+    f.cm.get_mut(other).unwrap().body.at = at;
+    f.pass(0.1);
+    assert!(
+        f.holds(p, "warm", p) && f.holds(other, "warm", p),
+        "it didn't reach them both"
+    );
+    f.cm.get_mut(other).unwrap().body.at[0] += 40.0;
+    f.pass(0.1);
+    assert!(!f.holds(other, "warm", p), "it stayed on someone who left");
+    assert!(f.holds(p, "warm", p), "the holder lost it");
+    f.cm.get_mut(other).unwrap().body.at = at;
+    f.pass(0.1);
+    f.pass(5.0);
+    assert!(
+        !f.holds(p, "warm", p) && !f.holds(other, "warm", p),
+        "it outlasted the aura"
+    );
+}
+
+#[test]
+fn aura_effect_lands_each_every() {
+    let class = frost_with(
+        json!([{"id": "burns", "name": "Burns", "kind": "buff",
+            "effects": [{"type": "aura", "radius": 30, "affects": "enemies", "every": 1, "effect": ouch_every(3.0)}]}]),
+        json!([{"id": "flare", "name": "Flare", "target": "self", "gcd": 0,
+            "effects": [{"type": "status", "affects": "self", "status": "burns"}]}]),
+    );
+    let (mut f, p) = Fight::fighting_as(class.clone());
+    f.enter(2, Some(class), 1);
+    f.tick();
+    let at = f.cm.get(p).unwrap().body.at;
+    f.cm.get_mut(-1).unwrap().body.at = at;
+    let was = f.damage(-1);
+    f.use_(p, "flare");
+    f.pass(2.2);
+    assert_eq!(f.damage(-1) - was, 6.0);
+}
+
+#[test]
+fn an_effect_area_reaches_any_part_of_a_body() {
+    let ring = EffectShape {
+        radius: 10.0,
+        ..EffectShape::default()
+    };
+    for (at, body, want) in [
+        (13.0, 4.5, true),
+        (13.0, 2.0, false),
+        (10.0, 0.0, true),
+        (25.0, 10.0, false),
+        (19.0, 10.0, true),
+    ] {
+        assert_eq!(
+            ring.reaches([at, 0.0, 0.0], body).1,
+            want,
+            "a ring of 10 ft, a body of {body} ft at {at} ft"
+        );
+    }
+    let strip = EffectShape {
+        radius: 20.0,
+        line: true,
+        width: 4.0,
+        dir: [1.0, 0.0],
+        ..EffectShape::default()
+    };
+    for (at, want) in [
+        ([23.0, 0.0, 0.0], true),
+        ([26.0, 0.0, 0.0], false),
+        ([10.0, 0.0, 5.0], true),
+        ([10.0, 0.0, 7.0], false),
+        ([-3.0, 0.0, 0.0], true),
+    ] {
+        assert_eq!(
+            strip.reaches(at, 4.5).1,
+            want,
+            "a 20 ft strip, a body of 4.5 ft at {at:?}"
+        );
+    }
+}

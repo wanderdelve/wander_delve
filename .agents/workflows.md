@@ -1,0 +1,42 @@
+# Workflows
+
+## Checks
+
+```sh
+bin/check
+```
+
+It runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test --all-targets`, as CI does on Linux, macOS and Windows. All of it has to pass before a commit. `cargo test -p <crate>` runs one crate's tests.
+
+## Running the server
+
+Export the characters, import them into a save file, and serve the world's folder or zip:
+
+```sh
+cargo run -p delve-server -- import-characters characters.jsonl --saves tmp/saves.sqlite
+cargo run -p delve-server -- serve --world <folder|zip> --saves tmp/saves.sqlite --port <port>
+```
+
+The export comes from Rails, in the old repo: `bin/rails 'native:export_characters[owner/repo,tmp/characters.jsonl]'`.
+
+`serve` listens on `127.0.0.1` unless `--host` says otherwise, since anyone who can reach it can play any character by name. Its port is `--port`, or `DELVE_GAME_PORT`.
+
+To play it in the browser, you need the old repo: start its Rails with `DELVE_LOCAL_WORLD` set to the same world's folder and open `/play-local?name=<character>&port=<port>`. The port defaults to `DELVE_NATIVE_PORT`, or the one after `DELVE_GAME_PORT`. The page reads the world's files from the folder through Rails and keeps nothing it changes (keys, the chat filter).
+
+The old repo's `script/native/walk-bot --world <folder> --name <character> --to x,z [--to x,z ...] [--loop] [--no-ground] [--port N]` walks a character there as a bot. `--no-ground` walks flat, keeping its height, for a world whose plates the Go reader can't read.
+
+## Schemas
+
+After a schema in `schema/` changes, run `cargo run -p delve-codegen` to rewrite `delve-protocol`'s types. `delve-codegen`'s test fails while they're stale. If the class schema changes, `delve-rules`' `class_refs_are_current` fails until `data/stock/class-refs.json` is rewritten from it.
+
+## Simulating damage
+
+`cargo run -p delve-combat --bin delve-sim -- config.json` works out a class's damage on the native combat engine. It reads the Go server's `cmd/sim` config, and rolls the same dice. `--help` lists its options.
+
+`scripts/sim-compare.py` holds it to the Go server's sim: for every stock class, specialization and rotation, at each level asked for, it runs both with the same setup and seeds and compares their damage a second. It builds Go's sim from the old repo, so it needs `DELVE_GO_REPO` set to a checkout of `nevinera/delve`, and skips without it:
+
+```sh
+DELVE_GO_REPO=~/src/nev/delve scripts/sim-compare.py [--levels 10,30,60] [--runs 4x60s] [--class knight] [--details]
+```
+
+`stock_rotations_do_what_gos_sim_does`, in `delve-combat`, checks three rotations against numbers stored from Go's sim, so it runs without the old repo.

@@ -1,0 +1,18 @@
+{
+  "id": "stock/penguin",
+  "name": "Penguin",
+  "family": "critters",
+  "creatureType": "critter",
+  "look": {
+    "body": "penguin"
+  },
+  "classification": "trivial",
+  "variants": 3,
+  "reaction": "neutral",
+  "attack": {
+    "speed": 2
+  },
+  "tags": [
+    "critter"
+  ]
+}

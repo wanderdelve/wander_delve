@@ -1,0 +1,1176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "structure.schema.json",
+  "title": "Structure",
+  "description": "A building or ship drawn as floor plans, placed as one piece by reference (structures/<id>.json); see .agents/formats.md. Everything in it is in feet from its anchor, its main entrance on its ground floor's edge (a ship's is the middle of its waterline), x east, z south and y up, its plan's corners on a 1 ft grid.",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "version",
+    "ground",
+    "floors"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-z]{8}$"
+    },
+    "version": {
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ground": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,15}$",
+      "description": "the id of its ground floor, its top at 0 (or on stilts, over 0), whose edge its anchor, its main entrance, is on: placing it stands the entrance on the ground"
+    },
+    "revisionOf": {
+      "type": "string",
+      "pattern": "^[0-9a-z]{8}$",
+      "description": "the structure it's an older version of, kept for the templates and placed copies that use it"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "which older version it is, counting from 1"
+    },
+    "shift": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 3,
+      "maxItems": 3,
+      "description": "where the latest version's anchor is, [x, y, z] in this one's feet, so upgrading a copy can keep it where it stands"
+    },
+    "variantSet": {
+      "type": "string",
+      "minLength": 1,
+      "description": "the variant set it's in: structures in its collection with the same set are variants of each other, one tile to place, switching to another as each is placed"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "collection": {
+      "type": "string",
+      "pattern": "^[0-9a-z]{8}$",
+      "description": "the structure collection it's in, from structure-collections.json"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "dismissed": {
+      "type": "array",
+      "description": "the builder's warnings marked not a problem, each by its text, and its floor and where it is, to the foot, when it has them; a warning that moves or reads differently shows again",
+      "items": {
+        "type": "object",
+        "required": ["text"],
+        "additionalProperties": false,
+        "properties": {
+          "text": { "type": "string" },
+          "floor": { "type": "string" },
+          "at": {
+            "type": "array",
+            "items": { "type": "integer" },
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "[x, z], rounded to the foot"
+          }
+        }
+      }
+    },
+    "theme": {
+      "$ref": "#/$defs/theme",
+      "description": "the theme the whole structure wears, and its outside always"
+    },
+    "lean": {
+      "type": "number",
+      "minimum": 0,
+      "description": "feet its walls lean out for every foot up, as drawn"
+    },
+    "leanTop": {
+      "type": "number",
+      "minimum": 0,
+      "description": "feet over its ground floor its lean stops, its height if none"
+    },
+    "plinth": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "out": {
+          "type": "number",
+          "minimum": 0,
+          "description": "feet it reaches past each ground floor's edge, level with its top; 1 if none"
+        },
+        "tread": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "feet deep each of its steps down from its doorways is, each 0.75 ft under the one before; 1.2 if none"
+        }
+      },
+      "description": "a plinth round its ground floor, with steps down at its doorways; on a solid foundation"
+    },
+    "foundation": {
+      "enum": [
+        "solid",
+        "stilts",
+        "none"
+      ],
+      "description": "what it stands on: a solid foundation down to the ground (the default), stilts, or none; only a solid one hides the ground under it"
+    },
+    "kind": {
+      "const": "ship",
+      "description": "ship for a ship, built in a hull and standing on the water; left out for a building"
+    },
+    "hull": {
+      "type": "object",
+      "properties": {
+        "shape": {
+          "enum": [
+            "rowboat",
+            "barge",
+            "carrack",
+            "galleon"
+          ],
+          "description": "the stock hull shape it's built in (client/src/world/structures/hulls.json)"
+        },
+        "scale": {
+          "type": "number",
+          "minimum": 0.75,
+          "maximum": 1.5,
+          "description": "how much bigger or smaller than the shape it's built, the same every way, within the shape's own bounds"
+        }
+      },
+      "required": [
+        "shape",
+        "scale"
+      ],
+      "additionalProperties": false,
+      "description": "a ship's hull, which only a ship has"
+    },
+    "overlaps": {
+      "const": true,
+      "description": "whether it may overlap other placed structures that also say so, as a wall's pieces do; left out for no"
+    },
+    "stilts": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "a stilt's, 1 ft when left out"
+        },
+        "spacing": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "how far apart along the ground floor's edges at most, 8 ft when left out"
+        }
+      },
+      "additionalProperties": false
+    },
+    "floors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/floor"
+      }
+    },
+    "connections": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/connection"
+      },
+      "description": "stairs, ramps and drop openings between floors"
+    },
+    "roofs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/roof"
+      }
+    }
+  },
+  "$defs": {
+    "theme": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+    },
+    "point": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "integer"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "[x, z] on the plan's 1 ft grid"
+    },
+    "corner": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "$ref": "#/$defs/arc"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 3,
+      "description": "[x, z] on the 1 ft grid, or [x, z, arc] when the edge to the next corner is an arc"
+    },
+    "outline": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "$ref": "#/$defs/corner"
+      },
+      "description": "3 corners or more, or 2 when an edge is an arc"
+    },
+    "cutOutline": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "$ref": "#/$defs/arc"
+          }
+        ],
+        "minItems": 2,
+        "maxItems": 3
+      },
+      "description": "an outline whose corners are on the 1 ft grid, or on a ship to 0.01 ft where its hull cuts it (plan.js checks which)"
+    },
+    "arc": {
+      "type": "number",
+      "exclusiveMinimum": -360,
+      "exclusiveMaximum": 360,
+      "not": {
+        "const": 0
+      },
+      "description": "degrees the edge turns through, bulging to the left of its way for more than 0 and to the right for less"
+    },
+    "thickness": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 16
+    },
+    "surface": {
+      "$ref": "slab.schema.json#/properties/surface"
+    },
+    "side": {
+      "enum": [
+        "left",
+        "right"
+      ],
+      "description": "a wall's side, seen walking from its from to its to"
+    },
+    "floor": {
+      "type": "object",
+      "required": [
+        "id",
+        "y",
+        "height"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,15}$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "y": {
+          "type": "number",
+          "description": "the floor's top, feet up from the anchor; below 0 is underground"
+        },
+        "thickness": {
+          "$ref": "#/$defs/thickness",
+          "description": "how far the floor goes down from its top; the theme's when left out"
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "how tall its walls stand over its top, unless a wall says"
+        },
+        "theme": {
+          "$ref": "#/$defs/theme",
+          "description": "in place of the structure's, inside"
+        },
+        "areas": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cutOutline"
+          },
+          "description": "where there's floor to stand on"
+        },
+        "holes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cutOutline"
+          },
+          "description": "outlines inside its areas with no floor: a courtyard, a stairwell"
+        },
+        "pieces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/piece"
+          },
+          "description": "what the builder shapes the floor from, in order; it writes areas, holes and walls from them"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "from",
+              "to"
+            ],
+            "properties": {
+              "from": {
+                "$ref": "#/$defs/point"
+              },
+              "to": {
+                "$ref": "#/$defs/point"
+              },
+              "arc": {
+                "$ref": "#/$defs/arc"
+              },
+              "thickness": {
+                "$ref": "#/$defs/thickness"
+              },
+              "rail": {
+                "type": "boolean",
+                "const": true,
+                "description": "a rail rather than a wall"
+              },
+              "low": {
+                "type": "boolean",
+                "const": true,
+                "description": "a low wall, waist high"
+              },
+              "curved": {
+                "type": "boolean",
+                "const": true,
+                "description": "a curved wall, which the builder bends by its middle: flat until it has an arc"
+              }
+            },
+            "additionalProperties": false
+          },
+          "description": "every wall the floor has, straight or arcs, walls wherever they're drawn"
+        },
+        "walls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/wall"
+          }
+        },
+        "rooms": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "outline"
+            ],
+            "properties": {
+              "outline": {
+                "$ref": "#/$defs/cutOutline",
+                "description": "where the room is: a region drawn on the floor, its corners on the 1 ft grid, or a ship's to 0.01 ft where its hull cuts it"
+              },
+              "name": {
+                "type": "string"
+              },
+              "theme": {
+                "$ref": "#/$defs/theme"
+              },
+              "ambient": {
+                "enum": [
+                  "pitch-dark",
+                  "dark",
+                  "dim",
+                  "lit"
+                ],
+                "description": "the room's own ambient light, over its floor's"
+              }
+            },
+            "additionalProperties": false
+          },
+          "description": "regions drawn on the floor, each optional, with a name and what's set there; the latest drawn wins where they overlap"
+        },
+        "lights": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/light"
+          }
+        },
+        "objects": {
+          "type": "array",
+          "description": "objects built into the floor, a fireplace, an altar, a bridge, in the structure's feet: placed, the structure brings them into the world. Free-standing ones a person could move, chairs and tables, belong in a template instead (advice, not checked)",
+          "items": {
+            "type": "object",
+            "required": [
+              "type",
+              "at",
+              "scale"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "minLength": 1,
+                "description": "the kind of object, as a placed object's"
+              },
+              "at": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "[x, z], where its middle stands"
+              },
+              "up": {
+                "type": "number",
+                "description": "feet over the floor's top its bottom is, 0 when left out"
+              },
+              "yaw": {
+                "type": "number",
+                "description": "radians it's turned, as a placed object's"
+              },
+              "scale": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "colors": {
+                "type": "array",
+                "description": "its own colors, as a placed object's"
+              },
+              "footprint": {
+                "type": "object",
+                "description": "what it covers, as placing worked it out"
+              },
+              "height": {
+                "type": "number",
+                "description": "how tall it is, as placing worked it out"
+              }
+            }
+          }
+        },
+        "doors": {
+          "type": "array",
+          "description": "the leaves of its doors, as the builder writes them out from its openings' styles and doors on each edit, objects as `objects` are, for play and the game server to stand in the way; not to be written by hand",
+          "items": {
+            "type": "object",
+            "required": [
+              "type",
+              "at",
+              "scale",
+              "footprint",
+              "height",
+              "opening"
+            ],
+            "properties": {
+              "type": {
+                "const": "door"
+              },
+              "at": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "[x, z], where its middle stands"
+              },
+              "up": {
+                "type": "number",
+                "description": "feet over the floor's top its bottom is, 0 when left out"
+              },
+              "yaw": {
+                "type": "number",
+                "description": "radians it's turned, as a placed object's"
+              },
+              "scale": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "colors": {
+                "type": "array",
+                "description": "its own colors, as a placed object's"
+              },
+              "footprint": {
+                "type": "object",
+                "description": "what it covers, as placing worked it out"
+              },
+              "height": {
+                "type": "number",
+                "description": "how tall it is, as placing worked it out"
+              },
+              "opening": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "[wall, n]: the floor's wall and that wall's opening it hangs in"
+              }
+            }
+          }
+        },
+        "passage": {
+          "type": "string",
+          "description": "the passage that wrote this floor out, its bridge; the builder writes it again on each edit"
+        },
+        "ambient": {
+          "enum": [
+            "pitch-dark",
+            "dark",
+            "dim",
+            "lit"
+          ],
+          "description": "how much of the sky's light a spot inside it the day doesn't reach keeps: pitch-dark none, dark 5%, dim 15% (the default) or lit 45%; more where it's open to outside"
+        }
+      }
+    },
+    "wall": {
+      "type": "object",
+      "required": [
+        "from",
+        "to"
+      ],
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/point"
+        },
+        "to": {
+          "$ref": "#/$defs/point"
+        },
+        "arc": {
+          "$ref": "#/$defs/arc"
+        },
+        "thickness": {
+          "$ref": "#/$defs/thickness",
+          "description": "across the wall, centred on its line; the theme's when left out"
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "over the floor's top, in place of the floor's height"
+        },
+        "rail": {
+          "const": true,
+          "description": "a rail, not a wall: 3 ft high and half a foot thick unless it says, stopping walkers but not sight"
+        },
+        "paint": {
+          "type": "object",
+          "properties": {
+            "left": {
+              "$ref": "#/$defs/surface"
+            },
+            "right": {
+              "$ref": "#/$defs/surface"
+            }
+          },
+          "additionalProperties": false,
+          "description": "a side painted on its own, in place of its theme's"
+        },
+        "openings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/opening"
+          }
+        },
+        "marks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/mark"
+          }
+        },
+        "shared": {
+          "const": true,
+          "description": "a wall the builder joined from two floors' along one line, kept by the lower; its height is worked out again on each edit"
+        }
+      }
+    },
+    "opening": {
+      "type": "object",
+      "required": [
+        "kind",
+        "along",
+        "width",
+        "height"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "doorway",
+            "archway",
+            "window",
+            "slit",
+            "gap"
+          ]
+        },
+        "along": {
+          "type": "number",
+          "minimum": 0,
+          "description": "feet along the wall from its from to the opening's near edge"
+        },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "sill": {
+          "type": "number",
+          "minimum": 0,
+          "description": "feet over the floor's top to its bottom; doorways and archways reach the floor"
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "from its bottom to its top"
+        },
+        "glass": {
+          "type": "boolean",
+          "description": "a window's: glazed, so nothing passes but light and sight"
+        },
+        "floor": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,15}$",
+          "description": "the floor it opens onto, whose top its sill is from, when it isn't its wall's: a door from an office into a nave on the nave's wall"
+        },
+        "style": {
+          "type": "string",
+          "description": "its look, one of the stock styles (client/src/world/structures/themes.json), in place of its wall's theme's"
+        },
+        "door": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "a doorway or archway whose style has a door: how its leaf hangs",
+          "properties": {
+            "side": {
+              "enum": [
+                "left",
+                "right"
+              ],
+              "description": "the side of its wall it swings to, seen walking from the wall's from to its to; the wall's inside when left out, or left"
+            },
+            "hinge": {
+              "enum": [
+                "start",
+                "end"
+              ],
+              "description": "the end of the opening along its wall it's hung from, start when left out; a double door is hung from both"
+            },
+            "open": {
+              "type": "number",
+              "minimum": 0.3333333333333333,
+              "maximum": 1,
+              "description": "how far open, a share of a half turn from shut: 1/3 cracked, wide enough to go through, to 1, flat on the wall; 1 when left out"
+            }
+          }
+        }
+      }
+    },
+    "mark": {
+      "type": "object",
+      "required": [
+        "kind",
+        "side",
+        "along",
+        "up",
+        "width",
+        "height"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "fresco",
+            "blood",
+            "scrawl",
+            "cracks",
+            "soot",
+            "damp",
+            "moss",
+            "cobwebs"
+          ]
+        },
+        "side": {
+          "$ref": "#/$defs/side"
+        },
+        "along": {
+          "type": "number",
+          "minimum": 0,
+          "description": "feet along the wall from its from to the mark's near edge"
+        },
+        "up": {
+          "type": "number",
+          "minimum": 0,
+          "description": "feet over the floor's top to its bottom"
+        },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "image": {
+          "type": "string",
+          "pattern": "^[0-9a-z]{8}$",
+          "description": "one of the world's textures, in place of the kind's own look"
+        }
+      }
+    },
+    "light": {
+      "type": "object",
+      "required": [
+        "kind",
+        "at",
+        "up"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "sconce",
+            "chandelier",
+            "brazier",
+            "candle",
+            "lamp"
+          ]
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "[x, z] in feet from the anchor; a sconce's is on a wall's face"
+        },
+        "up": {
+          "type": "number",
+          "minimum": 0,
+          "description": "feet over the floor's top"
+        },
+        "yaw": {
+          "type": "number",
+          "description": "degrees it faces, for a sconce"
+        },
+        "light": {
+          "type": "object",
+          "properties": {
+            "color": {
+              "type": "string",
+              "pattern": "^#[0-9a-f]{6}$"
+            },
+            "motion": {
+              "enum": [
+                "steady",
+                "flicker",
+                "pulse"
+              ]
+            },
+            "night": {
+              "type": "boolean"
+            },
+            "radius": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 150
+            },
+            "strength": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 4
+            }
+          },
+          "additionalProperties": false,
+          "description": "in place of its kind's light"
+        }
+      }
+    },
+    "connection": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "lower",
+            "upper"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "stairs",
+                "ramp"
+              ]
+            },
+            "lower": {
+              "type": "string",
+              "description": "the floor at its foot"
+            },
+            "upper": {
+              "type": "string",
+              "description": "the floor at its head"
+            },
+            "foot": {
+              "$ref": "#/$defs/point",
+              "description": "the middle of its bottom edge; a switchback's first flight's"
+            },
+            "head": {
+              "$ref": "#/$defs/point",
+              "description": "the middle of its top edge; a switchback's second flight's, beside its foot"
+            },
+            "width": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "how wide it is across; a switchback's flights each"
+            },
+            "steps": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 128,
+              "description": "a flight's steps; worked out from its rise when left out"
+            },
+            "rail": {
+              "type": "boolean",
+              "description": "a rail round its hole in the upper floor, along its sides and its foot's end, where that floor is and not against its walls"
+            },
+            "shape": {
+              "enum": [
+                "straight",
+                "switchback",
+                "spiral"
+              ],
+              "description": "straight when left out"
+            },
+            "landing": {
+              "$ref": "#/$defs/point",
+              "description": "a switchback's: the middle of its landing's far edge"
+            },
+            "centre": {
+              "$ref": "#/$defs/point",
+              "description": "a spiral's middle"
+            },
+            "inner": {
+              "type": "number",
+              "minimum": 0,
+              "description": "a spiral's well's radius, 0 for none"
+            },
+            "outer": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 100,
+              "description": "a spiral's radius, over its inner"
+            },
+            "start": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 7,
+              "description": "a spiral's first step's radial, in eighths of a turn from east toward south"
+            },
+            "sweep": {
+              "type": "integer",
+              "minimum": -32,
+              "maximum": 32,
+              "not": {
+                "const": 0
+              },
+              "description": "how far a spiral turns to its top, in eighths, positive from east toward south"
+            },
+            "passage": {
+              "type": "string",
+              "description": "the passage that wrote this flight out; the builder writes it again on each edit"
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "shape": {
+                    "const": "spiral"
+                  }
+                },
+                "required": [
+                  "shape"
+                ]
+              },
+              "then": {
+                "required": [
+                  "centre",
+                  "inner",
+                  "outer",
+                  "start",
+                  "sweep"
+                ]
+              },
+              "else": {
+                "required": [
+                  "foot",
+                  "head",
+                  "width"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "shape": {
+                    "const": "switchback"
+                  }
+                },
+                "required": [
+                  "shape"
+                ]
+              },
+              "then": {
+                "required": [
+                  "landing"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "floor",
+            "outline"
+          ],
+          "properties": {
+            "kind": {
+              "const": "drop"
+            },
+            "floor": {
+              "type": "string",
+              "description": "the floor it opens through"
+            },
+            "outline": {
+              "$ref": "#/$defs/outline"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "id",
+            "from",
+            "to"
+          ],
+          "properties": {
+            "kind": {
+              "const": "passage"
+            },
+            "id": {
+              "type": "string",
+              "description": "its bridge floor's id"
+            },
+            "from": {
+              "type": "object",
+              "required": [
+                "floor",
+                "at"
+              ],
+              "properties": {
+                "floor": {
+                  "type": "string"
+                },
+                "at": {
+                  "$ref": "#/$defs/point",
+                  "description": "the doorway's middle"
+                }
+              },
+              "additionalProperties": false
+            },
+            "to": {
+              "type": "object",
+              "required": [
+                "floor",
+                "at"
+              ],
+              "properties": {
+                "floor": {
+                  "type": "string"
+                },
+                "at": {
+                  "$ref": "#/$defs/point",
+                  "description": "the doorway's middle"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        }
+      ]
+    },
+    "roof": {
+      "type": "object",
+      "required": [
+        "outline",
+        "y",
+        "style"
+      ],
+      "properties": {
+        "outline": {
+          "$ref": "#/$defs/outline",
+          "description": "the area it covers, before its overhang"
+        },
+        "y": {
+          "type": "number",
+          "description": "its eaves, feet up from the anchor"
+        },
+        "style": {
+          "enum": [
+            "gable",
+            "hip",
+            "shed",
+            "cone",
+            "dome",
+            "flat",
+            "balcony"
+          ]
+        },
+        "pitch": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 75,
+          "description": "degrees, for a sloped style"
+        },
+        "overhang": {
+          "type": "number",
+          "minimum": 0,
+          "description": "feet it reaches past its outline"
+        },
+        "ridge": {
+          "type": "number",
+          "description": "degrees the ridge runs at, from east toward south, for a gable or shed (the way a shed slopes down)"
+        },
+        "clip": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "a gable's ends hipped back over this share of its rise, from the top"
+        },
+        "sag": {
+          "type": "number",
+          "minimum": 0,
+          "description": "feet a gable's or hip's ridge dips at its middle, as drawn"
+        },
+        "kick": {
+          "type": "number",
+          "minimum": 0,
+          "description": "feet of slope over its eaves eased to kickPitch, as drawn; no more than its overhang"
+        },
+        "kickPitch": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 75,
+          "description": "degrees its kicked eaves slope at: less than its pitch turns them up, more rolls them down; 15 if none"
+        },
+        "thickness": {
+          "$ref": "#/$defs/thickness"
+        },
+        "edge": {
+          "enum": [
+            "rail",
+            "parapet"
+          ],
+          "description": "round a balcony"
+        },
+        "surface": {
+          "$ref": "#/$defs/surface",
+          "description": "in place of its theme's"
+        }
+      }
+    },
+    "piece": {
+      "type": "object",
+      "required": [
+        "op"
+      ],
+      "properties": {
+        "op": {
+          "enum": [
+            "add",
+            "cut",
+            "hole"
+          ]
+        },
+        "rect": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 4,
+          "maxItems": 4,
+          "description": "[x0, z0, x1, z1]"
+        },
+        "circle": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          ],
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "[x, z, radius]"
+        },
+        "outline": {
+          "$ref": "#/$defs/outline"
+        },
+        "rail": {
+          "const": true,
+          "description": "a hole's: the builder keeps a rail line round it"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "rect"
+          ]
+        },
+        {
+          "required": [
+            "circle"
+          ]
+        },
+        {
+          "required": [
+            "outline"
+          ]
+        }
+      ],
+      "additionalProperties": false
+    }
+  }
+}

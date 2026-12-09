@@ -1,0 +1,715 @@
+//! Effect areas on the ground and auras on units: while one lasts it keeps a status on those inside
+//! and lands its effects on them (effectAreas.go).
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use delve_protocol::messages::{
+    EffectAreaFromServer, EffectAreaGoneFromServer, HitFromServer, ServerMessage,
+};
+use delve_rules::combat::{Ability, Effect, all};
+use delve_rules::gomath::compare;
+
+use crate::combat::{Combat, UnitRef, distance, within_cone};
+use crate::facts::reach_of;
+use crate::state::CombatState;
+use crate::time::{Time, seconds, secs};
+use crate::unit::StatusKey;
+
+/// How far from you an effect area `around` `random` can land.
+pub const RANDOM_EFFECT_AREA_FT: f64 = 20.0;
+
+/// Where an effect area is (Go's center closure).
+#[derive(Debug, Clone)]
+pub enum Center {
+    /// Where it was put.
+    Fixed { at: [f64; 3], continent: String },
+    /// With a unit it follows, or where it was put once that's gone.
+    Follows {
+        id: i64,
+        was: [f64; 3],
+        continent: String,
+    },
+    /// On the unit holding its aura.
+    Unit { id: i64 },
+}
+
+/// An effect area on the ground, or an aura on a unit.
+#[derive(Debug, Clone)]
+pub struct EffectArea {
+    /// 0 for an aura, which nobody draws.
+    pub id: i64,
+    /// The unit an effect area moves with, if any.
+    pub follows: i64,
+    pub from: UnitRef,
+    /// Copies of the same kind don't stack unless they overlap.
+    pub kind: String,
+    pub ability: Arc<Ability>,
+    pub center: Center,
+    pub affects: String,
+    pub radius: f64,
+    pub line: bool,
+    pub width: f64,
+    /// Which way a line runs.
+    pub dir: [f64; 2],
+    pub max: i64,
+    pub status: String,
+    pub every: f64,
+    pub effects: Vec<Effect>,
+    pub on_enter: Option<Effect>,
+    pub overlaps: bool,
+    /// Zero for an aura, which lasts as long as its status.
+    pub until: Time,
+    pub next: Time,
+    /// Who's inside, by id, with which coming into combat they were.
+    pub inside: BTreeMap<i64, u64>,
+}
+
+/// A place to find units in.
+#[derive(Debug, Clone, Default)]
+pub struct EffectShape {
+    pub center: [f64; 3],
+    pub continent: String,
+    pub yaw: f64,
+    pub affects: String,
+    pub radius: f64,
+    pub cone: f64,
+    pub line: bool,
+    pub width: f64,
+    pub dir: [f64; 2],
+    pub most: i64,
+    pub prefers: String,
+    /// How far up and down it reaches, if it says.
+    pub height: f64,
+    /// Leaves this one out.
+    pub except: i64,
+    /// Whose statuses `holding` asks about.
+    pub from: i64,
+    /// Whoever made it fights on the mobs' side.
+    pub foe: bool,
+    /// Only those holding one of these from `from`, wherever they are.
+    pub holding: Vec<String>,
+}
+
+/// A unit an effect area reaches, and how far it is from the effect area's middle.
+#[derive(Debug, Clone, Copy)]
+pub struct Reach {
+    pub v: i64,
+    pub gap: f64,
+}
+
+/// What an effect area does each `every`.
+fn effects_in(e: &Effect) -> Vec<Effect> {
+    let mut out = Vec::new();
+    if let Some(inner) = &e.effect {
+        out.push((**inner).clone());
+    }
+    out.extend(e.effects.iter().cloned());
+    out
+}
+
+impl EffectShape {
+    /// Whether a unit is on the side an effect area affects. For a player's, mobs are enemies and
+    /// players allies; for a mob's, the other way round.
+    fn side(&self, foe: bool) -> bool {
+        match self.affects.as_str() {
+            "enemies" => foe != self.foe,
+            "allies" => foe == self.foe,
+            _ => false,
+        }
+    }
+
+    /// Whether a body at `at`, reaching `body` ft from its center, is within the shape, any part
+    /// of it, and how far its center is from the middle.
+    pub fn reaches(&self, at: [f64; 3], body: f64) -> (f64, bool) {
+        let gap = distance(self.center, at);
+        if self.height > 0.0 && (at[1] - self.center[1]).abs() > self.height {
+            return (gap, false);
+        }
+        if !self.holding.is_empty() {
+            return (gap, true);
+        }
+        if self.line {
+            let (dx, dz) = (at[0] - self.center[0], at[2] - self.center[2]);
+            let along = dx * self.dir[0] + dz * self.dir[1];
+            let across = dx * self.dir[1] - dz * self.dir[0];
+            return (
+                gap,
+                along >= -body && along <= self.radius + body && across.abs() <= self.width / 2.0 + body,
+            );
+        }
+        if self.radius > 0.0 && gap - body > self.radius {
+            return (gap, false);
+        }
+        (
+            gap,
+            self.cone == 0.0 || within_cone(self.center, self.yaw, self.cone, at),
+        )
+    }
+
+    /// Those found in the order the area prefers them, nearest first by default, up to its most.
+    pub fn ranked<S: CombatState>(&self, cm: &Combat<S>, mut found: Vec<Reach>) -> Vec<i64> {
+        let health = |r: &Reach| {
+            cm.units
+                .get(&r.v)
+                .map_or((0.0, 0.0), |u| (u.health, u.max_health))
+        };
+        found.sort_by(|x, y| {
+            let (x, y) = if self.prefers == "farthest" {
+                (y, x)
+            } else {
+                (x, y)
+            };
+            match self.prefers.as_str() {
+                "lowestHealth" => {
+                    let c = compare(health(x).0, health(y).0);
+                    if c.is_ne() {
+                        return c;
+                    }
+                }
+                "injured" => {
+                    let (xh, xm) = health(x);
+                    let (yh, ym) = health(y);
+                    let c = compare(xh / xm.max(1.0), yh / ym.max(1.0));
+                    if c.is_ne() {
+                        return c;
+                    }
+                }
+                _ => {}
+            }
+            compare(x.gap, y.gap).then(x.v.cmp(&y.v))
+        });
+        if self.most > 0 && found.len() as i64 > self.most {
+            found.truncate(self.most as usize);
+        }
+        found.into_iter().map(|r| r.v).collect()
+    }
+
+    /// Whether a unit in an effect area is one it's after.
+    fn counts(&self, v: &crate::unit::Unit) -> bool {
+        if v.id == self.except && self.except != 0 {
+            return false;
+        }
+        if self.holding.is_empty() {
+            return true;
+        }
+        self.holding
+            .iter()
+            .any(|id| v.statuses.contains_key(&StatusKey::new(id, self.from)))
+    }
+}
+
+impl<S: CombatState> Combat<S> {
+    /// Does an `effectArea` effect: it stays where it lands and works on its own from then on.
+    pub(crate) fn place_effect_area(&mut self, u: i64, cast: u64, e: &Effect, now: Time) {
+        let Some(unit) = self.units.get(&u) else {
+            return;
+        };
+        let continent = unit.body.continent.clone();
+        let yaw = unit.body.yaw;
+        let (mut at, mut ok) = (unit.body.at, true);
+        let mut follows = 0;
+        let Some(c) = self.casts.get(&cast) else {
+            return;
+        };
+        let (ability, target, spot) = (c.ability.clone(), c.target, c.spot);
+        match e.around.as_str() {
+            "target" => {
+                (at, ok) = self.point_of(cast, u);
+                if e.follows_target {
+                    follows = target;
+                }
+            }
+            "ground" => (at, ok) = self.point_of(cast, u),
+            "random" => {
+                let angle = 2.0 * std::f64::consts::PI * (self.roll)();
+                let gap = RANDOM_EFFECT_AREA_FT * (self.roll)();
+                at[0] += angle.sin() * gap;
+                at[2] += angle.cos() * gap;
+                if let Some(g) = self.state.ground(&continent)
+                    && let Ok(Some(s)) = g.at(at[0], at[2])
+                {
+                    at[1] = delve_nav::standing_on(&*g, &s, at[1]);
+                }
+            }
+            _ => {}
+        }
+        if !ok {
+            self.debug_line(u, format!("{}: nowhere for its effect area to go", ability.name));
+            return;
+        }
+        let mut z = self.new_effect_area(
+            u,
+            ability.clone(),
+            &e.affects,
+            e.radius,
+            e.max,
+            &e.status,
+            e.every,
+            effects_in(e),
+            e.on_enter.as_deref().cloned(),
+        );
+        self.effect_area_count += 1;
+        z.id = self.effect_area_count;
+        z.overlaps = e.overlaps;
+        z.line = e.line;
+        z.width = e.width;
+        z.dir = line_way(yaw, spot, e, at);
+        z.until = now.add(seconds(e.lasts));
+        z.center = Center::Fixed {
+            at,
+            continent: continent.clone(),
+        };
+        z.follows = follows;
+        if follows != 0 {
+            z.center = Center::Follows {
+                id: follows,
+                was: at,
+                continent: continent.clone(),
+            };
+        }
+        if e.limit > 0 {
+            self.limit_effect_areas(u, &z.kind, e.limit - 1);
+        }
+        self.add_effect_area(z, &continent, now);
+        if self.debugs(u) {
+            self.debug_line(
+                u,
+                format!(
+                    "{}: an effect area {:.0} ft across for {} s",
+                    ability.name,
+                    e.radius,
+                    delve_rules::gomath::format_g(e.lasts)
+                ),
+            );
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn new_effect_area(
+        &self,
+        u: i64,
+        a: Arc<Ability>,
+        affects: &str,
+        radius: f64,
+        most: i64,
+        status: &str,
+        every: f64,
+        effects: Vec<Effect>,
+        on_enter: Option<Effect>,
+    ) -> EffectArea {
+        EffectArea {
+            id: 0,
+            follows: 0,
+            from: self.uref(u),
+            kind: a.id.clone(),
+            ability: a,
+            center: Center::Unit { id: 0 },
+            affects: affects.to_string(),
+            radius,
+            line: false,
+            width: 0.0,
+            dir: [0.0; 2],
+            max: most,
+            status: status.to_string(),
+            every,
+            effects,
+            on_enter,
+            overlaps: false,
+            until: Time::ZERO,
+            next: self.now().add(seconds(every)),
+            inside: BTreeMap::new(),
+        }
+    }
+
+    /// Where an effect area is now, and whether it's anywhere.
+    fn center_of(&self, c: &Center) -> ([f64; 3], String, bool) {
+        match c {
+            Center::Fixed { at, continent } => (*at, continent.clone(), true),
+            Center::Follows { id, was, continent } => self.unit_at(*id, *was, continent),
+            Center::Unit { id } => self.unit_at(*id, [0.0; 3], ""),
+        }
+    }
+
+    /// Where a unit is on a continent, or where it was last known to be if it's gone.
+    fn unit_at(&self, id: i64, was: [f64; 3], continent: &str) -> ([f64; 3], String, bool) {
+        match self.unit(id, "") {
+            Some(u) => (u.body.at, u.body.continent.clone(), true),
+            None => (was, continent.to_string(), false),
+        }
+    }
+
+    /// Ends a unit's oldest effect areas of a kind, until `keep` are left.
+    fn limit_effect_areas(&mut self, u: i64, kind: &str, keep: i64) {
+        let from = self.uref(u);
+        let mine: Vec<u64> = self
+            .ground_areas
+            .iter()
+            .copied()
+            .filter(|k| {
+                self.areas
+                    .get(k)
+                    .is_some_and(|z| z.from == from && z.kind == kind)
+            })
+            .collect();
+        let mut i = 0;
+        while (i as i64) < mine.len() as i64 - keep {
+            self.end_effect_area(mine[i]);
+            i += 1;
+        }
+    }
+
+    /// Puts an effect area on the ground, and shows it to those on its continent.
+    fn add_effect_area(&mut self, z: EffectArea, continent: &str, now: Time) {
+        let key = self.serial();
+        let m = self.effect_area_message(&z, now);
+        self.areas.insert(key, z);
+        self.ground_areas.push(key);
+        self.state
+            .tell_continent(continent, &ServerMessage::EffectArea(m));
+    }
+
+    /// The effect areas on the ground of a continent, oldest first, as someone coming onto it
+    /// should see them (Layer.greetEffectAreas).
+    pub fn effect_areas_on(&self, continent: &str, now: Time) -> Vec<EffectAreaFromServer> {
+        self.ground_areas
+            .iter()
+            .filter_map(|k| self.areas.get(k))
+            .filter(|z| {
+                let (_, on, ok) = self.center_of(&z.center);
+                ok && on == continent
+            })
+            .map(|z| self.effect_area_message(z, now))
+            .collect()
+    }
+
+    /// An effect area as those on its continent see it.
+    fn effect_area_message(&self, z: &EffectArea, now: Time) -> EffectAreaFromServer {
+        let (at, _, _) = self.center_of(&z.center);
+        EffectAreaFromServer {
+            id: z.id,
+            from: z.from.id,
+            ability: z.ability.id.clone(),
+            affects: z.affects.clone(),
+            at,
+            radius: z.radius,
+            line: z.line,
+            width: z.width,
+            dir: z.dir,
+            lasts: secs(z.until.sub(now)),
+            follows: z.follows,
+        }
+    }
+
+    /// Takes an effect area away, letting go of those inside it, and takes it off the ground.
+    pub(crate) fn end_effect_area(&mut self, key: u64) {
+        let Some(z) = self.areas.get(&key) else {
+            return;
+        };
+        let inside: Vec<i64> = z.inside.keys().copied().collect();
+        for id in inside {
+            self.leave_effect_area(key, id);
+        }
+        self.ground_areas.retain(|k| *k != key);
+        let Some(z) = self.areas.remove(&key) else {
+            return;
+        };
+        if z.id != 0 {
+            let gone = ServerMessage::EffectAreaGone(EffectAreaGoneFromServer { id: z.id });
+            let (_, continent, ok) = self.center_of(&z.center);
+            if ok {
+                self.state.tell_continent(&continent, &gone);
+            } else {
+                for o in self.player_ids() {
+                    self.state.send(o, &gone);
+                }
+            }
+        }
+    }
+
+    fn leave_effect_area(&mut self, key: u64, id: i64) {
+        let Some(z) = self.areas.get_mut(&key) else {
+            return;
+        };
+        let Some(serial) = z.inside.remove(&id) else {
+            return;
+        };
+        if z.status.is_empty() {
+            return;
+        }
+        let sk = StatusKey::new(&z.status, z.from.id);
+        let on = self.units.get(&id).filter(|u| u.serial == serial);
+        if on
+            .and_then(|u| u.statuses.get(&sk))
+            .is_some_and(|h| h.effect_area == Some(key))
+        {
+            self.take_off(id, &sk);
+        }
+    }
+
+    /// Keeps effect areas and auras up to date.
+    pub(crate) fn sweep_effect_areas(&mut self, now: Time) {
+        for key in self.ground_areas.clone() {
+            let Some(z) = self.areas.get(&key) else {
+                continue;
+            };
+            if !self.casts_now(z.from) || !now.before(z.until) {
+                self.end_effect_area(key);
+                continue;
+            }
+            self.touch_effect_area(key, now);
+        }
+        let mut auras = Vec::new();
+        for v in self.unit_ids() {
+            let Some(unit) = self.units.get(&v) else {
+                continue;
+            };
+            for (key, held) in &unit.statuses {
+                for (i, e) in held.def.effects.iter().enumerate() {
+                    if e.r#type == "aura" {
+                        auras.push((v, key.clone(), held.serial, i));
+                    }
+                }
+            }
+        }
+        for (v, key, serial, i) in auras {
+            if self.caster(key.from).is_none() {
+                continue;
+            }
+            let Some(held) = self.units.get(&v).and_then(|u| u.statuses.get(&key)) else {
+                continue;
+            };
+            if held.serial != serial {
+                continue;
+            }
+            let area = match held.effect_areas.get(&i) {
+                Some(z) if self.areas.contains_key(z) => *z,
+                _ => {
+                    let e = &held.def.effects[i];
+                    let effects = e.effect.iter().map(|x| (**x).clone()).collect();
+                    let ability = Arc::new(Ability {
+                        id: held.def.id.clone(),
+                        name: held.def.name.clone(),
+                        ..Ability::default()
+                    });
+                    let mut z = self.new_effect_area(
+                        key.from, ability, &e.affects, e.radius, e.max, &e.status, e.every, effects, None,
+                    );
+                    z.center = Center::Unit { id: v };
+                    let k = self.serial();
+                    self.areas.insert(k, z);
+                    if let Some(h) = self.held_mut(v, &key) {
+                        h.effect_areas.insert(i, k);
+                    }
+                    k
+                }
+            };
+            self.touch_effect_area(area, now);
+        }
+    }
+
+    /// Whether a unit can still cast: a player here, or a mob that casts and isn't dead.
+    pub(crate) fn casts_now(&self, u: UnitRef) -> bool {
+        if !self.alive(u) {
+            return false;
+        }
+        let Some(v) = self.units.get(&u.id) else {
+            return false;
+        };
+        v.player || (v.mob.is_some() && v.fighter.is_some() && !v.body.dead)
+    }
+
+    /// Ends the auras of a status that's coming off.
+    pub(crate) fn end_effect_areas(&mut self, held: &crate::unit::Held) {
+        for z in held.effect_areas.values() {
+            self.end_effect_area(*z);
+        }
+    }
+
+    /// Works out who's inside an effect area and does what's due to them.
+    fn touch_effect_area(&mut self, key: u64, now: Time) {
+        let Some(z) = self.areas.get(&key) else {
+            return;
+        };
+        let (center, continent, ok) = self.center_of(&z.center);
+        if !ok {
+            self.end_effect_area(key);
+            return;
+        }
+        let foe = self.units.get(&z.from.id).is_some_and(|u| u.foe());
+        let found = self.in_effect_area(&EffectShape {
+            center,
+            continent,
+            from: z.from.id,
+            foe,
+            affects: z.affects.clone(),
+            radius: z.radius,
+            line: z.line,
+            width: z.width,
+            dir: z.dir,
+            most: z.max,
+            ..EffectShape::default()
+        });
+        let (ability, on_enter, status) = (z.ability.clone(), z.on_enter.clone(), z.status.clone());
+        let from = z.from.id;
+        let cast = self.keep_cast(crate::unit::Casting::new(ability.clone(), 0, None));
+        let count = found.len() as i64;
+        for &on in &found {
+            let serial = self.units.get(&on).map_or(0, |u| u.serial);
+            let Some(z) = self.areas.get_mut(&key) else {
+                return;
+            };
+            if z.inside.contains_key(&on) {
+                continue;
+            }
+            z.inside.insert(on, serial);
+            if let Some(e) = &on_enter {
+                self.effect_area_lands(from, cast, e, on, count, now);
+            }
+            if !status.is_empty() {
+                self.keep_status(key, from, &ability, &status, on, now);
+            }
+        }
+        let Some(z) = self.areas.get(&key) else {
+            return;
+        };
+        let gone: Vec<i64> = z
+            .inside
+            .keys()
+            .copied()
+            .filter(|id| !found.contains(id))
+            .collect();
+        for id in gone {
+            self.leave_effect_area(key, id);
+        }
+        let Some(z) = self.areas.get_mut(&key) else {
+            return;
+        };
+        if z.every <= 0.0 || now.before(z.next) {
+            return;
+        }
+        z.next = z.next.add(seconds(z.every));
+        let (overlaps, effects) = (z.overlaps, z.effects.clone());
+        for &on in &found {
+            if !overlaps && self.older_effect_area_has(key, on) {
+                continue;
+            }
+            for e in &effects {
+                self.effect_area_lands(from, cast, e, on, count, now);
+            }
+        }
+    }
+
+    /// Whether an older copy of an effect area is already working on a unit.
+    fn older_effect_area_has(&self, key: u64, id: i64) -> bool {
+        let Some(z) = self.areas.get(&key) else {
+            return false;
+        };
+        for other in &self.ground_areas {
+            if *other == key {
+                return false;
+            }
+            if let Some(o) = self.areas.get(other)
+                && o.from == z.from
+                && o.kind == z.kind
+                && o.inside.contains_key(&id)
+            {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Lands an effect on someone inside an effect area. `self` there means them.
+    fn effect_area_lands(&mut self, from: i64, cast: u64, e: &Effect, on: i64, count: i64, now: Time) {
+        if all(&e.when, &self.facts(from, on, now)).is_some() {
+            return;
+        }
+        let mut runner = from;
+        if self.present(on) && e.r#type == "resource" {
+            runner = on;
+        }
+        self.land(runner, cast, e, on, count, now);
+    }
+
+    /// Puts an effect area's status on someone inside, for as long as they stay.
+    fn keep_status(&mut self, key: u64, from: i64, ability: &Ability, status: &str, on: i64, now: Time) {
+        let sk = StatusKey::new(status, from);
+        if self.units.get(&on).is_some_and(|u| u.statuses.contains_key(&sk)) {
+            return;
+        }
+        let mut h = HitFromServer::default();
+        if !self.apply_status(from, ability, status, 0.0, on, &mut h, now) {
+            return;
+        }
+        if let Some(held) = self.held_mut(on, &sk) {
+            held.effect_area = Some(key);
+            held.until = Time::ZERO;
+            self.status_changed(on, &sk, now);
+        }
+    }
+
+    /// Who of a side is in an area, nearest first, up to its most.
+    pub(crate) fn in_effect_area(&self, a: &EffectShape) -> Vec<i64> {
+        let mut found = Vec::new();
+        for v in self.unit_ids() {
+            let Some(u) = self.units.get(&v) else {
+                continue;
+            };
+            if u.body.continent != a.continent || !self.on_side(a, v) || !a.counts(u) {
+                continue;
+            }
+            let (gap, mut ok) = a.reaches(u.body.at, reach_of(Some(u)));
+            if ok && a.holding.is_empty() {
+                ok = self.sees(&a.continent, a.center, u.body.at);
+            }
+            if ok {
+                found.push(Reach { v, gap });
+            }
+        }
+        a.ranked(self, found)
+    }
+
+    /// Whether a unit is on an effect area's side, with whoever made it known, by whether it and a
+    /// unit are enemies, which a faction's standing can change.
+    fn on_side(&self, a: &EffectShape, v: i64) -> bool {
+        let foe = self.units.get(&v).is_some_and(|u| u.foe());
+        if self.unit(a.from, "").is_none() || (a.affects != "enemies" && a.affects != "allies") {
+            return a.side(foe);
+        }
+        if a.affects == "enemies" {
+            return self.enemies(a.from, v);
+        }
+        a.side(foe) && !self.enemies(a.from, v)
+    }
+
+    /// Where an ability's aimed: its spot, or where its target lies.
+    pub(crate) fn point_of(&self, cast: u64, _u: i64) -> ([f64; 3], bool) {
+        let Some(c) = self.casts.get(&cast) else {
+            return ([0.0; 3], false);
+        };
+        if let Some(spot) = c.spot {
+            return (spot, true);
+        }
+        if self.unit(c.target, "").is_some()
+            && let Some((_, at)) = self.lies_at(c.target)
+        {
+            return (at, true);
+        }
+        ([0.0; 3], false)
+    }
+}
+
+/// The way a line runs from where it starts.
+pub(crate) fn line_way(yaw: f64, spot: Option<[f64; 3]>, e: &Effect, from: [f64; 3]) -> [f64; 2] {
+    if e.along == "ground"
+        && let Some(spot) = spot
+    {
+        let (dx, dz) = (spot[0] - from[0], spot[2] - from[2]);
+        let gap = delve_nav::horizontal(from, spot);
+        if gap > 0.0 {
+            return [dx / gap, dz / gap];
+        }
+    }
+    [yaw.sin(), yaw.cos()]
+}

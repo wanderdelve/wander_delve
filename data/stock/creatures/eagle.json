@@ -1,0 +1,27 @@
+{
+  "id": "stock/eagle",
+  "name": "Eagle",
+  "family": "birds",
+  "creatureType": "beast",
+  "look": {
+    "body": "eagle"
+  },
+  "variants": 3,
+  "reaction": "hostile",
+  "levels": [
+    10,
+    20
+  ],
+  "attack": {
+    "speed": 1.6
+  },
+  "abilities": [
+    "beast/rend"
+  ],
+  "tags": [
+    "melee"
+  ],
+  "health": 0.7,
+  "damage": 1.1,
+  "armor": 0.6
+}

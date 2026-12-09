@@ -1,0 +1,31 @@
+{
+  "id": "stock/snow-leopard",
+  "name": "Snow Leopard",
+  "family": "cats",
+  "skinnable": true,
+  "creatureType": "beast",
+  "look": {
+    "body": "panther",
+    "coloration": "snow leopard"
+  },
+  "variants": 3,
+  "reaction": "hostile",
+  "levels": [
+    30,
+    45
+  ],
+  "attack": {
+    "speed": 1.4
+  },
+  "abilities": [
+    "beast/bite",
+    "beast/rend"
+  ],
+  "tags": [
+    "melee"
+  ],
+  "health": 0.85,
+  "damage": 1.15,
+  "armor": 0.85,
+  "notes": "Lives in: High mountains."
+}

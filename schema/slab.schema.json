@@ -1,0 +1,234 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "slab.schema.json",
+  "title": "Slab",
+  "description": "A flat piece to walk on and to block movement and sight, as a world's placed files hold it; see .agents/formats.md.",
+  "type": "object",
+  "required": [
+    "at",
+    "turn",
+    "outline",
+    "thickness",
+    "surface"
+  ],
+  "properties": {
+    "at": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3,
+      "description": "a point on the top face, [x, y, z] continent feet"
+    },
+    "turn": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3,
+      "description": "[yaw, pitch, roll] degrees, applied roll, pitch, yaw"
+    },
+    "outline": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 32,
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        },
+        "minItems": 2,
+        "maxItems": 2
+      },
+      "description": "the top face, [u, v] feet from at, u along x and v along z before turning; edges don't cross"
+    },
+    "holes": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 32,
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "description": "polygons right through the slab, [u, v] as the outline's, inside it and touching neither it nor each other"
+    },
+    "thickness": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 16,
+      "description": "feet down from the top face"
+    },
+    "surface": {
+      "oneOf": [
+        {
+          "enum": [
+            "woodgrain",
+            "floorboards",
+            "logs",
+            "shingles",
+            "stone",
+            "stoneBlocks",
+            "brick",
+            "roughRock",
+            "dirtyStone",
+            "cobblestone",
+            "flagstones",
+            "marble",
+            "sandstone",
+            "thatch",
+            "slateTiles",
+            "clayTiles",
+            "plaster",
+            "packedEarth",
+            "ironPlate",
+            "rustyIronPlate"
+          ],
+          "description": "a preset, its colours baked in"
+        },
+        {
+          "type": "object",
+          "required": [
+            "color"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "pattern",
+                  "tile"
+                ]
+              },
+              {
+                "required": [
+                  "preset",
+                  "pattern"
+                ]
+              },
+              {
+                "required": [
+                  "preset",
+                  "tile"
+                ]
+              }
+            ]
+          },
+          "properties": {
+            "color": {
+              "type": "string",
+              "pattern": "^#[0-9a-f]{6}$"
+            },
+            "preset": {
+              "enum": [
+                "woodgrain",
+                "floorboards",
+                "logs",
+                "shingles",
+                "stone",
+                "stoneBlocks",
+                "brick",
+                "roughRock",
+                "dirtyStone",
+                "cobblestone",
+                "flagstones",
+                "marble",
+                "sandstone",
+                "thatch",
+                "slateTiles",
+                "clayTiles",
+                "plaster",
+                "packedEarth",
+                "ironPlate",
+                "rustyIronPlate"
+              ],
+              "description": "a preset, painted in the colour instead of its own"
+            },
+            "pattern": {
+              "enum": [
+                "grass",
+                "dirt",
+                "sand",
+                "rock",
+                "path",
+                "shore",
+                "mud",
+                "moss",
+                "litter"
+              ],
+              "description": "shades the colour as the ground's pattern does"
+            },
+            "tile": {
+              "type": "object",
+              "required": [
+                "image",
+                "every",
+                "jitter"
+              ],
+              "properties": {
+                "image": {
+                  "type": "string",
+                  "description": "one of the world's textures"
+                },
+                "every": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "feet one copy spans"
+                },
+                "jitter": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            },
+            "palette": {
+              "type": "array",
+              "maxItems": 26,
+              "items": {
+                "type": "string",
+                "pattern": "^#[0-9a-f]{6}$"
+              },
+              "description": "the tiled texture's letter inks, in turn"
+            }
+          }
+        }
+      ]
+    },
+    "kind": {
+      "enum": [
+        "stairs"
+      ],
+      "description": "absent for a plain slab; stairs are a rectangle pitched up along v, drawn as steps"
+    },
+    "steps": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 128,
+      "description": "stairs only: how many steps"
+    },
+    "hull": {
+      "const": true,
+      "description": "keeps the water out: over its top face, inside its outline, there's no water; absent for a slab that isn't a hull"
+    },
+    "risers": {
+      "description": "stairs only: the risers' surface, null for open, absent for the treads' surface",
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/properties/surface"
+        }
+      ]
+    }
+  }
+}

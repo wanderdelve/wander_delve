@@ -1,0 +1,2153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "common.schema.json",
+  "title": "common definitions",
+  "description": "Types the game data files share (.agents/formats.md).",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-z]{8}$"
+    },
+    "classId": {
+      "description": "A class's id: 8 characters for a world's own, or stock/<name> for one the game ships.",
+      "type": "string",
+      "pattern": "^([0-9a-z]{8}|stock/[a-z0-9]+(-[a-z0-9]+)*)$"
+    },
+    "collectedId": {
+      "description": "An item's or item template's id in its collection's file: lowercase letters, digits, _ and -.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]*$"
+    },
+    "itemRef": {
+      "description": "An item: <collection>/<id>, or a bare id, which means the alphabetically first of the world's collections with it, and then the game's own, stock.",
+      "type": "string",
+      "pattern": "^([a-z0-9][a-z0-9_-]*/)?[a-z0-9][a-z0-9_-]*$"
+    },
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9a-f]{6}$"
+    },
+    "colors": {
+      "type": "array",
+      "description": "[main, trim]",
+      "items": {
+        "$ref": "#/$defs/color"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "range": {
+      "type": "array",
+      "description": "[min, max]",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "numberOrRange": {
+      "oneOf": [
+        {
+          "type": "number"
+        },
+        {
+          "$ref": "#/$defs/range"
+        }
+      ]
+    },
+    "levels": {
+      "description": "a level, or [min, max]",
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      ]
+    },
+    "levelCurve": {
+      "type": "array",
+      "description": "[level, multiplier] points, in rising level order, with straight lines between them and flat before the first and past the last; it multiplies ability amounts at the caster's level",
+      "minItems": 1,
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "integer",
+            "minimum": 1
+          },
+          {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        ],
+        "items": false,
+        "minItems": 2
+      }
+    },
+    "amount": {
+      "description": "a number, [min, max], or parts that add up",
+      "oneOf": [
+        {
+          "type": "number"
+        },
+        {
+          "$ref": "#/$defs/range"
+        },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "base": {
+              "$ref": "#/$defs/numberOrRange"
+            },
+            "attackPower": {
+              "type": "number"
+            },
+            "spellPower": {
+              "type": "number"
+            },
+            "weapon": {
+              "type": "number"
+            },
+            "mastery": {
+              "type": "number"
+            },
+            "byMastery": {
+              "type": "number",
+              "description": "makes the whole amount bigger: it grows by this many percent for each point of the caster's mastery percentage"
+            },
+            "maxHealth": {
+              "type": "number",
+              "description": "a share of the maximum health of whoever it affects"
+            },
+            "shareOfTrigger": {
+              "type": "number",
+              "description": "a share of the hit or heal that set off the trigger or applied the status"
+            },
+            "shareOf": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "of",
+                "share"
+              ],
+              "description": "a share of something the fight has kept track of",
+              "properties": {
+                "of": {
+                  "enum": [
+                    "recentDamage",
+                    "recentHealthLost",
+                    "stored",
+                    "statusLeft",
+                    "effect",
+                    "casterMaxHealth",
+                    "summonerMaxHealth",
+                    "unitMaxHealth",
+                    "maxResource",
+                    "healthSpent"
+                  ]
+                },
+                "share": {
+                  "type": "number"
+                },
+                "seconds": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "recentDamage and recentHealthLost: how far back"
+                },
+                "maxOfHealth": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "it comes to no more than this share of the maximum health of whoever it lands on"
+                },
+                "on": {
+                  "enum": [
+                    "self",
+                    "target"
+                  ],
+                  "description": "recentDamage and recentHealthLost: who took it, self by default"
+                },
+                "statuses": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/id",
+                    "x-refers": "status"
+                  },
+                  "description": "statusLeft: which, by default the one that set off the trigger"
+                },
+                "resource": {
+                  "type": "string",
+                  "description": "maxResource: which",
+                  "x-refers": "resource"
+                }
+              }
+            },
+            "minimum": {
+              "$ref": "#/$defs/amount",
+              "description": "it never comes to less than this"
+            },
+            "maximum": {
+              "$ref": "#/$defs/amount",
+              "description": "it never comes to more than this"
+            },
+            "byMissingHealth": {
+              "$ref": "#/$defs/byMissingHealth"
+            },
+            "perSpent": {
+              "$ref": "#/$defs/amount",
+              "description": "more for each point the ability spends with an `all` cost, or that the ability which applied the status spent"
+            }
+          }
+        }
+      ]
+    },
+    "distance": {
+      "description": "feet, or \"melee\"",
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "const": "melee"
+        }
+      ]
+    },
+    "condition": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "health"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "health": {
+              "enum": [
+                "self",
+                "target"
+              ]
+            },
+            "below": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "above": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            }
+          },
+          "oneOf": [
+            {
+              "required": [
+                "below"
+              ]
+            },
+            {
+              "required": [
+                "above"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "status",
+            "on"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "$ref": "#/$defs/id",
+              "x-refers": "status"
+            },
+            "on": {
+              "enum": [
+                "self",
+                "target"
+              ]
+            },
+            "stacks": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "at least this many stacks of it"
+            },
+            "endsWithin": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "it has under this many seconds left; one that never runs out doesn't count"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "stealthed"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "stealthed": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "inCombat"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "inCombat": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "anyOf"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "anyOf": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "$ref": "#/$defs/condition"
+              },
+              "description": "holds when any of these does"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "not"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "not": {
+              "$ref": "#/$defs/condition",
+              "description": "holds when this doesn't"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "targetIs"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "targetIs": {
+              "enum": [
+                "enemy",
+                "ally",
+                "self",
+                "other",
+                "player",
+                "nonPlayer"
+              ],
+              "description": "what the ability is used on"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "state"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "state": {
+              "enum": [
+                "casting",
+                "inCombat",
+                "slowed",
+                "airborne",
+                "falling",
+                "controlled",
+                "stunned",
+                "outdoors",
+                "notRunning"
+              ]
+            },
+            "on": {
+              "enum": [
+                "self",
+                "target"
+              ],
+              "description": "self by default"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "position"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "position": {
+              "enum": [
+                "behind",
+                "inFront"
+              ],
+              "description": "where you stand from the target"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "since"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "since": {
+              "enum": [
+                "stealth",
+                "attack",
+                "damageTaken",
+                "kill",
+                "combatStart",
+                "dodge",
+                "parry"
+              ],
+              "description": "seconds since this last happened to or by you"
+            },
+            "below": {
+              "type": "number",
+              "minimum": 0
+            },
+            "above": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "oneOf": [
+            {
+              "required": [
+                "below"
+              ]
+            },
+            {
+              "required": [
+                "above"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "resource"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "resource": {
+              "type": "string",
+              "x-refers": "resource"
+            },
+            "below": {
+              "type": "number",
+              "minimum": 0
+            },
+            "above": {
+              "type": "number",
+              "minimum": 0
+            },
+            "percent": {
+              "type": "boolean",
+              "description": "below and above are percent of its maximum"
+            },
+            "full": {
+              "const": true,
+              "description": "you have all of it there is"
+            }
+          },
+          "oneOf": [
+            {
+              "required": [
+                "below"
+              ]
+            },
+            {
+              "required": [
+                "above"
+              ]
+            },
+            {
+              "required": [
+                "full"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "holders"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "holders": {
+              "$ref": "#/$defs/id",
+              "x-refers": "status"
+            },
+            "atLeast": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "atMost": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "description": "how many units hold this status from you",
+          "oneOf": [
+            {
+              "required": [
+                "atLeast"
+              ]
+            },
+            {
+              "required": [
+                "atMost"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "unitsOut"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "unitsOut": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/id",
+                "x-refers": "unit"
+              },
+              "description": "you have one of these units out"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "nearUnits",
+            "within"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "nearUnits": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/id",
+                "x-refers": "unit"
+              },
+              "description": "the target is within `within` ft of one of your summons of these units"
+            },
+            "within": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "classification"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "classification": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "enum": [
+                  "trivial",
+                  "normal",
+                  "elite",
+                  "boss"
+                ]
+              },
+              "description": "`on` is a mob of one of these classifications, never a player"
+            },
+            "on": {
+              "enum": [
+                "self",
+                "target"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "inEffectArea"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "inEffectArea": {
+              "$ref": "#/$defs/id",
+              "description": "the target stands in the effect area this ability of yours put down",
+              "x-refers": "ability"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "spentAtLeast"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "spentAtLeast": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "targetsHitAtLeast"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "targetsHitAtLeast": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "enum": [
+                "crit",
+                "survived"
+              ],
+              "description": "how the hit just made went"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "targetHealthBelowMine"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "targetHealthBelowMine": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "group"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "group": {
+              "type": "string",
+              "description": "a status of this group"
+            },
+            "on": {
+              "enum": [
+                "self",
+                "target"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "wielding"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "wielding": {
+              "enum": [
+                "shield",
+                "oneHanded",
+                "twoHanded",
+                "dual"
+              ],
+              "description": "what you have equipped"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "ready"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "ready": {
+              "$ref": "#/$defs/id",
+              "x-refers": "ability",
+              "description": "this ability of yours has a charge, waiting on no cooldown"
+            }
+          }
+        }
+      ]
+    },
+    "creatureType": {
+      "enum": [
+        "beast",
+        "humanoid",
+        "undead",
+        "elemental",
+        "demon",
+        "dragonkin",
+        "giant",
+        "mechanical",
+        "aberration",
+        "critter"
+      ]
+    },
+    "school": {
+      "enum": [
+        "physical",
+        "holy",
+        "fire",
+        "nature",
+        "frost",
+        "shadow",
+        "arcane"
+      ]
+    },
+    "schools": {
+      "type": "array",
+      "minItems": 1,
+      "description": "several schools at once, or `all`. A hit in several counts as each of them",
+      "items": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/school"
+          },
+          {
+            "const": "all"
+          }
+        ]
+      }
+    },
+    "stat": {
+      "enum": [
+        "strength",
+        "agility",
+        "intellect",
+        "stamina",
+        "armor",
+        "critRating",
+        "hasteRating",
+        "masteryRating",
+        "versatilityRating",
+        "leechRating",
+        "avoidanceRating",
+        "speedRating"
+      ]
+    },
+    "anyStat": {
+      "enum": [
+        "strength",
+        "agility",
+        "intellect",
+        "stamina",
+        "armor",
+        "critRating",
+        "hasteRating",
+        "masteryRating",
+        "versatilityRating",
+        "leechRating",
+        "avoidanceRating",
+        "speedRating",
+        "attackPower",
+        "spellPower",
+        "maxHealth",
+        "critChance",
+        "critDamage",
+        "critHealing",
+        "critTaken",
+        "haste",
+        "mastery",
+        "versatility",
+        "leech",
+        "avoidance",
+        "dodge",
+        "parry",
+        "block",
+        "movementSpeed",
+        "swimSpeed",
+        "attackSpeed",
+        "stealth",
+        "detection",
+        "damageDone",
+        "healingDone",
+        "damageTaken",
+        "healingTaken",
+        "threat",
+        "gcdHaste",
+        "questXp",
+        "reputationGain",
+        "questGold",
+        "noticed",
+        "breath",
+        "resourceMax",
+        "resourceRegen",
+        "resourceRest",
+        "resourceDecay",
+        "resourceGain"
+      ]
+    },
+    "quality": {
+      "enum": [
+        "poor",
+        "common",
+        "uncommon",
+        "rare",
+        "epic"
+      ]
+    },
+    "slot": {
+      "enum": [
+        "head",
+        "neck",
+        "shoulders",
+        "back",
+        "chest",
+        "wrists",
+        "hands",
+        "waist",
+        "legs",
+        "feet",
+        "finger",
+        "trinket",
+        "oneHand",
+        "mainHand",
+        "offHand",
+        "twoHand"
+      ]
+    },
+    "armorType": {
+      "enum": [
+        "cloth",
+        "leather",
+        "chain",
+        "plate"
+      ]
+    },
+    "region": {
+      "type": "array",
+      "description": "A multipolygon in tile units: polygons, each a list of rings (outline first, then holes), each ring a list of [x, z] corners, implicitly closed.",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        }
+      }
+    },
+    "resource": {
+      "type": "object",
+      "required": [
+        "key",
+        "name",
+        "kind",
+        "color"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "mana",
+            "energy",
+            "rage",
+            "points"
+          ]
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "points only"
+        },
+        "regen": {
+          "type": "number",
+          "minimum": 0,
+          "description": "points a second, points only"
+        },
+        "decay": {
+          "type": "number",
+          "minimum": 0,
+          "description": "points a second out of combat, points only"
+        },
+        "restsUp": {
+          "type": "boolean",
+          "description": "out of combat it only climbs to its resourceRest, keeping what it has above it"
+        },
+        "specializations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "x-refers": "specialization"
+          },
+          "description": "only those who chose one of these have it; left out, everyone does"
+        }
+      }
+    },
+    "effect": {
+      "type": "object",
+      "required": [
+        "type",
+        "affects"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "damage",
+            "heal",
+            "resource",
+            "status",
+            "interrupt",
+            "taunt",
+            "move",
+            "dispel",
+            "resurrect",
+            "consume",
+            "cooldown",
+            "summon",
+            "command",
+            "effectArea",
+            "extend",
+            "extraTargets",
+            "castAbility",
+            "threat",
+            "reveal"
+          ]
+        },
+        "affects": {
+          "enum": [
+            "target",
+            "self",
+            "enemies",
+            "allies",
+            "summons",
+            "holder",
+            "caster",
+            "hit"
+          ]
+        },
+        "around": {
+          "enum": [
+            "self",
+            "target",
+            "ground",
+            "holders",
+            "random",
+            "summon"
+          ]
+        },
+        "holding": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/id",
+            "x-refers": "status"
+          },
+          "description": "with affects enemies or allies: only those holding one of these statuses from you, wherever they are"
+        },
+        "radius": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "cone": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 360
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "prefers": {
+          "enum": [
+            "injured",
+            "nearest",
+            "farthest",
+            "lowestHealth"
+          ],
+          "description": "with max: which it picks first, nearest by default"
+        },
+        "amount": {
+          "$ref": "#/$defs/amount"
+        },
+        "seconds": {
+          "type": "number",
+          "description": "extend: seconds added. consume: only this much of its time goes"
+        },
+        "perSpent": {
+          "type": "number",
+          "description": "extend: seconds added for each point spent"
+        },
+        "refresh": {
+          "type": "boolean",
+          "description": "extend: starts its duration over instead"
+        },
+        "apply": {
+          "type": "boolean",
+          "description": "extend: applies it if it is not on yet"
+        },
+        "maxShare": {
+          "type": "number",
+          "description": "extend: the most it can be extended by, as a share of its full duration"
+        },
+        "dealsLeft": {
+          "type": "number",
+          "description": "consume: does this share of what it had left to do now"
+        },
+        "keeps": {
+          "type": "boolean",
+          "description": "consume: with dealsLeft, leaves the status on"
+        },
+        "perStack": {
+          "$ref": "#/$defs/effect",
+          "description": "consume: this effect happens once for each stack taken"
+        },
+        "creatureTypes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/creatureType"
+          },
+          "description": "only those of these types"
+        },
+        "drain": {
+          "type": "number",
+          "description": "heals the caster by this share of what the effect does"
+        },
+        "school": {
+          "$ref": "#/$defs/school"
+        },
+        "schools": {
+          "$ref": "#/$defs/schools"
+        },
+        "resource": {
+          "type": "string",
+          "x-refers": "resource"
+        },
+        "status": {
+          "$ref": "#/$defs/id",
+          "x-refers": "status"
+        },
+        "unit": {
+          "$ref": "#/$defs/id",
+          "description": "summon: which of the class's units",
+          "x-refers": "unit"
+        },
+        "units": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id",
+            "x-refers": "unit"
+          },
+          "description": "with affects summons, consume or command: only these units"
+        },
+        "source": {
+          "enum": [
+            "self",
+            "summons"
+          ],
+          "description": "who does it, the caster by default. With summons, they do it"
+        },
+        "lasts": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "summon: seconds it stays. Left out, it stays until it dies or is dismissed"
+        },
+        "obeys": {
+          "type": "boolean",
+          "description": "summon: you command it"
+        },
+        "ability": {
+          "$ref": "#/$defs/id",
+          "description": "command: the ability your summons use. castAbility: the ability it casts",
+          "x-refers": "ability"
+        },
+        "free": {
+          "type": "boolean",
+          "description": "castAbility: it costs nothing"
+        },
+        "strength": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "castAbility: what it does is multiplied by this"
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "castAbility: the empowered level it casts at"
+        },
+        "clear": {
+          "type": "boolean",
+          "description": "threat: wipes it, so enemies stop chasing you for it"
+        },
+        "multiply": {
+          "type": "number",
+          "description": "threat: multiplies what it is"
+        },
+        "statuses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id",
+            "x-refers": "status"
+          },
+          "description": "summon: statuses it arrives with"
+        },
+        "duration": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "lockout": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "kind": {
+          "enum": [
+            "charge",
+            "leap",
+            "knockback",
+            "pull",
+            "blink",
+            "dash",
+            "knockup",
+            "leapBack",
+            "behind",
+            "glide"
+          ]
+        },
+        "to": {
+          "enum": [
+            "self",
+            "target",
+            "ground"
+          ],
+          "description": "move: where it goes, for one that isn't plain"
+        },
+        "distance": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "speed": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "dispels": {
+          "type": "array",
+          "description": "the kinds of status it removes, or the controls. slow means every status that lowers movement speed",
+          "items": {
+            "enum": [
+              "magic",
+              "curse",
+              "poison",
+              "disease",
+              "enrage",
+              "stun",
+              "root",
+              "silence",
+              "incapacitate",
+              "disorient",
+              "fear",
+              "disarm",
+              "slow"
+            ]
+          },
+          "minItems": 1
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "dispel: how many statuses it removes, 1 by default"
+        },
+        "health": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "description": "resurrect: the percent of health it comes back with"
+        },
+        "durationPerSpent": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "status: seconds more for each point the ability spends with an `all` cost"
+        },
+        "stacks": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "consume: how many stacks it takes, all of them by default"
+        },
+        "abilities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id",
+            "x-refers": "ability"
+          },
+          "description": "cooldown: these abilities, by id from the same class"
+        },
+        "tag": {
+          "type": "string",
+          "description": "cooldown: abilities with this tag"
+        },
+        "by": {
+          "type": "number",
+          "minimum": 0,
+          "description": "cooldown: takes this many seconds off"
+        },
+        "reset": {
+          "type": "boolean",
+          "description": "cooldown: makes them ready now, with every charge"
+        },
+        "charges": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "cooldown: gives back this many charges"
+        },
+        "param": {
+          "type": "string",
+          "description": "names this effect's number, so a modify can change it"
+        },
+        "softCap": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "past this many hit, those hit share this many's worth, split evenly"
+        },
+        "split": {
+          "type": "boolean",
+          "description": "those hit share the amount, split evenly"
+        },
+        "others": {
+          "type": "number",
+          "minimum": 0,
+          "description": "those besides the main target take this share of the amount"
+        },
+        "followsTarget": {
+          "type": "boolean",
+          "description": "effectArea: it moves with its target"
+        },
+        "line": {
+          "type": "boolean",
+          "description": "it lands in a strip `radius` ft long instead of a circle"
+        },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "line: how wide the strip is, in ft"
+        },
+        "along": {
+          "enum": [
+            "facing",
+            "path",
+            "ground"
+          ],
+          "description": "line: which way it runs: where you face, along the path you just moved, or to the ground you picked"
+        },
+        "onEnter": {
+          "$ref": "#/$defs/effect",
+          "description": "effectArea: what lands on someone once when they come inside"
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/effect"
+          },
+          "description": "effectArea: more than one effect landing each every seconds, in place of effect"
+        },
+        "overlaps": {
+          "type": "boolean",
+          "description": "effectArea: copies of it each work on those inside"
+        },
+        "flying": {
+          "type": "boolean",
+          "description": "move: it flies over whatever is in the way"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "description": "dispel: removes statuses with one of these tags"
+        },
+        "perTargetHit": {
+          "type": [
+            "boolean",
+            "number"
+          ],
+          "description": "true: its amount, or a cooldown effect's by, counts once for each one the ability hits. A number: that share more for each one"
+        },
+        "share": {
+          "type": "number",
+          "description": "extraTargets: the share of the hit the others take"
+        },
+        "spendsStack": {
+          "type": [
+            "boolean",
+            "string"
+          ],
+          "description": "extraTargets: takes a stack of this status each time it spills"
+        },
+        "alwaysCrit": {
+          "type": "boolean",
+          "description": "it always crits"
+        },
+        "byExtraSpent": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "it does up to this many times as much for spending all of a cost with upTo"
+        },
+        "scalesWithCrit": {
+          "type": "boolean",
+          "description": "it does more the higher your crit chance"
+        },
+        "alwaysCritWhen": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/condition"
+          },
+          "description": "it always crits while these hold"
+        },
+        "critMultiplier": {
+          "type": "number",
+          "description": "its crits do this many times as much, in place of the usual"
+        },
+        "maxTotal": {
+          "type": "number",
+          "minimum": 0,
+          "description": "with perTargetHit: the most it can come to"
+        },
+        "exceptTarget": {
+          "type": "boolean",
+          "description": "leaves the ability's target out of those it affects"
+        },
+        "when": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/condition"
+          },
+          "description": "it only happens while these hold"
+        },
+        "chance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "how likely it is to happen, 0 to 1, 1 by default"
+        },
+        "chancePerSpent": {
+          "type": "number",
+          "minimum": 0,
+          "description": "more chance for each point the ability spends"
+        },
+        "category": {
+          "type": "string",
+          "description": "damage, heal: a word the class picks, like bleed or disease, that stats and triggers can look for"
+        },
+        "perCount": {
+          "$ref": "#/$defs/perCount"
+        },
+        "every": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "effectArea: seconds between each time effect lands on those inside"
+        },
+        "effect": {
+          "$ref": "#/$defs/effect",
+          "description": "effectArea: what lands on those inside, each every seconds. affects self means whoever's inside"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "effectArea: how many of these you can have out at once"
+        }
+      }
+    },
+    "visual": {
+      "type": "object",
+      "required": [
+        "effect",
+        "when"
+      ],
+      "properties": {
+        "effect": {
+          "type": "string"
+        },
+        "when": {
+          "enum": [
+            "cast",
+            "launch",
+            "flight",
+            "impact",
+            "channel"
+          ]
+        },
+        "on": {
+          "enum": [
+            "caster",
+            "target",
+            "ground"
+          ]
+        },
+        "colors": {
+          "$ref": "#/$defs/colors"
+        },
+        "scale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "shape": {
+          "enum": [
+            "sphere",
+            "cylinder",
+            "cone",
+            "ring",
+            "arc"
+          ]
+        },
+        "scroll": {
+          "type": "number"
+        },
+        "scrollAcross": {
+          "type": "number"
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0,
+          "description": "in feet: how far a particle effect spreads, or a decal's size"
+        },
+        "spin": {
+          "type": "number",
+          "description": "how fast a particle effect's pieces turn, or a decal's turns a second"
+        },
+        "length": {
+          "type": "number",
+          "minimum": 0,
+          "description": "a ribbon's: how many seconds a part of it lasts"
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0,
+          "description": "a ribbon's, in feet, when it isn't off a weapon"
+        },
+        "repeat": {
+          "type": "number",
+          "minimum": 0
+        },
+        "repeatAcross": {
+          "type": "number",
+          "minimum": 0
+        },
+        "fade": {
+          "enum": [
+            "out",
+            "pulse",
+            "hold",
+            "none"
+          ]
+        },
+        "count": {
+          "type": "number",
+          "minimum": 0
+        },
+        "rate": {
+          "type": "number",
+          "minimum": 0
+        },
+        "duration": {
+          "description": "Seconds it lets particles go for at `rate`, or \"cast\" to last until the ability's cast or channel ends, however it ends. Its particles then fade out at once.",
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "const": "cast"
+            }
+          ]
+        },
+        "lifetime": {
+          "type": "number",
+          "minimum": 0
+        },
+        "speed": {
+          "type": "number",
+          "minimum": 0
+        },
+        "spread": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 360
+        },
+        "drag": {
+          "type": "number",
+          "minimum": 0
+        },
+        "size": {
+          "type": "number",
+          "minimum": 0
+        },
+        "sizeEnd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "stretch": {
+          "type": "number",
+          "minimum": 0
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "gravity": {
+          "type": "number"
+        },
+        "direction": {
+          "enum": [
+            "up",
+            "forward"
+          ]
+        },
+        "texture": {
+          "type": "string",
+          "description": "for a particle effect, a texture from a sheet; for a shape effect, a repeating texture. client/src/abilities/stockTextures.json lists the stock ones, and a world can add its own"
+        },
+        "blend": {
+          "enum": [
+            "glow",
+            "solid"
+          ]
+        },
+        "at": {
+          "enum": [
+            "feet",
+            "chest"
+          ]
+        },
+        "facing": {
+          "enum": [
+            "camera",
+            "ground"
+          ]
+        },
+        "follow": {
+          "type": "boolean",
+          "description": "whether it stays on who it's on, or stays where it started. Particles follow by default, the rest don't, and auras do. A ribbon always follows what it trails after"
+        }
+      }
+    },
+    "sound": {
+      "type": "object",
+      "required": [
+        "sound",
+        "when"
+      ],
+      "properties": {
+        "sound": {
+          "type": "string",
+          "description": "a stock sound, listed in client/src/abilities/stockSounds.json"
+        },
+        "when": {
+          "enum": [
+            "cast",
+            "launch",
+            "impact",
+            "channel"
+          ]
+        },
+        "on": {
+          "enum": [
+            "caster",
+            "target",
+            "ground"
+          ]
+        },
+        "volume": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "pitch": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "pitchVariation": {
+          "type": "number",
+          "minimum": 0,
+          "description": "how far off its pitch can land each time, as a share: 0.1 is up to 10% either way"
+        },
+        "delay": {
+          "type": "number",
+          "minimum": 0,
+          "description": "seconds after its `when` that it starts"
+        },
+        "if": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/soundCondition"
+          },
+          "description": "it plays only if these all hold for its caster as the ability's used. Every client judges them alike, from the statuses it's sent, so they can only ask about statuses, with `not` and `anyOf`"
+        },
+        "ifMine": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ownSoundCondition"
+          },
+          "description": "only the caster's own client plays it, and only if these all hold as it's used. They can ask about the caster's resources as well as statuses. Other clients never play it"
+        },
+        "ifNotMine": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/soundCondition"
+          },
+          "description": "only other clients play it, and only if these all hold as it's used, as `if` takes them. An empty list plays for everyone but the caster, such as a stand-in for what the caster hears under an `ifMine`"
+        },
+        "loop": {
+          "type": "boolean",
+          "description": "it plays over and over from its `when`, a channel's from as the channel begins, until the cast or channel ends, however it ends"
+        }
+      },
+      "not": {
+        "required": [
+          "ifMine",
+          "ifNotMine"
+        ]
+      }
+    },
+    "soundCondition": {
+      "description": "a condition every client can judge alike: on statuses only",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "status",
+            "on"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "$ref": "#/$defs/id",
+              "x-refers": "status"
+            },
+            "on": {
+              "enum": [
+                "self",
+                "target"
+              ]
+            },
+            "stacks": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "at least this many stacks of it"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "anyOf"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "anyOf": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "$ref": "#/$defs/soundCondition"
+              },
+              "description": "holds when any of these does"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "not"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "not": {
+              "$ref": "#/$defs/soundCondition",
+              "description": "holds when this doesn't"
+            }
+          }
+        }
+      ]
+    },
+    "ownSoundCondition": {
+      "description": "a condition the caster's own client judges: on statuses, or on the caster's resources, which only it's sent",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "status",
+            "on"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "$ref": "#/$defs/id",
+              "x-refers": "status"
+            },
+            "on": {
+              "enum": [
+                "self",
+                "target"
+              ]
+            },
+            "stacks": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "at least this many stacks of it"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "resource"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "resource": {
+              "type": "string",
+              "x-refers": "resource"
+            },
+            "below": {
+              "type": "number",
+              "minimum": 0
+            },
+            "above": {
+              "type": "number",
+              "minimum": 0
+            },
+            "percent": {
+              "type": "boolean",
+              "description": "below and above are percent of its maximum"
+            }
+          },
+          "oneOf": [
+            {
+              "required": [
+                "below"
+              ]
+            },
+            {
+              "required": [
+                "above"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "anyOf"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "anyOf": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "$ref": "#/$defs/ownSoundCondition"
+              },
+              "description": "holds when any of these does"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "not"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "not": {
+              "$ref": "#/$defs/ownSoundCondition",
+              "description": "holds when this doesn't"
+            }
+          }
+        }
+      ]
+    },
+    "perCount": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "counts once for each of these, up to max",
+      "properties": {
+        "statusStacks": {
+          "$ref": "#/$defs/id",
+          "description": "stacks of this status",
+          "x-refers": "status"
+        },
+        "statusesFromMe": {
+          "type": "boolean",
+          "description": "statuses you've put on the target"
+        },
+        "statusesOnTarget": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id",
+            "x-refers": "status"
+          },
+          "description": "which of these the target has"
+        },
+        "weights": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "status id to how many it counts as, 1 by default"
+        },
+        "unitsOut": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id",
+            "x-refers": "unit"
+          },
+          "description": "how many of these units you have out"
+        },
+        "resource": {
+          "type": "string",
+          "description": "how much of this resource you have",
+          "x-refers": "resource"
+        },
+        "add": {
+          "type": "number",
+          "description": "this much per count, not the whole amount again"
+        },
+        "max": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "the most it counts"
+        },
+        "holders": {
+          "$ref": "#/$defs/id",
+          "description": "how many units hold this status from you",
+          "x-refers": "status"
+        }
+      }
+    },
+    "byMissingHealth": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "upTo"
+      ],
+      "description": "grows as health falls, reaching this at no health",
+      "properties": {
+        "upTo": {
+          "type": "number",
+          "description": "how many times as much, or for a percentage stat how much is added"
+        },
+        "of": {
+          "enum": [
+            "self",
+            "target"
+          ],
+          "description": "whose health: whoever it lands on by default"
+        }
+      }
+    },
+    "aura": {
+      "type": "object",
+      "required": [
+        "effect"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "effect": {
+          "type": "string"
+        },
+        "colors": {
+          "$ref": "#/$defs/colors"
+        },
+        "scale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "shape": {
+          "enum": [
+            "sphere",
+            "cylinder",
+            "cone",
+            "ring",
+            "arc"
+          ]
+        },
+        "scroll": {
+          "type": "number"
+        },
+        "scrollAcross": {
+          "type": "number"
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0,
+          "description": "in feet: how far a particle effect spreads, or a decal's size"
+        },
+        "spin": {
+          "type": "number",
+          "description": "how fast a particle effect's pieces turn, or a decal's turns a second"
+        },
+        "length": {
+          "type": "number",
+          "minimum": 0,
+          "description": "a ribbon's: how many seconds a part of it lasts"
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0,
+          "description": "a ribbon's, in feet, when it isn't off a weapon"
+        },
+        "repeat": {
+          "type": "number",
+          "minimum": 0
+        },
+        "repeatAcross": {
+          "type": "number",
+          "minimum": 0
+        },
+        "fade": {
+          "enum": [
+            "out",
+            "pulse",
+            "hold",
+            "none"
+          ]
+        },
+        "count": {
+          "type": "number",
+          "minimum": 0
+        },
+        "rate": {
+          "type": "number",
+          "minimum": 0
+        },
+        "duration": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "const": "status"
+            }
+          ],
+          "description": "seconds it plays for, or \"status\" for as long as the status lasts"
+        },
+        "lifetime": {
+          "type": "number",
+          "minimum": 0
+        },
+        "speed": {
+          "type": "number",
+          "minimum": 0
+        },
+        "spread": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 360
+        },
+        "drag": {
+          "type": "number",
+          "minimum": 0
+        },
+        "size": {
+          "type": "number",
+          "minimum": 0
+        },
+        "sizeEnd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "stretch": {
+          "type": "number",
+          "minimum": 0
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "gravity": {
+          "type": "number"
+        },
+        "direction": {
+          "enum": [
+            "up",
+            "forward"
+          ]
+        },
+        "texture": {
+          "type": "string",
+          "description": "for a particle effect, a texture from a sheet; for a shape effect, a repeating texture. client/src/abilities/stockTextures.json lists the stock ones, and a world can add its own"
+        },
+        "blend": {
+          "enum": [
+            "glow",
+            "solid"
+          ]
+        },
+        "at": {
+          "enum": [
+            "feet",
+            "chest"
+          ]
+        },
+        "facing": {
+          "enum": [
+            "camera",
+            "ground"
+          ]
+        },
+        "follow": {
+          "type": "boolean",
+          "description": "whether it stays on who it's on, or stays where it started. Particles follow by default, the rest don't, and auras do. A ribbon always follows what it trails after"
+        }
+      }
+    },
+    "creatureId": {
+      "description": "A creature: a world's own, by id, or one the game ships, stock/<name>, as client/src/creatures/stock/ has them.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/id"
+        },
+        {
+          "type": "string",
+          "pattern": "^stock/[a-z0-9]+(-[a-z0-9]+)*$"
+        }
+      ]
+    },
+    "kitName": {
+      "description": "A kit's id: one the game ships in client/src/creatures/kits/, or a world's own in kits/.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$"
+    },
+    "kitId": {
+      "description": "An ability or status from a kit: <kit>/<name>.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}/[a-z][A-Za-z0-9]*$"
+    },
+    "abilityRef": {
+      "description": "A world's own ability, by id, or one from any kit, <kit>/<name>.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/id"
+        },
+        {
+          "$ref": "#/$defs/kitId"
+        }
+      ]
+    },
+    "scoreRef": {
+      "type": "string",
+      "pattern": "^(none|(stock/)?[a-z0-9]+(-[a-z0-9]+)*)$",
+      "description": "the score that plays in a place: a score of the world's own by name, a stock one as stock/<name>, or none for silence. The most specific place you're in that names one wins: cave network, location, its region, zone, continent, then the world."
+    },
+    "loreRefs": {
+      "type": "array",
+      "description": "the lore entries (lore/<slug>.md) this shows players, each with the entry's version when it was last checked against it; the game never reads it",
+      "items": {
+        "type": "object",
+        "required": [
+          "entry",
+          "checked"
+        ],
+        "properties": {
+          "entry": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "description": "the entry's slug"
+          },
+          "checked": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}$",
+            "description": "the entry's version, a hash of its name, summary, when and text, when someone last checked this against it"
+          }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "readableText": {
+      "type": "string",
+      "minLength": 1,
+      "not": {
+        "pattern": "<[A-Za-z!/?]"
+      },
+      "description": "what a player reads, in Markdown: #, ## and ### headings, *emphasis* or _emphasis_, **strong**, and paragraphs whose single line breaks stay, with --- on a line of its own between pages. No HTML: a tag is refused, and play shows any as plain text"
+    },
+    "readableLook": {
+      "type": "string",
+      "enum": [
+        "parchment",
+        "page",
+        "stone",
+        "wood"
+      ],
+      "description": "what the reading window looks like: parchment, a book page, carved stone or painted wood"
+    },
+    "readableSet": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "description": "the named set this readable is gathered into in the Library, shown as found out of every readable in the world with that set"
+    }
+  }
+}

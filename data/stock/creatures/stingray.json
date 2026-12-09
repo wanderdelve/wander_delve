@@ -1,0 +1,24 @@
+{
+  "id": "stock/stingray",
+  "name": "Stingray",
+  "family": "rays",
+  "creatureType": "beast",
+  "look": {
+    "body": "stingray"
+  },
+  "variants": 3,
+  "reaction": "neutral",
+  "levels": [
+    10,
+    20
+  ],
+  "attack": {
+    "speed": 2
+  },
+  "abilities": [
+    "beast/bite"
+  ],
+  "tags": [
+    "melee"
+  ]
+}

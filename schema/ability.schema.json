@@ -1,0 +1,318 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ability.schema.json",
+  "title": "abilities/<id>.json",
+  "description": "Something a class or creature can do.",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "target",
+    "effects"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "replaces": {
+      "$ref": "common.schema.json#/$defs/id",
+      "description": "knowing this ability takes that one off your bar",
+      "x-refers": "ability"
+    },
+    "byQuest": {
+      "type": "boolean",
+      "description": "a character knows it only once it's handed in a quest whose rewards teach it, and has its level; with no such quest in the world, from its level"
+    },
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "icon": {
+      "type": "string"
+    },
+    "iconColors": {
+      "type": "array",
+      "description": "one or two colors its icon is drawn in, and the border round it, two in a gradient from top left to bottom right; without them, the usual",
+      "items": {
+        "$ref": "common.schema.json#/$defs/color"
+      },
+      "minItems": 1,
+      "maxItems": 2
+    },
+    "school": {
+      "$ref": "common.schema.json#/$defs/school"
+    },
+    "schools": {
+      "$ref": "common.schema.json#/$defs/schools"
+    },
+    "target": {
+      "enum": [
+        "enemy",
+        "ally",
+        "any",
+        "self",
+        "ground",
+        "none"
+      ]
+    },
+    "clipSpeed": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "how fast its clip plays, 1 by default"
+    },
+    "lunge": {
+      "type": "number",
+      "minimum": 0,
+      "description": "how many feet its user leans in toward the target, in what's drawn only"
+    },
+    "levelCurve": {
+      "$ref": "common.schema.json#/$defs/levelCurve",
+      "description": "multiplies its amounts at the caster's level, on top of the class's and specialization's curves"
+    },
+    "pause": {
+      "type": "number",
+      "minimum": 0,
+      "description": "how many seconds its user's and target's clips and trails hold still on contact"
+    },
+    "shake": {
+      "type": "number",
+      "minimum": 0,
+      "description": "how many feet the user's camera shakes on contact"
+    },
+    "animation": {
+      "enum": [
+        "attack",
+        "offhandAttack",
+        "dualAttack",
+        "bigAttack",
+        "spinningAttack",
+        "stab",
+        "kick",
+        "spinningKick",
+        "punch",
+        "shieldBash",
+        "groundSlam",
+        "shoot",
+        "aimedShot",
+        "rapidShot",
+        "throw",
+        "cast",
+        "castBig",
+        "castChannel",
+        "castGround",
+        "castOverhead",
+        "castSelf",
+        "castOnAlly",
+        "pray",
+        "shout",
+        "breath",
+        "roll",
+        "drink",
+        "transform",
+        "none"
+      ],
+      "description": "what the body does as it uses it, by what it looks like and not by clip. Left out, it goes by the range and school"
+    },
+    "range": {
+      "$ref": "common.schema.json#/$defs/distance"
+    },
+    "minRange": {
+      "type": "number",
+      "minimum": 0
+    },
+    "facing": {
+      "type": "boolean"
+    },
+    "requires": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/condition"
+      }
+    },
+    "creatureTypes": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/creatureType"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "castTime": {
+      "type": "number",
+      "minimum": 0
+    },
+    "castWhileMoving": {
+      "type": "boolean"
+    },
+    "whileCasting": {
+      "type": "boolean",
+      "description": "you can use it while casting something else"
+    },
+    "keepsStealth": {
+      "type": "boolean",
+      "description": "using it doesn't break stealth"
+    },
+    "noCrit": {
+      "type": "boolean",
+      "description": "its hits and heals never crit"
+    },
+    "channel": {
+      "type": "object",
+      "required": [
+        "duration",
+        "ticks"
+      ],
+      "properties": {
+        "duration": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "ticks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "effect": {
+          "$ref": "common.schema.json#/$defs/effect",
+          "description": "what each tick does, when that isn't the ability's effects"
+        },
+        "costPerTick": {
+          "type": "object",
+          "required": [
+            "resource",
+            "amount"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "resource": {
+              "type": "string",
+              "x-refers": "resource"
+            },
+            "amount": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "description": "what each tick spends. It ends when you can't pay"
+        }
+      }
+    },
+    "gcd": {
+      "type": "number",
+      "minimum": 0
+    },
+    "gcdHasted": {
+      "type": "boolean"
+    },
+    "cooldown": {
+      "type": "number",
+      "minimum": 0
+    },
+    "cooldownGroup": {
+      "type": "string",
+      "description": "abilities with the same group share a cooldown: using one starts all of theirs"
+    },
+    "charges": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "cooldownHasted": {
+      "type": "boolean"
+    },
+    "cost": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "resource"
+        ],
+        "properties": {
+          "resource": {
+            "type": "string",
+            "x-refers": "resource"
+          },
+          "amount": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "percent": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "all": {
+            "type": "boolean",
+            "description": "spends all you have of the resource, needing at least `amount` or `percent`"
+          },
+          "upTo": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "it spends more if you have it, up to this much in all"
+          },
+          "perSecond": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "it spends this much each second while it channels, in place of amount"
+          },
+          "when": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/condition"
+            },
+            "description": "this cost only counts while these hold"
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "amount"
+            ]
+          },
+          {
+            "required": [
+              "percent"
+            ]
+          },
+          {
+            "required": [
+              "perSecond"
+            ]
+          }
+        ]
+      }
+    },
+    "speed": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "effects": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/effect"
+      }
+    },
+    "visuals": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/visual"
+      }
+    },
+    "sounds": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/sound"
+      }
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "notes": {
+      "type": "string",
+      "description": "free-form notes on intent and backstory; the game never reads them"
+    }
+  },
+  "x-what": "An ability"
+}

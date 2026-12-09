@@ -1,0 +1,705 @@
+//! A server's save file: SQLite, one row per thing, for the one world the server runs.
+//!
+//! The schema grows by migrations, run in order as the file opens; `PRAGMA user_version` counts how
+//! many have run. Characters come in from Rails' export for now (`import_character`); the server
+//! itself only updates them: where they are, their build, level and experience, their death, the
+//! summons that stay with them, what they carry and the lootable objects they've looted.
+
+use delve_protocol::rails::{Character, Corpse, Death, Entry, Kept, LootedObject, Position, Summon};
+use rusqlite::{Connection, OptionalExtension, Row, params};
+use std::path::Path;
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error(transparent)]
+    Sql(#[from] rusqlite::Error),
+    #[error(transparent)]
+    Json(#[from] serde_json::Error),
+    #[error("the save file is from a newer server: it has {have} migrations, this server knows {know}")]
+    Newer { have: usize, know: usize },
+}
+
+pub type Result<T> = std::result::Result<T, Error>;
+
+/// The migrations, oldest first. Never change one that's shipped: add another.
+const MIGRATIONS: &[&str] = &[
+    // 1: characters, with what the walking skeleton plays with. Lists (quests, allies, gear and the
+    // rest) get their own tables as the server comes to them.
+    "CREATE TABLE characters (
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL DEFAULT 0,
+        persona_id INTEGER NOT NULL DEFAULT 0,
+        name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        handle TEXT NOT NULL DEFAULT '',
+        look TEXT NOT NULL DEFAULT '{}',
+        origin TEXT,
+        start INTEGER,
+        class TEXT,
+        level INTEGER NOT NULL DEFAULT 1,
+        xp INTEGER NOT NULL DEFAULT 0,
+        rested REAL NOT NULL DEFAULT 0,
+        resting INTEGER NOT NULL DEFAULT 0,
+        rested_at TEXT,
+        specialization TEXT,
+        talents TEXT NOT NULL DEFAULT '{}',
+        bars TEXT,
+        phone_bars TEXT,
+        continent TEXT,
+        x REAL,
+        y REAL,
+        z REAL,
+        yaw REAL NOT NULL DEFAULT 0,
+        home TEXT,
+        gold INTEGER NOT NULL DEFAULT 0,
+        title TEXT NOT NULL DEFAULT '',
+        system_admin INTEGER NOT NULL DEFAULT 0,
+        starting_given INTEGER NOT NULL DEFAULT 0,
+        achievements_version TEXT NOT NULL DEFAULT ''
+    ) STRICT",
+    // 2: what fighting mobs keeps: a character's death and where its body lies, the summons that
+    // stay with it, what it carries in its backpack's slots, and when it last looted each lootable
+    // placed object.
+    "ALTER TABLE characters ADD COLUMN death_state TEXT NOT NULL DEFAULT '';
+    ALTER TABLE characters ADD COLUMN died_at TEXT NOT NULL DEFAULT '';
+    ALTER TABLE characters ADD COLUMN corpse_continent TEXT;
+    ALTER TABLE characters ADD COLUMN corpse_x REAL;
+    ALTER TABLE characters ADD COLUMN corpse_y REAL;
+    ALTER TABLE characters ADD COLUMN corpse_z REAL;
+    ALTER TABLE characters ADD COLUMN summons TEXT NOT NULL DEFAULT '[]';
+    CREATE TABLE backpack (
+        character_id INTEGER NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+        slot INTEGER NOT NULL,
+        entry TEXT NOT NULL,
+        PRIMARY KEY (character_id, slot)
+    ) STRICT;
+    CREATE TABLE looted (
+        character_id INTEGER NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+        object TEXT NOT NULL,
+        at TEXT NOT NULL,
+        PRIMARY KEY (character_id, object)
+    ) STRICT;",
+];
+
+/// A character's level and experience, as the game keeps them.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Progress {
+    pub level: i64,
+    pub xp: i64,
+    pub rested: f64,
+    pub resting: bool,
+    /// When rested was worked out.
+    pub rested_at: String,
+}
+
+/// An open save file.
+pub struct Saves {
+    conn: Connection,
+}
+
+impl Saves {
+    /// Opens the save file at `path`, making it if there's none, and brings its schema up to date.
+    pub fn open(path: impl AsRef<Path>) -> Result<Self> {
+        Self::setup(Connection::open(path)?)
+    }
+
+    /// A save file in memory, for tests.
+    pub fn in_memory() -> Result<Self> {
+        Self::setup(Connection::open_in_memory()?)
+    }
+
+    fn setup(conn: Connection) -> Result<Self> {
+        // WAL lets the server read while the saver writes; NORMAL sync is safe with WAL.
+        conn.pragma_update(None, "journal_mode", "WAL")?;
+        conn.pragma_update(None, "synchronous", "NORMAL")?;
+        conn.pragma_update(None, "foreign_keys", "ON")?;
+        let mut saves = Saves { conn };
+        saves.migrate()?;
+        Ok(saves)
+    }
+
+    fn migrate(&mut self) -> Result<()> {
+        let have: i64 = self.conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        let have = usize::try_from(have).unwrap_or(usize::MAX);
+        if have > MIGRATIONS.len() {
+            return Err(Error::Newer {
+                have,
+                know: MIGRATIONS.len(),
+            });
+        }
+        for (i, sql) in MIGRATIONS.iter().enumerate().skip(have) {
+            let tx = self.conn.transaction()?;
+            tx.execute_batch(sql)?;
+            tx.pragma_update(None, "user_version", i64::try_from(i + 1).unwrap_or(i64::MAX))?;
+            tx.commit()?;
+        }
+        Ok(())
+    }
+
+    /// Adds a character from Rails' export, or updates the one with its id. A name another character
+    /// has already is an error.
+    pub fn import_character(&self, c: &Character) -> Result<()> {
+        let tx = self.conn.unchecked_transaction()?;
+        import(&tx, c)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Imports characters from Rails' export all at once: if one fails, none are kept.
+    pub fn import_characters(&mut self, characters: &[Character]) -> Result<usize> {
+        let tx = self.conn.transaction()?;
+        for c in characters {
+            import(&tx, c)?;
+        }
+        tx.commit()?;
+        Ok(characters.len())
+    }
+
+    /// The character with this name, whatever its case, if there is one.
+    pub fn character_by_name(&self, name: &str) -> Result<Option<Character>> {
+        let row = self
+            .conn
+            .query_row(
+                &format!("SELECT {COLUMNS} FROM characters WHERE name = ?1"),
+                [name],
+                read_row,
+            )
+            .optional()?;
+        self.whole(row)
+    }
+
+    /// The character with this id, if there is one.
+    pub fn character(&self, id: i64) -> Result<Option<Character>> {
+        let row = self
+            .conn
+            .query_row(
+                &format!("SELECT {COLUMNS} FROM characters WHERE id = ?1"),
+                [id],
+                read_row,
+            )
+            .optional()?;
+        self.whole(row)
+    }
+
+    /// A character from its row, with what it carries and has looted.
+    fn whole(&self, row: Option<CharacterRow>) -> Result<Option<Character>> {
+        let Some(row) = row else { return Ok(None) };
+        let mut c = row.into_character()?;
+        let mut q = self
+            .conn
+            .prepare("SELECT slot, entry FROM backpack WHERE character_id = ?1 ORDER BY slot")?;
+        for r in q.query_map([c.id], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))? {
+            let (slot, entry) = r?;
+            let slot = usize::try_from(slot).unwrap_or(0);
+            if c.backpack.len() <= slot {
+                c.backpack.resize(slot + 1, None);
+            }
+            c.backpack[slot] = Some(serde_json::from_str(&entry)?);
+        }
+        let mut q = self
+            .conn
+            .prepare("SELECT object, at FROM looted WHERE character_id = ?1 ORDER BY object")?;
+        for r in q.query_map([c.id], |r| {
+            Ok(LootedObject {
+                object: r.get(0)?,
+                at: r.get(1)?,
+            })
+        })? {
+            c.looted.push(r?);
+        }
+        Ok(Some(c))
+    }
+
+    /// Keeps a character's level and experience. Says whether there was such a character.
+    pub fn save_progress(&self, id: i64, p: &Progress) -> Result<bool> {
+        let n = self.conn.execute(
+            "UPDATE characters SET level = ?2, xp = ?3, rested = ?4, resting = ?5, rested_at = ?6 WHERE id = ?1",
+            params![id, p.level.max(1), p.xp, p.rested, p.resting, p.rested_at],
+        )?;
+        Ok(n == 1)
+    }
+
+    /// Keeps a character's death, or that it's alive with None. Says whether there was such a
+    /// character.
+    pub fn save_death(&self, id: i64, d: Option<&Death>) -> Result<bool> {
+        let corpse = d.and_then(|d| d.corpse.as_ref());
+        let n = self.conn.execute(
+            "UPDATE characters SET death_state = ?2, died_at = ?3, corpse_continent = ?4, corpse_x = ?5,
+                corpse_y = ?6, corpse_z = ?7 WHERE id = ?1",
+            params![
+                id,
+                d.map_or("", |d| d.state.as_str()),
+                d.map_or("", |d| d.died_at.as_str()),
+                corpse.map(|c| c.continent.as_str()),
+                corpse.map(|c| c.at[0]),
+                corpse.map(|c| c.at[1]),
+                corpse.map(|c| c.at[2]),
+            ],
+        )?;
+        Ok(n == 1)
+    }
+
+    /// Keeps the summons that stay with a character. Says whether there was such a character.
+    pub fn save_summons(&self, id: i64, summons: &[Summon]) -> Result<bool> {
+        let n = self.conn.execute(
+            "UPDATE characters SET summons = ?2 WHERE id = ?1",
+            params![id, serde_json::to_string(summons)?],
+        )?;
+        Ok(n == 1)
+    }
+
+    /// Keeps a character's gold and what's in its backpack's slots, all at once. Says whether
+    /// there was such a character.
+    pub fn save_carried(&self, id: i64, gold: i64, backpack: &[Option<Entry>]) -> Result<bool> {
+        let tx = self.conn.unchecked_transaction()?;
+        let n = save_carried(&tx, id, gold, backpack)?;
+        tx.commit()?;
+        Ok(n)
+    }
+
+    /// Keeps when a character last looted a lootable placed object, by its key.
+    pub fn save_looted(&self, id: i64, looted: &LootedObject) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO looted (character_id, object, at) VALUES (?1, ?2, ?3)
+             ON CONFLICT (character_id, object) DO UPDATE SET at = excluded.at",
+            params![id, looted.object, looted.at],
+        )?;
+        Ok(())
+    }
+
+    /// Keeps where a character is. Says whether there was such a character.
+    pub fn save_position(&self, id: i64, pos: &Position) -> Result<bool> {
+        let n = self.conn.execute(
+            "UPDATE characters SET continent = ?2, x = ?3, y = ?4, z = ?5, yaw = ?6 WHERE id = ?1",
+            params![id, pos.continent, pos.at[0], pos.at[1], pos.at[2], pos.yaw],
+        )?;
+        Ok(n == 1)
+    }
+
+    /// Keeps a character's specialization and talents. Says whether there was such a character.
+    pub fn save_build(
+        &self,
+        id: i64,
+        specialization: &str,
+        talents: &std::collections::BTreeMap<String, String>,
+    ) -> Result<bool> {
+        let spec = Some(specialization).filter(|s| !s.is_empty());
+        let n = self.conn.execute(
+            "UPDATE characters SET specialization = ?2, talents = ?3 WHERE id = ?1",
+            params![id, spec, serde_json::to_string(talents)?],
+        )?;
+        Ok(n == 1)
+    }
+
+    /// How many characters there are.
+    pub fn character_count(&self) -> Result<i64> {
+        Ok(self
+            .conn
+            .query_row("SELECT count(*) FROM characters", [], |r| r.get(0))?)
+    }
+}
+
+/// Adds or updates one character from Rails' export.
+fn import(conn: &Connection, c: &Character) -> Result<()> {
+    let pos = c.position.as_ref();
+    conn.execute(
+        "INSERT INTO characters (id, user_id, persona_id, name, handle, look, origin, start,
+            class, level, xp, rested, resting, rested_at, specialization, talents, bars, phone_bars,
+            continent, x, y, z, yaw, home, gold, title, system_admin, starting_given, achievements_version)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,
+            ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29)
+         ON CONFLICT (id) DO UPDATE SET
+            user_id = excluded.user_id,
+            persona_id = excluded.persona_id,
+            name = excluded.name,
+            handle = excluded.handle,
+            look = excluded.look,
+            origin = excluded.origin,
+            start = excluded.start,
+            class = excluded.class,
+            level = excluded.level,
+            xp = excluded.xp,
+            rested = excluded.rested,
+            resting = excluded.resting,
+            rested_at = excluded.rested_at,
+            specialization = excluded.specialization,
+            talents = excluded.talents,
+            bars = excluded.bars,
+            phone_bars = excluded.phone_bars,
+            continent = excluded.continent,
+            x = excluded.x,
+            y = excluded.y,
+            z = excluded.z,
+            yaw = excluded.yaw,
+            home = excluded.home,
+            gold = excluded.gold,
+            title = excluded.title,
+            system_admin = excluded.system_admin,
+            starting_given = excluded.starting_given,
+            achievements_version = excluded.achievements_version",
+        params![
+            c.id,
+            c.user_id,
+            c.persona_id,
+            c.name,
+            c.handle,
+            serde_json::to_string(&c.look)?,
+            c.origin,
+            c.start,
+            c.class,
+            c.level.max(1),
+            c.xp,
+            c.rested,
+            c.resting,
+            c.rested_at,
+            c.specialization,
+            serde_json::to_string(&c.talents)?,
+            c.bars.as_ref().map(serde_json::to_string).transpose()?,
+            c.phone_bars.as_ref().map(serde_json::to_string).transpose()?,
+            pos.map(|p| p.continent.as_str()),
+            pos.map(|p| p.at[0]),
+            pos.map(|p| p.at[1]),
+            pos.map(|p| p.at[2]),
+            pos.map_or(0.0, |p| p.yaw),
+            c.home,
+            c.gold,
+            c.title,
+            c.system_admin,
+            c.starting_given,
+            c.achievements_version,
+        ],
+    )?;
+    let kept = c.kept.as_ref();
+    let death = kept.and_then(|k| k.death.as_ref());
+    let corpse = death.and_then(|d| d.corpse.as_ref());
+    conn.execute(
+        "UPDATE characters SET death_state = ?2, died_at = ?3, corpse_continent = ?4, corpse_x = ?5,
+            corpse_y = ?6, corpse_z = ?7, summons = ?8 WHERE id = ?1",
+        params![
+            c.id,
+            death.map_or("", |d| d.state.as_str()),
+            death.map_or("", |d| d.died_at.as_str()),
+            corpse.map(|c| c.continent.as_str()),
+            corpse.map(|c| c.at[0]),
+            corpse.map(|c| c.at[1]),
+            corpse.map(|c| c.at[2]),
+            serde_json::to_string(&kept.map_or(&[][..], |k| &k.summons[..]))?,
+        ],
+    )?;
+    save_carried(conn, c.id, c.gold, &c.backpack)?;
+    conn.execute("DELETE FROM looted WHERE character_id = ?1", [c.id])?;
+    for l in &c.looted {
+        conn.execute(
+            "INSERT INTO looted (character_id, object, at) VALUES (?1, ?2, ?3)",
+            params![c.id, l.object, l.at],
+        )?;
+    }
+    Ok(())
+}
+
+/// Puts a character's gold and backpack's slots in place of what was there.
+fn save_carried(conn: &Connection, id: i64, gold: i64, backpack: &[Option<Entry>]) -> Result<bool> {
+    let n = conn.execute("UPDATE characters SET gold = ?2 WHERE id = ?1", params![id, gold])?;
+    conn.execute("DELETE FROM backpack WHERE character_id = ?1", [id])?;
+    for (slot, e) in backpack.iter().enumerate() {
+        if let Some(e) = e {
+            conn.execute(
+                "INSERT INTO backpack (character_id, slot, entry) VALUES (?1, ?2, ?3)",
+                params![id, slot as i64, serde_json::to_string(e)?],
+            )?;
+        }
+    }
+    Ok(n == 1)
+}
+
+const COLUMNS: &str = "id, user_id, persona_id, name, handle, look, origin, start, class, level, xp, rested,
+    resting, rested_at, specialization, talents, bars, phone_bars, continent, x, y, z, yaw, home, gold, title,
+    system_admin, starting_given, achievements_version, death_state, died_at, corpse_continent, corpse_x,
+    corpse_y, corpse_z, summons";
+
+/// A characters row as read, before its JSON columns are parsed.
+struct CharacterRow {
+    c: Character,
+    look: String,
+    talents: String,
+    bars: Option<String>,
+    phone_bars: Option<String>,
+    death: Option<Death>,
+    summons: String,
+}
+
+fn read_row(r: &Row) -> rusqlite::Result<CharacterRow> {
+    let continent: Option<String> = r.get("continent")?;
+    let (x, y, z): (Option<f64>, Option<f64>, Option<f64>) = (r.get("x")?, r.get("y")?, r.get("z")?);
+    let position = match (continent, x, y, z) {
+        (Some(continent), Some(x), Some(y), Some(z)) => Some(Position {
+            continent,
+            at: [x, y, z],
+            yaw: r.get("yaw")?,
+        }),
+        _ => None,
+    };
+    let c = Character {
+        id: r.get("id")?,
+        user_id: r.get("user_id")?,
+        persona_id: r.get("persona_id")?,
+        name: r.get("name")?,
+        handle: r.get("handle")?,
+        origin: r.get("origin")?,
+        start: r.get("start")?,
+        class: r.get("class")?,
+        level: r.get("level")?,
+        xp: r.get("xp")?,
+        rested: r.get("rested")?,
+        resting: r.get("resting")?,
+        rested_at: r.get("rested_at")?,
+        specialization: r.get("specialization")?,
+        position,
+        home: r.get("home")?,
+        gold: r.get("gold")?,
+        title: r.get("title")?,
+        system_admin: r.get("system_admin")?,
+        starting_given: r.get("starting_given")?,
+        achievements_version: r.get("achievements_version")?,
+        ..Default::default()
+    };
+    let state: String = r.get("death_state")?;
+    let corpse = match (
+        r.get::<_, Option<String>>("corpse_continent")?,
+        r.get::<_, Option<f64>>("corpse_x")?,
+        r.get::<_, Option<f64>>("corpse_y")?,
+        r.get::<_, Option<f64>>("corpse_z")?,
+    ) {
+        (Some(continent), Some(x), Some(y), Some(z)) => Some(Corpse {
+            continent,
+            at: [x, y, z],
+        }),
+        _ => None,
+    };
+    let death = (!state.is_empty()).then(|| -> rusqlite::Result<Death> {
+        Ok(Death {
+            state,
+            died_at: r.get("died_at")?,
+            corpse,
+        })
+    });
+    Ok(CharacterRow {
+        death: death.transpose()?,
+        summons: r.get("summons")?,
+        c,
+        look: r.get("look")?,
+        talents: r.get("talents")?,
+        bars: r.get("bars")?,
+        phone_bars: r.get("phone_bars")?,
+    })
+}
+
+impl CharacterRow {
+    fn into_character(self) -> Result<Character> {
+        let mut c = self.c;
+        c.look = serde_json::from_str(&self.look)?;
+        c.talents = serde_json::from_str(&self.talents)?;
+        c.bars = self.bars.as_deref().map(serde_json::from_str).transpose()?;
+        c.phone_bars = self.phone_bars.as_deref().map(serde_json::from_str).transpose()?;
+        let summons: Vec<Summon> = serde_json::from_str(&self.summons)?;
+        if self.death.is_some() || !summons.is_empty() {
+            c.kept = Some(Kept {
+                death: self.death,
+                summons,
+                ..Kept::default()
+            });
+        }
+        Ok(c)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn ada() -> Character {
+        Character {
+            id: 7,
+            persona_id: 3,
+            user_id: 1,
+            name: "Ada".into(),
+            look: json!({"hair": "red"}),
+            class: Some("knight".into()),
+            level: 4,
+            talents: [("a".to_string(), "b".to_string())].into(),
+            bars: Some(vec![vec!["strike".into()]]),
+            position: Some(Position {
+                continent: "north".into(),
+                at: [1.0, 2.0, 3.0],
+                yaw: 0.5,
+            }),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_character_comes_back_as_it_went_in() {
+        let saves = Saves::in_memory().unwrap();
+        saves.import_character(&ada()).unwrap();
+        assert_eq!(saves.character_by_name("ada").unwrap(), Some(ada()));
+        assert_eq!(saves.character(7).unwrap(), Some(ada()));
+        assert_eq!(saves.character_by_name("Bob").unwrap(), None);
+    }
+
+    #[test]
+    fn importing_many_keeps_none_if_one_fails() {
+        let mut saves = Saves::in_memory().unwrap();
+        let bob = Character {
+            id: 8,
+            name: "Bob".into(),
+            ..ada()
+        };
+        assert_eq!(saves.import_characters(&[ada(), bob]).unwrap(), 2);
+        let clash = Character {
+            id: 9,
+            name: "bob".into(),
+            ..ada()
+        };
+        let cy = Character {
+            id: 10,
+            name: "Cy".into(),
+            ..ada()
+        };
+        assert!(saves.import_characters(&[cy, clash]).is_err());
+        assert_eq!(saves.character_count().unwrap(), 2);
+    }
+
+    #[test]
+    fn a_character_with_no_position_has_none() {
+        let saves = Saves::in_memory().unwrap();
+        saves
+            .import_character(&Character {
+                position: None,
+                ..ada()
+            })
+            .unwrap();
+        assert_eq!(saves.character(7).unwrap().unwrap().position, None);
+    }
+
+    #[test]
+    fn importing_again_replaces_and_names_stay_unique() {
+        let saves = Saves::in_memory().unwrap();
+        saves.import_character(&ada()).unwrap();
+        saves.import_character(&Character { level: 5, ..ada() }).unwrap();
+        assert_eq!(saves.character_count().unwrap(), 1);
+        assert_eq!(saves.character(7).unwrap().unwrap().level, 5);
+        let other = Character {
+            id: 8,
+            name: "ADA".into(),
+            ..ada()
+        };
+        assert!(saves.import_character(&other).is_err());
+    }
+
+    #[test]
+    fn keeps_a_build() {
+        let saves = Saves::in_memory().unwrap();
+        saves.import_character(&ada()).unwrap();
+        let talents = std::collections::BTreeMap::from([("t1".to_string(), "a".to_string())]);
+        assert!(saves.save_build(7, "holy", &talents).unwrap());
+        let c = saves.character(7).unwrap().unwrap();
+        assert_eq!((c.specialization.as_deref(), c.talents), (Some("holy"), talents));
+        assert!(saves.save_build(7, "", &Default::default()).unwrap());
+        assert_eq!(saves.character(7).unwrap().unwrap().specialization, None);
+        assert!(!saves.save_build(99, "", &Default::default()).unwrap());
+    }
+
+    #[test]
+    fn positions_are_kept_across_opening_the_file_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("saves.sqlite");
+        {
+            let saves = Saves::open(&path).unwrap();
+            saves.import_character(&ada()).unwrap();
+            let moved = Position {
+                continent: "south".into(),
+                at: [9.0, 8.0, 7.0],
+                yaw: 1.0,
+            };
+            assert!(saves.save_position(7, &moved).unwrap());
+            assert!(!saves.save_position(99, &moved).unwrap());
+        }
+        let saves = Saves::open(&path).unwrap();
+        let pos = saves.character(7).unwrap().unwrap().position.unwrap();
+        assert_eq!(pos.continent, "south");
+        assert_eq!(pos.at, [9.0, 8.0, 7.0]);
+    }
+
+    #[test]
+    fn keeps_progress_death_summons_what_it_carries_and_what_it_looted() {
+        let saves = Saves::in_memory().unwrap();
+        saves.import_character(&ada()).unwrap();
+        let progress = Progress {
+            level: 6,
+            xp: 120,
+            rested: 40.0,
+            resting: true,
+            rested_at: "2027-01-02T03:04:05Z".into(),
+        };
+        assert!(saves.save_progress(7, &progress).unwrap());
+        let death = Death {
+            state: "ghost".into(),
+            died_at: "2027-01-02T03:04:05Z".into(),
+            corpse: Some(Corpse {
+                continent: "north".into(),
+                at: [1.0, 2.0, 3.0],
+            }),
+        };
+        assert!(saves.save_death(7, Some(&death)).unwrap());
+        let wolf = Summon {
+            unit: "wolf".into(),
+            health: 0.5,
+            ..Summon::default()
+        };
+        assert!(saves.save_summons(7, std::slice::from_ref(&wolf)).unwrap());
+        let cake = Entry {
+            item: "stock/oat-cake".into(),
+            count: 3,
+            ..Entry::default()
+        };
+        assert!(saves.save_carried(7, 250, &[None, Some(cake.clone())]).unwrap());
+        let looted = LootedObject {
+            object: "object:main:obj00001".into(),
+            at: "2027-01-02T03:04:05Z".into(),
+        };
+        saves.save_looted(7, &looted).unwrap();
+        saves.save_looted(7, &looted).unwrap();
+        let c = saves.character(7).unwrap().unwrap();
+        assert_eq!((c.level, c.xp, c.rested, c.resting), (6, 120, 40.0, true));
+        let kept = c.kept.clone().unwrap();
+        assert_eq!(kept.death, Some(death));
+        assert_eq!(kept.summons, vec![wolf]);
+        assert_eq!((c.gold, c.backpack.clone()), (250, vec![None, Some(cake)]));
+        assert_eq!(c.looted, vec![looted]);
+        // Coming back to life, and the summons going, leave nothing kept.
+        saves.save_death(7, None).unwrap();
+        saves.save_summons(7, &[]).unwrap();
+        saves.save_carried(7, 0, &[]).unwrap();
+        let c = saves.character(7).unwrap().unwrap();
+        assert!(c.kept.is_none() && c.backpack.is_empty());
+        // And importing brings what Rails kept.
+        saves
+            .import_character(&Character {
+                kept: Some(kept.clone()),
+                ..ada()
+            })
+            .unwrap();
+        assert_eq!(saves.character(7).unwrap().unwrap().kept, Some(kept));
+    }
+
+    #[test]
+    fn refuses_a_file_from_a_newer_server() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("saves.sqlite");
+        drop(Saves::open(&path).unwrap());
+        let conn = Connection::open(&path).unwrap();
+        conn.pragma_update(None, "user_version", 999).unwrap();
+        drop(conn);
+        assert!(matches!(Saves::open(&path), Err(Error::Newer { have: 999, .. })));
+    }
+}

@@ -1,0 +1,6305 @@
+{
+  "id": "leatherworking",
+  "name": "Leatherworking",
+  "kind": "primary",
+  "icon": "leather-armor",
+  "description": "Work leather, hides and scales into leather and mail armor.",
+  "ranks": [
+    {
+      "name": "Apprentice",
+      "max": 75,
+      "level": 5,
+      "cost": 10
+    },
+    {
+      "name": "Journeyman",
+      "max": 150,
+      "level": 10,
+      "cost": 500
+    },
+    {
+      "name": "Craftsman",
+      "max": 225,
+      "level": 20,
+      "cost": 10000
+    },
+    {
+      "name": "Master",
+      "max": 300,
+      "level": 35,
+      "cost": 50000
+    }
+  ],
+  "needs": [
+    "skinning"
+  ],
+  "items": [
+    {
+      "id": "cured-light-hide",
+      "name": "Cured Light Hide",
+      "icon": "animal-hide",
+      "quality": "uncommon",
+      "itemLevel": 5,
+      "description": "The finest leather gear is made from it.",
+      "price": 150,
+      "stack": 20
+    },
+    {
+      "id": "light-leather-bracers",
+      "name": "Light Leather Bracers",
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 25,
+      "slot": "wrists",
+      "armorType": "leather",
+      "stats": {
+        "primary": 1
+      },
+      "colors": [
+        "#a8784a",
+        "#5a3a20"
+      ],
+      "price": 120
+    },
+    {
+      "id": "light-leather-belt",
+      "name": "Light Leather Belt",
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 30,
+      "slot": "waist",
+      "armorType": "leather",
+      "stats": {
+        "primary": 1
+      },
+      "colors": [
+        "#a8784a",
+        "#5a3a20"
+      ],
+      "price": 170
+    },
+    {
+      "id": "light-leather-boots",
+      "name": "Light Leather Boots",
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 30,
+      "slot": "feet",
+      "armorType": "leather",
+      "stats": {
+        "stamina": 1
+      },
+      "colors": [
+        "#a8784a",
+        "#5a3a20"
+      ],
+      "price": 170
+    },
+    {
+      "id": "light-leather-gloves",
+      "name": "Light Leather Gloves",
+      "icon": "gloves",
+      "quality": "common",
+      "itemLevel": 35,
+      "slot": "hands",
+      "armorType": "leather",
+      "stats": {
+        "primary": 1
+      },
+      "colors": [
+        "#a8784a",
+        "#5a3a20"
+      ],
+      "price": 240
+    },
+    {
+      "id": "light-leather-cloak",
+      "name": "Light Leather Cloak",
+      "icon": "cape",
+      "quality": "common",
+      "itemLevel": 40,
+      "slot": "back",
+      "armorType": "leather",
+      "stats": {
+        "stamina": 1
+      },
+      "colors": [
+        "#a8784a",
+        "#5a3a20"
+      ],
+      "price": 310
+    },
+    {
+      "id": "light-leather-cap",
+      "name": "Light Leather Cap",
+      "icon": "hood",
+      "quality": "common",
+      "itemLevel": 40,
+      "slot": "head",
+      "armorType": "leather",
+      "stats": {
+        "primary": 1
+      },
+      "colors": [
+        "#a8784a",
+        "#5a3a20"
+      ],
+      "price": 310
+    },
+    {
+      "id": "light-leather-shoulders",
+      "name": "Light Leather Shoulders",
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 45,
+      "slot": "shoulders",
+      "armorType": "leather",
+      "stats": {
+        "primary": 1
+      },
+      "colors": [
+        "#a8784a",
+        "#5a3a20"
+      ],
+      "price": 390
+    },
+    {
+      "id": "light-leather-pants",
+      "name": "Light Leather Pants",
+      "icon": "trousers",
+      "quality": "common",
+      "itemLevel": 45,
+      "slot": "legs",
+      "armorType": "leather",
+      "stats": {
+        "stamina": 1
+      },
+      "colors": [
+        "#a8784a",
+        "#5a3a20"
+      ],
+      "price": 390
+    },
+    {
+      "id": "light-leather-vest",
+      "name": "Light Leather Vest",
+      "icon": "sleeveless-jacket",
+      "quality": "common",
+      "itemLevel": 50,
+      "slot": "chest",
+      "armorType": "leather",
+      "stats": {
+        "primary": 1,
+        "stamina": 1
+      },
+      "colors": [
+        "#a8784a",
+        "#5a3a20"
+      ],
+      "price": 480
+    },
+    {
+      "id": "light-leather-jerkin",
+      "name": "Light Leather Jerkin",
+      "icon": "armor-vest",
+      "quality": "common",
+      "itemLevel": 55,
+      "slot": "chest",
+      "armorType": "leather",
+      "stats": {
+        "primary": 1,
+        "stamina": 1
+      },
+      "colors": [
+        "#a8784a",
+        "#5a3a20"
+      ],
+      "price": 580
+    },
+    {
+      "id": "tooled-light-leather-bracers",
+      "name": "Tooled Light Leather Bracers",
+      "icon": "bracer",
+      "quality": "uncommon",
+      "itemLevel": 55,
+      "slot": "wrists",
+      "armorType": "leather",
+      "stats": {
+        "primary": 1,
+        "stamina": 1
+      },
+      "colors": [
+        "#a8784a",
+        "#c8a060"
+      ],
+      "price": 970
+    },
+    {
+      "id": "tooled-light-leather-belt",
+      "name": "Tooled Light Leather Belt",
+      "icon": "belt-buckles",
+      "quality": "uncommon",
+      "itemLevel": 60,
+      "slot": "waist",
+      "armorType": "leather",
+      "stats": {
+        "primary": 1,
+        "stamina": 1
+      },
+      "colors": [
+        "#a8784a",
+        "#c8a060"
+      ],
+      "price": 1200
+    },
+    {
+      "id": "tooled-light-leather-boots",
+      "name": "Tooled Light Leather Boots",
+      "icon": "boots",
+      "quality": "uncommon",
+      "itemLevel": 65,
+      "slot": "feet",
+      "armorType": "leather",
+      "stats": {
+        "primary": 1,
+        "stamina": 1
+      },
+      "colors": [
+        "#a8784a",
+        "#c8a060"
+      ],
+      "price": 1400
+    },
+    {
+      "id": "tooled-light-leather-gloves",
+      "name": "Tooled Light Leather Gloves",
+      "icon": "gloves",
+      "quality": "uncommon",
+      "itemLevel": 65,
+      "slot": "hands",
+      "armorType": "leather",
+      "stats": {
+        "primary": 1,
+        "stamina": 1
+      },
+      "colors": [
+        "#a8784a",
+        "#c8a060"
+      ],
+      "price": 1400
+    },
+    {
+      "id": "tooled-light-leather-cloak",
+      "name": "Tooled Light Leather Cloak",
+      "icon": "cape",
+      "quality": "uncommon",
+      "itemLevel": 70,
+      "slot": "back",
+      "armorType": "leather",
+      "stats": {
+        "primary": 1,
+        "stamina": 1
+      },
+      "colors": [
+        "#a8784a",
+        "#c8a060"
+      ],
+      "price": 1600
+    },
+    {
+      "id": "tooled-light-leather-cap",
+      "name": "Tooled Light Leather Cap",
+      "icon": "hood",
+      "quality": "uncommon",
+      "itemLevel": 70,
+      "slot": "head",
+      "armorType": "leather",
+      "stats": {
+        "primary": 1,
+        "stamina": 1,
+        "versatilityRating": 1
+      },
+      "colors": [
+        "#a8784a",
+        "#c8a060"
+      ],
+      "price": 1600
+    },
+    {
+      "id": "tooled-light-leather-shoulders",
+      "name": "Tooled Light Leather Shoulders",
+      "icon": "shoulder-armor",
+      "quality": "uncommon",
+      "itemLevel": 75,
+      "slot": "shoulders",
+      "armorType": "leather",
+      "stats": {
+        "critRating": 1,
+        "primary": 1,
+        "stamina": 1
+      },
+      "colors": [
+        "#a8784a",
+        "#c8a060"
+      ],
+      "price": 1800
+    },
+    {
+      "id": "tooled-light-leather-pants",
+      "name": "Tooled Light Leather Pants",
+      "icon": "trousers",
+      "quality": "uncommon",
+      "itemLevel": 80,
+      "slot": "legs",
+      "armorType": "leather",
+      "stats": {
+        "hasteRating": 1,
+        "primary": 2,
+        "stamina": 1
+      },
+      "colors": [
+        "#a8784a",
+        "#c8a060"
+      ],
+      "price": 2000
+    },
+    {
+      "id": "tooled-light-leather-vest",
+      "name": "Tooled Light Leather Vest",
+      "icon": "sleeveless-jacket",
+      "quality": "uncommon",
+      "itemLevel": 80,
+      "slot": "chest",
+      "armorType": "leather",
+      "stats": {
+        "masteryRating": 1,
+        "primary": 2,
+        "stamina": 1
+      },
+      "colors": [
+        "#a8784a",
+        "#c8a060"
+      ],
+      "price": 2000
+    },
+    {
+      "id": "tooled-light-leather-jerkin",
+      "name": "Tooled Light Leather Jerkin",
+      "icon": "armor-vest",
+      "quality": "uncommon",
+      "itemLevel": 85,
+      "slot": "chest",
+      "armorType": "leather",
+      "stats": {
+        "primary": 2,
+        "stamina": 1,
+        "versatilityRating": 1
+      },
+      "colors": [
+        "#a8784a",
+        "#c8a060"
+      ],
+      "price": 2300
+    },
+    {
+      "id": "trappers-jerkin",
+      "name": "Trapper's Jerkin",
+      "icon": "armor-vest",
+      "quality": "rare",
+      "itemLevel": 95,
+      "slot": "chest",
+      "armorType": "leather",
+      "stats": {
+        "critRating": 1,
+        "hasteRating": 1,
+        "primary": 2,
+        "stamina": 1
+      },
+      "colors": [
+        "#a8784a",
+        "#c8a060"
+      ],
+      "price": 4300
+    },
+    {
+      "id": "poachers-gloves",
+      "name": "Poacher's Gloves",
+      "icon": "gloves",
+      "quality": "rare",
+      "itemLevel": 95,
+      "slot": "hands",
+      "armorType": "leather",
+      "stats": {
+        "masteryRating": 1,
+        "primary": 1,
+        "stamina": 1
+      },
+      "colors": [
+        "#a8784a",
+        "#c8a060"
+      ],
+      "price": 4300
+    },
+    {
+      "id": "foragers-boots",
+      "name": "Forager's Boots",
+      "icon": "boots",
+      "quality": "rare",
+      "itemLevel": 95,
+      "slot": "feet",
+      "armorType": "leather",
+      "stats": {
+        "masteryRating": 1,
+        "primary": 1,
+        "stamina": 1
+      },
+      "colors": [
+        "#a8784a",
+        "#c8a060"
+      ],
+      "price": 4300
+    },
+    {
+      "id": "cured-medium-hide",
+      "name": "Cured Medium Hide",
+      "icon": "animal-hide",
+      "quality": "uncommon",
+      "itemLevel": 100,
+      "description": "The finest leather gear is made from it.",
+      "price": 400,
+      "stack": 20
+    },
+    {
+      "id": "medium-leather-bracers",
+      "name": "Medium Leather Bracers",
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 75,
+      "slot": "wrists",
+      "armorType": "leather",
+      "stats": {
+        "stamina": 1
+      },
+      "colors": [
+        "#8a5a30",
+        "#4a2a14"
+      ],
+      "price": 1100
+    },
+    {
+      "id": "medium-leather-belt",
+      "name": "Medium Leather Belt",
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 80,
+      "slot": "waist",
+      "armorType": "leather",
+      "stats": {
+        "primary": 1,
+        "stamina": 1
+      },
+      "colors": [
+        "#8a5a30",
+        "#4a2a14"
+      ],
+      "price": 1200
+    },
+    {
+      "id": "medium-leather-boots",
+      "name": "Medium Leather Boots",
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 80,
+      "slot": "feet",
+      "armorType": "leather",
+      "stats": {
+        "primary": 1,
+        "stamina": 1
+      },
+      "colors": [
+        "#8a5a30",
+        "#4a2a14"
+      ],
+      "price": 1200
+    },
+    {
+      "id": "medium-leather-gloves",
+      "name": "Medium Leather Gloves",
+      "icon": "gloves",
+      "quality": "common",
+      "itemLevel": 85,
+      "slot": "hands",
+      "armorType": "leather",
+      "stats": {
+        "primary": 1,
+        "stamina": 1
+      },
+      "colors": [
+        "#8a5a30",
+        "#4a2a14"
+      ],
+      "price": 1400
+    },
+    {
+      "id": "medium-leather-cloak",
+      "name": "Medium Leather Cloak",
+      "icon": "cape",
+      "quality": "common",
+      "itemLevel": 90,
+      "slot": "back",
+      "armorType": "leather",
+      "stats": {
+        "stamina": 1
+      },
+      "colors": [
+        "#8a5a30",
+        "#4a2a14"
+      ],
+      "price": 1600
+    },
+    {
+      "id": "medium-leather-cap",
+      "name": "Medium Leather Cap",
+      "icon": "hood",
+      "quality": "common",
+      "itemLevel": 90,
+      "slot": "head",
+      "armorType": "leather",
+      "stats": {
+        "primary": 1,
+        "stamina": 2
+      },
+      "colors": [
+        "#8a5a30",
+        "#4a2a14"
+      ],
+      "price": 1600
+    },
+    {
+      "id": "medium-leather-shoulders",
+      "name": "Medium Leather Shoulders",
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 95,
+      "slot": "shoulders",
+      "armorType": "leather",
+      "stats": {
+        "primary": 1,
+        "stamina": 1
+      },
+      "colors": [
+        "#8a5a30",
+        "#4a2a14"
+      ],
+      "price": 1700
+    },
+    {
+      "id": "medium-leather-pants",
+      "name": "Medium Leather Pants",
+      "icon": "trousers",
+      "quality": "common",
+      "itemLevel": 95,
+      "slot": "legs",
+      "armorType": "leather",
+      "stats": {
+        "primary": 2,
+        "stamina": 1
+      },
+      "colors": [
+        "#8a5a30",
+        "#4a2a14"
+      ],
+      "price": 1700
+    },
+    {
+      "id": "medium-leather-vest",
+      "name": "Medium Leather Vest",
+      "icon": "sleeveless-jacket",
+      "quality": "common",
+      "itemLevel": 100,
+      "slot": "chest",
+      "armorType": "leather",
+      "stats": {
+        "primary": 1,
+        "stamina": 2
+      },
+      "colors": [
+        "#8a5a30",
+        "#4a2a14"
+      ],
+      "price": 1900
+    },
+    {
+      "id": "medium-leather-jerkin",
+      "name": "Medium Leather Jerkin",
+      "icon": "armor-vest",
+      "quality": "common",
+      "itemLevel": 105,
+      "slot": "chest",
+      "armorType": "leather",
+      "stats": {
+        "primary": 1,
+        "stamina": 2
+      },
+      "colors": [
+        "#8a5a30",
+        "#4a2a14"
+      ],
+      "price": 2100
+    },
+    {
+      "id": "studded-medium-leather-bracers",
+      "name": "Studded Medium Leather Bracers",
+      "icon": "bracer",
+      "quality": "uncommon",
+      "itemLevel": 105,
+      "slot": "wrists",
+      "armorType": "leather",
+      "stats": {
+        "masteryRating": 1,
+        "primary": 1,
+        "stamina": 1
+      },
+      "colors": [
+        "#8a5a30",
+        "#b0b0b0"
+      ],
+      "price": 3500
+    },
+    {
+      "id": "studded-medium-leather-belt",
+      "name": "Studded Medium Leather Belt",
+      "icon": "belt-buckles",
+      "quality": "uncommon",
+      "itemLevel": 110,
+      "slot": "waist",
+      "armorType": "leather",
+      "stats": {
+        "primary": 2,
+        "stamina": 1,
+        "versatilityRating": 1
+      },
+      "colors": [
+        "#8a5a30",
+        "#b0b0b0"
+      ],
+      "price": 3900
+    },
+    {
+      "id": "studded-medium-leather-boots",
+      "name": "Studded Medium Leather Boots",
+      "icon": "boots",
+      "quality": "uncommon",
+      "itemLevel": 115,
+      "slot": "feet",
+      "armorType": "leather",
+      "stats": {
+        "critRating": 1,
+        "primary": 2,
+        "stamina": 1
+      },
+      "colors": [
+        "#8a5a30",
+        "#b0b0b0"
+      ],
+      "price": 4200
+    },
+    {
+      "id": "studded-medium-leather-gloves",
+      "name": "Studded Medium Leather Gloves",
+      "icon": "gloves",
+      "quality": "uncommon",
+      "itemLevel": 115,
+      "slot": "hands",
+      "armorType": "leather",
+      "stats": {
+        "hasteRating": 1,
+        "primary": 2,
+        "stamina": 1
+      },
+      "colors": [
+        "#8a5a30",
+        "#b0b0b0"
+      ],
+      "price": 4200
+    },
+    {
+      "id": "studded-medium-leather-cloak",
+      "name": "Studded Medium Leather Cloak",
+      "icon": "cape",
+      "quality": "uncommon",
+      "itemLevel": 120,
+      "slot": "back",
+      "armorType": "leather",
+      "stats": {
+        "masteryRating": 1,
+        "primary": 1,
+        "stamina": 1
+      },
+      "colors": [
+        "#8a5a30",
+        "#b0b0b0"
+      ],
+      "price": 4600
+    },
+    {
+      "id": "studded-medium-leather-cap",
+      "name": "Studded Medium Leather Cap",
+      "icon": "hood",
+      "quality": "uncommon",
+      "itemLevel": 120,
+      "slot": "head",
+      "armorType": "leather",
+      "stats": {
+        "primary": 3,
+        "stamina": 2,
+        "versatilityRating": 1
+      },
+      "colors": [
+        "#8a5a30",
+        "#b0b0b0"
+      ],
+      "price": 4600
+    },
+    {
+      "id": "studded-medium-leather-shoulders",
+      "name": "Studded Medium Leather Shoulders",
+      "icon": "shoulder-armor",
+      "quality": "uncommon",
+      "itemLevel": 125,
+      "slot": "shoulders",
+      "armorType": "leather",
+      "stats": {
+        "critRating": 1,
+        "primary": 2,
+        "stamina": 2
+      },
+      "colors": [
+        "#8a5a30",
+        "#b0b0b0"
+      ],
+      "price": 5000
+    },
+    {
+      "id": "studded-medium-leather-pants",
+      "name": "Studded Medium Leather Pants",
+      "icon": "trousers",
+      "quality": "uncommon",
+      "itemLevel": 130,
+      "slot": "legs",
+      "armorType": "leather",
+      "stats": {
+        "hasteRating": 2,
+        "primary": 3,
+        "stamina": 2
+      },
+      "colors": [
+        "#8a5a30",
+        "#b0b0b0"
+      ],
+      "price": 5400
+    },
+    {
+      "id": "studded-medium-leather-vest",
+      "name": "Studded Medium Leather Vest",
+      "icon": "sleeveless-jacket",
+      "quality": "uncommon",
+      "itemLevel": 130,
+      "slot": "chest",
+      "armorType": "leather",
+      "stats": {
+        "masteryRating": 2,
+        "primary": 3,
+        "stamina": 2
+      },
+      "colors": [
+        "#8a5a30",
+        "#b0b0b0"
+      ],
+      "price": 5400
+    },
+    {
+      "id": "studded-medium-leather-jerkin",
+      "name": "Studded Medium Leather Jerkin",
+      "icon": "armor-vest",
+      "quality": "uncommon",
+      "itemLevel": 135,
+      "slot": "chest",
+      "armorType": "leather",
+      "stats": {
+        "primary": 3,
+        "stamina": 2,
+        "versatilityRating": 2
+      },
+      "colors": [
+        "#8a5a30",
+        "#b0b0b0"
+      ],
+      "price": 5800
+    },
+    {
+      "id": "outriders-vest",
+      "name": "Outrider's Vest",
+      "icon": "sleeveless-jacket",
+      "quality": "rare",
+      "itemLevel": 145,
+      "slot": "chest",
+      "armorType": "leather",
+      "stats": {
+        "critRating": 2,
+        "hasteRating": 1,
+        "primary": 3,
+        "stamina": 2
+      },
+      "colors": [
+        "#8a5a30",
+        "#b0b0b0"
+      ],
+      "price": 10000
+    },
+    {
+      "id": "stalkers-shoulders",
+      "name": "Stalker's Shoulders",
+      "icon": "shoulder-armor",
+      "quality": "rare",
+      "itemLevel": 145,
+      "slot": "shoulders",
+      "armorType": "leather",
+      "stats": {
+        "hasteRating": 1,
+        "masteryRating": 1,
+        "primary": 2,
+        "stamina": 2
+      },
+      "colors": [
+        "#8a5a30",
+        "#b0b0b0"
+      ],
+      "price": 10000
+    },
+    {
+      "id": "trackers-belt",
+      "name": "Tracker's Belt",
+      "icon": "belt-buckles",
+      "quality": "rare",
+      "itemLevel": 145,
+      "slot": "waist",
+      "armorType": "leather",
+      "stats": {
+        "masteryRating": 1,
+        "primary": 2,
+        "stamina": 2,
+        "versatilityRating": 1
+      },
+      "colors": [
+        "#8a5a30",
+        "#b0b0b0"
+      ],
+      "price": 10000
+    },
+    {
+      "id": "cured-heavy-hide",
+      "name": "Cured Heavy Hide",
+      "icon": "animal-hide",
+      "quality": "uncommon",
+      "itemLevel": 150,
+      "description": "The finest leather gear is made from it.",
+      "price": 900,
+      "stack": 20
+    },
+    {
+      "id": "heavy-leather-bracers",
+      "name": "Heavy Leather Bracers",
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 125,
+      "slot": "wrists",
+      "armorType": "leather",
+      "stats": {
+        "primary": 1,
+        "stamina": 1
+      },
+      "colors": [
+        "#6a4020",
+        "#2a1a0a"
+      ],
+      "price": 3000
+    },
+    {
+      "id": "heavy-leather-belt",
+      "name": "Heavy Leather Belt",
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 130,
+      "slot": "waist",
+      "armorType": "leather",
+      "stats": {
+        "primary": 2,
+        "stamina": 1
+      },
+      "colors": [
+        "#6a4020",
+        "#2a1a0a"
+      ],
+      "price": 3200
+    },
+    {
+      "id": "heavy-leather-boots",
+      "name": "Heavy Leather Boots",
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 130,
+      "slot": "feet",
+      "armorType": "leather",
+      "stats": {
+        "primary": 2,
+        "stamina": 1
+      },
+      "colors": [
+        "#6a4020",
+        "#2a1a0a"
+      ],
+      "price": 3200
+    },
+    {
+      "id": "heavy-leather-gloves",
+      "name": "Heavy Leather Gloves",
+      "icon": "gloves",
+      "quality": "common",
+      "itemLevel": 135,
+      "slot": "hands",
+      "armorType": "leather",
+      "stats": {
+        "primary": 1,
+        "stamina": 2
+      },
+      "colors": [
+        "#6a4020",
+        "#2a1a0a"
+      ],
+      "price": 3500
+    },
+    {
+      "id": "heavy-leather-cloak",
+      "name": "Heavy Leather Cloak",
+      "icon": "cape",
+      "quality": "common",
+      "itemLevel": 140,
+      "slot": "back",
+      "armorType": "leather",
+      "stats": {
+        "primary": 1,
+        "stamina": 1
+      },
+      "colors": [
+        "#6a4020",
+        "#2a1a0a"
+      ],
+      "price": 3800
+    },
+    {
+      "id": "heavy-leather-cap",
+      "name": "Heavy Leather Cap",
+      "icon": "hood",
+      "quality": "common",
+      "itemLevel": 140,
+      "slot": "head",
+      "armorType": "leather",
+      "stats": {
+        "primary": 2,
+        "stamina": 2
+      },
+      "colors": [
+        "#6a4020",
+        "#2a1a0a"
+      ],
+      "price": 3800
+    },
+    {
+      "id": "heavy-leather-shoulders",
+      "name": "Heavy Leather Shoulders",
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 145,
+      "slot": "shoulders",
+      "armorType": "leather",
+      "stats": {
+        "primary": 2,
+        "stamina": 1
+      },
+      "colors": [
+        "#6a4020",
+        "#2a1a0a"
+      ],
+      "price": 4000
+    },
+    {
+      "id": "heavy-leather-pants",
+      "name": "Heavy Leather Pants",
+      "icon": "trousers",
+      "quality": "common",
+      "itemLevel": 145,
+      "slot": "legs",
+      "armorType": "leather",
+      "stats": {
+        "primary": 2,
+        "stamina": 3
+      },
+      "colors": [
+        "#6a4020",
+        "#2a1a0a"
+      ],
+      "price": 4000
+    },
+    {
+      "id": "heavy-leather-vest",
+      "name": "Heavy Leather Vest",
+      "icon": "sleeveless-jacket",
+      "quality": "common",
+      "itemLevel": 150,
+      "slot": "chest",
+      "armorType": "leather",
+      "stats": {
+        "primary": 2,
+        "stamina": 3
+      },
+      "colors": [
+        "#6a4020",
+        "#2a1a0a"
+      ],
+      "price": 4300
+    },
+    {
+      "id": "heavy-leather-jerkin",
+      "name": "Heavy Leather Jerkin",
+      "icon": "armor-vest",
+      "quality": "common",
+      "itemLevel": 155,
+      "slot": "chest",
+      "armorType": "leather",
+      "stats": {
+        "primary": 3,
+        "stamina": 2
+      },
+      "colors": [
+        "#6a4020",
+        "#2a1a0a"
+      ],
+      "price": 4600
+    },
+    {
+      "id": "hardened-heavy-leather-bracers",
+      "name": "Hardened Heavy Leather Bracers",
+      "icon": "bracer",
+      "quality": "uncommon",
+      "itemLevel": 155,
+      "slot": "wrists",
+      "armorType": "leather",
+      "stats": {
+        "masteryRating": 1,
+        "primary": 2,
+        "stamina": 2
+      },
+      "colors": [
+        "#6a4020",
+        "#8a2a1a"
+      ],
+      "price": 7700
+    },
+    {
+      "id": "hardened-heavy-leather-belt",
+      "name": "Hardened Heavy Leather Belt",
+      "icon": "belt-buckles",
+      "quality": "uncommon",
+      "itemLevel": 160,
+      "slot": "waist",
+      "armorType": "leather",
+      "stats": {
+        "primary": 3,
+        "stamina": 2,
+        "versatilityRating": 2
+      },
+      "colors": [
+        "#6a4020",
+        "#8a2a1a"
+      ],
+      "price": 8200
+    },
+    {
+      "id": "hardened-heavy-leather-boots",
+      "name": "Hardened Heavy Leather Boots",
+      "icon": "boots",
+      "quality": "uncommon",
+      "itemLevel": 165,
+      "slot": "feet",
+      "armorType": "leather",
+      "stats": {
+        "critRating": 2,
+        "primary": 3,
+        "stamina": 2
+      },
+      "colors": [
+        "#6a4020",
+        "#8a2a1a"
+      ],
+      "price": 8700
+    },
+    {
+      "id": "hardened-heavy-leather-gloves",
+      "name": "Hardened Heavy Leather Gloves",
+      "icon": "gloves",
+      "quality": "uncommon",
+      "itemLevel": 165,
+      "slot": "hands",
+      "armorType": "leather",
+      "stats": {
+        "hasteRating": 2,
+        "primary": 3,
+        "stamina": 2
+      },
+      "colors": [
+        "#6a4020",
+        "#8a2a1a"
+      ],
+      "price": 8700
+    },
+    {
+      "id": "hardened-heavy-leather-cloak",
+      "name": "Hardened Heavy Leather Cloak",
+      "icon": "cape",
+      "quality": "uncommon",
+      "itemLevel": 170,
+      "slot": "back",
+      "armorType": "leather",
+      "stats": {
+        "masteryRating": 1,
+        "primary": 2,
+        "stamina": 2
+      },
+      "colors": [
+        "#6a4020",
+        "#8a2a1a"
+      ],
+      "price": 9200
+    },
+    {
+      "id": "hardened-heavy-leather-cap",
+      "name": "Hardened Heavy Leather Cap",
+      "icon": "hood",
+      "quality": "uncommon",
+      "itemLevel": 170,
+      "slot": "head",
+      "armorType": "leather",
+      "stats": {
+        "primary": 5,
+        "stamina": 3,
+        "versatilityRating": 2
+      },
+      "colors": [
+        "#6a4020",
+        "#8a2a1a"
+      ],
+      "price": 9200
+    },
+    {
+      "id": "hardened-heavy-leather-shoulders",
+      "name": "Hardened Heavy Leather Shoulders",
+      "icon": "shoulder-armor",
+      "quality": "uncommon",
+      "itemLevel": 175,
+      "slot": "shoulders",
+      "armorType": "leather",
+      "stats": {
+        "critRating": 2,
+        "primary": 3,
+        "stamina": 3
+      },
+      "colors": [
+        "#6a4020",
+        "#8a2a1a"
+      ],
+      "price": 9800
+    },
+    {
+      "id": "hardened-heavy-leather-pants",
+      "name": "Hardened Heavy Leather Pants",
+      "icon": "trousers",
+      "quality": "uncommon",
+      "itemLevel": 180,
+      "slot": "legs",
+      "armorType": "leather",
+      "stats": {
+        "hasteRating": 2,
+        "primary": 5,
+        "stamina": 4
+      },
+      "colors": [
+        "#6a4020",
+        "#8a2a1a"
+      ],
+      "price": 10000
+    },
+    {
+      "id": "hardened-heavy-leather-vest",
+      "name": "Hardened Heavy Leather Vest",
+      "icon": "sleeveless-jacket",
+      "quality": "uncommon",
+      "itemLevel": 180,
+      "slot": "chest",
+      "armorType": "leather",
+      "stats": {
+        "masteryRating": 2,
+        "primary": 5,
+        "stamina": 4
+      },
+      "colors": [
+        "#6a4020",
+        "#8a2a1a"
+      ],
+      "price": 10000
+    },
+    {
+      "id": "hardened-heavy-leather-jerkin",
+      "name": "Hardened Heavy Leather Jerkin",
+      "icon": "armor-vest",
+      "quality": "uncommon",
+      "itemLevel": 185,
+      "slot": "chest",
+      "armorType": "leather",
+      "stats": {
+        "primary": 5,
+        "stamina": 4,
+        "versatilityRating": 2
+      },
+      "colors": [
+        "#6a4020",
+        "#8a2a1a"
+      ],
+      "price": 11000
+    },
+    {
+      "id": "nightprowlers-pants",
+      "name": "Nightprowler's Pants",
+      "icon": "trousers",
+      "quality": "rare",
+      "itemLevel": 195,
+      "slot": "legs",
+      "armorType": "leather",
+      "stats": {
+        "critRating": 2,
+        "hasteRating": 2,
+        "primary": 5,
+        "stamina": 3
+      },
+      "colors": [
+        "#6a4020",
+        "#8a2a1a"
+      ],
+      "price": 18000
+    },
+    {
+      "id": "wolfstalkers-cloak",
+      "name": "Wolfstalker's Cloak",
+      "icon": "cape",
+      "quality": "rare",
+      "itemLevel": 195,
+      "slot": "back",
+      "armorType": "leather",
+      "stats": {
+        "hasteRating": 1,
+        "masteryRating": 1,
+        "primary": 3,
+        "stamina": 2
+      },
+      "colors": [
+        "#6a4020",
+        "#8a2a1a"
+      ],
+      "price": 18000
+    },
+    {
+      "id": "brigands-bracers",
+      "name": "Brigand's Bracers",
+      "icon": "bracer",
+      "quality": "rare",
+      "itemLevel": 195,
+      "slot": "wrists",
+      "armorType": "leather",
+      "stats": {
+        "masteryRating": 1,
+        "primary": 3,
+        "stamina": 2,
+        "versatilityRating": 1
+      },
+      "colors": [
+        "#6a4020",
+        "#8a2a1a"
+      ],
+      "price": 18000
+    },
+    {
+      "id": "cured-thick-hide",
+      "name": "Cured Thick Hide",
+      "icon": "animal-hide",
+      "quality": "uncommon",
+      "itemLevel": 200,
+      "description": "The finest leather gear is made from it.",
+      "price": 1600,
+      "stack": 20
+    },
+    {
+      "id": "thick-leather-bracers",
+      "name": "Thick Leather Bracers",
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 175,
+      "slot": "wrists",
+      "armorType": "leather",
+      "stats": {
+        "primary": 1,
+        "stamina": 2
+      },
+      "colors": [
+        "#4a3020",
+        "#1a1008"
+      ],
+      "price": 5900
+    },
+    {
+      "id": "thick-leather-belt",
+      "name": "Thick Leather Belt",
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 180,
+      "slot": "waist",
+      "armorType": "leather",
+      "stats": {
+        "primary": 2,
+        "stamina": 3
+      },
+      "colors": [
+        "#4a3020",
+        "#1a1008"
+      ],
+      "price": 6200
+    },
+    {
+      "id": "thick-leather-boots",
+      "name": "Thick Leather Boots",
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 180,
+      "slot": "feet",
+      "armorType": "leather",
+      "stats": {
+        "primary": 3,
+        "stamina": 2
+      },
+      "colors": [
+        "#4a3020",
+        "#1a1008"
+      ],
+      "price": 6200
+    },
+    {
+      "id": "thick-leather-gloves",
+      "name": "Thick Leather Gloves",
+      "icon": "gloves",
+      "quality": "common",
+      "itemLevel": 185,
+      "slot": "hands",
+      "armorType": "leather",
+      "stats": {
+        "primary": 2,
+        "stamina": 3
+      },
+      "colors": [
+        "#4a3020",
+        "#1a1008"
+      ],
+      "price": 6600
+    },
+    {
+      "id": "thick-leather-cloak",
+      "name": "Thick Leather Cloak",
+      "icon": "cape",
+      "quality": "common",
+      "itemLevel": 190,
+      "slot": "back",
+      "armorType": "leather",
+      "stats": {
+        "primary": 2,
+        "stamina": 2
+      },
+      "colors": [
+        "#4a3020",
+        "#1a1008"
+      ],
+      "price": 6900
+    },
+    {
+      "id": "thick-leather-cap",
+      "name": "Thick Leather Cap",
+      "icon": "hood",
+      "quality": "common",
+      "itemLevel": 190,
+      "slot": "head",
+      "armorType": "leather",
+      "stats": {
+        "primary": 4,
+        "stamina": 3
+      },
+      "colors": [
+        "#4a3020",
+        "#1a1008"
+      ],
+      "price": 6900
+    },
+    {
+      "id": "thick-leather-shoulders",
+      "name": "Thick Leather Shoulders",
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 195,
+      "slot": "shoulders",
+      "armorType": "leather",
+      "stats": {
+        "primary": 2,
+        "stamina": 3
+      },
+      "colors": [
+        "#4a3020",
+        "#1a1008"
+      ],
+      "price": 7300
+    },
+    {
+      "id": "thick-leather-pants",
+      "name": "Thick Leather Pants",
+      "icon": "trousers",
+      "quality": "common",
+      "itemLevel": 195,
+      "slot": "legs",
+      "armorType": "leather",
+      "stats": {
+        "primary": 3,
+        "stamina": 4
+      },
+      "colors": [
+        "#4a3020",
+        "#1a1008"
+      ],
+      "price": 7300
+    },
+    {
+      "id": "thick-leather-vest",
+      "name": "Thick Leather Vest",
+      "icon": "sleeveless-jacket",
+      "quality": "common",
+      "itemLevel": 200,
+      "slot": "chest",
+      "armorType": "leather",
+      "stats": {
+        "primary": 4,
+        "stamina": 4
+      },
+      "colors": [
+        "#4a3020",
+        "#1a1008"
+      ],
+      "price": 7700
+    },
+    {
+      "id": "thick-leather-jerkin",
+      "name": "Thick Leather Jerkin",
+      "icon": "armor-vest",
+      "quality": "common",
+      "itemLevel": 205,
+      "slot": "chest",
+      "armorType": "leather",
+      "stats": {
+        "primary": 4,
+        "stamina": 4
+      },
+      "colors": [
+        "#4a3020",
+        "#1a1008"
+      ],
+      "price": 8100
+    },
+    {
+      "id": "barbed-thick-leather-bracers",
+      "name": "Barbed Thick Leather Bracers",
+      "icon": "bracer",
+      "quality": "uncommon",
+      "itemLevel": 205,
+      "slot": "wrists",
+      "armorType": "leather",
+      "stats": {
+        "masteryRating": 2,
+        "primary": 3,
+        "stamina": 2
+      },
+      "colors": [
+        "#4a3020",
+        "#5a6a3a"
+      ],
+      "price": 13000
+    },
+    {
+      "id": "barbed-thick-leather-belt",
+      "name": "Barbed Thick Leather Belt",
+      "icon": "belt-buckles",
+      "quality": "uncommon",
+      "itemLevel": 210,
+      "slot": "waist",
+      "armorType": "leather",
+      "stats": {
+        "primary": 5,
+        "stamina": 3,
+        "versatilityRating": 2
+      },
+      "colors": [
+        "#4a3020",
+        "#5a6a3a"
+      ],
+      "price": 14000
+    },
+    {
+      "id": "barbed-thick-leather-boots",
+      "name": "Barbed Thick Leather Boots",
+      "icon": "boots",
+      "quality": "uncommon",
+      "itemLevel": 215,
+      "slot": "feet",
+      "armorType": "leather",
+      "stats": {
+        "critRating": 2,
+        "primary": 5,
+        "stamina": 4
+      },
+      "colors": [
+        "#4a3020",
+        "#5a6a3a"
+      ],
+      "price": 15000
+    },
+    {
+      "id": "barbed-thick-leather-gloves",
+      "name": "Barbed Thick Leather Gloves",
+      "icon": "gloves",
+      "quality": "uncommon",
+      "itemLevel": 215,
+      "slot": "hands",
+      "armorType": "leather",
+      "stats": {
+        "hasteRating": 2,
+        "primary": 5,
+        "stamina": 4
+      },
+      "colors": [
+        "#4a3020",
+        "#5a6a3a"
+      ],
+      "price": 15000
+    },
+    {
+      "id": "barbed-thick-leather-cloak",
+      "name": "Barbed Thick Leather Cloak",
+      "icon": "cape",
+      "quality": "uncommon",
+      "itemLevel": 220,
+      "slot": "back",
+      "armorType": "leather",
+      "stats": {
+        "masteryRating": 2,
+        "primary": 3,
+        "stamina": 3
+      },
+      "colors": [
+        "#4a3020",
+        "#5a6a3a"
+      ],
+      "price": 15000
+    },
+    {
+      "id": "barbed-thick-leather-cap",
+      "name": "Barbed Thick Leather Cap",
+      "icon": "hood",
+      "quality": "uncommon",
+      "itemLevel": 220,
+      "slot": "head",
+      "armorType": "leather",
+      "stats": {
+        "primary": 7,
+        "stamina": 5,
+        "versatilityRating": 3
+      },
+      "colors": [
+        "#4a3020",
+        "#5a6a3a"
+      ],
+      "price": 15000
+    },
+    {
+      "id": "barbed-thick-leather-shoulders",
+      "name": "Barbed Thick Leather Shoulders",
+      "icon": "shoulder-armor",
+      "quality": "uncommon",
+      "itemLevel": 225,
+      "slot": "shoulders",
+      "armorType": "leather",
+      "stats": {
+        "critRating": 3,
+        "primary": 5,
+        "stamina": 4
+      },
+      "colors": [
+        "#4a3020",
+        "#5a6a3a"
+      ],
+      "price": 16000
+    },
+    {
+      "id": "barbed-thick-leather-pants",
+      "name": "Barbed Thick Leather Pants",
+      "icon": "trousers",
+      "quality": "uncommon",
+      "itemLevel": 230,
+      "slot": "legs",
+      "armorType": "leather",
+      "stats": {
+        "hasteRating": 4,
+        "primary": 7,
+        "stamina": 5
+      },
+      "colors": [
+        "#4a3020",
+        "#5a6a3a"
+      ],
+      "price": 17000
+    },
+    {
+      "id": "barbed-thick-leather-vest",
+      "name": "Barbed Thick Leather Vest",
+      "icon": "sleeveless-jacket",
+      "quality": "uncommon",
+      "itemLevel": 230,
+      "slot": "chest",
+      "armorType": "leather",
+      "stats": {
+        "masteryRating": 4,
+        "primary": 7,
+        "stamina": 5
+      },
+      "colors": [
+        "#4a3020",
+        "#5a6a3a"
+      ],
+      "price": 17000
+    },
+    {
+      "id": "barbed-thick-leather-jerkin",
+      "name": "Barbed Thick Leather Jerkin",
+      "icon": "armor-vest",
+      "quality": "uncommon",
+      "itemLevel": 235,
+      "slot": "chest",
+      "armorType": "leather",
+      "stats": {
+        "primary": 7,
+        "stamina": 6,
+        "versatilityRating": 4
+      },
+      "colors": [
+        "#4a3020",
+        "#5a6a3a"
+      ],
+      "price": 18000
+    },
+    {
+      "id": "duskhide-jerkin",
+      "name": "Duskhide Jerkin",
+      "icon": "armor-vest",
+      "quality": "rare",
+      "itemLevel": 245,
+      "slot": "chest",
+      "armorType": "leather",
+      "stats": {
+        "critRating": 3,
+        "hasteRating": 4,
+        "primary": 7,
+        "stamina": 5
+      },
+      "colors": [
+        "#4a3020",
+        "#5a6a3a"
+      ],
+      "price": 29000
+    },
+    {
+      "id": "cragstriders-boots",
+      "name": "Cragstrider's Boots",
+      "icon": "boots",
+      "quality": "rare",
+      "itemLevel": 245,
+      "slot": "feet",
+      "armorType": "leather",
+      "stats": {
+        "hasteRating": 2,
+        "masteryRating": 3,
+        "primary": 5,
+        "stamina": 4
+      },
+      "colors": [
+        "#4a3020",
+        "#5a6a3a"
+      ],
+      "price": 29000
+    },
+    {
+      "id": "huntmasters-cap",
+      "name": "Huntmaster's Cap",
+      "icon": "hood",
+      "quality": "rare",
+      "itemLevel": 245,
+      "slot": "head",
+      "armorType": "leather",
+      "stats": {
+        "masteryRating": 3,
+        "primary": 7,
+        "stamina": 5,
+        "versatilityRating": 4
+      },
+      "colors": [
+        "#4a3020",
+        "#5a6a3a"
+      ],
+      "price": 29000
+    },
+    {
+      "id": "cured-rugged-hide",
+      "name": "Cured Rugged Hide",
+      "icon": "animal-hide",
+      "quality": "uncommon",
+      "itemLevel": 250,
+      "description": "The finest leather gear is made from it.",
+      "price": 3200,
+      "stack": 20
+    },
+    {
+      "id": "rugged-leather-bracers",
+      "name": "Rugged Leather Bracers",
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 225,
+      "slot": "wrists",
+      "armorType": "leather",
+      "stats": {
+        "primary": 2,
+        "stamina": 3
+      },
+      "colors": [
+        "#3a2a1a",
+        "#7a6040"
+      ],
+      "price": 9700
+    },
+    {
+      "id": "rugged-leather-belt",
+      "name": "Rugged Leather Belt",
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 230,
+      "slot": "waist",
+      "armorType": "leather",
+      "stats": {
+        "primary": 3,
+        "stamina": 4
+      },
+      "colors": [
+        "#3a2a1a",
+        "#7a6040"
+      ],
+      "price": 10000
+    },
+    {
+      "id": "rugged-leather-boots",
+      "name": "Rugged Leather Boots",
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 235,
+      "slot": "feet",
+      "armorType": "leather",
+      "stats": {
+        "primary": 4,
+        "stamina": 4
+      },
+      "colors": [
+        "#3a2a1a",
+        "#7a6040"
+      ],
+      "price": 11000
+    },
+    {
+      "id": "rugged-leather-gloves",
+      "name": "Rugged Leather Gloves",
+      "icon": "gloves",
+      "quality": "common",
+      "itemLevel": 235,
+      "slot": "hands",
+      "armorType": "leather",
+      "stats": {
+        "primary": 4,
+        "stamina": 4
+      },
+      "colors": [
+        "#3a2a1a",
+        "#7a6040"
+      ],
+      "price": 11000
+    },
+    {
+      "id": "rugged-leather-cloak",
+      "name": "Rugged Leather Cloak",
+      "icon": "cape",
+      "quality": "common",
+      "itemLevel": 240,
+      "slot": "back",
+      "armorType": "leather",
+      "stats": {
+        "primary": 3,
+        "stamina": 3
+      },
+      "colors": [
+        "#3a2a1a",
+        "#7a6040"
+      ],
+      "price": 11000
+    },
+    {
+      "id": "rugged-leather-cap",
+      "name": "Rugged Leather Cap",
+      "icon": "hood",
+      "quality": "common",
+      "itemLevel": 245,
+      "slot": "head",
+      "armorType": "leather",
+      "stats": {
+        "primary": 6,
+        "stamina": 5
+      },
+      "colors": [
+        "#3a2a1a",
+        "#7a6040"
+      ],
+      "price": 12000
+    },
+    {
+      "id": "rugged-leather-shoulders",
+      "name": "Rugged Leather Shoulders",
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 250,
+      "slot": "shoulders",
+      "armorType": "leather",
+      "stats": {
+        "primary": 4,
+        "stamina": 5
+      },
+      "colors": [
+        "#3a2a1a",
+        "#7a6040"
+      ],
+      "price": 12000
+    },
+    {
+      "id": "rugged-leather-pants",
+      "name": "Rugged Leather Pants",
+      "icon": "trousers",
+      "quality": "common",
+      "itemLevel": 255,
+      "slot": "legs",
+      "armorType": "leather",
+      "stats": {
+        "primary": 6,
+        "stamina": 6
+      },
+      "colors": [
+        "#3a2a1a",
+        "#7a6040"
+      ],
+      "price": 12000
+    },
+    {
+      "id": "rugged-leather-vest",
+      "name": "Rugged Leather Vest",
+      "icon": "sleeveless-jacket",
+      "quality": "common",
+      "itemLevel": 255,
+      "slot": "chest",
+      "armorType": "leather",
+      "stats": {
+        "primary": 6,
+        "stamina": 6
+      },
+      "colors": [
+        "#3a2a1a",
+        "#7a6040"
+      ],
+      "price": 12000
+    },
+    {
+      "id": "rugged-leather-jerkin",
+      "name": "Rugged Leather Jerkin",
+      "icon": "armor-vest",
+      "quality": "common",
+      "itemLevel": 260,
+      "slot": "chest",
+      "armorType": "leather",
+      "stats": {
+        "primary": 6,
+        "stamina": 7
+      },
+      "colors": [
+        "#3a2a1a",
+        "#7a6040"
+      ],
+      "price": 13000
+    },
+    {
+      "id": "wildhide-rugged-leather-bracers",
+      "name": "Wildhide Rugged Leather Bracers",
+      "icon": "bracer",
+      "quality": "uncommon",
+      "itemLevel": 265,
+      "slot": "wrists",
+      "armorType": "leather",
+      "stats": {
+        "masteryRating": 3,
+        "primary": 5,
+        "stamina": 4
+      },
+      "colors": [
+        "#3a2a1a",
+        "#a03a20"
+      ],
+      "price": 22000
+    },
+    {
+      "id": "wildhide-rugged-leather-belt",
+      "name": "Wildhide Rugged Leather Belt",
+      "icon": "belt-buckles",
+      "quality": "uncommon",
+      "itemLevel": 270,
+      "slot": "waist",
+      "armorType": "leather",
+      "stats": {
+        "primary": 7,
+        "stamina": 6,
+        "versatilityRating": 4
+      },
+      "colors": [
+        "#3a2a1a",
+        "#a03a20"
+      ],
+      "price": 23000
+    },
+    {
+      "id": "wildhide-rugged-leather-boots",
+      "name": "Wildhide Rugged Leather Boots",
+      "icon": "boots",
+      "quality": "uncommon",
+      "itemLevel": 270,
+      "slot": "feet",
+      "armorType": "leather",
+      "stats": {
+        "critRating": 4,
+        "primary": 7,
+        "stamina": 6
+      },
+      "colors": [
+        "#3a2a1a",
+        "#a03a20"
+      ],
+      "price": 23000
+    },
+    {
+      "id": "wildhide-rugged-leather-gloves",
+      "name": "Wildhide Rugged Leather Gloves",
+      "icon": "gloves",
+      "quality": "uncommon",
+      "itemLevel": 275,
+      "slot": "hands",
+      "armorType": "leather",
+      "stats": {
+        "hasteRating": 4,
+        "primary": 7,
+        "stamina": 6
+      },
+      "colors": [
+        "#3a2a1a",
+        "#a03a20"
+      ],
+      "price": 24000
+    },
+    {
+      "id": "wildhide-rugged-leather-cloak",
+      "name": "Wildhide Rugged Leather Cloak",
+      "icon": "cape",
+      "quality": "uncommon",
+      "itemLevel": 280,
+      "slot": "back",
+      "armorType": "leather",
+      "stats": {
+        "masteryRating": 3,
+        "primary": 6,
+        "stamina": 4
+      },
+      "colors": [
+        "#3a2a1a",
+        "#a03a20"
+      ],
+      "price": 25000
+    },
+    {
+      "id": "wildhide-rugged-leather-cap",
+      "name": "Wildhide Rugged Leather Cap",
+      "icon": "hood",
+      "quality": "uncommon",
+      "itemLevel": 285,
+      "slot": "head",
+      "armorType": "leather",
+      "stats": {
+        "primary": 11,
+        "stamina": 8,
+        "versatilityRating": 6
+      },
+      "colors": [
+        "#3a2a1a",
+        "#a03a20"
+      ],
+      "price": 26000
+    },
+    {
+      "id": "wildhide-rugged-leather-shoulders",
+      "name": "Wildhide Rugged Leather Shoulders",
+      "icon": "shoulder-armor",
+      "quality": "uncommon",
+      "itemLevel": 290,
+      "slot": "shoulders",
+      "armorType": "leather",
+      "stats": {
+        "critRating": 4,
+        "primary": 9,
+        "stamina": 7
+      },
+      "colors": [
+        "#3a2a1a",
+        "#a03a20"
+      ],
+      "price": 27000
+    },
+    {
+      "id": "wildhide-rugged-leather-pants",
+      "name": "Wildhide Rugged Leather Pants",
+      "icon": "trousers",
+      "quality": "uncommon",
+      "itemLevel": 290,
+      "slot": "legs",
+      "armorType": "leather",
+      "stats": {
+        "hasteRating": 6,
+        "primary": 11,
+        "stamina": 9
+      },
+      "colors": [
+        "#3a2a1a",
+        "#a03a20"
+      ],
+      "price": 27000
+    },
+    {
+      "id": "wildhide-rugged-leather-vest",
+      "name": "Wildhide Rugged Leather Vest",
+      "icon": "sleeveless-jacket",
+      "quality": "uncommon",
+      "itemLevel": 295,
+      "slot": "chest",
+      "armorType": "leather",
+      "stats": {
+        "masteryRating": 6,
+        "primary": 12,
+        "stamina": 9
+      },
+      "colors": [
+        "#3a2a1a",
+        "#a03a20"
+      ],
+      "price": 28000
+    },
+    {
+      "id": "wildhide-rugged-leather-jerkin",
+      "name": "Wildhide Rugged Leather Jerkin",
+      "icon": "armor-vest",
+      "quality": "uncommon",
+      "itemLevel": 300,
+      "slot": "chest",
+      "armorType": "leather",
+      "stats": {
+        "primary": 13,
+        "stamina": 10,
+        "versatilityRating": 6
+      },
+      "colors": [
+        "#3a2a1a",
+        "#a03a20"
+      ],
+      "price": 29000
+    },
+    {
+      "id": "thornhide-jerkin",
+      "name": "Thornhide Jerkin",
+      "icon": "armor-vest",
+      "quality": "rare",
+      "itemLevel": 310,
+      "slot": "chest",
+      "armorType": "leather",
+      "stats": {
+        "critRating": 6,
+        "hasteRating": 6,
+        "primary": 11,
+        "stamina": 8
+      },
+      "colors": [
+        "#3a2a1a",
+        "#a03a20"
+      ],
+      "price": 46000
+    },
+    {
+      "id": "stormrunners-mantle",
+      "name": "Stormrunner's Mantle",
+      "icon": "shoulder-armor",
+      "quality": "rare",
+      "itemLevel": 310,
+      "slot": "shoulders",
+      "armorType": "leather",
+      "stats": {
+        "hasteRating": 4,
+        "masteryRating": 4,
+        "primary": 9,
+        "stamina": 6
+      },
+      "colors": [
+        "#3a2a1a",
+        "#a03a20"
+      ],
+      "price": 46000
+    },
+    {
+      "id": "longstriders-boots",
+      "name": "Longstrider's Boots",
+      "icon": "boots",
+      "quality": "rare",
+      "itemLevel": 310,
+      "slot": "feet",
+      "armorType": "leather",
+      "stats": {
+        "masteryRating": 4,
+        "primary": 9,
+        "stamina": 6,
+        "versatilityRating": 4
+      },
+      "colors": [
+        "#3a2a1a",
+        "#a03a20"
+      ],
+      "price": 46000
+    },
+    {
+      "id": "chitin-spaulders",
+      "name": "Chitin Spaulders",
+      "icon": "shoulder-armor",
+      "quality": "uncommon",
+      "itemLevel": 140,
+      "slot": "shoulders",
+      "armorType": "chain",
+      "stats": {
+        "critRating": 1,
+        "primary": 2,
+        "stamina": 3
+      },
+      "colors": [
+        "#3a2a2a",
+        "#8a3a2a"
+      ],
+      "price": 6300
+    },
+    {
+      "id": "chitin-gauntlets",
+      "name": "Chitin Gauntlets",
+      "icon": "gauntlet",
+      "quality": "uncommon",
+      "itemLevel": 150,
+      "slot": "hands",
+      "armorType": "chain",
+      "stats": {
+        "hasteRating": 1,
+        "primary": 2,
+        "stamina": 3
+      },
+      "colors": [
+        "#3a2a2a",
+        "#8a3a2a"
+      ],
+      "price": 7200
+    },
+    {
+      "id": "chitin-greaves",
+      "name": "Chitin Greaves",
+      "icon": "boots",
+      "quality": "uncommon",
+      "itemLevel": 165,
+      "slot": "feet",
+      "armorType": "chain",
+      "stats": {
+        "masteryRating": 1,
+        "primary": 3,
+        "stamina": 3
+      },
+      "colors": [
+        "#3a2a2a",
+        "#8a3a2a"
+      ],
+      "price": 8700
+    },
+    {
+      "id": "chitin-leggings",
+      "name": "Chitin Leggings",
+      "icon": "leg-armor",
+      "quality": "uncommon",
+      "itemLevel": 175,
+      "slot": "legs",
+      "armorType": "chain",
+      "stats": {
+        "primary": 4,
+        "stamina": 4,
+        "versatilityRating": 2
+      },
+      "colors": [
+        "#3a2a2a",
+        "#8a3a2a"
+      ],
+      "price": 9800
+    },
+    {
+      "id": "chitin-hauberk",
+      "name": "Chitin Hauberk",
+      "icon": "chest-armor",
+      "quality": "uncommon",
+      "itemLevel": 185,
+      "slot": "chest",
+      "armorType": "chain",
+      "stats": {
+        "critRating": 2,
+        "primary": 4,
+        "stamina": 5
+      },
+      "colors": [
+        "#3a2a2a",
+        "#8a3a2a"
+      ],
+      "price": 11000
+    },
+    {
+      "id": "turtleshell-spaulders",
+      "name": "Turtleshell Spaulders",
+      "icon": "shoulder-armor",
+      "quality": "uncommon",
+      "itemLevel": 190,
+      "slot": "shoulders",
+      "armorType": "chain",
+      "stats": {
+        "critRating": 2,
+        "primary": 3,
+        "stamina": 4
+      },
+      "colors": [
+        "#4a6a4a",
+        "#a89060"
+      ],
+      "price": 12000
+    },
+    {
+      "id": "turtleshell-gauntlets",
+      "name": "Turtleshell Gauntlets",
+      "icon": "gauntlet",
+      "quality": "uncommon",
+      "itemLevel": 200,
+      "slot": "hands",
+      "armorType": "chain",
+      "stats": {
+        "hasteRating": 2,
+        "primary": 3,
+        "stamina": 4
+      },
+      "colors": [
+        "#4a6a4a",
+        "#a89060"
+      ],
+      "price": 13000
+    },
+    {
+      "id": "turtleshell-greaves",
+      "name": "Turtleshell Greaves",
+      "icon": "boots",
+      "quality": "uncommon",
+      "itemLevel": 215,
+      "slot": "feet",
+      "armorType": "chain",
+      "stats": {
+        "masteryRating": 2,
+        "primary": 4,
+        "stamina": 5
+      },
+      "colors": [
+        "#4a6a4a",
+        "#a89060"
+      ],
+      "price": 15000
+    },
+    {
+      "id": "turtleshell-leggings",
+      "name": "Turtleshell Leggings",
+      "icon": "leg-armor",
+      "quality": "uncommon",
+      "itemLevel": 225,
+      "slot": "legs",
+      "armorType": "chain",
+      "stats": {
+        "primary": 6,
+        "stamina": 7,
+        "versatilityRating": 3
+      },
+      "colors": [
+        "#4a6a4a",
+        "#a89060"
+      ],
+      "price": 16000
+    },
+    {
+      "id": "turtleshell-hauberk",
+      "name": "Turtleshell Hauberk",
+      "icon": "chest-armor",
+      "quality": "uncommon",
+      "itemLevel": 235,
+      "slot": "chest",
+      "armorType": "chain",
+      "stats": {
+        "critRating": 3,
+        "primary": 7,
+        "stamina": 7
+      },
+      "colors": [
+        "#4a6a4a",
+        "#a89060"
+      ],
+      "price": 18000
+    },
+    {
+      "id": "dragonscale-spaulders",
+      "name": "Dragonscale Spaulders",
+      "icon": "shoulder-armor",
+      "quality": "uncommon",
+      "itemLevel": 240,
+      "slot": "shoulders",
+      "armorType": "chain",
+      "stats": {
+        "critRating": 3,
+        "primary": 5,
+        "stamina": 5
+      },
+      "colors": [
+        "#6a1a1a",
+        "#d0a040"
+      ],
+      "price": 18000
+    },
+    {
+      "id": "dragonscale-gauntlets",
+      "name": "Dragonscale Gauntlets",
+      "icon": "gauntlet",
+      "quality": "uncommon",
+      "itemLevel": 255,
+      "slot": "hands",
+      "armorType": "chain",
+      "stats": {
+        "hasteRating": 3,
+        "primary": 6,
+        "stamina": 6
+      },
+      "colors": [
+        "#6a1a1a",
+        "#d0a040"
+      ],
+      "price": 21000
+    },
+    {
+      "id": "dragonscale-greaves",
+      "name": "Dragonscale Greaves",
+      "icon": "boots",
+      "quality": "uncommon",
+      "itemLevel": 270,
+      "slot": "feet",
+      "armorType": "chain",
+      "stats": {
+        "masteryRating": 3,
+        "primary": 7,
+        "stamina": 7
+      },
+      "colors": [
+        "#6a1a1a",
+        "#d0a040"
+      ],
+      "price": 23000
+    },
+    {
+      "id": "dragonscale-leggings",
+      "name": "Dragonscale Leggings",
+      "icon": "leg-armor",
+      "quality": "uncommon",
+      "itemLevel": 285,
+      "slot": "legs",
+      "armorType": "chain",
+      "stats": {
+        "primary": 10,
+        "stamina": 10,
+        "versatilityRating": 5
+      },
+      "colors": [
+        "#6a1a1a",
+        "#d0a040"
+      ],
+      "price": 26000
+    },
+    {
+      "id": "dragonscale-hauberk",
+      "name": "Dragonscale Hauberk",
+      "icon": "chest-armor",
+      "quality": "uncommon",
+      "itemLevel": 300,
+      "slot": "chest",
+      "armorType": "chain",
+      "stats": {
+        "critRating": 6,
+        "primary": 11,
+        "stamina": 12
+      },
+      "colors": [
+        "#6a1a1a",
+        "#d0a040"
+      ],
+      "price": 29000
+    },
+    {
+      "id": "light-leather-pack",
+      "name": "Light Leather Pack",
+      "icon": "light-backpack",
+      "quality": "common",
+      "itemLevel": 55,
+      "slots": 6,
+      "colors": [
+        "#8a5a30",
+        "#c8a060"
+      ],
+      "price": 500
+    },
+    {
+      "id": "medium-leather-pack",
+      "name": "Medium Leather Pack",
+      "icon": "light-backpack",
+      "quality": "common",
+      "itemLevel": 105,
+      "slots": 8,
+      "colors": [
+        "#8a5a30",
+        "#c8a060"
+      ],
+      "price": 2500
+    },
+    {
+      "id": "heavy-leather-pack",
+      "name": "Heavy Leather Pack",
+      "icon": "light-backpack",
+      "quality": "common",
+      "itemLevel": 155,
+      "slots": 10,
+      "colors": [
+        "#8a5a30",
+        "#c8a060"
+      ],
+      "price": 20000
+    },
+    {
+      "id": "thick-leather-pack",
+      "name": "Thick Leather Pack",
+      "icon": "light-backpack",
+      "quality": "common",
+      "itemLevel": 205,
+      "slots": 12,
+      "colors": [
+        "#8a5a30",
+        "#c8a060"
+      ],
+      "price": 100000
+    },
+    {
+      "id": "rugged-leather-pack",
+      "name": "Rugged Leather Pack",
+      "icon": "light-backpack",
+      "quality": "common",
+      "itemLevel": 260,
+      "slots": 14,
+      "colors": [
+        "#8a5a30",
+        "#c8a060"
+      ],
+      "price": 150000
+    },
+    {
+      "id": "wildhide-rucksack",
+      "name": "Wildhide Rucksack",
+      "icon": "light-backpack",
+      "quality": "uncommon",
+      "itemLevel": 290,
+      "slots": 16,
+      "colors": [
+        "#8a5a30",
+        "#c8a060"
+      ],
+      "price": 200000
+    },
+    {
+      "id": "trailblazers-pack",
+      "name": "Trailblazer's Pack",
+      "icon": "light-backpack",
+      "quality": "rare",
+      "itemLevel": 300,
+      "slots": 18,
+      "colors": [
+        "#8a5a30",
+        "#c8a060"
+      ],
+      "price": 300000
+    },
+    {
+      "id": "pattern-trappers-jerkin",
+      "name": "Pattern: Trapper's Jerkin",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 95,
+      "description": "Teaches you to make the Trapper's Jerkin.",
+      "price": 460,
+      "teaches": "leatherworking/trappers-jerkin"
+    },
+    {
+      "id": "pattern-poachers-gloves",
+      "name": "Pattern: Poacher's Gloves",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 95,
+      "description": "Teaches you to make the Poacher's Gloves.",
+      "price": 520,
+      "teaches": "leatherworking/poachers-gloves"
+    },
+    {
+      "id": "pattern-foragers-boots",
+      "name": "Pattern: Forager's Boots",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 95,
+      "description": "Teaches you to make the Forager's Boots.",
+      "price": 590,
+      "teaches": "leatherworking/foragers-boots"
+    },
+    {
+      "id": "pattern-outriders-vest",
+      "name": "Pattern: Outrider's Vest",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 145,
+      "description": "Teaches you to make the Outrider's Vest.",
+      "price": 1600,
+      "teaches": "leatherworking/outriders-vest"
+    },
+    {
+      "id": "pattern-stalkers-shoulders",
+      "name": "Pattern: Stalker's Shoulders",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 145,
+      "description": "Teaches you to make the Stalker's Shoulders.",
+      "price": 1700,
+      "teaches": "leatherworking/stalkers-shoulders"
+    },
+    {
+      "id": "pattern-trackers-belt",
+      "name": "Pattern: Tracker's Belt",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 145,
+      "description": "Teaches you to make the Tracker's Belt.",
+      "price": 1700,
+      "teaches": "leatherworking/trackers-belt"
+    },
+    {
+      "id": "pattern-nightprowlers-pants",
+      "name": "Pattern: Nightprowler's Pants",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 195,
+      "description": "Teaches you to make the Nightprowler's Pants.",
+      "price": 2700,
+      "teaches": "leatherworking/nightprowlers-pants"
+    },
+    {
+      "id": "pattern-wolfstalkers-cloak",
+      "name": "Pattern: Wolfstalker's Cloak",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 195,
+      "description": "Teaches you to make the Wolfstalker's Cloak.",
+      "price": 2800,
+      "teaches": "leatherworking/wolfstalkers-cloak"
+    },
+    {
+      "id": "pattern-brigands-bracers",
+      "name": "Pattern: Brigand's Bracers",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 195,
+      "description": "Teaches you to make the Brigand's Bracers.",
+      "price": 2900,
+      "teaches": "leatherworking/brigands-bracers"
+    },
+    {
+      "id": "pattern-duskhide-jerkin",
+      "name": "Pattern: Duskhide Jerkin",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 245,
+      "description": "Teaches you to make the Duskhide Jerkin.",
+      "price": 3700,
+      "teaches": "leatherworking/duskhide-jerkin"
+    },
+    {
+      "id": "pattern-cragstriders-boots",
+      "name": "Pattern: Cragstrider's Boots",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 245,
+      "description": "Teaches you to make the Cragstrider's Boots.",
+      "price": 3800,
+      "teaches": "leatherworking/cragstriders-boots"
+    },
+    {
+      "id": "pattern-huntmasters-cap",
+      "name": "Pattern: Huntmaster's Cap",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 245,
+      "description": "Teaches you to make the Huntmaster's Cap.",
+      "price": 4000,
+      "teaches": "leatherworking/huntmasters-cap"
+    },
+    {
+      "id": "pattern-thornhide-jerkin",
+      "name": "Pattern: Thornhide Jerkin",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 310,
+      "description": "Teaches you to make the Thornhide Jerkin.",
+      "price": 4600,
+      "teaches": "leatherworking/thornhide-jerkin"
+    },
+    {
+      "id": "pattern-stormrunners-mantle",
+      "name": "Pattern: Stormrunner's Mantle",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 310,
+      "description": "Teaches you to make the Stormrunner's Mantle.",
+      "price": 4700,
+      "teaches": "leatherworking/stormrunners-mantle"
+    },
+    {
+      "id": "pattern-longstriders-boots",
+      "name": "Pattern: Longstrider's Boots",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 310,
+      "description": "Teaches you to make the Longstrider's Boots.",
+      "price": 4800,
+      "teaches": "leatherworking/longstriders-boots"
+    },
+    {
+      "id": "pattern-trailblazers-pack",
+      "name": "Pattern: Trailblazer's Pack",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 300,
+      "description": "Teaches you to make the Trailblazer's Pack.",
+      "price": 5200,
+      "teaches": "leatherworking/trailblazers-pack"
+    },
+    {
+      "id": "duskstalker-tunic",
+      "name": "Duskstalker Tunic",
+      "icon": "armor-vest",
+      "quality": "rare",
+      "itemLevel": 300,
+      "slot": "chest",
+      "armorType": "leather",
+      "stats": {
+        "critRating": 5,
+        "masteryRating": 5,
+        "primary": 10,
+        "stamina": 9
+      },
+      "colors": [
+        "#d8c8a0",
+        "#6a4a9a"
+      ],
+      "price": 43000
+    },
+    {
+      "id": "buckled-ranger-harness",
+      "name": "Buckled Ranger Harness",
+      "icon": "belt-buckles",
+      "quality": "rare",
+      "itemLevel": 300,
+      "slot": "waist",
+      "armorType": "leather",
+      "stats": {
+        "critRating": 3,
+        "masteryRating": 4,
+        "primary": 7,
+        "stamina": 7
+      },
+      "colors": [
+        "#d8c8a0",
+        "#6a4a9a"
+      ],
+      "price": 43000
+    },
+    {
+      "id": "quilted-stalker-leggings",
+      "name": "Quilted Stalker Leggings",
+      "icon": "trousers",
+      "quality": "rare",
+      "itemLevel": 300,
+      "slot": "legs",
+      "armorType": "leather",
+      "stats": {
+        "critRating": 5,
+        "masteryRating": 5,
+        "primary": 10,
+        "stamina": 9
+      },
+      "colors": [
+        "#d8c8a0",
+        "#6a4a9a"
+      ],
+      "price": 43000
+    }
+  ],
+  "drops": [
+    {
+      "id": "pattern-trappers-jerkin",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "leatherworking/pattern-trappers-jerkin",
+      "chance": 0.004,
+      "levels": [
+        16,
+        27
+      ]
+    },
+    {
+      "id": "pattern-poachers-gloves",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "leatherworking/pattern-poachers-gloves",
+      "chance": 0.004,
+      "levels": [
+        16,
+        27
+      ]
+    },
+    {
+      "id": "pattern-foragers-boots",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "leatherworking/pattern-foragers-boots",
+      "chance": 0.004,
+      "levels": [
+        16,
+        27
+      ]
+    },
+    {
+      "id": "pattern-outriders-vest",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "leatherworking/pattern-outriders-vest",
+      "chance": 0.004,
+      "levels": [
+        26,
+        37
+      ]
+    },
+    {
+      "id": "pattern-stalkers-shoulders",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "leatherworking/pattern-stalkers-shoulders",
+      "chance": 0.004,
+      "levels": [
+        26,
+        37
+      ]
+    },
+    {
+      "id": "pattern-trackers-belt",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "leatherworking/pattern-trackers-belt",
+      "chance": 0.004,
+      "levels": [
+        26,
+        37
+      ]
+    },
+    {
+      "id": "pattern-nightprowlers-pants",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "leatherworking/pattern-nightprowlers-pants",
+      "chance": 0.004,
+      "levels": [
+        36,
+        47
+      ]
+    },
+    {
+      "id": "pattern-wolfstalkers-cloak",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "leatherworking/pattern-wolfstalkers-cloak",
+      "chance": 0.004,
+      "levels": [
+        36,
+        47
+      ]
+    },
+    {
+      "id": "pattern-brigands-bracers",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "leatherworking/pattern-brigands-bracers",
+      "chance": 0.004,
+      "levels": [
+        36,
+        47
+      ]
+    },
+    {
+      "id": "pattern-duskhide-jerkin",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "leatherworking/pattern-duskhide-jerkin",
+      "chance": 0.004,
+      "levels": [
+        46,
+        57
+      ]
+    },
+    {
+      "id": "pattern-cragstriders-boots",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "leatherworking/pattern-cragstriders-boots",
+      "chance": 0.004,
+      "levels": [
+        46,
+        57
+      ]
+    },
+    {
+      "id": "pattern-huntmasters-cap",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "leatherworking/pattern-huntmasters-cap",
+      "chance": 0.004,
+      "levels": [
+        46,
+        57
+      ]
+    },
+    {
+      "id": "pattern-thornhide-jerkin",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "leatherworking/pattern-thornhide-jerkin",
+      "chance": 0.004,
+      "levels": [
+        59,
+        70
+      ]
+    },
+    {
+      "id": "pattern-stormrunners-mantle",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "leatherworking/pattern-stormrunners-mantle",
+      "chance": 0.004,
+      "levels": [
+        59,
+        70
+      ]
+    },
+    {
+      "id": "pattern-longstriders-boots",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "leatherworking/pattern-longstriders-boots",
+      "chance": 0.004,
+      "levels": [
+        59,
+        70
+      ]
+    },
+    {
+      "id": "pattern-trailblazers-pack",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "leatherworking/pattern-trailblazers-pack",
+      "chance": 0.004,
+      "levels": [
+        57,
+        68
+      ]
+    },
+    {
+      "id": "drawstring-pouch",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "stock/drawstring-pouch",
+      "chance": 0.004,
+      "levels": [
+        1,
+        17
+      ]
+    },
+    {
+      "id": "scuffed-leather-bag",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "stock/scuffed-leather-bag",
+      "chance": 0.004,
+      "levels": [
+        9,
+        25
+      ]
+    },
+    {
+      "id": "burlap-sack",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "stock/burlap-sack",
+      "chance": 0.004,
+      "levels": [
+        19,
+        32
+      ]
+    },
+    {
+      "id": "weathered-knapsack",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "stock/weathered-knapsack",
+      "chance": 0.004,
+      "levels": [
+        30,
+        49
+      ]
+    },
+    {
+      "id": "hide-backpack",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "stock/hide-backpack",
+      "chance": 0.004,
+      "levels": [
+        39,
+        63
+      ]
+    },
+    {
+      "id": "wanderers-backpack",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "stock/wanderers-backpack",
+      "chance": 0.004,
+      "levels": [
+        47,
+        63
+      ]
+    },
+    {
+      "id": "pathfinders-deep-pack",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "stock/pathfinders-deep-pack",
+      "chance": 0.0015,
+      "levels": [
+        55,
+        63
+      ]
+    }
+  ],
+  "recipes": [
+    {
+      "id": "light-leather",
+      "learn": 1,
+      "gray": 41,
+      "time": 2,
+      "reagents": [
+        {
+          "item": "stock/ruined-leather-scraps",
+          "count": 3
+        }
+      ],
+      "makes": {
+        "item": "stock/light-leather"
+      }
+    },
+    {
+      "id": "medium-leather",
+      "learn": 100,
+      "gray": 140,
+      "cost": 300,
+      "time": 2,
+      "reagents": [
+        {
+          "item": "stock/light-leather",
+          "count": 4
+        }
+      ],
+      "makes": {
+        "item": "stock/medium-leather"
+      }
+    },
+    {
+      "id": "heavy-leather",
+      "learn": 150,
+      "gray": 190,
+      "cost": 1000,
+      "time": 2,
+      "reagents": [
+        {
+          "item": "stock/medium-leather",
+          "count": 5
+        }
+      ],
+      "makes": {
+        "item": "stock/heavy-leather"
+      }
+    },
+    {
+      "id": "cured-light-hide",
+      "learn": 11,
+      "gray": 51,
+      "cost": 33,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/light-hide",
+          "count": 1
+        },
+        {
+          "item": "stock/salt",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/cured-light-hide"
+      }
+    },
+    {
+      "id": "light-leather-bracers",
+      "learn": 1,
+      "gray": 41,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/light-leather",
+          "count": 2
+        },
+        {
+          "item": "stock/coarse-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/light-leather-bracers"
+      }
+    },
+    {
+      "id": "light-leather-belt",
+      "learn": 5,
+      "gray": 45,
+      "cost": 28,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/light-leather",
+          "count": 2
+        },
+        {
+          "item": "stock/coarse-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/light-leather-belt"
+      }
+    },
+    {
+      "id": "light-leather-boots",
+      "learn": 8,
+      "gray": 48,
+      "cost": 30,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/light-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/coarse-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/light-leather-boots"
+      }
+    },
+    {
+      "id": "light-leather-gloves",
+      "learn": 12,
+      "gray": 52,
+      "cost": 34,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/light-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/coarse-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/light-leather-gloves"
+      }
+    },
+    {
+      "id": "light-leather-cloak",
+      "learn": 16,
+      "gray": 56,
+      "cost": 37,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/light-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/coarse-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/light-leather-cloak"
+      }
+    },
+    {
+      "id": "light-leather-cap",
+      "learn": 19,
+      "gray": 59,
+      "cost": 40,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/light-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/coarse-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/light-leather-cap"
+      }
+    },
+    {
+      "id": "light-leather-shoulders",
+      "learn": 23,
+      "gray": 63,
+      "cost": 44,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/light-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/coarse-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/light-leather-shoulders"
+      }
+    },
+    {
+      "id": "light-leather-pants",
+      "learn": 26,
+      "gray": 66,
+      "cost": 48,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/light-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/coarse-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/light-leather-pants"
+      }
+    },
+    {
+      "id": "light-leather-vest",
+      "learn": 30,
+      "gray": 70,
+      "cost": 52,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/light-leather",
+          "count": 8
+        },
+        {
+          "item": "stock/coarse-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/light-leather-vest"
+      }
+    },
+    {
+      "id": "light-leather-jerkin",
+      "learn": 34,
+      "gray": 74,
+      "cost": 58,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/light-leather",
+          "count": 8
+        },
+        {
+          "item": "stock/coarse-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/light-leather-jerkin"
+      }
+    },
+    {
+      "id": "tooled-light-leather-bracers",
+      "learn": 37,
+      "gray": 77,
+      "cost": 62,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/light-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/coarse-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/tooled-light-leather-bracers"
+      }
+    },
+    {
+      "id": "tooled-light-leather-belt",
+      "learn": 41,
+      "gray": 81,
+      "cost": 69,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/light-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/coarse-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/tooled-light-leather-belt"
+      }
+    },
+    {
+      "id": "tooled-light-leather-boots",
+      "learn": 45,
+      "gray": 85,
+      "cost": 76,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/light-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/coarse-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/tooled-light-leather-boots"
+      }
+    },
+    {
+      "id": "tooled-light-leather-gloves",
+      "learn": 48,
+      "gray": 88,
+      "cost": 82,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/light-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/coarse-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/tooled-light-leather-gloves"
+      }
+    },
+    {
+      "id": "tooled-light-leather-cloak",
+      "learn": 52,
+      "gray": 92,
+      "cost": 90,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/light-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/coarse-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/tooled-light-leather-cloak"
+      }
+    },
+    {
+      "id": "tooled-light-leather-cap",
+      "learn": 55,
+      "gray": 95,
+      "cost": 97,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/light-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/coarse-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/tooled-light-leather-cap"
+      }
+    },
+    {
+      "id": "tooled-light-leather-shoulders",
+      "learn": 59,
+      "gray": 99,
+      "cost": 110,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/light-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/coarse-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/tooled-light-leather-shoulders"
+      }
+    },
+    {
+      "id": "tooled-light-leather-pants",
+      "learn": 63,
+      "gray": 103,
+      "cost": 120,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/light-leather",
+          "count": 8
+        },
+        {
+          "item": "stock/coarse-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/tooled-light-leather-pants"
+      }
+    },
+    {
+      "id": "tooled-light-leather-vest",
+      "learn": 66,
+      "gray": 106,
+      "cost": 130,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/light-leather",
+          "count": 10
+        },
+        {
+          "item": "stock/coarse-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/tooled-light-leather-vest"
+      }
+    },
+    {
+      "id": "tooled-light-leather-jerkin",
+      "learn": 70,
+      "gray": 110,
+      "cost": 140,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/light-leather",
+          "count": 10
+        },
+        {
+          "item": "stock/coarse-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/tooled-light-leather-jerkin"
+      }
+    },
+    {
+      "id": "trappers-jerkin",
+      "learn": 60,
+      "gray": 100,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/light-leather",
+          "count": 12
+        },
+        {
+          "item": "leatherworking/cured-light-hide",
+          "count": 1
+        },
+        {
+          "item": "stock/coarse-thread",
+          "count": 3
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/trappers-jerkin"
+      }
+    },
+    {
+      "id": "poachers-gloves",
+      "learn": 65,
+      "gray": 105,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/light-leather",
+          "count": 8
+        },
+        {
+          "item": "leatherworking/cured-light-hide",
+          "count": 1
+        },
+        {
+          "item": "stock/coarse-thread",
+          "count": 3
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/poachers-gloves"
+      }
+    },
+    {
+      "id": "foragers-boots",
+      "learn": 70,
+      "gray": 110,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/light-leather",
+          "count": 8
+        },
+        {
+          "item": "leatherworking/cured-light-hide",
+          "count": 1
+        },
+        {
+          "item": "stock/coarse-thread",
+          "count": 3
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/foragers-boots"
+      }
+    },
+    {
+      "id": "cured-medium-hide",
+      "learn": 85,
+      "gray": 125,
+      "cost": 200,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/medium-hide",
+          "count": 1
+        },
+        {
+          "item": "stock/salt",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/cured-medium-hide"
+      }
+    },
+    {
+      "id": "medium-leather-bracers",
+      "learn": 75,
+      "gray": 115,
+      "cost": 160,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/medium-leather",
+          "count": 2
+        },
+        {
+          "item": "stock/fine-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/medium-leather-bracers"
+      }
+    },
+    {
+      "id": "medium-leather-belt",
+      "learn": 79,
+      "gray": 119,
+      "cost": 180,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/medium-leather",
+          "count": 2
+        },
+        {
+          "item": "stock/fine-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/medium-leather-belt"
+      }
+    },
+    {
+      "id": "medium-leather-boots",
+      "learn": 82,
+      "gray": 122,
+      "cost": 190,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/medium-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/fine-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/medium-leather-boots"
+      }
+    },
+    {
+      "id": "medium-leather-gloves",
+      "learn": 86,
+      "gray": 126,
+      "cost": 210,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/medium-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/fine-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/medium-leather-gloves"
+      }
+    },
+    {
+      "id": "medium-leather-cloak",
+      "learn": 90,
+      "gray": 130,
+      "cost": 230,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/medium-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/fine-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/medium-leather-cloak"
+      }
+    },
+    {
+      "id": "medium-leather-cap",
+      "learn": 93,
+      "gray": 133,
+      "cost": 250,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/medium-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/fine-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/medium-leather-cap"
+      }
+    },
+    {
+      "id": "medium-leather-shoulders",
+      "learn": 97,
+      "gray": 137,
+      "cost": 270,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/medium-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/fine-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/medium-leather-shoulders"
+      }
+    },
+    {
+      "id": "medium-leather-pants",
+      "learn": 101,
+      "gray": 141,
+      "cost": 300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/medium-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/fine-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/medium-leather-pants"
+      }
+    },
+    {
+      "id": "medium-leather-vest",
+      "learn": 104,
+      "gray": 144,
+      "cost": 330,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/medium-leather",
+          "count": 8
+        },
+        {
+          "item": "stock/fine-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/medium-leather-vest"
+      }
+    },
+    {
+      "id": "medium-leather-jerkin",
+      "learn": 108,
+      "gray": 148,
+      "cost": 360,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/medium-leather",
+          "count": 8
+        },
+        {
+          "item": "stock/fine-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/medium-leather-jerkin"
+      }
+    },
+    {
+      "id": "studded-medium-leather-bracers",
+      "learn": 112,
+      "gray": 152,
+      "cost": 400,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/medium-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/fine-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/studded-medium-leather-bracers"
+      }
+    },
+    {
+      "id": "studded-medium-leather-belt",
+      "learn": 116,
+      "gray": 156,
+      "cost": 440,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/medium-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/fine-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/studded-medium-leather-belt"
+      }
+    },
+    {
+      "id": "studded-medium-leather-boots",
+      "learn": 119,
+      "gray": 159,
+      "cost": 470,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/medium-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/fine-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/studded-medium-leather-boots"
+      }
+    },
+    {
+      "id": "studded-medium-leather-gloves",
+      "learn": 123,
+      "gray": 163,
+      "cost": 520,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/medium-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/fine-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/studded-medium-leather-gloves"
+      }
+    },
+    {
+      "id": "studded-medium-leather-cloak",
+      "learn": 127,
+      "gray": 167,
+      "cost": 580,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/medium-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/fine-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/studded-medium-leather-cloak"
+      }
+    },
+    {
+      "id": "studded-medium-leather-cap",
+      "learn": 130,
+      "gray": 170,
+      "cost": 620,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/medium-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/fine-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/studded-medium-leather-cap"
+      }
+    },
+    {
+      "id": "studded-medium-leather-shoulders",
+      "learn": 134,
+      "gray": 174,
+      "cost": 680,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/medium-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/fine-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/studded-medium-leather-shoulders"
+      }
+    },
+    {
+      "id": "studded-medium-leather-pants",
+      "learn": 138,
+      "gray": 178,
+      "cost": 750,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/medium-leather",
+          "count": 8
+        },
+        {
+          "item": "stock/fine-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/studded-medium-leather-pants"
+      }
+    },
+    {
+      "id": "studded-medium-leather-vest",
+      "learn": 141,
+      "gray": 181,
+      "cost": 810,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/medium-leather",
+          "count": 10
+        },
+        {
+          "item": "stock/fine-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/studded-medium-leather-vest"
+      }
+    },
+    {
+      "id": "studded-medium-leather-jerkin",
+      "learn": 145,
+      "gray": 185,
+      "cost": 900,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/medium-leather",
+          "count": 10
+        },
+        {
+          "item": "stock/fine-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/studded-medium-leather-jerkin"
+      }
+    },
+    {
+      "id": "outriders-vest",
+      "learn": 135,
+      "gray": 175,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/medium-leather",
+          "count": 12
+        },
+        {
+          "item": "leatherworking/cured-medium-hide",
+          "count": 1
+        },
+        {
+          "item": "stock/fine-thread",
+          "count": 3
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/outriders-vest"
+      }
+    },
+    {
+      "id": "stalkers-shoulders",
+      "learn": 140,
+      "gray": 180,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/medium-leather",
+          "count": 8
+        },
+        {
+          "item": "leatherworking/cured-medium-hide",
+          "count": 1
+        },
+        {
+          "item": "stock/fine-thread",
+          "count": 3
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/stalkers-shoulders"
+      }
+    },
+    {
+      "id": "trackers-belt",
+      "learn": 145,
+      "gray": 185,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/medium-leather",
+          "count": 6
+        },
+        {
+          "item": "leatherworking/cured-medium-hide",
+          "count": 1
+        },
+        {
+          "item": "stock/fine-thread",
+          "count": 3
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/trackers-belt"
+      }
+    },
+    {
+      "id": "cured-heavy-hide",
+      "learn": 135,
+      "gray": 175,
+      "cost": 700,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/heavy-hide",
+          "count": 1
+        },
+        {
+          "item": "stock/salt",
+          "count": 3
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/cured-heavy-hide"
+      }
+    },
+    {
+      "id": "heavy-leather-bracers",
+      "learn": 125,
+      "gray": 165,
+      "cost": 550,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/heavy-leather",
+          "count": 2
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/heavy-leather-bracers"
+      }
+    },
+    {
+      "id": "heavy-leather-belt",
+      "learn": 129,
+      "gray": 169,
+      "cost": 600,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/heavy-leather",
+          "count": 2
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/heavy-leather-belt"
+      }
+    },
+    {
+      "id": "heavy-leather-boots",
+      "learn": 133,
+      "gray": 173,
+      "cost": 670,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/heavy-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/heavy-leather-boots"
+      }
+    },
+    {
+      "id": "heavy-leather-gloves",
+      "learn": 138,
+      "gray": 178,
+      "cost": 750,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/heavy-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/heavy-leather-gloves"
+      }
+    },
+    {
+      "id": "heavy-leather-cloak",
+      "learn": 142,
+      "gray": 182,
+      "cost": 830,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/heavy-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/heavy-leather-cloak"
+      }
+    },
+    {
+      "id": "heavy-leather-cap",
+      "learn": 146,
+      "gray": 186,
+      "cost": 920,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/heavy-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/heavy-leather-cap"
+      }
+    },
+    {
+      "id": "heavy-leather-shoulders",
+      "learn": 150,
+      "gray": 190,
+      "cost": 1000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/heavy-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/heavy-leather-shoulders"
+      }
+    },
+    {
+      "id": "heavy-leather-pants",
+      "learn": 154,
+      "gray": 194,
+      "cost": 1100,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/heavy-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/heavy-leather-pants"
+      }
+    },
+    {
+      "id": "heavy-leather-vest",
+      "learn": 159,
+      "gray": 199,
+      "cost": 1300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/heavy-leather",
+          "count": 8
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/heavy-leather-vest"
+      }
+    },
+    {
+      "id": "heavy-leather-jerkin",
+      "learn": 163,
+      "gray": 203,
+      "cost": 1400,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/heavy-leather",
+          "count": 8
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/heavy-leather-jerkin"
+      }
+    },
+    {
+      "id": "hardened-heavy-leather-bracers",
+      "learn": 167,
+      "gray": 207,
+      "cost": 1500,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/heavy-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/hardened-heavy-leather-bracers"
+      }
+    },
+    {
+      "id": "hardened-heavy-leather-belt",
+      "learn": 171,
+      "gray": 211,
+      "cost": 1700,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/heavy-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/hardened-heavy-leather-belt"
+      }
+    },
+    {
+      "id": "hardened-heavy-leather-boots",
+      "learn": 176,
+      "gray": 216,
+      "cost": 1900,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/heavy-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/hardened-heavy-leather-boots"
+      }
+    },
+    {
+      "id": "hardened-heavy-leather-gloves",
+      "learn": 180,
+      "gray": 220,
+      "cost": 2100,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/heavy-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/hardened-heavy-leather-gloves"
+      }
+    },
+    {
+      "id": "hardened-heavy-leather-cloak",
+      "learn": 184,
+      "gray": 224,
+      "cost": 2400,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/heavy-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/hardened-heavy-leather-cloak"
+      }
+    },
+    {
+      "id": "hardened-heavy-leather-cap",
+      "learn": 188,
+      "gray": 228,
+      "cost": 2600,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/heavy-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/hardened-heavy-leather-cap"
+      }
+    },
+    {
+      "id": "hardened-heavy-leather-shoulders",
+      "learn": 192,
+      "gray": 232,
+      "cost": 2900,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/heavy-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/hardened-heavy-leather-shoulders"
+      }
+    },
+    {
+      "id": "hardened-heavy-leather-pants",
+      "learn": 197,
+      "gray": 237,
+      "cost": 3200,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/heavy-leather",
+          "count": 8
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/hardened-heavy-leather-pants"
+      }
+    },
+    {
+      "id": "hardened-heavy-leather-vest",
+      "learn": 201,
+      "gray": 241,
+      "cost": 3600,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/heavy-leather",
+          "count": 10
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/hardened-heavy-leather-vest"
+      }
+    },
+    {
+      "id": "hardened-heavy-leather-jerkin",
+      "learn": 205,
+      "gray": 245,
+      "cost": 3900,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/heavy-leather",
+          "count": 10
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/hardened-heavy-leather-jerkin"
+      }
+    },
+    {
+      "id": "nightprowlers-pants",
+      "learn": 195,
+      "gray": 235,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/heavy-leather",
+          "count": 10
+        },
+        {
+          "item": "leatherworking/cured-heavy-hide",
+          "count": 1
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 3
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/nightprowlers-pants"
+      }
+    },
+    {
+      "id": "wolfstalkers-cloak",
+      "learn": 200,
+      "gray": 240,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/heavy-leather",
+          "count": 8
+        },
+        {
+          "item": "leatherworking/cured-heavy-hide",
+          "count": 1
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 3
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/wolfstalkers-cloak"
+      }
+    },
+    {
+      "id": "brigands-bracers",
+      "learn": 205,
+      "gray": 245,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/heavy-leather",
+          "count": 6
+        },
+        {
+          "item": "leatherworking/cured-heavy-hide",
+          "count": 1
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 3
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/brigands-bracers"
+      }
+    },
+    {
+      "id": "cured-thick-hide",
+      "learn": 185,
+      "gray": 225,
+      "cost": 2400,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/thick-hide",
+          "count": 1
+        },
+        {
+          "item": "stock/salt",
+          "count": 4
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/cured-thick-hide"
+      }
+    },
+    {
+      "id": "thick-leather-bracers",
+      "learn": 175,
+      "gray": 215,
+      "cost": 1900,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/thick-leather",
+          "count": 2
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/thick-leather-bracers"
+      }
+    },
+    {
+      "id": "thick-leather-belt",
+      "learn": 179,
+      "gray": 219,
+      "cost": 2100,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/thick-leather",
+          "count": 2
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/thick-leather-belt"
+      }
+    },
+    {
+      "id": "thick-leather-boots",
+      "learn": 183,
+      "gray": 223,
+      "cost": 2300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/thick-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/thick-leather-boots"
+      }
+    },
+    {
+      "id": "thick-leather-gloves",
+      "learn": 187,
+      "gray": 227,
+      "cost": 2500,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/thick-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/thick-leather-gloves"
+      }
+    },
+    {
+      "id": "thick-leather-cloak",
+      "learn": 191,
+      "gray": 231,
+      "cost": 2800,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/thick-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/thick-leather-cloak"
+      }
+    },
+    {
+      "id": "thick-leather-cap",
+      "learn": 195,
+      "gray": 235,
+      "cost": 3100,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/thick-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/thick-leather-cap"
+      }
+    },
+    {
+      "id": "thick-leather-shoulders",
+      "learn": 199,
+      "gray": 239,
+      "cost": 3400,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/thick-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/thick-leather-shoulders"
+      }
+    },
+    {
+      "id": "thick-leather-pants",
+      "learn": 203,
+      "gray": 243,
+      "cost": 3800,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/thick-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/thick-leather-pants"
+      }
+    },
+    {
+      "id": "thick-leather-vest",
+      "learn": 207,
+      "gray": 247,
+      "cost": 4100,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/thick-leather",
+          "count": 8
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/thick-leather-vest"
+      }
+    },
+    {
+      "id": "thick-leather-jerkin",
+      "learn": 211,
+      "gray": 251,
+      "cost": 4600,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/thick-leather",
+          "count": 8
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/thick-leather-jerkin"
+      }
+    },
+    {
+      "id": "barbed-thick-leather-bracers",
+      "learn": 214,
+      "gray": 254,
+      "cost": 4900,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/thick-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/barbed-thick-leather-bracers"
+      }
+    },
+    {
+      "id": "barbed-thick-leather-belt",
+      "learn": 218,
+      "gray": 258,
+      "cost": 5400,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/thick-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/barbed-thick-leather-belt"
+      }
+    },
+    {
+      "id": "barbed-thick-leather-boots",
+      "learn": 222,
+      "gray": 262,
+      "cost": 6000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/thick-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/barbed-thick-leather-boots"
+      }
+    },
+    {
+      "id": "barbed-thick-leather-gloves",
+      "learn": 226,
+      "gray": 266,
+      "cost": 6600,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/thick-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/barbed-thick-leather-gloves"
+      }
+    },
+    {
+      "id": "barbed-thick-leather-cloak",
+      "learn": 230,
+      "gray": 270,
+      "cost": 7300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/thick-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/barbed-thick-leather-cloak"
+      }
+    },
+    {
+      "id": "barbed-thick-leather-cap",
+      "learn": 234,
+      "gray": 274,
+      "cost": 8100,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/thick-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/barbed-thick-leather-cap"
+      }
+    },
+    {
+      "id": "barbed-thick-leather-shoulders",
+      "learn": 238,
+      "gray": 278,
+      "cost": 8900,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/thick-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/barbed-thick-leather-shoulders"
+      }
+    },
+    {
+      "id": "barbed-thick-leather-pants",
+      "learn": 242,
+      "gray": 282,
+      "cost": 9800,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/thick-leather",
+          "count": 8
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/barbed-thick-leather-pants"
+      }
+    },
+    {
+      "id": "barbed-thick-leather-vest",
+      "learn": 246,
+      "gray": 286,
+      "cost": 11000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/thick-leather",
+          "count": 10
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/barbed-thick-leather-vest"
+      }
+    },
+    {
+      "id": "barbed-thick-leather-jerkin",
+      "learn": 250,
+      "gray": 290,
+      "cost": 12000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/thick-leather",
+          "count": 10
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/barbed-thick-leather-jerkin"
+      }
+    },
+    {
+      "id": "duskhide-jerkin",
+      "learn": 240,
+      "gray": 280,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/thick-leather",
+          "count": 12
+        },
+        {
+          "item": "leatherworking/cured-thick-hide",
+          "count": 1
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 3
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/duskhide-jerkin"
+      }
+    },
+    {
+      "id": "cragstriders-boots",
+      "learn": 245,
+      "gray": 285,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/thick-leather",
+          "count": 8
+        },
+        {
+          "item": "leatherworking/cured-thick-hide",
+          "count": 1
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 3
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/cragstriders-boots"
+      }
+    },
+    {
+      "id": "huntmasters-cap",
+      "learn": 250,
+      "gray": 290,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/thick-leather",
+          "count": 8
+        },
+        {
+          "item": "leatherworking/cured-thick-hide",
+          "count": 1
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 3
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/huntmasters-cap"
+      }
+    },
+    {
+      "id": "cured-rugged-hide",
+      "learn": 260,
+      "gray": 300,
+      "cost": 15000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/rugged-hide",
+          "count": 1
+        },
+        {
+          "item": "stock/salt",
+          "count": 5
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/cured-rugged-hide"
+      }
+    },
+    {
+      "id": "rugged-leather-bracers",
+      "learn": 250,
+      "gray": 290,
+      "cost": 12000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 2
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/rugged-leather-bracers"
+      }
+    },
+    {
+      "id": "rugged-leather-belt",
+      "learn": 252,
+      "gray": 292,
+      "cost": 13000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 2
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/rugged-leather-belt"
+      }
+    },
+    {
+      "id": "rugged-leather-boots",
+      "learn": 254,
+      "gray": 294,
+      "cost": 13000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/rugged-leather-boots"
+      }
+    },
+    {
+      "id": "rugged-leather-gloves",
+      "learn": 256,
+      "gray": 296,
+      "cost": 14000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/rugged-leather-gloves"
+      }
+    },
+    {
+      "id": "rugged-leather-cloak",
+      "learn": 257,
+      "gray": 297,
+      "cost": 14000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/rugged-leather-cloak"
+      }
+    },
+    {
+      "id": "rugged-leather-cap",
+      "learn": 259,
+      "gray": 299,
+      "cost": 15000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/rugged-leather-cap"
+      }
+    },
+    {
+      "id": "rugged-leather-shoulders",
+      "learn": 261,
+      "gray": 300,
+      "cost": 16000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/rugged-leather-shoulders"
+      }
+    },
+    {
+      "id": "rugged-leather-pants",
+      "learn": 263,
+      "gray": 300,
+      "cost": 17000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/rugged-leather-pants"
+      }
+    },
+    {
+      "id": "rugged-leather-vest",
+      "learn": 265,
+      "gray": 300,
+      "cost": 17000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 8
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/rugged-leather-vest"
+      }
+    },
+    {
+      "id": "rugged-leather-jerkin",
+      "learn": 267,
+      "gray": 300,
+      "cost": 18000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 8
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/rugged-leather-jerkin"
+      }
+    },
+    {
+      "id": "wildhide-rugged-leather-bracers",
+      "learn": 268,
+      "gray": 300,
+      "cost": 19000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/wildhide-rugged-leather-bracers"
+      }
+    },
+    {
+      "id": "wildhide-rugged-leather-belt",
+      "learn": 270,
+      "gray": 300,
+      "cost": 20000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/wildhide-rugged-leather-belt"
+      }
+    },
+    {
+      "id": "wildhide-rugged-leather-boots",
+      "learn": 272,
+      "gray": 300,
+      "cost": 21000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/wildhide-rugged-leather-boots"
+      }
+    },
+    {
+      "id": "wildhide-rugged-leather-gloves",
+      "learn": 274,
+      "gray": 300,
+      "cost": 22000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/wildhide-rugged-leather-gloves"
+      }
+    },
+    {
+      "id": "wildhide-rugged-leather-cloak",
+      "learn": 276,
+      "gray": 300,
+      "cost": 23000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/wildhide-rugged-leather-cloak"
+      }
+    },
+    {
+      "id": "wildhide-rugged-leather-cap",
+      "learn": 278,
+      "gray": 300,
+      "cost": 24000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/wildhide-rugged-leather-cap"
+      }
+    },
+    {
+      "id": "wildhide-rugged-leather-shoulders",
+      "learn": 279,
+      "gray": 300,
+      "cost": 25000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/wildhide-rugged-leather-shoulders"
+      }
+    },
+    {
+      "id": "wildhide-rugged-leather-pants",
+      "learn": 281,
+      "gray": 300,
+      "cost": 26000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 8
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/wildhide-rugged-leather-pants"
+      }
+    },
+    {
+      "id": "wildhide-rugged-leather-vest",
+      "learn": 283,
+      "gray": 300,
+      "cost": 27000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 10
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/wildhide-rugged-leather-vest"
+      }
+    },
+    {
+      "id": "wildhide-rugged-leather-jerkin",
+      "learn": 285,
+      "gray": 300,
+      "cost": 28000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 10
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/wildhide-rugged-leather-jerkin"
+      }
+    },
+    {
+      "id": "thornhide-jerkin",
+      "learn": 275,
+      "gray": 300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 12
+        },
+        {
+          "item": "leatherworking/cured-rugged-hide",
+          "count": 1
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 3
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/thornhide-jerkin"
+      }
+    },
+    {
+      "id": "stormrunners-mantle",
+      "learn": 280,
+      "gray": 300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 8
+        },
+        {
+          "item": "leatherworking/cured-rugged-hide",
+          "count": 1
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 3
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/stormrunners-mantle"
+      }
+    },
+    {
+      "id": "longstriders-boots",
+      "learn": 285,
+      "gray": 300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 8
+        },
+        {
+          "item": "leatherworking/cured-rugged-hide",
+          "count": 1
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 3
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/longstriders-boots"
+      }
+    },
+    {
+      "id": "chitin-spaulders",
+      "learn": 135,
+      "gray": 175,
+      "cost": 700,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/scorpion-chitin",
+          "count": 3
+        },
+        {
+          "item": "stock/heavy-leather",
+          "count": 3
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/chitin-spaulders"
+      }
+    },
+    {
+      "id": "chitin-gauntlets",
+      "learn": 153,
+      "gray": 193,
+      "cost": 1100,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/scorpion-chitin",
+          "count": 3
+        },
+        {
+          "item": "stock/heavy-leather",
+          "count": 3
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/chitin-gauntlets"
+      }
+    },
+    {
+      "id": "chitin-greaves",
+      "learn": 170,
+      "gray": 210,
+      "cost": 1700,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/scorpion-chitin",
+          "count": 3
+        },
+        {
+          "item": "stock/heavy-leather",
+          "count": 3
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/chitin-greaves"
+      }
+    },
+    {
+      "id": "chitin-leggings",
+      "learn": 188,
+      "gray": 228,
+      "cost": 2600,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/scorpion-chitin",
+          "count": 5
+        },
+        {
+          "item": "stock/heavy-leather",
+          "count": 5
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/chitin-leggings"
+      }
+    },
+    {
+      "id": "chitin-hauberk",
+      "learn": 205,
+      "gray": 245,
+      "cost": 3900,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/scorpion-chitin",
+          "count": 6
+        },
+        {
+          "item": "stock/heavy-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/chitin-hauberk"
+      }
+    },
+    {
+      "id": "turtleshell-spaulders",
+      "learn": 185,
+      "gray": 225,
+      "cost": 2400,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/turtle-scale",
+          "count": 3
+        },
+        {
+          "item": "stock/thick-leather",
+          "count": 3
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/turtleshell-spaulders"
+      }
+    },
+    {
+      "id": "turtleshell-gauntlets",
+      "learn": 201,
+      "gray": 241,
+      "cost": 3600,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/turtle-scale",
+          "count": 3
+        },
+        {
+          "item": "stock/thick-leather",
+          "count": 3
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/turtleshell-gauntlets"
+      }
+    },
+    {
+      "id": "turtleshell-greaves",
+      "learn": 218,
+      "gray": 258,
+      "cost": 5400,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/turtle-scale",
+          "count": 3
+        },
+        {
+          "item": "stock/thick-leather",
+          "count": 3
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/turtleshell-greaves"
+      }
+    },
+    {
+      "id": "turtleshell-leggings",
+      "learn": 234,
+      "gray": 274,
+      "cost": 8100,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/turtle-scale",
+          "count": 5
+        },
+        {
+          "item": "stock/thick-leather",
+          "count": 5
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/turtleshell-leggings"
+      }
+    },
+    {
+      "id": "turtleshell-hauberk",
+      "learn": 250,
+      "gray": 290,
+      "cost": 12000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/turtle-scale",
+          "count": 6
+        },
+        {
+          "item": "stock/thick-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/turtleshell-hauberk"
+      }
+    },
+    {
+      "id": "dragonscale-spaulders",
+      "learn": 260,
+      "gray": 300,
+      "cost": 15000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/dragon-scale",
+          "count": 3
+        },
+        {
+          "item": "stock/rugged-leather",
+          "count": 3
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/dragonscale-spaulders"
+      }
+    },
+    {
+      "id": "dragonscale-gauntlets",
+      "learn": 266,
+      "gray": 300,
+      "cost": 18000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/dragon-scale",
+          "count": 3
+        },
+        {
+          "item": "stock/rugged-leather",
+          "count": 3
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/dragonscale-gauntlets"
+      }
+    },
+    {
+      "id": "dragonscale-greaves",
+      "learn": 273,
+      "gray": 300,
+      "cost": 21000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/dragon-scale",
+          "count": 3
+        },
+        {
+          "item": "stock/rugged-leather",
+          "count": 3
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/dragonscale-greaves"
+      }
+    },
+    {
+      "id": "dragonscale-leggings",
+      "learn": 279,
+      "gray": 300,
+      "cost": 25000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/dragon-scale",
+          "count": 5
+        },
+        {
+          "item": "stock/rugged-leather",
+          "count": 5
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/dragonscale-leggings"
+      }
+    },
+    {
+      "id": "dragonscale-hauberk",
+      "learn": 285,
+      "gray": 300,
+      "cost": 28000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock/dragon-scale",
+          "count": 6
+        },
+        {
+          "item": "stock/rugged-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/dragonscale-hauberk"
+      }
+    },
+    {
+      "id": "light-leather-pack",
+      "learn": 35,
+      "gray": 75,
+      "cost": 59,
+      "time": 4,
+      "reagents": [
+        {
+          "item": "stock/light-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/coarse-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/light-leather-pack"
+      }
+    },
+    {
+      "id": "medium-leather-pack",
+      "learn": 110,
+      "gray": 150,
+      "cost": 380,
+      "time": 4,
+      "reagents": [
+        {
+          "item": "stock/medium-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/fine-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/medium-leather-pack"
+      }
+    },
+    {
+      "id": "heavy-leather-pack",
+      "learn": 165,
+      "gray": 205,
+      "cost": 1500,
+      "time": 4,
+      "reagents": [
+        {
+          "item": "stock/heavy-leather",
+          "count": 8
+        },
+        {
+          "item": "stock/silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/heavy-leather-pack"
+      }
+    },
+    {
+      "id": "thick-leather-pack",
+      "learn": 212,
+      "gray": 252,
+      "cost": 4700,
+      "time": 4,
+      "reagents": [
+        {
+          "item": "stock/thick-leather",
+          "count": 10
+        },
+        {
+          "item": "stock/heavy-silken-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/thick-leather-pack"
+      }
+    },
+    {
+      "id": "rugged-leather-pack",
+      "learn": 267,
+      "gray": 300,
+      "cost": 18000,
+      "time": 4,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 12
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/rugged-leather-pack"
+      }
+    },
+    {
+      "id": "wildhide-rucksack",
+      "learn": 285,
+      "gray": 300,
+      "cost": 28000,
+      "time": 4,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 14
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 4
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/wildhide-rucksack"
+      }
+    },
+    {
+      "id": "trailblazers-pack",
+      "learn": 300,
+      "gray": 300,
+      "time": 4,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 18
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 6
+        },
+        {
+          "item": "stock/topaz",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/trailblazers-pack"
+      }
+    },
+    {
+      "id": "improvised-everfresh-tanning-oil",
+      "name": "Improvised Everfresh Tanning Oil",
+      "learn": 285,
+      "gray": 300,
+      "cost": 28000,
+      "ifNeeded": true,
+      "onlyIfUsed": true,
+      "inspiration": true,
+      "time": 5,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 4
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 3
+        },
+        {
+          "item": "stock/ruby",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "stock/everfresh-tanning-oil"
+      }
+    },
+    {
+      "id": "duskstalker-tunic",
+      "learn": 290,
+      "gray": 300,
+      "cost": 32000,
+      "time": 5,
+      "reagents": [
+        {
+          "item": "stock/everfresh-tanning-oil",
+          "count": 1
+        },
+        {
+          "item": "stock/rugged-leather",
+          "count": 10
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/duskstalker-tunic"
+      }
+    },
+    {
+      "id": "improvised-steel-buckle-set",
+      "name": "Improvised Steel Buckle Set",
+      "learn": 285,
+      "gray": 300,
+      "cost": 28000,
+      "ifNeeded": true,
+      "onlyIfUsed": true,
+      "inspiration": true,
+      "time": 5,
+      "reagents": [
+        {
+          "item": "stock/steel-bar",
+          "count": 10
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "stock/steel-buckle-set"
+      }
+    },
+    {
+      "id": "buckled-ranger-harness",
+      "learn": 290,
+      "gray": 300,
+      "cost": 32000,
+      "time": 5,
+      "reagents": [
+        {
+          "item": "stock/steel-buckle-set",
+          "count": 1
+        },
+        {
+          "item": "stock/rugged-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/buckled-ranger-harness"
+      }
+    },
+    {
+      "id": "crystalline-hide",
+      "name": "Crystalline Hide",
+      "learn": 285,
+      "gray": 300,
+      "cost": 28000,
+      "onlyIfUsed": true,
+      "inspiration": true,
+      "time": 5,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/diamond",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "stock/crystalline-hide"
+      }
+    },
+    {
+      "id": "perfect-insulator",
+      "name": "Perfect Insulator",
+      "learn": 285,
+      "gray": 300,
+      "cost": 28000,
+      "onlyIfUsed": true,
+      "inspiration": true,
+      "time": 5,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "stock/perfect-insulator"
+      }
+    },
+    {
+      "id": "scribing-leather",
+      "name": "Scribing Leather",
+      "learn": 285,
+      "gray": 300,
+      "cost": 28000,
+      "onlyIfUsed": true,
+      "inspiration": true,
+      "time": 5,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 6
+        }
+      ],
+      "makes": {
+        "item": "stock/scribing-leather"
+      }
+    },
+    {
+      "id": "improvised-quilted-underlayer",
+      "name": "Improvised Quilted Underlayer",
+      "learn": 285,
+      "gray": 300,
+      "cost": 28000,
+      "ifNeeded": true,
+      "onlyIfUsed": true,
+      "inspiration": true,
+      "time": 5,
+      "reagents": [
+        {
+          "item": "stock/rugged-leather",
+          "count": 6
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 4
+        }
+      ],
+      "makes": {
+        "item": "stock/quilted-underlayer"
+      }
+    },
+    {
+      "id": "quilted-stalker-leggings",
+      "learn": 290,
+      "gray": 300,
+      "cost": 32000,
+      "time": 5,
+      "reagents": [
+        {
+          "item": "stock/quilted-underlayer",
+          "count": 1
+        },
+        {
+          "item": "stock/rugged-leather",
+          "count": 8
+        },
+        {
+          "item": "stock/golden-thread",
+          "count": 2
+        }
+      ],
+      "makes": {
+        "item": "leatherworking/quilted-stalker-leggings"
+      }
+    }
+  ],
+  "notes": "It needs skinning, which gives its leather, hides and scales. Each leather makes plain gear from trainers, finer gear with a rating, and three rare pieces from patterns; chitin, turtle scale and dragon scale make mail."
+}

@@ -1,0 +1,20 @@
+[package]
+name = "delve-saves"
+version = "0.1.0"
+description = "A server's save file: its characters and everything about them, in SQLite"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+delve-protocol = { version = "0.1.0", path = "../delve-protocol" }
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+serde_json = "1.0.157"
+thiserror = "2.0.21"
+
+[dev-dependencies]
+tempfile = "3.27.0"

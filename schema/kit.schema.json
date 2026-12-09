@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "kit.schema.json",
+  "title": "client/src/creatures/kits/<id>.json, or a world's kits/<id>.json",
+  "description": "A kit: a named set of abilities that any creature can pick from and set params on, and the statuses they put on. The game ships some, the same in game-server/internal/worlds/kits/, and a world can add its own, with ids the game's don't have.",
+  "type": "object",
+  "required": [
+    "id",
+    "abilities"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "description": "Its name, the same as its file's. Creatures pick its abilities as <id>/<ability>.",
+      "$ref": "common.schema.json#/$defs/kitName"
+    },
+    "abilities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "ability"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Its name in the kit. Creatures pick it as <kit>/<id>.",
+            "type": "string",
+            "pattern": "^[a-z][A-Za-z0-9]*$"
+          },
+          "params": {
+            "description": "Numbers a creature can set, by name.",
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": [
+                "default",
+                "min",
+                "max",
+                "at"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "description": "What the creature editor calls it.",
+                  "type": "string"
+                },
+                "default": {
+                  "type": "number"
+                },
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                },
+                "at": {
+                  "description": "Where in the ability it goes, each a dotted path such as effects.0.amount. Array steps are indexes.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                }
+              }
+            }
+          },
+          "ability": {
+            "description": "The ability with its defaults in place, as ability.schema.json has it, without its id.",
+            "type": "object"
+          }
+        }
+      }
+    },
+    "statuses": {
+      "description": "The statuses its abilities put on, as status.schema.json has them, with ids of <kit>/<name>.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/kitId"
+          }
+        }
+      }
+    }
+  }
+}

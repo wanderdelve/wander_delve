@@ -1,0 +1,289 @@
+{
+  "id": "undead",
+  "abilities": [
+    {
+      "id": "touch",
+      "params": {
+        "damage": {
+          "name": "Damage",
+          "default": 5,
+          "min": 1,
+          "max": 200,
+          "at": [
+            "effects.0.amount"
+          ]
+        },
+        "cooldown": {
+          "name": "Cooldown",
+          "default": 12,
+          "min": 0,
+          "max": 300,
+          "at": [
+            "cooldown"
+          ]
+        }
+      },
+      "ability": {
+        "name": "Rotting Touch",
+        "description": "A clawing hit that leaves the target diseased.",
+        "target": "enemy",
+        "range": "melee",
+        "school": "shadow",
+        "gcd": 1,
+        "cooldown": 12,
+        "effects": [
+          {
+            "type": "damage",
+            "affects": "target",
+            "amount": 5
+          },
+          {
+            "type": "status",
+            "affects": "target",
+            "status": "undead/disease"
+          }
+        ],
+        "animation": "attack",
+        "visuals": [
+          {
+            "effect": "smoke",
+            "when": "impact",
+            "colors": [
+              "#4a5a2a",
+              "#a0b060"
+            ],
+            "count": 8,
+            "scale": 0.5,
+            "opacity": 0.5
+          }
+        ],
+        "sounds": [
+          {
+            "sound": "whoosh",
+            "when": "cast",
+            "volume": 0.15,
+            "pitchVariation": 0.1
+          },
+          {
+            "sound": "hit-soft",
+            "when": "impact",
+            "volume": 0.2,
+            "pitchVariation": 0.1
+          }
+        ]
+      }
+    },
+    {
+      "id": "bolt",
+      "params": {
+        "damage": {
+          "name": "Damage",
+          "default": 10,
+          "min": 1,
+          "max": 200,
+          "at": [
+            "effects.0.amount"
+          ]
+        },
+        "cooldown": {
+          "name": "Cooldown",
+          "default": 6,
+          "min": 0,
+          "max": 300,
+          "at": [
+            "cooldown"
+          ]
+        },
+        "castTime": {
+          "name": "Cast time",
+          "default": 2,
+          "min": 0,
+          "max": 10,
+          "at": [
+            "castTime"
+          ]
+        },
+        "range": {
+          "name": "Range",
+          "default": 120,
+          "min": 5,
+          "max": 150,
+          "at": [
+            "range"
+          ]
+        }
+      },
+      "ability": {
+        "name": "Grave Bolt",
+        "description": "A bolt of cold shadow.",
+        "target": "enemy",
+        "range": 120,
+        "school": "shadow",
+        "gcd": 1,
+        "cooldown": 6,
+        "castTime": 2,
+        "speed": 120,
+        "effects": [
+          {
+            "type": "damage",
+            "affects": "target",
+            "amount": 10
+          }
+        ],
+        "animation": "cast",
+        "visuals": [
+          {
+            "effect": "glow",
+            "when": "cast",
+            "colors": [
+              "#3a1a5a",
+              "#a070e0"
+            ],
+            "on": "caster",
+            "scale": 0.6,
+            "opacity": 0.5,
+            "duration": "cast"
+          },
+          {
+            "effect": "bolt",
+            "when": "flight",
+            "colors": [
+              "#3a1a5a",
+              "#a070e0"
+            ],
+            "scale": 0.6
+          },
+          {
+            "effect": "sparks",
+            "when": "impact",
+            "colors": [
+              "#3a1a5a",
+              "#a070e0"
+            ],
+            "count": 10,
+            "scale": 0.4
+          }
+        ],
+        "sounds": [
+          {
+            "sound": "cast",
+            "when": "cast",
+            "volume": 0.15,
+            "pitchVariation": 0.1
+          },
+          {
+            "sound": "shadow",
+            "when": "impact",
+            "volume": 0.2,
+            "pitchVariation": 0.1
+          }
+        ]
+      }
+    },
+    {
+      "id": "drain",
+      "params": {
+        "damage": {
+          "name": "Damage",
+          "default": 8,
+          "min": 1,
+          "max": 200,
+          "at": [
+            "effects.0.amount"
+          ]
+        },
+        "healing": {
+          "name": "Healing",
+          "default": 8,
+          "min": 0,
+          "max": 200,
+          "at": [
+            "effects.1.amount"
+          ]
+        },
+        "cooldown": {
+          "name": "Cooldown",
+          "default": 15,
+          "min": 0,
+          "max": 300,
+          "at": [
+            "cooldown"
+          ]
+        },
+        "range": {
+          "name": "Range",
+          "default": 120,
+          "min": 5,
+          "max": 150,
+          "at": [
+            "range"
+          ]
+        }
+      },
+      "ability": {
+        "name": "Drain Life",
+        "description": "Takes the target's life for its own.",
+        "target": "enemy",
+        "range": 120,
+        "school": "shadow",
+        "gcd": 1,
+        "cooldown": 15,
+        "castTime": 1.5,
+        "effects": [
+          {
+            "type": "damage",
+            "affects": "target",
+            "amount": 8
+          },
+          {
+            "type": "heal",
+            "affects": "self",
+            "amount": 8
+          }
+        ],
+        "animation": "cast",
+        "visuals": [
+          {
+            "effect": "beam",
+            "when": "impact",
+            "colors": [
+              "#3a1a5a",
+              "#a070e0"
+            ],
+            "scale": 0.6,
+            "duration": 0.6,
+            "opacity": 0.6
+          }
+        ],
+        "sounds": [
+          {
+            "sound": "shadow",
+            "when": "impact",
+            "volume": 0.2,
+            "pitchVariation": 0.1
+          }
+        ]
+      }
+    }
+  ],
+  "statuses": [
+    {
+      "id": "undead/disease",
+      "name": "Disease",
+      "kind": "debuff",
+      "description": "Diseased.",
+      "duration": 12,
+      "stacking": "replace",
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 3,
+          "does": "damage",
+          "school": "shadow",
+          "category": "disease",
+          "amount": 3
+        }
+      ]
+    }
+  ]
+}

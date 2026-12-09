@@ -1,0 +1,284 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "creature.schema.json",
+  "title": "creatures/<id>.json",
+  "description": "A kind of mob.",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "look"
+  ],
+  "properties": {
+    "id": {
+      "description": "Its id: 8 characters for a world's own, or stock/<name> for one the game ships.",
+      "$ref": "common.schema.json#/$defs/creatureId"
+    },
+    "name": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "family": {
+      "type": "string"
+    },
+    "creatureType": {
+      "$ref": "common.schema.json#/$defs/creatureType"
+    },
+    "reach": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "look": {
+      "type": "object",
+      "description": "a character recipe (client/src/character/recipe.js). Its lean, feminine or masculine, weighs what it leaves to chance, and one is picked at random without it. A creature body's look also takes scale (0.5 to 2, or a [low, high] range) and coloration (a name, or a list of names to pick from)."
+    },
+    "variants": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16,
+      "description": "how many looks its look gives its mobs, each mob one of them by its id, 8 when left out. Fewer looks are made and drawn faster; a creature whose look leaves gear to chance wants more."
+    },
+    "classification": {
+      "enum": [
+        "trivial",
+        "normal",
+        "elite",
+        "boss"
+      ]
+    },
+    "rare": {
+      "type": "boolean",
+      "description": "a rare named mob that turns up now and then, a little tougher than others of its classification"
+    },
+    "health": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "damage": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "armor": {
+      "type": "number",
+      "minimum": 0
+    },
+    "resists": {
+      "type": "object",
+      "description": "how many percent of each school's damage it shrugs off; below 0, how many more it takes",
+      "propertyNames": {
+        "$ref": "common.schema.json#/$defs/school"
+      },
+      "additionalProperties": {
+        "type": "number",
+        "minimum": -100,
+        "maximum": 100
+      }
+    },
+    "reaction": {
+      "enum": [
+        "hostile",
+        "neutral"
+      ]
+    },
+    "water": {
+      "enum": [
+        "aquatic",
+        "amphibious",
+        "hydrophobic"
+      ],
+      "description": "aquatic stays in water deep enough to swim in, amphibious goes in and out, both swimming as fast as they run, and hydrophobic never goes in it; left out, it goes in and out, swimming slower than it runs"
+    },
+    "aggroRadius": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 200,
+      "description": "feet, 60 by default; level gaps grow it to twice that, but never past 200"
+    },
+    "social": {
+      "type": "boolean",
+      "description": "its mobs join a fight one of the same creature within their aggro radius is in"
+    },
+    "levels": {
+      "description": "the only levels it's put up at, [min, max]; /create refuses spawns wholly outside them and cuts the rest to them, and the game server keeps a placed one inside them. Any level without",
+      "type": "array",
+      "items": { "type": "integer", "minimum": 1 },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "attack": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "speed": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "range": {
+          "$ref": "common.schema.json#/$defs/distance"
+        },
+        "school": {
+          "$ref": "common.schema.json#/$defs/school"
+        }
+      }
+    },
+    "onDeath": {
+      "$ref": "common.schema.json#/$defs/abilityRef"
+    },
+    "stealthed": {
+      "description": "The stealth status it spawns with and takes up again as it resets: a world's own, by id, or one from any kit, <kit>/<name>.",
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        {
+          "$ref": "common.schema.json#/$defs/kitId"
+        }
+      ]
+    },
+    "speed": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "resource": {
+      "$ref": "common.schema.json#/$defs/resource"
+    },
+    "abilities": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "common.schema.json#/$defs/abilityRef"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "common.schema.json#/$defs/abilityRef"
+              },
+              "params": {
+                "description": "For a kit's ability, the numbers it sets, by the names its kit gives them. Each is held between the param's min and max.",
+                "type": "object",
+                "additionalProperties": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "tactics": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": "random"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "abilities"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "priority",
+                "rotation"
+              ]
+            },
+            "abilities": {
+              "type": "array",
+              "items": {
+                "$ref": "common.schema.json#/$defs/abilityRef"
+              },
+              "minItems": 1
+            }
+          }
+        }
+      ]
+    },
+    "loot": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "gold": {
+          "type": "number",
+          "minimum": 0
+        },
+        "junk": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "gear": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "item",
+              "chance"
+            ],
+            "properties": {
+              "item": {
+                "$ref": "common.schema.json#/$defs/itemRef"
+              },
+              "chance": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "skinnable": {
+      "type": "boolean",
+      "description": "a profession that gathers from corpses, like skinning, can gather from its body"
+    },
+    "yields": {
+      "type": "boolean",
+      "description": "a person who gives up rather than dying: the blow that would kill one leaves it kneeling, beaten, and it counts as a kill for loot, experience and quests"
+    },
+    "notes": {
+      "type": "string",
+      "description": "free-form notes on intent and backstory; the game never reads them"
+    },
+    "faction": {
+      "type": "string",
+      "pattern": "^[0-9a-z]{8}$",
+      "description": "the reputation faction it belongs to, by id: it treats each character by their standing with it, attacking those Hostile or worse, fought by those under Friendly or at war, and friendly to the rest"
+    },
+    "reputation": {
+      "$ref": "factions.schema.json#/$defs/standingChanges",
+      "description": "what killing one does to its killers' standing with factions: each who'd get its experience gains or loses that much"
+    }
+  }
+}

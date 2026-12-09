@@ -1,0 +1,1340 @@
+{
+  "class": "stock/knight",
+  "rotations": [
+    {
+      "name": "intended",
+      "spec": "praesidium",
+      "for": "damage",
+      "about": "Charges in, cuts Low to High and back so every strike leads well, Wrath Cut in High, Boss Strike from Low, Rim Cut when a block opens it, Thrust at full Momentum; Steady, Turn the Blade and Bulwark when hurt.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "onrushkn", "if": "time < 1" },
+          { "use": "bulwarkn", "if": "health < 35" },
+          { "use": "steadykn", "if": "health < 50 && momentum >= 3" },
+          { "use": "turnthkn", "if": "health < 60" },
+          { "use": "wholeakn" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "rimcutkn", "if": "has(srimcukn) && has(swallgkn)" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "bossstkn", "if": "var.low" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "thrust-at-3",
+      "spec": "praesidium",
+      "for": "damage",
+      "about": "As intended, but spends Thrust at 3 Momentum, not 5, holding guard (and Poise) more often.",
+      "variables": {
+        "full": "momentum >= 3",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "onrushkn", "if": "time < 1" },
+          { "use": "bulwarkn", "if": "health < 35" },
+          { "use": "steadykn", "if": "health < 50 && momentum >= 3" },
+          { "use": "turnthkn", "if": "health < 60" },
+          { "use": "wholeakn" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "rimcutkn", "if": "has(srimcukn) && has(swallgkn)" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "bossstkn", "if": "var.low" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "thrust-at-2",
+      "spec": "praesidium",
+      "for": "damage",
+      "about": "As intended, but spends Thrust at 2 Momentum.",
+      "variables": {
+        "full": "momentum >= 2",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "onrushkn", "if": "time < 1" },
+          { "use": "bulwarkn", "if": "health < 35" },
+          { "use": "steadykn", "if": "health < 50 && momentum >= 3" },
+          { "use": "turnthkn", "if": "health < 60" },
+          { "use": "wholeakn" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "rimcutkn", "if": "has(srimcukn) && has(swallgkn)" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "bossstkn", "if": "var.low" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "no-defensives",
+      "spec": "praesidium",
+      "for": "damage",
+      "about": "As intended, with no defensives or heals: what they cost in damage, and what they save.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "onrushkn", "if": "time < 1" },
+          { "use": "wholeakn" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "rimcutkn", "if": "has(srimcukn) && has(swallgkn)" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "bossstkn", "if": "var.low" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "builders-only",
+      "spec": "praesidium",
+      "for": "damage",
+      "about": "The floor: Undercut and Overcut back and forth, Thrust at full Momentum, nothing else.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "onrushkn", "if": "time < 1" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "wall-loop",
+      "spec": "praesidium",
+      "for": "damage",
+      "about": "Runs Low to Wall to High: Shield Drive into Wall Guard, Rim Cut from Wall (opened first), Wrath Cut in High, Overcut back to Low.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "wall": "has(swallgkn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "onrushkn", "if": "time < 1" },
+          { "use": "bulwarkn", "if": "health < 35" },
+          { "use": "steadykn", "if": "health < 50 && momentum >= 3" },
+          { "use": "turnthkn", "if": "health < 60" },
+          { "use": "wholeakn" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "rimcutkn", "if": "var.wall" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "shieldkn", "if": "var.low" },
+          { "use": "bossstkn", "if": "var.low" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "hold-the-line",
+      "spec": "praesidium",
+      "for": "damage",
+      "about": "As intended, but spends Momentum on Hold the Line at 3 or more, when it isn't already up, and never on Thrust.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "onrushkn", "if": "time < 1" },
+          { "use": "bulwarkn", "if": "health < 35" },
+          { "use": "steadykn", "if": "health < 50 && momentum >= 3" },
+          { "use": "turnthkn", "if": "health < 60" },
+          { "use": "wholeakn" },
+          { "use": "holdthkn", "if": "momentum >= 3 && !has(sholdikn)" },
+          { "use": "rimcutkn", "if": "has(srimcukn) && has(swallgkn)" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "bossstkn", "if": "var.low" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "pack",
+      "spec": "praesidium",
+      "for": "damage",
+      "about": "As intended, with Wide Ward from High on 2 or more enemies in reach.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "onrushkn", "if": "time < 1" },
+          { "use": "bulwarkn", "if": "health < 35" },
+          { "use": "steadykn", "if": "health < 50 && momentum >= 3" },
+          { "use": "turnthkn", "if": "health < 60" },
+          { "use": "wholeakn" },
+          { "use": "widewakn", "if": "enemies(10) >= 2 && var.high" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "rimcutkn", "if": "has(srimcukn) && has(swallgkn)" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "bossstkn", "if": "var.low" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "intended",
+      "spec": "arcana",
+      "for": "damage",
+      "about": "Wakes the Blade on cooldown, runs Low to Window to High with Hanging Cut and Window Thrust (opened ones first), Gleaming Cut and Wrath Cut from High, Thrust at full Momentum, Mercy Stroke under 20%.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "window": "has(swindokn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "spellwkn", "if": "health < 70" },
+          { "use": "wakethkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "windowkn", "if": "has(swind1kn) && var.window" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "gleamikn", "if": "var.high" },
+          { "use": "hanginkn", "if": "var.low" },
+          { "use": "windowkn", "if": "var.window" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "thrust-at-3",
+      "spec": "arcana",
+      "for": "damage",
+      "about": "As intended, but spends Thrust at 3 Momentum, not 5, holding guard (and Poise) more often.",
+      "variables": {
+        "full": "momentum >= 3",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "window": "has(swindokn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "spellwkn", "if": "health < 70" },
+          { "use": "wakethkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "windowkn", "if": "has(swind1kn) && var.window" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "gleamikn", "if": "var.high" },
+          { "use": "hanginkn", "if": "var.low" },
+          { "use": "windowkn", "if": "var.window" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "thrust-at-2",
+      "spec": "arcana",
+      "for": "damage",
+      "about": "As intended, but spends Thrust at 2 Momentum.",
+      "variables": {
+        "full": "momentum >= 2",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "window": "has(swindokn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "spellwkn", "if": "health < 70" },
+          { "use": "wakethkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "windowkn", "if": "has(swind1kn) && var.window" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "gleamikn", "if": "var.high" },
+          { "use": "hanginkn", "if": "var.low" },
+          { "use": "windowkn", "if": "var.window" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "no-defensives",
+      "spec": "arcana",
+      "for": "damage",
+      "about": "As intended, with no defensives or heals: what they cost in damage, and what they save.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "window": "has(swindokn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "wakethkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "windowkn", "if": "has(swind1kn) && var.window" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "gleamikn", "if": "var.high" },
+          { "use": "hanginkn", "if": "var.low" },
+          { "use": "windowkn", "if": "var.window" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "builders-only",
+      "spec": "arcana",
+      "for": "damage",
+      "about": "The floor: Undercut and Overcut back and forth, Thrust at full Momentum, nothing else.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "window": "has(swindokn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "two-guard",
+      "spec": "arcana",
+      "for": "damage",
+      "about": "Low and High only: no Hanging Cut or Window Thrust unless a crit opened it.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "window": "has(swindokn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "spellwkn", "if": "health < 70" },
+          { "use": "wakethkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "windowkn", "if": "has(swind1kn) && var.window" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "gleamikn", "if": "var.high" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "full-kit",
+      "spec": "arcana",
+      "for": "damage",
+      "about": "As intended, adding Arcane Wheel from High and Arcane Dart as a filler.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "window": "has(swindokn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "spellwkn", "if": "health < 70" },
+          { "use": "wakethkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "windowkn", "if": "has(swind1kn) && var.window" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "gleamikn", "if": "var.high" },
+          { "use": "hanginkn", "if": "var.low" },
+          { "use": "windowkn", "if": "var.window" },
+          { "use": "arcan1kn", "if": "var.high" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "arcanekn" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "proc-anywhere",
+      "spec": "arcana",
+      "for": "damage",
+      "about": "As intended, but uses an opened Window Thrust at once, from any guard.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "window": "has(swindokn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "spellwkn", "if": "health < 70" },
+          { "use": "wakethkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "windowkn", "if": "has(swind1kn)" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "gleamikn", "if": "var.high" },
+          { "use": "hanginkn", "if": "var.low" },
+          { "use": "windowkn", "if": "var.window" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "hold-high",
+      "spec": "arcana",
+      "for": "damage",
+      "about": "As intended, but holds High Guard with Undercut toward 5 Poise before Gleaming Cut, while it has over 2 s left.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "window": "has(swindokn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "spellwkn", "if": "health < 70" },
+          { "use": "wakethkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "windowkn", "if": "has(swind1kn) && var.window" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "underckn", "if": "has(shighgkn) && stacks(spoisekn) < 5 && remains(shighgkn) > 2" },
+          { "use": "gleamikn", "if": "var.high" },
+          { "use": "hanginkn", "if": "var.low" },
+          { "use": "windowkn", "if": "var.window" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "hold-high-after-gleam",
+      "spec": "arcana",
+      "for": "damage",
+      "about": "As intended, but holds High Guard with Undercut toward 5 Poise when Gleaming Cut is cooling down, while it has over 2 s left.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "window": "has(swindokn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "spellwkn", "if": "health < 70" },
+          { "use": "wakethkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "windowkn", "if": "has(swind1kn) && var.window" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "gleamikn", "if": "var.high" },
+          { "use": "underckn", "if": "has(shighgkn) && stacks(spoisekn) < 5 && remains(shighgkn) > 2" },
+          { "use": "hanginkn", "if": "var.low" },
+          { "use": "windowkn", "if": "var.window" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "wheel-on-2",
+      "spec": "arcana",
+      "for": "cleave",
+      "about": "As intended, adding Arcane Wheel from High, after the strikes, on 2 or more enemies in reach. Arcana has no cleave, so this is its swarm tool on a small pack.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "window": "has(swindokn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "spellwkn", "if": "health < 70" },
+          { "use": "wakethkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "windowkn", "if": "has(swind1kn) && var.window" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "gleamikn", "if": "var.high" },
+          { "use": "hanginkn", "if": "var.low" },
+          { "use": "windowkn", "if": "var.window" },
+          { "use": "arcan1kn", "if": "var.high && enemies(30) >= 2" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "wheel-first-2",
+      "spec": "arcana",
+      "for": "cleave",
+      "about": "As intended, but Arcane Wheel from High over Wrath Cut and Gleaming Cut on 2 or more enemies in reach.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "window": "has(swindokn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "spellwkn", "if": "health < 70" },
+          { "use": "wakethkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "windowkn", "if": "has(swind1kn) && var.window" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "arcan1kn", "if": "var.high && enemies(30) >= 2" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "gleamikn", "if": "var.high" },
+          { "use": "hanginkn", "if": "var.low" },
+          { "use": "windowkn", "if": "var.window" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "wheel-builder-2",
+      "spec": "arcana",
+      "for": "cleave",
+      "about": "As intended, with Arcane Wheel in place of Under Cut, from any guard, on 2 or more enemies in reach.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "window": "has(swindokn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "spellwkn", "if": "health < 70" },
+          { "use": "wakethkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "windowkn", "if": "has(swind1kn) && var.window" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "gleamikn", "if": "var.high" },
+          { "use": "hanginkn", "if": "var.low" },
+          { "use": "windowkn", "if": "var.window" },
+          { "use": "arcan1kn", "if": "enemies(30) >= 2" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "wheel-on-3",
+      "spec": "arcana",
+      "for": "aoe",
+      "about": "As intended, but Arcane Wheel from High over Wrath Cut and Gleaming Cut on 3 or more enemies in reach.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "window": "has(swindokn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "spellwkn", "if": "health < 70" },
+          { "use": "wakethkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "windowkn", "if": "has(swind1kn) && var.window" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "arcan1kn", "if": "var.high && enemies(30) >= 3" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "gleamikn", "if": "var.high" },
+          { "use": "hanginkn", "if": "var.low" },
+          { "use": "windowkn", "if": "var.window" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "wheel-always",
+      "spec": "arcana",
+      "for": "aoe",
+      "about": "Cooldowns, Mercy Stroke and Thrust at full Momentum, then Arcane Wheel from any guard on 3 or more enemies in reach, over every strike.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "window": "has(swindokn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "spellwkn", "if": "health < 70" },
+          { "use": "wakethkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "arcan1kn", "if": "enemies(30) >= 3" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "gleamikn", "if": "var.high" },
+          { "use": "hanginkn", "if": "var.low" },
+          { "use": "windowkn", "if": "var.window" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "wheel-and-window",
+      "spec": "arcana",
+      "for": "aoe",
+      "about": "As wheel-always, but keeps Window Thrust when it's opened, for its weave and Momentum.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "window": "has(swindokn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "spellwkn", "if": "health < 70" },
+          { "use": "wakethkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "windowkn", "if": "has(swind1kn) && var.window" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "arcan1kn", "if": "enemies(30) >= 3" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "gleamikn", "if": "var.high" },
+          { "use": "hanginkn", "if": "var.low" },
+          { "use": "windowkn", "if": "var.window" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "intended",
+      "spec": "vastatio",
+      "for": "damage",
+      "about": "Heavy Hand on cooldown, keeps Breaking Blow up, runs Low to Tail to High with Passing Cut and Great Sweep (opened ones first), Falling Cut and Wrath Cut from High, Thrust at full Momentum, Mercy Stroke under 20%.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "tail": "has(stailgkn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "gritxxkn", "if": "health < 60" },
+          { "use": "heavyhkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "breakikn", "if": "target.refreshable(sbrokekn)" },
+          { "use": "greatskn", "if": "has(sgreatkn) && var.tail" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "fallinkn", "if": "var.high" },
+          { "use": "passi1kn", "if": "var.low" },
+          { "use": "greatskn", "if": "var.tail" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "breakikn" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "thrust-at-3",
+      "spec": "vastatio",
+      "for": "damage",
+      "about": "As intended, but spends Thrust at 3 Momentum, not 5, holding guard (and Poise) more often.",
+      "variables": {
+        "full": "momentum >= 3",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "tail": "has(stailgkn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "gritxxkn", "if": "health < 60" },
+          { "use": "heavyhkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "breakikn", "if": "target.refreshable(sbrokekn)" },
+          { "use": "greatskn", "if": "has(sgreatkn) && var.tail" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "fallinkn", "if": "var.high" },
+          { "use": "passi1kn", "if": "var.low" },
+          { "use": "greatskn", "if": "var.tail" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "breakikn" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "thrust-at-2",
+      "spec": "vastatio",
+      "for": "damage",
+      "about": "As intended, but spends Thrust at 2 Momentum.",
+      "variables": {
+        "full": "momentum >= 2",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "tail": "has(stailgkn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "gritxxkn", "if": "health < 60" },
+          { "use": "heavyhkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "breakikn", "if": "target.refreshable(sbrokekn)" },
+          { "use": "greatskn", "if": "has(sgreatkn) && var.tail" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "fallinkn", "if": "var.high" },
+          { "use": "passi1kn", "if": "var.low" },
+          { "use": "greatskn", "if": "var.tail" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "breakikn" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "no-defensives",
+      "spec": "vastatio",
+      "for": "damage",
+      "about": "As intended, with no defensives or heals: what they cost in damage, and what they save.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "tail": "has(stailgkn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "heavyhkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "breakikn", "if": "target.refreshable(sbrokekn)" },
+          { "use": "greatskn", "if": "has(sgreatkn) && var.tail" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "fallinkn", "if": "var.high" },
+          { "use": "passi1kn", "if": "var.low" },
+          { "use": "greatskn", "if": "var.tail" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "breakikn" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "builders-only",
+      "spec": "vastatio",
+      "for": "damage",
+      "about": "The floor: Undercut and Overcut back and forth, Thrust at full Momentum, nothing else.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "tail": "has(stailgkn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "two-guard",
+      "spec": "vastatio",
+      "for": "damage",
+      "about": "Low and High only: no Passing Cut or Great Sweep unless a crit or kill opened it.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "tail": "has(stailgkn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "gritxxkn", "if": "health < 60" },
+          { "use": "heavyhkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "breakikn", "if": "target.refreshable(sbrokekn)" },
+          { "use": "greatskn", "if": "has(sgreatkn) && var.tail" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "fallinkn", "if": "var.high" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "breakikn" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "break-on-cd",
+      "spec": "vastatio",
+      "for": "damage",
+      "about": "As intended, but Breaking Blow on cooldown ahead of the guard strikes, not only to keep it up.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "tail": "has(stailgkn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "gritxxkn", "if": "health < 60" },
+          { "use": "heavyhkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "breakikn" },
+          { "use": "greatskn", "if": "has(sgreatkn) && var.tail" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "fallinkn", "if": "var.high" },
+          { "use": "passi1kn", "if": "var.low" },
+          { "use": "greatskn", "if": "var.tail" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "full-kit",
+      "spec": "vastatio",
+      "for": "damage",
+      "about": "As intended, adding Felling Stroke on cooldown and Bowl Over as a strike.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "tail": "has(stailgkn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "gritxxkn", "if": "health < 60" },
+          { "use": "heavyhkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "fellinkn" },
+          { "use": "bowlovkn" },
+          { "use": "breakikn", "if": "target.refreshable(sbrokekn)" },
+          { "use": "greatskn", "if": "has(sgreatkn) && var.tail" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "fallinkn", "if": "var.high" },
+          { "use": "passi1kn", "if": "var.low" },
+          { "use": "greatskn", "if": "var.tail" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "breakikn" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "pack",
+      "spec": "vastatio",
+      "for": "damage",
+      "about": "As intended, spending on Round Cut, not Thrust, on 2 or more enemies in reach.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "tail": "has(stailgkn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "gritxxkn", "if": "health < 60" },
+          { "use": "heavyhkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "breakikn", "if": "target.refreshable(sbrokekn)" },
+          { "use": "greatskn", "if": "has(sgreatkn) && var.tail" },
+          { "use": "roundckn", "if": "var.full && enemies(10) >= 2" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "fallinkn", "if": "var.high" },
+          { "use": "passi1kn", "if": "var.low" },
+          { "use": "greatskn", "if": "var.tail" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "breakikn" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "hold-high",
+      "spec": "vastatio",
+      "for": "damage",
+      "about": "As intended, but holds High Guard with Undercut toward 5 Poise before Falling Cut, while it has over 2 s left.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "tail": "has(stailgkn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "gritxxkn", "if": "health < 60" },
+          { "use": "heavyhkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "breakikn", "if": "target.refreshable(sbrokekn)" },
+          { "use": "greatskn", "if": "has(sgreatkn) && var.tail" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "underckn", "if": "has(shighgkn) && stacks(spoisekn) < 5 && remains(shighgkn) > 2" },
+          { "use": "fallinkn", "if": "var.high" },
+          { "use": "passi1kn", "if": "var.low" },
+          { "use": "greatskn", "if": "var.tail" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "breakikn" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "hold-high-after-falling",
+      "spec": "vastatio",
+      "for": "damage",
+      "about": "As intended, but holds High Guard with Undercut toward 5 Poise when Falling Cut is cooling down, while it has over 2 s left.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "tail": "has(stailgkn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "gritxxkn", "if": "health < 60" },
+          { "use": "heavyhkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "breakikn", "if": "target.refreshable(sbrokekn)" },
+          { "use": "greatskn", "if": "has(sgreatkn) && var.tail" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "fallinkn", "if": "var.high" },
+          { "use": "underckn", "if": "has(shighgkn) && stacks(spoisekn) < 5 && remains(shighgkn) > 2" },
+          { "use": "passi1kn", "if": "var.low" },
+          { "use": "greatskn", "if": "var.tail" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "breakikn" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "sweep-from-tail",
+      "spec": "vastatio",
+      "for": "cleave",
+      "about": "As intended, but Great Sweep from Tail whether or not it's opened, over Thrust and the High strikes, on 2 or more enemies near the target.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "tail": "has(stailgkn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "gritxxkn", "if": "health < 60" },
+          { "use": "heavyhkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "breakikn", "if": "target.refreshable(sbrokekn)" },
+          { "use": "greatskn", "if": "has(sgreatkn) && var.tail" },
+          { "use": "greatskn", "if": "var.tail && enemies(24) >= 2" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "fallinkn", "if": "var.high" },
+          { "use": "passi1kn", "if": "var.low" },
+          { "use": "greatskn", "if": "var.tail" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "breakikn" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "sweep-any-guard",
+      "spec": "vastatio",
+      "for": "cleave",
+      "about": "As intended, but Great Sweep from any guard on 2 or more enemies near the target, after Thrust, over every other strike.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "tail": "has(stailgkn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "gritxxkn", "if": "health < 60" },
+          { "use": "heavyhkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "breakikn", "if": "target.refreshable(sbrokekn)" },
+          { "use": "greatskn", "if": "has(sgreatkn) && var.tail" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "greatskn", "if": "enemies(24) >= 2" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "fallinkn", "if": "var.high" },
+          { "use": "passi1kn", "if": "var.low" },
+          { "use": "greatskn", "if": "var.tail" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "breakikn" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "sweep-and-round",
+      "spec": "vastatio",
+      "for": "cleave",
+      "about": "As sweep-from-tail, spending on Round Cut, not Thrust, on 3 or more enemies in reach.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "tail": "has(stailgkn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "gritxxkn", "if": "health < 60" },
+          { "use": "heavyhkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "breakikn", "if": "target.refreshable(sbrokekn)" },
+          { "use": "greatskn", "if": "has(sgreatkn) && var.tail" },
+          { "use": "greatskn", "if": "var.tail && enemies(24) >= 2" },
+          { "use": "roundckn", "if": "var.full && enemies(30) >= 3" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "fallinkn", "if": "var.high" },
+          { "use": "passi1kn", "if": "var.low" },
+          { "use": "greatskn", "if": "var.tail" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "breakikn" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "sweep-and-felling",
+      "spec": "vastatio",
+      "for": "cleave",
+      "about": "As sweep-from-tail, with Felling Stroke on cooldown on 2 or more enemies in reach.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "tail": "has(stailgkn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "gritxxkn", "if": "health < 60" },
+          { "use": "heavyhkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "fellinkn", "if": "enemies(45) >= 2" },
+          { "use": "breakikn", "if": "target.refreshable(sbrokekn)" },
+          { "use": "greatskn", "if": "has(sgreatkn) && var.tail" },
+          { "use": "greatskn", "if": "var.tail && enemies(24) >= 2" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "fallinkn", "if": "var.high" },
+          { "use": "passi1kn", "if": "var.low" },
+          { "use": "greatskn", "if": "var.tail" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "breakikn" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "round-cut",
+      "spec": "vastatio",
+      "for": "aoe",
+      "about": "As intended, with Felling Stroke on cooldown, Great Sweep from Tail whether or not it's opened, and Round Cut, not Thrust, at full Momentum, on 3 or more enemies.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "tail": "has(stailgkn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "gritxxkn", "if": "health < 60" },
+          { "use": "heavyhkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "fellinkn", "if": "enemies(45) >= 3" },
+          { "use": "breakikn", "if": "target.refreshable(sbrokekn)" },
+          { "use": "greatskn", "if": "has(sgreatkn) && var.tail" },
+          { "use": "greatskn", "if": "var.tail && enemies(24) >= 2" },
+          { "use": "roundckn", "if": "var.full && enemies(30) >= 3" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "fallinkn", "if": "var.high" },
+          { "use": "passi1kn", "if": "var.low" },
+          { "use": "greatskn", "if": "var.tail" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "breakikn" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "round-cut-at-3",
+      "spec": "vastatio",
+      "for": "aoe",
+      "about": "As round-cut, but Round Cut at 3 Momentum, spending more often on less.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "tail": "has(stailgkn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "gritxxkn", "if": "health < 60" },
+          { "use": "heavyhkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "fellinkn", "if": "enemies(45) >= 3" },
+          { "use": "breakikn", "if": "target.refreshable(sbrokekn)" },
+          { "use": "greatskn", "if": "has(sgreatkn) && var.tail" },
+          { "use": "greatskn", "if": "var.tail && enemies(24) >= 2" },
+          { "use": "roundckn", "if": "momentum >= 3 && enemies(30) >= 3" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "fallinkn", "if": "var.high" },
+          { "use": "passi1kn", "if": "var.low" },
+          { "use": "greatskn", "if": "var.tail" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "breakikn" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "felling-and-thrust",
+      "spec": "vastatio",
+      "for": "aoe",
+      "about": "As intended, keeping Thrust as the spender, with Felling Stroke on cooldown and Great Sweep from Tail whether or not it's opened, on 3 or more enemies.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "tail": "has(stailgkn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "gritxxkn", "if": "health < 60" },
+          { "use": "heavyhkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "fellinkn", "if": "enemies(45) >= 3" },
+          { "use": "breakikn", "if": "target.refreshable(sbrokekn)" },
+          { "use": "greatskn", "if": "has(sgreatkn) && var.tail" },
+          { "use": "greatskn", "if": "var.tail && enemies(24) >= 2" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "fallinkn", "if": "var.high" },
+          { "use": "passi1kn", "if": "var.low" },
+          { "use": "greatskn", "if": "var.tail" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "breakikn" },
+          { "use": "underckn" }
+        ]
+      }
+    },
+    {
+      "name": "round-sweep-any",
+      "spec": "vastatio",
+      "for": "aoe",
+      "about": "As round-cut, but Great Sweep from any guard, so only Round Cut and Felling Stroke outrank it.",
+      "variables": {
+        "full": "momentum.deficit < 1",
+        "high": "has(shighgkn) || has(swholekn)",
+        "low": "has(slowgukn) || has(swholekn)",
+        "tail": "has(stailgkn) || has(swholekn)"
+      },
+      "lists": {
+        "main": [
+          { "use": "steadykn", "if": "health < 40 && momentum >= 3" },
+          { "use": "gritxxkn", "if": "health < 60" },
+          { "use": "heavyhkn" },
+          { "use": "fervorkn" },
+          { "use": "wholeakn" },
+          { "use": "mercyskn" },
+          { "use": "fellinkn", "if": "enemies(45) >= 3" },
+          { "use": "breakikn", "if": "target.refreshable(sbrokekn)" },
+          { "use": "greatskn", "if": "has(sgreatkn) && var.tail" },
+          { "use": "roundckn", "if": "var.full && enemies(30) >= 3" },
+          { "use": "thrustkn", "if": "var.full" },
+          { "use": "greatskn", "if": "enemies(24) >= 2" },
+          { "use": "wrathckn", "if": "var.high" },
+          { "use": "fallinkn", "if": "var.high" },
+          { "use": "passi1kn", "if": "var.low" },
+          { "use": "greatskn", "if": "var.tail" },
+          { "use": "underckn", "if": "var.low" },
+          { "use": "overcukn", "if": "var.high" },
+          { "use": "breakikn" },
+          { "use": "underckn" }
+        ]
+      }
+    }
+  ],
+  "focuses": [
+    { "name": "typical", "about": "Crit and haste alike: what typical gear wears with no focus.", "weights": { "critRating": 1, "hasteRating": 1 } },
+    { "name": "balanced", "about": "All four ratings alike.", "weights": { "critRating": 1, "hasteRating": 1, "masteryRating": 1, "versatilityRating": 1 } },
+    { "name": "crit", "about": "Crit alone.", "weights": { "critRating": 1 } },
+    { "name": "haste", "about": "Haste alone.", "weights": { "hasteRating": 1 } },
+    { "name": "mastery", "about": "Mastery alone.", "weights": { "masteryRating": 1 } },
+    { "name": "versatility", "about": "Versatility alone.", "weights": { "versatilityRating": 1 } }
+  ]
+}

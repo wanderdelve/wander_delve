@@ -1,0 +1,18 @@
+{
+  "id": "stock/cow",
+  "name": "Cow",
+  "family": "livestock",
+  "creatureType": "critter",
+  "look": {
+    "body": "cow"
+  },
+  "classification": "trivial",
+  "variants": 3,
+  "reaction": "neutral",
+  "attack": {
+    "speed": 2
+  },
+  "tags": [
+    "critter"
+  ]
+}

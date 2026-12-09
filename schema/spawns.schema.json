@@ -1,0 +1,293 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "spawns.schema.json",
+  "title": "places/continents/<c>/spawns.json",
+  "description": "A continent's spawn areas, and the mobs and NPCs placed one at a time.",
+  "type": "object",
+  "required": [
+    "version",
+    "placed"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "spawnAreas": {
+      "type": "array",
+      "description": "/create's spawn areas: each scatters placed mobs inside an area; the game server only reads the placed mobs",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "area",
+          "spawns"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "area": {
+            "$ref": "common.schema.json#/$defs/id",
+            "description": "the area, in the continent's regions.json, it scatters mobs inside"
+          },
+          "notes": {
+            "type": "string",
+            "description": "free-form notes on intent and backstory; the game never reads them"
+          },
+          "spawns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "creature",
+                "density",
+                "levels"
+              ],
+              "properties": {
+                "creature": {
+                  "$ref": "common.schema.json#/$defs/creatureId"
+                },
+                "density": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "mobs per 512 ft square"
+                },
+                "pack": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "levels": {
+                  "$ref": "common.schema.json#/$defs/levels"
+                },
+                "respawn": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "wander": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "groupSize": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "how many players its mobs are built for, its zone's when left out"
+                },
+                "scalesToGroup": {
+                  "type": "boolean",
+                  "description": "whether its mobs grow for a bigger group that fights them, its zone's when left out"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "placed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "at"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "creature": {
+            "$ref": "common.schema.json#/$defs/creatureId"
+          },
+          "npc": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "name": {
+            "type": "string",
+            "description": "a placed NPC's own name, in place of its kind's"
+          },
+          "title": {
+            "type": "string",
+            "description": "a placed NPC's own title, in place of its kind's"
+          },
+          "lean": {
+            "enum": ["feminine", "masculine"],
+            "description": "which way a placed NPC's looks lean, in place of its kind's or a random one"
+          },
+          "dialogue": {
+            "$ref": "common.schema.json#/$defs/id",
+            "description": "what a placed NPC says when talked to, from dialogues/<id>.json; without one, it says one of its kind's lines"
+          },
+          "innkeeper": {
+            "type": "boolean",
+            "description": "a placed NPC that can be made a character's home, with a dialogue choice that does home; Homeward takes the character back to it"
+          },
+          "restArea": {
+            "$ref": "common.schema.json#/$defs/id",
+            "description": "an innkeeper's rest area, in the continent's regions.json, where characters are resting"
+          },
+          "vendor": {
+            "type": "object",
+            "description": "what a placed NPC sells; an NPC with none sells nothing",
+            "required": [
+              "sells"
+            ],
+            "properties": {
+              "sells": {
+                "type": "array",
+                "items": {
+                  "$ref": "common.schema.json#/$defs/itemRef"
+                }
+              },
+              "repairs": {
+                "type": "boolean",
+                "description": "whether it mends gear; left out, it does when it sells weapons or armor"
+              }
+            }
+          },
+          "mail": {
+            "type": "boolean",
+            "description": "whether a placed NPC handles mail, as an innkeeper does: talking to it opens your mail"
+          },
+          "trains": {
+            "type": "object",
+            "description": "what a placed NPC teaches: a profession, its ranks up to upTo, and its recipes with a cost",
+            "required": [
+              "profession",
+              "upTo"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "profession": {
+                "type": "string",
+                "description": "a profession the world lists"
+              },
+              "upTo": {
+                "type": "string",
+                "description": "the name of the highest rank it teaches"
+              }
+            }
+          },
+          "at": {
+            "type": "array",
+            "description": "[x, y, z] in feet; y null stands it on the ground wherever that is, never on a floor",
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "items": false,
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "yaw": {
+            "type": "number"
+          },
+          "levels": {
+            "$ref": "common.schema.json#/$defs/levels"
+          },
+          "respawn": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "wander": {
+            "type": "number",
+            "minimum": 0
+          },
+          "groupSize": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "how many players it's built for, its zone's when left out"
+          },
+          "scalesToGroup": {
+            "type": "boolean",
+            "description": "whether it grows for a bigger group that fights it, its zone's when left out"
+          },
+          "notes": {
+            "type": "string",
+            "description": "free-form notes on intent and backstory; the game never reads them"
+          },
+          "pack": {
+            "$ref": "common.schema.json#/$defs/id",
+            "description": "placed creatures sharing it aggro together: engaging one engages the rest within 250 ft of it, each bringing in its own in turn; a pack that splits into groups further apart is an error the editors point out"
+          },
+          "patrol": {
+            "type": "object",
+            "required": [
+              "points"
+            ],
+            "properties": {
+              "points": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "minItems": 2
+              },
+              "loop": {
+                "type": "boolean"
+              },
+              "pause": {
+                "description": "seconds it stands at each point it comes to: a number, or [min, max] for a different pause each time; 0 by default",
+                "oneOf": [
+                  { "type": "number", "minimum": 0 },
+                  { "type": "array", "items": { "type": "number", "minimum": 0 }, "minItems": 2, "maxItems": 2 }
+                ]
+              }
+            }
+          },
+          "spawnArea": {
+            "$ref": "common.schema.json#/$defs/id",
+            "description": "the spawn area that scattered this mob; /create scatters it again with the rest, until it's edited by hand"
+          },
+          "faction": {
+            "type": "string",
+            "pattern": "^[0-9a-z]{8}$",
+            "description": "the reputation faction it belongs to, in place of its kind's"
+          },
+          "reputation": {
+            "$ref": "factions.schema.json#/$defs/standingChanges",
+            "description": "what killing it does to its killers' standing with factions, in place of its kind's; [] for nothing"
+          },
+          "lore": {
+            "$ref": "common.schema.json#/$defs/loreRefs",
+            "description": "for a placed NPC, the lore entries it shows players, its dialogue's among them"
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "creature"
+            ]
+          },
+          {
+            "required": [
+              "npc"
+            ]
+          }
+        ]
+      }
+    },
+    "notes": {
+      "type": "string",
+      "description": "free-form notes on intent and backstory; the game never reads them"
+    }
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "npc.schema.json",
+  "title": "npcs/<id>.json",
+  "description": "A kind of NPC: a friendly or neutral unit defined as a creature is, that talks or fights mobs but never players. Each placed one has its own name, dialogue and stock.",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "look"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "name": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string",
+      "description": "shown under its name, such as Guard; a placed one can have its own"
+    },
+    "description": {
+      "$ref": "creature.schema.json#/properties/description"
+    },
+    "creatureType": {
+      "$ref": "creature.schema.json#/properties/creatureType"
+    },
+    "reach": {
+      "$ref": "creature.schema.json#/properties/reach"
+    },
+    "look": {
+      "$ref": "creature.schema.json#/properties/look"
+    },
+    "classification": {
+      "$ref": "creature.schema.json#/properties/classification"
+    },
+    "health": {
+      "$ref": "creature.schema.json#/properties/health"
+    },
+    "damage": {
+      "$ref": "creature.schema.json#/properties/damage"
+    },
+    "armor": {
+      "$ref": "creature.schema.json#/properties/armor"
+    },
+    "resists": {
+      "$ref": "creature.schema.json#/properties/resists"
+    },
+    "aggroRadius": {
+      "$ref": "creature.schema.json#/properties/aggroRadius"
+    },
+    "levels": {
+      "$ref": "creature.schema.json#/properties/levels"
+    },
+    "attack": {
+      "$ref": "creature.schema.json#/properties/attack"
+    },
+    "onDeath": {
+      "$ref": "creature.schema.json#/properties/onDeath"
+    },
+    "stealthed": {
+      "$ref": "creature.schema.json#/properties/stealthed"
+    },
+    "speed": {
+      "$ref": "creature.schema.json#/properties/speed"
+    },
+    "resource": {
+      "$ref": "creature.schema.json#/properties/resource"
+    },
+    "abilities": {
+      "$ref": "creature.schema.json#/properties/abilities"
+    },
+    "tactics": {
+      "$ref": "creature.schema.json#/properties/tactics"
+    },
+    "tags": {
+      "$ref": "creature.schema.json#/properties/tags"
+    },
+    "reaction": {
+      "enum": [
+        "friendly",
+        "neutral"
+      ],
+      "default": "friendly",
+      "description": "an NPC never fights players either way"
+    },
+    "aggressive": {
+      "type": "boolean",
+      "default": false,
+      "description": "it goes after hostile mobs near it"
+    },
+    "says": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "lines it says when talked to, one picked at random, unless it's placed with a dialogue"
+    },
+    "notes": {
+      "type": "string",
+      "description": "free-form notes on intent and backstory; the game never reads them"
+    },
+    "faction": {
+      "type": "string",
+      "pattern": "^[0-9a-z]{8}$",
+      "description": "the reputation faction it belongs to, by id: under Neutral it won't talk, trade, train or give quests, Hostile or worse it attacks on sight, and only those at war with the faction can fight it"
+    },
+    "reputation": {
+      "$ref": "factions.schema.json#/$defs/standingChanges",
+      "description": "what killing one, at war with its faction, does to its killers' standing with factions"
+    }
+  }
+}

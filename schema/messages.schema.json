@@ -1,0 +1,7271 @@
+{
+  "$defs": {
+    "channel": {
+      "additionalProperties": false,
+      "properties": {
+        "costPerTick": {
+          "$ref": "#/$defs/cost"
+        },
+        "duration": {
+          "type": "number"
+        },
+        "ticks": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "duration",
+        "ticks"
+      ],
+      "type": "object",
+      "description": "How an ability channels, as modify left it.",
+      "x-go": "combat.Channel"
+    },
+    "character": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string",
+          "description": "an NPC's, shown under its name, such as Guard"
+        },
+        "npc": {
+          "type": "boolean",
+          "description": "an NPC: friendly or neutral, and never fought"
+        },
+        "vendor": {
+          "type": "boolean",
+          "description": "an NPC with a shop, which the cursor shows over it"
+        },
+        "look": {},
+        "continent": {
+          "type": "string"
+        },
+        "at": {
+          "$ref": "#/$defs/point"
+        },
+        "yaw": {
+          "type": "number"
+        },
+        "move": {
+          "$ref": "#/$defs/move"
+        },
+        "class": {
+          "type": "string"
+        },
+        "level": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "dummy": {
+          "type": "boolean"
+        },
+        "reaction": {
+          "type": "string",
+          "enum": [
+            "hostile",
+            "neutral",
+            "friendly"
+          ],
+          "description": "a mob's: how it takes to players, which colors its nameplate"
+        },
+        "creatureType": {
+          "type": "string",
+          "description": "a mob's creature type, such as beast, for its tooltip"
+        },
+        "classification": {
+          "type": "string",
+          "enum": [
+            "trivial",
+            "normal",
+            "elite",
+            "boss"
+          ],
+          "description": "a mob's classification, for its tooltip"
+        },
+        "rare": {
+          "type": "boolean",
+          "description": "a rare mob, for its tooltip"
+        },
+        "variants": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "a mob's: how many looks its creature has, 8 when left out. It looks like one of them, by its id."
+        },
+        "dead": {
+          "type": "boolean",
+          "description": "a mob that has died, or a player lying dead, where it fell"
+        },
+        "skinnable": {
+          "type": "boolean",
+          "description": "a mob's body that can still be skinned"
+        },
+        "yielded": {
+          "type": "boolean",
+          "description": "a mob that yielded where it would have died, kneeling beaten, with dead too"
+        },
+        "ghost": {
+          "type": "boolean",
+          "description": "a player's ghost, on its way back to its body"
+        },
+        "health": {
+          "type": "number"
+        },
+        "maxHealth": {
+          "type": "number"
+        },
+        "statuses": {
+          "items": {
+            "$ref": "#/$defs/shownStatus"
+          },
+          "type": "array",
+          "description": "What it holds, as it comes into view"
+        },
+        "untargetable": {
+          "type": "boolean"
+        },
+        "absorb": {
+          "type": "number"
+        },
+        "size": {
+          "type": "number",
+          "description": "how much bigger or smaller its statuses make it, 1 or left out being its own size"
+        },
+        "reach": {
+          "type": "number",
+          "description": "how far its body reaches from its center at its own size, in feet, 4.5 (a player's) when left out"
+        },
+        "stealth": {
+          "type": "string",
+          "enum": [
+            "seen"
+          ],
+          "description": "seen, while it's stealthed. You don't get one you can't see at all."
+        },
+        "owner": {
+          "type": "integer",
+          "description": "a summon's: the character who summoned it"
+        },
+        "target": {
+          "type": "integer",
+          "description": "a player's: who it has targeted, left out for no one"
+        },
+        "origin": {
+          "type": "string",
+          "description": "a player's: the origin it was made as, whose abilities it has beside its class's; left out for one made before origins, which plays as the world's first"
+        },
+        "talk": {
+          "$ref": "#/$defs/npcTalk",
+          "x-go-type": "*npcTalk"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "look",
+        "continent",
+        "at",
+        "yaw",
+        "move",
+        "health",
+        "maxHealth"
+      ],
+      "type": "object",
+      "description": "A character as others see it. Training dummies have dummy true and negative ids.",
+      "x-go": "Character"
+    },
+    "clientMove": {
+      "additionalProperties": false,
+      "properties": {
+        "forward": {
+          "type": "integer"
+        },
+        "gait": {
+          "type": "string"
+        },
+        "jump": {
+          "type": "boolean"
+        },
+        "strafe": {
+          "type": "integer"
+        },
+        "swim": {
+          "type": "boolean"
+        },
+        "turn": {
+          "type": "integer"
+        },
+        "sit": {
+          "type": "boolean"
+        }
+      },
+      "type": "object",
+      "description": "How the character is moving. Fields left out count as 0, false or none."
+    },
+    "cost": {
+      "additionalProperties": false,
+      "properties": {
+        "all": {
+          "type": "boolean"
+        },
+        "amount": {
+          "type": "number"
+        },
+        "perSecond": {
+          "type": "number"
+        },
+        "percent": {
+          "type": "number"
+        },
+        "resource": {
+          "type": "string"
+        },
+        "upTo": {
+          "type": "number"
+        },
+        "when": {
+          "description": "Conditions, as in class.schema.json.",
+          "type": "array"
+        }
+      },
+      "required": [
+        "resource",
+        "amount",
+        "percent",
+        "all",
+        "upTo",
+        "perSecond"
+      ],
+      "type": "object",
+      "description": "What using an ability spends, as modify left it.",
+      "x-go": "combat.Cost"
+    },
+    "fromClient": {
+      "description": "A message a client sends.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/client.pick"
+        },
+        {
+          "$ref": "#/$defs/client.move"
+        },
+        {
+          "$ref": "#/$defs/client.heartbeat"
+        },
+        {
+          "$ref": "#/$defs/client.ping"
+        },
+        {
+          "$ref": "#/$defs/client.use"
+        },
+        {
+          "$ref": "#/$defs/client.bars"
+        },
+        {
+          "$ref": "#/$defs/client.build"
+        },
+        {
+          "$ref": "#/$defs/client.stop"
+        },
+        {
+          "$ref": "#/$defs/client.logOff"
+        },
+        {
+          "$ref": "#/$defs/client.cancelLogOff"
+        },
+        {
+          "$ref": "#/$defs/client.abilityNumbers"
+        },
+        {
+          "$ref": "#/$defs/client.findPath"
+        },
+        {
+          "$ref": "#/$defs/client.attack"
+        },
+        {
+          "$ref": "#/$defs/client.target"
+        },
+        {
+          "$ref": "#/$defs/client.command"
+        },
+        {
+          "$ref": "#/$defs/client.chat"
+        },
+        {
+          "$ref": "#/$defs/client.emote"
+        },
+        {
+          "$ref": "#/$defs/client.release"
+        },
+        {
+          "$ref": "#/$defs/client.resurrect"
+        },
+        {
+          "$ref": "#/$defs/client.acceptResurrect"
+        },
+        {
+          "$ref": "#/$defs/client.pet"
+        },
+        {
+          "$ref": "#/$defs/client.moveItem"
+        },
+        {
+          "$ref": "#/$defs/client.destroyItem"
+        },
+        {
+          "$ref": "#/$defs/client.useItem"
+        },
+        {
+          "$ref": "#/$defs/client.openLoot"
+        },
+        {
+          "$ref": "#/$defs/client.takeLoot"
+        },
+        {
+          "$ref": "#/$defs/client.talk"
+        },
+        {
+          "$ref": "#/$defs/client.talkDo"
+        },
+        {
+          "$ref": "#/$defs/client.buy"
+        },
+        {
+          "$ref": "#/$defs/client.repair"
+        },
+        {
+          "$ref": "#/$defs/client.sell"
+        },
+        {
+          "$ref": "#/$defs/client.sortBags"
+        },
+        {
+          "$ref": "#/$defs/client.allies"
+        },
+        {
+          "$ref": "#/$defs/client.friends"
+        },
+        {
+          "$ref": "#/$defs/client.guildChat"
+        },
+        {
+          "$ref": "#/$defs/client.sendMail"
+        },
+        {
+          "$ref": "#/$defs/client.takeMail"
+        },
+        {
+          "$ref": "#/$defs/client.mailLetter"
+        },
+        {
+          "$ref": "#/$defs/client.closeMail"
+        },
+        {
+          "$ref": "#/$defs/client.questOpen"
+        },
+        {
+          "$ref": "#/$defs/client.questAccept"
+        },
+        {
+          "$ref": "#/$defs/client.questHandIn"
+        },
+        {
+          "$ref": "#/$defs/client.questAbandon"
+        },
+        {
+          "$ref": "#/$defs/client.useObject"
+        },
+        {
+          "$ref": "#/$defs/client.library"
+        },
+        {
+          "$ref": "#/$defs/client.foundSecrets"
+        },
+        {
+          "$ref": "#/$defs/client.train"
+        },
+        {
+          "$ref": "#/$defs/client.unlearn"
+        },
+        {
+          "$ref": "#/$defs/client.craftOpen"
+        },
+        {
+          "$ref": "#/$defs/client.craft"
+        },
+        {
+          "$ref": "#/$defs/client.reel"
+        },
+        {
+          "$ref": "#/$defs/client.lootRoll"
+        },
+        {
+          "$ref": "#/$defs/client.keepStanding"
+        },
+        {
+          "$ref": "#/$defs/client.achievements"
+        },
+        {
+          "$ref": "#/$defs/client.title"
+        }
+      ],
+      "x-go": "incoming"
+    },
+    "fromServer": {
+      "description": "A message the game server sends.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/server.pickClass"
+        },
+        {
+          "$ref": "#/$defs/server.welcome"
+        },
+        {
+          "$ref": "#/$defs/server.snapshot"
+        },
+        {
+          "$ref": "#/$defs/server.appear"
+        },
+        {
+          "$ref": "#/$defs/server.vanish"
+        },
+        {
+          "$ref": "#/$defs/server.died"
+        },
+        {
+          "$ref": "#/$defs/server.moved"
+        },
+        {
+          "$ref": "#/$defs/server.statusOn"
+        },
+        {
+          "$ref": "#/$defs/server.forced"
+        },
+        {
+          "$ref": "#/$defs/server.correct"
+        },
+        {
+          "$ref": "#/$defs/server.used"
+        },
+        {
+          "$ref": "#/$defs/server.swung"
+        },
+        {
+          "$ref": "#/$defs/server.aggro"
+        },
+        {
+          "$ref": "#/$defs/server.targeted"
+        },
+        {
+          "$ref": "#/$defs/server.attacking"
+        },
+        {
+          "$ref": "#/$defs/server.stopped"
+        },
+        {
+          "$ref": "#/$defs/server.refused"
+        },
+        {
+          "$ref": "#/$defs/server.queued"
+        },
+        {
+          "$ref": "#/$defs/server.pong"
+        },
+        {
+          "$ref": "#/$defs/server.restarting"
+        },
+        {
+          "$ref": "#/$defs/server.cooldown"
+        },
+        {
+          "$ref": "#/$defs/server.lockout"
+        },
+        {
+          "$ref": "#/$defs/server.hit"
+        },
+        {
+          "$ref": "#/$defs/server.breath"
+        },
+        {
+          "$ref": "#/$defs/server.health"
+        },
+        {
+          "$ref": "#/$defs/server.home"
+        },
+        {
+          "$ref": "#/$defs/server.loggingOff"
+        },
+        {
+          "$ref": "#/$defs/server.logOffStopped"
+        },
+        {
+          "$ref": "#/$defs/server.abilityNumbers"
+        },
+        {
+          "$ref": "#/$defs/server.path"
+        },
+        {
+          "$ref": "#/$defs/server.loggedOff"
+        },
+        {
+          "$ref": "#/$defs/server.level"
+        },
+        {
+          "$ref": "#/$defs/server.xp"
+        },
+        {
+          "$ref": "#/$defs/server.bars"
+        },
+        {
+          "$ref": "#/$defs/server.build"
+        },
+        {
+          "$ref": "#/$defs/server.effectArea"
+        },
+        {
+          "$ref": "#/$defs/server.effectAreaGone"
+        },
+        {
+          "$ref": "#/$defs/server.absorb"
+        },
+        {
+          "$ref": "#/$defs/server.look"
+        },
+        {
+          "$ref": "#/$defs/server.gear"
+        },
+        {
+          "$ref": "#/$defs/server.targetable"
+        },
+        {
+          "$ref": "#/$defs/server.stealth"
+        },
+        {
+          "$ref": "#/$defs/server.controls"
+        },
+        {
+          "$ref": "#/$defs/server.speed"
+        },
+        {
+          "$ref": "#/$defs/server.statusChanged"
+        },
+        {
+          "$ref": "#/$defs/server.statusGone"
+        },
+        {
+          "$ref": "#/$defs/server.resources"
+        },
+        {
+          "$ref": "#/$defs/server.log"
+        },
+        {
+          "$ref": "#/$defs/server.chat"
+        },
+        {
+          "$ref": "#/$defs/server.emote"
+        },
+        {
+          "$ref": "#/$defs/server.zone"
+        },
+        {
+          "$ref": "#/$defs/server.discovered"
+        },
+        {
+          "$ref": "#/$defs/server.readText"
+        },
+        {
+          "$ref": "#/$defs/server.readables"
+        },
+        {
+          "$ref": "#/$defs/server.lootables"
+        },
+        {
+          "$ref": "#/$defs/server.secrets"
+        },
+        {
+          "$ref": "#/$defs/server.secretFound"
+        },
+        {
+          "$ref": "#/$defs/server.library"
+        },
+        {
+          "$ref": "#/$defs/server.foundSecrets"
+        },
+        {
+          "$ref": "#/$defs/server.ignores"
+        },
+        {
+          "$ref": "#/$defs/server.allies"
+        },
+        {
+          "$ref": "#/$defs/server.friends"
+        },
+        {
+          "$ref": "#/$defs/server.guildChat"
+        },
+        {
+          "$ref": "#/$defs/server.mail"
+        },
+        {
+          "$ref": "#/$defs/server.newMail"
+        },
+        {
+          "$ref": "#/$defs/server.mailboxes"
+        },
+        {
+          "$ref": "#/$defs/server.teleport"
+        },
+        {
+          "$ref": "#/$defs/server.error"
+        },
+        {
+          "$ref": "#/$defs/server.graveyards"
+        },
+        {
+          "$ref": "#/$defs/server.death"
+        },
+        {
+          "$ref": "#/$defs/server.resurrectOffer"
+        },
+        {
+          "$ref": "#/$defs/server.pets"
+        },
+        {
+          "$ref": "#/$defs/server.inventory"
+        },
+        {
+          "$ref": "#/$defs/server.asking"
+        },
+        {
+          "$ref": "#/$defs/server.answered"
+        },
+        {
+          "$ref": "#/$defs/server.lootable"
+        },
+        {
+          "$ref": "#/$defs/server.loot"
+        },
+        {
+          "$ref": "#/$defs/server.dialogue"
+        },
+        {
+          "$ref": "#/$defs/server.dialogueEnd"
+        },
+        {
+          "$ref": "#/$defs/server.vendor"
+        },
+        {
+          "$ref": "#/$defs/server.quest"
+        },
+        {
+          "$ref": "#/$defs/server.questMoment"
+        },
+        {
+          "$ref": "#/$defs/server.questLog"
+        },
+        {
+          "$ref": "#/$defs/server.questMarks"
+        },
+        {
+          "$ref": "#/$defs/server.questObjects"
+        },
+        {
+          "$ref": "#/$defs/server.objectUsing"
+        },
+        {
+          "$ref": "#/$defs/server.fishing"
+        },
+        {
+          "$ref": "#/$defs/server.learned"
+        },
+        {
+          "$ref": "#/$defs/server.professions"
+        },
+        {
+          "$ref": "#/$defs/server.trainer"
+        },
+        {
+          "$ref": "#/$defs/server.crafting"
+        },
+        {
+          "$ref": "#/$defs/server.size"
+        },
+        {
+          "$ref": "#/$defs/server.nodes"
+        },
+        {
+          "$ref": "#/$defs/server.skinnable"
+        },
+        {
+          "$ref": "#/$defs/server.party"
+        },
+        {
+          "$ref": "#/$defs/server.partyInvite"
+        },
+        {
+          "$ref": "#/$defs/server.partyStatus"
+        },
+        {
+          "$ref": "#/$defs/server.lootRoll"
+        },
+        {
+          "$ref": "#/$defs/server.lootRollEnd"
+        },
+        {
+          "$ref": "#/$defs/server.newLayer"
+        },
+        {
+          "$ref": "#/$defs/server.standings"
+        },
+        {
+          "$ref": "#/$defs/server.standing"
+        },
+        {
+          "$ref": "#/$defs/server.reaction"
+        },
+        {
+          "$ref": "#/$defs/server.achievement"
+        },
+        {
+          "$ref": "#/$defs/server.achievementsCaughtUp"
+        },
+        {
+          "$ref": "#/$defs/server.achievements"
+        },
+        {
+          "$ref": "#/$defs/server.inspected"
+        },
+        {
+          "$ref": "#/$defs/server.fightSummary"
+        }
+      ]
+    },
+    "move": {
+      "additionalProperties": false,
+      "properties": {
+        "forward": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "strafe": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "turn": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "gait": {
+          "type": "string"
+        },
+        "swim": {
+          "type": "boolean"
+        },
+        "jump": {
+          "type": "boolean"
+        },
+        "sit": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "forward",
+        "strafe",
+        "turn",
+        "gait",
+        "swim",
+        "jump"
+      ],
+      "type": "object",
+      "description": "How a character is moving, so others can carry it on between messages: forward and strafe are -1, 0 or 1 (strafe 1 is left), turn is -1 (right), 0 or 1 (left), gait is walk or run, and jump is true as it leaves the ground, and sit is true while the character sits on the ground.",
+      "x-go": "Move"
+    },
+    "point": {
+      "description": "Continent feet [x, y, z]: x east, z south, y up.",
+      "items": {
+        "type": "number"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "type": "array"
+    },
+    "namedSpot": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "at": {
+          "$ref": "#/$defs/point"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "at"
+      ],
+      "type": "object",
+      "description": "A place on your continent where ghosts go, at standing on the ground.",
+      "x-go": "namedSpot"
+    },
+    "corpse": {
+      "additionalProperties": false,
+      "description": "Where a ghost's body lies",
+      "properties": {
+        "continent": {
+          "type": "string"
+        },
+        "at": {
+          "$ref": "#/$defs/point"
+        }
+      },
+      "required": [
+        "continent",
+        "at"
+      ],
+      "type": "object",
+      "x-go": "Corpse"
+    },
+    "shownStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "type": "string"
+        },
+        "from": {
+          "type": "integer"
+        },
+        "class": {
+          "type": "string"
+        },
+        "stacks": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "lasts": {
+          "type": "number",
+          "description": "Seconds left, if it runs out"
+        }
+      },
+      "required": [
+        "status",
+        "from",
+        "class",
+        "stacks"
+      ],
+      "type": "object",
+      "description": "A status a unit holds, for its frame. lasts is seconds left, if it runs out.",
+      "x-go": "shownStatus"
+    },
+    "shownPet": {
+      "additionalProperties": false,
+      "description": "A summon that obeys you, for your pet bar",
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "unit": {
+          "type": "string",
+          "description": "which of your class's units it is"
+        },
+        "name": {
+          "type": "string"
+        },
+        "stance": {
+          "type": "string",
+          "enum": [
+            "assist",
+            "defensive",
+            "passive"
+          ]
+        },
+        "order": {
+          "type": "string",
+          "enum": [
+            "follow",
+            "stay",
+            "moveTo"
+          ]
+        },
+        "abilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "autocast": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "those of its abilities it uses on its own"
+        },
+        "until": {
+          "type": "number",
+          "description": "seconds until it goes, for one that doesn't stay"
+        }
+      },
+      "required": [
+        "id",
+        "unit",
+        "name",
+        "stance",
+        "order",
+        "abilities",
+        "autocast"
+      ],
+      "type": "object",
+      "x-go": "shownPet"
+    },
+    "shownItem": {
+      "additionalProperties": false,
+      "description": "An item you have, worked out from what's in the slot: a written item's file, or rolled gear's template, level, quality and stats. lost is true when the world no longer has what it names.",
+      "properties": {
+        "at": {
+          "type": "string",
+          "description": "an equipment slot (head, neck, shoulders, back, chest, wrists, hands, waist, legs, feet, finger1, finger2, trinket1, trinket2, mainHand or offHand), or a carried slot, bag:0 and up (the backpack's 20, then each bag's), a bag slot, bags:0 to bags:3, or on a body, a loot slot loot:0 and up, or at a vendor, a vendor slot vendor:0 and up, or in a letter, a letter slot mail:0 and up, or among a quest's rewards, reward:0 and up, each list counted on its own"
+        },
+        "name": {
+          "type": "string"
+        },
+        "quality": {
+          "type": "string",
+          "enum": [
+            "poor",
+            "common",
+            "uncommon",
+            "rare",
+            "epic"
+          ]
+        },
+        "itemLevel": {
+          "type": "integer"
+        },
+        "requiredLevel": {
+          "type": "integer"
+        },
+        "slot": {
+          "type": "string",
+          "description": "where it's worn, as items/<id>.json has it; absent for an item you don't wear"
+        },
+        "armorType": {
+          "type": "string"
+        },
+        "weaponType": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "stats": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "armor": {
+          "type": "number",
+          "description": "the armor it gives, its level's and its stats' together"
+        },
+        "damage": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "a weapon's damage a swing, [min, max]"
+        },
+        "speed": {
+          "type": "number",
+          "description": "a weapon's swing time"
+        },
+        "colors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "price": {
+          "type": "integer",
+          "description": "copper"
+        },
+        "sellPrice": {
+          "type": "integer",
+          "description": "copper a vendor pays for one"
+        },
+        "slots": {
+          "description": "for a bag, how many slots it adds",
+          "type": "integer"
+        },
+        "durability": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "for gear that wears, [left, most]"
+        },
+        "repairCost": {
+          "type": "integer",
+          "description": "copper a vendor that repairs charges to mend what it's lost"
+        },
+        "stack": {
+          "type": "integer",
+          "description": "how many fit in a bag slot"
+        },
+        "use": {
+          "type": "string",
+          "description": "the ability using it casts, by id"
+        },
+        "useText": {
+          "type": "string",
+          "description": "what using it does, from the ability's description"
+        },
+        "consumed": {
+          "type": "boolean",
+          "description": "using it spends one"
+        },
+        "startsQuest": {
+          "type": "boolean",
+          "description": "using it from your bags offers a quest"
+        },
+        "readable": {
+          "type": "boolean",
+          "description": "using it from your bags reads it"
+        },
+        "wanted": {
+          "type": "boolean",
+          "description": "a quest you're on wants more of it: you're to bring more than you hold, or it's a source item you hold too few of"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "gear",
+            "tool",
+            "consumable",
+            "quest",
+            "material",
+            "recipe",
+            "bag",
+            "other",
+            "junk"
+          ],
+          "description": "what sort of thing it is, for sorting and filtering bags: gear to wear, a gathering tool, something you use up, something a quest defines, a material a recipe uses, a recipe, a bag, anything else, or poor junk"
+        },
+        "makes": {
+          "type": "boolean",
+          "description": "using it from your bags makes another item, as useText says"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "lost": {
+          "type": "boolean"
+        },
+        "teaches": {
+          "$ref": "#/$defs/shownTeaches",
+          "x-go-type": "*shownTeaches"
+        },
+        "requiresProfession": {
+          "$ref": "#/$defs/shownProfessionNeed",
+          "x-go-type": "*shownProfessionNeed",
+          "description": "the profession skill you need to use or wear it"
+        },
+        "enchanted": {
+          "$ref": "#/$defs/shownEnchant",
+          "x-go-type": "*shownEnchant",
+          "description": "on gear, the enchant on it: the scroll's name and the stats it adds"
+        },
+        "enchant": {
+          "$ref": "#/$defs/shownEnchant",
+          "x-go-type": "*shownEnchant",
+          "description": "on a scroll, the enchant using it works onto your gear: where and the stats, for your class"
+        },
+        "requiresStanding": {
+          "$ref": "#/$defs/shownStandingNeed",
+          "x-go-type": "*shownStandingNeed",
+          "description": "the standing with a faction you need to buy, use or wear it"
+        }
+      },
+      "required": [
+        "at",
+        "name",
+        "quality",
+        "itemLevel",
+        "count"
+      ],
+      "type": "object",
+      "x-go": "shownItem"
+    },
+    "shownProfessionNeed": {
+      "additionalProperties": false,
+      "description": "A profession's skill an item needs: the profession's name, the skill, and whether you have it",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "skill": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "ready": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "skill",
+        "ready"
+      ],
+      "type": "object",
+      "x-go": "shownProfessionNeed"
+    },
+    "shownEnchant": {
+      "additionalProperties": false,
+      "description": "An enchant: on gear, the scroll's name and what it adds; on a scroll, where it goes (chest, back, wrists, hands, feet, weapon, twoHand, ranged or shield) and what it adds",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "slot": {
+          "type": "string"
+        },
+        "stats": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        }
+      },
+      "required": [
+        "stats"
+      ],
+      "type": "object",
+      "x-go": "shownEnchant"
+    },
+    "shownTeaches": {
+      "additionalProperties": false,
+      "description": "The recipe a recipe item teaches: its name, its profession's name, the skill it needs, whether you know it, and whether you can learn it now",
+      "properties": {
+        "recipe": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "profession": {
+          "type": "string"
+        },
+        "skill": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "known": {
+          "type": "boolean"
+        },
+        "ready": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "recipe",
+        "name",
+        "profession",
+        "skill",
+        "known",
+        "ready"
+      ],
+      "type": "object",
+      "x-go": "shownTeaches"
+    },
+    "client.attack": {
+      "additionalProperties": false,
+      "description": "You start auto-attacking `target`, or stop with 0",
+      "properties": {
+        "type": {
+          "const": "attack"
+        },
+        "target": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "target"
+      ],
+      "type": "object"
+    },
+    "client.target": {
+      "additionalProperties": false,
+      "description": "You targeted `target`, or no one with 0. The server sends `targeted` to those near you, and doesn't check it: it only shows on their target-of-target frames",
+      "properties": {
+        "type": {
+          "const": "target"
+        },
+        "target": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "target"
+      ],
+      "type": "object"
+    },
+    "client.bars": {
+      "additionalProperties": false,
+      "description": "You've set your action bars: up to 6 lists of up to 12 ability ids, `\"\"` for an empty slot: four along the bottom, then two down the right. With `phone`, a phone's bars instead, up to 6",
+      "properties": {
+        "type": {
+          "const": "bars"
+        },
+        "bars": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 12,
+            "type": "array"
+          },
+          "maxItems": 6,
+          "type": "array"
+        },
+        "phone": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "bars"
+      ],
+      "type": "object"
+    },
+    "client.build": {
+      "additionalProperties": false,
+      "description": "You ask for this specialization and these talents, out of combat: the server keeps what's allowed and answers with `build`",
+      "properties": {
+        "ask": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "the client's number for this request, when it shows what comes of it before the server answers, counting up from 1. The server says `asking` with it as it starts on the request and `answered` once it's done"
+        },
+        "type": {
+          "const": "build"
+        },
+        "specialization": {
+          "type": "string"
+        },
+        "talents": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "client.command": {
+      "additionalProperties": false,
+      "description": "You typed a line starting with `/`. The server answers with `log`",
+      "properties": {
+        "type": {
+          "const": "command"
+        },
+        "line": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "line"
+      ],
+      "type": "object"
+    },
+    "client.emote": {
+      "additionalProperties": false,
+      "description": "You show an expression on your face for a while: smile, grin, smirk or frown. Those near enough to hear you say something see it, and their say log tells it",
+      "properties": {
+        "type": {
+          "const": "emote"
+        },
+        "expression": {
+          "type": "string",
+          "enum": ["smile", "grin", "smirk", "frown"]
+        }
+      },
+      "required": ["type", "expression"],
+      "type": "object"
+    },
+    "client.chat": {
+      "additionalProperties": false,
+      "description": "You said something. kind is say (heard within 180 ft by those on your layer), yell (within 900 ft), zone (by everyone in your zone, if you're in one), world (by everyone in the world) whisper (by the character named to, if they're in this world) or guild (by every member of your account's guild playing, in any world, and on the guild chat page). Zone, world and whisper chat reach every layer of the world. The server sends chat to everyone who hears it, you too",
+      "properties": {
+        "type": {
+          "const": "chat"
+        },
+        "kind": {
+          "description": "say, yell, zone, world, party, whisper or guild",
+          "type": "string"
+        },
+        "text": {
+          "description": "cut to 255 characters",
+          "type": "string"
+        },
+        "to": {
+          "description": "whisper's: the name of the character it's for, in any case",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "kind",
+        "text"
+      ],
+      "type": "object"
+    },
+    "client.heartbeat": {
+      "additionalProperties": false,
+      "description": "Twice a second while moving or turning, once a second otherwise",
+      "properties": {
+        "type": {
+          "const": "heartbeat"
+        },
+        "t": {
+          "type": "number"
+        },
+        "at": {
+          "$ref": "#/$defs/point"
+        },
+        "yaw": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "client.ping": {
+      "additionalProperties": false,
+      "description": "Asks the server to answer pong, to see that the connection still works, as when the page comes back into view",
+      "properties": {
+        "type": {
+          "const": "ping"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "client.cancelLogOff": {
+      "additionalProperties": false,
+      "description": "You call off logging off",
+      "properties": {
+        "type": {
+          "const": "cancelLogOff"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "client.abilityNumbers": {
+      "additionalProperties": false,
+      "description": "You ask what one of your abilities comes to for you now, for its tooltip",
+      "properties": {
+        "type": {
+          "const": "abilityNumbers"
+        },
+        "ability": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "ability"
+      ],
+      "type": "object"
+    },
+    "abilityNumber": {
+      "additionalProperties": false,
+      "description": "One number of an ability's, as it comes to for you now: kind damage or heal for what it does at once, status for a status it puts on, with its duration, and periodic or absorb for what that status does, with status naming it. min and max are what one hit, tick or absorb comes to, before crits and the target's own stats. A periodic's every is seconds between ticks and ticks how many there are, for a total of ticks times min to max. param is the effect's, for a description to name it by",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "damage, heal, status, periodic or absorb"
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "school": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "description": "a status's name"
+        },
+        "duration": {
+          "type": "number"
+        },
+        "every": {
+          "type": "number"
+        },
+        "ticks": {
+          "type": "integer"
+        },
+        "does": {
+          "type": "string",
+          "description": "what a periodic does: damage or heal"
+        },
+        "param": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object",
+      "x-go": "abilityNumber"
+    },
+    "server.abilityNumbers": {
+      "additionalProperties": false,
+      "description": "What an ability comes to for you now, answering abilityNumbers: its numbers in the order its effects go, with your stats, level and talents counted, and none for one you don't have",
+      "properties": {
+        "type": {
+          "const": "abilityNumbers"
+        },
+        "ability": {
+          "type": "string"
+        },
+        "numbers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/abilityNumber"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "ability",
+        "numbers"
+      ],
+      "type": "object",
+      "x-go": "abilityNumbers"
+    },
+    "client.findPath": {
+      "additionalProperties": false,
+      "description": "You ask for the way to a place, from where the server has you now, for your character's size. The server answers with `path`. It searches no further than 200 ft from you, and only so often: about once a second, with a few at once to start",
+      "properties": {
+        "ask": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "the client's number for this request, when it shows what comes of it before the server answers, counting up from 1. The server says `asking` with it as it starts on the request and `answered` once it's done"
+        },
+        "type": {
+          "const": "findPath"
+        },
+        "spot": {
+          "$ref": "#/$defs/point",
+          "description": "the place to go to"
+        },
+        "short": {
+          "type": "number",
+          "minimum": 0,
+          "description": "how far short of spot the way may end, in feet; 0 when it's left out"
+        }
+      },
+      "required": [
+        "type",
+        "spot"
+      ],
+      "type": "object"
+    },
+    "server.path": {
+      "additionalProperties": false,
+      "description": "The way to a place, answering findPath: the places to walk through in straight lines from where you are, the last where you asked for. With none, why says why not: there's no way within reach, it's too far, or you asked too often. The server doesn't walk you along it: you walk it with `move`s as ever",
+      "properties": {
+        "type": {
+          "const": "path"
+        },
+        "spot": {
+          "$ref": "#/$defs/point"
+        },
+        "places": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/point"
+          }
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "spot",
+        "places"
+      ],
+      "type": "object",
+      "x-go": "pathMessage"
+    },
+    "client.logOff": {
+      "additionalProperties": false,
+      "description": "You ask to log off",
+      "properties": {
+        "type": {
+          "const": "logOff"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "client.release": {
+      "additionalProperties": false,
+      "description": "Dead, you let go of your body and go to the nearest graveyard as a ghost",
+      "properties": {
+        "type": {
+          "const": "release"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "client.resurrect": {
+      "additionalProperties": false,
+      "description": "A ghost, you come back to life: within 120 ft of your body, or at a graveyard's spirit healer with `healer`",
+      "properties": {
+        "type": {
+          "const": "resurrect"
+        },
+        "healer": {
+          "type": "boolean",
+          "description": "Resurrect's: at a graveyard's spirit healer"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "client.acceptResurrect": {
+      "additionalProperties": false,
+      "description": "You accept, or with `accept` false turn down, the latest offer to bring you back to life",
+      "properties": {
+        "type": {
+          "const": "acceptResurrect"
+        },
+        "accept": {
+          "type": "boolean",
+          "description": "AcceptResurrect's: whether you accept"
+        }
+      },
+      "required": [
+        "type",
+        "accept"
+      ],
+      "type": "object"
+    },
+    "client.pet": {
+      "additionalProperties": false,
+      "description": "You tell a summon that obeys you, or all of them, what to do: attack `target`, follow you, stay where it is, moveTo `spot`, dismiss it, take a `stance`, turn `autocast` of an `ability` `on` or off, or use an `ability` on `target`",
+      "properties": {
+        "ask": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "the client's number for this request, when it shows what comes of it before the server answers, counting up from 1. The server says `asking` with it as it starts on the request and `answered` once it's done"
+        },
+        "type": {
+          "const": "pet"
+        },
+        "order": {
+          "type": "string",
+          "enum": [
+            "attack",
+            "follow",
+            "stay",
+            "moveTo",
+            "dismiss",
+            "stance",
+            "autocast",
+            "use"
+          ]
+        },
+        "pet": {
+          "type": "integer",
+          "description": "the summon it's for, or 0 for all that obey you"
+        },
+        "target": {
+          "type": "integer",
+          "description": "attack and use: who at"
+        },
+        "spot": {
+          "$ref": "#/$defs/point",
+          "x-go-type": "*[3]float64",
+          "description": "moveTo: where"
+        },
+        "stance": {
+          "type": "string",
+          "enum": [
+            "assist",
+            "defensive",
+            "passive"
+          ],
+          "description": "stance: which"
+        },
+        "ability": {
+          "type": "string",
+          "description": "autocast and use: which of its abilities"
+        },
+        "on": {
+          "type": "boolean",
+          "description": "autocast: whether it uses that on its own"
+        }
+      },
+      "required": [
+        "type",
+        "order"
+      ],
+      "type": "object"
+    },
+    "client.move": {
+      "additionalProperties": false,
+      "description": "Whenever its movement changes: starting, stopping, turning, jumping, changing gait",
+      "properties": {
+        "type": {
+          "const": "move"
+        },
+        "t": {
+          "type": "number"
+        },
+        "at": {
+          "$ref": "#/$defs/point"
+        },
+        "yaw": {
+          "type": "number"
+        },
+        "move": {
+          "$ref": "#/$defs/clientMove",
+          "x-go-type": "*Move"
+        }
+      },
+      "required": [
+        "type",
+        "at",
+        "yaw",
+        "move"
+      ],
+      "type": "object"
+    },
+    "client.pick": {
+      "additionalProperties": false,
+      "description": "You choose from `pickClass`. Send `heartbeat`s while you decide; the server ignores all else until `pick`",
+      "properties": {
+        "type": {
+          "const": "pick"
+        },
+        "class": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "class"
+      ],
+      "type": "object"
+    },
+    "client.stop": {
+      "additionalProperties": false,
+      "description": "You stop what you're casting or channelling",
+      "properties": {
+        "type": {
+          "const": "stop"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "client.use": {
+      "additionalProperties": false,
+      "description": "You ask to use an ability: `target` is who it's aimed at, 0 for no one, and `spot` is `[x, y, z]` for one aimed at the ground",
+      "properties": {
+        "type": {
+          "const": "use"
+        },
+        "ability": {
+          "type": "string"
+        },
+        "target": {
+          "type": "integer"
+        },
+        "spot": {
+          "$ref": "#/$defs/point",
+          "x-go-type": "*[3]float64"
+        }
+      },
+      "required": [
+        "type",
+        "ability"
+      ],
+      "type": "object"
+    },
+    "server.absorb": {
+      "additionalProperties": false,
+      "description": "What someone near you can still soak up changed. A character carries `absorb` too",
+      "properties": {
+        "type": {
+          "const": "absorb"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "absorb": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "absorb"
+      ],
+      "type": "object",
+      "x-go": "absorbMessage"
+    },
+    "server.size": {
+      "additionalProperties": false,
+      "description": "Unit `id`'s statuses change its size: `size` times its own, 1 being its own",
+      "properties": {
+        "type": {
+          "const": "size"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "size": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "size"
+      ],
+      "type": "object",
+      "x-go": "sizeMessage"
+    },
+    "server.appear": {
+      "additionalProperties": false,
+      "description": "Someone comes near you. A character carries the `statuses` it holds then, each with `status`, `from`, `class`, `stacks` and `lasts`",
+      "properties": {
+        "type": {
+          "const": "appear"
+        },
+        "character": {
+          "$ref": "#/$defs/character"
+        }
+      },
+      "required": [
+        "type",
+        "character"
+      ],
+      "type": "object",
+      "x-go": "appear"
+    },
+    "server.died": {
+      "additionalProperties": false,
+      "description": "A mob died, and lies where it fell, or with `yielded`, gave up and kneels there",
+      "properties": {
+        "type": {
+          "const": "died"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "yielded": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "id"
+      ],
+      "type": "object",
+      "x-go": "died"
+    },
+    "server.death": {
+      "additionalProperties": false,
+      "description": "Whether you're alive, dead where you fell or a ghost, as you enter and as it changes. `corpse` is where your body lies once you've let go of it, and `releaseIn` how many seconds until you're let go of it anyway",
+      "properties": {
+        "type": {
+          "const": "death"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "alive",
+            "dead",
+            "ghost"
+          ]
+        },
+        "corpse": {
+          "$ref": "#/$defs/corpse",
+          "x-go-type": "*Corpse"
+        },
+        "releaseIn": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "state"
+      ],
+      "type": "object",
+      "x-go": "deathMessage"
+    },
+    "server.resurrectOffer": {
+      "additionalProperties": false,
+      "description": "Someone's bringing you back to life, dead or a ghost: you have `expiresIn` seconds to accept",
+      "properties": {
+        "type": {
+          "const": "resurrectOffer"
+        },
+        "from": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "expiresIn": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "from",
+        "name",
+        "expiresIn"
+      ],
+      "type": "object",
+      "x-go": "resurrectOfferMessage"
+    },
+    "server.effectArea": {
+      "additionalProperties": false,
+      "description": "An effect area went down on your continent. `dir` is the way a line runs, and `follows` is who it moves with",
+      "properties": {
+        "type": {
+          "const": "effectArea"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "from": {
+          "type": "integer"
+        },
+        "ability": {
+          "type": "string"
+        },
+        "affects": {
+          "type": "string"
+        },
+        "at": {
+          "$ref": "#/$defs/point"
+        },
+        "radius": {
+          "type": "number"
+        },
+        "line": {
+          "type": "boolean"
+        },
+        "width": {
+          "type": "number"
+        },
+        "dir": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "lasts": {
+          "type": "number"
+        },
+        "follows": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "from",
+        "ability",
+        "affects",
+        "at",
+        "radius",
+        "dir",
+        "lasts"
+      ],
+      "type": "object",
+      "x-go": "effectAreaMessage"
+    },
+    "server.effectAreaGone": {
+      "additionalProperties": false,
+      "description": "An effect area ended",
+      "properties": {
+        "type": {
+          "const": "effectAreaGone"
+        },
+        "id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "id"
+      ],
+      "type": "object",
+      "x-go": "effectAreaGone"
+    },
+    "server.attacking": {
+      "additionalProperties": false,
+      "description": "Who you're auto-attacking now, 0 for no one. A mob that hurts you while you're attacking no one starts you attacking it",
+      "properties": {
+        "type": {
+          "const": "attacking"
+        },
+        "target": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "target"
+      ],
+      "type": "object",
+      "x-go": "attacking"
+    },
+    "server.bars": {
+      "additionalProperties": false,
+      "description": "The action bars you set, as you enter, if you ever have: one for your desktop bars and one with `phone` for your phone's",
+      "properties": {
+        "type": {
+          "const": "bars"
+        },
+        "bars": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "phone": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "bars"
+      ],
+      "type": "object",
+      "x-go": "barsMessage"
+    },
+    "server.build": {
+      "additionalProperties": false,
+      "description": "What you've chosen, after you enter and whenever it changes",
+      "properties": {
+        "type": {
+          "const": "build"
+        },
+        "specialization": {
+          "type": "string"
+        },
+        "talents": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "type",
+        "specialization",
+        "talents"
+      ],
+      "type": "object",
+      "x-go": "buildMessage"
+    },
+    "server.controls": {
+      "additionalProperties": false,
+      "description": "What's holding you now, a list of `control` words",
+      "properties": {
+        "type": {
+          "const": "controls"
+        },
+        "controls": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "controls"
+      ],
+      "type": "object",
+      "x-go": "controlsMessage"
+    },
+    "server.cooldown": {
+      "additionalProperties": false,
+      "description": "An ability of yours can't be used for this long, 0 once it can",
+      "properties": {
+        "type": {
+          "const": "cooldown"
+        },
+        "ability": {
+          "type": "string"
+        },
+        "seconds": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "ability",
+        "seconds"
+      ],
+      "type": "object",
+      "x-go": "cooldown"
+    },
+    "server.correct": {
+      "additionalProperties": false,
+      "description": "Your last report didn't add up: you're back at `at`",
+      "properties": {
+        "type": {
+          "const": "correct"
+        },
+        "at": {
+          "$ref": "#/$defs/point"
+        },
+        "yaw": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "at",
+        "yaw"
+      ],
+      "type": "object",
+      "x-go": "correction"
+    },
+    "server.error": {
+      "additionalProperties": false,
+      "description": "Before the server closes the connection",
+      "properties": {
+        "type": {
+          "const": "error"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "message"
+      ],
+      "type": "object",
+      "x-go": "errorMessage"
+    },
+    "server.forced": {
+      "additionalProperties": false,
+      "description": "An effect moved you or someone near you. It's at `at` already, and clients play the trip over `seconds`, arcing `height` ft up. The server ignores your reports until then",
+      "properties": {
+        "type": {
+          "const": "forced"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "from": {
+          "$ref": "#/$defs/point"
+        },
+        "at": {
+          "$ref": "#/$defs/point"
+        },
+        "yaw": {
+          "type": "number"
+        },
+        "seconds": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "kind",
+        "from",
+        "at",
+        "yaw",
+        "seconds",
+        "height"
+      ],
+      "type": "object",
+      "x-go": "forced"
+    },
+    "server.gear": {
+      "additionalProperties": false,
+      "description": "What someone near you holds changed, and `look` is their own look with it",
+      "properties": {
+        "type": {
+          "const": "gear"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "look": {}
+      },
+      "required": [
+        "type",
+        "id",
+        "look"
+      ],
+      "type": "object",
+      "x-go": "gearMessage"
+    },
+    "server.health": {
+      "additionalProperties": false,
+      "description": "Your health or most health changed other than by a hit: a new level, or a status changing your most health",
+      "properties": {
+        "type": {
+          "const": "health"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "health": {
+          "type": "number"
+        },
+        "maxHealth": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "health",
+        "maxHealth"
+      ],
+      "type": "object",
+      "x-go": "healthMessage"
+    },
+    "server.hit": {
+      "additionalProperties": false,
+      "description": "One of an ability's effects landed on someone near you",
+      "properties": {
+        "type": {
+          "const": "hit"
+        },
+        "from": {
+          "type": "integer"
+        },
+        "ability": {
+          "type": "string",
+          "description": "None for an auto-attack"
+        },
+        "on": {
+          "type": "integer"
+        },
+        "effect": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "number"
+        },
+        "crit": {
+          "type": "boolean"
+        },
+        "missed": {
+          "type": "boolean"
+        },
+        "resource": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "avoided": {
+          "type": "string",
+          "description": "Dodge or parry, along with missed"
+        },
+        "blocked": {
+          "type": "boolean"
+        },
+        "ticked": {
+          "type": "string",
+          "description": "The status whose periodic effect this was"
+        },
+        "absorbed": {
+          "type": "number"
+        },
+        "overhealed": {
+          "type": "number",
+          "description": "Of a heal's amount, what went past full health"
+        },
+        "removed": {
+          "type": "string",
+          "description": "The status a dispel took off"
+        },
+        "stopped": {
+          "type": "string",
+          "description": "The ability an interrupt stopped"
+        },
+        "class": {
+          "type": "string"
+        },
+        "lasts": {
+          "type": "number"
+        },
+        "stacks": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "dps": {
+          "type": "number"
+        },
+        "environment": {
+          "type": "string",
+          "enum": [
+            "drowning",
+            "fatigue"
+          ],
+          "description": "what hurt it, for a hit from no one: running out of breath, or tiring in the open sea"
+        },
+        "health": {
+          "type": "number"
+        },
+        "maxHealth": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "from",
+        "on",
+        "effect",
+        "health",
+        "maxHealth"
+      ],
+      "type": "object",
+      "x-go": "hit"
+    },
+    "server.breath": {
+      "additionalProperties": false,
+      "description": "Your breath under water, or your fatigue in the open sea, changed how it's going. It goes on at `rate` a second from `left` till it's told otherwise; full and not changing, its bar goes away",
+      "properties": {
+        "type": {
+          "const": "breath"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "breath",
+            "fatigue"
+          ]
+        },
+        "left": {
+          "type": "number",
+          "description": "seconds"
+        },
+        "most": {
+          "type": "number",
+          "description": "seconds"
+        },
+        "rate": {
+          "type": "number",
+          "description": "seconds a second: -1 running out, more than 0 filling, 0 full"
+        }
+      },
+      "required": [
+        "type",
+        "kind",
+        "left",
+        "most",
+        "rate"
+      ],
+      "type": "object",
+      "x-go": "breathMessage"
+    },
+    "server.home": {
+      "additionalProperties": false,
+      "description": "As you enter with a home, and when you make an innkeeper your home: its id, and its continent and `at`, standing on the ground. `home` is `\"\"` when your home is gone",
+      "properties": {
+        "type": {
+          "const": "home"
+        },
+        "home": {
+          "type": "string"
+        },
+        "continent": {
+          "type": "string"
+        },
+        "at": {
+          "$ref": "#/$defs/point"
+        }
+      },
+      "required": [
+        "type",
+        "home",
+        "continent",
+        "at"
+      ],
+      "type": "object",
+      "x-go": "home"
+    },
+    "server.level": {
+      "additionalProperties": false,
+      "description": "Someone's level changed",
+      "properties": {
+        "type": {
+          "const": "level"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "level": {
+          "type": "integer",
+          "x-go-type": "int"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "level"
+      ],
+      "type": "object",
+      "x-go": "levelMessage"
+    },
+    "server.xp": {
+      "additionalProperties": false,
+      "description": "Your experience: how far into your level you are, what the level takes (0 at the world's level cap), your rested experience, and what you just gained and how much of that was rested",
+      "properties": {
+        "type": {
+          "const": "xp"
+        },
+        "xp": {
+          "type": "integer"
+        },
+        "next": {
+          "type": "integer"
+        },
+        "rested": {
+          "type": "integer"
+        },
+        "gained": {
+          "type": "integer"
+        },
+        "bonus": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "xp",
+        "next",
+        "rested"
+      ],
+      "type": "object",
+      "x-go": "xpMessage"
+    },
+    "server.lockout": {
+      "additionalProperties": false,
+      "description": "An interrupt locked you out of this school",
+      "properties": {
+        "type": {
+          "const": "lockout"
+        },
+        "school": {
+          "type": "string"
+        },
+        "seconds": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "school",
+        "seconds"
+      ],
+      "type": "object",
+      "x-go": "lockout"
+    },
+    "server.log": {
+      "additionalProperties": false,
+      "description": "A line for your log",
+      "properties": {
+        "type": {
+          "const": "log"
+        },
+        "kind": {
+          "description": "reply (an answer to what you typed or did), status (what's happened to you), error (errors and warnings) or debug",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "kind",
+        "text"
+      ],
+      "type": "object",
+      "x-go": "logLine"
+    },
+    "server.emote": {
+      "additionalProperties": false,
+      "description": "Character id, named name, shows expression on their face for `seconds`, then goes back to their look's resting one. A new emote replaces one still showing",
+      "properties": {
+        "type": {
+          "const": "emote"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "expression": {
+          "type": "string"
+        },
+        "seconds": {
+          "type": "number"
+        }
+      },
+      "required": ["type", "id", "name", "expression", "seconds"],
+      "type": "object",
+      "x-go": "emoteShown"
+    },
+    "server.chat": {
+      "additionalProperties": false,
+      "description": "Character id, named name, said text, as kind say, yell, zone, world, party, whisper or guild. A guild line said from the guild chat page has id 0, and name the account's handle",
+      "properties": {
+        "type": {
+          "const": "chat"
+        },
+        "kind": {
+          "description": "say, yell, zone, world, party, whisper or guild",
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "to": {
+          "description": "whisper's: the name of the character it's for, as they have it",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "kind",
+        "id",
+        "name",
+        "text"
+      ],
+      "type": "object",
+      "x-go": "chatLine"
+    },
+    "server.zone": {
+      "additionalProperties": false,
+      "description": "The zone and location you're in now, on entering one and whenever either changes: each one's id and name, empty outside every zone or location. Zone chat reaches everyone in the zone, and play names a zone or location as you walk into it",
+      "properties": {
+        "type": {
+          "const": "zone"
+        },
+        "zone": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "location": {
+          "type": "string"
+        },
+        "locationName": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "zone",
+        "name"
+      ],
+      "type": "object",
+      "x-go": "zoneNotice"
+    },
+    "server.discovered": {
+      "additionalProperties": false,
+      "description": "Locations you've discovered in this world by walking into them: every one, on entering having discovered any, and then each new one as you walk into it, with its name. Play's map shows the region round each one, and fogs the rest of each zone",
+      "properties": {
+        "type": {
+          "const": "discovered"
+        },
+        "locations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "name": {
+          "description": "the name of the one just discovered, left out on entering",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "locations"
+      ],
+      "type": "object",
+      "x-go": "discoveredNotice"
+    },
+    "server.readText": {
+      "additionalProperties": false,
+      "description": "A readable you've just read, an item from your bags or a placed object you clicked: its pages to show in a reading window in its look. The game server keeps that you've read it, for the Library",
+      "properties": {
+        "type": {
+          "const": "readText"
+        },
+        "readable": {
+          "type": "string",
+          "description": "its key: item:<item id>, or object:<continent>:<object id>"
+        },
+        "item": {
+          "type": "string",
+          "description": "the id of the item read, for its quest's Accept, or left out for an object"
+        },
+        "object": {
+          "type": "string",
+          "description": "the key of the placed object read, as questObjects gives it, for its quest's Accept, sent with quest"
+        },
+        "kind": {
+          "type": "string",
+          "description": "the type of the placed object read, for play to name it by when it has no label"
+        },
+        "name": {
+          "type": "string",
+          "description": "what it's called, the window's title: an item's name, or an object's label, or empty for play to name it by its kind"
+        },
+        "text": {
+          "type": "string",
+          "description": "its text, the small Markdown readables use (.agents/formats.md, Items): never HTML, and shown only as words"
+        },
+        "look": {
+          "type": "string",
+          "enum": [
+            "parchment",
+            "page",
+            "stone",
+            "wood"
+          ],
+          "description": "how its window looks"
+        },
+        "quest": {
+          "type": "string",
+          "description": "the quest it starts that you can take now, for Accept under its last page, or left out"
+        }
+      },
+      "required": [
+        "type",
+        "readable",
+        "name",
+        "text",
+        "look"
+      ],
+      "type": "object",
+      "x-go": "readTextNotice"
+    },
+    "server.readables": {
+      "additionalProperties": false,
+      "description": "As you enter or change continent, in a world with readable placed objects, those on your continent: each `{ key, at }`, `at` being `[x, z]`. Clicking one, or the use key ahead of it, sends `useObject` with its key, `read:<object id>`, which reads it within 15 ft of its edge",
+      "properties": {
+        "type": {
+          "const": "readables"
+        },
+        "readables": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/readableSpot"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "readables"
+      ],
+      "type": "object",
+      "x-go": "readablesMessage"
+    },
+    "server.lootables": {
+      "additionalProperties": false,
+      "description": "As you enter or change continent, in a world with lootable placed objects, those on your continent: each `{ key, at }`, `at` being `[x, z]`. Clicking one sends `openLoot` with its key, loot:<object id>. Whether it holds anything for you now, the server says as you open it",
+      "properties": {
+        "type": {
+          "const": "lootables"
+        },
+        "lootables": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/lootableSpot"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "lootables"
+      ],
+      "type": "object",
+      "x-go": "lootablesMessage"
+    },
+    "server.secrets": {
+      "additionalProperties": false,
+      "description": "As you enter or change continent, in a world with secrets, those on your continent: each `{ id, at, y, found }`, `at` being `[x, z]`, `y` its height when it has one and `found` whether you've found it. Play shimmers those you haven't, close up. Opening one's loot, or reading one with only text, finds it",
+      "properties": {
+        "type": {
+          "const": "secrets"
+        },
+        "secrets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/secretSpot"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "secrets"
+      ],
+      "type": "object",
+      "x-go": "secretsMessage"
+    },
+    "server.secretFound": {
+      "additionalProperties": false,
+      "description": "You've just found a secret on your continent, `id` its placed object's, for the first time",
+      "properties": {
+        "type": {
+          "const": "secretFound"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "id"
+      ],
+      "type": "object",
+      "x-go": "secretFoundMessage"
+    },
+    "server.foundSecrets": {
+      "additionalProperties": false,
+      "description": "The secrets you've found in this world, as you asked, by zone: each zone you've found one in, by name, with how many of its counted secrets you've found",
+      "properties": {
+        "type": {
+          "const": "foundSecrets"
+        },
+        "zones": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/foundZone"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "zones"
+      ],
+      "type": "object",
+      "x-go": "foundSecretsMessage"
+    }
+,
+    "server.library": {
+      "additionalProperties": false,
+      "description": "Your Library: what you've read that's kept in it, each as the world has it now, and how much of each set it gathers you've read",
+      "properties": {
+        "type": {
+          "const": "library"
+        },
+        "readables": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/libraryEntry"
+          }
+        },
+        "sets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/librarySet"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "readables",
+        "sets"
+      ],
+      "type": "object",
+      "x-go": "libraryMessage"
+    },
+    "server.ignores": {
+      "additionalProperties": false,
+      "description": "Who you ignore, in every world, by name in alphabetical order: on entering, and whenever it changes. The social panel lists them",
+      "properties": {
+        "type": {
+          "const": "ignores"
+        },
+        "names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "names"
+      ],
+      "type": "object",
+      "x-go": "ignoreList"
+    },
+    "server.friends": {
+      "additionalProperties": false,
+      "description": "Your account's friends, oldest first: on entering, when one comes online, goes offline, changes zone or levels, and when you ask. Friends are asked, answered and removed on the /friends page, not in the game",
+      "properties": {
+        "type": {
+          "const": "friends"
+        },
+        "friends": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/friendRow"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "friends"
+      ],
+      "type": "object",
+      "x-go": "friendList"
+    },
+    "server.guildChat": {
+      "additionalProperties": false,
+      "description": "Your account's guild's recent chat, up to 100 lines from the last week, oldest first; guild empty when you're in no guild. New lines come as chat of kind guild. Ignoring someone doesn't hide guild chat",
+      "properties": {
+        "type": {
+          "const": "guildChat"
+        },
+        "guild": {
+          "type": "string",
+          "description": "the guild's name, or empty"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/guildChatLine"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "guild",
+        "lines"
+      ],
+      "type": "object",
+      "x-go": "guildChatList"
+    },
+    "server.allies": {
+      "additionalProperties": false,
+      "description": "Your allies, in every world, oldest first: on entering, when the list changes, when one comes online or goes offline, and when you ask. One who ignores you shows as offline",
+      "properties": {
+        "type": {
+          "const": "allies"
+        },
+        "allies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/allyRow"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "allies"
+      ],
+      "type": "object",
+      "x-go": "allyList"
+    },
+    "server.mail": {
+      "additionalProperties": false,
+      "description": "Your mail, open at a mailbox or an NPC that handles it, or with open false, closed, as you walk away or close it: your letters, newest first, after you open it and after each change. A letter's items are at mail:0 and up, and `expiresAt` is when it goes back to whoever sent it, or for one that's come back, is deleted",
+      "properties": {
+        "type": {
+          "const": "mail"
+        },
+        "open": {
+          "type": "boolean"
+        },
+        "letters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/mailLetter"
+          }
+        },
+        "sent": {
+          "type": "boolean",
+          "description": "the letter you were writing has just gone"
+        }
+      },
+      "required": [
+        "type",
+        "open",
+        "letters"
+      ],
+      "type": "object",
+      "x-go": "mailMessage"
+    },
+    "mailLetter": {
+      "additionalProperties": false,
+      "description": "A letter in your mail: who sent it, by name, what it says, and what's still on it",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "x-go-name": "ID"
+        },
+        "from": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "gold": {
+          "type": "integer"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shownItem"
+          }
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "returned": {
+          "type": "boolean"
+        },
+        "sentAt": {
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": "string"
+        },
+        "fromNpc": {
+          "type": "boolean",
+          "description": "from an NPC, such as a quest's reward, so it can't be sent back"
+        },
+        "cod": {
+          "type": "integer",
+          "description": "copper you pay to take its items, cash on delivery, or 0"
+        }
+      },
+      "required": [
+        "id",
+        "from",
+        "subject",
+        "body",
+        "gold",
+        "items",
+        "read",
+        "returned",
+        "sentAt",
+        "expiresAt",
+        "fromNpc",
+        "cod"
+      ],
+      "type": "object",
+      "x-go": "mailLetter"
+    },
+    "server.newMail": {
+      "additionalProperties": false,
+      "description": "How many unread letters you have: as you enter when you have any, when one arrives, and after you read one",
+      "properties": {
+        "type": {
+          "const": "newMail"
+        },
+        "unread": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "unread"
+      ],
+      "type": "object",
+      "x-go": "newMailMessage"
+    },
+    "server.mailboxes": {
+      "additionalProperties": false,
+      "description": "As you enter, the mailboxes on your continent, if it has any: each `{ key, at }`, `at` being `[x, z]`. Clicking one, or the use key ahead of it, sends `useObject` with its key",
+      "properties": {
+        "type": {
+          "const": "mailboxes"
+        },
+        "mailboxes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/mailbox"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "mailboxes"
+      ],
+      "type": "object",
+      "x-go": "mailboxesMessage"
+    },
+    "mailbox": {
+      "additionalProperties": false,
+      "description": "A mailbox: its key for useObject, and where it stands",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "x-go-type": "[2]float64"
+        }
+      },
+      "required": [
+        "key",
+        "at"
+      ],
+      "type": "object",
+      "x-go": "mailboxSpot"
+    },
+    "readableSpot": {
+      "additionalProperties": false,
+      "description": "A readable placed object: its key for useObject, read:<object id>, and where it stands",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "x-go-type": "[2]float64"
+        }
+      },
+      "required": [
+        "key",
+        "at"
+      ],
+      "type": "object",
+      "x-go": "readableSpot"
+    },
+    "secretSpot": {
+      "additionalProperties": false,
+      "description": "A secret placed object: its id, where it stands, its height when it has one, as in a cave or on a slab, and whether you've found it",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "x-go-type": "[2]float64"
+        },
+        "y": {
+          "type": "number",
+          "x-go-type": "*float64"
+        },
+        "found": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "at",
+        "found"
+      ],
+      "type": "object",
+      "x-go": "secretSpot"
+    },
+    "lootableSpot": {
+      "additionalProperties": false,
+      "description": "A lootable placed object: its key for openLoot, loot:<object id>, and where it stands",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "x-go-type": "[2]float64"
+        }
+      },
+      "required": [
+        "key",
+        "at"
+      ],
+      "type": "object",
+      "x-go": "lootableSpot"
+    },
+    "libraryEntry": {
+      "additionalProperties": false,
+      "description": "A readable in your Library, as the world has it now",
+      "properties": {
+        "readable": {
+          "type": "string",
+          "description": "its key: item:<item id>, or object:<continent>:<object id>"
+        },
+        "zone": {
+          "type": "string",
+          "description": "the name of the zone it's filed under, where an item was first read or where an object stands, or empty for none"
+        },
+        "name": {
+          "type": "string",
+          "description": "what it's called: an item's name, or an object's label, or empty for play to name it by its kind"
+        },
+        "kind": {
+          "type": "string",
+          "description": "the type of a placed object, for play to name it by when it has no label"
+        },
+        "text": {
+          "type": "string",
+          "description": "its Markdown pages"
+        },
+        "look": {
+          "type": "string",
+          "enum": [
+            "parchment",
+            "page",
+            "stone",
+            "wood"
+          ],
+          "description": "how its window looks"
+        },
+        "set": {
+          "type": "string",
+          "description": "the set it's gathered into, or left out"
+        }
+      },
+      "required": [
+        "readable",
+        "zone",
+        "name",
+        "text",
+        "look"
+      ],
+      "type": "object",
+      "x-go": "libraryEntry"
+    },
+    "foundZone": {
+      "additionalProperties": false,
+      "description": "A zone you've found secrets in: its name, or empty for none, how many of its counted secrets you've found and how many it has, and the secrets you've found there, as the world has them now",
+      "properties": {
+        "zone": {
+          "type": "string"
+        },
+        "found": {
+          "type": "integer"
+        },
+        "of": {
+          "type": "integer"
+        },
+        "secrets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/foundEntry"
+          }
+        }
+      },
+      "required": [
+        "zone",
+        "found",
+        "of",
+        "secrets"
+      ],
+      "type": "object",
+      "x-go": "foundZone"
+    }
+,
+    "foundEntry": {
+      "additionalProperties": false,
+      "description": "A secret you've found, as the world has it now",
+      "properties": {
+        "secret": {
+          "type": "string",
+          "description": "its key, object:<continent>:<object id>"
+        },
+        "name": {
+          "type": "string",
+          "description": "its placed object's label, or empty for play to name it by its kind"
+        },
+        "kind": {
+          "type": "string",
+          "description": "its placed object's type"
+        },
+        "counted": {
+          "type": "boolean",
+          "description": "whether it counts toward its zone's found and of"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/foundItem"
+          },
+          "description": "the items it gave"
+        },
+        "readable": {
+          "$ref": "#/$defs/libraryEntry",
+          "description": "its text, when it has some, as the Library has it",
+          "x-go-type": "*libraryEntry"
+        }
+      },
+      "required": [
+        "secret",
+        "name",
+        "kind",
+        "counted",
+        "items"
+      ],
+      "type": "object",
+      "x-go": "foundEntry"
+    }
+,
+    "foundItem": {
+      "additionalProperties": false,
+      "description": "An item a secret gave: its id, name and quality, and how many",
+      "properties": {
+        "item": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "quality": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "item",
+        "name",
+        "quality",
+        "count"
+      ],
+      "type": "object",
+      "x-go": "foundItem"
+    }
+,
+    "librarySet": {
+      "additionalProperties": false,
+      "description": "A Library set you've read some of: its name, how many of it you've read, and how many it gathers",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "the set's name"
+        },
+        "read": {
+          "type": "integer",
+          "description": "how many of it you've read"
+        },
+        "of": {
+          "type": "integer",
+          "description": "how many readables it gathers"
+        }
+      },
+      "required": [
+        "name",
+        "read",
+        "of"
+      ],
+      "type": "object",
+      "x-go": "librarySet"
+    },
+    "friendRow": {
+      "additionalProperties": false,
+      "description": "One of your friends: their handle, your note on them, and the character they're playing, its world, zone and level; or with online false, those when they were last on, and when (seenAt, empty if they've never played). `here` says they're in your world",
+      "properties": {
+        "handle": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "online": {
+          "type": "boolean"
+        },
+        "character": {
+          "type": "string"
+        },
+        "world": {
+          "type": "string"
+        },
+        "zone": {
+          "type": "string"
+        },
+        "level": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "here": {
+          "type": "boolean"
+        },
+        "seenAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "handle",
+        "note",
+        "online",
+        "character",
+        "world",
+        "zone",
+        "level",
+        "here",
+        "seenAt"
+      ],
+      "type": "object",
+      "x-go": "friendRow"
+    },
+    "guildChatLine": {
+      "additionalProperties": false,
+      "description": "A line said in guild chat: by a member's character, id, or from the guild chat page, id 0 and name the account's handle",
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string",
+          "description": "when it was said, ISO 8601"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "text",
+        "at"
+      ],
+      "type": "object",
+      "x-go": "guildChatLine"
+    },
+    "allyRow": {
+      "additionalProperties": false,
+      "description": "An ally: who they are, your note on them, and while they're online, where they are and what they are. world is the world's name, zone the zone's name or empty, and class the class's name or empty",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "x-go-name": "ID"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "online": {
+          "type": "boolean"
+        },
+        "world": {
+          "type": "string"
+        },
+        "zone": {
+          "type": "string"
+        },
+        "level": {
+          "type": "integer"
+        },
+        "class": {
+          "type": "string"
+        },
+        "here": {
+          "type": "boolean",
+          "description": "whether they're in your world, so you can invite them to a party"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "note",
+        "online"
+      ],
+      "type": "object",
+      "x-go": "allyRow"
+    },
+    "server.logOffStopped": {
+      "additionalProperties": false,
+      "description": "Logging off was called off",
+      "properties": {
+        "type": {
+          "const": "logOffStopped"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "why"
+      ],
+      "type": "object",
+      "x-go": "logOffStopped"
+    },
+    "server.loggedOff": {
+      "additionalProperties": false,
+      "description": "You're logged off, and the server closes the connection",
+      "properties": {
+        "type": {
+          "const": "loggedOff"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object",
+      "x-go": "loggedOff"
+    },
+    "server.loggingOff": {
+      "additionalProperties": false,
+      "description": "You'll be logged off in this long",
+      "properties": {
+        "type": {
+          "const": "loggingOff"
+        },
+        "seconds": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "seconds"
+      ],
+      "type": "object",
+      "x-go": "loggingOff"
+    },
+    "server.look": {
+      "additionalProperties": false,
+      "description": "Someone near you started or stopped looking like something else. Without a `look`, they went back to their own",
+      "properties": {
+        "type": {
+          "const": "look"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "look": {}
+      },
+      "required": [
+        "type",
+        "id",
+        "look"
+      ],
+      "type": "object",
+      "x-go": "lookMessage"
+    },
+    "server.moved": {
+      "additionalProperties": false,
+      "description": "Someone near you sent `move` or `heartbeat`",
+      "properties": {
+        "type": {
+          "const": "moved"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "at": {
+          "$ref": "#/$defs/point"
+        },
+        "yaw": {
+          "type": "number"
+        },
+        "move": {
+          "$ref": "#/$defs/move"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "at",
+        "yaw",
+        "move"
+      ],
+      "type": "object",
+      "x-go": "moved"
+    },
+    "server.pets": {
+      "additionalProperties": false,
+      "description": "The summons that obey you, as they change: when one comes or goes, or its stance, order or autocast changes",
+      "properties": {
+        "type": {
+          "const": "pets"
+        },
+        "pets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shownPet"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "pets"
+      ],
+      "type": "object",
+      "x-go": "petsMessage"
+    },
+    "server.pickClass": {
+      "additionalProperties": false,
+      "description": "Before `welcome`, to a character that has to choose. Each is `classes/<id>.json` in the world",
+      "properties": {
+        "classes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "type": {
+          "const": "pickClass"
+        }
+      },
+      "required": [
+        "type",
+        "classes"
+      ],
+      "type": "object"
+    },
+    "server.pong": {
+      "additionalProperties": false,
+      "description": "The answer to ping",
+      "properties": {
+        "type": {
+          "const": "pong"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object",
+      "x-go": "pong"
+    },
+    "server.restarting": {
+      "additionalProperties": false,
+      "description": "The game server restarts in this many seconds, said at 60 and 30 and each of the last 10",
+      "properties": {
+        "in": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": {
+          "const": "restarting"
+        }
+      },
+      "required": [
+        "type",
+        "in"
+      ],
+      "type": "object",
+      "x-go": "restarting"
+    },
+    "server.queued": {
+      "additionalProperties": false,
+      "description": "The ability you pressed that waits to fire as soon as it can, or \"\" once it's fired or given up. A press that's refused only because your global cooldown, cast or the ability's cooldown ends within 400 ms, or because you're short of what it costs, waits up to 2 s. A later press takes its place.",
+      "properties": {
+        "type": {
+          "const": "queued"
+        },
+        "ability": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "ability"
+      ],
+      "type": "object",
+      "x-go": "queued"
+    },
+    "server.refused": {
+      "additionalProperties": false,
+      "description": "You can't use that now",
+      "properties": {
+        "type": {
+          "const": "refused"
+        },
+        "ability": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "ability",
+        "why"
+      ],
+      "type": "object",
+      "x-go": "refused"
+    },
+    "server.resources": {
+      "additionalProperties": false,
+      "description": "How much of each resource you have and can hold, by key, at most twice a second",
+      "properties": {
+        "type": {
+          "const": "resources"
+        },
+        "resources": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": "object"
+        },
+        "max": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "type",
+        "resources",
+        "max"
+      ],
+      "type": "object",
+      "x-go": "resources"
+    },
+    "server.graveyards": {
+      "additionalProperties": false,
+      "description": "As you enter, if the world has graveyards: where ghosts on your continent go, as `{ id, name, at }`, `at` standing on the ground, or the spawn point when your continent has none",
+      "properties": {
+        "type": {
+          "const": "graveyards"
+        },
+        "graveyards": {
+          "items": {
+            "$ref": "#/$defs/namedSpot"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "graveyards"
+      ],
+      "type": "object",
+      "x-go": "graveyardsMessage"
+    },
+    "server.snapshot": {
+      "additionalProperties": false,
+      "description": "Once, after `welcome`: everyone near you",
+      "properties": {
+        "type": {
+          "const": "snapshot"
+        },
+        "characters": {
+          "items": {
+            "$ref": "#/$defs/character"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "characters"
+      ],
+      "type": "object",
+      "x-go": "snapshot"
+    },
+    "server.speed": {
+      "additionalProperties": false,
+      "description": "How fast you go now, 100 being plain",
+      "properties": {
+        "type": {
+          "const": "speed"
+        },
+        "movementSpeed": {
+          "type": "number"
+        },
+        "swimSpeed": {
+          "type": "number",
+          "description": "how fast you swim, on top of movementSpeed"
+        }
+      },
+      "required": [
+        "type",
+        "movementSpeed",
+        "swimSpeed"
+      ],
+      "type": "object",
+      "x-go": "speedMessage"
+    },
+    "server.statusChanged": {
+      "additionalProperties": false,
+      "description": "The copy of a status that `from` put on `id` has different stacks or time left now. `lasts` is seconds left, or 0 if it stays until removed",
+      "properties": {
+        "type": {
+          "const": "statusChanged"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        },
+        "from": {
+          "type": "integer"
+        },
+        "stacks": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "lasts": {
+          "type": "number",
+          "description": "Seconds left, or 0 if it stays until removed"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "status",
+        "from",
+        "stacks",
+        "lasts"
+      ],
+      "type": "object",
+      "x-go": "statusChanged"
+    },
+    "server.statusGone": {
+      "additionalProperties": false,
+      "description": "The copy of a status that `from` put on `id` ran out or something took it off",
+      "properties": {
+        "type": {
+          "const": "statusGone"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        },
+        "from": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "status",
+        "from"
+      ],
+      "type": "object",
+      "x-go": "statusGone"
+    },
+    "server.statusOn": {
+      "additionalProperties": false,
+      "description": "A status went on someone near you, or a dummy",
+      "properties": {
+        "type": {
+          "const": "statusOn"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        },
+        "from": {
+          "type": "integer"
+        },
+        "class": {
+          "type": "string"
+        },
+        "stacks": {
+          "type": "integer"
+        },
+        "lasts": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "status",
+        "from",
+        "class",
+        "stacks"
+      ],
+      "type": "object",
+      "x-go": "statusOn",
+      "x-go-embed": "shownStatus"
+    },
+    "server.stopped": {
+      "additionalProperties": false,
+      "description": "Someone's cast or channel ended early",
+      "properties": {
+        "type": {
+          "const": "stopped"
+        },
+        "id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "id"
+      ],
+      "type": "object",
+      "x-go": "stopped"
+    },
+    "server.swung": {
+      "additionalProperties": false,
+      "description": "Someone near you started an auto-attack swing",
+      "properties": {
+        "type": {
+          "const": "swung"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "target": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "target"
+      ],
+      "type": "object",
+      "x-go": "swung"
+    },
+    "server.aggro": {
+      "additionalProperties": false,
+      "description": "A mob near you is fighting someone else now, 0 for no one",
+      "properties": {
+        "type": {
+          "const": "aggro"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "target": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "target"
+      ],
+      "type": "object",
+      "x-go": "aggro"
+    },
+    "server.targeted": {
+      "additionalProperties": false,
+      "description": "A player near you targeted someone else now, 0 for no one. A character carries the `target` it has as it comes into view",
+      "properties": {
+        "type": {
+          "const": "targeted"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "target": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "target"
+      ],
+      "type": "object",
+      "x-go": "targeted"
+    },
+    "server.targetable": {
+      "additionalProperties": false,
+      "description": "Someone near you became targetable or stopped being. A character carries `untargetable` while it can't be",
+      "properties": {
+        "type": {
+          "const": "targetable"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "targetable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "targetable"
+      ],
+      "type": "object",
+      "x-go": "targetable"
+    },
+    "server.stealth": {
+      "additionalProperties": false,
+      "description": "How someone near you who's stealthed shows changed: seen, or none once they're out of stealth. You get it about yourself too. Someone you stop seeing vanishes, and appears again once you do.",
+      "properties": {
+        "type": {
+          "const": "stealth"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "shown": {
+          "type": "string",
+          "enum": [
+            "seen",
+            "none"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "shown"
+      ],
+      "type": "object",
+      "x-go": "stealthMessage"
+    },
+    "server.teleport": {
+      "additionalProperties": false,
+      "description": "The server moved you there. On another continent, the client loads it",
+      "properties": {
+        "type": {
+          "const": "teleport"
+        },
+        "continent": {
+          "type": "string"
+        },
+        "at": {
+          "$ref": "#/$defs/point"
+        },
+        "yaw": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "continent",
+        "at",
+        "yaw"
+      ],
+      "type": "object",
+      "x-go": "teleported"
+    },
+    "server.used": {
+      "additionalProperties": false,
+      "description": "Someone near you started using an ability, with those numbers as `modify` left them: clients play its timeline from this",
+      "properties": {
+        "type": {
+          "const": "used"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "class": {
+          "type": "string"
+        },
+        "ability": {
+          "type": "string"
+        },
+        "target": {
+          "type": "integer"
+        },
+        "spot": {
+          "$ref": "#/$defs/point",
+          "x-go-type": "*[3]float64"
+        },
+        "gcd": {
+          "type": "number"
+        },
+        "castTime": {
+          "type": "number",
+          "description": "The ability as it's being used, with what changes it counted."
+        },
+        "channel": {
+          "$ref": "#/$defs/channel",
+          "x-go-type": "*combat.Channel"
+        },
+        "cost": {
+          "items": {
+            "$ref": "#/$defs/cost"
+          },
+          "type": "array"
+        },
+        "school": {
+          "type": "string"
+        },
+        "schools": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "animation": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "class",
+        "ability",
+        "gcd",
+        "castTime"
+      ],
+      "type": "object",
+      "x-go": "used"
+    },
+    "server.vanish": {
+      "additionalProperties": false,
+      "description": "Someone leaves your area, or the game",
+      "properties": {
+        "type": {
+          "const": "vanish"
+        },
+        "id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "id"
+      ],
+      "type": "object",
+      "x-go": "vanish"
+    },
+    "server.welcome": {
+      "additionalProperties": false,
+      "description": "Once, on entering",
+      "properties": {
+        "type": {
+          "const": "welcome"
+        },
+        "you": {
+          "$ref": "#/$defs/character"
+        },
+        "layer": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "day": {
+          "$ref": "#/$defs/dayClock"
+        }
+      },
+      "required": [
+        "type",
+        "you",
+        "layer",
+        "day"
+      ],
+      "type": "object",
+      "x-go": "welcome"
+    },
+    "client.moveItem": {
+      "additionalProperties": false,
+      "description": "You move what's at `from` to `to`: wearing it, taking it off, or moving it in your backpack. What's at `to` goes back to `from`, and the same items stack. `count` moves that many of a stack to an empty backpack slot.",
+      "properties": {
+        "ask": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "the client's number for this request, when it shows what comes of it before the server answers, counting up from 1. The server says `asking` with it as it starts on the request and `answered` once it's done"
+        },
+        "type": {
+          "const": "moveItem"
+        },
+        "from": {
+          "type": "string",
+          "description": "an equipment slot (head, neck, shoulders, back, chest, wrists, hands, waist, legs, feet, finger1, finger2, trinket1, trinket2, mainHand or offHand), or a carried slot, bag:0 and up (the backpack's 20, then each bag's), or a bag slot, bags:0 to bags:3"
+        },
+        "to": {
+          "type": "string",
+          "description": "an equipment slot (head, neck, shoulders, back, chest, wrists, hands, waist, legs, feet, finger1, finger2, trinket1, trinket2, mainHand or offHand), or a carried slot, bag:0 and up (the backpack's 20, then each bag's), or a bag slot, bags:0 to bags:3"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "type",
+        "from",
+        "to"
+      ],
+      "type": "object"
+    },
+    "client.destroyItem": {
+      "additionalProperties": false,
+      "description": "You destroy what's in `slot`.",
+      "properties": {
+        "ask": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "the client's number for this request, when it shows what comes of it before the server answers, counting up from 1. The server says `asking` with it as it starts on the request and `answered` once it's done"
+        },
+        "type": {
+          "const": "destroyItem"
+        },
+        "slot": {
+          "type": "string",
+          "description": "an equipment slot (head, neck, shoulders, back, chest, wrists, hands, waist, legs, feet, finger1, finger2, trinket1, trinket2, mainHand or offHand), or a carried slot, bag:0 and up (the backpack's 20, then each bag's), or a bag slot, bags:0 to bags:3"
+        }
+      },
+      "required": [
+        "type",
+        "slot"
+      ],
+      "type": "object"
+    },
+    "server.inventory": {
+      "additionalProperties": false,
+      "description": "What you're wearing and carrying, and your gold in copper: after you enter and whenever it changes",
+      "properties": {
+        "type": {
+          "const": "inventory"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shownItem"
+          }
+        },
+        "gold": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "items",
+        "gold"
+      ],
+      "type": "object",
+      "x-go": "inventoryMessage"
+    },
+    "client.openLoot": {
+      "additionalProperties": false,
+      "description": "You open a body `id` to see what it and the bodies within 45 ft of it hold for you, or with `key`, a lootable placed object from `lootables`, what it holds for you, within 20 ft of its edge",
+      "properties": {
+        "type": {
+          "const": "openLoot"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "key": {
+          "type": "string",
+          "description": "a lootable placed object's key, loot:<object id>, instead of a body's id"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "client.takeLoot": {
+      "additionalProperties": false,
+      "description": "You take something from the bodies you opened, `id` the first, or from the placed object `key`, into your backpack",
+      "properties": {
+        "ask": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "the client's number for this request, when it shows what comes of it before the server answers, counting up from 1. The server says `asking` with it as it starts on the request and `answered` once it's done"
+        },
+        "type": {
+          "const": "takeLoot"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "key": {
+          "type": "string",
+          "description": "a lootable placed object's key, loot:<object id>, instead of a body's id"
+        },
+        "slot": {
+          "type": "string",
+          "description": "gold, a loot slot loot:0 and up, or all"
+        }
+      },
+      "required": [
+        "type",
+        "slot"
+      ],
+      "type": "object"
+    },
+    "server.asking": {
+      "additionalProperties": false,
+      "description": "The server is starting on the request the client numbered `ask`: what it sends from here to that request's `answered` is what came of it, along with anything else that happened meanwhile",
+      "properties": {
+        "type": {
+          "const": "asking"
+        },
+        "ask": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "type",
+        "ask"
+      ],
+      "type": "object",
+      "x-go": "askingMessage"
+    },
+    "server.answered": {
+      "additionalProperties": false,
+      "description": "The server is done with the request the client numbered `ask`, and has sent what came of it. `refused` says it didn't do it, and the log says why",
+      "properties": {
+        "type": {
+          "const": "answered"
+        },
+        "ask": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "refused": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "ask"
+      ],
+      "type": "object",
+      "x-go": "answeredMessage"
+    },
+    "server.lootable": {
+      "additionalProperties": false,
+      "description": "Body `id`, or with `key` a placed object (and `id` 0), holds something for you, or with has false, no longer does",
+      "properties": {
+        "type": {
+          "const": "lootable"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "key": {
+          "type": "string",
+          "description": "a lootable placed object's key, loot:<object id>"
+        },
+        "has": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "has"
+      ],
+      "type": "object",
+      "x-go": "lootableMessage"
+    },
+    "server.loot": {
+      "additionalProperties": false,
+      "description": "What the bodies you opened, or the placed object `key` (and `id` 0), hold for you, and their gold in copper, `id` being the first still holding something: when you open them and after you take something, if anything's left. Each item's `at` is a loot slot, loot:0 and up.",
+      "properties": {
+        "type": {
+          "const": "loot"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "key": {
+          "type": "string",
+          "description": "the placed object's key, loot:<object id>, when it's one"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shownItem"
+          }
+        },
+        "gold": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "items",
+        "gold"
+      ],
+      "type": "object",
+      "x-go": "lootMessage"
+    },
+    "client.useItem": {
+      "additionalProperties": false,
+      "description": "You use what's in `slot`: the ability its `use` names, on `target` when it's used on someone, spending one if it's `consumed`. An item that starts a quest shows you the quest instead.",
+      "properties": {
+        "type": {
+          "const": "useItem"
+        },
+        "slot": {
+          "type": "string",
+          "description": "a carried slot, bag:0 and up"
+        },
+        "target": {
+          "type": "integer",
+          "description": "who to use it on, your target; left out, or for an item used on yourself, it's you"
+        }
+      },
+      "required": [
+        "type",
+        "slot"
+      ],
+      "type": "object"
+    },
+    "client.talk": {
+      "additionalProperties": false,
+      "description": "You talk to NPC `id`, from within 20 ft, or with `id` 0 stop talking",
+      "properties": {
+        "ask": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "the client's number for this request, when it shows what comes of it before the server answers, counting up from 1. The server says `asking` with it as it starts on the request and `answered` once it's done"
+        },
+        "type": {
+          "const": "talk"
+        },
+        "id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "id"
+      ],
+      "type": "object"
+    },
+    "client.talkDo": {
+      "additionalProperties": false,
+      "description": "You ask NPC `id`, which you're talking to, to do what a choice of its talk does: open its shop (vendor) or its training (train), open your mail, make it your home, or restore you, which only an NPC whose dialogue has a choice that restores does",
+      "properties": {
+        "type": {
+          "const": "talkDo"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "do": {
+          "enum": [
+            "vendor",
+            "train",
+            "mail",
+            "home",
+            "restore"
+          ],
+          "type": "string"
+        },
+        "ask": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "the client's number for this request, when it shows what comes of it before the server answers, counting up from 1. The server says `asking` with it as it starts on the request and `answered` once it's done"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "do"
+      ],
+      "type": "object"
+    },
+    "server.dialogue": {
+      "additionalProperties": false,
+      "description": "The placed object `object` you're dealing with shows you its quests, with `npc` 0. Play walks an NPC's talk itself, from its `talk`, so `text` and `choices` are empty",
+      "properties": {
+        "type": {
+          "const": "dialogue"
+        },
+        "npc": {
+          "type": "integer"
+        },
+        "object": {
+          "type": "string",
+          "description": "the key of the placed object you're dealing with instead, with npc 0; empty for an NPC"
+        },
+        "text": {
+          "type": "string"
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "quests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/npcQuest"
+          },
+          "description": "the quests it has for you, shown above choices"
+        }
+      },
+      "required": [
+        "type",
+        "npc",
+        "object",
+        "text",
+        "choices",
+        "quests"
+      ],
+      "type": "object",
+      "x-go": "dialogueMessage"
+    },
+    "server.dialogueEnd": {
+      "additionalProperties": false,
+      "description": "Your talk with NPC `npc` is over: you said goodbye, walked off, or it was cut short",
+      "properties": {
+        "type": {
+          "const": "dialogueEnd"
+        },
+        "npc": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "npc"
+      ],
+      "type": "object",
+      "x-go": "dialogueEnd"
+    },
+    "client.buy": {
+      "additionalProperties": false,
+      "description": "You buy what's at `slot` from vendor `id`, which you're talking to and has its shop open: `count` of it, 1 by default, at its price each",
+      "properties": {
+        "ask": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "the client's number for this request, when it shows what comes of it before the server answers, counting up from 1. The server says `asking` with it as it starts on the request and `answered` once it's done"
+        },
+        "type": {
+          "const": "buy"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "slot": {
+          "type": "string",
+          "description": "a vendor slot, vendor:0 and up"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "slot"
+      ],
+      "type": "object"
+    },
+    "client.repair": {
+      "additionalProperties": false,
+      "description": "Vendor `id`, which you're talking to and has its shop open, and repairs, mends the durability your gear has lost: what's at `slot`, or everything you wear and carry, for what `repairCost` says",
+      "properties": {
+        "ask": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "the client's number for this request, when it shows what comes of it before the server answers, counting up from 1. The server says `asking` with it as it starts on the request and `answered` once it's done"
+        },
+        "type": {
+          "const": "repair"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "slot": {
+          "type": "string",
+          "description": "an equipment slot or carried slot; left out, everything"
+        }
+      },
+      "required": [
+        "type",
+        "id"
+      ],
+      "type": "object"
+    },
+    "client.sell": {
+      "additionalProperties": false,
+      "description": "You sell what's at backpack `slot` to vendor `id`, which you're talking to and has its shop open: the whole stack, for a quarter of its price each. With `slot` junk, you sell every poor item in your backpack",
+      "properties": {
+        "ask": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "the client's number for this request, when it shows what comes of it before the server answers, counting up from 1. The server says `asking` with it as it starts on the request and `answered` once it's done"
+        },
+        "type": {
+          "const": "sell"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "slot": {
+          "type": "string",
+          "description": "a carried slot, bag:0 and up, or junk"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "slot"
+      ],
+      "type": "object"
+    },
+    "client.sortBags": {
+      "additionalProperties": false,
+      "description": "You sort what you carry: stacks of the same item join, and everything goes in order by kind, then quality and item level, highest first, then name, from the backpack's first slot on",
+      "properties": {
+        "type": {
+          "const": "sortBags"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "client.allies": {
+      "additionalProperties": false,
+      "description": "You ask for your allies as they are now, as the social panel shows them. The server answers with `allies`",
+      "properties": {
+        "type": {
+          "const": "allies"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "client.friends": {
+      "additionalProperties": false,
+      "description": "You ask for your friends as they are now, as the social panel shows them, which also reads them again from your account. The server answers with `friends`",
+      "properties": {
+        "type": {
+          "const": "friends"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "client.guildChat": {
+      "additionalProperties": false,
+      "description": "You ask for your guild's recent chat, as the chat's guild tab opens. The server answers with `guildChat`",
+      "properties": {
+        "type": {
+          "const": "guildChat"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "client.sendMail": {
+      "additionalProperties": false,
+      "description": "You send a letter from the mail you have open, to a character in this world by name: a subject, a body, copper, and the items in your bags at `items`, up to 12, which leave your bags. With `cod`, the letter carries no copper and asks that much for its items, cash on delivery. Postage is 30 copper, and 30 more for each item after the first. The server answers in the log, and with `mail`",
+      "properties": {
+        "ask": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "the client's number for this request, when it shows what comes of it before the server answers, counting up from 1. The server says `asking` with it as it starts on the request and `answered` once it's done"
+        },
+        "type": {
+          "const": "sendMail"
+        },
+        "to": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "gold": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "description": "a carried slot, bag:0 and up"
+          }
+        },
+        "cod": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "copper the recipient pays to take its items, cash on delivery; it needs items, and no gold"
+        }
+      },
+      "required": [
+        "type",
+        "to",
+        "subject",
+        "body",
+        "gold",
+        "items"
+      ],
+      "type": "object"
+    },
+    "client.takeMail": {
+      "additionalProperties": false,
+      "description": "You take from letter `id` in the mail you have open: `gold`, an item at `mail:N`, or `all`, which stops at the first item that doesn't fit. The server answers with `mail`",
+      "properties": {
+        "ask": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "the client's number for this request, when it shows what comes of it before the server answers, counting up from 1. The server says `asking` with it as it starts on the request and `answered` once it's done"
+        },
+        "type": {
+          "const": "takeMail"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "take": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "take"
+      ],
+      "type": "object"
+    },
+    "client.mailLetter": {
+      "additionalProperties": false,
+      "description": "You do something with letter `id` in the mail you have open: `read` marks it read, `pay` pays what it asks cash on delivery, `return` sends it back to whoever sent it, with what's on it, and `delete` deletes it once nothing's on it. The server answers with `mail`",
+      "properties": {
+        "ask": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "the client's number for this request, when it shows what comes of it before the server answers, counting up from 1. The server says `asking` with it as it starts on the request and `answered` once it's done"
+        },
+        "type": {
+          "const": "mailLetter"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "do": {
+          "type": "string",
+          "enum": [
+            "read",
+            "pay",
+            "return",
+            "delete"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "do"
+      ],
+      "type": "object"
+    },
+    "client.closeMail": {
+      "additionalProperties": false,
+      "description": "You close your mail",
+      "properties": {
+        "type": {
+          "const": "closeMail"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "client.train": {
+      "additionalProperties": false,
+      "description": "You learn from the trainer `id`, from its training window: a rank of its profession by the rank's name, or one of its recipes by the recipe's id. The first rank makes the profession yours, and each after raises the most skill it can have. The server answers with `professions` and `trainer`, or logs why not",
+      "properties": {
+        "ask": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "the client's number for this request, when it shows what comes of it before the server answers, counting up from 1. The server says `asking` with it as it starts on the request and `answered` once it's done"
+        },
+        "type": {
+          "const": "train"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "rank": {
+          "type": "string"
+        },
+        "recipe": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "id"
+      ],
+      "type": "object"
+    },
+    "client.unlearn": {
+      "additionalProperties": false,
+      "description": "You give up a profession, with its skill and the recipes it knows, for good",
+      "properties": {
+        "type": {
+          "const": "unlearn"
+        },
+        "profession": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "profession"
+      ],
+      "type": "object"
+    },
+    "client.craftOpen": {
+      "additionalProperties": false,
+      "description": "You open the crafting window of a profession you have, by its id, or close it with an empty one. The server answers with `crafting`, and sends it again as your bags or skill change while it's open",
+      "properties": {
+        "type": {
+          "const": "craftOpen"
+        },
+        "profession": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "profession"
+      ],
+      "type": "object"
+    },
+    "client.craft": {
+      "additionalProperties": false,
+      "description": "You make `count` of a recipe you know, `<profession>/<recipe id>`, one after another, each taking the recipe's time, or break down the gear at `slot` with a recipe that breaks gear down. Moving stops it. The server says why not in the log",
+      "properties": {
+        "type": {
+          "const": "craft"
+        },
+        "recipe": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "slot": {
+          "type": "string",
+          "description": "for a recipe that breaks gear down, the carried slot, bag:0 and up, of the gear; it breaks down one"
+        }
+      },
+      "required": [
+        "type",
+        "recipe",
+        "count"
+      ],
+      "type": "object"
+    },
+    "server.vendor": {
+      "additionalProperties": false,
+      "description": "NPC `npc` opens its shop to you: what it sells, each with its `at` a vendor slot, vendor:0 and up, and its price, and whether it repairs",
+      "properties": {
+        "type": {
+          "const": "vendor"
+        },
+        "npc": {
+          "type": "integer"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shownItem"
+          }
+        },
+        "repairs": {
+          "type": "boolean",
+          "description": "it mends gear's durability"
+        }
+      },
+      "required": [
+        "type",
+        "npc",
+        "items"
+      ],
+      "type": "object",
+      "x-go": "vendorMessage"
+    },
+    "server.professions": {
+      "additionalProperties": false,
+      "description": "The professions you have in this world, on entering when you have any and whenever they change",
+      "properties": {
+        "type": {
+          "const": "professions"
+        },
+        "professions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shownProfession"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "professions"
+      ],
+      "type": "object",
+      "x-go": "professionsMessage"
+    },
+    "server.trainer": {
+      "additionalProperties": false,
+      "description": "NPC `npc` opens its training to you: the profession it trains, your skill in it (0 without it), the ranks it teaches, and the recipes it teaches for a cost",
+      "properties": {
+        "type": {
+          "const": "trainer"
+        },
+        "npc": {
+          "type": "integer"
+        },
+        "profession": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "skill": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "ranks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/trainerRank"
+          }
+        },
+        "recipes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/trainerRecipe"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "npc",
+        "profession",
+        "name",
+        "skill",
+        "ranks",
+        "recipes"
+      ],
+      "type": "object",
+      "x-go": "trainerMessage"
+    },
+    "server.crafting": {
+      "additionalProperties": false,
+      "description": "The crafting window of one of your professions: its name, your skill and the most your rank allows, the recipes you know, and your moments of inspiration for those that cost one",
+      "properties": {
+        "type": {
+          "const": "crafting"
+        },
+        "profession": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "skill": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "max": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "recipes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/craftRecipe"
+          }
+        },
+        "inspiration": {
+          "type": "integer",
+          "x-go-type": "int",
+          "description": "the moments of inspiration you have for this profession"
+        },
+        "inspirationMax": {
+          "type": "integer",
+          "x-go-type": "int",
+          "description": "the most you can hold"
+        },
+        "nextInspiration": {
+          "type": "number",
+          "description": "seconds till the next comes, 0 while you hold the most"
+        }
+      },
+      "required": [
+        "type",
+        "profession",
+        "name",
+        "skill",
+        "max",
+        "recipes",
+        "inspiration",
+        "inspirationMax",
+        "nextInspiration"
+      ],
+      "type": "object",
+      "x-go": "craftingMessage"
+    },
+    "npcQuest": {
+      "additionalProperties": false,
+      "description": "A quest an NPC has for you. state: offer, it'll give it to you; active, you're on it and haven't finished; ready, you can hand it in.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "offer",
+            "active",
+            "ready"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "state"
+      ],
+      "type": "object",
+      "x-go": "npcQuest"
+    },
+    "questObjective": {
+      "additionalProperties": false,
+      "description": "An objective as you see it: how many you have of how many it needs.",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "have": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "need": {
+          "type": "integer",
+          "x-go-type": "int"
+        }
+      },
+      "required": [
+        "text",
+        "have",
+        "need"
+      ],
+      "type": "object",
+      "x-go": "questObjective"
+    },
+    "questMail": {
+      "additionalProperties": false,
+      "description": "What a quest sends you by mail as you hand it in: who from, its copper and items, and how many seconds after it comes.",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "money": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shownItem"
+          }
+        },
+        "delay": {
+          "type": "integer",
+          "x-go-type": "int"
+        }
+      },
+      "required": [
+        "from",
+        "money",
+        "items",
+        "delay"
+      ],
+      "type": "object",
+      "x-go": "questMail"
+    },
+    "questEntry": {
+      "additionalProperties": false,
+      "description": "A quest you're on.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "ready": {
+          "type": "boolean"
+        },
+        "objectives": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/questObjective"
+          }
+        },
+        "cost": {
+          "type": "integer",
+          "x-go-type": "int",
+          "description": "the copper handing it in takes, or 0"
+        },
+        "level": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "text": {
+          "type": "string"
+        },
+        "turnIn": {
+          "type": "string",
+          "description": "the name of who takes it, or empty when they aren't known"
+        },
+        "turnInObject": {
+          "type": "string",
+          "description": "the type of the placed object that takes it, or empty when an NPC does"
+        },
+        "xp": {
+          "type": "integer",
+          "x-go-type": "int",
+          "description": "the experience it pays you, or 0 at the level cap"
+        },
+        "money": {
+          "type": "integer",
+          "x-go-type": "int",
+          "description": "the copper it pays you"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shownItem"
+          }
+        },
+        "choice": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shownItem"
+          }
+        },
+        "mail": {
+          "$ref": "#/$defs/questMail",
+          "x-go-type": "*questMail",
+          "description": "what it sends you by mail, if anything"
+        },
+        "zone": {
+          "type": "string",
+          "description": "the id of its zone, or empty when it has none"
+        },
+        "zoneName": {
+          "type": "string"
+        },
+        "map": {
+          "$ref": "#/$defs/questMap"
+        },
+        "timeLeft": {
+          "type": "number",
+          "description": "seconds left to hand it in before it fails, as this was sent; 0 for no limit, or once it's failed"
+        },
+        "failed": {
+          "type": "boolean"
+        },
+        "reputation": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shownStandingReward"
+          },
+          "description": "what handing it in does to your standing with factions"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "summary",
+        "ready",
+        "objectives",
+        "cost",
+        "level",
+        "text",
+        "turnIn",
+        "turnInObject",
+        "xp",
+        "money",
+        "items",
+        "choice",
+        "zone",
+        "zoneName",
+        "map",
+        "timeLeft",
+        "failed"
+      ],
+      "type": "object",
+      "x-go": "questEntry"
+    },
+    "ware": {
+      "additionalProperties": false,
+      "description": "A vendor's item as its shop shows it to no one in particular, and what play needs to show it to you: the standing it needs, the profession whose skill it needs, and the recipe it teaches",
+      "properties": {
+        "item": {
+          "$ref": "#/$defs/shownItem"
+        },
+        "standing": {
+          "$ref": "#/$defs/needStanding",
+          "x-go-type": "*needStanding"
+        },
+        "profession": {
+          "type": "string",
+          "description": "the id of the profession requiresProfession names"
+        },
+        "teaches": {
+          "$ref": "#/$defs/recipeNeed",
+          "x-go-type": "*recipeNeed"
+        }
+      },
+      "required": [
+        "item"
+      ],
+      "type": "object",
+      "x-go": "ware"
+    },
+    "needStanding": {
+      "additionalProperties": false,
+      "description": "A standing with a faction something needs, as words, such as Friendly with the Wardens, and `start`, the standing you have with that faction before you meet it",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "faction": {
+          "type": "string"
+        },
+        "standing": {
+          "type": "string"
+        },
+        "start": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "faction",
+        "standing",
+        "start"
+      ],
+      "type": "object",
+      "x-go": "needStanding"
+    },
+    "recipeNeed": {
+      "additionalProperties": false,
+      "description": "What learning a recipe takes: its profession's id, the recipe's id, its cost from a trainer, if it has one, and the standing it needs",
+      "properties": {
+        "profession": {
+          "type": "string"
+        },
+        "recipe": {
+          "type": "string"
+        },
+        "learn": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "cost": {
+          "type": "integer",
+          "x-go-type": "*int64"
+        },
+        "standing": {
+          "$ref": "#/$defs/needStanding",
+          "x-go-type": "*needStanding"
+        }
+      },
+      "required": [
+        "profession",
+        "recipe",
+        "learn"
+      ],
+      "type": "object",
+      "x-go": "recipeNeed"
+    },
+    "npcTraining": {
+      "additionalProperties": false,
+      "description": "What a trainer teaches, for play to show you: its profession's name and kind, all its ranks, as what you know counts by them, and the recipes it teaches for a cost",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "ranks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/trainingRank"
+          }
+        },
+        "recipes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/recipeNeedNamed"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "ranks",
+        "recipes"
+      ],
+      "type": "object",
+      "x-go": "npcTraining"
+    },
+    "trainingRank": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "max": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "level": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "cost": {
+          "type": "integer"
+        },
+        "standing": {
+          "$ref": "#/$defs/needStanding",
+          "x-go-type": "*needStanding"
+        }
+      },
+      "required": [
+        "name",
+        "max",
+        "level",
+        "cost"
+      ],
+      "type": "object",
+      "x-go": "trainingRank"
+    },
+    "recipeNeedNamed": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "learn": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "cost": {
+          "type": "integer"
+        },
+        "standing": {
+          "$ref": "#/$defs/needStanding",
+          "x-go-type": "*needStanding"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "learn",
+        "cost"
+      ],
+      "type": "object",
+      "x-go": "trainingRecipe"
+    },
+    "npcTalk": {
+      "additionalProperties": false,
+      "description": "What play needs to talk to an NPC itself: the dialogue it walks, what it says with none, and what it offers",
+      "properties": {
+        "dialogue": {
+          "type": "string",
+          "description": "the id of its dialogue, dialogues/<id>.json in the world"
+        },
+        "says": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "its kind's says, one of which it says at random with no dialogue"
+        },
+        "offers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/npcOffer"
+          },
+          "description": "what it offers with no dialogue, as your choices: its shop, its training, your mail, making it your home"
+        },
+        "sells": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "a vendor's stock, by item id, in its shop's order"
+        },
+        "repairs": {
+          "type": "boolean"
+        },
+        "trains": {
+          "$ref": "#/$defs/npcTrains",
+          "x-go-type": "*npcTrains"
+        },
+        "faction": {
+          "type": "string",
+          "description": "the faction whose standing sets its prices"
+        },
+        "factionStart": {
+          "type": "string",
+          "description": "the standing you have with its faction before you meet it"
+        },
+        "wares": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ware"
+          },
+          "description": "a vendor's shop, each at its vendor slot, as `vendor` sends it, but for no one in particular"
+        },
+        "training": {
+          "$ref": "#/$defs/npcTraining",
+          "x-go-type": "*npcTraining"
+        }
+      },
+      "type": "object",
+      "x-go": "npcTalk"
+    },
+    "npcOffer": {
+      "additionalProperties": false,
+      "properties": {
+        "do": {
+          "enum": [
+            "vendor",
+            "train",
+            "mail",
+            "home"
+          ],
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "do",
+        "text"
+      ],
+      "type": "object",
+      "x-go": "npcOffer"
+    },
+    "npcTrains": {
+      "additionalProperties": false,
+      "description": "The profession a trainer teaches, and the index of the last rank it teaches",
+      "properties": {
+        "profession": {
+          "type": "string"
+        },
+        "upTo": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "profession",
+        "upTo"
+      ],
+      "type": "object",
+      "x-go": "npcTrains"
+    },
+    "questMark": {
+      "additionalProperties": false,
+      "description": "What an NPC shows over its head for you: offer, it has a quest for you; active, you're on one it takes; ready, you can hand one in. repeat and repeatReady are offer and ready for a repeatable quest",
+      "properties": {
+        "npc": {
+          "type": "integer"
+        },
+        "mark": {
+          "enum": [
+            "offer",
+            "active",
+            "ready",
+            "repeat",
+            "repeatReady"
+          ],
+          "type": "string"
+        },
+        "quests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/npcQuest"
+          },
+          "description": "what it has for you, ready first, then new, then those under way, by name: what its talk shows above your choices"
+        }
+      },
+      "required": [
+        "npc",
+        "mark"
+      ],
+      "type": "object",
+      "x-go": "questMark"
+    },
+    "client.questOpen": {
+      "additionalProperties": false,
+      "description": "You ask NPC `id`, who you're talking to, about quest `quest`",
+      "properties": {
+        "type": {
+          "const": "questOpen"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "object": {
+          "type": "string",
+          "description": "the key of a placed object you're dealing with instead of an NPC, with id 0"
+        },
+        "item": {
+          "type": "string",
+          "description": "the id of an item in your bags that starts the quest, with id 0"
+        },
+        "quest": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "quest"
+      ],
+      "type": "object"
+    },
+    "client.questAccept": {
+      "additionalProperties": false,
+      "description": "You take quest `quest` from NPC `id`, who you're talking to",
+      "properties": {
+        "ask": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "the client's number for this request, when it shows what comes of it before the server answers, counting up from 1. The server says `asking` with it as it starts on the request and `answered` once it's done"
+        },
+        "type": {
+          "const": "questAccept"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "object": {
+          "type": "string",
+          "description": "the key of a placed object you're dealing with instead of an NPC, with id 0"
+        },
+        "item": {
+          "type": "string",
+          "description": "the id of an item in your bags that starts the quest, with id 0"
+        },
+        "quest": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "quest"
+      ],
+      "type": "object"
+    },
+    "client.questHandIn": {
+      "additionalProperties": false,
+      "description": "You hand quest `quest` in to NPC `id`, who you're talking to, taking reward `choice` of its choice, counted from 0",
+      "properties": {
+        "ask": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "the client's number for this request, when it shows what comes of it before the server answers, counting up from 1. The server says `asking` with it as it starts on the request and `answered` once it's done"
+        },
+        "type": {
+          "const": "questHandIn"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "object": {
+          "type": "string",
+          "description": "the key of a placed object you're dealing with instead of an NPC, with id 0"
+        },
+        "item": {
+          "type": "string",
+          "description": "the id of an item in your bags that starts the quest, with id 0"
+        },
+        "quest": {
+          "type": "string"
+        },
+        "choice": {
+          "type": "integer",
+          "x-go-type": "int",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "quest"
+      ],
+      "type": "object"
+    },
+    "client.questAbandon": {
+      "additionalProperties": false,
+      "description": "You give up quest `quest`",
+      "properties": {
+        "ask": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "the client's number for this request, when it shows what comes of it before the server answers, counting up from 1. The server says `asking` with it as it starts on the request and `answered` once it's done"
+        },
+        "type": {
+          "const": "questAbandon"
+        },
+        "quest": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "quest"
+      ],
+      "type": "object"
+    },
+    "server.quest": {
+      "additionalProperties": false,
+      "description": "What NPC `npc` says about quest `id`, as you ask about it. state is as in dialogue's quests",
+      "properties": {
+        "type": {
+          "const": "quest"
+        },
+        "npc": {
+          "type": "integer"
+        },
+        "object": {
+          "type": "string",
+          "description": "the key of the placed object that gives or takes it instead, with npc 0"
+        },
+        "item": {
+          "type": "string",
+          "description": "the id of the item in your bags that starts it instead, with npc 0"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "offer",
+            "active",
+            "ready"
+          ],
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "objectives": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/questObjective"
+          }
+        },
+        "cost": {
+          "type": "integer",
+          "x-go-type": "int",
+          "description": "the copper handing it in takes, or 0"
+        },
+        "xp": {
+          "type": "integer",
+          "x-go-type": "int",
+          "description": "the experience it pays you, or 0 at the level cap"
+        },
+        "money": {
+          "type": "integer",
+          "x-go-type": "int",
+          "description": "the copper it pays you"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shownItem"
+          }
+        },
+        "choice": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shownItem"
+          }
+        },
+        "mail": {
+          "$ref": "#/$defs/questMail",
+          "x-go-type": "*questMail",
+          "description": "what it sends you by mail, if anything"
+        },
+        "reputation": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shownStandingReward"
+          },
+          "description": "what handing it in does to your standing with factions"
+        }
+      },
+      "required": [
+        "type",
+        "npc",
+        "object",
+        "item",
+        "id",
+        "name",
+        "state",
+        "text",
+        "summary",
+        "objectives",
+        "cost",
+        "xp",
+        "money",
+        "items",
+        "choice"
+      ],
+      "type": "object",
+      "x-go": "questMessage"
+    },
+    "server.questMoment": {
+      "additionalProperties": false,
+      "description": "A moment to show as one of your objectives is done: its `doneText`, under the quest's name",
+      "properties": {
+        "type": {
+          "const": "questMoment"
+        },
+        "quest": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": ["type", "quest", "name", "text"],
+      "type": "object",
+      "x-go": "questMoment"
+    },
+    "server.questLog": {
+      "additionalProperties": false,
+      "description": "The quests you're on, whole, as you enter and whenever one changes",
+      "properties": {
+        "type": {
+          "const": "questLog"
+        },
+        "quests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/questEntry"
+          }
+        },
+        "finished": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the ids of the quests you've finished, at least once for a repeatable one, which dialogue's `when` asks about"
+        }
+      },
+      "required": [
+        "type",
+        "quests"
+      ],
+      "type": "object",
+      "x-go": "questLogMessage"
+    },
+    "server.questMarks": {
+      "additionalProperties": false,
+      "description": "What each NPC shows over its head for you, whole, as you enter and whenever it changes. An NPC not listed shows nothing",
+      "properties": {
+        "type": {
+          "const": "questMarks"
+        },
+        "marks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/questMark"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "marks"
+      ],
+      "type": "object",
+      "x-go": "questMarksMessage"
+    },
+    "questObject": {
+      "additionalProperties": false,
+      "description": "A placed object you can use for a quest you're on. key is what useObject names it by; time is how many seconds using it takes, 0 for instant; reach is how near its middle, across the ground, you have to be to use it, ft",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "x-go-type": "[2]float64"
+        },
+        "time": {
+          "type": "number"
+        },
+        "label": {
+          "type": "string"
+        },
+        "unlit": {
+          "type": "boolean",
+          "description": "it's for an objective that lights it, so play draws its light out until you've used it"
+        },
+        "reach": {
+          "type": "number"
+        },
+        "quests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/npcQuest"
+          },
+          "description": "for an object that gives or takes quests, what it has for you, as a quest mark's, which play shows the moment you click it"
+        }
+      },
+      "required": [
+        "key",
+        "type",
+        "at",
+        "time",
+        "label",
+        "reach"
+      ],
+      "type": "object",
+      "x-go": "questObject"
+    },
+    "poolObject": {
+      "additionalProperties": false,
+      "description": "One of a quest's own objects that you see while you're on it, drawn where a placed object would be: key is what useObject names it by, and y, yaw, scale and colors are as a placed object's",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "x-go-type": "[2]float64"
+        },
+        "y": {
+          "type": "number",
+          "x-go-type": "*float64"
+        },
+        "yaw": {
+          "type": "number"
+        },
+        "scale": {
+          "type": "number"
+        },
+        "colors": {}
+      },
+      "required": [
+        "key",
+        "type",
+        "at",
+        "yaw",
+        "scale"
+      ],
+      "type": "object",
+      "x-go": "poolObject"
+    },
+    "client.useObject": {
+      "additionalProperties": false,
+      "description": "You use the placed object named `key` in questObjects, gather the node named `key` in nodes, or skin body <id> with key skin:<id>",
+      "properties": {
+        "type": {
+          "const": "useObject"
+        },
+        "key": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "key"
+      ],
+      "type": "object"
+    },
+    "client.foundSecrets": {
+      "additionalProperties": false,
+      "description": "You ask for the secrets you've found, as play's Secrets found window shows them. The server answers with `foundSecrets`",
+      "properties": {
+        "type": {
+          "const": "foundSecrets"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    }
+,
+    "client.library": {
+      "additionalProperties": false,
+      "description": "You ask for your Library, as play's Library window shows it. The server answers with `library`",
+      "properties": {
+        "type": {
+          "const": "library"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "server.questObjects": {
+      "additionalProperties": false,
+      "description": "The placed objects you can use for your quests and the quests' own objects you see, whole, when they change",
+      "properties": {
+        "type": {
+          "const": "questObjects"
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/questObject"
+          }
+        },
+        "pooled": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/poolObject"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "objects",
+        "pooled"
+      ],
+      "type": "object",
+      "x-go": "questObjectsMessage"
+    },
+    "client.reel": {
+      "additionalProperties": false,
+      "description": "You reel in your line, catching what's biting",
+      "properties": {
+        "type": {
+          "const": "reel"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "server.fishing": {
+      "additionalProperties": false,
+      "description": "Your line is in the water, its bobber `at` where it floats, and `bite` true while something's biting; with no `at`, you've stopped fishing",
+      "properties": {
+        "type": {
+          "const": "fishing"
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "x-go-type": "*[3]float64"
+        },
+        "bite": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object",
+      "x-go": "fishingMessage"
+    },
+    "gatherNode": {
+      "additionalProperties": false,
+      "description": "A gathering node near you that you haven't gathered: key is what useObject names it by, node its kind and name its name, of `profession`; it's drawn as a placed object of `type` at `at`, on the ground or at `y`. Gathering it takes `time` seconds within `reach` ft of its middle, and `need` skill",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "node": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "profession": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "x-go-type": "[2]float64"
+        },
+        "y": {
+          "type": "number",
+          "x-go-type": "*float64"
+        },
+        "reach": {
+          "type": "number"
+        },
+        "time": {
+          "type": "number"
+        },
+        "need": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "revealed": {
+          "type": "boolean",
+          "description": "farther off than you'd see it, shown by a status that reveals its profession's nodes (Stonesense), drawn with a column of light"
+        }
+      },
+      "required": [
+        "key",
+        "node",
+        "name",
+        "profession",
+        "type",
+        "at",
+        "reach",
+        "time",
+        "need"
+      ],
+      "type": "object",
+      "x-go": "gatherNode"
+    },
+    "server.nodes": {
+      "additionalProperties": false,
+      "description": "The gathering nodes near you that you haven't gathered, whole, when they change or you move to another tile",
+      "properties": {
+        "type": {
+          "const": "nodes"
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/gatherNode"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "nodes"
+      ],
+      "type": "object",
+      "x-go": "nodesMessage"
+    },
+    "server.skinnable": {
+      "additionalProperties": false,
+      "description": "Body `id` can be skinned, or with has false, no longer can",
+      "properties": {
+        "type": {
+          "const": "skinnable"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "has": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "has"
+      ],
+      "type": "object",
+      "x-go": "skinnableMessage"
+    },
+    "server.objectUsing": {
+      "additionalProperties": false,
+      "description": "You're using an object, or crafting, for `time` seconds, shown as `label`. time 0: you've stopped",
+      "properties": {
+        "type": {
+          "const": "objectUsing"
+        },
+        "label": {
+          "type": "string"
+        },
+        "time": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "label",
+        "time"
+      ],
+      "type": "object",
+      "x-go": "objectUsingMessage"
+    },
+    "server.learned": {
+      "additionalProperties": false,
+      "description": "the byQuest abilities you know (quests have taught you, or no quest teaches), whole, as you enter if you have any and when you learn one",
+      "properties": {
+        "type": {
+          "const": "learned"
+        },
+        "abilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "abilities"
+      ],
+      "type": "object",
+      "x-go": "learnedMessage"
+    },
+    "questMap": {
+      "additionalProperties": false,
+      "description": "Where the map shows a quest: its areas of interest, and the spots where it's given and handed in",
+      "properties": {
+        "areas": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/questMapArea"
+          }
+        },
+        "spots": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/questMapSpot"
+          }
+        }
+      },
+      "required": [
+        "areas",
+        "spots"
+      ],
+      "type": "object",
+      "x-go": "questMap"
+    },
+    "questMapArea": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "continent": {
+          "type": "string"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        }
+      },
+      "required": [
+        "continent",
+        "points"
+      ],
+      "x-go": "questMapArea",
+      "description": "An area of interest: a polygon of [x, z] in continent feet, which the map draws smoothed"
+    },
+    "questMapSpot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "continent": {
+          "type": "string"
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "x-go-type": "[2]float64"
+        },
+        "kind": {
+          "enum": [
+            "giver",
+            "turnIn"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "continent",
+        "at",
+        "kind"
+      ],
+      "x-go": "questMapSpot",
+      "description": "Where a quest is given or handed in"
+    },
+    "shownProfession": {
+      "additionalProperties": false,
+      "description": "A profession you have: its name, whether it's `primary` or `secondary`, your skill in it, the rank you're trained to and the most skill that rank allows, and the ids of the recipes you know",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "gathers": {
+          "type": "string",
+          "enum": [
+            "node",
+            "corpse",
+            "water"
+          ],
+          "description": "where it gathers from, for a gathering profession"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "skill": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "max": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "rank": {
+          "type": "string"
+        },
+        "recipes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "knack": {
+          "type": "integer",
+          "x-go-type": "int",
+          "description": "the skill your knacks add in it, which counts toward learning recipes"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "skill",
+        "max",
+        "rank",
+        "recipes"
+      ],
+      "type": "object",
+      "x-go": "shownProfession"
+    },
+    "dayClock": {
+      "additionalProperties": false,
+      "description": "The game server's time of day: `at`, the days since its clock began, the fraction the time of day, and `length`, a day and night's length in seconds, for the client to run the clock on from",
+      "properties": {
+        "at": {
+          "type": "number"
+        },
+        "length": {
+          "type": "integer",
+          "x-go-type": "int"
+        }
+      },
+      "required": [
+        "at",
+        "length"
+      ],
+      "type": "object",
+      "x-go": "dayClock"
+    },
+    "trainerRank": {
+      "additionalProperties": false,
+      "description": "A rank a trainer teaches: its name, the most skill it allows, the character level and copper it takes, whether you have it, why you can't learn it yet, empty when you can, and what's in the way",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "max": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "level": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "cost": {
+          "type": "integer"
+        },
+        "known": {
+          "type": "boolean"
+        },
+        "why": {
+          "type": "string"
+        },
+        "blockedBy": {
+          "description": "what stops you learning it: your level, its cost, or something else, such as an earlier rank or your skill, or empty when you can or know it",
+          "type": "string",
+          "enum": [
+            "",
+            "level",
+            "cost",
+            "other"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "max",
+        "level",
+        "cost",
+        "known",
+        "why",
+        "blockedBy"
+      ],
+      "type": "object",
+      "x-go": "trainerRank"
+    },
+    "trainerRecipe": {
+      "additionalProperties": false,
+      "description": "A recipe a trainer teaches: its id, its name, the skill and copper it takes, whether you know it, why you can't learn it yet, empty when you can, and what's in the way",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "learn": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "cost": {
+          "type": "integer"
+        },
+        "known": {
+          "type": "boolean"
+        },
+        "why": {
+          "type": "string"
+        },
+        "blockedBy": {
+          "description": "what stops you learning it: your skill, its cost, or something else, such as not having the profession, or empty when you can or know it",
+          "type": "string",
+          "enum": [
+            "",
+            "skill",
+            "cost",
+            "other"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "learn",
+        "cost",
+        "known",
+        "why",
+        "blockedBy"
+      ],
+      "type": "object",
+      "x-go": "trainerRecipe"
+    },
+    "craftRecipe": {
+      "additionalProperties": false,
+      "description": "A recipe you know, in the crafting window: its id, name, and what it makes, its `color` for the skill it gives (orange, yellow, green or gray), its reagents, its tool and station, and how many you could make now",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "quality": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "makes": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "color": {
+          "type": "string",
+          "enum": [
+            "orange",
+            "yellow",
+            "green",
+            "gray"
+          ]
+        },
+        "reagents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/craftReagent"
+          }
+        },
+        "tool": {
+          "type": "string",
+          "description": "the tool's name, empty without one"
+        },
+        "toolHave": {
+          "type": "boolean"
+        },
+        "station": {
+          "type": "string",
+          "description": "the station's tag, empty without one"
+        },
+        "stationNear": {
+          "type": "boolean"
+        },
+        "can": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "breaksDown": {
+          "type": "boolean",
+          "description": "it breaks gear down rather than making an item"
+        },
+        "breaks": {
+          "type": "array",
+          "description": "for a recipe that breaks gear down, the gear in your backpack it can break down",
+          "items": {
+            "$ref": "#/$defs/craftBreak"
+          }
+        },
+        "inspiration": {
+          "type": "boolean",
+          "description": "making it costs a moment of inspiration"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "icon",
+        "quality",
+        "description",
+        "makes",
+        "color",
+        "reagents",
+        "tool",
+        "toolHave",
+        "station",
+        "stationNear",
+        "can"
+      ],
+      "type": "object",
+      "x-go": "craftRecipe"
+    },
+    "craftBreak": {
+      "additionalProperties": false,
+      "description": "Gear a recipe can break down: its backpack slot, name, icon and quality, the skill it needs, whether you have it, and its color for the skill it gives",
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "quality": {
+          "type": "string"
+        },
+        "skill": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "ready": {
+          "type": "boolean"
+        },
+        "color": {
+          "type": "string",
+          "enum": [
+            "orange",
+            "yellow",
+            "green",
+            "gray"
+          ]
+        }
+      },
+      "required": [
+        "at",
+        "name",
+        "icon",
+        "quality",
+        "skill",
+        "ready",
+        "color"
+      ],
+      "type": "object",
+      "x-go": "craftBreak"
+    },
+    "craftReagent": {
+      "additionalProperties": false,
+      "description": "A reagent of a recipe: its item's name and icon, how many one takes, and how many you have",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "have": {
+          "type": "integer",
+          "x-go-type": "int"
+        }
+      },
+      "required": [
+        "name",
+        "icon",
+        "count",
+        "have"
+      ],
+      "type": "object",
+      "x-go": "craftReagent"
+    },
+    "partyMember": {
+      "additionalProperties": false,
+      "description": "One of a party's members, in the order they joined.",
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "online": {
+          "type": "boolean",
+          "description": "whether they're playing now; members stay in the party while they're away"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "online"
+      ],
+      "type": "object",
+      "x-go": "PartyMember"
+    },
+    "server.party": {
+      "additionalProperties": false,
+      "description": "Your party: on entering, and whenever who's in it, who's online or who leads changes. No members means you're in none: you left, were kicked or it broke up",
+      "properties": {
+        "type": {
+          "const": "party"
+        },
+        "leader": {
+          "type": "integer",
+          "description": "the leader's character id, or 0 for no party"
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/partyMember"
+          }
+        },
+        "loot": {
+          "type": "string",
+          "enum": [
+            "free",
+            "round",
+            "group"
+          ],
+          "description": "how the party shares loot: free-for-all, round-robin, or group loot, which is round-robin under the threshold and rolls at and over it"
+        },
+        "threshold": {
+          "type": "string",
+          "enum": [
+            "poor",
+            "common",
+            "uncommon",
+            "rare",
+            "epic"
+          ],
+          "description": "under group loot, the quality items are rolled for at and over"
+        }
+      },
+      "required": [
+        "type",
+        "members"
+      ],
+      "type": "object",
+      "x-go": "partyMessage"
+    },
+    "server.partyInvite": {
+      "additionalProperties": false,
+      "description": "Someone invites you to their party, or to start one with them. Answer with /accept or /decline within `seconds`",
+      "properties": {
+        "type": {
+          "const": "partyInvite"
+        },
+        "from": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "seconds": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "from",
+        "name",
+        "seconds"
+      ],
+      "type": "object",
+      "x-go": "partyInviteMessage"
+    },
+    "partyResource": {
+      "additionalProperties": false,
+      "description": "A party member's main resource: the first of their class's that isn't points.",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "description": "the resource's kind, such as mana, rage or energy, which the frame colors it by"
+        },
+        "have": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "key",
+        "kind",
+        "have",
+        "max"
+      ],
+      "type": "object",
+      "x-go": "PartyResource"
+    },
+    "server.partyStatus": {
+      "additionalProperties": false,
+      "description": "How a member of your party is: when they come online or join, and then at most twice a second while it changes. The party frames show it",
+      "properties": {
+        "type": {
+          "const": "partyStatus"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "level": {
+          "type": "integer"
+        },
+        "class": {
+          "type": "string",
+          "description": "their class's id, or empty for none"
+        },
+        "health": {
+          "type": "number"
+        },
+        "maxHealth": {
+          "type": "number"
+        },
+        "resource": {
+          "$ref": "#/$defs/partyResource",
+          "x-go-type": "*PartyResource"
+        },
+        "death": {
+          "type": "string",
+          "description": "dead or ghost, or empty while they're alive"
+        },
+        "continent": {
+          "type": "string"
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "x-go-type": "[3]float64"
+        },
+        "zone": {
+          "type": "string",
+          "description": "the name of the zone they're in, or empty outside every zone"
+        },
+        "layer": {
+          "type": "integer",
+          "description": "the number of the layer they're on"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "level",
+        "health",
+        "maxHealth",
+        "continent",
+        "at",
+        "layer"
+      ],
+      "type": "object",
+      "x-go": "partyStatusMessage"
+    },
+    "server.lootRoll": {
+      "additionalProperties": false,
+      "description": "Your party's group loot rolls for an item from a kill: answer with lootRoll within `seconds`, or you pass",
+      "properties": {
+        "type": {
+          "const": "lootRoll"
+        },
+        "roll": {
+          "type": "integer"
+        },
+        "item": {
+          "$ref": "#/$defs/shownItem"
+        },
+        "seconds": {
+          "type": "number"
+        },
+        "need": {
+          "type": "boolean",
+          "description": "whether you can roll need: you can, unless it's gear you can't equip"
+        }
+      },
+      "required": [
+        "type",
+        "roll",
+        "item",
+        "seconds",
+        "need"
+      ],
+      "type": "object",
+      "x-go": "lootRollMessage"
+    },
+    "server.lootRollEnd": {
+      "additionalProperties": false,
+      "description": "A roll is over: everyone's answered or its time ran out. A log line says who won",
+      "properties": {
+        "type": {
+          "const": "lootRollEnd"
+        },
+        "roll": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "roll"
+      ],
+      "type": "object",
+      "x-go": "lootRollEndMessage"
+    },
+    "client.lootRoll": {
+      "additionalProperties": false,
+      "description": "Your answer to a group loot roll: need, greed or pass. Need beats greed, and the highest roll from 1 to 100 wins among those who chose the same",
+      "properties": {
+        "type": {
+          "const": "lootRoll"
+        },
+        "roll": {
+          "type": "integer"
+        },
+        "want": {
+          "enum": [
+            "need",
+            "greed",
+            "pass"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "roll",
+        "want"
+      ],
+      "type": "object"
+    },
+    "server.newLayer": {
+      "additionalProperties": false,
+      "description": "You're moving to another layer of the world, to join your party's leader or as yours merges with another. Forget what the server's told you: a welcome and everything after it follow, as after reconnecting",
+      "properties": {
+        "type": {
+          "const": "newLayer"
+        },
+        "layer": {
+          "type": "integer",
+          "description": "the new layer's number"
+        }
+      },
+      "required": [
+        "type",
+        "layer"
+      ],
+      "type": "object",
+      "x-go": "newLayerMessage"
+    },
+    "shownStanding": {
+      "additionalProperties": false,
+      "description": "Your standing with a reputation faction you've met: the faction, your points with it, 0 at the bottom of Neutral, the standing they put you at, and how you keep it in the reputation panel",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "group": {
+          "type": "string",
+          "description": "the heading it's under in the panel, or empty for Other"
+        },
+        "points": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "standing": {
+          "type": "string",
+          "description": "the id of the standing the points are at, hated to exalted"
+        },
+        "atWar": {
+          "type": "boolean",
+          "description": "its NPCs can be fought: you set it so, or you're Hostile or worse with it"
+        },
+        "inactive": {
+          "type": "boolean"
+        },
+        "watched": {
+          "type": "boolean",
+          "description": "shown in place of experience"
+        },
+        "peaceful": {
+          "type": "boolean",
+          "description": "it can't be set at war"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "points",
+        "standing"
+      ],
+      "type": "object",
+      "x-go": "shownStanding"
+    },
+    "server.standings": {
+      "additionalProperties": false,
+      "description": "Your standing with each reputation faction you've met in this world, in the world's order, on entering when you've met any and whenever one's kept differently",
+      "properties": {
+        "type": {
+          "const": "standings"
+        },
+        "standings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shownStanding"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "standings"
+      ],
+      "type": "object",
+      "x-go": "standingsMessage"
+    },
+    "server.standing": {
+      "additionalProperties": false,
+      "description": "Your standing with a faction changed by `gained` points, less for a loss, and `reached` is the standing it moved into, when it moved",
+      "properties": {
+        "type": {
+          "const": "standing"
+        },
+        "standing": {
+          "$ref": "#/$defs/shownStanding"
+        },
+        "gained": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "reached": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "standing",
+        "gained"
+      ],
+      "type": "object",
+      "x-go": "standingMessage"
+    },
+    "client.keepStanding": {
+      "additionalProperties": false,
+      "description": "You keep a faction you've met differently in the reputation panel: `flag` atWar (its NPCs can be fought; not for a peaceful faction, and always on at Hostile or worse), inactive (it's moved to the bottom) or watched (it shows in place of experience; only one is), `on` or off. The server answers with `standings`",
+      "properties": {
+        "type": {
+          "const": "keepStanding"
+        },
+        "faction": {
+          "type": "string"
+        },
+        "flag": {
+          "type": "string",
+          "enum": [
+            "atWar",
+            "inactive",
+            "watched"
+          ]
+        },
+        "on": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "faction",
+        "flag",
+        "on"
+      ],
+      "type": "object"
+    },
+    "shownStandingReward": {
+      "additionalProperties": false,
+      "description": "Standing a quest's hand-in gives with a faction, or takes below 0",
+      "properties": {
+        "faction": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "integer",
+          "x-go-type": "int"
+        }
+      },
+      "required": [
+        "faction",
+        "name",
+        "amount"
+      ],
+      "type": "object",
+      "x-go": "shownStandingReward"
+    },
+    "server.reaction": {
+      "additionalProperties": false,
+      "description": "How a mob or NPC of a reputation faction reacts to you now, hostile, neutral or friendly, after your standing with its faction or your war with it changed",
+      "properties": {
+        "type": {
+          "const": "reaction"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "reaction": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "reaction"
+      ],
+      "type": "object",
+      "x-go": "reactionMessage"
+    },
+    "shownStandingNeed": {
+      "additionalProperties": false,
+      "description": "A standing with a faction an item needs to buy, use or wear, as `text` such as \"Honored with Timberfolk\", and whether you have it",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "ready": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "text",
+        "ready"
+      ],
+      "type": "object",
+      "x-go": "shownStandingNeed"
+    },
+    "server.achievement": {
+      "additionalProperties": false,
+      "description": "An achievement you've just earned, which play shows as a toast",
+      "properties": {
+        "type": {
+          "const": "achievement"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "name",
+        "text"
+      ],
+      "type": "object",
+      "x-go": "achievementNotice"
+    },
+    "server.achievementsCaughtUp": {
+      "additionalProperties": false,
+      "description": "How many achievements a check against a new version of the world's achievements just granted you, quietly, all at once",
+      "properties": {
+        "type": {
+          "const": "achievementsCaughtUp"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "type",
+        "count"
+      ],
+      "type": "object",
+      "x-go": "caughtUpNotice"
+    },
+    "client.achievements": {
+      "additionalProperties": false,
+      "description": "You ask for the world's achievements as they stand for this character, or with view account, for every character of your account in the world, or with recent, the latest your account's characters in the world earned, newest first. The server answers with `achievements`",
+      "properties": {
+        "type": {
+          "const": "achievements"
+        },
+        "view": {
+          "type": "string",
+          "description": "character, account or recent",
+          "pattern": "^(character|account|recent)$"
+        }
+      },
+      "required": [
+        "type",
+        "view"
+      ],
+      "type": "object"
+    },
+    "shownAchievement": {
+      "additionalProperties": false,
+      "description": "One of the world's achievements as the achievements panel shows it: how much of it's done, have of goal, and when it was earned, and in the account view by whom, left out until it is",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "have": {
+          "type": "integer"
+        },
+        "goal": {
+          "type": "integer"
+        },
+        "earnedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "by": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string",
+          "description": "the title earning it lets a character pick"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "text",
+        "category",
+        "have",
+        "goal"
+      ],
+      "type": "object",
+      "x-go": "shownAchievement"
+    },
+    "server.achievements": {
+      "additionalProperties": false,
+      "description": "The world's achievements as they stand for you, in the order the panel lists them, as you asked: for this character, or for every character of your account in the world, an achievement earned if any of them earned it, by the first, and a count as far as the furthest; or for recent, the latest 20 they earned, newest first, which only you see",
+      "properties": {
+        "type": {
+          "const": "achievements"
+        },
+        "view": {
+          "type": "string",
+          "description": "character, account or recent",
+          "pattern": "^(character|account|recent)$"
+        },
+        "achievements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shownAchievement"
+          }
+        },
+        "title": {
+          "type": "string",
+          "description": "the achievement whose title you picked, or empty for none"
+        }
+      },
+      "required": [
+        "type",
+        "view",
+        "achievements",
+        "title"
+      ],
+      "type": "object",
+      "x-go": "achievementsMessage"
+    },
+    "server.inspected": {
+      "additionalProperties": false,
+      "description": "What another player near you shows to anyone, as you asked with /inspect: their name, level, class by name, the title they picked, and what they wear",
+      "properties": {
+        "type": {
+          "const": "inspected"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "level": {
+          "type": "integer"
+        },
+        "class": {
+          "type": "string",
+          "description": "their class's name, or empty"
+        },
+        "title": {
+          "type": "string",
+          "description": "the title they picked from an achievement, or empty"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shownItem"
+          },
+          "description": "what they wear, at its equipment slot, without what only its owner sees: price, sell price, durability and repair cost"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "name",
+        "level",
+        "class",
+        "title",
+        "items"
+      ],
+      "type": "object",
+      "x-go": "inspectedMessage"
+    },
+    "client.title": {
+      "additionalProperties": false,
+      "description": "You pick the title of an achievement you've earned, by its id, or with an empty one, none. The server answers with `achievements`, this character's",
+      "properties": {
+        "type": {
+          "const": "title"
+        },
+        "achievement": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "achievement"
+      ],
+      "type": "object"
+    },
+    "fightSource": {
+      "additionalProperties": false,
+      "description": "Damage from one source in a fight: an ability, or `swing` for auto-attacks.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "amount"
+      ],
+      "type": "object",
+      "x-go": "fightSource"
+    },
+    "server.fightSummary": {
+      "additionalProperties": false,
+      "description": "How a fight you were in went, sent as it ends, only when the server runs its combat meter (COMBAT_METER, on dev): its seconds from the first hit to the end, `killed` or `reset`, the damage you took and dealt with their top sources, your health and resources at the start and end, and the seconds since your fight before, 0 for none",
+      "properties": {
+        "type": {
+          "const": "fightSummary"
+        },
+        "fight": {
+          "type": "integer"
+        },
+        "seconds": {
+          "type": "number"
+        },
+        "why": {
+          "type": "string"
+        },
+        "mobs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "taken": {
+          "type": "number"
+        },
+        "dealt": {
+          "type": "number"
+        },
+        "takenFrom": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fightSource"
+          }
+        },
+        "dealtWith": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fightSource"
+          }
+        },
+        "healthStart": {
+          "type": "number"
+        },
+        "healthEnd": {
+          "type": "number"
+        },
+        "maxHealth": {
+          "type": "number"
+        },
+        "resourcesStart": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "resourcesEnd": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "downtime": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "fight",
+        "seconds",
+        "why",
+        "mobs",
+        "taken",
+        "dealt",
+        "takenFrom",
+        "dealtWith",
+        "healthStart",
+        "healthEnd",
+        "maxHealth",
+        "resourcesStart",
+        "resourcesEnd",
+        "downtime"
+      ],
+      "type": "object",
+      "x-go": "fightSummary"
+    }
+  },
+  "$id": "messages.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Every websocket message between the play page and the game server, as a JSON text frame. Validate against $defs/fromServer or $defs/fromClient.",
+  "title": "The game protocol's messages"
+}

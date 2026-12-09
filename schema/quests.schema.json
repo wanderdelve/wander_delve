@@ -1,0 +1,859 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "quests.schema.json",
+  "title": "places/continents/<c>/quests.json",
+  "description": "The quests given on a continent. See .agents/formats.md.",
+  "type": "object",
+  "required": [
+    "version",
+    "quests"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "quests": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/quest"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "itemId": {
+      "$ref": "common.schema.json#/$defs/itemRef"
+    },
+    "elsewhere": {
+      "description": "Something on this continent by id, or on another as <continent>/<id>.",
+      "type": "string",
+      "pattern": "^([\\w-]+/)?[0-9a-z]{8}$"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "item"
+        ],
+        "properties": {
+          "item": {
+            "$ref": "#/$defs/itemId"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "quest": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "level",
+        "text"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "giver"
+          ]
+        },
+        {
+          "required": [
+            "giverObject"
+          ]
+        },
+        {
+          "required": [
+            "startItem"
+          ]
+        }
+      ],
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "turnIn",
+              "turnInObject"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "startItem"
+            ]
+          },
+          "then": {
+            "anyOf": [
+              {
+                "required": [
+                  "turnIn"
+                ]
+              },
+              {
+                "required": [
+                  "turnInObject"
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/id",
+          "description": "unique in the world"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "how hard it is; sets its XP and money unless rewards say otherwise"
+        },
+        "zone": {
+          "type": "string",
+          "description": "the id of the zone in this continent's layout.json that the quest log lists it under"
+        },
+        "hub": {
+          "type": "string",
+          "description": "the id of the hub in this continent's layout.json whose XP goal it counts toward, on the flow map; the game never reads it"
+        },
+        "requiredLevel": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1,
+          "description": "the lowest level it's offered at"
+        },
+        "classes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/classId"
+          },
+          "description": "the only classes it's offered to; every class when left out"
+        },
+        "requiresStanding": {
+          "type": "object",
+          "required": [
+            "faction"
+          ],
+          "additionalProperties": false,
+          "description": "offered only to characters whose standing with a faction is from min to max, each a standing, both as high as they go",
+          "properties": {
+            "faction": {
+              "type": "string",
+              "pattern": "^[0-9a-z]{8}$"
+            },
+            "min": {
+              "$ref": "factions.schema.json#/$defs/standing"
+            },
+            "max": {
+              "$ref": "factions.schema.json#/$defs/standing"
+            }
+          }
+        },
+        "requiresProfession": {
+          "type": "object",
+          "required": [
+            "profession",
+            "skill"
+          ],
+          "additionalProperties": false,
+          "description": "offered only to characters with this skill or more in a profession, by id",
+          "properties": {
+            "profession": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]*$"
+            },
+            "skill": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 300
+            }
+          }
+        },
+        "after": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "description": "quests that must all be finished first"
+        },
+        "next": {
+          "$ref": "common.schema.json#/$defs/id",
+          "description": "the quest offered straight after this one"
+        },
+        "breadcrumbFor": {
+          "$ref": "common.schema.json#/$defs/id",
+          "description": "the quest this one sends you to"
+        },
+        "exclusiveGroup": {
+          "type": "string",
+          "pattern": "^[a-z0-9_-]{1,32}$",
+          "description": "quests with the same group are alternatives: while one is in your log or finished, the others aren't offered"
+        },
+        "repeatable": {
+          "type": "boolean",
+          "default": false,
+          "description": "it's offered again as soon as it's handed in, as often as you like"
+        },
+        "daily": {
+          "type": "boolean",
+          "description": "offered again once a day, from the daily reset, up to 25 daily quests a day"
+        },
+        "giver": {
+          "$ref": "common.schema.json#/$defs/id",
+          "description": "the placed NPC on this continent who offers it, by its id in spawns.json. Exactly one of giver, giverObject and startItem is set"
+        },
+        "giverObject": {
+          "$ref": "common.schema.json#/$defs/id",
+          "description": "the placed object on this continent that offers it, such as a poster, by its id in its placed file"
+        },
+        "startItem": {
+          "$ref": "common.schema.json#/$defs/id",
+          "description": "an item that offers it when you use it from your bags. It's used up when you take the quest, unless the quest has you bring it"
+        },
+        "turnIn": {
+          "$ref": "#/$defs/elsewhere",
+          "description": "the placed NPC you hand it in to; where it's given when neither this nor turnInObject is set"
+        },
+        "turnInObject": {
+          "$ref": "#/$defs/elsewhere",
+          "description": "the placed object you hand it in to instead"
+        },
+        "text": {
+          "type": "object",
+          "required": [
+            "offer",
+            "summary"
+          ],
+          "properties": {
+            "offer": {
+              "type": "string",
+              "minLength": 1,
+              "description": "what the giver says when offering it"
+            },
+            "summary": {
+              "type": "string",
+              "minLength": 1,
+              "description": "what to do, in short, for the quest log"
+            },
+            "waiting": {
+              "type": "string",
+              "description": "what the turn-in NPC says while it's unfinished"
+            },
+            "done": {
+              "type": "string",
+              "description": "what the turn-in NPC says when you hand it in"
+            }
+          },
+          "additionalProperties": false
+        },
+        "given": {
+          "$ref": "#/$defs/items",
+          "description": "what you're handed on accepting"
+        },
+        "objectives": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/objective"
+          },
+          "description": "all must be met; with none, you only hand it in"
+        },
+        "rewards": {
+          "$ref": "#/$defs/rewards"
+        },
+        "cost": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "copper you pay to hand it in; you have to carry it for the quest to be ready, and it pays no money unless rewards set money"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "objectsReturn": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "seconds until an object you've used for this quest comes back for you; without it, it's gone for you until the quest is over"
+        },
+        "objectPools": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/objectPool"
+          },
+          "description": "the quest's own objects, which only those on it see, while an unfinished objective uses them"
+        },
+        "sourceItems": {
+          "type": "array",
+          "minItems": 1,
+          "description": "items the quest has you get to make what you bring: each drops only for those on it holding fewer than count, and is taken away as it's handed in or abandoned",
+          "items": {
+            "type": "object",
+            "required": [
+              "item",
+              "count",
+              "drops"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "item": {
+                "$ref": "#/$defs/itemId"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "how many you can hold that it still drops for"
+              },
+              "drops": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/drop"
+                }
+              }
+            }
+          }
+        },
+        "failOnDeath": {
+          "type": "boolean",
+          "description": "dying while on it fails it, and only abandoning it lets you take it again"
+        },
+        "timeLimit": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "seconds from taking it to handing it in, counting while you're away; it fails once they're up"
+        },
+        "lore": {
+          "$ref": "common.schema.json#/$defs/loreRefs"
+        }
+      },
+      "additionalProperties": false
+    },
+    "objective": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_-]{1,32}$",
+          "description": "unique in the quest; progress is kept across releases by this and its target"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "what the quest log shows for it"
+        },
+        "doneText": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a moment shown in a window as the objective is done, such as what you dream; not shown for bring or standing, whose count can go back down"
+        },
+        "mapAreas": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "anyOf": [
+              {
+                "type": "array",
+                "minItems": 3,
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              },
+              {
+                "type": "string",
+                "pattern": "^(pool:)?[a-z0-9_-]{1,32}$",
+                "description": "an area's id, or pool:<id> for an outline round one of the quest's pools' spots"
+              }
+            ]
+          },
+          "description": "areas of interest the map shows for this objective until it's done, each a polygon of [x, z] in continent feet on the quest's continent, an area's id, or pool:<id> for an outline round that pool's spots; drawn smoothed; when no unfinished objective has one, the map shows where the quest is given and handed in"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "kill"
+          ],
+          "properties": {
+            "kill": {
+              "$ref": "common.schema.json#/$defs/creatureId"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "area": {
+              "$ref": "common.schema.json#/$defs/id",
+              "description": "only kills of mobs placed in this area count, wherever they die"
+            }
+          }
+        },
+        {
+          "required": [
+            "bring"
+          ],
+          "properties": {
+            "bring": {
+              "$ref": "#/$defs/itemId"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "drops": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/drop"
+              },
+              "description": "where it drops, only for those on the quest"
+            }
+          }
+        },
+        {
+          "required": [
+            "standing",
+            "atLeast"
+          ],
+          "properties": {
+            "standing": {
+              "type": "string",
+              "pattern": "^[0-9a-z]{8}$",
+              "description": "a faction, by id; done while your standing with it is atLeast or better"
+            },
+            "atLeast": {
+              "$ref": "factions.schema.json#/$defs/standing"
+            }
+          }
+        },
+        {
+          "required": [
+            "talk"
+          ],
+          "properties": {
+            "talk": {
+              "$ref": "#/$defs/elsewhere",
+              "description": "a placed NPC"
+            }
+          }
+        },
+        {
+          "required": [
+            "reach",
+            "text"
+          ],
+          "properties": {
+            "reach": {
+              "$ref": "#/$defs/elsewhere",
+              "description": "an area in regions.json"
+            }
+          }
+        },
+        {
+          "required": [
+            "use",
+            "text"
+          ],
+          "properties": {
+            "use": {
+              "description": "a placed object, by its id; kind:<type> for any placed object of a kind, built:<id>, in the objective's area; or pool:<id> for any of one of the quest's object pools. Placed objects stay when used, and a pool's go",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/elsewhere"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^pool:[a-z0-9_-]{1,32}$"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^kind:.+$"
+                }
+              ]
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "how many of a kind's or a pool's objects to use; 1 by default"
+            },
+            "area": {
+              "$ref": "common.schema.json#/$defs/id",
+              "description": "for kind:<type>, the area its objects are in"
+            },
+            "time": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "how many seconds using it takes, which moving cancels; instant without"
+            },
+            "lights": {
+              "type": "boolean",
+              "description": "using it lights it: while you're on the objective, its objects that shine are drawn out until you use them, and lit for you once you have"
+            }
+          }
+        },
+        {
+          "required": [
+            "act",
+            "text"
+          ],
+          "properties": {
+            "act": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/act"
+              },
+              "description": "what adds one to the count: each is a way to do the thing the text names"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "drop": {
+      "type": "object",
+      "required": [
+        "chance"
+      ],
+      "properties": {
+        "chance": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "default": 1,
+          "description": "the chance each one drops one"
+        },
+        "time": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "how many seconds using it takes, which moving cancels; instant without"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "creature"
+          ],
+          "properties": {
+            "creature": {
+              "$ref": "common.schema.json#/$defs/creatureId"
+            },
+            "area": {
+              "$ref": "common.schema.json#/$defs/id",
+              "description": "only those placed in this area drop it, wherever they die"
+            }
+          }
+        },
+        {
+          "required": [
+            "object"
+          ],
+          "properties": {
+            "object": {
+              "$ref": "common.schema.json#/$defs/id",
+              "description": "one placed object, by its id"
+            }
+          }
+        },
+        {
+          "required": [
+            "objectKind",
+            "area"
+          ],
+          "properties": {
+            "objectKind": {
+              "type": "string",
+              "minLength": 1,
+              "description": "any placed object of this kind, built:<id>"
+            },
+            "area": {
+              "$ref": "common.schema.json#/$defs/id",
+              "description": "only those in this area count"
+            }
+          }
+        },
+        {
+          "required": [
+            "pool"
+          ],
+          "properties": {
+            "pool": {
+              "type": "string",
+              "pattern": "^[a-z0-9_-]{1,32}$",
+              "description": "any object of one of the quest's object pools, by its id"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "rewardMail": {
+      "type": "object",
+      "description": "A letter handing it in sends you, beside the other rewards, from an NPC by name. Its items don't have to fit in your bags.",
+      "required": [
+        "from",
+        "subject"
+      ],
+      "properties": {
+        "from": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "who it's from, as the mail shows it"
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "money": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "in copper"
+        },
+        "items": {
+          "$ref": "#/$defs/items",
+          "maxItems": 12
+        },
+        "delay": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "seconds after you hand it in that it comes; at once without"
+        }
+      },
+      "additionalProperties": false
+    },
+    "rewards": {
+      "type": "object",
+      "description": "XP and money are worked out from the quest's level. Set xp or money to fix the number, or xpScale or moneyScale to multiply what's worked out.",
+      "properties": {
+        "xp": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "xpScale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "money": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "in copper"
+        },
+        "moneyScale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "items": {
+          "$ref": "#/$defs/items"
+        },
+        "choice": {
+          "$ref": "#/$defs/items",
+          "minItems": 2,
+          "maxItems": 6,
+          "description": "you pick one of these"
+        },
+        "teach": {
+          "$ref": "common.schema.json#/$defs/id",
+          "description": "a byQuest ability of the character's class that handing it in teaches"
+        },
+        "cast": {
+          "$ref": "#/$defs/itemId",
+          "description": "an item whose use is cast on you as you hand it in, such as a buff; you don't need to carry it"
+        },
+        "reputation": {
+          "$ref": "factions.schema.json#/$defs/standingChanges",
+          "description": "what handing it in does to your standing with factions"
+        }
+     ,
+        "mail": {
+          "$ref": "#/$defs/rewardMail"
+        }
+      },
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "xp",
+              "xpScale"
+            ]
+          },
+          {
+            "required": [
+              "money",
+              "moneyScale"
+            ]
+          }
+        ]
+      },
+      "additionalProperties": false
+    },
+    "act": {
+      "type": "object",
+      "description": "one way to count toward an act objective: casting an ability, or using an item, on a creature; or using an item at a placed object or one of the quest's pool's, by clicking it while you carry the item",
+      "oneOf": [
+        {
+          "required": [
+            "ability",
+            "creature"
+          ]
+        },
+        {
+          "required": [
+            "item",
+            "creature"
+          ]
+        },
+        {
+          "required": [
+            "item",
+            "object"
+          ]
+        },
+        {
+          "required": [
+            "item",
+            "pool"
+          ]
+        }
+      ],
+      "properties": {
+        "ability": {
+          "$ref": "common.schema.json#/$defs/id",
+          "description": "a class ability, by its id"
+        },
+        "item": {
+          "$ref": "#/$defs/itemId",
+          "description": "an item, used from the bags or a bar"
+        },
+        "creature": {
+          "$ref": "common.schema.json#/$defs/creatureId",
+          "description": "each one counts once while it lives"
+        },
+        "area": {
+          "$ref": "common.schema.json#/$defs/id",
+          "description": "only creatures placed in this area count, wherever they are"
+        },
+        "object": {
+          "$ref": "#/$defs/elsewhere",
+          "description": "a placed object, by its id, that's gone for you once it counts, as for use"
+        },
+        "time": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "seconds using the item at the object takes, which moving cancels"
+        },
+        "pool": {
+          "type": "string",
+          "pattern": "^[a-z0-9_-]{1,32}$",
+          "description": "any object of one of the quest's object pools, by its id, gone for you once it counts"
+        }
+      },
+      "additionalProperties": false
+    },
+    "objectPool": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "spots"
+      ],
+      "additionalProperties": false,
+      "description": "objects of one type at spots the quest owns; each player on it sees `show` of them at random, and another as one is used",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_-]{1,32}$",
+          "description": "unique in the quest; objectives name it as pool:<id>, and drops and acts as pool"
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "description": "an object from the object store, built:<id>: a stock one or the world's own"
+        },
+        "show": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "how many each player sees at once; all of them without"
+        },
+        "spots": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/poolSpot"
+          }
+        }
+      }
+    },
+    "poolSpot": {
+      "type": "object",
+      "required": [
+        "at",
+        "yaw",
+        "scale"
+      ],
+      "additionalProperties": false,
+      "description": "where one stands, as a placed object's are kept; none stand in the way",
+      "properties": {
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "[x, z] in continent feet"
+        },
+        "y": {
+          "type": "number",
+          "description": "the height it stands at; on what's under it without"
+        },
+        "yaw": {
+          "type": "number",
+          "description": "radians about up"
+        },
+        "scale": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "a factor of the kind's size as built"
+        },
+        "colors": {
+          "type": "array",
+          "description": "color overrides, as a placed object's"
+        }
+      }
+    }
+  }
+}

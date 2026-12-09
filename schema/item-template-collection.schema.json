@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "item-template-collection.schema.json",
+  "title": "item template collection",
+  "description": "An item template collection: a file of templates, which world.json lists by collection id in itemTemplateCollections.",
+  "type": "object",
+  "required": [
+    "templates"
+  ],
+  "properties": {
+    "templates": {
+      "type": "array",
+      "items": {
+        "$ref": "item-template.schema.json"
+      }
+    }
+  }
+}

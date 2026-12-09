@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gathering.schema.json",
+  "title": "places/continents/<c>/gathering.json",
+  "description": "A continent's gathering points, where the nodes of professions that gather from nodes spawn, and how many of each profession's nodes each zone keeps up at once.",
+  "type": "object",
+  "required": ["version", "points"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 1 },
+    "points": { "type": "array", "items": { "$ref": "#/$defs/point" } },
+    "targets": { "type": "array", "items": { "$ref": "#/$defs/target" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9]{8}$" },
+    "point": {
+      "type": "object",
+      "description": "A spot a node can spawn at.",
+      "required": ["id", "profession", "at"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "profession": { "type": "string", "description": "a profession the world has that gathers from nodes, by id" },
+        "at": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "description": "[x, z] in continent feet" },
+        "y": { "type": "number", "description": "the height it stands at, in a cave or on a slab; on the ground without one" },
+        "nodes": { "type": "array", "items": { "type": "string" }, "description": "the kinds of the profession's node that spawn there, by id; any that suit the zone's levels without" },
+        "filled": { "type": "boolean", "description": "made by /create's fill, which makes its zone's again" }
+      }
+    },
+    "target": {
+      "type": "object",
+      "description": "How many of a profession's nodes a zone keeps up at once. Without one, a zone keeps a quarter of its points' worth, at least 1.",
+      "required": ["id", "zone", "profession", "count"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "zone": { "type": "string", "description": "a zone in the continent's layout.json, by id" },
+        "profession": { "type": "string" },
+        "count": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

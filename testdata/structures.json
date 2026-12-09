@@ -1,0 +1,3031 @@
+{
+ "structures": {
+  "cottage": {
+   "id": "stru0001",
+   "version": 1,
+   "name": "Cottage",
+   "ground": "ground",
+   "theme": "cottage",
+   "floors": [
+    {
+     "id": "ground",
+     "y": 0,
+     "height": 13,
+     "areas": [
+      [
+       [
+        0,
+        0
+       ],
+       [
+        32,
+        0
+       ],
+       [
+        32,
+        24
+       ],
+       [
+        0,
+        24
+       ]
+      ]
+     ],
+     "walls": [
+      {
+       "from": [
+        0,
+        0
+       ],
+       "to": [
+        32,
+        0
+       ],
+       "openings": [
+        {
+         "kind": "window",
+         "along": 12,
+         "width": 4,
+         "sill": 4,
+         "height": 6,
+         "glass": true
+        }
+       ]
+      },
+      {
+       "from": [
+        32,
+        0
+       ],
+       "to": [
+        32,
+        24
+       ]
+      },
+      {
+       "from": [
+        32,
+        24
+       ],
+       "to": [
+        0,
+        24
+       ],
+       "openings": [
+        {
+         "kind": "doorway",
+         "along": 12,
+         "width": 8,
+         "height": 11
+        }
+       ]
+      },
+      {
+       "from": [
+        0,
+        24
+       ],
+       "to": [
+        0,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "id": "loft",
+     "y": 14,
+     "thickness": 1,
+     "height": 8,
+     "areas": [
+      [
+       [
+        0,
+        0
+       ],
+       [
+        16,
+        0
+       ],
+       [
+        16,
+        24
+       ],
+       [
+        0,
+        24
+       ]
+      ]
+     ],
+     "walls": [
+      {
+       "from": [
+        16,
+        0
+       ],
+       "to": [
+        16,
+        24
+       ],
+       "arc": 90
+      }
+     ]
+    }
+   ],
+   "connections": [
+    {
+     "kind": "stairs",
+     "lower": "ground",
+     "upper": "loft",
+     "foot": [
+      13,
+      20
+     ],
+     "head": [
+      13,
+      4
+     ],
+     "width": 4
+    },
+    {
+     "kind": "drop",
+     "floor": "loft",
+     "outline": [
+      [
+       2,
+       2
+      ],
+      [
+       6,
+       2
+      ],
+      [
+       6,
+       6
+      ],
+      [
+       2,
+       6
+      ]
+     ]
+    }
+   ],
+   "roofs": [
+    {
+     "outline": [
+      [
+       0,
+       0
+      ],
+      [
+       32,
+       0
+      ],
+      [
+       32,
+       24
+      ],
+      [
+       0,
+       24
+      ]
+     ],
+     "y": 13,
+     "style": "gable",
+     "pitch": 40,
+     "overhang": 2,
+     "ridge": 0
+    }
+   ]
+  },
+  "tower": {
+   "id": "stru0002",
+   "version": 1,
+   "name": "Tower",
+   "floors": [
+    {
+     "id": "ground",
+     "y": 0,
+     "height": 12,
+     "areas": [
+      [
+       [
+        0,
+        -20,
+        180
+       ],
+       [
+        0,
+        0,
+        180
+       ]
+      ]
+     ]
+    }
+   ],
+   "roofs": [
+    {
+     "outline": [
+      [
+       0,
+       -20,
+       180
+      ],
+      [
+       0,
+       0,
+       180
+      ]
+     ],
+     "y": 12,
+     "style": "flat",
+     "thickness": 1,
+     "overhang": 2
+    }
+   ],
+   "ground": "ground"
+  },
+  "ramped": {
+   "id": "rmpd0001",
+   "version": 1,
+   "name": "Ramped",
+   "ground": "ground",
+   "floors": [
+    {
+     "id": "ground",
+     "y": 0,
+     "height": 10,
+     "areas": [
+      [
+       [
+        0,
+        0
+       ],
+       [
+        20,
+        0
+       ],
+       [
+        20,
+        10
+       ],
+       [
+        0,
+        10
+       ]
+      ]
+     ]
+    },
+    {
+     "id": "deck",
+     "y": 5,
+     "height": 10,
+     "areas": [
+      [
+       [
+        20,
+        0
+       ],
+       [
+        30,
+        0
+       ],
+       [
+        30,
+        10
+       ],
+       [
+        20,
+        10
+       ]
+      ]
+     ]
+    }
+   ],
+   "connections": [
+    {
+     "kind": "ramp",
+     "lower": "ground",
+     "upper": "deck",
+     "foot": [
+      5,
+      5
+     ],
+     "head": [
+      20,
+      5
+     ],
+     "width": 4
+    }
+   ]
+  },
+  "hipped": {
+   "id": "stru0004",
+   "version": 1,
+   "name": "Hipped",
+   "ground": "ground",
+   "floors": [
+    {
+     "id": "ground",
+     "y": 0,
+     "height": 10,
+     "areas": [
+      [
+       [
+        0,
+        0
+       ],
+       [
+        20,
+        0
+       ],
+       [
+        20,
+        20
+       ],
+       [
+        0,
+        20
+       ]
+      ]
+     ]
+    }
+   ],
+   "roofs": [
+    {
+     "outline": [
+      [
+       0,
+       0
+      ],
+      [
+       20,
+       0
+      ],
+      [
+       20,
+       20
+      ],
+      [
+       0,
+       20
+      ]
+     ],
+     "y": 10,
+     "style": "hip",
+     "pitch": 45
+    }
+   ]
+  },
+  "shed": {
+   "id": "stru0005",
+   "version": 1,
+   "name": "Shed",
+   "ground": "ground",
+   "floors": [
+    {
+     "id": "ground",
+     "y": 0,
+     "height": 10,
+     "areas": [
+      [
+       [
+        0,
+        0
+       ],
+       [
+        16,
+        0
+       ],
+       [
+        16,
+        10
+       ],
+       [
+        0,
+        10
+       ]
+      ]
+     ]
+    }
+   ],
+   "roofs": [
+    {
+     "outline": [
+      [
+       0,
+       0
+      ],
+      [
+       16,
+       0
+      ],
+      [
+       16,
+       10
+      ],
+      [
+       0,
+       10
+      ]
+     ],
+     "y": 10,
+     "style": "shed",
+     "pitch": 45,
+     "ridge": 90
+    }
+   ]
+  },
+  "spire": {
+   "id": "stru0006",
+   "version": 1,
+   "name": "Spire",
+   "floors": [
+    {
+     "id": "ground",
+     "y": 0,
+     "height": 12,
+     "areas": [
+      [
+       [
+        0,
+        -16,
+        180
+       ],
+       [
+        0,
+        0,
+        180
+       ]
+      ]
+     ]
+    }
+   ],
+   "roofs": [
+    {
+     "outline": [
+      [
+       0,
+       -16,
+       180
+      ],
+      [
+       0,
+       0,
+       180
+      ]
+     ],
+     "y": 12,
+     "style": "cone",
+     "pitch": 60
+    }
+   ],
+   "ground": "ground"
+  },
+  "domed": {
+   "id": "stru0007",
+   "version": 1,
+   "name": "Domed",
+   "floors": [
+    {
+     "id": "ground",
+     "y": 0,
+     "height": 12,
+     "areas": [
+      [
+       [
+        0,
+        -16,
+        180
+       ],
+       [
+        0,
+        0,
+        180
+       ]
+      ]
+     ]
+    }
+   ],
+   "roofs": [
+    {
+     "outline": [
+      [
+       0,
+       -16,
+       180
+      ],
+      [
+       0,
+       0,
+       180
+      ]
+     ],
+     "y": 12,
+     "style": "dome"
+    }
+   ],
+   "ground": "ground"
+  },
+  "balconied": {
+   "id": "stru0008",
+   "version": 1,
+   "name": "Balconied",
+   "ground": "ground",
+   "floors": [
+    {
+     "id": "ground",
+     "y": 0,
+     "height": 10,
+     "areas": [
+      [
+       [
+        0,
+        0
+       ],
+       [
+        20,
+        0
+       ],
+       [
+        20,
+        20
+       ],
+       [
+        0,
+        20
+       ]
+      ]
+     ],
+     "walls": [
+      {
+       "from": [
+        0,
+        0
+       ],
+       "to": [
+        20,
+        0
+       ]
+      },
+      {
+       "from": [
+        20,
+        0
+       ],
+       "to": [
+        20,
+        20
+       ]
+      },
+      {
+       "from": [
+        20,
+        20
+       ],
+       "to": [
+        0,
+        20
+       ]
+      },
+      {
+       "from": [
+        0,
+        20
+       ],
+       "to": [
+        0,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "id": "upper",
+     "y": 11,
+     "height": 9,
+     "areas": [
+      [
+       [
+        0,
+        0
+       ],
+       [
+        20,
+        0
+       ],
+       [
+        20,
+        20
+       ],
+       [
+        0,
+        20
+       ]
+      ]
+     ],
+     "walls": [
+      {
+       "from": [
+        0,
+        0
+       ],
+       "to": [
+        20,
+        0
+       ]
+      },
+      {
+       "from": [
+        20,
+        0
+       ],
+       "to": [
+        20,
+        20
+       ]
+      },
+      {
+       "from": [
+        20,
+        20
+       ],
+       "to": [
+        0,
+        20
+       ],
+       "openings": [
+        {
+         "kind": "doorway",
+         "along": 8,
+         "width": 4,
+         "height": 8
+        }
+       ]
+      },
+      {
+       "from": [
+        0,
+        20
+       ],
+       "to": [
+        0,
+        0
+       ]
+      }
+     ]
+    }
+   ],
+   "roofs": [
+    {
+     "outline": [
+      [
+       0,
+       20
+      ],
+      [
+       20,
+       20
+      ],
+      [
+       20,
+       26
+      ],
+      [
+       0,
+       26
+      ]
+     ],
+     "y": 10,
+     "style": "balcony",
+     "edge": "rail"
+    },
+    {
+     "outline": [
+      [
+       20,
+       0
+      ],
+      [
+       26,
+       0
+      ],
+      [
+       26,
+       20
+      ],
+      [
+       20,
+       20
+      ]
+     ],
+     "y": 10,
+     "style": "balcony",
+     "edge": "parapet"
+    }
+   ]
+  },
+  "keep": {
+   "id": "stru0009",
+   "version": 1,
+   "name": "Keep",
+   "ground": "ground",
+   "theme": "stone",
+   "floors": [
+    {
+     "id": "ground",
+     "y": 0,
+     "height": 12,
+     "areas": [
+      [
+       [
+        0,
+        0
+       ],
+       [
+        20,
+        0
+       ],
+       [
+        20,
+        20
+       ],
+       [
+        0,
+        20
+       ]
+      ]
+     ],
+     "walls": [
+      {
+       "from": [
+        0,
+        0
+       ],
+       "to": [
+        20,
+        0
+       ]
+      },
+      {
+       "from": [
+        20,
+        0
+       ],
+       "to": [
+        20,
+        20
+       ]
+      },
+      {
+       "from": [
+        20,
+        20
+       ],
+       "to": [
+        0,
+        20
+       ]
+      },
+      {
+       "from": [
+        0,
+        20
+       ],
+       "to": [
+        0,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "courtyard": {
+   "id": "stru0010",
+   "version": 1,
+   "name": "Courtyard",
+   "ground": "ground",
+   "floors": [
+    {
+     "id": "ground",
+     "y": 0,
+     "height": 12,
+     "areas": [
+      [
+       [
+        0,
+        0
+       ],
+       [
+        30,
+        0
+       ],
+       [
+        30,
+        30
+       ],
+       [
+        0,
+        30
+       ]
+      ]
+     ],
+     "holes": [
+      [
+       [
+        10,
+        10
+       ],
+       [
+        20,
+        10
+       ],
+       [
+        20,
+        20
+       ],
+       [
+        10,
+        20
+       ]
+      ]
+     ],
+     "walls": [
+      {
+       "from": [
+        0,
+        0
+       ],
+       "to": [
+        30,
+        0
+       ]
+      },
+      {
+       "from": [
+        30,
+        0
+       ],
+       "to": [
+        30,
+        30
+       ]
+      },
+      {
+       "from": [
+        30,
+        30
+       ],
+       "to": [
+        0,
+        30
+       ]
+      },
+      {
+       "from": [
+        0,
+        30
+       ],
+       "to": [
+        0,
+        0
+       ],
+       "rail": true
+      }
+     ]
+    }
+   ]
+  },
+  "nave": {
+   "id": "stru0011",
+   "version": 1,
+   "name": "Nave",
+   "ground": "nave",
+   "floors": [
+    {
+     "id": "nave",
+     "y": 0,
+     "height": 40,
+     "areas": [
+      [
+       [
+        0,
+        0
+       ],
+       [
+        20,
+        0
+       ],
+       [
+        20,
+        30
+       ],
+       [
+        0,
+        30
+       ]
+      ]
+     ],
+     "walls": [
+      {
+       "from": [
+        20,
+        0
+       ],
+       "to": [
+        20,
+        30
+       ],
+       "height": 41,
+       "shared": true,
+       "openings": [
+        {
+         "kind": "doorway",
+         "along": 10,
+         "width": 4,
+         "height": 8,
+         "floor": "o1"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "o1",
+     "y": 14,
+     "height": 13,
+     "areas": [
+      [
+       [
+        20,
+        0
+       ],
+       [
+        40,
+        0
+       ],
+       [
+        40,
+        30
+       ],
+       [
+        20,
+        30
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  "stilted": {
+   "id": "stru0012",
+   "version": 1,
+   "name": "Stilt house",
+   "ground": "ground",
+   "foundation": "stilts",
+   "floors": [
+    {
+     "id": "ground",
+     "y": 8,
+     "height": 10,
+     "areas": [
+      [
+       [
+        0,
+        0
+       ],
+       [
+        16,
+        0
+       ],
+       [
+        16,
+        16
+       ],
+       [
+        0,
+        16
+       ]
+      ]
+     ],
+     "walls": [
+      {
+       "from": [
+        0,
+        0
+       ],
+       "to": [
+        16,
+        0
+       ]
+      },
+      {
+       "from": [
+        16,
+        0
+       ],
+       "to": [
+        16,
+        16
+       ]
+      },
+      {
+       "from": [
+        16,
+        16
+       ],
+       "to": [
+        0,
+        16
+       ]
+      },
+      {
+       "from": [
+        0,
+        16
+       ],
+       "to": [
+        0,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "railed": {
+   "id": "stru0013",
+   "version": 1,
+   "name": "Railed stairwell",
+   "ground": "ground",
+   "floors": [
+    {
+     "id": "ground",
+     "y": 0,
+     "height": 13,
+     "areas": [
+      [
+       [
+        0,
+        0
+       ],
+       [
+        32,
+        0
+       ],
+       [
+        32,
+        24
+       ],
+       [
+        0,
+        24
+       ]
+      ]
+     ]
+    },
+    {
+     "id": "loft",
+     "y": 14,
+     "thickness": 1,
+     "height": 8,
+     "areas": [
+      [
+       [
+        0,
+        0
+       ],
+       [
+        32,
+        0
+       ],
+       [
+        32,
+        24
+       ],
+       [
+        0,
+        24
+       ]
+      ]
+     ],
+     "walls": [
+      {
+       "from": [
+        26,
+        0
+       ],
+       "to": [
+        26,
+        24
+       ]
+      }
+     ]
+    }
+   ],
+   "connections": [
+    {
+     "kind": "stairs",
+     "lower": "ground",
+     "upper": "loft",
+     "foot": [
+      24,
+      20
+     ],
+     "head": [
+      24,
+      4
+     ],
+     "width": 4,
+     "rail": true
+    }
+   ]
+  },
+  "switchback": {
+   "id": "stru0014",
+   "version": 1,
+   "name": "Switchback",
+   "ground": "ground",
+   "floors": [
+    {
+     "id": "ground",
+     "y": 0,
+     "height": 13,
+     "areas": [
+      [
+       [
+        0,
+        0
+       ],
+       [
+        40,
+        0
+       ],
+       [
+        40,
+        30
+       ],
+       [
+        0,
+        30
+       ]
+      ]
+     ]
+    },
+    {
+     "id": "loft",
+     "y": 14,
+     "thickness": 1,
+     "height": 8,
+     "areas": [
+      [
+       [
+        0,
+        0
+       ],
+       [
+        40,
+        0
+       ],
+       [
+        40,
+        30
+       ],
+       [
+        0,
+        30
+       ]
+      ]
+     ]
+    }
+   ],
+   "connections": [
+    {
+     "kind": "stairs",
+     "shape": "switchback",
+     "lower": "ground",
+     "upper": "loft",
+     "foot": [
+      10,
+      28
+     ],
+     "head": [
+      20,
+      28
+     ],
+     "landing": [
+      15,
+      2
+     ],
+     "width": 10,
+     "rail": true
+    }
+   ]
+  },
+  "spiral": {
+   "id": "stru0015",
+   "version": 1,
+   "name": "Spiral",
+   "ground": "ground",
+   "floors": [
+    {
+     "id": "ground",
+     "y": 0,
+     "height": 13,
+     "areas": [
+      [
+       [
+        0,
+        0
+       ],
+       [
+        30,
+        0
+       ],
+       [
+        30,
+        30
+       ],
+       [
+        0,
+        30
+       ]
+      ]
+     ]
+    },
+    {
+     "id": "loft",
+     "y": 14,
+     "thickness": 1,
+     "height": 8,
+     "areas": [
+      [
+       [
+        0,
+        0
+       ],
+       [
+        30,
+        0
+       ],
+       [
+        30,
+        30
+       ],
+       [
+        0,
+        30
+       ]
+      ]
+     ]
+    }
+   ],
+   "connections": [
+    {
+     "kind": "stairs",
+     "shape": "spiral",
+     "lower": "ground",
+     "upper": "loft",
+     "centre": [
+      15,
+      15
+     ],
+     "inner": 1,
+     "outer": 6,
+     "start": 0,
+     "sweep": 12,
+     "rail": true
+    }
+   ]
+  },
+  "stooped": {
+   "id": "stru0016",
+   "version": 1,
+   "name": "Stoop",
+   "ground": "ground",
+   "floors": [
+    {
+     "id": "ground",
+     "y": 0,
+     "height": 6,
+     "areas": [
+      [
+       [
+        0,
+        0
+       ],
+       [
+        16,
+        0
+       ],
+       [
+        16,
+        18
+       ],
+       [
+        0,
+        18
+       ]
+      ]
+     ]
+    },
+    {
+     "id": "loft",
+     "y": 7,
+     "thickness": 1,
+     "height": 8,
+     "areas": [
+      [
+       [
+        0,
+        0
+       ],
+       [
+        16,
+        0
+       ],
+       [
+        16,
+        10
+       ],
+       [
+        0,
+        10
+       ]
+      ]
+     ]
+    }
+   ],
+   "connections": [
+    {
+     "kind": "stairs",
+     "lower": "ground",
+     "upper": "loft",
+     "foot": [
+      8,
+      17
+     ],
+     "head": [
+      8,
+      10
+     ],
+     "width": 4
+    }
+   ]
+  },
+  "flanked": {
+   "id": "stru0017",
+   "version": 1,
+   "name": "Stairs by a wall",
+   "ground": "ground",
+   "floors": [
+    {
+     "id": "ground",
+     "y": 0,
+     "height": 13,
+     "areas": [
+      [
+       [
+        0,
+        0
+       ],
+       [
+        32,
+        0
+       ],
+       [
+        32,
+        24
+       ],
+       [
+        0,
+        24
+       ]
+      ]
+     ],
+     "walls": [
+      {
+       "from": [
+        32,
+        0
+       ],
+       "to": [
+        32,
+        24
+       ],
+       "thickness": 3,
+       "height": 22
+      }
+     ]
+    },
+    {
+     "id": "loft",
+     "y": 14,
+     "thickness": 1,
+     "height": 8,
+     "areas": [
+      [
+       [
+        0,
+        0
+       ],
+       [
+        32,
+        0
+       ],
+       [
+        32,
+        24
+       ],
+       [
+        0,
+        24
+       ]
+      ]
+     ]
+    }
+   ],
+   "connections": [
+    {
+     "kind": "stairs",
+     "lower": "ground",
+     "upper": "loft",
+     "foot": [
+      27,
+      20
+     ],
+     "head": [
+      27,
+      4
+     ],
+     "width": 4
+    }
+   ]
+  },
+  "winged": {
+   "id": "stru0018",
+   "version": 1,
+   "name": "Winged hall",
+   "ground": "hall",
+   "floors": [
+    {
+     "id": "hall",
+     "y": 0,
+     "height": 12,
+     "areas": [
+      [
+       [
+        0,
+        0
+       ],
+       [
+        20,
+        0
+       ],
+       [
+        20,
+        20
+       ],
+       [
+        0,
+        20
+       ]
+      ]
+     ]
+    },
+    {
+     "id": "wing",
+     "y": 0,
+     "height": 10,
+     "areas": [
+      [
+       [
+        20,
+        0
+       ],
+       [
+        40,
+        0
+       ],
+       [
+        40,
+        20
+       ],
+       [
+        20,
+        20
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  "carrack": {
+   "id": "ship0001",
+   "version": 1,
+   "name": "Carrack",
+   "kind": "ship",
+   "hull": {
+    "shape": "carrack",
+    "scale": 1
+   },
+   "ground": "deck",
+   "floors": [
+    {
+     "id": "hold",
+     "y": -12,
+     "height": 14,
+     "areas": [
+      [
+       [
+        -30,
+        -10
+       ],
+       [
+        30,
+        -10
+       ],
+       [
+        30,
+        10
+       ],
+       [
+        -30,
+        10
+       ]
+      ]
+     ],
+     "walls": []
+    },
+    {
+     "id": "deck",
+     "y": 3,
+     "height": 5,
+     "areas": [
+      [
+       [
+        -30,
+        -19
+       ],
+       [
+        30,
+        -19
+       ],
+       [
+        30,
+        19
+       ],
+       [
+        -30,
+        19
+       ]
+      ]
+     ],
+     "walls": []
+    }
+   ]
+  }
+ },
+ "cases": [
+  {
+   "name": "a floor",
+   "structure": "cottage",
+   "footholds": {
+    "at": [
+     20,
+     12
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    0,
+    24.069195574
+   ]
+  },
+  {
+   "name": "a floor over a floor",
+   "structure": "cottage",
+   "footholds": {
+    "at": [
+     10,
+     12
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    0,
+    14,
+    24.069195574
+   ]
+  },
+  {
+   "name": "a drop through the loft",
+   "structure": "cottage",
+   "footholds": {
+    "at": [
+     4,
+     4
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    0,
+    17.356398525
+   ]
+  },
+  {
+   "name": "halfway up the stairs",
+   "structure": "cottage",
+   "footholds": {
+    "at": [
+     13,
+     12
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    0,
+    7,
+    24.069195574
+   ]
+  },
+  {
+   "name": "stairs too steep to stand on",
+   "structure": "cottage",
+   "footholds": {
+    "at": [
+     13,
+     12
+    ],
+    "steepest": 0.5
+   },
+   "want": [
+    0
+   ]
+  },
+  {
+   "name": "a wall's top",
+   "structure": "cottage",
+   "footholds": {
+    "at": [
+     32.3,
+     12
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    13,
+    24.069195574
+   ]
+  },
+  {
+   "name": "nothing outside",
+   "structure": "cottage",
+   "footholds": {
+    "at": [
+     40,
+     12
+    ],
+    "steepest": 1.2
+   },
+   "want": []
+  },
+  {
+   "name": "placed and turned",
+   "structure": "cottage",
+   "placement": {
+    "at": [
+     1000,
+     50,
+     2000
+    ],
+    "turn": 90
+   },
+   "footholds": {
+    "at": [
+     988,
+     2010
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    50,
+    64,
+    74.069195574
+   ]
+  },
+  {
+   "name": "a round floor and its flat roof",
+   "structure": "tower",
+   "footholds": {
+    "at": [
+     0,
+     -10
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    0,
+    13
+   ]
+  },
+  {
+   "name": "a flat roof's overhang",
+   "structure": "tower",
+   "footholds": {
+    "at": [
+     11,
+     -10
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    13
+   ]
+  },
+  {
+   "name": "past the overhang",
+   "structure": "tower",
+   "footholds": {
+    "at": [
+     13,
+     -10
+    ],
+    "steepest": 1.2
+   },
+   "want": []
+  },
+  {
+   "name": "into a wall",
+   "structure": "cottage",
+   "hits": {
+    "at": [
+     31.5,
+     12
+    ],
+    "radius": 1,
+    "ground": 1.5,
+    "top": 5.5
+   },
+   "want": true
+  },
+  {
+   "name": "in the room",
+   "structure": "cottage",
+   "hits": {
+    "at": [
+     20,
+     12
+    ],
+    "radius": 1,
+    "ground": 1.5,
+    "top": 5.5
+   },
+   "want": false
+  },
+  {
+   "name": "through a doorway",
+   "structure": "cottage",
+   "hits": {
+    "at": [
+     16,
+     24
+    ],
+    "radius": 1,
+    "ground": 1.5,
+    "top": 5.5
+   },
+   "want": false
+  },
+  {
+   "name": "a doorway's jamb",
+   "structure": "cottage",
+   "hits": {
+    "at": [
+     21,
+     24
+    ],
+    "radius": 1,
+    "ground": 1.5,
+    "top": 5.5
+   },
+   "want": true
+  },
+  {
+   "name": "a glass window",
+   "structure": "cottage",
+   "hits": {
+    "at": [
+     14,
+     0
+    ],
+    "radius": 1,
+    "ground": 5,
+    "top": 9
+   },
+   "want": true
+  },
+  {
+   "name": "an arc wall's bulge",
+   "structure": "cottage",
+   "hits": {
+    "at": [
+     20.9,
+     12
+    ],
+    "radius": 1,
+    "ground": 15.5,
+    "top": 19.5
+   },
+   "want": true
+  },
+  {
+   "name": "inside an arc wall",
+   "structure": "cottage",
+   "hits": {
+    "at": [
+     18.5,
+     12
+    ],
+    "radius": 1,
+    "ground": 15.5,
+    "top": 19.5
+   },
+   "want": false
+  },
+  {
+   "name": "placed and turned, into a wall",
+   "structure": "cottage",
+   "placement": {
+    "at": [
+     1000,
+     50,
+     2000
+    ],
+    "turn": 90
+   },
+   "hits": {
+    "at": [
+     988,
+     2031.5
+    ],
+    "radius": 1,
+    "ground": 51.5,
+    "top": 55.5
+   },
+   "want": true
+  },
+  {
+   "name": "a wall blocks sight",
+   "structure": "cottage",
+   "enters": {
+    "from": [
+     20,
+     6,
+     -10
+    ],
+    "to": [
+     20,
+     6,
+     10
+    ]
+   },
+   "want": true
+  },
+  {
+   "name": "glass lets sight through",
+   "structure": "cottage",
+   "enters": {
+    "from": [
+     14,
+     6,
+     -10
+    ],
+    "to": [
+     14,
+     6,
+     10
+    ]
+   },
+   "want": false
+  },
+  {
+   "name": "an open doorway",
+   "structure": "cottage",
+   "enters": {
+    "from": [
+     16,
+     3,
+     30
+    ],
+    "to": [
+     16,
+     3,
+     12
+    ]
+   },
+   "want": false
+  },
+  {
+   "name": "over the roof",
+   "structure": "cottage",
+   "enters": {
+    "from": [
+     -10,
+     30,
+     12
+    ],
+    "to": [
+     40,
+     30,
+     12
+    ]
+   },
+   "want": false
+  },
+  {
+   "name": "inside the footprint",
+   "structure": "cottage",
+   "footprint": {
+    "at": [
+     10,
+     12
+    ]
+   },
+   "want": true
+  },
+  {
+   "name": "outside the footprint",
+   "structure": "cottage",
+   "footprint": {
+    "at": [
+     33,
+     12
+    ]
+   },
+   "want": false
+  },
+  {
+   "name": "inside a round footprint",
+   "structure": "tower",
+   "footprint": {
+    "at": [
+     9,
+     -10
+    ]
+   },
+   "want": true
+  },
+  {
+   "name": "under a flat roof's overhang, outside the footprint",
+   "structure": "tower",
+   "footprint": {
+    "at": [
+     11,
+     -10
+    ]
+   },
+   "want": false
+  },
+  {
+   "name": "placed and turned, inside the footprint",
+   "structure": "cottage",
+   "placement": {
+    "at": [
+     1000,
+     50,
+     2000
+    ],
+    "turn": 90
+   },
+   "footprint": {
+    "at": [
+     988,
+     2010
+    ]
+   },
+   "want": true
+  },
+  {
+   "name": "halfway up a ramp",
+   "structure": "ramped",
+   "footholds": {
+    "at": [
+     11,
+     5
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    0,
+    2
+   ]
+  },
+  {
+   "name": "beside a ramp",
+   "structure": "ramped",
+   "footholds": {
+    "at": [
+     11,
+     8
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    0
+   ]
+  },
+  {
+   "name": "a gable's overhang",
+   "structure": "cottage",
+   "footholds": {
+    "at": [
+     20,
+     -1
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    13.160900369
+   ]
+  },
+  {
+   "name": "a gable too steep to stand on",
+   "structure": "cottage",
+   "footholds": {
+    "at": [
+     20,
+     -1
+    ],
+    "steepest": 0.5
+   },
+   "want": []
+  },
+  {
+   "name": "sight down through a roof",
+   "structure": "cottage",
+   "enters": {
+    "from": [
+     20,
+     40,
+     12
+    ],
+    "to": [
+     20,
+     10,
+     12
+    ]
+   },
+   "want": true
+  },
+  {
+   "name": "the top of a hip",
+   "structure": "hipped",
+   "footholds": {
+    "at": [
+     10,
+     10
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    0,
+    21
+   ]
+  },
+  {
+   "name": "a hip's side",
+   "structure": "hipped",
+   "footholds": {
+    "at": [
+     3,
+     10
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    0,
+    14
+   ]
+  },
+  {
+   "name": "a hip's corner",
+   "structure": "hipped",
+   "footholds": {
+    "at": [
+     17,
+     2
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    0,
+    13
+   ]
+  },
+  {
+   "name": "a shed's slope",
+   "structure": "shed",
+   "footholds": {
+    "at": [
+     8,
+     5
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    0,
+    16
+   ]
+  },
+  {
+   "name": "a shed's end wall",
+   "structure": "shed",
+   "hits": {
+    "at": [
+     0.2,
+     5
+    ],
+    "radius": 0.5,
+    "ground": 12,
+    "top": 14
+   },
+   "want": true
+  },
+  {
+   "name": "over a shed's end wall",
+   "structure": "shed",
+   "hits": {
+    "at": [
+     0.2,
+     8
+    ],
+    "radius": 0.5,
+    "ground": 13.5,
+    "top": 16
+   },
+   "want": false
+  },
+  {
+   "name": "a shed's high end blocks sight",
+   "structure": "shed",
+   "enters": {
+    "from": [
+     8,
+     15,
+     -5
+    ],
+    "to": [
+     8,
+     15,
+     5
+    ]
+   },
+   "want": true
+  },
+  {
+   "name": "over a shed",
+   "structure": "shed",
+   "enters": {
+    "from": [
+     8,
+     30,
+     -5
+    ],
+    "to": [
+     8,
+     30,
+     5
+    ]
+   },
+   "want": false
+  },
+  {
+   "name": "a cone too steep to stand on",
+   "structure": "spire",
+   "footholds": {
+    "at": [
+     0,
+     -12
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    0
+   ]
+  },
+  {
+   "name": "halfway up a cone",
+   "structure": "spire",
+   "footholds": {
+    "at": [
+     0,
+     -12
+    ],
+    "steepest": 2
+   },
+   "want": [
+    0,
+    19.92820323
+   ]
+  },
+  {
+   "name": "the top of a dome",
+   "structure": "domed",
+   "footholds": {
+    "at": [
+     0,
+     -8
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    0,
+    21
+   ]
+  },
+  {
+   "name": "on a balcony",
+   "structure": "balconied",
+   "footholds": {
+    "at": [
+     10,
+     23
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    11
+   ]
+  },
+  {
+   "name": "a balcony's rail",
+   "structure": "balconied",
+   "hits": {
+    "at": [
+     10,
+     25.9
+    ],
+    "radius": 0.5,
+    "ground": 12.5,
+    "top": 16
+   },
+   "want": true
+  },
+  {
+   "name": "out of the door onto a balcony",
+   "structure": "balconied",
+   "hits": {
+    "at": [
+     10,
+     20
+    ],
+    "radius": 0.5,
+    "ground": 12.5,
+    "top": 16
+   },
+   "want": false
+  },
+  {
+   "name": "sight over a rail",
+   "structure": "balconied",
+   "enters": {
+    "from": [
+     10,
+     12,
+     23
+    ],
+    "to": [
+     10,
+     12,
+     35
+    ]
+   },
+   "want": false
+  },
+  {
+   "name": "a parapet blocks sight",
+   "structure": "balconied",
+   "enters": {
+    "from": [
+     23,
+     12,
+     10
+    ],
+    "to": [
+     35,
+     12,
+     10
+    ]
+   },
+   "want": true
+  },
+  {
+   "name": "a stone theme's thick walls",
+   "structure": "keep",
+   "hits": {
+    "at": [
+     18.6,
+     10
+    ],
+    "radius": 0.5,
+    "ground": 1.5,
+    "top": 5.5
+   },
+   "want": true
+  },
+  {
+   "name": "clear of a stone theme's thick walls",
+   "structure": "keep",
+   "hits": {
+    "at": [
+     18.4,
+     10
+    ],
+    "radius": 0.5,
+    "ground": 1.5,
+    "top": 5.5
+   },
+   "want": false
+  },
+  {
+   "name": "a stone theme's thick floor",
+   "structure": "keep",
+   "enters": {
+    "from": [
+     -5,
+     -1.3,
+     10
+    ],
+    "to": [
+     10,
+     -1.3,
+     10
+    ]
+   },
+   "want": true
+  },
+  {
+   "name": "a floor round a courtyard",
+   "structure": "courtyard",
+   "footholds": {
+    "at": [
+     5,
+     15
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    0
+   ]
+  },
+  {
+   "name": "nothing to stand on in a courtyard",
+   "structure": "courtyard",
+   "footholds": {
+    "at": [
+     15,
+     15
+    ],
+    "steepest": 1.2
+   },
+   "want": []
+  },
+  {
+   "name": "a courtyard isn't in the footprint",
+   "structure": "courtyard",
+   "footprint": {
+    "at": [
+     15,
+     15
+    ]
+   },
+   "want": false
+  },
+  {
+   "name": "round a courtyard is",
+   "structure": "courtyard",
+   "footprint": {
+    "at": [
+     5,
+     15
+    ]
+   },
+   "want": true
+  },
+  {
+   "name": "a floor's rail",
+   "structure": "courtyard",
+   "hits": {
+    "at": [
+     0.2,
+     15
+    ],
+    "radius": 0.5,
+    "ground": 1.5,
+    "top": 2.5
+   },
+   "want": true
+  },
+  {
+   "name": "over a floor's rail",
+   "structure": "courtyard",
+   "hits": {
+    "at": [
+     0.2,
+     15
+    ],
+    "radius": 0.5,
+    "ground": 3.5,
+    "top": 7
+   },
+   "want": false
+  },
+  {
+   "name": "sight over a floor's rail",
+   "structure": "courtyard",
+   "enters": {
+    "from": [
+     -5,
+     2,
+     15
+    ],
+    "to": [
+     5,
+     2,
+     15
+    ]
+   },
+   "want": false
+  },
+  {
+   "name": "a door from an office into the nave, on the nave's wall",
+   "structure": "nave",
+   "hits": {
+    "at": [
+     20,
+     12
+    ],
+    "radius": 0.5,
+    "ground": 15.5,
+    "top": 19.5
+   },
+   "want": false
+  },
+  {
+   "name": "the nave's wall under that door",
+   "structure": "nave",
+   "hits": {
+    "at": [
+     20,
+     12
+    ],
+    "radius": 0.5,
+    "ground": 1.5,
+    "top": 5.5
+   },
+   "want": true
+  },
+  {
+   "name": "the nave's wall beside that door",
+   "structure": "nave",
+   "hits": {
+    "at": [
+     20,
+     5
+    ],
+    "radius": 0.5,
+    "ground": 15.5,
+    "top": 19.5
+   },
+   "want": true
+  },
+  {
+   "name": "a stilt",
+   "structure": "stilted",
+   "hits": {
+    "at": [
+     8,
+     0.3
+    ],
+    "radius": 0.5,
+    "ground": 1,
+    "top": 5
+   },
+   "want": true
+  },
+  {
+   "name": "between stilts",
+   "structure": "stilted",
+   "hits": {
+    "at": [
+     4,
+     0.3
+    ],
+    "radius": 0.5,
+    "ground": 1,
+    "top": 5
+   },
+   "want": false
+  },
+  {
+   "name": "walking under a stilt house",
+   "structure": "stilted",
+   "hits": {
+    "at": [
+     8,
+     8
+    ],
+    "radius": 1,
+    "ground": 0.5,
+    "top": 5.5
+   },
+   "want": false
+  },
+  {
+   "name": "the ground under stilts isn't its footprint",
+   "structure": "stilted",
+   "footprint": {
+    "at": [
+     8,
+     8
+    ]
+   },
+   "want": false
+  },
+  {
+   "name": "a stilt house's floor",
+   "structure": "stilted",
+   "footholds": {
+    "at": [
+     8,
+     8
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    8
+   ]
+  },
+  {
+   "name": "a stairwell's rail along its side",
+   "structure": "railed",
+   "hits": {
+    "at": [
+     21.5,
+     12
+    ],
+    "radius": 0.5,
+    "ground": 14.5,
+    "top": 18
+   },
+   "want": true
+  },
+  {
+   "name": "a stairwell's rail across its foot's end",
+   "structure": "railed",
+   "hits": {
+    "at": [
+     24,
+     20.6
+    ],
+    "radius": 0.5,
+    "ground": 14.5,
+    "top": 18
+   },
+   "want": true
+  },
+  {
+   "name": "no rail where you step off at a stairwell's head",
+   "structure": "railed",
+   "hits": {
+    "at": [
+     24,
+     3.4
+    ],
+    "radius": 0.5,
+    "ground": 14.5,
+    "top": 18
+   },
+   "want": false
+  },
+  {
+   "name": "up a switchback's first flight",
+   "structure": "switchback",
+   "footholds": {
+    "at": [
+     10,
+     20
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    0,
+    3.5
+   ]
+  },
+  {
+   "name": "on a switchback's landing",
+   "structure": "switchback",
+   "footholds": {
+    "at": [
+     15,
+     6
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    0,
+    7
+   ]
+  },
+  {
+   "name": "up a switchback's second flight",
+   "structure": "switchback",
+   "footholds": {
+    "at": [
+     20,
+     20
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    0,
+    10.5
+   ]
+  },
+  {
+   "name": "a switchback's rail across the first flight's top",
+   "structure": "switchback",
+   "hits": {
+    "at": [
+     10,
+     28.6
+    ],
+    "radius": 0.5,
+    "ground": 14.5,
+    "top": 18
+   },
+   "want": true
+  },
+  {
+   "name": "no rail where you step off a switchback",
+   "structure": "switchback",
+   "hits": {
+    "at": [
+     20,
+     28.6
+    ],
+    "radius": 0.4,
+    "ground": 14.5,
+    "top": 18
+   },
+   "want": false
+  },
+  {
+   "name": "a switchback's rail along its side",
+   "structure": "switchback",
+   "hits": {
+    "at": [
+     4.5,
+     15
+    ],
+    "radius": 0.5,
+    "ground": 14.5,
+    "top": 18
+   },
+   "want": true
+  },
+  {
+   "name": "a spiral's steps, a turn apart",
+   "structure": "spiral",
+   "footholds": {
+    "at": [
+     19,
+     15.05
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    0,
+    0.608695652,
+    9.739130435
+   ]
+  },
+  {
+   "name": "a spiral's floor round it",
+   "structure": "spiral",
+   "footholds": {
+    "at": [
+     25,
+     25
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    0,
+    14
+   ]
+  },
+  {
+   "name": "a spiral's rail round its well",
+   "structure": "spiral",
+   "hits": {
+    "at": [
+     15,
+     9
+    ],
+    "radius": 0.5,
+    "ground": 14.5,
+    "top": 18
+   },
+   "want": true
+  },
+  {
+   "name": "a spiral's floor past its top step",
+   "structure": "spiral",
+   "footholds": {
+    "at": [
+     11.14,
+     13.96
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    0,
+    5.47826087,
+    14
+   ]
+  },
+  {
+   "name": "no rail where you step off a spiral's top",
+   "structure": "spiral",
+   "hits": {
+    "at": [
+     11.5,
+     15
+    ],
+    "radius": 0.5,
+    "ground": 14.5,
+    "top": 18
+   },
+   "want": false
+  },
+  {
+   "name": "a stairway climbing to a floor from past its edge has no solid at its foot",
+   "structure": "stooped",
+   "hits": {
+    "at": [
+     8,
+     16.8
+    ],
+    "radius": 1,
+    "ground": 5,
+    "top": 6.5
+   },
+   "want": false
+  },
+  {
+   "name": "a move off a stair's side into the wall past it",
+   "structure": "flanked",
+   "enters": {
+    "from": [
+     29.3,
+     5,
+     12
+    ],
+    "to": [
+     31,
+     5,
+     12
+    ]
+   },
+   "want": true
+  },
+  {
+   "name": "a move off a stair's side short of the wall beside it",
+   "structure": "flanked",
+   "enters": {
+    "from": [
+     27,
+     9,
+     12
+    ],
+    "to": [
+     29.3,
+     9,
+     12
+    ]
+   },
+   "want": false
+  },
+  {
+   "name": "a wing beside the ground floor at its height is in the footprint",
+   "structure": "winged",
+   "footprint": {
+    "at": [
+     30,
+     10
+    ]
+   },
+   "want": true
+  },
+  {
+   "name": "standing on a ship's deck and its hold",
+   "structure": "carrack",
+   "footholds": {
+    "at": [
+     0,
+     0
+    ],
+    "steepest": 1.2
+   },
+   "want": [
+    -13,
+    -12,
+    3
+   ]
+  },
+  {
+   "name": "no footing on a hull's steep side",
+   "structure": "carrack",
+   "footholds": {
+    "at": [
+     0,
+     21.5
+    ],
+    "steepest": 1.2
+   },
+   "want": []
+  },
+  {
+   "name": "a swimmer beside a hull",
+   "structure": "carrack",
+   "hits": {
+    "at": [
+     0,
+     22.6
+    ],
+    "radius": 1,
+    "ground": -4,
+    "top": 2
+   },
+   "want": true
+  },
+  {
+   "name": "a swimmer clear of a hull",
+   "structure": "carrack",
+   "hits": {
+    "at": [
+     0,
+     24
+    ],
+    "radius": 1,
+    "ground": -4,
+    "top": 2
+   },
+   "want": false
+  },
+  {
+   "name": "a swimmer under a hull's keel",
+   "structure": "carrack",
+   "hits": {
+    "at": [
+     0,
+     0
+    ],
+    "radius": 1,
+    "ground": -22,
+    "top": -16
+   },
+   "want": false
+  },
+  {
+   "name": "a swimmer against a hull's bottom",
+   "structure": "carrack",
+   "hits": {
+    "at": [
+     0,
+     0
+    ],
+    "radius": 1,
+    "ground": -20,
+    "top": -13.5
+   },
+   "want": true
+  },
+  {
+   "name": "inside a hold against the hull",
+   "structure": "carrack",
+   "hits": {
+    "at": [
+     0,
+     18
+    ],
+    "radius": 1,
+    "ground": -6,
+    "top": 0
+   },
+   "want": true
+  },
+  {
+   "name": "inside a hold clear of the hull",
+   "structure": "carrack",
+   "hits": {
+    "at": [
+     0,
+     15
+    ],
+    "radius": 1,
+    "ground": -6,
+    "top": 0
+   },
+   "want": false
+  },
+  {
+   "name": "seeing through a hull's side",
+   "structure": "carrack",
+   "enters": {
+    "from": [
+     0,
+     -3,
+     30
+    ],
+    "to": [
+     0,
+     -3,
+     10
+    ]
+   },
+   "want": true
+  },
+  {
+   "name": "seeing over a ship's waist between its raised ends",
+   "structure": "carrack",
+   "enters": {
+    "from": [
+     0,
+     12,
+     30
+    ],
+    "to": [
+     0,
+     12,
+     -30
+    ]
+   },
+   "want": false
+  },
+  {
+   "name": "seeing into a raised end's side",
+   "structure": "carrack",
+   "enters": {
+    "from": [
+     -50,
+     15,
+     30
+    ],
+    "to": [
+     -50,
+     15,
+     0
+    ]
+   },
+   "want": true
+  },
+  {
+   "name": "a swimmer beside a ship placed turned",
+   "structure": "carrack",
+   "placement": {
+    "at": [
+     100,
+     0,
+     50
+    ],
+    "turn": 90
+   },
+   "hits": {
+    "at": [
+     77.4,
+     50
+    ],
+    "radius": 1,
+    "ground": -4,
+    "top": 2
+   },
+   "want": true
+  },
+  {
+   "name": "no footprint under a ship, which floats",
+   "structure": "carrack",
+   "footprint": {
+    "at": [
+     0,
+     0
+    ]
+   },
+   "want": false
+  }
+ ]
+}

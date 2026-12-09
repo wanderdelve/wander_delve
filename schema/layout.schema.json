@@ -1,0 +1,341 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "layout.schema.json",
+  "title": "places/continents/<c>/layout.json",
+  "description": "A sketch of a continent, in continent feet. Nothing in the game or the ground reads it, apart from play's map. Ids are unique in the file. Readers leave out what isn't whole.",
+  "type": "object",
+  "required": [
+    "version"
+  ],
+  "$defs": {
+    "point": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "[x, z] in continent feet."
+    },
+    "levels": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "[lowest, highest]"
+    }
+  },
+  "properties": {
+    "version": {
+      "const": 2
+    },
+    "zones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "A zone: its own closed outline, overlapping no other zone.",
+        "required": [
+          "id",
+          "points"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "name": {
+            "type": "string"
+          },
+          "theme": {
+            "type": "string"
+          },
+          "levels": {
+            "$ref": "#/$defs/levels"
+          },
+          "groupSize": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "how many players its mobs are built for, 1 when left out, as a dungeon's are"
+          },
+          "scalesToGroup": {
+            "type": "boolean",
+            "description": "whether its mobs grow for a bigger group that fights them"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/point"
+            },
+            "description": "The zone's outline's corners.",
+            "minItems": 3
+          },
+          "regionsProtected": {
+            "const": true,
+            "description": "The zone's region boundaries hold as they are, rather than growing again from its locations. Left out when they grow."
+          },
+          "beyond": {
+            "type": "array",
+            "description": "Stretches of the zone's edge, each saying what lies beyond it. Stretches along another zone need none: that zone says.",
+            "items": {
+              "type": "object",
+              "required": [
+                "from",
+                "to"
+              ],
+              "properties": {
+                "from": {
+                  "$ref": "#/$defs/point",
+                  "description": "Where the stretch starts on the edge."
+                },
+                "to": {
+                  "$ref": "#/$defs/point",
+                  "description": "Where it ends, going round the way the outline's points run."
+                },
+                "label": {
+                  "type": "string",
+                  "description": "What's beyond, such as 'the Saltmarsh' or 'open sea'."
+                },
+                "level": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "The lowest level of what's beyond."
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "score": {
+            "$ref": "common.schema.json#/$defs/scoreRef",
+            "description": "the score for the zone, where none of its locations or regions names one"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "hubs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "A place where quests are offered.",
+        "required": [
+          "id",
+          "type",
+          "at"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "town",
+              "front",
+              "outpost",
+              "dwelling"
+            ]
+          },
+          "at": {
+            "$ref": "#/$defs/point"
+          },
+          "shown": {
+            "type": "boolean",
+            "description": "Whether play's map shows it, true unless it says."
+          },
+          "goal": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "A rough guide to the XP its quests should give, in levels at its lowest level, such as 1.3, for the adventure path. The quests whose hub is this one give their total toward it."
+          },
+          "levels": {
+            "$ref": "#/$defs/levels",
+            "description": "The levels players are while they quest here, usually one. A zone without levels of its own takes the lowest and highest of its hubs'."
+          },
+          "reach": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How far from its pin, in feet, an NPC counts as this hub's, for /create's hub view: 400 unless it says. An NPC in reach of two hubs counts as the nearer one's."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "dungeons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "An entrance to an instanced dungeon or raid.",
+        "required": [
+          "id",
+          "kind",
+          "at"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "dungeon",
+              "raid"
+            ]
+          },
+          "levels": {
+            "$ref": "#/$defs/levels"
+          },
+          "about": {
+            "type": "string"
+          },
+          "at": {
+            "$ref": "#/$defs/point"
+          },
+          "shown": {
+            "type": "boolean",
+            "description": "Whether play's map shows it, true unless it says."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "camps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "An enemy place of interest, as a note.",
+        "required": [
+          "id",
+          "at"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "name": {
+            "type": "string"
+          },
+          "theme": {
+            "type": "string"
+          },
+          "at": {
+            "$ref": "#/$defs/point"
+          },
+          "shown": {
+            "type": "boolean",
+            "description": "Whether play's map shows it, false unless it says."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "locations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "A named place in a zone, the heart of one of its regions. Play names it as you walk into it. Locations never overlap. Its outline and its region's are areas in the continent's regions.json.",
+        "required": [
+          "id",
+          "area"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "name": {
+            "type": "string",
+            "description": "What play calls it. Play leaves out one without a name."
+          },
+          "area": {
+            "$ref": "common.schema.json#/$defs/id",
+            "description": "The id of the area in the continent's regions.json that outlines it."
+          },
+          "regionArea": {
+            "$ref": "common.schema.json#/$defs/id",
+            "description": "The id of the area in the continent's regions.json that outlines its region, the land round it it stands for, grown over the land so its zone's regions cover the zone."
+          },
+          "score": {
+            "$ref": "common.schema.json#/$defs/scoreRef",
+            "description": "the score inside the location's own outline"
+          },
+          "regionScore": {
+            "$ref": "common.schema.json#/$defs/scoreRef",
+            "description": "the score in the rest of its region, round the location; inside the outline too, if the location has no score"
+          },
+          "lore": {
+            "$ref": "common.schema.json#/$defs/loreRefs"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "routes": {
+      "type": "array",
+      "description": "The adventure path: for each zone, at most one route, the order players move through its hubs.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "zone",
+          "hubs"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "zone": {
+            "$ref": "common.schema.json#/$defs/id",
+            "description": "The zone it's for."
+          },
+          "hubs": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/id"
+            },
+            "uniqueItems": true,
+            "description": "Its hubs on this continent, in the order players come to them."
+          },
+          "legs": {
+            "type": "array",
+            "description": "Bends in the way from a hub to the next, so it can follow a road. A leg between hubs that aren't next to each other in the route is left out.",
+            "items": {
+              "type": "object",
+              "required": [
+                "from",
+                "to",
+                "points"
+              ],
+              "properties": {
+                "from": {
+                  "$ref": "common.schema.json#/$defs/id"
+                },
+                "to": {
+                  "$ref": "common.schema.json#/$defs/id"
+                },
+                "points": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "$ref": "#/$defs/point"
+                  },
+                  "description": "Its bends, in order from `from`."
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,24 @@
+{
+  "version": 2,
+  "name": "Fixture",
+  "continents": [
+    {
+      "key": "main",
+      "name": "Main"
+    }
+  ],
+  "origins": [
+    {
+      "origin": "stock/human",
+      "spawns": [
+        {
+          "continent": "main",
+          "at": [
+            256,
+            51.2
+          ]
+        }
+      ]
+    }
+  ]
+}

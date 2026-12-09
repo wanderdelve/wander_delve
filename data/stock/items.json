@@ -1,0 +1,7827 @@
+{
+  "items": [
+    {
+      "id": "agate",
+      "name": "Agate",
+      "icon": "crystal-ball",
+      "quality": "common",
+      "itemLevel": 25,
+      "price": 150,
+      "stack": 20
+    },
+    {
+      "id": "amethyst",
+      "name": "Amethyst",
+      "icon": "crystal-ball",
+      "quality": "uncommon",
+      "itemLevel": 160,
+      "price": 1200,
+      "stack": 20
+    },
+    {
+      "id": "arbalest",
+      "name": "Arbalest",
+      "slot": "twoHand",
+      "weaponType": "crossbow",
+      "icon": "arrow-flights",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 6600
+    },
+    {
+      "id": "arming-sword",
+      "name": "Arming Sword",
+      "slot": "oneHand",
+      "weaponType": "sword",
+      "icon": "broadsword",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 4400
+    },
+    {
+      "id": "ash-spear",
+      "name": "Ash Spear",
+      "slot": "twoHand",
+      "weaponType": "polearm",
+      "icon": "thrown-spear",
+      "quality": "common",
+      "itemLevel": 35,
+      "requiredLevel": 1,
+      "price": 270
+    },
+    {
+      "id": "ash-staff",
+      "name": "Ash Staff",
+      "slot": "twoHand",
+      "weaponType": "staff",
+      "icon": "wizard-staff",
+      "quality": "common",
+      "itemLevel": 35,
+      "requiredLevel": 1,
+      "price": 270
+    },
+    {
+      "id": "backsword",
+      "name": "Backsword",
+      "slot": "oneHand",
+      "weaponType": "sword",
+      "icon": "broadsword",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 8300
+    },
+    {
+      "id": "banded-belt",
+      "name": "Banded Belt",
+      "slot": "waist",
+      "armorType": "chain",
+      "colors": [
+        "#9a8a70",
+        "#5a5048"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 1300
+    },
+    {
+      "id": "banded-boots",
+      "name": "Banded Boots",
+      "slot": "feet",
+      "armorType": "chain",
+      "colors": [
+        "#9a8a70",
+        "#5a5048"
+      ],
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 1900
+    },
+    {
+      "id": "banded-bracers",
+      "name": "Banded Bracers",
+      "slot": "wrists",
+      "armorType": "chain",
+      "colors": [
+        "#9a8a70",
+        "#5a5048"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 1300
+    },
+    {
+      "id": "banded-coif",
+      "name": "Banded Coif",
+      "slot": "head",
+      "armorType": "chain",
+      "colors": [
+        "#9a8a70",
+        "#5a5048"
+      ],
+      "icon": "visored-helm",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 2000
+    },
+    {
+      "id": "banded-gloves",
+      "name": "Banded Gloves",
+      "slot": "hands",
+      "armorType": "chain",
+      "colors": [
+        "#9a8a70",
+        "#5a5048"
+      ],
+      "icon": "gloves",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 1300
+    },
+    {
+      "id": "banded-hauberk",
+      "name": "Banded Hauberk",
+      "slot": "chest",
+      "armorType": "chain",
+      "colors": [
+        "#9a8a70",
+        "#5a5048"
+      ],
+      "icon": "scale-mail",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 2600
+    },
+    {
+      "id": "banded-leggings",
+      "name": "Banded Leggings",
+      "slot": "legs",
+      "armorType": "chain",
+      "colors": [
+        "#9a8a70",
+        "#5a5048"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 2600
+    },
+    {
+      "id": "banded-spaulders",
+      "name": "Banded Spaulders",
+      "slot": "shoulders",
+      "armorType": "chain",
+      "colors": [
+        "#9a8a70",
+        "#5a5048"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 1900
+    },
+    {
+      "id": "bardiche",
+      "name": "Bardiche",
+      "slot": "twoHand",
+      "weaponType": "polearm",
+      "icon": "thrown-spear",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 55000
+    },
+    {
+      "id": "basalt",
+      "name": "Basalt",
+      "icon": "stone-sphere",
+      "quality": "common",
+      "itemLevel": 125,
+      "price": 40,
+      "stack": 20
+    },
+    {
+      "id": "baselard",
+      "name": "Baselard",
+      "slot": "oneHand",
+      "weaponType": "dagger",
+      "icon": "curvy-knife",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 8300
+    },
+    {
+      "id": "battered-breastplate",
+      "name": "Battered Breastplate",
+      "slot": "chest",
+      "armorType": "plate",
+      "colors": [
+        "#8c8f93",
+        "#5a5d61"
+      ],
+      "icon": "breastplate",
+      "quality": "common",
+      "itemLevel": 25,
+      "requiredLevel": 1,
+      "price": 50
+    },
+    {
+      "id": "battered-gauntlets",
+      "name": "Battered Gauntlets",
+      "slot": "hands",
+      "armorType": "plate",
+      "colors": [
+        "#8c8f93",
+        "#5a5d61"
+      ],
+      "icon": "gauntlet",
+      "quality": "common",
+      "itemLevel": 25,
+      "requiredLevel": 1,
+      "price": 25
+    },
+    {
+      "id": "battered-girdle",
+      "name": "Battered Girdle",
+      "slot": "waist",
+      "armorType": "plate",
+      "colors": [
+        "#8c8f93",
+        "#5a5d61"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 25,
+      "requiredLevel": 1,
+      "price": 25
+    },
+    {
+      "id": "battered-helm",
+      "name": "Battered Helm",
+      "slot": "head",
+      "armorType": "plate",
+      "colors": [
+        "#8c8f93",
+        "#5a5d61"
+      ],
+      "icon": "visored-helm",
+      "quality": "common",
+      "itemLevel": 25,
+      "requiredLevel": 1,
+      "price": 38
+    },
+    {
+      "id": "battered-legplates",
+      "name": "Battered Legplates",
+      "slot": "legs",
+      "armorType": "plate",
+      "colors": [
+        "#8c8f93",
+        "#5a5d61"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 25,
+      "requiredLevel": 1,
+      "price": 50
+    },
+    {
+      "id": "battered-pauldrons",
+      "name": "Battered Pauldrons",
+      "slot": "shoulders",
+      "armorType": "plate",
+      "colors": [
+        "#8c8f93",
+        "#5a5d61"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 25,
+      "requiredLevel": 1,
+      "price": 37
+    },
+    {
+      "id": "battered-sabatons",
+      "name": "Battered Sabatons",
+      "slot": "feet",
+      "armorType": "plate",
+      "colors": [
+        "#8c8f93",
+        "#5a5d61"
+      ],
+      "icon": "boot-stomp",
+      "quality": "common",
+      "itemLevel": 25,
+      "requiredLevel": 1,
+      "price": 37
+    },
+    {
+      "id": "battered-vambraces",
+      "name": "Battered Vambraces",
+      "slot": "wrists",
+      "armorType": "plate",
+      "colors": [
+        "#8c8f93",
+        "#5a5d61"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 25,
+      "requiredLevel": 1,
+      "price": 25
+    },
+    {
+      "id": "battle-axe",
+      "name": "Battle Axe",
+      "slot": "twoHand",
+      "weaponType": "greataxe",
+      "icon": "crossed-axes",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 750
+    },
+    {
+      "id": "bearded-axe",
+      "name": "Bearded Axe",
+      "slot": "oneHand",
+      "weaponType": "axe",
+      "icon": "battle-axe",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 610
+    },
+    {
+      "id": "belladonna",
+      "name": "Belladonna",
+      "icon": "vine-flower",
+      "quality": "common",
+      "itemLevel": 250,
+      "description": "Brewed into potions.",
+      "price": 870,
+      "stack": 20
+    },
+    {
+      "id": "berry-cordial",
+      "name": "Berry Cordial",
+      "icon": "water-drop",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 25,
+      "price": 400,
+      "stack": 20,
+      "consumed": true,
+      "use": {
+        "name": "Drink",
+        "description": "Sit and drink, getting back 11000 mana over 20 s. Out of combat only.",
+        "icon": "water-drop",
+        "target": "self",
+        "gcd": 0,
+        "requires": [
+          {
+            "inCombat": false
+          }
+        ],
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "drinking"
+          }
+        ],
+        "tags": [
+          "food"
+        ]
+      },
+      "statuses": [
+        {
+          "id": "drinking",
+          "name": "Drinking",
+          "description": "You get back 11000 mana over 20 s while you sit and drink. Moving, acting or taking damage stops it.",
+          "icon": "water-drop",
+          "kind": "buff",
+          "duration": 20,
+          "noCrit": true,
+          "group": "drinking",
+          "pose": "sit",
+          "breaksOn": [
+            "move",
+            "damage",
+            "action"
+          ],
+          "keptBy": {
+            "tags": [
+              "food"
+            ]
+          },
+          "effects": [
+            {
+              "type": "periodic",
+              "every": 2,
+              "does": "resource",
+              "resource": "mana",
+              "amount": 1100
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "birch-wand",
+      "name": "Birch Wand",
+      "slot": "oneHand",
+      "weaponType": "wand",
+      "caster": true,
+      "icon": "crystal-wand",
+      "quality": "common",
+      "itemLevel": 35,
+      "requiredLevel": 1,
+      "price": 160
+    },
+    {
+      "id": "blackthorn",
+      "name": "Blackthorn",
+      "icon": "thorny-vine",
+      "quality": "common",
+      "itemLevel": 70,
+      "description": "Brewed into potions.",
+      "price": 54,
+      "stack": 20
+    },
+    {
+      "id": "bladderwrack",
+      "name": "Bladderwrack",
+      "icon": "curled-leaf",
+      "quality": "common",
+      "itemLevel": 85,
+      "description": "Brewed into potions.",
+      "price": 69,
+      "stack": 20
+    },
+    {
+      "id": "bladed-knuckles",
+      "name": "Bladed Knuckles",
+      "slot": "oneHand",
+      "weaponType": "fist",
+      "icon": "fist",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 8300
+    },
+    {
+      "id": "bloodroot",
+      "name": "Bloodroot",
+      "icon": "root-tip",
+      "quality": "common",
+      "itemLevel": 125,
+      "description": "Brewed into potions.",
+      "price": 130,
+      "stack": 20
+    },
+    {
+      "id": "blue-lotus",
+      "name": "Blue Lotus",
+      "icon": "lotus-flower",
+      "quality": "common",
+      "itemLevel": 210,
+      "description": "Brewed into potions.",
+      "price": 470,
+      "stack": 20
+    },
+    {
+      "id": "boar-spear",
+      "name": "Boar Spear",
+      "slot": "twoHand",
+      "weaponType": "polearm",
+      "icon": "thrown-spear",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 750
+    },
+    {
+      "id": "boiled-belt",
+      "name": "Boiled Belt",
+      "slot": "waist",
+      "armorType": "leather",
+      "colors": [
+        "#6a4a2a",
+        "#3a2614"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 570
+    },
+    {
+      "id": "boiled-boots",
+      "name": "Boiled Boots",
+      "slot": "feet",
+      "armorType": "leather",
+      "colors": [
+        "#6a4a2a",
+        "#3a2614"
+      ],
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 850
+    },
+    {
+      "id": "boiled-bracers",
+      "name": "Boiled Bracers",
+      "slot": "wrists",
+      "armorType": "leather",
+      "colors": [
+        "#6a4a2a",
+        "#3a2614"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 570
+    },
+    {
+      "id": "boiled-cap",
+      "name": "Boiled Cap",
+      "slot": "head",
+      "armorType": "leather",
+      "colors": [
+        "#6a4a2a",
+        "#3a2614"
+      ],
+      "icon": "hood",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 870
+    },
+    {
+      "id": "boiled-gloves",
+      "name": "Boiled Gloves",
+      "slot": "hands",
+      "armorType": "leather",
+      "colors": [
+        "#6a4a2a",
+        "#3a2614"
+      ],
+      "icon": "gloves",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 570
+    },
+    {
+      "id": "boiled-jerkin",
+      "name": "Boiled Jerkin",
+      "slot": "chest",
+      "armorType": "leather",
+      "colors": [
+        "#6a4a2a",
+        "#3a2614"
+      ],
+      "icon": "armor-vest",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 1100
+    },
+    {
+      "id": "boiled-leggings",
+      "name": "Boiled Leggings",
+      "slot": "legs",
+      "armorType": "leather",
+      "colors": [
+        "#6a4a2a",
+        "#3a2614"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 1100
+    },
+    {
+      "id": "boiled-shoulderpads",
+      "name": "Boiled Shoulderpads",
+      "slot": "shoulders",
+      "armorType": "leather",
+      "colors": [
+        "#6a4a2a",
+        "#3a2614"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 850
+    },
+    {
+      "id": "bound-essence",
+      "name": "Bound Essence",
+      "icon": "crystal-ball",
+      "quality": "uncommon",
+      "itemLevel": 290,
+      "description": "Made by Enchanting for Alchemy.",
+      "price": 5000,
+      "stack": 20
+    },
+    {
+      "id": "brass-knuckles",
+      "name": "Brass Knuckles",
+      "slot": "oneHand",
+      "weaponType": "fist",
+      "icon": "fist",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 610
+    },
+    {
+      "id": "broad-greataxe",
+      "name": "Broad Greataxe",
+      "slot": "twoHand",
+      "weaponType": "greataxe",
+      "icon": "crossed-axes",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 5400
+    },
+    {
+      "id": "broadsword",
+      "name": "Broadsword",
+      "slot": "oneHand",
+      "weaponType": "sword",
+      "icon": "broadsword",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 610
+    },
+    {
+      "id": "brocade-cuffs",
+      "name": "Brocade Cuffs",
+      "slot": "wrists",
+      "armorType": "cloth",
+      "colors": [
+        "#7a3a4a",
+        "#c8a050"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 2400
+    },
+    {
+      "id": "brocade-gloves",
+      "name": "Brocade Gloves",
+      "slot": "hands",
+      "armorType": "cloth",
+      "colors": [
+        "#7a3a4a",
+        "#c8a050"
+      ],
+      "icon": "gloves",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 2400
+    },
+    {
+      "id": "brocade-hood",
+      "name": "Brocade Hood",
+      "slot": "head",
+      "armorType": "cloth",
+      "colors": [
+        "#7a3a4a",
+        "#c8a050"
+      ],
+      "icon": "hood",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 3700
+    },
+    {
+      "id": "brocade-mantle",
+      "name": "Brocade Mantle",
+      "slot": "shoulders",
+      "armorType": "cloth",
+      "colors": [
+        "#7a3a4a",
+        "#c8a050"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 3700
+    },
+    {
+      "id": "brocade-robe",
+      "name": "Brocade Robe",
+      "slot": "chest",
+      "armorType": "cloth",
+      "colors": [
+        "#7a3a4a",
+        "#c8a050"
+      ],
+      "icon": "robe",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 4900
+    },
+    {
+      "id": "brocade-sash",
+      "name": "Brocade Sash",
+      "slot": "waist",
+      "armorType": "cloth",
+      "colors": [
+        "#7a3a4a",
+        "#c8a050"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 2400
+    },
+    {
+      "id": "brocade-shoes",
+      "name": "Brocade Shoes",
+      "slot": "feet",
+      "armorType": "cloth",
+      "colors": [
+        "#7a3a4a",
+        "#c8a050"
+      ],
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 3700
+    },
+    {
+      "id": "brocade-trousers",
+      "name": "Brocade Trousers",
+      "slot": "legs",
+      "armorType": "cloth",
+      "colors": [
+        "#7a3a4a",
+        "#c8a050"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 4900
+    },
+    {
+      "id": "bronze-bar",
+      "name": "Bronze Bar",
+      "icon": "weight",
+      "quality": "common",
+      "itemLevel": 75,
+      "description": "Copper and tin, smelted together.",
+      "price": 100,
+      "stack": 20
+    },
+    {
+      "id": "burdock",
+      "name": "Burdock",
+      "icon": "thorny-vine",
+      "quality": "common",
+      "itemLevel": 15,
+      "description": "Brewed into potions.",
+      "price": 23,
+      "stack": 20
+    },
+    {
+      "id": "burlap-sack",
+      "name": "Burlap Sack",
+      "icon": "swap-bag",
+      "quality": "common",
+      "itemLevel": 125,
+      "slots": 10,
+      "colors": [
+        "#b0a070",
+        "#5a4a28"
+      ],
+      "price": 20000
+    },
+    {
+      "id": "canvas-satchel",
+      "name": "Canvas Satchel",
+      "icon": "shoulder-bag",
+      "quality": "common",
+      "itemLevel": 75,
+      "slots": 8,
+      "colors": [
+        "#a89870",
+        "#5a4a30"
+      ],
+      "price": 2500
+    },
+    {
+      "id": "carnelian",
+      "name": "Carnelian",
+      "icon": "crystal-ball",
+      "quality": "uncommon",
+      "itemLevel": 90,
+      "price": 500,
+      "stack": 20
+    },
+    {
+      "id": "carved-staff",
+      "name": "Carved Staff",
+      "slot": "twoHand",
+      "weaponType": "staff",
+      "icon": "wizard-staff",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 10000
+    },
+    {
+      "id": "chainmail-belt",
+      "name": "Chainmail Belt",
+      "slot": "waist",
+      "armorType": "chain",
+      "colors": [
+        "#9aa0a8",
+        "#62666e"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 180
+    },
+    {
+      "id": "chainmail-boots",
+      "name": "Chainmail Boots",
+      "slot": "feet",
+      "armorType": "chain",
+      "colors": [
+        "#9aa0a8",
+        "#62666e"
+      ],
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 270
+    },
+    {
+      "id": "chainmail-bracers",
+      "name": "Chainmail Bracers",
+      "slot": "wrists",
+      "armorType": "chain",
+      "colors": [
+        "#9aa0a8",
+        "#62666e"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 180
+    },
+    {
+      "id": "chainmail-coif",
+      "name": "Chainmail Coif",
+      "slot": "head",
+      "armorType": "chain",
+      "colors": [
+        "#9aa0a8",
+        "#62666e"
+      ],
+      "icon": "visored-helm",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 280
+    },
+    {
+      "id": "chainmail-gloves",
+      "name": "Chainmail Gloves",
+      "slot": "hands",
+      "armorType": "chain",
+      "colors": [
+        "#9aa0a8",
+        "#62666e"
+      ],
+      "icon": "gloves",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 180
+    },
+    {
+      "id": "chainmail-hauberk",
+      "name": "Chainmail Hauberk",
+      "slot": "chest",
+      "armorType": "chain",
+      "colors": [
+        "#9aa0a8",
+        "#62666e"
+      ],
+      "icon": "scale-mail",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 360
+    },
+    {
+      "id": "chainmail-leggings",
+      "name": "Chainmail Leggings",
+      "slot": "legs",
+      "armorType": "chain",
+      "colors": [
+        "#9aa0a8",
+        "#62666e"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 360
+    },
+    {
+      "id": "chainmail-spaulders",
+      "name": "Chainmail Spaulders",
+      "slot": "shoulders",
+      "armorType": "chain",
+      "colors": [
+        "#9aa0a8",
+        "#62666e"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 270
+    },
+    {
+      "id": "chamomile",
+      "name": "Chamomile",
+      "icon": "daisy",
+      "quality": "common",
+      "itemLevel": 5,
+      "description": "Brewed into potions.",
+      "price": 20,
+      "stack": 20
+    },
+    {
+      "id": "charged-rune-core",
+      "name": "Charged Rune Core",
+      "icon": "rune-stone",
+      "quality": "uncommon",
+      "itemLevel": 290,
+      "description": "Made by Enchanting for Blacksmithing.",
+      "price": 5000,
+      "stack": 20
+    },
+    {
+      "id": "claymore",
+      "name": "Claymore",
+      "slot": "twoHand",
+      "weaponType": "greatsword",
+      "icon": "two-handed-sword",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 750
+    },
+    {
+      "id": "cleaving-axe",
+      "name": "Cleaving Axe",
+      "slot": "twoHand",
+      "weaponType": "greataxe",
+      "icon": "crossed-axes",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 55000
+    },
+    {
+      "id": "clockwork-spindle",
+      "name": "Clockwork Spindle",
+      "icon": "cog",
+      "quality": "uncommon",
+      "itemLevel": 290,
+      "description": "Made by Engineering for Tailoring.",
+      "price": 5000,
+      "stack": 20
+    },
+    {
+      "id": "cloth-pouch",
+      "name": "Cloth Pouch",
+      "icon": "swap-bag",
+      "quality": "common",
+      "itemLevel": 25,
+      "slots": 6,
+      "colors": [
+        "#b8a888",
+        "#6a5a40"
+      ],
+      "price": 500
+    },
+    {
+      "id": "clouded-orb",
+      "name": "Clouded Orb",
+      "slot": "offHand",
+      "weaponType": "orb",
+      "icon": "crystal-ball",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 850
+    },
+    {
+      "id": "coal",
+      "name": "Coal",
+      "icon": "stone-sphere",
+      "quality": "common",
+      "itemLevel": 150,
+      "description": "Sold by smiths' suppliers, for steel.",
+      "price": 400,
+      "stack": 20
+    },
+    {
+      "id": "coarse-thread",
+      "name": "Coarse Thread",
+      "icon": "sewing-string",
+      "quality": "common",
+      "itemLevel": 5,
+      "description": "Sews cloth into gear.",
+      "price": 10,
+      "stack": 20
+    },
+    {
+      "id": "cobalt-bar",
+      "name": "Cobalt Bar",
+      "icon": "weight",
+      "quality": "common",
+      "itemLevel": 175,
+      "price": 800,
+      "stack": 20
+    },
+    {
+      "id": "cobalt-ore",
+      "name": "Cobalt Ore",
+      "icon": "rock",
+      "quality": "common",
+      "itemLevel": 175,
+      "description": "Smelted into bars.",
+      "price": 400,
+      "stack": 20
+    },
+    {
+      "id": "cobalt-rod",
+      "name": "Cobalt Rod",
+      "icon": "wizard-staff",
+      "quality": "common",
+      "itemLevel": 200,
+      "description": "Sold by enchanters' suppliers, to rune.",
+      "price": 800,
+      "stack": 20
+    },
+    {
+      "id": "comfrey",
+      "name": "Comfrey",
+      "icon": "oak-leaf",
+      "quality": "common",
+      "itemLevel": 100,
+      "description": "Brewed into potions.",
+      "price": 86,
+      "stack": 20
+    },
+    {
+      "id": "composite-bow",
+      "name": "Composite Bow",
+      "slot": "twoHand",
+      "weaponType": "bow",
+      "icon": "bow-arrow",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 3500
+    },
+    {
+      "id": "cooking-oil",
+      "name": "Cooking Oil",
+      "icon": "olive",
+      "quality": "common",
+      "itemLevel": 5,
+      "description": "Vendors sell it to cooks.",
+      "price": 200,
+      "stack": 20
+    },
+    {
+      "id": "copper-bar",
+      "name": "Copper Bar",
+      "icon": "weight",
+      "quality": "common",
+      "itemLevel": 5,
+      "price": 40,
+      "stack": 20
+    },
+    {
+      "id": "copper-bomb",
+      "name": "Copper Bomb",
+      "icon": "unlit-bomb",
+      "quality": "common",
+      "itemLevel": 40,
+      "price": 60,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Copper Bomb",
+        "description": "Throw it at an enemy within 60 ft: it does 22 to 28 fire damage to every enemy within 15 ft of them and stuns them for 1 s.",
+        "icon": "unlit-bomb",
+        "target": "enemy",
+        "range": 60,
+        "castTime": 1,
+        "school": "fire",
+        "animation": "throw",
+        "effects": [
+          {
+            "type": "damage",
+            "affects": "enemies",
+            "around": "target",
+            "radius": 15,
+            "amount": [
+              22,
+              28
+            ]
+          },
+          {
+            "type": "status",
+            "affects": "enemies",
+            "around": "target",
+            "radius": 15,
+            "status": "copper-bomb-stun"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "copper-bomb-stun",
+          "name": "Stunned",
+          "description": "Stunned by a bomb.",
+          "icon": "unlit-bomb",
+          "kind": "debuff",
+          "duration": 1,
+          "effects": [
+            {
+              "type": "control",
+              "control": "stun"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "copper-ore",
+      "name": "Copper Ore",
+      "icon": "rock",
+      "quality": "common",
+      "itemLevel": 5,
+      "description": "Smelted into bars.",
+      "price": 20,
+      "stack": 20
+    },
+    {
+      "id": "copper-rod",
+      "name": "Copper Rod",
+      "icon": "wizard-staff",
+      "quality": "common",
+      "itemLevel": 50,
+      "description": "Sold by enchanters' suppliers, to rune.",
+      "price": 50,
+      "stack": 20
+    },
+    {
+      "id": "crystal-orb",
+      "name": "Crystal Orb",
+      "slot": "offHand",
+      "weaponType": "orb",
+      "icon": "crystal-ball",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 3700
+    },
+    {
+      "id": "crystal-vial",
+      "name": "Crystal Vial",
+      "icon": "corked-tube",
+      "quality": "common",
+      "itemLevel": 200,
+      "description": "Holds a potion.",
+      "price": 400,
+      "stack": 20
+    },
+    {
+      "id": "crystalline-hide",
+      "name": "Crystalline Hide",
+      "icon": "animal-hide",
+      "quality": "uncommon",
+      "itemLevel": 290,
+      "description": "Made by Leatherworking for Blacksmithing.",
+      "price": 5000,
+      "stack": 20
+    },
+    {
+      "id": "cured-ham",
+      "name": "Cured Ham",
+      "icon": "sliced-bread",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 25,
+      "price": 400,
+      "stack": 20,
+      "consumed": true,
+      "use": {
+        "name": "Eat",
+        "description": "Sit and eat, getting back 820 health over 20 s. Out of combat only.",
+        "icon": "sliced-bread",
+        "target": "self",
+        "gcd": 0,
+        "requires": [
+          {
+            "inCombat": false
+          }
+        ],
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "eating"
+          }
+        ],
+        "tags": [
+          "food"
+        ]
+      },
+      "statuses": [
+        {
+          "id": "eating",
+          "name": "Eating",
+          "description": "You get back 820 health over 20 s while you sit and eat. Moving, acting or taking damage stops it.",
+          "icon": "sliced-bread",
+          "kind": "buff",
+          "duration": 20,
+          "noCrit": true,
+          "group": "eating",
+          "pose": "sit",
+          "breaksOn": [
+            "move",
+            "damage",
+            "action"
+          ],
+          "keptBy": {
+            "tags": [
+              "food"
+            ]
+          },
+          "effects": [
+            {
+              "type": "periodic",
+              "every": 2,
+              "does": "heal",
+              "amount": 82
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "damask-cuffs",
+      "name": "Damask Cuffs",
+      "slot": "wrists",
+      "armorType": "cloth",
+      "colors": [
+        "#2a4a5a",
+        "#d0c090"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 13000
+    },
+    {
+      "id": "damask-gloves",
+      "name": "Damask Gloves",
+      "slot": "hands",
+      "armorType": "cloth",
+      "colors": [
+        "#2a4a5a",
+        "#d0c090"
+      ],
+      "icon": "gloves",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 13000
+    },
+    {
+      "id": "damask-hood",
+      "name": "Damask Hood",
+      "slot": "head",
+      "armorType": "cloth",
+      "colors": [
+        "#2a4a5a",
+        "#d0c090"
+      ],
+      "icon": "hood",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 20000
+    },
+    {
+      "id": "damask-mantle",
+      "name": "Damask Mantle",
+      "slot": "shoulders",
+      "armorType": "cloth",
+      "colors": [
+        "#2a4a5a",
+        "#d0c090"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 19000
+    },
+    {
+      "id": "damask-robe",
+      "name": "Damask Robe",
+      "slot": "chest",
+      "armorType": "cloth",
+      "colors": [
+        "#2a4a5a",
+        "#d0c090"
+      ],
+      "icon": "robe",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 26000
+    },
+    {
+      "id": "damask-sash",
+      "name": "Damask Sash",
+      "slot": "waist",
+      "armorType": "cloth",
+      "colors": [
+        "#2a4a5a",
+        "#d0c090"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 13000
+    },
+    {
+      "id": "damask-shoes",
+      "name": "Damask Shoes",
+      "slot": "feet",
+      "armorType": "cloth",
+      "colors": [
+        "#2a4a5a",
+        "#d0c090"
+      ],
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 19000
+    },
+    {
+      "id": "damask-trousers",
+      "name": "Damask Trousers",
+      "slot": "legs",
+      "armorType": "cloth",
+      "colors": [
+        "#2a4a5a",
+        "#d0c090"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 26000
+    },
+    {
+      "id": "deathcap",
+      "name": "Deathcap",
+      "icon": "mushroom-gills",
+      "quality": "common",
+      "itemLevel": 245,
+      "description": "Brewed into potions.",
+      "price": 800,
+      "stack": 20
+    },
+    {
+      "id": "diamond",
+      "name": "Diamond",
+      "icon": "cut-diamond",
+      "quality": "rare",
+      "itemLevel": 290,
+      "price": 15000,
+      "stack": 20
+    },
+    {
+      "id": "distilling-coil",
+      "name": "Distilling Coil",
+      "icon": "pipes",
+      "quality": "uncommon",
+      "itemLevel": 290,
+      "description": "Made by Engineering for Alchemy.",
+      "price": 5000,
+      "stack": 20
+    },
+    {
+      "id": "dragon-scale",
+      "name": "Dragon Scale",
+      "icon": "scale-mail",
+      "quality": "common",
+      "itemLevel": 250,
+      "description": "Worked into mail.",
+      "price": 640,
+      "stack": 20
+    },
+    {
+      "id": "drawstring-pouch",
+      "name": "Drawstring Pouch",
+      "icon": "swap-bag",
+      "quality": "common",
+      "itemLevel": 40,
+      "slots": 6,
+      "colors": [
+        "#8a6a4a",
+        "#4a3020"
+      ],
+      "price": 500
+    },
+    {
+      "id": "ebony-wand",
+      "name": "Ebony Wand",
+      "slot": "oneHand",
+      "weaponType": "wand",
+      "caster": true,
+      "icon": "crystal-wand",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 5800
+    },
+    {
+      "id": "edelweiss",
+      "name": "Edelweiss",
+      "icon": "daisy",
+      "quality": "common",
+      "itemLevel": 280,
+      "description": "Brewed into potions.",
+      "price": 1400,
+      "stack": 20
+    },
+    {
+      "id": "elder-staff",
+      "name": "Elder Staff",
+      "slot": "twoHand",
+      "weaponType": "staff",
+      "icon": "wizard-staff",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 55000
+    },
+    {
+      "id": "electrum-bar",
+      "name": "Electrum Bar",
+      "icon": "weight",
+      "quality": "uncommon",
+      "itemLevel": 275,
+      "description": "Silver and gold, transmuted into one.",
+      "price": 6000,
+      "stack": 20
+    },
+    {
+      "id": "elm-wand",
+      "name": "Elm Wand",
+      "slot": "oneHand",
+      "weaponType": "wand",
+      "caster": true,
+      "icon": "crystal-wand",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 1400
+    },
+    {
+      "id": "emerald",
+      "name": "Emerald",
+      "icon": "emerald",
+      "quality": "rare",
+      "itemLevel": 275,
+      "price": 8000,
+      "stack": 20
+    },
+    {
+      "id": "enchanting-vellum",
+      "name": "Enchanting Vellum",
+      "icon": "scroll-unfurled",
+      "quality": "common",
+      "itemLevel": 5,
+      "description": "Enchanters write enchants onto it, making scrolls.",
+      "price": 10,
+      "stack": 20
+    },
+    {
+      "id": "estoc",
+      "name": "Estoc",
+      "slot": "oneHand",
+      "weaponType": "sword",
+      "icon": "broadsword",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 22000
+    },
+    {
+      "id": "everfresh-tanning-oil",
+      "name": "Everfresh Tanning Oil",
+      "icon": "potion-ball",
+      "quality": "uncommon",
+      "itemLevel": 290,
+      "description": "Made by Alchemy for Leatherworking.",
+      "price": 5000,
+      "stack": 20
+    },
+    {
+      "id": "executioners-sword",
+      "name": "Executioner's Sword",
+      "slot": "twoHand",
+      "weaponType": "greatsword",
+      "icon": "two-handed-sword",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 10000
+    },
+    {
+      "id": "felling-axe",
+      "name": "Felling Axe",
+      "slot": "twoHand",
+      "weaponType": "greataxe",
+      "icon": "crossed-axes",
+      "quality": "common",
+      "itemLevel": 15,
+      "requiredLevel": 1,
+      "price": 24
+    },
+    {
+      "id": "fine-filter-cloth",
+      "name": "Fine Filter Cloth",
+      "icon": "rolled-cloth",
+      "quality": "uncommon",
+      "itemLevel": 290,
+      "description": "Made by Tailoring for Alchemy.",
+      "price": 5000,
+      "stack": 20
+    },
+    {
+      "id": "fine-thread",
+      "name": "Fine Thread",
+      "icon": "sewing-string",
+      "quality": "common",
+      "itemLevel": 65,
+      "description": "Sews cloth into gear.",
+      "price": 40,
+      "stack": 20
+    },
+    {
+      "id": "fireweed",
+      "name": "Fireweed",
+      "icon": "spiral-bloom",
+      "quality": "common",
+      "itemLevel": 205,
+      "description": "Brewed into potions.",
+      "price": 430,
+      "stack": 20
+    },
+    {
+      "id": "fishing-pole",
+      "name": "Fishing Pole",
+      "icon": "fishing-pole",
+      "quality": "common",
+      "itemLevel": 5,
+      "price": 25,
+      "gatherTool": {
+        "profession": "fishing"
+      },
+      "use": {
+        "name": "Fish",
+        "description": "Cast a line into the water ahead of you. Reel it in while something bites.",
+        "icon": "fishing-pole",
+        "target": "self",
+        "gcd": 0
+      }
+    },
+    {
+      "id": "flanged-mace",
+      "name": "Flanged Mace",
+      "slot": "oneHand",
+      "weaponType": "mace",
+      "icon": "mace-head",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 610
+    },
+    {
+      "id": "flintlock",
+      "name": "Flintlock",
+      "slot": "twoHand",
+      "weaponType": "gun",
+      "icon": "musket",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 6600
+    },
+    {
+      "id": "flour",
+      "name": "Flour",
+      "icon": "flour",
+      "quality": "common",
+      "itemLevel": 5,
+      "description": "Vendors sell it to cooks.",
+      "price": 30,
+      "stack": 20
+    },
+    {
+      "id": "forged-breastplate",
+      "name": "Forged Breastplate",
+      "slot": "chest",
+      "armorType": "plate",
+      "colors": [
+        "#9aa0a6",
+        "#3a3a40"
+      ],
+      "icon": "breastplate",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 2600
+    },
+    {
+      "id": "forged-gauntlets",
+      "name": "Forged Gauntlets",
+      "slot": "hands",
+      "armorType": "plate",
+      "colors": [
+        "#9aa0a6",
+        "#3a3a40"
+      ],
+      "icon": "gauntlet",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 1300
+    },
+    {
+      "id": "forged-girdle",
+      "name": "Forged Girdle",
+      "slot": "waist",
+      "armorType": "plate",
+      "colors": [
+        "#9aa0a6",
+        "#3a3a40"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 1300
+    },
+    {
+      "id": "forged-helm",
+      "name": "Forged Helm",
+      "slot": "head",
+      "armorType": "plate",
+      "colors": [
+        "#9aa0a6",
+        "#3a3a40"
+      ],
+      "icon": "visored-helm",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 2000
+    },
+    {
+      "id": "forged-legplates",
+      "name": "Forged Legplates",
+      "slot": "legs",
+      "armorType": "plate",
+      "colors": [
+        "#9aa0a6",
+        "#3a3a40"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 2600
+    },
+    {
+      "id": "forged-pauldrons",
+      "name": "Forged Pauldrons",
+      "slot": "shoulders",
+      "armorType": "plate",
+      "colors": [
+        "#9aa0a6",
+        "#3a3a40"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 1900
+    },
+    {
+      "id": "forged-sabatons",
+      "name": "Forged Sabatons",
+      "slot": "feet",
+      "armorType": "plate",
+      "colors": [
+        "#9aa0a6",
+        "#3a3a40"
+      ],
+      "icon": "boot-stomp",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 1900
+    },
+    {
+      "id": "forged-vambraces",
+      "name": "Forged Vambraces",
+      "slot": "wrists",
+      "armorType": "plate",
+      "colors": [
+        "#9aa0a6",
+        "#3a3a40"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 1300
+    },
+    {
+      "id": "fowling-piece",
+      "name": "Fowling Piece",
+      "slot": "twoHand",
+      "weaponType": "gun",
+      "icon": "musket",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 480
+    },
+    {
+      "id": "fur-trimmed-cloak",
+      "name": "Fur-Trimmed Cloak",
+      "slot": "back",
+      "colors": [
+        "#6a4a30",
+        "#c8b8a0"
+      ],
+      "icon": "cape",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 1500
+    },
+    {
+      "id": "garnet",
+      "name": "Garnet",
+      "icon": "crystal-ball",
+      "quality": "uncommon",
+      "itemLevel": 190,
+      "price": 1800,
+      "stack": 20
+    },
+    {
+      "id": "gilded-clasp",
+      "name": "Gilded Clasp",
+      "icon": "belt-buckles",
+      "quality": "uncommon",
+      "itemLevel": 290,
+      "description": "Made by Blacksmithing for Tailoring.",
+      "price": 5000,
+      "stack": 20
+    },
+    {
+      "id": "gilded-orb",
+      "name": "Gilded Orb",
+      "slot": "offHand",
+      "weaponType": "orb",
+      "icon": "crystal-ball",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 9500
+    },
+    {
+      "id": "glacier-water",
+      "name": "Glacier Water",
+      "icon": "water-drop",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 45,
+      "price": 1600,
+      "stack": 20,
+      "consumed": true,
+      "use": {
+        "name": "Drink",
+        "description": "Sit and drink, getting back 26000 mana over 20 s. Out of combat only.",
+        "icon": "water-drop",
+        "target": "self",
+        "gcd": 0,
+        "requires": [
+          {
+            "inCombat": false
+          }
+        ],
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "drinking"
+          }
+        ],
+        "tags": [
+          "food"
+        ]
+      },
+      "statuses": [
+        {
+          "id": "drinking",
+          "name": "Drinking",
+          "description": "You get back 26000 mana over 20 s while you sit and drink. Moving, acting or taking damage stops it.",
+          "icon": "water-drop",
+          "kind": "buff",
+          "duration": 20,
+          "noCrit": true,
+          "group": "drinking",
+          "pose": "sit",
+          "breaksOn": [
+            "move",
+            "damage",
+            "action"
+          ],
+          "keptBy": {
+            "tags": [
+              "food"
+            ]
+          },
+          "effects": [
+            {
+              "type": "periodic",
+              "every": 2,
+              "does": "resource",
+              "resource": "mana",
+              "amount": 2600
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "glaive",
+      "name": "Glaive",
+      "slot": "twoHand",
+      "weaponType": "polearm",
+      "icon": "thrown-spear",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 10000
+    },
+    {
+      "id": "glass-orb",
+      "name": "Glass Orb",
+      "slot": "offHand",
+      "weaponType": "orb",
+      "icon": "crystal-ball",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 1900
+    },
+    {
+      "id": "glass-vial",
+      "name": "Glass Vial",
+      "icon": "corked-tube",
+      "quality": "common",
+      "itemLevel": 5,
+      "description": "Holds a potion.",
+      "price": 10,
+      "stack": 20
+    },
+    {
+      "id": "gold-bar",
+      "name": "Gold Bar",
+      "icon": "weight",
+      "quality": "common",
+      "itemLevel": 155,
+      "price": 1200,
+      "stack": 20
+    },
+    {
+      "id": "gold-ore",
+      "name": "Gold Ore",
+      "icon": "rock",
+      "quality": "common",
+      "itemLevel": 155,
+      "description": "Smelted into bars.",
+      "price": 600,
+      "stack": 20
+    },
+    {
+      "id": "gold-rod",
+      "name": "Gold Rod",
+      "icon": "wizard-staff",
+      "quality": "common",
+      "itemLevel": 150,
+      "description": "Sold by enchanters' suppliers, to rune.",
+      "price": 450,
+      "stack": 20
+    },
+    {
+      "id": "golden-thread",
+      "name": "Golden Thread",
+      "icon": "sewing-string",
+      "quality": "common",
+      "itemLevel": 225,
+      "description": "Sews cloth into gear.",
+      "price": 800,
+      "stack": 20
+    },
+    {
+      "id": "goldenrod",
+      "name": "Goldenrod",
+      "icon": "wheat",
+      "quality": "common",
+      "itemLevel": 260,
+      "description": "Brewed into potions.",
+      "price": 1000,
+      "stack": 20
+    },
+    {
+      "id": "goldenseal",
+      "name": "Goldenseal",
+      "icon": "spiral-bloom",
+      "quality": "common",
+      "itemLevel": 170,
+      "description": "Brewed into potions.",
+      "price": 250,
+      "stack": 20
+    },
+    {
+      "id": "granite",
+      "name": "Granite",
+      "icon": "stone-sphere",
+      "quality": "common",
+      "itemLevel": 175,
+      "price": 80,
+      "stack": 20
+    },
+    {
+      "id": "great-hammer",
+      "name": "Great Hammer",
+      "slot": "twoHand",
+      "weaponType": "maul",
+      "icon": "hammer-drop",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 27000
+    },
+    {
+      "id": "great-war-axe",
+      "name": "Great War Axe",
+      "slot": "twoHand",
+      "weaponType": "greataxe",
+      "icon": "crossed-axes",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 10000
+    },
+    {
+      "id": "halberd",
+      "name": "Halberd",
+      "slot": "twoHand",
+      "weaponType": "polearm",
+      "icon": "thrown-spear",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 5400
+    },
+    {
+      "id": "hand-claws",
+      "name": "Hand Claws",
+      "slot": "oneHand",
+      "weaponType": "fist",
+      "icon": "fist",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 22000
+    },
+    {
+      "id": "headsmans-axe",
+      "name": "Headsman's Axe",
+      "slot": "twoHand",
+      "weaponType": "greataxe",
+      "icon": "crossed-axes",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 27000
+    },
+    {
+      "id": "health-potion",
+      "name": "Health Potion",
+      "icon": "heart-bottle",
+      "quality": "common",
+      "itemLevel": 30,
+      "requiredLevel": 6,
+      "price": 50,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Health Potion",
+        "description": "Gives you back 65 to 85 health. Potions share a 2 minute cooldown.",
+        "icon": "heart-bottle",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "heal",
+            "affects": "self",
+            "amount": [
+              65,
+              85
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "heartwood-staff",
+      "name": "Heartwood Staff",
+      "slot": "twoHand",
+      "weaponType": "staff",
+      "icon": "wizard-staff",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 27000
+    },
+    {
+      "id": "hearty-meat-pie",
+      "name": "Hearty Meat Pie",
+      "icon": "sliced-bread",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 45,
+      "price": 1600,
+      "stack": 20,
+      "consumed": true,
+      "use": {
+        "name": "Eat",
+        "description": "Sit and eat, getting back 1900 health over 20 s. Out of combat only.",
+        "icon": "sliced-bread",
+        "target": "self",
+        "gcd": 0,
+        "requires": [
+          {
+            "inCombat": false
+          }
+        ],
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "eating"
+          }
+        ],
+        "tags": [
+          "food"
+        ]
+      },
+      "statuses": [
+        {
+          "id": "eating",
+          "name": "Eating",
+          "description": "You get back 1900 health over 20 s while you sit and eat. Moving, acting or taking damage stops it.",
+          "icon": "sliced-bread",
+          "kind": "buff",
+          "duration": 20,
+          "noCrit": true,
+          "group": "eating",
+          "pose": "sit",
+          "breaksOn": [
+            "move",
+            "damage",
+            "action"
+          ],
+          "keptBy": {
+            "tags": [
+              "food"
+            ]
+          },
+          "effects": [
+            {
+              "type": "periodic",
+              "every": 2,
+              "does": "heal",
+              "amount": 190
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "heavy-arbalest",
+      "name": "Heavy Arbalest",
+      "slot": "twoHand",
+      "weaponType": "crossbow",
+      "icon": "arrow-flights",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 17000
+    },
+    {
+      "id": "heavy-cloak",
+      "name": "Heavy Cloak",
+      "slot": "back",
+      "colors": [
+        "#4a3a5a",
+        "#2a2030"
+      ],
+      "icon": "cape",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 7600
+    },
+    {
+      "id": "heavy-crossbow",
+      "name": "Heavy Crossbow",
+      "slot": "twoHand",
+      "weaponType": "crossbow",
+      "icon": "arrow-flights",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 480
+    },
+    {
+      "id": "heavy-hide",
+      "name": "Heavy Hide",
+      "icon": "animal-hide",
+      "quality": "uncommon",
+      "itemLevel": 150,
+      "description": "Cured with salt for the finest leather gear.",
+      "price": 720,
+      "stack": 20
+    },
+    {
+      "id": "heavy-leather",
+      "name": "Heavy Leather",
+      "icon": "animal-hide",
+      "quality": "common",
+      "itemLevel": 150,
+      "description": "Worked into leather and mail.",
+      "price": 90,
+      "stack": 20
+    },
+    {
+      "id": "heavy-rifle",
+      "name": "Heavy Rifle",
+      "slot": "twoHand",
+      "weaponType": "gun",
+      "icon": "musket",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 35000
+    },
+    {
+      "id": "heavy-silken-thread",
+      "name": "Heavy Silken Thread",
+      "icon": "sewing-string",
+      "quality": "common",
+      "itemLevel": 165,
+      "description": "Sews cloth into gear.",
+      "price": 300,
+      "stack": 20
+    },
+    {
+      "id": "heavy-war-axe",
+      "name": "Heavy War Axe",
+      "slot": "oneHand",
+      "weaponType": "axe",
+      "icon": "battle-axe",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 44000
+    },
+    {
+      "id": "hellebore",
+      "name": "Hellebore",
+      "icon": "spiral-bloom",
+      "quality": "common",
+      "itemLevel": 300,
+      "description": "Brewed into potions.",
+      "price": 1900,
+      "stack": 20
+    },
+    {
+      "id": "hemlock",
+      "name": "Hemlock",
+      "icon": "flowers",
+      "quality": "common",
+      "itemLevel": 235,
+      "description": "Brewed into potions.",
+      "price": 690,
+      "stack": 20
+    },
+    {
+      "id": "hide-backpack",
+      "name": "Hide Backpack",
+      "icon": "light-backpack",
+      "quality": "common",
+      "itemLevel": 250,
+      "slots": 14,
+      "colors": [
+        "#7a5a3a",
+        "#d0b080"
+      ],
+      "price": 150000
+    },
+    {
+      "id": "hide-belt",
+      "name": "Hide Belt",
+      "slot": "waist",
+      "armorType": "leather",
+      "colors": [
+        "#6b4a2e",
+        "#3f2b1a"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 35,
+      "requiredLevel": 1,
+      "price": 65
+    },
+    {
+      "id": "hide-boots",
+      "name": "Hide Boots",
+      "slot": "feet",
+      "armorType": "leather",
+      "colors": [
+        "#6b4a2e",
+        "#3f2b1a"
+      ],
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 30,
+      "requiredLevel": 1,
+      "price": 63
+    },
+    {
+      "id": "hide-bracers",
+      "name": "Hide Bracers",
+      "slot": "wrists",
+      "armorType": "leather",
+      "colors": [
+        "#6b4a2e",
+        "#3f2b1a"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 15,
+      "requiredLevel": 1,
+      "price": 6
+    },
+    {
+      "id": "hide-cap",
+      "name": "Hide Cap",
+      "slot": "head",
+      "armorType": "leather",
+      "colors": [
+        "#6b4a2e",
+        "#3f2b1a"
+      ],
+      "icon": "hood",
+      "quality": "common",
+      "itemLevel": 25,
+      "requiredLevel": 1,
+      "price": 38
+    },
+    {
+      "id": "hide-gloves",
+      "name": "Hide Gloves",
+      "slot": "hands",
+      "armorType": "leather",
+      "colors": [
+        "#6b4a2e",
+        "#3f2b1a"
+      ],
+      "icon": "gloves",
+      "quality": "common",
+      "itemLevel": 20,
+      "requiredLevel": 1,
+      "price": 13
+    },
+    {
+      "id": "hide-jerkin",
+      "name": "Hide Jerkin",
+      "slot": "chest",
+      "armorType": "leather",
+      "colors": [
+        "#6b4a2e",
+        "#3f2b1a"
+      ],
+      "icon": "armor-vest",
+      "quality": "common",
+      "itemLevel": 25,
+      "requiredLevel": 1,
+      "price": 50
+    },
+    {
+      "id": "hide-leggings",
+      "name": "Hide Leggings",
+      "slot": "legs",
+      "armorType": "leather",
+      "colors": [
+        "#6b4a2e",
+        "#3f2b1a"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 35,
+      "requiredLevel": 1,
+      "price": 130
+    },
+    {
+      "id": "hide-shoulderpads",
+      "name": "Hide Shoulderpads",
+      "slot": "shoulders",
+      "armorType": "leather",
+      "colors": [
+        "#6b4a2e",
+        "#3f2b1a"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 30,
+      "requiredLevel": 1,
+      "price": 63
+    },
+    {
+      "id": "homespun-cuffs",
+      "name": "Homespun Cuffs",
+      "slot": "wrists",
+      "armorType": "cloth",
+      "colors": [
+        "#7a6e5a",
+        "#4e463a"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 180
+    },
+    {
+      "id": "homespun-gloves",
+      "name": "Homespun Gloves",
+      "slot": "hands",
+      "armorType": "cloth",
+      "colors": [
+        "#7a6e5a",
+        "#4e463a"
+      ],
+      "icon": "gloves",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 180
+    },
+    {
+      "id": "homespun-hood",
+      "name": "Homespun Hood",
+      "slot": "head",
+      "armorType": "cloth",
+      "colors": [
+        "#7a6e5a",
+        "#4e463a"
+      ],
+      "icon": "hood",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 280
+    },
+    {
+      "id": "homespun-mantle",
+      "name": "Homespun Mantle",
+      "slot": "shoulders",
+      "armorType": "cloth",
+      "colors": [
+        "#7a6e5a",
+        "#4e463a"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 270
+    },
+    {
+      "id": "homespun-robe",
+      "name": "Homespun Robe",
+      "slot": "chest",
+      "armorType": "cloth",
+      "colors": [
+        "#7a6e5a",
+        "#4e463a"
+      ],
+      "icon": "robe",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 360
+    },
+    {
+      "id": "homespun-sash",
+      "name": "Homespun Sash",
+      "slot": "waist",
+      "armorType": "cloth",
+      "colors": [
+        "#7a6e5a",
+        "#4e463a"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 180
+    },
+    {
+      "id": "homespun-shoes",
+      "name": "Homespun Shoes",
+      "slot": "feet",
+      "armorType": "cloth",
+      "colors": [
+        "#7a6e5a",
+        "#4e463a"
+      ],
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 270
+    },
+    {
+      "id": "homespun-trousers",
+      "name": "Homespun Trousers",
+      "slot": "legs",
+      "armorType": "cloth",
+      "colors": [
+        "#7a6e5a",
+        "#4e463a"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 360
+    },
+    {
+      "id": "honeyed-milk",
+      "name": "Honeyed Milk",
+      "icon": "water-drop",
+      "quality": "common",
+      "itemLevel": 60,
+      "requiredLevel": 12,
+      "price": 80,
+      "stack": 20,
+      "consumed": true,
+      "use": {
+        "name": "Drink",
+        "description": "Sit and drink, getting back 4500 mana over 20 s. Out of combat only.",
+        "icon": "water-drop",
+        "target": "self",
+        "gcd": 0,
+        "requires": [
+          {
+            "inCombat": false
+          }
+        ],
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "drinking"
+          }
+        ],
+        "tags": [
+          "food"
+        ]
+      },
+      "statuses": [
+        {
+          "id": "drinking",
+          "name": "Drinking",
+          "description": "You get back 4500 mana over 20 s while you sit and drink. Moving, acting or taking damage stops it.",
+          "icon": "water-drop",
+          "kind": "buff",
+          "duration": 20,
+          "noCrit": true,
+          "group": "drinking",
+          "pose": "sit",
+          "breaksOn": [
+            "move",
+            "damage",
+            "action"
+          ],
+          "keptBy": {
+            "tags": [
+              "food"
+            ]
+          },
+          "effects": [
+            {
+              "type": "periodic",
+              "every": 2,
+              "does": "resource",
+              "resource": "mana",
+              "amount": 450
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hooked-axe",
+      "name": "Hooked Axe",
+      "slot": "oneHand",
+      "weaponType": "axe",
+      "icon": "battle-axe",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 8300
+    },
+    {
+      "id": "horn-bow",
+      "name": "Horn Bow",
+      "slot": "twoHand",
+      "weaponType": "bow",
+      "icon": "bow-arrow",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 6600
+    },
+    {
+      "id": "horsemans-mace",
+      "name": "Horseman's Mace",
+      "slot": "oneHand",
+      "weaponType": "mace",
+      "icon": "mace-head",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 8300
+    },
+    {
+      "id": "hot-spices",
+      "name": "Hot Spices",
+      "icon": "hot-spices",
+      "quality": "common",
+      "itemLevel": 5,
+      "description": "Vendors sell it to cooks.",
+      "price": 100,
+      "stack": 20
+    },
+    {
+      "id": "hunting-bow",
+      "name": "Hunting Bow",
+      "slot": "twoHand",
+      "weaponType": "bow",
+      "icon": "bow-arrow",
+      "quality": "common",
+      "itemLevel": 35,
+      "requiredLevel": 1,
+      "price": 170
+    },
+    {
+      "id": "iron-bar",
+      "name": "Iron Bar",
+      "icon": "weight",
+      "quality": "common",
+      "itemLevel": 125,
+      "price": 320,
+      "stack": 20
+    },
+    {
+      "id": "iron-breastplate",
+      "name": "Iron Breastplate",
+      "slot": "chest",
+      "armorType": "plate",
+      "colors": [
+        "#8a8e94",
+        "#4a3a2a"
+      ],
+      "icon": "breastplate",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 1100
+    },
+    {
+      "id": "iron-dagger",
+      "name": "Iron Dagger",
+      "slot": "oneHand",
+      "weaponType": "dagger",
+      "icon": "curvy-knife",
+      "quality": "common",
+      "itemLevel": 35,
+      "requiredLevel": 1,
+      "price": 220
+    },
+    {
+      "id": "iron-gauntlets",
+      "name": "Iron Gauntlets",
+      "slot": "hands",
+      "armorType": "plate",
+      "colors": [
+        "#8a8e94",
+        "#4a3a2a"
+      ],
+      "icon": "gauntlet",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 570
+    },
+    {
+      "id": "iron-girdle",
+      "name": "Iron Girdle",
+      "slot": "waist",
+      "armorType": "plate",
+      "colors": [
+        "#8a8e94",
+        "#4a3a2a"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 570
+    },
+    {
+      "id": "iron-greatsword",
+      "name": "Iron Greatsword",
+      "slot": "twoHand",
+      "weaponType": "greatsword",
+      "icon": "two-handed-sword",
+      "quality": "common",
+      "itemLevel": 35,
+      "requiredLevel": 1,
+      "price": 270
+    },
+    {
+      "id": "iron-hatchet",
+      "name": "Iron Hatchet",
+      "slot": "oneHand",
+      "weaponType": "axe",
+      "icon": "battle-axe",
+      "quality": "common",
+      "itemLevel": 35,
+      "requiredLevel": 1,
+      "price": 220
+    },
+    {
+      "id": "iron-helm",
+      "name": "Iron Helm",
+      "slot": "head",
+      "armorType": "plate",
+      "colors": [
+        "#8a8e94",
+        "#4a3a2a"
+      ],
+      "icon": "visored-helm",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 870
+    },
+    {
+      "id": "iron-knuckles",
+      "name": "Iron Knuckles",
+      "slot": "oneHand",
+      "weaponType": "fist",
+      "icon": "fist",
+      "quality": "common",
+      "itemLevel": 35,
+      "requiredLevel": 1,
+      "price": 220
+    },
+    {
+      "id": "iron-legplates",
+      "name": "Iron Legplates",
+      "slot": "legs",
+      "armorType": "plate",
+      "colors": [
+        "#8a8e94",
+        "#4a3a2a"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 1100
+    },
+    {
+      "id": "iron-mace",
+      "name": "Iron Mace",
+      "slot": "oneHand",
+      "weaponType": "mace",
+      "icon": "mace-head",
+      "quality": "common",
+      "itemLevel": 35,
+      "requiredLevel": 1,
+      "price": 220
+    },
+    {
+      "id": "iron-maul",
+      "name": "Iron Maul",
+      "slot": "twoHand",
+      "weaponType": "maul",
+      "icon": "hammer-drop",
+      "quality": "common",
+      "itemLevel": 35,
+      "requiredLevel": 1,
+      "price": 270
+    },
+    {
+      "id": "iron-ore",
+      "name": "Iron Ore",
+      "icon": "rock",
+      "quality": "common",
+      "itemLevel": 125,
+      "description": "Smelted into bars.",
+      "price": 160,
+      "stack": 20
+    },
+    {
+      "id": "iron-pauldrons",
+      "name": "Iron Pauldrons",
+      "slot": "shoulders",
+      "armorType": "plate",
+      "colors": [
+        "#8a8e94",
+        "#4a3a2a"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 850
+    },
+    {
+      "id": "iron-sabatons",
+      "name": "Iron Sabatons",
+      "slot": "feet",
+      "armorType": "plate",
+      "colors": [
+        "#8a8e94",
+        "#4a3a2a"
+      ],
+      "icon": "boot-stomp",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 850
+    },
+    {
+      "id": "iron-shortsword",
+      "name": "Iron Shortsword",
+      "slot": "oneHand",
+      "weaponType": "sword",
+      "icon": "broadsword",
+      "quality": "common",
+      "itemLevel": 35,
+      "requiredLevel": 1,
+      "price": 220
+    },
+    {
+      "id": "iron-vambraces",
+      "name": "Iron Vambraces",
+      "slot": "wrists",
+      "armorType": "plate",
+      "colors": [
+        "#8a8e94",
+        "#4a3a2a"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 570
+    },
+    {
+      "id": "ironbound-shield",
+      "name": "Ironbound Shield",
+      "slot": "offHand",
+      "weaponType": "shield",
+      "icon": "templar-shield",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 3200
+    },
+    {
+      "id": "ironshod-staff",
+      "name": "Ironshod Staff",
+      "slot": "twoHand",
+      "weaponType": "staff",
+      "icon": "wizard-staff",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 5400
+    },
+    {
+      "id": "ironwort",
+      "name": "Ironwort",
+      "icon": "high-grass",
+      "quality": "common",
+      "itemLevel": 115,
+      "description": "Brewed into potions.",
+      "price": 110,
+      "stack": 20
+    },
+    {
+      "id": "ivory-wand",
+      "name": "Ivory Wand",
+      "slot": "oneHand",
+      "weaponType": "wand",
+      "caster": true,
+      "icon": "crystal-wand",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 15000
+    },
+    {
+      "id": "jasper",
+      "name": "Jasper",
+      "icon": "crystal-ball",
+      "quality": "common",
+      "itemLevel": 50,
+      "price": 250,
+      "stack": 20
+    },
+    {
+      "id": "jazerant-belt",
+      "name": "Jazerant Belt",
+      "slot": "waist",
+      "armorType": "chain",
+      "colors": [
+        "#b0b4b8",
+        "#6a5a3a"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 13000
+    },
+    {
+      "id": "jazerant-boots",
+      "name": "Jazerant Boots",
+      "slot": "feet",
+      "armorType": "chain",
+      "colors": [
+        "#b0b4b8",
+        "#6a5a3a"
+      ],
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 19000
+    },
+    {
+      "id": "jazerant-bracers",
+      "name": "Jazerant Bracers",
+      "slot": "wrists",
+      "armorType": "chain",
+      "colors": [
+        "#b0b4b8",
+        "#6a5a3a"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 13000
+    },
+    {
+      "id": "jazerant-coif",
+      "name": "Jazerant Coif",
+      "slot": "head",
+      "armorType": "chain",
+      "colors": [
+        "#b0b4b8",
+        "#6a5a3a"
+      ],
+      "icon": "visored-helm",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 20000
+    },
+    {
+      "id": "jazerant-gloves",
+      "name": "Jazerant Gloves",
+      "slot": "hands",
+      "armorType": "chain",
+      "colors": [
+        "#b0b4b8",
+        "#6a5a3a"
+      ],
+      "icon": "gloves",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 13000
+    },
+    {
+      "id": "jazerant-hauberk",
+      "name": "Jazerant Hauberk",
+      "slot": "chest",
+      "armorType": "chain",
+      "colors": [
+        "#b0b4b8",
+        "#6a5a3a"
+      ],
+      "icon": "scale-mail",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 26000
+    },
+    {
+      "id": "jazerant-leggings",
+      "name": "Jazerant Leggings",
+      "slot": "legs",
+      "armorType": "chain",
+      "colors": [
+        "#b0b4b8",
+        "#6a5a3a"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 26000
+    },
+    {
+      "id": "jazerant-spaulders",
+      "name": "Jazerant Spaulders",
+      "slot": "shoulders",
+      "armorType": "chain",
+      "colors": [
+        "#b0b4b8",
+        "#6a5a3a"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 19000
+    },
+    {
+      "id": "junk-bent-claw",
+      "name": "Bent Claw",
+      "icon": "bird-claw",
+      "quality": "poor",
+      "itemLevel": 5,
+      "price": 4,
+      "stack": 10
+    },
+    {
+      "id": "junk-bone-shard",
+      "name": "Bone Shard",
+      "icon": "bone-knife",
+      "quality": "poor",
+      "itemLevel": 5,
+      "price": 4,
+      "stack": 10
+    },
+    {
+      "id": "junk-broken-bone",
+      "name": "Broken Bone",
+      "icon": "broken-bone",
+      "quality": "poor",
+      "itemLevel": 5,
+      "price": 3,
+      "stack": 10
+    },
+    {
+      "id": "junk-cracked-rune-stone",
+      "name": "Cracked Rune Stone",
+      "icon": "rune-stone",
+      "quality": "poor",
+      "itemLevel": 5,
+      "price": 10,
+      "stack": 10
+    },
+    {
+      "id": "junk-cracked-skull",
+      "name": "Cracked Skull",
+      "icon": "death-skull",
+      "quality": "poor",
+      "itemLevel": 5,
+      "price": 6,
+      "stack": 10
+    },
+    {
+      "id": "junk-smooth-pebble",
+      "name": "Smooth Pebble",
+      "icon": "stone-sphere",
+      "quality": "poor",
+      "itemLevel": 5,
+      "price": 2,
+      "stack": 10
+    },
+    {
+      "id": "junk-tangled-chain",
+      "name": "Tangled Chain",
+      "icon": "linked-rings",
+      "quality": "poor",
+      "itemLevel": 5,
+      "price": 8,
+      "stack": 10
+    },
+    {
+      "id": "junk-torn-parchment",
+      "name": "Torn Parchment",
+      "icon": "scroll-unfurled",
+      "quality": "poor",
+      "itemLevel": 5,
+      "price": 5,
+      "stack": 10
+    },
+    {
+      "id": "knightly-breastplate",
+      "name": "Knightly Breastplate",
+      "slot": "chest",
+      "armorType": "plate",
+      "colors": [
+        "#d0d4d8",
+        "#8a6a30"
+      ],
+      "icon": "breastplate",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 26000
+    },
+    {
+      "id": "knightly-gauntlets",
+      "name": "Knightly Gauntlets",
+      "slot": "hands",
+      "armorType": "plate",
+      "colors": [
+        "#d0d4d8",
+        "#8a6a30"
+      ],
+      "icon": "gauntlet",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 13000
+    },
+    {
+      "id": "knightly-girdle",
+      "name": "Knightly Girdle",
+      "slot": "waist",
+      "armorType": "plate",
+      "colors": [
+        "#d0d4d8",
+        "#8a6a30"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 13000
+    },
+    {
+      "id": "knightly-helm",
+      "name": "Knightly Helm",
+      "slot": "head",
+      "armorType": "plate",
+      "colors": [
+        "#d0d4d8",
+        "#8a6a30"
+      ],
+      "icon": "visored-helm",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 20000
+    },
+    {
+      "id": "knightly-legplates",
+      "name": "Knightly Legplates",
+      "slot": "legs",
+      "armorType": "plate",
+      "colors": [
+        "#d0d4d8",
+        "#8a6a30"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 26000
+    },
+    {
+      "id": "knightly-pauldrons",
+      "name": "Knightly Pauldrons",
+      "slot": "shoulders",
+      "armorType": "plate",
+      "colors": [
+        "#d0d4d8",
+        "#8a6a30"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 19000
+    },
+    {
+      "id": "knightly-sabatons",
+      "name": "Knightly Sabatons",
+      "slot": "feet",
+      "armorType": "plate",
+      "colors": [
+        "#d0d4d8",
+        "#8a6a30"
+      ],
+      "icon": "boot-stomp",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 19000
+    },
+    {
+      "id": "knightly-sword",
+      "name": "Knightly Sword",
+      "slot": "oneHand",
+      "weaponType": "sword",
+      "icon": "broadsword",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 44000
+    },
+    {
+      "id": "knightly-vambraces",
+      "name": "Knightly Vambraces",
+      "slot": "wrists",
+      "armorType": "plate",
+      "colors": [
+        "#d0d4d8",
+        "#8a6a30"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 13000
+    },
+    {
+      "id": "knights-greatsword",
+      "name": "Knight's Greatsword",
+      "slot": "twoHand",
+      "weaponType": "greatsword",
+      "icon": "two-handed-sword",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 55000
+    },
+    {
+      "id": "knights-mace",
+      "name": "Knight's Mace",
+      "slot": "oneHand",
+      "weaponType": "mace",
+      "icon": "mace-head",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 44000
+    },
+    {
+      "id": "knights-shield",
+      "name": "Knight's Shield",
+      "slot": "offHand",
+      "weaponType": "shield",
+      "icon": "templar-shield",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 33000
+    },
+    {
+      "id": "kukri",
+      "name": "Kukri",
+      "slot": "oneHand",
+      "weaponType": "dagger",
+      "icon": "curvy-knife",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 44000
+    },
+    {
+      "id": "laced-belt",
+      "name": "Laced Belt",
+      "slot": "waist",
+      "armorType": "leather",
+      "colors": [
+        "#7a5a3a",
+        "#2e1e10"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 2400
+    },
+    {
+      "id": "laced-boots",
+      "name": "Laced Boots",
+      "slot": "feet",
+      "armorType": "leather",
+      "colors": [
+        "#7a5a3a",
+        "#2e1e10"
+      ],
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 3700
+    },
+    {
+      "id": "laced-bracers",
+      "name": "Laced Bracers",
+      "slot": "wrists",
+      "armorType": "leather",
+      "colors": [
+        "#7a5a3a",
+        "#2e1e10"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 2400
+    },
+    {
+      "id": "laced-cap",
+      "name": "Laced Cap",
+      "slot": "head",
+      "armorType": "leather",
+      "colors": [
+        "#7a5a3a",
+        "#2e1e10"
+      ],
+      "icon": "hood",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 3700
+    },
+    {
+      "id": "laced-gloves",
+      "name": "Laced Gloves",
+      "slot": "hands",
+      "armorType": "leather",
+      "colors": [
+        "#7a5a3a",
+        "#2e1e10"
+      ],
+      "icon": "gloves",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 2400
+    },
+    {
+      "id": "laced-jerkin",
+      "name": "Laced Jerkin",
+      "slot": "chest",
+      "armorType": "leather",
+      "colors": [
+        "#7a5a3a",
+        "#2e1e10"
+      ],
+      "icon": "armor-vest",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 4900
+    },
+    {
+      "id": "laced-leggings",
+      "name": "Laced Leggings",
+      "slot": "legs",
+      "armorType": "leather",
+      "colors": [
+        "#7a5a3a",
+        "#2e1e10"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 4900
+    },
+    {
+      "id": "laced-shoulderpads",
+      "name": "Laced Shoulderpads",
+      "slot": "shoulders",
+      "armorType": "leather",
+      "colors": [
+        "#7a5a3a",
+        "#2e1e10"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 3700
+    },
+    {
+      "id": "lamellar-belt",
+      "name": "Lamellar Belt",
+      "slot": "waist",
+      "armorType": "chain",
+      "colors": [
+        "#7a8088",
+        "#6a3a2a"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 2400
+    },
+    {
+      "id": "lamellar-boots",
+      "name": "Lamellar Boots",
+      "slot": "feet",
+      "armorType": "chain",
+      "colors": [
+        "#7a8088",
+        "#6a3a2a"
+      ],
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 3700
+    },
+    {
+      "id": "lamellar-bracers",
+      "name": "Lamellar Bracers",
+      "slot": "wrists",
+      "armorType": "chain",
+      "colors": [
+        "#7a8088",
+        "#6a3a2a"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 2400
+    },
+    {
+      "id": "lamellar-coif",
+      "name": "Lamellar Coif",
+      "slot": "head",
+      "armorType": "chain",
+      "colors": [
+        "#7a8088",
+        "#6a3a2a"
+      ],
+      "icon": "visored-helm",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 3700
+    },
+    {
+      "id": "lamellar-gloves",
+      "name": "Lamellar Gloves",
+      "slot": "hands",
+      "armorType": "chain",
+      "colors": [
+        "#7a8088",
+        "#6a3a2a"
+      ],
+      "icon": "gloves",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 2400
+    },
+    {
+      "id": "lamellar-hauberk",
+      "name": "Lamellar Hauberk",
+      "slot": "chest",
+      "armorType": "chain",
+      "colors": [
+        "#7a8088",
+        "#6a3a2a"
+      ],
+      "icon": "scale-mail",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 4900
+    },
+    {
+      "id": "lamellar-leggings",
+      "name": "Lamellar Leggings",
+      "slot": "legs",
+      "armorType": "chain",
+      "colors": [
+        "#7a8088",
+        "#6a3a2a"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 4900
+    },
+    {
+      "id": "lamellar-spaulders",
+      "name": "Lamellar Spaulders",
+      "slot": "shoulders",
+      "armorType": "chain",
+      "colors": [
+        "#7a8088",
+        "#6a3a2a"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 3700
+    },
+    {
+      "id": "large-health-potion",
+      "name": "Large Health Potion",
+      "icon": "heart-bottle",
+      "quality": "common",
+      "itemLevel": 60,
+      "requiredLevel": 12,
+      "price": 150,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Large Health Potion",
+        "description": "Gives you back 130 to 170 health. Potions share a 2 minute cooldown.",
+        "icon": "heart-bottle",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "heal",
+            "affects": "self",
+            "amount": [
+              130,
+              170
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "large-mana-potion",
+      "name": "Large Mana Potion",
+      "icon": "holy-water",
+      "quality": "common",
+      "itemLevel": 60,
+      "requiredLevel": 12,
+      "price": 150,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Large Mana Potion",
+        "description": "Gives you back 1360 to 1820 mana. Potions share a 2 minute cooldown.",
+        "icon": "holy-water",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "resource",
+            "affects": "self",
+            "resource": "mana",
+            "amount": [
+              1360,
+              1820
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "leaded-vial",
+      "name": "Leaded Vial",
+      "icon": "corked-tube",
+      "quality": "common",
+      "itemLevel": 100,
+      "description": "Holds a potion.",
+      "price": 80,
+      "stack": 20
+    },
+    {
+      "id": "light-crossbow",
+      "name": "Light Crossbow",
+      "slot": "twoHand",
+      "weaponType": "crossbow",
+      "icon": "arrow-flights",
+      "quality": "common",
+      "itemLevel": 35,
+      "requiredLevel": 1,
+      "price": 170
+    },
+    {
+      "id": "light-hide",
+      "name": "Light Hide",
+      "icon": "animal-hide",
+      "quality": "uncommon",
+      "itemLevel": 5,
+      "description": "Cured with salt for the finest leather gear.",
+      "price": 120,
+      "stack": 20
+    },
+    {
+      "id": "light-leather",
+      "name": "Light Leather",
+      "icon": "animal-hide",
+      "quality": "common",
+      "itemLevel": 5,
+      "description": "Worked into leather and mail.",
+      "price": 15,
+      "stack": 20
+    },
+    {
+      "id": "lined-cloak",
+      "name": "Lined Cloak",
+      "slot": "back",
+      "colors": [
+        "#5a5040",
+        "#2e2a20"
+      ],
+      "icon": "cape",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 680
+    },
+    {
+      "id": "linen-cloth",
+      "name": "Linen Cloth",
+      "icon": "rolled-cloth",
+      "quality": "common",
+      "itemLevel": 5,
+      "description": "Woven into bolts and bandages.",
+      "price": 15,
+      "stack": 20
+    },
+    {
+      "id": "linen-cuffs",
+      "name": "Linen Cuffs",
+      "slot": "wrists",
+      "armorType": "cloth",
+      "colors": [
+        "#8a8578",
+        "#5f5a4e"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 20,
+      "requiredLevel": 1,
+      "price": 13
+    },
+    {
+      "id": "linen-gloves",
+      "name": "Linen Gloves",
+      "slot": "hands",
+      "armorType": "cloth",
+      "colors": [
+        "#8a8578",
+        "#5f5a4e"
+      ],
+      "icon": "gloves",
+      "quality": "common",
+      "itemLevel": 30,
+      "requiredLevel": 1,
+      "price": 42
+    },
+    {
+      "id": "linen-hood",
+      "name": "Linen Hood",
+      "slot": "head",
+      "armorType": "cloth",
+      "colors": [
+        "#8a8578",
+        "#5f5a4e"
+      ],
+      "icon": "hood",
+      "quality": "common",
+      "itemLevel": 25,
+      "requiredLevel": 1,
+      "price": 38
+    },
+    {
+      "id": "linen-mantle",
+      "name": "Linen Mantle",
+      "slot": "shoulders",
+      "armorType": "cloth",
+      "colors": [
+        "#8a8578",
+        "#5f5a4e"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 30,
+      "requiredLevel": 1,
+      "price": 63
+    },
+    {
+      "id": "linen-robe",
+      "name": "Linen Robe",
+      "slot": "chest",
+      "armorType": "cloth",
+      "colors": [
+        "#8a8578",
+        "#5f5a4e"
+      ],
+      "icon": "robe",
+      "quality": "common",
+      "itemLevel": 35,
+      "requiredLevel": 1,
+      "price": 130
+    },
+    {
+      "id": "linen-sash",
+      "name": "Linen Sash",
+      "slot": "waist",
+      "armorType": "cloth",
+      "colors": [
+        "#8a8578",
+        "#5f5a4e"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 20,
+      "requiredLevel": 1,
+      "price": 13
+    },
+    {
+      "id": "linen-shoes",
+      "name": "Linen Shoes",
+      "slot": "feet",
+      "armorType": "cloth",
+      "colors": [
+        "#8a8578",
+        "#5f5a4e"
+      ],
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 15,
+      "requiredLevel": 1,
+      "price": 9
+    },
+    {
+      "id": "linen-trousers",
+      "name": "Linen Trousers",
+      "slot": "legs",
+      "armorType": "cloth",
+      "colors": [
+        "#8a8578",
+        "#5f5a4e"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 25,
+      "requiredLevel": 1,
+      "price": 50
+    },
+    {
+      "id": "linked-belt",
+      "name": "Linked Belt",
+      "slot": "waist",
+      "armorType": "chain",
+      "colors": [
+        "#8a9098",
+        "#50545c"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 570
+    },
+    {
+      "id": "linked-boots",
+      "name": "Linked Boots",
+      "slot": "feet",
+      "armorType": "chain",
+      "colors": [
+        "#8a9098",
+        "#50545c"
+      ],
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 850
+    },
+    {
+      "id": "linked-bracers",
+      "name": "Linked Bracers",
+      "slot": "wrists",
+      "armorType": "chain",
+      "colors": [
+        "#8a9098",
+        "#50545c"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 570
+    },
+    {
+      "id": "linked-coif",
+      "name": "Linked Coif",
+      "slot": "head",
+      "armorType": "chain",
+      "colors": [
+        "#8a9098",
+        "#50545c"
+      ],
+      "icon": "visored-helm",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 870
+    },
+    {
+      "id": "linked-gloves",
+      "name": "Linked Gloves",
+      "slot": "hands",
+      "armorType": "chain",
+      "colors": [
+        "#8a9098",
+        "#50545c"
+      ],
+      "icon": "gloves",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 570
+    },
+    {
+      "id": "linked-hauberk",
+      "name": "Linked Hauberk",
+      "slot": "chest",
+      "armorType": "chain",
+      "colors": [
+        "#8a9098",
+        "#50545c"
+      ],
+      "icon": "scale-mail",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 1100
+    },
+    {
+      "id": "linked-leggings",
+      "name": "Linked Leggings",
+      "slot": "legs",
+      "armorType": "chain",
+      "colors": [
+        "#8a9098",
+        "#50545c"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 1100
+    },
+    {
+      "id": "linked-spaulders",
+      "name": "Linked Spaulders",
+      "slot": "shoulders",
+      "armorType": "chain",
+      "colors": [
+        "#8a9098",
+        "#50545c"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 850
+    },
+    {
+      "id": "long-rifle",
+      "name": "Long Rifle",
+      "slot": "twoHand",
+      "weaponType": "gun",
+      "icon": "musket",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 17000
+    },
+    {
+      "id": "longbow",
+      "name": "Longbow",
+      "slot": "twoHand",
+      "weaponType": "bow",
+      "icon": "bow-arrow",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 480
+    },
+    {
+      "id": "luminous-thread",
+      "name": "Luminous Thread",
+      "icon": "sewing-string",
+      "quality": "uncommon",
+      "itemLevel": 290,
+      "description": "Made by Enchanting for Tailoring.",
+      "price": 5000,
+      "stack": 20
+    },
+    {
+      "id": "mana-potion",
+      "name": "Mana Potion",
+      "icon": "holy-water",
+      "quality": "common",
+      "itemLevel": 30,
+      "requiredLevel": 6,
+      "price": 50,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Mana Potion",
+        "description": "Gives you back 730 to 970 mana. Potions share a 2 minute cooldown.",
+        "icon": "holy-water",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "resource",
+            "affects": "self",
+            "resource": "mana",
+            "amount": [
+              730,
+              970
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "mandrake",
+      "name": "Mandrake",
+      "icon": "plant-roots",
+      "quality": "common",
+      "itemLevel": 120,
+      "description": "Brewed into potions.",
+      "price": 120,
+      "stack": 20
+    },
+    {
+      "id": "matchlock",
+      "name": "Matchlock",
+      "slot": "twoHand",
+      "weaponType": "gun",
+      "icon": "musket",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 1500
+    },
+    {
+      "id": "medium-hide",
+      "name": "Medium Hide",
+      "icon": "animal-hide",
+      "quality": "uncommon",
+      "itemLevel": 100,
+      "description": "Cured with salt for the finest leather gear.",
+      "price": 320,
+      "stack": 20
+    },
+    {
+      "id": "medium-leather",
+      "name": "Medium Leather",
+      "icon": "animal-hide",
+      "quality": "common",
+      "itemLevel": 100,
+      "description": "Worked into leather and mail.",
+      "price": 40,
+      "stack": 20
+    },
+    {
+      "id": "merchants-pack",
+      "name": "Merchant's Pack",
+      "icon": "backpack",
+      "quality": "common",
+      "itemLevel": 175,
+      "slots": 12,
+      "colors": [
+        "#6a4a2a",
+        "#b89850"
+      ],
+      "price": 100000
+    },
+    {
+      "id": "mild-spices",
+      "name": "Mild Spices",
+      "icon": "powder-bag",
+      "quality": "common",
+      "itemLevel": 5,
+      "description": "Vendors sell it to cooks.",
+      "price": 20,
+      "stack": 20
+    },
+    {
+      "id": "militia-breastplate",
+      "name": "Militia Breastplate",
+      "slot": "chest",
+      "armorType": "plate",
+      "colors": [
+        "#a8adb3",
+        "#5a4a3a"
+      ],
+      "icon": "breastplate",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 360
+    },
+    {
+      "id": "militia-gauntlets",
+      "name": "Militia Gauntlets",
+      "slot": "hands",
+      "armorType": "plate",
+      "colors": [
+        "#a8adb3",
+        "#5a4a3a"
+      ],
+      "icon": "gauntlet",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 180
+    },
+    {
+      "id": "militia-girdle",
+      "name": "Militia Girdle",
+      "slot": "waist",
+      "armorType": "plate",
+      "colors": [
+        "#a8adb3",
+        "#5a4a3a"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 180
+    },
+    {
+      "id": "militia-helm",
+      "name": "Militia Helm",
+      "slot": "head",
+      "armorType": "plate",
+      "colors": [
+        "#a8adb3",
+        "#5a4a3a"
+      ],
+      "icon": "visored-helm",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 280
+    },
+    {
+      "id": "militia-legplates",
+      "name": "Militia Legplates",
+      "slot": "legs",
+      "armorType": "plate",
+      "colors": [
+        "#a8adb3",
+        "#5a4a3a"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 360
+    },
+    {
+      "id": "militia-pauldrons",
+      "name": "Militia Pauldrons",
+      "slot": "shoulders",
+      "armorType": "plate",
+      "colors": [
+        "#a8adb3",
+        "#5a4a3a"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 270
+    },
+    {
+      "id": "militia-sabatons",
+      "name": "Militia Sabatons",
+      "slot": "feet",
+      "armorType": "plate",
+      "colors": [
+        "#a8adb3",
+        "#5a4a3a"
+      ],
+      "icon": "boot-stomp",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 270
+    },
+    {
+      "id": "militia-shield",
+      "name": "Militia Shield",
+      "slot": "offHand",
+      "weaponType": "shield",
+      "icon": "templar-shield",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 450
+    },
+    {
+      "id": "militia-vambraces",
+      "name": "Militia Vambraces",
+      "slot": "wrists",
+      "armorType": "plate",
+      "colors": [
+        "#a8adb3",
+        "#5a4a3a"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 180
+    },
+    {
+      "id": "mining-pick",
+      "name": "Mining Pick",
+      "icon": "war-pick",
+      "quality": "common",
+      "itemLevel": 5,
+      "description": "Needed to mine ore.",
+      "price": 80
+    },
+    {
+      "id": "mint-tea",
+      "name": "Mint Tea",
+      "icon": "water-drop",
+      "quality": "common",
+      "itemLevel": 30,
+      "requiredLevel": 6,
+      "price": 25,
+      "stack": 20,
+      "consumed": true,
+      "use": {
+        "name": "Drink",
+        "description": "Sit and drink, getting back 2400 mana over 20 s. Out of combat only.",
+        "icon": "water-drop",
+        "target": "self",
+        "gcd": 0,
+        "requires": [
+          {
+            "inCombat": false
+          }
+        ],
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "drinking"
+          }
+        ],
+        "tags": [
+          "food"
+        ]
+      },
+      "statuses": [
+        {
+          "id": "drinking",
+          "name": "Drinking",
+          "description": "You get back 2400 mana over 20 s while you sit and drink. Moving, acting or taking damage stops it.",
+          "icon": "water-drop",
+          "kind": "buff",
+          "duration": 20,
+          "noCrit": true,
+          "group": "drinking",
+          "pose": "sit",
+          "breaksOn": [
+            "move",
+            "damage",
+            "action"
+          ],
+          "keptBy": {
+            "tags": [
+              "food"
+            ]
+          },
+          "effects": [
+            {
+              "type": "periodic",
+              "every": 2,
+              "does": "resource",
+              "resource": "mana",
+              "amount": 240
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "misericorde",
+      "name": "Misericorde",
+      "slot": "oneHand",
+      "weaponType": "dagger",
+      "icon": "curvy-knife",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 22000
+    },
+    {
+      "id": "montante",
+      "name": "Montante",
+      "slot": "twoHand",
+      "weaponType": "greatsword",
+      "icon": "two-handed-sword",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 27000
+    },
+    {
+      "id": "moonwort",
+      "name": "Moonwort",
+      "icon": "clover",
+      "quality": "common",
+      "itemLevel": 270,
+      "description": "Brewed into potions.",
+      "price": 1200,
+      "stack": 20
+    },
+    {
+      "id": "mountain-cider",
+      "name": "Mountain Cider",
+      "icon": "water-drop",
+      "quality": "common",
+      "itemLevel": 90,
+      "requiredLevel": 18,
+      "price": 200,
+      "stack": 20,
+      "consumed": true,
+      "use": {
+        "name": "Drink",
+        "description": "Sit and drink, getting back 7200 mana over 20 s. Out of combat only.",
+        "icon": "water-drop",
+        "target": "self",
+        "gcd": 0,
+        "requires": [
+          {
+            "inCombat": false
+          }
+        ],
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "drinking"
+          }
+        ],
+        "tags": [
+          "food"
+        ]
+      },
+      "statuses": [
+        {
+          "id": "drinking",
+          "name": "Drinking",
+          "description": "You get back 7200 mana over 20 s while you sit and drink. Moving, acting or taking damage stops it.",
+          "icon": "water-drop",
+          "kind": "buff",
+          "duration": 20,
+          "noCrit": true,
+          "group": "drinking",
+          "pose": "sit",
+          "breaksOn": [
+            "move",
+            "damage",
+            "action"
+          ],
+          "keptBy": {
+            "tags": [
+              "food"
+            ]
+          },
+          "effects": [
+            {
+              "type": "periodic",
+              "every": 2,
+              "does": "resource",
+              "resource": "mana",
+              "amount": 720
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mugwort",
+      "name": "Mugwort",
+      "icon": "herbs-bundle",
+      "quality": "common",
+      "itemLevel": 185,
+      "description": "Brewed into potions.",
+      "price": 320,
+      "stack": 20
+    },
+    {
+      "id": "nightshade",
+      "name": "Nightshade",
+      "icon": "vine-flower",
+      "quality": "common",
+      "itemLevel": 160,
+      "description": "Brewed into potions.",
+      "price": 220,
+      "stack": 20
+    },
+    {
+      "id": "oak-staff",
+      "name": "Oak Staff",
+      "slot": "twoHand",
+      "weaponType": "staff",
+      "icon": "wizard-staff",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 2400
+    },
+    {
+      "id": "oak-wand",
+      "name": "Oak Wand",
+      "slot": "oneHand",
+      "weaponType": "wand",
+      "caster": true,
+      "icon": "crystal-wand",
+      "quality": "common",
+      "itemLevel": 15,
+      "requiredLevel": 1,
+      "price": 14
+    },
+    {
+      "id": "oat-cake",
+      "name": "Oat Cake",
+      "icon": "sliced-bread",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1,
+      "price": 5,
+      "stack": 20,
+      "consumed": true,
+      "use": {
+        "name": "Eat",
+        "description": "Sit and eat, getting back 80 health over 20 s. Out of combat only.",
+        "icon": "sliced-bread",
+        "target": "self",
+        "gcd": 0,
+        "requires": [
+          {
+            "inCombat": false
+          }
+        ],
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "eating"
+          }
+        ],
+        "tags": [
+          "food"
+        ]
+      },
+      "statuses": [
+        {
+          "id": "eating",
+          "name": "Eating",
+          "description": "You get back 80 health over 20 s while you sit and eat. Moving, acting or taking damage stops it.",
+          "icon": "sliced-bread",
+          "kind": "buff",
+          "duration": 20,
+          "noCrit": true,
+          "group": "eating",
+          "pose": "sit",
+          "breaksOn": [
+            "move",
+            "damage",
+            "action"
+          ],
+          "keptBy": {
+            "tags": [
+              "food"
+            ]
+          },
+          "effects": [
+            {
+              "type": "periodic",
+              "every": 2,
+              "does": "heal",
+              "amount": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "obsidian",
+      "name": "Obsidian",
+      "icon": "stone-sphere",
+      "quality": "common",
+      "itemLevel": 230,
+      "price": 120,
+      "stack": 20
+    },
+    {
+      "id": "oiled-belt",
+      "name": "Oiled Belt",
+      "slot": "waist",
+      "armorType": "leather",
+      "colors": [
+        "#3a2a1a",
+        "#7a6040"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 6400
+    },
+    {
+      "id": "oiled-boots",
+      "name": "Oiled Boots",
+      "slot": "feet",
+      "armorType": "leather",
+      "colors": [
+        "#3a2a1a",
+        "#7a6040"
+      ],
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 9500
+    },
+    {
+      "id": "oiled-bracers",
+      "name": "Oiled Bracers",
+      "slot": "wrists",
+      "armorType": "leather",
+      "colors": [
+        "#3a2a1a",
+        "#7a6040"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 6400
+    },
+    {
+      "id": "oiled-cap",
+      "name": "Oiled Cap",
+      "slot": "head",
+      "armorType": "leather",
+      "colors": [
+        "#3a2a1a",
+        "#7a6040"
+      ],
+      "icon": "hood",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 9800
+    },
+    {
+      "id": "oiled-gloves",
+      "name": "Oiled Gloves",
+      "slot": "hands",
+      "armorType": "leather",
+      "colors": [
+        "#3a2a1a",
+        "#7a6040"
+      ],
+      "icon": "gloves",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 6400
+    },
+    {
+      "id": "oiled-jerkin",
+      "name": "Oiled Jerkin",
+      "slot": "chest",
+      "armorType": "leather",
+      "colors": [
+        "#3a2a1a",
+        "#7a6040"
+      ],
+      "icon": "armor-vest",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 13000
+    },
+    {
+      "id": "oiled-leggings",
+      "name": "Oiled Leggings",
+      "slot": "legs",
+      "armorType": "leather",
+      "colors": [
+        "#3a2a1a",
+        "#7a6040"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 13000
+    },
+    {
+      "id": "oiled-shoulderpads",
+      "name": "Oiled Shoulderpads",
+      "slot": "shoulders",
+      "armorType": "leather",
+      "colors": [
+        "#3a2a1a",
+        "#7a6040"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 9500
+    },
+    {
+      "id": "oilskin-cloak",
+      "name": "Oilskin Cloak",
+      "slot": "back",
+      "colors": [
+        "#3a4a3a",
+        "#1e2a1e"
+      ],
+      "icon": "cape",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 2900
+    },
+    {
+      "id": "old-blunderbuss",
+      "name": "Old Blunderbuss",
+      "slot": "twoHand",
+      "weaponType": "gun",
+      "quality": "common",
+      "itemLevel": 35,
+      "requiredLevel": 1,
+      "price": 170
+    },
+    {
+      "id": "onyx",
+      "name": "Onyx",
+      "icon": "crystal-ball",
+      "quality": "uncommon",
+      "itemLevel": 125,
+      "price": 800,
+      "stack": 20
+    },
+    {
+      "id": "orichalcum-bar",
+      "name": "Orichalcum Bar",
+      "icon": "weight",
+      "quality": "uncommon",
+      "itemLevel": 290,
+      "description": "Platinum and titanium, transmuted into one.",
+      "price": 9000,
+      "stack": 20
+    },
+    {
+      "id": "parrying-dagger",
+      "name": "Parrying Dagger",
+      "slot": "oneHand",
+      "weaponType": "dagger",
+      "icon": "curvy-knife",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 4400
+    },
+    {
+      "id": "partisan",
+      "name": "Partisan",
+      "slot": "twoHand",
+      "weaponType": "polearm",
+      "icon": "thrown-spear",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 27000
+    },
+    {
+      "id": "patched-cloak",
+      "name": "Patched Cloak",
+      "slot": "back",
+      "colors": [
+        "#8a8578",
+        "#5f5a4e"
+      ],
+      "icon": "cape",
+      "quality": "common",
+      "itemLevel": 35,
+      "requiredLevel": 1,
+      "price": 78
+    },
+    {
+      "id": "pathfinders-deep-pack",
+      "name": "Pathfinder's Deep Pack",
+      "icon": "backpack",
+      "quality": "epic",
+      "itemLevel": 300,
+      "slots": 20,
+      "colors": [
+        "#3a4a6a",
+        "#c8a050"
+      ],
+      "price": 400000
+    },
+    {
+      "id": "pear-nectar",
+      "name": "Pear Nectar",
+      "icon": "water-drop",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 35,
+      "price": 800,
+      "stack": 20,
+      "consumed": true,
+      "use": {
+        "name": "Drink",
+        "description": "Sit and drink, getting back 18000 mana over 20 s. Out of combat only.",
+        "icon": "water-drop",
+        "target": "self",
+        "gcd": 0,
+        "requires": [
+          {
+            "inCombat": false
+          }
+        ],
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "drinking"
+          }
+        ],
+        "tags": [
+          "food"
+        ]
+      },
+      "statuses": [
+        {
+          "id": "drinking",
+          "name": "Drinking",
+          "description": "You get back 18000 mana over 20 s while you sit and drink. Moving, acting or taking damage stops it.",
+          "icon": "water-drop",
+          "kind": "buff",
+          "duration": 20,
+          "noCrit": true,
+          "group": "drinking",
+          "pose": "sit",
+          "breaksOn": [
+            "move",
+            "damage",
+            "action"
+          ],
+          "keptBy": {
+            "tags": [
+              "food"
+            ]
+          },
+          "effects": [
+            {
+              "type": "periodic",
+              "every": 2,
+              "does": "resource",
+              "resource": "mana",
+              "amount": 1800
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pepper-steak",
+      "name": "Pepper Steak",
+      "icon": "sliced-bread",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 35,
+      "price": 800,
+      "stack": 20,
+      "consumed": true,
+      "use": {
+        "name": "Eat",
+        "description": "Sit and eat, getting back 1300 health over 20 s. Out of combat only.",
+        "icon": "sliced-bread",
+        "target": "self",
+        "gcd": 0,
+        "requires": [
+          {
+            "inCombat": false
+          }
+        ],
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "eating"
+          }
+        ],
+        "tags": [
+          "food"
+        ]
+      },
+      "statuses": [
+        {
+          "id": "eating",
+          "name": "Eating",
+          "description": "You get back 1300 health over 20 s while you sit and eat. Moving, acting or taking damage stops it.",
+          "icon": "sliced-bread",
+          "kind": "buff",
+          "duration": 20,
+          "noCrit": true,
+          "group": "eating",
+          "pose": "sit",
+          "breaksOn": [
+            "move",
+            "damage",
+            "action"
+          ],
+          "keptBy": {
+            "tags": [
+              "food"
+            ]
+          },
+          "effects": [
+            {
+              "type": "periodic",
+              "every": 2,
+              "does": "heal",
+              "amount": 130
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "perfect-insulator",
+      "name": "Perfect Insulator",
+      "icon": "leather-armor",
+      "quality": "uncommon",
+      "itemLevel": 290,
+      "description": "Made by Leatherworking for Engineering.",
+      "price": 5000,
+      "stack": 20
+    },
+    {
+      "id": "pitchfork",
+      "name": "Pitchfork",
+      "slot": "twoHand",
+      "weaponType": "polearm",
+      "icon": "thrown-spear",
+      "quality": "common",
+      "itemLevel": 15,
+      "requiredLevel": 1,
+      "price": 24
+    },
+    {
+      "id": "pitted-musket",
+      "name": "Pitted Musket",
+      "slot": "twoHand",
+      "weaponType": "gun",
+      "icon": "musket",
+      "quality": "common",
+      "itemLevel": 15,
+      "requiredLevel": 1,
+      "price": 16
+    },
+    {
+      "id": "plank-buckler",
+      "name": "Plank Buckler",
+      "slot": "offHand",
+      "weaponType": "shield",
+      "icon": "round-shield",
+      "quality": "common",
+      "itemLevel": 20,
+      "requiredLevel": 1,
+      "price": 33
+    },
+    {
+      "id": "platinum-bar",
+      "name": "Platinum Bar",
+      "icon": "weight",
+      "quality": "common",
+      "itemLevel": 230,
+      "price": 1600,
+      "stack": 20
+    },
+    {
+      "id": "platinum-ore",
+      "name": "Platinum Ore",
+      "icon": "rock",
+      "quality": "common",
+      "itemLevel": 230,
+      "description": "Smelted into bars.",
+      "price": 800,
+      "stack": 20
+    },
+    {
+      "id": "platinum-rod",
+      "name": "Platinum Rod",
+      "icon": "wizard-staff",
+      "quality": "common",
+      "itemLevel": 260,
+      "description": "Sold by enchanters' suppliers, to rune.",
+      "price": 1400,
+      "stack": 20
+    },
+    {
+      "id": "polished-orb",
+      "name": "Polished Orb",
+      "slot": "offHand",
+      "weaponType": "orb",
+      "icon": "crystal-ball",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 270
+    },
+    {
+      "id": "prismatic-focusing-lens",
+      "name": "Prismatic Focusing Lens",
+      "icon": "crystal-ball",
+      "quality": "uncommon",
+      "itemLevel": 290,
+      "description": "Made by Engineering for Enchanting.",
+      "price": 5000,
+      "stack": 20
+    },
+    {
+      "id": "quarterstaff",
+      "name": "Quarterstaff",
+      "slot": "twoHand",
+      "weaponType": "staff",
+      "icon": "wizard-staff",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 750
+    },
+    {
+      "id": "quilted-cuffs",
+      "name": "Quilted Cuffs",
+      "slot": "wrists",
+      "armorType": "cloth",
+      "colors": [
+        "#8a7a5a",
+        "#4e4434"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 1300
+    },
+    {
+      "id": "quilted-gloves",
+      "name": "Quilted Gloves",
+      "slot": "hands",
+      "armorType": "cloth",
+      "colors": [
+        "#8a7a5a",
+        "#4e4434"
+      ],
+      "icon": "gloves",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 1300
+    },
+    {
+      "id": "quilted-hood",
+      "name": "Quilted Hood",
+      "slot": "head",
+      "armorType": "cloth",
+      "colors": [
+        "#8a7a5a",
+        "#4e4434"
+      ],
+      "icon": "hood",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 2000
+    },
+    {
+      "id": "quilted-mantle",
+      "name": "Quilted Mantle",
+      "slot": "shoulders",
+      "armorType": "cloth",
+      "colors": [
+        "#8a7a5a",
+        "#4e4434"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 1900
+    },
+    {
+      "id": "quilted-robe",
+      "name": "Quilted Robe",
+      "slot": "chest",
+      "armorType": "cloth",
+      "colors": [
+        "#8a7a5a",
+        "#4e4434"
+      ],
+      "icon": "robe",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 2600
+    },
+    {
+      "id": "quilted-sash",
+      "name": "Quilted Sash",
+      "slot": "waist",
+      "armorType": "cloth",
+      "colors": [
+        "#8a7a5a",
+        "#4e4434"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 1300
+    },
+    {
+      "id": "quilted-shoes",
+      "name": "Quilted Shoes",
+      "slot": "feet",
+      "armorType": "cloth",
+      "colors": [
+        "#8a7a5a",
+        "#4e4434"
+      ],
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 1900
+    },
+    {
+      "id": "quilted-trousers",
+      "name": "Quilted Trousers",
+      "slot": "legs",
+      "armorType": "cloth",
+      "colors": [
+        "#8a7a5a",
+        "#4e4434"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 2600
+    },
+    {
+      "id": "quilted-underlayer",
+      "name": "Quilted Underlayer",
+      "icon": "rolled-cloth",
+      "quality": "uncommon",
+      "itemLevel": 290,
+      "description": "Made by Tailoring for Leatherworking.",
+      "price": 5000,
+      "stack": 20
+    },
+    {
+      "id": "recurve-bow",
+      "name": "Recurve Bow",
+      "slot": "twoHand",
+      "weaponType": "bow",
+      "icon": "bow-arrow",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 1500
+    },
+    {
+      "id": "ringmail-belt",
+      "name": "Ringmail Belt",
+      "slot": "waist",
+      "armorType": "chain",
+      "colors": [
+        "#8b9096",
+        "#5b5f66"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 30,
+      "requiredLevel": 1,
+      "price": 42
+    },
+    {
+      "id": "ringmail-boots",
+      "name": "Ringmail Boots",
+      "slot": "feet",
+      "armorType": "chain",
+      "colors": [
+        "#8b9096",
+        "#5b5f66"
+      ],
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 35,
+      "requiredLevel": 1,
+      "price": 97
+    },
+    {
+      "id": "ringmail-bracers",
+      "name": "Ringmail Bracers",
+      "slot": "wrists",
+      "armorType": "chain",
+      "colors": [
+        "#8b9096",
+        "#5b5f66"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 20,
+      "requiredLevel": 1,
+      "price": 13
+    },
+    {
+      "id": "ringmail-coif",
+      "name": "Ringmail Coif",
+      "slot": "head",
+      "armorType": "chain",
+      "colors": [
+        "#8b9096",
+        "#5b5f66"
+      ],
+      "icon": "visored-helm",
+      "quality": "common",
+      "itemLevel": 25,
+      "requiredLevel": 1,
+      "price": 38
+    },
+    {
+      "id": "ringmail-gloves",
+      "name": "Ringmail Gloves",
+      "slot": "hands",
+      "armorType": "chain",
+      "colors": [
+        "#8b9096",
+        "#5b5f66"
+      ],
+      "icon": "gauntlet",
+      "quality": "common",
+      "itemLevel": 25,
+      "requiredLevel": 1,
+      "price": 25
+    },
+    {
+      "id": "ringmail-leggings",
+      "name": "Ringmail Leggings",
+      "slot": "legs",
+      "armorType": "chain",
+      "colors": [
+        "#8b9096",
+        "#5b5f66"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 30,
+      "requiredLevel": 1,
+      "price": 83
+    },
+    {
+      "id": "ringmail-spaulders",
+      "name": "Ringmail Spaulders",
+      "slot": "shoulders",
+      "armorType": "chain",
+      "colors": [
+        "#8b9096",
+        "#5b5f66"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 30,
+      "requiredLevel": 1,
+      "price": 63
+    },
+    {
+      "id": "ringmail-vest",
+      "name": "Ringmail Vest",
+      "slot": "chest",
+      "armorType": "chain",
+      "colors": [
+        "#8b9096",
+        "#5b5f66"
+      ],
+      "icon": "armor-vest",
+      "quality": "common",
+      "itemLevel": 35,
+      "requiredLevel": 1,
+      "price": 130
+    },
+    {
+      "id": "riveted-belt",
+      "name": "Riveted Belt",
+      "slot": "waist",
+      "armorType": "leather",
+      "colors": [
+        "#5a3a22",
+        "#a0a0a0"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 1300
+    },
+    {
+      "id": "riveted-boots",
+      "name": "Riveted Boots",
+      "slot": "feet",
+      "armorType": "leather",
+      "colors": [
+        "#5a3a22",
+        "#a0a0a0"
+      ],
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 1900
+    },
+    {
+      "id": "riveted-bracers",
+      "name": "Riveted Bracers",
+      "slot": "wrists",
+      "armorType": "leather",
+      "colors": [
+        "#5a3a22",
+        "#a0a0a0"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 1300
+    },
+    {
+      "id": "riveted-cap",
+      "name": "Riveted Cap",
+      "slot": "head",
+      "armorType": "leather",
+      "colors": [
+        "#5a3a22",
+        "#a0a0a0"
+      ],
+      "icon": "hood",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 2000
+    },
+    {
+      "id": "riveted-gloves",
+      "name": "Riveted Gloves",
+      "slot": "hands",
+      "armorType": "leather",
+      "colors": [
+        "#5a3a22",
+        "#a0a0a0"
+      ],
+      "icon": "gloves",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 1300
+    },
+    {
+      "id": "riveted-jerkin",
+      "name": "Riveted Jerkin",
+      "slot": "chest",
+      "armorType": "leather",
+      "colors": [
+        "#5a3a22",
+        "#a0a0a0"
+      ],
+      "icon": "armor-vest",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 2600
+    },
+    {
+      "id": "riveted-leggings",
+      "name": "Riveted Leggings",
+      "slot": "legs",
+      "armorType": "leather",
+      "colors": [
+        "#5a3a22",
+        "#a0a0a0"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 2600
+    },
+    {
+      "id": "riveted-shoulderpads",
+      "name": "Riveted Shoulderpads",
+      "slot": "shoulders",
+      "armorType": "leather",
+      "colors": [
+        "#5a3a22",
+        "#a0a0a0"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 1900
+    },
+    {
+      "id": "roast-fowl",
+      "name": "Roast Fowl",
+      "icon": "sliced-bread",
+      "quality": "common",
+      "itemLevel": 60,
+      "requiredLevel": 12,
+      "price": 80,
+      "stack": 20,
+      "consumed": true,
+      "use": {
+        "name": "Eat",
+        "description": "Sit and eat, getting back 360 health over 20 s. Out of combat only.",
+        "icon": "sliced-bread",
+        "target": "self",
+        "gcd": 0,
+        "requires": [
+          {
+            "inCombat": false
+          }
+        ],
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "eating"
+          }
+        ],
+        "tags": [
+          "food"
+        ]
+      },
+      "statuses": [
+        {
+          "id": "eating",
+          "name": "Eating",
+          "description": "You get back 360 health over 20 s while you sit and eat. Moving, acting or taking damage stops it.",
+          "icon": "sliced-bread",
+          "kind": "buff",
+          "duration": 20,
+          "noCrit": true,
+          "group": "eating",
+          "pose": "sit",
+          "breaksOn": [
+            "move",
+            "damage",
+            "action"
+          ],
+          "keptBy": {
+            "tags": [
+              "food"
+            ]
+          },
+          "effects": [
+            {
+              "type": "periodic",
+              "every": 2,
+              "does": "heal",
+              "amount": 36
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "round-shield",
+      "name": "Round Shield",
+      "slot": "offHand",
+      "weaponType": "shield",
+      "icon": "templar-shield",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 1400
+    },
+    {
+      "id": "rowan-wand",
+      "name": "Rowan Wand",
+      "slot": "oneHand",
+      "weaponType": "wand",
+      "caster": true,
+      "icon": "crystal-wand",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 3100
+    },
+    {
+      "id": "ruby",
+      "name": "Ruby",
+      "icon": "crystal-ball",
+      "quality": "uncommon",
+      "itemLevel": 275,
+      "price": 5000,
+      "stack": 20
+    },
+    {
+      "id": "rugged-hide",
+      "name": "Rugged Hide",
+      "icon": "animal-hide",
+      "quality": "uncommon",
+      "itemLevel": 250,
+      "description": "Cured with salt for the finest leather gear.",
+      "price": 2560,
+      "stack": 20
+    },
+    {
+      "id": "rugged-leather",
+      "name": "Rugged Leather",
+      "icon": "animal-hide",
+      "quality": "common",
+      "itemLevel": 250,
+      "description": "Worked into leather and mail.",
+      "price": 320,
+      "stack": 20
+    },
+    {
+      "id": "ruined-leather-scraps",
+      "name": "Ruined Leather Scraps",
+      "icon": "animal-hide",
+      "quality": "poor",
+      "itemLevel": 5,
+      "description": "Worked into light leather.",
+      "price": 5,
+      "stack": 20
+    },
+    {
+      "id": "sabre",
+      "name": "Sabre",
+      "slot": "oneHand",
+      "weaponType": "sword",
+      "icon": "broadsword",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 1900
+    },
+    {
+      "id": "sage",
+      "name": "Sage",
+      "icon": "leaf-swirl",
+      "quality": "common",
+      "itemLevel": 5,
+      "description": "Brewed into potions.",
+      "price": 20,
+      "stack": 20
+    },
+    {
+      "id": "salt",
+      "name": "Salt",
+      "icon": "powder",
+      "quality": "common",
+      "itemLevel": 5,
+      "description": "Cures hides.",
+      "price": 50,
+      "stack": 20
+    },
+    {
+      "id": "samite-cloth",
+      "name": "Samite Cloth",
+      "icon": "rolled-cloth",
+      "quality": "common",
+      "itemLevel": 225,
+      "description": "Woven into bolts and bandages.",
+      "price": 300,
+      "stack": 20
+    },
+    {
+      "id": "sapphire",
+      "name": "Sapphire",
+      "icon": "crystal-ball",
+      "quality": "uncommon",
+      "itemLevel": 245,
+      "price": 3500,
+      "stack": 20
+    },
+    {
+      "id": "scorpion-chitin",
+      "name": "Scorpion Chitin",
+      "icon": "scale-mail",
+      "quality": "common",
+      "itemLevel": 150,
+      "description": "Worked into mail.",
+      "price": 180,
+      "stack": 20
+    },
+    {
+      "id": "scribing-leather",
+      "name": "Scribing Leather",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 290,
+      "description": "Made by Leatherworking for Enchanting.",
+      "price": 5000,
+      "stack": 20
+    },
+    {
+      "id": "scuffed-leather-bag",
+      "name": "Scuffed Leather Bag",
+      "icon": "shoulder-bag",
+      "quality": "common",
+      "itemLevel": 85,
+      "slots": 8,
+      "colors": [
+        "#9a7050",
+        "#3a2818"
+      ],
+      "price": 2500
+    },
+    {
+      "id": "shale",
+      "name": "Shale",
+      "icon": "stone-sphere",
+      "quality": "common",
+      "itemLevel": 5,
+      "price": 8,
+      "stack": 20
+    },
+    {
+      "id": "short-bow",
+      "name": "Short Bow",
+      "slot": "twoHand",
+      "weaponType": "bow",
+      "icon": "bow-arrow",
+      "quality": "common",
+      "itemLevel": 15,
+      "requiredLevel": 1,
+      "price": 16
+    },
+    {
+      "id": "siege-arbalest",
+      "name": "Siege Arbalest",
+      "slot": "twoHand",
+      "weaponType": "crossbow",
+      "icon": "arrow-flights",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 35000
+    },
+    {
+      "id": "siege-hammer",
+      "name": "Siege Hammer",
+      "slot": "twoHand",
+      "weaponType": "maul",
+      "icon": "hammer-drop",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 55000
+    },
+    {
+      "id": "silk-cloth",
+      "name": "Silk Cloth",
+      "icon": "rolled-cloth",
+      "quality": "common",
+      "itemLevel": 115,
+      "description": "Woven into bolts and bandages.",
+      "price": 80,
+      "stack": 20
+    },
+    {
+      "id": "silken-thread",
+      "name": "Silken Thread",
+      "icon": "sewing-string",
+      "quality": "common",
+      "itemLevel": 115,
+      "description": "Sews cloth into gear.",
+      "price": 100,
+      "stack": 20
+    },
+    {
+      "id": "silver-bar",
+      "name": "Silver Bar",
+      "icon": "weight",
+      "quality": "common",
+      "itemLevel": 75,
+      "price": 300,
+      "stack": 20
+    },
+    {
+      "id": "silver-ore",
+      "name": "Silver Ore",
+      "icon": "rock",
+      "quality": "common",
+      "itemLevel": 75,
+      "description": "Smelted into bars.",
+      "price": 150,
+      "stack": 20
+    },
+    {
+      "id": "silver-rod",
+      "name": "Silver Rod",
+      "icon": "wizard-staff",
+      "quality": "common",
+      "itemLevel": 100,
+      "description": "Sold by enchanters' suppliers, to rune.",
+      "price": 200,
+      "stack": 20
+    },
+    {
+      "id": "silver-wand",
+      "name": "Silver Wand",
+      "slot": "oneHand",
+      "weaponType": "wand",
+      "caster": true,
+      "icon": "crystal-wand",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 31000
+    },
+    {
+      "id": "skinning-knife",
+      "name": "Skinning Knife",
+      "icon": "bone-knife",
+      "quality": "common",
+      "itemLevel": 5,
+      "description": "Needed to skin creatures.",
+      "price": 80
+    },
+    {
+      "id": "slate",
+      "name": "Slate",
+      "icon": "stone-sphere",
+      "quality": "common",
+      "itemLevel": 65,
+      "price": 20,
+      "stack": 20
+    },
+    {
+      "id": "sledgehammer",
+      "name": "Sledgehammer",
+      "slot": "twoHand",
+      "weaponType": "maul",
+      "icon": "hammer-drop",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 5400
+    },
+    {
+      "id": "small-crossbow",
+      "name": "Small Crossbow",
+      "slot": "twoHand",
+      "weaponType": "crossbow",
+      "icon": "arrow-flights",
+      "quality": "common",
+      "itemLevel": 15,
+      "requiredLevel": 1,
+      "price": 16
+    },
+    {
+      "id": "small-health-potion",
+      "name": "Small Health Potion",
+      "icon": "heart-bottle",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1,
+      "price": 10,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Small Health Potion",
+        "description": "Gives you back 30 to 40 health. Potions share a 2 minute cooldown.",
+        "icon": "heart-bottle",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "heal",
+            "affects": "self",
+            "amount": [
+              30,
+              40
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "small-mana-potion",
+      "name": "Small Mana Potion",
+      "icon": "holy-water",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1,
+      "price": 10,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Small Mana Potion",
+        "description": "Gives you back 330 to 440 mana. Potions share a 2 minute cooldown.",
+        "icon": "holy-water",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "resource",
+            "affects": "self",
+            "resource": "mana",
+            "amount": [
+              330,
+              440
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "smithing-hammer",
+      "name": "Smithing Hammer",
+      "icon": "thor-hammer",
+      "quality": "common",
+      "itemLevel": 5,
+      "description": "Needed to work metal at an anvil.",
+      "price": 80
+    },
+    {
+      "id": "smoked-sausage",
+      "name": "Smoked Sausage",
+      "icon": "sliced-bread",
+      "quality": "common",
+      "itemLevel": 30,
+      "requiredLevel": 6,
+      "price": 25,
+      "stack": 20,
+      "consumed": true,
+      "use": {
+        "name": "Eat",
+        "description": "Sit and eat, getting back 180 health over 20 s. Out of combat only.",
+        "icon": "sliced-bread",
+        "target": "self",
+        "gcd": 0,
+        "requires": [
+          {
+            "inCombat": false
+          }
+        ],
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "eating"
+          }
+        ],
+        "tags": [
+          "food"
+        ]
+      },
+      "statuses": [
+        {
+          "id": "eating",
+          "name": "Eating",
+          "description": "You get back 180 health over 20 s while you sit and eat. Moving, acting or taking damage stops it.",
+          "icon": "sliced-bread",
+          "kind": "buff",
+          "duration": 20,
+          "noCrit": true,
+          "group": "eating",
+          "pose": "sit",
+          "breaksOn": [
+            "move",
+            "damage",
+            "action"
+          ],
+          "keptBy": {
+            "tags": [
+              "food"
+            ]
+          },
+          "effects": [
+            {
+              "type": "periodic",
+              "every": 2,
+              "does": "heal",
+              "amount": 18
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "snow-lotus",
+      "name": "Snow Lotus",
+      "icon": "lotus-flower",
+      "quality": "common",
+      "itemLevel": 290,
+      "description": "Brewed into potions.",
+      "price": 1600,
+      "stack": 20
+    },
+    {
+      "id": "spanner",
+      "name": "Spanner",
+      "icon": "spanner",
+      "quality": "common",
+      "itemLevel": 5,
+      "description": "Needed to put engineering together.",
+      "price": 80
+    },
+    {
+      "id": "spiced-venison",
+      "name": "Spiced Venison",
+      "icon": "sliced-bread",
+      "quality": "common",
+      "itemLevel": 90,
+      "requiredLevel": 18,
+      "price": 200,
+      "stack": 20,
+      "consumed": true,
+      "use": {
+        "name": "Eat",
+        "description": "Sit and eat, getting back 560 health over 20 s. Out of combat only.",
+        "icon": "sliced-bread",
+        "target": "self",
+        "gcd": 0,
+        "requires": [
+          {
+            "inCombat": false
+          }
+        ],
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "eating"
+          }
+        ],
+        "tags": [
+          "food"
+        ]
+      },
+      "statuses": [
+        {
+          "id": "eating",
+          "name": "Eating",
+          "description": "You get back 560 health over 20 s while you sit and eat. Moving, acting or taking damage stops it.",
+          "icon": "sliced-bread",
+          "kind": "buff",
+          "duration": 20,
+          "noCrit": true,
+          "group": "eating",
+          "pose": "sit",
+          "breaksOn": [
+            "move",
+            "damage",
+            "action"
+          ],
+          "keptBy": {
+            "tags": [
+              "food"
+            ]
+          },
+          "effects": [
+            {
+              "type": "periodic",
+              "every": 2,
+              "does": "heal",
+              "amount": 56
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "spiked-axe",
+      "name": "Spiked Axe",
+      "slot": "oneHand",
+      "weaponType": "axe",
+      "icon": "battle-axe",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 22000
+    },
+    {
+      "id": "spiked-club",
+      "name": "Spiked Club",
+      "slot": "oneHand",
+      "weaponType": "mace",
+      "icon": "mace-head",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 4400
+    },
+    {
+      "id": "spiked-knuckles",
+      "name": "Spiked Knuckles",
+      "slot": "oneHand",
+      "weaponType": "fist",
+      "icon": "fist",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 4400
+    },
+    {
+      "id": "spiked-maul",
+      "name": "Spiked Maul",
+      "slot": "twoHand",
+      "weaponType": "maul",
+      "icon": "hammer-drop",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 10000
+    },
+    {
+      "id": "splint-belt",
+      "name": "Splint Belt",
+      "slot": "waist",
+      "armorType": "chain",
+      "colors": [
+        "#a0a4aa",
+        "#3a3e46"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 6400
+    },
+    {
+      "id": "splint-boots",
+      "name": "Splint Boots",
+      "slot": "feet",
+      "armorType": "chain",
+      "colors": [
+        "#a0a4aa",
+        "#3a3e46"
+      ],
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 9500
+    },
+    {
+      "id": "splint-bracers",
+      "name": "Splint Bracers",
+      "slot": "wrists",
+      "armorType": "chain",
+      "colors": [
+        "#a0a4aa",
+        "#3a3e46"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 6400
+    },
+    {
+      "id": "splint-coif",
+      "name": "Splint Coif",
+      "slot": "head",
+      "armorType": "chain",
+      "colors": [
+        "#a0a4aa",
+        "#3a3e46"
+      ],
+      "icon": "visored-helm",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 9800
+    },
+    {
+      "id": "splint-gloves",
+      "name": "Splint Gloves",
+      "slot": "hands",
+      "armorType": "chain",
+      "colors": [
+        "#a0a4aa",
+        "#3a3e46"
+      ],
+      "icon": "gloves",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 6400
+    },
+    {
+      "id": "splint-hauberk",
+      "name": "Splint Hauberk",
+      "slot": "chest",
+      "armorType": "chain",
+      "colors": [
+        "#a0a4aa",
+        "#3a3e46"
+      ],
+      "icon": "scale-mail",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 13000
+    },
+    {
+      "id": "splint-leggings",
+      "name": "Splint Leggings",
+      "slot": "legs",
+      "armorType": "chain",
+      "colors": [
+        "#a0a4aa",
+        "#3a3e46"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 13000
+    },
+    {
+      "id": "splint-spaulders",
+      "name": "Splint Spaulders",
+      "slot": "shoulders",
+      "armorType": "chain",
+      "colors": [
+        "#a0a4aa",
+        "#3a3e46"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 9500
+    },
+    {
+      "id": "st-johns-wort",
+      "name": "St John's Wort",
+      "icon": "daisy",
+      "quality": "common",
+      "itemLevel": 230,
+      "description": "Brewed into potions.",
+      "price": 640,
+      "stack": 20
+    },
+    {
+      "id": "starlit-orb",
+      "name": "Starlit Orb",
+      "slot": "offHand",
+      "weaponType": "orb",
+      "icon": "crystal-ball",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 19000
+    },
+    {
+      "id": "steel-bar",
+      "name": "Steel Bar",
+      "icon": "weight",
+      "quality": "common",
+      "itemLevel": 165,
+      "description": "Iron smelted with coal.",
+      "price": 500,
+      "stack": 20
+    },
+    {
+      "id": "steel-breastplate",
+      "name": "Steel Breastplate",
+      "slot": "chest",
+      "armorType": "plate",
+      "colors": [
+        "#c0c6cc",
+        "#2a3a5a"
+      ],
+      "icon": "breastplate",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 13000
+    },
+    {
+      "id": "steel-buckle-set",
+      "name": "Steel Buckle Set",
+      "icon": "screw",
+      "quality": "uncommon",
+      "itemLevel": 290,
+      "description": "Made by Blacksmithing for Leatherworking.",
+      "price": 5000,
+      "stack": 20
+    },
+    {
+      "id": "steel-claws",
+      "name": "Steel Claws",
+      "slot": "oneHand",
+      "weaponType": "fist",
+      "icon": "fist",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 44000
+    },
+    {
+      "id": "steel-crossbow",
+      "name": "Steel Crossbow",
+      "slot": "twoHand",
+      "weaponType": "crossbow",
+      "icon": "arrow-flights",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 1500
+    },
+    {
+      "id": "steel-dagger",
+      "name": "Steel Dagger",
+      "slot": "oneHand",
+      "weaponType": "dagger",
+      "icon": "curvy-knife",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 1900
+    },
+    {
+      "id": "steel-gauntlets",
+      "name": "Steel Gauntlets",
+      "slot": "hands",
+      "armorType": "plate",
+      "colors": [
+        "#c0c6cc",
+        "#2a3a5a"
+      ],
+      "icon": "gauntlet",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 6400
+    },
+    {
+      "id": "steel-girdle",
+      "name": "Steel Girdle",
+      "slot": "waist",
+      "armorType": "plate",
+      "colors": [
+        "#c0c6cc",
+        "#2a3a5a"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 6400
+    },
+    {
+      "id": "steel-greataxe",
+      "name": "Steel Greataxe",
+      "slot": "twoHand",
+      "weaponType": "greataxe",
+      "icon": "crossed-axes",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 2400
+    },
+    {
+      "id": "steel-greatsword",
+      "name": "Steel Greatsword",
+      "slot": "twoHand",
+      "weaponType": "greatsword",
+      "icon": "two-handed-sword",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 2400
+    },
+    {
+      "id": "steel-hatchet",
+      "name": "Steel Hatchet",
+      "slot": "oneHand",
+      "weaponType": "axe",
+      "icon": "battle-axe",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 1900
+    },
+    {
+      "id": "steel-helm",
+      "name": "Steel Helm",
+      "slot": "head",
+      "armorType": "plate",
+      "colors": [
+        "#c0c6cc",
+        "#2a3a5a"
+      ],
+      "icon": "visored-helm",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 9800
+    },
+    {
+      "id": "steel-knuckles",
+      "name": "Steel Knuckles",
+      "slot": "oneHand",
+      "weaponType": "fist",
+      "icon": "fist",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 1900
+    },
+    {
+      "id": "steel-legplates",
+      "name": "Steel Legplates",
+      "slot": "legs",
+      "armorType": "plate",
+      "colors": [
+        "#c0c6cc",
+        "#2a3a5a"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 13000
+    },
+    {
+      "id": "steel-mace",
+      "name": "Steel Mace",
+      "slot": "oneHand",
+      "weaponType": "mace",
+      "icon": "mace-head",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 1900
+    },
+    {
+      "id": "steel-maul",
+      "name": "Steel Maul",
+      "slot": "twoHand",
+      "weaponType": "maul",
+      "icon": "hammer-drop",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 2400
+    },
+    {
+      "id": "steel-pauldrons",
+      "name": "Steel Pauldrons",
+      "slot": "shoulders",
+      "armorType": "plate",
+      "colors": [
+        "#c0c6cc",
+        "#2a3a5a"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 9500
+    },
+    {
+      "id": "steel-sabatons",
+      "name": "Steel Sabatons",
+      "slot": "feet",
+      "armorType": "plate",
+      "colors": [
+        "#c0c6cc",
+        "#2a3a5a"
+      ],
+      "icon": "boot-stomp",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 9500
+    },
+    {
+      "id": "steel-shield",
+      "name": "Steel Shield",
+      "slot": "offHand",
+      "weaponType": "shield",
+      "icon": "templar-shield",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 16000
+    },
+    {
+      "id": "steel-spear",
+      "name": "Steel Spear",
+      "slot": "twoHand",
+      "weaponType": "polearm",
+      "icon": "thrown-spear",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 2400
+    },
+    {
+      "id": "steel-vambraces",
+      "name": "Steel Vambraces",
+      "slot": "wrists",
+      "armorType": "plate",
+      "colors": [
+        "#c0c6cc",
+        "#2a3a5a"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 6400
+    },
+    {
+      "id": "stiletto",
+      "name": "Stiletto",
+      "slot": "oneHand",
+      "weaponType": "dagger",
+      "icon": "curvy-knife",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 610
+    },
+    {
+      "id": "strong-health-potion",
+      "name": "Strong Health Potion",
+      "icon": "heart-bottle",
+      "quality": "common",
+      "itemLevel": 90,
+      "requiredLevel": 18,
+      "price": 400,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Strong Health Potion",
+        "description": "Gives you back 210 to 270 health. Potions share a 2 minute cooldown.",
+        "icon": "heart-bottle",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "heal",
+            "affects": "self",
+            "amount": [
+              210,
+              270
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "strong-mana-potion",
+      "name": "Strong Mana Potion",
+      "icon": "holy-water",
+      "quality": "common",
+      "itemLevel": 90,
+      "requiredLevel": 18,
+      "price": 400,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Strong Mana Potion",
+        "description": "Gives you back 2160 to 2880 mana. Potions share a 2 minute cooldown.",
+        "icon": "holy-water",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "resource",
+            "affects": "self",
+            "resource": "mana",
+            "amount": [
+              2160,
+              2880
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "tanned-belt",
+      "name": "Tanned Belt",
+      "slot": "waist",
+      "armorType": "leather",
+      "colors": [
+        "#7a5232",
+        "#4a301c"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 180
+    },
+    {
+      "id": "tanned-boots",
+      "name": "Tanned Boots",
+      "slot": "feet",
+      "armorType": "leather",
+      "colors": [
+        "#7a5232",
+        "#4a301c"
+      ],
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 270
+    },
+    {
+      "id": "tanned-bracers",
+      "name": "Tanned Bracers",
+      "slot": "wrists",
+      "armorType": "leather",
+      "colors": [
+        "#7a5232",
+        "#4a301c"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 180
+    },
+    {
+      "id": "tanned-cap",
+      "name": "Tanned Cap",
+      "slot": "head",
+      "armorType": "leather",
+      "colors": [
+        "#7a5232",
+        "#4a301c"
+      ],
+      "icon": "hood",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 280
+    },
+    {
+      "id": "tanned-gloves",
+      "name": "Tanned Gloves",
+      "slot": "hands",
+      "armorType": "leather",
+      "colors": [
+        "#7a5232",
+        "#4a301c"
+      ],
+      "icon": "gloves",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 180
+    },
+    {
+      "id": "tanned-jerkin",
+      "name": "Tanned Jerkin",
+      "slot": "chest",
+      "armorType": "leather",
+      "colors": [
+        "#7a5232",
+        "#4a301c"
+      ],
+      "icon": "armor-vest",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 360
+    },
+    {
+      "id": "tanned-leggings",
+      "name": "Tanned Leggings",
+      "slot": "legs",
+      "armorType": "leather",
+      "colors": [
+        "#7a5232",
+        "#4a301c"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 360
+    },
+    {
+      "id": "tanned-shoulderpads",
+      "name": "Tanned Shoulderpads",
+      "slot": "shoulders",
+      "armorType": "leather",
+      "colors": [
+        "#7a5232",
+        "#4a301c"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 270
+    },
+    {
+      "id": "tempered-breastplate",
+      "name": "Tempered Breastplate",
+      "slot": "chest",
+      "armorType": "plate",
+      "colors": [
+        "#b0b6bc",
+        "#5a4030"
+      ],
+      "icon": "breastplate",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 4900
+    },
+    {
+      "id": "tempered-gauntlets",
+      "name": "Tempered Gauntlets",
+      "slot": "hands",
+      "armorType": "plate",
+      "colors": [
+        "#b0b6bc",
+        "#5a4030"
+      ],
+      "icon": "gauntlet",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 2400
+    },
+    {
+      "id": "tempered-girdle",
+      "name": "Tempered Girdle",
+      "slot": "waist",
+      "armorType": "plate",
+      "colors": [
+        "#b0b6bc",
+        "#5a4030"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 2400
+    },
+    {
+      "id": "tempered-helm",
+      "name": "Tempered Helm",
+      "slot": "head",
+      "armorType": "plate",
+      "colors": [
+        "#b0b6bc",
+        "#5a4030"
+      ],
+      "icon": "visored-helm",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 3700
+    },
+    {
+      "id": "tempered-legplates",
+      "name": "Tempered Legplates",
+      "slot": "legs",
+      "armorType": "plate",
+      "colors": [
+        "#b0b6bc",
+        "#5a4030"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 4900
+    },
+    {
+      "id": "tempered-mainspring",
+      "name": "Tempered Mainspring",
+      "icon": "screw",
+      "quality": "uncommon",
+      "itemLevel": 290,
+      "description": "Made by Blacksmithing for Engineering.",
+      "price": 5000,
+      "stack": 20
+    },
+    {
+      "id": "tempered-pauldrons",
+      "name": "Tempered Pauldrons",
+      "slot": "shoulders",
+      "armorType": "plate",
+      "colors": [
+        "#b0b6bc",
+        "#5a4030"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 3700
+    },
+    {
+      "id": "tempered-sabatons",
+      "name": "Tempered Sabatons",
+      "slot": "feet",
+      "armorType": "plate",
+      "colors": [
+        "#b0b6bc",
+        "#5a4030"
+      ],
+      "icon": "boot-stomp",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 3700
+    },
+    {
+      "id": "tempered-vambraces",
+      "name": "Tempered Vambraces",
+      "slot": "wrists",
+      "armorType": "plate",
+      "colors": [
+        "#b0b6bc",
+        "#5a4030"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 2400
+    },
+    {
+      "id": "thick-hide",
+      "name": "Thick Hide",
+      "icon": "animal-hide",
+      "quality": "uncommon",
+      "itemLevel": 200,
+      "description": "Cured with salt for the finest leather gear.",
+      "price": 1280,
+      "stack": 20
+    },
+    {
+      "id": "thick-leather",
+      "name": "Thick Leather",
+      "icon": "animal-hide",
+      "quality": "common",
+      "itemLevel": 200,
+      "description": "Worked into leather and mail.",
+      "price": 160,
+      "stack": 20
+    },
+    {
+      "id": "tin-bar",
+      "name": "Tin Bar",
+      "icon": "weight",
+      "quality": "common",
+      "itemLevel": 65,
+      "price": 80,
+      "stack": 20
+    },
+    {
+      "id": "tin-ore",
+      "name": "Tin Ore",
+      "icon": "rock",
+      "quality": "common",
+      "itemLevel": 65,
+      "description": "Smelted into bars.",
+      "price": 40,
+      "stack": 20
+    },
+    {
+      "id": "titanium-bar",
+      "name": "Titanium Bar",
+      "icon": "weight",
+      "quality": "common",
+      "itemLevel": 245,
+      "price": 2400,
+      "stack": 20
+    },
+    {
+      "id": "titanium-ore",
+      "name": "Titanium Ore",
+      "icon": "rock",
+      "quality": "common",
+      "itemLevel": 245,
+      "description": "Smelted into bars.",
+      "price": 1200,
+      "stack": 20
+    },
+    {
+      "id": "tooled-belt",
+      "name": "Tooled Belt",
+      "slot": "waist",
+      "armorType": "leather",
+      "colors": [
+        "#8a5a30",
+        "#c8a060"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 13000
+    },
+    {
+      "id": "tooled-boots",
+      "name": "Tooled Boots",
+      "slot": "feet",
+      "armorType": "leather",
+      "colors": [
+        "#8a5a30",
+        "#c8a060"
+      ],
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 19000
+    },
+    {
+      "id": "tooled-bracers",
+      "name": "Tooled Bracers",
+      "slot": "wrists",
+      "armorType": "leather",
+      "colors": [
+        "#8a5a30",
+        "#c8a060"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 13000
+    },
+    {
+      "id": "tooled-cap",
+      "name": "Tooled Cap",
+      "slot": "head",
+      "armorType": "leather",
+      "colors": [
+        "#8a5a30",
+        "#c8a060"
+      ],
+      "icon": "hood",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 20000
+    },
+    {
+      "id": "tooled-gloves",
+      "name": "Tooled Gloves",
+      "slot": "hands",
+      "armorType": "leather",
+      "colors": [
+        "#8a5a30",
+        "#c8a060"
+      ],
+      "icon": "gloves",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 13000
+    },
+    {
+      "id": "tooled-jerkin",
+      "name": "Tooled Jerkin",
+      "slot": "chest",
+      "armorType": "leather",
+      "colors": [
+        "#8a5a30",
+        "#c8a060"
+      ],
+      "icon": "armor-vest",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 26000
+    },
+    {
+      "id": "tooled-leggings",
+      "name": "Tooled Leggings",
+      "slot": "legs",
+      "armorType": "leather",
+      "colors": [
+        "#8a5a30",
+        "#c8a060"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 26000
+    },
+    {
+      "id": "tooled-shoulderpads",
+      "name": "Tooled Shoulderpads",
+      "slot": "shoulders",
+      "armorType": "leather",
+      "colors": [
+        "#8a5a30",
+        "#c8a060"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 19000
+    },
+    {
+      "id": "topaz",
+      "name": "Topaz",
+      "icon": "crystal-ball",
+      "quality": "uncommon",
+      "itemLevel": 230,
+      "price": 2500,
+      "stack": 20
+    },
+    {
+      "id": "tower-shield",
+      "name": "Tower Shield",
+      "slot": "offHand",
+      "weaponType": "shield",
+      "icon": "templar-shield",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 20,
+      "price": 6100
+    },
+    {
+      "id": "trainee-axe",
+      "name": "Trainee's Axe",
+      "slot": "oneHand",
+      "weaponType": "axe",
+      "icon": "battle-axe",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-bow",
+      "name": "Trainee's Bow",
+      "slot": "twoHand",
+      "weaponType": "bow",
+      "icon": "bow-arrow",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-chain-chest",
+      "name": "Trainee's Chain Hauberk",
+      "slot": "chest",
+      "armorType": "chain",
+      "colors": [
+        "#8b9096",
+        "#5b5f66"
+      ],
+      "icon": "armor-vest",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-chain-feet",
+      "name": "Trainee's Chain Boots",
+      "slot": "feet",
+      "armorType": "chain",
+      "colors": [
+        "#8b9096",
+        "#5b5f66"
+      ],
+      "icon": "boot-stomp",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-chain-legs",
+      "name": "Trainee's Chain Leggings",
+      "slot": "legs",
+      "armorType": "chain",
+      "colors": [
+        "#8b9096",
+        "#5b5f66"
+      ],
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-cloth-chest",
+      "name": "Trainee's Cloth Robe",
+      "slot": "chest",
+      "armorType": "cloth",
+      "colors": [
+        "#8a8578",
+        "#5f5a4e"
+      ],
+      "icon": "armor-vest",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-cloth-feet",
+      "name": "Trainee's Cloth Slippers",
+      "slot": "feet",
+      "armorType": "cloth",
+      "colors": [
+        "#8a8578",
+        "#5f5a4e"
+      ],
+      "icon": "boot-stomp",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-cloth-legs",
+      "name": "Trainee's Cloth Trousers",
+      "slot": "legs",
+      "armorType": "cloth",
+      "colors": [
+        "#8a8578",
+        "#5f5a4e"
+      ],
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-crossbow",
+      "name": "Trainee's Crossbow",
+      "slot": "twoHand",
+      "weaponType": "crossbow",
+      "icon": "arrow-flights",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-dagger",
+      "name": "Trainee's Dagger",
+      "slot": "oneHand",
+      "weaponType": "dagger",
+      "icon": "curvy-knife",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-fist",
+      "name": "Trainee's Fist Wraps",
+      "slot": "oneHand",
+      "weaponType": "fist",
+      "icon": "fist",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-greataxe",
+      "name": "Trainee's Greataxe",
+      "slot": "twoHand",
+      "weaponType": "greataxe",
+      "icon": "crossed-axes",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-greatsword",
+      "name": "Trainee's Greatsword",
+      "slot": "twoHand",
+      "weaponType": "greatsword",
+      "icon": "two-handed-sword",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-gun",
+      "name": "Trainee's Gun",
+      "slot": "twoHand",
+      "weaponType": "gun",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-leather-chest",
+      "name": "Trainee's Leather Vest",
+      "slot": "chest",
+      "armorType": "leather",
+      "colors": [
+        "#6b4a2e",
+        "#3f2b1a"
+      ],
+      "icon": "armor-vest",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-leather-feet",
+      "name": "Trainee's Leather Boots",
+      "slot": "feet",
+      "armorType": "leather",
+      "colors": [
+        "#6b4a2e",
+        "#3f2b1a"
+      ],
+      "icon": "boot-stomp",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-leather-legs",
+      "name": "Trainee's Leather Breeches",
+      "slot": "legs",
+      "armorType": "leather",
+      "colors": [
+        "#6b4a2e",
+        "#3f2b1a"
+      ],
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-mace",
+      "name": "Trainee's Mace",
+      "slot": "oneHand",
+      "weaponType": "mace",
+      "icon": "mace-head",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-maul",
+      "name": "Trainee's Maul",
+      "slot": "twoHand",
+      "weaponType": "maul",
+      "icon": "hammer-drop",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-orb",
+      "name": "Trainee's Orb",
+      "slot": "offHand",
+      "weaponType": "orb",
+      "icon": "crystal-ball",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-plate-chest",
+      "name": "Trainee's Breastplate",
+      "slot": "chest",
+      "armorType": "plate",
+      "colors": [
+        "#a3a8ae",
+        "#6c7076"
+      ],
+      "icon": "armor-vest",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-plate-feet",
+      "name": "Trainee's Plate Boots",
+      "slot": "feet",
+      "armorType": "plate",
+      "colors": [
+        "#a3a8ae",
+        "#6c7076"
+      ],
+      "icon": "boot-stomp",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-plate-legs",
+      "name": "Trainee's Plate Legguards",
+      "slot": "legs",
+      "armorType": "plate",
+      "colors": [
+        "#a3a8ae",
+        "#6c7076"
+      ],
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-polearm",
+      "name": "Trainee's Polearm",
+      "slot": "twoHand",
+      "weaponType": "polearm",
+      "icon": "thrown-spear",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-shield",
+      "name": "Trainee's Shield",
+      "slot": "offHand",
+      "weaponType": "shield",
+      "icon": "round-shield",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-staff",
+      "name": "Trainee's Staff",
+      "slot": "twoHand",
+      "weaponType": "staff",
+      "icon": "wizard-staff",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-sword",
+      "name": "Trainee's Sword",
+      "slot": "oneHand",
+      "weaponType": "sword",
+      "icon": "broadsword",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "trainee-wand",
+      "name": "Trainee's Wand",
+      "slot": "oneHand",
+      "weaponType": "wand",
+      "caster": true,
+      "icon": "crystal-wand",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1
+    },
+    {
+      "id": "travelers-cloak",
+      "name": "Traveler's Cloak",
+      "slot": "back",
+      "colors": [
+        "#4a5a4a",
+        "#2e3a2e"
+      ],
+      "icon": "cape",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 210
+    },
+    {
+      "id": "travelers-haversack",
+      "name": "Traveler's Haversack",
+      "icon": "knapsack",
+      "quality": "common",
+      "itemLevel": 125,
+      "slots": 10,
+      "colors": [
+        "#7a6a50",
+        "#3a2a1a"
+      ],
+      "price": 20000
+    },
+    {
+      "id": "turtle-scale",
+      "name": "Turtle Scale",
+      "icon": "scale-mail",
+      "quality": "common",
+      "itemLevel": 200,
+      "description": "Worked into mail.",
+      "price": 320,
+      "stack": 20
+    },
+    {
+      "id": "valerian",
+      "name": "Valerian",
+      "icon": "flowers",
+      "quality": "common",
+      "itemLevel": 150,
+      "description": "Brewed into potions.",
+      "price": 190,
+      "stack": 20
+    },
+    {
+      "id": "velvet-cloak",
+      "name": "Velvet Cloak",
+      "slot": "back",
+      "colors": [
+        "#5a2a3a",
+        "#c8a050"
+      ],
+      "icon": "cape",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 16000
+    },
+    {
+      "id": "velvet-cloth",
+      "name": "Velvet Cloth",
+      "icon": "rolled-cloth",
+      "quality": "common",
+      "itemLevel": 165,
+      "description": "Woven into bolts and bandages.",
+      "price": 150,
+      "stack": 20
+    },
+    {
+      "id": "velvet-cuffs",
+      "name": "Velvet Cuffs",
+      "slot": "wrists",
+      "armorType": "cloth",
+      "colors": [
+        "#3a2a5a",
+        "#8a6ab0"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 6400
+    },
+    {
+      "id": "velvet-gloves",
+      "name": "Velvet Gloves",
+      "slot": "hands",
+      "armorType": "cloth",
+      "colors": [
+        "#3a2a5a",
+        "#8a6ab0"
+      ],
+      "icon": "gloves",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 6400
+    },
+    {
+      "id": "velvet-hood",
+      "name": "Velvet Hood",
+      "slot": "head",
+      "armorType": "cloth",
+      "colors": [
+        "#3a2a5a",
+        "#8a6ab0"
+      ],
+      "icon": "hood",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 9800
+    },
+    {
+      "id": "velvet-mantle",
+      "name": "Velvet Mantle",
+      "slot": "shoulders",
+      "armorType": "cloth",
+      "colors": [
+        "#3a2a5a",
+        "#8a6ab0"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 9500
+    },
+    {
+      "id": "velvet-robe",
+      "name": "Velvet Robe",
+      "slot": "chest",
+      "armorType": "cloth",
+      "colors": [
+        "#3a2a5a",
+        "#8a6ab0"
+      ],
+      "icon": "robe",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 13000
+    },
+    {
+      "id": "velvet-sash",
+      "name": "Velvet Sash",
+      "slot": "waist",
+      "armorType": "cloth",
+      "colors": [
+        "#3a2a5a",
+        "#8a6ab0"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 6400
+    },
+    {
+      "id": "velvet-shoes",
+      "name": "Velvet Shoes",
+      "slot": "feet",
+      "armorType": "cloth",
+      "colors": [
+        "#3a2a5a",
+        "#8a6ab0"
+      ],
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 9500
+    },
+    {
+      "id": "velvet-trousers",
+      "name": "Velvet Trousers",
+      "slot": "legs",
+      "armorType": "cloth",
+      "colors": [
+        "#3a2a5a",
+        "#8a6ab0"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 13000
+    },
+    {
+      "id": "walking-staff",
+      "name": "Walking Staff",
+      "slot": "twoHand",
+      "weaponType": "staff",
+      "icon": "wizard-staff",
+      "quality": "common",
+      "itemLevel": 15,
+      "requiredLevel": 1,
+      "price": 24
+    },
+    {
+      "id": "wanderers-backpack",
+      "name": "Wanderer's Backpack",
+      "icon": "backpack",
+      "quality": "uncommon",
+      "itemLevel": 275,
+      "slots": 16,
+      "colors": [
+        "#4a5a3a",
+        "#a08850"
+      ],
+      "price": 200000
+    },
+    {
+      "id": "war-axe",
+      "name": "War Axe",
+      "slot": "oneHand",
+      "weaponType": "axe",
+      "icon": "battle-axe",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 4400
+    },
+    {
+      "id": "war-bow",
+      "name": "War Bow",
+      "slot": "twoHand",
+      "weaponType": "bow",
+      "icon": "bow-arrow",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 17000
+    },
+    {
+      "id": "war-maul",
+      "name": "War Maul",
+      "slot": "twoHand",
+      "weaponType": "maul",
+      "icon": "hammer-drop",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 750
+    },
+    {
+      "id": "war-pick",
+      "name": "War Pick",
+      "slot": "oneHand",
+      "weaponType": "mace",
+      "icon": "mace-head",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 30,
+      "price": 22000
+    },
+    {
+      "id": "war-sword",
+      "name": "War Sword",
+      "slot": "twoHand",
+      "weaponType": "greatsword",
+      "icon": "two-handed-sword",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 5400
+    },
+    {
+      "id": "weathered-knapsack",
+      "name": "Weathered Knapsack",
+      "icon": "knapsack",
+      "quality": "common",
+      "itemLevel": 200,
+      "slots": 12,
+      "colors": [
+        "#6a6a50",
+        "#2a2a1a"
+      ],
+      "price": 100000
+    },
+    {
+      "id": "well-water",
+      "name": "Well Water",
+      "icon": "water-drop",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1,
+      "price": 5,
+      "stack": 20,
+      "consumed": true,
+      "use": {
+        "name": "Drink",
+        "description": "Sit and drink, getting back 1100 mana over 20 s. Out of combat only.",
+        "icon": "water-drop",
+        "target": "self",
+        "gcd": 0,
+        "requires": [
+          {
+            "inCombat": false
+          }
+        ],
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "drinking"
+          }
+        ],
+        "tags": [
+          "food"
+        ]
+      },
+      "statuses": [
+        {
+          "id": "drinking",
+          "name": "Drinking",
+          "description": "You get back 1100 mana over 20 s while you sit and drink. Moving, acting or taking damage stops it.",
+          "icon": "water-drop",
+          "kind": "buff",
+          "duration": 20,
+          "noCrit": true,
+          "group": "drinking",
+          "pose": "sit",
+          "breaksOn": [
+            "move",
+            "damage",
+            "action"
+          ],
+          "keptBy": {
+            "tags": [
+              "food"
+            ]
+          },
+          "effects": [
+            {
+              "type": "periodic",
+              "every": 2,
+              "does": "resource",
+              "resource": "mana",
+              "amount": 110
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wheellock",
+      "name": "Wheellock",
+      "slot": "twoHand",
+      "weaponType": "gun",
+      "icon": "musket",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 3500
+    },
+    {
+      "id": "windlass-crossbow",
+      "name": "Windlass Crossbow",
+      "slot": "twoHand",
+      "weaponType": "crossbow",
+      "icon": "arrow-flights",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 15,
+      "price": 3500
+    },
+    {
+      "id": "wintergreen",
+      "name": "Wintergreen",
+      "icon": "leaf-swirl",
+      "quality": "common",
+      "itemLevel": 195,
+      "description": "Brewed into potions.",
+      "price": 370,
+      "stack": 20
+    },
+    {
+      "id": "wolfsbane",
+      "name": "Wolfsbane",
+      "icon": "vine-flower",
+      "quality": "common",
+      "itemLevel": 285,
+      "description": "Brewed into potions.",
+      "price": 1500,
+      "stack": 20
+    },
+    {
+      "id": "woodsmans-axe",
+      "name": "Woodsman's Axe",
+      "slot": "twoHand",
+      "weaponType": "greataxe",
+      "icon": "crossed-axes",
+      "quality": "common",
+      "itemLevel": 35,
+      "requiredLevel": 1,
+      "price": 270
+    },
+    {
+      "id": "wool-cloak",
+      "name": "Wool Cloak",
+      "slot": "back",
+      "colors": [
+        "#8a8578",
+        "#5f5a4e"
+      ],
+      "icon": "cape",
+      "quality": "common",
+      "itemLevel": 25,
+      "requiredLevel": 1,
+      "price": 30
+    },
+    {
+      "id": "wool-cloth",
+      "name": "Wool Cloth",
+      "icon": "wool",
+      "quality": "common",
+      "itemLevel": 65,
+      "description": "Woven into bolts and bandages.",
+      "price": 35,
+      "stack": 20
+    },
+    {
+      "id": "woolen-cuffs",
+      "name": "Woolen Cuffs",
+      "slot": "wrists",
+      "armorType": "cloth",
+      "colors": [
+        "#5a6e8a",
+        "#34405a"
+      ],
+      "icon": "bracer",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 570
+    },
+    {
+      "id": "woolen-gloves",
+      "name": "Woolen Gloves",
+      "slot": "hands",
+      "armorType": "cloth",
+      "colors": [
+        "#5a6e8a",
+        "#34405a"
+      ],
+      "icon": "gloves",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 570
+    },
+    {
+      "id": "woolen-hood",
+      "name": "Woolen Hood",
+      "slot": "head",
+      "armorType": "cloth",
+      "colors": [
+        "#5a6e8a",
+        "#34405a"
+      ],
+      "icon": "hood",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 870
+    },
+    {
+      "id": "woolen-mantle",
+      "name": "Woolen Mantle",
+      "slot": "shoulders",
+      "armorType": "cloth",
+      "colors": [
+        "#5a6e8a",
+        "#34405a"
+      ],
+      "icon": "shoulder-armor",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 850
+    },
+    {
+      "id": "woolen-robe",
+      "name": "Woolen Robe",
+      "slot": "chest",
+      "armorType": "cloth",
+      "colors": [
+        "#5a6e8a",
+        "#34405a"
+      ],
+      "icon": "robe",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 1100
+    },
+    {
+      "id": "woolen-sash",
+      "name": "Woolen Sash",
+      "slot": "waist",
+      "armorType": "cloth",
+      "colors": [
+        "#5a6e8a",
+        "#34405a"
+      ],
+      "icon": "belt-buckles",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 570
+    },
+    {
+      "id": "woolen-shoes",
+      "name": "Woolen Shoes",
+      "slot": "feet",
+      "armorType": "cloth",
+      "colors": [
+        "#5a6e8a",
+        "#34405a"
+      ],
+      "icon": "boots",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 850
+    },
+    {
+      "id": "woolen-trousers",
+      "name": "Woolen Trousers",
+      "slot": "legs",
+      "armorType": "cloth",
+      "colors": [
+        "#5a6e8a",
+        "#34405a"
+      ],
+      "icon": "leg-armor",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 10,
+      "price": 1100
+    },
+    {
+      "id": "wormwood",
+      "name": "Wormwood",
+      "icon": "high-grass",
+      "quality": "common",
+      "itemLevel": 220,
+      "description": "Brewed into potions.",
+      "price": 550,
+      "stack": 20
+    },
+    {
+      "id": "worn-cudgel",
+      "name": "Worn Cudgel",
+      "slot": "oneHand",
+      "weaponType": "mace",
+      "icon": "mace-head",
+      "quality": "common",
+      "itemLevel": 15,
+      "requiredLevel": 1,
+      "price": 20
+    },
+    {
+      "id": "worn-dagger",
+      "name": "Worn Dagger",
+      "slot": "oneHand",
+      "weaponType": "dagger",
+      "icon": "curvy-knife",
+      "quality": "common",
+      "itemLevel": 15,
+      "requiredLevel": 1,
+      "price": 20
+    },
+    {
+      "id": "worn-greatsword",
+      "name": "Worn Greatsword",
+      "slot": "twoHand",
+      "weaponType": "greatsword",
+      "icon": "two-handed-sword",
+      "quality": "common",
+      "itemLevel": 15,
+      "requiredLevel": 1,
+      "price": 24
+    },
+    {
+      "id": "worn-hatchet",
+      "name": "Worn Hatchet",
+      "slot": "oneHand",
+      "weaponType": "axe",
+      "icon": "battle-axe",
+      "quality": "common",
+      "itemLevel": 15,
+      "requiredLevel": 1,
+      "price": 20
+    },
+    {
+      "id": "worn-knuckles",
+      "name": "Worn Knuckles",
+      "slot": "oneHand",
+      "weaponType": "fist",
+      "icon": "fist",
+      "quality": "common",
+      "itemLevel": 15,
+      "requiredLevel": 1,
+      "price": 20
+    },
+    {
+      "id": "worn-shortsword",
+      "name": "Worn Shortsword",
+      "slot": "oneHand",
+      "weaponType": "sword",
+      "icon": "broadsword",
+      "quality": "common",
+      "itemLevel": 15,
+      "requiredLevel": 1,
+      "price": 20
+    },
+    {
+      "id": "worn-sledge",
+      "name": "Worn Sledge",
+      "slot": "twoHand",
+      "weaponType": "maul",
+      "icon": "hammer-drop",
+      "quality": "common",
+      "itemLevel": 15,
+      "requiredLevel": 1,
+      "price": 24
+    },
+    {
+      "id": "woven-sigil-cloth",
+      "name": "Woven Sigil Cloth",
+      "icon": "rolled-cloth",
+      "quality": "uncommon",
+      "itemLevel": 290,
+      "description": "Made by Tailoring for Enchanting.",
+      "price": 5000,
+      "stack": 20
+    },
+    {
+      "id": "yarrow",
+      "name": "Yarrow",
+      "icon": "flowers",
+      "quality": "common",
+      "itemLevel": 50,
+      "description": "Brewed into potions.",
+      "price": 40,
+      "stack": 20
+    },
+    {
+      "id": "yew-longbow",
+      "name": "Yew Longbow",
+      "slot": "twoHand",
+      "weaponType": "bow",
+      "icon": "bow-arrow",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 40,
+      "price": 35000
+    },
+    {
+      "id": "yew-wand",
+      "name": "Yew Wand",
+      "slot": "oneHand",
+      "weaponType": "wand",
+      "caster": true,
+      "icon": "crystal-wand",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 5,
+      "price": 430
+    }
+  ]
+}

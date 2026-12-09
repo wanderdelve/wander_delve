@@ -1,0 +1,249 @@
+//! The Go server's structures_test.go and plinth_test.go, on the same testdata/structures.json.
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use serde::Deserialize;
+
+use super::*;
+use crate::max_climb;
+
+fn testdata() -> serde_json::Value {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/structures.json");
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+fn structure(value: &serde_json::Value) -> Structure {
+    Structure::deserialize(value).unwrap()
+}
+
+fn placed(s: &Structure, at: [f64; 3], turn: f64) -> PlacedStructure {
+    place(Arc::new(prepare(s)), at, turn)
+}
+
+/// The cases client/src/world/structures/walk.test.js runs too.
+#[test]
+fn structure_cases() {
+    #[derive(Deserialize)]
+    struct Placing {
+        at: [f64; 3],
+        turn: f64,
+    }
+    #[derive(Deserialize)]
+    struct Footholds {
+        at: [f64; 2],
+        steepest: f64,
+    }
+    #[derive(Deserialize)]
+    struct Hits {
+        at: [f64; 2],
+        radius: f64,
+        ground: f64,
+        top: f64,
+    }
+    #[derive(Deserialize)]
+    struct Enters {
+        from: [f64; 3],
+        to: [f64; 3],
+    }
+    #[derive(Deserialize)]
+    struct Footprint {
+        at: [f64; 2],
+    }
+    #[derive(Deserialize)]
+    struct Case {
+        name: String,
+        structure: String,
+        placement: Option<Placing>,
+        footholds: Option<Footholds>,
+        hits: Option<Hits>,
+        enters: Option<Enters>,
+        footprint: Option<Footprint>,
+        want: serde_json::Value,
+    }
+    let file = testdata();
+    let cases: Vec<Case> = Vec::deserialize(&file["cases"]).unwrap();
+    assert!(!cases.is_empty());
+    for c in cases {
+        let (at, turn) = c.placement.map_or(([0.0; 3], 0.0), |p| (p.at, p.turn));
+        let p = placed(&structure(&file["structures"][&c.structure]), at, turn);
+        let name = &c.name;
+        if let Some(f) = c.footholds {
+            let want: Vec<f64> = Vec::deserialize(&c.want).unwrap();
+            let got = p.footholds(f.at[0], f.at[1], f.steepest);
+            assert!(
+                got.len() == want.len() && got.iter().zip(&want).all(|(g, w)| (g - w).abs() <= 1e-6),
+                "{name}: footholds {got:?}, want {want:?}"
+            );
+        } else if let Some(h) = c.hits {
+            let got = p.hits_trunk(h.at[0], h.at[1], h.radius, h.ground, h.top);
+            assert_eq!(Some(got), c.want.as_bool(), "{name}: hits");
+        } else if let Some(f) = c.footprint {
+            let got = p.in_footprint(f.at[0], f.at[1]);
+            assert_eq!(Some(got), c.want.as_bool(), "{name}: in footprint");
+        } else if let Some(e) = c.enters {
+            let got = p.enters(e.from, e.to, true);
+            assert_eq!(Some(got), c.want.as_bool(), "{name}: enters");
+        }
+    }
+}
+
+/// A walker's move stops at a glass window, though sight goes through it.
+#[test]
+fn glass_stops_moves_but_not_sight() {
+    let p = placed(&structure(&testdata()["structures"]["cottage"]), [0.0; 3], 0.0);
+    let (a, b) = ([14.0, 6.0, -3.0], [14.0, 6.0, 3.0]);
+    assert!(p.enters(a, b, false), "walked through glass");
+    assert!(!p.enters(a, b, true), "couldn't see through glass");
+}
+
+/// A dungeon's size of plan: n by n rooms of 16 ft on 3 floors, every inner wall with a doorway.
+fn large_structure(n: usize) -> Structure {
+    const ROOM: f64 = 16.0;
+    let mut walls = Vec::new();
+    let door = vec![StructureOpening {
+        kind: "doorway".into(),
+        along: ROOM / 2.0 - 3.0,
+        width: 6.0,
+        height: 9.0,
+        ..Default::default()
+    }];
+    for i in 0..=n {
+        for j in 0..n {
+            let (a, b) = (i as f64 * ROOM, j as f64 * ROOM);
+            let mut v = StructureWall {
+                from: [a, b],
+                to: [a, b + ROOM],
+                ..Default::default()
+            };
+            let mut h = StructureWall {
+                from: [b, a],
+                to: [b + ROOM, a],
+                ..Default::default()
+            };
+            if i > 0 && i < n {
+                v.openings = door.clone();
+                h.openings = door.clone();
+            }
+            walls.push(v);
+            walls.push(h);
+        }
+    }
+    let side = n as f64 * ROOM;
+    let mut s = Structure {
+        id: "dung0001".into(),
+        ..Default::default()
+    };
+    for k in 0..3u8 {
+        s.floors.push(StructureFloor {
+            id: char::from(b'a' + k).to_string(),
+            y: k as f64 * 15.0,
+            height: 14.0,
+            areas: vec![vec![
+                vec![0.0, 0.0],
+                vec![side, 0.0],
+                vec![side, side],
+                vec![0.0, side],
+            ]],
+            walls: walls.clone(),
+            ..Default::default()
+        });
+    }
+    s
+}
+
+/// Questions about a big plan look only at what's near, so they stay quick: walls stop you but for
+/// their doorways, which a line through them all passes.
+#[test]
+fn large_structures_answer_quickly() {
+    let p = placed(&large_structure(40), [0.0; 3], 0.0);
+    assert!(
+        p.hits_trunk(16.2, 2.0, 1.0, 1.5, 5.5)
+            && !p.hits_trunk(8.0, 8.0, 1.0, 1.5, 5.5)
+            && !p.hits_trunk(16.2, 8.0, 1.0, 1.5, 5.5),
+        "walls in the wrong place"
+    );
+    assert!(
+        p.enters([8.0, 2.0, 2.0], [108.0, 2.0, 2.0], false)
+            && !p.enters([8.0, 2.0, 8.0], [108.0, 2.0, 8.0], false),
+        "sight through a big plan is wrong"
+    );
+}
+
+/// A roof over a big round hall has only the faces it needs, so it's worked out and walked quickly.
+#[test]
+fn large_round_roofs() {
+    let round = vec![vec![0.0, -300.0, 180.0], vec![0.0, 300.0, 180.0]];
+    let roofed = |style: &str, pitch: f64, overhang: f64| Structure {
+        roofs: vec![StructureRoof {
+            outline: round.clone(),
+            y: 10.0,
+            style: style.into(),
+            pitch,
+            overhang,
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    for style in ["hip", "gable", "shed", "cone", "dome"] {
+        let start = Instant::now();
+        let p = prepare(&roofed(style, 30.0, 2.0));
+        assert!(
+            !p.roofs.is_empty() && p.roofs.len() <= 3000,
+            "a {style} roof has {} faces",
+            p.roofs.len()
+        );
+        let took = start.elapsed();
+        assert!(
+            took <= Duration::from_secs(1),
+            "a {style} roof took {took:?} to work out"
+        );
+    }
+    let dome = prepare(&roofed("dome", 0.0, 0.0));
+    let got = dome.footholds(0.0, 0.0, max_climb());
+    assert!(
+        got.len() == 1 && (got[0] - 311.0).abs() <= 1e-6,
+        "a dome's top {got:?}, want [311]"
+    );
+}
+
+/// A plinth is walked as client/src/world/structures/walk.test.js has it, with the same numbers: the
+/// cottage on a plinth 2 ft out, its steps 1.2 ft deep, at its doorway 12 to 20 along its north wall.
+#[test]
+fn plinth() {
+    let file = testdata();
+    let read = |extra: &str| {
+        let mut s = file["structures"]["cottage"].clone();
+        if !extra.is_empty() {
+            let extra: serde_json::Value = serde_json::from_str(extra).unwrap();
+            for (k, v) in extra.as_object().unwrap() {
+                s[k] = v.clone();
+            }
+        }
+        prepare(&structure(&s))
+    };
+    let (plinth, plain) = (read(r#"{"plinth":{"out":2,"tread":1.2}}"#), read(""));
+    let added = |p: &PreparedStructure, x: f64, z: f64| -> Vec<f64> {
+        let own = plain.footholds(x, z, 1.0);
+        p.footholds(x, z, 1.0)
+            .into_iter()
+            .filter(|y| !own.iter().any(|o| (o - y).abs() < 1e-9))
+            .collect()
+    };
+    assert_eq!(added(&plinth, 5.0, -1.0), vec![0.0], "on the band");
+    assert!(added(&plinth, 5.0, -2.5).is_empty(), "past the band");
+    assert!(added(&plinth, 8.0, 12.0).is_empty(), "inside");
+    for (z, want) in [(26.5, -0.75), (27.5, -1.5)] {
+        let got = added(&plinth, 16.0, z);
+        let highest = got.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        assert!(
+            !got.is_empty() && (highest - want).abs() <= 1e-9,
+            "steps at z {z}: {got:?}, want the highest {want}"
+        );
+    }
+    assert_eq!(added(&plinth, 16.0, 26.5).len(), 8, "steps under the first");
+    assert!(added(&plinth, 5.0, 26.5).is_empty(), "beside the door");
+    // Stilts' own posts aren't under (5, -1), so anything here would be the plinth's.
+    let stilted = read(r#"{"plinth":{"out":2},"foundation":"stilts"}"#);
+    assert!(added(&stilted, 5.0, -1.0).is_empty(), "on stilts");
+}

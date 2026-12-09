@@ -1,0 +1,466 @@
+//! A world as the game reads it, from its folder or a world.zip (`files`). Read once and never
+//! changed, so the server shares it by `Arc`.
+//!
+//! So far this reads world.json's continents, the origins characters are made as, with where each
+//! starts, its training dummies and graveyards, the world's classes and origins (`classes`), its
+//! creatures, kinds of NPC, kits and the mobs placed on its continents (`creatures`, `kits`,
+//! `bodies`), and its items, loot tables and what its professions add to loot (`items`,
+//! `professions`).
+
+pub mod bodies;
+pub mod classes;
+pub mod creatures;
+pub mod files;
+pub mod items;
+pub mod kits;
+pub mod loot;
+pub mod professions;
+mod shipped {
+    include!(concat!(env!("OUT_DIR"), "/shipped.rs"));
+}
+
+pub use bodies::body_reach;
+pub use classes::{Origin, class_as, stock_origin};
+pub use creatures::{
+    Attack, Creature, Levels, Loot, LootItem, PACK_FT, Patrol, Placed, Span, Spot, StandingChange, Tactics,
+    Trains, Vendor,
+};
+use delve_rules::combat::{Ability, Class, Status};
+use delve_rules::items::Library;
+pub use kits::{AbilityPick, Kit, Kits};
+pub use loot::{DropFrom, FixedLoot, LootBand, LootPool, LootTable, Lootable, ProfessionDrop};
+use std::collections::BTreeMap;
+
+use files::Files;
+use serde::Deserialize;
+use std::path::Path;
+use std::sync::Arc;
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error(transparent)]
+    Files(#[from] files::FilesError),
+    #[error("{0}: {1}")]
+    Json(String, serde_json::Error),
+    #[error("this is a version {0} world; the server reads version 2")]
+    Version(i64),
+}
+
+/// The highest level the game has; a world's level cap is at most this.
+pub const MAX_LEVEL: i64 = 60;
+
+/// A world, read.
+pub struct World {
+    pub name: String,
+    /// The continents' keys, in world.json's order.
+    pub continents: Vec<Continent>,
+    /// The origins the world offers, in world.json's order. Spawns on continents the world hasn't
+    /// got are left out.
+    pub origins: Vec<OfferedOrigin>,
+    pub level_cap: i64,
+    /// The training dummies, in world.json's order.
+    pub dummies: Vec<Dummy>,
+    /// Its own classes, then the stock ones it lists, each with what every class has.
+    pub classes: Vec<Arc<Class>>,
+    /// Its own origins, by id.
+    pub own_origins: BTreeMap<String, Origin>,
+    /// Its own abilities and statuses, from abilities/ and statuses/, in order of id, for its
+    /// creatures to pick from.
+    pub abilities: Vec<Ability>,
+    pub statuses: Vec<Status>,
+    /// Its creatures, its own and the stock ones, and its kinds of NPC, each in order of id.
+    pub creatures: Vec<Arc<Creature>>,
+    pub npcs: Vec<Arc<Creature>>,
+    /// The mobs and NPCs placed by hand, continent by continent in world.json's order.
+    pub placed: Vec<Placed>,
+    /// Where ghosts go, each with a spirit healer, in world.json's order.
+    pub graveyards: Vec<Graveyard>,
+    /// Its items and templates, its own collections and its professions' before the stock ones.
+    pub items: Arc<Library>,
+    /// The loot tables lootable objects roll, stock and its own, by id.
+    pub loot_tables: BTreeMap<String, LootTable>,
+    /// What each of its professions adds to what mobs drop, by profession id, its items by full id.
+    pub profession_drops: BTreeMap<String, Vec<ProfessionDrop>>,
+    /// Shared with each continent's ground, which reads its plates as they're wanted.
+    pub files: Arc<Files>,
+}
+
+/// Where a character that lets go of its body goes as a ghost, and where its spirit healer stands:
+/// a place on a continent, in feet, `[x, z]`.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Graveyard {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    pub continent: String,
+    pub at: [f64; 2],
+}
+
+/// A training dummy placed on a continent, at a place on it in feet, `[x, z]`.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Dummy {
+    #[serde(default)]
+    pub id: String,
+    pub continent: String,
+    pub at: [f64; 2],
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Continent {
+    pub key: String,
+    #[serde(default)]
+    pub name: String,
+}
+
+/// An origin the world offers: its id, stock or the world's own, and where its characters start.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct OfferedOrigin {
+    pub origin: String,
+    #[serde(default)]
+    pub spawns: Vec<Spawn>,
+    /// The classes its characters can take; every class when empty.
+    #[serde(default)]
+    pub classes: Vec<String>,
+}
+
+/// Where characters start: a continent and a place on it, in feet, `[x, z]`.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Spawn {
+    pub continent: String,
+    pub at: [f64; 2],
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WorldJson {
+    #[serde(default)]
+    version: i64,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    continents: Vec<Continent>,
+    #[serde(default)]
+    origins: Option<Vec<OfferedOrigin>>,
+    #[serde(default)]
+    level_cap: i64,
+    #[serde(default)]
+    dummies: Option<Vec<Dummy>>,
+    #[serde(default)]
+    stock_classes: Option<Vec<String>>,
+    #[serde(default)]
+    graveyards: Option<Vec<Graveyard>>,
+    /// The files of the world's items and templates, by collection id.
+    #[serde(default)]
+    item_collections: Option<BTreeMap<String, String>>,
+    #[serde(default)]
+    item_template_collections: Option<BTreeMap<String, String>>,
+    /// Its professions: "stock", or a file, by id.
+    #[serde(default)]
+    professions: Option<BTreeMap<String, String>>,
+}
+
+impl World {
+    /// Reads the world in a folder or zip.
+    pub fn open(path: &Path) -> Result<Self, Error> {
+        Self::read(Files::open(path)?)
+    }
+
+    pub fn read(files: Files) -> Result<Self, Error> {
+        let info: WorldJson = files
+            .json("world.json")?
+            .ok_or_else(|| files::FilesError::NoWorld("the world".into()))?;
+        if info.version != 2 {
+            return Err(Error::Version(info.version));
+        }
+        let mut origins = info.origins.unwrap_or_default();
+        for o in &mut origins {
+            o.spawns
+                .retain(|s| info.continents.iter().any(|c| c.key == s.continent));
+        }
+        let level_cap = if info.level_cap > 0 {
+            info.level_cap.min(MAX_LEVEL)
+        } else {
+            MAX_LEVEL
+        };
+        let classes = classes::read_classes(&files, &info.stock_classes.unwrap_or_default());
+        let own_origins = classes::read_origins(&files);
+        let mut professions = professions::read_professions(&files, &info.professions.unwrap_or_default());
+        let library = items::read_items(
+            &files,
+            &info.item_collections.unwrap_or_default(),
+            &info.item_template_collections.unwrap_or_default(),
+            professions::profession_items(&mut professions),
+        );
+        let profession_drops = professions
+            .into_iter()
+            .map(|(id, p)| (id, full_drop_ids(p.drops, &library)))
+            .collect();
+        let loot_tables = items::read_loot_tables(&files);
+        let abilities = creatures::read_game_data(&files, "abilities", |a: &Ability| a.id.as_str());
+        let statuses = creatures::read_game_data(&files, "statuses", |s: &Status| s.id.as_str());
+        let kits = kits::read_kits(&files);
+        let mut creatures = creatures::read_creatures(&files);
+        let mut npcs = creatures::read_npcs(&files);
+        for c in creatures.iter_mut().chain(npcs.iter_mut()) {
+            c.kit = creatures::kit_of(c, &abilities, &statuses, &kits);
+        }
+        {
+            let mut all: Vec<&mut Creature> = creatures.iter_mut().chain(npcs.iter_mut()).collect();
+            bodies::own_reaches(&files, &mut all);
+        }
+        let creatures: Vec<Arc<Creature>> = creatures.into_iter().map(Arc::new).collect();
+        let npcs: Vec<Arc<Creature>> = npcs.into_iter().map(Arc::new).collect();
+        let keys: Vec<String> = info.continents.iter().map(|c| c.key.clone()).collect();
+        let placed =
+            creatures::read_placed_mobs(&files, &keys, &|id| find(&creatures, id).is_some(), &|id| {
+                find(&npcs, id).is_some()
+            });
+        Ok(World {
+            name: info.name,
+            continents: info.continents,
+            origins,
+            level_cap,
+            dummies: info.dummies.unwrap_or_default(),
+            classes,
+            own_origins,
+            abilities,
+            statuses,
+            creatures,
+            npcs,
+            placed,
+            graveyards: info.graveyards.unwrap_or_default(),
+            items: Arc::new(library),
+            loot_tables,
+            profession_drops,
+            files: Arc::new(files),
+        })
+    }
+
+    /// The class with that id, if the world has it.
+    pub fn class(&self, id: &str) -> Option<&Arc<Class>> {
+        self.classes.iter().find(|c| c.id == id)
+    }
+
+    /// The creature with that id, or None.
+    pub fn creature(&self, id: &str) -> Option<&Arc<Creature>> {
+        find(&self.creatures, id)
+    }
+
+    /// The kind of NPC with that id, or None.
+    pub fn npc(&self, id: &str) -> Option<&Arc<Creature>> {
+        find(&self.npcs, id)
+    }
+
+    /// What a placed mob is: its creature, or for an NPC its kind.
+    pub fn creature_of(&self, p: &Placed) -> Option<&Arc<Creature>> {
+        if p.creature.is_empty() {
+            self.npc(&p.npc)
+        } else {
+            self.creature(&p.creature)
+        }
+    }
+
+    /// One of the world's own origins, or a stock one, by id.
+    pub fn origin(&self, id: &str) -> Option<Origin> {
+        self.own_origins
+            .get(id)
+            .cloned()
+            .or_else(|| classes::stock_origin(id))
+    }
+
+    /// The origin a character made as `origin` plays as: that one, or the world's first for one
+    /// made before characters had one. None when the world offers neither.
+    pub fn made_as(&self, origin: &str) -> Option<Origin> {
+        let origin = self.played_as(origin);
+        if !self.offers(origin) {
+            return None;
+        }
+        self.origin(origin)
+    }
+
+    /// The class a character of a class and origin plays: the class with its origin's abilities,
+    /// statuses and passives after its own (Go's World.ClassAs).
+    pub fn class_as(&self, class: &str, origin: &str) -> Option<Arc<Class>> {
+        let class = self.class(class)?;
+        Some(class_as(class, self.made_as(origin).as_ref()))
+    }
+
+    pub fn has_continent(&self, key: &str) -> bool {
+        self.continents.iter().any(|c| c.key == key)
+    }
+
+    /// Whether the world offers an origin, by id.
+    pub fn offers(&self, origin: &str) -> bool {
+        self.origins.iter().any(|o| o.origin == origin)
+    }
+
+    /// Whether a character made as `origin` can take `class` here: one its origin lists, or any when
+    /// it lists none. A character made before characters had an origin (`""`) is the world's first.
+    pub fn allows(&self, origin: &str, class: &str) -> bool {
+        let origin = self.played_as(origin);
+        match self.origins.iter().find(|o| o.origin == origin) {
+            Some(o) => o.classes.is_empty() || o.classes.iter().any(|c| c == class),
+            None => self.origins.is_empty(),
+        }
+    }
+
+    /// Where a character of an origin starts: the spawn `start` names, by its place in the origin's
+    /// list, or the first. A character with no origin starts at the first origin's first spawn. None
+    /// when the world doesn't offer the origin or hasn't that spawn.
+    pub fn spawn_of(&self, origin: &str, start: Option<i64>) -> Option<&Spawn> {
+        if origin.is_empty() {
+            return self.origins.iter().find_map(|o| o.spawns.first());
+        }
+        let o = self.origins.iter().find(|o| o.origin == origin)?;
+        let i = usize::try_from(start.unwrap_or(0)).ok()?;
+        o.spawns.get(i)
+    }
+
+    fn played_as<'a>(&'a self, origin: &'a str) -> &'a str {
+        if origin.is_empty() {
+            self.origins.first().map_or(origin, |o| o.origin.as_str())
+        } else {
+            origin
+        }
+    }
+}
+
+/// Drops with their items' full ids (fullItemIDs).
+fn full_drop_ids(mut drops: Vec<ProfessionDrop>, lib: &Library) -> Vec<ProfessionDrop> {
+    for d in &mut drops {
+        if !d.item.is_empty() {
+            d.item = lib.item_id(&d.item).to_string();
+        }
+        for t in &mut d.tiered {
+            *t = lib.item_id(t).to_string();
+        }
+    }
+    drops
+}
+
+/// The creature with that id in a list in order of id.
+fn find<'a>(list: &'a [Arc<Creature>], id: &str) -> Option<&'a Arc<Creature>> {
+    list.binary_search_by(|c| c.id.as_str().cmp(id))
+        .ok()
+        .map(|i| &list[i])
+}
+
+#[cfg(test)]
+mod creatures_tests;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn world(json: &str) -> Result<World, Error> {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("world.json"), json).unwrap();
+        World::open(dir.path())
+    }
+
+    const TWO_ORIGINS: &str = r#"{"version": 2, "name": "Test", "levelCap": 99,
+        "continents": [{"key": "main", "name": "Main"}, {"key": "isle"}],
+        "origins": [
+            {"origin": "stock/human", "spawns": [{"continent": "main", "at": [1, 2]}, {"continent": "gone", "at": [0, 0]},
+                {"continent": "isle", "at": [3, 4]}], "classes": ["stock/knight"]},
+            {"origin": "stock/elf", "spawns": [{"continent": "isle", "at": [5, 6]}]}
+        ]}"#;
+
+    #[test]
+    fn reads_world_json() {
+        let w = world(TWO_ORIGINS).unwrap();
+        assert_eq!(w.name, "Test");
+        assert_eq!(w.level_cap, MAX_LEVEL);
+        assert!(w.has_continent("isle"));
+        assert!(!w.has_continent("gone"));
+        assert_eq!(
+            w.origins[0].spawns.len(),
+            2,
+            "the spawn on a continent there isn't is left out"
+        );
+    }
+
+    #[test]
+    fn finds_where_characters_start() {
+        let w = world(TWO_ORIGINS).unwrap();
+        assert_eq!(w.spawn_of("stock/human", None).unwrap().at, [1.0, 2.0]);
+        assert_eq!(w.spawn_of("stock/human", Some(1)).unwrap().at, [3.0, 4.0]);
+        assert_eq!(w.spawn_of("stock/human", Some(2)), None);
+        assert_eq!(w.spawn_of("stock/human", Some(-1)), None);
+        assert_eq!(w.spawn_of("stock/elf", None).unwrap().continent, "isle");
+        assert_eq!(w.spawn_of("stock/orc", None), None);
+        assert_eq!(w.spawn_of("", None).unwrap().at, [1.0, 2.0]);
+    }
+
+    #[test]
+    fn says_which_origins_and_classes_it_allows() {
+        let w = world(TWO_ORIGINS).unwrap();
+        assert!(w.offers("stock/elf"));
+        assert!(!w.offers("stock/orc"));
+        assert!(w.allows("stock/human", "stock/knight"));
+        assert!(!w.allows("stock/human", "stock/monk"));
+        assert!(w.allows("stock/elf", "stock/monk"));
+        assert!(!w.allows("", "stock/monk"), "no origin plays as the first");
+        assert!(!w.allows("stock/orc", "stock/knight"));
+    }
+
+    #[test]
+    fn a_world_with_no_origins_allows_any_class() {
+        let w = world(r#"{"version": 2, "continents": [{"key": "main"}], "levelCap": 20}"#).unwrap();
+        assert!(w.allows("", "stock/knight"));
+        assert_eq!(w.spawn_of("", None), None);
+        assert_eq!(w.level_cap, 20);
+    }
+
+    #[test]
+    fn reads_classes_origins_and_dummies() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("world.json"),
+            r#"{"version": 2, "continents": [{"key": "main"}],
+                "origins": [{"origin": "stock/human", "spawns": [{"continent": "main", "at": [1, 2]}]}],
+                "stockClasses": ["stock/knight", "stock/nope", "stock/knight"],
+                "dummies": [{"id": "d1", "continent": "main", "at": [10, 20]}],
+                "graveyards": [{"id": "g1", "name": "Glen", "continent": "main", "at": [5, 6]}],
+                "professions": {"tailoring": "stock"}}"#,
+        )
+        .unwrap();
+        std::fs::create_dir(dir.path().join("classes")).unwrap();
+        std::fs::write(
+            dir.path().join("classes/mine.json"),
+            r#"{"id": "mine", "name": "Mine", "abilities": [{"id": "jab", "name": "Jab"}]}"#,
+        )
+        .unwrap();
+        std::fs::write(dir.path().join("classes/bad.json"), "{nope").unwrap();
+        let w = World::open(dir.path()).unwrap();
+        let ids: Vec<&str> = w.classes.iter().map(|c| c.id.as_str()).collect();
+        assert_eq!(ids, vec!["mine", "stock/knight"]);
+        let mine = w.class("mine").unwrap();
+        assert!(mine.ability("homeward").is_some(), "with what every class has");
+        assert_eq!(w.dummies[0].at, [10.0, 20.0]);
+        assert_eq!(
+            (w.graveyards[0].name.as_str(), w.graveyards[0].at),
+            ("Glen", [5.0, 6.0])
+        );
+        let cloth = &w.profession_drops["tailoring"][0];
+        assert!(cloth.tiered[0].starts_with("tailoring/") || cloth.tiered[0].starts_with("stock/"));
+        assert!(w.items.item("stock/oat-cake").is_some());
+        assert!(w.items.items.keys().any(|id| id.starts_with("tailoring/")));
+        let played = w.class_as("mine", "stock/human").unwrap();
+        assert!(played.ability("ohsprint").is_some(), "with its origin's");
+        assert!(
+            w.class_as("mine", "stock/orc")
+                .unwrap()
+                .ability("ohsprint")
+                .is_none()
+        );
+        assert!(w.class_as("gone", "stock/human").is_none());
+    }
+
+    #[test]
+    fn refuses_other_versions_and_bad_json() {
+        assert!(matches!(world(r#"{"version": 1}"#), Err(Error::Version(1))));
+        assert!(matches!(world("{nope"), Err(Error::Json(..))));
+    }
+}

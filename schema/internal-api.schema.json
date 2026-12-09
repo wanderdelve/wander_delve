@@ -1,0 +1,1715 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "internal-api.schema.json",
+  "title": "What Rails and the game server send each other",
+  "description": "The internal character API (.agents/formats.md, \"Rails and the game server\"). `x-go` names the Go struct written from each definition.",
+  "$defs": {
+    "position": {
+      "additionalProperties": false,
+      "description": "Where a character was in a world.",
+      "properties": {
+        "continent": {
+          "type": "string"
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "yaw": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "continent",
+        "at",
+        "yaw"
+      ],
+      "type": "object",
+      "x-go": "Position"
+    },
+    "corpse": {
+      "additionalProperties": false,
+      "description": "Where a ghost's body lies.",
+      "properties": {
+        "continent": {
+          "type": "string"
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      },
+      "required": [
+        "continent",
+        "at"
+      ],
+      "type": "object",
+      "x-go": "Corpse"
+    },
+    "death": {
+      "additionalProperties": false,
+      "description": "A character that's dead: \"dead\" where it fell, since diedAt, or \"ghost\", with its body at corpse.",
+      "properties": {
+        "state": {
+          "type": "string"
+        },
+        "diedAt": {
+          "type": "string",
+          "format": "date-time",
+          "x-go-type": "time.Time"
+        },
+        "corpse": {
+          "$ref": "#/$defs/corpse",
+          "x-go-type": "*Corpse"
+        }
+      },
+      "required": [
+        "state",
+        "diedAt"
+      ],
+      "type": "object",
+      "x-go": "Death"
+    },
+    "status": {
+      "additionalProperties": false,
+      "description": "A status kept. until is when it runs out, left out for one held until something takes it off. ticks and fired are when each of its periodic effects next ticks and each of its triggers last fired, by their places in the status.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "x-go-name": "ID"
+        },
+        "class": {
+          "type": "string"
+        },
+        "since": {
+          "type": "string",
+          "format": "date-time",
+          "x-go-type": "time.Time"
+        },
+        "until": {
+          "type": "string",
+          "format": "date-time",
+          "x-go-type": "*time.Time"
+        },
+        "stacks": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "uses": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "spent": {
+          "type": "number"
+        },
+        "ability": {
+          "type": "string",
+          "description": "the class ability that applied it, whose level curve its ticks follow"
+        },
+        "absorb": {
+          "type": "number"
+        },
+        "stored": {
+          "type": "number"
+        },
+        "ticks": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "x-go-type": "map[int]time.Time"
+        },
+        "fired": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "x-go-type": "map[int]time.Time"
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          },
+          "x-go-type": "map[int]float64"
+        }
+      },
+      "required": [
+        "id",
+        "class",
+        "since",
+        "stacks"
+      ],
+      "type": "object",
+      "x-go": "Status"
+    },
+    "summon": {
+      "additionalProperties": false,
+      "description": "A summon that stays, kept to come back with its summoner: which of its class's units it is, the ability that summoned it, whether it obeys, the share of its health it had, and its stance and autocast.",
+      "properties": {
+        "unit": {
+          "type": "string"
+        },
+        "ability": {
+          "type": "string"
+        },
+        "obeys": {
+          "type": "boolean"
+        },
+        "health": {
+          "type": "number"
+        },
+        "stance": {
+          "type": "string"
+        },
+        "autocast": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "unit",
+        "health"
+      ],
+      "type": "object",
+      "x-go": "Summon"
+    },
+    "kept": {
+      "additionalProperties": false,
+      "description": "What the game server keeps of a character between visits, as it stood at `at`: its health, when each spent charge of its abilities comes back, by ability id, and the statuses it had put on itself.",
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "x-go-type": "time.Time"
+        },
+        "health": {
+          "type": "number"
+        },
+        "cooldowns": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "x-go-type": "map[string][]time.Time"
+        },
+        "statuses": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/status"
+          },
+          "x-go-type": "[]Status"
+        },
+        "death": {
+          "$ref": "#/$defs/death",
+          "x-go-type": "*Death"
+        },
+        "summons": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/summon"
+          },
+          "x-go-type": "[]Summon"
+        }
+      },
+      "required": [
+        "at",
+        "statuses"
+      ],
+      "type": "object",
+      "x-go": "Kept"
+    },
+    "entry": {
+      "additionalProperties": false,
+      "description": "What's in an equipment or backpack slot: a written item by id, or gear rolled from a template, how many, the scroll gear was enchanted with, and the durability it's lost.",
+      "properties": {
+        "item": {
+          "type": "string"
+        },
+        "enchant": {
+          "type": "string",
+          "description": "the scroll item, by id, whose enchant the gear has"
+        },
+        "rolled": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "template",
+            "itemLevel",
+            "quality",
+            "stats"
+          ],
+          "properties": {
+            "template": {
+              "type": "string"
+            },
+            "itemLevel": {
+              "type": "integer"
+            },
+            "quality": {
+              "type": "string"
+            },
+            "stats": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "name": {
+              "type": "integer"
+            },
+            "colors": {
+              "type": "integer"
+            }
+          }
+        },
+        "count": {
+          "type": "integer"
+        },
+        "worn": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "how many points of durability gear has lost"
+        }
+      },
+      "type": "object"
+    },
+    "gear": {
+      "additionalProperties": false,
+      "description": "What a character wears and carries in a world: entries by equipment slot, the backpack's slots in order (null where empty), its bags, gold in copper, and whether it's had its starting gear.",
+      "properties": {
+        "equipment": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/entry"
+          },
+          "x-go-type": "map[string]items.Entry"
+        },
+        "backpack": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/entry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "x-go-type": "[]*items.Entry"
+        },
+        "bags": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/bag"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "x-go-type": "[]*Bag",
+          "description": "the 4 bag slots in order, null where empty"
+        },
+        "gold": {
+          "type": "integer"
+        },
+        "startingGiven": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "equipment",
+        "backpack",
+        "bags",
+        "gold",
+        "startingGiven"
+      ],
+      "type": "object",
+      "x-go": "Gear"
+    },
+    "character": {
+      "additionalProperties": false,
+      "description": "A character as it enters a world. origin is null for one made before characters had one, and class is null until it picks one there, and position is null when it hasn't been there. level starts at 1. systemAdmin says its owner has that role.",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "x-go-name": "ID",
+          "description": "the character's own id, which the game server knows it by, so one deleted and made again under the same persona isn't taken for the one before"
+        },
+        "personaId": {
+          "type": "integer",
+          "x-go-name": "PersonaID",
+          "description": "its persona's id, which allies, ignores and guild chat go by"
+        },
+        "name": {
+          "type": "string"
+        },
+        "look": {},
+        "origin": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "x-go-type": "string",
+          "description": "the origin it was made as, null for one made before characters had one, which plays as the world's first"
+        },
+        "start": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "x-go-type": "*int",
+          "description": "which of its origin's spawns it starts at, by its place in the list, or null for the first"
+        },
+        "class": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "x-go-type": "string"
+        },
+        "level": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "xp": {
+          "type": "integer",
+          "x-go-name": "XP",
+          "x-go-type": "int"
+        },
+        "rested": {
+          "type": "number"
+        },
+        "resting": {
+          "type": "boolean",
+          "description": "it was resting when rested was saved"
+        },
+        "restedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "x-go-type": "*time.Time",
+          "description": "when rested was saved"
+        },
+        "specialization": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "x-go-type": "string"
+        },
+        "talents": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "x-go-type": "map[string]string"
+        },
+        "bars": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "x-go-type": "[][]string"
+        },
+        "phoneBars": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "x-go-type": "[][]string"
+        },
+        "position": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/position"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-go-type": "*Position"
+        },
+        "home": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "x-go-type": "string"
+        },
+        "kept": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/kept"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-go-type": "*Kept"
+        },
+        "systemAdmin": {
+          "type": "boolean"
+        },
+        "equipment": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/entry"
+          },
+          "x-go-type": "map[string]items.Entry"
+        },
+        "backpack": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/entry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "x-go-type": "[]*items.Entry"
+        },
+        "bags": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/bag"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "x-go-type": "[]*Bag",
+          "description": "the 4 bag slots in order, null where empty"
+        },
+        "gold": {
+          "type": "integer"
+        },
+        "startingGiven": {
+          "type": "boolean"
+        },
+        "quests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/questProgress"
+          }
+        },
+        "ignores": {
+          "type": "array",
+          "description": "the characters it ignores, in every world, oldest first",
+          "items": {
+            "$ref": "#/$defs/ignored"
+          }
+        },
+        "allies": {
+          "type": "array",
+          "description": "the characters it keeps as allies, in every world, oldest first",
+          "items": {
+            "$ref": "#/$defs/ally"
+          }
+        },
+        "worldName": {
+          "type": "string",
+          "description": "the world's name, as players see it"
+        },
+        "unreadLetters": {
+          "type": "integer",
+          "description": "how many unread letters it has in this world"
+        },
+        "professions": {
+          "type": "array",
+          "description": "the professions it has in this world",
+          "items": {
+            "$ref": "#/$defs/knownProfession"
+          }
+        },
+        "discovered": {
+          "type": "array",
+          "description": "the ids of the locations it has discovered in this world by walking into them, in order; play's map shows the region round each",
+          "items": {
+            "type": "string"
+          }
+        },
+        "read": {
+          "type": "array",
+          "description": "the readables it has read in this world, each with the zone it first read it in, oldest first; play's Library shows those that are in it",
+          "items": {
+            "$ref": "#/$defs/readText"
+          }
+        },
+        "looted": {
+          "type": "array",
+          "description": "the lootable placed objects it has looted in this world, each with when it last looted it; the game server works out from each one's refill whether it's full again",
+          "items": {
+            "$ref": "#/$defs/lootedObject"
+          }
+        },
+        "found": {
+          "type": "array",
+          "description": "the secrets it has found in this world, each with the zone it found it in, oldest first; play's Secrets found shows them, with what each gave and says from the world",
+          "items": {
+            "$ref": "#/$defs/foundSecret"
+          }
+        },
+        "standings": {
+          "type": "array",
+          "description": "its standing with each reputation faction it has met in this world, by faction id",
+          "items": {
+            "$ref": "#/$defs/standing"
+          }
+        },
+        "userId": {
+          "type": "integer",
+          "x-go-name": "UserID",
+          "description": "its account's id"
+        },
+        "handle": {
+          "type": "string",
+          "description": "its account's handle, or empty without one"
+        },
+        "achievements": {
+          "type": "array",
+          "description": "the achievements it has earned or is counting toward in this world, one each",
+          "items": {
+            "$ref": "#/$defs/achievementProgress"
+          }
+        },
+        "achievementsVersion": {
+          "type": "string",
+          "description": "the version of the world's achievements it was last checked against, empty before it ever was"
+        },
+        "title": {
+          "type": "string",
+          "description": "the id of the achievement whose title it picked in this world, or empty for none"
+        }
+      },
+      "required": [
+        "id",
+        "personaId",
+        "name",
+        "look",
+        "origin",
+        "start",
+        "class",
+        "level",
+        "xp",
+        "rested",
+        "resting",
+        "restedAt",
+        "specialization",
+        "talents",
+        "bars",
+        "phoneBars",
+        "position",
+        "home",
+        "kept",
+        "systemAdmin",
+        "equipment",
+        "backpack",
+        "bags",
+        "gold",
+        "startingGiven",
+        "quests",
+        "ignores",
+        "allies",
+        "worldName",
+        "unreadLetters",
+        "professions",
+        "discovered",
+        "read",
+        "looted",
+        "found",
+        "standings",
+        "userId",
+        "handle",
+        "achievements",
+        "achievementsVersion",
+        "title"
+      ],
+      "type": "object",
+      "x-go": "Character",
+      "x-go-embed": "Gear"
+    },
+    "progress": {
+      "additionalProperties": false,
+      "description": "A character's level, its experience into it, and its rested experience, with whether it's resting where it is.",
+      "properties": {
+        "level": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "xp": {
+          "type": "integer",
+          "x-go-name": "XP",
+          "x-go-type": "int"
+        },
+        "rested": {
+          "type": "number"
+        },
+        "resting": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "level",
+        "xp",
+        "rested",
+        "resting"
+      ],
+      "type": "object",
+      "x-go": "Progress"
+    },
+    "build": {
+      "additionalProperties": false,
+      "description": "The specialization and talents a character chose in a world.",
+      "properties": {
+        "specialization": {
+          "type": "string"
+        },
+        "talents": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "string"
+          },
+          "x-go-type": "map[string]string"
+        }
+      },
+      "required": [
+        "specialization",
+        "talents"
+      ],
+      "type": "object",
+      "x-go": "Build"
+    },
+    "bars": {
+      "additionalProperties": false,
+      "description": "A character's action bars in a world, or with `phone`, its phone's.",
+      "properties": {
+        "bars": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "x-go-type": "[][]string"
+        },
+        "phone": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "bars"
+      ],
+      "type": "object",
+      "x-go": "Bars"
+    },
+    "home": {
+      "additionalProperties": false,
+      "description": "The innkeeper a character has made its home in a world.",
+      "properties": {
+        "home": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "home"
+      ],
+      "type": "object",
+      "x-go": "Home"
+    },
+    "classPick": {
+      "additionalProperties": false,
+      "description": "The class a character picked in a world.",
+      "properties": {
+        "class": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "class"
+      ],
+      "type": "object",
+      "x-go": "ClassPick"
+    },
+    "questProgress": {
+      "additionalProperties": false,
+      "description": "A quest a character is on or has finished. objectives maps each objective, as <id>:<target>, to how many it's done, each object used, as used:<object key>, to 1, done: to 1 for a repeatable quest you're on again, and until: to when one with a time limit fails, in Unix seconds; a finished quest has none.",
+      "properties": {
+        "quest": {
+          "type": "string"
+        },
+        "objectives": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "x-go-type": "int"
+          },
+          "x-go-type": "map[string]int"
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "failed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "quest",
+        "objectives",
+        "completed",
+        "failed"
+      ],
+      "type": "object",
+      "x-go": "QuestProgress"
+    },
+    "ignored": {
+      "additionalProperties": false,
+      "description": "A character another ignores, as the character endpoint and /unignore give it.",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "x-go-name": "ID"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object",
+      "x-go": "Ignored"
+    },
+    "ignoreResult": {
+      "additionalProperties": false,
+      "description": "The character just ignored, and the names of those unignored to keep the list to 1000, oldest first.",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "x-go-name": "ID"
+        },
+        "name": {
+          "type": "string"
+        },
+        "dropped": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "dropped"
+      ],
+      "type": "object",
+      "x-go": "IgnoreResult"
+    },
+    "ally": {
+      "additionalProperties": false,
+      "description": "A character another keeps as an ally, with its note, as the character endpoint, the allies endpoint and /unally give it.",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "x-go-name": "ID"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 100
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "note"
+      ],
+      "type": "object",
+      "x-go": "Ally"
+    },
+    "letter": {
+      "additionalProperties": false,
+      "description": "A letter in a character's mail in a world, as the letters endpoint gives it: who sent it, by name, or empty, and what's still on it. returned says it came back to its sender, who has it now.",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "x-go-name": "ID"
+        },
+        "from": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "gold": {
+          "type": "integer"
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/entry"
+          },
+          "x-go-type": "[]items.Entry"
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "returned": {
+          "type": "boolean"
+        },
+        "sentAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "fromNpc": {
+          "type": "boolean",
+          "description": "from an NPC by name, such as a quest's reward, so it can't be sent back"
+        },
+        "cod": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "copper the recipient pays to take its items, cash on delivery, or 0"
+        }
+      },
+      "required": [
+        "id",
+        "from",
+        "subject",
+        "body",
+        "gold",
+        "items",
+        "read",
+        "returned",
+        "sentAt",
+        "expiresAt",
+        "fromNpc",
+        "cod"
+      ],
+      "type": "object",
+      "x-go": "Letter"
+    },
+    "letters": {
+      "additionalProperties": false,
+      "description": "A character's letters in a world, newest first.",
+      "properties": {
+        "letters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/letter"
+          }
+        }
+      },
+      "required": [
+        "letters"
+      ],
+      "type": "object",
+      "x-go": "Letters"
+    },
+    "newLetter": {
+      "additionalProperties": false,
+      "description": "A letter a character sends, to another in the same world by name, with what it wears and carries once the letter's money and items are off, which Rails keeps in the same transaction.",
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "unique to this letter, so Rails delivers it once however often it's sent"
+        },
+        "to": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "gold": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/entry"
+          },
+          "x-go-type": "[]items.Entry"
+        },
+        "gear": {
+          "$ref": "#/$defs/gear"
+        },
+        "cod": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "copper the recipient pays to take its items, cash on delivery, or 0; it needs items, and no gold"
+        }
+      },
+      "required": [
+        "key",
+        "to",
+        "subject",
+        "body",
+        "gold",
+        "items",
+        "gear",
+        "cod"
+      ],
+      "type": "object",
+      "x-go": "NewLetter"
+    },
+    "letterCheck": {
+      "type": "object",
+      "x-go": "LetterCheck",
+      "description": "Whether a character can send a letter to another in its world by name, before it does.",
+      "additionalProperties": false,
+      "required": [
+        "to"
+      ],
+      "properties": {
+        "to": {
+          "type": "string"
+        }
+      }
+    },
+    "checkedLetter": {
+      "type": "object",
+      "x-go": "CheckedLetter",
+      "description": "The name of the character a letter can go to.",
+      "additionalProperties": false,
+      "required": [
+        "to"
+      ],
+      "properties": {
+        "to": {
+          "type": "string"
+        }
+      }
+    },
+    "sentLetter": {
+      "additionalProperties": false,
+      "description": "The letter just sent, and who it went to, or with returned, that it came back to its sender, and why.",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "x-go-name": "ID"
+        },
+        "to": {
+          "type": "string"
+        },
+        "toId": {
+          "type": "integer",
+          "x-go-name": "ToID"
+        },
+        "returned": {
+          "type": "boolean"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "to",
+        "toId",
+        "returned",
+        "why"
+      ],
+      "type": "object",
+      "x-go": "SentLetter"
+    },
+    "npcLetter": {
+      "type": "object",
+      "x-go": "NPCLetter",
+      "description": "A letter from an NPC by name to a character, such as a quest's reward: it comes after delay seconds, past the cap on the character's mailbox, and goes once however often it's sent with the same key.",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "from",
+        "subject",
+        "body",
+        "gold",
+        "items",
+        "delay"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "from": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "gold": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/entry"
+          },
+          "x-go-type": "[]items.Entry"
+        },
+        "delay": {
+          "type": "integer",
+          "minimum": 0,
+          "x-go-type": "int"
+        }
+      }
+    },
+    "letterPayment": {
+      "type": "object",
+      "x-go": "LetterPayment",
+      "description": "A character paying what a letter asks cash on delivery, with its gear once that's paid, which Rails keeps in the same transaction. Paying again with the same key doesn't pay twice.",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "amount",
+        "gear"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "gear": {
+          "$ref": "#/$defs/gear"
+        },
+        "amount": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "the copper paid, as the letter asked"
+        }
+      }
+    },
+    "paidLetter": {
+      "type": "object",
+      "x-go": "PaidLetter",
+      "description": "Whether the letter was paid for, and its sender sent the copper, or, when it had gone, why, and that the copper came back to the payer by mail.",
+      "additionalProperties": false,
+      "required": [
+        "paid",
+        "why",
+        "toId"
+      ],
+      "properties": {
+        "paid": {
+          "type": "boolean"
+        },
+        "why": {
+          "type": "string"
+        },
+        "toId": {
+          "type": "integer",
+          "x-go-name": "ToID",
+          "description": "the sender paid, or 0"
+        }
+      }
+    },
+    "presence": {
+      "type": "object",
+      "x-go": "Presence",
+      "description": "Where a character's account is playing: online, in this world, with its zone's name and its level; or not, that it's left.",
+      "additionalProperties": false,
+      "required": [
+        "online",
+        "zone",
+        "level"
+      ],
+      "properties": {
+        "online": {
+          "type": "boolean"
+        },
+        "zone": {
+          "type": "string"
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 1,
+          "x-go-type": "int"
+        }
+      }
+    },
+    "friend": {
+      "type": "object",
+      "x-go": "Friend",
+      "description": "One of an account's friends: its handle, the note on it, and where it's playing, or with online false, where it was last and when (seenAt, empty when it's never played).",
+      "additionalProperties": false,
+      "required": [
+        "userId",
+        "handle",
+        "note",
+        "online",
+        "character",
+        "world",
+        "worldId",
+        "zone",
+        "level",
+        "seenAt"
+      ],
+      "properties": {
+        "userId": {
+          "type": "integer",
+          "x-go-name": "UserID"
+        },
+        "handle": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "online": {
+          "type": "boolean"
+        },
+        "character": {
+          "type": "string"
+        },
+        "world": {
+          "type": "string"
+        },
+        "worldId": {
+          "type": "integer",
+          "x-go-name": "WorldID"
+        },
+        "zone": {
+          "type": "string"
+        },
+        "level": {
+          "type": "integer",
+          "x-go-type": "int"
+        },
+        "seenAt": {
+          "type": "string"
+        }
+      }
+    },
+    "friends": {
+      "type": "object",
+      "x-go": "Friends",
+      "description": "A character's account's friends, oldest first.",
+      "additionalProperties": false,
+      "required": [
+        "friends"
+      ],
+      "properties": {
+        "friends": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/friend"
+          }
+        }
+      }
+    },
+    "letterContents": {
+      "type": "object",
+      "x-go": "LetterContents",
+      "description": "The copper and items on a letter.",
+      "additionalProperties": false,
+      "required": [
+        "gold",
+        "items"
+      ],
+      "properties": {
+        "gold": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/entry"
+          },
+          "x-go-type": "[]items.Entry"
+        }
+      }
+    },
+    "letterTake": {
+      "type": "object",
+      "x-go": "LetterTake",
+      "description": "A character taking copper or items off one of its letters: what was on it, what's left, and its gear with what it took, which Rails keeps in the same transaction. Taking again, when the letter already has only what's left, keeps the gear again and changes nothing else.",
+      "additionalProperties": false,
+      "required": [
+        "had",
+        "left",
+        "gear"
+      ],
+      "properties": {
+        "had": {
+          "$ref": "#/$defs/letterContents"
+        },
+        "left": {
+          "$ref": "#/$defs/letterContents"
+        },
+        "gear": {
+          "$ref": "#/$defs/gear"
+        }
+      }
+    },
+    "foundSecret": {
+      "additionalProperties": false,
+      "description": "A secret a character has found: its placed object, object:<continent>:<object id>, and the id of the zone it found it in, empty outside any. The game server sends it to keep it, and keeping one again changes nothing.",
+      "properties": {
+        "secret": {
+          "type": "string",
+          "pattern": "^object:[A-Za-z0-9_-]{1,60}:[a-z0-9]{8}$"
+        },
+        "zone": {
+          "type": "string",
+          "maxLength": 60
+        }
+      },
+      "required": [
+        "secret"
+      ],
+      "type": "object",
+      "x-go": "FoundSecret"
+    },
+    "lootedObject": {
+      "additionalProperties": false,
+      "description": "A lootable placed object a character has looted, object:<continent>:<object id>, and when it last looted it. The game server sends it to keep it, and keeping one again keeps the new time.",
+      "properties": {
+        "object": {
+          "type": "string",
+          "pattern": "^object:[A-Za-z0-9_-]{1,60}:[a-z0-9]{8}$"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "x-go-type": "time.Time"
+        }
+      },
+      "required": [
+        "object",
+        "at"
+      ],
+      "type": "object",
+      "x-go": "LootedObject"
+    },
+    "readText": {
+      "additionalProperties": false,
+      "description": "A readable a character has read: item:<item id> for an item, or object:<continent>:<object id> for a placed object, and the id of the zone it first read it in, empty outside any. The game server sends it to keep it, and keeping one again changes nothing.",
+      "properties": {
+        "readable": {
+          "type": "string",
+          "pattern": "^(item:[A-Za-z0-9_/.-]{1,120}|object:[A-Za-z0-9_-]{1,60}:[a-z0-9]{8})$"
+        },
+        "zone": {
+          "type": "string",
+          "maxLength": 60
+        }
+      },
+      "required": [
+        "readable"
+      ],
+      "type": "object",
+      "x-go": "ReadText"
+    },
+    "standing": {
+      "additionalProperties": false,
+      "description": "A character's standing with a reputation faction in a world: its points, 0 at the bottom of Neutral, and whether it's at war with the faction, has put it among the inactive ones, or watches it in place of experience. The game server sends it whole, without faction, to keep it.",
+      "properties": {
+        "faction": {
+          "type": "string"
+        },
+        "points": {
+          "type": "integer",
+          "minimum": -42000,
+          "maximum": 42999,
+          "x-go-type": "int"
+        },
+        "atWar": {
+          "type": "boolean"
+        },
+        "inactive": {
+          "type": "boolean"
+        },
+        "watched": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "points"
+      ],
+      "type": "object",
+      "x-go": "Standing"
+    },
+    "knownProfession": {
+      "additionalProperties": false,
+      "description": "A profession a character has in a world: its skill, the rank it's trained to, whose max caps the skill, the ids of the recipes it knows, and its moments of inspiration: how many it holds, and since when the next has been coming. The game server sends it whole, without id, to keep it.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "skill": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300,
+          "x-go-type": "int"
+        },
+        "rank": {
+          "type": "string"
+        },
+        "recipes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "inspiration": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7,
+          "x-go-type": "int"
+        },
+        "inspirationAt": {
+          "type": "string",
+          "format": "date-time",
+          "x-go-type": "*time.Time",
+          "description": "when the next moment of inspiration started coming; none for one kept before there were any"
+        }
+      },
+      "required": [
+        "skill",
+        "rank",
+        "recipes"
+      ],
+      "type": "object",
+      "x-go": "KnownProfession"
+    },
+    "bag": {
+      "additionalProperties": false,
+      "description": "A bag in a bag slot: the bag, and its slots in order (null where empty).",
+      "properties": {
+        "item": {
+          "$ref": "#/$defs/entry",
+          "x-go-type": "items.Entry"
+        },
+        "slots": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/entry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "x-go-type": "[]*items.Entry"
+        }
+      },
+      "required": [
+        "item",
+        "slots"
+      ],
+      "type": "object",
+      "x-go": "Bag"
+    },
+    "achievementProgress": {
+      "additionalProperties": false,
+      "description": "Where a character stands with one achievement in a world: its count, for one that counts events, the parts of a set it has done, and when it was earned, left out until it is. The game server sends it whole, without id, to keep it.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "x-go-type": "int"
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "what it has done of a set, such as the creatures of a killEach, each once"
+        },
+        "earnedAt": {
+          "type": "string",
+          "format": "date-time",
+          "x-go-type": "*time.Time"
+        }
+      },
+      "required": [
+        "count",
+        "parts"
+      ],
+      "type": "object",
+      "x-go": "AchievementProgress"
+    },
+    "accountAchievements": {
+      "additionalProperties": false,
+      "description": "Every character of a character's account that has played the world, itself among them, oldest first, each with where it stands with the world's achievements.",
+      "properties": {
+        "characters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/accountCharacter"
+          }
+        }
+      },
+      "required": [
+        "characters"
+      ],
+      "type": "object",
+      "x-go": "AccountAchievements"
+    },
+    "achievementsVersion": {
+      "additionalProperties": false,
+      "description": "The version of the world's achievements a character has just been checked against.",
+      "properties": {
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "type": "object",
+      "x-go": "AchievementsVersion"
+    },
+    "accountCharacter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "achievements"
+      ],
+      "x-go": "AccountCharacter",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "x-go-name": "ID"
+        },
+        "name": {
+          "type": "string"
+        },
+        "achievements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/achievementProgress"
+          }
+        }
+      },
+      "description": "One of the account's characters, and where it stands with the world's achievements."
+    },
+    "titlePick": {
+      "additionalProperties": false,
+      "description": "The achievement whose title a character picked, by id, or empty for none.",
+      "properties": {
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "type": "object",
+      "x-go": "TitlePick"
+    },
+    "guildLine": {
+      "additionalProperties": false,
+      "description": "A line said in guild chat: by a member's character, or from the guild chat page as the member's handle, with character 0.",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "x-go-name": "ID"
+        },
+        "userId": {
+          "type": "integer",
+          "x-go-name": "UserID",
+          "description": "the account that said it"
+        },
+        "character": {
+          "type": "integer",
+          "description": "the character that said it, or 0 from the guild chat page"
+        },
+        "name": {
+          "type": "string",
+          "description": "the character's name, or the account's handle from the guild chat page"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 255
+        },
+        "at": {
+          "type": "string",
+          "description": "when it was said, ISO 8601"
+        },
+        "fromPage": {
+          "type": "boolean",
+          "description": "whether it was said from the guild chat page"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "character",
+        "name",
+        "text",
+        "at",
+        "fromPage"
+      ],
+      "type": "object",
+      "x-go": "GuildLine"
+    },
+    "guildLines": {
+      "additionalProperties": false,
+      "description": "An account's guild's latest lines, up to 100, oldest first; guild 0 and none when it's in no guild.",
+      "properties": {
+        "guild": {
+          "type": "integer",
+          "description": "the guild's id, or 0 for none"
+        },
+        "name": {
+          "type": "string",
+          "description": "the guild's name"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/guildLine"
+          }
+        }
+      },
+      "required": [
+        "guild",
+        "name",
+        "lines"
+      ],
+      "type": "object",
+      "x-go": "GuildLines"
+    },
+    "guildSay": {
+      "additionalProperties": false,
+      "description": "A line an account says in its guild's chat, as its character, or with character 0 from the guild chat page.",
+      "properties": {
+        "character": {
+          "type": "integer",
+          "description": "the character saying it, or 0 from the guild chat page"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 255
+        }
+      },
+      "required": [
+        "character",
+        "text"
+      ],
+      "type": "object",
+      "x-go": "GuildSay"
+    },
+    "guildSaid": {
+      "additionalProperties": false,
+      "description": "A line said in guild chat, as kept, and the accounts in the guild, who hear it.",
+      "properties": {
+        "guild": {
+          "type": "integer"
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "description": "the guild's members' accounts"
+        },
+        "line": {
+          "$ref": "#/$defs/guildLine"
+        }
+      },
+      "required": [
+        "guild",
+        "members",
+        "line"
+      ],
+      "type": "object",
+      "x-go": "GuildSaid"
+    }
+  }
+}

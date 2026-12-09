@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "lore.schema.json",
+  "title": "The front matter of lore/<slug>.md",
+  "description": "A lore entry's fixed fields, the YAML between the --- lines at the top of its Markdown file. The Markdown below them is the entry's text. The game never reads lore.",
+  "type": "object",
+  "required": ["name", "type", "status"],
+  "additionalProperties": false,
+  "properties": {
+    "name": { "type": "string", "minLength": 1, "description": "What the entry's about is called." },
+    "type": { "enum": ["people", "faction", "figure", "place", "event", "creature", "item", "belief", "language", "topic"], "description": "What kind of thing it is. A figure is someone who matters to the lore but isn't a placed NPC; a topic is anything else." },
+    "status": { "enum": ["canon", "draft", "dropped"], "description": "canon is true in the world, draft is an idea not settled, and dropped is kept for the record but out of the world." },
+    "tags": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Words to filter by." },
+    "summary": { "type": "string", "pattern": "^[^\\n]*$", "description": "One line, for lists and search results." },
+    "when": { "type": "string", "description": "When it was, in free text." },
+    "about": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "The names of world things it's tied to, such as a zone, hub or NPC." }
+  }
+}

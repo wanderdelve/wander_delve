@@ -1,0 +1,1 @@
+{"version":3,"networks":[{"slug":"far","box":[308,-12,56,312,-8,64],"hewn":false},{"slug":"lone","box":[56,-32,56,64,-28,64],"hewn":false},{"slug":"tunnel","box":[520,-24,292,580,24,460],"hewn":false,"origin":[136,-8,280]},{"slug":"under","box":[560,-52,424,572,-40,436],"hewn":false},{"slug":"west","box":[-192,-1104,96,-64,4,704],"hewn":false}],"entrances":[],"carved":{}}

@@ -1,0 +1,10 @@
+[
+  { "slot": "chest", "quality": "uncommon", "itemLevel": 50 },
+  { "slot": "chest", "quality": "epic", "itemLevel": 300 },
+  { "slot": "neck", "quality": "rare", "itemLevel": 120 },
+  { "slot": "oneHand", "weaponType": "sword", "quality": "common", "itemLevel": 25 },
+  { "slot": "offHand", "weaponType": "dagger", "quality": "rare", "itemLevel": 150 },
+  { "slot": "offHand", "weaponType": "shield", "quality": "rare", "itemLevel": 150 },
+  { "slot": "twoHand", "weaponType": "staff", "quality": "epic", "itemLevel": 500 },
+  { "slot": "trinket", "quality": "poor", "itemLevel": 200 }
+]

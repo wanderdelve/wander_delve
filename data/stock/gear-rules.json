@@ -1,0 +1,125 @@
+{
+  "armorTypes": [
+    "cloth",
+    "leather",
+    "chain",
+    "plate"
+  ],
+  "budget": {
+    "growth": 1.0069040088837027,
+    "offset": -3,
+    "scale": 4
+  },
+  "budgetShare": {
+    "common": 0.6,
+    "epic": 1,
+    "poor": 0,
+    "rare": 1,
+    "uncommon": 1
+  },
+  "equipmentSlots": [
+    "head",
+    "neck",
+    "shoulders",
+    "back",
+    "chest",
+    "wrists",
+    "hands",
+    "waist",
+    "legs",
+    "feet",
+    "finger1",
+    "finger2",
+    "trinket1",
+    "trinket2",
+    "mainHand",
+    "offHand"
+  ],
+  "itemLevelsPerLevel": 5,
+  "mostSecondaries": {
+    "common": 2,
+    "epic": 3,
+    "poor": 2,
+    "rare": 2,
+    "uncommon": 2
+  },
+  "offHands": [
+    "shield",
+    "orb",
+    "sword",
+    "axe",
+    "mace",
+    "dagger",
+    "fist"
+  ],
+  "oneHanded": [
+    "sword",
+    "axe",
+    "mace",
+    "dagger",
+    "fist",
+    "wand"
+  ],
+  "primaries": [
+    "strength",
+    "agility",
+    "intellect"
+  ],
+  "qualities": [
+    "poor",
+    "common",
+    "uncommon",
+    "rare",
+    "epic"
+  ],
+  "secondaries": [
+    "critRating",
+    "hasteRating",
+    "masteryRating",
+    "versatilityRating"
+  ],
+  "slotShare": {
+    "back": 0.54,
+    "chest": 1,
+    "feet": 0.74,
+    "finger": 0.54,
+    "hands": 0.74,
+    "head": 1,
+    "legs": 1,
+    "mainHand": 0.42,
+    "neck": 0.54,
+    "offHand": 0.52,
+    "oneHand": 0.42,
+    "shoulders": 0.74,
+    "trinket": 0.68,
+    "twoHand": 1,
+    "waist": 0.74,
+    "wrists": 0.54
+  },
+  "statCost": {
+    "agility": 1,
+    "armor": 0.1,
+    "avoidanceRating": 1,
+    "critRating": 1,
+    "hasteRating": 1,
+    "intellect": 1,
+    "leechRating": 1,
+    "masteryRating": 1,
+    "primary": 1,
+    "speedRating": 1,
+    "stamina": 1,
+    "strength": 1,
+    "versatilityRating": 1
+  },
+  "tierStep": 25,
+  "twoHanded": [
+    "greatsword",
+    "greataxe",
+    "maul",
+    "polearm",
+    "staff",
+    "bow",
+    "crossbow",
+    "gun"
+  ]
+}

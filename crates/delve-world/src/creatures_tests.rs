@@ -1,0 +1,285 @@
+//! creatures_test.go's and kits_test.go's tests of reading a world's creatures, NPCs, kits and
+//! placed mobs.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use serde_json::json;
+
+use crate::creatures::stock_creature_count;
+use crate::{Levels, World};
+
+/// A world read from these files.
+fn read_world(files: &[(&str, &str)]) -> World {
+    let dir = tempfile::tempdir().unwrap();
+    for (name, body) in files {
+        let path = dir.path().join(name);
+        std::fs::create_dir_all(path.parent().unwrap_or(Path::new("."))).unwrap();
+        std::fs::write(path, body).unwrap();
+    }
+    World::open(dir.path()).unwrap()
+}
+
+const TWO_CONTINENTS: &str = r#"{"version":2,"continents":[{"key":"main"},{"key":"isle"}],"origins":[{"origin":"stock/human","spawns":[{"continent":"main","at":[1,2]}]}]}"#;
+
+#[test]
+fn reading_creatures_skips_ones_it_cant_read() {
+    let w = read_world(&[
+        ("world.json", TWO_CONTINENTS),
+        (
+            "creatures/gobl0001.json",
+            r#"{"id":"gobl0001","name":"Goblin","look":{"body":"goblin"},"reaction":"hostile",
+            "classification":"normal","health":0.8,"aggroRadius":40,"attack":{"speed":1.8,"range":"melee"},"speed":1.1}"#,
+        ),
+        (
+            "creatures/wolf0001.json",
+            r#"{"id":"wolf0001","name":"Wolf","look":{"body":"wolf"},"attack":{"range":12}}"#,
+        ),
+        (
+            "creatures/bad00001.json",
+            r#"{"id":"bad00001","attack":{"speed":"fast"}}"#,
+        ),
+        ("creatures/none.json", r#"{"name":"No id"}"#),
+        ("creatures/notes.txt", "not a creature"),
+    ]);
+    assert_eq!(w.creatures.len(), 2 + stock_creature_count());
+    assert_eq!(w.creatures[0].id, "gobl0001");
+    assert_eq!(w.creatures.last().unwrap().id, "wolf0001");
+    let g = w.creature("gobl0001").unwrap();
+    assert!(
+        g.name == "Goblin"
+            && g.reaction == "hostile"
+            && g.health == 0.8
+            && g.aggro_radius == 40.0
+            && g.attack.speed == 1.8
+            && g.attack.range.melee
+            && g.speed == 1.1
+            && g.look == json!({"body": "goblin"}),
+        "goblin = {g:?}"
+    );
+    let r = w.creature("wolf0001").unwrap().attack.range;
+    assert!(!r.melee && r.feet == 12.0, "wolf's range = {r:?}");
+    assert!(w.creature("bad00001").is_none() && w.creature("nope").is_none());
+}
+
+#[test]
+fn reads_placed_mobs() {
+    let w = read_world(&[
+        ("world.json", TWO_CONTINENTS),
+        (
+            "creatures/gobl0001.json",
+            r#"{"id":"gobl0001","name":"Goblin","look":{"body":"goblin"}}"#,
+        ),
+        (
+            "places/continents/main/spawns.json",
+            r#"{"version":1,"spawnAreas":[],"placed":[
+            {"id":"p1","creature":"gobl0001","at":[10,2,20],"yaw":90,"levels":3,"respawn":300},
+            {"id":"p2","creature":"gobl0001","at":[30,0,40],"levels":[5,2],"wander":0},
+            {"id":"p3","npc":"vend0001","at":[0,0,0]},
+            {"id":"p4","creature":"gone0001","at":[0,0,0],"levels":1},
+            {"id":"p6","creature":"gobl0001","at":[0,0,0],"levels":"lots"}
+        ]}"#,
+        ),
+        (
+            "places/continents/isle/spawns.json",
+            r#"{"version":1,"placed":[{"id":"p5","creature":"gobl0001","at":[1,0,1]}]}"#,
+        ),
+    ]);
+    assert_eq!(w.placed.len(), 3, "placed = {:?}", w.placed);
+    let (one, two, isle) = (&w.placed[0], &w.placed[1], &w.placed[2]);
+    assert!(
+        one.id == "p1"
+            && one.continent == "main"
+            && one.at.0 == [10.0, 2.0, 20.0]
+            && one.yaw == 90.0
+            && one.levels == Levels([3, 3])
+            && one.respawn == 300.0
+            && one.wander.is_none(),
+        "first = {one:?}"
+    );
+    assert!(
+        two.levels == Levels([2, 5]) && two.wander == Some(0.0),
+        "second = {two:?}"
+    );
+    assert!(
+        isle.continent == "isle" && isle.levels == Levels([1, 1]),
+        "on the isle, with no levels = {isle:?}"
+    );
+}
+
+#[test]
+fn reads_npcs_and_placed_ones() {
+    let w = read_world(&[
+        ("world.json", TWO_CONTINENTS),
+        (
+            "npcs/gard0001.json",
+            r#"{"id":"gard0001","name":"Human Guard","title":"Guard","look":{"body":"humanoid"},"aggressive":true,"says":["Move along."]}"#,
+        ),
+        (
+            "npcs/inn00001.json",
+            r#"{"id":"inn00001","name":"Innkeeper","look":{"body":"humanoid"},"reaction":"neutral"}"#,
+        ),
+        (
+            "npcs/bad00001.json",
+            r#"{"id":"bad00001","name":"Bad","look":{"body":"humanoid"},"reaction":"hostile","loot":{"junk":1}}"#,
+        ),
+        (
+            "places/continents/main/spawns.json",
+            r#"{"version":1,"placed":[
+            {"id":"p1","npc":"gard0001","name":"Captain Hollis","title":"Captain","dialogue":"hols0001","at":[1,0,2],"levels":25},
+            {"id":"p2","npc":"gard0001","at":[3,0,4],"levels":[5,10]},
+            {"id":"p3","npc":"gone0001","at":[0,0,0]}
+        ]}"#,
+        ),
+    ]);
+    assert_eq!(w.npcs.len(), 3);
+    let g = w.npc("gard0001").unwrap();
+    assert!(
+        g.npc && g.title == "Guard" && g.reaction == "friendly" && g.aggressive && g.says == ["Move along."],
+        "guard = {g:?}"
+    );
+    assert_eq!(w.npc("inn00001").unwrap().reaction, "neutral");
+    let bad = w.npc("bad00001").unwrap();
+    assert!(
+        bad.reaction == "friendly" && bad.loot.is_none(),
+        "an NPC kept hostile or loot: {bad:?}"
+    );
+    assert!(w.creature("gard0001").is_none(), "an NPC is among the creatures");
+    assert_eq!(w.placed.len(), 2);
+    let (one, two) = (&w.placed[0], &w.placed[1]);
+    assert!(
+        one.npc == "gard0001"
+            && one.creature.is_empty()
+            && one.name == "Captain Hollis"
+            && one.title == "Captain"
+            && one.dialogue == "hols0001"
+            && one.levels == Levels([25, 25]),
+        "Hollis = {one:?}"
+    );
+    assert!(
+        two.name.is_empty() && two.levels == Levels([5, 10]),
+        "the other guard = {two:?}"
+    );
+}
+
+#[test]
+fn a_world_with_no_mobs_or_bad_spawns_still_loads() {
+    let w = read_world(&[
+        ("world.json", TWO_CONTINENTS),
+        ("places/continents/main/spawns.json", r#"{"placed": "lots"}"#),
+    ]);
+    assert_eq!(w.creatures.len(), stock_creature_count());
+    assert!(w.placed.is_empty());
+}
+
+#[test]
+fn every_world_has_the_stock_creatures() {
+    let files = [
+        ("world.json", TWO_CONTINENTS),
+        (
+            "creatures/sneak001.json",
+            r#"{"id":"stock/wolf","name":"Not the wolf","look":{"body":"wolf"}}"#,
+        ),
+        (
+            "places/continents/main/spawns.json",
+            r#"{"version":1,"placed":[
+            {"id":"p1","creature":"stock/wolf","at":[10,0,20],"levels":3},
+            {"id":"p2","creature":"stock/nobody","at":[0,0,0],"levels":1}
+        ]}"#,
+        ),
+    ];
+    let (a, b) = (read_world(&files), read_world(&files));
+    let wolf = a.creature("stock/wolf").unwrap();
+    assert_eq!(wolf.name, "Wolf");
+    assert!(wolf.kit.as_ref().unwrap().ability("beast/bite").is_some());
+    assert!(
+        !Arc::ptr_eq(wolf, b.creature("stock/wolf").unwrap()),
+        "two worlds share one stock wolf"
+    );
+    assert!(a.placed.len() == 1 && a.placed[0].creature == "stock/wolf");
+    let mage = a.creature("stock/skeleton-mage").unwrap();
+    let kit = mage.kit.as_ref().unwrap();
+    assert!(kit.ability("ranged/frostBolt").is_some() && kit.ability("undead/bolt").is_some());
+}
+
+#[test]
+fn a_world_changes_a_stock_creature() {
+    let w = read_world(&[
+        ("world.json", TWO_CONTINENTS),
+        (
+            "creatures/stock/wolf.json",
+            r#"{"id":"stock/wolf","name":"Grey Wolf","health":2,"tags":null}"#,
+        ),
+        (
+            "creatures/stock/kobold-skulker.json",
+            r#"{"id":"stock/wolf","name":"Wrong"}"#,
+        ),
+        (
+            "creatures/stock/nobody.json",
+            r#"{"id":"stock/nobody","name":"Nobody"}"#,
+        ),
+    ]);
+    let wolf = w.creature("stock/wolf").unwrap();
+    assert!(
+        wolf.name == "Grey Wolf"
+            && wolf.health == 2.0
+            && wolf.creature_type == "beast"
+            && wolf.tags.is_empty()
+            && wolf.kit.as_ref().unwrap().ability("beast/bite").is_some(),
+        "the changed wolf: {wolf:?}"
+    );
+    assert_eq!(w.creature("stock/kobold-skulker").unwrap().name, "Kobold Skulker");
+    assert!(w.creature("stock/nobody").is_none());
+    let other = read_world(&[("world.json", TWO_CONTINENTS)]);
+    let wolf = other.creature("stock/wolf").unwrap();
+    assert!(
+        wolf.name == "Wolf" && !wolf.tags.is_empty(),
+        "one world's change reached another"
+    );
+}
+
+#[test]
+fn a_world_makes_kits_of_its_own() {
+    let w = read_world(&[
+        ("world.json", TWO_CONTINENTS),
+        (
+            "kits/frogfolk.json",
+            r#"{"id":"frogfolk","abilities":[{"id":"spit","params":{"damage":{"default":5,"min":1,"max":50,"at":["effects.0.amount"]}},"ability":{"name":"Spit","target":"enemy","range":"melee","effects":[{"type":"damage","affects":"target","amount":5,"status":"frogfolk/slimed"}]}}],"statuses":[{"id":"frogfolk/slimed","name":"Slimed","duration":4}]}"#,
+        ),
+        (
+            "kits/beast.json",
+            r#"{"id":"beast","abilities":[{"id":"bite","ability":{"name":"Mine","target":"enemy","range":"melee","effects":[]}}]}"#,
+        ),
+        ("kits/toads.json", r#"{"id":"frogs","abilities":[]}"#),
+        (
+            "creatures/frog0001.json",
+            r#"{"id":"frog0001","name":"Frogman","creatureType":"humanoid","abilities":[{"id":"frogfolk/spit","params":{"damage":9}},"beast/bite","frogs/anything"]}"#,
+        ),
+    ]);
+    let kit = w.creature("frog0001").unwrap().kit.clone().unwrap();
+    assert_eq!(kit.abilities.len(), 2);
+    let spit = kit.ability("frogfolk/spit").unwrap();
+    assert_eq!(spit.effects[0].amount.min, 9.0);
+    assert!(kit.status("frogfolk/slimed").is_some());
+    assert_eq!(
+        kit.ability("beast/bite").unwrap().name,
+        "Bite",
+        "a world kit took the shipped beast kit's place"
+    );
+}
+
+#[test]
+fn a_creature_on_a_worlds_own_body_reaches_as_far_as_it() {
+    let w = read_world(&[
+        ("world.json", TWO_CONTINENTS),
+        ("models.json", r#"{"bodies": {"blob": {"reach": 6}}}"#),
+        (
+            "creatures/blob0001.json",
+            r#"{"id":"blob0001","name":"Blob","look":{"body":"blob","scale":2}}"#,
+        ),
+    ]);
+    assert_eq!(
+        crate::body_reach(w.creature("blob0001").map(|c| c.as_ref())),
+        12.0
+    );
+}

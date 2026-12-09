@@ -1,0 +1,1777 @@
+{
+  "templates": [
+    {
+      "id": "filler-axe",
+      "names": [
+        "Worn Axe",
+        "Plain Axe",
+        "Sturdy Axe",
+        "Weathered Axe"
+      ],
+      "slot": "oneHand",
+      "weaponType": "axe",
+      "icon": "battle-axe",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-back",
+      "names": [
+        "Worn Cloak",
+        "Plain Cloak",
+        "Sturdy Cloak",
+        "Weathered Cloak"
+      ],
+      "slot": "back",
+      "icon": "cloak-dagger",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-bow",
+      "names": [
+        "Worn Bow",
+        "Plain Bow",
+        "Sturdy Bow",
+        "Weathered Bow"
+      ],
+      "slot": "twoHand",
+      "weaponType": "bow",
+      "icon": "bow-arrow",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-chain-chest",
+      "names": [
+        "Worn Chain Hauberk",
+        "Plain Chain Hauberk",
+        "Sturdy Chain Hauberk",
+        "Weathered Chain Hauberk"
+      ],
+      "slot": "chest",
+      "armorType": "chain",
+      "colors": [
+        [
+          "#8a8e94",
+          "#5a3a2a"
+        ],
+        [
+          "#8a8e94",
+          "#2a4a6a"
+        ],
+        [
+          "#6a6e74",
+          "#9a2a2a"
+        ]
+      ],
+      "icon": "armor-vest",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-chain-feet",
+      "names": [
+        "Worn Chain Boots",
+        "Plain Chain Boots",
+        "Sturdy Chain Boots",
+        "Weathered Chain Boots"
+      ],
+      "slot": "feet",
+      "armorType": "chain",
+      "colors": [
+        [
+          "#8a8e94",
+          "#5a3a2a"
+        ],
+        [
+          "#8a8e94",
+          "#2a4a6a"
+        ],
+        [
+          "#6a6e74",
+          "#9a2a2a"
+        ]
+      ],
+      "icon": "boot-stomp",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-chain-hands",
+      "names": [
+        "Worn Chain Gloves",
+        "Plain Chain Gloves",
+        "Sturdy Chain Gloves",
+        "Weathered Chain Gloves"
+      ],
+      "slot": "hands",
+      "armorType": "chain",
+      "colors": [
+        [
+          "#8a8e94",
+          "#5a3a2a"
+        ],
+        [
+          "#8a8e94",
+          "#2a4a6a"
+        ],
+        [
+          "#6a6e74",
+          "#9a2a2a"
+        ]
+      ],
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-chain-head",
+      "names": [
+        "Worn Chain Coif",
+        "Plain Chain Coif",
+        "Sturdy Chain Coif",
+        "Weathered Chain Coif"
+      ],
+      "slot": "head",
+      "armorType": "chain",
+      "colors": [
+        [
+          "#8a8e94",
+          "#5a3a2a"
+        ],
+        [
+          "#8a8e94",
+          "#2a4a6a"
+        ],
+        [
+          "#6a6e74",
+          "#9a2a2a"
+        ]
+      ],
+      "icon": "hood",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-chain-legs",
+      "names": [
+        "Worn Chain Leggings",
+        "Plain Chain Leggings",
+        "Sturdy Chain Leggings",
+        "Weathered Chain Leggings"
+      ],
+      "slot": "legs",
+      "armorType": "chain",
+      "colors": [
+        [
+          "#8a8e94",
+          "#5a3a2a"
+        ],
+        [
+          "#8a8e94",
+          "#2a4a6a"
+        ],
+        [
+          "#6a6e74",
+          "#9a2a2a"
+        ]
+      ],
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-chain-shoulders",
+      "names": [
+        "Worn Chain Spaulders",
+        "Plain Chain Spaulders",
+        "Sturdy Chain Spaulders",
+        "Weathered Chain Spaulders"
+      ],
+      "slot": "shoulders",
+      "armorType": "chain",
+      "colors": [
+        [
+          "#8a8e94",
+          "#5a3a2a"
+        ],
+        [
+          "#8a8e94",
+          "#2a4a6a"
+        ],
+        [
+          "#6a6e74",
+          "#9a2a2a"
+        ]
+      ],
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-chain-waist",
+      "names": [
+        "Worn Chain Girdle",
+        "Plain Chain Girdle",
+        "Sturdy Chain Girdle",
+        "Weathered Chain Girdle"
+      ],
+      "slot": "waist",
+      "armorType": "chain",
+      "colors": [
+        [
+          "#8a8e94",
+          "#5a3a2a"
+        ],
+        [
+          "#8a8e94",
+          "#2a4a6a"
+        ],
+        [
+          "#6a6e74",
+          "#9a2a2a"
+        ]
+      ],
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-chain-wrists",
+      "names": [
+        "Worn Chain Bracers",
+        "Plain Chain Bracers",
+        "Sturdy Chain Bracers",
+        "Weathered Chain Bracers"
+      ],
+      "slot": "wrists",
+      "armorType": "chain",
+      "colors": [
+        [
+          "#8a8e94",
+          "#5a3a2a"
+        ],
+        [
+          "#8a8e94",
+          "#2a4a6a"
+        ],
+        [
+          "#6a6e74",
+          "#9a2a2a"
+        ]
+      ],
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-cloth-chest",
+      "names": [
+        "Worn Cloth Robe",
+        "Plain Cloth Robe",
+        "Sturdy Cloth Robe",
+        "Weathered Cloth Robe"
+      ],
+      "slot": "chest",
+      "armorType": "cloth",
+      "colors": [
+        [
+          "#4a3e7a",
+          "#c8b070"
+        ],
+        [
+          "#2a4a6a",
+          "#d8d0c0"
+        ],
+        [
+          "#7a2a2a",
+          "#c8a040"
+        ]
+      ],
+      "icon": "armor-vest",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-cloth-feet",
+      "names": [
+        "Worn Cloth Slippers",
+        "Plain Cloth Slippers",
+        "Sturdy Cloth Slippers",
+        "Weathered Cloth Slippers"
+      ],
+      "slot": "feet",
+      "armorType": "cloth",
+      "colors": [
+        [
+          "#4a3e7a",
+          "#c8b070"
+        ],
+        [
+          "#2a4a6a",
+          "#d8d0c0"
+        ],
+        [
+          "#7a2a2a",
+          "#c8a040"
+        ]
+      ],
+      "icon": "boot-stomp",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-cloth-hands",
+      "names": [
+        "Worn Cloth Gloves",
+        "Plain Cloth Gloves",
+        "Sturdy Cloth Gloves",
+        "Weathered Cloth Gloves"
+      ],
+      "slot": "hands",
+      "armorType": "cloth",
+      "colors": [
+        [
+          "#4a3e7a",
+          "#c8b070"
+        ],
+        [
+          "#2a4a6a",
+          "#d8d0c0"
+        ],
+        [
+          "#7a2a2a",
+          "#c8a040"
+        ]
+      ],
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-cloth-head",
+      "names": [
+        "Worn Cloth Hood",
+        "Plain Cloth Hood",
+        "Sturdy Cloth Hood",
+        "Weathered Cloth Hood"
+      ],
+      "slot": "head",
+      "armorType": "cloth",
+      "colors": [
+        [
+          "#4a3e7a",
+          "#c8b070"
+        ],
+        [
+          "#2a4a6a",
+          "#d8d0c0"
+        ],
+        [
+          "#7a2a2a",
+          "#c8a040"
+        ]
+      ],
+      "icon": "hood",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-cloth-legs",
+      "names": [
+        "Worn Cloth Trousers",
+        "Plain Cloth Trousers",
+        "Sturdy Cloth Trousers",
+        "Weathered Cloth Trousers"
+      ],
+      "slot": "legs",
+      "armorType": "cloth",
+      "colors": [
+        [
+          "#4a3e7a",
+          "#c8b070"
+        ],
+        [
+          "#2a4a6a",
+          "#d8d0c0"
+        ],
+        [
+          "#7a2a2a",
+          "#c8a040"
+        ]
+      ],
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-cloth-shoulders",
+      "names": [
+        "Worn Cloth Mantle",
+        "Plain Cloth Mantle",
+        "Sturdy Cloth Mantle",
+        "Weathered Cloth Mantle"
+      ],
+      "slot": "shoulders",
+      "armorType": "cloth",
+      "colors": [
+        [
+          "#4a3e7a",
+          "#c8b070"
+        ],
+        [
+          "#2a4a6a",
+          "#d8d0c0"
+        ],
+        [
+          "#7a2a2a",
+          "#c8a040"
+        ]
+      ],
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-cloth-waist",
+      "names": [
+        "Worn Cloth Sash",
+        "Plain Cloth Sash",
+        "Sturdy Cloth Sash",
+        "Weathered Cloth Sash"
+      ],
+      "slot": "waist",
+      "armorType": "cloth",
+      "colors": [
+        [
+          "#4a3e7a",
+          "#c8b070"
+        ],
+        [
+          "#2a4a6a",
+          "#d8d0c0"
+        ],
+        [
+          "#7a2a2a",
+          "#c8a040"
+        ]
+      ],
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-cloth-wrists",
+      "names": [
+        "Worn Cloth Cuffs",
+        "Plain Cloth Cuffs",
+        "Sturdy Cloth Cuffs",
+        "Weathered Cloth Cuffs"
+      ],
+      "slot": "wrists",
+      "armorType": "cloth",
+      "colors": [
+        [
+          "#4a3e7a",
+          "#c8b070"
+        ],
+        [
+          "#2a4a6a",
+          "#d8d0c0"
+        ],
+        [
+          "#7a2a2a",
+          "#c8a040"
+        ]
+      ],
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-crossbow",
+      "names": [
+        "Worn Crossbow",
+        "Plain Crossbow",
+        "Sturdy Crossbow",
+        "Weathered Crossbow"
+      ],
+      "slot": "twoHand",
+      "weaponType": "crossbow",
+      "icon": "arrow-flights",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-dagger",
+      "names": [
+        "Worn Dagger",
+        "Plain Dagger",
+        "Sturdy Dagger",
+        "Weathered Dagger"
+      ],
+      "slot": "oneHand",
+      "weaponType": "dagger",
+      "icon": "curvy-knife",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-finger",
+      "names": [
+        "Worn Band",
+        "Plain Band",
+        "Sturdy Band",
+        "Weathered Band"
+      ],
+      "slot": "finger",
+      "icon": "linked-rings",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-fist",
+      "names": [
+        "Worn Fist Wraps",
+        "Plain Fist Wraps",
+        "Sturdy Fist Wraps",
+        "Weathered Fist Wraps"
+      ],
+      "slot": "oneHand",
+      "weaponType": "fist",
+      "icon": "fist",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-greataxe",
+      "names": [
+        "Worn Greataxe",
+        "Plain Greataxe",
+        "Sturdy Greataxe",
+        "Weathered Greataxe"
+      ],
+      "slot": "twoHand",
+      "weaponType": "greataxe",
+      "icon": "crossed-axes",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-greatsword",
+      "names": [
+        "Worn Greatsword",
+        "Plain Greatsword",
+        "Sturdy Greatsword",
+        "Weathered Greatsword"
+      ],
+      "slot": "twoHand",
+      "weaponType": "greatsword",
+      "icon": "two-handed-sword",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-gun",
+      "names": [
+        "Worn Gun",
+        "Plain Gun",
+        "Sturdy Gun",
+        "Weathered Gun"
+      ],
+      "slot": "twoHand",
+      "weaponType": "gun",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-leather-chest",
+      "names": [
+        "Worn Leather Jerkin",
+        "Plain Leather Jerkin",
+        "Sturdy Leather Jerkin",
+        "Weathered Leather Jerkin"
+      ],
+      "slot": "chest",
+      "armorType": "leather",
+      "colors": [
+        [
+          "#6b4a2e",
+          "#3a2a1a"
+        ],
+        [
+          "#5a3a2a",
+          "#c8b070"
+        ],
+        [
+          "#3a5a32",
+          "#3a2a1a"
+        ]
+      ],
+      "icon": "armor-vest",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-leather-feet",
+      "names": [
+        "Worn Leather Boots",
+        "Plain Leather Boots",
+        "Sturdy Leather Boots",
+        "Weathered Leather Boots"
+      ],
+      "slot": "feet",
+      "armorType": "leather",
+      "colors": [
+        [
+          "#6b4a2e",
+          "#3a2a1a"
+        ],
+        [
+          "#5a3a2a",
+          "#c8b070"
+        ],
+        [
+          "#3a5a32",
+          "#3a2a1a"
+        ]
+      ],
+      "icon": "boot-stomp",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-leather-hands",
+      "names": [
+        "Worn Leather Gloves",
+        "Plain Leather Gloves",
+        "Sturdy Leather Gloves",
+        "Weathered Leather Gloves"
+      ],
+      "slot": "hands",
+      "armorType": "leather",
+      "colors": [
+        [
+          "#6b4a2e",
+          "#3a2a1a"
+        ],
+        [
+          "#5a3a2a",
+          "#c8b070"
+        ],
+        [
+          "#3a5a32",
+          "#3a2a1a"
+        ]
+      ],
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-leather-head",
+      "names": [
+        "Worn Leather Cap",
+        "Plain Leather Cap",
+        "Sturdy Leather Cap",
+        "Weathered Leather Cap"
+      ],
+      "slot": "head",
+      "armorType": "leather",
+      "colors": [
+        [
+          "#6b4a2e",
+          "#3a2a1a"
+        ],
+        [
+          "#5a3a2a",
+          "#c8b070"
+        ],
+        [
+          "#3a5a32",
+          "#3a2a1a"
+        ]
+      ],
+      "icon": "hood",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-leather-legs",
+      "names": [
+        "Worn Leather Breeches",
+        "Plain Leather Breeches",
+        "Sturdy Leather Breeches",
+        "Weathered Leather Breeches"
+      ],
+      "slot": "legs",
+      "armorType": "leather",
+      "colors": [
+        [
+          "#6b4a2e",
+          "#3a2a1a"
+        ],
+        [
+          "#5a3a2a",
+          "#c8b070"
+        ],
+        [
+          "#3a5a32",
+          "#3a2a1a"
+        ]
+      ],
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-leather-shoulders",
+      "names": [
+        "Worn Leather Shoulderpads",
+        "Plain Leather Shoulderpads",
+        "Sturdy Leather Shoulderpads",
+        "Weathered Leather Shoulderpads"
+      ],
+      "slot": "shoulders",
+      "armorType": "leather",
+      "colors": [
+        [
+          "#6b4a2e",
+          "#3a2a1a"
+        ],
+        [
+          "#5a3a2a",
+          "#c8b070"
+        ],
+        [
+          "#3a5a32",
+          "#3a2a1a"
+        ]
+      ],
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-leather-waist",
+      "names": [
+        "Worn Leather Belt",
+        "Plain Leather Belt",
+        "Sturdy Leather Belt",
+        "Weathered Leather Belt"
+      ],
+      "slot": "waist",
+      "armorType": "leather",
+      "colors": [
+        [
+          "#6b4a2e",
+          "#3a2a1a"
+        ],
+        [
+          "#5a3a2a",
+          "#c8b070"
+        ],
+        [
+          "#3a5a32",
+          "#3a2a1a"
+        ]
+      ],
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-leather-wrists",
+      "names": [
+        "Worn Leather Bracers",
+        "Plain Leather Bracers",
+        "Sturdy Leather Bracers",
+        "Weathered Leather Bracers"
+      ],
+      "slot": "wrists",
+      "armorType": "leather",
+      "colors": [
+        [
+          "#6b4a2e",
+          "#3a2a1a"
+        ],
+        [
+          "#5a3a2a",
+          "#c8b070"
+        ],
+        [
+          "#3a5a32",
+          "#3a2a1a"
+        ]
+      ],
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-mace",
+      "names": [
+        "Worn Mace",
+        "Plain Mace",
+        "Sturdy Mace",
+        "Weathered Mace"
+      ],
+      "slot": "oneHand",
+      "weaponType": "mace",
+      "icon": "mace-head",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-maul",
+      "names": [
+        "Worn Maul",
+        "Plain Maul",
+        "Sturdy Maul",
+        "Weathered Maul"
+      ],
+      "slot": "twoHand",
+      "weaponType": "maul",
+      "icon": "hammer-drop",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-neck",
+      "names": [
+        "Worn Pendant",
+        "Plain Pendant",
+        "Sturdy Pendant",
+        "Weathered Pendant"
+      ],
+      "slot": "neck",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-orb",
+      "names": [
+        "Worn Orb",
+        "Plain Orb",
+        "Sturdy Orb",
+        "Weathered Orb"
+      ],
+      "slot": "offHand",
+      "weaponType": "orb",
+      "icon": "crystal-ball",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-plate-chest",
+      "names": [
+        "Worn Plate Breastplate",
+        "Plain Plate Breastplate",
+        "Sturdy Plate Breastplate",
+        "Weathered Plate Breastplate"
+      ],
+      "slot": "chest",
+      "armorType": "plate",
+      "colors": [
+        [
+          "#a8adb5",
+          "#c8a040"
+        ],
+        [
+          "#a8adb5",
+          "#2a3a6a"
+        ],
+        [
+          "#7a7e84",
+          "#9a2a2a"
+        ]
+      ],
+      "icon": "armor-vest",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-plate-feet",
+      "names": [
+        "Worn Plate Sabatons",
+        "Plain Plate Sabatons",
+        "Sturdy Plate Sabatons",
+        "Weathered Plate Sabatons"
+      ],
+      "slot": "feet",
+      "armorType": "plate",
+      "colors": [
+        [
+          "#a8adb5",
+          "#c8a040"
+        ],
+        [
+          "#a8adb5",
+          "#2a3a6a"
+        ],
+        [
+          "#7a7e84",
+          "#9a2a2a"
+        ]
+      ],
+      "icon": "boot-stomp",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-plate-hands",
+      "names": [
+        "Worn Plate Gauntlets",
+        "Plain Plate Gauntlets",
+        "Sturdy Plate Gauntlets",
+        "Weathered Plate Gauntlets"
+      ],
+      "slot": "hands",
+      "armorType": "plate",
+      "colors": [
+        [
+          "#a8adb5",
+          "#c8a040"
+        ],
+        [
+          "#a8adb5",
+          "#2a3a6a"
+        ],
+        [
+          "#7a7e84",
+          "#9a2a2a"
+        ]
+      ],
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-plate-head",
+      "names": [
+        "Worn Plate Helm",
+        "Plain Plate Helm",
+        "Sturdy Plate Helm",
+        "Weathered Plate Helm"
+      ],
+      "slot": "head",
+      "armorType": "plate",
+      "colors": [
+        [
+          "#a8adb5",
+          "#c8a040"
+        ],
+        [
+          "#a8adb5",
+          "#2a3a6a"
+        ],
+        [
+          "#7a7e84",
+          "#9a2a2a"
+        ]
+      ],
+      "icon": "hood",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-plate-legs",
+      "names": [
+        "Worn Plate Legguards",
+        "Plain Plate Legguards",
+        "Sturdy Plate Legguards",
+        "Weathered Plate Legguards"
+      ],
+      "slot": "legs",
+      "armorType": "plate",
+      "colors": [
+        [
+          "#a8adb5",
+          "#c8a040"
+        ],
+        [
+          "#a8adb5",
+          "#2a3a6a"
+        ],
+        [
+          "#7a7e84",
+          "#9a2a2a"
+        ]
+      ],
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-plate-shoulders",
+      "names": [
+        "Worn Plate Pauldrons",
+        "Plain Plate Pauldrons",
+        "Sturdy Plate Pauldrons",
+        "Weathered Plate Pauldrons"
+      ],
+      "slot": "shoulders",
+      "armorType": "plate",
+      "colors": [
+        [
+          "#a8adb5",
+          "#c8a040"
+        ],
+        [
+          "#a8adb5",
+          "#2a3a6a"
+        ],
+        [
+          "#7a7e84",
+          "#9a2a2a"
+        ]
+      ],
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-plate-waist",
+      "names": [
+        "Worn Plate Waistguard",
+        "Plain Plate Waistguard",
+        "Sturdy Plate Waistguard",
+        "Weathered Plate Waistguard"
+      ],
+      "slot": "waist",
+      "armorType": "plate",
+      "colors": [
+        [
+          "#a8adb5",
+          "#c8a040"
+        ],
+        [
+          "#a8adb5",
+          "#2a3a6a"
+        ],
+        [
+          "#7a7e84",
+          "#9a2a2a"
+        ]
+      ],
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-plate-wrists",
+      "names": [
+        "Worn Plate Vambraces",
+        "Plain Plate Vambraces",
+        "Sturdy Plate Vambraces",
+        "Weathered Plate Vambraces"
+      ],
+      "slot": "wrists",
+      "armorType": "plate",
+      "colors": [
+        [
+          "#a8adb5",
+          "#c8a040"
+        ],
+        [
+          "#a8adb5",
+          "#2a3a6a"
+        ],
+        [
+          "#7a7e84",
+          "#9a2a2a"
+        ]
+      ],
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-polearm",
+      "names": [
+        "Worn Polearm",
+        "Plain Polearm",
+        "Sturdy Polearm",
+        "Weathered Polearm"
+      ],
+      "slot": "twoHand",
+      "weaponType": "polearm",
+      "icon": "thrown-spear",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-shield",
+      "names": [
+        "Worn Shield",
+        "Plain Shield",
+        "Sturdy Shield",
+        "Weathered Shield"
+      ],
+      "slot": "offHand",
+      "weaponType": "shield",
+      "icon": "round-shield",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-staff",
+      "names": [
+        "Worn Staff",
+        "Plain Staff",
+        "Sturdy Staff",
+        "Weathered Staff"
+      ],
+      "slot": "twoHand",
+      "weaponType": "staff",
+      "icon": "wizard-staff",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-sword",
+      "names": [
+        "Worn Sword",
+        "Plain Sword",
+        "Sturdy Sword",
+        "Weathered Sword"
+      ],
+      "slot": "oneHand",
+      "weaponType": "sword",
+      "icon": "broadsword",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-trinket",
+      "names": [
+        "Worn Charm",
+        "Plain Charm",
+        "Sturdy Charm",
+        "Weathered Charm"
+      ],
+      "slot": "trinket",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    },
+    {
+      "id": "filler-wand",
+      "names": [
+        "Worn Wand",
+        "Plain Wand",
+        "Sturdy Wand",
+        "Weathered Wand"
+      ],
+      "slot": "oneHand",
+      "weaponType": "wand",
+      "icon": "crystal-wand",
+      "levels": [
+        1,
+        100
+      ],
+      "qualities": {
+        "common": 7,
+        "uncommon": 2.5,
+        "rare": 0.5
+      },
+      "stats": {
+        "primary": 2,
+        "stamina": 2,
+        "secondary": 1
+      }
+    }
+  ]
+}

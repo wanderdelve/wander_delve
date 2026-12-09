@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "roads.schema.json",
+  "title": "places/continents/<c>/roads.json",
+  "description": "A continent's footpaths, trails and roads, baked into its plates' heights.",
+  "type": "object",
+  "required": [
+    "version",
+    "roads"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "roads": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "points",
+          "pins",
+          "grade",
+          "seed",
+          "bed"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^road[0-9a-z]{4}$",
+            "description": "Which road this is, for the objects it puts in the tiles and the slabs it puts in the placed files."
+          },
+          "kind": {
+            "enum": [
+              "footpath",
+              "trail",
+              "road"
+            ]
+          },
+          "points": {
+            "description": "Corners [x, z, width], continent feet, two or more.",
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              ],
+              "items": false,
+              "minItems": 3
+            }
+          },
+          "pins": {
+            "description": "The author's own points, the ones the road's routed between: their indices in points, rising, from the first to the last. Every point is a pin on a road drawn point by point.",
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "grade": {
+            "description": "How steeply the road's meant to climb at most, ft a foot: more than 0 and at most its kind's, 0.4 for a footpath, 0.3 for a trail and 0.15 for a road. Where the ground under it is steeper, in any direction, /create draws it red.",
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 0.4
+          },
+          "seed": {
+            "type": "integer"
+          },
+          "bed": {
+            "description": "The road's height under its middle every 8 ft down its track, ft.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "gaps": {
+            "description": "Where the ground falls away under it and comes back, at least 4 ft deep: [from, to], ft down its track from rim to rim. It can bridge those no longer than its kind's span, 30 ft for a trail and 100 ft for a road, once its bridges are built, and can't go across longer ones.",
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "number",
+                  "minimum": 0
+                }
+              ],
+              "items": false,
+              "minItems": 2
+            }
+          },
+          "bridges": {
+            "description": "Its bridges are built, over the gaps it can bridge. Without it, those gaps are left open and listed as not ready.",
+            "const": true
+          },
+          "uncarved": {
+            "description": "Drawn to plan with: it has no bed or gaps, and doesn't shape, paint or line the ground till it's carved. Carved roads leave it out.",
+            "const": true
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

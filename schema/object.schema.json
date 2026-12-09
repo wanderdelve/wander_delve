@@ -1,0 +1,476 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "object.schema.json",
+  "title": "objects/<id>.json",
+  "description": "A built object: a kind of object put together from primitive pieces. Placed as \"built:<id>\".",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "palette",
+    "pieces"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-z]{8}$"
+    },
+    "name": {
+      "type": "string"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "collection": {
+      "type": "string",
+      "pattern": "^[0-9a-z]{8}$",
+      "description": "the collection it's in"
+    },
+    "source": {
+      "type": "string"
+    },
+    "variantSet": {
+      "type": "string",
+      "minLength": 1,
+      "description": "the variant set it's in: objects in one collection with the same name are variants, and /create switches to a random other after each placing"
+    },
+    "walkThrough": {
+      "const": true,
+      "description": "true for an object characters walk through; it stands in the way when absent"
+    },
+    "lowBlocking": {
+      "const": true,
+      "description": "true for an object that stands in the way, and is stood on, only within 6 ft of the ground under it, as a tree's trunk and roots; a placement can say otherwise"
+    },
+    "lofi": {
+      "const": true,
+      "description": "true for an object drawn cruder far off, past 500 ft, with its small pieces left out; it's drawn the same near and far when absent"
+    },
+    "sizeVary": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 0.5,
+      "description": "how far its size varies from one placing to the next, as a share either side: 0.1 is 10% bigger or smaller. It doesn't vary when absent"
+    },
+    "colorVary": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 0.3,
+      "description": "how far its placed copies' colors vary: each is up to that share lighter or darker, and leans up to half as far toward a hue of its own, by where it stands. They don't vary when absent"
+    },
+    "light": {
+      "type": "object",
+      "description": "how it shines; an object without one doesn't",
+      "required": [
+        "color",
+        "motion",
+        "radius",
+        "strength",
+        "at"
+      ],
+      "properties": {
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "motion": {
+          "enum": [
+            "steady",
+            "flicker",
+            "pulse"
+          ],
+          "description": "steady; flicker, a fire's brightness patterns; or pulse, a slow swell"
+        },
+        "night": {
+          "type": "boolean",
+          "description": "true for a light that only shines at night; a placement can say otherwise"
+        },
+        "radius": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 150,
+          "description": "how far it reaches in feet at scale 1; it grows and shrinks with the object"
+        },
+        "strength": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 4,
+          "description": "how bright: 1 for a lamp"
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "where the light is, feet from the object's centre like a piece's; it turns and scales with the object"
+        },
+        "also": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "minItems": 1,
+          "maxItems": 7,
+          "description": "more points it shines from, as at, each the same, as a rack's candles do; up to 8 points in all"
+        }
+      }
+    },
+    "blocksSight": {
+      "const": false,
+      "description": "false for an object you see through; it blocks line of sight when absent"
+    },
+    "sightCuts": {
+      "type": "array",
+      "maxItems": 16,
+      "description": "openings through its solid for sight alone: each outline swept right through, along a direction or out from a point of view",
+      "items": {
+        "type": "object",
+        "required": [
+          "outline"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "along"
+            ]
+          },
+          {
+            "required": [
+              "from"
+            ]
+          }
+        ],
+        "properties": {
+          "along": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "swept straight through both ways along this direction"
+          },
+          "from": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "swept out from this point of view as a cone, feet from the object's centre"
+          },
+          "outline": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 32,
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "description": "feet from the object's centre"
+          }
+        }
+      }
+    },
+    "palette": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "color"
+        ],
+        "properties": {
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9a-f]{6}$"
+          },
+          "param": {
+            "type": "boolean",
+            "description": "a placement can override it"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "pieces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "type",
+          "size",
+          "at",
+          "turn",
+          "color"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "a primitive (box, wedge, cylinder, cone, sphere, pyramid, tetrahedron or dodecahedron); tubes, a tube set; cards, a card set; flowingSurface, a flowing surface; or cloud, a cloud of moving puffs"
+          },
+          "size": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "bounding box, feet; a tube set's is the box round its rings, each square to the tube at its point, and a card set's round a ball at each card's pivot reaching its far corner"
+          },
+          "at": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "middle, feet from the object's centre on the ground; y up, x east, z south"
+          },
+          "turn": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "[yaw, pitch, roll] degrees, applied roll, pitch, yaw"
+          },
+          "color": {
+            "type": "integer",
+            "description": "index into palette"
+          },
+          "taper": {
+            "type": "number"
+          },
+          "tubes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 256,
+            "description": "a tube set's or a flowing surface's tubes, one string each: 2 base64 characters for the tube it grows from (its index plus one, or 0 for none), then 2 to 64 points of 8 characters, x, y, z and radius, 12 bits each; see formats.md's Tube sets",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{2}(?:[A-Za-z0-9_-]{8}){2,64}$"
+            }
+          },
+          "sides": {
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 16,
+            "description": "a tube set's flat sides: each ring a polygon of this many corners, its faces its radius out, one face up where a tube starts level, drawn flat; without it its tubes are round"
+          },
+          "aspect": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 10,
+            "description": "how wide a tube set's section is for its height, so 4 sides and 0.3 make a plank on edge; 1 without it"
+          },
+          "bark": {
+            "enum": ["ridged", "scaly", "gnarled", "pine", "acacia", "palm", "jungle", "swamp", "redwood", "cloudpine", "pale", "willow", "magnolia", "cherry", "sycamore", "locust", "birch", "stalk", "cap", "gills", "rime", "facet", "lantern", "silverleaf", "charred", "ember", "blight", "gall", "thorn", "thornfel", "culm", "bigculm", "fern", "parasol"],
+            "description": "a tube set's stock bark, wrapped round its tubes and tinted by its color; without one it's its color alone"
+          },
+          "sheet": {
+            "enum": ["broadleaf", "fir", "snowfir", "spruce", "dead", "pine", "acacia", "palm", "jungle", "vines", "swamp", "redwood", "cloudpine", "maple", "willow", "magnolia", "cherry", "sycamore", "locust", "birch", "mushroom", "crystal", "lantern", "silverleaf", "charred", "scorchedpine", "blight", "blightfir", "barefir", "thorn", "gnarled", "autumn", "bamboo", "treefern"],
+            "description": "a card set's stock sheet, the pictures its cards show"
+          },
+          "kinds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "description": "a card set's kinds of card",
+            "items": {
+              "type": "object",
+              "required": ["cell", "size", "pivot"],
+              "properties": {
+                "cell": { "type": "integer", "minimum": 0, "description": "the sheet's cell it shows, counted across then down" },
+                "size": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0 }, "minItems": 2, "maxItems": 2, "description": "width and height, feet" },
+                "pivot": { "enum": ["middle", "top"], "description": "where it hangs from: its middle, or the middle of its top edge" }
+              }
+            }
+          },
+          "crown": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "a card set's crown: feet from the piece's middle that its cards are lit as if facing out from"
+          },
+          "cards": {
+            "type": "array",
+            "minItems": 1,
+            "description": "a card set's cards, 11 base64 characters each, any number to a string: kind 3 bits, x, y, z 11 bits each, yaw, pitch, roll 8 bits each, scale 6 bits; see formats.md's Card sets",
+            "items": {
+              "type": "string",
+              "pattern": "^(?:[A-Za-z0-9_-]{11})+$"
+            }
+          },
+          "surface": {
+            "enum": ["water", "whitewater", "foam", "lava", "crust", "slime", "sand", "shimmer", "flame"],
+            "description": "a flowing surface's stock surface, the pattern that moves across it, tinted by its color"
+          },
+          "strips": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "description": "a flowing surface's ribbons, each flowing from its first point to its last, lying level across the way it runs; see formats.md's Flowing surfaces",
+            "items": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 32,
+              "items": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 4,
+                "maxItems": 4,
+                "description": "x, y, z and width, feet from the piece's middle"
+              }
+            }
+          },
+          "speed": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 100,
+            "description": "how fast a flowing surface's ribbons or tubes flow at their first points, feet a second"
+          },
+          "quicken": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 10,
+            "description": "how many times as fast a flowing surface's ribbons or tubes flow at their last points; 1 when left out"
+          },
+          "patch": {
+            "type": "object",
+            "required": ["radius"],
+            "description": "a flowing surface's flat disc, in place of strips or tubes, in the piece's own x and z",
+            "properties": {
+              "radius": { "type": "number", "minimum": 0.1, "maximum": 128, "description": "feet" },
+              "out": { "type": "number", "minimum": -100, "maximum": 100, "description": "how fast its pattern spreads out from its middle, feet a second; in toward it when less than 0" },
+              "swirl": { "type": "number", "minimum": -100, "maximum": 100, "description": "how fast its pattern turns round its middle at its rim, feet a second; counterclockwise seen from above when more than 0" }
+            }
+          },
+          "ripple": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 4,
+            "description": "how far a flowing surface heaves either way, feet, as waves running with the flow"
+          },
+          "ramp": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "a palette color a flowing surface shades into from its own, toward its last points or a patch's rim"
+          },
+          "dissolve": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "how far a flowing surface is eaten away by its own pattern, each 0 to 1, 0 when left out",
+            "properties": {
+              "end": { "type": "number", "minimum": 0, "maximum": 1, "description": "more toward its last points or a patch's rim, all of it there at 1" },
+              "edges": { "type": "number", "minimum": 0, "maximum": 1, "description": "more where it turns from the eye" }
+            }
+          },
+          "sway": {
+            "type": "object",
+            "required": ["reach"],
+            "additionalProperties": false,
+            "description": "how each of a flowing surface's ribbons or tubes bends and stretches about on its own, more toward its end",
+            "properties": {
+              "reach": { "type": "number", "exclusiveMinimum": 0, "maximum": 4, "description": "feet, at its end" },
+              "speed": { "type": "number", "exclusiveMinimum": 0, "maximum": 4, "description": "about how many sways a second; 1 when left out" }
+            }
+          },
+          "over": {
+            "type": "object",
+            "required": ["surface", "color"],
+            "description": "a second surface over a flowing surface's first, in patches where its mask says; each mask share 0 to 1, 0 when left out",
+            "properties": {
+              "surface": { "enum": ["water", "whitewater", "foam", "lava", "crust", "slime", "sand", "shimmer", "flame"] },
+              "color": { "type": "integer", "description": "index into palette" },
+              "cover": { "type": "number", "minimum": 0, "maximum": 1, "description": "the share it covers everywhere" },
+              "edges": { "type": "number", "minimum": 0, "maximum": 1, "description": "the share it covers toward a ribbon's sides or a patch's rim; a tube has none" },
+              "start": { "type": "number", "minimum": 0, "maximum": 1, "description": "toward a ribbon's or a tube's first point or a patch's middle" },
+              "end": { "type": "number", "minimum": 0, "maximum": 1, "description": "toward a ribbon's or a tube's last point or a patch's rim" },
+              "fast": { "type": "number", "minimum": 0, "maximum": 1, "description": "where it flows fast, 30 ft a second or more" },
+              "slow": { "type": "number", "minimum": 0, "maximum": 1, "description": "where it's still" },
+              "sharp": { "type": "number", "minimum": 0, "maximum": 1, "description": "how crisp its patches are; 0.5 when left out" }
+            }
+          },
+          "puff": {
+            "enum": ["soft", "spark", "ember", "mote", "flake", "leaf", "bubble"],
+            "description": "a cloud's puffs' look, tinted by its color"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 256,
+            "description": "how many puffs a cloud keeps going"
+          },
+          "cycle": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 60,
+            "description": "how long each of a cloud's puffs lasts, seconds"
+          },
+          "motion": {
+            "enum": ["rise", "fall", "spread", "swirl", "wander"],
+            "description": "how a cloud's puffs move through its box"
+          },
+          "sizes": {
+            "type": "array",
+            "items": { "type": "number", "minimum": 0.05, "maximum": 64 },
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "a cloud's puffs' widths when they appear and when they're gone, feet"
+          },
+          "opacity": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1,
+            "description": "how solid a cloud's puffs are at their most"
+          },
+          "glow": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "how much a cloud's puffs shine by themselves"
+          },
+          "cut": {
+            "type": "boolean",
+            "description": "a hole, taken out of the other pieces"
+          },
+          "blocks": {
+            "type": "boolean",
+            "description": "false: the piece neither stands in the way nor blocks sight; left out (or true), a primitive or tube set does both and a card set blocks sight; a flowing surface, cloud or hole never blocks"
+          },
+          "decals": {
+            "type": "array"
+          },
+          "texts": {
+            "type": "array"
+          },
+          "tile": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "string",
+      "description": "free-form notes on intent and backstory, for whoever builds the world; the game never reads them"
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "notes.schema.json",
+  "title": "notes.json and places/continents/<c>/notes.json",
+  "description": "Notes for the people and agents writing a world: under a key for each kind of note, notes by the id of what they're about. The game never reads them.",
+  "type": "object",
+  "required": ["version"],
+  "properties": {
+    "version": { "const": 1 }
+  },
+  "propertyNames": {
+    "pattern": "^[a-z][a-zA-Z0-9]*$",
+    "description": "the kind of note, such as zones, hubs, camps, areas, npcs, objects, quests or chains"
+  },
+  "additionalProperties": {
+    "type": "object",
+    "description": "notes by the id of what they're about, or a short name made up for something with none, such as a chain",
+    "propertyNames": { "pattern": "^[^\\s:]+$" },
+    "additionalProperties": { "$ref": "#/$defs/note" }
+  },
+  "$defs": {
+    "note": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "what the thing's called, for people reading the file" },
+        "zone": { "type": "string", "description": "the zone the thing belongs to, in place of the one it stands in" }
+      },
+      "additionalProperties": {
+        "anyOf": [
+          { "type": "string" },
+          { "type": "array", "items": { "type": "string" } }
+        ]
+      }
+    }
+  }
+}

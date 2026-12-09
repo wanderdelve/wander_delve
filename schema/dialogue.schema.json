@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "dialogue.schema.json",
+  "title": "dialogues/<id>.json",
+  "description": "A dialogue tree an NPC speaks.",
+  "type": "object",
+  "required": [
+    "id",
+    "start",
+    "lines"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "start": {
+      "type": "string"
+    },
+    "openings": {
+      "type": "array",
+      "description": "lines it starts at in place of start: the first whose when holds for you",
+      "items": {
+        "type": "object",
+        "required": [
+          "line",
+          "when"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "line": {
+            "type": "string"
+          },
+          "when": {
+            "$ref": "#/$defs/when"
+          }
+        }
+      }
+    },
+    "lines": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "at": {
+            "description": "where the line sits in /create's graph of the dialogue, [x, y]",
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "text"
+              ],
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "next": {
+                  "type": "string"
+                },
+                "do": {
+                  "enum": [
+                    "vendor",
+                    "train",
+                    "mail",
+                    "home",
+                    "close"
+                  ]
+                },
+                "restore": {
+                  "type": "boolean",
+                  "description": "The NPC fully restores your health and the resources that fill, such as mana, before the choice goes where it goes"
+                },
+                "when": {
+                  "$ref": "#/$defs/when",
+                  "description": "it's offered only when this holds"
+                }
+              },
+              "oneOf": [
+                {
+                  "required": [
+                    "next"
+                  ]
+                },
+                {
+                  "required": [
+                    "do"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "string",
+      "description": "free-form notes on intent and backstory; the game never reads them"
+    }
+  },
+  "$defs": {
+    "when": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "description": "what must all hold of your quests, by id",
+      "properties": {
+        "finished": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "description": "quests you've finished, at least once for a repeatable one"
+        },
+        "notFinished": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "description": "quests you haven't finished"
+        },
+        "inLog": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "description": "quests in your log now"
+        },
+        "notInLog": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "description": "quests not in your log now"
+        }
+      }
+    }
+  }
+}

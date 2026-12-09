@@ -1,0 +1,27 @@
+{
+  "id": "stock/eel",
+  "name": "Eel",
+  "family": "eels",
+  "creatureType": "beast",
+  "look": {
+    "body": "eel"
+  },
+  "variants": 3,
+  "reaction": "hostile",
+  "levels": [
+    20,
+    32
+  ],
+  "attack": {
+    "speed": 1.4
+  },
+  "abilities": [
+    "beast/bite"
+  ],
+  "tags": [
+    "melee"
+  ],
+  "health": 0.85,
+  "damage": 1.15,
+  "armor": 0.85
+}

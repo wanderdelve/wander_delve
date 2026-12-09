@@ -1,0 +1,338 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "structure-themes.schema.json",
+  "title": "Structure themes",
+  "description": "The stock themes structures wear (client/src/world/structures/themes.json); see .agents/formats.md#themes.",
+  "type": "object",
+  "required": [
+    "styles",
+    "themes"
+  ],
+  "properties": {
+    "styles": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/style"
+      }
+    },
+    "themes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/theme"
+      }
+    }
+  },
+  "$defs": {
+    "surface": {
+      "$ref": "slab.schema.json#/properties/surface"
+    },
+    "theme": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "walls",
+        "floor",
+        "roof",
+        "stairs",
+        "ramp",
+        "foundation",
+        "trim",
+        "door",
+        "window",
+        "light",
+        "thickness"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "structure.schema.json#/$defs/theme"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "walls": {
+          "type": "object",
+          "required": [
+            "outside",
+            "inside"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "outside": {
+              "$ref": "#/$defs/surface"
+            },
+            "inside": {
+              "$ref": "#/$defs/surface"
+            }
+          }
+        },
+        "floor": {
+          "$ref": "#/$defs/surface"
+        },
+        "roof": {
+          "$ref": "#/$defs/surface"
+        },
+        "stairs": {
+          "$ref": "#/$defs/surface",
+          "description": "stairs' steps"
+        },
+        "ramp": {
+          "$ref": "#/$defs/surface"
+        },
+        "foundation": {
+          "$ref": "#/$defs/surface",
+          "description": "the foundation down to the ground, and cellar walls' outsides"
+        },
+        "trim": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "surface": {
+              "$ref": "#/$defs/surface",
+              "description": "the corners', beams', sills', frames' and rails'"
+            },
+            "corners": {
+              "type": "boolean",
+              "description": "posts up the outside corners"
+            },
+            "beams": {
+              "type": "boolean",
+              "description": "a beam round the outside at each floor"
+            },
+            "sills": {
+              "type": "boolean",
+              "description": "a sill under each window"
+            },
+            "base": {
+              "$ref": "#/$defs/surface",
+              "description": "a base course round the ground floor's outside, in this"
+            },
+            "baseHeight": {
+              "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "const": "floor" }],
+              "description": "feet over the ground floor's top its base reaches, 1.5 if none, or floor for the whole of its walls' height"
+            },
+            "baseProud": { "type": "number", "minimum": 0, "description": "feet a base with a baseHeight stands out from the wall; 0.3 if none" },
+            "cornerProud": { "type": "number", "minimum": 0, "description": "feet its corner posts stand out past the walls' faces; 0.15 if none" },
+            "frame": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "a timber frame on the outside walls and gables: posts, rails and braces",
+              "properties": {
+                "spacing": { "type": "number", "exclusiveMinimum": 0, "description": "feet between its posts, about; 6 if none" },
+                "width": { "type": "number", "exclusiveMinimum": 0, "description": "feet wide each timber is; 1 if none" },
+                "proud": { "type": "number", "minimum": 0, "description": "feet it stands out from the wall; 0.25 if none" },
+                "braces": { "type": "boolean", "description": "a brace across each panel 5 ft wide or more, clear of openings" },
+                "rails": { "type": "array", "items": { "type": "number" }, "description": "feet over each floor's top a rail crosses at, besides its foot and top" },
+                "surface": { "$ref": "#/$defs/surface", "description": "in place of the trim's" }
+              }
+            },
+            "inside": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "trim on the wall sides facing into its rooms",
+              "properties": {
+                "surface": {
+                  "$ref": "#/$defs/surface",
+                  "description": "the inside trim's, in place of the trim's surface"
+                },
+                "baseboard": {
+                  "type": "boolean",
+                  "description": "a board along each wall's foot"
+                },
+                "chairRail": {
+                  "type": "boolean",
+                  "description": "a rail across each wall about 3 ft up"
+                },
+                "crown": {
+                  "type": "boolean",
+                  "description": "a moulding along each wall's top, where it meets the ceiling"
+                }
+              }
+            }
+          }
+        },
+        "door": {
+          "type": "string",
+          "description": "the style of its doorways and archways, one of styles"
+        },
+        "window": {
+          "type": "string",
+          "description": "the style of its windows and slits, one of styles"
+        },
+        "light": {
+          "enum": [
+            "sconce",
+            "chandelier",
+            "brazier",
+            "candle",
+            "lamp",
+            "none"
+          ],
+          "description": "the kind of light its rooms get by default, or none for open floors and porches"
+        },
+        "thickness": {
+          "type": "object",
+          "required": [
+            "wall",
+            "floor",
+            "roof"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "wall": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 16
+            },
+            "floor": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 16
+            },
+            "roof": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 16
+            }
+          }
+        },
+        "objects": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "the stock objects it offers first, by id: built-in ones on the structure builder's shelf, and furnishing in the template editor's",
+          "properties": {
+            "builtIn": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]{8}$"
+              },
+              "uniqueItems": true,
+              "description": "what's built into a floor, such as fireplaces and altars"
+            },
+            "furnishing": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]{8}$"
+              },
+              "uniqueItems": true,
+              "description": "what furnishes a template's rooms, such as lecterns and sarcophagi"
+            }
+          }
+        },
+        "scatter": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "marks it sprinkles over the surfaces it's worn on by itself, each kind with its density, marks per 100 sq ft",
+          "properties": {
+            "walls": {
+              "type": "object",
+              "propertyNames": {
+                "enum": ["fresco", "blood", "scrawl", "cracks", "soot", "damp", "moss", "cobwebs"]
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/density"
+              }
+            },
+            "floors": {
+              "type": "object",
+              "propertyNames": {
+                "enum": ["cracks", "stains", "scorch", "blood", "straw"]
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/density"
+              }
+            },
+            "ceilings": {
+              "type": "object",
+              "propertyNames": {
+                "enum": ["cracks", "soot", "damp", "cobwebs", "painted"]
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/density"
+              }
+            }
+          }
+        }
+      }
+    },
+    "density": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 10
+    },
+    "style": {
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-zA-Z0-9]{0,31}$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "frame": {
+          "enum": [
+            "none",
+            "square",
+            "broken",
+            "columns"
+          ],
+          "description": "none, a plain gap; square, jambs and a head, and a foot under a window; broken, a ruin's, snapped short; columns, a colonnade's, a column each side under a lintel"
+        },
+        "head": {
+          "enum": [
+            "flat",
+            "round",
+            "pointed"
+          ],
+          "description": "its top: flat, round (half a circle, or less where it's short) or pointed (two arcs meeting), the wall filling the corners over it"
+        },
+        "door": {
+          "enum": [
+            "plank",
+            "double",
+            "iron"
+          ],
+          "description": "a doorway or archway of this style hangs a leaf: plank, a pair (double), or iron-bound; none when left out"
+        },
+        "glass": {
+          "enum": [
+            "clear",
+            "leaded",
+            "stained"
+          ],
+          "description": "how a glazed window's pane looks: clear, leaded diamonds, or stained pieces of colour"
+        },
+        "mullions": {
+          "type": "boolean",
+          "description": "upright bars between a window's lights, and a transom across a tall one"
+        },
+        "lattice": {
+          "type": "boolean",
+          "description": "a grid of thin laths across a window"
+        },
+        "shutters": {
+          "type": "boolean",
+          "description": "open shutters flat on the wall's outside, each side of a window"
+        },
+        "portcullis": {
+          "type": "boolean",
+          "description": "a doorway or archway of this style has a portcullis raised in its head, its grid hanging a little below"
+        },
+        "surface": {
+          "$ref": "#/$defs/surface",
+          "description": "the frame's surface, in place of its theme's trim"
+        }
+      }
+    }
+  }
+}

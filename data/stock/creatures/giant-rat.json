@@ -1,0 +1,28 @@
+{
+  "id": "stock/giant-rat",
+  "name": "Giant Rat",
+  "family": "rats",
+  "skinnable": true,
+  "creatureType": "beast",
+  "look": {
+    "body": "rat"
+  },
+  "variants": 3,
+  "reaction": "hostile",
+  "levels": [
+    3,
+    14
+  ],
+  "attack": {
+    "speed": 1.6
+  },
+  "abilities": [
+    "beast/bite"
+  ],
+  "tags": [
+    "melee"
+  ],
+  "health": 0.7,
+  "damage": 1.1,
+  "armor": 0.6
+}

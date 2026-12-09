@@ -1,0 +1,56 @@
+//! The game server: the WebSocket players play over, and what it runs on (plans/native-server.md).
+
+pub mod cli;
+pub mod connection;
+pub mod game;
+pub mod import;
+pub mod motion;
+pub mod saver;
+pub mod stamps;
+
+use axum::{Router, routing::get};
+use delve_saves::Saves;
+use delve_world::World;
+use game::{Game, GameHandle};
+use saver::Saver;
+use std::future::Future;
+use std::sync::Arc;
+use tokio::net::TcpListener;
+
+/// What the routes reach: the game and the save file.
+#[derive(Clone)]
+pub struct AppState {
+    pub game: GameHandle,
+    pub saver: Saver,
+}
+
+impl AppState {
+    /// Starts the game and the saver for a world and its save file.
+    pub fn start(world: Arc<World>, saves: Saves) -> AppState {
+        let saver = Saver::start(saves);
+        let game = Game::new(world, Some(saver.clone())).start();
+        AppState { game, saver }
+    }
+}
+
+/// The server's routes: the health check, and the WebSocket players play over.
+pub fn router(state: AppState) -> Router {
+    Router::new()
+        .route("/up", get(|| async { "ok" }))
+        .route("/play", get(connection::play))
+        .with_state(state)
+}
+
+/// Serves the routes on `listener` until `stop` finishes, then stops the game, saving everyone.
+pub async fn serve(
+    listener: TcpListener,
+    state: AppState,
+    stop: impl Future<Output = ()> + Send + 'static,
+) -> std::io::Result<()> {
+    let game = state.game.clone();
+    axum::serve(listener, router(state))
+        .with_graceful_shutdown(stop)
+        .await?;
+    game.stop().await;
+    Ok(())
+}

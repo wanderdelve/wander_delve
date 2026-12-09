@@ -1,0 +1,888 @@
+{
+  "class": "stock/cleric",
+  "rotations": [
+    {
+      "name": "intended",
+      "spec": "slumber",
+      "for": "damage",
+      "about": "Alone: keeps Lullaby rolling and heals when low, keeps its dreads up, and casts damage spells nonstop so Bad Dreams stays stirred, waking with Waking Light before it sinks.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 30" },
+          { "use": "forgetcl", "if": "health < 50" },
+          { "use": "holdthcl", "if": "health < 45" },
+          { "use": "deeprecl", "if": "health < 40" },
+          { "use": "soothecl", "if": "health < 55" },
+          { "use": "lullabcl", "if": "health < 85 && remains(slullacl) < 3" },
+          { "use": "dreamwcl", "if": "health < 90" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl) && target.health > 20" },
+          { "use": "borrowcl", "if": "target.refreshable(screepcl) && target.health > 25" },
+          { "use": "wakingcl", "if": "depth >= 2" },
+          { "use": "dreambcl" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "no-defensives",
+      "spec": "slumber",
+      "for": "damage",
+      "about": "As intended, with no defensives or heals: what they cost in damage, and what they save.",
+      "lists": {
+        "main": [
+          { "use": "uneasecl", "if": "target.refreshable(suneascl) && target.health > 20" },
+          { "use": "borrowcl", "if": "target.refreshable(screepcl) && target.health > 25" },
+          { "use": "wakingcl", "if": "depth >= 2" },
+          { "use": "dreambcl" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "no-dots",
+      "spec": "slumber",
+      "for": "damage",
+      "about": "As intended, with no damage over time: what the dots add over the casts they take.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 30" },
+          { "use": "forgetcl", "if": "health < 50" },
+          { "use": "holdthcl", "if": "health < 45" },
+          { "use": "deeprecl", "if": "health < 40" },
+          { "use": "soothecl", "if": "health < 55" },
+          { "use": "lullabcl", "if": "health < 85 && remains(slullacl) < 3" },
+          { "use": "dreamwcl", "if": "health < 90" },
+          { "use": "wakingcl", "if": "depth >= 2" },
+          { "use": "dreambcl" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "builders-only",
+      "spec": "slumber",
+      "for": "damage",
+      "about": "The floor: Dream Bolt till Waking Light is ready, nothing else.",
+      "lists": {
+        "main": [
+          { "use": "wakingcl" },
+          { "use": "dreambcl" }
+        ]
+      }
+    },
+    {
+      "name": "surface-at-1",
+      "spec": "slumber",
+      "for": "damage",
+      "about": "As intended, but surfaces with Waking Light from Depth 1, staying near the top.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 30" },
+          { "use": "forgetcl", "if": "health < 50" },
+          { "use": "holdthcl", "if": "health < 45" },
+          { "use": "deeprecl", "if": "health < 40" },
+          { "use": "soothecl", "if": "health < 55" },
+          { "use": "lullabcl", "if": "health < 85 && remains(slullacl) < 3" },
+          { "use": "dreamwcl", "if": "health < 90" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl) && target.health > 20" },
+          { "use": "borrowcl", "if": "target.refreshable(screepcl) && target.health > 25" },
+          { "use": "wakingcl", "if": "depth >= 1" },
+          { "use": "dreambcl" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "swing-deep",
+      "spec": "slumber",
+      "for": "damage",
+      "about": "As intended, but sinks to Depth 4 before Waking Light, for Dreamsense and Dream Tides.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 30" },
+          { "use": "forgetcl", "if": "health < 50" },
+          { "use": "holdthcl", "if": "health < 45" },
+          { "use": "deeprecl", "if": "health < 40" },
+          { "use": "soothecl", "if": "health < 55" },
+          { "use": "lullabcl", "if": "health < 85 && remains(slullacl) < 3" },
+          { "use": "dreamwcl", "if": "health < 90" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl) && target.health > 20" },
+          { "use": "borrowcl", "if": "target.refreshable(screepcl) && target.health > 25" },
+          { "use": "wakingcl", "if": "depth >= 4" },
+          { "use": "dreambcl" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "heal-late",
+      "spec": "slumber",
+      "for": "damage",
+      "about": "As intended, healing only at half the health thresholds, so more casts go to damage and Bad Dreams.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 15" },
+          { "use": "forgetcl", "if": "health < 25" },
+          { "use": "holdthcl", "if": "health < 22" },
+          { "use": "deeprecl", "if": "health < 20" },
+          { "use": "soothecl", "if": "health < 27" },
+          { "use": "lullabcl", "if": "health < 42 && remains(slullacl) < 3" },
+          { "use": "dreamwcl", "if": "health < 45" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl) && target.health > 20" },
+          { "use": "borrowcl", "if": "target.refreshable(screepcl) && target.health > 25" },
+          { "use": "wakingcl", "if": "depth >= 2" },
+          { "use": "dreambcl" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "intended",
+      "spec": "nightmare",
+      "for": "damage",
+      "about": "Keeps every dread up under Dark Tide, surfaces with Waking Light to break them loose with Waking Nightmare, and fills deep with Whispers and Gnaw; Feed on Fear for damage and healing.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 30" },
+          { "use": "feedoncl", "if": "health < 60" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "darkticl", "if": "target.has(screepcl)" },
+          { "use": "creepicl", "if": "target.refreshable(screepcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "despaicl", "if": "target.refreshable(sdespacl)" },
+          { "use": "wakin1cl", "if": "target.has(screepcl) && target.has(suneascl)" },
+          { "use": "wakingcl", "if": "depth >= 3 && cooldown(wakin1cl) < 3" },
+          { "use": "feedoncl" },
+          { "use": "whispecl" },
+          { "use": "gnawcl00" },
+          { "use": "dreambcl" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "no-defensives",
+      "spec": "nightmare",
+      "for": "damage",
+      "about": "As intended, with no defensives or heals: what they cost in damage, and what they save.",
+      "lists": {
+        "main": [
+          { "use": "feedoncl", "if": "health < 60" },
+          { "use": "darkticl", "if": "target.has(screepcl)" },
+          { "use": "creepicl", "if": "target.refreshable(screepcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "despaicl", "if": "target.refreshable(sdespacl)" },
+          { "use": "wakin1cl", "if": "target.has(screepcl) && target.has(suneascl)" },
+          { "use": "wakingcl", "if": "depth >= 3 && cooldown(wakin1cl) < 3" },
+          { "use": "feedoncl" },
+          { "use": "whispecl" },
+          { "use": "gnawcl00" },
+          { "use": "dreambcl" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "no-dots",
+      "spec": "nightmare",
+      "for": "damage",
+      "about": "As intended, with no damage over time: what the dots add over the casts they take.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 30" },
+          { "use": "feedoncl", "if": "health < 60" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "wakingcl", "if": "depth >= 3 && cooldown(wakin1cl) < 3" },
+          { "use": "feedoncl" },
+          { "use": "whispecl" },
+          { "use": "gnawcl00" },
+          { "use": "dreambcl" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "builders-only",
+      "spec": "nightmare",
+      "for": "damage",
+      "about": "The floor: Dream Bolt till Waking Light is ready, nothing else.",
+      "lists": {
+        "main": [
+          { "use": "wakingcl" },
+          { "use": "dreambcl" }
+        ]
+      }
+    },
+    {
+      "name": "no-dark-tide",
+      "spec": "nightmare",
+      "for": "damage",
+      "about": "As intended, without Dark Tide: what the cooldown is worth.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 30" },
+          { "use": "feedoncl", "if": "health < 60" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "creepicl", "if": "target.refreshable(screepcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "despaicl", "if": "target.refreshable(sdespacl)" },
+          { "use": "wakin1cl", "if": "target.has(screepcl) && target.has(suneascl)" },
+          { "use": "wakingcl", "if": "depth >= 3 && cooldown(wakin1cl) < 3" },
+          { "use": "feedoncl" },
+          { "use": "whispecl" },
+          { "use": "gnawcl00" },
+          { "use": "dreambcl" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "loose-on-cd",
+      "spec": "nightmare",
+      "for": "damage",
+      "about": "As intended, but Waking Nightmare whenever it can, dots up or not.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 30" },
+          { "use": "feedoncl", "if": "health < 60" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "darkticl", "if": "target.has(screepcl)" },
+          { "use": "creepicl", "if": "target.refreshable(screepcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "despaicl", "if": "target.refreshable(sdespacl)" },
+          { "use": "wakin1cl" },
+          { "use": "wakingcl", "if": "depth >= 3 && cooldown(wakin1cl) < 3" },
+          { "use": "feedoncl" },
+          { "use": "whispecl" },
+          { "use": "gnawcl00" },
+          { "use": "dreambcl" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "gnaw-first",
+      "spec": "nightmare",
+      "for": "damage",
+      "about": "As intended, with Gnaw ahead of Whispers as the deep filler.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 30" },
+          { "use": "feedoncl", "if": "health < 60" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "darkticl", "if": "target.has(screepcl)" },
+          { "use": "creepicl", "if": "target.refreshable(screepcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "despaicl", "if": "target.refreshable(sdespacl)" },
+          { "use": "wakin1cl", "if": "target.has(screepcl) && target.has(suneascl)" },
+          { "use": "wakingcl", "if": "depth >= 3 && cooldown(wakin1cl) < 3" },
+          { "use": "feedoncl" },
+          { "use": "gnawcl00" },
+          { "use": "whispecl" },
+          { "use": "dreambcl" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "stay-deep",
+      "spec": "nightmare",
+      "for": "damage",
+      "about": "As intended, but never surfaces with Waking Light: dots and deep fillers only.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 30" },
+          { "use": "feedoncl", "if": "health < 60" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "darkticl", "if": "target.has(screepcl)" },
+          { "use": "creepicl", "if": "target.refreshable(screepcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "despaicl", "if": "target.refreshable(sdespacl)" },
+          { "use": "feedoncl" },
+          { "use": "whispecl" },
+          { "use": "gnawcl00" },
+          { "use": "dreambcl" }
+        ]
+      }
+    },
+    {
+      "name": "plague-on-2",
+      "spec": "nightmare",
+      "for": "cleave",
+      "about": "As intended, and keeps Plague of Dreams up whenever a second enemy is near and it's shallow enough, after the dreads and before Waking Nightmare.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 30" },
+          { "use": "feedoncl", "if": "health < 60" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "darkticl", "if": "target.has(screepcl)" },
+          { "use": "creepicl", "if": "target.refreshable(screepcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "despaicl", "if": "target.refreshable(sdespacl)" },
+          { "use": "plaguecl", "if": "enemies(36) >= 2 && depth <= 2 && target.refreshable(sdrea5cl)" },
+          { "use": "wakin1cl", "if": "target.has(screepcl) && target.has(suneascl)" },
+          { "use": "wakingcl", "if": "depth >= 3 && cooldown(wakin1cl) < 3" },
+          { "use": "feedoncl" },
+          { "use": "whispecl" },
+          { "use": "gnawcl00" },
+          { "use": "dreambcl" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "plague-on-3",
+      "spec": "nightmare",
+      "for": "cleave",
+      "about": "As plague-on-2, but only spreads the plague on 3 or more: on 2 it plays as intended.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 30" },
+          { "use": "feedoncl", "if": "health < 60" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "darkticl", "if": "target.has(screepcl)" },
+          { "use": "creepicl", "if": "target.refreshable(screepcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "despaicl", "if": "target.refreshable(sdespacl)" },
+          { "use": "plaguecl", "if": "enemies(36) >= 3 && depth <= 2 && target.refreshable(sdrea5cl)" },
+          { "use": "wakin1cl", "if": "target.has(screepcl) && target.has(suneascl)" },
+          { "use": "wakingcl", "if": "depth >= 3 && cooldown(wakin1cl) < 3" },
+          { "use": "feedoncl" },
+          { "use": "whispecl" },
+          { "use": "gnawcl00" },
+          { "use": "dreambcl" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "plague-first",
+      "spec": "nightmare",
+      "for": "cleave",
+      "about": "As plague-on-2, with the plague ahead of the dreads, so it's never let lapse.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 30" },
+          { "use": "feedoncl", "if": "health < 60" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "plaguecl", "if": "enemies(36) >= 2 && depth <= 2 && target.refreshable(sdrea5cl)" },
+          { "use": "darkticl", "if": "target.has(screepcl)" },
+          { "use": "creepicl", "if": "target.refreshable(screepcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "despaicl", "if": "target.refreshable(sdespacl)" },
+          { "use": "wakin1cl", "if": "target.has(screepcl) && target.has(suneascl)" },
+          { "use": "wakingcl", "if": "depth >= 3 && cooldown(wakin1cl) < 3" },
+          { "use": "feedoncl" },
+          { "use": "whispecl" },
+          { "use": "gnawcl00" },
+          { "use": "dreambcl" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "loose-wide",
+      "spec": "nightmare",
+      "for": "cleave",
+      "about": "As plague-on-2, but Waking Nightmare on cooldown whenever another enemy is near, to spread the dreads, ready or not.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 30" },
+          { "use": "feedoncl", "if": "health < 60" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "darkticl", "if": "target.has(screepcl)" },
+          { "use": "creepicl", "if": "target.refreshable(screepcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "despaicl", "if": "target.refreshable(sdespacl)" },
+          { "use": "plaguecl", "if": "enemies(36) >= 2 && depth <= 2 && target.refreshable(sdrea5cl)" },
+          { "use": "wakin1cl", "if": "enemies(45) >= 2" },
+          { "use": "wakin1cl", "if": "target.has(screepcl) && target.has(suneascl)" },
+          { "use": "wakingcl", "if": "depth >= 3 && cooldown(wakin1cl) < 3" },
+          { "use": "feedoncl" },
+          { "use": "whispecl" },
+          { "use": "gnawcl00" },
+          { "use": "dreambcl" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "surface-for-plague",
+      "spec": "nightmare",
+      "for": "cleave",
+      "about": "As plague-on-2, and surfaces with Waking Light when the plague is running low with another enemy near, rather than only for Waking Nightmare.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 30" },
+          { "use": "feedoncl", "if": "health < 60" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "darkticl", "if": "target.has(screepcl)" },
+          { "use": "creepicl", "if": "target.refreshable(screepcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "despaicl", "if": "target.refreshable(sdespacl)" },
+          { "use": "plaguecl", "if": "enemies(36) >= 2 && depth <= 2 && target.refreshable(sdrea5cl)" },
+          { "use": "wakin1cl", "if": "target.has(screepcl) && target.has(suneascl)" },
+          { "use": "wakingcl", "if": "depth >= 3 && enemies(36) >= 2 && target.refreshable(sdrea5cl)" },
+          { "use": "wakingcl", "if": "depth >= 3 && cooldown(wakin1cl) < 3" },
+          { "use": "feedoncl" },
+          { "use": "whispecl" },
+          { "use": "gnawcl00" },
+          { "use": "dreambcl" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "field-and-plague",
+      "spec": "nightmare",
+      "for": "aoe",
+      "about": "As plague-on-2, with Nightmare Field on cooldown on 5 or more, ahead of the dreads.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 30" },
+          { "use": "feedoncl", "if": "health < 60" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "nightmcl", "if": "enemies(36) >= 5" },
+          { "use": "darkticl", "if": "target.has(screepcl)" },
+          { "use": "creepicl", "if": "target.refreshable(screepcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "despaicl", "if": "target.refreshable(sdespacl)" },
+          { "use": "plaguecl", "if": "enemies(36) >= 3 && depth <= 2 && target.refreshable(sdrea5cl)" },
+          { "use": "wakin1cl", "if": "target.has(screepcl) && target.has(suneascl)" },
+          { "use": "wakingcl", "if": "depth >= 3 && cooldown(wakin1cl) < 3" },
+          { "use": "feedoncl" },
+          { "use": "whispecl" },
+          { "use": "gnawcl00" },
+          { "use": "dreambcl" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "field-on-3",
+      "spec": "nightmare",
+      "for": "aoe",
+      "about": "As field-and-plague, but drops the field on 3 or more too.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 30" },
+          { "use": "feedoncl", "if": "health < 60" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "nightmcl", "if": "enemies(36) >= 3" },
+          { "use": "darkticl", "if": "target.has(screepcl)" },
+          { "use": "creepicl", "if": "target.refreshable(screepcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "despaicl", "if": "target.refreshable(sdespacl)" },
+          { "use": "plaguecl", "if": "enemies(36) >= 3 && depth <= 2 && target.refreshable(sdrea5cl)" },
+          { "use": "wakin1cl", "if": "target.has(screepcl) && target.has(suneascl)" },
+          { "use": "wakingcl", "if": "depth >= 3 && cooldown(wakin1cl) < 3" },
+          { "use": "feedoncl" },
+          { "use": "whispecl" },
+          { "use": "gnawcl00" },
+          { "use": "dreambcl" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "field-only",
+      "spec": "nightmare",
+      "for": "aoe",
+      "about": "As intended, with Nightmare Field on cooldown on 3 or more and no plague: what the plague adds on a pack.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 30" },
+          { "use": "feedoncl", "if": "health < 60" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "nightmcl", "if": "enemies(36) >= 3" },
+          { "use": "darkticl", "if": "target.has(screepcl)" },
+          { "use": "creepicl", "if": "target.refreshable(screepcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "despaicl", "if": "target.refreshable(sdespacl)" },
+          { "use": "wakin1cl", "if": "target.has(screepcl) && target.has(suneascl)" },
+          { "use": "wakingcl", "if": "depth >= 3 && cooldown(wakin1cl) < 3" },
+          { "use": "feedoncl" },
+          { "use": "whispecl" },
+          { "use": "gnawcl00" },
+          { "use": "dreambcl" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "shallow-swarm",
+      "spec": "nightmare",
+      "for": "aoe",
+      "about": "Stays shallow for the swarm: the field, the plague and the dreads, Waking Nightmare on cooldown, Waking Light from Depth 2, and Dream Bolt to fill, never Whispers or Gnaw.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 30" },
+          { "use": "feedoncl", "if": "health < 60" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "nightmcl", "if": "enemies(36) >= 3" },
+          { "use": "darkticl", "if": "target.has(screepcl)" },
+          { "use": "plaguecl", "if": "enemies(36) >= 3 && depth <= 2 && target.refreshable(sdrea5cl)" },
+          { "use": "creepicl", "if": "target.refreshable(screepcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "wakin1cl" },
+          { "use": "wakingcl", "if": "depth >= 2" },
+          { "use": "despaicl", "if": "target.refreshable(sdespacl)" },
+          { "use": "feedoncl" },
+          { "use": "dreambcl" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "intended",
+      "spec": "vigil",
+      "for": "damage",
+      "about": "Burns near the surface: Insomnia and Unbroken Vigil on cooldown, Watchfire and Unease kept up, Lance of Morning whenever awake, Ray and Waking Light, and Glare to climb back from Dream Bolt.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 25" },
+          { "use": "keepwacl", "if": "health < 50" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "insomncl" },
+          { "use": "unbrokcl" },
+          { "use": "watchfcl", "if": "target.refreshable(swatchcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "lanceocl" },
+          { "use": "rayofwcl" },
+          { "use": "wakingcl", "if": "depth >= 1" },
+          { "use": "glarecl0", "if": "depth >= 1" },
+          { "use": "dreambcl" },
+          { "use": "glarecl0" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "no-defensives",
+      "spec": "vigil",
+      "for": "damage",
+      "about": "As intended, with no defensives or heals: what they cost in damage, and what they save.",
+      "lists": {
+        "main": [
+          { "use": "insomncl" },
+          { "use": "unbrokcl" },
+          { "use": "watchfcl", "if": "target.refreshable(swatchcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "lanceocl" },
+          { "use": "rayofwcl" },
+          { "use": "wakingcl", "if": "depth >= 1" },
+          { "use": "glarecl0", "if": "depth >= 1" },
+          { "use": "dreambcl" },
+          { "use": "glarecl0" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "no-dots",
+      "spec": "vigil",
+      "for": "damage",
+      "about": "As intended, with no damage over time: what the dots add over the casts they take.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 25" },
+          { "use": "keepwacl", "if": "health < 50" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "insomncl" },
+          { "use": "unbrokcl" },
+          { "use": "lanceocl" },
+          { "use": "rayofwcl" },
+          { "use": "wakingcl", "if": "depth >= 1" },
+          { "use": "glarecl0", "if": "depth >= 1" },
+          { "use": "dreambcl" },
+          { "use": "glarecl0" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "builders-only",
+      "spec": "vigil",
+      "for": "damage",
+      "about": "The floor: Dream Bolt till Waking Light is ready, nothing else.",
+      "lists": {
+        "main": [
+          { "use": "wakingcl" },
+          { "use": "dreambcl" }
+        ]
+      }
+    },
+    {
+      "name": "insomnia-deep",
+      "spec": "vigil",
+      "for": "damage",
+      "about": "As intended, but holds Insomnia till Depth 3, so it lifts more.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 25" },
+          { "use": "keepwacl", "if": "health < 50" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "insomncl", "if": "depth >= 3" },
+          { "use": "unbrokcl" },
+          { "use": "watchfcl", "if": "target.refreshable(swatchcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "lanceocl" },
+          { "use": "rayofwcl" },
+          { "use": "wakingcl", "if": "depth >= 1" },
+          { "use": "glarecl0", "if": "depth >= 1" },
+          { "use": "dreambcl" },
+          { "use": "glarecl0" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "dawn-chorus",
+      "spec": "vigil",
+      "for": "damage",
+      "about": "As intended, with Dawn Chorus as the filler near the surface, ahead of Glare.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 25" },
+          { "use": "keepwacl", "if": "health < 50" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "insomncl" },
+          { "use": "unbrokcl" },
+          { "use": "watchfcl", "if": "target.refreshable(swatchcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "lanceocl" },
+          { "use": "rayofwcl" },
+          { "use": "dawnchcl", "if": "depth < 1" },
+          { "use": "wakingcl", "if": "depth >= 1" },
+          { "use": "glarecl0", "if": "depth >= 1" },
+          { "use": "dreambcl" },
+          { "use": "glarecl0" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "glare-only",
+      "spec": "vigil",
+      "for": "damage",
+      "about": "As intended, but Glare as the only filler: no Dream Bolt, so it never sinks.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 25" },
+          { "use": "keepwacl", "if": "health < 50" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "insomncl" },
+          { "use": "unbrokcl" },
+          { "use": "watchfcl", "if": "target.refreshable(swatchcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "lanceocl" },
+          { "use": "rayofwcl" },
+          { "use": "wakingcl", "if": "depth >= 1" },
+          { "use": "glarecl0", "if": "depth >= 1" },
+          { "use": "glarecl0" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "no-cooldowns",
+      "spec": "vigil",
+      "for": "damage",
+      "about": "As intended, without Insomnia and Unbroken Vigil: what the cooldowns are worth.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 25" },
+          { "use": "keepwacl", "if": "health < 50" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "watchfcl", "if": "target.refreshable(swatchcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "lanceocl" },
+          { "use": "rayofwcl" },
+          { "use": "wakingcl", "if": "depth >= 1" },
+          { "use": "glarecl0", "if": "depth >= 1" },
+          { "use": "dreambcl" },
+          { "use": "glarecl0" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "chorus-on-2",
+      "spec": "vigil",
+      "for": "cleave",
+      "about": "As intended, with Dawn Chorus near the surface whenever a second enemy is in it, ahead of Waking Light and Glare.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 25" },
+          { "use": "keepwacl", "if": "health < 50" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "insomncl" },
+          { "use": "unbrokcl" },
+          { "use": "watchfcl", "if": "target.refreshable(swatchcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "lanceocl" },
+          { "use": "rayofwcl" },
+          { "use": "dawnchcl", "if": "enemies(30) >= 2 && depth < 1" },
+          { "use": "wakingcl", "if": "depth >= 1" },
+          { "use": "glarecl0", "if": "depth >= 1" },
+          { "use": "dreambcl" },
+          { "use": "glarecl0" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "chorus-on-3",
+      "spec": "vigil",
+      "for": "cleave",
+      "about": "As chorus-on-2, but only on 3 or more: on 2 it plays as intended.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 25" },
+          { "use": "keepwacl", "if": "health < 50" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "insomncl" },
+          { "use": "unbrokcl" },
+          { "use": "watchfcl", "if": "target.refreshable(swatchcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "lanceocl" },
+          { "use": "rayofwcl" },
+          { "use": "dawnchcl", "if": "enemies(30) >= 3 && depth < 1" },
+          { "use": "wakingcl", "if": "depth >= 1" },
+          { "use": "glarecl0", "if": "depth >= 1" },
+          { "use": "dreambcl" },
+          { "use": "glarecl0" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "chorus-any-depth",
+      "spec": "vigil",
+      "for": "cleave",
+      "about": "As chorus-on-2, but Dawn Chorus at any depth, ahead of climbing back.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 25" },
+          { "use": "keepwacl", "if": "health < 50" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "insomncl" },
+          { "use": "unbrokcl" },
+          { "use": "watchfcl", "if": "target.refreshable(swatchcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "lanceocl" },
+          { "use": "rayofwcl" },
+          { "use": "dawnchcl", "if": "enemies(30) >= 2" },
+          { "use": "wakingcl", "if": "depth >= 1" },
+          { "use": "glarecl0", "if": "depth >= 1" },
+          { "use": "dreambcl" },
+          { "use": "glarecl0" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "chorus-filler",
+      "spec": "vigil",
+      "for": "aoe",
+      "about": "As intended, with Dawn Chorus as the filler at any depth on 3 or more, after Lance and Ray.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 25" },
+          { "use": "keepwacl", "if": "health < 50" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "insomncl" },
+          { "use": "unbrokcl" },
+          { "use": "watchfcl", "if": "target.refreshable(swatchcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "lanceocl" },
+          { "use": "rayofwcl" },
+          { "use": "dawnchcl", "if": "enemies(30) >= 3" },
+          { "use": "wakingcl", "if": "depth >= 1" },
+          { "use": "glarecl0", "if": "depth >= 1" },
+          { "use": "dreambcl" },
+          { "use": "glarecl0" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "chorus-over-lance",
+      "spec": "vigil",
+      "for": "aoe",
+      "about": "As chorus-filler, but Dawn Chorus ahead of Lance and Ray on 3 or more.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 25" },
+          { "use": "keepwacl", "if": "health < 50" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "insomncl" },
+          { "use": "unbrokcl" },
+          { "use": "watchfcl", "if": "target.refreshable(swatchcl)" },
+          { "use": "uneasecl", "if": "target.refreshable(suneascl)" },
+          { "use": "dawnchcl", "if": "enemies(30) >= 3" },
+          { "use": "lanceocl" },
+          { "use": "rayofwcl" },
+          { "use": "wakingcl", "if": "depth >= 1" },
+          { "use": "glarecl0", "if": "depth >= 1" },
+          { "use": "dreambcl" },
+          { "use": "glarecl0" },
+          { "use": "wakingcl" }
+        ]
+      }
+    },
+    {
+      "name": "chorus-only",
+      "spec": "vigil",
+      "for": "aoe",
+      "about": "The cooldowns and Dawn Chorus alone, with Waking Light when it's ready: no dots, Lance or Ray.",
+      "lists": {
+        "main": [
+          { "use": "cocooncl", "if": "health < 25" },
+          { "use": "keepwacl", "if": "health < 50" },
+          { "use": "soothecl", "if": "health < 40" },
+          { "use": "dreamwcl", "if": "health < 70" },
+          { "use": "insomncl" },
+          { "use": "unbrokcl" },
+          { "use": "dawnchcl" },
+          { "use": "wakingcl" },
+          { "use": "glarecl0" }
+        ]
+      }
+    }
+  ],
+  "focuses": [
+    { "name": "typical", "about": "Crit and haste alike: what typical gear wears with no focus.", "weights": { "critRating": 1, "hasteRating": 1 } },
+    { "name": "balanced", "about": "All four ratings alike.", "weights": { "critRating": 1, "hasteRating": 1, "masteryRating": 1, "versatilityRating": 1 } },
+    { "name": "crit", "about": "Crit alone.", "weights": { "critRating": 1 } },
+    { "name": "haste", "about": "Haste alone.", "weights": { "hasteRating": 1 } },
+    { "name": "mastery", "about": "Mastery alone.", "weights": { "masteryRating": 1 } },
+    { "name": "versatility", "about": "Versatility alone.", "weights": { "versatilityRating": 1 } }
+  ]
+}

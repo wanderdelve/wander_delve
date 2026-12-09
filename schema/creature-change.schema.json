@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "creature-change.schema.json",
+  "title": "creatures/stock/<name>.json",
+  "description": "A world's change to a stock creature: its id, and the fields that go over the stock creature's, each a creature's field as creature.schema.json has it, or null to take it away. What it makes has to be a creature that schema takes.",
+  "type": "object",
+  "required": [
+    "id"
+  ],
+  "properties": {
+    "id": {
+      "description": "The stock creature it changes, the same as its file's name: stock/<name>.",
+      "type": "string",
+      "pattern": "^stock/[a-z0-9]+(-[a-z0-9]+)*$"
+    }
+  }
+}

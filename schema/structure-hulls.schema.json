@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "structure-hulls.schema.json",
+  "title": "Structure hulls",
+  "description": "The stock hull shapes ships are built in (client/src/world/structures/hulls.json), each an offsets table; see .agents/formats.md#hulls.",
+  "type": "object",
+  "required": [
+    "hulls"
+  ],
+  "properties": {
+    "hulls": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/hull"
+      }
+    }
+  },
+  "$defs": {
+    "hull": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "scale",
+        "thickness",
+        "stations"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z]+$",
+          "description": "what a ship's hull.shape calls it"
+        },
+        "name": {
+          "type": "string",
+          "description": "what the builder calls it"
+        },
+        "scale": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "the least and most it can be scaled by, [low, high]"
+        },
+        "thickness": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "its planking's, in feet inward from its skin, the same at any scale"
+        },
+        "stations": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "required": [
+              "x",
+              "points"
+            ],
+            "properties": {
+              "x": {
+                "type": "number",
+                "description": "where the station is along the ship, feet from its middle, east toward the bow"
+              },
+              "rake": {
+                "type": "number",
+                "description": "how far the station leans, in feet east (west when less than 0) for every foot over its keel"
+              },
+              "points": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "[y, half-width]: feet up from the waterline, and out to starboard"
+                },
+                "description": "its points from its keel up to its sheer, one at each of the shape's waterlines, the same number at every station"
+              }
+            },
+            "additionalProperties": false
+          },
+          "description": "stations across the ship, from its stern (west) to its bow (east)"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

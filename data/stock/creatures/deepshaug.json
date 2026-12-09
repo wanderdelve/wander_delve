@@ -1,0 +1,28 @@
+{
+  "id": "stock/deepshaug",
+  "name": "Deepshaug",
+  "family": "deepshaug",
+  "creatureType": "demon",
+  "look": {
+    "body": "deepshaug"
+  },
+  "reaction": "hostile",
+  "levels": [
+    36,
+    52
+  ],
+  "attack": {
+    "speed": 2
+  },
+  "abilities": [
+    "demon/curse",
+    "demon/flames"
+  ],
+  "tags": [
+    "melee"
+  ],
+  "resists": {
+    "fire": 25,
+    "holy": -25
+  }
+}

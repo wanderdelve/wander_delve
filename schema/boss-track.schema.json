@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "boss-track.schema.json",
+  "title": "client/src/music/bosses/<name>/boss.json, or a world's music/bosses/<name>/boss.json",
+  "description": "A boss track: music for a boss fight, named for its sound, not one boss. It's sections, each a MIDI file beside it: an intro, a loop for each phase, a bridge into each later phase, and endings for a win and a wipe, plus cues to play over it. Every section has the track's tempo and meter, and loops and bridges are whole bars, so play can switch at a bar line.",
+  "type": "object",
+  "required": [
+    "name",
+    "soundfont",
+    "tempo",
+    "meter",
+    "phases"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "what it's called, by its sound or its place, such as \"Abbey bells\" or \"Dark march\""
+    },
+    "description": {
+      "type": "string",
+      "description": "what it sounds like and what it's for"
+    },
+    "mood": {
+      "description": "mood words, such as pastoral, eerie, besieged, dark, primal",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      }
+    },
+    "suits": {
+      "description": "kinds of place, setting or foe it fits, such as settlement, cave, forest, temple, undead, beast",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      }
+    },
+    "instruments": {
+      "description": "its main instruments, such as harp, choir, organ, taiko",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      }
+    },
+    "soundfont": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "the soundfont it's written for, by name, such as orchestral: a stock font, or a world's own in world.json's soundfonts"
+    },
+    "notes": {
+      "type": "string",
+      "description": "free-form notes for whoever writes the music; the game never reads them"
+    },
+    "tempo": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "beats a minute, as in every section's MIDI"
+    },
+    "meter": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "enum": [
+            2,
+            4,
+            8,
+            16
+          ]
+        }
+      ],
+      "items": false,
+      "minItems": 2,
+      "description": "beats in a bar and the beat's note, such as [3, 4]"
+    },
+    "intro": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*\\.mid$",
+      "description": "plays once as the fight starts, before the first phase's loop"
+    },
+    "phases": {
+      "type": "array",
+      "minItems": 1,
+      "description": "the fight's phases in order; the boss's script moves between them",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "loop"
+        ],
+        "properties": {
+          "loop": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*\\.mid$",
+            "description": "loops while the phase lasts, whole bars"
+          },
+          "bridge": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*\\.mid$",
+            "description": "plays once going into this phase from the one before, whole bars"
+          }
+        }
+      }
+    },
+    "victory": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*\\.mid$",
+      "description": "plays once when the boss dies"
+    },
+    "wipe": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*\\.mid$",
+      "description": "plays once when everyone fighting it dies"
+    },
+    "cues": {
+      "type": "object",
+      "description": "short one-off sounds over whatever's playing, by a name for how they sound, such as brass-stabs; the boss's script fires them",
+      "propertyNames": {
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*\\.mid$",
+        "description": "a Standard MIDI File in the same folder, General MIDI programs"
+      }
+    }
+  }
+}

@@ -1,0 +1,505 @@
+//! What combat works on, as the Go server's Layer: the players in their `hecs` world, the world,
+//! each continent's ground and the saver, with the `CombatState` combat tells and moves players
+//! through, and the server's part of death, experience and loot.
+//!
+//! Combat owns the layer while it works, so what the layer can't do on its own it leaves for the
+//! game to finish once combat's done (`Game::settle`): dropping players who couldn't keep up,
+//! showing those a move took near each other, and showing players the units that came near them,
+//! which takes what combat holds of each.
+
+use delve_combat::death::{Corpse, Death, Graveyard, Life, corpse_id};
+use delve_combat::xp::SavedProgress;
+use delve_combat::{CombatState, Seen, Time};
+use delve_ground::Ground;
+use delve_nav::NavGround;
+use delve_protocol::messages::{AppearFromServer, Character as Shown};
+use delve_protocol::messages::{Move, MovedFromServer, ServerMessage, VanishFromServer};
+use delve_protocol::rails::{self, LootedObject, Position};
+use delve_world::{Lootable, World};
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use super::{Clock, Out, Player, nearby, time_of};
+use crate::saver::Saver;
+use crate::stamps::stamp;
+
+/// A player a move effect put somewhere else, whom those it's come near are still to see.
+pub(crate) struct Relocated {
+    pub id: i64,
+    /// Those it came near, who weren't near before.
+    pub came: Vec<i64>,
+    /// Where it was before.
+    pub was_continent: String,
+    pub was_at: [f64; 3],
+}
+
+pub struct Layer {
+    pub(crate) world: Arc<World>,
+    /// The game's clock, for when things are kept.
+    pub(crate) clock: Clock,
+    pub(crate) ecs: hecs::World,
+    pub(crate) by_id: HashMap<i64, hecs::Entity>,
+    /// Each continent's ground, by key; none for a game that doesn't know it (without_ground).
+    pub(crate) grounds: HashMap<String, Arc<Ground>>,
+    pub(crate) saver: Option<Saver>,
+    /// Players whose outboxes filled while combat told them things, to drop once it's done.
+    pub(crate) behind: Vec<i64>,
+    /// Players combat moved, to finish showing once it's done.
+    pub(crate) relocated: Vec<Relocated>,
+    /// Units to show players as they come near them, once combat's done: whom, and to whom.
+    pub(crate) appearing: Vec<(i64, i64)>,
+    /// The lowest mob id given out: a new mob's is below it (Layer.lastMobID).
+    pub(crate) last_mob_id: i64,
+    /// Players whose carrying changed, to tell and keep once combat's done.
+    pub(crate) carrying: Vec<i64>,
+}
+
+impl Layer {
+    pub(crate) fn new(
+        world: Arc<World>,
+        grounds: HashMap<String, Arc<Ground>>,
+        saver: Option<Saver>,
+    ) -> Layer {
+        Layer {
+            world,
+            clock: Arc::new(std::time::SystemTime::now),
+            ecs: hecs::World::new(),
+            by_id: HashMap::new(),
+            grounds,
+            saver,
+            behind: Vec::new(),
+            relocated: Vec::new(),
+            appearing: Vec::new(),
+            last_mob_id: 0,
+            carrying: Vec::new(),
+        }
+    }
+
+    pub fn player(&self, id: i64) -> Option<hecs::Ref<'_, Player>> {
+        let e = *self.by_id.get(&id)?;
+        self.ecs.get::<&Player>(e).ok()
+    }
+
+    pub(crate) fn player_mut(&self, id: i64) -> Option<hecs::RefMut<'_, Player>> {
+        let e = *self.by_id.get(&id)?;
+        self.ecs.get::<&mut Player>(e).ok()
+    }
+
+    /// Queues a message for a player. False when its outbox is full: it can't keep up.
+    pub(crate) fn put(&self, id: i64, m: &ServerMessage) -> bool {
+        let Ok(text) = serde_json::to_string(m) else {
+            return true;
+        };
+        match self.player(id) {
+            Some(p) => p.out.try_send(Out::Text(text)).is_ok(),
+            None => true,
+        }
+    }
+
+    /// Queues a message for a player, leaving one that can't keep up to be dropped.
+    fn tell(&mut self, id: i64, m: &ServerMessage) {
+        if !self.put(id, m) && !self.behind.contains(&id) {
+            self.behind.push(id);
+        }
+    }
+
+    /// The players near a place on a continent, in the tiles round its own, by id.
+    pub(crate) fn players_near(&self, continent: &str, at: [f64; 3]) -> Vec<i64> {
+        let mut out: Vec<i64> = self
+            .ecs
+            .query::<&Player>()
+            .iter()
+            .filter(|o| o.continent == continent && nearby(o.at, at))
+            .map(|o| o.id)
+            .collect();
+        out.sort_unstable();
+        out
+    }
+
+    /// Everyone else near a player.
+    pub(crate) fn near(&self, id: i64) -> Vec<i64> {
+        let Some((continent, at)) = self.player(id).map(|p| (p.continent.clone(), p.at)) else {
+            return Vec::new();
+        };
+        let mut out = self.players_near(&continent, at);
+        out.retain(|&o| o != id);
+        out
+    }
+
+    /// Has the game show a unit to a player once combat's done.
+    fn appear_to(&mut self, to: i64, who: i64) {
+        if !self.appearing.contains(&(who, to)) {
+            self.appearing.push((who, to));
+        }
+    }
+
+    /// Whether a player's been left not seeing a unit, so it hears nothing of it.
+    pub(crate) fn hides_from(&self, id: i64, from: i64) -> bool {
+        self.player(id)
+            .is_some_and(|p| p.shades.get(&from).copied() == Some(delve_combat::SHADE_HIDDEN))
+    }
+
+    /// A ghost's body as others see it: lying dead where it fell, and targetable (Layer.body).
+    pub(crate) fn body(&self, id: i64) -> Option<Shown> {
+        let p = self.player(id)?;
+        let c = p.corpse.as_ref()?;
+        Some(Shown {
+            id: corpse_id(id),
+            name: format!("Corpse of {}", p.name),
+            look: p.look.clone(),
+            continent: c.continent.clone(),
+            at: c.at,
+            yaw: p.yaw,
+            r#move: Move {
+                gait: "run".into(),
+                ..Move::default()
+            },
+            class: p.class.clone(),
+            dead: true,
+            ..Shown::default()
+        })
+    }
+
+    /// The bodies of ghosts near a place on a continent (Layer.bodiesNear).
+    pub(crate) fn bodies_near(&self, continent: &str, at: [f64; 3]) -> Vec<Shown> {
+        let mut ids: Vec<i64> = self
+            .ecs
+            .query::<&Player>()
+            .iter()
+            .filter(|p| {
+                p.corpse
+                    .as_ref()
+                    .is_some_and(|c| c.continent == continent && nearby(c.at, at))
+            })
+            .map(|p| p.id)
+            .collect();
+        ids.sort_unstable();
+        ids.into_iter().filter_map(|id| self.body(id)).collect()
+    }
+
+    /// The place at (x, z) on a continent standing on the ground there, if the game knows it.
+    fn standing(&self, continent: &str, x: f64, z: f64) -> Option<[f64; 3]> {
+        let s = Ground::at(self.grounds.get(continent)?, x, z).ok()?;
+        Some([x, s.ground, z])
+    }
+
+    /// Saves where a player is, if that's changed.
+    pub(crate) fn save(&mut self, id: i64) {
+        let Some(mut p) = self.player_mut(id) else {
+            return;
+        };
+        let pos = Position {
+            continent: p.continent.clone(),
+            at: p.at,
+            yaw: p.yaw,
+        };
+        if pos != p.saved {
+            p.saved = pos.clone();
+            if let Some(saver) = &self.saver {
+                saver.save_position(id, pos);
+            }
+        }
+    }
+}
+
+impl CombatState for Layer {
+    fn tell_of(&mut self, about: &Seen, m: &ServerMessage) {
+        if about.player {
+            self.tell(about.id, m);
+        }
+        for o in self.players_near(about.continent, about.at) {
+            if o != about.id && !self.hides_from(o, about.id) {
+                self.tell(o, m);
+            }
+        }
+    }
+
+    fn tell_continent(&mut self, continent: &str, m: &ServerMessage) {
+        let mut on: Vec<i64> = self
+            .ecs
+            .query::<&Player>()
+            .iter()
+            .filter(|o| o.continent == continent)
+            .map(|o| o.id)
+            .collect();
+        on.sort_unstable();
+        for o in on {
+            self.tell(o, m);
+        }
+    }
+
+    fn send(&mut self, player: i64, m: &ServerMessage) {
+        self.tell(player, m);
+    }
+
+    fn ground(&self, continent: &str) -> Option<Arc<dyn NavGround>> {
+        self.grounds
+            .get(continent)
+            .map(|g| g.clone() as Arc<dyn NavGround>)
+    }
+
+    /// Moves a player where a move effect put it, saving it there, and tells it and those near:
+    /// those it's left see it vanish, and it them. Those it's come near see it once combat's done.
+    fn relocate(
+        &mut self,
+        id: i64,
+        continent: &str,
+        at: [f64; 3],
+        own: &ServerMessage,
+        seen: &ServerMessage,
+    ) {
+        let before = self.near(id);
+        let Some(was) = self.player_mut(id).map(|mut p| {
+            let was = (p.continent.clone(), p.at);
+            p.continent = continent.to_string();
+            p.at = at;
+            p.mv = Move {
+                gait: "run".into(),
+                ..Move::default()
+            };
+            was
+        }) else {
+            return;
+        };
+        self.save(id);
+        self.tell(id, own);
+        let mut came = Vec::new();
+        for o in self.near(id) {
+            if before.contains(&o) {
+                self.tell(o, seen);
+            } else {
+                came.push(o);
+            }
+        }
+        let after = self.near(id);
+        for &o in before.iter().filter(|o| !after.contains(o)) {
+            self.tell(o, &ServerMessage::Vanish(VanishFromServer { id }));
+            self.tell(id, &ServerMessage::Vanish(VanishFromServer { id: o }));
+        }
+        self.relocated.push(Relocated {
+            id,
+            came,
+            was_continent: was.0,
+            was_at: was.1,
+        });
+    }
+
+    fn motion_settled(&self, id: i64) -> bool {
+        self.player(id).is_none_or(|p| p.motion.settled())
+    }
+
+    fn set_speed(&mut self, id: i64, speed: f64, swim: f64, now: Time) -> bool {
+        self.player_mut(id)
+            .is_some_and(|mut p| p.motion.set_speed(speed, swim, seconds_of(now)))
+    }
+
+    fn teleported(&mut self, id: i64, until: Time) {
+        if let Some(mut p) = self.player_mut(id) {
+            p.motion.teleported(seconds_of(until));
+        }
+    }
+
+    fn slowed(&self, id: i64) -> bool {
+        self.player(id).is_some_and(|p| p.motion.slowed())
+    }
+
+    fn aloft(&self, id: i64) -> bool {
+        self.player(id).is_some_and(|p| p.motion.aloft())
+    }
+
+    /// Keeps the player where it lies once it's fallen (Layer.fallDead's save).
+    fn fall_dead(&mut self, id: i64, _now: Time) {
+        self.save(id);
+    }
+
+    /// Shows the player as dead, a ghost or alive from now on, and keeps its death.
+    fn death_changed(&mut self, id: i64, d: &Death) {
+        let Some(mut p) = self.player_mut(id) else {
+            return;
+        };
+        p.dead = d.state == Life::Dead;
+        p.ghost = d.state == Life::Ghost;
+        p.corpse = d.corpse.clone().filter(|_| p.ghost);
+        let kept = d.fallen().then(|| rails::Death {
+            state: d.state.kept().to_string(),
+            died_at: stamp(d.died_at),
+            corpse: d.corpse.as_ref().map(|c| rails::Corpse {
+                continent: c.continent.clone(),
+                at: c.at,
+            }),
+        });
+        drop(p);
+        if let Some(saver) = &self.saver {
+            saver.save_death(id, kept);
+        }
+    }
+
+    /// The world's graveyards on the player's continent, or else its spawn when that's there, each
+    /// standing on the ground (Layer.graveyardsOn).
+    fn graveyards(&self, id: i64) -> Vec<Graveyard> {
+        let Some((continent, spawn)) = self.player(id).map(|p| (p.continent.clone(), p.spawn.clone())) else {
+            return Vec::new();
+        };
+        let at = |x: f64, z: f64| self.standing(&continent, x, z).unwrap_or([x, 0.0, z]);
+        let mut out: Vec<Graveyard> = self
+            .world
+            .graveyards
+            .iter()
+            .filter(|g| g.continent == continent)
+            .map(|g| Graveyard {
+                id: g.id.clone(),
+                name: g.name.clone(),
+                at: at(g.at[0], g.at[1]),
+            })
+            .collect();
+        if out.is_empty()
+            && let Some((on, spot)) = spawn
+            && on == continent
+        {
+            out.push(Graveyard {
+                id: "spawn".into(),
+                name: String::new(),
+                at: at(spot[0], spot[1]),
+            });
+        }
+        out
+    }
+
+    /// Those near the player see it afresh, once combat's done (Layer.reshow).
+    fn reshow(&mut self, id: i64) {
+        for o in self.near(id) {
+            self.appear_to(o, id);
+        }
+    }
+
+    /// Those near a ghost's body see it, or see it go (Layer.showBody).
+    fn show_body(&mut self, id: i64, corpse: &Corpse, gone: bool) {
+        let m = if gone {
+            ServerMessage::Vanish(VanishFromServer { id: corpse_id(id) })
+        } else {
+            let Some(mut body) = self.body(id) else {
+                return;
+            };
+            (body.continent, body.at) = (corpse.continent.clone(), corpse.at);
+            ServerMessage::Appear(AppearFromServer { character: body })
+        };
+        for o in self.players_near(&corpse.continent, corpse.at) {
+            self.tell(o, &m);
+        }
+    }
+
+    fn carried_changed(&mut self, id: i64) {
+        if !self.carrying.contains(&id) {
+            self.carrying.push(id);
+        }
+    }
+
+    /// Keeps when the player opened a lootable object, full for it (fill).
+    fn opened(&mut self, id: i64, continent: &str, lootable: &Lootable, now: Time) {
+        let key = delve_combat::lootables::looted_key(continent, &lootable.id);
+        if let Some(mut p) = self.player_mut(id) {
+            p.looted.insert(key.clone(), now);
+        }
+        if let Some(saver) = &self.saver {
+            saver.save_looted(
+                id,
+                LootedObject {
+                    object: key,
+                    at: stamp(now),
+                },
+            );
+        }
+    }
+
+    fn looted_at(&self, id: i64, key: &str) -> Option<Time> {
+        self.player(id)?.looted.get(key).copied()
+    }
+
+    fn level_cap(&self) -> i64 {
+        self.world.level_cap
+    }
+
+    fn save_progress(&mut self, id: i64, progress: &SavedProgress) {
+        if let Some(saver) = &self.saver {
+            saver.save_progress(
+                id,
+                delve_saves::Progress {
+                    level: progress.level,
+                    xp: progress.xp,
+                    rested: progress.rested,
+                    resting: progress.resting,
+                    rested_at: stamp(time_of((self.clock)())),
+                },
+            );
+        }
+    }
+
+    /// Others see the player at its new level.
+    fn levelled(&mut self, id: i64, level: i64) {
+        if let Some(mut p) = self.player_mut(id)
+            && !p.class.is_empty()
+        {
+            p.level = level;
+        }
+    }
+
+    /// Those near where a mob is now and weren't near where it was see it come; those it's left
+    /// lose it; and with `say`, those who still see it hear how it moves (Layer.placeMob).
+    fn place_mob(&mut self, mob: &Seen, from: [f64; 3], yaw: f64, mv: &Move, say: bool) {
+        let before = self.players_near(mob.continent, from);
+        let update = ServerMessage::Moved(MovedFromServer {
+            id: mob.id,
+            at: mob.at,
+            yaw,
+            r#move: mv.clone(),
+        });
+        let after = self.players_near(mob.continent, mob.at);
+        for &o in &after {
+            if !before.contains(&o) {
+                self.appear_to(o, mob.id);
+            } else if say && !self.hides_from(o, mob.id) {
+                self.tell(o, &update);
+            }
+        }
+        for &o in before.iter().filter(|o| !after.contains(o)) {
+            self.tell(o, &ServerMessage::Vanish(VanishFromServer { id: mob.id }));
+        }
+    }
+
+    /// A dead mob came back where it was placed: those near see it, and those near only where it
+    /// fell see its body go (Layer.comeBack).
+    fn came_back(&mut self, mob: &Seen, fell_on: &str, fell: [f64; 3]) {
+        let mut gone = self.players_near(fell_on, fell);
+        for o in self.players_near(mob.continent, mob.at) {
+            self.appear_to(o, mob.id);
+            gone.retain(|&g| g != o);
+        }
+        for o in gone {
+            self.tell(o, &ServerMessage::Vanish(VanishFromServer { id: mob.id }));
+        }
+    }
+
+    fn new_mob_id(&mut self) -> i64 {
+        self.last_mob_id -= 1;
+        self.last_mob_id
+    }
+
+    /// A summon came: those near see it (Layer.addSummon).
+    fn add_summon(&mut self, mob: &delve_combat::Unit) {
+        for o in self.players_near(&mob.body.continent, mob.body.at) {
+            self.appear_to(o, mob.id);
+        }
+    }
+
+    /// A summon went: those near lose it (Layer.removeSummon).
+    fn remove_summon(&mut self, mob: &Seen) {
+        for o in self.players_near(mob.continent, mob.at) {
+            self.tell(o, &ServerMessage::Vanish(VanishFromServer { id: mob.id }));
+        }
+    }
+}
+
+/// A moment combat keeps as the game's clock reads it, seconds.
+fn seconds_of(t: Time) -> f64 {
+    t.0 as f64 / 1e9
+}

@@ -1,0 +1,25 @@
+{
+  "id": "stock/wild-horse",
+  "name": "Wild Horse",
+  "family": "horses",
+  "skinnable": true,
+  "creatureType": "beast",
+  "look": {
+    "body": "horse"
+  },
+  "variants": 3,
+  "reaction": "neutral",
+  "levels": [
+    10,
+    20
+  ],
+  "attack": {
+    "speed": 2
+  },
+  "abilities": [
+    "beast/bite"
+  ],
+  "tags": [
+    "melee"
+  ]
+}

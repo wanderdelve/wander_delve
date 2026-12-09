@@ -1,0 +1,35 @@
+# wander_delve
+
+The game server for Delve, a 3D MMO played in the browser. It runs one world from a folder or zip, keeps its characters in a SQLite file, and plays them over a WebSocket: movement on the world's real ground, paths, combat, mobs, death, experience and loot.
+
+It's a Rust port of the Go game server in `nevinera/delve`, and still growing toward all it does.
+
+## Build and test
+
+You need [rustup](https://rustup.rs). It installs the version `rust-toolchain.toml` names.
+
+```sh
+cargo build
+bin/check    # cargo fmt --check, cargo clippy --all-targets -D warnings, cargo test --all-targets
+```
+
+## Run
+
+```sh
+cargo run -p delve-server -- import-characters characters.jsonl --saves saves.sqlite
+cargo run -p delve-server -- serve --world <folder|zip> --saves saves.sqlite --port 8090
+```
+
+See [.agents/workflows.md](.agents/workflows.md) for more, and [.agents/architecture.md](.agents/architecture.md) for how it's built.
+
+## Layout
+
+- `crates/`: the workspace's crates.
+- `data/stock/`: the game's own data: stock classes, origins, creatures, kits, professions, items, kinds, biomes, structure themes and hulls.
+- `schema/`: the JSON Schemas for world files and the game's messages.
+- `testdata/`: fixture worlds and cases shared by several crates. A crate's own fixtures are in its `testdata/`.
+- `scripts/`: tools that compare this server with the Go one.
+
+## License
+
+AGPL-3.0. See [LICENSE](LICENSE).

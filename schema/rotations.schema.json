@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rotations.schema.json",
+  "title": "A class's rotations",
+  "description": "The priority lists the sim's bots play a class's specs by, to compare ways to play, and the gear focuses its typical gear can lean toward. Kept beside the class, as client/src/classes/stock/rotations/<class>.json; nothing in the game reads them. Conditions and what they can ask: game-server/internal/rotation.",
+  "type": "object",
+  "required": ["class", "rotations"],
+  "additionalProperties": false,
+  "properties": {
+    "class": { "type": "string", "description": "The class's id, as stock/knight." },
+    "rotations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "spec", "for", "lists"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "description": "Its name, its own among the spec's rotations." },
+          "spec": { "type": "string", "description": "The specialization it plays." },
+          "for": { "enum": ["damage", "cleave", "aoe", "solo", "tanking", "healing"], "description": "The job it's played at, which sweeps rank it at: damage on one long fight, on a pack of 2 or 3, or on a pack of 5 or more, questing alone, tanking a group's mobs, or healing a group." },
+          "about": { "type": "string", "description": "A line on what it tries." },
+          "variables": {
+            "type": "object",
+            "description": "Conditions named once, used in others as var.<name>.",
+            "additionalProperties": { "type": "string" }
+          },
+          "lists": {
+            "type": "object",
+            "description": "Its lists by name. Picking starts at main; an entry uses an ability, or calls another list, when its condition holds.",
+            "required": ["main"],
+            "additionalProperties": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "oneOf": [{ "required": ["use"] }, { "required": ["call"] }],
+                "properties": {
+                  "use": { "type": "string", "description": "An ability's id." },
+                  "call": { "type": "string", "description": "Another of the rotation's lists." },
+                  "if": { "type": "string", "description": "A condition, as momentum >= 3 && !target.has(judged)." }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "focuses": {
+      "type": "array",
+      "description": "Gear focuses: how typical gear shares its third for secondary ratings among them, to compare stat leanings.",
+      "items": {
+        "type": "object",
+        "required": ["name", "weights"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "description": "Its name, its own among the spec's focuses and the class-wide ones." },
+          "spec": { "type": "string", "description": "The specialization it is for. Left out, it is for every spec." },
+          "about": { "type": "string", "description": "A line on what it tries." },
+          "weights": {
+            "type": "object",
+            "description": "Each rating's share, relative to the others.",
+            "minProperties": 1,
+            "additionalProperties": false,
+            "properties": {
+              "critRating": { "type": "number", "exclusiveMinimum": 0 },
+              "hasteRating": { "type": "number", "exclusiveMinimum": 0 },
+              "masteryRating": { "type": "number", "exclusiveMinimum": 0 },
+              "versatilityRating": { "type": "number", "exclusiveMinimum": 0 }
+            }
+          }
+        }
+      }
+    }
+  }
+}

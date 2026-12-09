@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "biomes.schema.json",
+  "title": "client/src/world/builtin/biomes.json",
+  "description": "Biome definitions: what grows and lies on each biome's ground, and how its ground and water look. The stock ones take ids 0-2047; a world's own will take 2048-4095. Plates, seeds and platters keep a biome by its id and a sub-biome by its id, so neither is ever reused.",
+  "type": "object",
+  "required": ["version", "biomes"],
+  "properties": {
+    "version": { "const": 1 },
+    "about": { "type": "string" },
+    "biomes": { "type": "array", "items": { "$ref": "#/$defs/biome" } }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "biome": {
+      "type": "object",
+      "required": ["id", "name", "tags", "color", "ground", "water", "clutter", "subBiomes"],
+      "properties": {
+        "id": { "type": "integer", "minimum": 0, "maximum": 4095, "description": "what files keep; 2 base-64 digits, 0-2047 stock" },
+        "name": { "type": "string", "minLength": 1 },
+        "tags": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "words many biomes can share, which professions' themes and catches and clutter rules name" },
+        "color": { "$ref": "#/$defs/color", "description": "its tint in /create" },
+        "ground": { "$ref": "#/$defs/ground" },
+        "water": {
+          "description": "how its water looks over the water type's, or null for as the type's",
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "properties": {
+                "color": { "$ref": "#/$defs/color" },
+                "emissive": { "$ref": "#/$defs/color" },
+                "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+                "still": { "type": "number", "minimum": 0, "maximum": 1, "description": "1 for frozen still" },
+                "lava": { "type": "boolean", "description": "drawn as molten rock" }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "clutter": { "$ref": "#/$defs/clutter" },
+        "scatters": { "type": "array", "items": { "$ref": "#/$defs/scatter" }, "description": "what filling an area places in it (client/src/model/scatterFill.js), in order, big trees first, so smaller things fill round them" },
+        "subBiomes": { "type": "array", "maxItems": 15, "items": { "$ref": "#/$defs/subBiome" } }
+      },
+      "additionalProperties": false
+    },
+    "subBiome": {
+      "type": "object",
+      "description": "a part of its biome that overrides some of it, kept in cells as the biome's terrain named <biome>/<name>",
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "type": "integer", "minimum": 1, "maximum": 15, "description": "its place after the biome's own ground; never reused" },
+        "name": { "type": "string", "pattern": "^[a-z]+$" },
+        "color": { "$ref": "#/$defs/color" },
+        "ground": { "$ref": "#/$defs/ground" },
+        "clutter": { "$ref": "#/$defs/clutter" },
+        "groundAs": { "type": "integer", "minimum": 0, "description": "looks as this biome's ground, by id, where it has no ground of its own" },
+        "clutterAs": { "type": "integer", "minimum": 0, "description": "takes this biome's clutter, by id, where it has none of its own" }
+      },
+      "additionalProperties": false
+    },
+    "scatter": {
+      "type": "object",
+      "description": "objects placed uniformly at random, an object to each spacing x spacing square on average, none overlapping another's footprint",
+      "required": ["objects", "spacing"],
+      "properties": {
+        "objects": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^(built:[a-z0-9]+|[a-z]+/.+)$" }, "description": "variant sets, as <collection>/<set> such as trees/broad sycamore, or built:<id> for that object's whole set; each set as likely as the others, and each of its variants" },
+        "spacing": { "type": "number", "exclusiveMinimum": 0, "description": "feet: an object to each spacing x spacing square on average, at full density" },
+        "scale": { "type": "array", "prefixItems": [{ "type": "number", "exclusiveMinimum": 0 }, { "type": "number", "exclusiveMinimum": 0 }], "minItems": 2, "maxItems": 2, "description": "the factors each object's size is rolled between; 0.85 to 1.15 if left out" },
+        "where": {
+          "type": "object",
+          "description": "conditions, each a list of bands: none outside them all. With no slope or water bands, only dry ground no steeper than 50 degrees",
+          "properties": {
+            "slope": { "$ref": "#/$defs/bands", "description": "degrees" },
+            "aboveFloor": { "$ref": "#/$defs/bands", "description": "feet over the lowest ground within about 1,000 ft" },
+            "water": { "$ref": "#/$defs/bands", "description": "feet from the nearest water, negative under it" },
+            "edge": { "$ref": "#/$defs/bands", "description": "feet from where the biome meets another" },
+            "cliff": { "$ref": "#/$defs/bands", "description": "feet from ground steeper than 50 degrees" }
+          },
+          "additionalProperties": false
+        },
+        "subBiomes": { "type": "object", "propertyNames": { "pattern": "^([1-9]|1[0-5])$" }, "additionalProperties": { "type": "number", "minimum": 0 }, "description": "a share of full density in each sub-biome, by id; full in one not named" }
+      },
+      "additionalProperties": false
+    },
+    "bands": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "description": "[min, max] at full density, or [min, max, share] at that share of it, over 1 for thicker",
+        "prefixItems": [{ "type": "number" }, { "type": "number" }, { "type": "number", "minimum": 0 }],
+        "minItems": 2,
+        "maxItems": 3
+      }
+    },
+    "color": { "type": "string", "pattern": "^#[0-9a-f]{6}$" },
+    "ground": {
+      "type": "object",
+      "description": "each ground class's look: flat, slope (over 22 degrees), steep (over 50), shore (by still water) and bank (by running water)",
+      "required": ["flat", "slope", "steep", "shore", "bank"],
+      "properties": {
+        "flat": { "$ref": "#/$defs/look" },
+        "slope": { "$ref": "#/$defs/look" },
+        "steep": { "$ref": "#/$defs/look" },
+        "shore": { "$ref": "#/$defs/look" },
+        "bank": { "$ref": "#/$defs/look" }
+      },
+      "additionalProperties": false
+    },
+    "look": {
+      "type": "object",
+      "required": ["look"],
+      "properties": {
+        "look": { "type": "string", "description": "a look from client/src/v2/look.js's LOOKS" },
+        "patch": { "type": "string", "description": "the look in patches; the look itself if left out" },
+        "share": { "type": "number", "minimum": 0, "maximum": 1, "description": "how much is patches; 0 if left out" }
+      },
+      "additionalProperties": false
+    },
+    "clutter": {
+      "type": "object",
+      "description": "what's drawn on its ground, never stored",
+      "required": ["ground", "shore"],
+      "properties": {
+        "ground": { "type": "array", "items": { "$ref": "#/$defs/clutterRule" }, "description": "on dry ground that isn't too steep" },
+        "shore": { "type": "array", "items": { "$ref": "#/$defs/clutterRule" }, "description": "on shores and banks, as well as the water's own rules" },
+        "barren": { "type": "boolean", "description": "no reeds, lilies or water weed by its water" }
+      },
+      "additionalProperties": false
+    },
+    "clutterRule": {
+      "type": "object",
+      "required": ["kind", "per"],
+      "properties": {
+        "kind": { "type": "string", "description": "a kind from client/src/world/clutter.js's CLUTTER" },
+        "per": { "type": "number", "minimum": 0, "description": "how many a 4 ft square" },
+        "patches": { "type": "number", "minimum": 0, "maximum": 1, "description": "gathered into patches covering about this much" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

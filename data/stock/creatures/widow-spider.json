@@ -1,0 +1,30 @@
+{
+  "id": "stock/widow-spider",
+  "name": "Widow Spider",
+  "family": "spiders",
+  "creatureType": "beast",
+  "look": {
+    "body": "spider",
+    "coloration": "widow",
+    "scale": 0.8
+  },
+  "variants": 1,
+  "reaction": "hostile",
+  "levels": [
+    20,
+    32
+  ],
+  "attack": {
+    "speed": 1.6
+  },
+  "abilities": [
+    "beast/bite"
+  ],
+  "tags": [
+    "melee"
+  ],
+  "health": 0.85,
+  "damage": 1.15,
+  "armor": 0.8,
+  "notes": "Lives in: Dark forests and ruins."
+}

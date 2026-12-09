@@ -1,0 +1,163 @@
+//! Structures where their placements stand them, asked in continent feet.
+
+use std::sync::Arc;
+
+use serde::Deserialize;
+
+use super::plan::null_default;
+use super::{PreparedStructure, radians};
+use crate::{Error, Result};
+
+/// Where a structure stands, as a placed file's structures list holds it.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct Placement {
+    pub id: String,
+    pub structure: String,
+    pub at: [f64; 3],
+    pub turn: f64,
+    #[serde(deserialize_with = "null_default")]
+    pub tiles: Vec<[i64; 2]>,
+}
+
+/// Reads the structures a placed file places.
+pub fn read_placed_structures(data: &[u8]) -> Result<Vec<Placement>> {
+    #[derive(Deserialize)]
+    struct File {
+        #[serde(default, deserialize_with = "null_default")]
+        structures: Vec<Placement>,
+    }
+    let file: File = serde_json::from_slice(data).map_err(|e| Error::new(e.to_string()))?;
+    Ok(file.structures)
+}
+
+/// A prepared structure where a placement stands it, asked in continent feet.
+#[derive(Debug, Clone)]
+pub struct PlacedStructure {
+    prepared: Arc<PreparedStructure>,
+    /// Its placement's.
+    pub id: String,
+    at: [f64; 3],
+    c: f64,
+    s: f64,
+}
+
+/// Stands a prepared structure where a placement says.
+pub fn place(p: Arc<PreparedStructure>, at: [f64; 3], turn_deg: f64) -> PlacedStructure {
+    let r = radians(turn_deg);
+    PlacedStructure {
+        prepared: p,
+        id: String::new(),
+        at,
+        c: r.cos(),
+        s: r.sin(),
+    }
+}
+
+impl PlacedStructure {
+    /// The structure it stands, in its own feet.
+    pub fn prepared(&self) -> &Arc<PreparedStructure> {
+        &self.prepared
+    }
+
+    /// Where it stands, in continent feet.
+    pub fn at(&self) -> [f64; 3] {
+        self.at
+    }
+
+    /// Its own (x, z) for continent (x, z).
+    pub fn local(&self, x: f64, z: f64) -> (f64, f64) {
+        let (dx, dz) = (x - self.at[0], z - self.at[2]);
+        (dx * self.c + dz * self.s, -dx * self.s + dz * self.c)
+    }
+
+    /// Continent (x, z) for (x, z) in its own feet.
+    pub fn world(&self, x: f64, z: f64) -> (f64, f64) {
+        (
+            self.at[0] + x * self.c - z * self.s,
+            self.at[2] + x * self.s + z * self.c,
+        )
+    }
+
+    /// A continent point in its own feet.
+    pub fn local3(&self, p: [f64; 3]) -> [f64; 3] {
+        let (x, z) = self.local(p[0], p[2]);
+        [x, p[1] - self.at[1], z]
+    }
+
+    /// The heights in continent feet you could stand on at continent (x, z).
+    pub fn footholds(&self, x: f64, z: f64, steepest: f64) -> Vec<f64> {
+        self.foothold_slopes(x, z, steepest).0
+    }
+
+    /// footholds, and how steep each one's face is, rise over run.
+    pub fn foothold_slopes(&self, x: f64, z: f64, steepest: f64) -> (Vec<f64>, Vec<f64>) {
+        let (lx, lz) = self.local(x, z);
+        let (mut tops, slopes) = self.prepared.foothold_slopes(lx, lz, steepest);
+        for t in &mut tops {
+            *t += self.at[1];
+        }
+        (tops, slopes)
+    }
+
+    /// Whether it runs into an upright cylinder at continent (x, z).
+    pub fn hits_trunk(&self, x: f64, z: f64, radius: f64, ground: f64, top: f64) -> bool {
+        let (lx, lz) = self.local(x, z);
+        self.prepared
+            .hits_trunk(lx, lz, radius, ground - self.at[1], top - self.at[1])
+    }
+
+    /// Whether continent (x, z) is inside its footprint.
+    pub fn in_footprint(&self, x: f64, z: f64) -> bool {
+        let (lx, lz) = self.local(x, z);
+        self.prepared.in_footprint(lx, lz)
+    }
+
+    /// Whether the line from continent a to b goes into it.
+    pub fn enters(&self, a: [f64; 3], b: [f64; 3], sight: bool) -> bool {
+        self.prepared.enters(self.local3(a), self.local3(b), sight)
+    }
+
+    /// Whether continent point pt is inside one of its solids. sight lets glass through.
+    pub fn solid_at(&self, pt: [f64; 3], sight: bool) -> bool {
+        self.prepared.solid_at(self.local3(pt), sight)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_a_placed_files_structures() {
+        let placed = read_placed_structures(
+            br#"{"version":2,"objects":[],"slabs":[],"structures":[{"id":"strc0001","structure":"stru0001","at":[4088,10,100],"turn":90,"tiles":[[7,0],[8,0]]}]}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            placed,
+            vec![Placement {
+                id: "strc0001".into(),
+                structure: "stru0001".into(),
+                at: [4088.0, 10.0, 100.0],
+                turn: 90.0,
+                tiles: vec![[7, 0], [8, 0]],
+            }]
+        );
+        assert!(read_placed_structures(br#"{"version":2}"#).unwrap().is_empty());
+        assert!(read_placed_structures(b"{").is_err());
+    }
+
+    #[test]
+    fn local_and_world_undo_each_other() {
+        let p = place(
+            Arc::new(super::super::prepare(&Default::default())),
+            [100.0, 10.0, 50.0],
+            90.0,
+        );
+        let (x, z) = p.local(100.0, 58.0);
+        assert!((x - 8.0).abs() < 1e-9 && z.abs() < 1e-9, "{x}, {z}");
+        let (wx, wz) = p.world(x, z);
+        assert!((wx - 100.0).abs() < 1e-9 && (wz - 58.0).abs() < 1e-9);
+    }
+}

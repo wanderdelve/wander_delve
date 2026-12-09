@@ -1,0 +1,21 @@
+{
+  "id": "stock/rabbit",
+  "name": "Rabbit",
+  "family": "critters",
+  "creatureType": "critter",
+  "look": {
+    "body": "rabbit"
+  },
+  "classification": "trivial",
+  "variants": 3,
+  "reaction": "neutral",
+  "attack": {
+    "speed": 2
+  },
+  "abilities": [
+    "critter/nip"
+  ],
+  "tags": [
+    "critter"
+  ]
+}

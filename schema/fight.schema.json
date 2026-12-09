@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fight.schema.json",
+  "title": "A described fight",
+  "description": "One pull for a group to be timed against, as cmd/fight runs it: a pack placed in kill order, which of it is crowd controlled, and the group, its first member the tank the pack runs at. Nothing in the game reads them. Reader: game-server/internal/sim/fight.go.",
+  "type": "object",
+  "required": ["level", "mobs", "group"],
+  "additionalProperties": false,
+  "$defs": {
+    "gear": {
+      "type": "string",
+      "pattern": "^[a-z]+(\\+[0-9]+)?$",
+      "description": "A gear tier: a quality, and item levels over typical after a +, as uncommon+10."
+    }
+  },
+  "properties": {
+    "name": { "type": "string", "description": "Its name in reports; its file's name when left out." },
+    "about": { "type": "string", "description": "A line on what it's for." },
+    "level": { "type": "integer", "minimum": 1, "description": "Everyone's level, the group's and the mobs', unless a mob says its own." },
+    "gear": { "$ref": "#/$defs/gear", "description": "The group's gear tier, uncommon when left out." },
+    "limit": { "type": "number", "minimum": 0, "description": "How many seconds it may go before it's called off; 300 when left out." },
+    "mobs": {
+      "type": "array",
+      "minItems": 1,
+      "description": "The pack, in kill order: the damage dealers kill the first, then the next, though the tank's and area damage can drop one early.",
+      "items": {
+        "type": "object",
+        "required": ["creature"],
+        "additionalProperties": false,
+        "properties": {
+          "creature": { "type": "string", "description": "A creature of the world's, as stock/boric-brute. It says whether the mob's melee or a caster, and what it casts." },
+          "level": { "type": "integer", "minimum": 1, "description": "Its level, the fight's when left out." },
+          "health": { "type": "number", "exclusiveMinimum": 0, "description": "Its health, times the creature's own; 1 when left out." },
+          "damage": { "type": "number", "exclusiveMinimum": 0, "description": "Its damage, times the creature's own; 1 when left out." },
+          "cc": { "type": "boolean", "description": "Whether it's marked for crowd control: members with crowd control keep it on it, and the rest leave it be while there's anything else." }
+        }
+      }
+    },
+    "group": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "description": "Who fights it, the first the tank the pack runs at. A run of a size takes the first that many.",
+      "items": {
+        "type": "object",
+        "required": ["role", "class"],
+        "additionalProperties": false,
+        "properties": {
+          "role": { "enum": ["tank", "healer", "damage"], "description": "How its bot plays." },
+          "class": { "type": "string", "description": "Its class, as stock/knight." },
+          "spec": { "type": "string", "description": "Its specialization." },
+          "rotation": { "type": "string", "description": "The rotation it plays from its class's rotations file; intended when left out, and every ability it knows when the file has no such rotation." },
+          "gear": { "$ref": "#/$defs/gear", "description": "Its own gear tier, the fight's when left out." }
+        }
+      }
+    }
+  }
+}

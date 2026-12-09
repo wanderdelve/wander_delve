@@ -1,0 +1,34 @@
+[package]
+name = "delve-server"
+version = "0.1.0"
+description = "The game server, run from the command line with a world folder and a SQLite save file"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = "1.0.105"
+axum = { version = "0.8.9", features = ["ws"] }
+clap = { version = "4.6.10", features = ["derive", "env"] }
+delve-combat = { version = "0.1.0", path = "../delve-combat" }
+delve-ground = { version = "0.1.0", path = "../delve-ground" }
+delve-nav = { version = "0.1.0", path = "../delve-nav" }
+delve-protocol = { version = "0.1.0", path = "../delve-protocol" }
+delve-rules = { version = "0.1.0", path = "../delve-rules" }
+delve-saves = { version = "0.1.0", path = "../delve-saves" }
+delve-world = { version = "0.1.0", path = "../delve-world" }
+futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
+hecs = "0.11.2"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.157"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "signal", "net", "sync", "time"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tokio-tungstenite = "0.30.0"

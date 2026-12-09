@@ -1,0 +1,416 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "achievements.schema.json",
+  "title": "achievements.json",
+  "description": "A world's own achievements, and which stock ones it turns off. See .agents/formats.md.",
+  "type": "object",
+  "required": [
+    "version"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "off": {
+      "description": "stock achievements the world leaves out: an id, such as stock/level/10, a template, such as stock/coin, or stock/*, every one",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^stock/([\\w/-]+|\\*)$"
+      },
+      "uniqueItems": true
+    },
+    "achievements": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/achievement"
+      }
+    },
+    "mailFrom": {
+      "type": "string",
+      "minLength": 1,
+      "description": "who the letters with achievements' items come from, The Chronicler when left out"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "creatureId": {
+      "description": "a creature's id: 8 characters for a world's own, or stock/<name>",
+      "type": "string",
+      "pattern": "^([0-9a-z]{8}|stock/[a-z0-9]+(-[a-z0-9]+)*)$"
+    },
+    "professionId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]*$"
+    },
+    "continent": {
+      "type": "string",
+      "pattern": "^[\\w-]+$"
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "achievement": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "text",
+        "category"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string",
+          "description": "what it asks, as the panel shows it"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "description": "the heading the panel lists it under"
+        },
+        "hidden": {
+          "type": "boolean",
+          "description": "the panel leaves it out until it's earned"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "kill": {
+          "description": "kills that match, counted from when it ships",
+          "type": "object",
+          "required": [
+            "count"
+          ],
+          "properties": {
+            "creature": {
+              "$ref": "#/$defs/creatureId"
+            },
+            "classification": {
+              "enum": [
+                "trivial",
+                "normal",
+                "elite",
+                "boss"
+              ]
+            },
+            "rare": {
+              "type": "boolean",
+              "description": "only rare mobs count"
+            },
+            "zone": {
+              "$ref": "common.schema.json#/$defs/id"
+            },
+            "count": {
+              "$ref": "#/$defs/count"
+            }
+          },
+          "additionalProperties": false
+        },
+        "killEach": {
+          "description": "each of these creatures killed once, counted from when it ships",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/creatureId"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "quests": {
+          "description": "quests handed in, counted from when it ships",
+          "type": "object",
+          "required": [
+            "count"
+          ],
+          "properties": {
+            "zone": {
+              "$ref": "common.schema.json#/$defs/id"
+            },
+            "count": {
+              "$ref": "#/$defs/count"
+            }
+          },
+          "additionalProperties": false
+        },
+        "gather": {
+          "description": "things gathered from nodes, bodies or water, counted from when it ships",
+          "$ref": "#/$defs/professionCount"
+        },
+        "craft": {
+          "description": "things made with recipes, counted from when it ships",
+          "$ref": "#/$defs/professionCount"
+        },
+        "gatherEach": {
+          "description": "each of a profession's kinds of node gathered once, counted from when it ships",
+          "type": "object",
+          "required": [
+            "profession",
+            "nodes"
+          ],
+          "properties": {
+            "profession": {
+              "$ref": "#/$defs/professionId"
+            },
+            "nodes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "coin": {
+          "description": "copper earned from loot, quests, selling and NPCs' letters, counted from when it ships",
+          "type": "object",
+          "required": [
+            "count"
+          ],
+          "properties": {
+            "count": {
+              "$ref": "#/$defs/count"
+            }
+          },
+          "additionalProperties": false
+        },
+        "level": {
+          "description": "a level reached, as a class if it names one",
+          "type": "object",
+          "required": [
+            "level"
+          ],
+          "properties": {
+            "level": {
+              "type": "integer",
+              "minimum": 2
+            },
+            "class": {
+              "$ref": "common.schema.json#/$defs/classId"
+            },
+            "origin": {
+              "description": "reached as a character of this origin, a stock one or the world's own",
+              "type": "string",
+              "pattern": "^([0-9a-z]{8}|stock/[a-z0-9]+(-[a-z0-9]+)*)$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "explore": {
+          "description": "every named location in a zone or on a continent discovered",
+          "$ref": "#/$defs/place"
+        },
+        "questsDone": {
+          "description": "every quest listed, or in a zone or on a continent, finished; repeatable ones don't count in a zone or continent",
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 1,
+          "properties": {
+            "quests": {
+              "type": "array",
+              "items": {
+                "$ref": "common.schema.json#/$defs/id"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "zone": {
+              "$ref": "common.schema.json#/$defs/id"
+            },
+            "continent": {
+              "$ref": "#/$defs/continent"
+            }
+          },
+          "additionalProperties": false
+        },
+        "skill": {
+          "description": "a profession's skill reached",
+          "type": "object",
+          "required": [
+            "profession",
+            "skill"
+          ],
+          "properties": {
+            "profession": {
+              "$ref": "#/$defs/professionId"
+            },
+            "skill": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 300
+            }
+          },
+          "additionalProperties": false
+        },
+        "recipes": {
+          "description": "every recipe of a profession that the world has, known",
+          "type": "object",
+          "required": [
+            "profession"
+          ],
+          "properties": {
+            "profession": {
+              "$ref": "#/$defs/professionId"
+            }
+          },
+          "additionalProperties": false
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "what a character that's earned it can pick to be called, such as the Ratcatcher; shown in the achievements panel and when inspected, never over its head"
+        },
+        "scope": {
+          "const": "account",
+          "description": "an aggregate met when the account's characters in the world have earned its parts between them, which only the panel's account view shows"
+        },
+        "achievements": {
+          "description": "an aggregate: earned by earning each of these",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^([0-9a-z]{8}|stock/[\\w/-]+)$"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "items": {
+          "description": "items that come by mail as it's earned",
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "required": [
+              "item"
+            ],
+            "properties": {
+              "item": {
+                "$ref": "common.schema.json#/$defs/itemRef"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "kill"
+          ]
+        },
+        {
+          "required": [
+            "killEach"
+          ]
+        },
+        {
+          "required": [
+            "quests"
+          ]
+        },
+        {
+          "required": [
+            "gather"
+          ]
+        },
+        {
+          "required": [
+            "craft"
+          ]
+        },
+        {
+          "required": [
+            "gatherEach"
+          ]
+        },
+        {
+          "required": [
+            "coin"
+          ]
+        },
+        {
+          "required": [
+            "level"
+          ]
+        },
+        {
+          "required": [
+            "explore"
+          ]
+        },
+        {
+          "required": [
+            "questsDone"
+          ]
+        },
+        {
+          "required": [
+            "skill"
+          ]
+        },
+        {
+          "required": [
+            "recipes"
+          ]
+        },
+        {
+          "required": [
+            "achievements"
+          ]
+        }
+      ],
+      "additionalProperties": false,
+      "dependentSchemas": {
+        "scope": {
+          "required": [
+            "achievements"
+          ]
+        }
+      }
+    },
+    "professionCount": {
+      "type": "object",
+      "required": [
+        "count"
+      ],
+      "properties": {
+        "profession": {
+          "$ref": "#/$defs/professionId"
+        },
+        "count": {
+          "$ref": "#/$defs/count"
+        }
+      },
+      "additionalProperties": false
+    },
+    "place": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "zone": {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        "continent": {
+          "$ref": "#/$defs/continent"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

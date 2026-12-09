@@ -1,0 +1,912 @@
+{
+ "about": "Cases for an object solid placed in the world, which client/src/world/solid.test.js and game-server/internal/worlds/solids_test.go both run. A body stands from step over its feet to eyes over them. Placements are as render/objectMeshes.js stands objects: yaw about up and pitch about the object z, radians. A low-blocking object's placement has a ceiling, the height nothing over stands in the way or is stood on; walks false is a placement nothing of stands in the way.",
+ "body": {
+  "step": 1.5,
+  "eyes": 5.5
+ },
+ "steepest": 1.2,
+ "objects": {
+  "crate": {
+   "id": "case0001",
+   "pieces": [
+    {
+     "type": "box",
+     "size": [
+      4,
+      2,
+      4
+     ],
+     "at": [
+      0,
+      1,
+      0
+     ],
+     "turn": [
+      0,
+      0,
+      0
+     ],
+     "color": 0
+    }
+   ]
+  },
+  "ramp": {
+   "id": "case0002",
+   "pieces": [
+    {
+     "type": "wedge",
+     "size": [
+      4,
+      4,
+      4
+     ],
+     "at": [
+      0,
+      2,
+      0
+     ],
+     "turn": [
+      0,
+      0,
+      0
+     ],
+     "color": 0
+    }
+   ]
+  },
+  "steep": {
+   "id": "case0003",
+   "pieces": [
+    {
+     "type": "wedge",
+     "size": [
+      4,
+      8,
+      4
+     ],
+     "at": [
+      0,
+      4,
+      0
+     ],
+     "turn": [
+      0,
+      0,
+      0
+     ],
+     "color": 0
+    }
+   ]
+  },
+  "doorway": {
+   "id": "case0004",
+   "pieces": [
+    {
+     "type": "box",
+     "size": [
+      10,
+      8,
+      1
+     ],
+     "at": [
+      0,
+      4,
+      0
+     ],
+     "turn": [
+      0,
+      0,
+      0
+     ],
+     "color": 0
+    },
+    {
+     "type": "box",
+     "size": [
+      3,
+      7,
+      1
+     ],
+     "at": [
+      0,
+      3.5,
+      0
+     ],
+     "turn": [
+      0,
+      0,
+      0
+     ],
+     "color": 0,
+     "cut": true
+    }
+   ]
+  },
+  "log": {
+   "id": "case0005",
+   "pieces": [
+    {
+     "type": "tubes",
+     "size": [
+      12,
+      12,
+      12
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "turn": [
+      0,
+      0,
+      0
+     ],
+     "color": 0,
+     "tubes": [
+      "AAfOgKgABkgygKgABk",
+      "AAfOgKgyAUgygKgyAU"
+     ]
+    }
+   ]
+  },
+  "tree": {
+   "id": "case0006",
+   "pieces": [
+    {
+     "type": "tubes",
+     "size": [
+      12,
+      12,
+      12
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "turn": [
+      0,
+      0,
+      0
+     ],
+     "color": 0,
+     "tubes": [
+      "AAgAgAgABkgAhkgABQ"
+     ]
+    },
+    {
+     "type": "cards",
+     "size": [
+      10,
+      8,
+      10
+     ],
+     "at": [
+      0,
+      15,
+      0
+     ],
+     "turn": [
+      0,
+      0,
+      0
+     ],
+     "color": 0,
+     "sheet": "broadleaf",
+     "kinds": [],
+     "cards": [],
+     "crown": [
+      0,
+      15,
+      0
+     ]
+    }
+   ]
+  },
+  "post": {
+   "id": "case0007",
+   "pieces": [
+    {
+     "type": "box",
+     "size": [
+      2,
+      12,
+      2
+     ],
+     "at": [
+      0,
+      6,
+      0
+     ],
+     "turn": [
+      0,
+      0,
+      0
+     ],
+     "color": 0
+    }
+   ]
+  }
+ },
+ "cases": [
+  {
+   "object": "crate",
+   "placement": {
+    "at": [
+     100,
+     200
+    ],
+    "y": 10,
+    "yaw": 0.7853981633974483,
+    "scale": 1.5
+   },
+   "footholds": [
+    {
+     "at": [
+      100,
+      200
+     ],
+     "want": [
+      13
+     ]
+    },
+    {
+     "at": [
+      103.5,
+      200
+     ],
+     "want": [
+      13
+     ]
+    },
+    {
+     "at": [
+      104.5,
+      200
+     ],
+     "want": []
+    }
+   ],
+   "moves": [
+    {
+     "from": [
+      93,
+      10,
+      200
+     ],
+     "to": [
+      94,
+      200
+     ],
+     "radius": 1,
+     "want": false
+    },
+    {
+     "from": [
+      93,
+      10,
+      200
+     ],
+     "to": [
+      94.5,
+      200
+     ],
+     "radius": 1,
+     "want": true
+    },
+    {
+     "from": [
+      100,
+      13,
+      200
+     ],
+     "to": [
+      101,
+      200
+     ],
+     "radius": 1,
+     "want": false
+    }
+   ],
+   "sight": [
+    {
+     "from": [
+      90,
+      11,
+      200
+     ],
+     "to": [
+      110,
+      11,
+      200
+     ],
+     "want": true
+    },
+    {
+     "from": [
+      90,
+      14,
+      200
+     ],
+     "to": [
+      110,
+      14,
+      200
+     ],
+     "want": false
+    },
+    {
+     "from": [
+      100,
+      11,
+      200
+     ],
+     "to": [
+      110,
+      11,
+      200
+     ],
+     "want": false
+    }
+   ]
+  },
+  {
+   "object": "crate",
+   "placement": {
+    "at": [
+     0,
+     0
+    ],
+    "y": 0,
+    "pitch": 1.5707963267948966
+   },
+   "footholds": [
+    {
+     "at": [
+      -1,
+      0
+     ],
+     "want": [
+      2
+     ]
+    },
+    {
+     "at": [
+      1,
+      0
+     ],
+     "want": []
+    }
+   ]
+  },
+  {
+   "object": "ramp",
+   "placement": {
+    "at": [
+     0,
+     0
+    ],
+    "y": 0
+   },
+   "footholds": [
+    {
+     "at": [
+      0,
+      0
+     ],
+     "want": [
+      2
+     ]
+    },
+    {
+     "at": [
+      0,
+      1
+     ],
+     "want": [
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "object": "steep",
+   "placement": {
+    "at": [
+     0,
+     0
+    ],
+    "y": 0
+   },
+   "footholds": [
+    {
+     "at": [
+      0,
+      0
+     ],
+     "want": []
+    }
+   ]
+  },
+  {
+   "object": "doorway",
+   "placement": {
+    "at": [
+     0,
+     0
+    ],
+    "y": 0
+   },
+   "footholds": [
+    {
+     "at": [
+      0,
+      0
+     ],
+     "want": [
+      8
+     ]
+    },
+    {
+     "at": [
+      3,
+      0
+     ],
+     "want": [
+      8
+     ]
+    }
+   ],
+   "moves": [
+    {
+     "from": [
+      0,
+      0,
+      -3
+     ],
+     "to": [
+      0,
+      -2
+     ],
+     "radius": 1,
+     "want": false
+    },
+    {
+     "from": [
+      0,
+      0,
+      -3
+     ],
+     "to": [
+      0,
+      0
+     ],
+     "radius": 1,
+     "want": false
+    },
+    {
+     "from": [
+      2.5,
+      0,
+      -3
+     ],
+     "to": [
+      2.5,
+      -1.4
+     ],
+     "radius": 1,
+     "want": true
+    },
+    {
+     "from": [
+      0,
+      0,
+      -3
+     ],
+     "to": [
+      0,
+      0
+     ],
+     "radius": 1.6,
+     "want": true
+    }
+   ],
+   "sight": [
+    {
+     "from": [
+      0,
+      3,
+      -5
+     ],
+     "to": [
+      0,
+      3,
+      5
+     ],
+     "want": false
+    },
+    {
+     "from": [
+      3,
+      3,
+      -5
+     ],
+     "to": [
+      3,
+      3,
+      5
+     ],
+     "want": true
+    }
+   ]
+  },
+  {
+   "object": "log",
+   "placement": {
+    "at": [
+     50,
+     50
+    ],
+    "y": 5,
+    "yaw": 1.5707963267948966
+   },
+   "footholds": [
+    {
+     "at": [
+      50,
+      53
+     ],
+     "want": [
+      7
+     ]
+    },
+    {
+     "at": [
+      50.3,
+      53
+     ],
+     "want": [
+      7
+     ]
+    },
+    {
+     "at": [
+      55,
+      50
+     ],
+     "want": []
+    }
+   ],
+   "moves": [
+    {
+     "from": [
+      47,
+      5,
+      53
+     ],
+     "to": [
+      48.5,
+      53
+     ],
+     "radius": 1,
+     "want": true
+    },
+    {
+     "from": [
+      47,
+      7,
+      53
+     ],
+     "to": [
+      50,
+      53
+     ],
+     "radius": 1,
+     "want": false
+    }
+   ]
+  },
+  {
+   "object": "tree",
+   "placement": {
+    "at": [
+     0,
+     0
+    ],
+    "y": 0
+   },
+   "moves": [
+    {
+     "from": [
+      -3,
+      0,
+      0
+     ],
+     "to": [
+      -1.5,
+      0
+     ],
+     "radius": 1,
+     "want": true
+    },
+    {
+     "from": [
+      -8,
+      12,
+      0
+     ],
+     "to": [
+      -4,
+      0
+     ],
+     "radius": 1,
+     "want": false
+    }
+   ],
+   "sight": [
+    {
+     "from": [
+      -10,
+      15,
+      0
+     ],
+     "to": [
+      10,
+      15,
+      0
+     ],
+     "want": true
+    },
+    {
+     "from": [
+      -10,
+      25,
+      0
+     ],
+     "to": [
+      10,
+      25,
+      0
+     ],
+     "want": false
+    }
+   ]
+  },
+  {
+   "object": "post",
+   "placement": {
+    "at": [
+     0,
+     0
+    ],
+    "y": 0
+   },
+   "footholds": [
+    {
+     "at": [
+      0,
+      0
+     ],
+     "want": [
+      12
+     ]
+    }
+   ],
+   "moves": [
+    {
+     "from": [
+      -3,
+      7,
+      0
+     ],
+     "to": [
+      -1.5,
+      0
+     ],
+     "radius": 1,
+     "want": true
+    }
+   ]
+  },
+  {
+   "object": "post",
+   "placement": {
+    "at": [
+     0,
+     0
+    ],
+    "y": 0,
+    "ceiling": 6
+   },
+   "footholds": [
+    {
+     "at": [
+      0,
+      0
+     ],
+     "want": []
+    }
+   ],
+   "moves": [
+    {
+     "from": [
+      -3,
+      0,
+      0
+     ],
+     "to": [
+      -1.5,
+      0
+     ],
+     "radius": 1,
+     "want": true
+    },
+    {
+     "from": [
+      -3,
+      7,
+      0
+     ],
+     "to": [
+      -1.5,
+      0
+     ],
+     "radius": 1,
+     "want": false
+    }
+   ],
+   "sight": [
+    {
+     "from": [
+      -5,
+      9,
+      0
+     ],
+     "to": [
+      5,
+      9,
+      0
+     ],
+     "want": true
+    }
+   ]
+  },
+  {
+   "object": "crate",
+   "placement": {
+    "at": [
+     0,
+     0
+    ],
+    "y": 0,
+    "ceiling": 6
+   },
+   "footholds": [
+    {
+     "at": [
+      0,
+      0
+     ],
+     "want": [
+      2
+     ]
+    }
+   ],
+   "moves": [
+    {
+     "from": [
+      -4,
+      0,
+      0
+     ],
+     "to": [
+      -2.5,
+      0
+     ],
+     "radius": 1,
+     "want": true
+    }
+   ]
+  },
+  {
+   "object": "post",
+   "placement": {
+    "at": [
+     0,
+     0
+    ],
+    "y": 0,
+    "walks": false
+   },
+   "footholds": [
+    {
+     "at": [
+      0,
+      0
+     ],
+     "want": []
+    }
+   ],
+   "moves": [
+    {
+     "from": [
+      -3,
+      0,
+      0
+     ],
+     "to": [
+      -1.5,
+      0
+     ],
+     "radius": 1,
+     "want": false
+    }
+   ],
+   "sight": [
+    {
+     "from": [
+      -5,
+      3,
+      0
+     ],
+     "to": [
+      5,
+      3,
+      0
+     ],
+     "want": true
+    }
+   ]
+  },
+  {
+   "object": "post",
+   "placement": {
+    "at": [
+     0,
+     0
+    ],
+    "y": 0,
+    "pitch": 0.3,
+    "ceiling": 6
+   },
+   "footholds": [
+    {
+     "at": [
+      0,
+      0
+     ],
+     "want": []
+    }
+   ],
+   "moves": [
+    {
+     "from": [
+      -4,
+      0,
+      0
+     ],
+     "to": [
+      -1.5,
+      0
+     ],
+     "radius": 1,
+     "want": true
+    },
+    {
+     "from": [
+      -4,
+      7,
+      0
+     ],
+     "to": [
+      -1.5,
+      0
+     ],
+     "radius": 1,
+     "want": false
+    }
+   ]
+  }
+ ]
+}

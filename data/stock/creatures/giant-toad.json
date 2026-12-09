@@ -1,0 +1,27 @@
+{
+  "id": "stock/giant-toad",
+  "name": "Giant Toad",
+  "family": "critters",
+  "creatureType": "beast",
+  "look": {
+    "body": "frog",
+    "coloration": "toad",
+    "scale": 2.0
+  },
+  "variants": 3,
+  "reaction": "hostile",
+  "levels": [
+    12,
+    22
+  ],
+  "attack": {
+    "speed": 2.6
+  },
+  "tags": [
+    "melee"
+  ],
+  "abilities": [
+    "beast/bite"
+  ],
+  "notes": "Lives in: Swamps and marshes."
+}

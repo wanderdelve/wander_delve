@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "score.schema.json",
+  "title": "client/src/music/scores/<name>/score.json, or a world's music/<name>/score.json",
+  "description": "A score: the music for a kind of place, its pieces as MIDI files beside it, with how long to wait between them and the stingers that go with them. Places name it; ordinary fights leave it alone.",
+  "type": "object",
+  "required": [
+    "name",
+    "soundfont",
+    "timing",
+    "pieces"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "what it's called, by its sound or its place, such as \"Abbey bells\" or \"Dark march\""
+    },
+    "description": {
+      "type": "string",
+      "description": "what it sounds like and what it's for"
+    },
+    "mood": {
+      "description": "mood words, such as pastoral, eerie, besieged, dark, primal",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      }
+    },
+    "suits": {
+      "description": "kinds of place, setting or foe it fits, such as settlement, cave, forest, temple, undead, beast",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      }
+    },
+    "instruments": {
+      "description": "its main instruments, such as harp, choir, organ, taiko",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      }
+    },
+    "soundfont": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "the soundfont it's written for, by name, such as orchestral: a stock font, or a world's own in world.json's soundfonts"
+    },
+    "notes": {
+      "type": "string",
+      "description": "free-form notes for whoever writes the music; the game never reads them"
+    },
+    "timing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "silence"
+      ],
+      "description": "when pieces play",
+      "properties": {
+        "silence": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "number",
+              "minimum": 0
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "description": "the silence between exploring pieces, [least, most] seconds, picked at random"
+        },
+        "fadeIn": {
+          "type": "number",
+          "minimum": 0,
+          "default": 2,
+          "description": "seconds a piece fades in over when you come into the place"
+        },
+        "fadeOut": {
+          "type": "number",
+          "minimum": 0,
+          "default": 3,
+          "description": "seconds the music fades out over when you leave"
+        },
+        "enterCooldown": {
+          "type": "number",
+          "minimum": 0,
+          "default": 900,
+          "description": "seconds before the entering cue plays again for this place"
+        }
+      }
+    },
+    "pieces": {
+      "type": "array",
+      "minItems": 1,
+      "description": "the score's pieces; several of a kind are variants, picked at random, never the last one twice running",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file",
+          "kind"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*\\.mid$",
+            "description": "a Standard MIDI File in the same folder, General MIDI programs"
+          },
+          "title": {
+            "type": "string",
+            "description": "its name, for listening and picking"
+          },
+          "kind": {
+            "enum": [
+              "explore",
+              "enter",
+              "questDone",
+              "levelUp",
+              "death"
+            ],
+            "description": "explore plays while you're in the place, with silence between; enter is a soft cue as you come in; the rest are stingers over the music"
+          },
+          "when": {
+            "enum": [
+              "day",
+              "night",
+              "any"
+            ],
+            "default": "any",
+            "description": "the time of day it's for"
+          }
+        }
+      }
+    },
+    "boss": {
+      "type": "string",
+      "pattern": "^(stock/)?[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "a boss track to suggest for bosses in the score's places: stock/<name> or the world's own"
+    }
+  }
+}

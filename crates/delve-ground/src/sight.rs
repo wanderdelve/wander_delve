@@ -1,0 +1,159 @@
+//! Line of sight (.agents/formats.md), by the rules client/src/play/sight.js keeps too, tested
+//! against the same cases (game-server/internal/worlds/testdata/sight.json). Clutter doesn't block
+//! sight.
+
+use serde::Deserialize;
+
+use crate::structures::PlacedStructure;
+use crate::things::Thing;
+use crate::{Error, Ground, Result, SIGHT_EYE_FT, Slab};
+
+/// Sight ends this far over the feet of what's looked at.
+pub const SIGHT_CHEST_FT: f64 = 3.5;
+/// The ground this near either end doesn't block: low ceilings, steep ground.
+const SIGHT_ENDS_FT: f64 = 2.0;
+/// How often along the line it looks.
+const SIGHT_STEP_FT: f64 = 0.5;
+
+/// An object, trees among them, that blocks sight, standing at `bottom`: by its kind's solid where
+/// it has one (solids.rs), else its footprint.
+pub struct SightSolid {
+    pub thing: Thing,
+    pub bottom: f64,
+}
+
+impl SightSolid {
+    /// Whether the point is in its upright footprint, a tree's trunk. One with a solid is looked at
+    /// along the whole line instead (sight_clear).
+    fn holds(&self, x: f64, y: f64, z: f64) -> bool {
+        let up = y - self.bottom;
+        up >= 0.0 && up <= self.thing.height && self.thing.inside(x, z)
+    }
+}
+
+/// Whether (x, y, z) is in rock.
+pub type RockAt<'a> = dyn Fn(f64, f64, f64) -> Result<bool> + 'a;
+
+/// Whether the line from a to b (both the sighted points, not feet) misses them all. What either
+/// end is in doesn't block it.
+pub fn sight_clear(
+    a: [f64; 3],
+    b: [f64; 3],
+    rock: &RockAt<'_>,
+    solids: &[SightSolid],
+    slabs: &[&Slab],
+    structures: &[PlacedStructure],
+) -> Result<bool> {
+    if slabs.iter().any(|s| s.enters(a, b)) || structures.iter().any(|s| s.enters(a, b, true)) {
+        return Ok(false);
+    }
+    let length = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2) + (b[2] - a[2]).powi(2)).sqrt();
+    let steps = ((length / SIGHT_STEP_FT).ceil() as usize).max(1);
+    let mut in_way = Vec::new();
+    for s in solids {
+        if let Some(solid) = &s.thing.solid {
+            if s.thing.standing(solid, s.bottom).blocks_sight(a, b) {
+                return Ok(false);
+            }
+            continue;
+        }
+        if !s.holds(a[0], a[1], a[2]) && !s.holds(b[0], b[1], b[2]) {
+            in_way.push(s);
+        }
+    }
+    for n in 0..=steps {
+        let u = n as f64 / steps as f64;
+        let (x, y, z) = (
+            a[0] + (b[0] - a[0]) * u,
+            a[1] + (b[1] - a[1]) * u,
+            a[2] + (b[2] - a[2]) * u,
+        );
+        let along = u * length;
+        if along >= SIGHT_ENDS_FT && along <= length - SIGHT_ENDS_FT && rock(x, y, z)? {
+            return Ok(false);
+        }
+        if in_way.iter().any(|s| s.holds(x, y, z)) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+impl Ground {
+    /// Whether someone with their feet at `from` can see what has its feet at `to`.
+    pub fn sees(&self, from: [f64; 3], to: [f64; 3]) -> Result<bool> {
+        let a = [from[0], from[1] + SIGHT_EYE_FT, from[2]];
+        let b = [to[0], to[1] + SIGHT_CHEST_FT, to[2]];
+        let (mx, mz) = ((a[0] + b[0]) / 2.0, (a[2] + b[2]) / 2.0);
+        let reach = (b[0] - a[0]).hypot(b[2] - a[2]) / 2.0;
+        let plates = self.plates_near(mx, mz, reach + crate::slabs::SLAB_REACH_FT * 2.0)?;
+        let slabs: Vec<&Slab> = plates
+            .iter()
+            .flat_map(|p| &p.slabs)
+            .filter(|s| s.near(mx, mz, reach))
+            .collect();
+        let mut solids = Vec::new();
+        for t in self.things_around(mx, mz, reach, |_, _| true)? {
+            if self.seen_through(&t.kind)? {
+                continue;
+            }
+            let bottom = if t.solid.is_some() {
+                self.thing_bottom(&t)?
+            } else {
+                self.bottom_of(&t)?
+            };
+            solids.push(SightSolid { thing: t, bottom });
+        }
+        let structures = self.structures_near(mx, mz, reach)?;
+        sight_clear(
+            a,
+            b,
+            &|x, y, z| self.rock_at(x, y, z),
+            &solids,
+            &slabs,
+            &structures,
+        )
+    }
+
+    /// Whether (x, y, z) is under the ground and in none of the bakes' air.
+    fn rock_at(&self, x: f64, y: f64, z: f64) -> Result<bool> {
+        match self.height_at(x, z)? {
+            Some(ground) if y < ground => Ok(!self.in_baked_air(x, y, z)?),
+            _ => Ok(false),
+        }
+    }
+
+    /// The height an object stands at. What's in a tile's slots hasn't its own.
+    fn bottom_of(&self, t: &Thing) -> Result<f64> {
+        if t.in_tile {
+            let mut t = t.clone();
+            t.y = f64::NAN;
+            return self.object_y(&t);
+        }
+        self.object_y(t)
+    }
+
+    /// Whether you can see through objects of a type: a built object that says so
+    /// (objects/<id>.json, or the stock ones' stock-kinds.json).
+    pub fn seen_through(&self, kind: &str) -> Result<bool> {
+        let Some(id) = kind.strip_prefix("built:") else {
+            return Ok(false);
+        };
+        if let Some(k) = self.built_kind(kind)? {
+            return Ok(k.seen());
+        }
+        self.through.get(&id.to_string(), || {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct Object {
+                blocks_sight: Option<bool>,
+            }
+            let Some(body) = self.files.read(&format!("objects/{id}.json"))? else {
+                return Ok(false);
+            };
+            let object: Object =
+                serde_json::from_slice(&body).map_err(|e| Error::new(format!("objects/{id}.json: {e}")))?;
+            Ok(object.blocks_sight == Some(false))
+        })
+    }
+}

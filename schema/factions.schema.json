@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "factions.schema.json",
+  "title": "factions.json",
+  "description": "The world's reputation factions: groups a character earns standing with, from Hated to Exalted (game-server/internal/worlds/factions.go, client/src/reputation/standings.js). These aren't sides players take.",
+  "type": "array",
+  "items": {
+    "$ref": "#/$defs/faction"
+  },
+  "$defs": {
+    "standing": {
+      "description": "A standing, lowest first: Hated from -42000 points, Hostile from -6000, Unfriendly from -3000, Neutral from 0, Friendly from 3000, Honored from 9000, Revered from 21000 and Exalted from 42000 to 42999.",
+      "enum": [
+        "hated",
+        "hostile",
+        "unfriendly",
+        "neutral",
+        "friendly",
+        "honored",
+        "revered",
+        "exalted"
+      ]
+    },
+    "faction": {
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-z]{8}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string",
+          "description": "What it is, for the reputation panel."
+        },
+        "group": {
+          "type": "string",
+          "description": "The heading it's under in the reputation panel, such as a league its towns belong to; none puts it under Other."
+        },
+        "start": {
+          "description": "The points a character starts with: the bottom of a standing, or a count. Neutral, 0, if left out.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/standing"
+            },
+            {
+              "type": "integer",
+              "minimum": -42000,
+              "maximum": 42999
+            }
+          ]
+        },
+        "peaceful": {
+          "type": "boolean",
+          "description": "It can't be set at war in the reputation panel: its NPCs can only be fought by those Hostile or worse with it."
+        },
+        "links": {
+          "description": "Factions that share in what's gained with this one: each gets `share` of each gain, below 0 for a rival that loses by it. Losses aren't shared, nor are shares shared again.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "faction",
+              "share"
+            ],
+            "properties": {
+              "faction": {
+                "type": "string",
+                "pattern": "^[0-9a-z]{8}$"
+              },
+              "share": {
+                "type": "number",
+                "minimum": -2,
+                "maximum": 2,
+                "description": "of each gain, such as 0.5 for half, or -1 to lose as much"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "closes": {
+          "description": "Areas it keeps characters under a standing with it out of, such as a tunnel through its lands. One already inside can walk on, and out.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "continent",
+              "area",
+              "below"
+            ],
+            "properties": {
+              "continent": {
+                "type": "string"
+              },
+              "area": {
+                "type": "string",
+                "description": "an area's id in the continent's regions.json"
+              },
+              "below": {
+                "$ref": "#/$defs/standing",
+                "description": "those under this standing are kept out"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "standingChange": {
+      "type": "object",
+      "required": [
+        "faction",
+        "amount"
+      ],
+      "properties": {
+        "faction": {
+          "type": "string",
+          "pattern": "^[0-9a-z]{8}$",
+          "description": "the faction's id"
+        },
+        "amount": {
+          "type": "integer",
+          "description": "points gained, or lost below 0"
+        },
+        "upTo": {
+          "$ref": "#/$defs/standing",
+          "description": "a gain stops at the bottom of this standing"
+        }
+      },
+      "additionalProperties": false
+    },
+    "standingChanges": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/standingChange"
+      }
+    },
+    "standingNeed": {
+      "type": "object",
+      "required": [
+        "faction",
+        "standing"
+      ],
+      "properties": {
+        "faction": {
+          "type": "string",
+          "pattern": "^[0-9a-z]{8}$"
+        },
+        "standing": {
+          "$ref": "#/$defs/standing"
+        }
+      },
+      "additionalProperties": false,
+      "description": "A standing with a faction, by id, that something needs, that standing or better."
+    }
+  }
+}

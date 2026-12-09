@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "profession-change.schema.json",
+  "title": "a world's change to a stock profession",
+  "description": "What a world adds to a stock profession, and takes away. An entry with the id of one the profession has replaces it.",
+  "type": "object",
+  "required": [
+    "id"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "the stock profession it changes"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "item.schema.json"
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "$ref": "profession.schema.json#/$defs/node"
+      }
+    },
+    "corpses": {
+      "type": "array",
+      "items": {
+        "$ref": "profession.schema.json#/$defs/corpse"
+      }
+    },
+    "catches": {
+      "type": "array",
+      "items": {
+        "$ref": "profession.schema.json#/$defs/catch"
+      }
+    },
+    "drops": {
+      "type": "array",
+      "items": {
+        "$ref": "profession.schema.json#/$defs/drop"
+      }
+    },
+    "recipes": {
+      "type": "array",
+      "items": {
+        "$ref": "profession.schema.json#/$defs/recipe"
+      }
+    },
+    "remove": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "the profession's own entries to take away, by id; items can't be",
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]*$"
+          }
+        },
+        "corpses": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]*$"
+          }
+        },
+        "catches": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]*$"
+          }
+        },
+        "drops": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]*$"
+          }
+        },
+        "recipes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]*$"
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "string"
+    }
+  }
+}

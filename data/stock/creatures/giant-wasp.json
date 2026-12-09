@@ -1,0 +1,27 @@
+{
+  "id": "stock/giant-wasp",
+  "name": "Giant Wasp",
+  "family": "wasps",
+  "creatureType": "beast",
+  "look": {
+    "body": "wasp"
+  },
+  "variants": 1,
+  "reaction": "hostile",
+  "levels": [
+    10,
+    20
+  ],
+  "attack": {
+    "speed": 1.6
+  },
+  "abilities": [
+    "beast/bite"
+  ],
+  "tags": [
+    "melee"
+  ],
+  "health": 0.7,
+  "damage": 1.1,
+  "armor": 0.6
+}

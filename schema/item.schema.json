@@ -1,0 +1,298 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "item.schema.json",
+  "title": "an item in a collection",
+  "description": "An item, written by hand, in an item collection file (item-collection.schema.json).",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "quality",
+    "itemLevel"
+  ],
+  "dependentRequired": {
+    "look": ["text"],
+    "inLibrary": ["text"],
+    "set": ["text"],
+    "lore": ["text"]
+  },
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/collectedId"
+    },
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "icon": {
+      "type": "string"
+    },
+    "quality": {
+      "$ref": "common.schema.json#/$defs/quality"
+    },
+    "itemLevel": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "slot": {
+      "$ref": "common.schema.json#/$defs/slot"
+    },
+    "armorType": {
+      "$ref": "common.schema.json#/$defs/armorType"
+    },
+    "weaponType": {
+      "type": "string",
+      "description": "a type from weapons.js's HELD"
+    },
+    "speed": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "caster": {
+      "type": "boolean",
+      "description": "a caster's weapon: it gives spell power in place of weapon damage"
+    },
+    "requiredLevel": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "damage": {
+      "$ref": "common.schema.json#/$defs/range"
+    },
+    "stats": {
+      "type": "object",
+      "description": "gear stats, primary for whichever primary stat the wearer's class uses, and skill.<profession> for skill in a profession",
+      "propertyNames": {
+        "anyOf": [
+          {
+            "$ref": "common.schema.json#/$defs/stat"
+          },
+          {
+            "const": "primary"
+          },
+          {
+            "pattern": "^skill\\.[a-z0-9][a-z0-9_-]*$"
+          }
+        ]
+      },
+      "additionalProperties": {
+        "type": "number"
+      }
+    },
+    "colors": {
+      "$ref": "common.schema.json#/$defs/colors"
+    },
+    "price": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "copper"
+    },
+    "stack": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "slots": {
+      "description": "Makes it a bag: how many slots it adds to what its owner carries while it's in a bag slot. A bag never stacks.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 36
+    },
+    "use": {
+      "description": "The ability using it casts, as ability.schema.json has it, without its id.",
+      "type": "object"
+    },
+    "statuses": {
+      "description": "The statuses its use puts on, as status.schema.json has them. Their ids only need to differ from each other.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "consumed": {
+      "type": "boolean"
+    },
+    "makes": {
+      "type": "object",
+      "required": [
+        "item"
+      ],
+      "additionalProperties": false,
+      "description": "using it from the bags makes another item, using it up and what uses lists, for a quest such as testing samples or putting halves together",
+      "properties": {
+        "item": {
+          "type": "string",
+          "description": "the item it makes"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "how many it makes; 1 by default"
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "item"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "item": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "1 by default"
+              }
+            }
+          },
+          "description": "other items using it uses up as well"
+        },
+        "chance": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "description": "how often it makes the item; what it uses is used up either way; always by default"
+        },
+        "near": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a placed object kind, built:<id>, it has to be used within 30 ft of"
+        }
+      }
+    },
+    "requiresStanding": {
+      "$ref": "factions.schema.json#/$defs/standingNeed",
+      "description": "a standing with a faction you need to buy, use or wear it, such as a faction's quartermaster's gear"
+    },
+    "requiresProfession": {
+      "type": "object",
+      "required": [
+        "profession",
+        "skill"
+      ],
+      "additionalProperties": false,
+      "description": "the skill in a profession, by id, you need to use or wear it",
+      "properties": {
+        "profession": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+        },
+        "skill": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300
+        }
+      }
+    },
+    "gatherTool": {
+      "type": "object",
+      "required": [
+        "profession"
+      ],
+      "additionalProperties": false,
+      "description": "makes it a gathering profession's tool, as a fishing pole is: using it from your bags fishes with it, and while it's in your bags it adds bonus to your skill",
+      "properties": {
+        "profession": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+        },
+        "bonus": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 300
+        }
+      }
+    },
+    "boost": {
+      "type": "object",
+      "required": [
+        "profession",
+        "skill",
+        "duration"
+      ],
+      "additionalProperties": false,
+      "description": "using it, as a lure, adds skill to a profession for duration seconds",
+      "properties": {
+        "profession": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+        },
+        "skill": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300
+        },
+        "duration": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "enchant": {
+      "type": "object",
+      "required": [
+        "slot",
+        "stats"
+      ],
+      "additionalProperties": false,
+      "description": "a scroll: using it works these stats onto the gear you wear where slot says, replacing an enchant already there, and uses it up",
+      "properties": {
+        "slot": {
+          "enum": ["chest", "back", "wrists", "hands", "feet", "weapon", "twoHand", "ranged", "shield"],
+          "description": "an armor slot, or weapon (any weapon in your main hand), twoHand (a two-handed one), ranged (a bow, crossbow or gun) or shield (a shield in your off hand)"
+        },
+        "stats": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["gear", "tool", "consumable", "quest", "material", "recipe", "bag", "other", "junk"],
+      "description": "what sort of thing it is, in place of the kind the game works out from its fields, quests and recipes, for the cases those get wrong"
+    },
+    "teaches": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9_-]*$",
+      "description": "a recipe item: using it teaches <profession>/<recipe id> to a character with the profession and the recipe's skill, and uses it up"
+    },
+    "text": {
+      "$ref": "common.schema.json#/$defs/readableText",
+      "description": "makes it readable: using it from the bags opens its pages in a reading window"
+    },
+    "look": {
+      "$ref": "common.schema.json#/$defs/readableLook",
+      "description": "a readable item's reading window, parchment when left out"
+    },
+    "inLibrary": {
+      "type": "boolean",
+      "description": "whether reading it keeps it in the reader's Library, true when left out"
+    },
+    "set": {
+      "$ref": "common.schema.json#/$defs/readableSet"
+    },
+    "lore": {
+      "$ref": "common.schema.json#/$defs/loreRefs",
+      "description": "for a readable item, the lore entries its text shows players"
+    },
+    "notes": {
+      "type": "string",
+      "description": "free-form notes on intent and backstory; the game never reads them"
+    }
+  }
+}

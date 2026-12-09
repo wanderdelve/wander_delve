@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "origin.schema.json",
+  "title": "origins/<id>.json",
+  "description": "An origin characters can be made as: a people or kind of being, with the body its characters' looks are built on. A world offers the ones world.json's origins list, stock or its own, each starting at its own spawns.",
+  "type": "object",
+  "required": ["id", "name", "body"],
+  "properties": {
+    "id": {
+      "description": "8 characters for a world's own, or stock/<name> for one the game ships.",
+      "type": "string",
+      "pattern": "^([0-9a-z]{8}|stock/[a-z0-9]+(-[a-z0-9]+)*)$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "description": "what character making shows of it: a line or two",
+      "type": "string"
+    },
+    "body": {
+      "description": "the body its characters' looks are built on: humanoid, a shipped body such as wolf, or one of the world's own in its models.json",
+      "type": "string",
+      "minLength": 1
+    },
+    "look": {
+      "description": "its body base, for a humanoid body: look settings over the person base's (game-server/internal/worlds/person-base.json). A value pins a setting, [low, high] bounds a slider, and a list limits a choice to those it names, and colors does the same for each color. A character's look is kept inside it.",
+      "type": "object",
+      "properties": {
+        "colors": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/rule" }
+        }
+      },
+      "additionalProperties": { "$ref": "#/$defs/rule" }
+    },
+    "abilities": {
+      "type": "array",
+      "description": "what its characters can do beside their class: abilities in the class format, each with the level it's granted at, shown in the spellbook under the origin's name",
+      "items": { "allOf": [{ "$ref": "ability.schema.json" }, { "type": "object", "required": ["level"], "properties": { "level": { "type": "integer", "minimum": 1 } } }] }
+    },
+    "statuses": {
+      "type": "array",
+      "description": "the statuses its abilities and passives apply",
+      "items": { "$ref": "status.schema.json" }
+    },
+    "passives": {
+      "type": "array",
+      "description": "statuses its characters always hold, each from a level",
+      "items": {
+        "type": "object",
+        "required": ["status", "level"],
+        "properties": { "status": { "$ref": "common.schema.json#/$defs/id", "x-refers": "status" }, "level": { "type": "integer", "minimum": 1 } },
+        "x-what": "A passive"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "rule": {
+      "oneOf": [
+        { "type": "number" },
+        { "type": "string", "minLength": 1 },
+        { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+        { "type": "array", "items": { "type": "string", "minLength": 1 }, "minItems": 1, "uniqueItems": true }
+      ]
+    }
+  }
+}

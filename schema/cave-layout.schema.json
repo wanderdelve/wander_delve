@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cave-layout.schema.json",
+  "title": "caves/layout.json",
+  "description": "A continent's cave networks and their entrances, at places/continents/<c>/caves/layout.json.",
+  "type": "object",
+  "required": ["version", "networks", "entrances"],
+  "properties": {
+    "version": { "const": 3 },
+    "networks": { "type": "array", "items": { "$ref": "#/$defs/network" } },
+    "entrances": { "type": "array", "items": { "$ref": "#/$defs/entrance" } },
+    "carved": {
+      "type": "object",
+      "description": "Each entrance by id as it was when last carved.",
+      "additionalProperties": { "type": "object" }
+    }
+  },
+  "$defs": {
+    "xyz": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+    "slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "network": {
+      "type": "object",
+      "required": ["slug"],
+      "properties": {
+        "slug": { "$ref": "#/$defs/slug" },
+        "score": { "$ref": "common.schema.json#/$defs/scoreRef", "description": "the score in the network's caves, over any place above them" },
+        "box": { "type": "array", "items": { "type": "integer", "multipleOf": 4 }, "minItems": 6, "maxItems": 6, "description": "its network file's box, [x0, y0, z0, x1, y1, z1] in continent feet" },
+        "origin": { "type": "array", "items": { "type": "integer", "multipleOf": 4 }, "minItems": 3, "maxItems": 3, "description": "the point its files are kept from, [x, y, z] in continent feet, a multiple of 8 across and 4 up; left out at the continent's origin" },
+        "hewn": { "type": "boolean", "description": "its rock cut by hands and tools, as a mine's, or natural: how its rock looks" },
+        "roughed": { "type": "boolean", "description": "true once it's been roughed out: its entrances' old tubes are never filled again, as its air may run through them" }
+      }
+    },
+    "entrance": {
+      "type": "object",
+      "required": ["id", "net", "mouth", "yaw"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^e\\d+$" },
+        "net": { "$ref": "#/$defs/slug" },
+        "mouth": { "$ref": "#/$defs/xyz", "description": "the middle of its mouth's floor" },
+        "yaw": { "type": "number", "description": "the way it runs in, degrees, 0 toward +z" },
+        "length": { "enum": [16, 32, 48, 64], "description": "how far in its far end is, feet across" },
+        "slope": { "enum": ["level", "down"], "description": "down drops 1 ft for every 5 in" },
+        "width": { "type": "number", "minimum": 16, "maximum": 24, "description": "its tube's width and height, feet" },
+        "style": { "enum": ["natural", "mine"] }
+      }
+    }
+  }
+}

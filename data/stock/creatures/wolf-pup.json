@@ -1,0 +1,31 @@
+{
+  "id": "stock/wolf-pup",
+  "name": "Wolf Pup",
+  "family": "wolves",
+  "skinnable": true,
+  "creatureType": "beast",
+  "look": {
+    "body": "wolf",
+    "coloration": "grey",
+    "scale": 0.6
+  },
+  "variants": 3,
+  "reaction": "neutral",
+  "levels": [
+    1,
+    6
+  ],
+  "attack": {
+    "speed": 1.6
+  },
+  "abilities": [
+    "beast/bite"
+  ],
+  "tags": [
+    "melee"
+  ],
+  "health": 0.7,
+  "damage": 1.1,
+  "armor": 0.6,
+  "notes": "Lives in: Near wolf dens in forests."
+}

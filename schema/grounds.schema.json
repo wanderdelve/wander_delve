@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "grounds.schema.json",
+  "title": "client/src/world/builtin/grounds.json",
+  "description": "What ground is painted with: textures, and looks, each a texture and a tint. Plates keep a look by its id, so ids are never reused. Stock looks take ids 0-2047; a world's own will take 2048-4095.",
+  "type": "object",
+  "required": ["version", "textures", "looks"],
+  "properties": {
+    "version": { "const": 1 },
+    "about": { "type": "string" },
+    "textures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "ft", "source"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z][a-z-]*$", "description": "its picture is client/src/render/ground/<name>.ktx2, compressed for the GPU, its height in its alpha" },
+          "ft": { "type": "number", "exclusiveMinimum": 0, "description": "how far it stretches before it repeats" },
+          "source": { "type": "string", "format": "uri", "description": "the page it came from" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "looks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "texture"],
+        "properties": {
+          "id": { "type": "integer", "minimum": 0, "maximum": 4095, "description": "what plates keep; 2 base-64 digits, 0-2047 stock" },
+          "name": { "type": "string", "minLength": 1, "description": "what biomes' ground classes name" },
+          "texture": { "type": "string", "description": "one of textures, by name" },
+          "tint": {
+            "type": "array",
+            "items": { "type": "number", "minimum": 0, "maximum": 4 },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "red, green and blue the texture's colour is multiplied by; 1 each where it's left out"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

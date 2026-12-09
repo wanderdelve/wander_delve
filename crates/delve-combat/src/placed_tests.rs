@@ -1,0 +1,193 @@
+//! mobs_test.go's tests of placing mobs: their levels, health, look, armor and resists, and where
+//! they stand. Its tests of dying and coming back wait for death, and of being seen for the
+//! server.
+
+use std::sync::Arc;
+
+use delve_rules::combat::{HitContext, mob_ability_scale};
+use delve_world::{Creature, Levels, Placed, Spot};
+use serde_json::json;
+
+use crate::harness::Fight;
+use crate::placed::{leaning, mob_base, mob_gear};
+use crate::time::Time;
+use crate::{Unit, radius_of, stride_of};
+
+/// The goblin mob_test.go's mobWorld places: half a normal mob's health.
+fn goblin() -> Creature {
+    Creature {
+        id: "gobl0001".into(),
+        name: "Goblin".into(),
+        look: json!({"body": "goblin"}),
+        health: 0.5,
+        ..Creature::default()
+    }
+}
+
+fn placing(id: &str, continent: &str, at: [f64; 3], levels: [i64; 2]) -> Placed {
+    Placed {
+        id: id.into(),
+        creature: "gobl0001".into(),
+        continent: continent.into(),
+        at: Spot(at),
+        levels: Levels(levels),
+        ..Placed::default()
+    }
+}
+
+#[test]
+fn placed_creatures_stand_in_the_world() {
+    let mut f = Fight::new();
+    f.set_dice(0.5);
+    let c = Arc::new(goblin());
+    let mut p1 = placing("p1", "main", [100.0, 50.0, 110.0], [3, 3]);
+    p1.yaw = 90.0;
+    f.cm.add_placed(-2, &p1, c.clone(), None);
+    f.cm.add_placed(-3, &placing("p2", "far", [40.0, 0.0, 40.0], [2, 4]), c, None);
+    let g = f.cm.get(-2).unwrap();
+    assert_eq!(g.body.name, "Goblin");
+    assert_eq!(g.body.level, 3);
+    assert!(
+        g.health == 36.0 && g.max_health == 36.0,
+        "health {} of {}",
+        g.health,
+        g.max_health
+    );
+    let m = g.mob.as_ref().unwrap();
+    assert!(!m.training && m.look["body"] == "goblin" && m.reaction == "hostile");
+    assert!(
+        g.body.at[0] == 100.0 && g.body.at[2] == 110.0,
+        "at {:?}",
+        g.body.at
+    );
+    assert!(
+        (g.body.yaw - std::f64::consts::FRAC_PI_2).abs() <= 1e-9,
+        "yaw {}",
+        g.body.yaw
+    );
+    let far = f.cm.get(-3).unwrap();
+    assert!(
+        far.body.level == 3 && far.body.continent == "far",
+        "the far goblin = {:?}",
+        far.body
+    );
+}
+
+#[test]
+fn a_creatures_levels_keep_its_mobs_inside() {
+    let mut c = goblin();
+    c.levels = Some(Levels([5, 8]));
+    let c = Arc::new(c);
+    for (roll, want) in [(0.0, [5, 7, 8]), (0.99, [5, 8, 8])] {
+        let mut f = Fight::new();
+        f.set_dice(roll);
+        let mut got = Vec::new();
+        for (i, (id, levels)) in [("low", [1, 2]), ("across", [7, 30]), ("high", [58, 58])]
+            .into_iter()
+            .enumerate()
+        {
+            let mid = -2 - i as i64;
+            f.cm.add_placed(
+                mid,
+                &placing(id, "main", [100.0, 0.0, 110.0], levels),
+                c.clone(),
+                None,
+            );
+            got.push(f.cm.get(mid).unwrap().body.level);
+        }
+        assert_eq!(got, want, "rolling {roll}");
+    }
+}
+
+#[test]
+fn creatures_resist_their_schools() {
+    let c = Creature {
+        resists: [("fire".to_string(), 50.0), ("frost".to_string(), -25.0)].into(),
+        ..Creature::default()
+    };
+    let mut f = Fight::new();
+    let mut u = Unit::new(-1, mob_base(100.0, 10), 100.0);
+    u.gear = mob_gear(&c, 10);
+    f.cm.insert(u);
+    let taken = |school: &str| {
+        let ctx = HitContext {
+            schools: vec![school.to_string()],
+            ..HitContext::default()
+        };
+        f.cm.stats_of(-1, Some(&ctx), Time::ZERO).damage_taken
+    };
+    let (fire, frost, physical) = (taken("fire"), taken("frost"), taken("physical"));
+    assert!(
+        fire == 0.5 && frost == 1.25 && physical == 1.0,
+        "fire {fire}, frost {frost}, physical {physical}"
+    );
+    assert_eq!(f.cm.stats_of(-1, None, Time::ZERO).damage_taken, 1.0);
+}
+
+#[test]
+fn mob_heals_grow_as_their_hits_do() {
+    for level in [1, 10, 40] {
+        let base = mob_base(100.0, level);
+        assert!(
+            base.healing_done == mob_ability_scale(level) && base.healing_done == base.damage_done,
+            "level {level} heals {} and hurts {}",
+            base.healing_done,
+            base.damage_done
+        );
+    }
+}
+
+#[test]
+fn a_placed_npcs_lean_goes_in_its_look() {
+    let got = leaning(&json!({"hair": ["bun", "bald"]}), "feminine");
+    assert_eq!(got.to_string(), r#"{"hair":["bun","bald"],"lean":"feminine"}"#);
+    assert_eq!(leaning(&json!({"a": 1}), "").to_string(), r#"{"a":1}"#);
+}
+
+#[test]
+fn the_fixtures_mobs_stand_on_the_ground() {
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
+    let w = delve_world::World::open(&path).unwrap();
+    let ground: Arc<dyn delve_nav::NavGround> = Arc::new(delve_ground::Ground::new(w.files.clone(), "main"));
+    let mut f = Fight::new();
+    f.cm.state.grounds.insert("main".into(), ground.clone());
+    let mut names = std::collections::BTreeMap::new();
+    for (i, p) in w.placed.iter().enumerate() {
+        let id = -1 - i as i64;
+        f.cm.add_placed(id, p, w.creature_of(p).unwrap().clone(), None);
+        let m = f.cm.get(id).unwrap();
+        *names.entry(m.body.name.clone()).or_insert(0) += 1;
+        let s = ground.at(m.body.at[0], m.body.at[2]).unwrap().unwrap();
+        assert!(
+            m.body.at[1] == s.ground && m.body.at[1] != 0.0,
+            "{} at {:?}, ground {}",
+            m.body.name,
+            m.body.at,
+            s.ground
+        );
+    }
+    assert!(names["Goblin"] == 3 && names["Wolf"] == 1, "mobs = {names:?}");
+}
+
+#[test]
+fn a_mobs_stride_and_width_follow_its_body() {
+    let mut f = Fight::new();
+    let tyrant = Arc::new(Creature {
+        look: json!({"body": "tyrant"}),
+        ..Creature::default()
+    });
+    f.cm.add_placed(-2, &placing("t", "main", [0.0, 0.0, 0.0], [1, 1]), tyrant, None);
+    f.cm.add_placed(
+        -3,
+        &placing("g", "main", [0.0, 0.0, 0.0], [1, 1]),
+        Arc::new(goblin()),
+        None,
+    );
+    let (t, g) = (f.cm.get(-2).unwrap(), f.cm.get(-3).unwrap());
+    assert!((stride_of(t) - 14.5 * 2.0 / 3.0).abs() < 1e-9 && (radius_of(t) - 14.5 / 3.0).abs() < 1e-9);
+    assert_eq!(
+        stride_of(g),
+        delve_ground::MOB_GAP_FT,
+        "a small one strides the least a mob does"
+    );
+}
