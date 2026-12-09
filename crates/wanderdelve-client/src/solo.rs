@@ -1,15 +1,18 @@
 //! Playing alone: the app runs the game server inside itself, on the world's own save file, and
-//! plays on it over channels in memory.
+//! plays on it over channels in memory. It can open to the local network for friends to join.
 
-use std::path::Path;
+use std::net::Ipv4Addr;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use wanderdelve_protocol::create::NewCharacter;
+use wanderdelve_protocol::login::Mode;
 use wanderdelve_protocol::messages::ServerMessage;
-use wanderdelve_server::AppState;
 use wanderdelve_server::connection::{Frame, in_memory};
+use wanderdelve_server::lan::{self, Announcer, Targets};
 use wanderdelve_server::status::About;
+use wanderdelve_server::{AppState, auth, tls};
 use wanderdelve_world::World;
 
 use crate::net::{Connection, Far, Heard, Login};
@@ -18,6 +21,28 @@ use crate::net::{Connection, Far, Heard, Login};
 pub struct Host {
     runtime: Option<tokio::runtime::Runtime>,
     state: AppState,
+    /// The save file, which opening to the network sets up for logins.
+    saves: PathBuf,
+}
+
+/// The app's game open to the local network, till it's dropped.
+pub struct Lan {
+    /// Where friends can reach it, one for each of this machine's networks.
+    pub addresses: Vec<String>,
+    /// The password friends give the first time they join.
+    pub password: String,
+    /// The start of its certificate's fingerprint, for friends to check.
+    pub fingerprint: String,
+    stop: Option<tokio::sync::oneshot::Sender<()>>,
+    _announcer: Announcer,
+}
+
+impl Drop for Lan {
+    fn drop(&mut self) {
+        if let Some(stop) = self.stop.take() {
+            let _ = stop.send(());
+        }
+    }
 }
 
 impl Host {
@@ -25,6 +50,7 @@ impl Host {
     /// there's none. This reads the whole world, so it's slow: call it off the UI thread.
     pub fn start(world: &Path, saves: &Path) -> Result<Host, String> {
         let world = Arc::new(World::open(world).map_err(|e| format!("couldn't read the world: {e}"))?);
+        let path = saves.to_path_buf();
         let saves =
             wanderdelve_saves::Saves::open(saves).map_err(|e| format!("couldn't open the save file: {e}"))?;
         let runtime = tokio::runtime::Builder::new_multi_thread()
@@ -38,6 +64,62 @@ impl Host {
         Ok(Host {
             runtime: Some(runtime),
             state,
+            saves: path,
+        })
+    }
+
+    /// Opens the game to the local network as `name`, on `port` (any free one if it's 0), for
+    /// friends to join with `password` the first time and one of their own after. Those already
+    /// in the save file stay yours: no one can claim their names. The game goes on when it closes.
+    pub fn open_to_lan(&self, name: &str, password: &str, port: u16) -> Result<Lan, String> {
+        let Some(runtime) = &self.runtime else {
+            return Err("the server has stopped".into());
+        };
+        let saves = wanderdelve_saves::Saves::open(&self.saves)
+            .map_err(|e| format!("couldn't open the save file: {e}"))?;
+        auth::lock_players(&saves)?;
+        auth::set_mode(&saves, Mode::Open, Some(password))?;
+        let identity = tls::identity(&saves)?;
+        let config = identity.server_config()?;
+        let mut about = (*self.state.about).clone();
+        about.name = name.to_string();
+        about.login = Mode::Open;
+        let hash = about.world_hash.clone();
+        let mut state = self.state.clone();
+        state.about = Arc::new(about);
+
+        let _in = runtime.enter();
+        let listener = runtime
+            .block_on(tokio::net::TcpListener::bind((Ipv4Addr::UNSPECIFIED, port)))
+            .map_err(|e| format!("couldn't listen on the network: {e}"))?;
+        let port = listener
+            .local_addr()
+            .map_err(|e| format!("couldn't listen on the network: {e}"))?
+            .port();
+        let listener = tls::TlsListener::new(listener, config)
+            .map_err(|e| format!("couldn't listen on the network: {e}"))?;
+        let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+        runtime.spawn(async move {
+            let stopped = async {
+                let _ = stopped.await;
+            };
+            if let Err(e) = wanderdelve_server::serve_until(listener, state, stopped).await {
+                tracing::warn!("the game stopped listening on the network: {e}");
+            }
+        });
+        let mut addresses: Vec<String> = lan::interfaces()
+            .into_iter()
+            .map(|(ip, _)| format!("{ip}:{port}"))
+            .collect();
+        if addresses.is_empty() {
+            addresses.push(format!("127.0.0.1:{port}"));
+        }
+        Ok(Lan {
+            addresses,
+            password: password.to_string(),
+            fingerprint: wanderdelve_protocol::tls::short(&identity.fingerprint()),
+            stop: Some(stop),
+            _announcer: Announcer::start(name, &hash, port, Targets::Broadcast),
         })
     }
 

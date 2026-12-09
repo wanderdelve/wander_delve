@@ -18,7 +18,7 @@ use crate::net::{self, Connection, Heard, Login};
 use crate::pins::Pins;
 use crate::scene::Scene;
 use crate::screen::{Nav, Screen};
-use crate::solo::Host;
+use crate::solo::{Host, Lan};
 use crate::walking::{Walking, held_in};
 use crate::{Shared, WorldView, theme};
 use wanderdelve_protocol::login::Credentials;
@@ -62,7 +62,11 @@ struct Session {
     /// The time of day, as the server last said it, and when it said it.
     day: Option<(DayClock, Instant)>,
     /// The app's own server, when playing alone. It stops as you leave, saving everyone.
-    _host: Option<Host>,
+    host: Option<Host>,
+    /// The app's own server open to the network, while it is, or the password to open it with.
+    lan: Option<Lan>,
+    lan_password: String,
+    lan_problem: Option<String>,
 }
 
 impl Session {
@@ -82,7 +86,10 @@ impl Session {
             walking: None,
             last_frame: None,
             day: None,
-            _host: host,
+            host,
+            lan: None,
+            lan_password: wanderdelve_server::auth::passphrase().unwrap_or_default(),
+            lan_problem: None,
         }
     }
 
@@ -319,6 +326,10 @@ impl PlayingScreen {
             walking,
             last_frame,
             day,
+            host,
+            lan,
+            lan_password,
+            lan_problem,
             ..
         } = session.as_mut();
         let mut nav = Nav::Stay;
@@ -372,6 +383,11 @@ impl PlayingScreen {
                     if let Some(why) = &walking.walk_to.why {
                         ui.label(theme::muted(why.as_str()));
                     }
+                }
+                if let Some(host) = host {
+                    ui.add_space(12.0);
+                    let who = scene.you.as_ref().map_or("Your", |you| you.name.as_str());
+                    open_to_lan(ui, host, who, lan, lan_password, lan_problem, shared.lan_port);
                 }
                 ui.add_space(16.0);
                 if ui.button("Leave").clicked() {
@@ -487,4 +503,49 @@ fn steer(ui: &egui::Ui, view: &egui::Response, walking: &mut Walking, shared: &S
 /// A place, as `x 10, y -4, z 20` in whole feet.
 fn at(at: [f64; 3]) -> String {
     format!("x {:.0}, y {:.0}, z {:.0}", at[0], at[1], at[2])
+}
+
+/// Opening the app's own game to the network for friends, and closing it again.
+fn open_to_lan(
+    ui: &mut egui::Ui,
+    host: &Host,
+    who: &str,
+    lan: &mut Option<Lan>,
+    password: &mut String,
+    problem: &mut Option<String>,
+    port: u16,
+) {
+    ui.label(theme::section("Friends"));
+    if let Some(open) = lan {
+        ui.label("Open to LAN. Friends join from Join, or at:");
+        for address in &open.addresses {
+            ui.add(egui::Label::new(theme::muted(address)).selectable(true));
+        }
+        ui.label(theme::muted(format!("Password {}", open.password)));
+        ui.label(theme::muted(format!("Certificate {}", open.fingerprint)));
+        if ui.button("Close to LAN").clicked() {
+            *lan = None;
+        }
+        return;
+    }
+    let label = ui.label(theme::muted("Password friends join with"));
+    ui.add(egui::TextEdit::singleline(password).desired_width(200.0))
+        .labelled_by(label.id);
+    if ui.button("Open to LAN").clicked() {
+        let name = format!("{who}'s game");
+        // The usual port, so a saved server stays right; any other if that's taken.
+        let opened = host
+            .open_to_lan(&name, password.trim(), port)
+            .or_else(|_| host.open_to_lan(&name, password.trim(), 0));
+        match opened {
+            Ok(open) => {
+                *lan = Some(open);
+                *problem = None;
+            }
+            Err(why) => *problem = Some(why),
+        }
+    }
+    if let Some(why) = problem {
+        ui.label(theme::muted(why.as_str()));
+    }
 }

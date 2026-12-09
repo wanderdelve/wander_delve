@@ -107,6 +107,7 @@ fn enter_plays_your_character_on_the_server_and_leave_leaves() {
     harness.step();
     run_until(&mut harness, "entered", |h| h.query_by_label("Nev").is_some());
     assert!(harness.query_by_label_contains("Test server · ").is_some());
+    assert!(harness.query_by_label("FRIENDS").is_none());
     leave(&mut harness);
     assert_eq!(harness.state().titles(), ["Join", "Test server"]);
 }
@@ -131,6 +132,27 @@ fn with_no_server_enter_plays_alone_and_leaving_saves() {
         .unwrap()
         .unwrap();
     assert!(saved.kept.is_some());
+}
+
+#[test]
+fn alone_you_can_open_the_game_to_lan_and_close_it() {
+    let (dir, mut shared) = fresh();
+    shared.worlds = Arc::new(your_worlds(dir.path()));
+    let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
+    enter_as_nev(&mut harness);
+    assert!(harness.query_by_label("FRIENDS").is_some());
+    harness.get_by_label("Open to LAN").click();
+    harness.step();
+    run_until(&mut harness, "opened", |h| {
+        h.query_by_label("Close to LAN").is_some()
+    });
+    assert!(harness.query_by_label_contains("Certificate ").is_some());
+    harness.get_by_label("Close to LAN").click();
+    harness.step();
+    run_until(&mut harness, "closed", |h| {
+        h.query_by_label("Open to LAN").is_some()
+    });
+    leave(&mut harness);
 }
 
 /// The fixture world, letting humans be knights.

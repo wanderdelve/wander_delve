@@ -44,3 +44,61 @@ fn the_app_runs_a_world_and_stopping_it_saves() {
     // She never moved, so what's saved is her health and the time she was last seen.
     assert!(ada.kept.is_some());
 }
+
+#[test]
+fn opening_to_lan_lets_friends_in_with_its_password_but_not_as_you() {
+    use std::sync::Arc;
+    use wanderdelve_protocol::create::NewCharacter;
+    use wanderdelve_protocol::login::{Credentials, Mode};
+
+    let dir = tempfile::tempdir().unwrap();
+    let world = zip_world(dir.path(), "fixture", &[]);
+    let saves = dir.path().join("fixture.sqlite");
+    let host = Host::start(&world, &saves).unwrap();
+    host.create(NewCharacter {
+        player: "Nev".into(),
+        origin: "stock/human".into(),
+        ..Default::default()
+    })
+    .unwrap();
+
+    let lan = host.open_to_lan("Nev's game", "letmein1", 0).unwrap();
+    let port = lan.addresses[0].rsplit(':').next().unwrap();
+    let addr = format!("127.0.0.1:{port}");
+    let pins = Arc::new(crate::pins::Pins::default());
+    let (status, _) = crate::net::status(&addr, &pins).unwrap();
+    assert_eq!(status.name, "Nev's game");
+    assert_eq!(status.login, Mode::Open);
+    assert!(
+        pins.get(&addr)
+            .unwrap()
+            .starts_with(&lan.fingerprint.replace(' ', ""))
+    );
+
+    let login = |name: &str| Credentials {
+        name: name.into(),
+        password: "secret1".into(),
+        shared: "letmein1".into(),
+    };
+    assert_eq!(
+        crate::net::characters(&addr, &pins, "Sam", Some(&login("Sam"))),
+        Ok(Vec::new())
+    );
+    assert!(crate::net::characters(&addr, &pins, "Nev", Some(&login("Nev"))).is_err());
+
+    // Closing stops listening; the game goes on.
+    drop(lan);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while crate::net::status(&addr, &pins).is_ok() {
+        assert!(Instant::now() < deadline, "still listening");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(
+        host.create(NewCharacter {
+            player: "Nev".into(),
+            origin: "stock/human".into(),
+            ..Default::default()
+        })
+        .is_ok()
+    );
+}

@@ -102,6 +102,8 @@ pub struct Shared {
     pub pins: Arc<pins::Pins>,
     /// Whether Join looks for servers on the local network. Tests don't.
     pub find_lan: bool,
+    /// The port a game opened to the network listens on, if it's free. Tests take any.
+    pub lan_port: u16,
     /// The world's view a screen wants drawn this frame, if one does.
     pub view: Option<WorldView>,
     /// The picture the window last drew the world's view into, for a screen to show.
@@ -118,6 +120,9 @@ pub struct WorldView {
     pub ground: wanderdelve_render::ground::loader::Shared,
 }
 
+/// The usual port for a game opened to the network: the server's own default.
+pub const LAN_PORT: u16 = 8090;
+
 impl Shared {
     /// What the screens share, with the app's files in `folders`.
     pub fn new(folders: Folders, options: Options) -> Shared {
@@ -129,6 +134,7 @@ impl Shared {
             resolutions: Vec::new(),
             server: None,
             find_lan: true,
+            lan_port: LAN_PORT,
             password: String::new(),
             shared_password: String::new(),
             view: None,

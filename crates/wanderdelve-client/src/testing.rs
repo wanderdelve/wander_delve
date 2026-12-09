@@ -35,6 +35,7 @@ pub fn fresh() -> (tempfile::TempDir, Shared) {
     folders.create().unwrap();
     let mut shared = Shared::new(folders, Options::default());
     shared.find_lan = false;
+    shared.lan_port = 0;
     (dir, shared)
 }
 
@@ -43,6 +44,7 @@ pub fn fileless() -> Shared {
     let mut shared = Shared::new(Folders::at("unused"), Options::default());
     shared.pins = Arc::new(crate::pins::Pins::default());
     shared.find_lan = false;
+    shared.lan_port = 0;
     shared
 }
 
