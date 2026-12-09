@@ -1,0 +1,7 @@
+{
+  "id": "custom_items/iron-ring",
+  "name": "Iron Ring",
+  "quality": "common",
+  "itemLevel": 25,
+  "slot": "finger"
+}

@@ -1,0 +1,146 @@
+//! Writes the fixture package, `testdata/package`, that the tests read: one Land of 2 x 2 chunks,
+//! flat at 40 ft but for a hill, a painted patch, a pond with a stream running into it, a few trees
+//! and a chair, and a small cave with a lamp in it.
+//!
+//!   cargo run -p wanderdelve-source --example fixture
+
+use serde_json::{Map, Value, json};
+use std::path::Path;
+use wanderdelve_source::grid::{CELLS, Paint, Water};
+use wanderdelve_source::placements::Blocking;
+use wanderdelve_source::{Cave, Chunk, Kind, Land, Manifest, Package, Placement, Span, Voxels};
+
+fn object(v: Value) -> Map<String, Value> {
+    v.as_object().expect("an object").clone()
+}
+
+fn main() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/package");
+    if root.exists() {
+        std::fs::remove_dir_all(&root).expect("the old fixture goes");
+    }
+    let mut p = Package::new(Manifest::new("fixture", Kind::World, "Fixture"));
+    p.records
+        .insert(
+            "creatures",
+            "wolf-pup",
+            object(json!({"id": "wolf-pup", "name": "Wolf Pup", "body": "wolf", "levels": [1, 2]})),
+        )
+        .unwrap();
+    p.records
+        .insert(
+            "items",
+            "custom_items/iron-ring",
+            object(json!({"id": "custom_items/iron-ring", "name": "Iron Ring", "quality": "common", "itemLevel": 25, "slot": "finger"})),
+        )
+        .unwrap();
+    p.records
+        .insert("lore", "the-sleeper", object(json!({"slug": "the-sleeper", "title": "The Sleeper", "status": "canon", "body": "It dreams below."})))
+        .unwrap();
+
+    let mut land = Land::new("verdant").unwrap();
+    land.settings = object(json!({"name": "Verdant", "score": "stock/open-vale"}));
+    land.records
+        .insert("quests", "tbfetch1", object(json!({"id": "tbfetch1", "title": "Fetch", "giver": "warden-elsa", "objectives": [{"kind": "collect", "item": "custom_items/iron-ring", "count": 1}]})))
+        .unwrap();
+    land.records
+        .insert(
+            "cave-networks",
+            "old-mine",
+            object(json!({"slug": "old-mine", "hewn": true, "origin": [0, 0, 0], "box": [400, 100, 400, 416, 140, 408], "entrances": [{"id": "e1", "style": "mine", "width": 18, "length": 64, "slope": "down", "yaw": 180, "mouth": [408, 159.5, 410], "locked": false}]})),
+        )
+        .unwrap();
+
+    for (cx, cz) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+        land.ground.insert(cx, cz, Chunk::flat(160));
+    }
+    // A hill in chunk (0, 0), off its edges.
+    for gz in 100..200i64 {
+        for gx in 100..200i64 {
+            let d = (((gx - 150).pow(2) + (gz - 150).pow(2)) as f64).sqrt();
+            let rise = (200.0 - d * 4.0).max(0.0) as i32;
+            land.ground.set_height(gx, gz, 160 + rise);
+        }
+    }
+    for gx in 300..310 {
+        land.ground.set_terrain(gx, 300, 17 * 16 + 2);
+    }
+    land.ground
+        .change(0, 0, wanderdelve_source::grid::Layer::Paint, |c| {
+            let mut p = Paint::none();
+            p.looks = [4, 11, Paint::NONE, Paint::NONE];
+            p.patches[0] = 30;
+            p.weights[0] = std::array::from_fn(|i| (i % 16) as u8);
+            c.paint.set(64 * 2 + 3, p);
+            c.blends.insert(
+                (2 * 8 + 1) as u32 * CELLS as u32 + 3 * 8 + 2,
+                std::array::from_fn(|i| (i * 100) as u16),
+            );
+        });
+    land.ground
+        .change(0, 0, wanderdelve_source::grid::Layer::Seeds, |c| {
+            for i in 0..64 {
+                c.seeds.set(64 * 10 + i, 17 * 16);
+            }
+        });
+    land.ground
+        .change(1, 1, wanderdelve_source::grid::Layer::Water, |c| {
+            c.water.set(
+                5,
+                Water {
+                    kind: 3,
+                    level: 150,
+                    wet: 0x00FF_FF00_0000_0000,
+                },
+            );
+            c.water.set(
+                6,
+                Water {
+                    kind: 5,
+                    level: 156,
+                    wet: u64::MAX,
+                },
+            );
+            c.flows
+                .insert(6, std::array::from_fn(|i| (16 * 64 + 8 + i % 2) as u16));
+        });
+
+    let mut oak = Placement::new("built:b0mt8cr7", 1200.0, 1210.5);
+    oak.turn = 45.0;
+    oak.scale = 1.2311444133449163;
+    land.placements.add(oak).unwrap();
+    let mut pine = Placement::new("built:b1ra297v", 5000.25, 5000.0);
+    pine.lift = -0.5;
+    land.placements.add(pine).unwrap();
+    let mut chair = Placement::new("built:bfur0035", 4100.0, 300.0);
+    chair.at = vec![4100.0, 41.5, 300.0];
+    chair.by_hand = true;
+    chair.blocking = Some(Blocking::None);
+    chair.id = Some("objpfz92".to_string());
+    chair.settings = Some(object(json!({"template": "bfur0035", "plain": false})));
+    land.placements.add(chair).unwrap();
+
+    let mut air = Voxels::empty([0, 0, 0], [400, 100, 400], [416, 140, 408]);
+    for (i, col) in air.columns.iter_mut().enumerate() {
+        *col = vec![Span {
+            floor: 1,
+            height: 4,
+            open: i == 2,
+        }];
+    }
+    let mut lamp = Placement::new("built:bcave019", 404.0, 404.0);
+    lamp.at = vec![404.0, 104.0, 404.0];
+    land.caves
+        .insert(
+            "old-mine",
+            Cave {
+                voxels: air,
+                objects: vec![lamp],
+            },
+        )
+        .unwrap();
+
+    p.lands.insert("verdant".to_string(), land);
+    p.write(&root).unwrap();
+    println!("wrote {}", root.display());
+}

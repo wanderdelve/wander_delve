@@ -41,4 +41,6 @@ The game's own data and the fixtures came from the client and the Go server in `
 | `crates/wanderdelve-rules/testdata/` | items, combat and schema-reference cases | `game-server/internal/{items,combat,schemarefs}/testdata/` |
 | `crates/wanderdelve-ground/testdata/meshopt-codec.json` | mesh codec cases | `game-server/internal/meshopt/testdata/codec.json` |
 
+`crates/wanderdelve-source/testdata/package` is the package source fixture, made here rather than copied: `cargo run -p wanderdelve-source --example fixture` writes it again, and its tests check it reads as made and writes back byte for byte.
+
 The fixture world was written by the old repo's `game-server/internal/worlds/testdata/world.mjs`, with the client's own code. To change it, regenerate it there and copy it in.

@@ -1,0 +1,8 @@
+{
+  "slug": "fixture",
+  "kind": "world",
+  "name": "Fixture",
+  "version": "0.1.0",
+  "format": 1,
+  "dependencies": []
+}

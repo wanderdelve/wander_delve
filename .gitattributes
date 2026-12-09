@@ -1,3 +1,10 @@
 # Tests compare data and fixtures byte for byte, and include_str! embeds them as they are, so
 # every text file checks out with LF line endings, Windows included.
 * text=auto eol=lf
+# The package source's grid and voxel files are binary.
+*.heights binary
+*.terrain binary
+*.paint binary
+*.seeds binary
+*.water binary
+*.voxels binary

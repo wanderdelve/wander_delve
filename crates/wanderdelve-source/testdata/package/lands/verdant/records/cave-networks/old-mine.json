@@ -1,0 +1,18 @@
+{
+  "slug": "old-mine",
+  "hewn": true,
+  "origin": [0, 0, 0],
+  "box": [400, 100, 400, 416, 140, 408],
+  "entrances": [
+    {
+      "id": "e1",
+      "style": "mine",
+      "width": 18,
+      "length": 64,
+      "slope": "down",
+      "yaw": 180,
+      "mouth": [408, 159.5, 410],
+      "locked": false
+    }
+  ]
+}

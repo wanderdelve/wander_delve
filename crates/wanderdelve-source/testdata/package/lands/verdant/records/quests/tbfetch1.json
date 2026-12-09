@@ -1,0 +1,12 @@
+{
+  "id": "tbfetch1",
+  "title": "Fetch",
+  "giver": "warden-elsa",
+  "objectives": [
+    {
+      "kind": "collect",
+      "item": "custom_items/iron-ring",
+      "count": 1
+    }
+  ]
+}
