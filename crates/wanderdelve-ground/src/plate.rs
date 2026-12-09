@@ -49,6 +49,16 @@ pub struct Tile {
     pub rim: HashMap<i64, f64>,
     /// The trees and objects placed in it.
     pub placed: Vec<Placement>,
+    /// Its paint's lines, kept as they are, since only drawing reads them (Paint::read).
+    pub paint: Option<PaintLines>,
+}
+
+/// A tile's paint as its plate keeps it: its `g` line, then its `p` and `m` lines.
+#[derive(Clone, Debug, Default)]
+pub struct PaintLines {
+    pub palette: String,
+    pub chunks: Vec<String>,
+    pub maps: Vec<String>,
 }
 
 impl Tile {
@@ -126,6 +136,14 @@ fn read_tile(lines: &[&str], tx: i64, tz: i64, kinds: &[String]) -> Result<Tile>
     if !t.mouths.is_empty() {
         t.holes = holes(&t.mouths, tx, tz);
         (t.cut, t.rim) = cut(&t.mouths, tx, tz, &t.holes);
+    }
+    if let Some(palette) = of("g").first() {
+        let owned = |lines: Vec<&str>| lines.into_iter().map(str::to_owned).collect();
+        t.paint = Some(PaintLines {
+            palette: (*palette).to_owned(),
+            chunks: owned(of("p")),
+            maps: owned(of("m")),
+        });
     }
     if let Some(placed) = of("o").first() {
         t.placed = read_placements(placed, tx as f64 * TILE_FT, tz as f64 * TILE_FT, kinds, &of("d"))?;

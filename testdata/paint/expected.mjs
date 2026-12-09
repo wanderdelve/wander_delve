@@ -1,0 +1,15 @@
+import fs from "node:fs";
+import { pathToFileURL } from "node:url";
+
+// Run from the old repo's root: it reads that repo's paint reader.
+const { readPaint } = await import(pathToFileURL(`${process.cwd()}/client/src/v2/paint.js`).href);
+const lines = fs.readFileSync(process.argv[2], "utf8").trim().split("\n");
+const m = "m " + "BA" + "BAAABACAABAABBACAAAAAAAAAAAAAAAAAA".slice(0, 32);
+const paint = readPaint(lines.find((l) => l.startsWith("g ")), lines.filter((l) => l.startsWith("p ")), [m]);
+const sum = (c) => (c.weights ? Array.from(c.weights).reduce((a, b) => a + b, 0) : 0);
+console.log(JSON.stringify({
+  m,
+  chunks: paint.chunks.map((c) => [c.looks, c.patches, sum(c)]),
+  w5: paint.chunks.map((c) => (c.weights ? [c.weights[0], c.weights[40 * 3 + 1], c.weights[80 * 3]] : null)),
+  map: Array.from(paint.maps.get(64)),
+}));

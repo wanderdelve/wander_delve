@@ -35,6 +35,8 @@ The game's own data and the fixtures came from the client and the Go server in `
 | `data/stock/person-base.json` | the rules a person's look is kept inside, under its origin's | `game-server/internal/worlds/person-base.json` (the client's `character/personBase.json` too) |
 | `data/stock/kinds.json`, `body-sizes.json` | object kinds, body sizes | `game-server/internal/worlds/stock-kinds.json`, `bodySizes.json` |
 | `data/stock/biomes.json`, `templates.json` | stock biomes and templates | `client/src/world/builtin/` |
+| `data/stock/grounds.json` | ground textures and the looks paint names, by id | `client/src/world/builtin/grounds.json` |
+| `data/stock/ground-colors.json` | each ground texture's average colour, for drawing paint without textures | `client/src/render/ground/colors.json` |
 | `data/stock/hulls.json`, `themes.json` | ship hulls and structure themes | `client/src/world/structures/` |
 | `data/stock/builtins.json` | the abilities every class gets | `client/src/abilities/builtins.json` |
 | `data/stock/gear-rules.json` | the gear vocabulary the client reads, written by `wanderdelve-rules` | `client/src/items/gearRules.json` |
@@ -43,6 +45,8 @@ The game's own data and the fixtures came from the client and the Go server in `
 | `testdata/` | the fixture worlds (`world/`, `cane/`) and shared cases | `game-server/internal/worlds/testdata/` |
 | `crates/wanderdelve-rules/testdata/` | items, combat and schema-reference cases | `game-server/internal/{items,combat,schemarefs}/testdata/` |
 | `crates/wanderdelve-ground/testdata/meshopt-codec.json` | mesh codec cases | `game-server/internal/meshopt/testdata/codec.json` |
+
+`testdata/paint/` is a real tile's paint and what the old client's reader makes of it; its README says how to make it again.
 
 `crates/wanderdelve-source/testdata/package` is the package source fixture, made here rather than copied: `cargo run -p wanderdelve-source --example fixture` writes it again, and its tests check it reads as made and writes back byte for byte.
 

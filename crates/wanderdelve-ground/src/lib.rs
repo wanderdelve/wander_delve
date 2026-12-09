@@ -21,6 +21,9 @@ mod navfurniture;
 mod navmesh;
 mod navsearch;
 mod objectmesh;
+pub mod paint;
+#[cfg(test)]
+mod paint_tests;
 mod placements;
 pub mod plate;
 mod platemesh;
@@ -37,12 +40,25 @@ mod testworld;
 mod things;
 mod warm;
 
+/// A tile as drawing needs it: its corner heights, its cells' terrains and water, and its paint.
+#[derive(Clone, Debug)]
+pub struct DrawnTile {
+    /// `CELL_CORNERS` × `CELL_CORNERS` corner heights, row by row, feet.
+    pub heights: Vec<f32>,
+    /// Each cell's terrain, as `biome_name` names it, row by row.
+    pub terrain: Vec<u8>,
+    /// The water's surface over each cell, NaN where it's dry; None for no water.
+    pub level: Option<Vec<f32>>,
+    /// Its paint, or None for a tile never painted.
+    pub paint: Option<paint::Paint>,
+}
+
 pub use biomes::{WATER_TYPES, biome_name, biome_tags};
 pub use caves::{BakeCrossing, BakeSpan, CAVE_ROCK, CaveBake, NetSpan};
 pub use error::{Error, Result};
 pub use kinds::{KindEntry, STOCK_KINDS};
 pub use navsearch::{Entrance, Way, pull_taut};
-pub use plate::{CELL_FT, CHUNK_CELLS, PLATE_FT, TILE_FT};
+pub use plate::{CELL_CORNERS, CELL_FT, CHUNK_CELLS, PLATE_FT, PLATE_TILES, TILE_CELLS, TILE_FT};
 pub use platemesh::{MeshEntry, MeshPiece, MeshSpot, MeshStep};
 pub use sample::{SWIM_DEPTH, Sample, Stand, max_climb, mob_climb};
 pub use sight::{RockAt, SIGHT_CHEST_FT, SightSolid, sight_clear};
@@ -67,7 +83,7 @@ use kinds::Kinds;
 use mouths::{PIECE_FT, TILE_PIECES, half_at, piece_face};
 use navfurniture::NavShut;
 use navmesh::NavMesh;
-use plate::{CELL_CORNERS, PLATE_TILES, TILE_CELLS, Tile, read_plate};
+use plate::{Tile, read_plate};
 use slabs::{SLAB_REACH_FT, read_placed};
 use things::ThingBins;
 
@@ -276,6 +292,25 @@ impl Ground {
             }
             Ok(Some(Arc::new(p)))
         })
+    }
+
+    /// What drawing needs of tile (tx, tz), or None where there's no tile.
+    pub fn drawn_tile(&self, tx: i64, tz: i64) -> Result<Option<DrawnTile>> {
+        let tile = self.with_tile(tx, tz, |tile| {
+            let paint = tile
+                .paint
+                .as_ref()
+                .map(|lines| paint::Paint::read(&lines.palette, &lines.chunks, &lines.maps))
+                .transpose()
+                .map_err(|e| e.context(format!("tile {tx}, {tz}'s paint")))?;
+            Ok(DrawnTile {
+                heights: tile.heights.clone(),
+                terrain: tile.biome.clone(),
+                level: tile.level.clone(),
+                paint,
+            })
+        })?;
+        tile.transpose()
     }
 
     /// Runs `f` on tile (tx, tz), or gives None where there's none.

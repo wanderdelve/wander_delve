@@ -1,0 +1,537 @@
+{
+  "version": 1,
+  "about": "The stock ground looks (ids 0-2047; a world's own take 2048-4095), each a texture and a tint the ground is painted with. textures: the pictures, each a colour image (client/src/render/ground/<name>.ktx2, compressed for the GPU, its height in its alpha, baked by script/bake_ground_textures.py), stretching ft feet before it repeats. looks: what plates keep by id, never reused; each a texture, and a tint its colour is multiplied by, 1 where it's left out. Biomes' ground classes name looks. Schema: docs/schema/grounds.schema.json.",
+  "textures": [
+    {
+      "name": "grass",
+      "ft": 14,
+      "source": "https://opengameart.org/content/tileable-grass-textures-set-1"
+    },
+    {
+      "name": "grass-tufted",
+      "ft": 14,
+      "source": "https://opengameart.org/content/tileable-grass-textures-set-1"
+    },
+    {
+      "name": "grass-soft",
+      "ft": 14,
+      "source": "https://opengameart.org/content/tileable-grass-textures-set-1"
+    },
+    {
+      "name": "grass-flowers",
+      "ft": 14,
+      "source": "https://opengameart.org/content/tileable-grass-textures-set-1"
+    },
+    {
+      "name": "grass-shade",
+      "ft": 14,
+      "source": "https://opengameart.org/content/tileable-grass-textures-set-2"
+    },
+    {
+      "name": "undergrowth",
+      "ft": 14,
+      "source": "https://opengameart.org/content/tileable-grass-textures-set-2"
+    },
+    {
+      "name": "groundcover",
+      "ft": 16,
+      "source": "https://opengameart.org/content/groundcover"
+    },
+    {
+      "name": "lawn",
+      "ft": 12,
+      "source": "https://3dtextures.me/2020/07/28/stylized-grass-002/"
+    },
+    {
+      "name": "ivy",
+      "ft": 12,
+      "source": "https://3dtextures.me/2020/09/08/stylized-leaves-002/"
+    },
+    {
+      "name": "leaves",
+      "ft": 10,
+      "source": "https://3dtextures.me/2020/07/03/stylized-leaves-001/"
+    },
+    {
+      "name": "litter",
+      "ft": 8,
+      "source": "https://opengameart.org/content/8-handpainted-style-textures-2"
+    },
+    {
+      "name": "leafy-soil",
+      "ft": 12,
+      "source": "https://opengameart.org/content/handpainted-grass-with-leaves-2k"
+    },
+    {
+      "name": "earth",
+      "ft": 16,
+      "source": "https://3dtextures.me/2024/06/07/stylized-ground-002/"
+    },
+    {
+      "name": "soil",
+      "ft": 14,
+      "source": "https://opengameart.org/content/8-handpainted-style-textures"
+    },
+    {
+      "name": "mud",
+      "ft": 16,
+      "source": "https://3dtextures.me/2021/08/01/stylized-dry-mud-001/"
+    },
+    {
+      "name": "cracked",
+      "ft": 20,
+      "source": "https://opengameart.org/content/4-hand-painted-ground-textures"
+    },
+    {
+      "name": "pebbles",
+      "ft": 8,
+      "source": "https://3dtextures.me/2021/07/18/stylized-ground-001/"
+    },
+    {
+      "name": "stony",
+      "ft": 12,
+      "source": "https://3dtextures.me/2020/07/07/stylized-rocks-001/"
+    },
+    {
+      "name": "rocks-in-dirt",
+      "ft": 12,
+      "source": "https://opengameart.org/content/handpainted-rock-ground-texture-2k"
+    },
+    {
+      "name": "cliff-streaks",
+      "ft": 28,
+      "source": "https://3dtextures.me/2024/11/28/stylized-cliff-rock-006/"
+    },
+    {
+      "name": "cliff-plates",
+      "ft": 24,
+      "source": "https://3dtextures.me/2019/09/13/stylized-cliff-rock-001/"
+    },
+    {
+      "name": "slab",
+      "ft": 40,
+      "source": "https://3dtextures.me/2020/08/11/stylized-rocks-002/"
+    },
+    {
+      "name": "strata",
+      "ft": 30,
+      "source": "https://opengameart.org/content/8-handpainted-style-textures-2"
+    },
+    {
+      "name": "layered",
+      "ft": 30,
+      "source": "https://3dtextures.me/2020/07/14/stylized-layered-rock-001/"
+    },
+    {
+      "name": "sand",
+      "ft": 24,
+      "source": "https://3dtextures.me/2024/08/02/stylized-sand-002/"
+    },
+    {
+      "name": "beach",
+      "ft": 30,
+      "source": "https://opengameart.org/content/4-hand-painted-ground-textures"
+    },
+    {
+      "name": "snow",
+      "ft": 16,
+      "source": "https://opengameart.org/content/ground-texture-set"
+    },
+    {
+      "name": "ice",
+      "ft": 24,
+      "source": "https://3dtextures.me/2024/06/19/stylized-ice-001/"
+    },
+    {
+      "name": "cobble",
+      "ft": 12,
+      "source": "https://3dtextures.me/2024/09/03/stylized-stone-floor-007/"
+    }
+  ],
+  "looks": [
+    {
+      "id": 0,
+      "name": "grass",
+      "texture": "grass",
+      "tint": [1.08, 1.02, 0.8]
+    },
+    {
+      "id": 1,
+      "name": "meadow",
+      "texture": "grass-flowers",
+      "tint": [1.05, 1, 0.85]
+    },
+    {
+      "id": 2,
+      "name": "dirt",
+      "texture": "earth",
+      "tint": [1.2, 1.3, 1.4]
+    },
+    {
+      "id": 3,
+      "name": "sand",
+      "texture": "beach"
+    },
+    {
+      "id": 4,
+      "name": "rock",
+      "texture": "slab",
+      "tint": [1.0, 0.96, 0.9]
+    },
+    {
+      "id": 5,
+      "name": "gravel",
+      "texture": "pebbles",
+      "tint": [0.72, 0.71, 0.68]
+    },
+    {
+      "id": 6,
+      "name": "scree",
+      "texture": "stony",
+      "tint": [0.9, 0.92, 0.98]
+    },
+    {
+      "id": 7,
+      "name": "mud",
+      "texture": "mud",
+      "tint": [0.75, 0.72, 0.65]
+    },
+    {
+      "id": 8,
+      "name": "silt",
+      "texture": "mud",
+      "tint": [1, 0.98, 0.9]
+    },
+    {
+      "id": 9,
+      "name": "moss",
+      "texture": "ivy",
+      "tint": [0.85, 0.95, 0.75]
+    },
+    {
+      "id": 10,
+      "name": "litter",
+      "texture": "litter",
+      "tint": [0.75, 0.72, 0.65]
+    },
+    {
+      "id": 11,
+      "name": "fallenGold",
+      "texture": "leaves",
+      "tint": [1.1, 0.95, 0.7]
+    },
+    {
+      "id": 12,
+      "name": "rustGrass",
+      "texture": "grass-tufted",
+      "tint": [1.25, 0.95, 0.6]
+    },
+    {
+      "id": 13,
+      "name": "deepLitter",
+      "texture": "leafy-soil",
+      "tint": [0.8, 0.8, 0.8]
+    },
+    {
+      "id": 14,
+      "name": "deepMoss",
+      "texture": "ivy",
+      "tint": [0.7, 0.85, 0.65]
+    },
+    {
+      "id": 15,
+      "name": "needles",
+      "texture": "litter",
+      "tint": [0.8, 0.62, 0.5]
+    },
+    {
+      "id": 16,
+      "name": "coolMoss",
+      "texture": "ivy",
+      "tint": [0.8, 0.88, 0.85]
+    },
+    {
+      "id": 17,
+      "name": "softGrass",
+      "texture": "grass-soft",
+      "tint": [1.05, 1.05, 1.05]
+    },
+    {
+      "id": 18,
+      "name": "fallenPink",
+      "texture": "leaves",
+      "tint": [1.25, 0.85, 0.95]
+    },
+    {
+      "id": 19,
+      "name": "jadeMoss",
+      "texture": "ivy",
+      "tint": [0.9, 1.05, 0.9]
+    },
+    {
+      "id": 20,
+      "name": "heather",
+      "texture": "grass-tufted",
+      "tint": [0.95, 0.75, 0.95]
+    },
+    {
+      "id": 21,
+      "name": "peat",
+      "texture": "mud",
+      "tint": [0.6, 0.55, 0.5]
+    },
+    {
+      "id": 22,
+      "name": "moorGrass",
+      "texture": "grass-tufted",
+      "tint": [1, 0.95, 0.75]
+    },
+    {
+      "id": 23,
+      "name": "grayStone",
+      "texture": "slab"
+    },
+    {
+      "id": 24,
+      "name": "straw",
+      "texture": "grass-soft",
+      "tint": [1.4, 1.15, 0.6]
+    },
+    {
+      "id": 25,
+      "name": "baked",
+      "texture": "soil",
+      "tint": [1.1, 0.95, 0.75]
+    },
+    {
+      "id": 26,
+      "name": "redRock",
+      "texture": "cliff-streaks",
+      "tint": [1.2, 0.75, 0.55]
+    },
+    {
+      "id": 27,
+      "name": "redDirt",
+      "texture": "earth",
+      "tint": [1.2, 0.85, 0.7]
+    },
+    {
+      "id": 28,
+      "name": "redSand",
+      "texture": "sand",
+      "tint": [1.1, 0.8, 0.65]
+    },
+    {
+      "id": 29,
+      "name": "paleSand",
+      "texture": "beach",
+      "tint": [1.05, 1.05, 1.05]
+    },
+    {
+      "id": 30,
+      "name": "duneSand",
+      "texture": "sand"
+    },
+    {
+      "id": 31,
+      "name": "sandstone",
+      "texture": "layered"
+    },
+    {
+      "id": 32,
+      "name": "salt",
+      "texture": "cracked",
+      "tint": [1.4, 1.4, 1.45]
+    },
+    {
+      "id": 33,
+      "name": "grayCrust",
+      "texture": "cracked",
+      "tint": [1.1, 1.1, 1.15]
+    },
+    {
+      "id": 34,
+      "name": "jungleFloor",
+      "texture": "undergrowth",
+      "tint": [0.9, 1, 0.8]
+    },
+    {
+      "id": 35,
+      "name": "jungleMoss",
+      "texture": "ivy",
+      "tint": [0.85, 1.05, 0.75]
+    },
+    {
+      "id": 36,
+      "name": "jungleMud",
+      "texture": "mud",
+      "tint": [0.8, 0.78, 0.65]
+    },
+    {
+      "id": 37,
+      "name": "brightGrass",
+      "texture": "groundcover"
+    },
+    {
+      "id": 38,
+      "name": "snow",
+      "texture": "snow"
+    },
+    {
+      "id": 39,
+      "name": "blueSnow",
+      "texture": "snow",
+      "tint": [0.9, 0.94, 1]
+    },
+    {
+      "id": 40,
+      "name": "deadTurf",
+      "texture": "grass-tufted",
+      "tint": [1.05, 0.95, 0.75]
+    },
+    {
+      "id": 41,
+      "name": "ice",
+      "texture": "ice",
+      "tint": [0.8, 0.85, 0.9]
+    },
+    {
+      "id": 42,
+      "name": "deepIce",
+      "texture": "ice",
+      "tint": [0.65, 0.75, 0.85]
+    },
+    {
+      "id": 43,
+      "name": "blackMud",
+      "texture": "mud",
+      "tint": [0.5, 0.48, 0.45]
+    },
+    {
+      "id": 44,
+      "name": "tealMoss",
+      "texture": "ivy",
+      "tint": [0.6, 0.85, 0.9]
+    },
+    {
+      "id": 45,
+      "name": "tealMud",
+      "texture": "mud",
+      "tint": [0.55, 0.7, 0.75]
+    },
+    {
+      "id": 46,
+      "name": "glowMoss",
+      "texture": "ivy",
+      "tint": [0.5, 1.1, 1.05]
+    },
+    {
+      "id": 47,
+      "name": "grimLitter",
+      "texture": "litter",
+      "tint": [0.65, 0.65, 0.65]
+    },
+    {
+      "id": 48,
+      "name": "grimMoss",
+      "texture": "ivy",
+      "tint": [0.6, 0.68, 0.6]
+    },
+    {
+      "id": 49,
+      "name": "blackRock",
+      "texture": "slab",
+      "tint": [0.5, 0.5, 0.5]
+    },
+    {
+      "id": 50,
+      "name": "sickDirt",
+      "texture": "earth",
+      "tint": [0.95, 1, 0.6]
+    },
+    {
+      "id": 51,
+      "name": "sickMud",
+      "texture": "mud",
+      "tint": [0.95, 1, 0.6]
+    },
+    {
+      "id": 52,
+      "name": "sickGrass",
+      "texture": "grass-tufted",
+      "tint": [1, 1, 0.65]
+    },
+    {
+      "id": 53,
+      "name": "ash",
+      "texture": "soil",
+      "tint": [0.45, 0.45, 0.47]
+    },
+    {
+      "id": 54,
+      "name": "cinder",
+      "texture": "pebbles",
+      "tint": [0.35, 0.34, 0.36]
+    },
+    {
+      "id": 55,
+      "name": "basalt",
+      "texture": "slab",
+      "tint": [0.38, 0.36, 0.36]
+    },
+    {
+      "id": 56,
+      "name": "scorched",
+      "texture": "earth",
+      "tint": [0.7, 0.55, 0.5]
+    },
+    {
+      "id": 57,
+      "name": "redCrust",
+      "texture": "cracked",
+      "tint": [0.8, 0.45, 0.45]
+    },
+    {
+      "id": 58,
+      "name": "venomDirt",
+      "texture": "earth",
+      "tint": [0.85, 1.05, 0.55]
+    },
+    {
+      "id": 59,
+      "name": "wineRock",
+      "texture": "cliff-plates",
+      "tint": [0.75, 0.45, 0.5]
+    },
+    {
+      "id": 60,
+      "name": "silverGrass",
+      "texture": "grass-soft",
+      "tint": [0.9, 1, 1.15]
+    },
+    {
+      "id": 61,
+      "name": "duskMoss",
+      "texture": "ivy",
+      "tint": [0.75, 0.75, 1.1]
+    },
+    {
+      "id": 62,
+      "name": "duskLitter",
+      "texture": "litter",
+      "tint": [0.8, 0.8, 1.1]
+    },
+    {
+      "id": 63,
+      "name": "lilacDirt",
+      "texture": "soil",
+      "tint": [0.85, 0.75, 1.05]
+    },
+    {
+      "id": 64,
+      "name": "lilacRock",
+      "texture": "slab",
+      "tint": [0.95, 0.85, 1.2]
+    }
+  ]
+}

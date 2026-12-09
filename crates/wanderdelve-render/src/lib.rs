@@ -9,6 +9,7 @@ pub mod budget;
 pub mod camera;
 pub mod frame;
 pub mod gpu;
+pub mod looks;
 pub mod offscreen;
 pub mod passes;
 pub mod renderer;
@@ -27,6 +28,8 @@ pub use settings::Settings;
 mod budget_tests;
 #[cfg(test)]
 mod camera_tests;
+#[cfg(test)]
+mod looks_tests;
 #[cfg(test)]
 mod renderer_tests;
 #[cfg(test)]
