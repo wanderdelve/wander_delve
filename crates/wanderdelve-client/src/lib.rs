@@ -6,7 +6,9 @@ pub mod folders;
 pub mod keys;
 pub mod loading;
 pub mod look;
+pub mod net;
 pub mod options;
+pub mod scene;
 pub mod screen;
 pub mod screens;
 pub mod theme;
@@ -21,6 +23,8 @@ mod keys_tests;
 #[cfg(test)]
 mod look_tests;
 #[cfg(test)]
+mod net_tests;
+#[cfg(test)]
 mod new_character_tests;
 #[cfg(test)]
 mod options_screen_tests;
@@ -30,6 +34,8 @@ mod options_tests;
 mod pictures_tests;
 #[cfg(test)]
 mod play_screen_tests;
+#[cfg(test)]
+mod scene_tests;
 #[cfg(test)]
 mod start_screen_tests;
 #[cfg(test)]
