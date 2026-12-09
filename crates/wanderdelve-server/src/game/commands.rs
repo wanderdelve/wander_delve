@@ -17,7 +17,6 @@ pub const COMMANDS: &[(&str, &str)] = &[
         "friend",
         "/friend <handle>, to ask an account to be friends or to agree",
     ),
-    ("guild", super::guilds::GUILD_HELP),
     ("help", "/help"),
     ("ignore", "/ignore <name>, or /ignore to list who you ignore"),
     (
@@ -56,7 +55,6 @@ impl Game {
             "allynote" => self.ally_note(id, args),
             "decline" => self.answer_invite(id, false),
             "friend" => self.befriend(id, args),
-            "guild" => self.guild_command(id, args),
             "help" => {
                 let admin = self.is_admin(id);
                 let shown = super::admin::ADMIN_COMMANDS.iter().filter(|_| admin);

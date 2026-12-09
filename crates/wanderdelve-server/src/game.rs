@@ -43,9 +43,6 @@ mod death;
 mod fight;
 #[cfg(test)]
 mod fight_tests;
-mod guilds;
-#[cfg(test)]
-mod guilds_tests;
 mod home;
 #[cfg(test)]
 mod home_tests;
@@ -268,7 +265,6 @@ pub struct Game {
     restart_warnings: Vec<(Time, i64)>,
     /// Chat, ignores, allies, friends and zones.
     social: social::Social,
-    guilds: guilds::Guilds,
 }
 
 impl Game {
@@ -303,7 +299,6 @@ impl Game {
             warming: false,
             warmed_at: Time::ZERO,
             sim_gear: HashMap::new(),
-            guilds: guilds::Guilds::default(),
         };
         game.hook_clock();
         game.read_lootables();
@@ -950,7 +945,6 @@ impl Game {
             ClientMessage::Command(m) => self.command(id, &m.line),
             ClientMessage::Allies(_) => self.send_allies(id),
             ClientMessage::Friends(_) => self.send_friends(id),
-            ClientMessage::GuildChat(_) => self.send_guild_chat(id),
             ClientMessage::LootRoll(m) => self.combat.answer_roll(id, m.roll, &m.want),
             // The rest come as the server comes to them.
             _ => {}

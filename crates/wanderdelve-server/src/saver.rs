@@ -8,10 +8,10 @@ use tokio::sync::oneshot;
 use wanderdelve_protocol::create::{CharacterKeys, NewCharacter, Owned};
 use wanderdelve_protocol::login::Credentials;
 use wanderdelve_protocol::rails::{
-    AchievementProgress, Ally, Character, Death, FoundSecret, Gear, GuildLine, Ignored, Kept,
-    KnownProfession, LootedObject, Position, QuestProgress, ReadText, Standing, Summon,
+    AchievementProgress, Ally, Character, Death, FoundSecret, Gear, Ignored, Kept, KnownProfession,
+    LootedObject, Position, QuestProgress, ReadText, Standing, Summon,
 };
-use wanderdelve_saves::{Guild, KeptLetter, Progress, Saves, Seen};
+use wanderdelve_saves::{KeptLetter, Progress, Saves, Seen};
 
 enum Ask {
     ByName(String, oneshot::Sender<Result<Option<Character>, String>>),
@@ -45,8 +45,6 @@ enum Ask {
     SaveSeen(i64, Seen),
     SaveLetters(Vec<KeptLetter>, Option<(i64, Box<Gear>)>),
     DropLetter(i64),
-    SaveGuild(Box<Guild>),
-    SaveGuildLine(i64, Box<GuildLine>, String, i64),
     SaveDiscovered(i64, String),
     SaveRead(i64, ReadText),
     SaveFound(i64, FoundSecret),
@@ -270,18 +268,6 @@ impl Saver {
         let _ = self.tx.send(Ask::SaveGridSpots(id, spots));
     }
 
-    /// Keeps a guild's name, leader, members and applicants.
-    pub fn save_guild(&self, g: Guild) {
-        let _ = self.tx.send(Ask::SaveGuild(Box::new(g)));
-    }
-
-    /// Keeps a guild chat line, forgetting those before `keep_after` and past the newest `most`.
-    pub fn save_guild_line(&self, guild: i64, line: GuildLine, keep_after: String, most: i64) {
-        let _ = self
-            .tx
-            .send(Ask::SaveGuildLine(guild, Box::new(line), keep_after, most));
-    }
-
     /// Waits till everything asked so far is done.
     pub async fn flush(&self) {
         let (tx, rx) = oneshot::channel();
@@ -427,12 +413,6 @@ fn run(mut saves: Saves, rx: mpsc::Receiver<Ask>) {
                 report(id, "grid spots", saves.set_grid_spots(id, &spots).map(|_| true))
             }
             Ask::DropLetter(id) => report(0, "a letter's going", saves.drop_letter(id).map(|_| true)),
-            Ask::SaveGuild(g) => report(0, "a guild", saves.save_guild(&g).map(|_| true)),
-            Ask::SaveGuildLine(guild, line, after, most) => report(
-                line.character,
-                "a guild chat line",
-                saves.save_guild_line(guild, &line, &after, most).map(|_| true),
-            ),
             Ask::Flush(reply) => {
                 let _ = reply.send(());
             }

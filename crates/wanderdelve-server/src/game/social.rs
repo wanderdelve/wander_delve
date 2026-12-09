@@ -269,7 +269,7 @@ impl Game {
         let near = match kind {
             "say" => Some(SAY_FT),
             "yell" => Some(YELL_FT),
-            "zone" | "world" | "party" | "whisper" | "guild" => None,
+            "zone" | "world" | "party" | "whisper" => None,
             _ => return,
         };
         if text.is_empty() {
@@ -294,9 +294,6 @@ impl Game {
         let now = self.seconds();
         if !self.mine(id).allow(now) {
             return self.answer(id, "error", "You're talking too fast. Wait a moment.");
-        }
-        if kind == "guild" {
-            return self.guild_say(id, &text);
         }
         let line = |to: &str| {
             ServerMessage::Chat(ChatFromServer {
