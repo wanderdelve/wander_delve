@@ -38,7 +38,9 @@ pub fn fresh() -> (tempfile::TempDir, Shared) {
 
 /// What the screens share, for tests that never touch a file.
 pub fn fileless() -> Shared {
-    Shared::new(Folders::at("unused"), Options::default())
+    let mut shared = Shared::new(Folders::at("unused"), Options::default());
+    shared.pins = Arc::new(crate::pins::Pins::default());
+    shared
 }
 
 /// Clicks what's labelled `label`.
@@ -144,6 +146,11 @@ impl Server {
             runtime.block_on(async move {
                 let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
                 addr_tx.send(listener.local_addr().unwrap()).unwrap();
+                let config = wanderdelve_server::tls::identity(&saves)
+                    .unwrap()
+                    .server_config()
+                    .unwrap();
+                let listener = wanderdelve_server::tls::TlsListener::new(listener, config).unwrap();
                 let mut about = wanderdelve_server::status::About::of(&world, "saves");
                 about.name = "Test server".into();
                 let state =

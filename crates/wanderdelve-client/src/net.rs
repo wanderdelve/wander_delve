@@ -1,15 +1,17 @@
-//! Talking to a game server: its status, and playing on it over a WebSocket.
+//! Talking to a game server: its status, and playing on it over a WebSocket, all over TLS with
+//! the server's certificate pinned.
 //!
 //! A connection runs on its own thread. The screen sends messages and takes what it heard each
 //! frame, so a slow server never freezes it.
 
-use std::io::ErrorKind;
-use std::net::TcpStream;
+use std::io::{ErrorKind, Read, Write};
+use std::net::{TcpStream, ToSocketAddrs};
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
+use rustls::{ClientConnection, StreamOwned};
 use tungstenite::client::IntoClientRequest;
-use tungstenite::stream::MaybeTlsStream;
 use tungstenite::{Message, WebSocket};
 use wanderdelve_protocol::PROTOCOL_VERSION;
 use wanderdelve_protocol::create::{Created, NewCharacter, Owned};
@@ -18,7 +20,11 @@ use wanderdelve_protocol::messages::{ClientMessage, ServerMessage};
 use wanderdelve_protocol::status::Status;
 pub use wanderdelve_server::connection::Login;
 
+use crate::pins::Pins;
 use crate::worlds::CharacterEntry;
+
+/// A connection to a server, encrypted.
+type Tls = StreamOwned<ClientConnection, TcpStream>;
 
 /// How long the connection thread waits for the server before seeing to what the screen sends.
 const POLL: Duration = Duration::from_millis(10);
@@ -109,6 +115,7 @@ impl Connection {
 /// game.
 pub fn connect(
     addr: &str,
+    pins: &Arc<Pins>,
     login: &Login,
     logs_in: Option<&Credentials>,
     wake: impl Fn() + Send + 'static,
@@ -118,8 +125,9 @@ pub fn connect(
         Login::Named(name) => format!("name={}", percent_encode(name)),
         Login::Player { name, character } => format!("name={}&character={character}", percent_encode(name)),
     };
-    let url = format!("ws://{addr}/play?{who}&version={PROTOCOL_VERSION}");
+    let url = format!("wss://{addr}/play?{who}&version={PROTOCOL_VERSION}");
     let headers = logs_in.map(login_headers);
+    let (addr, pins) = (addr.to_string(), pins.clone());
     std::thread::spawn(move || {
         let request = url.into_client_request().map(|mut request| {
             for (name, value) in headers.into_iter().flatten() {
@@ -129,7 +137,10 @@ pub fn connect(
             }
             request
         });
-        let why = match request.and_then(tungstenite::connect) {
+        let why = match request.map_err(|e| e.to_string()).and_then(|request| {
+            let tls = secure(&addr, &pins)?;
+            tungstenite::client(request, tls).map_err(|e| e.to_string())
+        }) {
             Ok((ws, _)) => run(ws, &far, &wake),
             Err(e) => format!("couldn't connect: {e}"),
         };
@@ -140,10 +151,8 @@ pub fn connect(
 }
 
 /// Passes messages both ways till one end is done, and says why it ended.
-fn run(mut ws: WebSocket<MaybeTlsStream<TcpStream>>, far: &Far, wake: &dyn Fn()) -> String {
-    if let MaybeTlsStream::Plain(stream) = ws.get_mut()
-        && let Err(e) = stream.set_read_timeout(Some(POLL))
-    {
+fn run(mut ws: WebSocket<Tls>, far: &Far, wake: &dyn Fn()) -> String {
+    if let Err(e) = ws.get_mut().sock.set_read_timeout(Some(POLL)) {
         return format!("couldn't set up the connection: {e}");
     }
     // The last error the server gave, which is why it closes.
@@ -210,36 +219,106 @@ fn login_headers(who: &Credentials) -> [(&'static str, String); 2] {
     ]
 }
 
-fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder()
-        .timeout_global(Some(PATIENCE))
-        .http_status_as_error(false)
-        .build()
-        .into()
+/// An encrypted connection to the server at `addr`, which must be the one `pins` knows.
+fn secure(addr: &str, pins: &Arc<Pins>) -> Result<Tls, String> {
+    let unreachable = |e: &dyn std::fmt::Display| format!("couldn't reach {addr}: {e}");
+    let to = addr
+        .to_socket_addrs()
+        .map_err(|e| unreachable(&e))?
+        .next()
+        .ok_or_else(|| format!("couldn't find {addr}"))?;
+    let tcp = TcpStream::connect_timeout(&to, PATIENCE).map_err(|e| unreachable(&e))?;
+    tcp.set_read_timeout(Some(PATIENCE))
+        .map_err(|e| unreachable(&e))?;
+    tcp.set_write_timeout(Some(PATIENCE))
+        .map_err(|e| unreachable(&e))?;
+    // The name is never checked: the pin is what says it's the server.
+    let name = rustls::pki_types::ServerName::try_from("wanderdelve").expect("a valid name");
+    let conn = ClientConnection::new(pins.client_config(addr), name).map_err(|e| e.to_string())?;
+    let mut tls = StreamOwned::new(conn, tcp);
+    while tls.conn.is_handshaking() {
+        tls.conn.complete_io(&mut tls.sock).map_err(|e| {
+            match e.get_ref().and_then(|e| e.downcast_ref::<rustls::Error>()) {
+                Some(rustls::Error::General(why)) => why.clone(),
+                _ => unreachable(&e),
+            }
+        })?;
+    }
+    Ok(tls)
+}
+
+/// Asks the server at `addr` for `path`, sending `body` if given, and gives the status code and
+/// what it answered.
+fn ask(
+    addr: &str,
+    pins: &Arc<Pins>,
+    path: &str,
+    who: Option<&Credentials>,
+    body: Option<&str>,
+) -> Result<(u16, String), String> {
+    let mut tls = secure(addr, pins)?;
+    let method = if body.is_some() { "POST" } else { "GET" };
+    let mut request = format!("{method} {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n");
+    for (name, value) in who.map(login_headers).into_iter().flatten() {
+        request.push_str(&format!("{name}: {value}\r\n"));
+    }
+    if let Some(body) = body {
+        request.push_str(&format!(
+            "Content-Type: application/json\r\nContent-Length: {}\r\n",
+            body.len()
+        ));
+    }
+    request.push_str("\r\n");
+    request.push_str(body.unwrap_or_default());
+    let lost = |e: std::io::Error| format!("lost {addr}: {e}");
+    tls.write_all(request.as_bytes()).map_err(lost)?;
+    tls.flush().map_err(lost)?;
+    let mut reply = Vec::new();
+    match tls.read_to_end(&mut reply) {
+        Ok(_) => {}
+        // Some servers hang up without saying goodbye; what they sent is all there is.
+        Err(e) if e.kind() == ErrorKind::UnexpectedEof => {}
+        Err(e) => return Err(lost(e)),
+    }
+    answer(&String::from_utf8_lossy(&reply)).ok_or_else(|| format!("{addr} isn't a game server"))
+}
+
+/// An HTTP reply's status code and body.
+pub(crate) fn answer(reply: &str) -> Option<(u16, String)> {
+    let (head, body) = reply.split_once("\r\n\r\n")?;
+    let code = head.split(' ').nth(1)?.parse().ok()?;
+    let chunked = head
+        .lines()
+        .any(|l| l.to_ascii_lowercase().starts_with("transfer-encoding:") && l.contains("chunked"));
+    if !chunked {
+        return Some((code, body.to_string()));
+    }
+    let mut rest = body;
+    let mut out = String::new();
+    loop {
+        let (size, after) = rest.split_once("\r\n")?;
+        let size = usize::from_str_radix(size.trim(), 16).ok()?;
+        if size == 0 {
+            return Some((code, out));
+        }
+        out.push_str(after.get(..size)?);
+        rest = after.get(size + 2..)?;
+    }
 }
 
 /// A player's characters on the server at `addr`.
 pub fn characters(
     addr: &str,
+    pins: &Arc<Pins>,
     player: &str,
     who: Option<&Credentials>,
 ) -> Result<Vec<CharacterEntry>, String> {
     if player.trim().is_empty() {
         return Ok(Vec::new());
     }
-    let url = format!(
-        "http://{addr}/characters?player={}",
-        percent_encode(player.trim())
-    );
-    let mut request = agent().get(url);
-    for (name, value) in who.map(login_headers).into_iter().flatten() {
-        request = request.header(name, value);
-    }
-    let mut reply = request
-        .call()
-        .map_err(|e| format!("couldn't reach {addr}: {e}"))?;
-    let text = reply.body_mut().read_to_string().map_err(|e| e.to_string())?;
-    if !reply.status().is_success() {
+    let path = format!("/characters?player={}", percent_encode(player.trim()));
+    let (code, text) = ask(addr, pins, &path, who, None)?;
+    if !(200..300).contains(&code) {
         return Err(text);
     }
     let owned: Vec<Owned> = serde_json::from_str(&text).map_err(|e| format!("{addr} answered oddly: {e}"))?;
@@ -255,17 +334,14 @@ pub fn characters(
 }
 
 /// Asks the server at `addr` to make a character, giving its id.
-pub fn create(addr: &str, new: &NewCharacter, who: Option<&Credentials>) -> Result<i64, String> {
+pub fn create(
+    addr: &str,
+    pins: &Arc<Pins>,
+    new: &NewCharacter,
+    who: Option<&Credentials>,
+) -> Result<i64, String> {
     let body = serde_json::to_string(new).map_err(|e| e.to_string())?;
-    let mut request = agent().post(format!("http://{addr}/characters"));
-    for (name, value) in who.map(login_headers).into_iter().flatten() {
-        request = request.header(name, value);
-    }
-    let mut reply = request
-        .header("Content-Type", "application/json")
-        .send(body)
-        .map_err(|e| format!("couldn't reach {addr}: {e}"))?;
-    let text = reply.body_mut().read_to_string().map_err(|e| e.to_string())?;
+    let (_, text) = ask(addr, pins, "/characters", who, Some(&body))?;
     let created: Created = serde_json::from_str(&text).map_err(|_| format!("{addr} answered: {text}"))?;
     if created.id == 0 {
         return Err(created.error);
@@ -274,17 +350,10 @@ pub fn create(addr: &str, new: &NewCharacter, who: Option<&Credentials>) -> Resu
 }
 
 /// A server's status, and how long it took to answer.
-pub fn status(addr: &str) -> Result<(Status, Duration), String> {
+pub fn status(addr: &str, pins: &Arc<Pins>) -> Result<(Status, Duration), String> {
     let start = Instant::now();
-    let mut reply = agent()
-        .get(format!("http://{addr}/status"))
-        .call()
-        .map_err(|e| format!("couldn't reach {addr}: {e}"))?;
+    let (_, text) = ask(addr, pins, "/status", None, None)?;
     let ping = start.elapsed();
-    let text = reply
-        .body_mut()
-        .read_to_string()
-        .map_err(|e| format!("couldn't read {addr}'s status: {e}"))?;
     let status = serde_json::from_str(&text).map_err(|e| format!("{addr} isn't a game server: {e}"))?;
     Ok((status, ping))
 }

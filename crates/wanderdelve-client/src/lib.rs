@@ -10,6 +10,7 @@ pub mod look;
 pub mod net;
 pub mod options;
 pub mod others;
+pub mod pins;
 pub mod reports;
 pub mod scene;
 pub mod screen;
@@ -87,6 +88,8 @@ pub struct Shared {
     pub worlds: Arc<dyn Worlds>,
     /// The server to play on, as `host:port`, while the app can't find or start one itself.
     pub server: Option<String>,
+    /// The servers the app knows, by their certificates.
+    pub pins: Arc<pins::Pins>,
     /// Your password on that server, and its shared password, for a server that asks for them.
     pub password: String,
     pub shared_password: String,
@@ -109,6 +112,7 @@ impl Shared {
     pub fn new(folders: Folders, options: Options) -> Shared {
         Shared {
             worlds: Arc::new(ZipWorlds::new(folders.worlds())),
+            pins: Arc::new(pins::Pins::at(folders.known_servers())),
             folders,
             options,
             resolutions: Vec::new(),

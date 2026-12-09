@@ -73,6 +73,11 @@ impl Folders {
         self.root.join("worlds")
     }
 
+    /// The servers the app knows, by their certificates' fingerprints.
+    pub fn known_servers(&self) -> PathBuf {
+        self.root.join("known_servers")
+    }
+
     /// The app's logs.
     pub fn logs(&self) -> PathBuf {
         self.root.join("logs")

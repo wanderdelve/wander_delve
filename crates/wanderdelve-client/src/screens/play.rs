@@ -158,8 +158,9 @@ impl PlayScreen {
             Some(addr) => {
                 let addr = addr.clone();
                 let who = shared.login_as(&name);
+                let pins = shared.pins.clone();
                 self.listing = Some(Loading::start(ctx, move || {
-                    let characters = net::characters(&addr, &name, who.as_ref());
+                    let characters = net::characters(&addr, &pins, &name, who.as_ref());
                     (id, name, characters)
                 }));
             }

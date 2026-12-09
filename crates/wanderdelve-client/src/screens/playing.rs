@@ -13,6 +13,7 @@ use wanderdelve_world::files::Files;
 use crate::camera_rig::Drag;
 use crate::loading::Loading;
 use crate::net::{self, Connection, Heard, Login};
+use crate::pins::Pins;
 use crate::scene::Scene;
 use crate::screen::{Nav, Screen};
 use crate::solo::Host;
@@ -114,6 +115,8 @@ struct Checked {
     world: Option<String>,
     /// That world's files, here.
     files: Option<Arc<Files>>,
+    /// The servers the app knows, to connect with.
+    pins: Arc<Pins>,
 }
 
 impl PlayingScreen {
@@ -150,8 +153,9 @@ impl PlayingScreen {
             return;
         };
         let worlds = shared.worlds.clone();
+        let pins = shared.pins.clone();
         self.stage = Stage::Checking(Loading::start(ctx, move || {
-            let (status, ping) = net::status(&addr)?;
+            let (status, ping) = net::status(&addr, &pins)?;
             let world = worlds.by_hash(&status.world.hash);
             let files = world
                 .as_ref()
@@ -163,6 +167,7 @@ impl PlayingScreen {
                 ping,
                 world,
                 files,
+                pins,
             })
         }));
     }
@@ -195,6 +200,7 @@ impl PlayingScreen {
             ping,
             world,
             files,
+            pins,
         } = match checked {
             Ok(checked) => checked,
             Err(why) => return Stage::Ended(why),
@@ -212,7 +218,7 @@ impl PlayingScreen {
         match world {
             Some(id) if id == self.world => {
                 let ctx = ctx.clone();
-                let conn = net::connect(addr, &self.login, self.logs_in.as_ref(), move || {
+                let conn = net::connect(addr, &pins, &self.login, self.logs_in.as_ref(), move || {
                     ctx.request_repaint()
                 });
                 Stage::Playing(Box::new(Session::new(

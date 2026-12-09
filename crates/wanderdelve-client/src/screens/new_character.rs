@@ -241,11 +241,12 @@ impl LookStep {
             look: self.look.clone(),
         };
         let server = shared.server.clone();
+        let pins = shared.pins.clone();
         let who = shared.login_as(&self.draft.player);
         let files = shared.worlds.files(&self.draft.world_id);
         self.problem = None;
         self.creating = Some(Loading::start(ctx, move || match server {
-            Some(addr) => net::create(&addr, &new, who.as_ref()),
+            Some(addr) => net::create(&addr, &pins, &new, who.as_ref()),
             None => {
                 let (world, saves) = files.ok_or("this world can't be played alone")?;
                 Host::start(&world, &saves)?.create(new)
