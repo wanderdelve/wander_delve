@@ -19,12 +19,16 @@
 @group(1) @binding(7) var repeat: sampler;
 
 struct Ground {
-    // How far paint's drawn in detail, in feet.
+    // How far paint's drawn in detail, how far cliffs are drawn broken, and how far short of that
+    // their breaks start easing away, in feet.
     near: vec4<f32>,
     // The patch noise's value each share, in 63rds, of it is over.
     cuts: array<vec4<f32>, 16>,
 }
 @group(1) @binding(8) var<uniform> ground: Ground;
+// Each cell broken cliff faces draw: its middle's height, and how far its corners are from its
+// middle; less than nothing for the rest.
+@group(1) @binding(9) var cliff_cells: texture_2d_array<f32>;
 
 const CHUNK_FT: f32 = 64.0;
 const CHUNKS: f32 = 8.0;
@@ -68,6 +72,43 @@ struct Out {
     @location(2) @interpolate(flat) layer: u32,
     // The ground's smooth normal, as near ground's shaded.
     @location(3) normal: vec3<f32>,
+    // Whether it's a broken cliff face, which no cell's left out of.
+    @location(4) @interpolate(flat) cliff: u32,
+}
+
+// How much cell c of the tile whose corner is at `corner` is drawn broken: fully, easing to
+// nothing as its farthest corner nears where the ground's corners start sliding, so they don't
+// before it's left to the ground. 1 for a cell out of the tile or with no cliff, which don't count.
+fn broken(c: vec2<i32>, layer: u32, corner: vec2<f32>) -> f32 {
+    if any(c < vec2<i32>(0)) || any(c > vec2<i32>(63)) {
+        return 1.0;
+    }
+    let reach = textureLoad(cliff_cells, c, layer, 0).rg;
+    if reach.y < 0.0 {
+        return 1.0;
+    }
+    let middle = vec3<f32>(corner.x + (f32(c.x) + 0.5) * CELL_FT, reach.x, corner.y + (f32(c.y) + 0.5) * CELL_FT);
+    let farthest = distance(middle, frame.camera.xyz) + reach.y;
+    return 1.0 - smoothstep(ground.near.y - ground.near.z, ground.near.y, farthest);
+}
+
+// Whether cell c is drawn by broken faces: a cliff's, in the tile, near enough.
+fn drawn_broken(c: vec2<i32>, layer: u32, corner: vec2<f32>) -> bool {
+    if any(c < vec2<i32>(0)) || any(c > vec2<i32>(63)) {
+        return false;
+    }
+    return textureLoad(cliff_cells, c, layer, 0).g >= 0.0 && broken(c, layer, corner) > 0.0;
+}
+
+struct CliffIn {
+    @location(0) origin: vec2<f32>,
+    @location(1) height: f32,
+    @location(2) push: vec3<f32>,
+    @location(3) normal: vec3<f32>,
+    @location(4) smooth_normal: vec3<f32>,
+    @location(5) local: vec2<f32>,
+    @location(6) cell: u32,
+    @location(7) layer: u32,
 }
 
 // The height at a corner of the tile, -1 to 65 each way: the heights have a border of the
@@ -81,6 +122,65 @@ fn corner_normal(corner: vec2<f32>, layer: u32) -> vec3<f32> {
     let dx = height(corner + vec2<f32>(1.0, 0.0), layer) - height(corner - vec2<f32>(1.0, 0.0), layer);
     let dz = height(corner + vec2<f32>(0.0, 1.0), layer) - height(corner - vec2<f32>(0.0, 1.0), layer);
     return normalize(vec3<f32>(-dx, 2.0 * CELL_FT, -dz));
+}
+
+@vertex
+fn vs_cliff(in: CliffIn) -> Out {
+    var out: Out;
+    let corner = in.origin;
+    let own = vec2<i32>(i32((in.cell >> 4u) & 63u), i32((in.cell >> 10u) & 63u));
+    let mine = broken(own, in.layer, corner);
+    // A cell left to the ground: all its corners at one point.
+    if mine <= 0.0 {
+        out.clip = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+        return out;
+    }
+    // Pushed only as far as every cell it's a corner of is drawn broken, so where one isn't, it's
+    // where the ground has it.
+    var x = vec2<i32>(0, 0);
+    if (in.cell & 1u) != 0u {
+        x.x = -1;
+    }
+    if (in.cell & 2u) != 0u {
+        x.y = 1;
+    }
+    var z = vec2<i32>(0, 0);
+    if (in.cell & 4u) != 0u {
+        z.x = -1;
+    }
+    if (in.cell & 8u) != 0u {
+        z.y = 1;
+    }
+    var amount = mine;
+    for (var i = x.x; i <= x.y; i++) {
+        for (var j = z.x; j <= z.y; j++) {
+            amount = min(amount, broken(own + vec2<i32>(i, j), in.layer, corner));
+        }
+    }
+    // Added as the ground adds them, so shared corners match it to the bit.
+    var at = vec3<f32>(in.origin.x + in.local.x, in.height, in.origin.y + in.local.y) + in.push * amount;
+    var local = in.local;
+    // On one edge of its cell, not a corner, where the other side isn't broken faces: slid along
+    // the edge to its nearer end, so the edge is the one straight piece the other side draws and
+    // no pinholes show along it.
+    let on_x = (in.cell & 3u) != 0u;
+    let on_z = (in.cell & 12u) != 0u;
+    if on_x != on_z {
+        let across = own + vec2<i32>(x.x + x.y, z.x + z.y);
+        if !drawn_broken(across, in.layer, corner) {
+            let fine = in.local / CELL_FT;
+            let end = select(vec2<f32>(round(fine.x), fine.y), vec2<f32>(fine.x, round(fine.y)), on_x);
+            local = end * CELL_FT;
+            at = vec3<f32>(in.origin.x + local.x, height(end, in.layer), in.origin.y + local.y);
+        }
+    }
+    out.clip = frame.view_projection * vec4<f32>(at, 1.0);
+    out.from_camera = at - frame.camera.xyz;
+    out.local = local;
+    out.layer = in.layer;
+    out.normal = normalize(mix(in.smooth_normal, in.normal, amount));
+    out.cliff = 1u;
+    return out;
 }
 
 @vertex
@@ -115,6 +215,7 @@ fn vs(in: In) -> Out {
     out.local = local;
     out.layer = in.layer;
     out.normal = mix(mix(n00, n10, t.x), mix(n01, n11, t.x), t.y);
+    out.cliff = 0u;
     return out;
 }
 
@@ -219,6 +320,31 @@ fn fs(in: Out) -> @location(0) vec4<f32> {
     let normal = normalize(mix(flat, normalize(in.normal), near));
     let at = Laid(sideways(normal), dpdx(in.from_camera), dpdy(in.from_camera));
     let cell = vec2<u32>(clamp(floor(in.local / CELL_FT), vec2<f32>(0.0), vec2<f32>(63.0)));
+    // Cells broken cliff faces draw are theirs.
+    // Cells broken cliff faces draw are theirs, but for a hair along an edge whose other side is
+    // the ground's, so rounding where a pixel falls never leaves the edge uncovered.
+    if in.cliff == 0u && drawn_broken(vec2<i32>(cell), in.layer, p.xz - in.local) {
+        let within = in.local / CELL_FT - vec2<f32>(cell);
+        let c = vec2<i32>(cell);
+        let origin = p.xz - in.local;
+        let hair = 0.05;
+        var keep = false;
+        if within.x < hair && !drawn_broken(c - vec2<i32>(1, 0), in.layer, origin) {
+            keep = true;
+        }
+        if within.x > 1.0 - hair && !drawn_broken(c + vec2<i32>(1, 0), in.layer, origin) {
+            keep = true;
+        }
+        if within.y < hair && !drawn_broken(c - vec2<i32>(0, 1), in.layer, origin) {
+            keep = true;
+        }
+        if within.y > 1.0 - hair && !drawn_broken(c + vec2<i32>(0, 1), in.layer, origin) {
+            keep = true;
+        }
+        if !keep {
+            discard;
+        }
+    }
     let far = to_linear(textureLoad(colors, cell, in.layer, 0).rgb);
     var albedo = far;
     if near > 0.0 {

@@ -8,6 +8,7 @@ use crate::ground::cdlod::{self, Bounds, Frustum, Node, Ranges};
 use std::collections::HashSet;
 
 use crate::budget::Part;
+use crate::ground::cliffs::{CellReach, CliffVertex, NOT_BROKEN};
 use crate::ground::loader::{BORDERED, Loaded, Loader, Ready};
 use crate::ground::noise;
 use crate::ground::paint_maps::{CHUNKS, CHUNKS_WIDE, SPOTS_SIDE};
@@ -45,6 +46,17 @@ struct GroundUniforms {
     cuts: [[f32; 4]; 16],
 }
 
+/// How far cliffs are drawn broken, in feet: a cell is while its farthest corner is short of
+/// where the ground's corners start sliding onto the next level, so the broken faces meet the
+/// ground exactly.
+pub fn cliff_ft(ranges: &Ranges) -> f32 {
+    ranges.morph[0].0 - 2.0
+}
+
+/// How far short of that the breaks start easing away, so they've gone by the time a cell beside
+/// them is left to the ground.
+pub const CLIFF_FADE_FT: f32 = 96.0;
+
 /// The most nodes a frame draws: every tile kept, all at the finest level.
 fn most_nodes(capacity: u32) -> u32 {
     let per_tile = (TILE_CELLS / wanderdelve_ground::CHUNK_CELLS).pow(2) as u32;
@@ -53,6 +65,12 @@ fn most_nodes(capacity: u32) -> u32 {
 
 pub struct GroundPass {
     pipeline: wgpu::RenderPipeline,
+    cliff_pipeline: wgpu::RenderPipeline,
+    /// Each slot's broken cliff faces, and how many corners they have.
+    cliffs: Vec<Option<(wgpu::Buffer, u32)>>,
+    /// The slots whose cliffs may be near enough to draw this frame.
+    cliffs_drawn: Vec<u32>,
+    cliff_cells: wgpu::Texture,
     heights: wgpu::Texture,
     colors: wgpu::Texture,
     chunks: wgpu::Texture,
@@ -107,6 +125,11 @@ impl GroundPass {
             "ground paint chunks",
             (CHUNKS_WIDE as u32, CHUNKS as u32),
             wgpu::TextureFormat::Rgba8Unorm,
+        );
+        let cliff_cells = array(
+            "ground cliff cells",
+            (TILE_CELLS as u32, TILE_CELLS as u32),
+            wgpu::TextureFormat::Rg32Float,
         );
         let weights = array(
             "ground paint weights",
@@ -188,9 +211,10 @@ impl GroundPass {
                 entry(5, true, flat_d),
                 sampler_entry(6),
                 sampler_entry(7),
+                entry(9, false, array_d),
                 wgpu::BindGroupLayoutEntry {
                     binding: 8,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
                     ty: wgpu::BindingType::Buffer {
                         ty: wgpu::BufferBindingType::Uniform,
                         has_dynamic_offset: false,
@@ -250,6 +274,11 @@ impl GroundPass {
             binding: 8,
             resource: uniforms.as_entire_binding(),
         });
+        let cliff_view = view(&cliff_cells, array_d);
+        entries.push(wgpu::BindGroupEntry {
+            binding: 9,
+            resource: wgpu::BindingResource::TextureView(&cliff_view),
+        });
         let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("ground"),
             layout: &layout,
@@ -273,48 +302,71 @@ impl GroundPass {
             bind_group_layouts: &[Some(context.frame_layout), Some(&layout)],
             immediate_size: 0,
         });
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("ground"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs"),
-                compilation_options: Default::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<Instance>() as u64,
-                    step_mode: wgpu::VertexStepMode::Instance,
-                    attributes: &wgpu::vertex_attr_array![
-                        0 => Float32x2, 1 => Float32x2, 2 => Float32x2, 3 => Uint32, 4 => Uint32
-                    ],
-                })],
+        let make = |label, entry_point, buffer: wgpu::VertexBufferLayout<'_>| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&pipeline_layout),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some(entry_point),
+                    compilation_options: Default::default(),
+                    buffers: &[Some(buffer)],
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some("fs"),
+                    compilation_options: Default::default(),
+                    targets: &[Some(COLOR_FORMAT.into())],
+                }),
+                // Ground's seen from below in caves and under overhangs, as the old client draws it.
+                primitive: wgpu::PrimitiveState {
+                    cull_mode: None,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH_FORMAT,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: wgpu::MultisampleState {
+                    count: SAMPLES,
+                    ..Default::default()
+                },
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        let pipeline = make(
+            "ground",
+            "vs",
+            wgpu::VertexBufferLayout {
+                array_stride: std::mem::size_of::<Instance>() as u64,
+                step_mode: wgpu::VertexStepMode::Instance,
+                attributes: &wgpu::vertex_attr_array![
+                    0 => Float32x2, 1 => Float32x2, 2 => Float32x2, 3 => Uint32, 4 => Uint32
+                ],
             },
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs"),
-                compilation_options: Default::default(),
-                targets: &[Some(COLOR_FORMAT.into())],
-            }),
-            // Ground's seen from below in caves and under overhangs, as the old client draws it.
-            primitive: wgpu::PrimitiveState {
-                cull_mode: None,
-                ..Default::default()
+        );
+        let cliff_pipeline = make(
+            "ground cliffs",
+            "vs_cliff",
+            wgpu::VertexBufferLayout {
+                array_stride: std::mem::size_of::<CliffVertex>() as u64,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &wgpu::vertex_attr_array![
+                    0 => Float32x2, 1 => Float32, 2 => Float32x3, 3 => Float32x3, 4 => Float32x3,
+                    5 => Float32x2, 6 => Uint32, 7 => Uint32
+                ],
             },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: wgpu::MultisampleState {
-                count: SAMPLES,
-                ..Default::default()
-            },
-            multiview_mask: None,
-            cache: None,
-        });
+        );
         GroundPass {
             pipeline,
+            cliff_pipeline,
+            cliffs: (0..capacity).map(|_| None).collect(),
+            cliffs_drawn: Vec::new(),
+            cliff_cells,
             heights,
             colors,
             chunks,
@@ -341,6 +393,7 @@ struct Arrays<'a> {
     colors: &'a wgpu::Texture,
     chunks: &'a wgpu::Texture,
     weights: &'a wgpu::Texture,
+    cliff_cells: &'a wgpu::Texture,
 }
 
 /// Puts a tile's heights, colours and paint in `slot` of the ground's arrays.
@@ -381,6 +434,29 @@ fn upload(gpu: &Gpu, arrays: &Arrays<'_>, slot: u32, ready: &Ready) {
     );
     let spots = SPOTS_SIDE as u32;
     write(arrays.weights, (spots, spots), &ready.maps.weights);
+    let reach: Vec<CellReach> = match &ready.cliffs {
+        Some(faces) => faces.reach.clone(),
+        None => vec![NOT_BROKEN; TILE_CELLS * TILE_CELLS],
+    };
+    gpu.queue.write_texture(
+        wgpu::TexelCopyTextureInfo {
+            texture: arrays.cliff_cells,
+            mip_level: 0,
+            origin: wgpu::Origin3d { x: 0, y: 0, z: slot },
+            aspect: wgpu::TextureAspect::All,
+        },
+        bytemuck::cast_slice(&reach),
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(cells * 8),
+            rows_per_image: Some(cells),
+        },
+        wgpu::Extent3d {
+            width: cells,
+            height: cells,
+            depth_or_array_layers: 1,
+        },
+    );
 }
 
 impl Pass for GroundPass {
@@ -427,8 +503,25 @@ impl Pass for GroundPass {
                             colors: &self.colors,
                             chunks: &self.chunks,
                             weights: &self.weights,
+                            cliff_cells: &self.cliff_cells,
                         };
                         upload(prepare.gpu, &arrays, slot, &ready);
+                        self.cliffs[slot as usize] =
+                            ready.cliffs.as_ref().map(|faces| {
+                                let corners: Vec<CliffVertex> = faces
+                                    .corners
+                                    .iter()
+                                    .map(|&c| CliffVertex { layer: slot, ..c })
+                                    .collect();
+                                let buffer = prepare.gpu.device.create_buffer_init(
+                                    &wgpu::util::BufferInitDescriptor {
+                                        label: Some("ground cliffs"),
+                                        contents: bytemuck::cast_slice(&corners),
+                                        usage: wgpu::BufferUsages::VERTEX,
+                                    },
+                                );
+                                (buffer, corners.len() as u32)
+                            });
                         self.bounds[slot as usize] = Some(ready.bounds);
                     }
                 }
@@ -438,7 +531,7 @@ impl Pass for GroundPass {
         let ranges = Ranges::new(prepare.settings.detail);
         let cuts = noise::patch_cuts(&noise::DETAIL);
         let uniforms = GroundUniforms {
-            near: [ranges.range[1], 0.0, 0.0, 0.0],
+            near: [ranges.range[1], cliff_ft(&ranges), CLIFF_FADE_FT, 0.0],
             cuts: std::array::from_fn(|n| std::array::from_fn(|c| cuts[n * 4 + c])),
         };
         prepare
@@ -446,6 +539,18 @@ impl Pass for GroundPass {
             .queue
             .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
         let frustum = Frustum::of(prepare.camera.view_projection());
+        let tile_ft = TILE_FT as f32;
+        self.cliffs_drawn = self
+            .slots
+            .kept()
+            .filter(|&((tx, tz), slot)| {
+                let near_x = at.x.clamp(tx as f32 * tile_ft, (tx + 1) as f32 * tile_ft);
+                let near_z = at.z.clamp(tz as f32 * tile_ft, (tz + 1) as f32 * tile_ft);
+                self.cliffs[slot as usize].is_some()
+                    && (near_x - at.x).hypot(near_z - at.z) < cliff_ft(&ranges)
+            })
+            .map(|(_, slot)| slot)
+            .collect();
         self.nodes.clear();
         for (tile, slot) in self.slots.kept() {
             if let Some(bounds) = &self.bounds[slot as usize] {
@@ -486,5 +591,12 @@ impl Pass for GroundPass {
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint16);
         pass.set_vertex_buffer(0, self.instances.slice(..));
         pass.draw_indexed(0..self.index_count, 0, 0..self.drawn);
+        pass.set_pipeline(&self.cliff_pipeline);
+        for &slot in &self.cliffs_drawn {
+            if let Some((buffer, count)) = &self.cliffs[slot as usize] {
+                pass.set_vertex_buffer(0, buffer.slice(..));
+                pass.draw(0..*count, 0..1);
+            }
+        }
     }
 }

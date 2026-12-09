@@ -7,10 +7,11 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 
-use wanderdelve_ground::{CELL_CORNERS, DrawnTile};
+use wanderdelve_ground::{CELL_CORNERS, DrawnTile, TILE_FT};
 
 use crate::ground::TileSource;
 use crate::ground::cdlod::Bounds;
+use crate::ground::cliffs::{CliffFaces, cliff_faces};
 use crate::ground::colors;
 use crate::ground::paint_maps::{self, PaintMaps};
 
@@ -24,6 +25,8 @@ pub struct Ready {
     pub bounds: Bounds,
     /// Its paint, to draw near.
     pub maps: PaintMaps,
+    /// Its steep cells drawn broken, or None where it has none.
+    pub cliffs: Option<CliffFaces>,
 }
 
 /// A tile's corners a side with their border.
@@ -86,13 +89,16 @@ fn ready(cache: &mut Cache<'_>, tile: (i64, i64)) -> Option<Ready> {
         ),
         None => (colors::unpainted(&drawn.terrain), paint_maps::unpainted()),
     };
+    let heights = bordered(&drawn.heights, |di, dj| {
+        near(di, dj).map(|t| t.heights.as_slice())
+    });
+    let cliffs = cliff_faces(&heights, tile.0 as f64 * TILE_FT, tile.1 as f64 * TILE_FT);
     Some(Ready {
         bounds: Bounds::of(&drawn.heights),
         rgba: cells.iter().flat_map(|&[r, g, b]| [r, g, b, 255]).collect(),
-        heights: bordered(&drawn.heights, |di, dj| {
-            near(di, dj).map(|t| t.heights.as_slice())
-        }),
+        heights,
         maps,
+        cliffs,
     })
 }
 
