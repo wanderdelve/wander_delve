@@ -46,6 +46,9 @@ pub struct SavedProgress {
 pub struct KillGroup {
     pub players: Vec<i64>,
     pub party: bool,
+    /// A party's loot rule, and the quality it rolls at and over.
+    pub rule: String,
+    pub threshold: String,
 }
 
 /// A span of time as the rules take it: none for one that runs backwards.
@@ -187,13 +190,16 @@ impl<S: CombatState> Combat<S> {
                 placed.push(id);
                 out.push(KillGroup {
                     players: vec![id],
-                    party: false,
+                    ..KillGroup::default()
                 });
                 continue;
             }
+            let (rule, threshold) = self.state.loot_rule(id);
             let mut g = KillGroup {
-                players: Vec::new(),
                 party: true,
+                rule,
+                threshold,
+                ..KillGroup::default()
             };
             for mid in members {
                 let Some(q) = here(mid) else {

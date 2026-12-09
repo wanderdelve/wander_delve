@@ -368,6 +368,7 @@ fn opening_one_body_shows_what_the_bodies_near_it_hold_and_takes_from_them_all()
                 item: junk,
                 ..Entry::default()
             })],
+            ..LootBag::default()
         },
     )]);
     f.cm.get_mut(far).unwrap().body.at = [at[0] + 80.0, at[1], at[2]];
@@ -375,7 +376,7 @@ fn opening_one_body_shows_what_the_bodies_near_it_hold_and_takes_from_them_all()
         p,
         LootBag {
             gold: 7,
-            items: vec![],
+            ..LootBag::default()
         },
     )]);
     f.heard(p, &[]);

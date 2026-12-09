@@ -70,6 +70,15 @@ pub trait CombatState {
     fn party_of(&self, id: i64) -> Vec<i64> {
         vec![id]
     }
+    /// How a player's party shares loot: its rule and the quality it rolls at and over.
+    fn loot_rule(&self, _id: i64) -> (String, String) {
+        (String::new(), String::new())
+    }
+    /// Whose turn it is to loot under round-robin, of those sharing a kill: the next of them
+    /// after the last to have a turn, in the party's order.
+    fn loot_turn(&mut self, id: i64, sharing: &[i64]) -> i64 {
+        sharing.first().copied().unwrap_or(id)
+    }
     /// A unit's ability went off at a target, for what counts uses (quests).
     fn cast_on(&mut self, _id: i64, _ability: &Ability, _target: i64) {}
     /// How a mob of a faction stands to a unit on the players' side: whether they're enemies, and

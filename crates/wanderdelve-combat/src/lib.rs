@@ -46,6 +46,7 @@ pub mod questobjects;
 pub mod quests;
 mod queue;
 mod reputation;
+pub mod sharing;
 mod sight;
 pub mod sim;
 mod state;
@@ -108,6 +109,8 @@ mod queue_tests;
 mod reach_tests;
 #[cfg(test)]
 mod recovering_tests;
+#[cfg(test)]
+mod sharing_tests;
 #[cfg(test)]
 mod sight_tests;
 #[cfg(test)]

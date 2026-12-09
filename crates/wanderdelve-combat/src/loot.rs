@@ -3,8 +3,8 @@
 //! add. A player opens a body within reach, which shows what the bodies near it hold for it too,
 //! and takes from them. Lootable placed objects hold bags too (lootables.rs).
 //!
-//! What's taken goes into a player's bags (inventory.rs).
-//! A party's shared bag, its loot rules and rolls come with parties: share_loot is where.
+//! What's taken goes into a player's bags (inventory.rs). A party shares one bag of a kill, kept
+//! as a copy for each member that sharing.rs keeps alike.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -35,27 +35,40 @@ pub fn default_loot() -> Loot {
 }
 
 /// What one player can take from one body or object. A slot goes None when it's taken, so the
-/// others keep their places.
+/// others keep their places. A party's bag (sharing.rs) says who shares it, by id, and whose
+/// each item is, by slot: 0 for anyone's, ROLLING while it's rolled for; and the slots to roll
+/// for once someone sharing it first opens it. A player's own bag has none of these.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct LootBag {
     pub gold: i64,
     pub items: Vec<Option<Entry>>,
+    pub group: Vec<i64>,
+    pub owners: Vec<i64>,
+    pub to_roll: Vec<usize>,
 }
+
+/// The owner an item has while it's rolled for: no one.
+pub const ROLLING: i64 = -1;
 
 impl LootBag {
     pub fn empty(&self) -> bool {
         self.gold == 0 && self.items.iter().all(Option::is_none)
     }
 
-    /// Whether a player can take the item in a slot: it's there. A party's bag says whose each
-    /// item is, with parties.
-    pub fn can_take(&self, n: usize) -> bool {
+    /// Whether a player can take the item in a slot: it's there, and it's theirs or anyone's.
+    pub fn can_take(&self, id: i64, n: usize) -> bool {
         self.items.get(n).is_some_and(Option::is_some)
+            && self.owners.get(n).is_none_or(|o| *o == 0 || *o == id)
     }
 
     /// Whether it holds nothing a player can take.
-    pub fn empty_for(&self) -> bool {
-        self.gold == 0 && !(0..self.items.len()).any(|n| self.can_take(n))
+    pub fn empty_for(&self, id: i64) -> bool {
+        self.gold == 0 && !(0..self.items.len()).any(|n| self.can_take(id, n))
+    }
+
+    /// Whether it still has rolls to start.
+    pub fn waiting(&self) -> bool {
+        !self.to_roll.is_empty()
     }
 }
 
@@ -72,6 +85,9 @@ pub enum Holder {
 #[derive(Default)]
 pub struct LootState {
     pub items: Arc<Library>,
+    /// The need-or-greed rolls going on, by number, and the last number given.
+    pub rolls: BTreeMap<i64, crate::sharing::LootRoll>,
+    pub next_roll: i64,
     /// Each profession's drops, by its id.
     pub professions: BTreeMap<String, Vec<ProfessionDrop>>,
     /// The lootable placed objects, by continent, in id order.
@@ -146,7 +162,7 @@ impl<S: CombatState> Combat<S> {
         }
     }
 
-    fn bag_mut(&mut self, h: &Holder, id: i64) -> Option<&mut LootBag> {
+    pub(crate) fn bag_mut(&mut self, h: &Holder, id: i64) -> Option<&mut LootBag> {
         match h {
             Holder::Body(m) => self.units.get_mut(m)?.mob.as_mut()?.loot.get_mut(&id),
             Holder::Object(key) => self.loot.objects.get_mut(key)?.bags.get_mut(&id),
@@ -187,7 +203,7 @@ impl<S: CombatState> Combat<S> {
         }
     }
 
-    fn drop_bag(&mut self, h: &Holder, id: i64) {
+    pub(crate) fn drop_bag(&mut self, h: &Holder, id: i64) {
         match h {
             Holder::Body(m) => {
                 if let Some(d) = self.units.get_mut(m).and_then(|u| u.mob.as_mut()) {
@@ -294,10 +310,6 @@ impl<S: CombatState> Combat<S> {
         }
     }
 
-    /// A party's one bag of a kill, under its loot rule. A stub until parties come: a party
-    /// sharing a kill gets no loot from it.
-    fn share_loot(&mut self, _m: i64, _g: &KillGroup) {}
-
     /// The first of a player's class's primary stats, which gear rolls for.
     pub(crate) fn first_primary(&self, id: i64) -> String {
         self.units
@@ -325,6 +337,7 @@ impl<S: CombatState> Combat<S> {
         let mut bag = LootBag {
             gold: gold_drop(level, plan.gold_share(), roll),
             items: Vec::new(),
+            ..LootBag::default()
         };
         if (self.roll)() < plan.junk {
             let junk = junk_ids(&library);
@@ -422,7 +435,7 @@ impl<S: CombatState> Combat<S> {
     /// Tells a player which holders still hold something for it, as it enters.
     pub fn send_lootable(&mut self, id: i64) {
         for h in self.bodies() {
-            if self.bag_of(&h, id).is_some_and(|b| !b.empty_for()) {
+            if self.bag_of(&h, id).is_some_and(|b| !b.empty_for(id)) {
                 self.tell_lootable(id, &h, true);
             }
         }
@@ -468,6 +481,9 @@ impl<S: CombatState> Combat<S> {
             return;
         }
         let group = self.loot_group(id, h.expect("in reach"));
+        for o in &group {
+            self.start_rolls(o, id);
+        }
         self.loot.looting.insert(id, group);
         self.send_loot(id);
     }
@@ -490,7 +506,7 @@ impl<S: CombatState> Combat<S> {
             .into_iter()
             .filter(|o| {
                 *o != h
-                    && self.bag_of(o, id).is_some_and(|b| !b.empty_for())
+                    && self.bag_of(o, id).is_some_and(|b| !b.empty_for(id))
                     && self.spot_of(o).is_some_and(|(c, _)| c == continent)
                     && away(o) <= AREA_LOOT_FT
             })
@@ -547,11 +563,20 @@ impl<S: CombatState> Combat<S> {
         }
         let (mut left, mut emptied) = (Vec::new(), Vec::new());
         for (h, _) in open {
-            if self.bag_of(&h, id).is_none_or(LootBag::empty_for) {
-                self.drop_bag(&h, id);
-                emptied.push(h);
+            let shared = self.bag_of(&h, id).is_some_and(|b| !b.group.is_empty());
+            if shared {
+                self.sync_shared(&h, id);
+            }
+            if self.bag_of(&h, id).is_none_or(|b| b.empty_for(id)) {
+                if !self.rolls_on(&h, id) {
+                    self.drop_bag(&h, id);
+                }
+                emptied.push(h.clone());
             } else {
-                left.push(h);
+                left.push(h.clone());
+            }
+            if shared {
+                self.shared_changed(&h, id, Some(id));
             }
         }
         let any = !left.is_empty();
@@ -570,7 +595,7 @@ impl<S: CombatState> Combat<S> {
             for (h, _) in open {
                 let len = self.bag_of(h, id).map_or(0, |b| b.items.len());
                 for i in 0..len {
-                    if !self.bag_of(h, id).is_some_and(|b| b.can_take(i)) {
+                    if !self.bag_of(h, id).is_some_and(|b| b.can_take(id, i)) {
                         continue;
                     }
                     self.take_item(id, h, i)?;
@@ -588,8 +613,17 @@ impl<S: CombatState> Combat<S> {
             for (h, first) in open.iter().rev() {
                 if n >= *first {
                     let i = n - first;
-                    if !self.bag_of(h, id).is_some_and(|b| b.can_take(i)) {
+                    let Some(bag) = self
+                        .bag_of(h, id)
+                        .filter(|b| b.items.get(i).is_some_and(Option::is_some))
+                    else {
                         break;
+                    };
+                    if !bag.can_take(id, i) {
+                        if bag.owners[i] == ROLLING {
+                            return Err("That's being rolled for.".to_string());
+                        }
+                        return Err("That isn't yours to loot.".to_string());
                     }
                     return self.take_item(id, h, i);
                 }
@@ -601,14 +635,23 @@ impl<S: CombatState> Combat<S> {
     /// Takes the gold from bags, in one line, or says there was none.
     fn take_gold(&mut self, id: i64, open: &[(Holder, usize)]) -> bool {
         let mut copper = 0;
+        let mut shared = false;
         for (h, _) in open {
+            if self
+                .bag_of(h, id)
+                .is_some_and(|b| !b.group.is_empty() && b.gold > 0)
+            {
+                self.split_gold(h, id);
+                shared = true;
+                continue;
+            }
             if let Some(bag) = self.bag_mut(h, id) {
                 copper += bag.gold;
                 bag.gold = 0;
             }
         }
         if copper == 0 {
-            return false;
+            return shared;
         }
         self.add_gold(id, copper);
         self.answer(id, "status", &format!("You loot {}.", coin_words(copper)));
@@ -643,7 +686,7 @@ impl<S: CombatState> Combat<S> {
             gold += bag.gold;
             for (i, e) in bag.items.iter().enumerate() {
                 if let Some(e) = e
-                    && bag.can_take(i)
+                    && bag.can_take(id, i)
                 {
                     shown.push(self.shown_item(id, &format!("loot:{}", start + i), e));
                 }

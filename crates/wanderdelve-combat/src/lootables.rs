@@ -19,6 +19,7 @@ use crate::combat::Combat;
 use crate::loot::{Holder, LOOT_REACH_FT, LootBag, gold_drop};
 use crate::state::CombatState;
 use crate::time::seconds;
+use crate::xp::{KillGroup, SHARE_FT};
 
 /// Marks a lootable placed object's key in openLoot and takeLoot, "loot:<object id>".
 pub const LOOT_PREFIX: &str = "loot:";
@@ -155,15 +156,70 @@ impl<S: CombatState> Combat<S> {
             return false;
         };
         let (lootable, continent) = (o.lootable.clone(), o.continent.clone());
-        let bag = self.roll_object_loot(&lootable, id);
+        let g = self.object_group(key, id);
+        let bag = if g.party {
+            self.share_bag(&g, |c, looter| c.roll_object_loot(&lootable, looter))
+        } else {
+            self.roll_object_loot(&lootable, id)
+        };
         let now = self.now();
-        self.state.opened(id, &continent, &lootable, now);
+        for q in &g.players {
+            self.state.opened(*q, &continent, &lootable, now);
+        }
         if bag.empty() {
             return false;
         }
         let h = Holder::Object(key.to_string());
-        self.keep_bag(&h, id, bag);
+        self.keep_shared(&h, &bag, &g.players, id);
         self.bag_of(&h, id).is_some()
+    }
+
+    /// Who shares a lootable object a player opens: it alone, or in a party, with the members
+    /// within SHARE_FT of it for whom it's full and whose quests let them open it. A secret is
+    /// never shared: each finds it for itself.
+    fn object_group(&mut self, key: &str, id: i64) -> KillGroup {
+        let alone = KillGroup {
+            players: vec![id],
+            ..KillGroup::default()
+        };
+        let members = self.state.party_of(id);
+        let Some(o) = self.loot.objects.get(key) else {
+            return alone;
+        };
+        let (lootable, continent) = (o.lootable.clone(), o.continent.clone());
+        if members.len() <= 1 || lootable.secret {
+            return alone;
+        }
+        let (rule, threshold) = self.state.loot_rule(id);
+        let mut g = KillGroup {
+            party: true,
+            rule,
+            threshold,
+            ..KillGroup::default()
+        };
+        for q in members {
+            let Some(u) = self.units.get(&q).filter(|u| u.player) else {
+                continue;
+            };
+            let (c, at) = (u.body.continent.clone(), u.body.at);
+            let near = self
+                .loot
+                .objects
+                .get(key)
+                .is_some_and(|o| o.reach(&c, at) <= SHARE_FT);
+            if q != id && !near {
+                continue;
+            }
+            let open =
+                self.quest_gate(q, &continent, &lootable) && self.state.may_open(q, &continent, &lootable);
+            if q == id || open && self.full_for(q, &lootable, &continent) {
+                g.players.push(q);
+            }
+        }
+        if g.players.len() == 1 {
+            return alone;
+        }
+        g
     }
 
     /// Says a lootable object has nothing for a player, or shows its text when it has some.

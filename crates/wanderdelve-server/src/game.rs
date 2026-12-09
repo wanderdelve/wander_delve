@@ -777,6 +777,7 @@ impl Game {
             ClientMessage::Command(m) => self.command(id, &m.line),
             ClientMessage::Allies(_) => self.send_allies(id),
             ClientMessage::Friends(_) => self.send_friends(id),
+            ClientMessage::LootRoll(m) => self.combat.answer_roll(id, m.roll, &m.want),
             // The rest come as the server comes to them.
             _ => {}
         }

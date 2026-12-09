@@ -59,6 +59,8 @@ pub struct Recorder {
     pub told: Vec<Vec<u8>>,
     /// The parties, each its players' ids.
     pub parties: Vec<Vec<i64>>,
+    /// The parties' loot rule and threshold.
+    pub loot_rule: (String, String),
     /// The last mob id given out, counting down from well below the placed mobs'.
     pub last_mob_id: i64,
     /// Summons shown, each with its summoner, and those taken away.
@@ -245,6 +247,9 @@ impl CombatState for Recorder {
         self.vanished.push(m.id);
     }
 
+    fn loot_rule(&self, _id: i64) -> (String, String) {
+        self.loot_rule.clone()
+    }
     fn party_of(&self, id: i64) -> Vec<i64> {
         self.parties
             .iter()
