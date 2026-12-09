@@ -248,3 +248,20 @@ fn your_cast_bar_fills_a_channel_drains_and_stopping_ends_it() {
     scene.hear(&ServerMessage::Stopped(StoppedFromServer { id: 1 }));
     assert_eq!(scene.cast_share(), None);
 }
+
+#[test]
+fn a_hit_leaves_who_it_lands_on_with_its_health() {
+    use wanderdelve_protocol::messages::HitFromServer;
+    let mut scene = welcomed();
+    scene.hear(&ServerMessage::Hit(HitFromServer {
+        from: 2,
+        on: 1,
+        effect: "damage".into(),
+        amount: 12.0,
+        health: 88.0,
+        max_health: 100.0,
+        ..Default::default()
+    }));
+    let you = scene.unit(1).unwrap();
+    assert_eq!((you.health, you.max_health), (88.0, 100.0));
+}

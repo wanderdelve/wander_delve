@@ -149,6 +149,12 @@ impl Scene {
                     c.max_health = m.max_health;
                 }
             }
+            ServerMessage::Hit(m) if m.max_health > 0.0 => {
+                if let Some(c) = self.character_mut(m.on) {
+                    c.health = m.health;
+                    c.max_health = m.max_health;
+                }
+            }
             ServerMessage::Level(m) => {
                 if let Some(c) = self.character_mut(m.id) {
                     c.level = m.level;
