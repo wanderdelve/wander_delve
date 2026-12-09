@@ -9,6 +9,12 @@ pub struct Carry {
     pub from: Option<(usize, usize)>,
 }
 
+/// Whether you can pick an ability up off a slot: always, unless you've locked the bars, and
+/// then while the spellbook's open.
+pub fn can_pick_up(locked: bool, spellbook_open: bool) -> bool {
+    !locked || spellbook_open
+}
+
 /// The bars with `id` put in a slot.
 pub fn placed(bars: &[Vec<String>], (bar, slot): (usize, usize), id: &str) -> Vec<Vec<String>> {
     let mut out = bars.to_vec();

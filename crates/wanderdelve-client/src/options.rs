@@ -190,6 +190,9 @@ pub struct Interface {
     pub hide_party_frames: bool,
     /// Lays the grid down a column, not along a row.
     pub grid_vertical: bool,
+    /// Keeps the action bars' slots where they are, but while the spellbook's open, so a drag in
+    /// a fight doesn't move one.
+    pub lock_bars: bool,
 }
 
 /// How loud each kind of sound is, in percent.

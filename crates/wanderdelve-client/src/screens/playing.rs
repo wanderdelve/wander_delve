@@ -577,6 +577,7 @@ impl PlayingScreen {
             crate::log_view::open_on_keys(ui.ctx(), log);
             // A drag that starts on a slot picks its ability up, rather than swinging the camera.
             if carry.is_none()
+                && crate::arrange::can_pick_up(shared.options.interface.lock_bars, spellbook.open)
                 && response.drag_started_by(PointerButton::Primary)
                 && let Some(origin) = ui.input(|i| i.pointer.press_origin())
                 && let Some(from) = hud::slot_under(rect, slot_views, origin)

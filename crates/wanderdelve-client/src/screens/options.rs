@@ -221,6 +221,11 @@ fn interface(ui: &mut egui::Ui, shared: &mut Shared) {
             &mut interface.hide_party_frames,
             "As for the grid in their place",
         ),
+        (
+            "Lock bars",
+            &mut interface.lock_bars,
+            "Move slots only with the spellbook open",
+        ),
     ] {
         row(ui, label, |ui, label| {
             ui.checkbox(on, what).labelled_by(label);

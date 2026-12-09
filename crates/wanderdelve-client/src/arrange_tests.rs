@@ -1,4 +1,4 @@
-use crate::arrange::{Carry, dropped};
+use crate::arrange::{Carry, can_pick_up, dropped};
 
 fn bars() -> Vec<Vec<String>> {
     vec![
@@ -45,4 +45,11 @@ fn an_ability_from_the_spellbook_takes_the_slot_its_dropped_on() {
     let placed = dropped(&bars(), &carry, Some((0, 1))).unwrap();
     assert_eq!(ids(&placed), [["smite", "fortitude", ""], ["", "renew", ""]]);
     assert_eq!(dropped(&bars(), &carry, None), None, "dropped nowhere");
+}
+
+#[test]
+fn locked_bars_give_up_their_slots_only_with_the_spellbook_open() {
+    assert!(can_pick_up(false, false));
+    assert!(!can_pick_up(true, false));
+    assert!(can_pick_up(true, true));
 }
