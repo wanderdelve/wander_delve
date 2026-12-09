@@ -261,7 +261,7 @@ impl<S: CombatState> Combat<S> {
         self.state.acted(id, "you died");
         self.answer(id, "status", "You died.");
         self.state.fall_dead(id, now);
-        self.state.wear_share(id, DEATH_WEAR);
+        self.wear_share(id, DEATH_WEAR);
         self.tell_of(id, &ServerMessage::Died(DiedFromServer { id, yielded: false }));
         self.send_death(id, now);
         self.changed_death(id);
@@ -339,7 +339,7 @@ impl<S: CombatState> Combat<S> {
             }
         }
         self.resurrect(id, &continent, at, RESURRECT_SHARE, true, now);
-        self.state.wear_share(id, HEALER_WEAR);
+        self.wear_share(id, HEALER_WEAR);
         self.answer(id, "status", "Your gear has lost a quarter of its durability.");
     }
 
