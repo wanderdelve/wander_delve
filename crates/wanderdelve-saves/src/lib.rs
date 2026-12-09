@@ -6,8 +6,10 @@
 //! summons that stay with them, what they wear and carry and the lootable objects they've looted.
 
 mod listing;
+mod social;
 
 pub use listing::{Listed, ReadOnly};
+pub use social::{People, Person, Seen, persona_of};
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use std::path::Path;
@@ -144,6 +146,39 @@ const MIGRATIONS: &[&str] = &[
         recipe TEXT NOT NULL,
         PRIMARY KEY (character_id, profession, recipe),
         FOREIGN KEY (character_id, profession) REFERENCES professions (character_id, profession) ON DELETE CASCADE
+    ) STRICT;",
+    // 6: who each persona ignores and keeps as allies, oldest first, by the other's persona with its
+    // name; which accounts are friends, each pair both ways, and which have asked; and where each
+    // account was last seen playing.
+    "CREATE TABLE ignores (
+        persona INTEGER NOT NULL,
+        other INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        PRIMARY KEY (persona, other)
+    ) STRICT;
+    CREATE TABLE allies (
+        persona INTEGER NOT NULL,
+        other INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        note TEXT NOT NULL,
+        PRIMARY KEY (persona, other)
+    ) STRICT;
+    CREATE TABLE friends (
+        user_id INTEGER NOT NULL,
+        other INTEGER NOT NULL,
+        PRIMARY KEY (user_id, other)
+    ) STRICT;
+    CREATE TABLE friend_asks (
+        user_id INTEGER NOT NULL,
+        other INTEGER NOT NULL,
+        PRIMARY KEY (user_id, other)
+    ) STRICT;
+    CREATE TABLE seen (
+        user_id INTEGER PRIMARY KEY,
+        character TEXT NOT NULL,
+        zone TEXT NOT NULL,
+        level INTEGER NOT NULL,
+        seen_at TEXT NOT NULL
     ) STRICT;",
 ];
 
@@ -359,6 +394,7 @@ impl Saves {
                 p.recipes.push(r?);
             }
         }
+        self.social_of(&mut c)?;
         Ok(Some(c))
     }
 
@@ -589,6 +625,7 @@ fn import(conn: &Connection, c: &Character) -> Result<()> {
     for p in &c.professions {
         save_profession(conn, c.id, &p.id, Some(p))?;
     }
+    social::import_social(conn, c)?;
     conn.execute("DELETE FROM looted WHERE character_id = ?1", [c.id])?;
     for l in &c.looted {
         conn.execute(
