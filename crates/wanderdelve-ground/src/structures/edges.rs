@@ -7,11 +7,11 @@ use super::STRUCTURE_EPS;
 
 /// An edge of an outline or a wall's line: straight, or an arc round centre.
 #[derive(Debug, Clone, Copy, Default)]
-pub(super) struct PlanEdge {
-    pub(super) from: [f64; 2],
-    pub(super) to: [f64; 2],
-    pub(super) arc: bool,
-    pub(super) length: f64,
+pub struct PlanEdge {
+    pub from: [f64; 2],
+    pub to: [f64; 2],
+    pub arc: bool,
+    pub length: f64,
     pub(super) centre: [f64; 2],
     pub(super) radius: f64,
     pub(super) start: f64,
@@ -20,7 +20,7 @@ pub(super) struct PlanEdge {
 }
 
 impl PlanEdge {
-    pub(super) fn new(from: [f64; 2], to: [f64; 2], arc_deg: f64) -> PlanEdge {
+    pub fn new(from: [f64; 2], to: [f64; 2], arc_deg: f64) -> PlanEdge {
         let chord = (to[0] - from[0]).hypot(to[1] - from[1]);
         let mut e = PlanEdge {
             from,
@@ -88,7 +88,7 @@ impl PlanEdge {
     }
 
     /// The point t of the way along the edge.
-    pub(super) fn point_at(&self, t: f64) -> [f64; 2] {
+    pub fn point_at(&self, t: f64) -> [f64; 2] {
         if !self.arc {
             return [
                 self.from[0] + (self.to[0] - self.from[0]) * t,

@@ -4,9 +4,10 @@
 use std::collections::{HashMap, HashSet};
 
 use std::cell::RefCell;
+use std::sync::Arc;
 
 use wanderdelve_ground::platter::Platters;
-use wanderdelve_ground::{CELL_FT, DrawnTile, Ground, Slab, TILE_CELLS, TILE_FT};
+use wanderdelve_ground::{CELL_FT, DrawnTile, Ground, Placement, Slab, Structure, TILE_CELLS, TILE_FT};
 
 use crate::ground::caves::{CaveGround, CaveVertex, cave_mesh, theme_of};
 use crate::ground::colors;
@@ -33,6 +34,11 @@ pub trait TileSource {
 
     /// The slabs plate (px, pz) holds.
     fn plate_slabs(&self, _px: i64, _pz: i64) -> Vec<Slab> {
+        Vec::new()
+    }
+
+    /// The structures whose anchors are in plate (px, pz), each with its plan.
+    fn plate_structures(&self, _px: i64, _pz: i64) -> Vec<(Placement, Arc<Structure>)> {
         Vec::new()
     }
 }
@@ -113,6 +119,13 @@ impl TileSource for Ground {
     fn plate_slabs(&self, px: i64, pz: i64) -> Vec<Slab> {
         Ground::plate_slabs(self, px, pz).unwrap_or_else(|e| {
             eprintln!("couldn't read plate {px}, {pz}'s slabs: {e}");
+            Vec::new()
+        })
+    }
+
+    fn plate_structures(&self, px: i64, pz: i64) -> Vec<(Placement, Arc<Structure>)> {
+        Ground::plate_structures(self, px, pz).unwrap_or_else(|e| {
+            eprintln!("couldn't read plate {px}, {pz}'s structures: {e}");
             Vec::new()
         })
     }

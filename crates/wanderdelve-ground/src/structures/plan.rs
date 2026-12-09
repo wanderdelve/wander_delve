@@ -207,7 +207,7 @@ pub(super) fn theme_of(id: &str) -> ThemeThickness {
 }
 
 impl Structure {
-    pub(super) fn wall_thickness(&self, w: &StructureWall) -> f64 {
+    pub fn wall_thickness(&self, w: &StructureWall) -> f64 {
         if let Some(t) = w.thickness {
             return t;
         }
@@ -217,7 +217,7 @@ impl Structure {
         theme_of(&self.theme).wall
     }
 
-    pub(super) fn floor_thickness(&self, f: &StructureFloor) -> f64 {
+    pub fn floor_thickness(&self, f: &StructureFloor) -> f64 {
         if let Some(t) = f.thickness {
             return t;
         }
@@ -225,7 +225,7 @@ impl Structure {
         theme_of(theme).floor
     }
 
-    pub(super) fn roof_thickness(&self, r: &StructureRoof) -> f64 {
+    pub fn roof_thickness(&self, r: &StructureRoof) -> f64 {
         if let Some(t) = r.thickness {
             return t;
         }

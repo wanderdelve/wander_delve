@@ -89,6 +89,9 @@ pub use structures::{
     StructureFloor, StructureHull, StructureObject, StructureOpening, StructureRoof, StructureWall, Thing,
     place, prepare, read_placed_structures,
 };
+pub use structures::{
+    PlanEdge, RoofEnd, RoofFace, RoofShape, grown_points, height_on, outline_points, roof_shape, wall_height,
+};
 pub use things::Blocking;
 
 use std::any::Any;

@@ -1,0 +1,141 @@
+use serde_json::{Value, json};
+use wanderdelve_ground::Structure;
+
+use super::faces::Faces;
+use super::{build, place};
+use crate::slabs::mesh::{SlabVertex, V3, cross, dot, sub};
+
+fn plan(key: &str) -> Structure {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/structures.json");
+    let file: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    serde_json::from_value(file["structures"][key].clone()).unwrap()
+}
+
+fn corners(v: &[SlabVertex]) -> impl Iterator<Item = [V3; 3]> + '_ {
+    v.as_chunks::<3>()
+        .0
+        .iter()
+        .map(|t| [0, 1, 2].map(|i| t[i].at.map(f64::from)))
+}
+
+/// The surfaces of the triangles the segment from `a` to `b` passes through.
+fn hits(faces: &Faces, a: V3, b: V3) -> Vec<Value> {
+    let d = sub(b, a);
+    let mut out = Vec::new();
+    for part in &faces.parts {
+        for [p, q, r] in corners(&part.corners) {
+            let (e1, e2) = (sub(q, p), sub(r, p));
+            let h = cross(d, e2);
+            let det = dot(e1, h);
+            if det.abs() < 1e-12 {
+                continue;
+            }
+            let s = sub(a, p);
+            let u = dot(s, h) / det;
+            let qv = cross(s, e1);
+            let v = dot(d, qv) / det;
+            let t = dot(e2, qv) / det;
+            if u >= 0.0 && v >= 0.0 && u + v <= 1.0 && (0.0..=1.0).contains(&t) {
+                out.push(part.surface.clone());
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn a_wall_is_solid_but_for_its_openings() {
+    let faces = build(&plan("cottage"));
+    // The north wall's window, 12 to 16 ft along and 4 to 10 ft up.
+    assert!(hits(&faces, [14.0, 7.0, -2.0], [14.0, 7.0, 2.0]).is_empty());
+    assert_eq!(hits(&faces, [14.3, 2.1, -2.0], [14.3, 2.1, 2.0]).len(), 2);
+    assert_eq!(hits(&faces, [6.3, 7.1, -2.0], [6.3, 7.1, 2.0]).len(), 2);
+    // The south wall's doorway, 12 to 20 ft along from its east end, 11 ft high.
+    assert!(hits(&faces, [16.0, 5.0, 22.0], [16.0, 5.0, 26.0]).is_empty());
+    assert_eq!(hits(&faces, [16.3, 12.1, 22.0], [16.3, 12.1, 26.0]).len(), 2);
+}
+
+#[test]
+fn a_walls_sides_wear_the_outside_and_the_inside_walls() {
+    let faces = build(&plan("cottage"));
+    // From outside the east wall in: its outside face, then its inside one.
+    let surfaces = hits(&faces, [34.0, 6.1, 12.3], [30.0, 6.1, 12.3]);
+    assert_eq!(surfaces.len(), 2);
+    let cottage = super::themes::theme_of("cottage");
+    assert!(surfaces.contains(&cottage.walls.outside));
+    assert!(surfaces.contains(&cottage.walls.inside));
+}
+
+#[test]
+fn walls_meeting_at_a_corner_are_mitred() {
+    let faces = build(&plan("cottage"));
+    let all: Vec<V3> = faces
+        .parts
+        .iter()
+        .flat_map(|p| corners(&p.corners).flatten())
+        .collect();
+    let has = |x: f64, z: f64| {
+        all.iter()
+            .any(|p| (p[0] - x).abs() < 1e-4 && (p[2] - z).abs() < 1e-4)
+    };
+    // The cottage's walls are a foot thick: the corner at 0, 0 meets out at -0.5, -0.5 and in at
+    // 0.5, 0.5, with no end drawn across either wall there.
+    assert!(has(-0.5, -0.5) && has(0.5, 0.5));
+    assert!(hits(&faces, [-0.25, 6.1, -2.0], [-0.25, 6.1, 0.25]).len() == 1);
+}
+
+#[test]
+fn floors_leave_their_holes_and_drops_open() {
+    let cottage = build(&plan("cottage"));
+    // The loft's drop, 2 to 6 ft each way.
+    assert!(hits(&cottage, [4.0, 16.0, 4.0], [4.0, 12.0, 4.0]).is_empty());
+    assert_eq!(hits(&cottage, [10.3, 16.0, 9.1], [10.3, 12.0, 9.1]).len(), 2);
+    let courtyard = build(&plan("courtyard"));
+    assert!(hits(&courtyard, [15.0, 1.0, 15.0], [15.0, -2.0, 15.0]).is_empty());
+    assert_eq!(hits(&courtyard, [5.3, 1.0, 7.1], [5.3, -2.0, 7.1]).len(), 2);
+}
+
+#[test]
+fn a_rail_isnt_drawn_as_a_wall() {
+    let faces = build(&plan("courtyard"));
+    assert!(hits(&faces, [-2.0, 2.0, 15.0], [2.0, 2.0, 15.0]).is_empty());
+}
+
+#[test]
+fn a_flat_roof_is_a_slab_grown_by_its_overhang() {
+    let s: Structure = serde_json::from_value(json!({
+        "theme": "brick",
+        "floors": [{"id": "g", "y": 0, "height": 10, "areas": [[[0, 0], [10, 0], [10, 10], [0, 10]]]}],
+        "roofs": [{"outline": [[0, 0], [10, 0], [10, 10], [0, 10]], "y": 10, "style": "flat", "overhang": 1}]
+    }))
+    .unwrap();
+    let faces = build(&s);
+    let roof = hits(&faces, [10.5, 12.0, 5.0], [10.5, 9.0, 5.0]);
+    assert_eq!(roof, vec![json!("clayTiles"), json!("clayTiles")]);
+}
+
+#[test]
+fn every_triangle_faces_out_of_a_closed_wall() {
+    let faces = build(&plan("cottage"));
+    for part in &faces.parts {
+        for (t, [p, q, r]) in corners(&part.corners).enumerate() {
+            let n = cross(sub(q, p), sub(r, p));
+            let given = part.corners[t * 3].normal.map(f64::from);
+            assert!(dot(n, given) > 0.0, "wound as its normal");
+        }
+    }
+    assert!(faces.triangles() > 100);
+}
+
+#[test]
+fn a_placement_turns_its_structure_about_its_anchor() {
+    let faces = build(&plan("cottage"));
+    let mut out = Vec::new();
+    place(&faces.parts[0], [100.0, 10.0, 200.0], 90.0, 3, 2.0, &mut out);
+    let (from, to) = (&faces.parts[0].corners[0], &out[0]);
+    assert!((to.at[0] - (100.0 - from.at[2])).abs() < 1e-3);
+    assert!((to.at[1] - (10.0 + from.at[1])).abs() < 1e-3);
+    assert!((to.at[2] - (200.0 + from.at[0])).abs() < 1e-3);
+    assert_eq!(to.layer, 3);
+    assert!((to.uv[0] - from.uv[0] / 2.0).abs() < 1e-6);
+}

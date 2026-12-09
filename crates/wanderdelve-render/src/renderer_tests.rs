@@ -485,3 +485,74 @@ fn draws_a_flight_of_stairs_as_its_steps() {
     assert!(brick > 1500, "{brick} brick pixels");
     assert!(stone > 1500, "{stone} stone pixels");
 }
+
+/// The lawn with a brick cottage standing on it.
+struct Cottage;
+
+impl crate::ground::TileSource for Cottage {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        Lawn.tile(tx, tz)
+    }
+
+    fn plate_structures(
+        &self,
+        px: i64,
+        pz: i64,
+    ) -> Vec<(
+        wanderdelve_ground::Placement,
+        std::sync::Arc<wanderdelve_ground::Structure>,
+    )> {
+        if (px, pz) != (0, 0) {
+            return Vec::new();
+        }
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/structures.json");
+        let file: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let mut plan = file["structures"]["cottage"].clone();
+        plan["theme"] = "brick".into();
+        let placement = wanderdelve_ground::Placement {
+            id: "strc0001".into(),
+            structure: "stru0001".into(),
+            at: [100.0, 0.0, 100.0],
+            ..Default::default()
+        };
+        vec![(
+            placement,
+            std::sync::Arc::new(serde_json::from_value(plan).unwrap()),
+        )]
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn draws_a_structures_walls_in_its_themes_surfaces() {
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(Cottage));
+    // Outside its north wall, looking at its window.
+    let camera = Camera {
+        at: Vec3::new(114.0, 7.0, 88.0),
+        heading: 0.0,
+        tilt: 0.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    renderer.settle(&gpu, &camera);
+    let picture = Offscreen::new(&gpu, 320, 180);
+    renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
+    let image = picture.read(&gpu);
+    if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+        image.save(format!("{dir}/structure.png")).unwrap();
+    }
+    let pixels: Vec<[u8; 4]> = image.pixels().map(|p| p.0).collect();
+    // Brick outside, and through the window and the doorway beyond it, the lawn.
+    let brick = pixels
+        .iter()
+        .filter(|p| p[0] as i32 > p[1] as i32 + 30 && p[0] as i32 > p[2] as i32 + 30)
+        .count();
+    let lawn = pixels
+        .iter()
+        .filter(|p| p[1] as i32 > p[0] as i32 + 10 && p[1] as i32 > p[2] as i32 + 40)
+        .count();
+    assert!(brick > 8000, "{brick} brick pixels");
+    assert!(lawn > 500, "{lawn} lawn pixels");
+}

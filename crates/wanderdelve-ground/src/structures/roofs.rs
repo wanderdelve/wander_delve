@@ -28,28 +28,28 @@ const LEAST_TURN: f64 = 0.25;
 
 /// A convex piece of a sloped roof, its underside on h = plane[0] x + plane[1] z + plane[2].
 #[derive(Debug, Clone)]
-pub(super) struct RoofFace {
-    pub(super) points: Vec<[f64; 2]>,
-    pub(super) plane: [f64; 3],
+pub struct RoofFace {
+    pub points: Vec<[f64; 2]>,
+    pub plane: [f64; 3],
 }
 
 /// An end wall up a roof's edge: profile is [along, height] of the underside over it.
 #[derive(Debug, Clone)]
-pub(super) struct RoofEnd {
-    pub(super) from: [f64; 2],
-    pub(super) to: [f64; 2],
-    pub(super) profile: Vec<[f64; 2]>,
+pub struct RoofEnd {
+    pub from: [f64; 2],
+    pub to: [f64; 2],
+    pub profile: Vec<[f64; 2]>,
 }
 
 #[derive(Debug, Clone, Default)]
-pub(super) struct RoofShape {
-    pub(super) flat: bool,
-    pub(super) thickness: f64,
-    pub(super) faces: Vec<RoofFace>,
-    pub(super) ends: Vec<RoofEnd>,
+pub struct RoofShape {
+    pub flat: bool,
+    pub thickness: f64,
+    pub faces: Vec<RoofFace>,
+    pub ends: Vec<RoofEnd>,
 }
 
-pub(super) fn height_on(plane: [f64; 3], x: f64, z: f64) -> f64 {
+pub fn height_on(plane: [f64; 3], x: f64, z: f64) -> f64 {
     plane[0] * x + plane[1] * z + plane[2]
 }
 
@@ -81,7 +81,7 @@ pub(super) fn twice_area(points: &[[f64; 2]]) -> f64 {
 }
 
 /// An outline pushed out by feet, each corner along the bisector of its edges.
-pub(super) fn grown_points(points: &[[f64; 2]], by: f64) -> Vec<[f64; 2]> {
+pub fn grown_points(points: &[[f64; 2]], by: f64) -> Vec<[f64; 2]> {
     if by == 0.0 {
         return points.to_vec();
     }
@@ -443,7 +443,7 @@ impl RoofShape {
     }
 }
 
-pub(super) fn shape_of(r: &StructureRoof, s: &Structure) -> RoofShape {
+pub fn shape_of(r: &StructureRoof, s: &Structure) -> RoofShape {
     let thickness = s.roof_thickness(r);
     let flat = RoofShape {
         flat: true,

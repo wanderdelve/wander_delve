@@ -1,5 +1,5 @@
-//! Slabs (`slabs/`, `slabs.wgsl`): each plate's within sight, its mesh made on a thread of its
-//! own, stairs as their steps, and each surface's picture painted there the first time one wears it, kept in a layer of
+//! Slabs and structures (`slabs/`, `structures/`, `slabs.wgsl`): each plate's within sight, its mesh
+//! made on a thread of its own, stairs as their steps, and each surface's picture painted there the first time one wears it, kept in a layer of
 //! one texture array.
 
 use std::collections::{HashMap, HashSet};
@@ -17,6 +17,7 @@ use crate::slabs::mesh::{SlabVertex, slab_mesh};
 use crate::slabs::pictures::Picture;
 use crate::slabs::stairs::stairs_mesh;
 use crate::slabs::surfaces::{SIDE, Surface};
+use crate::structures::{self, faces::Faces};
 
 /// How many surfaces' pictures are kept; slabs wearing any past these wear the first.
 const LAYERS: u32 = 48;
@@ -50,8 +51,9 @@ impl Worker {
                 .name("slabs".into())
                 .spawn(move || {
                     let mut painted = HashSet::new();
+                    let mut built = HashMap::new();
                     for plate in asked {
-                        let made = make(&source, plate, &mut painted);
+                        let made = make(&source, plate, &mut painted, &mut built);
                         if send.send(made).is_err() {
                             return;
                         }
@@ -77,8 +79,14 @@ impl Drop for Worker {
     }
 }
 
-/// Plate `plate`'s slabs as triangles, painting the pictures of surfaces not in `painted`.
-fn make(source: &Shared, plate: (i64, i64), painted: &mut HashSet<String>) -> Made {
+/// Plate `plate`'s slabs and structures as triangles, painting the pictures of surfaces not in
+/// `painted`, each structure built once into `built`, by id.
+fn make(
+    source: &Shared,
+    plate: (i64, i64),
+    painted: &mut HashSet<String>,
+    built: &mut HashMap<String, Faces>,
+) -> Made {
     let mut made = Made {
         plate,
         corners: Vec::new(),
@@ -111,6 +119,15 @@ fn make(source: &Shared, plate: (i64, i64), painted: &mut HashSet<String>) -> Ma
             stairs_mesh(&slab, treads, risers, &mut made.corners);
         } else {
             slab_mesh(&slab, treads.0, treads.1, &mut made.corners);
+        }
+    }
+    for (placement, plan) in source.plate_structures(plate.0, plate.1) {
+        let faces = built
+            .entry(placement.structure.clone())
+            .or_insert_with(|| structures::build(&plan));
+        for part in &faces.parts {
+            let (layer, feet) = wearing(&Surface::read(&part.surface), &mut made);
+            structures::place(part, placement.at, placement.turn, layer, feet, &mut made.corners);
         }
     }
     made

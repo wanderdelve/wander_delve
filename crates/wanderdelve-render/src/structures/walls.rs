@@ -1,0 +1,410 @@
+//! Walls (the old client's `wallFaces` in `render/structureMeshes.js`): each a run of pieces between
+//! its openings, solid from under its floor's top up its height but for the openings over each
+//! stretch, its ends mitred where it meets one other wall end to end. Each side wears its floor's
+//! inside walls, or its structure's outside walls where it faces out of the floor's areas; its top
+//! and ends wear the outside's where either side faces out.
+
+use std::collections::HashMap;
+
+use serde_json::Value;
+use wanderdelve_ground::{PlanEdge, Structure, StructureFloor, StructureWall, outline_points, wall_height};
+
+use crate::slabs::mesh::V3;
+use crate::structures::faces::Faces;
+use crate::structures::themes::Theme;
+
+const EPS: f64 = 1e-9;
+/// How far a wall stops under its floor's top under an opening with no sill, so the floor's drawn
+/// there rather than fighting it.
+const UNDER_OPENING_FT: f64 = 0.05;
+/// How far past a wall's face its side is looked at, to see whether it faces out.
+const PROBE_FT: f64 = 0.75;
+/// About how long each straight run round an arced wall is.
+const ARC_STEP_FT: f64 = 1.0;
+
+/// A wall's line: its length, the point s ft along it, and the unit way along it there.
+pub struct Line {
+    edge: PlanEdge,
+    pub length: f64,
+}
+
+impl Line {
+    pub fn of(wall: &StructureWall) -> Line {
+        let edge = PlanEdge::new(wall.from, wall.to, wall.arc);
+        Line {
+            length: edge.length,
+            edge,
+        }
+    }
+
+    pub fn point_at(&self, s: f64) -> [f64; 2] {
+        let t = if self.length > 0.0 {
+            (s / self.length).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        self.edge.point_at(t)
+    }
+
+    pub fn way_at(&self, s: f64) -> [f64; 2] {
+        let e = &self.edge;
+        if !e.arc {
+            let l = if self.length > 0.0 { self.length } else { 1.0 };
+            return [(e.to[0] - e.from[0]) / l, (e.to[1] - e.from[1]) / l];
+        }
+        let d = 0.01f64.min(self.length / 4.0);
+        let (a, b) = (
+            self.point_at((s - d).max(0.0)),
+            self.point_at((s + d).min(self.length)),
+        );
+        let l = (b[0] - a[0]).hypot(b[1] - a[1]);
+        [(b[0] - a[0]) / l, (b[1] - a[1]) / l]
+    }
+}
+
+pub fn left_of([dx, dz]: [f64; 2]) -> [f64; 2] {
+    [dz, -dx]
+}
+
+fn cross2(a: [f64; 2], b: [f64; 2]) -> f64 {
+    a[0] * b[1] - a[1] * b[0]
+}
+
+/// Where a wall's side, `side` (1 left, -1 right) `half` ft off its line, meets the line between it
+/// and another wall meeting it at `joint`: `away` is this wall's way from the joint, `other` the
+/// other's. None where they run straight on, or fold back on each other.
+fn mitred(joint: [f64; 2], away: [f64; 2], other: [f64; 2], side: f64, half: f64) -> Option<[f64; 2]> {
+    let sum = [away[0] + other[0], away[1] + other[1]];
+    let length = sum[0].hypot(sum[1]);
+    if length < 1e-3 || cross2(away, other).abs() < 1e-3 {
+        return None;
+    }
+    let b = [sum[0] / length, sum[1] / length];
+    let l = left_of(away);
+    let n = [l[0] * side * half, l[1] * side * half];
+    let t = -cross2(n, b) / cross2(away, b);
+    Some([joint[0] + n[0] + away[0] * t, joint[1] + n[1] + away[1] * t])
+}
+
+/// A wall's ends' sides, [left, right] each, mitred where it meets one other wall end to end.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Join {
+    pub start: [Option<[f64; 2]>; 2],
+    pub end: [Option<[f64; 2]>; 2],
+}
+
+/// The walls' lines and their joins.
+pub fn wall_joins(walls: &[&StructureWall], structure: &Structure) -> (Vec<Line>, Vec<Join>) {
+    let lines: Vec<Line> = walls.iter().map(|w| Line::of(w)).collect();
+    struct End {
+        k: usize,
+        at: [f64; 2],
+        away: [f64; 2],
+        start: bool,
+    }
+    let mut ends = Vec::new();
+    for (k, w) in walls.iter().enumerate() {
+        ends.push(End {
+            k,
+            at: w.from,
+            away: lines[k].way_at(0.0),
+            start: true,
+        });
+        let back = lines[k].way_at(lines[k].length);
+        ends.push(End {
+            k,
+            at: w.to,
+            away: [-back[0], -back[1]],
+            start: false,
+        });
+    }
+    let key = |p: [f64; 2]| (p[0].to_bits(), p[1].to_bits());
+    let mut at: HashMap<_, Vec<usize>> = HashMap::new();
+    for (n, e) in ends.iter().enumerate() {
+        at.entry(key(e.at)).or_default().push(n);
+    }
+    let mut joins = vec![Join::default(); walls.len()];
+    for e in &ends {
+        let meets: Vec<&End> = at[&key(e.at)]
+            .iter()
+            .map(|&n| &ends[n])
+            .filter(|o| o.k != e.k)
+            .collect();
+        if meets.len() != 1 {
+            continue;
+        }
+        let half = structure.wall_thickness(walls[e.k]) / 2.0;
+        // Seen walking from its from, a wall's left side is on the left of `away` at its start, and
+        // on the right of `away` at its end.
+        let sides = if e.start { [1.0, -1.0] } else { [-1.0, 1.0] };
+        let both = sides.map(|side| mitred(e.at, e.away, meets[0].away, side, half));
+        if e.start {
+            joins[e.k].start = both;
+        } else {
+            joins[e.k].end = both;
+        }
+    }
+    (lines, joins)
+}
+
+/// Whether a point is inside a ring of corners.
+pub fn in_polygon(points: &[[f64; 2]], [x, z]: [f64; 2]) -> bool {
+    let mut inside = false;
+    let mut m = points.len().wrapping_sub(1);
+    for (n, &[ax, az]) in points.iter().enumerate() {
+        let [bx, bz] = points[m];
+        if (az > z) != (bz > z) && x < ax + (z - az) * (bx - ax) / (bz - az) {
+            inside = !inside;
+        }
+        m = n;
+    }
+    inside
+}
+
+/// What drawing a floor's walls needs of it and its structure.
+pub struct WallContext<'a> {
+    pub structure: &'a Structure,
+    pub floor: &'a StructureFloor,
+    pub outside: &'a Theme,
+    pub inside: &'a Theme,
+    /// The floor's areas' corners.
+    pub areas: &'a [Vec<[f64; 2]>],
+}
+
+impl WallContext<'_> {
+    fn in_area(&self, p: [f64; 2]) -> bool {
+        self.areas.iter().any(|a| in_polygon(a, p))
+    }
+
+    /// Whether another floor's slab reaches up to height `top` over point `p`, so a wall's top
+    /// there is hidden in it.
+    fn covered(&self, top: f64, p: [f64; 2]) -> bool {
+        self.structure.floors.iter().any(|f| {
+            !std::ptr::eq(f, self.floor)
+                && f.y >= top - 1e-6
+                && f.y - self.structure.floor_thickness(f) <= top + 1e-6
+                && f.areas.iter().any(|a| in_polygon(&outline_points(a), p))
+        })
+    }
+}
+
+/// A piece of a wall's stretch, from y0 to y1 over its base.
+#[derive(Clone, Copy)]
+struct Span {
+    y0: f64,
+    y1: f64,
+}
+
+/// Adds wall `wall`'s faces, `line` its line and `join` its ends' joins.
+pub fn wall_faces(faces: &mut Faces, cx: &WallContext<'_>, wall: &StructureWall, line: &Line, join: &Join) {
+    let (structure, floor) = (cx.structure, cx.floor);
+    // Drawn down through its floor's thickness, so the floor's edge doesn't show between storeys.
+    let depth = structure.floor_thickness(floor);
+    let height = wall_height(floor, wall) + depth;
+    let half = structure.wall_thickness(wall) / 2.0;
+    let base = floor.y - depth;
+    // Its sides: whether each faces out of the floor's areas, looked at just past its middle.
+    let edge = PlanEdge::new(wall.from, wall.to, wall.arc);
+    let (a, m, b) = (edge.point_at(0.49), edge.point_at(0.5), edge.point_at(0.51));
+    let length = (b[0] - a[0]).hypot(b[1] - a[1]);
+    let length = if length > 0.0 { length } else { 1.0 };
+    let probe = [(b[1] - a[1]) / length, -(b[0] - a[0]) / length];
+    let out = |sign: f64| {
+        let reach = sign * (half + PROBE_FT);
+        !cx.in_area([m[0] + probe[0] * reach, m[1] + probe[1] * reach])
+    };
+    let (left_out, right_out) = (out(1.0), out(-1.0));
+    let side_wears = |out: bool| -> &Value {
+        if out {
+            &cx.outside.walls.outside
+        } else {
+            &cx.inside.walls.inside
+        }
+    };
+    let (left, right) = (side_wears(left_out), side_wears(right_out));
+    let rest = if left_out || right_out {
+        &cx.outside.walls.outside
+    } else {
+        left
+    };
+    // Its openings, in feet along it and up from its base.
+    let openings: Vec<(f64, f64, f64, f64)> = wall
+        .openings
+        .iter()
+        .map(|o| {
+            let sill_floor = structure
+                .floors
+                .iter()
+                .find(|f| !o.floor.is_empty() && f.id == o.floor)
+                .map_or(floor.y, |f| f.y);
+            let low = depth + sill_floor - floor.y + o.sill;
+            let bottom = if o.sill != 0.0 {
+                low
+            } else {
+                low - UNDER_OPENING_FT
+            };
+            (o.along, o.along + o.width, bottom, low + o.height)
+        })
+        .collect();
+    let mut cuts = vec![0.0, line.length];
+    for &(from, to, _, _) in &openings {
+        for s in [from, to] {
+            if s > 0.0 && s < line.length {
+                cuts.push(s);
+            }
+        }
+    }
+    cuts.sort_by(f64::total_cmp);
+    cuts.dedup();
+    // What's solid up each stretch between its cuts.
+    let stretches: Vec<Vec<Span>> = cuts
+        .windows(2)
+        .map(|w| {
+            let mid = (w[0] + w[1]) / 2.0;
+            let mut spans = vec![Span { y0: 0.0, y1: height }];
+            for &(from, to, low, high) in &openings {
+                if from > mid || to < mid {
+                    continue;
+                }
+                spans = spans
+                    .iter()
+                    .flat_map(|s| {
+                        [
+                            Span {
+                                y0: s.y0,
+                                y1: s.y1.min(low),
+                            },
+                            Span {
+                                y0: s.y0.max(high),
+                                y1: s.y1,
+                            },
+                        ]
+                    })
+                    .filter(|s| s.y1 - s.y0 > EPS)
+                    .collect();
+            }
+            spans
+        })
+        .collect();
+    // A point s ft along, `off` ft to its left (negative to its right), its sides mitred at the
+    // wall's ends.
+    let point_at = |s: f64, off: f64| -> [f64; 2] {
+        let which = if off > 0.0 { 0 } else { 1 };
+        if off.abs() >= half - EPS {
+            if s <= EPS
+                && let Some(p) = join.start[which]
+            {
+                return p;
+            }
+            if s >= line.length - EPS
+                && let Some(p) = join.end[which]
+            {
+                return p;
+            }
+        }
+        let (p, l) = (line.point_at(s), left_of(line.way_at(s)));
+        [p[0] + l[0] * off, p[1] + l[1] * off]
+    };
+    // Faces no one sees aren't drawn: its bottom on its floor, its top up in a floor over it, its
+    // ends where another wall meets it.
+    let on_floor = !left_out || !right_out;
+    let top = floor.y + wall_height(floor, wall);
+    let top_hidden = cx.covered(top, line.point_at(line.length / 2.0));
+    let v3 = |[x, z]: [f64; 2], y: f64| -> V3 { [x, y, z] };
+    for k in 0..stretches.len() {
+        let (a, b) = (cuts[k], cuts[k + 1]);
+        let steps = if wall.arc != 0.0 {
+            ((b - a) / ARC_STEP_FT).ceil().max(1.0) as usize
+        } else {
+            1
+        };
+        let at = |n: usize| a + (b - a) * n as f64 / steps as f64;
+        for span in &stretches[k] {
+            let (y0, y1) = (span.y0, span.y1);
+            let (lo, hi) = (base + y0, base + y1);
+            for n in 0..steps {
+                let (s0, s1) = (at(n), at(n + 1));
+                let l = left_of(line.way_at((s0 + s1) / 2.0));
+                let way = line.way_at((s0 + s1) / 2.0);
+                for (surface, p0, p1, facing) in [
+                    (left, point_at(s0, half), point_at(s1, half), [l[0], 0.0, l[1]]),
+                    (
+                        right,
+                        point_at(s0, -half),
+                        point_at(s1, -half),
+                        [-l[0], 0.0, -l[1]],
+                    ),
+                ] {
+                    faces.quad(
+                        surface,
+                        [v3(p0, lo), v3(p1, lo), v3(p1, hi), v3(p0, hi)],
+                        [[s0, y0], [s1, y0], [s1, y1], [s0, y1]],
+                        facing,
+                    );
+                }
+                let flat = |faces: &mut Faces, y: f64, up: f64| {
+                    faces.quad(
+                        rest,
+                        [
+                            v3(point_at(s0, half), y),
+                            v3(point_at(s1, half), y),
+                            v3(point_at(s1, -half), y),
+                            v3(point_at(s0, -half), y),
+                        ],
+                        [[s0, half], [s1, half], [s1, -half], [s0, -half]],
+                        [0.0, up, 0.0],
+                    );
+                };
+                let at_top = y1 >= height - EPS;
+                if !(top_hidden && at_top) {
+                    flat(faces, hi, 1.0);
+                }
+                if !(on_floor && y0 <= EPS) {
+                    flat(faces, lo, -1.0);
+                }
+                // An end: the wall's own where nothing meets it, or between stretches the part the
+                // stretch beside doesn't carry on.
+                let end = |faces: &mut Faces, s: f64, out: V3, beside: Option<&Vec<Span>>| {
+                    let mut bare = vec![(y0, y1)];
+                    for o in beside.into_iter().flatten() {
+                        bare = bare
+                            .into_iter()
+                            .flat_map(|(e0, e1)| {
+                                if o.y0 >= e1 - EPS || o.y1 <= e0 + EPS {
+                                    return vec![(e0, e1)];
+                                }
+                                vec![(e0, e0.max(o.y0).min(e1)), (o.y1.max(e0).min(e1), e1)]
+                            })
+                            .filter(|(e0, e1)| e1 - e0 > EPS)
+                            .collect();
+                    }
+                    for (e0, e1) in bare {
+                        let (p, q) = (point_at(s, half), point_at(s, -half));
+                        faces.quad(
+                            rest,
+                            [
+                                v3(q, base + e0),
+                                v3(p, base + e0),
+                                v3(p, base + e1),
+                                v3(q, base + e1),
+                            ],
+                            [[-half, e0], [half, e0], [half, e1], [-half, e1]],
+                            out,
+                        );
+                    }
+                };
+                let last = cuts.len() - 2;
+                let joined_start = join.start[0].is_some() && join.start[1].is_some();
+                let joined_end = join.end[0].is_some() && join.end[1].is_some();
+                if n == 0 && !(k == 0 && joined_start) {
+                    let beside = (k > 0).then(|| &stretches[k - 1]);
+                    end(faces, s0, [-way[0], 0.0, -way[1]], beside);
+                }
+                if n == steps - 1 && !(k == last && joined_end) {
+                    let beside = (k < last).then(|| &stretches[k + 1]);
+                    end(faces, s1, [way[0], 0.0, way[1]], beside);
+                }
+            }
+        }
+    }
+}

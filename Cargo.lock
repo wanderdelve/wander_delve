@@ -5019,6 +5019,7 @@ dependencies = [
  "pollster",
  "serde",
  "serde_json",
+ "solidmesh-clipper",
  "tempfile",
  "wanderdelve-ground",
  "wanderdelve-world",

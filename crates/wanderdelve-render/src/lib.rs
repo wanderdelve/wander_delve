@@ -18,6 +18,7 @@ pub mod renderer;
 pub mod settings;
 pub mod sky;
 pub mod slabs;
+pub mod structures;
 pub mod views;
 
 pub use camera::Camera;

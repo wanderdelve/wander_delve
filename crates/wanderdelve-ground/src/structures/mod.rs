@@ -13,22 +13,25 @@ mod plan;
 mod roofs;
 mod slopes;
 
+pub use edges::PlanEdge;
+pub use foundations::outline_points;
 pub use hulls::StructureHull;
 pub use placed::{PlacedStructure, Placement, place, read_placed_structures};
 pub use plan::{
     Footprint, Plinth, Stilts, Structure, StructureConnection, StructureFloor, StructureObject,
     StructureOpening, StructureRoof, StructureWall, Thing,
 };
+pub use roofs::{RoofEnd, RoofFace, RoofShape, grown_points, height_on, shape_of as roof_shape};
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
 use std::sync::OnceLock;
 
-use edges::{PlanEdge, PlanRing};
+use edges::PlanRing;
 use foundations::{footprint_areas, footprint_holes, plinth_slabs, stilt_walls};
 use hulls::{HULL_SHAPES, PlanFacet, hull_facets};
-use roofs::{EDGE_FT, RoofFace, balcony_edges, height_on, holds, nearest_on, shape_of, slope_rails};
+use roofs::{EDGE_FT, balcony_edges, holds, nearest_on, shape_of, slope_rails};
 use slopes::slope_parts;
 
 pub(crate) use navmesh::NAV_OUT_FT;
@@ -200,7 +203,7 @@ pub struct PreparedStructure {
 
 /// How tall a wall stands over its floor: its own height, a rail's, or its floor's, as themes.js has
 /// it.
-fn wall_height(f: &StructureFloor, w: &StructureWall) -> f64 {
+pub fn wall_height(f: &StructureFloor, w: &StructureWall) -> f64 {
     if let Some(h) = w.height {
         return h;
     }

@@ -69,7 +69,7 @@ pub(super) fn ground_top(s: &Structure) -> f64 {
 
 /// An outline's corners with its arcs as straight runs about a foot long, as plan.js's
 /// outlinePoints.
-pub(super) fn outline_points(outline: &[Vec<f64>]) -> Vec<[f64; 2]> {
+pub fn outline_points(outline: &[Vec<f64>]) -> Vec<[f64; 2]> {
     let mut out = Vec::new();
     for e in &PlanRing::new(outline).0 {
         out.push(e.from);
