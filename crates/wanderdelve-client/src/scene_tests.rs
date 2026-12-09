@@ -177,3 +177,43 @@ fn your_party_and_how_its_members_are_keep_up_with_the_server() {
     scene.hear(&ServerMessage::Party(PartyFromServer::default()));
     assert!(scene.party.is_none() && scene.party_status.is_empty());
 }
+
+#[test]
+fn your_bars_cooldowns_lockouts_and_global_cooldown_keep_up_with_the_server() {
+    use wanderdelve_protocol::messages::{
+        BarsFromServer, CooldownFromServer, LockoutFromServer, UsedFromServer,
+    };
+    let mut scene = welcomed();
+    scene.advance(10.0);
+    scene.hear(&ServerMessage::Bars(BarsFromServer {
+        bars: vec![vec!["smite".into()]],
+        phone: false,
+    }));
+    scene.hear(&ServerMessage::Cooldown(CooldownFromServer {
+        ability: "smite".into(),
+        seconds: 6.0,
+    }));
+    scene.hear(&ServerMessage::Lockout(LockoutFromServer {
+        school: "holy".into(),
+        seconds: 4.0,
+    }));
+    scene.hear(&ServerMessage::Used(UsedFromServer {
+        id: 1,
+        gcd: 1.5,
+        ..Default::default()
+    }));
+    scene.hear(&ServerMessage::Used(UsedFromServer {
+        id: 2,
+        gcd: 9.0,
+        ..Default::default()
+    }));
+    assert_eq!(scene.bars, Some(vec![vec!["smite".to_string()]]));
+    assert_eq!(scene.cooldowns["smite"], (10.0, 16.0));
+    assert_eq!(scene.lockouts["holy"], (10.0, 14.0));
+    assert_eq!(scene.gcd, (10.0, 11.5));
+    scene.hear(&ServerMessage::Cooldown(CooldownFromServer {
+        ability: "smite".into(),
+        seconds: 0.0,
+    }));
+    assert!(scene.cooldowns.is_empty());
+}

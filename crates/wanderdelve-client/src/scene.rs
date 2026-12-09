@@ -1,6 +1,6 @@
 //! What you know of the game around you, as the server tells it.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use wanderdelve_protocol::messages::{
     Character, DeathFromServer, PartyFromServer, PartyStatusFromServer, ServerMessage, ShownStatus,
@@ -23,6 +23,16 @@ pub struct Scene {
     /// Your party, while you're in one, and how each of its members last was, by id.
     pub party: Option<PartyFromServer>,
     pub party_status: BTreeMap<i64, PartyStatusFromServer>,
+    /// Your build, the quest-taught abilities you know when the server's said, and your bars
+    /// once it's said you've set them.
+    pub build: wanderdelve_rules::combat::Build,
+    pub learned: Option<BTreeSet<String>>,
+    pub bars: Option<Vec<Vec<String>>>,
+    /// Your abilities' cooldowns by id, your lockouts by school, and your global cooldown, each
+    /// from when it began to when it ends.
+    pub cooldowns: HashMap<String, crate::bars::Wait>,
+    pub lockouts: HashMap<String, crate::bars::Wait>,
+    pub gcd: crate::bars::Wait,
     /// The time now, in seconds on the caller's clock (`advance`), for what runs out.
     now: f64,
     /// When each unit's status was last heard of, by unit, status and who put it on, for how long
@@ -31,6 +41,11 @@ pub struct Scene {
 }
 
 impl Scene {
+    /// The time now, in seconds on the scene's clock.
+    pub fn now(&self) -> f64 {
+        self.now
+    }
+
     /// Moves the scene's clock on to `now`, in seconds.
     pub fn advance(&mut self, now: f64) {
         self.now = now;
@@ -179,6 +194,29 @@ impl Scene {
             }
             ServerMessage::PartyStatus(m) => {
                 self.party_status.insert(m.id, m.clone());
+            }
+            ServerMessage::Build(m) => {
+                self.build = wanderdelve_rules::combat::Build {
+                    specialization: m.specialization.clone(),
+                    talents: m.talents.clone(),
+                };
+            }
+            ServerMessage::Learned(m) => self.learned = Some(m.abilities.iter().cloned().collect()),
+            ServerMessage::Bars(m) => self.bars = Some(m.bars.clone()),
+            ServerMessage::Cooldown(m) => {
+                if m.seconds > 0.0 {
+                    self.cooldowns
+                        .insert(m.ability.clone(), (self.now, self.now + m.seconds));
+                } else {
+                    self.cooldowns.remove(&m.ability);
+                }
+            }
+            ServerMessage::Lockout(m) => {
+                self.lockouts
+                    .insert(m.school.clone(), (self.now, self.now + m.seconds));
+            }
+            ServerMessage::Used(m) if Some(m.id) == self.you_id() && m.gcd > 0.0 => {
+                self.gcd = (self.now, self.now + m.gcd);
             }
             ServerMessage::Resources(m) => {
                 self.resources = m.resources.clone();

@@ -2,6 +2,7 @@
 //! `wanderdelve` binary puts them in a window.
 
 pub mod app;
+pub mod bars;
 pub mod bot;
 pub mod camera_rig;
 pub mod folders;
@@ -30,6 +31,8 @@ pub mod worlds;
 
 #[cfg(test)]
 mod app_tests;
+#[cfg(test)]
+mod bars_tests;
 #[cfg(test)]
 mod bot_tests;
 #[cfg(test)]

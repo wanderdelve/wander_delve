@@ -184,7 +184,7 @@ fn pictures_of_the_join_screen() {
 
 #[test]
 #[ignore = "needs a GPU; run by hand to look the screens over"]
-fn pictures_of_the_unit_frames() {
+fn pictures_of_the_play_hud() {
     use wanderdelve_protocol::messages::{
         Character, ServerMessage, ShownStatus, SnapshotFromServer, WelcomeFromServer,
     };
@@ -264,10 +264,40 @@ fn pictures_of_the_unit_frames() {
     ] {
         scene.hear(&ServerMessage::PartyStatus(s));
     }
-    scene.advance(5.0);
+    use wanderdelve_protocol::messages::{BarsFromServer, CooldownFromServer, UsedFromServer};
+    let bar = |ids: &[&str]| ids.iter().map(|id| id.to_string()).collect::<Vec<_>>();
+    scene.hear(&ServerMessage::Bars(BarsFromServer {
+        bars: vec![
+            bar(&[
+                "smite",
+                "holy fire",
+                "heal",
+                "flash heal",
+                "renew",
+                "",
+                "shield",
+                "fortitude",
+            ]),
+            bar(&["", "dispel", "fade"]),
+            vec![],
+            vec![],
+            bar(&["hearthstone", "mount"]),
+        ],
+        phone: false,
+    }));
+    scene.hear(&ServerMessage::Cooldown(CooldownFromServer {
+        ability: "holy fire".into(),
+        seconds: 14.0,
+    }));
+    scene.hear(&ServerMessage::Used(UsedFromServer {
+        id: 1,
+        gcd: 1.5,
+        ..Default::default()
+    }));
+    scene.advance(0.5);
     let book = crate::hud::Book::default();
     let mut harness = Harness::builder()
-        .with_size(egui::vec2(720.0, 360.0))
+        .with_size(egui::vec2(980.0, 640.0))
         .wgpu()
         .build_ui(move |ui| {
             crate::theme::install(ui.ctx());
@@ -275,10 +305,15 @@ fn pictures_of_the_unit_frames() {
             ui.painter()
                 .rect_filled(rect, 0.0, egui::Color32::from_rgb(70, 90, 70));
             crate::hud::frames(ui.painter(), rect, &scene, &book);
+            let keys = crate::keys::KeyBindings::default();
+            let slots = crate::hud::slot_views(&scene, &book, |b, s| {
+                crate::keys::label_of(keys.key_of(&crate::keys::slot_action(b, s)))
+            });
+            crate::hud::bars(ui.painter(), rect, &slots);
         });
     harness.run();
     let image = harness.render().expect("the GPU draws the frames");
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
     std::fs::create_dir_all(&dir).unwrap();
-    image.save(dir.join("unit-frames.png")).unwrap();
+    image.save(dir.join("play-hud.png")).unwrap();
 }

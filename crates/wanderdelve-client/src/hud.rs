@@ -39,6 +39,7 @@ const DANGER_GAP: i64 = 3;
 /// What the HUD calls the world's abilities and statuses, from its classes.
 #[derive(Debug, Default, Clone)]
 pub struct Book {
+    classes: Vec<Arc<Class>>,
     /// Each status's name and kind, by class and id.
     statuses: HashMap<(String, String), (String, String)>,
 }
@@ -51,7 +52,30 @@ impl Book {
                 statuses.insert((class.id.clone(), s.id.clone()), (s.name.clone(), s.kind.clone()));
             }
         }
-        Book { statuses }
+        Book {
+            classes: classes.to_vec(),
+            statuses,
+        }
+    }
+
+    /// A class, by id.
+    pub fn class(&self, id: &str) -> Option<&Class> {
+        self.classes.iter().find(|c| c.id == id).map(|c| c.as_ref())
+    }
+
+    /// An ability's name and its schools, by its class and id; its id and none, for one it
+    /// hasn't got.
+    pub fn ability(&self, class: &str, id: &str) -> (String, Vec<String>) {
+        match self.class(class).and_then(|c| c.ability(id)) {
+            Some(a) => {
+                let mut schools = a.schools.clone();
+                if !a.school.is_empty() && !schools.contains(&a.school) {
+                    schools.push(a.school.clone());
+                }
+                (a.name.clone(), schools)
+            }
+            None => (id.to_string(), Vec::new()),
+        }
     }
 
     /// A status's name and kind, by its class and id; its id, a buff, for one it hasn't got.
@@ -222,7 +246,8 @@ fn draw_status(painter: &Painter, tile: Rect, s: &StatusView) {
         Color32::WHITE,
     );
     if let Some(run) = s.run.filter(|r| *r > 0.0) {
-        sweep(painter, tile, run);
+        sweep(painter, tile, 0.0, run);
+        edge(painter, tile, run);
     }
     if s.stacks > 1 {
         painter.text(
@@ -242,15 +267,32 @@ fn draw_status(painter: &Painter, tile: Rect, s: &StatusView) {
     );
 }
 
-/// Darkens the share `run` of a tile, clockwise from twelve o'clock, as a clock's hand sweeps.
-pub fn sweep(painter: &Painter, tile: Rect, run: f32) {
+/// Where a clock's hand from the middle of `tile` points at share `t` of the way round, from
+/// twelve o'clock, reaching past its corners.
+fn hand(tile: Rect, t: f32) -> Pos2 {
     let c = tile.center();
     let r = tile.width().max(tile.height());
-    let steps = (run * 32.0).ceil().max(1.0) as usize;
+    let a = t * std::f32::consts::TAU;
+    pos2(c.x + a.sin() * r, c.y - a.cos() * r)
+}
+
+/// A thin light line where a status's sweep has got to, as the old client marks it.
+fn edge(painter: &Painter, tile: Rect, t: f32) {
+    let clipped = painter.with_clip_rect(tile.intersect(painter.clip_rect()));
+    clipped.line_segment(
+        [tile.center(), hand(tile, t)],
+        Stroke::new(1.0, Color32::from_white_alpha(200)),
+    );
+}
+
+/// Darkens a tile from share `from` to share `to` of the way round, clockwise from twelve
+/// o'clock, as a clock's hand sweeps.
+pub fn sweep(painter: &Painter, tile: Rect, from: f32, to: f32) {
+    let c = tile.center();
+    let steps = ((to - from) * 32.0).ceil().max(1.0) as usize;
     let mut points = vec![c];
     for k in 0..=steps {
-        let t = run * k as f32 / steps as f32 * std::f32::consts::TAU;
-        points.push(pos2(c.x + t.sin() * r, c.y - t.cos() * r));
+        points.push(hand(tile, from + (to - from) * k as f32 / steps as f32));
     }
     // Fanned out from the middle, clipped to the tile.
     let clipped = painter.with_clip_rect(tile.intersect(painter.clip_rect()));
@@ -459,4 +501,146 @@ pub fn frames(painter: &Painter, view: Rect, scene: &Scene, book: &Book) -> Vec<
         at.y = rect.bottom() + 4.0;
     }
     party
+}
+
+/// An action slot's side, and the gap between slots, along the bottom and down the right.
+const SLOT_PX: f32 = 40.0;
+const RIGHT_SLOT_PX: f32 = 34.0;
+const SLOT_GAP: f32 = 4.0;
+const SLOT_FILL: Color32 = Color32::from_rgba_premultiplied(17, 15, 20, 217);
+const SLOT_EDGE: Color32 = Color32::from_rgba_premultiplied(89, 89, 89, 89);
+const KEY_TEXT: Color32 = Color32::from_rgb(0xff, 0xd0, 0x70);
+const LOCKED_EDGE: Color32 = Color32::from_rgb(0xc0, 0x40, 0x40);
+
+/// An action slot as it shows.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SlotView {
+    /// Its bar and slot, from 0, and the ability in it, "" for none.
+    pub bar: usize,
+    pub slot: usize,
+    pub ability: String,
+    pub letters: String,
+    pub key: String,
+    /// How much of its wait is still to go, 0 to 1, and its own cooldown's seconds as text.
+    pub to_go: f32,
+    pub count: String,
+    /// Whether a lockout on one of its schools holds it.
+    pub locked: bool,
+}
+
+/// Your bars as they are: as you've set them, or else what you know.
+pub fn your_bars(scene: &Scene, book: &Book) -> Vec<Vec<String>> {
+    let known = scene
+        .you
+        .as_ref()
+        .and_then(|you| Some((you, book.class(&you.class)?)))
+        .map(|(you, c)| crate::bars::known(c, you.level, &scene.build, scene.learned.as_ref()))
+        .unwrap_or_default();
+    crate::bars::bars_for(scene.bars.as_ref(), &known)
+}
+
+/// Your bars' slots as they show: bar 1's every slot, and the others' only those that hold
+/// something. `label(bar, slot)` names the key that uses a slot.
+pub fn slot_views(scene: &Scene, book: &Book, label: impl Fn(usize, usize) -> String) -> Vec<SlotView> {
+    let Some(you) = scene.you.as_ref() else {
+        return Vec::new();
+    };
+    let bars = your_bars(scene, book);
+    let now = scene.now();
+    let mut out = Vec::new();
+    for (b, bar) in bars.iter().enumerate() {
+        for (s, id) in bar.iter().enumerate() {
+            if b > 0 && id.is_empty() {
+                continue;
+            }
+            let (name, schools) = book.ability(&you.class, id);
+            let own = scene.cooldowns.get(id).copied().unwrap_or_default();
+            let locked = crate::bars::later(schools.iter().filter_map(|s| scene.lockouts.get(s).copied()));
+            let wait = crate::bars::later([own, locked, scene.gcd]);
+            out.push(SlotView {
+                bar: b,
+                slot: s,
+                ability: id.clone(),
+                letters: if id.is_empty() {
+                    String::new()
+                } else {
+                    initials(&name)
+                },
+                key: label(b, s),
+                to_go: if id.is_empty() {
+                    0.0
+                } else {
+                    crate::bars::to_go(wait, now)
+                },
+                count: crate::bars::cooldown_text(own.1 - now),
+                locked: locked.1 > now,
+            });
+        }
+    }
+    out
+}
+
+/// Where a slot sits in the view `view`: the bottom bars centred along its foot, bar 1 lowest,
+/// and the right ones down its right side, the first furthest right.
+fn slot_rect(view: Rect, bar: usize, slot: usize) -> Rect {
+    use crate::bars::BOTTOM_BARS;
+    use crate::keys::BAR_SLOTS;
+    if bar < BOTTOM_BARS {
+        let width = BAR_SLOTS as f32 * (SLOT_PX + SLOT_GAP) - SLOT_GAP;
+        let left = view.center().x - width / 2.0 + slot as f32 * (SLOT_PX + SLOT_GAP);
+        let bottom = view.bottom() - 12.0 - bar as f32 * (SLOT_PX + SLOT_GAP);
+        Rect::from_min_size(pos2(left, bottom - SLOT_PX), Vec2::splat(SLOT_PX))
+    } else {
+        let right = view.right() - 8.0 - (bar - BOTTOM_BARS) as f32 * (RIGHT_SLOT_PX + SLOT_GAP);
+        let top = view.top() + 70.0 + slot as f32 * (RIGHT_SLOT_PX + SLOT_GAP);
+        Rect::from_min_size(pos2(right - RIGHT_SLOT_PX, top), Vec2::splat(RIGHT_SLOT_PX))
+    }
+}
+
+/// Draws your action bars over the view `view`, and gives where each slot with an ability is,
+/// with it, for a click to use it.
+pub fn bars(painter: &Painter, view: Rect, slots: &[SlotView]) -> Vec<(Rect, String)> {
+    let mut out = Vec::new();
+    for v in slots {
+        let tile = slot_rect(view, v.bar, v.slot);
+        painter.rect_filled(tile, CornerRadius::same(4), SLOT_FILL);
+        painter.text(
+            tile.center(),
+            Align2::CENTER_CENTER,
+            &v.letters,
+            FontId::proportional(14.0),
+            Color32::from_gray(0xee),
+        );
+        if v.to_go > 0.0 {
+            sweep(painter, tile, 1.0 - v.to_go, 1.0);
+        }
+        if !v.count.is_empty() {
+            painter.text(
+                tile.center(),
+                Align2::CENTER_CENTER,
+                &v.count,
+                FontId::proportional(16.0),
+                Color32::WHITE,
+            );
+        }
+        if !v.key.is_empty() {
+            painter.text(
+                tile.left_top() + vec2(3.0, 2.0),
+                Align2::LEFT_TOP,
+                &v.key,
+                FontId::proportional(10.0),
+                KEY_TEXT,
+            );
+        }
+        let edge = if v.locked {
+            Stroke::new(2.0, LOCKED_EDGE)
+        } else {
+            Stroke::new(1.0, SLOT_EDGE)
+        };
+        painter.rect_stroke(tile, CornerRadius::same(4), edge, StrokeKind::Inside);
+        if !v.ability.is_empty() {
+            out.push((tile, v.ability.clone()));
+        }
+    }
+    out
 }

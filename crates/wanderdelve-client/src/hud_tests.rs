@@ -151,3 +151,63 @@ fn a_party_frame_shows_a_members_health_resource_and_where_they_are() {
         ("away", "Away", None, "")
     );
 }
+
+#[test]
+fn slots_show_what_you_know_with_their_keys_and_waits() {
+    use crate::hud::slot_views;
+    use wanderdelve_protocol::messages::{CooldownFromServer, LockoutFromServer};
+    use wanderdelve_rules::combat::Ability;
+    let class = Class {
+        id: "cleric".into(),
+        abilities: vec![
+            Ability {
+                id: "smite".into(),
+                name: "Holy Smite".into(),
+                level: 1,
+                school: "holy".into(),
+                ..Default::default()
+            },
+            Ability {
+                id: "heal".into(),
+                name: "Heal".into(),
+                level: 1,
+                ..Default::default()
+            },
+        ],
+        ..Default::default()
+    };
+    let book = Book::of(&[Arc::new(class)]);
+    let mut scene = Scene::default();
+    scene.hear(&ServerMessage::Welcome(WelcomeFromServer {
+        you: Character {
+            id: 1,
+            class: "cleric".into(),
+            level: 3,
+            ..Default::default()
+        },
+        ..Default::default()
+    }));
+    scene.hear(&ServerMessage::Cooldown(CooldownFromServer {
+        ability: "heal".into(),
+        seconds: 8.0,
+    }));
+    scene.hear(&ServerMessage::Lockout(LockoutFromServer {
+        school: "holy".into(),
+        seconds: 2.0,
+    }));
+    scene.advance(4.0);
+    let slots = slot_views(&scene, &book, |b, s| format!("{}{}", b + 1, s + 1));
+    assert_eq!(slots.len(), 12);
+    let smite = &slots[0];
+    assert_eq!(
+        (smite.ability.as_str(), smite.letters.as_str(), smite.key.as_str()),
+        ("smite", "HS", "11")
+    );
+    assert!(!smite.locked && smite.to_go == 0.0);
+    let heal = &slots[1];
+    assert_eq!(
+        (heal.letters.as_str(), heal.count.as_str(), heal.to_go),
+        ("HE", "4.0", 0.5)
+    );
+    assert_eq!(slots[2].ability, "");
+}

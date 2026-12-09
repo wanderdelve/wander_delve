@@ -1,0 +1,70 @@
+use std::collections::BTreeSet;
+
+use wanderdelve_rules::combat::{Ability, Build, Class};
+
+use crate::bars::{bars_for, cooldown_text, default_bars, known, later, to_go};
+use crate::keys::{BAR_COUNT, BAR_SLOTS};
+
+fn ability(id: &str, level: i64, by_quest: bool) -> Ability {
+    Ability {
+        id: id.into(),
+        level,
+        by_quest,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn you_know_what_your_level_reaches_by_level_and_quest_ones_once_learned() {
+    let class = Class {
+        abilities: vec![
+            ability("smite", 4, false),
+            ability("heal", 1, false),
+            ability("rite", 2, true),
+            ability("nova", 20, false),
+        ],
+        ..Default::default()
+    };
+    let build = Build::default();
+    assert_eq!(known(&class, 10, &build, None), vec!["heal", "rite", "smite"]);
+    let learned = BTreeSet::new();
+    assert_eq!(known(&class, 10, &build, Some(&learned)), vec!["heal", "smite"]);
+}
+
+#[test]
+fn the_default_bars_fill_the_bottom_ones_and_saved_ones_come_back_in_full() {
+    let ids: Vec<String> = (0..60).map(|k| format!("a{k}")).collect();
+    let known: Vec<&str> = ids.iter().map(String::as_str).collect();
+    let bars = default_bars(&known[..14]);
+    assert_eq!((bars.len(), bars[0].len()), (BAR_COUNT, BAR_SLOTS));
+    assert_eq!(
+        (bars[0][0].as_str(), bars[1][1].as_str(), bars[1][2].as_str()),
+        ("a0", "a13", "")
+    );
+    assert_eq!(
+        default_bars(&known)
+            .concat()
+            .iter()
+            .filter(|id| !id.is_empty())
+            .count(),
+        48
+    );
+    let saved = vec![vec!["x".to_string()], vec![]];
+    let bars = bars_for(Some(&saved), &known);
+    assert_eq!(
+        (bars.len(), bars[0][0].as_str(), bars[0][1].as_str()),
+        (BAR_COUNT, "x", "")
+    );
+}
+
+#[test]
+fn a_wait_shows_its_time_and_how_much_is_still_to_go() {
+    assert_eq!(cooldown_text(0.0), "");
+    assert_eq!(cooldown_text(3.42), "3.4");
+    assert_eq!(cooldown_text(12.2), "13");
+    assert_eq!(cooldown_text(61.0), "2m");
+    let wait = later([(0.0, 4.0), (1.0, 11.0), (2.0, 3.0)]);
+    assert_eq!(wait, (1.0, 11.0));
+    assert_eq!(to_go(wait, 6.0), 0.5);
+    assert_eq!(to_go(wait, 12.0), 0.0);
+}

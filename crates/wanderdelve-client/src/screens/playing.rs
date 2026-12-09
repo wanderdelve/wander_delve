@@ -6,7 +6,9 @@ use std::time::{Duration, Instant};
 
 use egui::{PointerButton, Vec2};
 use wanderdelve_ground::Ground;
-use wanderdelve_protocol::messages::{ClientMessage, PickFromClient, ServerMessage, TargetFromClient};
+use wanderdelve_protocol::messages::{
+    ClientMessage, PickFromClient, ServerMessage, TargetFromClient, UseFromClient,
+};
 use wanderdelve_protocol::status::Status;
 use wanderdelve_render::day_night::{DayClock, sky_at};
 use wanderdelve_render::sky::Sky;
@@ -72,8 +74,10 @@ struct Session {
     began: Instant,
     /// The names of the world's abilities and statuses, for the HUD.
     book: hud::Book,
-    /// Where the party frames were last drawn, by member, for a click to target them.
+    /// Where the party frames were last drawn, by member, for a click to target them, and the
+    /// action slots, by ability, for a click to use it.
     party_frames: Vec<(egui::Rect, i64)>,
+    slots: Vec<(egui::Rect, String)>,
 }
 
 impl Session {
@@ -103,6 +107,7 @@ impl Session {
             lan_problem: None,
             began: Instant::now(),
             party_frames: Vec::new(),
+            slots: Vec::new(),
             book,
         }
     }
@@ -347,6 +352,7 @@ impl PlayingScreen {
             lan_problem,
             book,
             party_frames,
+            slots,
             ..
         } = session.as_mut();
         let mut nav = Nav::Stay;
@@ -437,6 +443,13 @@ impl PlayingScreen {
             };
             let target = scene.you.as_ref().map_or(0, |you| you.target);
             let mut pick = None;
+            // Abilities to use: those whose slots' keys were pressed, or whose slot was clicked.
+            let mut uses: Vec<String> = Vec::new();
+            for action in &pressed {
+                if let Some(id) = slot_of(action).and_then(|(b, s)| slot_at(scene, book, b, s)) {
+                    uses.push(id);
+                }
+            }
             if pressed.contains(&"target") {
                 pick = Some(targeting::next_target(&shown, target).unwrap_or(0));
             }
@@ -449,9 +462,17 @@ impl PlayingScreen {
                     .iter()
                     .find(|(r, _)| r.contains(pos))
                     .map(|(_, id)| *id);
+                let on_slot = slots
+                    .iter()
+                    .find(|(r, _)| r.contains(pos))
+                    .map(|(_, id)| id.clone());
                 let picked = on_frame.or_else(|| targeting::pick_nearest(&shown, pos.x, pos.y));
-                pick = Some(picked.unwrap_or(0));
-                if picked.is_none() {
+                if let Some(id) = on_slot {
+                    uses.push(id);
+                } else {
+                    pick = Some(picked.unwrap_or(0));
+                }
+                if picked.is_none() && uses.is_empty() {
                     let x = (pos.x - rect.left()) / rect.width() * 2.0 - 1.0;
                     let y = 1.0 - (pos.y - rect.top()) / rect.height() * 2.0;
                     if let Some(ask) = walking.click(x, y) {
@@ -465,6 +486,14 @@ impl PlayingScreen {
             {
                 you.target = picked;
                 conn.send(ClientMessage::Target(TargetFromClient { target: picked }));
+            }
+            let target = scene.you.as_ref().map_or(0, |you| you.target);
+            for ability in uses {
+                conn.send(ClientMessage::Use(UseFromClient {
+                    ability,
+                    target,
+                    spot: None,
+                }));
             }
             if let Some(report) = walking.step(dt) {
                 conn.send(report);
@@ -494,7 +523,13 @@ impl PlayingScreen {
                     ui.painter().rect_filled(rect, 8.0, theme::PANEL);
                 }
             }
-            *party_frames = hud::frames(&ui.painter().with_clip_rect(rect), rect, scene, book);
+            let hud_painter = ui.painter().with_clip_rect(rect);
+            *party_frames = hud::frames(&hud_painter, rect, scene, book);
+            let keys = &shared.options.keys;
+            let shown_slots = hud::slot_views(scene, book, |b, s| {
+                crate::keys::label_of(keys.key_of(&crate::keys::slot_action(b, s)))
+            });
+            *slots = hud::bars(&hud_painter, rect, &shown_slots);
             // The world moves on every frame.
             ui.ctx().request_repaint();
         });
@@ -604,4 +639,23 @@ fn open_to_lan(
     if let Some(why) = problem {
         ui.label(theme::muted(why.as_str()));
     }
+}
+
+/// The bar and slot, from 0, of a slot's key action, such as `bar2.3`.
+fn slot_of(action: &str) -> Option<(usize, usize)> {
+    let (bar, slot) = action.strip_prefix("bar")?.split_once('.')?;
+    Some((
+        bar.parse::<usize>().ok()?.checked_sub(1)?,
+        slot.parse::<usize>().ok()?.checked_sub(1)?,
+    ))
+}
+
+/// The ability in your bar `bar`'s slot `slot`, if one is.
+fn slot_at(scene: &Scene, book: &hud::Book, bar: usize, slot: usize) -> Option<String> {
+    scene.you.as_ref()?;
+    hud::your_bars(scene, book)
+        .get(bar)?
+        .get(slot)
+        .filter(|id| !id.is_empty())
+        .cloned()
 }
