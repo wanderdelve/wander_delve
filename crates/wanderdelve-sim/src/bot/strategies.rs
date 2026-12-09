@@ -1,0 +1,178 @@
+//! A bot's behaviors, built by name from their config.
+
+use std::fmt;
+
+use serde_json::{Map, Value};
+
+use super::controls::Controls;
+use super::state::{State, distance};
+
+/// A bot's behavior. The runner calls tick about ten times a second once the bot has entered,
+/// with the time in seconds.
+pub trait Strategy {
+    fn tick(&mut self, s: &mut State, c: &mut Controls, now: f64);
+}
+
+/// A strategy's config that doesn't make sense.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ConfigError(pub String);
+
+impl fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "bad strategy config: {}", self.0)
+    }
+}
+
+impl std::error::Error for ConfigError {}
+
+pub type Config = Map<String, Value>;
+
+/// The strategies a bot can run, by name.
+const STRATEGIES: &[&str] = &["chat", "follow", "null"];
+
+/// Makes the strategy with that name from its config.
+pub fn build(name: &str, config: &Config) -> Result<Box<dyn Strategy>, ConfigError> {
+    match name {
+        "null" => Ok(Box::new(Null)),
+        "follow" => Ok(Box::new(Follow::new(config)?)),
+        "chat" => Ok(Box::new(Chat::new(config)?)),
+        _ => Err(ConfigError(format!(
+            "unknown strategy {name:?} (have: {})",
+            STRATEGIES.join(", ")
+        ))),
+    }
+}
+
+/// Stands still.
+pub struct Null;
+
+impl Strategy for Null {
+    fn tick(&mut self, _: &mut State, _: &mut Controls, _: f64) {}
+}
+
+/// Reads a config's start_at, [x, z] in continent feet, or None without one.
+fn start_at(config: &Config) -> Result<Option<[f64; 2]>, ConfigError> {
+    let Some(v) = config.get("start_at") else {
+        return Ok(None);
+    };
+    match v
+        .as_array()
+        .map(|a| a.iter().map(Value::as_f64).collect::<Vec<_>>())
+    {
+        Some(xz) if xz.len() == 2 && xz.iter().all(Option::is_some) => {
+            Ok(Some([xz[0].unwrap_or(0.0), xz[1].unwrap_or(0.0)]))
+        }
+        _ => Err(ConfigError("start_at must be [x, z] in continent feet".into())),
+    }
+}
+
+/// Says a line every so often, standing still, or first running to start_at, [x, z] in
+/// continent feet. Config: {"text": "<line>", "kind": "say", "to": "<name, for a whisper>",
+/// "every": 5, "start_at": [x, z]}, with every in seconds.
+pub struct Chat {
+    kind: String,
+    text: String,
+    to: String,
+    every: f64,
+    last: f64,
+    start: Option<[f64; 2]>,
+    going: bool,
+}
+
+impl Chat {
+    fn new(config: &Config) -> Result<Chat, ConfigError> {
+        let text = text_of(config, "text");
+        if text.is_empty() {
+            return Err(ConfigError("chat needs text".into()));
+        }
+        let kind = Some(text_of(config, "kind")).filter(|k| !k.is_empty());
+        let every = config.get("every").and_then(Value::as_f64).filter(|e| *e > 0.0);
+        let every = every.unwrap_or(5.0);
+        Ok(Chat {
+            kind: kind.unwrap_or_else(|| "say".into()),
+            text,
+            to: text_of(config, "to"),
+            every,
+            last: -every,
+            start: start_at(config)?,
+            going: false,
+        })
+    }
+}
+
+impl Strategy for Chat {
+    fn tick(&mut self, _: &mut State, c: &mut Controls, now: f64) {
+        if let Some([x, z]) = self.start {
+            if !self.going {
+                // It starts moving on the next step, so it waits a tick to see.
+                c.move_toward(x, z, 3.0, None);
+                self.going = true;
+                return;
+            }
+            if c.forward != 0 {
+                return;
+            }
+        }
+        if now - self.last >= self.every {
+            self.last = now;
+            c.chat(&self.kind, &self.text, &self.to);
+        }
+    }
+}
+
+/// Runs toward another character once they're within notice feet, stopping stop feet away, and
+/// stands still otherwise. Config: {"target": "<character name>", "notice_feet": 100,
+/// "stop_feet": 5}. It runs by the way the server finds.
+pub struct Follow {
+    pub target: String,
+    pub notice: f64,
+    pub stop: f64,
+}
+
+impl Follow {
+    fn new(config: &Config) -> Result<Follow, ConfigError> {
+        let target = text_of(config, "target");
+        if target.trim().is_empty() {
+            return Err(ConfigError("follow needs a target (a character name)".into()));
+        }
+        let notice = number(config, "notice_feet", 100.0)?;
+        let stop = number(config, "stop_feet", 5.0)?;
+        if stop >= notice {
+            return Err(ConfigError("stop_feet must be less than notice_feet".into()));
+        }
+        Ok(Follow { target, notice, stop })
+    }
+}
+
+impl Strategy for Follow {
+    fn tick(&mut self, s: &mut State, c: &mut Controls, _: f64) {
+        match s.named(&self.target) {
+            Some(t) if distance(c.at, t.at) <= self.notice => c.walk_to(t.at, self.stop),
+            _ => c.stop(),
+        }
+    }
+}
+
+fn text_of(config: &Config, key: &str) -> String {
+    config
+        .get(key)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string()
+}
+
+/// Reads a config number, zero or more, as a number or a string: feet, a share or a rate.
+pub fn number(config: &Config, key: &str, fallback: f64) -> Result<f64, ConfigError> {
+    let Some(v) = config.get(key) else {
+        return Ok(fallback);
+    };
+    let n = match v {
+        Value::Number(n) => n.as_f64(),
+        Value::String(s) => s.trim().parse::<f64>().ok(),
+        _ => None,
+    };
+    match n {
+        Some(n) if n >= 0.0 => Ok(n),
+        _ => Err(ConfigError(format!("{key} must be a number, zero or more"))),
+    }
+}
