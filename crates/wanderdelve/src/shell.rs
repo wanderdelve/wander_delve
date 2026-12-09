@@ -1,0 +1,294 @@
+//! The window: winit opens it, wgpu draws into it, and egui draws the client's screens over
+//! that.
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use anyhow::{Context as _, anyhow};
+use wanderdelve_client::{App, theme};
+use winit::application::ApplicationHandler;
+use winit::dpi::LogicalSize;
+use winit::event::{StartCause, WindowEvent};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use winit::window::{Window, WindowId};
+
+/// Opens the window and shows `app` in it until it's closed or the app quits.
+pub fn run(app: App) -> anyhow::Result<()> {
+    let event_loop = EventLoop::new().context("couldn't start the window system")?;
+    let egui = egui::Context::default();
+    theme::install(&egui);
+    let mut shell = Shell {
+        app,
+        egui,
+        open: None,
+        failed: None,
+    };
+    event_loop.run_app(&mut shell)?;
+    shell.failed.map_or(Ok(()), Err)
+}
+
+struct Shell {
+    app: App,
+    egui: egui::Context,
+    /// The window and what draws into it, once the OS lets us make them.
+    open: Option<Open>,
+    failed: Option<anyhow::Error>,
+}
+
+struct Open {
+    window: Arc<Window>,
+    gpu: Gpu,
+    input: egui_winit::State,
+    painter: egui_wgpu::Renderer,
+    /// When egui asked to be drawn again, if it did.
+    repaint_at: Option<Instant>,
+}
+
+/// The GPU and the window's surface on it.
+struct Gpu {
+    surface: wgpu::Surface<'static>,
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    config: wgpu::SurfaceConfiguration,
+}
+
+impl ApplicationHandler for Shell {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if self.open.is_some() {
+            return;
+        }
+        match Open::new(event_loop, &self.egui) {
+            Ok(open) => self.open = Some(open),
+            Err(err) => {
+                self.failed = Some(err);
+                event_loop.exit();
+            }
+        }
+    }
+
+    fn new_events(&mut self, _event_loop: &ActiveEventLoop, cause: StartCause) {
+        if let (StartCause::ResumeTimeReached { .. }, Some(open)) = (cause, &self.open) {
+            open.window.request_redraw();
+        }
+    }
+
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        let Some(open) = &mut self.open else {
+            return;
+        };
+        if open.input.on_window_event(&open.window, &event).repaint {
+            open.window.request_redraw();
+        }
+        match event {
+            WindowEvent::CloseRequested => event_loop.exit(),
+            WindowEvent::Resized(size) => {
+                open.gpu.resize(size.width, size.height);
+                open.window.request_redraw();
+            }
+            WindowEvent::RedrawRequested => {
+                open.frame(&mut self.app, &self.egui);
+                if self.app.wants_quit() {
+                    event_loop.exit();
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        let wake = self.open.as_ref().and_then(|open| open.repaint_at);
+        event_loop.set_control_flow(match wake {
+            Some(at) => ControlFlow::WaitUntil(at),
+            None => ControlFlow::Wait,
+        });
+    }
+}
+
+impl Open {
+    fn new(event_loop: &ActiveEventLoop, egui: &egui::Context) -> anyhow::Result<Open> {
+        let attributes = Window::default_attributes()
+            .with_title("WanderDelve")
+            .with_inner_size(LogicalSize::new(1280.0, 800.0))
+            .with_min_inner_size(LogicalSize::new(960.0, 600.0));
+        let window = Arc::new(
+            event_loop
+                .create_window(attributes)
+                .context("couldn't open a window")?,
+        );
+        let gpu = pollster::block_on(Gpu::new(event_loop, window.clone()))?;
+        let input = egui_winit::State::new(
+            egui.clone(),
+            egui::ViewportId::ROOT,
+            event_loop,
+            Some(window.scale_factor() as f32),
+            None,
+            Some(gpu.device.limits().max_texture_dimension_2d as usize),
+        );
+        let painter = egui_wgpu::Renderer::new(
+            &gpu.device,
+            gpu.config.format,
+            egui_wgpu::RendererOptions::default(),
+        );
+        Ok(Open {
+            window,
+            gpu,
+            input,
+            painter,
+            repaint_at: None,
+        })
+    }
+
+    /// Runs the app for a frame and draws it.
+    fn frame(&mut self, app: &mut App, egui: &egui::Context) {
+        let input = self.input.take_egui_input(&self.window);
+        let output = egui.run_ui(input, |ui| app.ui(ui));
+        self.input
+            .handle_platform_output(&self.window, output.platform_output);
+
+        let delay = output
+            .viewport_output
+            .get(&egui::ViewportId::ROOT)
+            .map_or(Duration::MAX, |viewport| viewport.repaint_delay);
+        self.repaint_at = if delay.is_zero() {
+            self.window.request_redraw();
+            None
+        } else {
+            Instant::now().checked_add(delay)
+        };
+
+        let shapes = egui.tessellate(output.shapes, output.pixels_per_point);
+        let screen = egui_wgpu::ScreenDescriptor {
+            size_in_pixels: [self.gpu.config.width, self.gpu.config.height],
+            pixels_per_point: output.pixels_per_point,
+        };
+        self.draw(&shapes, &output.textures_delta, &screen);
+    }
+
+    fn draw(
+        &mut self,
+        shapes: &[egui::ClippedPrimitive],
+        textures: &egui::TexturesDelta,
+        screen: &egui_wgpu::ScreenDescriptor,
+    ) {
+        let Gpu {
+            surface,
+            device,
+            queue,
+            config,
+        } = &self.gpu;
+        for (id, deltas) in &textures.set {
+            for delta in deltas {
+                self.painter.update_texture(device, queue, *id, delta);
+            }
+        }
+
+        let frame = match surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(frame) => frame,
+            wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
+                surface.configure(device, config);
+                frame
+            }
+            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
+                surface.configure(device, config);
+                self.window.request_redraw();
+                return;
+            }
+            other => {
+                tracing::debug!(?other, "skipped a frame");
+                return;
+            }
+        };
+        let view = frame.texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let mut encoder =
+            device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("frame") });
+        let mut commands = self
+            .painter
+            .update_buffers(device, queue, &mut encoder, shapes, screen);
+        {
+            let mut pass = encoder
+                .begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("screens"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &view,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(clear_color()),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    ..Default::default()
+                })
+                .forget_lifetime();
+            self.painter.render(&mut pass, shapes, screen);
+        }
+        commands.push(encoder.finish());
+        queue.submit(commands);
+        self.window.pre_present_notify();
+        queue.present(frame);
+
+        for id in &textures.free {
+            self.painter.free_texture(id);
+        }
+    }
+}
+
+/// The background, as the surface stores it: sRGB values, unconverted.
+fn clear_color() -> wgpu::Color {
+    let [r, g, b, a] = theme::BACKGROUND.to_array().map(|c| f64::from(c) / 255.0);
+    wgpu::Color { r, g, b, a }
+}
+
+impl Gpu {
+    async fn new(event_loop: &ActiveEventLoop, window: Arc<Window>) -> anyhow::Result<Gpu> {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle_from_env(
+            Box::new(event_loop.owned_display_handle()),
+        ));
+        let size = window.inner_size();
+        let surface = instance
+            .create_surface(window)
+            .context("couldn't draw into the window")?;
+        let adapter = instance
+            .request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: wgpu::PowerPreference::HighPerformance,
+                compatible_surface: Some(&surface),
+                ..Default::default()
+            })
+            .await
+            .context("found no GPU that can draw into the window")?;
+        let info = adapter.get_info();
+        tracing::info!(gpu = %info.name, backend = ?info.backend, "drawing with");
+        let (device, queue) = adapter
+            .request_device(&wgpu::DeviceDescriptor {
+                label: Some("wanderdelve"),
+                ..Default::default()
+            })
+            .await
+            .context("couldn't open the GPU")?;
+
+        let mut config = surface
+            .get_default_config(&adapter, size.width.max(1), size.height.max(1))
+            .ok_or_else(|| anyhow!("the GPU can't draw into this window"))?;
+        // egui blends in sRGB, so it wants a surface that stores its colors as they are.
+        let formats = surface.get_capabilities(&adapter).formats;
+        if let Some(plain) = formats.iter().find(|format| !format.is_srgb()) {
+            config.format = *plain;
+        }
+        surface.configure(&device, &config);
+        Ok(Gpu {
+            surface,
+            device,
+            queue,
+            config,
+        })
+    }
+
+    fn resize(&mut self, width: u32, height: u32) {
+        if width == 0 || height == 0 {
+            return;
+        }
+        self.config.width = width;
+        self.config.height = height;
+        self.surface.configure(&self.device, &self.config);
+    }
+}

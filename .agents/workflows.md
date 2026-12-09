@@ -8,6 +8,16 @@ bin/check
 
 It runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test --all-targets`, as CI does on Linux, macOS and Windows. All of it has to pass before a commit. `cargo test -p <crate>` runs one crate's tests.
 
+## Running the app
+
+```sh
+cargo run -p wanderdelve
+```
+
+It opens a window on the start screen. `RUST_LOG` sets how much it logs (`info` by default).
+
+To look the screens over without a window, `cargo test -p wanderdelve-client -- --ignored pictures` draws each one on the GPU into `target/screens/`.
+
 ## Running the server
 
 Export the characters, import them into a save file, and serve the world's folder or zip:
