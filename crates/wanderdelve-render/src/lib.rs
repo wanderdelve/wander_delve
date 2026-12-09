@@ -17,6 +17,7 @@ pub mod passes;
 pub mod renderer;
 pub mod settings;
 pub mod sky;
+pub mod slabs;
 pub mod views;
 
 pub use camera::Camera;
