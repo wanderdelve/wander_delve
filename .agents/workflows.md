@@ -45,7 +45,10 @@ The export comes from Rails, in the old repo: `bin/rails 'native:export_characte
 cargo run -p wanderdelve-server -- logins --saves tmp/saves.sqlite --mode open    # asks for the shared password, or reads WANDERDELVE_SHARED_PASSWORD
 cargo run -p wanderdelve-server -- logins --saves tmp/saves.sqlite --mode invite
 cargo run -p wanderdelve-server -- invite --saves tmp/saves.sqlite --address <host:port>
+cargo run -p wanderdelve-server -- password --saves tmp/saves.sqlite --player <name>   # makes one up and prints it, or takes --password
 ```
+
+On a trusted server a player can give a password, and their name needs it from then on. Switching to open or invite locks those who never did: warn players to set one first, and give the rest one with `password`.
 
 The server speaks TLS with its own certificate, made the first time and kept in the save file. It logs the start of the certificate's fingerprint as it starts, and `invite` puts the whole of it in the invite. Listening beyond this machine (`--host 0.0.0.0`), the server announces itself on the local network and logs the addresses players can type; `--no-announce` keeps it quiet. It hands out its world to players who lack it unless given `--no-downloads`; keep the save file outside the world's folder, since the world's files are hashed. `--no-tls` serves plain HTTP and WebSockets instead, for the browser client and the load test, which don't speak TLS to it.
 

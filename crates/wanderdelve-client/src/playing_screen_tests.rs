@@ -48,10 +48,12 @@ fn run_until(harness: &mut Harness<'static, App>, what: &str, done: impl Fn(&Har
     }
 }
 
-/// Clicks Leave. Messages may still be arriving, asking for frames, so this runs one.
+/// Clicks Leave. Messages may still be arriving, asking for frames, so this runs a frame at a
+/// time till Playing's gone.
 fn leave(harness: &mut Harness<'static, App>) {
     harness.get_by_label("Leave").click();
     harness.step();
+    run_until(harness, "left", |h| h.query_by_label("Leave").is_none());
 }
 
 /// Joins the server `shared` names as Nev, giving `password` if it asks, till it lists Nev's

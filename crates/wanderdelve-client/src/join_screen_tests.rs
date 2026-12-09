@@ -131,13 +131,17 @@ fn an_invite_trusts_its_server_and_fills_in_its_code() {
 }
 
 #[test]
-fn a_trusted_server_asks_only_your_name() {
+fn a_trusted_server_needs_only_your_name_but_takes_a_password() {
     let server = Server::at_sea();
     let (_dir, mut shared) = fresh();
     shared.server = Some(server.addr.clone());
     let mut harness = join(shared);
     wait_for(&mut harness, "Name");
-    assert!(harness.query_by_label("Password").is_none());
+    let optional = "Password, if you've set one, or to keep your name yours";
+    assert!(harness.query_by_label(optional).is_some());
+    assert!(harness.query_by_label("Remember me on this computer").is_none());
+    type_into(&mut harness, optional, "secret1");
+    assert!(harness.query_by_label("Remember me on this computer").is_some());
 }
 
 #[test]

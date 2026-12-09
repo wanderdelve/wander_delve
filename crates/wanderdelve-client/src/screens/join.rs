@@ -585,10 +585,11 @@ impl JoinScreen {
         ui.add(egui::TextEdit::singleline(&mut self.name).desired_width(280.0))
             .labelled_by(label.id);
         let mode = probed.status.login;
-        if mode != Mode::Trusted {
+        {
             let label = ui.label(theme::muted(match mode {
                 Mode::Invite => "Password, or your invite's code the first time",
-                _ => "Password",
+                Mode::Trusted => "Password, if you've set one, or to keep your name yours",
+                Mode::Open => "Password",
             }));
             ui.add(
                 egui::TextEdit::singleline(&mut self.password)
@@ -606,7 +607,8 @@ impl JoinScreen {
             )
             .labelled_by(label.id);
         }
-        if mode != Mode::Trusted {
+        let logs_in = mode != Mode::Trusted || !self.password.is_empty();
+        if logs_in {
             ui.checkbox(&mut self.remember, "Remember me on this computer");
         }
         ui.add_space(12.0);
@@ -637,7 +639,7 @@ impl JoinScreen {
             world_id: probed.world.clone().unwrap_or_default(),
             world: probed.status.world.name.clone(),
             remember: self.remember,
-            logs_in: (mode != Mode::Trusted).then(|| Credentials {
+            logs_in: logs_in.then(|| Credentials {
                 name: player.clone(),
                 password: self.password.clone(),
                 shared: self.shared_password.clone(),
