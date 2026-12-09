@@ -1,6 +1,6 @@
 //! Combat on a world copy: the units, what's due to land, and the tick (combat.go, units.go).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use wanderdelve_protocol::messages::{
     CooldownFromServer, HealthFromServer, HitFromServer, LogFromServer, Move, ServerMessage,
@@ -108,6 +108,8 @@ pub struct Combat<S> {
     pub wake: Option<Box<dyn FnMut(i64, Duration) + Send>>,
 
     pub(crate) units: BTreeMap<i64, Unit>,
+    /// The players among the units, kept beside them since mobs look for players every tick.
+    players: BTreeSet<i64>,
     /// The mobs' ids in the order they came, as the Go layer lists its mobs.
     pub(crate) mob_order: Vec<i64>,
     /// Every unit is gone over with the players first (unit_ids).
@@ -153,6 +155,7 @@ impl<S: CombatState> Combat<S> {
             wear_rolls: Box::new(wanderdelve_rules::combat::random),
             wake: None,
             units: BTreeMap::new(),
+            players: BTreeSet::new(),
             mob_order: Vec::new(),
             players_first: false,
             serials: 0,
@@ -211,6 +214,11 @@ impl<S: CombatState> Combat<S> {
         if !u.player && !self.mob_order.contains(&id) {
             self.mob_order.push(id);
         }
+        if u.player {
+            self.players.insert(id);
+        } else {
+            self.players.remove(&id);
+        }
         self.units.insert(id, u);
     }
 
@@ -240,6 +248,7 @@ impl<S: CombatState> Combat<S> {
             self.put_away(id, now);
         }
         let u = self.units.remove(&id)?;
+        self.players.remove(&id);
         self.mob_order.retain(|&m| m != id);
         self.drop_from(id);
         Some(u)
@@ -280,7 +289,7 @@ impl<S: CombatState> Combat<S> {
 
     /// The players' ids, in order.
     pub fn player_ids(&self) -> Vec<i64> {
-        self.units.values().filter(|u| u.player).map(|u| u.id).collect()
+        self.players.iter().copied().collect()
     }
 
     /// The mobs' ids, in the order they came.
