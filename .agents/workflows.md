@@ -26,6 +26,8 @@ To see what the renderer draws, give it a views file, the same JSON list the old
 cargo run -p wanderdelve-render -- views testdata/world views.json --out target/views [--size 1280x720] [--no-fog]
 ```
 
+`--beside <old repo>` (or `DELVE_RAILS_REPO`) draws the same views with the old client's `bin/delvedit render` too, in a headless browser, and saves each pair as `<name>.beside.png`, ours on the left. That's how the renderer's look is checked against the old client's.
+
 ## Running the server
 
 Export the characters, import them into a save file, and serve the world's folder or zip:

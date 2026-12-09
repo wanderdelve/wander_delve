@@ -1,7 +1,7 @@
 //! `wanderdelve-render views`: draws views of a world into pictures, from the same views file the
 //! old client's `delvedit render` reads.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail};
 use clap::{Parser, Subcommand};
@@ -36,6 +36,10 @@ enum Command {
         /// Leaves the fog out.
         #[arg(long)]
         no_fog: bool,
+        /// Draws the views with the old client too, from its repo here, and puts each beside
+        /// ours as `<name>.beside.png`: ours on the left.
+        #[arg(long, env = "DELVE_RAILS_REPO", value_name = "OLD_REPO")]
+        beside: Option<PathBuf>,
     },
 }
 
@@ -57,12 +61,14 @@ fn main() -> anyhow::Result<()> {
             size,
             continent,
             no_fog,
+            beside,
         } => {
             let text = std::fs::read_to_string(&views)
                 .with_context(|| format!("couldn't read {}", views.display()))?;
             let list = views::read(&text).map_err(anyhow::Error::msg)?;
-            let world = World::open(&world)
-                .with_context(|| format!("couldn't open the world at {}", world.display()))?;
+            let world_path = world;
+            let world = World::open(&world_path)
+                .with_context(|| format!("couldn't open the world at {}", world_path.display()))?;
             let continent = match continent {
                 Some(key) => key,
                 None => match world.continents.first() {
@@ -87,7 +93,70 @@ fn main() -> anyhow::Result<()> {
                 picture.read(&gpu).save(&file)?;
                 println!("{}", file.display());
             }
+            if let Some(repo) = beside {
+                draw_beside(&repo, &world_path, &views, &out, size, no_fog, &list)?;
+            }
             Ok(())
         }
     }
+}
+
+/// Draws the views with the old client's `delvedit render` into `out/old/`, and puts each beside
+/// ours.
+fn draw_beside(
+    repo: &Path,
+    world: &Path,
+    views: &Path,
+    out: &Path,
+    (width, height): (u32, u32),
+    no_fog: bool,
+    list: &[views::View],
+) -> anyhow::Result<()> {
+    let old = out.join("old");
+    let absolute = |path: &Path| std::path::absolute(path).expect("a path from here");
+    let mut command = std::process::Command::new(repo.join("bin/delvedit"));
+    command
+        .current_dir(repo)
+        .arg("render")
+        .arg(absolute(world))
+        .arg(absolute(views))
+        .arg("--out")
+        .arg(absolute(&old))
+        .arg("--size")
+        .arg(format!("{width}x{height}"));
+    if no_fog {
+        command.arg("--no-fog");
+    }
+    println!("drawing them with the old client in {}", repo.display());
+    let status = command
+        .status()
+        .with_context(|| format!("couldn't run delvedit in {}", repo.display()))?;
+    if !status.success() {
+        bail!("the old client's delvedit render failed");
+    }
+    for (n, view) in list.iter().enumerate() {
+        let name = view.file_name(n);
+        let ours = image::open(out.join(&name))?.to_rgba8();
+        let theirs = image::open(old.join(&name))
+            .with_context(|| format!("the old client drew no {name}"))?
+            .to_rgba8();
+        let file = out.join(name.replace(".png", ".beside.png"));
+        side_by_side(&ours, &theirs).save(&file)?;
+        println!("{}", file.display());
+    }
+    Ok(())
+}
+
+/// Two pictures side by side, `left` first, with a dark gap between.
+fn side_by_side(left: &image::RgbaImage, right: &image::RgbaImage) -> image::RgbaImage {
+    const GAP: u32 = 8;
+    let height = left.height().max(right.height());
+    let mut both = image::RgbaImage::from_pixel(
+        left.width() + GAP + right.width(),
+        height,
+        image::Rgba([18, 20, 24, 255]),
+    );
+    image::imageops::replace(&mut both, left, 0, 0);
+    image::imageops::replace(&mut both, right, i64::from(left.width() + GAP), 0);
+    both
 }
