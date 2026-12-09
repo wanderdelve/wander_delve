@@ -106,7 +106,7 @@ pub struct QuestText {
 }
 
 /// A number of an item.
-#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Deserialize, serde::Serialize)]
 #[serde(default)]
 pub struct QuestItem {
     pub item: String,

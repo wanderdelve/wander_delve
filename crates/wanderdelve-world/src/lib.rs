@@ -7,6 +7,7 @@
 //! `bodies`), and its items, loot tables and what its professions add to loot (`items`,
 //! `professions`).
 
+pub mod achievements;
 pub mod areas;
 pub mod bodies;
 pub mod classes;
@@ -116,6 +117,8 @@ pub struct World {
     pub gathering: BTreeMap<String, gathering::Gathering>,
     /// The hour UTC daily quests open again: world.json's dailyReset, or 10.
     pub daily_reset: u32,
+    /// Its achievements, its own and the stock ones it doesn't turn off.
+    pub achievements: achievements::Achievements,
 }
 
 /// Where a character that lets go of its body goes as a ghost, and where its spirit healer stands:
@@ -287,7 +290,7 @@ impl World {
                 &givers,
             );
         }
-        Ok(World {
+        let mut w = World {
             name: info.name,
             continents: info.continents,
             origins,
@@ -318,7 +321,11 @@ impl World {
                 .filter(|h| (0..24).contains(h))
                 .map_or(DEFAULT_DAILY_RESET, |h| h as u32),
             files: Arc::new(files),
-        })
+            achievements: achievements::Achievements::default(),
+        };
+        let files = w.files.clone();
+        w.achievements = achievements::read_achievements(&w, &files);
+        Ok(w)
     }
 
     /// The class with that id, if the world has it.
