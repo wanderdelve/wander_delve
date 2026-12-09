@@ -9,6 +9,7 @@ pub mod budget;
 pub mod camera;
 pub mod frame;
 pub mod gpu;
+pub mod ground;
 pub mod looks;
 pub mod offscreen;
 pub mod passes;

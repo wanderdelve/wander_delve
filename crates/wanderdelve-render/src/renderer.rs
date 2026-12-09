@@ -3,9 +3,11 @@
 use wgpu::util::DeviceExt;
 
 use crate::frame::FrameUniforms;
+use crate::ground::TileSource;
+use crate::passes::ground::GroundPass;
 use crate::passes::sky::SkyPass;
 use crate::passes::stretch::Stretch;
-use crate::passes::{Context, Pass};
+use crate::passes::{Context, Pass, Prepare};
 use crate::sky::Sky;
 use crate::{Camera, Fog, Gpu, Settings};
 
@@ -84,7 +86,10 @@ impl Renderer {
             device: &gpu.device,
             frame_layout: &frame_layout,
         };
-        let passes: Vec<Box<dyn Pass>> = vec![Box::new(SkyPass::new(&context))];
+        let passes: Vec<Box<dyn Pass>> = vec![
+            Box::new(SkyPass::new(&context)),
+            Box::new(GroundPass::new(&context)),
+        ];
         Renderer {
             settings,
             fogged: true,
@@ -111,8 +116,25 @@ impl Renderer {
         }
     }
 
-    /// Draws what `camera` sees into `target`, `size` pixels, of `COLOR_FORMAT`.
-    pub fn draw(&mut self, gpu: &Gpu, camera: &Camera, target: &wgpu::TextureView, size: (u32, u32)) {
+    /// Draws what `camera` sees of the ground from `tiles`, if any, into `target`, `size` pixels,
+    /// of `COLOR_FORMAT`.
+    pub fn draw(
+        &mut self,
+        gpu: &Gpu,
+        camera: &Camera,
+        tiles: Option<&dyn TileSource>,
+        target: &wgpu::TextureView,
+        size: (u32, u32),
+    ) {
+        let prepare = Prepare {
+            gpu,
+            camera,
+            settings: &self.settings,
+            tiles,
+        };
+        for each in &mut self.passes {
+            each.prepare(&prepare);
+        }
         let uniforms = FrameUniforms::new(camera, self.fog(), &self.sky);
         gpu.queue
             .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));

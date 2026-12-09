@@ -1,7 +1,7 @@
 # Paint
 
 `tile.txt` is one tile's paint lines, its `g` and `p` lines, from the testbed world's verdant
-continent. `expected.json` is what the old client's `readPaint` makes of them, with one blend map
+continent. `expected.json` is what the old client's `readPaint` makes of them, and some cells' colours from afar by its `paintedColors`, with one blend map
 line (`m`) added, since no world has one yet. Remake it from the old repo's root:
 
 ```sh

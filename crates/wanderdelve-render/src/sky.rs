@@ -9,16 +9,33 @@ pub const BAND_STOPS: [f32; 5] = [0.0, 0.06, 0.25, 0.6, 1.0];
 const DAY: [u32; 5] = [0xc4d8e6, 0xaecbe6, 0x7eaee6, 0x5290dc, 0x3f7bd2];
 
 /// The sky's colors at a moment, in sRGB, as the screen shows them: fog is mixed in sRGB, as the
-/// old client mixes it, so far land fades into exactly the sky behind it.
+/// old client mixes it, so far land fades into exactly the sky behind it. And the light it gives,
+/// as the old client's sun and sky lights give it (`render/skyLights.js`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sky {
     pub bands: [Vec3; 5],
+    /// The way toward the sun, a unit vector.
+    pub sun_dir: Vec3,
+    /// The sun's colour, sRGB, and how bright it is.
+    pub sun: (Vec3, f32),
+    /// The sky's light from above, sRGB, and how bright it is: it lights from the ground's colour
+    /// below to the sky's above, by which way a face looks.
+    pub sky_light: (Vec3, f32),
+    /// The light from below, sRGB, at the sky light's brightness.
+    pub ground_light: Vec3,
 }
 
 impl Sky {
-    /// The sky at midday. Day and night come with the sky's own work.
+    /// The sky at midday, as the old client's views draw it. Day and night come with the sky's
+    /// own work.
     pub fn day() -> Sky {
-        Sky { bands: DAY.map(rgb) }
+        Sky {
+            bands: DAY.map(rgb),
+            sun_dir: Vec3::new(0.0, 0.848_048_1, 0.529_919_3),
+            sun: (rgb(0xfff6e8), 1.6),
+            sky_light: (rgb(0xdde8ff), 1.1),
+            ground_light: rgb(0x445533),
+        }
     }
 
     /// The color at the horizon, which the sky starts from.

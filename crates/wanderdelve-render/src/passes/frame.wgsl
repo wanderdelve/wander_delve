@@ -6,6 +6,10 @@ struct Frame {
     camera: vec4<f32>,
     fog: vec4<f32>,
     bands: array<vec4<f32>, 5>,
+    sun_dir: vec4<f32>,
+    sun: vec4<f32>,
+    sky_above: vec4<f32>,
+    sky_below: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -27,4 +31,27 @@ fn fogged(color: vec3<f32>, place: vec3<f32>) -> vec3<f32> {
     let ft = length(along);
     let fog = clamp((ft - frame.fog.x) / (frame.fog.y - frame.fog.x), 0.0, 1.0);
     return mix(color, sky_color(along / max(ft, 0.0001)), fog);
+}
+
+// How a matte surface of `albedo` (linear) facing `normal` looks in the sun and sky's light, as
+// three.js's Lambert material lights it: the sun by how squarely it faces it, the sky from below to
+// above by which way it faces, over pi. Linear.
+fn lit(albedo: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
+    let sun = frame.sun.rgb * max(dot(normal, frame.sun_dir.xyz), 0.0);
+    let sky = mix(frame.sky_below.rgb, frame.sky_above.rgb, 0.5 * normal.y + 0.5);
+    return albedo * (sun + sky) / 3.14159265;
+}
+
+// Linear light as sRGB, as the screen shows it.
+fn to_srgb(linear: vec3<f32>) -> vec3<f32> {
+    let low = linear * 12.92;
+    let high = 1.055 * pow(max(linear, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.4)) - 0.055;
+    return select(high, low, linear <= vec3<f32>(0.0031308));
+}
+
+// An sRGB colour as linear light.
+fn to_linear(srgb: vec3<f32>) -> vec3<f32> {
+    let low = srgb / 12.92;
+    let high = pow((srgb + 0.055) / 1.055, vec3<f32>(2.4));
+    return select(high, low, srgb <= vec3<f32>(0.04045));
 }

@@ -1,5 +1,9 @@
 //! The passes a frame draws, in order.
 
+use crate::ground::TileSource;
+use crate::{Camera, Gpu, Settings};
+
+pub mod ground;
 pub mod sky;
 pub mod stretch;
 
@@ -10,11 +14,21 @@ pub struct Context<'a> {
     pub frame_layout: &'a wgpu::BindGroupLayout,
 }
 
+/// What a pass may look at as a frame's made, before it's drawn.
+pub struct Prepare<'a> {
+    pub gpu: &'a Gpu,
+    pub camera: &'a Camera,
+    pub settings: &'a Settings,
+    /// Where the ground comes from, or None for no ground.
+    pub tiles: Option<&'a dyn TileSource>,
+}
+
 /// One pass of a frame. It builds its pipelines when it's made, so drawing never waits on a
-/// shader, and draws into the frame's main color and depth targets with the frame's uniforms
-/// bound as group 0.
+/// shader. Each frame it prepares what it draws, then draws into the frame's main color and depth
+/// targets with the frame's uniforms bound as group 0.
 pub trait Pass {
     fn name(&self) -> &'static str;
+    fn prepare(&mut self, _prepare: &Prepare<'_>) {}
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>);
 }
 
@@ -27,6 +41,7 @@ pub fn source(own: &str) -> String {
 pub fn sources() -> Vec<(&'static str, String)> {
     vec![
         ("sky", source(include_str!("sky.wgsl"))),
+        ("ground", source(include_str!("ground.wgsl"))),
         ("stretch", include_str!("stretch.wgsl").to_owned()),
     ]
 }

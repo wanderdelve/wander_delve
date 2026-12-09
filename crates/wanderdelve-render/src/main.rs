@@ -86,25 +86,43 @@ fn main() -> anyhow::Result<()> {
             let picture = Offscreen::new(&gpu, size.0, size.1);
             for (n, view) in list.iter().enumerate() {
                 let camera = view.camera(size.0 as f32 / size.1 as f32, height);
-                renderer.draw(&gpu, &camera, &picture.view(), size);
+                renderer.draw(&gpu, &camera, Some(&ground), &picture.view(), size);
                 let file = out.join(view.file_name(n));
                 picture.read(&gpu).save(&file)?;
                 println!("{}", file.display());
             }
             if let Some(repo) = beside {
-                draw_beside(&repo, &world_path, &views, &out, size, no_fog, &list)?;
+                let old = Old {
+                    repo: &repo,
+                    world: &world_path,
+                    views: &views,
+                    continent: &continent,
+                };
+                draw_beside(&old, &out, size, no_fog, &list)?;
             }
             Ok(())
         }
     }
 }
 
+/// What the old client's `delvedit render` is asked to draw: in its repo, the world, the views
+/// file and the continent.
+struct Old<'a> {
+    repo: &'a Path,
+    world: &'a Path,
+    views: &'a Path,
+    continent: &'a str,
+}
+
 /// Draws the views with the old client's `delvedit render` into `out/old/`, and puts each beside
 /// ours.
 fn draw_beside(
-    repo: &Path,
-    world: &Path,
-    views: &Path,
+    Old {
+        repo,
+        world,
+        views,
+        continent,
+    }: &Old<'_>,
     out: &Path,
     (width, height): (u32, u32),
     no_fog: bool,
@@ -121,7 +139,9 @@ fn draw_beside(
         .arg("--out")
         .arg(absolute(&old))
         .arg("--size")
-        .arg(format!("{width}x{height}"));
+        .arg(format!("{width}x{height}"))
+        .arg("--continent")
+        .arg(continent);
     if no_fog {
         command.arg("--no-fog");
     }

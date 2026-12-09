@@ -1,7 +1,7 @@
 //! What every pass of a frame shares: the camera, the fog and the sky, as one uniform buffer.
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec4};
+use glam::{Mat4, Vec3, Vec4};
 
 use crate::Camera;
 use crate::sky::Sky;
@@ -45,6 +45,13 @@ pub struct FrameUniforms {
     pub fog: Vec4,
     /// The sky's colors from the horizon up, in sRGB, w unused.
     pub bands: [Vec4; 5],
+    /// The way toward the sun, w unused.
+    pub sun_dir: Vec4,
+    /// The sun's light, linear and times its brightness, w unused.
+    pub sun: Vec4,
+    /// The sky's light from above and from below, linear and times its brightness, w unused.
+    pub sky_above: Vec4,
+    pub sky_below: Vec4,
 }
 
 impl FrameUniforms {
@@ -55,6 +62,22 @@ impl FrameUniforms {
             camera: camera.at.extend(1.0),
             fog: Vec4::new(fog.start_ft, fog.end_ft, 0.0, 0.0),
             bands: sky.bands.map(|band| band.extend(1.0)),
+            sun_dir: sky.sun_dir.extend(0.0),
+            sun: (linear(sky.sun.0) * sky.sun.1).extend(0.0),
+            sky_above: (linear(sky.sky_light.0) * sky.sky_light.1).extend(0.0),
+            sky_below: (linear(sky.ground_light) * sky.sky_light.1).extend(0.0),
         }
     }
+}
+
+/// An sRGB colour as linear light.
+pub fn linear(srgb: Vec3) -> Vec3 {
+    let channel = |v: f32| {
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    Vec3::new(channel(srgb.x), channel(srgb.y), channel(srgb.z))
 }
