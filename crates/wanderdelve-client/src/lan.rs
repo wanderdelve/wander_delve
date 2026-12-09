@@ -70,6 +70,12 @@ impl Finder {
     }
 
     /// The servers found, by name, leaving out those whose beacons have stopped.
+    /// Takes what mDNS said, as browsing does.
+    #[cfg(test)]
+    pub(crate) fn hear(&self, event: ServiceEvent) {
+        heard(&mut self.seen.lock().unwrap(), event);
+    }
+
     pub fn found(&self) -> Vec<Found> {
         let mut seen = self.seen.lock().unwrap();
         seen.servers
@@ -133,35 +139,39 @@ fn browse(seen: Arc<Mutex<Seen>>) -> Result<ServiceDaemon, mdns_sd::Error> {
     let events = daemon.browse(SERVICE)?;
     std::thread::spawn(move || {
         while let Ok(event) = events.recv() {
-            let mut seen = seen.lock().unwrap();
-            match event {
-                ServiceEvent::ServiceResolved(service) => {
-                    // An IPv4 address, if it has one, since that's what people type.
-                    let mut ips: Vec<_> = service.get_addresses_v4().into_iter().collect();
-                    ips.sort();
-                    let Some(ip) = ips.first() else { continue };
-                    let addr = format!("{ip}:{}", service.get_port());
-                    let found = Found {
-                        name: mdns_sd::instance_name_unescaped(service.get_fullname()),
-                        addr: addr.clone(),
-                        hash: service.get_property_val_str("hash").unwrap_or_default().into(),
-                        protocol: service
-                            .get_property_val_str("protocol")
-                            .and_then(|p| p.parse().ok())
-                            .unwrap_or_default(),
-                    };
-                    seen.by_mdns
-                        .insert(service.get_fullname().to_string(), addr.clone());
-                    seen.servers.insert(addr, (found, None));
-                }
-                ServiceEvent::ServiceRemoved(_, fullname) => {
-                    if let Some(addr) = seen.by_mdns.remove(&fullname) {
-                        seen.servers.remove(&addr);
-                    }
-                }
-                _ => {}
-            }
+            heard(&mut seen.lock().unwrap(), event);
         }
     });
     Ok(daemon)
+}
+
+/// Lists a server mDNS has resolved, or drops one it says has gone.
+fn heard(seen: &mut Seen, event: ServiceEvent) {
+    match event {
+        ServiceEvent::ServiceResolved(service) => {
+            // An IPv4 address, if it has one, since that's what people type.
+            let mut ips: Vec<_> = service.get_addresses_v4().into_iter().collect();
+            ips.sort();
+            let Some(ip) = ips.first() else { return };
+            let addr = format!("{ip}:{}", service.get_port());
+            let found = Found {
+                name: mdns_sd::instance_name_unescaped(service.get_fullname()),
+                addr: addr.clone(),
+                hash: service.get_property_val_str("hash").unwrap_or_default().into(),
+                protocol: service
+                    .get_property_val_str("protocol")
+                    .and_then(|p| p.parse().ok())
+                    .unwrap_or_default(),
+            };
+            seen.by_mdns
+                .insert(service.get_fullname().to_string(), addr.clone());
+            seen.servers.insert(addr, (found, None));
+        }
+        ServiceEvent::ServiceRemoved(_, fullname) => {
+            if let Some(addr) = seen.by_mdns.remove(&fullname) {
+                seen.servers.remove(&addr);
+            }
+        }
+        _ => {}
+    }
 }

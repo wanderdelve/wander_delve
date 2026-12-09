@@ -2,6 +2,9 @@ use std::time::{Duration, Instant};
 
 use wanderdelve_server::lan::{Announcer, Targets};
 
+use mdns_sd::ServiceEvent;
+use wanderdelve_protocol::lan::SERVICE;
+
 use crate::lan::{Finder, Found};
 
 /// Waits till `finder` finds what `done` wants, giving what it found then.
@@ -45,6 +48,37 @@ fn a_servers_beacon_lists_it_where_it_came_from() {
 }
 
 #[test]
+fn a_servers_mdns_record_lists_it_till_it_goes() {
+    let finder = Finder::listening(free_port(), false);
+    let beacon = wanderdelve_protocol::lan::Beacon {
+        name: "Nev's server".into(),
+        hash: "abc".into(),
+        port: 5150,
+        protocol: wanderdelve_protocol::PROTOCOL_VERSION,
+        ..Default::default()
+    };
+    let record = wanderdelve_server::lan::record(&beacon, "nevs-mac.local.", "192.168.1.5").unwrap();
+    let fullname = record.get_fullname().to_string();
+    finder.hear(ServiceEvent::ServiceResolved(Box::new(
+        record.as_resolved_service(),
+    )));
+    assert_eq!(
+        finder.found(),
+        vec![Found {
+            name: "Nev's server".into(),
+            addr: "192.168.1.5:5150".into(),
+            hash: "abc".into(),
+            protocol: beacon.protocol,
+        }]
+    );
+    finder.hear(ServiceEvent::ServiceRemoved(SERVICE.into(), fullname));
+    assert!(finder.found().is_empty());
+}
+
+/// The real thing: announces a server on this machine's network for a moment, which every
+/// device there sees, and needs multicast, which some networks block.
+#[test]
+#[ignore = "announces on the real local network; run by hand"]
 fn a_server_announced_by_mdns_is_found_and_goes_when_it_stops() {
     let finder = Finder::listening(free_port(), true);
     let port = free_port();

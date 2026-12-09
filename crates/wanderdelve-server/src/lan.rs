@@ -78,13 +78,18 @@ impl Drop for Announcer {
 fn register(beacon: &Beacon) -> Result<(ServiceDaemon, String), mdns_sd::Error> {
     let daemon = ServiceDaemon::new()?;
     let host = format!("{}.local.", host_name());
-    let protocol = beacon.protocol.to_string();
-    let properties = [("hash", beacon.hash.as_str()), ("protocol", protocol.as_str())];
-    let info =
-        ServiceInfo::new(SERVICE, &beacon.name, &host, "", beacon.port, &properties[..])?.enable_addr_auto();
+    let info = record(beacon, &host, "")?.enable_addr_auto();
     let fullname = info.get_fullname().to_string();
     daemon.register(info)?;
     Ok((daemon, fullname))
+}
+
+/// The DNS-SD record for a server on `host`, at `ips` (none, to fill them in later), with its
+/// world's hash and protocol in its TXT record.
+pub fn record(beacon: &Beacon, host: &str, ips: &str) -> Result<ServiceInfo, mdns_sd::Error> {
+    let protocol = beacon.protocol.to_string();
+    let properties = [("hash", beacon.hash.as_str()), ("protocol", protocol.as_str())];
+    ServiceInfo::new(SERVICE, &beacon.name, host, ips, beacon.port, &properties[..])
 }
 
 /// This machine's name for mDNS: letters, digits and dashes.
