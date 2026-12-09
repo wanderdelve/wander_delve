@@ -1,10 +1,11 @@
-use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::kittest::Queryable;
 
 use egui::accesskit::Role;
 use egui_kittest::{Harness, Node};
 
 use crate::App;
-use crate::play_screen_tests::{FakeWorlds, harness, wait_for, world};
+use crate::play_screen_tests::{FakeWorlds, harness, world};
+use crate::testing::{click, disabled, wait_for, wait_for_enabled};
 
 /// The card to pick something by.
 fn card<'h>(harness: &'h Harness<'_, App>, name: &'h str) -> Node<'h> {
@@ -50,19 +51,9 @@ fn two_origins() -> FakeWorlds {
 fn a_character_is_made_by_origin_then_class_then_look() {
     let mut harness = harness(two_origins());
     wait_for(&mut harness, "Emberwake");
-    harness.get_by_label("Emberwake").click();
-    harness.run();
-    wait_for(&mut harness, "New character");
-    while harness
-        .get_by_label("New character")
-        .accesskit_node()
-        .is_disabled()
-    {
-        std::thread::sleep(std::time::Duration::from_millis(5));
-        harness.run();
-    }
-    harness.get_by_label("New character").click();
-    harness.run();
+    click(&mut harness, "Emberwake");
+    wait_for_enabled(&mut harness, "New character");
+    click(&mut harness, "New character");
     assert!(harness.query_by_label("1. Origin").is_some());
 
     card(&harness, "Elf").click();
@@ -75,10 +66,8 @@ fn a_character_is_made_by_origin_then_class_then_look() {
     harness.run();
     assert!(harness.query_by_label("Elf Cleric").is_some());
     assert!(harness.query_by_role_and_label(Role::Slider, "Height").is_some());
-    let create = harness.get_by_label("Create");
-    assert!(create.accesskit_node().is_disabled());
-    harness.get_by_label("Randomize").click();
-    harness.run();
+    assert!(disabled(&harness, "Create"));
+    click(&mut harness, "Randomize");
 
     // Back goes a step at a time, to pick another class.
     harness.get_by_label("‹ Back").click();

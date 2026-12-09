@@ -1,13 +1,13 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 
 use egui_kittest::Harness;
-use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::kittest::Queryable;
 
+use crate::App;
 use crate::screens::play::PlayScreen;
+use crate::testing::{self, disabled, fileless, wait_for};
 use crate::worlds::{CharacterEntry, ClassChoice, WorldDetails, WorldEntry, Worlds};
-use crate::{App, Folders, Options, Shared};
 
 /// Worlds made up for a test.
 #[derive(Default)]
@@ -85,27 +85,9 @@ pub fn knight_world() -> FakeWorlds {
 }
 
 pub fn harness(worlds: FakeWorlds) -> Harness<'static, App> {
-    let mut shared = Shared::new(Folders::at("unused"), Options::default());
+    let mut shared = fileless();
     shared.worlds = Arc::new(worlds);
-    Harness::builder()
-        .with_size(egui::vec2(1280.0, 800.0))
-        .build_ui_state(
-            |ui, app: &mut App| {
-                crate::theme::install(ui.ctx());
-                app.ui(ui);
-            },
-            App::new(PlayScreen::default(), shared),
-        )
-}
-
-/// Runs frames until `label` shows, as work on other threads finishes.
-pub fn wait_for(harness: &mut Harness<'_, App>, label: &str) {
-    let start = Instant::now();
-    while harness.query_by_label(label).is_none() {
-        assert!(start.elapsed() < Duration::from_secs(5), "{label:?} never showed");
-        std::thread::sleep(Duration::from_millis(5));
-        harness.run();
-    }
+    testing::harness(App::new(PlayScreen::default(), shared))
 }
 
 #[test]
@@ -135,8 +117,7 @@ fn your_name_shows_your_characters_by_class_spec_and_level() {
     harness.run();
     wait_for(&mut harness, "Knight · Praesidium · level 24");
 
-    let enter = harness.get_by_label("Enter");
-    assert!(enter.accesskit_node().is_disabled());
+    assert!(disabled(&harness, "Enter"));
 }
 
 #[test]

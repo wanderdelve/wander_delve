@@ -8,7 +8,8 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 
 use crate::screens::start::Start;
-use crate::{App, Folders, Options, Screen, Shared};
+use crate::testing::{click, fresh, harness_from};
+use crate::{App, Screen, Shared};
 
 /// Draws `screen` in a 1280 by 800 window, after `steps` have clicked through it, and saves it
 /// as `<name>.png`.
@@ -18,16 +19,7 @@ pub fn picture(
     shared: Shared,
     steps: impl FnOnce(&mut Harness<'_, App>),
 ) {
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1280.0, 800.0))
-        .wgpu()
-        .build_ui_state(
-            |ui, app: &mut App| {
-                crate::theme::install(ui.ctx());
-                app.ui(ui);
-            },
-            App::new(screen, shared),
-        );
+    let mut harness = harness_from(Harness::builder().wgpu(), App::new(screen, shared));
     harness.run();
     steps(&mut harness);
     harness.run();
@@ -35,20 +27,6 @@ pub fn picture(
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/screens");
     std::fs::create_dir_all(&dir).unwrap();
     image.save(dir.join(format!("{name}.png"))).unwrap();
-}
-
-/// What the screens share, with the files in a folder that's thrown away.
-pub fn fresh() -> (tempfile::TempDir, Shared) {
-    let dir = tempfile::tempdir().unwrap();
-    let folders = Folders::at(dir.path());
-    folders.create().unwrap();
-    (dir, Shared::new(folders, Options::default()))
-}
-
-/// Clicks what's labelled `label`.
-pub fn click(harness: &mut Harness<'_, App>, label: &str) {
-    harness.get_by_label(label).click();
-    harness.run();
 }
 
 #[test]
@@ -102,7 +80,7 @@ fn pictures_of_the_play_screen() {
     let (_dir, mut shared) = fresh();
     shared.worlds = Arc::new(worlds);
     picture("play", PlayScreen::default(), shared, |h| {
-        crate::play_screen_tests::wait_for(h, "Emberwake");
+        crate::testing::wait_for(h, "Emberwake");
         click(h, "Emberwake");
         std::thread::sleep(std::time::Duration::from_millis(50));
         h.run();

@@ -1,24 +1,16 @@
 use egui_kittest::Harness;
-use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::kittest::Queryable;
 
 use crate::screens::start::Start;
+use crate::testing::{self, disabled};
 use crate::worlds_tests::zip_world;
 use crate::{App, Folders, Options, Shared};
 
 fn harness(folders: Folders) -> Harness<'static, App> {
-    Harness::builder()
-        .with_size(egui::vec2(1280.0, 800.0))
-        .build_ui_state(
-            |ui, app: &mut App| {
-                crate::theme::install(ui.ctx());
-                app.ui(ui);
-            },
-            App::new(Start::default(), Shared::new(folders, Options::default())),
-        )
-}
-
-fn disabled(harness: &Harness<'_, App>, label: &str) -> bool {
-    harness.get_by_label(label).accesskit_node().is_disabled()
+    testing::harness(App::new(
+        Start::default(),
+        Shared::new(folders, Options::default()),
+    ))
 }
 
 #[test]

@@ -3,22 +3,15 @@ use egui_kittest::kittest::Queryable;
 
 use crate::options::Quality;
 use crate::screens::start::Start;
+use crate::testing::{self, click};
 use crate::{App, Folders, Options, Shared};
 
 fn harness(dir: &tempfile::TempDir) -> Harness<'static, App> {
     let folders = Folders::at(dir.path());
     folders.create().unwrap();
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1280.0, 800.0))
-        .build_ui_state(
-            |ui, app: &mut App| {
-                crate::theme::install(ui.ctx());
-                app.ui(ui);
-            },
-            App::new(Start::default(), Shared::new(folders, Options::default())),
-        );
-    harness.get_by_label("Options").click();
-    harness.run();
+    let shared = Shared::new(folders, Options::default());
+    let mut harness = testing::harness(App::new(Start::default(), shared));
+    click(&mut harness, "Options");
     harness
 }
 
