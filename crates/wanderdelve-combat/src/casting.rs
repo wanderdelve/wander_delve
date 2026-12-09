@@ -98,6 +98,16 @@ fn spend_for(f: &Fighter, a: &Ability, cost: &Cost) -> f64 {
     least
 }
 
+/// The least a cost needs and what a use would take of it, for the ability's numbers.
+pub(crate) fn spend_for_numbers(f: &Fighter, a: &Ability, cost: &Cost) -> (f64, f64) {
+    (cost_of(f, cost), spend_for(f, a, cost))
+}
+
+/// Notes what a use would spend, for the ability's numbers.
+pub(crate) fn count_spent_for_numbers(least: f64, c: &mut Casting, cost: &Cost, spent: f64) {
+    count_spent(least, c, cost, spent);
+}
+
 /// Notes how many points a use spent, for what goes by that, and how far past the least its
 /// open-ended cost went, as a share.
 fn count_spent(least: f64, c: &mut Casting, cost: &Cost, spent: f64) {
@@ -557,7 +567,7 @@ impl<S: CombatState> Combat<S> {
     }
 
     /// What a use counts as having spent, after what a `modify` says.
-    fn counted_spent(&self, u: i64, c: &Casting) -> f64 {
+    pub(crate) fn counted_spent(&self, u: i64, c: &Casting) -> f64 {
         let a = &c.ability;
         if a.spent_as_max {
             let mut most: f64 = 0.0;
