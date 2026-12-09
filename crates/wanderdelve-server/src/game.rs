@@ -59,6 +59,7 @@ mod leaving_tests;
 mod mail;
 #[cfg(test)]
 mod mail_tests;
+pub mod meter;
 mod mobs;
 mod parties;
 mod path_asks;
@@ -249,6 +250,8 @@ pub struct Game {
     ahead_at: f64,
     /// What's kept of characters that left lately.
     left: keeping::Left,
+    /// The combat log, when it's on.
+    logged: Option<meter::Logged>,
     /// The restart warnings still to give: when, and how many seconds they say are left.
     restart_warnings: Vec<(Time, i64)>,
     /// Chat, ignores, allies, friends and zones.
@@ -284,6 +287,7 @@ impl Game {
             social: social::Social::default(),
             left: keeping::Left::default(),
             restart_warnings: Vec::new(),
+            logged: None,
             guilds: guilds::Guilds::default(),
         };
         game.hook_clock();
@@ -378,6 +382,7 @@ impl Game {
         }
         let time = self.time();
         self.combat.tick(time);
+        self.tick_log(time);
         self.reshade();
         self.combat.release_due(time);
         self.wake_due();
@@ -433,6 +438,7 @@ impl Game {
     /// and drops the players who couldn't keep up with what it told them.
     fn settle(&mut self) {
         loop {
+            self.log_told();
             self.count_deeds();
             self.settle_homes();
             let relocated = std::mem::take(&mut self.combat.state.relocated);

@@ -36,7 +36,11 @@ async fn run(serve: Serve) -> anyhow::Result<()> {
         .with_context(|| format!("can't read the world at {}", serve.world.display()))?;
     let saves = wanderdelve_saves::Saves::open(&serve.saves)
         .with_context(|| format!("can't open the save file {}", serve.saves.display()))?;
-    let state = wanderdelve_server::AppState::start(std::sync::Arc::new(world), saves);
+    let logging = wanderdelve_server::game::meter::Logging {
+        dir: serve.combat_log_dir.clone(),
+        meter: serve.combat_meter.as_deref().is_some_and(|m| !m.is_empty()),
+    };
+    let state = wanderdelve_server::AppState::start_logging(std::sync::Arc::new(world), saves, &logging);
     let listener = TcpListener::bind((serve.host, serve.port))
         .await
         .with_context(|| format!("can't listen on {}:{}", serve.host, serve.port))?;

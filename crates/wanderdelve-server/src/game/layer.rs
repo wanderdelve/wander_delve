@@ -74,6 +74,8 @@ pub struct Layer {
     pub(crate) achievers: super::achievements::Achievers,
     /// Homes made and players sent home, for the game to see to.
     pub(crate) homes: Homes,
+    /// What it's told of units since the combat log last read it, when the log's on.
+    pub(crate) logging: Option<Vec<Vec<u8>>>,
 }
 
 impl Layer {
@@ -100,6 +102,7 @@ impl Layer {
             texts: super::texts::Texts::default(),
             achievers: super::achievements::Achievers::default(),
             homes: Homes::default(),
+            logging: None,
         }
     }
 
@@ -382,6 +385,22 @@ impl CombatState for Layer {
     }
 
     fn tell_of(&mut self, about: &Seen, m: &ServerMessage) {
+        if let Some(told) = self.logging.as_mut()
+            && matches!(
+                m,
+                ServerMessage::Used(_)
+                    | ServerMessage::Swung(_)
+                    | ServerMessage::Hit(_)
+                    | ServerMessage::Died(_)
+                    | ServerMessage::Aggro(_)
+                    | ServerMessage::StatusOn(_)
+                    | ServerMessage::StatusGone(_)
+                    | ServerMessage::Stopped(_)
+            )
+            && let Ok(b) = serde_json::to_vec(m)
+        {
+            told.push(b);
+        }
         if about.player {
             self.tell(about.id, m);
         }
