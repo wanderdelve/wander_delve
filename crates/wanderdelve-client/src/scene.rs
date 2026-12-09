@@ -2,7 +2,9 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use wanderdelve_protocol::messages::{Character, DeathFromServer, ServerMessage, ShownStatus};
+use wanderdelve_protocol::messages::{
+    Character, DeathFromServer, PartyFromServer, PartyStatusFromServer, ServerMessage, ShownStatus,
+};
 
 /// You and everyone near you.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -18,6 +20,9 @@ pub struct Scene {
     pub max_resources: BTreeMap<String, f64>,
     /// Where you stand with death, once the server's said, and when it said it.
     pub death: Option<(DeathFromServer, f64)>,
+    /// Your party, while you're in one, and how each of its members last was, by id.
+    pub party: Option<PartyFromServer>,
+    pub party_status: BTreeMap<i64, PartyStatusFromServer>,
     /// The time now, in seconds on the caller's clock (`advance`), for what runs out.
     now: f64,
     /// When each unit's status was last heard of, by unit, status and who put it on, for how long
@@ -166,6 +171,14 @@ impl Scene {
                     you.ghost = m.state == "ghost";
                 }
                 self.death = Some((m.clone(), self.now));
+            }
+            ServerMessage::Party(m) => {
+                self.party_status
+                    .retain(|id, _| m.members.iter().any(|p| p.id == *id));
+                self.party = (!m.members.is_empty()).then(|| m.clone());
+            }
+            ServerMessage::PartyStatus(m) => {
+                self.party_status.insert(m.id, m.clone());
             }
             ServerMessage::Resources(m) => {
                 self.resources = m.resources.clone();

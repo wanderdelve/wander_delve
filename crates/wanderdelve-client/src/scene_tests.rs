@@ -145,3 +145,35 @@ fn dying_lying_dead_and_letting_go() {
     assert!(you.ghost && !you.dead);
     assert_eq!(scene.release_in(), None);
 }
+
+#[test]
+fn your_party_and_how_its_members_are_keep_up_with_the_server() {
+    use wanderdelve_protocol::messages::{PartyFromServer, PartyMember, PartyStatusFromServer};
+    let member = |id, name: &str| PartyMember {
+        id,
+        name: name.into(),
+        online: true,
+    };
+    let mut scene = welcomed();
+    scene.hear(&ServerMessage::Party(PartyFromServer {
+        leader: 1,
+        members: vec![member(1, "Ada"), member(2, "Bob"), member(3, "Cy")],
+        ..Default::default()
+    }));
+    for id in [2, 3] {
+        scene.hear(&ServerMessage::PartyStatus(PartyStatusFromServer {
+            id,
+            health: 10.0,
+            ..Default::default()
+        }));
+    }
+    assert_eq!(scene.party_status.len(), 2);
+    scene.hear(&ServerMessage::Party(PartyFromServer {
+        leader: 1,
+        members: vec![member(1, "Ada"), member(2, "Bob")],
+        ..Default::default()
+    }));
+    assert_eq!(scene.party_status.keys().copied().collect::<Vec<_>>(), vec![2]);
+    scene.hear(&ServerMessage::Party(PartyFromServer::default()));
+    assert!(scene.party.is_none() && scene.party_status.is_empty());
+}

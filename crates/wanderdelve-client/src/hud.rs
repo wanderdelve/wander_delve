@@ -1,6 +1,7 @@
 //! The play HUD over the world's view, as the old client's `play/combat.js` lays it out: unit
 //! frames for you, your target and its target along the top left, each a name, a health bar with
-//! its absorb, and the statuses shown on it.
+//! its absorb, and the statuses shown on it; and under yours, a small frame for each other member of
+//! your party, as `play/partyFrames.js` has them.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -8,7 +9,7 @@ use std::sync::Arc;
 use egui::{
     Align2, Color32, CornerRadius, FontId, Painter, Pos2, Rect, Stroke, StrokeKind, Vec2, pos2, vec2,
 };
-use wanderdelve_protocol::messages::Character;
+use wanderdelve_protocol::messages::{Character, PartyMember, PartyStatusFromServer};
 use wanderdelve_rules::combat::Class;
 
 use crate::scene::Scene;
@@ -262,11 +263,165 @@ pub fn sweep(painter: &Painter, tile: Rect, run: f32) {
     }
 }
 
+/// A party frame's width and its health bar's height.
+const PARTY_W: f32 = 150.0;
+const PARTY_HEALTH_H: f32 = 12.0;
+const PARTY_FILL: Color32 = Color32::from_rgb(0x3f, 0xa3, 0x4d);
+const PARTY_GREY: Color32 = Color32::from_rgb(0x77, 0x77, 0x77);
+
+/// A party member's frame as it shows.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PartyView {
+    pub id: i64,
+    pub name: String,
+    /// "away", "dead", "ghost", or empty while they're online and alive.
+    pub state: String,
+    pub health: f32,
+    pub text: String,
+    /// Their main resource's share and colour, while they're online.
+    pub resource: Option<(f32, Color32)>,
+    /// Where they are when they're out of sight: "in <zone>" or "far off".
+    pub place: String,
+}
+
+/// The colour of a resource's bar, by its kind.
+fn resource_color(kind: &str) -> Color32 {
+    match kind {
+        "mana" => Color32::from_rgb(0x3b, 0x6f, 0xd8),
+        "rage" => Color32::from_rgb(0xc0, 0x39, 0x2b),
+        "energy" => Color32::from_rgb(0xe8, 0xc4, 0x3a),
+        "focus" => Color32::from_rgb(0xd9, 0x8a, 0x2b),
+        _ => Color32::from_rgb(0xcc, 0xcc, 0xdd),
+    }
+}
+
+/// Member `member`'s frame, from their last status if any, `near` whether they're near you.
+pub fn party_view(member: &PartyMember, status: Option<&PartyStatusFromServer>, near: bool) -> PartyView {
+    let most = status.map_or(0.0, |s| s.max_health);
+    let health = status.map_or(0.0, |s| s.health);
+    let state = if !member.online {
+        "away".to_string()
+    } else {
+        status.map_or(String::new(), |s| s.death.clone())
+    };
+    let text = match state.as_str() {
+        "away" => "Away".to_string(),
+        "dead" => "Dead".to_string(),
+        "ghost" => "Ghost".to_string(),
+        _ if most > 0.0 => format!("{} / {}", health.round(), most.round()),
+        _ => String::new(),
+    };
+    let resource = status
+        .and_then(|s| s.resource.as_ref())
+        .filter(|_| member.online)
+        .map(|r| {
+            let share = if r.max > 0.0 {
+                (r.have / r.max).clamp(0.0, 1.0) as f32
+            } else {
+                0.0
+            };
+            (share, resource_color(&r.kind))
+        });
+    let place = match status {
+        Some(s) if member.online && !near && s.zone.is_empty() => "far off".to_string(),
+        Some(s) if member.online && !near => format!("in {}", s.zone),
+        _ => String::new(),
+    };
+    PartyView {
+        id: member.id,
+        name: match status.filter(|s| s.level > 0) {
+            Some(s) => format!("{} ({})", member.name, s.level),
+            None => member.name.clone(),
+        },
+        state,
+        health: if most > 0.0 {
+            (health / most).clamp(0.0, 1.0) as f32
+        } else {
+            0.0
+        },
+        text,
+        resource,
+        place,
+    }
+}
+
+/// Draws a party frame with its top left at `at`, and gives the rect it covers.
+fn draw_party(painter: &Painter, at: Pos2, view: &PartyView) -> Rect {
+    let h = 4.0 * 2.0
+        + 15.0
+        + 3.0
+        + PARTY_HEALTH_H
+        + if view.resource.is_some() { 6.0 } else { 0.0 }
+        + if view.place.is_empty() { 0.0 } else { 14.0 };
+    let rect = Rect::from_min_size(at, vec2(PARTY_W, h));
+    let faded = !view.state.is_empty();
+    let fade = |c: Color32| if faded { c.gamma_multiply(0.55) } else { c };
+    painter.rect(
+        rect,
+        CornerRadius::same(4),
+        fade(FRAME_FILL),
+        Stroke::new(1.0, fade(FRAME_EDGE)),
+        StrokeKind::Inside,
+    );
+    let inner = rect.shrink2(vec2(6.0, 4.0));
+    painter.text(
+        inner.left_top(),
+        Align2::LEFT_TOP,
+        &view.name,
+        FontId::proportional(12.0),
+        fade(Color32::from_gray(0xee)),
+    );
+    let bar = Rect::from_min_size(
+        inner.left_top() + vec2(0.0, 18.0),
+        vec2(inner.width(), PARTY_HEALTH_H),
+    );
+    painter.rect_filled(bar, CornerRadius::same(2), fade(Color32::from_white_alpha(26)));
+    let fill = if matches!(view.state.as_str(), "away" | "ghost") {
+        PARTY_GREY
+    } else {
+        PARTY_FILL
+    };
+    painter.rect_filled(
+        Rect::from_min_size(bar.min, vec2(bar.width() * view.health, bar.height())),
+        CornerRadius::same(2),
+        fade(fill),
+    );
+    painter.text(
+        bar.center(),
+        Align2::CENTER_CENTER,
+        &view.text,
+        FontId::proportional(10.0),
+        fade(Color32::WHITE),
+    );
+    let mut y = bar.bottom();
+    if let Some((share, color)) = view.resource {
+        let back = Rect::from_min_size(pos2(bar.left(), y + 2.0), vec2(bar.width(), 4.0));
+        painter.rect_filled(back, CornerRadius::same(2), fade(Color32::from_white_alpha(26)));
+        painter.rect_filled(
+            Rect::from_min_size(back.min, vec2(back.width() * share, back.height())),
+            CornerRadius::same(2),
+            fade(color),
+        );
+        y = back.bottom();
+    }
+    if !view.place.is_empty() {
+        painter.text(
+            pos2(bar.left(), y + 2.0),
+            Align2::LEFT_TOP,
+            &view.place,
+            FontId::proportional(10.0),
+            fade(Color32::from_gray(0xaa)),
+        );
+    }
+    rect
+}
+
 /// The frames along the top left of the view `view`: yours, then your target's and its
-/// target's, each beside the last.
-pub fn frames(painter: &Painter, view: Rect, scene: &Scene, book: &Book) {
+/// target's, each beside the last, and your party's under yours. Gives where each party frame
+/// is, with its member's id, for a click to target them.
+pub fn frames(painter: &Painter, view: Rect, scene: &Scene, book: &Book) -> Vec<(Rect, i64)> {
     let Some(you) = scene.you.as_ref() else {
-        return;
+        return Vec::new();
     };
     let mut at = view.left_top() + vec2(GAP, GAP);
     let mut shown = vec![you];
@@ -278,8 +433,30 @@ pub fn frames(painter: &Painter, view: Rect, scene: &Scene, book: &Book) {
             shown.push(tot);
         }
     }
-    for unit in shown {
+    let mut below = at.y;
+    for (k, unit) in shown.into_iter().enumerate() {
         let rect = draw_frame(painter, at, &frame_view(scene, book, unit, you.level));
+        if k == 0 {
+            below = rect.bottom() + GAP;
+        }
         at.x = rect.right() + GAP;
     }
+    let mut party = Vec::new();
+    let mut at = pos2(view.left() + GAP, below);
+    for member in scene
+        .party
+        .iter()
+        .flat_map(|p| &p.members)
+        .filter(|m| m.id != you.id)
+    {
+        let near = scene.near.contains_key(&member.id);
+        let rect = draw_party(
+            painter,
+            at,
+            &party_view(member, scene.party_status.get(&member.id), near),
+        );
+        party.push((rect, member.id));
+        at.y = rect.bottom() + 4.0;
+    }
+    party
 }

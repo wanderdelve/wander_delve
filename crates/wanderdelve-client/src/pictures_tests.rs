@@ -224,10 +224,50 @@ fn pictures_of_the_unit_frames() {
             ..Default::default()
         }],
     }));
+    use wanderdelve_protocol::messages::{
+        PartyFromServer, PartyMember, PartyResource, PartyStatusFromServer,
+    };
+    let member = |id, name: &str, online| PartyMember {
+        id,
+        name: name.into(),
+        online,
+    };
+    scene.hear(&ServerMessage::Party(PartyFromServer {
+        leader: 1,
+        members: vec![
+            member(1, "Ada", true),
+            member(2, "Bob", true),
+            member(3, "Cy", true),
+            member(4, "Dee", false),
+        ],
+        ..Default::default()
+    }));
+    let at = |id, health, kind: &str, death: &str, zone: &str| PartyStatusFromServer {
+        id,
+        level: 6,
+        health,
+        max_health: 120.0,
+        resource: Some(PartyResource {
+            kind: kind.into(),
+            have: 40.0,
+            max: 100.0,
+            ..Default::default()
+        }),
+        death: death.into(),
+        zone: zone.into(),
+        ..Default::default()
+    };
+    for s in [
+        at(2, 90.0, "mana", "", "Mirefen"),
+        at(3, 0.0, "rage", "dead", ""),
+        at(4, 60.0, "energy", "", ""),
+    ] {
+        scene.hear(&ServerMessage::PartyStatus(s));
+    }
     scene.advance(5.0);
     let book = crate::hud::Book::default();
     let mut harness = Harness::builder()
-        .with_size(egui::vec2(720.0, 160.0))
+        .with_size(egui::vec2(720.0, 360.0))
         .wgpu()
         .build_ui(move |ui| {
             crate::theme::install(ui.ctx());

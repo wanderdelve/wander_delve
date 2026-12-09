@@ -102,3 +102,52 @@ fn a_frame_shows_its_units_name_health_absorb_and_statuses() {
     );
     assert!((burning.run.unwrap() - 0.4).abs() < 1e-6);
 }
+
+#[test]
+fn a_party_frame_shows_a_members_health_resource_and_where_they_are() {
+    use crate::hud::party_view;
+    use wanderdelve_protocol::messages::{PartyMember, PartyResource, PartyStatusFromServer};
+    let bob = PartyMember {
+        id: 2,
+        name: "Bob".into(),
+        online: true,
+    };
+    let status = PartyStatusFromServer {
+        id: 2,
+        level: 5,
+        health: 50.0,
+        max_health: 200.0,
+        resource: Some(PartyResource {
+            kind: "mana".into(),
+            have: 30.0,
+            max: 60.0,
+            ..Default::default()
+        }),
+        zone: "Mirefen".into(),
+        ..Default::default()
+    };
+    let view = party_view(&bob, Some(&status), false);
+    assert_eq!(
+        (view.name.as_str(), view.health, view.text.as_str()),
+        ("Bob (5)", 0.25, "50 / 200")
+    );
+    assert_eq!(view.resource.map(|r| r.0), Some(0.5));
+    assert_eq!(view.place, "in Mirefen");
+    assert_eq!(party_view(&bob, Some(&status), true).place, "");
+    let dead = PartyStatusFromServer {
+        death: "dead".into(),
+        ..status.clone()
+    };
+    assert_eq!(party_view(&bob, Some(&dead), true).text, "Dead");
+    let away = PartyMember { online: false, ..bob };
+    let view = party_view(&away, Some(&status), false);
+    assert_eq!(
+        (
+            view.state.as_str(),
+            view.text.as_str(),
+            view.resource,
+            view.place.as_str()
+        ),
+        ("away", "Away", None, "")
+    );
+}

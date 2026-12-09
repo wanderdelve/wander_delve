@@ -72,6 +72,8 @@ struct Session {
     began: Instant,
     /// The names of the world's abilities and statuses, for the HUD.
     book: hud::Book,
+    /// Where the party frames were last drawn, by member, for a click to target them.
+    party_frames: Vec<(egui::Rect, i64)>,
 }
 
 impl Session {
@@ -100,6 +102,7 @@ impl Session {
             lan_password: wanderdelve_server::auth::passphrase().unwrap_or_default(),
             lan_problem: None,
             began: Instant::now(),
+            party_frames: Vec::new(),
             book,
         }
     }
@@ -343,6 +346,7 @@ impl PlayingScreen {
             lan_password,
             lan_problem,
             book,
+            party_frames,
             ..
         } = session.as_mut();
         let mut nav = Nav::Stay;
@@ -441,7 +445,11 @@ impl PlayingScreen {
             {
                 // A click on someone targets them; elsewhere it lets go of your target, and walks
                 // there where walking to a click is on.
-                let picked = targeting::pick_nearest(&shown, pos.x, pos.y);
+                let on_frame = party_frames
+                    .iter()
+                    .find(|(r, _)| r.contains(pos))
+                    .map(|(_, id)| *id);
+                let picked = on_frame.or_else(|| targeting::pick_nearest(&shown, pos.x, pos.y));
                 pick = Some(picked.unwrap_or(0));
                 if picked.is_none() {
                     let x = (pos.x - rect.left()) / rect.width() * 2.0 - 1.0;
@@ -486,7 +494,7 @@ impl PlayingScreen {
                     ui.painter().rect_filled(rect, 8.0, theme::PANEL);
                 }
             }
-            hud::frames(&ui.painter().with_clip_rect(rect), rect, scene, book);
+            *party_frames = hud::frames(&ui.painter().with_clip_rect(rect), rect, scene, book);
             // The world moves on every frame.
             ui.ctx().request_repaint();
         });
