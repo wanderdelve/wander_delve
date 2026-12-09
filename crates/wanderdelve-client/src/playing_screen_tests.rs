@@ -568,3 +568,25 @@ fn alone_you_drag_an_ability_from_the_spellbook_onto_your_bars_and_they_keep() {
     let bars = saved.bars.expect("the bars were kept");
     assert_eq!((bars[0][0].as_str(), bars[0][11].as_str()), ("", "underckn"));
 }
+
+#[test]
+fn alone_b_and_c_open_your_bags_and_what_you_wear() {
+    let (dir, mut shared) = fresh();
+    shared.worlds = Arc::new(your_worlds(dir.path()));
+    let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
+    enter_as_nev(&mut harness);
+    harness.key_press(egui::Key::B);
+    run_until(&mut harness, "opened Bags", |h| {
+        h.query_by_label("Sort").is_some()
+    });
+    assert_eq!(harness.query_all_by_label("Empty bag slot").count(), 4);
+    harness.key_press(egui::Key::C);
+    run_until(&mut harness, "opened Character", |h| {
+        h.query_by_label("Main Hand").is_some()
+    });
+    harness.key_press(egui::Key::B);
+    run_until(&mut harness, "closed Bags", |h| {
+        h.query_by_label("Sort").is_none()
+    });
+    leave(&mut harness);
+}

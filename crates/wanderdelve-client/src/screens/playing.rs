@@ -103,6 +103,9 @@ struct Session {
     /// Your mail, and the Mail window.
     mail: crate::mail::Mail,
     mail_window: crate::mail_view::MailWindow,
+    /// What you wear and carry, and the Character and Bags windows.
+    inventory: crate::items::Inventory,
+    items_windows: crate::items_view::ItemsWindows,
 }
 
 impl Session {
@@ -151,6 +154,8 @@ impl Session {
             spellbook: crate::spellbook::Spellbook::default(),
             mail: crate::mail::Mail::default(),
             mail_window: crate::mail_view::MailWindow::default(),
+            inventory: crate::items::Inventory::default(),
+            items_windows: crate::items_view::ItemsWindows::default(),
             book,
         }
     }
@@ -164,6 +169,7 @@ impl Session {
         self.meter.hear(message);
         self.social.hear(message, self.scene.now());
         self.mail.hear(message);
+        self.inventory.hear(message);
         if let ServerMessage::Hit(hit) = message
             && let Some((line, kind)) = crate::combat_text::hit_line(hit, &self.scene, &self.book)
         {
@@ -456,6 +462,8 @@ impl PlayingScreen {
             spellbook,
             mail,
             mail_window,
+            inventory,
+            items_windows,
             numbers,
             ..
         } = session.as_mut();
@@ -479,6 +487,19 @@ impl PlayingScreen {
             *carry = Some(crate::arrange::Carry { id, from: None });
         }
         for message in mail_window.show(ui.ctx(), mail, unix_now()) {
+            conn.send(message);
+        }
+        let wearer = scene
+            .you
+            .as_ref()
+            .map_or_else(Default::default, |y| crate::items_view::Wearer {
+                name: y.name.clone(),
+                level: y.level,
+                class: y.class.clone(),
+            });
+        let target = scene.you.as_ref().map_or(0, |y| y.target);
+        let open = crate::items_view::Open::default();
+        for message in items_windows.show(ui.ctx(), inventory, &wearer, target, open) {
             conn.send(message);
         }
         let here = walking
@@ -601,6 +622,12 @@ impl PlayingScreen {
             }
             if pressed.contains(&"spellbook") {
                 spellbook.toggle();
+            }
+            if pressed.contains(&"bags") {
+                items_windows.bags_open = !items_windows.bags_open;
+            }
+            if pressed.contains(&"character") {
+                items_windows.character_open = !items_windows.character_open;
             }
             if pressed.contains(&"social") {
                 let mut asked = crate::social_view::Asked::default();

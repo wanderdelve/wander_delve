@@ -13,6 +13,7 @@ pub mod folders;
 pub mod grid;
 pub mod hud;
 pub mod items;
+pub mod items_view;
 pub mod keychain;
 pub mod keys;
 pub mod keys_editor;
@@ -71,6 +72,8 @@ mod grid_tests;
 mod hud_tests;
 #[cfg(test)]
 mod items_tests;
+#[cfg(test)]
+mod items_view_tests;
 #[cfg(test)]
 mod join_screen_tests;
 #[cfg(test)]
