@@ -117,7 +117,7 @@ pub fn combo_of(key: egui::Key, modifiers: egui::Modifiers) -> Option<String> {
 }
 
 /// A key's code, named by where it sits, as browsers name it: `KeyW`, `Digit1`, `Space`.
-fn code_of(key: egui::Key) -> Option<String> {
+pub fn code_of(key: egui::Key) -> Option<String> {
     use egui::Key;
     let name = key.name();
     let code = match key {
@@ -284,6 +284,18 @@ impl KeyBindings {
     /// Whether an action's key is its default one.
     pub fn is_default(&self, id: &str) -> bool {
         !self.changes.contains_key(id)
+    }
+
+    /// The actions bound to the key `code`, whatever modifiers are held with it: a moving key held
+    /// down moves you whatever else you hold.
+    pub fn held_by(&self, code: &str) -> Vec<&'static Action> {
+        ACTIONS
+            .iter()
+            .filter(|a| {
+                let key = self.key_of(&a.id);
+                !key.is_empty() && key.rsplit('+').next() == Some(code)
+            })
+            .collect()
     }
 
     /// The action a combo does, if any.

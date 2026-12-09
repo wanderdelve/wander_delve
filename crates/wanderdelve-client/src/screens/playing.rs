@@ -1,18 +1,23 @@
 //! Playing: on a server, once it's checked that it runs the world you picked, or alone, on the
 //! app's own server.
 
-use std::time::Duration;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
-use egui::Vec2;
-use wanderdelve_protocol::messages::{ClientMessage, PickFromClient};
+use egui::{PointerButton, Vec2};
+use wanderdelve_ground::Ground;
+use wanderdelve_protocol::messages::{ClientMessage, PickFromClient, ServerMessage};
 use wanderdelve_protocol::status::Status;
+use wanderdelve_world::files::Files;
 
+use crate::camera_rig::Drag;
 use crate::loading::Loading;
 use crate::net::{self, Connection, Heard, Login};
 use crate::scene::Scene;
 use crate::screen::{Nav, Screen};
 use crate::solo::Host;
-use crate::{Shared, theme};
+use crate::walking::{Walking, held_in};
+use crate::{Shared, WorldView, theme};
 
 /// The Playing screen. Leaving it leaves the game.
 pub struct PlayingScreen {
@@ -43,8 +48,60 @@ struct Session {
     message: String,
     conn: Connection,
     scene: Scene,
+    /// The world's files, to walk and draw its ground.
+    files: Option<Arc<Files>>,
+    /// You in the world, once the server's welcomed you, and when the last frame was.
+    walking: Option<Walking>,
+    last_frame: Option<Instant>,
     /// The app's own server, when playing alone. It stops as you leave, saving everyone.
     _host: Option<Host>,
+}
+
+impl Session {
+    fn new(
+        server: String,
+        message: String,
+        conn: Connection,
+        files: Option<Arc<Files>>,
+        host: Option<Host>,
+    ) -> Session {
+        Session {
+            server,
+            message,
+            conn,
+            scene: Scene::default(),
+            files,
+            walking: None,
+            last_frame: None,
+            _host: host,
+        }
+    }
+
+    /// Takes in what the server said: you enter the world as it welcomes you, and go to another
+    /// continent as it takes you there.
+    fn hear(&mut self, message: &ServerMessage) {
+        self.scene.hear(message);
+        let continent = match message {
+            ServerMessage::Welcome(m) => Some(&m.you.continent),
+            ServerMessage::Teleport(m) => Some(&m.continent),
+            _ => None,
+        };
+        let here = self.walking.as_ref().map(|w| w.continent.clone());
+        if let (Some(continent), Some(files), Some(you)) = (continent, &self.files, &self.scene.you)
+            && here.as_ref() != Some(continent)
+        {
+            let ground = Arc::new(Ground::new(files.clone(), continent));
+            let mut you = you.clone();
+            if let ServerMessage::Teleport(m) = message {
+                (you.at, you.yaw) = (m.at, m.yaw);
+            }
+            self.walking = Some(Walking::new(ground, &you, continent));
+            return;
+        }
+        if let Some(walking) = &mut self.walking {
+            walking.hear(message);
+        }
+    }
 }
 
 /// What the server said, and which of your worlds it runs.
@@ -52,6 +109,8 @@ struct Checked {
     status: Status,
     ping: Duration,
     world: Option<String>,
+    /// That world's files, here.
+    files: Option<Arc<Files>>,
 }
 
 impl PlayingScreen {
@@ -88,7 +147,17 @@ impl PlayingScreen {
         self.stage = Stage::Checking(Loading::start(ctx, move || {
             let (status, ping) = net::status(&addr)?;
             let world = worlds.by_hash(&status.world.hash);
-            Ok(Checked { status, ping, world })
+            let files = world
+                .as_ref()
+                .and_then(|id| worlds.files(id))
+                .and_then(|(path, _)| Files::open(&path).ok())
+                .map(Arc::new);
+            Ok(Checked {
+                status,
+                ping,
+                world,
+                files,
+            })
         }));
     }
 
@@ -100,13 +169,14 @@ impl PlayingScreen {
         };
         let ctx = ctx.clone();
         let conn = host.connect(&self.login, move || ctx.request_repaint());
-        Stage::Playing(Box::new(Session {
-            server: "Alone".into(),
-            message: String::new(),
+        let files = Some(host.world().files.clone());
+        Stage::Playing(Box::new(Session::new(
+            "Alone".into(),
+            String::new(),
             conn,
-            scene: Scene::default(),
-            _host: Some(host),
-        }))
+            files,
+            Some(host),
+        )))
     }
 
     /// Connects, if the server runs the world picked.
@@ -114,7 +184,12 @@ impl PlayingScreen {
         let Some(addr) = &self.addr else {
             return Stage::Ended("there's no server to play on".into());
         };
-        let Checked { status, ping, world } = match checked {
+        let Checked {
+            status,
+            ping,
+            world,
+            files,
+        } = match checked {
             Ok(checked) => checked,
             Err(why) => return Stage::Ended(why),
         };
@@ -132,13 +207,13 @@ impl PlayingScreen {
             Some(id) if id == self.world => {
                 let ctx = ctx.clone();
                 let conn = net::connect(addr, &self.login, move || ctx.request_repaint());
-                Stage::Playing(Box::new(Session {
-                    server: format!("{server} · {} ms", ping.as_millis()),
-                    message: status.message,
+                Stage::Playing(Box::new(Session::new(
+                    format!("{server} · {} ms", ping.as_millis()),
+                    status.message,
                     conn,
-                    scene: Scene::default(),
-                    _host: None,
-                }))
+                    files,
+                    None,
+                )))
             }
             Some(_) => Stage::Ended(format!("{server} runs another of your worlds, {theirs}.")),
             None => Stage::Ended(format!("{server} runs {theirs}, which you don't have.")),
@@ -167,7 +242,7 @@ impl Screen for PlayingScreen {
             Stage::Playing(session) => {
                 for heard in session.conn.heard() {
                     match heard {
-                        Heard::Message(message) => session.scene.hear(&message),
+                        Heard::Message(message) => session.hear(&message),
                         Heard::Closed(why) => {
                             self.stage = Stage::Ended(why);
                             break;
@@ -199,13 +274,13 @@ impl Screen for PlayingScreen {
                 }
                 Nav::Stay
             }
-            Stage::Playing(_) => self.playing(ui),
+            Stage::Playing(_) => self.playing(ui, shared),
         }
     }
 }
 
 impl PlayingScreen {
-    fn playing(&mut self, ui: &mut egui::Ui) -> Nav {
+    fn playing(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
         let Stage::Playing(session) = &mut self.stage else {
             return Nav::Stay;
         };
@@ -214,6 +289,8 @@ impl PlayingScreen {
             message,
             conn,
             scene,
+            walking,
+            last_frame,
             ..
         } = session.as_mut();
         let mut nav = Nav::Stay;
@@ -239,7 +316,8 @@ impl PlayingScreen {
                 match &scene.you {
                     Some(you) => {
                         ui.label(&you.name);
-                        ui.label(theme::muted(at(you.at)));
+                        let here = walking.as_ref().map_or(you.at, |w| w.walker.at);
+                        ui.label(theme::muted(at(here)));
                     }
                     None => {
                         ui.label(theme::muted("Entering…"));
@@ -259,12 +337,94 @@ impl PlayingScreen {
                 }
             });
             ui.separator();
-            // The world's view goes here.
-            let (rect, _) =
-                ui.allocate_exact_size(ui.available_size().max(Vec2::splat(1.0)), egui::Sense::hover());
-            ui.painter().rect_filled(rect, 8.0, theme::PANEL);
+            let (rect, response) = ui.allocate_exact_size(
+                ui.available_size().max(Vec2::splat(1.0)),
+                egui::Sense::click_and_drag(),
+            );
+            let Some(walking) = walking else {
+                ui.painter().rect_filled(rect, 8.0, theme::PANEL);
+                return;
+            };
+            let now = Instant::now();
+            let dt = last_frame.map_or(0.0, |at| (now - at).as_secs_f64());
+            *last_frame = Some(now);
+            steer(ui, &response, walking, shared);
+            if let Some(report) = walking.step(dt) {
+                conn.send(report);
+            }
+            let pixels = ui.ctx().pixels_per_point();
+            let size = (
+                (rect.width() * pixels).round().max(1.0) as u32,
+                (rect.height() * pixels).round().max(1.0) as u32,
+            );
+            let camera = walking.camera(dt, rect.width() / rect.height().max(1.0));
+            shared.view = Some(WorldView {
+                size,
+                camera,
+                ground: walking.ground.clone(),
+            });
+            match shared.view_texture {
+                Some(texture) => {
+                    let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+                    ui.painter().image(texture, rect, uv, egui::Color32::WHITE);
+                }
+                None => {
+                    ui.painter().rect_filled(rect, 8.0, theme::PANEL);
+                }
+            }
+            // The world moves on every frame.
+            ui.ctx().request_repaint();
         });
         nav
+    }
+}
+
+/// Hands the keys and mouse to `walking`: moving keys held, toggles pressed, the view dragged
+/// with the left button to swing the camera or the right to turn, and the wheel over it to zoom.
+/// Keys go to a text field instead while one has them.
+fn steer(ui: &egui::Ui, view: &egui::Response, walking: &mut Walking, shared: &Shared) {
+    let keys = &shared.options.keys;
+    if ui.ctx().egui_wants_keyboard_input() {
+        walking.held.clear();
+    } else {
+        let (held, pressed) = ui.input(|i| {
+            let pressed: Vec<&'static str> = i
+                .events
+                .iter()
+                .filter_map(|event| match event {
+                    egui::Event::Key {
+                        key,
+                        pressed: true,
+                        repeat: false,
+                        modifiers,
+                        ..
+                    } => crate::keys::combo_of(*key, *modifiers),
+                    _ => None,
+                })
+                .filter_map(|combo| keys.action_for(&combo))
+                .map(|action| action.id.as_str())
+                .collect();
+            (held_in(i, keys), pressed)
+        });
+        walking.held = held;
+        for action in pressed {
+            walking.pressed(action);
+        }
+    }
+    let drag = if view.dragged_by(PointerButton::Secondary) {
+        Some(Drag::Turn)
+    } else if view.dragged_by(PointerButton::Primary) {
+        Some(Drag::Swing)
+    } else {
+        None
+    };
+    let delta = view.drag_delta();
+    walking.drag(drag.map(|d| (d, f64::from(delta.x), f64::from(delta.y))));
+    if view.hovered() {
+        let wheel = ui.input(|i| i.smooth_scroll_delta.y);
+        if wheel != 0.0 {
+            walking.wheel(f64::from(wheel));
+        }
     }
 }
 

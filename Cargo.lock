@@ -4065,6 +4065,7 @@ dependencies = [
  "tracing-appender",
  "tracing-subscriber",
  "wanderdelve-client",
+ "wanderdelve-render",
  "wgpu",
  "winit",
 ]

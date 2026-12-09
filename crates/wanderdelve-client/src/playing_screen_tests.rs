@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use egui::accesskit::Role;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use wanderdelve_protocol::create::NewCharacter;
 use wanderdelve_saves::Saves;
 
@@ -190,4 +190,68 @@ fn a_server_that_isnt_there_says_so() {
             .query_by_label_contains(&format!("couldn't reach {addr}"))
             .is_some()
     );
+}
+
+/// The place the You label shows.
+fn where_you_are(harness: &Harness<'static, App>) -> [f64; 3] {
+    let label = harness
+        .query_all_by_label_contains("x ")
+        .filter_map(|node| node.accesskit_node().value())
+        .find(|label| label.starts_with("x "))
+        .expect("where you are");
+    let parts: Vec<f64> = label
+        .split(", ")
+        .map(|part| part.split(' ').nth(1).unwrap().parse().unwrap())
+        .collect();
+    [parts[0], parts[1], parts[2]]
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn alone_you_walk_with_the_keys_and_the_world_is_drawn_round_you() {
+    let (dir, mut shared) = fresh();
+    shared.worlds = Arc::new(your_worlds(dir.path()));
+    let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
+    enter_as_nev(&mut harness);
+    let from = where_you_are(&harness);
+
+    harness.key_down(egui::Key::W);
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_millis(600) {
+        std::thread::sleep(Duration::from_millis(15));
+        harness.step();
+    }
+    harness.key_up(egui::Key::W);
+    harness.step();
+    let to = where_you_are(&harness);
+    let moved = (to[0] - from[0]).hypot(to[2] - from[2]);
+    assert!(moved > 2.0, "{from:?} to {to:?}");
+    // The server took it: still there after a moment to hear back.
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_millis(300) {
+        std::thread::sleep(Duration::from_millis(15));
+        harness.step();
+    }
+    assert_eq!(where_you_are(&harness), to, "corrected");
+
+    // The view the screen asked for shows the ground under the sky.
+    let view = harness
+        .state_mut()
+        .shared_mut()
+        .view
+        .take()
+        .expect("a view asked for");
+    let gpu = wanderdelve_render::Gpu::headless().unwrap();
+    let mut renderer = wanderdelve_render::Renderer::new(&gpu);
+    renderer.ground = Some(view.ground.clone());
+    renderer.settle(&gpu, &view.camera);
+    let picture = wanderdelve_render::Offscreen::new(&gpu, view.size.0, view.size.1);
+    renderer.draw(&gpu, &view.camera, &picture.view(), view.size);
+    let image = picture.read(&gpu);
+    if let Ok(path) = std::env::var("WANDERDELVE_SHOT") {
+        image.save(path).unwrap();
+    }
+    let low = image.get_pixel(view.size.0 / 2, view.size.1 - 2).0;
+    let high = image.get_pixel(view.size.0 / 2, 1).0;
+    assert_ne!(low, high, "ground below the sky");
 }

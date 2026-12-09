@@ -17,6 +17,7 @@ pub mod screens;
 pub mod solo;
 pub mod theme;
 pub mod walker;
+pub mod walking;
 pub mod worlds;
 
 #[cfg(test)]
@@ -82,6 +83,18 @@ pub struct Shared {
     pub worlds: Arc<dyn Worlds>,
     /// The server to play on, as `host:port`, while the app can't find or start one itself.
     pub server: Option<String>,
+    /// The world's view a screen wants drawn this frame, if one does.
+    pub view: Option<WorldView>,
+    /// The picture the window last drew the world's view into, for a screen to show.
+    pub view_texture: Option<egui::TextureId>,
+}
+
+/// The world's view a screen wants drawn: what the camera sees of the ground, in a picture
+/// `size` pixels, which the window draws into `Shared::view_texture`.
+pub struct WorldView {
+    pub size: (u32, u32),
+    pub camera: wanderdelve_render::Camera,
+    pub ground: wanderdelve_render::ground::loader::Shared,
 }
 
 impl Shared {
@@ -93,6 +106,8 @@ impl Shared {
             options,
             resolutions: Vec::new(),
             server: None,
+            view: None,
+            view_texture: None,
         }
     }
 

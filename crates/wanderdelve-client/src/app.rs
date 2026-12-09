@@ -24,6 +24,8 @@ impl App {
 
     /// Draws the top screen, and goes where it says. Escape is Back on every screen but the first.
     pub fn ui(&mut self, ui: &mut egui::Ui) {
+        // A screen asks for the world's view afresh each frame it shows it.
+        self.shared.view = None;
         let can_go_back = self.stack.len() > 1;
         let screen = self.stack.last_mut().expect("the first screen stays");
 

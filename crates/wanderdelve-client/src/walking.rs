@@ -1,0 +1,145 @@
+//! Being in the world: your character moving as you press keys (`walker.rs`), the camera over it
+//! (`camera_rig.rs`), reports to the server (`reports.rs`) and everyone near you (`others.rs`),
+//! over the ground of your continent. Playing hands it what it hears and the keys and mouse each
+//! frame, and draws what its camera sees.
+
+use std::collections::HashSet;
+use std::sync::Arc;
+
+use wanderdelve_ground::Ground;
+use wanderdelve_protocol::messages::{Character, ClientMessage, ServerMessage};
+use wanderdelve_render::Camera;
+
+use crate::camera_rig::{Drag, Rig, eye_of};
+use crate::keys::{KeyBindings, code_of};
+use crate::others::Others;
+use crate::reports::Reporter;
+use crate::walker::{Controls, Walker};
+
+/// How tall a body is when its look doesn't say.
+const BODY_FT: f64 = 6.0;
+/// The longest step a frame takes, seconds, so a stall doesn't throw you across the land.
+const LONGEST_STEP: f64 = 0.05;
+/// Wheel points to zoom by, a point turned.
+const ZOOM_PER_POINT: f64 = 4.0;
+
+/// What's held down, by action id.
+pub type Held = HashSet<&'static str>;
+
+/// The actions held by the keys down in `input`, by `keys`: moving keys whatever modifiers are
+/// held with them.
+pub fn held_in(input: &egui::InputState, keys: &KeyBindings) -> Held {
+    input
+        .keys_down
+        .iter()
+        .filter_map(|key| code_of(*key))
+        .flat_map(|code| keys.held_by(&code))
+        .map(|action| action.id.as_str())
+        .collect()
+}
+
+/// The controls the actions `held` give.
+pub fn controls_of(held: &Held, swim_pitch: f64) -> Controls {
+    let has = |id: &str| held.contains(id);
+    Controls {
+        forward: has("forward"),
+        back: has("back"),
+        turn_left: has("turnLeft"),
+        turn_right: has("turnRight"),
+        strafe_left: has("strafeLeft"),
+        strafe_right: has("strafeRight"),
+        jump: has("jump"),
+        down: has("sit"),
+        swim_pitch,
+    }
+}
+
+/// You in the world.
+pub struct Walking {
+    /// The continent you're on, and its ground.
+    pub continent: String,
+    pub ground: Arc<Ground>,
+    pub walker: Walker,
+    pub rig: Rig,
+    pub others: Others,
+    pub reporter: Reporter,
+    pub held: Held,
+    you: i64,
+    eye_ft: f64,
+    /// The client's clock for reports, seconds.
+    clock: f64,
+}
+
+impl Walking {
+    /// You, as the server welcomed you, on `continent`'s ground.
+    pub fn new(ground: Arc<Ground>, you: &Character, continent: &str) -> Walking {
+        let walker = Walker::new(you.at, you.yaw, &*ground);
+        let height = you.look.get("height").and_then(|h| h.as_f64()).unwrap_or(BODY_FT);
+        Walking {
+            continent: continent.into(),
+            ground,
+            walker,
+            rig: Rig::default(),
+            others: Others::default(),
+            reporter: Reporter::default(),
+            held: Held::new(),
+            you: you.id,
+            eye_ft: eye_of(height),
+            // Never 0, which reports take as no time at all.
+            clock: 1.0,
+        }
+    }
+
+    /// Takes in what the server said.
+    pub fn hear(&mut self, message: &ServerMessage) {
+        self.reporter.hear(message, self.you, &mut self.walker);
+        self.others.hear(message, Some(self.you));
+    }
+
+    /// Keys pressed this frame that toggle: walking or running, autorun and sitting.
+    pub fn pressed(&mut self, action: &str) {
+        match action {
+            "walkRun" => self.walker.toggle_gait(),
+            "autorun" => self.walker.toggle_autorun(),
+            "sit" => self.walker.toggle_sit(),
+            _ => {}
+        }
+    }
+
+    /// A drag of the world's view by (dx, dy) points with the left button (`Drag::Swing`) or
+    /// the right (`Drag::Turn`), or none dragging.
+    pub fn drag(&mut self, drag: Option<(Drag, f64, f64)>) {
+        self.rig.dragging = drag.map(|(d, _, _)| d);
+        if let Some((d, dx, dy)) = drag {
+            self.rig.drag(dx, dy, d, &mut self.walker);
+        }
+    }
+
+    /// The wheel turned `points` over the view, positive away from you, which zooms in.
+    pub fn wheel(&mut self, points: f64) {
+        self.rig.zoom(-points * ZOOM_PER_POINT);
+    }
+
+    /// Moves on `dt` seconds by what's held, and gives what to tell the server, if anything.
+    pub fn step(&mut self, dt: f64) -> Option<ClientMessage> {
+        let dt = dt.min(LONGEST_STEP);
+        self.clock += dt;
+        self.rig.look_back = self.held.contains("lookBack");
+        let controls = controls_of(&self.held, self.rig.swim_pitch());
+        self.walker.step(dt, &controls, &*self.ground);
+        self.rig.follow(dt, self.walker.motion.speed > 0.0);
+        self.others.frame(dt, &*self.ground, &self.walker);
+        self.reporter.next(&self.walker, &controls, self.clock * 1000.0)
+    }
+
+    /// The camera, `dt` on, for a view `aspect` wide over high.
+    pub fn camera(&mut self, dt: f64, aspect: f32) -> Camera {
+        self.rig.place(
+            dt.min(LONGEST_STEP),
+            &self.walker,
+            self.eye_ft,
+            &*self.ground,
+            aspect,
+        )
+    }
+}

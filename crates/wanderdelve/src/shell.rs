@@ -6,7 +6,8 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, anyhow};
 use wanderdelve_client::options::Graphics;
-use wanderdelve_client::{App, theme};
+use wanderdelve_client::{App, WorldView, theme};
+use wanderdelve_render::Renderer;
 
 use crate::display;
 use winit::application::ApplicationHandler;
@@ -47,10 +48,22 @@ struct Open {
     repaint_at: Option<Instant>,
     /// The graphics options the window was last put in place for.
     placed_for: Graphics,
+    /// What draws the world's view, once a screen's asked for it.
+    world: Option<WorldPicture>,
+}
+
+/// The renderer, and the picture it draws the world's view into for egui to show.
+struct WorldPicture {
+    gpu: wanderdelve_render::Gpu,
+    renderer: Renderer,
+    /// The picture and its size, and what egui knows it as.
+    picture: Option<(wgpu::Texture, (u32, u32))>,
+    id: Option<egui::TextureId>,
 }
 
 /// The GPU and the window's surface on it.
 struct Gpu {
+    adapter: wgpu::Adapter,
     surface: wgpu::Surface<'static>,
     device: wgpu::Device,
     queue: wgpu::Queue,
@@ -144,6 +157,7 @@ impl Open {
             painter,
             repaint_at: None,
             placed_for: graphics,
+            world: None,
         })
     }
 
@@ -166,12 +180,89 @@ impl Open {
             Instant::now().checked_add(delay)
         };
 
+        if let Some(view) = app.shared_mut().view.take() {
+            let graphics = app.shared().options.graphics.clone();
+            let id = self.draw_world(view, &graphics);
+            app.shared_mut().view_texture = Some(id);
+        }
+
         let shapes = egui.tessellate(output.shapes, output.pixels_per_point);
         let screen = egui_wgpu::ScreenDescriptor {
             size_in_pixels: [self.gpu.config.width, self.gpu.config.height],
             pixels_per_point: output.pixels_per_point,
         };
         self.draw(&shapes, &output.textures_delta, &screen);
+    }
+
+    /// Draws the world's view a screen asked for into its picture, and gives what egui knows the
+    /// picture as.
+    fn draw_world(&mut self, view: WorldView, graphics: &Graphics) -> egui::TextureId {
+        let gpu = &self.gpu;
+        let world = self.world.get_or_insert_with(|| {
+            let gpu = wanderdelve_render::Gpu {
+                adapter: gpu.adapter.clone(),
+                device: gpu.device.clone(),
+                queue: gpu.queue.clone(),
+            };
+            let renderer = Renderer::new(&gpu);
+            WorldPicture {
+                gpu,
+                renderer,
+                picture: None,
+                id: None,
+            }
+        });
+        world.renderer.settings = graphics.detail;
+        if !world
+            .renderer
+            .ground
+            .as_ref()
+            .is_some_and(|ground| Arc::ptr_eq(ground, &view.ground))
+        {
+            world.renderer.ground = Some(view.ground.clone());
+        }
+        if world.picture.as_ref().is_none_or(|(_, size)| *size != view.size) {
+            let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("world's view"),
+                size: wgpu::Extent3d {
+                    width: view.size.0,
+                    height: view.size.1,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wanderdelve_render::renderer::COLOR_FORMAT,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            });
+            let shown = texture.create_view(&Default::default());
+            match world.id {
+                Some(id) => self.painter.update_egui_texture_from_wgpu_texture(
+                    &gpu.device,
+                    &shown,
+                    wgpu::FilterMode::Linear,
+                    id,
+                ),
+                None => {
+                    world.id = Some(self.painter.register_native_texture(
+                        &gpu.device,
+                        &shown,
+                        wgpu::FilterMode::Linear,
+                    ));
+                }
+            }
+            world.picture = Some((texture, view.size));
+        }
+        let (texture, size) = world.picture.as_ref().expect("just made");
+        world.renderer.budget.begin_frame();
+        world.renderer.draw(
+            &world.gpu,
+            &view.camera,
+            &texture.create_view(&Default::default()),
+            *size,
+        );
+        world.id.expect("registered")
     }
 
     /// Puts the window in or out of full screen when the options have changed how it should be.
@@ -196,6 +287,7 @@ impl Open {
             device,
             queue,
             config,
+            ..
         } = &self.gpu;
         for (id, deltas) in &textures.set {
             for delta in deltas {
@@ -297,6 +389,7 @@ impl Gpu {
         }
         surface.configure(&device, &config);
         Ok(Gpu {
+            adapter,
             surface,
             device,
             queue,
