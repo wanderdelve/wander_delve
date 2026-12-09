@@ -58,6 +58,8 @@ pub struct Layer {
     pub(crate) asked: std::cell::Cell<Option<(i64, bool)>>,
     /// The parties, here so combat shares kills by them.
     pub(crate) parties: super::parties::Parties,
+    /// The game's letters, here so quests can mail rewards.
+    pub(crate) mail: super::mail::Mail,
 }
 
 impl Layer {
@@ -80,6 +82,7 @@ impl Layer {
             carrying: Vec::new(),
             asked: std::cell::Cell::new(None),
             parties: super::parties::Parties::default(),
+            mail: super::mail::Mail::default(),
         }
     }
 
@@ -231,6 +234,14 @@ impl CombatState for Layer {
     fn party_of(&self, id: i64) -> Vec<i64> {
         let pt = self.parties.of.get(&id).and_then(|n| self.parties.list.get(n));
         pt.map_or_else(|| vec![id], |pt| pt.members.iter().map(|m| m.0).collect())
+    }
+
+    fn mail_reward(&mut self, id: i64, m: &wanderdelve_world::quests::RewardMail) {
+        self.send_reward_mail(id, m);
+    }
+
+    fn open_mail(&mut self, id: i64, npc: i64) {
+        self.mail.opening.push((id, npc));
     }
 
     fn loot_rule(&self, id: i64) -> (String, String) {

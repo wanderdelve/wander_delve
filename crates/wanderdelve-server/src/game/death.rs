@@ -127,7 +127,7 @@ pub(super) fn bags_from(c: &rails::Character) -> Bags {
 }
 
 /// What to keep of what a player has.
-fn gear_of(b: &Bags) -> rails::Gear {
+pub(super) fn gear_of(b: &Bags) -> rails::Gear {
     let slots = |list: &[Option<wanderdelve_rules::items::Entry>]| -> Vec<Option<rails::Entry>> {
         list.iter().map(|e| e.as_ref().and_then(kept_entry)).collect()
     };
@@ -155,13 +155,13 @@ fn gear_of(b: &Bags) -> rails::Gear {
 }
 
 /// An entry as the save file keeps it.
-fn kept_entry(e: &wanderdelve_rules::items::Entry) -> Option<rails::Entry> {
+pub(super) fn kept_entry(e: &wanderdelve_rules::items::Entry) -> Option<rails::Entry> {
     serde_json::from_value(serde_json::to_value(e).ok()?).ok()
 }
 
 /// A slot's entry as kept, as combat carries it: one whose rolled names no template is a written
 /// item, not rolled.
-fn carried_entry(e: &rails::Entry) -> Option<wanderdelve_rules::items::Entry> {
+pub(super) fn carried_entry(e: &rails::Entry) -> Option<wanderdelve_rules::items::Entry> {
     let mut v = serde_json::to_value(e).ok()?;
     if e.rolled.template.is_empty()
         && let Some(o) = v.as_object_mut()

@@ -119,6 +119,12 @@ impl Game {
         self
     }
 
+    /// Takes in the letters the save file keeps.
+    pub fn with_letters(mut self, letters: Vec<wanderdelve_saves::KeptLetter>) -> Game {
+        self.combat.state.mail = super::mail::Mail::new(letters);
+        self
+    }
+
     fn person(&self, id: i64) -> Person {
         self.social.people.get(&id).cloned().unwrap_or_default()
     }

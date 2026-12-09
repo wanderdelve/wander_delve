@@ -95,6 +95,8 @@ pub trait CombatState {
     fn save_standing(&mut self, _id: i64, _standing: &wanderdelve_protocol::rails::Standing) {}
     /// Sends the letter a quest just handed in mails a player (mail comes with its own slice).
     fn mail_reward(&mut self, _id: i64, _mail: &wanderdelve_world::quests::RewardMail) {}
+    /// A player asks an NPC that handles mail to open its mail.
+    fn open_mail(&mut self, _id: i64, _npc: i64) {}
     /// A player handed in a quest, for what counts them.
     fn quest_done(&mut self, _id: i64, _quest: &str) {}
 

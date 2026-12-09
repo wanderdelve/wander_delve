@@ -129,7 +129,7 @@ impl<S: CombatState> Combat<S> {
 
     /// An entry as its owner's client shows it (shownItem). What quests and professions add to it
     /// comes with them.
-    pub(crate) fn shown_item(&self, id: i64, at: &str, e: &Entry) -> ShownItem {
+    pub fn shown_item(&self, id: i64, at: &str, e: &Entry) -> ShownItem {
         let (it, known) = self.loot.items.resolve(e);
         let it = it.for_wearer(&self.first_primary(id));
         let mut s = ShownItem {
@@ -246,6 +246,23 @@ impl<S: CombatState> Combat<S> {
         b.gold = (b.gold + copper).max(0);
         self.state.counted_coin(id, copper);
         self.bags_changed(id);
+    }
+
+    /// Changes what a player has, which the server then tells it and keeps.
+    pub fn change_bags<R>(&mut self, id: i64, change: impl FnOnce(&mut Bags) -> R) -> R {
+        let r = change(self.loot.bags.entry(id).or_default());
+        self.bags_changed(id);
+        r
+    }
+
+    /// The world's items.
+    pub fn items(&self) -> &items::Library {
+        &self.loot.items
+    }
+
+    /// Whether an item is one a quest asks for.
+    pub fn quest_item(&self, item: &str) -> bool {
+        self.loot.quest_items.contains(item)
     }
 
     /// What a player has changed: the server tells it and keeps it (bagsChanged).
