@@ -1,0 +1,52 @@
+{
+  "name": "level 10 group pull of 4",
+  "sim": {
+    "world": "../../testdata/world",
+    "class": "adventur",
+    "level": 10,
+    "specialization": "tough",
+    "role": "tank",
+    "creature": "stock/boar",
+    "creatureLevel": 10,
+    "distance": 30,
+    "layout": {
+      "kind": "camp",
+      "count": 4,
+      "spacing": 10,
+      "packed": true
+    },
+    "group": [
+      {
+        "role": "healer",
+        "specialization": "kind"
+      },
+      {
+        "role": "damage",
+        "specialization": "mean"
+      },
+      {
+        "role": "damage",
+        "specialization": "mean"
+      }
+    ]
+  },
+  "runs": 10,
+  "bands": {
+    "kills": [
+      4,
+      4
+    ],
+    "timeToKill": [
+      16,
+      30
+    ],
+    "healthLost": [
+      0.2,
+      0.5
+    ],
+    "deaths": [
+      0,
+      0.05
+    ]
+  }
+}

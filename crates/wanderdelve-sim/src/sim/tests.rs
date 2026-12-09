@@ -247,3 +247,45 @@ fn a_config_reads_its_world_beside_it() {
     assert_eq!((s.level, s.creature_level), (1, 2));
     assert!(Config::default().setup(Path::new(".")).is_err());
 }
+
+#[test]
+fn weights_price_each_stat_against_the_primary() {
+    let mut s = boar();
+    (s.level, s.creature_level) = (10, 10);
+    let w = weigh(&s, 60, 1, 0.0).expect("weights");
+    assert!(w.measure == "dps" && w.base > 0.0 && w.runs == 60, "{w:?}");
+    assert_eq!(w.stats.len(), WEIGHTED_STATS.len());
+    for x in &w.stats {
+        assert!(x.added > 0.0 && x.error > 0.0 && !x.per_point.is_nan(), "{x:?}");
+        match x.stat.as_str() {
+            "primary" => assert!(x.per_point > 0.0 && x.relative == 1.0, "{x:?}"),
+            "hasteRating" => assert!(
+                x.spent.get("energy").is_some_and(|e| *e > 0.0),
+                "haste should spend energy faster, {x:?}"
+            ),
+            _ => {}
+        }
+    }
+}
+
+#[test]
+fn a_healers_weights_are_its_healing() {
+    let mut s = boar();
+    (s.level, s.creature_level) = (10, 10);
+    (s.role, s.specialization) = ("healer".into(), "kind".into());
+    s.distance = 30.0;
+    s.layout = Some(Layout {
+        kind: "camp".into(),
+        count: 3,
+        spacing: 8.0,
+        packed: true,
+        ..Layout::default()
+    });
+    s.group = vec![Member {
+        role: "tank".into(),
+        specialization: "tough".into(),
+        ..Member::default()
+    }];
+    let w = weigh(&s, 6, 1, 0.0).expect("weights");
+    assert!(w.measure == "hps" && w.base > 0.0, "{w:?}");
+}

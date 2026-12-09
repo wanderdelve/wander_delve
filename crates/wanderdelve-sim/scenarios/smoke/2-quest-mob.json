@@ -1,0 +1,38 @@
+{
+  "name": "level 10 quest mobs, three apart",
+  "sim": {
+    "world": "../../testdata/world",
+    "class": "adventur",
+    "level": 10,
+    "creature": "stock/goblin",
+    "distance": 30,
+    "layout": {
+      "kind": "row",
+      "count": 3,
+      "spacing": 70
+    },
+    "bot": {
+      "rest_below": 0.6
+    },
+    "limit": 900
+  },
+  "runs": 10,
+  "bands": {
+    "kills": [
+      3,
+      3
+    ],
+    "timeToKill": [
+      100,
+      190
+    ],
+    "healthLost": [
+      0.3,
+      0.7
+    ],
+    "deaths": [
+      0,
+      0.1
+    ]
+  }
+}

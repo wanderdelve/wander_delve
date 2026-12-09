@@ -1,0 +1,24 @@
+{
+  "name": "level 1 boar, solo",
+  "sim": {
+    "world": "../../testdata/world",
+    "class": "adventur",
+    "level": 1,
+    "creature": "stock/boar"
+  },
+  "runs": 20,
+  "bands": {
+    "timeToKill": [
+      4.5,
+      8.5
+    ],
+    "healthLost": [
+      0.05,
+      0.2
+    ],
+    "deaths": [
+      0,
+      0.05
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "name": "level 5 linked pull of 3 level 3 boars",
+  "sim": {
+    "world": "../../testdata/world",
+    "class": "adventur",
+    "level": 5,
+    "creature": "stock/boar",
+    "creatureLevel": 3,
+    "distance": 30,
+    "layout": {
+      "kind": "camp",
+      "count": 3,
+      "spacing": 8,
+      "packed": true
+    }
+  },
+  "runs": 20,
+  "bands": {
+    "timeToKill": [
+      16,
+      31
+    ],
+    "healthLost": [
+      0.3,
+      0.65
+    ],
+    "deaths": [
+      0,
+      0.1
+    ]
+  }
+}

@@ -37,7 +37,7 @@ pub fn with_extra(gear: &[Item], extra: &BTreeMap<String, f64>, primary: &str) -
 }
 
 /// The weapon a character swings in its main hand, or None for none or a caster's.
-fn main_weapon(gear: &mut [Item]) -> Option<&mut Item> {
+pub(super) fn main_weapon(gear: &mut [Item]) -> Option<&mut Item> {
     gear.iter_mut()
         .find(|w| (w.slot == "mainHand" || w.slot == "twoHand") && is_weapon(&w.weapon_type) && !w.caster)
 }

@@ -3,11 +3,13 @@
 //! command-line tools reach it: nothing in the game server does.
 
 mod arena;
+mod balance;
 mod config;
 mod extra;
 mod group;
 mod spread;
 mod threat;
+mod weights;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -26,11 +28,13 @@ use wanderdelve_world::World;
 use crate::bot::{Config as BotConfig, Conn, Log, Runner, build};
 
 pub use arena::{ARENA, Arena, MIDDLE};
-pub use config::{Config, read_config};
+pub use balance::{Outcome, Scenario, measure, read_scenarios};
+pub use config::{Config, load_once, read_config};
 pub use extra::{WEAPON_DAMAGE, with_extra};
 pub use group::{Member, MemberRun, SPIKE_WINDOW, Spikes};
 pub use spread::{MemberSummary, Spread, Summary, many, spread_of, summarize};
 pub use threat::{OPENING_SECONDS, Threat};
+pub use weights::{WEIGHTED_STATS, WEIGHTS_DELTA, WEIGHTS_SPREAD, Weight, Weights, secondary, weigh};
 
 use group::{Bot, Group, Tally};
 
