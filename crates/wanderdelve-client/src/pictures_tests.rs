@@ -404,6 +404,21 @@ fn pictures_of_nameplates_and_the_target_ring() {
             unit(-6, "Old Crab", [8.0, 0.0, 110.0], true, "neutral", 3, 0.0, true),
         ],
     }));
+    let mut floats = crate::combat_text::Floats::default();
+    let book = crate::hud::Book::default();
+    let hit = |on, effect: &str, amount, crit, ticked: &str| wanderdelve_protocol::messages::HitFromServer {
+        from: 1,
+        on,
+        effect: effect.into(),
+        amount,
+        crit,
+        ticked: ticked.into(),
+        ..Default::default()
+    };
+    floats.hit(&hit(-2, "damage", 48.0, true, ""), &book, 0.0);
+    floats.hit(&hit(-2, "damage", 7.0, false, "burn"), &book, 0.3);
+    floats.hit(&hit(5, "heal", 22.0, false, ""), &book, 0.1);
+    scene.advance(0.4);
     let camera = wanderdelve_render::Camera {
         at: glam::Vec3::new(0.0, 10.0, -8.0),
         heading: 0.0,
@@ -421,6 +436,7 @@ fn pictures_of_nameplates_and_the_target_ring() {
                 .rect_filled(rect, 0.0, egui::Color32::from_rgb(70, 90, 70));
             crate::hud::target_ring(ui.painter(), rect, &scene, &camera);
             crate::hud::plates(ui.painter(), rect, &scene, &camera);
+            crate::combat_text::draw(ui.painter(), rect, &scene, &camera, &floats);
         });
     harness.run();
     let image = harness.render().expect("the GPU draws the plates");

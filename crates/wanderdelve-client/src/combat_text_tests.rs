@@ -123,3 +123,36 @@ fn a_hits_line_says_who_used_what_on_whom() {
         Some(("You're drowning, and take 6 damage.".into(), "status"))
     );
 }
+
+#[test]
+fn a_hit_floats_its_words_over_who_it_landed_on_for_a_while() {
+    use crate::combat_text::Floats;
+    let book = book();
+    let mut floats = Floats::default();
+    floats.hit(&hit("damage", 12.0), &book, 1.0);
+    let tick = HitFromServer {
+        ticked: "burn".into(),
+        ..hit("damage", 3.0)
+    };
+    floats.hit(&tick, &book, 1.5);
+    let overheal = HitFromServer {
+        overhealed: 5.0,
+        ..hit("heal", 5.0)
+    };
+    floats.hit(&overheal, &book, 1.5);
+    let drown = HitFromServer {
+        environment: "drowning".into(),
+        ..hit("damage", 6.0)
+    };
+    floats.hit(&drown, &book, 1.5);
+    let shown: Vec<(&str, bool, usize)> = floats
+        .floats
+        .iter()
+        .map(|f| (f.text.as_str(), f.tick, f.shift))
+        .collect();
+    assert_eq!(shown, [("12", false, 0), ("3", true, 1)]);
+    floats.age(2.3);
+    assert_eq!(floats.floats.len(), 1);
+    floats.age(3.0);
+    assert!(floats.floats.is_empty());
+}

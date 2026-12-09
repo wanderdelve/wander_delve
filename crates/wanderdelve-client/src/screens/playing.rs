@@ -83,6 +83,8 @@ struct Session {
     log: crate::log::Log,
     /// How your last few fights went, when the server says.
     meter: crate::meter::Meter,
+    /// The words floating over who hits landed on.
+    floats: crate::combat_text::Floats,
     slots: Vec<(egui::Rect, String)>,
     /// The character's own keys, if it keeps them, and the Key settings window.
     keys: crate::character_keys::Keys,
@@ -117,6 +119,7 @@ impl Session {
             party_frames: Vec::new(),
             log: crate::log::Log::default(),
             meter: crate::meter::Meter::default(),
+            floats: crate::combat_text::Floats::default(),
             slots: Vec::new(),
             keys: crate::character_keys::Keys::none(),
             book,
@@ -134,6 +137,9 @@ impl Session {
             && let Some((line, kind)) = crate::combat_text::hit_line(hit, &self.scene, &self.book)
         {
             self.log.add(line, kind, "");
+        }
+        if let ServerMessage::Hit(hit) = message {
+            self.floats.hit(hit, &self.book, self.scene.now());
         }
         if let ServerMessage::Welcome(m) = message {
             let clock = DayClock {
@@ -380,6 +386,7 @@ impl PlayingScreen {
             log,
             meter,
             keys,
+            floats,
             ..
         } = session.as_mut();
         keys.poll();
@@ -586,6 +593,8 @@ impl PlayingScreen {
             if let Some(camera) = walking.last_camera() {
                 hud::target_ring(&hud_painter, rect, scene, camera);
                 hud::plates(&hud_painter, rect, scene, camera);
+                floats.age(scene.now());
+                crate::combat_text::draw(&hud_painter, rect, scene, camera, floats);
             }
             *party_frames = hud::frames(&hud_painter, rect, scene, book);
             let keys = keys.bindings(&shared.options.keys);
