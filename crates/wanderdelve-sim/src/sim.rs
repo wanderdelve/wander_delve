@@ -509,3 +509,6 @@ impl Conn for Linked<'_> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod play_tests;
