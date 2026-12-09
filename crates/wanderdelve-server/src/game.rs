@@ -551,6 +551,8 @@ impl Game {
         if !was_in {
             self.combat.set_bags(c.id, death::bags_from(&c));
             self.combat.set_lore(c.id, &c.quests, &c.standings);
+            self.combat
+                .set_professions(c.id, layer::known_professions(&c.professions));
         }
         if self.combat.give_starting(c.id, class.as_deref(), &build, level) {
             self.save_gear(c.id);
@@ -745,6 +747,11 @@ impl Game {
             }
             ClientMessage::QuestAbandon(m) => self.combat.quest_abandon(id, &m.quest),
             ClientMessage::KeepStanding(m) => self.combat.keep_standing(id, &m.faction, &m.flag, m.on),
+            ClientMessage::Train(m) => self.combat.train(id, m.id, &m.rank, &m.recipe),
+            ClientMessage::Unlearn(m) => self.combat.unlearn(id, &m.profession),
+            ClientMessage::CraftOpen(m) => self.combat.open_crafting(id, &m.profession),
+            ClientMessage::Craft(m) => self.combat.craft(id, &m.recipe, m.count, &m.slot),
+            ClientMessage::Reel(_) => self.combat.reel(id),
             // The rest come as the server comes to them.
             _ => {}
         }
@@ -806,6 +813,7 @@ impl Game {
             .is_some_and(|p| (r.at[0] - p.at[0]).hypot(r.at[2] - p.at[2]) > USE_MOVE_FT);
         if stepped {
             self.combat.stop_using(id);
+            self.combat.stop_fishing(id, "");
         }
         let (crossed, was_continent, was_at) = {
             let Some(mut p) = self.player_mut(id) else {
@@ -825,6 +833,11 @@ impl Game {
         }
         self.place_unit(id);
         self.combat.credit_reach(id);
+        if tile_of(was_at) != tile_of(r.at)
+            || was_continent != self.player(id).map(|p| p.continent.clone()).unwrap_or_default()
+        {
+            self.combat.send_nodes(id);
+        }
         if r.mv.is_some() {
             self.combat.interrupt_moving(id);
             self.sit(id);
@@ -1018,6 +1031,7 @@ fn ask_of(m: &ClientMessage) -> i64 {
         ClientMessage::QuestAccept(m) => m.ask,
         ClientMessage::QuestHandIn(m) => m.ask,
         ClientMessage::QuestAbandon(m) => m.ask,
+        ClientMessage::Train(m) => m.ask,
         _ => 0,
     }
 }

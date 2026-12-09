@@ -252,6 +252,7 @@ impl<S: CombatState> Combat<S> {
     pub(crate) fn bags_changed(&mut self, id: i64) {
         self.state.carried_changed(id);
         self.quest_bags_changed(id);
+        self.send_crafting(id);
     }
 
     /// Whether a place is worn gear that has to stay on while its wearer fights.

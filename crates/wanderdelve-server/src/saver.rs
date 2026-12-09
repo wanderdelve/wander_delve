@@ -6,7 +6,7 @@ use std::sync::mpsc;
 use std::thread;
 use tokio::sync::oneshot;
 use wanderdelve_protocol::rails::{
-    Character, Death, Gear, LootedObject, Position, QuestProgress, Standing, Summon,
+    Character, Death, Gear, KnownProfession, LootedObject, Position, QuestProgress, Standing, Summon,
 };
 use wanderdelve_saves::{Progress, Saves};
 
@@ -21,6 +21,7 @@ enum Ask {
     SaveLooted(i64, LootedObject),
     SaveQuest(i64, String, Option<QuestProgress>),
     SaveStanding(i64, Standing),
+    SaveProfession(i64, String, Option<KnownProfession>),
     /// Answers once everything asked before it is done.
     Flush(oneshot::Sender<()>),
 }
@@ -95,6 +96,13 @@ impl Saver {
         let _ = self.tx.send(Ask::SaveStanding(id, standing));
     }
 
+    /// Keeps a profession a character has, or forgets it with None.
+    pub fn save_profession(&self, id: i64, profession: &str, known: Option<KnownProfession>) {
+        let _ = self
+            .tx
+            .send(Ask::SaveProfession(id, profession.to_string(), known));
+    }
+
     /// Waits till everything asked so far is done.
     pub async fn flush(&self) {
         let (tx, rx) = oneshot::channel();
@@ -112,7 +120,7 @@ impl Saver {
     }
 }
 
-fn run(saves: Saves, rx: mpsc::Receiver<Ask>) {
+fn run(mut saves: Saves, rx: mpsc::Receiver<Ask>) {
     for ask in rx {
         match ask {
             Ask::ByName(name, reply) => {
@@ -141,6 +149,10 @@ fn run(saves: Saves, rx: mpsc::Receiver<Ask>) {
                 report(id, "a quest", done.map(|_| true))
             }
             Ask::SaveStanding(id, s) => report(id, "a standing", saves.save_standing(id, &s).map(|_| true)),
+            Ask::SaveProfession(id, p, k) => {
+                let done = saves.save_profession(id, &p, k.as_ref());
+                report(id, "a profession", done.map(|_| true))
+            }
             Ask::Flush(reply) => {
                 let _ = reply.send(());
             }

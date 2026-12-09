@@ -232,6 +232,13 @@ impl<S: CombatState> Combat<S> {
         out
     }
 
+    /// Tells a player the nodes it sees again when a status that reveals them comes or goes.
+    pub(crate) fn reveal_changed(&mut self, id: i64, def: &wanderdelve_rules::combat::Status) {
+        if def.effects.iter().any(|e| e.r#type == "revealGathering") {
+            self.send_nodes(id);
+        }
+    }
+
     /// Tells a player the nodes it sees, if they've changed since it was last told: those up
     /// near it, on its continent, that it hasn't gathered, and farther those its statuses reveal.
     pub fn send_nodes(&mut self, id: i64) {

@@ -506,6 +506,10 @@ impl<S: CombatState> Combat<S> {
         if !self.usable_objects(id).is_empty() || !self.pooled_objects(id).is_empty() {
             self.send_quest_objects(id);
         }
+        if self.crafter(id).is_some_and(|c| !c.known.is_empty()) {
+            self.send_professions(id);
+        }
+        self.send_nodes(id);
     }
 
     /// Adds to a player's objectives that `matches` says count, saving and telling it what
