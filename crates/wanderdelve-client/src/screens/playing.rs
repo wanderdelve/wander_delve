@@ -106,6 +106,8 @@ struct Session {
     /// What you wear and carry, and the Character and Bags windows.
     inventory: crate::items::Inventory,
     items_windows: crate::items_view::ItemsWindows,
+    /// What holds loot for you, what you've opened, and the rolls waiting on you.
+    loot: crate::loot::Loot,
 }
 
 impl Session {
@@ -156,6 +158,7 @@ impl Session {
             mail_window: crate::mail_view::MailWindow::default(),
             inventory: crate::items::Inventory::default(),
             items_windows: crate::items_view::ItemsWindows::default(),
+            loot: crate::loot::Loot::default(),
             book,
         }
     }
@@ -170,6 +173,7 @@ impl Session {
         self.social.hear(message, self.scene.now());
         self.mail.hear(message);
         self.inventory.hear(message);
+        self.loot.hear(message, self.scene.now());
         if let ServerMessage::Hit(hit) = message
             && let Some((line, kind)) = crate::combat_text::hit_line(hit, &self.scene, &self.book)
         {
@@ -464,6 +468,7 @@ impl PlayingScreen {
             mail_window,
             inventory,
             items_windows,
+            loot,
             numbers,
             ..
         } = session.as_mut();
@@ -486,6 +491,10 @@ impl PlayingScreen {
         if let Some(id) = spellbook.picked.take() {
             *carry = Some(crate::arrange::Carry { id, from: None });
         }
+        let here = walking
+            .as_ref()
+            .map(|w| w.walker.at)
+            .or(scene.you.as_ref().map(|y| y.at));
         for message in mail_window.show(ui.ctx(), mail, unix_now()) {
             conn.send(message);
         }
@@ -502,10 +511,9 @@ impl PlayingScreen {
         for message in items_windows.show(ui.ctx(), inventory, &wearer, target, open) {
             conn.send(message);
         }
-        let here = walking
-            .as_ref()
-            .map(|w| w.walker.at)
-            .or(scene.you.as_ref().map(|y| y.at));
+        for message in crate::loot_view::show(ui.ctx(), loot, here, scene.now(), wearer.level) {
+            conn.send(message);
+        }
         if let Some(at) = here
             && let Some(ask) = crate::mail_view::check_mail(ui.ctx(), mail, at)
         {
@@ -700,6 +708,10 @@ impl PlayingScreen {
                     uses.push(id);
                 } else {
                     pick = Some(picked.unwrap_or(0));
+                    // A click on a body that holds something for you opens it.
+                    if let Some(body) = picked.filter(|id| loot.bodies.contains(id)) {
+                        conn.send(crate::loot_view::open_body(body));
+                    }
                 }
                 if picked.is_none() && uses.is_empty() {
                     let x = (pos.x - rect.left()) / rect.width() * 2.0 - 1.0;

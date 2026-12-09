@@ -1,0 +1,180 @@
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
+use wanderdelve_protocol::messages::{
+    ClientMessage, LootFromServer, LootRollEndFromServer, LootRollFromServer, LootableFromServer,
+    LootableSpot, LootablesFromServer, ServerMessage, ShownItem,
+};
+
+use crate::loot::Loot;
+
+fn cloth() -> ShownItem {
+    ShownItem {
+        at: "loot:0".into(),
+        name: "Linen Cloth".into(),
+        quality: "common".into(),
+        count: 2,
+        ..Default::default()
+    }
+}
+
+fn lootable(id: i64, key: &str, has: bool) -> ServerMessage {
+    ServerMessage::Lootable(LootableFromServer {
+        id,
+        key: key.into(),
+        has,
+    })
+}
+
+fn opened(id: i64) -> ServerMessage {
+    ServerMessage::Loot(LootFromServer {
+        id,
+        key: String::new(),
+        items: vec![cloth()],
+        gold: 35,
+    })
+}
+
+fn roll(n: i64, need: bool) -> ServerMessage {
+    ServerMessage::LootRoll(LootRollFromServer {
+        roll: n,
+        item: ShownItem {
+            name: "Green Cloak".into(),
+            quality: "uncommon".into(),
+            ..Default::default()
+        },
+        seconds: 60.0,
+        need,
+    })
+}
+
+#[test]
+fn what_you_opened_stays_open_till_it_holds_nothing_more() {
+    let mut loot = Loot::default();
+    loot.hear(&lootable(4, "", true), 0.0);
+    assert!(loot.bodies.contains(&4));
+    loot.hear(&opened(4), 0.0);
+    assert!(loot.open.is_some());
+    loot.hear(&lootable(4, "", false), 0.0);
+    assert!(loot.open.is_none());
+    assert!(loot.bodies.is_empty());
+}
+
+#[test]
+fn rolls_wait_till_they_end_or_run_out() {
+    let mut loot = Loot::default();
+    loot.hear(&roll(1, true), 0.0);
+    loot.hear(&roll(2, true), 30.0);
+    assert_eq!(loot.rolls_at(10.0).len(), 2);
+    loot.hear(
+        &ServerMessage::LootRollEnd(LootRollEndFromServer { roll: 2 }),
+        40.0,
+    );
+    assert_eq!(loot.rolls_at(40.0).len(), 1);
+    assert!(loot.rolls_at(61.0).is_empty());
+}
+
+#[test]
+fn a_lootable_object_in_reach_is_offered_till_its_known_empty() {
+    let mut loot = Loot::default();
+    loot.hear(
+        &ServerMessage::Lootables(LootablesFromServer {
+            lootables: vec![LootableSpot {
+                key: "loot:9".into(),
+                at: [100.0, 100.0],
+            }],
+        }),
+        0.0,
+    );
+    assert!(loot.spot_near([110.0, 0.0, 110.0]).is_some());
+    assert!(loot.spot_near([120.0, 0.0, 120.0]).is_none());
+    loot.hear(&lootable(0, "loot:9", false), 0.0);
+    assert!(loot.spot_near([110.0, 0.0, 110.0]).is_none());
+}
+
+type Shown = (Loot, Vec<ClientMessage>);
+
+fn harness(loot: Loot) -> Harness<'static, Shown> {
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1000.0, 800.0))
+        .build_ui_state(
+            |ui, (loot, sent): &mut Shown| {
+                let ctx = ui.ctx().clone();
+                crate::theme::install(&ctx);
+                sent.extend(crate::loot_view::show(
+                    &ctx,
+                    loot,
+                    Some([100.0, 0.0, 100.0]),
+                    0.0,
+                    1,
+                ));
+            },
+            (loot, Vec::new()),
+        );
+    harness.run();
+    harness
+}
+
+fn sent(harness: &mut Harness<'static, Shown>) -> Vec<serde_json::Value> {
+    std::mem::take(&mut harness.state_mut().1)
+        .iter()
+        .map(|m| serde_json::to_value(m).unwrap())
+        .collect()
+}
+
+#[test]
+fn the_loot_window_takes_gold_items_or_all() {
+    let mut loot = Loot::default();
+    loot.hear(&lootable(4, "", true), 0.0);
+    loot.hear(&opened(4), 0.0);
+    let mut harness = harness(loot);
+    assert!(harness.query_by_label("Linen Cloth ×2").is_some());
+    for (button, slot) in [
+        ("Take 35c", "gold"),
+        ("Linen Cloth", "loot:0"),
+        ("Take all", "all"),
+    ] {
+        harness.get_by_label(button).click();
+        harness.run();
+        assert_eq!(
+            sent(&mut harness),
+            [serde_json::json!({"type": "takeLoot", "id": 4, "slot": slot})]
+        );
+    }
+}
+
+#[test]
+fn a_roll_asks_need_greed_or_pass_and_need_only_when_you_can() {
+    let mut loot = Loot::default();
+    loot.hear(&roll(3, false), 0.0);
+    let mut harness = harness(loot);
+    assert!(harness.query_by_label("60 s").is_some());
+    assert!(harness.get_by_label("Need").accesskit_node().is_disabled());
+    harness.get_by_label("Greed").click();
+    harness.run();
+    assert_eq!(
+        sent(&mut harness),
+        [serde_json::json!({"type": "lootRoll", "roll": 3, "want": "greed"})]
+    );
+    assert!(harness.query_by_label("Greed").is_none(), "answered");
+}
+
+#[test]
+fn an_object_in_reach_is_looted_with_its_button() {
+    let mut loot = Loot::default();
+    loot.hear(
+        &ServerMessage::Lootables(LootablesFromServer {
+            lootables: vec![LootableSpot {
+                key: "loot:9".into(),
+                at: [105.0, 100.0],
+            }],
+        }),
+        0.0,
+    );
+    let mut harness = harness(loot);
+    harness.get_by_label("Loot").click();
+    harness.run();
+    assert_eq!(
+        sent(&mut harness),
+        [serde_json::json!({"type": "openLoot", "key": "loot:9"})]
+    );
+}

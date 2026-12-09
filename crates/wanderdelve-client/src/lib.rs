@@ -23,6 +23,8 @@ pub mod log;
 pub mod log_view;
 pub mod look;
 pub mod looks;
+pub mod loot;
+pub mod loot_view;
 pub mod mail;
 pub mod mail_view;
 pub mod meter;
@@ -86,6 +88,8 @@ mod log_tests;
 mod log_view_tests;
 #[cfg(test)]
 mod look_tests;
+#[cfg(test)]
+mod loot_tests;
 #[cfg(test)]
 mod mail_tests;
 #[cfg(test)]
