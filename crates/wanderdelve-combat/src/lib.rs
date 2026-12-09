@@ -40,6 +40,9 @@ pub mod lore;
 mod minds;
 mod mobs;
 mod moves;
+mod numbers;
+#[cfg(test)]
+mod numbers_tests;
 mod patrol;
 mod placed;
 pub mod professions;

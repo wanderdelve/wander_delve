@@ -17,9 +17,9 @@ use tokio::sync::{mpsc as tmpsc, oneshot};
 use wanderdelve_combat::questobjects::USE_MOVE_FT;
 use wanderdelve_combat::{Combat, Entering, Time};
 use wanderdelve_protocol::messages::{
-    AnsweredFromServer, AskingFromServer, Character as Shown, ClientMessage, ClientMove, CorrectFromServer,
-    DayClock, ErrorFromServer, Move, MovedFromServer, PongFromServer, ServerMessage, SnapshotFromServer,
-    VanishFromServer, WelcomeFromServer,
+    AbilityNumbersFromServer, AnsweredFromServer, AskingFromServer, Character as Shown, ClientMessage,
+    ClientMove, CorrectFromServer, DayClock, ErrorFromServer, Move, MovedFromServer, PongFromServer,
+    ServerMessage, SnapshotFromServer, VanishFromServer, WelcomeFromServer,
 };
 use wanderdelve_protocol::rails::{Character, Position, Summon};
 use wanderdelve_rules::combat::Build;
@@ -854,6 +854,14 @@ impl Game {
             }
             ClientMessage::Library(_) => self.send_library(id),
             ClientMessage::LogOff(_) => self.log_off(id),
+            ClientMessage::AbilityNumbers(m) => {
+                let numbers = self.combat.numbers_of(id, &m.ability, self.time());
+                let m = AbilityNumbersFromServer {
+                    ability: m.ability,
+                    numbers,
+                };
+                self.send(id, &ServerMessage::AbilityNumbers(m));
+            }
             ClientMessage::CancelLogOff(_) => self.combat.state.stop_logging_off(id, "you stayed"),
             ClientMessage::Achievements(m) => self.ask_achievements(id, &m.view),
             ClientMessage::Title(m) => self.pick_title(id, &m.achievement),
