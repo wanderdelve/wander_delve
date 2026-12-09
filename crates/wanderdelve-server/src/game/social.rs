@@ -379,19 +379,35 @@ impl Game {
             .get(&continent)
             .and_then(|z| zone_at(z, at[0], at[2]));
         let (zid, name) = zone.map_or((String::new(), String::new()), |z| (z.id.clone(), z.name.clone()));
+        let (place, place_name) = self
+            .world
+            .locations
+            .get(&continent)
+            .and_then(|l| wanderdelve_world::zones::location_at(l, at[0], at[2]))
+            .map_or((String::new(), String::new()), |l| (l.id.clone(), l.name.clone()));
+        let was = self.player(id).map(|p| p.location.clone()).unwrap_or_default();
         let mine = self.mine(id);
-        if mine.zone == zid {
+        let zone_changed = mine.zone != zid;
+        if !zone_changed && was == place {
             return;
         }
         mine.zone = zid.clone();
         mine.zone_name = name.clone();
+        if let Some(mut p) = self.player_mut(id) {
+            p.zone = zid.clone();
+            p.location = place.clone();
+        }
         let m = ServerMessage::Zone(ZoneFromServer {
             zone: zid,
             name,
-            ..ZoneFromServer::default()
+            location: place.clone(),
+            location_name: place_name.clone(),
         });
         self.send(id, &m);
-        self.friend_changed(id);
+        self.check_location(id, &place, &place_name);
+        if zone_changed {
+            self.friend_changed(id);
+        }
     }
 
     /// Tells a player who it ignores.

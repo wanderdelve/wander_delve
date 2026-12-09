@@ -6,8 +6,8 @@ use std::sync::mpsc;
 use std::thread;
 use tokio::sync::oneshot;
 use wanderdelve_protocol::rails::{
-    Ally, Character, Death, Gear, GuildLine, Ignored, KnownProfession, LootedObject, Position, QuestProgress,
-    Standing, Summon,
+    AchievementProgress, Ally, Character, Death, FoundSecret, Gear, GuildLine, Ignored, KnownProfession,
+    LootedObject, Position, QuestProgress, ReadText, Standing, Summon,
 };
 use wanderdelve_saves::{Guild, KeptLetter, Progress, Saves, Seen};
 
@@ -32,6 +32,13 @@ enum Ask {
     DropLetter(i64),
     SaveGuild(Box<Guild>),
     SaveGuildLine(i64, Box<GuildLine>, String, i64),
+    SaveDiscovered(i64, String),
+    SaveRead(i64, ReadText),
+    SaveFound(i64, FoundSecret),
+    SaveAchievement(i64, AchievementProgress),
+    SaveAchievementsVersion(i64, String),
+    SaveTitle(i64, String),
+    SaveBars(i64, Option<Vec<Vec<String>>>, Option<Vec<Vec<String>>>),
     /// Answers once everything asked before it is done.
     Flush(oneshot::Sender<()>),
 }
@@ -149,6 +156,34 @@ impl Saver {
         let _ = self.tx.send(Ask::DropLetter(id));
     }
 
+    pub fn save_discovered(&self, id: i64, location: String) {
+        let _ = self.tx.send(Ask::SaveDiscovered(id, location));
+    }
+
+    pub fn save_read(&self, id: i64, r: ReadText) {
+        let _ = self.tx.send(Ask::SaveRead(id, r));
+    }
+
+    pub fn save_found(&self, id: i64, f: FoundSecret) {
+        let _ = self.tx.send(Ask::SaveFound(id, f));
+    }
+
+    pub fn save_achievement(&self, id: i64, a: AchievementProgress) {
+        let _ = self.tx.send(Ask::SaveAchievement(id, a));
+    }
+
+    pub fn save_achievements_version(&self, id: i64, version: String) {
+        let _ = self.tx.send(Ask::SaveAchievementsVersion(id, version));
+    }
+
+    pub fn save_title(&self, id: i64, title: String) {
+        let _ = self.tx.send(Ask::SaveTitle(id, title));
+    }
+
+    pub fn save_bars(&self, id: i64, bars: Option<Vec<Vec<String>>>, phone: Option<Vec<Vec<String>>>) {
+        let _ = self.tx.send(Ask::SaveBars(id, bars, phone));
+    }
+
     /// Keeps a guild's name, leader, members and applicants.
     pub fn save_guild(&self, g: Guild) {
         let _ = self.tx.send(Ask::SaveGuild(Box::new(g)));
@@ -236,6 +271,25 @@ fn run(mut saves: Saves, rx: mpsc::Receiver<Ask>) {
                 saves
                     .save_letters(&letters, gear.as_ref().map(|(id, g)| (*id, &**g)))
                     .map(|_| true),
+            ),
+            Ask::SaveDiscovered(id, l) => {
+                report(id, "discovery", saves.save_discovered(id, &l).map(|_| true))
+            }
+            Ask::SaveRead(id, r) => report(id, "reading", saves.save_read(id, &r).map(|_| true)),
+            Ask::SaveFound(id, f) => report(id, "find", saves.save_found(id, &f).map(|_| true)),
+            Ask::SaveAchievement(id, a) => {
+                report(id, "achievement", saves.save_achievement(id, &a).map(|_| true))
+            }
+            Ask::SaveAchievementsVersion(id, v) => report(
+                id,
+                "achievements' version",
+                saves.save_achievements_version(id, &v).map(|_| true),
+            ),
+            Ask::SaveTitle(id, t) => report(id, "title", saves.save_title(id, &t).map(|_| true)),
+            Ask::SaveBars(id, b, p) => report(
+                id,
+                "bars",
+                saves.save_bars(id, b.as_ref(), p.as_ref()).map(|_| true),
             ),
             Ask::DropLetter(id) => report(0, "a letter's going", saves.drop_letter(id).map(|_| true)),
             Ask::SaveGuild(g) => report(0, "a guild", saves.save_guild(&g).map(|_| true)),

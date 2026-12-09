@@ -58,7 +58,7 @@ impl<S: CombatState> Combat<S> {
     }
 
     /// The lootable object with an id on a continent.
-    fn lootable_named(&self, continent: &str, id: &str) -> Option<Arc<Lootable>> {
+    pub fn lootable_named(&self, continent: &str, id: &str) -> Option<Arc<Lootable>> {
         self.loot
             .lootables
             .get(continent)?
@@ -164,6 +164,9 @@ impl<S: CombatState> Combat<S> {
         };
         let now = self.now();
         for q in &g.players {
+            if lootable.secret {
+                self.state.found_secret(*q, &continent, &lootable.id);
+            }
             self.state.opened(*q, &continent, &lootable, now);
         }
         if bag.empty() {

@@ -9,7 +9,7 @@
 //! `Outbox`, a bounded queue of JSON a connection writes out. A player whose queue is full can't keep
 //! up and is dropped, as the Go server does.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -48,6 +48,9 @@ mod path_asks;
 mod social;
 #[cfg(test)]
 mod social_tests;
+mod texts;
+#[cfg(test)]
+mod texts_tests;
 
 /// How often the game steps on.
 pub const TICK: Duration = Duration::from_millis(50);
@@ -135,6 +138,13 @@ pub struct Player {
     looted: HashMap<String, Time>,
     /// The summons that stay with it, as last saved.
     saved_summons: Vec<Summon>,
+    /// What it's read and the secrets it's found, by key, each with the zone it was in; the
+    /// locations it's discovered; and the zone and location it's in now.
+    pub read: BTreeMap<String, String>,
+    pub found: BTreeMap<String, String>,
+    pub discovered: BTreeSet<String>,
+    pub zone: String,
+    pub location: String,
 }
 
 /// A handle connections use to reach the game.
@@ -645,6 +655,19 @@ impl Game {
                 .filter_map(|l| Some((l.object.clone(), parse_stamp(&l.at)?)))
                 .collect(),
             saved_summons: kept.summons.clone(),
+            read: c
+                .read
+                .iter()
+                .map(|r| (r.readable.clone(), r.zone.clone()))
+                .collect(),
+            found: c
+                .found
+                .iter()
+                .map(|f| (f.secret.clone(), f.zone.clone()))
+                .collect(),
+            discovered: c.discovered.iter().cloned().collect(),
+            zone: String::new(),
+            location: String::new(),
         };
         let id = p.id;
         let session = p.session;
@@ -670,6 +693,7 @@ impl Game {
         self.combat.greet_quests(id);
         self.social_enter(&social);
         self.greet_mail(id);
+        self.greet_texts(id);
         self.settle();
         Ok(session)
     }
@@ -711,6 +735,7 @@ impl Game {
         }
         self.answer_message(id, message);
         self.open_asked_mail();
+        self.read_asked_texts();
         self.settle();
         if ask > 0 {
             let refused = self.combat.state.asked.take().is_some_and(|(_, r)| r);
@@ -764,6 +789,11 @@ impl Game {
             ClientMessage::SortBags(_) => self.combat.sort_bags(id),
             ClientMessage::UseItem(m) => self.combat.use_item(id, &m.slot, m.target),
             ClientMessage::UseObject(m) if m.key.starts_with("mailbox:") => self.use_mailbox(id, &m.key),
+            ClientMessage::UseObject(m) if m.key.starts_with(texts::READABLE_PREFIX) => {
+                self.read_object(id, &m.key)
+            }
+            ClientMessage::Library(_) => self.send_library(id),
+            ClientMessage::FoundSecrets(_) => self.send_found_secrets(id),
             ClientMessage::UseObject(m) => {
                 self.combat.use_object(id, &m.key);
             }
