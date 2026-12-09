@@ -33,6 +33,7 @@ pub mod gathering;
 pub mod gear;
 mod hits;
 mod inventory;
+pub mod keeping;
 pub mod loot;
 pub mod lootables;
 pub mod lore;

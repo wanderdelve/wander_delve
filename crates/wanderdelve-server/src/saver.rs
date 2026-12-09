@@ -6,8 +6,8 @@ use std::sync::mpsc;
 use std::thread;
 use tokio::sync::oneshot;
 use wanderdelve_protocol::rails::{
-    AchievementProgress, Ally, Character, Death, FoundSecret, Gear, GuildLine, Ignored, KnownProfession,
-    LootedObject, Position, QuestProgress, ReadText, Standing, Summon,
+    AchievementProgress, Ally, Character, Death, FoundSecret, Gear, GuildLine, Ignored, Kept,
+    KnownProfession, LootedObject, Position, QuestProgress, ReadText, Standing, Summon,
 };
 use wanderdelve_saves::{Guild, KeptLetter, Progress, Saves, Seen};
 
@@ -18,6 +18,7 @@ enum Ask {
     SaveProgress(i64, Progress),
     SaveDeath(i64, Option<Death>),
     SaveSummons(i64, Vec<Summon>),
+    SaveKept(i64, Box<Kept>),
     SaveGear(i64, Box<Gear>),
     SaveLooted(i64, LootedObject),
     SaveQuest(i64, String, Option<QuestProgress>),
@@ -89,6 +90,11 @@ impl Saver {
     }
 
     /// Keeps the summons that stay with a character.
+    /// Keeps a character's health, cooldowns and own statuses.
+    pub fn save_kept(&self, id: i64, kept: Kept) {
+        let _ = self.tx.send(Ask::SaveKept(id, Box::new(kept)));
+    }
+
     pub fn save_summons(&self, id: i64, summons: Vec<Summon>) {
         let _ = self.tx.send(Ask::SaveSummons(id, summons));
     }
@@ -231,6 +237,7 @@ fn run(mut saves: Saves, rx: mpsc::Receiver<Ask>) {
             }
             Ask::SaveProgress(id, p) => report(id, "progress", saves.save_progress(id, &p)),
             Ask::SaveDeath(id, d) => report(id, "death", saves.save_death(id, d.as_ref())),
+            Ask::SaveKept(id, k) => report(id, "health and statuses", saves.save_kept(id, &k).map(|_| true)),
             Ask::SaveSummons(id, list) => report(id, "summons", saves.save_summons(id, &list)),
             Ask::SaveGear(id, gear) => report(id, "what it wears and carries", saves.save_gear(id, &gear)),
             Ask::SaveLooted(id, l) => report(id, "what it looted", saves.save_looted(id, &l).map(|_| true)),

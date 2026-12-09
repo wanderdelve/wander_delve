@@ -43,6 +43,9 @@ mod fight_tests;
 mod guilds;
 #[cfg(test)]
 mod guilds_tests;
+mod keeping;
+#[cfg(test)]
+mod keeping_tests;
 mod layer;
 mod mail;
 #[cfg(test)]
@@ -143,6 +146,8 @@ pub struct Player {
     looted: HashMap<String, Time>,
     /// The summons that stay with it, as last saved.
     saved_summons: Vec<Summon>,
+    /// Its health, cooldowns and statuses as last saved, without when.
+    saved_kept: String,
     /// What it's read and the secrets it's found, by key, each with the zone it was in; the
     /// locations it's discovered; and the zone and location it's in now.
     pub read: BTreeMap<String, String>,
@@ -210,6 +215,8 @@ pub struct Game {
     /// told where they are, by the clock.
     ahead: Option<Arc<wanderdelve_nav::PathAhead>>,
     ahead_at: f64,
+    /// What's kept of characters that left lately.
+    left: keeping::Left,
     /// Chat, ignores, allies, friends and zones.
     social: social::Social,
     guilds: guilds::Guilds,
@@ -241,6 +248,7 @@ impl Game {
             ahead: None,
             ahead_at: f64::NEG_INFINITY,
             social: social::Social::default(),
+            left: keeping::Left::default(),
             guilds: guilds::Guilds::default(),
         };
         game.hook_clock();
@@ -438,6 +446,7 @@ impl Game {
     /// Saves where a player is and the summons that stay with it, if they've changed.
     fn save(&mut self, id: i64) {
         self.combat.state.save(id);
+        self.save_kept(id);
         let staying: Vec<Summon> = self
             .combat
             .staying(id)
@@ -639,6 +648,9 @@ impl Game {
             c.resting,
             &kept,
         );
+        if !was_in {
+            self.restore_kept(c.id, c.kept.as_ref());
+        }
         let death = self.combat.death(c.id).cloned().unwrap_or_default();
         let p = Player {
             id: c.id,
@@ -675,6 +687,7 @@ impl Game {
                 .filter_map(|l| Some((l.object.clone(), parse_stamp(&l.at)?)))
                 .collect(),
             saved_summons: kept.summons.clone(),
+            saved_kept: String::new(),
             read: c
                 .read
                 .iter()
@@ -1010,6 +1023,7 @@ impl Game {
     /// Takes a player out, telling those near, and out of combat.
     fn remove(&mut self, id: i64) {
         self.save(id);
+        self.keep_leaving(id);
         let social = self.player(id).is_some();
         let near = self.near(id);
         if let Some(e) = self.combat.state.by_id.remove(&id) {

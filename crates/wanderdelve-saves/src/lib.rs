@@ -6,6 +6,7 @@
 //! summons that stay with them, what they wear and carry and the lootable objects they've looted.
 
 mod guilds;
+mod kept;
 mod listing;
 mod mail;
 mod records;
@@ -263,6 +264,29 @@ const MIGRATIONS: &[&str] = &[
         earned_at TEXT,
         PRIMARY KEY (character_id, achievement)
     ) STRICT;",
+    // 9: what's kept of a character between visits beyond its death and summons: when, its health
+    // and its cooldowns by ability, and the statuses it put on itself, a row each in order.
+    "ALTER TABLE characters ADD COLUMN kept_at TEXT NOT NULL DEFAULT '';
+    ALTER TABLE characters ADD COLUMN health REAL NOT NULL DEFAULT 0;
+    ALTER TABLE characters ADD COLUMN cooldowns TEXT NOT NULL DEFAULT '{}';
+    CREATE TABLE kept_statuses (
+        character_id INTEGER NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+        position INTEGER NOT NULL,
+        status TEXT NOT NULL,
+        class TEXT NOT NULL,
+        since TEXT NOT NULL,
+        until TEXT,
+        stacks INTEGER NOT NULL,
+        uses INTEGER NOT NULL,
+        spent REAL NOT NULL,
+        ability TEXT NOT NULL,
+        absorb REAL NOT NULL,
+        stored REAL NOT NULL,
+        ticks TEXT NOT NULL,
+        fired TEXT NOT NULL,
+        counts TEXT NOT NULL,
+        PRIMARY KEY (character_id, position)
+    ) STRICT;",
 ];
 
 /// A character's level and experience, as the game keeps them.
@@ -479,6 +503,7 @@ impl Saves {
         }
         self.social_of(&mut c)?;
         self.records_of(&mut c)?;
+        self.kept_of(&mut c)?;
         Ok(Some(c))
     }
 
@@ -711,6 +736,8 @@ fn import(conn: &Connection, c: &Character) -> Result<()> {
     }
     social::import_social(conn, c)?;
     records::import_records(conn, c)?;
+    let kept = c.kept.clone().filter(|k| !k.at.is_empty()).unwrap_or_default();
+    kept::save_kept(conn, c.id, &kept)?;
     conn.execute("DELETE FROM looted WHERE character_id = ?1", [c.id])?;
     for l in &c.looted {
         conn.execute(
