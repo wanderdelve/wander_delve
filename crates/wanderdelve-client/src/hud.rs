@@ -687,6 +687,8 @@ pub fn frames(
 /// An action slot's side, and the gap between slots, along the bottom and down the right.
 const SLOT_PX: f32 = 40.0;
 const RIGHT_SLOT_PX: f32 = 34.0;
+/// How far down the view the right bars start: below the minimap at the top right.
+pub const RIGHT_BARS_TOP: f32 = 240.0;
 const SLOT_GAP: f32 = 4.0;
 const SLOT_FILL: Color32 = Color32::from_rgba_premultiplied(17, 15, 20, 217);
 const SLOT_EDGE: Color32 = Color32::from_rgba_premultiplied(89, 89, 89, 89);
@@ -828,7 +830,7 @@ pub fn slot_rect(view: Rect, bar: usize, slot: usize) -> Rect {
         Rect::from_min_size(pos2(left, bottom - SLOT_PX), Vec2::splat(SLOT_PX))
     } else {
         let right = view.right() - 8.0 - (bar - BOTTOM_BARS) as f32 * (RIGHT_SLOT_PX + SLOT_GAP);
-        let top = view.top() + 70.0 + slot as f32 * (RIGHT_SLOT_PX + SLOT_GAP);
+        let top = view.top() + RIGHT_BARS_TOP + slot as f32 * (RIGHT_SLOT_PX + SLOT_GAP);
         Rect::from_min_size(pos2(right - RIGHT_SLOT_PX, top), Vec2::splat(RIGHT_SLOT_PX))
     }
 }

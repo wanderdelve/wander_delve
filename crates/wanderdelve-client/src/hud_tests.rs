@@ -304,3 +304,12 @@ fn an_item_on_a_bar_shows_its_initials_and_how_many_you_carry() {
         ]
     );
 }
+
+#[test]
+fn the_right_bars_start_below_the_minimap() {
+    let view = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0));
+    let first = crate::hud::slot_rect(view, crate::bars::BOTTOM_BARS, 0);
+    assert!(first.top() >= 232.0, "the minimap reaches down to about 230 px");
+    let last = crate::hud::slot_rect(view, crate::bars::BOTTOM_BARS + 1, crate::keys::BAR_SLOTS - 1);
+    assert!(last.bottom() < view.bottom());
+}
