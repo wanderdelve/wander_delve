@@ -6,6 +6,18 @@ use wanderdelve_protocol::messages::{
     Character, DeathFromServer, PartyFromServer, PartyStatusFromServer, ServerMessage, ShownStatus,
 };
 
+/// A cast or channel of yours under way.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Cast {
+    pub class: String,
+    pub ability: String,
+    /// When it began and how long it takes, in the scene's seconds.
+    pub from: f64,
+    pub length: f64,
+    /// Whether it's a channel, whose bar drains rather than fills.
+    pub channel: bool,
+}
+
 /// You and everyone near you.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Scene {
@@ -33,6 +45,8 @@ pub struct Scene {
     pub cooldowns: HashMap<String, crate::bars::Wait>,
     pub lockouts: HashMap<String, crate::bars::Wait>,
     pub gcd: crate::bars::Wait,
+    /// What you're casting or channelling, while you are.
+    pub casting: Option<Cast>,
     /// The time now, in seconds on the caller's clock (`advance`), for what runs out.
     now: f64,
     /// When each unit's status was last heard of, by unit, status and who put it on, for how long
@@ -62,6 +76,18 @@ impl Scene {
             .copied()
             .unwrap_or(self.now);
         Some((s.lasts - (self.now - heard)).max(0.0))
+    }
+
+    /// How far through your cast or channel you are, 0 to 1, as its bar fills or drains, while
+    /// you're in one.
+    pub fn cast_share(&self) -> Option<f32> {
+        let cast = self.casting.as_ref()?;
+        let done = (self.now - cast.from) / cast.length.max(1e-9);
+        if done >= 1.0 {
+            return None;
+        }
+        let done = done.clamp(0.0, 1.0) as f32;
+        Some(if cast.channel { 1.0 - done } else { done })
     }
 
     /// How many seconds until you're let go of your body anyway, while you lie dead.
@@ -215,9 +241,25 @@ impl Scene {
                 self.lockouts
                     .insert(m.school.clone(), (self.now, self.now + m.seconds));
             }
-            ServerMessage::Used(m) if Some(m.id) == self.you_id() && m.gcd > 0.0 => {
-                self.gcd = (self.now, self.now + m.gcd);
+            ServerMessage::Used(m) if Some(m.id) == self.you_id() => {
+                if m.gcd > 0.0 {
+                    self.gcd = (self.now, self.now + m.gcd);
+                }
+                let (length, channel) = match &m.channel {
+                    Some(c) if c.duration > 0.0 => (c.duration, true),
+                    _ => (m.cast_time, false),
+                };
+                if length > 0.0 {
+                    self.casting = Some(Cast {
+                        class: m.class.clone(),
+                        ability: m.ability.clone(),
+                        from: self.now,
+                        length,
+                        channel,
+                    });
+                }
             }
+            ServerMessage::Stopped(m) if Some(m.id) == self.you_id() => self.casting = None,
             ServerMessage::Resources(m) => {
                 self.resources = m.resources.clone();
                 self.max_resources = m.max.clone();

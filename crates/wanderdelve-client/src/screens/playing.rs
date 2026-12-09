@@ -530,6 +530,7 @@ impl PlayingScreen {
                 crate::keys::label_of(keys.key_of(&crate::keys::slot_action(b, s)))
             });
             *slots = hud::bars(&hud_painter, rect, &shown_slots);
+            hud::cast_bar(&hud_painter, rect, scene, book, &shown_slots);
             // The world moves on every frame.
             ui.ctx().request_repaint();
         });

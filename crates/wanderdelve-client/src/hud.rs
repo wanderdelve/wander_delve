@@ -644,3 +644,48 @@ pub fn bars(painter: &Painter, view: Rect, slots: &[SlotView]) -> Vec<(Rect, Str
     }
     out
 }
+
+const CAST_W: f32 = 280.0;
+const CAST_H: f32 = 18.0;
+const CAST_FILL: Color32 = Color32::from_rgb(0xe0, 0xaa, 0x40);
+
+/// Your cast bar, over the bottom bars that show in `slots`: gold, filling as you cast and
+/// draining as you channel, with the ability's name on it.
+pub fn cast_bar(painter: &Painter, view: Rect, scene: &Scene, book: &Book, slots: &[SlotView]) {
+    let (Some(share), Some(cast)) = (scene.cast_share(), scene.casting.as_ref()) else {
+        return;
+    };
+    let top = slots
+        .iter()
+        .filter(|v| v.bar < crate::bars::BOTTOM_BARS)
+        .map(|v| slot_rect(view, v.bar, v.slot).top())
+        .fold(view.bottom() - 12.0, f32::min);
+    let rect = Rect::from_center_size(
+        pos2(view.center().x, top - 16.0 - CAST_H / 2.0),
+        vec2(CAST_W, CAST_H),
+    );
+    painter.rect_filled(
+        rect,
+        CornerRadius::same(3),
+        Color32::from_rgba_premultiplied(8, 6, 11, 204),
+    );
+    painter.rect_filled(
+        Rect::from_min_size(rect.min, vec2(rect.width() * share, rect.height())),
+        CornerRadius::same(3),
+        CAST_FILL,
+    );
+    let (name, _) = book.ability(&cast.class, &cast.ability);
+    painter.text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        name,
+        FontId::proportional(12.0),
+        Color32::WHITE,
+    );
+    painter.rect_stroke(
+        rect,
+        CornerRadius::same(3),
+        Stroke::new(1.0, Color32::from_white_alpha(77)),
+        StrokeKind::Inside,
+    );
+}

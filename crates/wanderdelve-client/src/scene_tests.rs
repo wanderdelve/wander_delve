@@ -217,3 +217,34 @@ fn your_bars_cooldowns_lockouts_and_global_cooldown_keep_up_with_the_server() {
     }));
     assert!(scene.cooldowns.is_empty());
 }
+
+#[test]
+fn your_cast_bar_fills_a_channel_drains_and_stopping_ends_it() {
+    use wanderdelve_protocol::messages::{Channel, StoppedFromServer, UsedFromServer};
+    let mut scene = welcomed();
+    scene.hear(&ServerMessage::Used(UsedFromServer {
+        id: 1,
+        ability: "smite".into(),
+        cast_time: 2.0,
+        ..Default::default()
+    }));
+    scene.advance(0.5);
+    assert_eq!(scene.cast_share(), Some(0.25));
+    scene.advance(2.5);
+    assert_eq!(scene.cast_share(), None);
+    scene.hear(&ServerMessage::Used(UsedFromServer {
+        id: 1,
+        ability: "drain".into(),
+        channel: Some(Channel {
+            duration: 4.0,
+            ..Default::default()
+        }),
+        ..Default::default()
+    }));
+    scene.advance(3.5);
+    assert_eq!(scene.cast_share(), Some(0.75));
+    scene.hear(&ServerMessage::Stopped(StoppedFromServer { id: 2 }));
+    assert!(scene.casting.is_some());
+    scene.hear(&ServerMessage::Stopped(StoppedFromServer { id: 1 }));
+    assert_eq!(scene.cast_share(), None);
+}

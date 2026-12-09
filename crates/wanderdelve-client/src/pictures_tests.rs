@@ -291,7 +291,9 @@ fn pictures_of_the_play_hud() {
     }));
     scene.hear(&ServerMessage::Used(UsedFromServer {
         id: 1,
+        ability: "flash heal".into(),
         gcd: 1.5,
+        cast_time: 1.5,
         ..Default::default()
     }));
     scene.advance(0.5);
@@ -310,6 +312,7 @@ fn pictures_of_the_play_hud() {
                 crate::keys::label_of(keys.key_of(&crate::keys::slot_action(b, s)))
             });
             crate::hud::bars(ui.painter(), rect, &slots);
+            crate::hud::cast_bar(ui.painter(), rect, &scene, &book, &slots);
         });
     harness.run();
     let image = harness.render().expect("the GPU draws the frames");
