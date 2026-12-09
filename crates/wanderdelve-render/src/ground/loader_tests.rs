@@ -52,7 +52,9 @@ fn tiles_are_read_in_the_order_wanted_and_missing_ones_say_so() {
     assert_eq!(tiles, [(2, 0), (-1, 0), (0, 0)]);
     assert!(loaded[1].ready.is_none());
     let ready = loaded[0].ready.as_ref().unwrap();
-    assert_eq!(ready.heights[0], 2.0);
+    // Corner (0, 0), inside its border.
+    assert_eq!(ready.heights[crate::ground::loader::BORDERED + 1], 2.0);
+    assert_eq!(ready.heights.len(), crate::ground::loader::BORDERED.pow(2));
     assert_eq!(ready.rgba.len(), TILE_CELLS * TILE_CELLS * 4);
     assert_eq!(ready.bounds.node(0, 0, 0), (2.0, 2.0));
 }
@@ -68,6 +70,23 @@ fn tiles_no_longer_wanted_before_their_turn_are_never_read() {
     loader.want(&[(100, 0)]);
     drain(&loader);
     let read = source.read.lock().unwrap();
-    assert!(read.len() < 5, "{read:?}");
-    assert_eq!(read.last(), Some(&(100, 0)));
+    // Read with their neighbours: those wanted first, at most, and the last wanted.
+    assert!(!read.iter().any(|t| (10..40).contains(&t.0)), "{read:?}");
+    assert!(read.contains(&(100, 0)));
+}
+
+#[test]
+fn heights_are_bordered_by_the_neighbours_corners_or_their_own_edges() {
+    use crate::ground::loader::{BORDERED, bordered};
+    let side = CELL_CORNERS;
+    let mine: Vec<f32> = (0..side * side).map(|k| (k % side) as f32).collect();
+    // East of it, a tile 100 ft higher, whose west edge is this one's east edge.
+    let east: Vec<f32> = (0..side * side).map(|k| 100.0 + (k % side) as f32).collect();
+    let out = bordered(&mine, |di, dj| (di, dj).eq(&(1, 0)).then_some(east.as_slice()));
+    let at = |i: usize, j: usize| out[j * BORDERED + i];
+    assert_eq!(at(1, 1), 0.0);
+    assert_eq!(at(side, 5), 64.0);
+    assert_eq!(at(side + 1, 5), 101.0, "the east tile's corner 1 in");
+    assert_eq!(at(0, 5), 0.0, "no tile west: its own edge");
+    assert_eq!(at(5, 0), 4.0, "no tile north: its own edge");
 }

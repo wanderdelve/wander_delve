@@ -1,14 +1,14 @@
 //! Draws the ground within sight: each tile's CDLOD nodes from one shared grid, raised by its
 //! heights.
 
-use wanderdelve_ground::{CELL_CORNERS, TILE_CELLS, TILE_FT};
+use wanderdelve_ground::{TILE_CELLS, TILE_FT};
 use wgpu::util::DeviceExt;
 
 use crate::ground::cdlod::{self, Bounds, Frustum, Node, Ranges};
 use std::collections::HashSet;
 
 use crate::budget::Part;
-use crate::ground::loader::{Loaded, Loader, Ready};
+use crate::ground::loader::{BORDERED, Loaded, Loader, Ready};
 use crate::ground::noise;
 use crate::ground::paint_maps::{CHUNKS, CHUNKS_WIDE, SPOTS_SIDE};
 use crate::ground::tiles::{Slots, within};
@@ -95,7 +95,7 @@ impl GroundPass {
         };
         let heights = array(
             "ground heights",
-            (CELL_CORNERS as u32, CELL_CORNERS as u32),
+            (BORDERED as u32, BORDERED as u32),
             wgpu::TextureFormat::R32Float,
         );
         let colors = array(
@@ -366,7 +366,7 @@ fn upload(gpu: &Gpu, arrays: &Arrays<'_>, slot: u32, ready: &Ready) {
             },
         );
     };
-    let corners = CELL_CORNERS as u32;
+    let corners = BORDERED as u32;
     write(
         arrays.heights,
         (corners, corners),

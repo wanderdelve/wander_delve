@@ -118,7 +118,8 @@ fn point_shares(chunk: &Chunk, i: usize, j: usize) -> Vec<(Key, f64)> {
 }
 
 /// Chunk (ci, cj) with its edge points showing what every chunk sharing them shows there, of the
-/// looks all of them keep. `chunk_at` gives the chunks, None out of the tile for now.
+/// looks all of them keep. `chunk_at` gives the chunks, the neighbours' out of the tile, None where
+/// there are none.
 fn seal<'a>(chunk_at: &impl Fn(i64, i64) -> Option<&'a Chunk>, ci: i64, cj: i64) -> Sealed<'a> {
     let chunk = chunk_at(ci, cj).expect("the chunk's in the tile");
     let mine = keys_of(&chunk.looks, &chunk.patches);
@@ -232,13 +233,21 @@ fn known(id: u16) -> u8 {
     }
 }
 
-/// A painted tile's maps.
-pub fn painted(paint: &Paint) -> PaintMaps {
+/// A painted tile's maps, `around(di, dj)` giving the paint of the tile that far over (-1 to 1
+/// each), or None where it has none.
+pub fn painted<'a>(paint: &'a Paint, around: impl Fn(i64, i64) -> Option<&'a Paint>) -> PaintMaps {
     let mut chunks = vec![0u8; CHUNKS_WIDE * CHUNKS * 4];
     let mut weights = vec![0u8; SPOTS_SIDE * SPOTS_SIDE * 4];
-    let chunk_at = |ci: i64, cj: i64| -> Option<&Chunk> {
+    let chunk_at = |ci: i64, cj: i64| -> Option<&'a Chunk> {
         let side = CHUNKS as i64;
-        ((0..side).contains(&ci) && (0..side).contains(&cj)).then(|| &paint.chunks[(cj * side + ci) as usize])
+        let (di, dj) = (ci.div_euclid(side), cj.div_euclid(side));
+        let from = if di != 0 || dj != 0 {
+            around(di, dj)?
+        } else {
+            paint
+        };
+        from.chunks
+            .get(((cj - dj * side) * side + ci - di * side) as usize)
     };
     for c in 0..paint.chunks.len() {
         let (cx, cz) = (c % CHUNKS, c / CHUNKS);

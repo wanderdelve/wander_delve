@@ -66,10 +66,21 @@ struct Out {
     // Feet across the tile from its corner.
     @location(1) local: vec2<f32>,
     @location(2) @interpolate(flat) layer: u32,
+    // The ground's smooth normal, as near ground's shaded.
+    @location(3) normal: vec3<f32>,
 }
 
+// The height at a corner of the tile, -1 to 65 each way: the heights have a border of the
+// neighbours' corners.
 fn height(corner: vec2<f32>, layer: u32) -> f32 {
-    return textureLoad(heights, vec2<u32>(corner), layer, 0).r;
+    return textureLoad(heights, vec2<i32>(corner) + 1, layer, 0).r;
+}
+
+// The ground's smooth normal at a corner, from the slopes either side of it.
+fn corner_normal(corner: vec2<f32>, layer: u32) -> vec3<f32> {
+    let dx = height(corner + vec2<f32>(1.0, 0.0), layer) - height(corner - vec2<f32>(1.0, 0.0), layer);
+    let dz = height(corner + vec2<f32>(0.0, 1.0), layer) - height(corner - vec2<f32>(0.0, 1.0), layer);
+    return normalize(vec3<f32>(-dx, 2.0 * CELL_FT, -dz));
 }
 
 @vertex
@@ -92,6 +103,10 @@ fn vs(in: In) -> Out {
     let h11 = height(start, in.layer);
     let t = 1.0 - odd * k;
     let h = mix(mix(h00, h10, t.x), mix(h01, h11, t.x), t.y);
+    let n00 = corner_normal(back, in.layer);
+    let n10 = corner_normal(vec2<f32>(start.x, back.y), in.layer);
+    let n01 = corner_normal(vec2<f32>(back.x, start.y), in.layer);
+    let n11 = corner_normal(start, in.layer);
     let local = corner * CELL_FT;
     let place = vec3<f32>(in.origin.x + local.x, h, in.origin.y + local.y);
     var out: Out;
@@ -99,6 +114,7 @@ fn vs(in: In) -> Out {
     out.from_camera = place - frame.camera.xyz;
     out.local = local;
     out.layer = in.layer;
+    out.normal = mix(mix(n00, n10, t.x), mix(n01, n11, t.x), t.y);
     return out;
 }
 
@@ -195,14 +211,16 @@ fn painted(p: vec3<f32>, local: vec2<f32>, layer: u32, at: Laid) -> vec4<f32> {
 @fragment
 fn fs(in: Out) -> @location(0) vec4<f32> {
     let p = in.from_camera + frame.camera.xyz;
-    // Each face's own slope, so each triangle shades as the flat face it is.
-    var normal = normalize(cross(dpdy(in.from_camera), dpdx(in.from_camera)));
-    normal = select(normal, -normal, normal.y < 0.0);
+    // Far, each face's own slope, so each triangle shades as the flat face it is; near, smoothly,
+    // as the old client shades ground drawn in full.
+    var flat = normalize(cross(dpdy(in.from_camera), dpdx(in.from_camera)));
+    flat = select(flat, -flat, flat.y < 0.0);
+    let near = 1.0 - smoothstep(ground.near.x * 0.85, ground.near.x, length(in.from_camera));
+    let normal = normalize(mix(flat, normalize(in.normal), near));
     let at = Laid(sideways(normal), dpdx(in.from_camera), dpdy(in.from_camera));
     let cell = vec2<u32>(clamp(floor(in.local / CELL_FT), vec2<f32>(0.0), vec2<f32>(63.0)));
     let far = to_linear(textureLoad(colors, cell, in.layer, 0).rgb);
     var albedo = far;
-    let near = 1.0 - smoothstep(ground.near.x * 0.85, ground.near.x, length(in.from_camera));
     if near > 0.0 {
         let paint = painted(p, in.local, in.layer, at);
         var grain = vec3<f32>(laid(p, at, 1.0 / GRAIN_FT.x, 0.0).r, laid(p, at, 1.0 / GRAIN_FT.y, 0.31).g, laid(p, at, 1.0 / GRAIN_FT.z, 0.67).g);
