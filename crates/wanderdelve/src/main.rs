@@ -1,6 +1,7 @@
 //! The game app: `wanderdelve` opens a window on the start screen.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod display;
 mod shell;
 
 use std::path::PathBuf;
@@ -12,7 +13,7 @@ use tracing_appender::rolling::{RollingFileAppender, Rotation};
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::prelude::*;
 use wanderdelve_client::screens::start::Start;
-use wanderdelve_client::{App, Folders, Shared};
+use wanderdelve_client::{App, Folders, Options, Shared};
 
 /// WanderDelve, the game.
 #[derive(Parser, Debug)]
@@ -40,7 +41,11 @@ fn main() -> anyhow::Result<()> {
         .with_context(|| format!("couldn't make {}", folders.root().display()))?;
     let _log = log_to(&folders)?;
     tracing::info!(root = %folders.root().display(), "keeping files in");
-    shell::run(App::new(Start, Shared::new(folders)))
+    let loaded = Options::load(&folders.options());
+    if let Some(problem) = loaded.problem {
+        tracing::warn!("{problem}");
+    }
+    shell::run(App::new(Start, Shared::new(folders, loaded.options)))
 }
 
 /// Logs to the terminal and to a file a day in the logs folder, keeping a week of them. Logs

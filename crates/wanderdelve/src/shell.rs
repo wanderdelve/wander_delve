@@ -5,7 +5,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, anyhow};
+use wanderdelve_client::options::Graphics;
 use wanderdelve_client::{App, theme};
+
+use crate::display;
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{StartCause, WindowEvent};
@@ -42,6 +45,8 @@ struct Open {
     painter: egui_wgpu::Renderer,
     /// When egui asked to be drawn again, if it did.
     repaint_at: Option<Instant>,
+    /// The graphics options the window was last put in place for.
+    placed_for: Graphics,
 }
 
 /// The GPU and the window's surface on it.
@@ -57,7 +62,7 @@ impl ApplicationHandler for Shell {
         if self.open.is_some() {
             return;
         }
-        match Open::new(event_loop, &self.egui) {
+        match Open::new(event_loop, &self.egui, &mut self.app) {
             Ok(open) => self.open = Some(open),
             Err(err) => {
                 self.failed = Some(err);
@@ -105,7 +110,7 @@ impl ApplicationHandler for Shell {
 }
 
 impl Open {
-    fn new(event_loop: &ActiveEventLoop, egui: &egui::Context) -> anyhow::Result<Open> {
+    fn new(event_loop: &ActiveEventLoop, egui: &egui::Context, app: &mut App) -> anyhow::Result<Open> {
         let attributes = Window::default_attributes()
             .with_title("WanderDelve")
             .with_inner_size(LogicalSize::new(1280.0, 800.0))
@@ -115,6 +120,9 @@ impl Open {
                 .create_window(attributes)
                 .context("couldn't open a window")?,
         );
+        let graphics = app.shared().options.graphics.clone();
+        window.set_fullscreen(display::fullscreen_for(&window, &graphics));
+        app.shared_mut().resolutions = display::resolutions(&window);
         let gpu = pollster::block_on(Gpu::new(event_loop, window.clone()))?;
         let input = egui_winit::State::new(
             egui.clone(),
@@ -135,6 +143,7 @@ impl Open {
             input,
             painter,
             repaint_at: None,
+            placed_for: graphics,
         })
     }
 
@@ -142,6 +151,7 @@ impl Open {
     fn frame(&mut self, app: &mut App, egui: &egui::Context) {
         let input = self.input.take_egui_input(&self.window);
         let output = egui.run_ui(input, |ui| app.ui(ui));
+        self.place(&app.shared().options.graphics);
         self.input
             .handle_platform_output(&self.window, output.platform_output);
 
@@ -162,6 +172,17 @@ impl Open {
             pixels_per_point: output.pixels_per_point,
         };
         self.draw(&shapes, &output.textures_delta, &screen);
+    }
+
+    /// Puts the window in or out of full screen when the options have changed how it should be.
+    fn place(&mut self, graphics: &Graphics) {
+        let before = &self.placed_for;
+        if graphics.window == before.window && graphics.resolution == before.resolution {
+            return;
+        }
+        self.window
+            .set_fullscreen(display::fullscreen_for(&self.window, graphics));
+        self.placed_for = graphics.clone();
     }
 
     fn draw(
