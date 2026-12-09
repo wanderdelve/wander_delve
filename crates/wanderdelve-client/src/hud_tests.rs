@@ -107,40 +107,6 @@ fn a_frame_shows_its_units_name_health_absorb_and_statuses() {
 }
 
 #[test]
-fn a_status_tooltip_says_its_name_stacks_time_left_and_what_it_does() {
-    let s = crate::hud::StatusView {
-        name: "Living Flame".into(),
-        stacks: 2,
-        left: Some(65.2),
-        ..Default::default()
-    };
-    let lines = crate::hud::status_tip_lines(&s, "Burns for 4 a second.");
-    assert_eq!(
-        lines,
-        (
-            "Living Flame".into(),
-            "2 stacks  1:06 left".into(),
-            "Burns for 4 a second.".into()
-        )
-    );
-    let once = crate::hud::StatusView {
-        name: "Fortitude".into(),
-        stacks: 1,
-        ..Default::default()
-    };
-    assert_eq!(crate::hud::status_tip_lines(&once, "").1, "");
-    let shown = crate::hud::Shown {
-        statuses: vec![(
-            egui::Rect::from_min_size(egui::pos2(10.0, 10.0), egui::vec2(20.0, 20.0)),
-            s.clone(),
-        )],
-        ..Default::default()
-    };
-    assert_eq!(crate::hud::status_under(&shown, egui::pos2(15.0, 15.0)), Some(&s));
-    assert_eq!(crate::hud::status_under(&shown, egui::pos2(35.0, 15.0)), None);
-}
-
-#[test]
 fn a_party_frame_shows_a_members_health_resource_and_where_they_are() {
     use crate::hud::party_view;
     use wanderdelve_protocol::messages::{PartyMember, PartyResource, PartyStatusFromServer};

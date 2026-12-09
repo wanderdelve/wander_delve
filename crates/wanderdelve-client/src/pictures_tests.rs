@@ -330,17 +330,39 @@ fn pictures_of_the_play_hud() {
             let shown = crate::hud::frames(ui.painter(), rect, &scene, &book);
             // A tooltip over your target's first status.
             if let Some((tile, s)) = shown.statuses.iter().find(|(_, s)| s.id == "rend") {
-                let lines = crate::hud::status_tip_lines(
-                    s,
-                    "Bleeds for a share of the attack's damage every 3 seconds.",
-                );
-                crate::hud::tooltip(ui.painter(), rect, tile.center(), &lines);
+                let lines =
+                    crate::tips::status_tip(s, "Bleeds for a share of the attack's damage every 3 seconds.");
+                crate::tips::draw(ui.painter(), rect, tile.center(), &lines);
             }
             let keys = crate::keys::KeyBindings::default();
             let slots = crate::hud::slot_views(&scene, &book, |b, s| {
                 crate::keys::label_of(keys.key_of(&crate::keys::slot_action(b, s)))
             });
-            crate::hud::bars(ui.painter(), rect, &slots);
+            let slot_rects = crate::hud::bars(ui.painter(), rect, &slots);
+            // An ability's tooltip over its slot, with its numbers in.
+            if let Some((tile, _)) = slot_rects.iter().find(|(_, id)| id == "holy fire") {
+                let ability: wanderdelve_rules::combat::Ability = serde_json::from_value(serde_json::json!({
+                    "id": "holy fire", "name": "Holy Fire", "range": 90, "castTime": 2, "cooldown": 15,
+                    "cost": [{"resource": "mana", "amount": 40}]
+                }))
+                .unwrap();
+                let numbers = [wanderdelve_protocol::messages::AbilityNumber {
+                    kind: "damage".into(),
+                    school: "holy".into(),
+                    min: 38.0,
+                    max: 44.0,
+                    param: "hit".into(),
+                    ..Default::default()
+                }];
+                let facts = crate::tips::Facts {
+                    cooldown_left: 13.5,
+                    numbers: Some(&numbers),
+                    ..Default::default()
+                };
+                let tip =
+                    crate::tips::ability_tip(&ability, "Burns the target with holy light for {hit}.", &facts);
+                crate::tips::draw(ui.painter(), rect, tile.center(), &tip);
+            }
             crate::hud::cast_bar(ui.painter(), rect, &scene, &book, &slots);
             let (bars_left, bars_top) = crate::hud::bottom_bars(rect, &slots);
             let (left, bottom, width) = crate::log_view::place(rect, bars_left, bars_top);

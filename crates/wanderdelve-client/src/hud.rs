@@ -273,69 +273,6 @@ pub fn status_under(shown: &Shown, pointer: Pos2) -> Option<&StatusView> {
         .map(|(_, s)| s)
 }
 
-/// What a status's tooltip says: its name, how many stacks it has and how long it has left,
-/// and what it does.
-pub fn status_tip_lines(s: &StatusView, description: &str) -> (String, String, String) {
-    let stacks = if s.stacks > 1 {
-        format!("{} stacks", s.stacks)
-    } else {
-        String::new()
-    };
-    let left = s
-        .left
-        .map_or(String::new(), |l| format!("{} left", crate::death::clock(l)));
-    let row = [stacks, left]
-        .into_iter()
-        .filter(|t| !t.is_empty())
-        .collect::<Vec<_>>()
-        .join("  ");
-    (s.name.clone(), row, description.to_string())
-}
-
-/// A tooltip's fill: nearly opaque, so what's under it doesn't show through.
-const TIP_FILL: Color32 = Color32::from_rgba_premultiplied(16, 14, 19, 245);
-
-/// A tooltip's box by `pointer`, kept inside `view`: a name, a row under it and wrapped words.
-pub fn tooltip(painter: &Painter, view: Rect, pointer: Pos2, lines: &(String, String, String)) {
-    const W: f32 = 240.0;
-    let (name, row, words) = lines;
-    let ink = |text: &str, size: f32, color: Color32| {
-        painter.layout(text.to_string(), FontId::proportional(size), color, W - 2.0 * PAD)
-    };
-    let name = ink(name, 14.0, KEY_TEXT);
-    let row = (!row.is_empty()).then(|| ink(row, 12.0, Color32::from_gray(200)));
-    let words = (!words.is_empty()).then(|| ink(words, 12.0, Color32::WHITE));
-    let height = PAD * 2.0
-        + name.size().y
-        + row.as_ref().map_or(0.0, |g| g.size().y + 2.0)
-        + words.as_ref().map_or(0.0, |g| g.size().y + 4.0);
-    let mut at = pointer + vec2(16.0, 16.0);
-    at.x = at.x.min(view.right() - W - GAP);
-    at.y = at.y.min(view.bottom() - height - GAP);
-    let rect = Rect::from_min_size(at, vec2(W, height));
-    painter.rect(
-        rect,
-        CornerRadius::same(4),
-        TIP_FILL,
-        Stroke::new(1.0, FRAME_EDGE),
-        StrokeKind::Inside,
-    );
-    let mut y = rect.top() + PAD;
-    let x = rect.left() + PAD;
-    let h = name.size().y;
-    painter.galley(pos2(x, y), name, Color32::WHITE);
-    y += h;
-    if let Some(row) = row {
-        y += 2.0;
-        let h = row.size().y;
-        painter.galley(pos2(x, y), row, Color32::WHITE);
-        y += h;
-    }
-    if let Some(words) = words {
-        painter.galley(pos2(x, y + 4.0), words, Color32::WHITE);
-    }
-}
-
 /// A status's tile: its letters, a sweep over the share of its time that's run, and its stacks.
 fn draw_status(painter: &Painter, tile: Rect, s: &StatusView) {
     painter.rect_filled(tile, CornerRadius::same(3), STATUS_BACK);

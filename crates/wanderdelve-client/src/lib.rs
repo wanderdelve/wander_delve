@@ -38,6 +38,7 @@ pub mod stage;
 pub mod targeting;
 pub mod theme;
 pub mod timeline;
+pub mod tips;
 pub mod walk_to;
 pub mod walker;
 pub mod walking;
@@ -111,6 +112,8 @@ mod targeting_tests;
 mod testing;
 #[cfg(test)]
 mod timeline_tests;
+#[cfg(test)]
+mod tips_tests;
 #[cfg(test)]
 mod walk_to_tests;
 #[cfg(test)]

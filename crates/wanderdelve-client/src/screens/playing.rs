@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 use egui::{PointerButton, Vec2};
 use wanderdelve_ground::Ground;
 use wanderdelve_protocol::messages::{
-    AcceptResurrectFromClient, ClientMessage, PickFromClient, ReleaseFromClient, ResurrectFromClient,
-    ServerMessage, TargetFromClient, UseFromClient,
+    AbilityNumbersFromClient, AcceptResurrectFromClient, ClientMessage, PickFromClient, ReleaseFromClient,
+    ResurrectFromClient, ServerMessage, TargetFromClient, UseFromClient,
 };
 use wanderdelve_protocol::status::Status;
 use wanderdelve_render::day_night::{DayClock, sky_at};
@@ -88,6 +88,9 @@ struct Session {
     /// How the world's abilities look, and what's playing of them.
     looks: crate::looks::Looks,
     stage: crate::stage::Stage,
+    /// What your abilities come to for you, as the server's worked them out for their tooltips,
+    /// by id: None while it's been asked.
+    numbers: std::collections::HashMap<String, Option<Vec<wanderdelve_protocol::messages::AbilityNumber>>>,
     slots: Vec<(egui::Rect, String)>,
     /// The character's own keys, if it keeps them, and the Key settings window.
     keys: crate::character_keys::Keys,
@@ -135,6 +138,7 @@ impl Session {
             floats: crate::combat_text::Floats::default(),
             looks,
             stage: crate::stage::Stage::default(),
+            numbers: std::collections::HashMap::new(),
             slots: Vec::new(),
             keys: crate::character_keys::Keys::none(),
             social: crate::social::Social::default(),
@@ -165,6 +169,11 @@ impl Session {
         match message {
             ServerMessage::Used(m) => self.stage.used(m, &self.looks, &self.scene),
             ServerMessage::Stopped(m) => self.stage.stopped(m.id, self.scene.now()),
+            ServerMessage::AbilityNumbers(m) => {
+                self.numbers.insert(m.ability.clone(), Some(m.numbers.clone()));
+            }
+            // What your abilities come to changes with your level and build.
+            ServerMessage::Level(_) | ServerMessage::Build(_) => self.numbers.clear(),
             ServerMessage::StatusOn(m) => {
                 self.stage
                     .status_on(m.id, &m.class, &m.status, &self.looks, &self.scene)
@@ -432,6 +441,7 @@ impl PlayingScreen {
             social_window,
             mail,
             mail_window,
+            numbers,
             ..
         } = session.as_mut();
         keys.poll();
@@ -699,21 +709,39 @@ impl PlayingScreen {
                 crate::keys::label_of(keys.key_of(&crate::keys::slot_action(b, s)))
             });
             *slots = hud::bars(&hud_painter, rect, &shown_slots);
-            // What's under the pointer says what it is.
-            if let Some(pointer) = response.hover_pos()
-                && let Some(s) = hud::status_under(party_frames, pointer)
-            {
-                let description = looks
-                    .status(&s.class, &s.id)
-                    .map_or("", |l| l.description.as_str());
-                hud::tooltip(
-                    &hud_painter,
-                    rect,
-                    pointer,
-                    &hud::status_tip_lines(s, description),
-                );
-            }
             hud::cast_bar(&hud_painter, rect, scene, book, &shown_slots);
+            // What's under the pointer says what it is: a status, or a slot's ability, whose
+            // numbers the server's asked for the first time.
+            let pointer = response.hover_pos();
+            let tip = pointer.and_then(|at| {
+                if let Some(s) = hud::status_under(party_frames, at) {
+                    let description = looks
+                        .status(&s.class, &s.id)
+                        .map_or("", |l| l.description.as_str());
+                    return Some(crate::tips::status_tip(s, description));
+                }
+                let (_, id) = slots.iter().find(|(r, _)| r.contains(at))?;
+                let you = scene.you.as_ref()?;
+                let ability = book.class(&you.class)?.ability(id)?;
+                if !numbers.contains_key(id) {
+                    numbers.insert(id.clone(), None);
+                    conn.send(ClientMessage::AbilityNumbers(AbilityNumbersFromClient {
+                        ability: id.clone(),
+                    }));
+                }
+                let facts = crate::tips::Facts {
+                    resources: Some(&scene.resources),
+                    cooldown_left: scene
+                        .cooldowns
+                        .get(id)
+                        .map_or(0.0, |(_, until)| until - scene.now()),
+                    numbers: numbers.get(id).and_then(|n| n.as_deref()),
+                };
+                Some(crate::tips::ability_tip(ability, &ability.description, &facts))
+            });
+            if let (Some(at), Some(tip)) = (pointer, tip) {
+                crate::tips::draw(&hud_painter, rect, at, &tip);
+            }
             let (bars_left, bars_top) = hud::bottom_bars(rect, &shown_slots);
             let (left, bottom, width) = crate::log_view::place(rect, bars_left, bars_top);
             log.drop_quiet_whispers(scene.now());
