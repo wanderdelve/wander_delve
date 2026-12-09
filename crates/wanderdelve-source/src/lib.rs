@@ -1,10 +1,13 @@
 //! A package's source, as authors keep it in git (`.agents/package-source.md`): its manifest
-//! (`manifest`), and the files it's kept in (`files`), read only inside the package's folder.
+//! (`manifest`), its records (`records`), and the files they're kept in (`files`), read only inside
+//! the package's folder.
 
 pub mod files;
 pub mod manifest;
+pub mod records;
 
 pub use manifest::{Dependency, Kind, Manifest, Version};
+pub use records::Records;
 
 /// The version of the source format this crate reads and writes.
 pub const FORMAT: u32 = 1;
