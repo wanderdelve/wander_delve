@@ -8,6 +8,7 @@
 mod guilds;
 mod listing;
 mod mail;
+mod records;
 mod social;
 
 pub use guilds::Guild;
@@ -235,6 +236,33 @@ const MIGRATIONS: &[&str] = &[
         text TEXT NOT NULL,
         at TEXT NOT NULL
     ) STRICT;",
+    // 8: the locations a character has discovered, the texts it has read and the secrets it has
+    // found, each with the zone it was in, oldest first, and where it stands with each achievement.
+    "CREATE TABLE discovered (
+        character_id INTEGER NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+        location TEXT NOT NULL,
+        PRIMARY KEY (character_id, location)
+    ) STRICT;
+    CREATE TABLE read_texts (
+        character_id INTEGER NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+        readable TEXT NOT NULL,
+        zone TEXT NOT NULL,
+        PRIMARY KEY (character_id, readable)
+    ) STRICT;
+    CREATE TABLE found_secrets (
+        character_id INTEGER NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+        secret TEXT NOT NULL,
+        zone TEXT NOT NULL,
+        PRIMARY KEY (character_id, secret)
+    ) STRICT;
+    CREATE TABLE achievements (
+        character_id INTEGER NOT NULL REFERENCES characters (id) ON DELETE CASCADE,
+        achievement TEXT NOT NULL,
+        count INTEGER NOT NULL,
+        parts TEXT NOT NULL,
+        earned_at TEXT,
+        PRIMARY KEY (character_id, achievement)
+    ) STRICT;",
 ];
 
 /// A character's level and experience, as the game keeps them.
@@ -450,6 +478,7 @@ impl Saves {
             }
         }
         self.social_of(&mut c)?;
+        self.records_of(&mut c)?;
         Ok(Some(c))
     }
 
@@ -681,6 +710,7 @@ fn import(conn: &Connection, c: &Character) -> Result<()> {
         save_profession(conn, c.id, &p.id, Some(p))?;
     }
     social::import_social(conn, c)?;
+    records::import_records(conn, c)?;
     conn.execute("DELETE FROM looted WHERE character_id = ?1", [c.id])?;
     for l in &c.looted {
         conn.execute(
