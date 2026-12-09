@@ -645,7 +645,7 @@ fn a_summons_body_holds_no_loot() {
     let wolf = call_wolf(&mut f);
     let groups = [crate::xp::KillGroup {
         players: vec![P],
-        party: false,
+        ..crate::xp::KillGroup::default()
     }];
     f.cm.drop_loot(wolf, &groups);
     assert!(

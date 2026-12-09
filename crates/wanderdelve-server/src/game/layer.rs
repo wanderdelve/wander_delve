@@ -233,6 +233,36 @@ impl CombatState for Layer {
         pt.map_or_else(|| vec![id], |pt| pt.members.iter().map(|m| m.0).collect())
     }
 
+    fn loot_rule(&self, id: i64) -> (String, String) {
+        let pt = self.parties.of.get(&id).and_then(|n| self.parties.list.get(n));
+        pt.map(|pt| (pt.loot_rule.clone(), pt.threshold.clone()))
+            .unwrap_or_default()
+    }
+
+    fn loot_turn(&mut self, id: i64, sharing: &[i64]) -> i64 {
+        let n = self.parties.of.get(&id).copied();
+        let Some(pt) = n.and_then(|n| self.parties.list.get_mut(&n)) else {
+            return id;
+        };
+        if sharing.is_empty() {
+            return id;
+        }
+        let len = pt.members.len() as i64;
+        let last = pt
+            .members
+            .iter()
+            .position(|m| m.0 == pt.next_loot)
+            .map_or(-1, |i| i as i64);
+        for k in 1..=len {
+            let m = pt.members[(last + k + len).rem_euclid(len) as usize].0;
+            if sharing.contains(&m) {
+                pt.next_loot = m;
+                return m;
+            }
+        }
+        sharing[0]
+    }
+
     fn save_profession(&mut self, id: i64, profession: &str, known: Option<&Known>) {
         if let Some(s) = &self.saver {
             s.save_profession(id, profession, known.map(|k| saved_profession(profession, k)));

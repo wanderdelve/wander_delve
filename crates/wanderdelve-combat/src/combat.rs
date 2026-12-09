@@ -643,6 +643,7 @@ impl<S: CombatState> Combat<S> {
         self.fall(now);
         self.forget_casts();
         self.check_talks();
+        self.end_rolls(now);
         self.check_fishing(now);
         self.check_nodes(now);
         self.check_object_uses(now);

@@ -41,7 +41,8 @@ pub const START_THRESHOLD: &str = "uncommon";
 
 /// One party: its members in the order they joined, by id with their names, and its leader. Its
 /// version goes up with each change to who's in it, who's online or who leads. It shares loot by
-/// its rule, rolling at and over its threshold under group loot.
+/// its rule, rolling at and over its threshold under group loot, and under round-robin,
+/// next_loot looted last.
 #[derive(Debug, Clone, Default)]
 pub struct Party {
     pub leader: i64,
@@ -49,6 +50,8 @@ pub struct Party {
     pub version: u64,
     pub loot_rule: String,
     pub threshold: String,
+    /// Who looted last under round-robin, by id.
+    pub next_loot: i64,
 }
 
 /// An invite waiting for an answer: whom it's from, and when.
