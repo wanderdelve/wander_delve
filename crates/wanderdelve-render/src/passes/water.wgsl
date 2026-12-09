@@ -1,7 +1,8 @@
 // The water's surface (ground/water.rs): fresh water that moves, as the old client's
 // render/waterMaterial.js draws it, deep. Ripples drift along each corner's flow, slid in two
 // phases half a cycle apart so they never smear; deeper water is darker and more opaque, fast
-// shallow water foams, and it fades in at its shore so the waterline is soft.
+// shallow water foams, and it fades in at its shore so the waterline is soft. Where a biome's
+// water is lava, it's molten rock instead, as render/lavaMaterial.js draws it.
 
 @group(1) @binding(4) var noise: texture_2d<f32>;
 @group(1) @binding(7) var repeat: sampler;
@@ -38,6 +39,7 @@ struct WaterOut {
     @location(3) still: f32,
     @location(4) color: vec4<f32>,
     @location(5) emissive: vec3<f32>,
+    @location(6) lava: f32,
 }
 
 @vertex
@@ -50,6 +52,7 @@ fn vs(in: WaterIn) -> WaterOut {
     out.still = in.still;
     out.color = in.color;
     out.emissive = in.emissive.rgb;
+    out.lava = in.lava;
     return out;
 }
 
@@ -62,8 +65,101 @@ fn ripples(xz: vec2<f32>, flow: vec2<f32>, slide: f32, seed: f32) -> vec2<f32> {
     );
 }
 
+// Lava: a crust of dark, cooled plates on glowing rock, its color from heat, from a dull red
+// through orange to yellow-white. The plates creep along the flow at a share of the water's speed,
+// so it oozes, and its shallow edges crust over.
+const CREEP: f32 = 0.12;
+const LAVA_CYCLE_S: f32 = 9.0;
+const PLATE_FT: f32 = 7.0;
+const COVER_FT: f32 = 60.0;
+const CHURN_FT = vec2<f32>(24.0, 7.0);
+const GLOW: f32 = 1.25;
+
+// Molten rock's color at heat `h`, 0 to 1.
+fn lava_heat(h: f32) -> vec3<f32> {
+    let t = clamp(h, 0.0, 1.0);
+    return vec3<f32>(0.42 + 0.58 * t, t * t * 0.9, t * t * t * t * 0.55);
+}
+
+fn lava_hash(q: vec2<f32>) -> vec2<f32> {
+    let p = vec2<f32>(dot(q, vec2<f32>(127.1, 311.7)), dot(q, vec2<f32>(269.5, 183.3)));
+    return fract(sin(p) * 43758.5453);
+}
+
+// How far `p` is from the nearest crack between plates of unit size: 0 on a crack, about 0.5 in
+// the middle of a plate.
+fn lava_cracks(p: vec2<f32>) -> f32 {
+    let cell = floor(p);
+    let inner = fract(p);
+    var first = 8.0;
+    var second = 8.0;
+    for (var j = -1; j <= 1; j++) {
+        for (var i = -1; i <= 1; i++) {
+            let at = vec2<f32>(f32(i), f32(j));
+            let d = at + 0.15 + 0.7 * lava_hash(cell + at) - inner;
+            let l = dot(d, d);
+            if l < first {
+                second = first;
+                first = l;
+            } else if l < second {
+                second = l;
+            }
+        }
+    }
+    return sqrt(second) - sqrt(first);
+}
+
+// Its cracks and churn at `at`, ft.
+fn lava_at(at: vec2<f32>) -> vec2<f32> {
+    let t = frame.drift.z;
+    let churn = textureSample(noise, repeat, at / CHURN_FT.x + vec2<f32>(t * 0.004, 0.0)).g * 0.65
+        + textureSample(noise, repeat, at / CHURN_FT.y - vec2<f32>(0.0, t * 0.006)).g * 0.35;
+    // Plates of every size and shape: the cells warped by smooth noise.
+    let warp = vec2<f32>(
+        textureSample(noise, repeat, at / 31.0 + 0.2).g,
+        textureSample(noise, repeat, at / 29.0 + 0.6).g,
+    ) - 0.5;
+    return vec2<f32>(lava_cracks(at / PLATE_FT + warp * 2.2), churn);
+}
+
+// Lava's colour, linear, and the heat it gives off, at a fragment.
+fn lava(in: WaterOut) -> array<vec3<f32>, 2> {
+    let t = frame.drift.z;
+    let phase = fract(t / LAVA_CYCLE_S);
+    let other = fract(phase + 0.5);
+    let slide = in.flow * CREEP * LAVA_CYCLE_S;
+    let l = mix(
+        lava_at(in.at.xz - slide * phase),
+        lava_at(in.at.xz - slide * other + 8.5),
+        abs(1.0 - 2.0 * phase),
+    );
+    let crack = l.x;
+    let churn = l.y;
+    let cover = textureSample(noise, repeat, (in.at.xz - in.flow * CREEP * t) / COVER_FT).g;
+    var crusted = 0.7
+        - 0.35 * smoothstep(1.0, 5.0, length(in.flow))
+        + 0.35 * (1.0 - smoothstep(0.0, 1.5, in.depth))
+        + (cover - 0.5) * 0.9 * 2.0;
+    crusted = clamp(crusted + (0.5 - churn) * 0.4, 0.0, 1.0);
+    // A plate covers where it's farther from a crack than the crust leaves open.
+    let open = 0.5 * (1.0 - crusted);
+    let plate = smoothstep(open, open + 0.06, crack);
+    var heat = min(0.92, churn * 0.65 + 0.28 + 0.06 * sin(t * 0.9 + churn * 12.0));
+    // Hotter in the cracks' middles, cooling toward the plates.
+    heat *= 1.0 - 0.45 * smoothstep(0.0, open + 0.06, crack);
+    let molten = lava_heat(heat);
+    // The crust is dark rock, glowing dully red at its edges.
+    let rim = 1.0 - smoothstep(open, open + 0.18, crack);
+    let color = mix(molten * 0.3, vec3<f32>(0.035, 0.03, 0.03) + vec3<f32>(0.03, 0.006, 0.0) * churn, plate);
+    let glow = molten * GLOW * (1.0 - plate) + vec3<f32>(0.35, 0.06, 0.0) * rim * plate;
+    return array<vec3<f32>, 2>(color, glow);
+}
+
 @fragment
 fn fs(in: WaterOut) -> @location(0) vec4<f32> {
+    // Worked out everywhere and picked between after, since textures are sampled in both.
+    let molten = lava(in);
+    let lava_shade = to_srgb(lit(molten[0], vec3<f32>(0.0, 1.0, 0.0)) + molten[1]);
     let phase = fract(frame.drift.z / CYCLE_S);
     let other = fract(phase + 0.5);
     let weight = abs(1.0 - 2.0 * phase);
@@ -87,6 +183,9 @@ fn fs(in: WaterOut) -> @location(0) vec4<f32> {
     color = mix(color, to_linear(vec3<f32>(0.92, 0.96, 1.0)), foam);
     alpha = mix(alpha, 1.0, foam);
     alpha *= smoothstep(0.0, SHORE_FADE_FT, in.depth);
-    let shaded = to_srgb(lit(color, vec3<f32>(0.0, 1.0, 0.0)) + to_linear(in.emissive));
-    return vec4<f32>(fogged(shaded, in.at), alpha);
+    let water_shade = to_srgb(lit(color, vec3<f32>(0.0, 1.0, 0.0)) + to_linear(in.emissive));
+    // Lava's opaque.
+    let is_lava = in.lava > 0.5;
+    let shaded = select(water_shade, lava_shade, is_lava);
+    return vec4<f32>(fogged(shaded, in.at), select(alpha, 1.0, is_lava));
 }

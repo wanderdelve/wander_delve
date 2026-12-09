@@ -228,15 +228,15 @@ fn clouds_drift_across_the_sky_overhead() {
     assert!(white > all / 50 && white < all / 2, "{white} white of {all}");
 }
 
-/// Lake everywhere: ground 6 ft under still water.
-struct Lake;
+/// Lake everywhere: ground 6 ft under still water, on terrain `.0`.
+struct Lake(u8);
 
 impl crate::ground::TileSource for Lake {
     fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
         use wanderdelve_ground::{CELL_CORNERS, TILE_CELLS};
         Some(wanderdelve_ground::DrawnTile {
             heights: vec![-6.0; CELL_CORNERS * CELL_CORNERS],
-            terrain: vec![0; TILE_CELLS * TILE_CELLS],
+            terrain: vec![self.0; TILE_CELLS * TILE_CELLS],
             level: Some(vec![0.0; TILE_CELLS * TILE_CELLS]),
             kind: vec![1; TILE_CELLS * TILE_CELLS],
             flow: None,
@@ -250,7 +250,7 @@ impl crate::ground::TileSource for Lake {
 fn draws_water_over_the_ground_under_it() {
     let gpu = Gpu::headless().unwrap();
     let mut renderer = Renderer::new(&gpu);
-    renderer.ground = Some(std::sync::Arc::new(Lake));
+    renderer.ground = Some(std::sync::Arc::new(Lake(0)));
     let camera = Camera {
         at: Vec3::new(100.0, 12.0, 100.0),
         heading: 0.0,
@@ -271,4 +271,39 @@ fn draws_water_over_the_ground_under_it() {
     let row: Vec<u8> = (0..320).map(|x| image.get_pixel(x, 150).0[2]).collect();
     let (lo, hi) = (row.iter().min().unwrap(), row.iter().max().unwrap());
     assert!(hi - lo > 4, "flat water, {lo} to {hi}");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn where_a_biome_has_lava_it_glows_through_a_crust() {
+    let gpu = Gpu::headless().unwrap();
+    let mut renderer = Renderer::new(&gpu);
+    let volcanic = wanderdelve_ground::BIOMES.first[26] as u8;
+    renderer.ground = Some(std::sync::Arc::new(Lake(volcanic)));
+    let camera = Camera {
+        at: Vec3::new(100.0, 12.0, 100.0),
+        heading: 0.0,
+        tilt: -30.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    renderer.settle(&gpu, &camera);
+    let picture = Offscreen::new(&gpu, 320, 180);
+    renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
+    let image = picture.read(&gpu);
+    if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+        image.save(format!("{dir}/lava.png")).unwrap();
+    }
+    let near: Vec<[u8; 4]> = (100..180)
+        .flat_map(|y| (0..320).map(move |x| (x, y)))
+        .map(|(x, y)| image.get_pixel(x, y).0)
+        .collect();
+    // Glowing orange in its cracks, and dark crust between.
+    let glowing = near.iter().filter(|p| p[0] > 180 && p[0] > p[2] + 100).count();
+    let crust = near
+        .iter()
+        .filter(|p| p[0] < 60 && p[1] < 60 && p[2] < 60)
+        .count();
+    assert!(glowing > near.len() / 50, "{glowing} glowing of {}", near.len());
+    assert!(crust > near.len() / 10, "{crust} crust of {}", near.len());
 }
