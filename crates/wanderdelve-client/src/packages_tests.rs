@@ -4,11 +4,14 @@ use std::sync::Arc;
 #[test]
 fn the_packages_object_definitions_are_read_once_and_kept() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../wanderdelve-render/testdata/objects");
-    let first = crate::packages::catalogue(&dir);
+    let first = crate::packages::catalogue(&crate::packages::set(&dir));
     assert_eq!(first.recipes.len(), 41);
     assert!(first.recipes.contains_key("built:bfarm001"));
-    assert!(Arc::ptr_eq(&first, &crate::packages::catalogue(&dir)), "kept");
-    let none = crate::packages::catalogue(&dir.join("nowhere"));
+    assert!(
+        Arc::ptr_eq(&first, &crate::packages::catalogue(&crate::packages::set(&dir))),
+        "kept"
+    );
+    let none = crate::packages::catalogue(&crate::packages::set(&dir.join("nowhere")));
     assert!(none.recipes.is_empty());
 }
 
@@ -22,17 +25,53 @@ fn a_worlds_own_objects_are_laid_over_the_packages() {
     std::fs::copy(&recipe, world.path().join("objects/mine0001.json")).unwrap();
     let files = wanderdelve_world::files::Files::open(world.path()).unwrap();
     assert!(Arc::ptr_eq(
-        &crate::packages::catalogue_with(&dir, None),
-        &crate::packages::catalogue(&dir)
+        &crate::packages::catalogue_with(&crate::packages::set(&dir), None),
+        &crate::packages::catalogue(&crate::packages::set(&dir))
     ));
-    let both = crate::packages::catalogue_with(&dir, Some(&files));
+    let both = crate::packages::catalogue_with(&crate::packages::set(&dir), Some(&files));
     assert_eq!(both.recipes.len(), 42);
     assert!(both.recipes.contains_key("built:mine0001"));
     std::fs::write(world.path().join("objects/broken01.json"), "{").unwrap();
     let files = wanderdelve_world::files::Files::open(world.path()).unwrap();
     assert_eq!(
-        crate::packages::catalogue_with(&dir, Some(&files)).recipes.len(),
+        crate::packages::catalogue_with(&crate::packages::set(&dir), Some(&files))
+            .recipes
+            .len(),
         41,
         "the packages' alone"
     );
+}
+
+#[test]
+fn a_package_worlds_play_draws_from_its_own_set_and_a_world_in_files_from_the_pool() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../wanderdelve-render/testdata/objects");
+    let pool = crate::packages::pool(&dir);
+    assert!(Arc::ptr_eq(&pool, &crate::packages::pool(&dir)), "kept");
+    assert!(Arc::ptr_eq(&crate::packages::of(None, &dir), &pool));
+
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../wanderdelve-source/testdata/package");
+    let set = Arc::new(wanderdelve_source::PackageSet::open(&[fixture]).unwrap());
+    let slug = set.members()[0].slug().to_string();
+    let source = wanderdelve_world::source::Source::package(set.clone(), &slug).unwrap();
+    let theirs = crate::packages::of(Some(&source), &dir);
+    assert!(
+        Arc::ptr_eq(&theirs, &set),
+        "exactly the World's set, not the pool"
+    );
+    assert!(
+        crate::packages::catalogue(&theirs).recipes.is_empty(),
+        "nothing of the pool's"
+    );
+}
+
+#[test]
+fn sounds_and_music_are_read_again_only_for_another_set() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../wanderdelve-render/testdata/objects");
+    let mut audio = crate::audio::Audio::silent();
+    let pool = crate::packages::pool(&dir);
+    crate::packages::hear_from(&mut audio, &pool);
+    assert_eq!(audio.heard_from.len(), pool.len());
+    audio.heard_from.push("marked".into());
+    crate::packages::hear_from(&mut audio, &wanderdelve_source::PackageSet::default());
+    assert!(audio.heard_from.is_empty(), "another set, read again");
 }

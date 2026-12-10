@@ -411,7 +411,11 @@ impl Session {
         camera: Camera,
         sky: Sky,
     ) {
-        let packages = crate::packages::folder(&shared.folders.packages());
+        let packages = crate::packages::of(
+            self.source.as_deref(),
+            &crate::packages::folder(&shared.folders.packages()),
+        );
+        crate::packages::hear_from(&mut shared.audio, &packages);
         let kit = crate::packages::kit(&packages);
         let figures = {
             let units = crate::cast::units(&self.scene, walking);

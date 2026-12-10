@@ -1,6 +1,8 @@
-//! The packages play draws from, such as stock-objects and stock-trees: each a folder in the data
-//! folder's `packages/`, or in the folder `DELVE_PACKAGES` names. Their object definitions are read
-//! once, the first time play needs them, and a world's own are laid over them.
+//! The packages play draws from, such as stock-objects and stock-trees. A package World's play
+//! draws from exactly the releases its Game pins; a world in world files draws from the pool, the
+//! newest of each package in the data folder's `packages/` or the folder `DELVE_PACKAGES` names.
+//! What's read from a set is read once, the first time play needs it, and a world's own objects
+//! are laid over the packages'.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -9,6 +11,7 @@ use wanderdelve_render::characters::cast::Kit;
 use wanderdelve_render::objects::Catalogue;
 use wanderdelve_source::PackageSet;
 use wanderdelve_world::files::Files;
+use wanderdelve_world::source::Source;
 
 /// Where the packages are: `DELVE_PACKAGES`, or else `installed`.
 pub fn folder(installed: &Path) -> PathBuf {
@@ -24,46 +27,86 @@ pub fn set(dir: &Path) -> PackageSet {
     })
 }
 
-/// What `slot` keeps for folder `dir`, read from its packages by `read` the first time it's
-/// asked for there; `T`'s default, with a warning naming `what`, where it can't be read.
+/// The packages in folder `dir` as one set, the newest of each, read once and kept: what's drawn
+/// from where play has no set of its own, as a world in world files hasn't.
+pub fn pool(dir: &Path) -> Arc<PackageSet> {
+    static KEPT: Mutex<Option<(PathBuf, Arc<PackageSet>)>> = Mutex::new(None);
+    let mut kept = KEPT.lock().expect("the pool's lock");
+    if let Some((at, set)) = kept.as_ref()
+        && at == dir
+    {
+        return set.clone();
+    }
+    let made = Arc::new(set(dir));
+    *kept = Some((dir.to_path_buf(), made.clone()));
+    made
+}
+
+/// The packages play of `source` draws from: a package World's own set, exactly the releases its
+/// Game pins, or else the pool in folder `dir`.
+pub fn of(source: Option<&Source>, dir: &Path) -> Arc<PackageSet> {
+    match source {
+        Some(Source::Package(world)) => world.set.clone(),
+        _ => pool(dir),
+    }
+}
+
+/// What a set is known by: its packages' folders, in order.
+fn key(set: &PackageSet) -> Vec<PathBuf> {
+    set.members()
+        .iter()
+        .map(|m| m.folder.root().to_path_buf())
+        .collect()
+}
+
+/// How many sets' worth `kept` holds of each thing, the least recently used going first.
+const KEPT_SETS: usize = 4;
+
+/// What `slot` keeps for set `set`, read from it by `read` the first time it's asked for; `T`'s
+/// default, with a warning naming `what`, where it can't be read.
 fn kept<T: Default, E: std::fmt::Display>(
-    slot: &Mutex<Option<(PathBuf, Arc<T>)>>,
-    dir: &Path,
+    slot: &Mutex<Vec<(Vec<PathBuf>, Arc<T>)>>,
+    set: &PackageSet,
     what: &str,
     read: impl FnOnce(&PackageSet) -> Result<T, E>,
 ) -> Arc<T> {
+    let key = key(set);
     let mut kept = slot.lock().expect("the packages' lock");
-    if let Some((at, value)) = kept.as_ref()
-        && at == dir
-    {
-        return value.clone();
+    if let Some(at) = kept.iter().position(|(k, _)| *k == key) {
+        let hit = kept.remove(at);
+        let value = hit.1.clone();
+        kept.push(hit);
+        return value;
     }
-    let value = Arc::new(read(&set(dir)).unwrap_or_else(|e| {
-        tracing::warn!("couldn't read the {what} in {}: {e}", dir.display());
+    let value = Arc::new(read(set).unwrap_or_else(|e| {
+        tracing::warn!("couldn't read the {what} in the packages: {e}");
         T::default()
     }));
-    *kept = Some((dir.to_path_buf(), value.clone()));
+    if kept.len() == KEPT_SETS {
+        kept.remove(0);
+    }
+    kept.push((key, value.clone()));
     value
 }
 
-/// The object definitions in the packages in folder `dir`, read once and kept; none, with a
-/// warning, where they can't be read.
-pub fn catalogue(dir: &Path) -> Arc<Catalogue> {
-    static KEPT: Mutex<Option<(PathBuf, Arc<Catalogue>)>> = Mutex::new(None);
-    kept(&KEPT, dir, "packages", Catalogue::read)
+/// The object definitions in set `set`, read once and kept; none, with a warning, where they
+/// can't be read.
+pub fn catalogue(set: &PackageSet) -> Arc<Catalogue> {
+    static KEPT: Mutex<Vec<(Vec<PathBuf>, Arc<Catalogue>)>> = Mutex::new(Vec::new());
+    kept(&KEPT, set, "objects", Catalogue::read)
 }
 
-/// What characters are made from in the packages in folder `dir`, read once and kept; nothing,
-/// with a warning, where they can't be read.
-pub fn kit(dir: &Path) -> Arc<Kit> {
-    static KEPT: Mutex<Option<(PathBuf, Arc<Kit>)>> = Mutex::new(None);
-    kept(&KEPT, dir, "characters", Kit::read)
+/// What characters are made from in set `set`, read once and kept; nothing, with a warning,
+/// where they can't be read.
+pub fn kit(set: &PackageSet) -> Arc<Kit> {
+    static KEPT: Mutex<Vec<(Vec<PathBuf>, Arc<Kit>)>> = Mutex::new(Vec::new());
+    kept(&KEPT, set, "characters", Kit::read)
 }
 
-/// The object definitions in the packages in folder `dir`, with world `files`' own in place of
-/// theirs; the packages' alone, with a warning, where the world's can't be read.
-pub fn catalogue_with(dir: &Path, files: Option<&Files>) -> Arc<Catalogue> {
-    let packages = catalogue(dir);
+/// The object definitions in set `set`, with world `files`' own in place of theirs; the
+/// packages' alone, with a warning, where the world's can't be read.
+pub fn catalogue_with(set: &PackageSet, files: Option<&Files>) -> Arc<Catalogue> {
+    let packages = catalogue(set);
     let Some(files) = files else {
         return packages;
     };
@@ -74,4 +117,22 @@ pub fn catalogue_with(dir: &Path, files: Option<&Files>) -> Arc<Catalogue> {
             packages
         }
     }
+}
+
+/// Has `audio` play sounds and music from set `set`, reading them again only when it's another
+/// set than the one they're from.
+pub fn hear_from(audio: &mut crate::audio::Audio, set: &PackageSet) {
+    let key = key(set);
+    if audio.heard_from == key {
+        return;
+    }
+    audio.library = crate::sounds::Library::of(set);
+    audio.scores = crate::music_shelf::Shelf::of(set);
+    tracing::info!(
+        sounds = audio.library.len(),
+        scores = audio.scores.len(),
+        packages = key.len(),
+        "sounds and music"
+    );
+    audio.heard_from = key;
 }

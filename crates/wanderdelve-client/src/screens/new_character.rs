@@ -311,7 +311,8 @@ impl LookStep {
         }
 
         let dt = f64::from(ui.input(|i| i.stable_dt)).min(0.1);
-        let kit = crate::packages::kit(&crate::packages::folder(&shared.folders.packages()));
+        let pool = crate::packages::pool(&crate::packages::folder(&shared.folders.packages()));
+        let kit = crate::packages::kit(&pool);
         let look = Value::Object(self.look.clone());
         let unit = Unit {
             id: 0,

@@ -52,6 +52,8 @@ pub struct Audio<B: Backend = DefaultBackend> {
     pub library: Library,
     /// The stock scores and soundfonts there are to play.
     pub scores: crate::music_shelf::Shelf,
+    /// The package folders the sounds and scores are from (`packages::hear_from`).
+    pub heard_from: Vec<std::path::PathBuf>,
     /// The sounds asked for lately and near enough to hear, the last last, played or not: for
     /// tests to hear.
     asked: std::collections::VecDeque<String>,
@@ -165,6 +167,7 @@ impl<B: Backend> Audio<B> {
             volumes: None,
             library: Library::default(),
             scores: Default::default(),
+            heard_from: Vec::new(),
             asked: Default::default(),
             ears: None,
             voices: Vec::new(),
@@ -197,6 +200,7 @@ impl<B: Backend> Audio<B> {
             volumes: None,
             library: Library::default(),
             scores: Default::default(),
+            heard_from: Vec::new(),
             asked: Default::default(),
             ears: None,
             voices: Vec::new(),
