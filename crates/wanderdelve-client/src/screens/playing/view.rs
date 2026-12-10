@@ -1,0 +1,491 @@
+//! The world view: steering, targeting and using abilities in it, what you hear, and its picture.
+
+use std::sync::Arc;
+use std::time::Instant;
+
+use egui::PointerButton;
+use wanderdelve_protocol::messages::{AttackFromClient, ClientMessage, TargetFromClient, UseFromClient};
+use wanderdelve_render::Camera;
+use wanderdelve_render::day_night::sky_at;
+use wanderdelve_render::sky::Sky;
+
+use crate::camera_rig::Drag;
+use crate::keys::KeyBindings;
+use crate::scene::Scene;
+use crate::walking::{Walking, held_in};
+use crate::{Shared, WorldView, death, hud, targeting, theme};
+
+use super::session::Session;
+use super::windows::start_talk;
+
+impl Session {
+    /// Plays a frame in the view `rect`, you `walking` in it: steering, targeting and using
+    /// abilities, what you hear, the world's picture, and the HUD over it.
+    pub(super) fn view(
+        &mut self,
+        ui: &mut egui::Ui,
+        shared: &mut Shared,
+        rect: egui::Rect,
+        response: &egui::Response,
+        walking: &mut Walking,
+    ) {
+        let now = Instant::now();
+        let dt = self.last_frame.map_or(0.0, |at| (now - at).as_secs_f64());
+        self.last_frame = Some(now);
+        crate::log_view::open_on_keys(ui.ctx(), &mut self.log);
+        // A drag that starts on a slot picks its ability up, rather than swinging the camera.
+        if self.carry.is_none()
+            && crate::arrange::can_pick_up(shared.options.interface.lock_bars, self.spellbook.open)
+            && response.drag_started_by(PointerButton::Primary)
+            && let Some(origin) = ui.input(|i| i.pointer.press_origin())
+            && let Some(from) = hud::slot_under(rect, &self.slot_views, origin)
+            && let Some(v) = self.slot_views.iter().find(|v| (v.bar, v.slot) == from)
+            && !v.ability.is_empty()
+        {
+            self.carry = Some(crate::arrange::Carry {
+                id: v.ability.clone(),
+                from: Some(from),
+            });
+        }
+        let mut pressed = steer(
+            ui,
+            response,
+            walking,
+            self.keys.bindings(&shared.options.keys),
+            self.carry.is_some(),
+        );
+        // What's picked from the menu runs as its key does.
+        pressed.extend(self.menu.take_picked());
+        self.toggle_windows(&pressed);
+        let shown = self.seen(walking, rect);
+        let target = self.scene.you.as_ref().map_or(0, |you| you.target);
+        let mut pick = self.drops_target(target).then_some(0);
+        // Abilities to use: those whose slots' keys were pressed, or whose slot was clicked.
+        let mut uses: Vec<String> = Vec::new();
+        for action in &pressed {
+            if let Some(id) = slot_of(action).and_then(|(b, s)| slot_at(&self.scene, &self.book, b, s)) {
+                uses.push(id);
+            }
+        }
+        if let Some(picked) = self.escape(ui, target) {
+            pick = Some(picked);
+        }
+        if pressed.contains(&"target") {
+            pick = Some(targeting::next_target(&shown, target).unwrap_or(0));
+        }
+        if pressed.contains(&"focus") {
+            self.scene.toggle_focus();
+        }
+        if pressed.contains(&"targetFocus") && self.scene.focus != 0 {
+            pick = Some(self.scene.focus);
+        }
+        if response.clicked()
+            && let Some(pos) = response.interact_pointer_pos()
+            && let Some(picked) = self.click(shared, rect, pos, walking, &shown, &mut uses)
+        {
+            pick = Some(picked);
+        }
+        if let Some(picked) = pick
+            && picked != target
+            && let Some(you) = self.scene.you.as_mut()
+        {
+            you.target = picked;
+            self.conn
+                .send(ClientMessage::Target(TargetFromClient { target: picked }));
+        }
+        self.use_abilities(uses);
+        if let Some(report) = walking.step(dt) {
+            self.conn.send(report);
+        }
+        let pixels = ui.ctx().pixels_per_point();
+        let size = (
+            (rect.width() * pixels).round().max(1.0) as u32,
+            (rect.height() * pixels).round().max(1.0) as u32,
+        );
+        let camera = walking.camera(dt, rect.width() / rect.height().max(1.0));
+        // Where everyone's drawn this frame, for what's placed over them.
+        self.scene.shown = walking
+            .others
+            .drawn
+            .iter()
+            .map(|(id, d)| (*id, d.shown))
+            .collect();
+        if let Some(you) = self.scene.you.as_ref() {
+            self.scene.shown.insert(you.id, walking.walker.at);
+        }
+        // Everyone sees the same sky: the server's time of day, run on by this clock.
+        let cycles = self
+            .day
+            .as_ref()
+            .map(|(clock, said)| clock.cycles(now.duration_since(*said).as_secs_f64()));
+        self.sounds(shared, walking, &camera, dt, cycles);
+        let sky = cycles.map_or_else(Sky::day, |cycles| Sky::at(&sky_at(cycles)));
+        self.picture(shared, walking, dt, size, camera, sky);
+        match shared.view_texture {
+            Some(texture) => {
+                let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+                ui.painter().image(texture, rect, uv, egui::Color32::WHITE);
+            }
+            None => {
+                ui.painter().rect_filled(rect, 8.0, theme::PANEL);
+            }
+        }
+        let shown_slots = self.hud(ui, shared, rect, response, walking);
+        let (bars_left, bars_top) = hud::bottom_bars(rect, &shown_slots);
+        self.pet_bar(ui.ctx(), rect, bars_left, &shown_slots);
+        self.log_area(ui.ctx(), shared, rect, bars_left, bars_top);
+        // The log's look and the meter's state are kept once you let go of them.
+        if self.interface_changed && !ui.input(|i| i.pointer.any_down()) {
+            self.interface_changed = false;
+            if let Err(e) = shared.save_options() {
+                self.log
+                    .add(format!("Couldn't keep the log's look: {e}"), "error", "");
+            }
+        }
+        if let Some(panel) = death::panel(&self.scene, walking.walker.at) {
+            for ask in super::overlay::death_panel(ui, rect, &panel) {
+                if matches!(ask, ClientMessage::AcceptResurrect(_)) {
+                    self.scene.offer = None;
+                }
+                self.conn.send(ask);
+            }
+        }
+        // The world moves on every frame.
+        ui.ctx().request_repaint();
+    }
+
+    /// Who shows where in the view `rect`, for picking a target.
+    fn seen(&self, walking: &Walking, rect: egui::Rect) -> Vec<targeting::Seen> {
+        let scene = &self.scene;
+        match (walking.last_camera(), scene.you.as_ref()) {
+            (Some(camera), Some(_)) => targeting::seen(
+                scene.near.values().map(|c| (c, scene.shown_at(c))),
+                camera,
+                [rect.left(), rect.top()],
+                [rect.width(), rect.height()],
+                walking.walker.at,
+            ),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Whether you let go of your `target`, as it's gone too far from you and isn't in your party.
+    fn drops_target(&self, target: i64) -> bool {
+        let scene = &self.scene;
+        if target == 0 {
+            return false;
+        }
+        let Some(you) = scene.you.as_ref() else {
+            return false;
+        };
+        let gap = scene.unit(target).map(|c| {
+            (c.at[0] - you.at[0])
+                .hypot(c.at[2] - you.at[2])
+                .hypot(c.at[1] - you.at[1])
+        });
+        let in_party = scene
+            .party
+            .as_ref()
+            .is_some_and(|p| p.members.iter().any(|m| m.id == target));
+        targeting::drops_target(gap, in_party)
+    }
+
+    /// A click at `pos` on the view `rect`. While you're picking a spot for your pet, it sends
+    /// the pet there. Otherwise a click on a slot uses it, and one on someone targets them,
+    /// opening the body or talking to the NPC; elsewhere it lets go of your target, and walks
+    /// there where walking to a click is on, unless it `uses` something. Gives the target to
+    /// pick, if it picks one.
+    fn click(
+        &mut self,
+        shared: &Shared,
+        rect: egui::Rect,
+        pos: egui::Pos2,
+        walking: &mut Walking,
+        shown: &[targeting::Seen],
+        uses: &mut Vec<String>,
+    ) -> Option<i64> {
+        // Move To: a click on the ground sends your pet there.
+        if self.picking_pet_spot {
+            self.picking_pet_spot = false;
+            let [x, y] = view_point(rect, pos);
+            match walking.ground_at(x, y) {
+                Some(spot) => {
+                    self.conn.send(crate::pets::move_to(spot));
+                    if let Some(pet) = self.scene.pets.first_mut() {
+                        pet.order = "moveTo".into();
+                    }
+                }
+                None => self.log.add("Your pet can't go there.", "error", ""),
+            }
+            return None;
+        }
+        let on_frame = self
+            .party_frames
+            .targets
+            .iter()
+            .find(|(r, _)| r.contains(pos))
+            .map(|(_, id)| *id);
+        let on_slot = self
+            .slots
+            .iter()
+            .find(|(r, _)| r.contains(pos))
+            .map(|(_, id)| id.clone());
+        let picked = on_frame.or_else(|| targeting::pick_nearest(shown, pos.x, pos.y));
+        let mut pick = None;
+        if let Some(id) = on_slot {
+            uses.push(id);
+        } else {
+            pick = Some(picked.unwrap_or(0));
+            // A click on a body that holds something for you opens it, and one on an NPC in
+            // reach that talks, talks to it.
+            if let Some(body) = picked.filter(|id| self.loot.bodies.contains(id)) {
+                self.conn.send(
+                    self.loot
+                        .opening(body, String::new(), shared.options.interface.auto_loot),
+                );
+            }
+            if let Some(npc) = picked
+                .and_then(|id| self.scene.unit(id))
+                .filter(|c| crate::talk::can_talk(c, walking.walker.at))
+                .cloned()
+            {
+                start_talk(&npc, &self.dialogues, &self.quests, &mut self.talking, &self.conn);
+            }
+        }
+        if picked.is_none() && uses.is_empty() {
+            let [x, y] = view_point(rect, pos);
+            if let Some(ask) = walking.click(x, y) {
+                self.conn.send(ask);
+            }
+        }
+        pick
+    }
+
+    /// Uses the abilities `uses` on your target: attacking, an item from your bags, or an
+    /// ability.
+    fn use_abilities(&mut self, uses: Vec<String>) {
+        let target = self.scene.you.as_ref().map_or(0, |you| you.target);
+        for ability in uses {
+            if ability == crate::bars::ATTACK {
+                match crate::bars::attack_toggle(self.scene.attacking, target) {
+                    Ok(target) => self.conn.send(ClientMessage::Attack(AttackFromClient { target })),
+                    Err(why) => self.log.add(why, "error", ""),
+                }
+                continue;
+            }
+            // An item on a bar is used from your bags.
+            if crate::items::is_item_use(&ability) {
+                match self.inventory.carrying_use(&ability) {
+                    Some(slot) => self.conn.send(ClientMessage::UseItem(
+                        wanderdelve_protocol::messages::UseItemFromClient {
+                            slot: slot.to_string(),
+                            target,
+                        },
+                    )),
+                    None => self.log.add("You have none left.", "error", ""),
+                }
+                continue;
+            }
+            self.conn.send(ClientMessage::Use(UseFromClient {
+                ability,
+                target,
+                spot: None,
+            }));
+        }
+    }
+
+    /// What you hear this frame, from where you stand and the way the `camera` looks: everyone's
+    /// footfalls, the abilities, as their effects run on, and the score for where you are, its
+    /// night pieces once `cycles` into the day it's mostly dark.
+    fn sounds(
+        &mut self,
+        shared: &mut Shared,
+        walking: &Walking,
+        camera: &Camera,
+        dt: f64,
+        cycles: Option<f64>,
+    ) {
+        shared
+            .audio
+            .hear_from(crate::audio::Ears::of(walking.walker.at, camera));
+        for step in self
+            .footsteps
+            .frame(dt, &crate::cast::bodies(&self.scene, walking))
+        {
+            let how = crate::audio::How {
+                at: Some(step.at),
+                mine: step.mine,
+                ..Default::default()
+            };
+            shared.audio.start(crate::audio::Bus::Effects, &step.sound(), how);
+        }
+        self.stage.auras(&self.scene, &self.looks);
+        self.stage.frame(&self.scene);
+        // What abilities sound like, and what their casts held fading as they end.
+        for heard in std::mem::take(&mut self.stage.heard) {
+            let how = crate::audio::How {
+                at: Some(heard.at),
+                mine: heard.mine,
+                looped: heard.looped,
+                delay: heard.delay,
+                held_by: heard.held_by,
+            };
+            shared.audio.start(crate::audio::Bus::Effects, &heard.sound, how);
+        }
+        for run in std::mem::take(&mut self.stage.hushed) {
+            shared.audio.hush(run);
+        }
+        let [x, y, z] = walking.walker.at;
+        let cave = walking.ground.cave_net(x, y, z).ok().flatten();
+        let here = self.source.as_ref().map(|source| crate::music_places::Here {
+            source,
+            continent: &walking.continent,
+            zone: &self.maps.zone,
+            location: &self.maps.location,
+            cave: cave.as_deref(),
+            at: [x, z],
+            night: cycles.is_some_and(|c| wanderdelve_render::day_night::darkness(c) > 0.5),
+        });
+        self.music.frame(dt, here, &mut shared.audio);
+        for kind in std::mem::take(&mut self.stingers) {
+            self.music.sting(kind, &mut shared.audio);
+        }
+    }
+
+    /// Hands the renderer the world's picture of `size` pixels: you and everyone near, posed as
+    /// you move, and the ground with the packages' objects and the world's own on it.
+    fn picture(
+        &mut self,
+        shared: &mut Shared,
+        walking: &mut Walking,
+        dt: f64,
+        size: (u32, u32),
+        camera: Camera,
+        sky: Sky,
+    ) {
+        let packages = crate::packages::folder(&shared.folders.packages());
+        let kit = crate::packages::kit(&packages);
+        let figures = {
+            let units = crate::cast::units(&self.scene, walking);
+            let mut cast = std::mem::take(&mut walking.cast);
+            let figures = cast.frame(&kit, &units, dt);
+            walking.cast = cast;
+            figures
+        };
+        *walking.figures.lock().expect("the figures' lock") = figures;
+        let drawn = walking.drawn.get_or_insert_with(|| {
+            Arc::new(wanderdelve_render::objects::WithObjects {
+                inner: walking.ground.clone(),
+                catalogue: crate::packages::catalogue_with(
+                    &packages,
+                    self.source.as_ref().and_then(|s| s.files()).map(|f| &**f),
+                ),
+            })
+        });
+        shared.view = Some(WorldView {
+            size,
+            camera,
+            sky,
+            ground: drawn.clone(),
+            particles: Some(self.stage.particles.clone()),
+            shapes: Some(self.stage.shapes.clone()),
+            figures: Some(walking.figures.clone()),
+        });
+    }
+}
+
+/// Hands the keys and mouse to `walking`: moving keys held, toggles pressed, the view dragged
+/// with the left button to swing the camera, unless it drags what you carry, or the right to
+/// turn, and the wheel over it to zoom. Keys go to a text field instead while one has them.
+/// Gives the actions whose keys were pressed this frame.
+fn steer(
+    ui: &egui::Ui,
+    view: &egui::Response,
+    walking: &mut Walking,
+    keys: &KeyBindings,
+    carrying: bool,
+) -> Vec<&'static str> {
+    let mut actions = Vec::new();
+    // Tab moves egui's focus on to the next widget. Pressed with nothing focused, it's play's
+    // key, so play takes the focus back.
+    let focused = ui.memory(|m| m.focused());
+    if walking.focused.is_none()
+        && let Some(id) = focused
+        && ui.input(|i| i.key_pressed(egui::Key::Tab))
+    {
+        ui.memory_mut(|m| m.surrender_focus(id));
+    }
+    walking.focused = ui.memory(|m| m.focused());
+    if ui.ctx().egui_wants_keyboard_input() {
+        walking.held.clear();
+    } else {
+        let (held, pressed) = ui.input(|i| {
+            let pressed: Vec<&'static str> = i
+                .events
+                .iter()
+                .filter_map(|event| match event {
+                    egui::Event::Key {
+                        key,
+                        pressed: true,
+                        repeat: false,
+                        modifiers,
+                        ..
+                    } => crate::keys::combo_of(*key, *modifiers),
+                    _ => None,
+                })
+                .filter_map(|combo| keys.action_for(&combo))
+                .map(|action| action.id.as_str())
+                .collect();
+            (held_in(i, keys), pressed)
+        });
+        walking.held = held;
+        for action in pressed {
+            walking.pressed(action);
+            actions.push(action);
+        }
+    }
+    let drag = if view.dragged_by(PointerButton::Secondary) {
+        Some(Drag::Turn)
+    } else if view.dragged_by(PointerButton::Primary) && !carrying {
+        Some(Drag::Swing)
+    } else {
+        None
+    };
+    let delta = view.drag_delta();
+    walking.drag(drag.map(|d| (d, f64::from(delta.x), f64::from(delta.y))));
+    if view.hovered() {
+        let wheel = ui.input(|i| i.smooth_scroll_delta.y);
+        if wheel != 0.0 {
+            walking.wheel(f64::from(wheel));
+        }
+    }
+    actions
+}
+
+/// Where `pos` is in the view `rect`, from -1 at the left to 1 at the right, and from -1 at the
+/// bottom to 1 at the top.
+fn view_point(rect: egui::Rect, pos: egui::Pos2) -> [f32; 2] {
+    [
+        (pos.x - rect.left()) / rect.width() * 2.0 - 1.0,
+        1.0 - (pos.y - rect.top()) / rect.height() * 2.0,
+    ]
+}
+
+/// The bar and slot, from 0, of a slot's key action, such as `bar2.3`.
+fn slot_of(action: &str) -> Option<(usize, usize)> {
+    let (bar, slot) = action.strip_prefix("bar")?.split_once('.')?;
+    Some((
+        bar.parse::<usize>().ok()?.checked_sub(1)?,
+        slot.parse::<usize>().ok()?.checked_sub(1)?,
+    ))
+}
+
+/// The ability in your bar `bar`'s slot `slot`, if one is.
+fn slot_at(scene: &Scene, book: &hud::Book, bar: usize, slot: usize) -> Option<String> {
+    scene.you.as_ref()?;
+    hud::your_bars(scene, book)
+        .get(bar)?
+        .get(slot)
+        .filter(|id| !id.is_empty())
+        .cloned()
+}
