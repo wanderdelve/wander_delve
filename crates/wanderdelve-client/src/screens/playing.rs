@@ -1354,12 +1354,12 @@ impl PlayingScreen {
             for kind in std::mem::take(stingers) {
                 music.sting(kind, &mut shared.audio);
             }
-            // The ground's drawn with the packages' objects on it.
+            // The ground's drawn with the packages' objects and the world's own on it.
             let drawn = walking.drawn.get_or_insert_with(|| {
                 let dir = crate::packages::folder(&shared.folders.packages());
                 Arc::new(wanderdelve_render::objects::WithObjects {
                     inner: walking.ground.clone(),
-                    catalogue: crate::packages::catalogue(&dir),
+                    catalogue: crate::packages::catalogue_with(&dir, files.as_deref()),
                 })
             });
             shared.view = Some(WorldView {

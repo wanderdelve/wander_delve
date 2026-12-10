@@ -1,12 +1,13 @@
 //! The packages play draws from, such as stock-objects and stock-trees: each a folder in the data
 //! folder's `packages/`, or in the folder `DELVE_PACKAGES` names. Their object definitions are read
-//! once, the first time play needs them.
+//! once, the first time play needs them, and a world's own are laid over them.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use wanderdelve_render::objects::Catalogue;
 use wanderdelve_source::PackageSet;
+use wanderdelve_world::files::Files;
 
 /// Where the packages are: `DELVE_PACKAGES`, or else `installed`.
 pub fn folder(installed: &Path) -> PathBuf {
@@ -39,4 +40,20 @@ pub fn catalogue(dir: &Path) -> Arc<Catalogue> {
     let catalogue = Arc::new(catalogue);
     *kept = Some((dir.to_path_buf(), catalogue.clone()));
     catalogue
+}
+
+/// The object definitions in the packages in folder `dir`, with world `files`' own in place of
+/// theirs; the packages' alone, with a warning, where the world's can't be read.
+pub fn catalogue_with(dir: &Path, files: Option<&Files>) -> Arc<Catalogue> {
+    let packages = catalogue(dir);
+    let Some(files) = files else {
+        return packages;
+    };
+    match packages.with_world(files) {
+        Ok(both) => Arc::new(both),
+        Err(e) => {
+            tracing::warn!("couldn't read the world's own objects: {e}");
+            packages
+        }
+    }
 }
