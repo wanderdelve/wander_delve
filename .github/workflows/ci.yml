@@ -18,6 +18,9 @@ jobs:
       # rustup reads rust-toolchain.toml and installs that version, with rustfmt and clippy.
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+      # The client's sound plays through ALSA on Linux, which needs its headers to build.
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test --all-targets

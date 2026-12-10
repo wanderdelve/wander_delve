@@ -1,0 +1,118 @@
+//! The game's sound, on kira: a bus each for effects, ambience and music under the master, each
+//! as loud as Options says. With no sound device, as in tests, the game plays on in silence.
+
+use kira::backend::Backend;
+use kira::track::{TrackBuilder, TrackHandle};
+use kira::{AudioManager, AudioManagerSettings, Decibels, DefaultBackend, Tween};
+
+use crate::options;
+
+/// Where a sound plays, for its volume.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Bus {
+    Effects,
+    Ambience,
+    Music,
+}
+
+/// A volume in percent, as kira takes it: silent at 0, the sound as it is at 100.
+pub fn decibels(percent: u8) -> Decibels {
+    match percent {
+        0 => Decibels::SILENCE,
+        p => Decibels(20.0 * (f32::from(p.min(100)) / 100.0).log10()),
+    }
+}
+
+/// The sound device and its buses.
+struct Out<B: Backend> {
+    manager: AudioManager<B>,
+    effects: TrackHandle,
+    ambience: TrackHandle,
+    music: TrackHandle,
+}
+
+/// The game's sound: on a device, or silent without one.
+pub struct Audio<B: Backend = DefaultBackend> {
+    out: Option<Out<B>>,
+    /// The volumes last set.
+    volumes: Option<options::Audio>,
+}
+
+impl Audio {
+    /// Sound on the system's device, or silence if there's none.
+    pub fn open() -> Audio {
+        Audio::on(AudioManagerSettings::default()).unwrap_or_else(|e| {
+            tracing::warn!("no sound: {e}");
+            Audio::silent()
+        })
+    }
+}
+
+impl<B: Backend> Audio<B> {
+    /// No sound at all.
+    pub fn silent() -> Audio<B> {
+        Audio {
+            out: None,
+            volumes: None,
+        }
+    }
+
+    /// Sound through a backend made with `settings`.
+    pub fn on(settings: AudioManagerSettings<B>) -> Result<Audio<B>, String>
+    where
+        B::Error: std::fmt::Debug,
+    {
+        let mut manager = AudioManager::<B>::new(settings).map_err(|e| format!("{e:?}"))?;
+        let mut bus = || {
+            manager
+                .add_sub_track(TrackBuilder::new())
+                .map_err(|e| e.to_string())
+        };
+        let (effects, ambience, music) = (bus()?, bus()?, bus()?);
+        Ok(Audio {
+            out: Some(Out {
+                manager,
+                effects,
+                ambience,
+                music,
+            }),
+            volumes: None,
+        })
+    }
+
+    /// Whether it plays sound.
+    pub fn is_on(&self) -> bool {
+        self.out.is_some()
+    }
+
+    /// Sets each bus as loud as `volumes` says, if they've changed since last set.
+    pub fn set_volumes(&mut self, volumes: &options::Audio) {
+        if self.volumes.as_ref() == Some(volumes) {
+            return;
+        }
+        self.volumes = Some(volumes.clone());
+        let Some(out) = &mut self.out else {
+            return;
+        };
+        let now = Tween::default();
+        out.manager.main_track().set_volume(decibels(volumes.master), now);
+        out.effects.set_volume(decibels(volumes.effects), now);
+        out.ambience.set_volume(decibels(volumes.ambience), now);
+        out.music.set_volume(decibels(volumes.music), now);
+    }
+
+    /// The volumes last set.
+    pub fn volumes(&self) -> Option<&options::Audio> {
+        self.volumes.as_ref()
+    }
+
+    /// The bus `bus` plays on, with sound.
+    pub fn bus(&mut self, bus: Bus) -> Option<&mut TrackHandle> {
+        let out = self.out.as_mut()?;
+        Some(match bus {
+            Bus::Effects => &mut out.effects,
+            Bus::Ambience => &mut out.ambience,
+            Bus::Music => &mut out.music,
+        })
+    }
+}

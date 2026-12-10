@@ -7,6 +7,7 @@ It's a Rust port of the Go game server in `nevinera/delve`, and still growing to
 ## Build and test
 
 You need [rustup](https://rustup.rs). It installs the version `rust-toolchain.toml` names.
+On Linux the game's sound needs ALSA's headers too: `sudo apt-get install libasound2-dev`.
 
 ```sh
 cargo build

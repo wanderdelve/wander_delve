@@ -60,6 +60,7 @@ fn main() -> anyhow::Result<()> {
     }
     let mut shared = Shared::new(folders, loaded.options);
     shared.keychain = wanderdelve_client::keychain::Os::or_in_memory();
+    shared.audio = wanderdelve_client::audio::Audio::open();
     shared.server = args.server;
     shared.password = args.password.unwrap_or_default();
     shared.shared_password = args.shared_password.unwrap_or_default();

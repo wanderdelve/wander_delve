@@ -3,6 +3,7 @@
 
 pub mod app;
 pub mod arrange;
+pub mod audio;
 pub mod bars;
 pub mod bot;
 pub mod bubbles;
@@ -81,6 +82,8 @@ pub mod worlds;
 mod app_tests;
 #[cfg(test)]
 mod arrange_tests;
+#[cfg(test)]
+mod audio_tests;
 #[cfg(test)]
 mod bars_tests;
 #[cfg(test)]
@@ -251,6 +254,8 @@ pub struct Shared {
     pub view: Option<WorldView>,
     /// The picture the window last drew the world's view into, for a screen to show.
     pub view_texture: Option<egui::TextureId>,
+    /// The game's sound: the device's in the app, silent in tests.
+    pub audio: audio::Audio,
 }
 
 /// The world's view a screen wants drawn: what the camera sees of the ground, in a picture
@@ -287,6 +292,7 @@ impl Shared {
             shared_password: String::new(),
             view: None,
             view_texture: None,
+            audio: audio::Audio::silent(),
         }
     }
 

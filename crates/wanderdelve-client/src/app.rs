@@ -28,6 +28,7 @@ impl App {
         self.shared.view = None;
         let can_go_back = self.stack.len() > 1;
         let screen = self.stack.last_mut().expect("the first screen stays");
+        self.shared.audio.set_volumes(&self.shared.options.audio);
         crate::ui_scale::apply(ui.ctx(), screen.ui_share(&self.shared));
 
         let mut nav = Nav::Stay;

@@ -20,6 +20,7 @@ fastrand = "2.5.0"
 glam = "0.30.10"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 keyring-core = "1.1.0"
+kira = "0.12"
 mdns-sd = { version = "0.22.1", default-features = false, features = ["logging"] }
 rustls = { version = "0.23.48", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 rustrict = { version = "0.7.39", default-features = false, features = ["censor"] }
