@@ -1,0 +1,88 @@
+//! The compactor, on the package source fixture and on broken copies of it.
+
+use std::path::{Path, PathBuf};
+
+use wanderdelve_server::compact::compact;
+
+fn fixture() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../wanderdelve-source/testdata/package")
+}
+
+/// A copy of the fixture in `dir`, to break.
+fn copy(dir: &Path) -> PathBuf {
+    fn walk(from: &Path, to: &Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for entry in std::fs::read_dir(from).unwrap().flatten() {
+            let (from, to) = (entry.path(), to.join(entry.file_name()));
+            if from.is_dir() {
+                walk(&from, &to);
+            } else {
+                std::fs::copy(&from, &to).unwrap();
+            }
+        }
+    }
+    let to = dir.join("package");
+    walk(&fixture(), &to);
+    to
+}
+
+#[test]
+fn a_whole_package_compacts_into_its_release() {
+    let dir = tempfile::tempdir().unwrap();
+    let done = compact(&fixture(), &dir.path().join("packages"));
+    assert_eq!(done.problems, Vec::<String>::new());
+    let release = done.release.unwrap();
+    assert_eq!(release.manifest.slug, "fixture");
+    assert_eq!(
+        release.hash,
+        wanderdelve_source::release::build(&fixture()).unwrap().hash,
+        "the same release as building it alone"
+    );
+}
+
+#[test]
+fn every_problem_loading_finds_is_reported_with_where_it_is() {
+    let dir = tempfile::tempdir().unwrap();
+    let package = copy(dir.path());
+    let quest = package.join("lands/verdant/records/quests/tbfetch1.json");
+    let text = std::fs::read_to_string(&quest)
+        .unwrap()
+        .replace("\"name\"", "\"title\"");
+    std::fs::write(&quest, text).unwrap();
+    let pup = package.join("records/creatures/wolf-pup.json");
+    let text = std::fs::read_to_string(&pup)
+        .unwrap()
+        .replace("[1, 2]", "\"high\"");
+    std::fs::write(&pup, text).unwrap();
+
+    let done = compact(&package, &dir.path().join("packages"));
+    assert!(done.release.is_none());
+    assert_eq!(done.problems.len(), 2, "{:#?}", done.problems);
+    assert!(
+        done.problems
+            .iter()
+            .any(|p| p == "skipping quest tbfetch1 in verdant's quests: it has no name"),
+        "{:#?}",
+        done.problems
+    );
+    assert!(
+        done.problems.iter().any(|p| p.contains("wolf-pup")),
+        "{:#?}",
+        done.problems
+    );
+}
+
+#[test]
+fn a_package_that_wont_read_says_where() {
+    let dir = tempfile::tempdir().unwrap();
+    let package = copy(dir.path());
+    std::fs::write(package.join("records/lore/the-sleeper.json"), "{ not json").unwrap();
+    let done = compact(&package, &dir.path().join("packages"));
+    assert!(done.release.is_none());
+    assert_eq!(done.problems.len(), 1);
+    assert!(
+        done.problems[0].starts_with("records/lore/the-sleeper.json"),
+        "{:#?}",
+        done.problems
+    );
+}

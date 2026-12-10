@@ -41,7 +41,7 @@ cargo run -p wanderdelve-server -- import-characters characters.jsonl --saves tm
 cargo run -p wanderdelve-server -- serve --world <folder|zip> --saves tmp/saves.sqlite --port <port>
 ```
 
-A World package plays the same way, from its source folder or its release zip. A Game plays with `serve --game games/<name> [--packages <folder>]`, its save in its folder and its packages by default in the `packages/` beside `games/`. Build the release with `cargo run --release -p wanderdelve-server -- release <source folder> <out folder>`.
+A World package plays the same way, from its source folder or its release zip. A Game plays with `serve --game games/<name> [--packages <folder>]`, its save in its folder and its packages by default in the `packages/` beside `games/`. Check a package and build its release with `cargo run --release -p wanderdelve-server -- compact <source folder> <out folder> [--packages <folder>]`: it prints every problem it finds, with where, and builds nothing till there are none.
 
 On a server without the app, such as a VPS reached over SSH, the `game` command does what Manage does, in the data folder `--root` names (by default the current one), holding `games/` and `packages/`. It changes a Game only while it's stopped:
 

@@ -1,6 +1,6 @@
 # Package source
 
-What authors keep in git: the source a package is built from. A release zip is built from it (Releases, at the end), and the compactor will add tiles and everything derived from them. Nothing in the source is derived: no tiles, plates, platters, bakes, navmeshes or road cells. `wanderdelve-source` reads and writes it.
+What authors keep in git: the source a package is built from. The compactor checks it and builds a release zip from it (Releases, at the end). What's derived from it, such as tiles and navmeshes, is worked out where it's played. Nothing in the source is derived: no tiles, plates, platters, bakes, navmeshes or road cells. `wanderdelve-source` reads and writes it.
 
 Coordinates are feet in the Land, x east and z south, y up. Heights are quarter feet.
 
@@ -152,7 +152,7 @@ A network's record (`records/cave-networks/<network>.json`) holds its box, origi
 
 ## Releases
 
-A release is one zip, what the client and server install and read in place: `wanderdelve-server release <source folder> <out folder>` builds it. It holds:
+A release is one zip, what the client and server install and read in place: the compactor, `wanderdelve-server compact <source folder> <out folder> [--packages <folder>]`, builds it. It first loads the package as the game would, among the newest installed packages it depends on (by default in `packages/`): every record kind of a World, and every Land's ground, plate by plate. It prints every problem it finds, each saying where, and builds the release only when there are none. It holds:
 
 - `package.json`, the manifest, with `holds` added: the kinds of its own records, its Lands' keys and the kinds of its assets, each in order.
 - `records.sqlite`: the package's records, each Land's settings and records, and every asset's metadata, in tables `records`, `lands`, `land_records` and `assets`, each record as its JSON. Its `application_id` marks it, and its `user_version` is the format.

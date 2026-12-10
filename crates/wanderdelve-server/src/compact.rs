@@ -1,0 +1,136 @@
+//! The compactor: checks a package's source as fully as the game can, and builds its release only
+//! when nothing's wrong, giving back every problem found, each saying where.
+//!
+//! It reads the source strictly (`Package::read`), builds the release, then loads the package as
+//! the game would, among the newest installed packages it depends on: a World's every record kind,
+//! and every Land's ground, plate by plate. What the game's loaders skip as they read, they warn of
+//! (`tracing::warn!`), naming the file; the compactor gathers those warnings as its problems.
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use tracing::field::{Field, Visit};
+use tracing_subscriber::layer::{Context, SubscriberExt};
+use wanderdelve_source::{Kind, Package, PackageSet, release};
+
+/// What the compactor found: the release, where nothing was wrong, and every problem.
+pub struct Compacted {
+    pub release: Option<release::Release>,
+    pub problems: Vec<String>,
+}
+
+/// Checks the package source at `source`, among the newest of each installed package in
+/// `packages`, and builds its release if there are no problems.
+pub fn compact(source: &Path, packages: &Path) -> Compacted {
+    let failed = |problem: String| Compacted {
+        release: None,
+        problems: vec![problem],
+    };
+    let package = match Package::read(source) {
+        Ok(package) => package,
+        Err(e) => return failed(e.to_string()),
+    };
+    let built = match release::build(source) {
+        Ok(built) => built,
+        Err(e) => return failed(e.to_string()),
+    };
+    let problems = gathered(|problems| load(source, packages, &package, problems));
+    Compacted {
+        release: problems.is_empty().then_some(built),
+        problems,
+    }
+}
+
+/// Loads the package as the game would, adding to `problems` what stops it loading.
+fn load(source: &Path, packages: &Path, package: &Package, problems: &mut Vec<String>) {
+    let slug = &package.manifest.slug;
+    let set = match set_with(source, packages, slug) {
+        Ok(set) => Arc::new(set),
+        Err(e) => return problems.push(e),
+    };
+    if package.manifest.kind == Kind::World
+        && let Err(e) = wanderdelve_world::World::read_package(set.clone(), slug)
+    {
+        problems.push(e.to_string());
+    }
+    if package.lands.is_empty() {
+        return;
+    }
+    let source = match wanderdelve_world::source::Source::package(set, slug) {
+        Ok(source) => Arc::new(source),
+        Err(e) => return problems.push(e.to_string()),
+    };
+    for (key, land) in &package.lands {
+        let ground = wanderdelve_ground::Ground::of(source.clone(), key);
+        if let Err(e) = ground.platters() {
+            problems.push(format!("lands/{key}: {e}"));
+        }
+        for (cx, cz) in land.ground.chunks() {
+            let (cx, cz) = (i64::from(cx), i64::from(cz));
+            let checked = ground
+                .plate_slabs(cx, cz)
+                .and_then(|_| ground.plate_structures(cx, cz));
+            if let Err(e) = checked {
+                problems.push(format!("lands/{key}/ground/{cx}_{cz}: {e}"));
+            }
+        }
+    }
+}
+
+/// The package at `source` with the newest installed of every other slug in `packages`.
+fn set_with(source: &Path, packages: &Path, slug: &str) -> Result<PackageSet, String> {
+    let mut paths: Vec<PathBuf> = wanderdelve_game::installed::Packages::new(packages)
+        .newest()
+        .into_iter()
+        .filter(|p| p.manifest.slug != slug)
+        .map(|p| p.path)
+        .collect();
+    paths.push(source.to_path_buf());
+    PackageSet::open(&paths).map_err(|e| e.to_string())
+}
+
+/// Runs `then` on this thread, giving back its problems with the warnings logged meanwhile
+/// before them, each once and in order.
+fn gathered(then: impl FnOnce(&mut Vec<String>)) -> Vec<String> {
+    let warnings = Arc::new(Mutex::new(Vec::new()));
+    let subscriber = tracing_subscriber::registry().with(Warnings(warnings.clone()));
+    let mut problems = Vec::new();
+    tracing::subscriber::with_default(subscriber, || then(&mut problems));
+    let mut out: Vec<String> = warnings.lock().expect("no one panics holding it").clone();
+    out.extend(problems);
+    let mut seen = std::collections::HashSet::new();
+    out.retain(|p| seen.insert(p.clone()));
+    out
+}
+
+/// A layer that keeps each warning's message, and worse.
+struct Warnings(Arc<Mutex<Vec<String>>>);
+
+impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for Warnings {
+    fn on_event(&self, event: &tracing::Event<'_>, _: Context<'_, S>) {
+        if *event.metadata().level() > tracing::Level::WARN {
+            return;
+        }
+        let mut message = Message(String::new());
+        event.record(&mut message);
+        let text = message.0;
+        let text = text.strip_prefix("worlds: ").unwrap_or(&text).to_string();
+        self.0.lock().expect("no one panics holding it").push(text);
+    }
+}
+
+struct Message(String);
+
+impl Visit for Message {
+    fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+        if field.name() == "message" {
+            self.0 = format!("{value:?}");
+        }
+    }
+
+    fn record_str(&mut self, field: &Field, value: &str) {
+        if field.name() == "message" {
+            self.0 = value.to_string();
+        }
+    }
+}

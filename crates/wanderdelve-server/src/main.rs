@@ -6,7 +6,7 @@ use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 use wanderdelve_protocol::login::Mode;
 use wanderdelve_server::cli::{
-    Cli, Command, ImportCharacters, Invite, LoadTestArgs, Logins, Password, Release, Serve,
+    Cli, Command, Compact, ImportCharacters, Invite, LoadTestArgs, Logins, Password, Serve,
 };
 
 #[tokio::main]
@@ -22,7 +22,7 @@ async fn main() -> anyhow::Result<()> {
         Command::Logins(logins) => set_logins(logins),
         Command::Invite(invite) => make_invite(&invite),
         Command::Password(password) => set_password(&password),
-        Command::Release(release) => build_release(&release),
+        Command::Compact(compact) => build_release(&compact),
         Command::Game(game) => {
             println!(
                 "{}",
@@ -40,9 +40,19 @@ async fn main() -> anyhow::Result<()> {
     }
 }
 
-fn build_release(args: &Release) -> anyhow::Result<()> {
-    let release = wanderdelve_source::release::build(&args.package)
-        .with_context(|| format!("can't build {}", args.package.display()))?;
+fn build_release(args: &Compact) -> anyhow::Result<()> {
+    let compacted = wanderdelve_server::compact::compact(&args.package, &args.packages);
+    for problem in &compacted.problems {
+        eprintln!("{problem}");
+    }
+    let Some(release) = compacted.release else {
+        let n = compacted.problems.len();
+        bail!(
+            "{} has {n} problem{}; no release was built",
+            args.package.display(),
+            if n == 1 { "" } else { "s" }
+        );
+    };
     let path = release.write_to(&args.out)?;
     println!(
         "{}: {:.1} MB, SHA-256 {}",

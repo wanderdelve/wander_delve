@@ -2,6 +2,7 @@
 
 pub mod auth;
 pub mod cli;
+pub mod compact;
 pub mod connection;
 pub mod content;
 pub mod create;

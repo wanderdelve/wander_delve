@@ -33,9 +33,9 @@ pub enum Command {
     /// Gives a player a password, as for one who never set one before the server stopped
     /// trusting names. Run it while the server's stopped.
     Password(Password),
-    /// Builds a package's source into its release zip, named for its hash, and prints where it
-    /// went.
-    Release(Release),
+    /// Checks a package's source as fully as the game can, printing every problem with where it
+    /// is, and builds its release zip, named for its hash, only when there are none.
+    Compact(Compact),
     /// Lists, makes and fixes the Games in a data folder, as the app's Manage does. A Game's
     /// changed only while it's stopped.
     Game(GameArgs),
@@ -147,11 +147,14 @@ pub enum GameAction {
 }
 
 #[derive(Debug, clap::Args)]
-pub struct Release {
+pub struct Compact {
     /// The package's source folder.
     pub package: PathBuf,
     /// The folder to put the release in.
     pub out: PathBuf,
+    /// The installed packages it's checked among: the newest of each it depends on.
+    #[arg(long, default_value = "packages")]
+    pub packages: PathBuf,
 }
 
 #[derive(Debug, clap::Args)]
