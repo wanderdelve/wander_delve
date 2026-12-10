@@ -105,8 +105,11 @@ fn main() -> anyhow::Result<()> {
                 .with_context(|| format!("couldn't read {}", views.display()))?;
             let list = views::read(&text).map_err(anyhow::Error::msg)?;
             let world_path = world;
-            let world = World::open(&world_path)
-                .with_context(|| format!("couldn't open the world at {}", world_path.display()))?;
+            let world = match &packages {
+                Some(dir) => World::open_among(&world_path, dir),
+                None => World::open(&world_path),
+            }
+            .with_context(|| format!("couldn't open the world at {}", world_path.display()))?;
             let continent = match continent {
                 Some(key) => key,
                 None => match world.continents.first() {

@@ -232,3 +232,45 @@ fn a_world_opens_from_a_release_zip_as_from_its_package() {
         "the server hands it out and hashes it as it does a world's files"
     );
 }
+
+#[test]
+fn a_world_package_opens_among_the_packages_it_depends_on() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut manifest = Manifest::new("small", Kind::World, "Small");
+    manifest
+        .dependencies
+        .push(wanderdelve_source::manifest::Dependency {
+            slug: "stock-things".into(),
+            version: Some("0.1.0".parse().unwrap()),
+            hash: None,
+        });
+    let mut world = Package::new(manifest);
+    world
+        .records
+        .insert("world", "settings", map(json!({"name": "Small"})))
+        .unwrap();
+    let mut land = Land::new("main").unwrap();
+    land.settings = map(json!({"name": "Main"}));
+    world.lands.insert("main".into(), land);
+    world.write(&dir.path().join("small")).unwrap();
+    let packages = dir.path().join("packages");
+    Package::new(Manifest::new("stock-things", Kind::Assets, "Things"))
+        .write(&packages.join("stock-things"))
+        .unwrap();
+    // A copy of the World among them is passed over for the one asked for.
+    Package::new(Manifest::new("small", Kind::World, "Old small"))
+        .write(&packages.join("small"))
+        .unwrap();
+
+    let path = dir.path().join("small");
+    assert!(
+        crate::World::open(&path).is_err(),
+        "alone, it hasn't got what it needs"
+    );
+    let opened = crate::World::open_among(&path, &packages).unwrap();
+    assert_eq!(opened.name, "Small");
+    let Source::Package(p) = opened.source.as_ref() else {
+        panic!("a package World");
+    };
+    assert!(p.set.get("stock-things").is_some());
+}

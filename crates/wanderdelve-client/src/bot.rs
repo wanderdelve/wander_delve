@@ -90,7 +90,9 @@ pub fn run(args: &Args, folders: &Folders, log: Log) -> Result<[f64; 3], String>
     };
     // A world in world files finds its biomes among the installed packages.
     crate::packages::pool(&crate::packages::folder(&folders.packages()));
-    let world = Arc::new(World::open(&world).map_err(|e| format!("can't read the world: {e}"))?);
+    let world = Arc::new(
+        World::open_among(&world, &folders.packages()).map_err(|e| format!("can't read the world: {e}"))?,
+    );
     let character = match args.character {
         Some(id) => id,
         None => net::characters(&args.server, &pins, &args.player, logs_in.as_ref())?

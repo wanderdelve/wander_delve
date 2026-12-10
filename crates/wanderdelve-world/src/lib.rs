@@ -254,6 +254,31 @@ impl World {
         Self::read(Files::open(path)?)
     }
 
+    /// Reads the world at `path` as `open` does, a World package among the packages in folder
+    /// `packages` (`PackageSet::in_folder`), so the ones it depends on are there: the newest of
+    /// each, other than itself.
+    pub fn open_among(path: &Path, packages: &Path) -> Result<Self, Error> {
+        if !wanderdelve_source::files::is_package(path) {
+            return Self::open(path);
+        }
+        let package = |e: wanderdelve_source::Error| Error::Package(e.to_string());
+        let own = wanderdelve_source::Manifest::read(
+            &wanderdelve_source::files::Folder::open(path).map_err(package)?,
+        )
+        .map_err(package)?;
+        let others = wanderdelve_source::PackageSet::in_folder(packages).map_err(package)?;
+        let mut paths = vec![path.to_path_buf()];
+        paths.extend(
+            others
+                .members()
+                .iter()
+                .filter(|m| m.slug() != own.slug)
+                .map(|m| m.folder.root().to_path_buf()),
+        );
+        let set = wanderdelve_source::PackageSet::open(&paths).map_err(package)?;
+        Self::read_package(Arc::new(set), &own.slug)
+    }
+
     /// Just the classes of the world in `files`, as `read` reads them, for what shows their
     /// abilities and statuses by name: none where its world.json doesn't read.
     pub fn classes_in(source: &Source) -> Vec<Arc<Class>> {
