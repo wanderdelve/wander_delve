@@ -21,6 +21,7 @@ use crate::objects::build::{ObjectMesh, copy_tint, object_mesh};
 use crate::objects::lofi::lofi_recipe;
 use crate::objects::pictures::{Picture, PictureSet, picture_sets};
 use crate::objects::recipe::Recipe;
+use crate::objects::tiled::{TiledSet, tiled_sets};
 use crate::passes::{Context, Pass, Prepare, halved, shader};
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
 
@@ -46,8 +47,10 @@ pub struct ObjectVertex {
     pub color: [f32; 3],
     pub normal: [f32; 3],
     pub edge_dist: [f32; 4],
+    /// How far it's edged; on an overlay, how much lighter or darker each copy of its image may
+    /// be, its jitter.
     pub edge_on: f32,
-    /// Where it is on its picture, for a pictured part.
+    /// Where it is on its picture, for a pictured part or an overlay.
     pub uv: [f32; 2],
 }
 
@@ -66,17 +69,41 @@ pub struct Copy {
     pub out_to: f32,
 }
 
-/// One mesh of a kind: its plain pieces, or those wearing a picture, by its key.
+/// What a part of a kind wears, by its picture's key.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Wears {
+    /// Nothing: its plain pieces, in their colours.
+    Plain,
+    /// A picture other kinds may wear too: a bark or a leaf sheet.
+    Picture(String),
+    /// An image in the kind's own colours laid over it, see-through: a tiled image.
+    Overlay(String),
+}
+
+impl Wears {
+    /// Which of the pass's pipelines draws it, in the order they draw.
+    fn layer(&self) -> usize {
+        match self {
+            Wears::Plain => 0,
+            Wears::Picture(_) => 1,
+            Wears::Overlay(_) => 2,
+        }
+    }
+}
+
+/// One mesh of a kind, and what it wears.
 pub struct Part {
-    pub picture: Option<String>,
+    pub wears: Wears,
     pub corners: Vec<ObjectVertex>,
 }
 
-/// A picture decoded: its key, its size, and its levels, each half the last.
+/// A picture decoded: its key, its size, its levels, each half the last, and whether its pixels
+/// are drawn crisp, as an overlay's are, with no levels past the first.
 pub struct Decoded {
     pub key: String,
     pub size: [u32; 2],
     pub levels: Vec<Vec<u8>>,
+    pub crisp: bool,
 }
 
 /// A tile's objects, made: the meshes of the kinds first met in it, the pictures first worn in
@@ -123,19 +150,54 @@ fn set_corners(set: &PictureSet) -> Vec<ObjectVertex> {
         .collect()
 }
 
-/// A recipe's parts: its plain mesh, if it has one, and a mesh for each picture it wears, of the
-/// pictures `source` has.
-fn parts(source: &Shared, recipe: &Recipe) -> Vec<Part> {
+/// A tiled set's corners, as the pass draws them, each carrying its jitter.
+fn tiled_corners(set: &TiledSet) -> Vec<ObjectVertex> {
+    (0..set.positions.len())
+        .map(|i| ObjectVertex {
+            at: set.positions[i],
+            color: [1.0; 3],
+            normal: set.normals[i],
+            edge_on: set.jitter[i],
+            uv: set.uvs[i],
+            ..Default::default()
+        })
+        .collect()
+}
+
+/// Kind `kind`'s parts, from its recipe: its plain mesh, if it has one, a mesh for each picture it
+/// wears of the pictures `source` has, and one for each image tiled over it; and those images, in
+/// its colours.
+fn parts(source: &Shared, kind: &str, recipe: &Recipe) -> (Vec<Part>, Vec<Decoded>) {
     let uses = |key: &str| source.object_picture(key).map(|p| p.use_);
     let plain = object_mesh(recipe, &[]).map(|mesh| Part {
-        picture: None,
+        wears: Wears::Plain,
         corners: corners(&mesh),
     });
     let pictured = picture_sets(recipe, &[], &uses).into_iter().map(|set| Part {
         corners: set_corners(&set),
-        picture: Some(set.picture),
+        wears: Wears::Picture(set.picture),
     });
-    plain.into_iter().chain(pictured).collect()
+    let colors = recipe.colors(&[]);
+    let mut images = Vec::new();
+    let mut tiled = Vec::new();
+    for set in tiled_sets(recipe, &|id| source.object_image(id).is_some()) {
+        let Some(image) = source.object_image(&set.image) else {
+            continue;
+        };
+        let key = format!("{kind}@{}", set.image);
+        let size = image.size() as u32;
+        images.push(Decoded {
+            key: key.clone(),
+            size: [size, size],
+            levels: vec![image.rgba(&colors)],
+            crisp: true,
+        });
+        tiled.push(Part {
+            corners: tiled_corners(&set),
+            wears: Wears::Overlay(key),
+        });
+    }
+    (plain.into_iter().chain(pictured).chain(tiled).collect(), images)
 }
 
 /// A picture's file decoded and halved down to a pixel, or None for one that won't decode.
@@ -152,6 +214,7 @@ fn decode(key: &str, picture: &Picture) -> Option<Decoded> {
         key: key.to_string(),
         size: [w, h],
         levels: halved(rgba.as_raw(), w as usize, h as usize),
+        crisp: false,
     })
 }
 
@@ -173,8 +236,12 @@ pub fn make(source: &Shared, tile: (i64, i64), kept: &mut Kept) -> Made {
         };
         let mut drawn = |kind: String, recipe: Option<&Recipe>| {
             *built.entry(kind.clone()).or_insert_with(|| {
-                let parts = recipe.map(|r| parts(source, r)).unwrap_or_default();
-                for key in parts.iter().filter_map(|p| p.picture.as_ref()) {
+                let (parts, images) = recipe.map(|r| parts(source, &kind, r)).unwrap_or_default();
+                made.pictures.extend(images);
+                for key in parts.iter().filter_map(|p| match &p.wears {
+                    Wears::Picture(key) => Some(key),
+                    _ => None,
+                }) {
                     if pictures.insert(key.clone())
                         && let Some(decoded) = source.object_picture(key).and_then(|p| decode(key, &p))
                     {
@@ -263,14 +330,17 @@ type KindCopies = (String, Vec<Copy>);
 /// A kind's copies in every tile drawn: the kind, their buffer, and how many.
 type Batch = (String, wgpu::Buffer, u32);
 
-/// A part of a kind on the GPU: the picture it wears, if any, its mesh and how many corners.
-type GpuPart = (Option<String>, wgpu::Buffer, u32);
+/// A part of a kind on the GPU: what it wears, its mesh and how many corners.
+type GpuPart = (Wears, wgpu::Buffer, u32);
 
 pub struct ObjectPass {
     pipeline: wgpu::RenderPipeline,
     pictured: wgpu::RenderPipeline,
+    overlaid: wgpu::RenderPipeline,
     picture_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
+    /// For overlays: their pixels crisp, as the old client draws them.
+    crisp: wgpu::Sampler,
     worker: Option<Worker>,
     /// Each kind's parts.
     kinds: HashMap<String, Vec<GpuPart>>,
@@ -290,6 +360,7 @@ fn pipeline(
     module: &wgpu::ShaderModule,
     layouts: &[Option<&wgpu::BindGroupLayout>],
     fs: &str,
+    overlay: bool,
 ) -> wgpu::RenderPipeline {
     let device = context.device;
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -327,7 +398,7 @@ fn pipeline(
             compilation_options: Default::default(),
             targets: &[Some(wgpu::ColorTargetState {
                 format: COLOR_FORMAT,
-                blend: None,
+                blend: overlay.then_some(wgpu::BlendState::ALPHA_BLENDING),
                 write_mask: wgpu::ColorWrites::ALL,
             })],
         }),
@@ -335,10 +406,20 @@ fn pipeline(
         primitive: wgpu::PrimitiveState::default(),
         depth_stencil: Some(wgpu::DepthStencilState {
             format: DEPTH_FORMAT,
-            depth_write_enabled: Some(true),
+            // An overlay lies just off what it's over, toward the camera, which reversed depth
+            // makes greater, and leaves the depth to it.
+            depth_write_enabled: Some(!overlay),
             depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
             stencil: Default::default(),
-            bias: Default::default(),
+            bias: if overlay {
+                wgpu::DepthBiasState {
+                    constant: 2,
+                    slope_scale: 2.0,
+                    clamp: 0.0,
+                }
+            } else {
+                Default::default()
+            },
         }),
         multisample: wgpu::MultisampleState {
             count: SAMPLES,
@@ -386,13 +467,27 @@ impl ObjectPass {
             ..Default::default()
         });
         ObjectPass {
-            pipeline: pipeline(context, &module, &[Some(context.frame_layout)], "fs"),
+            pipeline: pipeline(context, &module, &[Some(context.frame_layout)], "fs", false),
             pictured: pipeline(
                 context,
                 &module,
                 &[Some(context.frame_layout), Some(&picture_layout)],
                 "fs_pictured",
+                false,
             ),
+            overlaid: pipeline(
+                context,
+                &module,
+                &[Some(context.frame_layout), Some(&picture_layout)],
+                "fs_overlay",
+                true,
+            ),
+            crisp: device.create_sampler(&wgpu::SamplerDescriptor {
+                label: Some("object overlay"),
+                address_mode_u: wgpu::AddressMode::Repeat,
+                address_mode_v: wgpu::AddressMode::Repeat,
+                ..Default::default()
+            }),
             picture_layout,
             sampler,
             worker: None,
@@ -436,7 +531,11 @@ impl ObjectPass {
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                    resource: wgpu::BindingResource::Sampler(if picture.crisp {
+                        &self.crisp
+                    } else {
+                        &self.sampler
+                    }),
                 },
             ],
         })
@@ -517,7 +616,7 @@ impl Pass for ObjectPass {
                             contents: bytemuck::cast_slice(&part.corners),
                             usage: wgpu::BufferUsages::VERTEX,
                         });
-                        (part.picture, buffer, part.corners.len() as u32)
+                        (part.wears, buffer, part.corners.len() as u32)
                     })
                     .collect();
                 self.kinds.insert(kind, parts);
@@ -547,16 +646,20 @@ impl Pass for ObjectPass {
     }
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
-        // The plain parts first, then those wearing pictures, so each pipeline is set once.
-        for wearing in [false, true] {
-            pass.set_pipeline(if wearing { &self.pictured } else { &self.pipeline });
+        // The plain parts first, then those wearing pictures, then the see-through overlays over
+        // them, so each pipeline is set once.
+        for (layer, pipeline) in [&self.pipeline, &self.pictured, &self.overlaid]
+            .into_iter()
+            .enumerate()
+        {
+            pass.set_pipeline(pipeline);
             for (kind, buffer, count) in &self.batches {
-                for (picture, mesh, corners) in self.kinds.get(kind).into_iter().flatten() {
-                    if picture.is_some() != wearing {
+                for (wears, mesh, corners) in self.kinds.get(kind).into_iter().flatten() {
+                    if wears.layer() != layer {
                         continue;
                     }
-                    if let Some(picture) = picture {
-                        let Some(group) = self.pictures.get(picture) else {
+                    if let Wears::Picture(key) | Wears::Overlay(key) = wears {
+                        let Some(group) = self.pictures.get(key) else {
                             continue;
                         };
                         pass.set_bind_group(1, group, &[]);

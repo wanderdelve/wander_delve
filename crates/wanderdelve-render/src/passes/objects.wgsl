@@ -95,3 +95,21 @@ fn fs_pictured(in: ObjectOut) -> @location(0) vec4<f32> {
     let shaded = to_srgb(lit(seen.rgb * in.color, normalize(in.normal)));
     return vec4<f32>(fogged(shaded, in.at), 1.0);
 }
+
+// An overlay's image, tiled over a piece: its uvs count copies of it, v up as the old client has
+// them, and each copy is a little lighter or darker by its jitter, carried in `edge_on`. Where the
+// image is clear, a faint white or black film lightens or darkens what's under it.
+@fragment
+fn fs_overlay(in: ObjectOut) -> @location(0) vec4<f32> {
+    var seen = textureSample(picture, picture_sampler, vec2<f32>(in.uv.x, -in.uv.y));
+    let shade = in.edge_on * (fract(sin(dot(floor(in.uv), vec2<f32>(12.9898, 78.233))) * 43758.5453) - 0.5);
+    var rgb = seen.rgb * (1.0 + shade);
+    let film = abs(shade) * (1.0 - seen.a);
+    let alpha = seen.a + film;
+    if alpha <= 0.0 {
+        discard;
+    }
+    rgb = (rgb * seen.a + step(0.0, shade) * film) / alpha;
+    let shaded = to_srgb(lit(rgb * in.color, normalize(in.normal)));
+    return vec4<f32>(fogged(shaded, in.at), alpha);
+}

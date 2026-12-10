@@ -171,6 +171,13 @@ impl crate::ground::tiles::TileSource for Placed {
                 at("built:b1gvz6c3", 3.0, 1.0, 4.0),
             ];
         }
+        if (tx, tz) == (3, 0) {
+            return vec![
+                at("built:bmill002", 1.0, 1.0, 4.0),
+                at("built:bmill010", 3.0, 1.0, 4.0),
+                at("built:bmill002", 5.0, 2.0, 4.0),
+            ];
+        }
         if (tx, tz) != (0, 0) {
             return Vec::new();
         }
@@ -183,6 +190,14 @@ impl crate::ground::tiles::TileSource for Placed {
     }
     fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<super::recipe::Recipe>> {
         self.0.get(kind).cloned()
+    }
+    /// The fixture's images.
+    fn object_image(&self, id: &str) -> Option<std::sync::Arc<super::images::Image>> {
+        let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
+        super::images::images(&package)
+            .unwrap()
+            .remove(id)
+            .map(std::sync::Arc::new)
     }
     /// The fixture's barks and sheets, each a 2 by 2 picture.
     fn object_picture(&self, key: &str) -> Option<std::sync::Arc<super::pictures::Picture>> {
@@ -409,10 +424,11 @@ fn a_tree_is_drawn_by_its_pictured_parts_each_picture_decoded_once() {
         .meshes
         .iter()
         .map(|(kind, parts)| {
-            (
-                kind.as_str(),
-                parts.iter().map(|p| p.picture.as_deref()).collect(),
-            )
+            let wears = parts.iter().map(|p| match &p.wears {
+                crate::passes::objects::Wears::Picture(key) => Some(key.as_str()),
+                _ => None,
+            });
+            (kind.as_str(), wears.collect())
         })
         .collect();
     assert_eq!(
@@ -516,4 +532,49 @@ fn tiled_pieces_are_laid_as_the_old_client_lays_them() {
             }
         }
     }
+}
+
+#[test]
+fn tiled_kinds_wear_overlays_their_images_in_their_own_colours_made_once_a_kind() {
+    use crate::passes::objects::Wears;
+    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
+    let recipes: std::collections::HashMap<_, _> = super::recipes(&package)
+        .unwrap()
+        .into_iter()
+        .map(|(id, r)| (format!("built:{id}"), std::sync::Arc::new(r)))
+        .collect();
+    let source: crate::ground::loader::Shared = std::sync::Arc::new(Placed(recipes.clone()));
+    let mut kept = crate::passes::objects::Kept::default();
+    let made = crate::passes::objects::make(&source, (3, 0), &mut kept);
+    let parts: Vec<(&str, Vec<&Wears>)> = made
+        .meshes
+        .iter()
+        .map(|(kind, parts)| (kind.as_str(), parts.iter().map(|p| &p.wears).collect()))
+        .collect();
+    let overlay = |key: &str| Wears::Overlay(key.into());
+    assert_eq!(
+        parts,
+        [
+            (
+                "built:bmill002",
+                vec![&Wears::Plain, &overlay("built:bmill002@bithtch0")]
+            ),
+            (
+                "built:bmill010",
+                vec![&Wears::Plain, &overlay("built:bmill010@bithtch0")]
+            ),
+        ]
+    );
+    let thatch = &super::images::images(&package).unwrap()["bithtch0"];
+    for (picture, kind) in made.pictures.iter().zip(["built:bmill002", "built:bmill010"]) {
+        assert_eq!(picture.key, format!("{kind}@bithtch0"));
+        assert!(picture.crisp, "{kind}: drawn crisp");
+        assert_eq!(picture.levels, [thatch.rgba(&recipes[kind].colors(&[]))]);
+    }
+    assert_eq!(made.pictures.len(), 2);
+    let overlaid = &made.meshes[0].1[1].corners;
+    assert!(
+        overlaid.iter().all(|c| c.edge_on == 0.1),
+        "each corner carries its jitter"
+    );
 }
