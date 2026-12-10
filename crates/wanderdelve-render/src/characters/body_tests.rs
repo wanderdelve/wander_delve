@@ -267,3 +267,34 @@ fn built_steady_wear_is_noted_on_each_corner_and_not_put_on() {
     );
     assert_eq!(rotting.wear_list[0].style, "rot");
 }
+
+#[test]
+fn built_steady_armor_is_painted_by_its_pieces_colors() {
+    let bodies = sample_bodies();
+    for kind in ["cloth", "leather", "chain", "plate"] {
+        let mut armor = serde_json::Map::new();
+        for slot in super::look::ARMOR_SLOTS {
+            armor.insert(
+                slot.into(),
+                serde_json::json!({"type": kind, "colors": ["#a05020", "#3060c0"]}),
+            );
+        }
+        // A short face has its brow ring built or not, so both builds have the same corners.
+        let raw = serde_json::json!({"body": "humanoid", "faceLength": 0.2, "armor": armor});
+        let plain = body_mesh(&Look::from_value(&raw), &bodies);
+        let mut look = Look::from_value(&raw);
+        look.steady = true;
+        let steady = body_mesh(&look, &bodies);
+        assert_eq!(steady.positions, plain.positions, "{kind}");
+        assert!(
+            steady.paint_list.iter().all(|p| !matches!(p, super::mesh::Paint::Rgb(c) if *c == [160.0 / 255.0, 80.0 / 255.0, 32.0 / 255.0])),
+            "{kind}: no piece color left fixed"
+        );
+        let again = steady.painted_by(&super::paint::Painter::for_look(&look, &bodies));
+        let worst = (0..again.len())
+            .filter(|i| !plain.tinted.contains(&(i / 3)))
+            .map(|i| (again[i] - plain.colors[i]).abs())
+            .fold(0.0, f32::max);
+        assert!(worst < 2e-3, "{kind}: {worst}");
+    }
+}

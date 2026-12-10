@@ -199,6 +199,12 @@ impl Painter {
         for (k, v) in &look.paints {
             colors.insert(k.clone(), Value::from(v.as_str()));
         }
+        // Each armor piece's colors, for a look built to be written to a file.
+        for (slot, piece) in &look.armor {
+            for (end, color) in ["main", "trim"].iter().zip(&piece.colors) {
+                colors.insert(format!("armor:{slot}:{end}"), Value::from(color.as_str()));
+            }
+        }
         for (k, v) in body.map(|b| b.groups.clone()).unwrap_or_default() {
             groups.insert(k, v);
         }

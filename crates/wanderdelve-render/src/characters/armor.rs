@@ -63,8 +63,18 @@ pub(super) fn dress_armor(out: &mut MeshOut, parts: &mut Parts, look: &Look, ctx
         if !ARMOR_TYPES.contains(&piece.kind.as_str()) {
             continue;
         }
-        let main = Paint::Rgb(hex(&piece.colors[0]));
-        let trim = Paint::Rgb(hex(&piece.colors[1]));
+        // Built to be written to a file, the piece's colors are areas its painter knows.
+        let (main, trim) = if look.steady {
+            (
+                Paint::area(&format!("armor:{slot}:main")),
+                Paint::area(&format!("armor:{slot}:trim")),
+            )
+        } else {
+            (
+                Paint::Rgb(hex(&piece.colors[0])),
+                Paint::Rgb(hex(&piece.colors[1])),
+            )
+        };
         let style = if ARMOR_STYLES.contains(&piece.style.as_str()) {
             piece.style.as_str()
         } else {
@@ -310,6 +320,7 @@ fn skirt(
         16,
         &|b, a| match color(b, a) {
             Paint::Rgb(c) => Paint::Rgb(c.map(|v| v * 0.55)),
+            Paint::Area(a, tone) if a.starts_with("armor:") => Paint::Area(a, tone).shade(0.55),
             other => other,
         },
         &TubeOpts {
