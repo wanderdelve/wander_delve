@@ -76,7 +76,9 @@ pub struct MouthPieces {
 }
 
 pub use biomes::{BIOMES, BiomeWater, WATER_TYPES, biome_name, biome_tags, biome_water};
-pub use caves::{BakeCrossing, BakeSpan, CAVE_ROCK, CaveBake, CaveBox, CaveEntrance, NetSpan};
+pub use caves::{
+    BakeCrossing, BakeSpan, CAVE_ROCK, CaveBake, CaveBox, CaveEntrance, MOUTH_ROCK_FT, MouthRock, NetSpan,
+};
 pub use error::{Error, Result};
 pub use kinds::{KindEntry, STOCK_KINDS};
 pub use navsearch::{Entrance, Way, pull_taut};

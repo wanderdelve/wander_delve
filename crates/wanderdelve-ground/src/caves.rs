@@ -21,6 +21,7 @@ use serde::Deserialize;
 
 use crate::digits::digits_to_bytes;
 use crate::meshopt::{decode_index_buffer, decode_vertex_buffer};
+use crate::mouths::PIECE_FT;
 use crate::placements::{Placement, read_kinds, read_placements};
 use crate::{BODY_HEIGHTS, Error, Ground, Result, TILE_FT, bail};
 
@@ -134,6 +135,18 @@ pub struct BakeSpan {
     pub floor: f64,
     pub ceiling: f64,
 }
+
+/// What clutter round a tile's cave mouths grows on: the lip round each, where the ground meets
+/// the mouth, and the triangles of their networks' rock within MOUTH_ROCK_FT of it whose middles are
+/// in the tile, three corners a triangle, wound to face the air; all in continent feet.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct MouthRock {
+    pub lips: Vec<[f64; 3]>,
+    pub rock: Vec<[f64; 3]>,
+}
+
+/// How far from a mouth's lip its rock is kept for what grows on it.
+pub const MOUTH_ROCK_FT: f64 = 20.0;
 
 /// A cave layout's entrances.
 pub fn read_entrances(data: &[u8]) -> Result<Vec<CaveEntrance>> {
@@ -621,6 +634,56 @@ impl Ground {
                     .collect(),
             ))
         })
+    }
+
+    /// What clutter round tile (tx, tz)'s cave mouths grows on, or None for a tile no mouth
+    /// reaches.
+    pub fn mouth_rock(&self, tx: i64, tz: i64) -> Result<Option<MouthRock>> {
+        let Some(mouths) = self.with_tile(tx, tz, |t| t.mouths.clone())? else {
+            return Ok(None);
+        };
+        if mouths.is_empty() {
+            return Ok(None);
+        }
+        let mut out = MouthRock::default();
+        for mouth in &mouths {
+            let lips: Vec<[f64; 3]> = mouth
+                .points
+                .iter()
+                .zip(&mouth.heights)
+                .map(|(&[si, sj], &y)| [si as f64 * PIECE_FT, y, sj as f64 * PIECE_FT])
+                .collect();
+            let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+            for l in &lips {
+                for m in 0..3 {
+                    lo[m] = lo[m].min(l[m] - MOUTH_ROCK_FT);
+                    hi[m] = hi[m].max(l[m] + MOUTH_ROCK_FT);
+                }
+            }
+            if let Some(bake) = self.cave_bake_of(&mouth.net)? {
+                for (positions, indices) in bake.meshes() {
+                    for t in indices.as_chunks::<3>().0 {
+                        let corners = t.map(|i| {
+                            let k = i as usize * 3;
+                            [positions[k], positions[k + 1], positions[k + 2]]
+                        });
+                        let near = corners
+                            .iter()
+                            .any(|c| (0..3).all(|m| c[m] >= lo[m] && c[m] <= hi[m]));
+                        // Each tile grows on the rock whose middle is in it, so none grows twice.
+                        let mx = (corners[0][0] + corners[1][0] + corners[2][0]) / 3.0;
+                        let mz = (corners[0][2] + corners[1][2] + corners[2][2]) / 3.0;
+                        let (x0, z0) = (tx as f64 * TILE_FT, tz as f64 * TILE_FT);
+                        let ours = (x0..x0 + TILE_FT).contains(&mx) && (z0..z0 + TILE_FT).contains(&mz);
+                        if near && ours {
+                            out.rock.extend(corners);
+                        }
+                    }
+                }
+            }
+            out.lips.extend(lips);
+        }
+        Ok(Some(out))
     }
 
     /// The continent's cave entrances, from its cave layout, read once.

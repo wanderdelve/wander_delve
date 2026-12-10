@@ -7,7 +7,9 @@ use std::cell::RefCell;
 use std::sync::Arc;
 
 use wanderdelve_ground::platter::Platters;
-use wanderdelve_ground::{CELL_FT, DrawnTile, Ground, Placement, Slab, Structure, TILE_CELLS, TILE_FT};
+use wanderdelve_ground::{
+    CELL_FT, CaveEntrance, DrawnTile, Ground, MouthRock, Placement, Slab, Structure, TILE_CELLS, TILE_FT,
+};
 
 use crate::ground::caves::{CaveGround, CaveVertex, cave_mesh, theme_of};
 use crate::ground::colors;
@@ -30,6 +32,16 @@ pub trait TileSource {
     /// Cave network `slug`'s rock, a triangle list, or None where it has none drawn.
     fn cave_mesh(&self, _slug: &str) -> Option<Vec<CaveVertex>> {
         None
+    }
+
+    /// What clutter round tile (tx, tz)'s cave mouths grows on, or None where none reach it.
+    fn mouth_rock(&self, _tx: i64, _tz: i64) -> Option<MouthRock> {
+        None
+    }
+
+    /// The continent's cave entrances.
+    fn cave_entrances(&self) -> Arc<Vec<CaveEntrance>> {
+        Arc::default()
     }
 
     /// The slabs plate (px, pz) holds.
@@ -132,6 +144,20 @@ impl CaveGround for GroundRound<'_> {
 }
 
 impl TileSource for Ground {
+    fn mouth_rock(&self, tx: i64, tz: i64) -> Option<MouthRock> {
+        Ground::mouth_rock(self, tx, tz).unwrap_or_else(|e| {
+            eprintln!("couldn't read tile {tx}, {tz}'s cave mouths: {e}");
+            None
+        })
+    }
+
+    fn cave_entrances(&self) -> Arc<Vec<CaveEntrance>> {
+        Ground::cave_entrances(self).unwrap_or_else(|e| {
+            eprintln!("couldn't read the cave entrances: {e}");
+            Arc::default()
+        })
+    }
+
     fn tile(&self, tx: i64, tz: i64) -> Option<DrawnTile> {
         self.drawn_tile(tx, tz).unwrap_or_else(|e| {
             eprintln!("couldn't read tile {tx}, {tz}: {e}");

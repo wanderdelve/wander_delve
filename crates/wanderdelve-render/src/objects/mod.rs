@@ -99,6 +99,12 @@ impl TileSource for WithObjects {
     fn cave_mesh(&self, slug: &str) -> Option<Vec<CaveVertex>> {
         self.inner.cave_mesh(slug)
     }
+    fn mouth_rock(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::MouthRock> {
+        self.inner.mouth_rock(tx, tz)
+    }
+    fn cave_entrances(&self) -> Arc<Vec<wanderdelve_ground::CaveEntrance>> {
+        self.inner.cave_entrances()
+    }
     fn plate_slabs(&self, px: i64, pz: i64) -> Vec<Slab> {
         self.inner.plate_slabs(px, pz)
     }
