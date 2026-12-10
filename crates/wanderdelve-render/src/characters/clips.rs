@@ -188,11 +188,13 @@ fn slow_swing(name: &str) -> Option<(f64, f64)> {
     }
 }
 
-/// How a bone moves through a clip: turns, or the pelvis's place, at each of the clip's times.
+/// How a bone moves through a clip: turns, the pelvis's place, or how far it's stretched each way,
+/// at each of the clip's times.
 #[derive(Debug, Clone)]
-enum Track {
+pub(super) enum Track {
     Turn(Vec<[f32; 4]>),
     Place(Vec<[f32; 3]>),
+    Stretch(Vec<[f32; 3]>),
 }
 
 /// One of a character's clips: how long it is, how fast it moves along the ground for a 6ft
@@ -202,8 +204,10 @@ pub struct Clip {
     pub name: String,
     pub duration: f64,
     pub speed: f64,
-    times: Vec<f32>,
-    tracks: Vec<(usize, Track)>,
+    /// When, for a clip that breathes fire or the like, the breath starts and stops, in seconds.
+    pub breath: Option<[f64; 2]>,
+    pub(super) times: Vec<f32>,
+    pub(super) tracks: Vec<(usize, Track)>,
 }
 
 /// A character's skeleton as its clips pose it: its bones, where each rests against its parent,
@@ -223,6 +227,17 @@ pub struct Rig {
 impl Rig {
     /// The rig of a body's bones.
     pub fn new(bones: &[Bone], look: &Look) -> Rig {
+        let mut rig = Rig::scaled(bones, 1.0);
+        rig.scale = bones
+            .iter()
+            .find(|b| b.name == "pelvis")
+            .map_or(1.0, |b| b.at[1] / 3.15);
+        rig.folded = look.wings == "small";
+        rig
+    }
+
+    /// The rig of a body's bones whose clips move its pelvis by `scale`, as a creature frame's do.
+    pub fn scaled(bones: &[Bone], scale: f64) -> Rig {
         let index: HashMap<&str, usize> = bones
             .iter()
             .enumerate()
@@ -240,20 +255,21 @@ impl Rig {
                 DVec3::new(b.at[0] - base[0], b.at[1] - base[1], b.at[2] - base[2])
             })
             .collect();
-        let scale = bones
-            .iter()
-            .find(|b| b.name == "pelvis")
-            .map_or(1.0, |b| b.at[1] / 3.15);
         Rig {
             bones: bones.to_vec(),
             parents,
             offsets,
             scale,
-            folded: look.wings == "small",
+            folded: false,
         }
     }
 
-    fn index(&self, name: &str) -> Option<usize> {
+    /// Where a bone rests against its parent.
+    pub(super) fn offset(&self, i: usize) -> DVec3 {
+        self.offsets[i]
+    }
+
+    pub(super) fn index(&self, name: &str) -> Option<usize> {
         self.bones.iter().position(|b| b.name == name)
     }
 
@@ -350,6 +366,7 @@ impl Rig {
             name: name.to_string(),
             duration,
             speed,
+            breath: None,
             times,
             tracks,
         })
@@ -360,6 +377,7 @@ impl Rig {
     pub fn pose(&self, clip: Option<&Clip>, t: f64) -> Vec<[f32; 16]> {
         let mut turns = vec![DQuat::IDENTITY; self.bones.len()];
         let mut places = self.offsets.clone();
+        let mut stretches = vec![DVec3::ONE; self.bones.len()];
         if let Some(clip) = clip {
             let t = t - (t / clip.duration).floor() * clip.duration;
             let (k, alpha) = interval(&clip.times, t);
@@ -380,21 +398,26 @@ impl Rig {
                         let [x, y, z, w] = turn;
                         turns[*i] = DQuat::from_xyzw(x, y, z, w);
                     }
-                    Track::Place(p) => {
+                    Track::Place(p) | Track::Stretch(p) => {
                         let a = p[k].map(f64::from);
                         let b = p[(k + 1).min(p.len() - 1)].map(f64::from);
-                        places[*i] = DVec3::new(
+                        let v = DVec3::new(
                             a[0] + (b[0] - a[0]) * alpha,
                             a[1] + (b[1] - a[1]) * alpha,
                             a[2] + (b[2] - a[2]) * alpha,
                         );
+                        if matches!(track, Track::Place(_)) {
+                            places[*i] = v;
+                        } else {
+                            stretches[*i] = v;
+                        }
                     }
                 }
             }
         }
         let mut world: Vec<DMat4> = Vec::with_capacity(self.bones.len());
         for i in 0..self.bones.len() {
-            let local = DMat4::from_rotation_translation(turns[i], places[i]);
+            let local = DMat4::from_scale_rotation_translation(stretches[i], turns[i], places[i]);
             let w = match self.parents[i] {
                 Some(p) => world[p] * local,
                 None => local,

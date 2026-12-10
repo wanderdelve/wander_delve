@@ -145,6 +145,27 @@ impl Painter {
     /// pattern's default colors under the coloration's, and the look's own `paints` over both, all
     /// over the look's own colors.
     pub fn for_look(look: &Look, bodies: &Bodies) -> Self {
+        Self::of_look(look, bodies, true, area_groups(), 6.0)
+    }
+
+    /// The painter for a creature frame's look (paint.js's painterFor with no colors under it):
+    /// its body's coloration and the look's own `paints`, the frame's `groups` of areas under the
+    /// body's, and `unit`, how big the frame is in its own feet.
+    pub fn for_frame(look: &Look, bodies: &Bodies, groups: &[(&str, &[&str])], unit: f64) -> Self {
+        let mut map = Map::new();
+        for (name, areas) in groups {
+            map.insert((*name).into(), Value::from(areas.to_vec()));
+        }
+        Self::of_look(look, bodies, false, map, unit)
+    }
+
+    fn of_look(
+        look: &Look,
+        bodies: &Bodies,
+        own_colors: bool,
+        mut groups: Map<String, Value>,
+        unit: f64,
+    ) -> Self {
         let body = bodies.get(&look.body);
         let colorations = body.map(|b| b.colorations.as_slice()).unwrap_or_default();
         let coloration = colorations
@@ -159,8 +180,10 @@ impl Painter {
             .and_then(Value::as_str)
             .and_then(|p| body?.patterns.get(p));
         let mut colors = Map::new();
-        for (k, v) in &look.colors {
-            colors.insert(k.clone(), Value::from(v.as_str()));
+        if own_colors {
+            for (k, v) in &look.colors {
+                colors.insert(k.clone(), Value::from(v.as_str()));
+            }
         }
         for layer in [
             pattern.and_then(|p| p.get("colors")),
@@ -173,7 +196,6 @@ impl Painter {
         for (k, v) in &look.paints {
             colors.insert(k.clone(), Value::from(v.as_str()));
         }
-        let mut groups = area_groups();
         for (k, v) in body.map(|b| b.groups.clone()).unwrap_or_default() {
             groups.insert(k, v);
         }
@@ -181,7 +203,7 @@ impl Painter {
             pattern,
             &colors,
             &groups,
-            6.0,
+            unit,
             js_round(look.height * 1000.0) as i64,
         )
     }

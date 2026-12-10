@@ -18,6 +18,7 @@ use std::sync::LazyLock;
 use serde_json::{Map, Value, json};
 
 use super::bodies::Bodies;
+use super::frames::native_height;
 use super::look::{
     ARMOR_SLOTS, ARMOR_STYLES, ARMOR_TYPES, BEARD, CREST, EARS, EXPRESSIONS, FACE, FLESH, GAIT, HAIR, HANDS,
     HORNS, JEWELRY, LIPS, LOWER, LOWER_ARMS, Look, MUZZLE, NOSE, OFFHANDS, TAIL, TUSKS, UNARMED,
@@ -100,8 +101,7 @@ pub fn default_look() -> &'static Map<String, Value> {
 
 /// A person's height, in feet.
 const PERSON_FT: f64 = 5.8;
-/// A humanoid body's own height, in feet. Creature frames have their own, which aren't ported
-/// yet: their bodies take this one too.
+/// A humanoid body's own height, in feet. A creature's frame gives its own.
 const NATIVE_FT: f64 = 6.0;
 
 /// How much bigger a body of `size` ft is drawn: 1.5 up to half a person's height, falling so its
@@ -504,7 +504,9 @@ pub fn resolve_recipe_value(
         );
         let scale = scale.as_f64().map_or(1.0, |s| s.clamp(0.5, 2.0));
         look.insert("scale".into(), Value::from(scale));
-        let native = NATIVE_FT * creature.scale.unwrap_or(1.0);
+        let native = native_height(&Look::from_value(&Value::Object(look.clone())), bodies)
+            .unwrap_or(NATIVE_FT)
+            * creature.scale.unwrap_or(1.0);
         let size = native * grown(native);
         if !own.contains_key("height") {
             look.insert("height".into(), Value::from(size * scale));

@@ -2,7 +2,8 @@ use serde_json::{Value, json};
 
 use super::cast::{Cast, Kit, Stance, Unit, Way, look_seed};
 
-/// A package holding the test bodies' orc, a wolf, and the sample clips, read as a kit.
+/// A package holding the test bodies' orc, a slime, a body on a skeleton no frame builds, and the
+/// sample clips, read as a kit.
 fn kit() -> (tempfile::TempDir, Kit) {
     let dir = tempfile::tempdir().unwrap();
     let package = dir.path().join("stock-characters");
@@ -27,6 +28,12 @@ fn kit() -> (tempfile::TempDir, Kit) {
         "bodies",
         "orc",
         std::fs::read(testdata.join("bodies/orc.body.json")).unwrap(),
+        "body",
+    );
+    asset(
+        "bodies",
+        "slime",
+        std::fs::read(testdata.join("creatures/slime.body.json")).unwrap(),
         "body",
     );
     asset(
@@ -95,6 +102,7 @@ fn everyone_is_drawn_once_made_and_moves_as_they_go() {
     let person = json!({"hair": "long"});
     let orc = json!({"body": "orc"});
     let wolf = json!({"body": "wolf"});
+    let slime = json!({"body": "slime"});
     let standing = Stance::default();
     let running = Stance {
         speed: 21.0,
@@ -105,10 +113,13 @@ fn everyone_is_drawn_once_made_and_moves_as_they_go() {
         unit(1, &person, standing.clone()),
         unit(-7, &orc, running.clone()),
         unit(-8, &wolf, standing.clone()),
+        unit(-9, &slime, running.clone()),
     ];
     let figures = cast.frame(&kit, &units, 0.1);
-    // The wolf's body isn't a person's: it waits for its frame.
-    assert_eq!(figures.len(), 2);
+    // A body on a skeleton no frame builds stands as a person; the slime is built on its own.
+    assert_eq!(figures.len(), 4);
+    assert_eq!(figures[1].matrices.len(), figures[2].matrices.len());
+    assert_eq!(figures[3].matrices.len(), 4, "the slime's bones");
     let again = cast.frame(&kit, &units, 0.1);
     assert_eq!(again[0].mesh.id, figures[0].mesh.id, "made once");
     assert_ne!(again[1].matrices, figures[1].matrices, "the orc runs on");

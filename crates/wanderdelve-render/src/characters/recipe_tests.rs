@@ -43,7 +43,7 @@ pub(super) fn lcg(seed: u64) -> impl FnMut() -> f64 {
 }
 
 /// Whether two JSON values match, numbers within a hair.
-fn close(a: &Value, b: &Value) -> bool {
+pub(super) fn close(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Number(x), Value::Number(y)) => {
             let (x, y) = (x.as_f64().unwrap(), y.as_f64().unwrap());

@@ -23,6 +23,8 @@ pub struct BodyDef {
     pub colorations: Vec<Value>,
     /// Its own groups of areas, each a list of areas and other groups.
     pub groups: Map<String, Value>,
+    /// The shape its skeleton's frame builds it from (`frames`), for a creature.
+    pub shape: Map<String, Value>,
 }
 
 impl BodyDef {
@@ -57,6 +59,7 @@ impl BodyDef {
                 .cloned()
                 .unwrap_or_default(),
             groups: object("groups"),
+            shape: object("shape"),
         }
     }
 }

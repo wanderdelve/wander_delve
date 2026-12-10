@@ -12,6 +12,7 @@ use super::bodies::{Bodies, BodyDef};
 use super::body::{body_mesh, skeleton};
 use super::clips::{Baked, Clip, Rig, role_clips, stride_rate};
 use super::figures::{Figure, FigureMesh};
+use super::frames::{self, Roles, role};
 use super::look::Look;
 use super::recipe::resolve_recipe;
 
@@ -107,13 +108,15 @@ pub struct Unit<'a> {
     pub stance: Stance,
 }
 
-/// A unit as drawn: the look it was made from, its figure's mesh, its rig, its clips made so far,
-/// and the clip playing, how far through and whether it plays once.
+/// A unit as drawn: the look it was made from, its figure's mesh, its rig, a creature's roles'
+/// clips (None for a person), its clips made so far, and the clip playing, how far through and
+/// whether it plays once.
 struct Drawn {
     from: Value,
     mesh: Arc<FigureMesh>,
     rig: Rig,
     look: Look,
+    roles: Option<Roles>,
     clips: HashMap<String, Option<Clip>>,
     playing: String,
     time: f64,
@@ -128,7 +131,7 @@ pub struct Cast {
 
 impl Cast {
     /// The figures of `units`, each moved on `dt` seconds through its clip, with what `kit` holds.
-    /// One whose body isn't a person's isn't drawn yet.
+    /// A creature is drawn on its skeleton's frame.
     pub fn frame(&mut self, kit: &Kit, units: &[Unit<'_>], dt: f64) -> Vec<Figure> {
         let ids: std::collections::HashSet<i64> = units.iter().map(|u| u.id).collect();
         self.drawn.retain(|id, _| ids.contains(id));
@@ -156,31 +159,31 @@ impl Cast {
     }
 }
 
-/// A unit's figure made from its look, or None for one whose body isn't a person's.
+/// A unit's figure made from its look: a person's body, or a creature's on its frame. None for a
+/// creature whose frame can't build it.
 fn made(kit: &Kit, unit: &Unit<'_>) -> Option<Drawn> {
-    let body = unit.look.get("body").and_then(Value::as_str).unwrap_or("");
-    if !body.is_empty()
-        && kit
-            .bodies
-            .get(body)
-            .is_some_and(|b: &BodyDef| b.skeleton != "humanoid")
-    {
-        return None;
-    }
     let mut random = seeded(look_seed(unit.id, unit.npc, unit.variants));
     let look = resolve_recipe(unit.look, &kit.bodies, &mut random);
-    let items = super::weapons::items(&look);
-    let mesh = Arc::new(FigureMesh::holding(
-        &body_mesh(&look, &kit.bodies),
-        &items,
-        !look.sheathed,
-    ));
-    let rig = Rig::new(&skeleton(&look), &look);
+    let (body, rig, roles, items) = if frames::frame_of_look(&look, &kit.bodies).is_some() {
+        let body = frames::mesh(&look, &kit.bodies)?;
+        let rig = frames::rig_of(&body);
+        (body, rig, Some(frames::roles(&look, &kit.bodies)), Vec::new())
+    } else {
+        // Only people hold things.
+        let items = super::weapons::items(&look);
+        (
+            body_mesh(&look, &kit.bodies),
+            Rig::new(&skeleton(&look), &look),
+            None,
+            items,
+        )
+    };
     Some(Drawn {
         from: unit.look.clone(),
-        mesh,
+        mesh: Arc::new(FigureMesh::holding(&body, &items, !look.sheathed)),
         rig,
         look,
+        roles,
         clips: HashMap::new(),
         playing: String::new(),
         time: 0.0,
@@ -202,11 +205,32 @@ fn gait(walking: bool, way: Way) -> &'static str {
     }
 }
 
+/// The clip a creature plays for `stance`, by its roles, and whether it plays once: its death's,
+/// its walk's or run's on the move, its flight's in the air, else its idle's.
+fn creature_clip(roles: &Roles, stance: &Stance) -> (&'static str, bool) {
+    let idle = role(roles, "idle").unwrap_or("Idle_Loop");
+    if stance.dead {
+        return (role(roles, "death").unwrap_or(idle), true);
+    }
+    let clip = if stance.speed > 0.0 {
+        role(roles, if stance.walking { "walk" } else { "run" })
+    } else if stance.airborne {
+        role(roles, "fly")
+    } else {
+        None
+    };
+    (clip.unwrap_or(idle), false)
+}
+
 impl Drawn {
     /// Its clip `name`, made the first time it's asked for.
     fn clip(&mut self, kit: &Kit, name: &str) -> Option<&Clip> {
         if !self.clips.contains_key(name) {
-            let clip = kit.baked.as_ref().and_then(|b| self.rig.clip(b, name));
+            let clip = if self.roles.is_some() {
+                frames::clip(&self.look, &kit.bodies, &self.rig, name)
+            } else {
+                kit.baked.as_ref().and_then(|b| self.rig.clip(b, name))
+            };
             self.clips.insert(name.to_string(), clip);
         }
         self.clips[name].as_ref()
@@ -215,7 +239,14 @@ impl Drawn {
     /// Plays the clip for `stance` on `dt` seconds, as others.js's animate does, and gives its
     /// bones' pose.
     fn play(&mut self, kit: &Kit, stance: &Stance, dt: f64) -> Vec<[f32; 16]> {
-        let (name, once) = if stance.dead {
+        let idle = self
+            .roles
+            .as_ref()
+            .and_then(|r| role(r, "idle"))
+            .unwrap_or("Idle_Loop");
+        let (name, once) = if let Some(roles) = &self.roles {
+            creature_clip(roles, stance)
+        } else if stance.dead {
             (
                 role_clips(&self.look).get("death").copied().unwrap_or("Death01"),
                 true,
@@ -251,7 +282,7 @@ impl Drawn {
         let name = if self.clip(kit, name).is_some() {
             name
         } else {
-            "Idle_Loop"
+            idle
         };
         self.clip(kit, name);
         if self.playing != name {

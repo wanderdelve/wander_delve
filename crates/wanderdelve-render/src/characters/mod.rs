@@ -1,8 +1,8 @@
 //! Characters, as the old browser client's `character/` builds them: a look resolved from a
 //! recipe (`recipe`), on a body from a characters package (`bodies`), built into a skinned mesh
 //! (`body`) with its head (`head`), what it has besides arms and legs (`extras`) and its armor
-//! (`armor`), painted by its coloration (`paint`). Creature frames, clips and held weapons are
-//! still the old client's alone.
+//! (`armor`), painted by its coloration (`paint`); a creature's body is built by its skeleton's
+//! frame (`frames`) instead.
 
 pub mod armor;
 pub mod bodies;
@@ -11,6 +11,7 @@ pub mod cast;
 pub mod clips;
 pub mod extras;
 pub mod figures;
+pub mod frames;
 pub mod head;
 pub mod look;
 pub mod math;
