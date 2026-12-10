@@ -1,7 +1,9 @@
 // Characters (characters/, passes/characters.rs), as the old client's character/characterMesh.js
 // draws them: each corner moved by the bones it follows, each face flat-shaded in its color as a
 // matte surface in the sun and sky's light, chain mail patterned with rows of rings, an edge turned
-// from the camera catching a soft rim light that the dark dims, and fogged.
+// from the camera catching a soft rim light that the dark dims, and fogged. Each is lit as a whole
+// by the placed lights at its middle, the side facing them brighter, and inside a structure the
+// sun and sky reach it only as far as the day does (lighting/characters.js).
 
 @group(1) @binding(0) var<storage, read> bones: array<mat4x4<f32>>;
 
@@ -12,6 +14,8 @@ const RIM_POWER: f32 = 3.0;
 const RIM_DARK_CUT: f32 = 0.8;
 // How wide a row of mail's rings is, in feet.
 const MAIL_TILE_FT: f32 = 0.35;
+// The share of the sky's light a structure keeps where the day doesn't reach.
+const INDOOR_SKY: f32 = 0.15;
 
 struct FigureIn {
     @location(0) at: vec3<f32>,
@@ -22,6 +26,14 @@ struct FigureIn {
     @location(5) normal: vec3<f32>,
     // The figure's first bone among all this frame's.
     @location(6) first: u32,
+    // How much of the day reaches it, its middle and its foot.
+    @location(7) day: f32,
+    @location(8) middle: vec3<f32>,
+    @location(9) foot: vec3<f32>,
+    // In a cave, the light through its air by channel, and the way it comes from with w 1.
+    @location(10) cave_a: vec4<f32>,
+    @location(11) cave_b: vec4<f32>,
+    @location(12) cave_way: vec4<f32>,
 }
 
 struct FigureOut {
@@ -31,6 +43,10 @@ struct FigureOut {
     @location(2) mail: f32,
     @location(3) rest: vec3<f32>,
     @location(4) smooth_normal: vec3<f32>,
+    // The placed lights' light at its middle, the way it comes from, and the day reaching it.
+    @location(5) placed: vec3<f32>,
+    @location(6) way: vec3<f32>,
+    @location(7) day: f32,
 }
 
 @vertex
@@ -46,6 +62,16 @@ fn vs(in: FigureIn) -> FigureOut {
     out.mail = in.mail;
     out.rest = in.at;
     out.smooth_normal = (skin * vec4<f32>(in.normal, 0.0)).xyz;
+    out.day = in.day;
+    if in.cave_way.w > 0.0 {
+        // In a cave the day never dims the lights.
+        out.placed = placed_light(in.cave_a, in.cave_b, in.middle, 1.0);
+        out.way = in.cave_way.xyz;
+    } else {
+        let air = air_placed_light(in.middle, in.foot);
+        out.placed = air.light;
+        out.way = air.way;
+    }
     return out;
 }
 
@@ -97,7 +123,8 @@ fn fs(in: FigureOut) -> @location(0) vec4<f32> {
     if dot(normal, to_eye) < 0.0 {
         normal = -normal;
     }
-    var shaded = lit(color, normal);
+    var shaded = lit_inside(color, normal, in.day, INDOOR_SKY)
+        + color * in.placed * air_facing(in.way, normal);
     let dark = frame.sky_misc.w;
     let rim = RIM_STRENGTH * (1.0 - RIM_DARK_CUT * dark)
         * pow(1.0 - max(dot(normalize(in.smooth_normal), to_eye), 0.0), RIM_POWER);

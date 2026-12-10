@@ -1429,6 +1429,107 @@ fn figures_picture(
     image
 }
 
+/// A plain figure standing at `at` on `ground` at `time`, facing a camera 10 ft south of it,
+/// drawn 128 by 128: the colour at its chest.
+fn figure_lit(
+    gpu: &Gpu,
+    ground: crate::ground::loader::Shared,
+    at: [f32; 3],
+    time: f64,
+    name: &str,
+) -> [i32; 4] {
+    use crate::characters::figures::{Figure, FigureMesh};
+    use crate::characters::{Bodies, Look, body_mesh, skeleton};
+    use crate::day_night::sky_at;
+    use crate::sky::Sky;
+    let look = Look::from_value(&serde_json::json!({"height": 6.0}));
+    let mesh = std::sync::Arc::new(FigureMesh::of(&body_mesh(&look, &Bodies::new())));
+    let rig = crate::characters::clips::Rig::new(&skeleton(&look), &look);
+    let figure = Figure::placed(mesh, &rig.pose(None, 0.0), at, std::f32::consts::PI);
+    let camera = Camera {
+        at: Vec3::new(at[0], at[1] + 4.0, at[2] - 10.0),
+        heading: 0.0,
+        tilt: -5.0,
+        fov: 40.0,
+        aspect: 1.0,
+    };
+    let mut renderer = Renderer::new(gpu);
+    renderer.ground = Some(ground);
+    renderer.sky = Sky::at(&sky_at(time));
+    renderer.figures = Some(std::sync::Arc::new(std::sync::Mutex::new(vec![figure])));
+    renderer.settle(gpu, &camera);
+    let picture = Offscreen::new(gpu, 128, 128);
+    renderer.draw(gpu, &camera, &picture.view(), (128, 128));
+    let image = picture.read(gpu);
+    if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+        image.save(format!("{dir}/{name}.png")).unwrap();
+    }
+    image.get_pixel(64, 45).0.map(i32::from)
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_lamp_lights_a_character_by_it_at_night() {
+    use crate::day_night::MIDNIGHT;
+    let gpu = Gpu::headless().unwrap();
+    // Three feet east of the lamp.
+    let at = [103.0, 0.0, 100.0];
+    let dark = figure_lit(
+        &gpu,
+        std::sync::Arc::new(LampLawn(false)),
+        at,
+        MIDNIGHT,
+        "figure-dark",
+    );
+    let lit = figure_lit(
+        &gpu,
+        std::sync::Arc::new(LampLawn(true)),
+        at,
+        MIDNIGHT,
+        "figure-lamp",
+    );
+    assert!(lit[0] > dark[0] + 15, "{lit:?} vs {dark:?}");
+    assert!(lit[0] - dark[0] > lit[2] - dark[2], "warm: {lit:?} vs {dark:?}");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_lamp_in_a_cave_lights_a_character_by_it_even_by_day() {
+    use crate::day_night::MIDDAY;
+    use wanderdelve_world::files::Files;
+    let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
+    let gpu = Gpu::headless().unwrap();
+    let cave = |lamp: bool| -> crate::ground::loader::Shared {
+        let ground =
+            wanderdelve_ground::Ground::new(std::sync::Arc::new(Files::open(&world).unwrap()), "main");
+        std::sync::Arc::new(CaveLamp(std::sync::Arc::new(ground), lamp))
+    };
+    // Beside the lamp, in the fixture's domed cave.
+    let at = [552.0, -20.0, 453.0];
+    let dark = figure_lit(&gpu, cave(false), at, MIDDAY, "figure-cave-dark");
+    let lit = figure_lit(&gpu, cave(true), at, MIDDAY, "figure-cave-lamp");
+    assert!(lit[0] > dark[0] + 15, "{lit:?} vs {dark:?}");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_character_indoors_takes_less_of_the_day() {
+    use crate::day_night::MIDDAY;
+    let gpu = Gpu::headless().unwrap();
+    // In the middle of the cottage's ground floor, with the camera inside too; open to the sky,
+    // the same spot takes the whole day.
+    let at = [116.0, 0.0, 114.0];
+    let roofed = figure_lit(
+        &gpu,
+        std::sync::Arc::new(Cottage(0.0)),
+        at,
+        MIDDAY,
+        "figure-indoors",
+    );
+    let open = figure_lit(&gpu, std::sync::Arc::new(OpenCottage), at, MIDDAY, "figure-open");
+    assert!(open[0] > roofed[0] + 20, "{open:?} vs {roofed:?}");
+}
+
 #[test]
 #[ignore = "needs a GPU"]
 fn creatures_stand_and_walk_on_their_own_frames() {

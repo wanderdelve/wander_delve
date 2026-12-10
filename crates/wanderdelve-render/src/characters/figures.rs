@@ -31,6 +31,8 @@ pub struct FigureMesh {
     pub vertices: Vec<FigureVertex>,
     /// How many bones it has.
     pub bones: usize,
+    /// The middle of the box round its body at rest, which it's lit from.
+    pub middle: [f32; 3],
 }
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
@@ -50,10 +52,23 @@ impl FigureMesh {
                 normal: normals[i],
             })
             .collect();
+        let (mut low, mut high) = ([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]);
+        for p in body.positions.chunks(3) {
+            for k in 0..3 {
+                low[k] = low[k].min(p[k]);
+                high[k] = high[k].max(p[k]);
+            }
+        }
+        let middle = if n == 0 {
+            [0.0; 3]
+        } else {
+            [0, 1, 2].map(|k| (low[k] + high[k]) / 2.0)
+        };
         FigureMesh {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             vertices,
             bones: body.bones.len(),
+            middle,
         }
     }
 }
@@ -152,6 +167,9 @@ fn linear(v: f32) -> f32 {
 pub struct Figure {
     pub mesh: Arc<FigureMesh>,
     pub matrices: Vec<[f32; 16]>,
+    /// Where it stands, and its middle, in the world.
+    pub foot: [f32; 3],
+    pub middle: [f32; 3],
 }
 
 impl Figure {
@@ -163,7 +181,15 @@ impl Figure {
             .iter()
             .map(|m| (place * Mat4::from_cols_array(m)).to_cols_array())
             .collect();
-        Figure { mesh, matrices }
+        let middle = (place * Vec3::from(mesh.middle).extend(1.0))
+            .truncate()
+            .to_array();
+        Figure {
+            mesh,
+            matrices,
+            foot: at,
+            middle,
+        }
     }
 }
 

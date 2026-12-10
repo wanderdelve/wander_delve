@@ -1,14 +1,24 @@
 //! Characters (`characters/figures.rs`, `characters.wgsl`): each body's mesh put on the GPU the
 //! first time a figure wears it and kept while figures do, and every figure's bones in one buffer,
-//! written each frame, each figure drawn from its own.
+//! written each frame, each figure drawn from its own. Each is lit as a whole, as the old client's
+//! `lighting/characters.js` lights it: by the placed lights' light at its middle and the way it
+//! comes from, or in a cave the light through the cave's air, and with only as much of the sun and
+//! sky as the day reaching it inside a structure lets in.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
+use bytemuck::{Pod, Zeroable};
+use wanderdelve_ground::{PLATE_FT, PreparedStructure, place, prepare as plan};
 use wgpu::util::DeviceExt;
 
-use crate::characters::figures::FigureVertex;
+use crate::characters::figures::{Figure, FigureVertex};
+use crate::ground::loader::Shared;
+use crate::lighting::caves::{CaveAir, point_light};
+use crate::lighting::window::CaveShine;
 use crate::passes::{Context, Pass, Prepare, shader};
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
+use crate::structures::daylight::Daylight;
 
 /// A mat4's bytes.
 const MATRIX_BYTES: u64 = 64;
@@ -18,6 +28,34 @@ struct Mesh {
     buffer: wgpu::Buffer,
     count: u32,
 }
+
+/// A figure as an instance: its first bone, the day reaching it, where it's lit from and where it
+/// stands, and in a cave the light through the air at its middle by channel, and the way it comes
+/// from with w 1 (0 out of caves).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Pod, Zeroable, PartialEq)]
+struct Instance {
+    first: u32,
+    day: f32,
+    middle: [f32; 3],
+    foot: [f32; 3],
+    cave_a: [f32; 4],
+    cave_b: [f32; 4],
+    cave_way: [f32; 4],
+}
+
+/// How far a figure moves before the light reaching it is looked again, in feet.
+const MOVE_FT: f32 = 1.0;
+
+/// A figure's light as last worked out: where, with which light through the caves, and what.
+struct Probe {
+    at: [f32; 3],
+    caves_key: u64,
+    lit: Instance,
+}
+
+/// What a structure's day is worked out from, made once: its plan as walked, and its day.
+type Plan = (Arc<PreparedStructure>, Option<Arc<Daylight>>);
 
 pub struct CharacterPass {
     pipeline: wgpu::RenderPipeline,
@@ -31,6 +69,88 @@ pub struct CharacterPass {
     meshes: HashMap<u64, Mesh>,
     /// This frame's draws: a mesh, and which first bone in `firsts`.
     draws: Vec<(u64, u32)>,
+    /// The ground the light was worked out on, the caves' air there, each structure's plan by name,
+    /// and each figure's light by its mesh.
+    source: Option<Shared>,
+    caves: CaveAir,
+    plans: HashMap<String, Plan>,
+    probes: HashMap<u64, Probe>,
+}
+
+/// How much of the day reaches `p`: the least any structure placed near it lets in.
+fn day_at(source: &Shared, plans: &mut HashMap<String, Plan>, p: [f64; 3]) -> f32 {
+    let plate = |v: f64| (v / PLATE_FT).floor() as i64;
+    let (px, pz) = (plate(p[0]), plate(p[2]));
+    let mut seen = HashSet::new();
+    let mut day = 1.0f64;
+    for z in pz - 1..=pz + 1 {
+        for x in px - 1..=px + 1 {
+            for (placement, structure) in source.plate_structures(x, z) {
+                if !seen.insert(placement.id.clone()) {
+                    continue;
+                }
+                let (prepared, daylight) = plans
+                    .entry(placement.structure.clone())
+                    .or_insert_with(|| {
+                        let prepared = Arc::new(plan(&structure));
+                        let daylight = Daylight::of(&prepared).map(Arc::new);
+                        (prepared, daylight)
+                    })
+                    .clone();
+                let Some(daylight) = daylight else {
+                    continue;
+                };
+                let local = place(prepared, placement.at, placement.turn).local3(p);
+                day = day.min(daylight.at(local, [0.0; 3]));
+            }
+        }
+    }
+    day as f32
+}
+
+/// `figure`'s light, with its first bone `first`, looked again only when it's moved or the caves'
+/// light has changed.
+fn lit(
+    probes: &mut HashMap<u64, Probe>,
+    work: &mut Option<(&Shared, &mut CaveAir, &mut HashMap<String, Plan>)>,
+    caves: (&[CaveShine], u64),
+    figure: &Figure,
+    first: u32,
+) -> Instance {
+    let moved = |p: &Probe| {
+        let d = [0, 1, 2].map(|k| p.at[k] - figure.middle[k]);
+        (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt() > MOVE_FT || p.caves_key != caves.1
+    };
+    let id = figure.mesh.id;
+    if probes.get(&id).is_none_or(moved) {
+        let mut lit = Instance::default();
+        if let Some((source, air, plans)) = work.as_mut() {
+            let middle = figure.middle.map(f64::from);
+            lit.day = day_at(source, plans, middle);
+            if air.in_cave(source.as_ref(), middle) {
+                let (value, way) = point_light(middle, caves.0);
+                lit.cave_a.copy_from_slice(&value[..4]);
+                lit.cave_b.copy_from_slice(&value[4..]);
+                lit.cave_way = [way[0], way[1], way[2], 1.0];
+            }
+        } else {
+            lit.day = 1.0;
+        }
+        probes.insert(
+            id,
+            Probe {
+                at: figure.middle,
+                caves_key: caves.1,
+                lit,
+            },
+        );
+    }
+    Instance {
+        first,
+        middle: figure.middle,
+        foot: figure.foot,
+        ..probes[&id].lit
+    }
 }
 
 /// The bones buffer holding `capacity` matrices, and the group binding it.
@@ -98,9 +218,12 @@ impl CharacterPass {
                         ],
                     }),
                     Some(wgpu::VertexBufferLayout {
-                        array_stride: 4,
+                        array_stride: std::mem::size_of::<Instance>() as u64,
                         step_mode: wgpu::VertexStepMode::Instance,
-                        attributes: &wgpu::vertex_attr_array![6 => Uint32],
+                        attributes: &wgpu::vertex_attr_array![
+                            6 => Uint32, 7 => Float32, 8 => Float32x3, 9 => Float32x3,
+                            10 => Float32x4, 11 => Float32x4, 12 => Float32x4
+                        ],
                     }),
                 ],
             },
@@ -130,7 +253,7 @@ impl CharacterPass {
         let (bones, bind) = bones_buffer(device, &layout, capacity);
         let firsts = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("figures' first bones"),
-            size: MOST_FIGURES * 4,
+            size: MOST_FIGURES * std::mem::size_of::<Instance>() as u64,
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -143,6 +266,10 @@ impl CharacterPass {
             firsts,
             meshes: HashMap::new(),
             draws: Vec::new(),
+            source: None,
+            caves: CaveAir::default(),
+            plans: HashMap::new(),
+            probes: HashMap::new(),
         }
     }
 }
@@ -156,12 +283,29 @@ impl Pass for CharacterPass {
         self.draws.clear();
         let Some(figures) = prepare.figures else {
             self.meshes.clear();
+            self.probes.clear();
             return;
         };
+        // New ground has its own caves and structures.
+        if !match (&self.source, prepare.ground) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (None, None) => true,
+            _ => false,
+        } {
+            self.source = prepare.ground.cloned();
+            self.caves = CaveAir::default();
+            self.plans.clear();
+            self.probes.clear();
+        }
+        let (shine, caves_key) = prepare.caves_light;
+        let mut work = self
+            .source
+            .as_ref()
+            .map(|s| (s, &mut self.caves, &mut self.plans));
         let figures = figures.lock().expect("the figures' lock");
         let device = &prepare.gpu.device;
         let mut matrices: Vec<[f32; 16]> = Vec::new();
-        let mut firsts: Vec<u32> = Vec::new();
+        let mut firsts: Vec<Instance> = Vec::new();
         let mut worn = HashSet::new();
         for figure in figures.iter().take(MOST_FIGURES as usize) {
             let mesh = &figure.mesh;
@@ -178,10 +322,18 @@ impl Pass for CharacterPass {
                 count: mesh.vertices.len() as u32,
             });
             self.draws.push((mesh.id, firsts.len() as u32));
-            firsts.push(matrices.len() as u32);
+            let first = matrices.len() as u32;
+            firsts.push(lit(
+                &mut self.probes,
+                &mut work,
+                (shine, caves_key),
+                figure,
+                first,
+            ));
             matrices.extend(&figure.matrices);
         }
         self.meshes.retain(|id, _| worn.contains(id));
+        self.probes.retain(|id, _| worn.contains(id));
         if matrices.is_empty() {
             return;
         }
