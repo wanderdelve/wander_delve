@@ -798,12 +798,6 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     Some(scaled(out, &canonical, s, false))
 }
 
-/// Turns `name_l` by `[x, y, z]` and `name_r` by `[x, -y, -z]`, mirrored.
-fn both(q: &mut Pose, name: &str, [x, y, z]: V3) {
-    q.turn(&format!("{name}_l"), [x, y, z]);
-    q.turn(&format!("{name}_r"), [x, -y, -z]);
-}
-
 /// A leg's turn: swung forward by `swing`, its tip lifted by `lift`, on the leg pointing out at
 /// `angle` degrees on its side.
 fn leg_turn(angle: f64, side: &str, swing: f64, lift: f64) -> V3 {
@@ -870,25 +864,25 @@ fn tail(q: &mut Pose, sp: &Sp, lift: f64, sway: f64) {
 /// Pincers reaching and opening.
 fn claws(q: &mut Pose, sp: &Sp, open: f64, reach: f64) {
     if sp.is("scorpion") || sp.is("crab") {
-        both(q, "claw_01", [0.0, -0.3 * reach, 0.1 * reach]);
-        both(q, "claw_02", [0.0, 0.3 * reach, 0.0]);
-        both(q, "finger", [0.0, open, 0.0]);
+        q.both("claw_01", [0.0, -0.3 * reach, 0.1 * reach]);
+        q.both("claw_02", [0.0, 0.3 * reach, 0.0]);
+        q.both("finger", [0.0, open, 0.0]);
     }
 }
 
 /// Fangs or jaws opening.
 fn fangs(q: &mut Pose, sp: &Sp, k: f64) {
     if sp.is("spider") {
-        both(q, "fang", [k, 0.0, 0.0]);
+        q.both("fang", [k, 0.0, 0.0]);
     } else if sp.is("beetle") || sp.is("ant") {
-        both(q, "jaw", [0.0, k, 0.0]);
+        q.both("jaw", [0.0, k, 0.0]);
     }
 }
 
 /// A beetle's shell opening.
 fn shell(q: &mut Pose, sp: &Sp, k: f64) {
     if sp.is("beetle") {
-        both(q, "shell", [-0.3 * k, -0.4 * k, 0.9 * k]);
+        q.both("shell", [-0.3 * k, -0.4 * k, 0.9 * k]);
     }
 }
 
@@ -1064,9 +1058,9 @@ fn crawler_poses(sp: &Sp) -> Vec<Posed> {
                 let up = hump(u, 0.05, 0.35, 0.45, 0.55);
                 let down = hump(u, 0.45, 0.55, 0.7, 1.0);
                 let mut q = Pose::default();
-                both(&mut q, "claw_01", [-up + 0.4 * down, 0.0, 0.0]);
-                both(&mut q, "claw_02", [-0.5 * up, 0.0, 0.0]);
-                both(&mut q, "finger", [0.0, 0.6 * up, 0.0]);
+                q.both("claw_01", [-up + 0.4 * down, 0.0, 0.0]);
+                q.both("claw_02", [-0.5 * up, 0.0, 0.0]);
+                q.both("finger", [0.0, 0.6 * up, 0.0]);
                 q.turn("pelvis", [-0.2 * up + 0.15 * down, 0.0, 0.0])
                     .lift([0.0, 0.1 * up, 0.3 * down]);
                 q
@@ -1248,7 +1242,7 @@ pub fn clips(look: &Look, bodies: &Bodies) -> Vec<Posed> {
             clip.pose = Box::new(move |t| {
                 let mut q = pose(t);
                 let beat = if dead { 0.6 * (1.0 - t / 0.8).max(0.0) } else { 0.6 };
-                both(&mut q, "wing", [0.0, 0.0, beat * (TAU * t * 9.0).sin()]);
+                q.both("wing", [0.0, 0.0, beat * (TAU * t * 9.0).sin()]);
                 q
             });
         }

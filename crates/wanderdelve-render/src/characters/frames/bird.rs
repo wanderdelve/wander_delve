@@ -532,18 +532,12 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     Some(scaled(out, &canonical, s, false))
 }
 
-/// A turn for `name_l`, and the mirror of it for `name_r`.
-fn both(q: &mut Pose, name: &str, [x, y, z]: V3) {
-    q.turn(&format!("{name}_l"), [x, y, z]);
-    q.turn(&format!("{name}_r"), [x, -y, -z]);
-}
-
 /// The wings folded back along the body by `k` (0 spread, 1 folded): turned down, then back, the
 /// feathers hanging below the leading edge. Flippers hang at its sides.
 fn fold(sp: &Shape, k: f64) -> Pose {
     let mut q = Pose::default();
     if sp.truthy("flipper") {
-        both(&mut q, "wing_01", [0.0, 0.0, -1.35 * k]);
+        q.both("wing_01", [0.0, 0.0, -1.35 * k]);
         return q;
     }
     let (tilt, body, span) = (
@@ -553,7 +547,7 @@ fn fold(sp: &Shape, k: f64) -> Pose {
     );
     let squeeze = 1.0 - (1.0 - 1f64.min((body * 0.9) / span)) * k;
     let narrow = 1.0 - 0.35 * k;
-    both(&mut q, "wing_01", [-(PI / 2.0 + tilt) * 0.95 * k, 0.0, 1.5 * k]);
+    q.both("wing_01", [-(PI / 2.0 + tilt) * 0.95 * k, 0.0, 1.5 * k]);
     q.stretch("wing_01_l", [squeeze, 1.0, narrow])
         .stretch("wing_01_r", [squeeze, 1.0, narrow]);
     q
@@ -562,9 +556,8 @@ fn fold(sp: &Shape, k: f64) -> Pose {
 /// The wings beating at phase `u`, `amount` radians each way, the outer wing lagging.
 fn flap(q: &mut Pose, u: f64, amount: f64, lift: f64) {
     let a = (TAU * u).sin();
-    both(q, "wing_01", [0.0, 0.0, amount * a + lift]);
-    both(
-        q,
+    q.both("wing_01", [0.0, 0.0, amount * a + lift]);
+    q.both(
         "wing_02",
         [
             0.0,
@@ -572,7 +565,7 @@ fn flap(q: &mut Pose, u: f64, amount: f64, lift: f64) {
             0.4 * amount * (TAU * u - 0.6).sin(),
         ],
     );
-    both(q, "wing_03", [0.0, 0.0, 0.35 * amount * (TAU * u - 1.2).sin()]);
+    q.both("wing_03", [0.0, 0.0, 0.35 * amount * (TAU * u - 1.2).sin()]);
 }
 
 /// The legs stepping at phase `u`, `stride` radians each way; the shank bends back on the lifted leg.
@@ -699,8 +692,7 @@ fn bird_poses(sp: &Shape) -> Vec<Posed> {
         let open = fold(&s, 1.0 - up);
         let call = up * (0.6 + 0.4 * (TAU * u * 4.0).sin());
         let mut q = Pose::default();
-        both(
-            &mut q,
+        q.both(
             "wing_01",
             [
                 -(PI / 2.0 + tilt) * 0.95 * (1.0 - up),
@@ -738,8 +730,8 @@ fn bird_poses(sp: &Shape) -> Vec<Posed> {
         q.turn("pelvis", [-0.3 * fall, 0.0, 1.45 * fall])
             .turn("neck", [0.3 * fall, 0.0, 0.0])
             .turn("head", [0.4 * fall, 0.0, 0.0]);
-        both(&mut q, "thigh", [-0.7 * fall, 0.0, 0.0]);
-        both(&mut q, "shin", [1.2 * fall, 0.0, 0.0]);
+        q.both("thigh", [-0.7 * fall, 0.0, 0.0]);
+        q.both("shin", [1.2 * fall, 0.0, 0.0]);
         q.lift([0.0, -(rest - fat * 0.9) * fall, 0.0]);
         merge(&fold(&s, 1.0 - 0.4 * fall), q)
     }));
@@ -752,8 +744,8 @@ fn bird_poses(sp: &Shape) -> Vec<Posed> {
             let mut q = Pose::default();
             q.turn("pelvis", [1.4 * down, 0.0, 0.0])
                 .turn("head", [-down, 0.0, 0.0]);
-            both(&mut q, "wing_01", [0.0, 0.6 * down, -0.4 * (1.0 - down)]);
-            both(&mut q, "thigh", [1.2 * down, 0.0, 0.0]);
+            q.both("wing_01", [0.0, 0.6 * down, -0.4 * (1.0 - down)]);
+            q.both("thigh", [1.2 * down, 0.0, 0.0]);
             q.lift([0.0, -(rest - fat * 0.85) * down, 2.5 * ease((u - 0.1) / 0.7)]);
             merge(&fold(&s, 1.0 - 0.6 * down), q)
         }));
@@ -770,8 +762,8 @@ fn bird_poses(sp: &Shape) -> Vec<Posed> {
         let mut q = Pose::default();
         flap(&mut q, u * 4.0, 0.8 * air, 0.0);
         q.turn("pelvis", [-0.3 * reach, 0.0, 0.0]);
-        both(&mut q, "thigh", [-reach, 0.0, 0.0]);
-        both(&mut q, "shin", [-0.4 * reach, 0.0, 0.0]);
+        q.both("thigh", [-reach, 0.0, 0.0]);
+        q.both("shin", [-0.4 * reach, 0.0, 0.0]);
         q.turn("head", [0.2 * reach, 0.0, 0.0]).lift([
             0.0,
             if flightless { 0.6 } else { 1.4 } * air,
@@ -787,8 +779,8 @@ fn bird_poses(sp: &Shape) -> Vec<Posed> {
             q.turn("pelvis", [level, 0.0, 0.0])
                 .turn("neck", [-0.4 * level, 0.0, 0.0])
                 .turn("head", [-0.5 * level, 0.0, 0.0]);
-            both(&mut q, "thigh", [1.3, 0.0, 0.0]);
-            both(&mut q, "shin", [0.8, 0.0, 0.0]);
+            q.both("thigh", [1.3, 0.0, 0.0]);
+            q.both("shin", [0.8, 0.0, 0.0]);
             q.turn("tail", [-0.2, 0.0, 0.0])
                 .lift([0.0, 3.0 + 0.2 * (TAU * u).sin(), 0.0]);
             q

@@ -369,10 +369,10 @@ impl Pose {
         self
     }
 
-    /// Turns both `name_l` and `name_r` the same.
-    pub fn both(&mut self, name: &str, v: V3) -> &mut Self {
-        self.turn(&format!("{name}_l"), v);
-        self.turn(&format!("{name}_r"), v)
+    /// Turns `name_l` by `[x, y, z]` and `name_r` by its mirror, `[x, -y, -z]`.
+    pub fn both(&mut self, name: &str, [x, y, z]: V3) -> &mut Self {
+        self.turn(&format!("{name}_l"), [x, y, z]);
+        self.turn(&format!("{name}_r"), [x, -y, -z])
     }
 
     /// Stretches bone `name`.

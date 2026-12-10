@@ -606,12 +606,6 @@ fn turtle_body(b: &mut Build) {
     }
 }
 
-/// Turns `name_l` by `[x, y, z]` and `name_r` mirrored, `[x, -y, -z]`.
-fn both(q: &mut Pose, name: &str, [x, y, z]: V3) {
-    q.turn(&format!("{name}_l"), [x, y, z]);
-    q.turn(&format!("{name}_r"), [x, -y, -z]);
-}
-
 /// The body bent side to side in a wave running back to the tail, at phase `u`.
 fn swim(q: &mut Pose, u: f64, amount: f64) {
     let wave = |k: f64, lag: f64| amount * k * (TAU * u - lag).sin();
@@ -626,13 +620,13 @@ fn swim(q: &mut Pose, u: f64, amount: f64) {
 
 /// The side fins sculling.
 fn scull(q: &mut Pose, u: f64, amount: f64, rest: f64) {
-    both(q, "fin", [0.0, 0.0, rest + amount * (TAU * u).sin()]);
+    q.both("fin", [0.0, 0.0, rest + amount * (TAU * u).sin()]);
 }
 
 /// The wings rippling: each part beating up and down, the outer a little after the inner.
 fn beat(q: &mut Pose, u: f64, amount: f64, lag: f64) {
-    both(q, "wing_01", [0.0, 0.0, amount * (TAU * u).sin()]);
-    both(q, "wing_02", [0.0, 0.0, 1.3 * amount * (TAU * u - lag).sin()]);
+    q.both("wing_01", [0.0, 0.0, amount * (TAU * u).sin()]);
+    q.both("wing_02", [0.0, 0.0, 1.3 * amount * (TAU * u - lag).sin()]);
 }
 
 /// A ray's tail swaying.
@@ -822,8 +816,8 @@ fn ray_poses(turtle: bool) -> Vec<Posed> {
             let rise = hump(u, 0.0, 0.35, 0.4, 0.55);
             let slam = hump(u, 0.4, 0.55, 0.75, 1.0);
             let mut q = Pose::default();
-            both(&mut q, "wing_01", [0.0, 0.0, 0.45 * rise - 0.5 * slam]);
-            both(&mut q, "wing_02", [0.0, 0.0, 0.35 * rise - 0.6 * slam]);
+            q.both("wing_01", [0.0, 0.0, 0.45 * rise - 0.5 * slam]);
+            q.both("wing_02", [0.0, 0.0, 0.35 * rise - 0.6 * slam]);
             tail_sway(&mut q, u, 0.15, 0.0);
             q.turn("pelvis", [-0.25 * rise + 0.2 * slam, 0.0, 0.0]).lift([
                 0.0,
@@ -858,8 +852,8 @@ fn ray_poses(turtle: bool) -> Vec<Posed> {
             let sink = ease((u - 0.3) / 0.7);
             let mut q = Pose::default();
             q.turn("pelvis", [0.0, 0.0, PI * roll]);
-            both(&mut q, "wing_01", [0.0, 0.0, 0.25 * roll]);
-            both(&mut q, "wing_02", [0.0, 0.0, 0.3 * roll]);
+            q.both("wing_01", [0.0, 0.0, 0.25 * roll]);
+            q.both("wing_02", [0.0, 0.0, 0.3 * roll]);
             tail_sway(&mut q, 0.3, 0.3 * roll, 0.0);
             q.lift([0.0, -(RAY_SWIM - 0.35) * sink, 0.0]);
             q

@@ -292,27 +292,21 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     Some(scaled(out, &canonical, s, false))
 }
 
-/// Turns `name_l` by `[x, y, z]` and `name_r` mirrored, `[x, -y, -z]`.
-fn both(q: &mut Pose, name: &str, [x, y, z]: V3) {
-    q.turn(&format!("{name}_l"), [x, y, z]);
-    q.turn(&format!("{name}_r"), [x, -y, -z]);
-}
-
 /// The wings beating at phase `u`, `amount` radians each way: the arm leads, the hand lags, and
 /// the wing folds back a little on the way up.
 fn flap(q: &mut Pose, u: f64, amount: f64, spread: f64) {
     let a = (TAU * u).sin();
     let fold = 0.25 * amount * (TAU * u).cos().max(0.0);
-    both(q, "wing_01", [0.0, fold, amount * a + spread]);
-    both(q, "wing_02", [0.0, fold, 0.6 * amount * (TAU * u - 0.6).sin()]);
-    both(q, "wing_03", [0.0, -fold, 0.5 * amount * (TAU * u - 1.2).sin()]);
+    q.both("wing_01", [0.0, fold, amount * a + spread]);
+    q.both("wing_02", [0.0, fold, 0.6 * amount * (TAU * u - 0.6).sin()]);
+    q.both("wing_03", [0.0, -fold, 0.5 * amount * (TAU * u - 1.2).sin()]);
 }
 
 /// The wings drawn in along the body: 0 spread, 1 folded.
 fn folded(q: &mut Pose, k: f64) {
-    both(q, "wing_01", [0.0, 0.6 * k, -0.9 * k]);
-    both(q, "wing_02", [0.0, 1.4 * k, 0.4 * k]);
-    both(q, "wing_03", [0.0, 1.2 * k, -0.6 * k]);
+    q.both("wing_01", [0.0, 0.6 * k, -0.9 * k]);
+    q.both("wing_02", [0.0, 1.4 * k, 0.4 * k]);
+    q.both("wing_03", [0.0, 1.2 * k, -0.6 * k]);
 }
 
 /// Hovering at phase `u`, the wings beating `amount`, the body tipped by `pitch`.
@@ -321,7 +315,7 @@ fn hover(u: f64, amount: f64, pitch: f64) -> Pose {
     flap(&mut q, u, amount, 0.0);
     q.turn("pelvis", [pitch, 0.0, 0.0])
         .turn("head", [-0.6 * pitch, 0.0, 0.0]);
-    both(&mut q, "thigh", [0.3 * pitch, 0.0, 0.0]);
+    q.both("thigh", [0.3 * pitch, 0.0, 0.0]);
     q.lift([0.0, -0.25 * (TAU * u).sin(), 0.0]);
     q
 }

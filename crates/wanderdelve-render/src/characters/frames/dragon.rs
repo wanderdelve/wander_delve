@@ -563,18 +563,12 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     Some(scaled(out, &canonical, s, false))
 }
 
-/// Turns `name_l` by `[x, y, z]` and `name_r` by its mirror, `[x, -y, -z]`.
-fn both(q: &mut Pose, name: &str, [x, y, z]: V3) {
-    q.turn(&format!("{name}_l"), [x, y, z]);
-    q.turn(&format!("{name}_r"), [x, -y, -z]);
-}
-
 /// The wings: folded along the body by `fold` (0 spread, 1 folded), raised by `lift` (radians, up
 /// positive), each part lagging the one before by `lag` of a flap.
 fn wings(q: &mut Pose, fold: f64, lift: f64, lag: f64) {
-    both(q, "wing_01", [0.0, 1.05 * fold, -0.75 * fold + lift]);
-    both(q, "wing_02", [0.0, 1.5 * fold, 0.35 * fold + lift * lag]);
-    both(q, "wing_03", [0.0, 1.25 * fold, -0.2 * fold + lift * lag * 0.6]);
+    q.both("wing_01", [0.0, 1.05 * fold, -0.75 * fold + lift]);
+    q.both("wing_02", [0.0, 1.5 * fold, 0.35 * fold + lift * lag]);
+    q.both("wing_03", [0.0, 1.25 * fold, -0.2 * fold + lift * lag * 0.6]);
 }
 
 /// The legs' turns for a gait at phase `u`: each swings `swing` radians at its own phase, folding
@@ -717,9 +711,9 @@ fn dragon_poses(sp: &Shape) -> Vec<Posed> {
             q.turn("head", [-0.2 * up, 0.0, 0.0])
                 .turn("jaw", [0.6 * open, 0.0, 0.0]);
             if four {
-                both(&mut q, "upperarm", [-0.4 * up, 0.0, 0.0]);
+                q.both("upperarm", [-0.4 * up, 0.0, 0.0]);
             }
-            both(&mut q, "thigh", [-0.1 * up, 0.0, 0.0]);
+            q.both("thigh", [-0.1 * up, 0.0, 0.0]);
             tail_sway(&mut q, u, 0.12 * up, 0.0);
             q.lift([0.0, 0.05 * up * k, 0.0]);
             q
@@ -742,12 +736,12 @@ fn dragon_poses(sp: &Shape) -> Vec<Posed> {
             let roll = ease((u - 0.3) / 0.5);
             let mut q = Pose::default();
             if four {
-                both(&mut q, "upperarm", [-0.5 * buckle, 0.0, 0.0]);
-                both(&mut q, "lowerarm", [1.0 * buckle, 0.0, 0.0]);
+                q.both("upperarm", [-0.5 * buckle, 0.0, 0.0]);
+                q.both("lowerarm", [1.0 * buckle, 0.0, 0.0]);
             }
-            both(&mut q, "thigh", [-0.5 * buckle, 0.0, 0.0]);
-            both(&mut q, "calf", [1.1 * buckle, 0.0, 0.0]);
-            both(&mut q, "foot", [-0.6 * buckle, 0.0, 0.0]);
+            q.both("thigh", [-0.5 * buckle, 0.0, 0.0]);
+            q.both("calf", [1.1 * buckle, 0.0, 0.0]);
+            q.both("foot", [-0.6 * buckle, 0.0, 0.0]);
             q.turn("pelvis", [tilt * buckle, 0.0, 0.9 * roll]);
             wings(&mut q, 1.0 - 0.4 * roll, -0.3 * roll, 0.0);
             neck_bend(&mut q, 0.5 * buckle, -0.6 * roll);
@@ -762,12 +756,12 @@ fn dragon_poses(sp: &Shape) -> Vec<Posed> {
             let beat = (TAU * u).sin();
             let mut q = Pose::default();
             if four {
-                both(&mut q, "upperarm", [-0.9, 0.0, 0.0]);
-                both(&mut q, "lowerarm", [1.6, 0.0, 0.0]);
+                q.both("upperarm", [-0.9, 0.0, 0.0]);
+                q.both("lowerarm", [1.6, 0.0, 0.0]);
             }
-            both(&mut q, "thigh", [0.9, 0.0, 0.0]);
-            both(&mut q, "calf", [0.6, 0.0, 0.0]);
-            both(&mut q, "foot", [0.4, 0.0, 0.0]);
+            q.both("thigh", [0.9, 0.0, 0.0]);
+            q.both("calf", [0.6, 0.0, 0.0]);
+            q.both("foot", [0.4, 0.0, 0.0]);
             q.turn("pelvis", [tilt, 0.0, 0.0]);
             wings(&mut q, 0.0, 0.65 * beat, 0.6);
             neck_bend(&mut q, 0.35 - 0.05 * beat, 0.0);
@@ -793,7 +787,7 @@ fn dragon_poses(sp: &Shape) -> Vec<Posed> {
             q.turn("head", [0.25 * draw - 0.15 * blow, 0.2 * sweep, 0.0])
                 .turn("jaw", [0.55 * open, 0.0, 0.0]);
             if four {
-                both(&mut q, "upperarm", [-0.15 * draw, 0.0, 0.0]);
+                q.both("upperarm", [-0.15 * draw, 0.0, 0.0]);
             }
             tail_sway(&mut q, u, 0.1, 0.0);
             q.lift([0.0, 0.05 * draw * k, -0.15 * blow * k]);

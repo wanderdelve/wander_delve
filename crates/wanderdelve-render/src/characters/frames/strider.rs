@@ -488,12 +488,6 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     Some(scaled(out, &canonical, s, false))
 }
 
-/// A turn for `name_l`, and the mirror of it for `name_r`.
-fn both(q: &mut Pose, name: &str, [x, y, z]: V3) {
-    q.turn(&format!("{name}_l"), [x, y, z]);
-    q.turn(&format!("{name}_r"), [x, -y, -z]);
-}
-
 /// The tail swaying side to side at phase `u`, each segment lagging, lifted by `lift`.
 fn sway(q: &mut Pose, u: f64, amount: f64, lift: f64) {
     for (i, name) in TAIL.iter().enumerate() {
@@ -540,7 +534,7 @@ fn strider_poses(shape: &Shape) -> Vec<Posed> {
         sway(&mut q, u, 0.08, 0.03 * breathe);
         q.turn("neck", [0.04 * breathe, 0.2 * (TAU * u).sin(), 0.0])
             .turn("head", [0.03 * breathe, 0.15 * (TAU * u - 0.5).sin(), 0.0]);
-        both(&mut q, "arm", [0.1 * breathe, 0.0, 0.0]);
+        q.both("arm", [0.1 * breathe, 0.0, 0.0]);
         q.stretch("spine_01", [1.0 + 0.02 * breathe, 1.0 + 0.02 * breathe, 1.0])
             .lift([0.0, 0.01 * breathe, 0.0]);
         q
@@ -568,7 +562,7 @@ fn strider_poses(shape: &Shape) -> Vec<Posed> {
         q.turn("pelvis", [0.12, 0.0, 0.0])
             .turn("neck", [0.1 - 0.05 * bob, 0.0, 0.0])
             .turn("head", [-0.1, 0.0, 0.0]);
-        both(&mut q, "arm", [-0.4, 0.0, 0.0]);
+        q.both("arm", [-0.4, 0.0, 0.0]);
         q.lift([0.0, -0.05 * hip + 0.06 * hip * (TAU * u).sin().abs(), 0.0]);
         q
     }));
@@ -598,7 +592,7 @@ fn strider_poses(shape: &Shape) -> Vec<Posed> {
             .turn("head", [-0.3 * up + shake, 0.0, 0.0])
             .turn("jaw", [if beak { 0.5 } else { 0.85 } * up, 0.0, 0.0]);
         sway(&mut q, u * 2.0, 0.25 * up, 0.15 * up);
-        both(&mut q, "arm", [-0.5 * up, 0.0, 0.3 * up]);
+        q.both("arm", [-0.5 * up, 0.0, 0.3 * up]);
         q.lift([0.0, 0.03 * hip * up, 0.0]);
         q
     }));
@@ -624,8 +618,8 @@ fn strider_poses(shape: &Shape) -> Vec<Posed> {
             .turn("head", [0.2 * fall, 0.0, 0.0])
             .turn("jaw", [0.4 * fall, 0.0, 0.0]);
         sway(&mut q, 0.1, 0.2 * fall, 0.0);
-        both(&mut q, "thigh", [-0.6 * fall - 0.6 * buckle, 0.0, 0.0]);
-        both(&mut q, "shin", [0.8 * buckle + 0.4 * fall, 0.0, 0.0]);
+        q.both("thigh", [-0.6 * fall - 0.6 * buckle, 0.0, 0.0]);
+        q.both("shin", [0.8 * buckle + 0.4 * fall, 0.0, 0.0]);
         q.lift([0.0, -(rest - fat * 0.9) * fall, 0.0]);
         q
     }));
@@ -654,10 +648,10 @@ fn strider_poses(shape: &Shape) -> Vec<Posed> {
             let land = hump(u, 0.6, 0.7, 0.8, 1.0);
             let mut q = Pose::default();
             q.turn("pelvis", [0.2 * crouch - 0.3 * air, 0.0, 0.0]);
-            both(&mut q, "thigh", [-0.8 * crouch - 1.1 * air, 0.0, 0.0]);
-            both(&mut q, "shin", [1.4 * crouch + 0.6 * air + 0.8 * land, 0.0, 0.0]);
-            both(&mut q, "ankle", [-0.7 * crouch, 0.0, 0.0]);
-            both(&mut q, "arm", [-0.9 * air, 0.0, 0.3 * air]);
+            q.both("thigh", [-0.8 * crouch - 1.1 * air, 0.0, 0.0]);
+            q.both("shin", [1.4 * crouch + 0.6 * air + 0.8 * land, 0.0, 0.0]);
+            q.both("ankle", [-0.7 * crouch, 0.0, 0.0]);
+            q.both("arm", [-0.9 * air, 0.0, 0.3 * air]);
             q.turn("jaw", [0.6 * air, 0.0, 0.0]);
             sway(&mut q, u, 0.05, 0.3 * air);
             q.lift([
