@@ -218,3 +218,25 @@ pub fn rock_light(
     }
     out
 }
+
+/// The light in a cave's air at `at` from `shine`, by channel, as the shaders take it, and the
+/// way it comes from, each light's way by as much of it as reaches there: what the old client gave
+/// an object in a cave.
+pub fn point_light(at: [f64; 3], shine: &[super::window::CaveShine]) -> ([f32; CHANNELS], [f32; 3]) {
+    let mut value = [0.0; CHANNELS];
+    let mut way = [0.0; 3];
+    for s in shine {
+        let Some((d, dir)) = s.field.at(at) else {
+            continue;
+        };
+        let amount = falloff(d, s.radius) * s.strength / STORED_SCALE;
+        if amount <= 0.0 {
+            continue;
+        }
+        value[s.channel] += amount as f32;
+        for a in 0..3 {
+            way[a] += (amount * dir[a]) as f32;
+        }
+    }
+    (value, way)
+}

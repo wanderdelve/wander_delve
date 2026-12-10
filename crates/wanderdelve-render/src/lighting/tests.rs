@@ -1149,3 +1149,17 @@ fn cave_rock_takes_more_light_where_it_faces_the_way_the_light_came() {
     assert!(lit[2].iter().all(|v| *v == 0.0), "{lit:?}");
     assert!(rock_light(&points, &[]).iter().flatten().all(|v| *v == 0.0));
 }
+
+#[test]
+fn whats_in_a_caves_air_takes_its_light_and_the_way_it_comes() {
+    use super::caves::point_light;
+    use super::window::LightWork;
+    let shown = LightWork::default().work(&TunnelLamps, 100.0, 0.0, 64);
+    let tunnel = &shown.caves[0];
+    // Down the tunnel from the lamp, its light comes back up the tunnel.
+    let (value, way) = point_light([20.0, 12.0, 2.0], std::slice::from_ref(tunnel));
+    assert!(value[tunnel.channel] > 0.0, "{value:?}");
+    assert!(way[0] < 0.0 && way[0].abs() > way[2].abs(), "{way:?}");
+    let (none, _) = point_light([80.0, 12.0, 2.0], std::slice::from_ref(tunnel));
+    assert!(none.iter().all(|v| *v == 0.0), "out of reach: {none:?}");
+}

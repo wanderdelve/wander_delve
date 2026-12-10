@@ -4,7 +4,8 @@
 // the ground is and fogged. A copy shrinks away over the end of its reach from the camera, so it
 // doesn't pop, and a lo-fi rendition grows in over the FADE_FT before its start. Barked tubes and
 // leaf cards wear their picture, times their colours, its see-through parts cut away. The placed
-// lights' light in the air (frame.wgsl's air_placed_light) is taken at each corner.
+// lights' light in the air (frame.wgsl's air_placed_light) is taken at each corner; in a cave,
+// the light through its air, never dimmed by the day.
 
 const FADE_FT: f32 = 40.0;
 // How far in from a face's edge its paint reaches, at most.
@@ -29,6 +30,11 @@ struct ObjectIn {
     @location(5) tint: vec3<f32>,
     @location(6) scale: f32,
     @location(7) reach: vec3<f32>,
+    // For one in a cave, the light through its air by channel, and the way it comes from with
+    // how far over the foot that's taken, 0 for one out of caves.
+    @location(11) cave_a: vec4<f32>,
+    @location(12) cave_b: vec4<f32>,
+    @location(13) cave_way: vec4<f32>,
 }
 
 struct ObjectOut {
@@ -67,9 +73,15 @@ fn vs(in: ObjectIn) -> ObjectOut {
     out.edge_dist = in.edge_dist;
     out.edge_on = in.edge_on;
     out.uv = in.uv;
-    let air = air_placed_light(at, in.foot);
-    out.placed = air.light;
-    out.way = air.way;
+    if in.cave_way.w > 0.0 {
+        // In a cave the day never dims the lights.
+        out.placed = placed_light(in.cave_a, in.cave_b, at, 1.0);
+        out.way = in.cave_way.xyz;
+    } else {
+        let air = air_placed_light(at, in.foot);
+        out.placed = air.light;
+        out.way = air.way;
+    }
     return out;
 }
 

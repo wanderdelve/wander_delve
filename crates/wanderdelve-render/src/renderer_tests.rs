@@ -1191,7 +1191,7 @@ fn a_lamps_glow_shows_at_night_round_its_light() {
     );
 }
 
-/// The test world, with a lamp standing on the floor of its domed cave, or not.
+/// The test world, with a crate on the floor of its domed cave, and a lamp before it, or not.
 struct CaveLamp(crate::ground::loader::Shared, bool);
 
 impl crate::ground::tiles::TileSource for CaveLamp {
@@ -1232,6 +1232,17 @@ impl crate::ground::tiles::TileSource for CaveLamp {
         let at: [f64; 3] = [550.0, -20.0, 450.0];
         let here = (at[0] / 512.0).floor() as i64 == tx && (at[2] / 512.0).floor() as i64 == tz;
         let mut objects = self.0.placed_objects(tx, tz);
+        if here {
+            objects.push(crate::ground::tiles::PlacedObject {
+                kind: "built:crate".into(),
+                at: [550.0, -20.0, 455.0],
+                yaw: 0.0,
+                scale: 1.0,
+                height: 3.0,
+                looks: None,
+                night: None,
+            });
+        }
         if self.1 && here {
             objects.push(crate::ground::tiles::PlacedObject {
                 kind: "built:lamp".into(),
@@ -1246,20 +1257,26 @@ impl crate::ground::tiles::TileSource for CaveLamp {
         objects
     }
     fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
-        (kind == "built:lamp").then(|| {
-            std::sync::Arc::new(
-                crate::objects::recipe::Recipe::parse(
-                    br##"{"palette": [], "pieces": [], "light": {"color": "#ffb86b", "motion": "steady", "radius": 40, "strength": 1, "at": [0, 8, 0]}}"##,
-                )
-                .unwrap(),
-            )
-        })
+        let recipe: &[u8] = match kind {
+            "built:lamp" => {
+                br##"{"palette": [], "pieces": [], "light": {"color": "#ffb86b", "motion": "steady", "radius": 40, "strength": 1, "at": [0, 8, 0]}}"##
+            }
+            "built:crate" => {
+                br##"{"palette": [{"color": "#aaaaaa"}], "pieces": [{"type": "box", "size": [3, 3, 3], "at": [0, 1.5, 0]}]}"##
+            }
+            _ => return None,
+        };
+        Some(std::sync::Arc::new(
+            crate::objects::recipe::Recipe::parse(recipe).unwrap(),
+        ))
     }
 }
 
 #[test]
 #[ignore = "needs a GPU"]
-fn a_lamp_in_a_cave_lights_the_rock_round_it() {
+fn a_lamp_in_a_cave_lights_the_rock_round_it_even_by_day() {
+    use crate::day_night::{MIDDAY, sky_at};
+    use crate::sky::Sky;
     use wanderdelve_world::files::Files;
     let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
     let gpu = Gpu::headless().unwrap();
@@ -1276,6 +1293,7 @@ fn a_lamp_in_a_cave_lights_the_rock_round_it() {
             wanderdelve_ground::Ground::new(std::sync::Arc::new(Files::open(&world).unwrap()), "main");
         let mut renderer = Renderer::new(&gpu);
         renderer.ground = Some(std::sync::Arc::new(CaveLamp(std::sync::Arc::new(ground), lamp)));
+        renderer.sky = Sky::at(&sky_at(MIDDAY));
         renderer.settle(&gpu, &camera);
         assert!(!renderer.busy());
         let picture = Offscreen::new(&gpu, 320, 180);
@@ -1301,4 +1319,49 @@ fn a_lamp_in_a_cave_lights_the_rock_round_it() {
     );
     assert!(red > 80 * 320 * 10, "red up {red}");
     assert!(red > blue * 2, "warm: red up {red}, blue {blue}");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_lamp_in_a_cave_lights_a_crate_by_it_even_by_day() {
+    use crate::day_night::{MIDDAY, MIDNIGHT, sky_at};
+    use crate::sky::Sky;
+    use wanderdelve_world::files::Files;
+    let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
+    let gpu = Gpu::headless().unwrap();
+    // Looking north at the crate past the lamp, in the fixture's domed cave.
+    let camera = Camera {
+        at: Vec3::new(550.0, -16.0, 430.0),
+        heading: 0.0,
+        tilt: -5.0,
+        fov: 30.0,
+        aspect: 1.0,
+    };
+    let draw = |lamp: bool, time: f64, name: &str| {
+        let ground =
+            wanderdelve_ground::Ground::new(std::sync::Arc::new(Files::open(&world).unwrap()), "main");
+        let mut renderer = Renderer::new(&gpu);
+        renderer.ground = Some(std::sync::Arc::new(CaveLamp(std::sync::Arc::new(ground), lamp)));
+        renderer.sky = Sky::at(&sky_at(time));
+        renderer.settle(&gpu, &camera);
+        let picture = Offscreen::new(&gpu, 128, 128);
+        renderer.draw(&gpu, &camera, &picture.view(), (128, 128));
+        let image = picture.read(&gpu);
+        if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+            image.save(format!("{dir}/{name}.png")).unwrap();
+        }
+        image.get_pixel(64, 64).0.map(i32::from)
+    };
+    let dark = draw(false, MIDDAY, "cave-crate-dark");
+    let lit = draw(true, MIDDAY, "cave-crate-lamp");
+    assert!(lit[0] > dark[0] + 20, "{lit:?} vs {dark:?}");
+    assert!(
+        lit[0] - dark[0] > lit[2] - dark[2] + 5,
+        "warm: {lit:?} vs {dark:?}"
+    );
+    // As much of the lamp's light by day as at night.
+    let night = draw(true, MIDNIGHT, "cave-crate-night");
+    let night_dark = draw(false, MIDNIGHT, "cave-crate-night-dark");
+    let (by_day, by_night) = (lit[0] - dark[0], night[0] - night_dark[0]);
+    assert!(by_day * 10 > by_night * 8, "{by_day} by day, {by_night} by night");
 }

@@ -20,6 +20,8 @@ use wgpu::util::DeviceExt;
 
 use crate::ground::loader::Shared;
 use crate::ground::tiles::within;
+use crate::lighting::caves::{CaveAir, point_light};
+use crate::lighting::window::CaveShine;
 use crate::objects::build::{ObjectMesh, copy_tint, object_mesh};
 use crate::objects::decals::{DecalSet, decal_sets, sign_sets};
 use crate::objects::lofi::lofi_recipe;
@@ -40,6 +42,8 @@ pub const FADE_FT: f32 = 40.0;
 const LOFI: &str = "#lofi";
 /// An object this tall or taller, as placed, is large.
 pub const LARGE_HEIGHT_FT: f64 = 10.0;
+/// The most feet over an object's foot its light in a cave is taken at.
+const CAVE_LIGHT_UP_FT: f64 = 6.0;
 /// How much further than they're drawn tiles' objects are kept once made.
 const KEEP_FT: f32 = 400.0;
 
@@ -71,6 +75,12 @@ pub struct Copy {
     pub from: f32,
     pub out_from: f32,
     pub out_to: f32,
+    /// For one in a cave, the light through the cave's air where it is, by channel, and the way it
+    /// comes from, with how far over its foot that's taken; that's 0 for one out of caves, which
+    /// takes the air's light over the ground.
+    pub cave_a: [f32; 4],
+    pub cave_b: [f32; 4],
+    pub cave_way: [f32; 4],
 }
 
 /// What a part of a kind wears, by its picture's key.
@@ -125,6 +135,7 @@ pub struct Made {
 pub struct Kept {
     built: HashMap<String, bool>,
     pictures: HashSet<String>,
+    caves: CaveAir,
 }
 
 /// A mesh's corners, as the pass draws them.
@@ -294,7 +305,11 @@ pub fn make(source: &Shared, tile: (i64, i64), kept: &mut Kept) -> Made {
         pictures: Vec::new(),
         copies: Vec::new(),
     };
-    let Kept { built, pictures } = kept;
+    let Kept {
+        built,
+        pictures,
+        caves,
+    } = kept;
     let mut by_kind: HashMap<String, Vec<Copy>> = HashMap::new();
     for placed in source.placed_objects(tile.0, tile.1) {
         let Some(recipe) = source.object_recipe(&placed.kind) else {
@@ -329,11 +344,15 @@ pub fn make(source: &Shared, tile: (i64, i64), kept: &mut Kept) -> Made {
         let large = placed.height * placed.scale >= LARGE_HEIGHT_FT;
         let lofi = large && recipe.lofi && drawn(format!("{kind}{LOFI}"), lofi_recipe(&recipe).as_ref());
         let [x, y, z] = placed.at;
+        // Lit in a cave from halfway up it, as far as the cave's air goes.
+        let up = (placed.height * placed.scale / 2.0).clamp(0.5, CAVE_LIGHT_UP_FT);
+        let in_cave = caves.in_cave(source.as_ref(), [x, y + 0.5, z]);
         let copy = Copy {
             foot: [x as f32, y as f32, z as f32],
             yaw: placed.yaw as f32,
             tint: copy_tint(x, z, recipe.color_vary).as_vec3().to_array(),
             scale: placed.scale as f32,
+            cave_way: [0.0, 0.0, 0.0, if in_cave { up as f32 } else { 0.0 }],
             ..Default::default()
         };
         let reach = if large { LARGE_FT } else { SMALL_FT };
@@ -415,6 +434,8 @@ pub struct ObjectPass {
     tiles: HashMap<(i64, i64), Vec<KindCopies>>,
     drawn: Vec<(i64, i64)>,
     batches: Vec<Batch>,
+    /// The key of the light through the caves the batches hold.
+    caves_key: u64,
 }
 
 /// The objects' pipeline: plain with `layouts` the frame's alone, or wearing a picture with its
@@ -451,7 +472,8 @@ fn pipeline(
                     array_stride: std::mem::size_of::<Copy>() as u64,
                     step_mode: wgpu::VertexStepMode::Instance,
                     attributes: &wgpu::vertex_attr_array![
-                        3 => Float32x3, 4 => Float32, 5 => Float32x3, 6 => Float32, 7 => Float32x3
+                        3 => Float32x3, 4 => Float32, 5 => Float32x3, 6 => Float32, 7 => Float32x3,
+                        11 => Float32x4, 12 => Float32x4, 13 => Float32x4
                     ],
                 }),
             ],
@@ -561,6 +583,7 @@ impl ObjectPass {
             tiles: HashMap::new(),
             drawn: Vec::new(),
             batches: Vec::new(),
+            caves_key: 0,
         }
     }
 
@@ -607,12 +630,14 @@ impl ObjectPass {
 }
 
 impl ObjectPass {
-    /// Each kind's copies in every tile drawn, on the GPU.
-    fn batch(&mut self, device: &wgpu::Device) {
+    /// Each kind's copies in every tile drawn, on the GPU, those in caves lit by `caves`.
+    fn batch(&mut self, device: &wgpu::Device, caves: &[CaveShine]) {
         let mut all: std::collections::BTreeMap<&str, Vec<Copy>> = Default::default();
         for tile in &self.drawn {
             for (kind, copies) in self.tiles.get(tile).into_iter().flatten() {
-                all.entry(kind).or_default().extend(copies);
+                all.entry(kind)
+                    .or_default()
+                    .extend(copies.iter().map(|&copy| cave_lit(copy, caves)));
             }
         }
         self.batches = all
@@ -627,6 +652,19 @@ impl ObjectPass {
             })
             .collect();
     }
+}
+
+/// `copy`, lit by `caves` if it's in one.
+fn cave_lit(mut copy: Copy, caves: &[CaveShine]) -> Copy {
+    let up = copy.cave_way[3];
+    if up > 0.0 {
+        let [x, y, z] = copy.foot.map(f64::from);
+        let (value, way) = point_light([x, y + f64::from(up), z], caves);
+        copy.cave_a.copy_from_slice(&value[..4]);
+        copy.cave_b.copy_from_slice(&value[4..]);
+        copy.cave_way = [way[0], way[1], way[2], up];
+    }
+    copy
 }
 
 /// How far (x, z) is from tile `tile`'s nearest edge, 0 inside it.
@@ -700,8 +738,20 @@ impl Pass for ObjectPass {
                 let _ = worker.ask.send(tile);
             }
         }
+        // Copies in caves are lit again as the light through them changes.
+        let (caves, caves_key) = prepare.caves_light;
+        if caves_key != self.caves_key {
+            self.caves_key = caves_key;
+            changed |= self.drawn.iter().any(|t| {
+                self.tiles
+                    .get(t)
+                    .into_iter()
+                    .flatten()
+                    .any(|(_, copies)| copies.iter().any(|c| c.cave_way[3] > 0.0))
+            });
+        }
         if changed {
-            self.batch(device);
+            self.batch(device, caves);
         }
     }
 
