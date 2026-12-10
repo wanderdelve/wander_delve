@@ -85,6 +85,7 @@ fn each_primitive_fills_its_unit_box() {
     assert_eq!(primitive("sphere", 1.0, true).unwrap().len(), 20);
     assert_eq!(primitive("cylinder", 1.0, false).unwrap().len(), 32);
     assert_eq!(primitive("cylinder", 1.0, true).unwrap().len(), 24);
+    assert_eq!(primitive("icosahedron", 1.0, false).unwrap().len(), 20);
     assert!(primitive("tubes", 1.0, false).is_none());
 }
 

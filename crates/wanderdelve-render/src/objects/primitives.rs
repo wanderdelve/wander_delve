@@ -1,7 +1,8 @@
 //! The primitives a built object's pieces are made of, each filling the box from -0.5 to 0.5 on
 //! every axis, as triangles: the old client's (`render/builtMeshes.js` PRIMITIVES), made as
 //! three.js makes them, corner for corner, so the two draw the same mesh. Round ones have 8 sides,
-//! the play look's `facet`; `crude` ones, for far off, 6 and a sphere of 20 faces.
+//! the play look's `facet`; `crude` ones, for far off, 6 and a sphere of 20 faces. An icosahedron
+//! is always 20 faces, faceted, for pebbles, crags and flower heads.
 
 use glam::DVec3;
 
@@ -14,7 +15,7 @@ const SIDES: usize = 8;
 const CRUDE_SIDES: usize = 6;
 
 /// The kinds of piece that are primitives.
-pub const TYPES: [&str; 8] = [
+pub const TYPES: [&str; 9] = [
     "box",
     "wedge",
     "cylinder",
@@ -23,6 +24,7 @@ pub const TYPES: [&str; 8] = [
     "pyramid",
     "tetrahedron",
     "dodecahedron",
+    "icosahedron",
 ];
 
 /// A type's primitive filling a unit box, a cylinder's top `taper` times its bottom, or None for
@@ -47,6 +49,7 @@ pub fn primitive(kind: &str, taper: f64, crude: bool) -> Option<Triangles> {
             map(cylinder(0.0, 0.5, 3), |p| (p + DVec3::new(0.0, 0.0, -0.125)) * k)
         }
         ("dodecahedron", _) => fitted(polyhedron(&dodecahedron(), 0.5, 0)),
+        ("icosahedron", _) => fitted(polyhedron(&icosahedron(), 0.5, 0)),
         _ => return None,
     })
 }

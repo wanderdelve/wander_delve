@@ -236,11 +236,15 @@ fn ring(sides: usize, radius: f64, y: f64) -> Vec<Vec3> {
         .collect()
 }
 
-/// An icosahedron as three.js has it, each face split in four, its corners on the sphere `radius`
-/// round.
-fn sphere_shape(radius: f64) -> Convex {
+/// An icosahedron's corners and faces, as three.js has them.
+const ICOSAHEDRON_FACES: [usize; 60] = [
+    0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9,
+    4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1,
+];
+
+fn icosahedron_corners() -> [Vec3; 12] {
     let t = (1.0 + 5f64.sqrt()) / 2.0;
-    let v: [Vec3; 12] = [
+    [
         [-1.0, t, 0.0],
         [1.0, t, 0.0],
         [-1.0, -t, 0.0],
@@ -253,15 +257,17 @@ fn sphere_shape(radius: f64) -> Convex {
         [t, 0.0, 1.0],
         [-t, 0.0, -1.0],
         [-t, 0.0, 1.0],
-    ];
-    let faces = [
-        0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3,
-        9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1,
-    ];
+    ]
+}
+
+/// An icosahedron as three.js has it, each face split in four, its corners on the sphere `radius`
+/// round.
+fn sphere_shape(radius: f64) -> Convex {
+    let v = icosahedron_corners();
     let out = |p: Vec3| scale3(unit3(p), radius);
     let mut vertices = Vec::new();
     let mut tri = Vec::new();
-    for f in faces.chunks(3) {
+    for f in ICOSAHEDRON_FACES.chunks(3) {
         let (a, b, c) = (out(v[f[0]]), out(v[f[1]]), out(v[f[2]]));
         let (ab, bc, ca) = (out(add3(a, b)), out(add3(b, c)), out(add3(c, a)));
         for corners in [[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]] {
@@ -271,6 +277,19 @@ fn sphere_shape(radius: f64) -> Convex {
         }
     }
     from_faces(vertices, &tri)
+}
+
+/// An icosahedron of 20 faces stretched to fill the box from -0.5 to 0.5 every way, as the
+/// client draws it.
+fn icosahedron_shape() -> Convex {
+    let corners = icosahedron_corners();
+    let (lo, hi) = extents(&corners);
+    let vertices: Vec<Vec3> = corners
+        .iter()
+        .map(|p| std::array::from_fn(|a| (p[a] - (lo[a] + hi[a]) / 2.0) / (hi[a] - lo[a])))
+        .collect();
+    let faces: Vec<[usize; 3]> = ICOSAHEDRON_FACES.chunks(3).map(|f| [f[0], f[1], f[2]]).collect();
+    from_faces(vertices, &faces)
 }
 
 /// The least and most of points along each axis.
@@ -383,6 +402,7 @@ fn unit_shape(kind: &str, taper: Option<f64>) -> Option<Convex> {
             between(&base, &[place([0.0, 0.5, 0.0])])
         }
         "dodecahedron" => dodecahedron_shape(),
+        "icosahedron" => icosahedron_shape(),
         _ => return None,
     })
 }
@@ -1203,6 +1223,16 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// An icosahedron fills its unit box with its 20 faces.
+    #[test]
+    fn an_icosahedron_fills_its_unit_box() {
+        let shape = unit_shape("icosahedron", None).unwrap();
+        assert_eq!(shape.planes.len(), 20);
+        let (lo, hi) = extents(&shape.vertices);
+        assert!((0..3).all(|a| (lo[a] + 0.5).abs() < 1e-9 && (hi[a] - 0.5).abs() < 1e-9));
+        assert!(shape.planes.iter().all(|p| p[3] > 0.0), "every face faces out");
     }
 
     /// A body slides along what stops it, as the client's does.
