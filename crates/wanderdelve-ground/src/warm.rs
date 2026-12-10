@@ -23,6 +23,34 @@ pub(crate) struct Warmer {
 }
 
 impl Ground {
+    /// Makes every plate's mesh now, on as many threads as the machine has, telling `progress` how
+    /// many of how many are made as each is. With a derived-data cache (`keep_derived`), each is
+    /// kept there, or read from it where it was made before. A package Land's plates are its ground
+    /// chunks.
+    pub fn make_every_mesh(&self, progress: &(dyn Fn(usize, usize) + Sync)) -> crate::Result<()> {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let plates = self.package_chunks();
+        let (next, done) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        let failed = Mutex::new(None);
+        let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+        std::thread::scope(|s| {
+            for _ in 0..threads.min(plates.len().max(1)) {
+                s.spawn(|| {
+                    while let Some(&(px, pz)) = plates.get(next.fetch_add(1, Ordering::Relaxed)) {
+                        if let Err(e) = self.plate_mesh(px, pz) {
+                            failed.lock().expect("no one panics holding it").get_or_insert(e);
+                        }
+                        progress(done.fetch_add(1, Ordering::Relaxed) + 1, plates.len());
+                    }
+                });
+            }
+        });
+        match failed.into_inner().expect("no one panics holding it") {
+            Some(e) => Err(e),
+            None => Ok(()),
+        }
+    }
+
     /// Starts a thread that makes plates' meshes as they're warmed or found not ready. It ends
     /// once the ground's gone.
     pub fn start_warming(self: &Arc<Self>) {

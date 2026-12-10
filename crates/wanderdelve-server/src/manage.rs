@@ -282,3 +282,27 @@ pub fn clean_cache(root: &Path) -> std::io::Result<wanderdelve_ground::derived::
         .collect();
     cache_in(root).clean(&keep, &wanderdelve_ground::derived::KINDS, CACHE_CAP)
 }
+
+/// Makes every plate's mesh of the stopped Game at `folder` into its derived-data cache, so its
+/// server never waits on one: what's slowest the first time a place is played. Tells `progress`
+/// each continent's plates made, of how many. Refused while it's running.
+pub fn warm(folder: &Path, progress: &(dyn Fn(&str, usize, usize) + Sync)) -> Result<usize, String> {
+    let game = Game::read(folder).map_err(|e| e.to_string())?;
+    let _running = game.lock().map_err(|e| e.to_string())?;
+    let world = game.load(&game.default_packages()).map_err(|e| e.to_string())?;
+    let (cache, key) = derived_of(&game);
+    let mut plates = 0;
+    for continent in &world.continents {
+        let ground = wanderdelve_ground::Ground::of(world.source.clone(), &continent.key);
+        ground.keep_derived(cache.clone(), key.clone());
+        let made = std::sync::atomic::AtomicUsize::new(0);
+        ground
+            .make_every_mesh(&|done, of| {
+                made.store(of, std::sync::atomic::Ordering::Relaxed);
+                progress(&continent.key, done, of);
+            })
+            .map_err(|e| format!("{}: {e}", continent.key))?;
+        plates += made.into_inner();
+    }
+    Ok(plates)
+}

@@ -18,6 +18,22 @@ pub fn game(args: &GameArgs) -> Result<String, String> {
             Ok(format!("Made {} in {}.", game.file.name, game.folder.display()))
         }
         GameAction::Show { game } => Ok(show(root, &game_folder(root, game)?)),
+        GameAction::Warm { game } => {
+            let folder = game_folder(root, game)?;
+            let started = std::time::Instant::now();
+            let plates = manage::warm(&folder, &|continent, done, of| {
+                eprint!("\r{continent}: {done} of {of} plates");
+                if done == of {
+                    eprintln!();
+                }
+            })?;
+            Ok(format!(
+                "Made {plates} plates' meshes in {:.0}s; {} holds {:.1} MB.",
+                started.elapsed().as_secs_f64(),
+                manage::cache_in(root).dir().display(),
+                manage::cache_in(root).size() as f64 / (1 << 20) as f64
+            ))
+        }
         GameAction::Supply { game, zip } => {
             let folder = game_folder(root, game)?;
             manage::supply(root, &folder, zip)?;

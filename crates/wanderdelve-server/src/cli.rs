@@ -159,6 +159,12 @@ pub enum GameAction {
         /// The Game's folder in `games/`.
         game: String,
     },
+    /// Works out what's slow to derive from a stopped Game's ground, each plate's navmesh, into
+    /// the data folder's cache, so its server never waits on it.
+    Warm {
+        /// The Game's folder in `games/`.
+        game: String,
+    },
     /// Installs a release zip for one of a Game's missing packages.
     Supply {
         /// The Game's folder in `games/`.

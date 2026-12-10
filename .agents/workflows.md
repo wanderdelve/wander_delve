@@ -50,6 +50,7 @@ wanderdelve-server game list                              # each Game, running o
 wanderdelve-server game new "Our world" --world <slug or release zip>
 wanderdelve-server game show <game>                       # a Game's pinned packages, installed or missing
 wanderdelve-server game supply <game> <release zip>       # installs one of its missing packages
+wanderdelve-server game warm <game>                       # makes every plate's navmesh into the cache, so play never waits
 ```
 
 `players` does what Manage's Users and characters tab does, on a stopped Game in the same data folder:

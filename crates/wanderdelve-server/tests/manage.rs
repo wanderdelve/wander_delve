@@ -136,3 +136,42 @@ fn a_stopped_games_players_are_deleted_banned_and_restored() {
     assert!(manage::users(&folder).is_err());
     assert!(manage::change(&folder, &Change::Ban(bob)).is_err());
 }
+
+#[test]
+fn warming_a_game_keeps_every_plates_mesh_in_its_cache() {
+    let dir = tempfile::tempdir().unwrap();
+    let fixture =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../wanderdelve-source/testdata/package");
+    let release = wanderdelve_source::release::build(&fixture).unwrap();
+    let packages = wanderdelve_game::installed::Packages::new(dir.path().join("packages"));
+    let world = packages.install(&release.bytes, None).unwrap();
+    manage::make(dir.path(), "Fixture", &world).unwrap();
+    let folder = dir.path().join("games/fixture");
+
+    let seen = std::sync::Mutex::new(Vec::new());
+    let plates = manage::warm(&folder, &|land, done, of| {
+        seen.lock().unwrap().push((land.to_string(), done, of));
+    })
+    .unwrap();
+    assert!(plates > 0);
+    let seen = seen.into_inner().unwrap();
+    assert_eq!(
+        seen.last().map(|(_, done, of)| (*done, *of)),
+        Some((plates, plates))
+    );
+    let cache = manage::cache_in(dir.path());
+    assert!(cache.size() > 0);
+    let game = wanderdelve_game::Game::read(&folder).unwrap();
+    let (_, key) = manage::derived_of(&game);
+    let entries = std::fs::read_dir(cache.dir().join(&key).join("plate-mesh-v1"))
+        .unwrap()
+        .count();
+    assert_eq!(entries, plates);
+
+    let _running = game.lock().unwrap();
+    assert!(
+        manage::warm(&folder, &|_, _, _| {})
+            .unwrap_err()
+            .contains("running")
+    );
+}
