@@ -991,3 +991,76 @@ fn a_lamp_on_a_deck_lights_the_deck_round_it_at_night() {
         "{lit_edge:?} vs {dark_edge:?}"
     );
 }
+
+/// A lamp on a lawn, its light 6 ft over (100, 100), and a 3 ft crate standing at (104, 106).
+struct LampCrate(bool);
+
+impl crate::ground::TileSource for LampCrate {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        crate::ground::TileSource::tile(&Lawn, tx, tz)
+    }
+    fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
+        Some(0.0)
+    }
+    fn placed_objects(&self, tx: i64, tz: i64) -> Vec<crate::ground::tiles::PlacedObject> {
+        let mut objects = LampLawn(self.0).placed_objects(tx, tz);
+        if (tx, tz) == (0, 0) {
+            objects.push(crate::ground::tiles::PlacedObject {
+                kind: "built:crate".into(),
+                at: [104.0, 0.0, 106.0],
+                yaw: 0.0,
+                scale: 1.0,
+                height: 3.0,
+                looks: None,
+                night: None,
+            });
+        }
+        objects
+    }
+    fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
+        let crate_box =
+            br##"{"palette": [{"color": "#aaaaaa"}], "pieces": [{"type": "box", "size": [3, 3, 3], "at": [0, 1.5, 0]}]}"##;
+        if kind == "built:crate" {
+            return Some(std::sync::Arc::new(
+                crate::objects::recipe::Recipe::parse(crate_box).unwrap(),
+            ));
+        }
+        LampLawn(self.0).object_recipe(kind)
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_lamp_lights_a_crate_beside_it_warm_at_night() {
+    use crate::day_night::{MIDNIGHT, sky_at};
+    use crate::sky::Sky;
+    let gpu = Gpu::headless().unwrap();
+    // Looking north at the crate's south face, which the lamp's in front of.
+    let camera = Camera {
+        at: Vec3::new(104.0, 3.0, 92.0),
+        heading: 0.0,
+        tilt: -5.0,
+        fov: 60.0,
+        aspect: 1.0,
+    };
+    let draw = |lamp: bool, name: &str| {
+        let mut renderer = Renderer::new(&gpu);
+        renderer.ground = Some(std::sync::Arc::new(LampCrate(lamp)));
+        renderer.sky = Sky::at(&sky_at(MIDNIGHT));
+        renderer.settle(&gpu, &camera);
+        let picture = Offscreen::new(&gpu, 128, 128);
+        renderer.draw(&gpu, &camera, &picture.view(), (128, 128));
+        let image = picture.read(&gpu);
+        if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+            image.save(format!("{dir}/{name}.png")).unwrap();
+        }
+        image.get_pixel(64, 64).0.map(i32::from)
+    };
+    let dark = draw(false, "crate-none");
+    let lit = draw(true, "crate-night");
+    assert!(lit[0] > dark[0] + 20, "{lit:?} vs {dark:?}");
+    assert!(
+        lit[0] - dark[0] > lit[2] - dark[2] + 5,
+        "warm: {lit:?} vs {dark:?}"
+    );
+}

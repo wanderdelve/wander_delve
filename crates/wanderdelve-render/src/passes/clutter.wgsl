@@ -1,5 +1,6 @@
 // Ground clutter (clutter/, passes/clutter.rs): each shape drawn once for each piece, scaled,
-// turned and stood where it grows, in its colour, lit as the ground is and fogged. From FADE_FROM
+// turned and stood where it grows, in its colour, lit as the ground is, with the placed lights'
+// light on the ground where it grows, and fogged. From FADE_FROM
 // of the radius out each piece goes at its own distance, fading in over FADE_IN_FT nearer than
 // that; those left get fainter and a little smaller further off, fainter drawn as fewer of a
 // piece's pixels by a fixed noise over the screen. Each tile's pieces fade in the same way over
@@ -39,6 +40,8 @@ struct ClutterOut {
     @location(2) normal: vec3<f32>,
     @location(3) uv: vec2<f32>,
     @location(4) shown: f32,
+    // The placed lights' light on the ground where it grows.
+    @location(5) placed: vec3<f32>,
 }
 
 // `p` turned by quaternion `q`.
@@ -64,6 +67,7 @@ fn vs(in: ClutterIn) -> ClutterOut {
     out.uv = in.uv;
     let appeared = clamp((frame.drift.z - in.born) / APPEAR_S, 0.0, 1.0);
     out.shown = appeared * fade_in * (1.0 - FAINTER * out_by);
+    out.placed = ground_placed_light(in.foot);
     return out;
 }
 
@@ -86,6 +90,6 @@ fn fs(in: ClutterOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     if !front {
         normal = -normal;
     }
-    let shaded = to_srgb(lit(color, normal));
+    let shaded = to_srgb(lit(color, normal) + color * in.placed);
     return vec4<f32>(fogged(shaded, in.at), 1.0);
 }

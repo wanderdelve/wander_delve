@@ -3,7 +3,8 @@
 // as a board or block would be, a dark line round its edge and a lighter band inside it, lit as
 // the ground is and fogged. A copy shrinks away over the end of its reach from the camera, so it
 // doesn't pop, and a lo-fi rendition grows in over the FADE_FT before its start. Barked tubes and
-// leaf cards wear their picture, times their colours, its see-through parts cut away.
+// leaf cards wear their picture, times their colours, its see-through parts cut away. The placed
+// lights' light in the air (frame.wgsl's air_placed_light) is taken at each corner.
 
 const FADE_FT: f32 = 40.0;
 // How far in from a face's edge its paint reaches, at most.
@@ -38,6 +39,9 @@ struct ObjectOut {
     @location(3) edge_dist: vec4<f32>,
     @location(4) edge_on: f32,
     @location(5) uv: vec2<f32>,
+    // The placed lights' light at the corner, and the way it comes from.
+    @location(6) placed: vec3<f32>,
+    @location(7) way: vec3<f32>,
 }
 
 // `p` turned by `yaw` about up, as three.js turns it.
@@ -63,7 +67,15 @@ fn vs(in: ObjectIn) -> ObjectOut {
     out.edge_dist = in.edge_dist;
     out.edge_on = in.edge_on;
     out.uv = in.uv;
+    let air = air_placed_light(at, in.foot);
+    out.placed = air.light;
+    out.way = air.way;
     return out;
+}
+
+// What the placed lights add to `color` on a face turned to `normal`.
+fn placed_on(in: ObjectOut, color: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
+    return color * in.placed * air_facing(in.way, normal);
 }
 
 @fragment
@@ -82,7 +94,8 @@ fn fs(in: ObjectOut) -> @location(0) vec4<f32> {
         }
         color *= k;
     }
-    let shaded = to_srgb(lit(color, normalize(in.normal)));
+    let normal = normalize(in.normal);
+    let shaded = to_srgb(lit(color, normal) + placed_on(in, color, normal));
     return vec4<f32>(fogged(shaded, in.at), 1.0);
 }
 
@@ -92,7 +105,8 @@ fn fs_pictured(in: ObjectOut) -> @location(0) vec4<f32> {
     if seen.a < CUTOFF {
         discard;
     }
-    let shaded = to_srgb(lit(seen.rgb * in.color, normalize(in.normal)));
+    let normal = normalize(in.normal);
+    let shaded = to_srgb(lit(seen.rgb * in.color, normal) + placed_on(in, seen.rgb * in.color, normal));
     return vec4<f32>(fogged(shaded, in.at), 1.0);
 }
 
@@ -110,6 +124,7 @@ fn fs_overlay(in: ObjectOut) -> @location(0) vec4<f32> {
         discard;
     }
     rgb = (rgb * seen.a + step(0.0, shade) * film) / alpha;
-    let shaded = to_srgb(lit(rgb * in.color, normalize(in.normal)));
+    let normal = normalize(in.normal);
+    let shaded = to_srgb(lit(rgb * in.color, normal) + placed_on(in, rgb * in.color, normal));
     return vec4<f32>(fogged(shaded, in.at), alpha);
 }

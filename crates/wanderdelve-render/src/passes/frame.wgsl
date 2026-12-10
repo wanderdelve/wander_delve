@@ -43,6 +43,10 @@ struct Lights {
 // the high.
 @group(0) @binding(5) var face_light: texture_2d_array<f32>;
 @group(0) @binding(6) var<storage, read> face_table: array<vec2<u32>>;
+// The light in the air over the ground window's corners (lighting/air.rs): at each of AIR_FT
+// over the ground, a layer of channels 0 to 3, one of 4 to 7, and one of the way it comes from.
+@group(0) @binding(7) var air_light: texture_2d_array<f32>;
+const AIR_FT = array<f32, 3>(1.0, 8.0, 24.0);
 
 // A stored 1 means this much light, so lights can overlap; and lights fade out between these
 // distances from the camera.
@@ -105,6 +109,51 @@ fn face_placed_light(key: u32, spot: vec2<f32>, at: vec3<f32>) -> vec3<f32> {
         }
     }
     return vec3<f32>(0.0);
+}
+
+// The placed lights' light in the air: what reaches a point, and the way it comes from, longer
+// the more light comes that way.
+struct AirLight {
+    light: vec3<f32>,
+    way: vec3<f32>,
+}
+
+// Air level `k`'s channels and way at `uv` in the window.
+fn air_level(uv: vec2<f32>, k: i32) -> array<vec4<f32>, 3> {
+    let a = textureSampleLevel(air_light, light_sampler, uv, k * 3, 0.0);
+    let b = textureSampleLevel(air_light, light_sampler, uv, k * 3 + 1, 0.0);
+    let w = textureSampleLevel(air_light, light_sampler, uv, k * 3 + 2, 0.0);
+    return array<vec4<f32>, 3>(a, b, vec4<f32>((w.rgb * 2.0 - 1.0) * w.a, 0.0));
+}
+
+// The placed lights' light at `at`, on something standing at `foot`: from the levels over the
+// ground either side of its height over its foot. Linear.
+fn air_placed_light(at: vec3<f32>, foot: vec3<f32>) -> AirLight {
+    var out: AirLight;
+    let uv = ((foot.xz - lights.window.xy) / lights.window.z + 0.5) / lights.window.w;
+    if any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0)) {
+        return out;
+    }
+    let up = at.y - foot.y;
+    var k = 0;
+    if up > AIR_FT[1] {
+        k = 1;
+    }
+    let t = clamp((up - AIR_FT[k]) / (AIR_FT[k + 1] - AIR_FT[k]), 0.0, 1.0);
+    let low = air_level(uv, k);
+    let high = air_level(uv, k + 1);
+    out.light = placed_light(mix(low[0], high[0], t), mix(low[1], high[1], t), at, lights.focus.w);
+    out.way = mix(low[2].xyz, high[2].xyz, t);
+    return out;
+}
+
+// How much of the air's light a face turned to `normal` takes: less turned from the lights, so a
+// lit thing keeps its shape.
+fn air_facing(way: vec3<f32>, normal: vec3<f32>) -> f32 {
+    if dot(way, way) < 1e-6 {
+        return 1.0;
+    }
+    return 0.3 + 0.7 * max(0.0, dot(normal, normalize(way)));
 }
 
 // The sky's color looking along `dir`, a unit vector, in sRGB (sky.rs's Sky::color).
