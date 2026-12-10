@@ -115,11 +115,35 @@ pub struct BakeCrossing {
     pub up: f64,
 }
 
+/// A cave network's entrance, as its layout keeps it: its id, its network, the middle of its mouth
+/// on the ground, in continent feet, which way it faces in, degrees (0 toward +z), and how wide it
+/// is, feet.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct CaveEntrance {
+    pub id: String,
+    pub net: String,
+    pub mouth: [f64; 3],
+    #[serde(default)]
+    pub yaw: f64,
+    pub width: f64,
+}
+
 /// Air from a floor up to a ceiling, +Inf where it's open to the sky.
 #[derive(Debug, Clone, Copy)]
 pub struct BakeSpan {
     pub floor: f64,
     pub ceiling: f64,
+}
+
+/// A cave layout's entrances.
+pub fn read_entrances(data: &[u8]) -> Result<Vec<CaveEntrance>> {
+    #[derive(Deserialize)]
+    struct Layout {
+        #[serde(default)]
+        entrances: Vec<CaveEntrance>,
+    }
+    let layout: Layout = serde_json::from_slice(data).map_err(|e| Error::new(e.to_string()))?;
+    Ok(layout.entrances)
 }
 
 /// Reads a bake's file, its network's origin `origin`.
@@ -599,6 +623,17 @@ impl Ground {
         })
     }
 
+    /// The continent's cave entrances, from its cave layout, read once.
+    pub fn cave_entrances(&self) -> Result<Arc<Vec<CaveEntrance>>> {
+        self.cave_entrances.get(&(), || {
+            let name = format!("places/continents/{}/caves/layout.json", self.continent);
+            let Some(data) = self.files.read(&name)? else {
+                return Ok(Arc::default());
+            };
+            Ok(Arc::new(read_entrances(&data).map_err(|e| e.context(&name))?))
+        })
+    }
+
     /// Network `slug`'s origin, in continent feet: [0, 0, 0] where the layout gives none.
     pub(crate) fn cave_origin(&self, slug: &str) -> Result<[i64; 3]> {
         Ok(self
@@ -836,6 +871,34 @@ impl Ground {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_a_layouts_entrances() {
+        let layout = br#"{"version":3,"networks":[],"entrances":[
+            {"style":"mine","width":18,"length":64,"slope":"down","id":"e1","net":"old-mine","yaw":180,"mouth":[14000,99.5,13330],"point":"p2"},
+            {"style":"natural","width":22,"length":40,"id":"e2","net":"far","mouth":[10,2,-4]}
+        ]}"#;
+        let got = read_entrances(layout).unwrap();
+        let want = [
+            CaveEntrance {
+                id: "e1".into(),
+                net: "old-mine".into(),
+                mouth: [14000.0, 99.5, 13330.0],
+                yaw: 180.0,
+                width: 18.0,
+            },
+            CaveEntrance {
+                id: "e2".into(),
+                net: "far".into(),
+                mouth: [10.0, 2.0, -4.0],
+                yaw: 0.0,
+                width: 22.0,
+            },
+        ];
+        assert_eq!(got, want);
+        assert!(read_entrances(br#"{"networks":[]}"#).unwrap().is_empty());
+        assert!(read_entrances(b"{").is_err());
+    }
 
     /// The Go server's testdata/cave.objects: a lamp in tile -1, 0 with its settings, then two
     /// stools in tile 0, 0, all from the network's origin.

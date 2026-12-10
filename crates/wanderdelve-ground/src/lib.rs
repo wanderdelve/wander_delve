@@ -76,7 +76,7 @@ pub struct MouthPieces {
 }
 
 pub use biomes::{BIOMES, BiomeWater, WATER_TYPES, biome_name, biome_tags, biome_water};
-pub use caves::{BakeCrossing, BakeSpan, CAVE_ROCK, CaveBake, CaveBox, NetSpan};
+pub use caves::{BakeCrossing, BakeSpan, CAVE_ROCK, CaveBake, CaveBox, CaveEntrance, NetSpan};
 pub use error::{Error, Result};
 pub use kinds::{KindEntry, STOCK_KINDS};
 pub use navsearch::{Entrance, Way, pull_taut};
@@ -156,6 +156,7 @@ pub struct Ground {
     filled: Cache<(i64, i64), Arc<ThingBins>>,
     /// The cave layout's networks with files (caves.rs).
     cave_index: Cache<(), Arc<Vec<caves::CaveBox>>>,
+    cave_entrances: Cache<(), Arc<Vec<caves::CaveEntrance>>>,
     /// Cave networks' bakes, by slug, None for none.
     bakes: Cache<String, Option<Arc<caves::CaveBake>>>,
     /// The objects placed in cave networks, by slug.
@@ -189,6 +190,7 @@ impl Ground {
             kinds: Cache::default(),
             filled: Cache::default(),
             cave_index: Cache::default(),
+            cave_entrances: Cache::default(),
             bakes: Cache::default(),
             cave_objects: Cache::default(),
             caves_beside: Cache::default(),
