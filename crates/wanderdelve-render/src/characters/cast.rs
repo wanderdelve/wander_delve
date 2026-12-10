@@ -13,15 +13,20 @@ use super::body::{body_mesh, skeleton};
 use super::clips::{Baked, Clip, Rig, role_clips, stride_rate};
 use super::figures::{Figure, FigureMesh};
 use super::frames::{self, Roles, role};
+use super::gltf::Model;
 use super::look::Look;
 use super::recipe::resolve_recipe;
 
-/// What characters are made from: the bodies and the baked clips the packages hold, the
-/// stock-characters package's `bodies` and `clips` assets.
+/// What characters are made from: the bodies, baked clips and models the packages hold, the
+/// stock-characters package's `bodies`, `clips`, `models` and `weapons` assets.
 #[derive(Debug, Default)]
 pub struct Kit {
     pub bodies: Bodies,
     pub baked: Option<Baked>,
+    /// glTF models by id: `humanoid` for every person, and creatures by body.
+    pub models: HashMap<String, Model>,
+    /// glTF items by `<kind>-<style>`.
+    pub weapons: HashMap<String, Model>,
 }
 
 impl Kit {
@@ -29,11 +34,18 @@ impl Kit {
     pub fn read(set: &PackageSet) -> anyhow::Result<Kit> {
         let mut kit = Kit::default();
         for member in set.members() {
-            let assets = set.assets(member.slug(), &["bodies", "clips"])?;
+            let assets = set.assets(member.slug(), &["bodies", "clips", "models", "weapons"])?;
             for (id, asset) in assets.of("bodies") {
                 let text = std::str::from_utf8(&asset.bytes)?;
                 let body = BodyDef::parse(text).map_err(|e| anyhow::anyhow!("body {id}: {e}"))?;
                 kit.bodies.insert(id, body);
+            }
+            for (kind, into) in [("models", &mut kit.models), ("weapons", &mut kit.weapons)] {
+                for (id, asset) in assets.of(kind) {
+                    let model =
+                        super::gltf::read(&asset.bytes).map_err(|e| anyhow::anyhow!("{kind} {id}: {e}"))?;
+                    into.insert(id.to_string(), model);
+                }
             }
             for (id, asset) in assets.of("clips") {
                 if id == "baked" {

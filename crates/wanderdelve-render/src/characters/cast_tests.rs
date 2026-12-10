@@ -48,6 +48,15 @@ fn kit() -> (tempfile::TempDir, Kit) {
         std::fs::read(testdata.join("clips.json")).unwrap(),
         "clips",
     );
+    let weapons = package.join("assets/weapons");
+    std::fs::create_dir_all(&weapons).unwrap();
+    let sword = super::export::export_weapon("sword", "fine").unwrap();
+    std::fs::write(weapons.join("sword-fine.glb"), super::gltf::write(&sword)).unwrap();
+    std::fs::write(
+        weapons.join("sword-fine.json"),
+        r#"{"name": "Fine sword", "file": "sword-fine.glb"}"#,
+    )
+    .unwrap();
     let set = wanderdelve_source::PackageSet::in_folder(dir.path()).unwrap();
     let kit = Kit::read(&set).unwrap();
     (dir, kit)
@@ -71,6 +80,7 @@ fn the_kit_holds_the_packages_bodies_and_clips() {
     let (_dir, kit) = kit();
     assert!(kit.bodies.get("orc").is_some_and(|b| b.skeleton == "humanoid"));
     assert!(kit.bodies.get("wolf").is_some());
+    assert_eq!(kit.weapons["sword-fine"].extras["kind"], "sword");
     assert!(
         kit.baked
             .as_ref()
