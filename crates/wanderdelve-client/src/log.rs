@@ -88,6 +88,9 @@ pub struct Log {
     /// The zone and location you're in, by id, to name them as you walk into new ones.
     zone: String,
     location: String,
+    /// Whether bad words others say are masked, and a choice /filter made, for play to keep.
+    pub filter: bool,
+    pub filter_set: Option<bool>,
 }
 
 impl Default for Log {
@@ -112,6 +115,8 @@ impl Default for Log {
             typing: None,
             zone: String::new(),
             location: String::new(),
+            filter: true,
+            filter_set: None,
         }
     }
 }
@@ -135,12 +140,18 @@ impl Log {
             ServerMessage::Restarting(m) if m.r#in >= 10 => {
                 self.add(crate::records::restart_words(m.r#in), "status", "")
             }
-            ServerMessage::Chat(m) if m.kind == "whisper" => {
-                self.whisper(&m.name, &m.to, &m.text, m.id == you, now)
-            }
             ServerMessage::Chat(m) => {
-                let who = if m.id == you { "" } else { m.name.as_str() };
-                self.add(chat_line(&m.kind, &m.name, &m.text), &m.kind, who);
+                let text = if self.filter && m.id != you {
+                    crate::chat_filter::censored(&m.text)
+                } else {
+                    m.text.clone()
+                };
+                if m.kind == "whisper" {
+                    self.whisper(&m.name, &m.to, &text, m.id == you, now)
+                } else {
+                    let who = if m.id == you { "" } else { m.name.as_str() };
+                    self.add(chat_line(&m.kind, &m.name, &text), &m.kind, who);
+                }
             }
             ServerMessage::Emote(m) => {
                 let who = if m.id == you { "" } else { m.name.as_str() };
@@ -259,6 +270,17 @@ impl Log {
     /// whisper tab, picks a kind of chat, or shows an error. Gives what to send the server.
     pub fn submit(&mut self, text: &str, now: f64) -> Option<ClientMessage> {
         self.typed.add(text.trim());
+        if let Some(args) = text.trim().strip_prefix("/filter")
+            && (args.is_empty() || args.starts_with(' '))
+        {
+            let (line, set) = crate::chat_filter::command(args, self.filter);
+            if let Some(on) = set {
+                self.filter = on;
+                self.filter_set = Some(on);
+            }
+            self.add(line, "status", "");
+            return None;
+        }
         let tab = self.tab();
         match read_line(text, tab.kind, &tab.to, &self.reply_to) {
             Typing::Nothing => None,

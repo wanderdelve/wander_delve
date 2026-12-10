@@ -199,6 +199,8 @@ pub struct Interface {
     /// Clicking a body or object you can loot takes all it holds, opening the Loot window only
     /// for what doesn't fit.
     pub auto_loot: bool,
+    /// Bad words other players say show as asterisks.
+    pub chat_filter: bool,
 }
 
 impl Default for Interface {
@@ -212,6 +214,7 @@ impl Default for Interface {
             log: LogLook::default(),
             meter_open: false,
             auto_loot: true,
+            chat_filter: true,
         }
     }
 }

@@ -231,6 +231,11 @@ fn interface(ui: &mut egui::Ui, shared: &mut Shared) {
             &mut interface.auto_loot,
             "Clicking a body takes all it holds",
         ),
+        (
+            "Chat filter",
+            &mut interface.chat_filter,
+            "Bad words others say show as asterisks",
+        ),
     ] {
         row(ui, label, |ui, label| {
             ui.checkbox(on, what).labelled_by(label);

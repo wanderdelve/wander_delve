@@ -459,6 +459,7 @@ impl Screen for PlayingScreen {
             }
             Stage::Playing(session) => {
                 session.scene.advance(session.began.elapsed().as_secs_f64());
+                session.log.filter = shared.options.interface.chat_filter;
                 for heard in session.conn.heard() {
                     match heard {
                         Heard::Message(message) => session.hear(&message),
@@ -1269,6 +1270,10 @@ impl PlayingScreen {
                                 conn.send(ask);
                             }
                             *interface_changed |= shared.options.interface.log != before;
+                            if let Some(on) = log.filter_set.take() {
+                                shared.options.interface.chat_filter = on;
+                                *interface_changed = true;
+                            }
                             if log.typed.latest() != (typed, last_typed.as_deref())
                                 && let Err(e) = log.typed.save(&shared.folders.typed())
                             {

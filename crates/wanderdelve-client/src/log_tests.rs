@@ -270,3 +270,44 @@ fn refusals_and_restart_warnings_are_logged() {
     );
     assert_eq!(crate::log::refused_line("where to?"), "Where to?");
 }
+
+#[test]
+fn the_chat_filter_masks_what_others_say_and_filter_turns_it_off() {
+    use wanderdelve_protocol::messages::{ChatFromServer, ServerMessage};
+    let said = |log: &mut Log, id: i64| {
+        log.hear(
+            &ServerMessage::Chat(ChatFromServer {
+                kind: "say".into(),
+                id,
+                name: "Bob".into(),
+                text: "sh1t happens, what the hell".into(),
+                ..Default::default()
+            }),
+            1,
+            0.0,
+        );
+        log.tabs[0].lines.back().unwrap().text.clone()
+    };
+    let mut log = Log::default();
+    assert_eq!(said(&mut log, 2), "Bob says: s*** happens, what the hell");
+    assert_eq!(
+        said(&mut log, 1),
+        "Bob says: sh1t happens, what the hell",
+        "yours isn't"
+    );
+    assert_eq!(log.submit("/filter", 0.0), None);
+    assert_eq!(
+        log.tabs[0].lines.back().unwrap().text,
+        "The chat filter is on. Use /filter on or /filter off."
+    );
+    assert_eq!(log.filter_set, None);
+    log.submit("/filter OFF", 0.0);
+    assert_eq!((log.filter, log.filter_set), (false, Some(false)));
+    assert_eq!(said(&mut log, 2), "Bob says: sh1t happens, what the hell");
+    log.submit("/filter maybe", 0.0);
+    assert_eq!(
+        log.tabs[0].lines.back().unwrap().text,
+        "Use /filter on or /filter off."
+    );
+    assert!(!log.filter);
+}

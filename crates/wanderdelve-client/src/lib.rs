@@ -7,6 +7,7 @@ pub mod bars;
 pub mod bot;
 pub mod camera_rig;
 pub mod character_keys;
+pub mod chat_filter;
 pub mod combat_text;
 pub mod death;
 pub mod folders;
