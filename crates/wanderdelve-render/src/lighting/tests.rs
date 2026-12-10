@@ -106,3 +106,85 @@ fn lights_see_the_ground_spots_the_old_client_says_past_hills_and_slabs() {
     assert!(blocked > 0, "the slabs are in the way of some");
     assert!(hidden_by_hills > 0);
 }
+
+#[test]
+fn lights_get_the_channels_the_old_client_gives_them() {
+    use super::channels::{Lit, assign_channels};
+    let theirs = fixture("light-channels.json");
+    let colors = &theirs["colors"];
+    let color_of = |p: u8| {
+        let c = colors.get(p.to_string())?;
+        Some(std::array::from_fn(|k| c[k].as_f64().unwrap()))
+    };
+    let mut borrowed_any = false;
+    for case in theirs["cases"].as_array().unwrap() {
+        let lights: Vec<Lit> = case["lights"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|l| {
+                let palette = l["palette"].as_u64().unwrap() as u8;
+                Lit {
+                    id: l["id"].as_str().unwrap().to_string(),
+                    at: std::array::from_fn(|k| l["at"][k].as_f64().unwrap()),
+                    radius: l["radius"].as_f64().unwrap(),
+                    reach: l["reach"].as_f64(),
+                    strength: l["strength"].as_f64().unwrap(),
+                    palette,
+                    color: color_of(palette).unwrap(),
+                }
+            })
+            .collect();
+        let before = case["before"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| {
+                (
+                    p[0].as_str().unwrap().to_string(),
+                    p[1].as_u64().unwrap() as usize,
+                )
+            })
+            .collect();
+        let ours = assign_channels(&lights, &color_of, &before);
+        let want: Vec<usize> = case["channels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c.as_u64().unwrap() as usize)
+            .collect();
+        assert_eq!(ours.channel, want);
+        let borrowed: Vec<&str> = case["borrowed"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|b| b.as_str().unwrap())
+            .collect();
+        let ours_borrowed: Vec<&str> = lights
+            .iter()
+            .zip(&ours.borrowed)
+            .filter(|(_, b)| **b)
+            .map(|(l, _)| l.id.as_str())
+            .collect();
+        let mut sorted = borrowed.clone();
+        sorted.sort_unstable();
+        let mut ours_sorted = ours_borrowed.clone();
+        ours_sorted.sort_unstable();
+        assert_eq!(ours_sorted, sorted);
+        borrowed_any |= !borrowed.is_empty();
+        let areas = case["areas"].as_object().unwrap();
+        assert_eq!(ours.areas.len(), areas.len());
+        for (key, channels) in areas {
+            let (ax, az) = key.split_once(',').unwrap();
+            let got = ours.areas[&(ax.parse().unwrap(), az.parse().unwrap())];
+            let want: Vec<u8> = channels
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|c| c.as_u64().unwrap() as u8)
+                .collect();
+            assert_eq!(got.to_vec(), want, "area {key}");
+        }
+    }
+    assert!(borrowed_any, "some lights borrow");
+}
