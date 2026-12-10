@@ -47,6 +47,7 @@ wanderdelve-world = { version = "0.1.0", path = "../wanderdelve-world" }
 rfd = "0.18.0"
 
 [dev-dependencies]
+wanderdelve-game = { version = "0.1.0", path = "../wanderdelve-game", features = ["testing"] }
 egui_kittest = { version = "0.38.0", features = ["wgpu", "snapshot"] }
 tempfile = "3.27.0"
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }

@@ -12,6 +12,8 @@ use std::sync::Arc;
 
 pub mod bundled;
 pub mod installed;
+#[cfg(feature = "testing")]
+pub mod testing;
 
 use serde::{Deserialize, Serialize};
 use wanderdelve_source::manifest::{Kind, Manifest, Version};
