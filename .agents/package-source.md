@@ -21,7 +21,7 @@ assets/...
 - `records/` holds the package's own records: creatures, NPCs, dialogues, items, classes, professions, lore, structures, templates, notes and the rest.
 - A Land is a continent. `land.json` holds its own settings. Its `records/` hold what's placed in it or drawn on it: quests, spawns, regions, roads, worn areas, zones, gathering, slabs, structures placed, cave networks.
 - `ground/` holds its grids, a file a chunk and layer. `placements/` holds its trees and objects. `caves/` holds each cave network's air.
-- `assets/` holds files read as they are, such as music and icons, by their paths.
+- `assets/` holds files read as they are, such as object definitions, baked meshes, music and icons, each with a JSON metadata file beside it. See Assets below.
 
 Folder and file names are lowercase letters, digits, `-`, `_` and `.`, and don't start with `.`. Readers skip any other name, such as `.git`, and refuse paths out of the folder. A chunk's name is its coordinates, which may be negative.
 
@@ -49,6 +49,20 @@ Folder and file names are lowercase letters, digits, `-`, `_` and `.`, and don't
 A record is a JSON object in a file of its own, `<kind>/<id>.json`. The kind is its folder. The id is its path under that, without `.json`, so an id can have folders in it (`items/custom_items/iron-ring.json` is item `custom_items/iron-ring`).
 
 Records are written with 2 spaces of indent, fields in the order they were made, an array of plain values (numbers, strings, `true`, `false`, `null`) on one line, and a newline at the end, so a change shows as the lines it changed. A record's fields are its kind's schema in `schema/`, as today's worlds have them, with any packed encoding written out as plain fields.
+
+## Assets
+
+An asset is a file read as it is, and its metadata. Under `assets/<kind>/`, `<id>.json` is asset `<id>`'s metadata, a JSON object written as a record is. Its `file` names the asset's file, in the same folder, usually named from the id: `assets/objects/barrel.json` names `barrel.object.json`. An id may have folders in it, as a record's may. Every other file under `assets/` is some asset's file, and an asset's file can't be named as metadata is.
+
+```json
+{
+  "name": "Barrel",
+  "tags": ["wood", "storage"],
+  "file": "barrel.object.json"
+}
+```
+
+An `assets` package holds assets and nothing else of its own. The stock objects and stock trees are such packages, each a definition per object kind under `assets/objects/`.
 
 ## Ground
 

@@ -1,0 +1,275 @@
+//! Assets: files read as they are, such as object definitions, baked meshes, music and icons,
+//! each with a JSON metadata file beside it. Under `assets/<kind>/`, `<id>.json` is asset `<id>`'s
+//! metadata, which names its file in `file`, in the same folder and usually named from the id
+//! (`barrel.json` names `barrel.object.json`). An id may have folders in it, as a record's may.
+//! Every other file there is some asset's file.
+//!
+//! Metadata is kept as JSON values, fields in their order, as records are; files as their bytes.
+//! Writing leaves alone each file that's already as it would be written.
+
+use crate::files::Folder;
+use crate::records::{is_id, is_word};
+use crate::{Error, pretty};
+use serde_json::{Map, Value};
+use std::collections::{BTreeMap, BTreeSet};
+
+const DIR: &str = "assets";
+const EXT: &str = ".json";
+
+/// One asset: its metadata, and its file's name and bytes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Asset {
+    pub meta: Map<String, Value>,
+    /// Its file's name, in the folder its metadata's in.
+    pub file: String,
+    pub bytes: Vec<u8>,
+}
+
+impl Asset {
+    /// An asset with metadata `meta`, whose `file` gets set to `file`, holding `bytes`.
+    pub fn new(mut meta: Map<String, Value>, file: &str, bytes: Vec<u8>) -> Self {
+        meta.insert("file".into(), Value::String(file.into()));
+        Asset {
+            meta,
+            file: file.into(),
+            bytes,
+        }
+    }
+}
+
+/// A package's assets, by kind and then id.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Assets {
+    kinds: BTreeMap<String, BTreeMap<String, Asset>>,
+}
+
+/// Whether a file's name is a metadata file's: `<id>.json`.
+fn is_meta(name: &str) -> bool {
+    name.strip_suffix(EXT).is_some_and(is_id)
+}
+
+/// The folder an asset's files are in, from the package: `assets/objects/trees` for `trees/oak`.
+fn folder_of(kind: &str, id: &str) -> String {
+    match id.rsplit_once('/') {
+        Some((dirs, _)) => format!("{DIR}/{kind}/{dirs}"),
+        None => format!("{DIR}/{kind}"),
+    }
+}
+
+impl Assets {
+    /// The package's assets; none when it hasn't got the folder.
+    pub fn read(folder: &Folder) -> Result<Self, Error> {
+        let mut out = Assets::default();
+        for kind in folder.folders(DIR)? {
+            if !is_word(&kind) {
+                return Err(Error::Name(format!("{DIR}/{kind}")));
+            }
+            let files = folder.walk(&format!("{DIR}/{kind}"))?;
+            let mut named = BTreeSet::new();
+            for file in &files {
+                let Some(id) = file.strip_suffix(EXT).filter(|id| is_id(id)) else {
+                    continue;
+                };
+                let path = format!("{DIR}/{kind}/{file}");
+                let bytes = folder.read(&path)?.expect("a file just listed is there");
+                let value: Value =
+                    serde_json::from_slice(&bytes).map_err(|e| Error::Json(path.clone(), e))?;
+                let Value::Object(meta) = value else {
+                    return Err(Error::Invalid(path, "metadata is a JSON object".into()));
+                };
+                let name = meta
+                    .get("file")
+                    .and_then(Value::as_str)
+                    .filter(|f| crate::files::is_name(f) && !is_meta(f))
+                    .ok_or_else(|| Error::Invalid(path.clone(), "names no file of its own in `file`".into()))?
+                    .to_string();
+                let at = format!("{}/{name}", folder_of(&kind, id));
+                let bytes = folder.read(&at)?.ok_or_else(|| {
+                    Error::Invalid(path.clone(), format!("names {name}, which isn't there"))
+                })?;
+                named.insert(at.clone());
+                out.kinds.entry(kind.clone()).or_default().insert(
+                    id.to_string(),
+                    Asset {
+                        meta,
+                        file: name,
+                        bytes,
+                    },
+                );
+            }
+            for file in &files {
+                let path = format!("{DIR}/{kind}/{file}");
+                if !is_meta(file) && !named.contains(&path) {
+                    return Err(Error::Invalid(path, "no asset's metadata names it".into()));
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// Writes every asset, leaving alone the files already as they'd be written, and takes away
+    /// the files no asset has.
+    pub fn write(&self, folder: &Folder) -> Result<(), Error> {
+        let mut keep = BTreeSet::new();
+        for (kind, ids) in &self.kinds {
+            for (id, asset) in ids {
+                keep.insert(format!("{DIR}/{kind}/{id}{EXT}"));
+                keep.insert(format!("{}/{}", folder_of(kind, id), asset.file));
+            }
+        }
+        for kind in folder.folders(DIR)? {
+            for file in folder.walk(&format!("{DIR}/{kind}"))? {
+                let path = format!("{DIR}/{kind}/{file}");
+                if !keep.contains(&path) {
+                    folder.remove(&path)?;
+                }
+            }
+        }
+        folder.prune(DIR)?;
+        for (kind, ids) in &self.kinds {
+            for (id, asset) in ids {
+                let mut meta = asset.meta.clone();
+                meta.insert("file".into(), Value::String(asset.file.clone()));
+                let files = [
+                    (format!("{DIR}/{kind}/{id}{EXT}"), pretty(&Value::Object(meta))),
+                    (
+                        format!("{}/{}", folder_of(kind, id), asset.file),
+                        asset.bytes.clone(),
+                    ),
+                ];
+                for (path, bytes) in files {
+                    if folder.read(&path)?.as_deref() != Some(&bytes[..]) {
+                        folder.write(&path, &bytes)?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub fn get(&self, kind: &str, id: &str) -> Option<&Asset> {
+        self.kinds.get(kind)?.get(id)
+    }
+
+    /// Adds asset `id` of `kind`, in place of any it had. Its file can't be another asset's
+    /// metadata.
+    pub fn insert(&mut self, kind: &str, id: &str, asset: Asset) -> Result<(), Error> {
+        let path = format!("{}/{}", folder_of(kind, id), asset.file);
+        if !is_word(kind) || !is_id(id) || !crate::files::is_name(&asset.file) {
+            return Err(Error::Name(path));
+        }
+        if is_meta(&asset.file) {
+            return Err(Error::Invalid(
+                path,
+                "an asset's file can't be named as metadata is".into(),
+            ));
+        }
+        self.kinds
+            .entry(kind.to_string())
+            .or_default()
+            .insert(id.to_string(), asset);
+        Ok(())
+    }
+
+    /// The assets of `kind`, by id, in order.
+    pub fn of(&self, kind: &str) -> impl Iterator<Item = (&str, &Asset)> {
+        self.kinds
+            .get(kind)
+            .into_iter()
+            .flat_map(|ids| ids.iter().map(|(id, a)| (id.as_str(), a)))
+    }
+
+    pub fn len(&self) -> usize {
+        self.kinds.values().map(BTreeMap::len).sum()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn meta(v: Value) -> Map<String, Value> {
+        v.as_object().unwrap().clone()
+    }
+
+    fn folder() -> (tempfile::TempDir, Folder) {
+        let dir = tempfile::tempdir().unwrap();
+        let f = Folder::open(dir.path()).unwrap();
+        (dir, f)
+    }
+
+    #[test]
+    fn round_trips_each_file_beside_its_metadata() {
+        let (_dir, f) = folder();
+        let mut assets = Assets::default();
+        let barrel = Asset::new(
+            meta(json!({"name": "Barrel", "tags": ["wood"]})),
+            "barrel.object.json",
+            b"{\"pieces\": []}\n".to_vec(),
+        );
+        assets.insert("objects", "barrel", barrel).unwrap();
+        let oak = Asset::new(meta(json!({"name": "Oak"})), "oak.object.json", b"{}".to_vec());
+        assets.insert("objects", "trees/oak", oak).unwrap();
+        assets.write(&f).unwrap();
+        assert_eq!(
+            f.read("assets/objects/barrel.json").unwrap().unwrap(),
+            b"{\n  \"name\": \"Barrel\",\n  \"tags\": [\"wood\"],\n  \"file\": \"barrel.object.json\"\n}\n"
+        );
+        assert!(f.read("assets/objects/trees/oak.object.json").unwrap().is_some());
+        let back = Assets::read(&f).unwrap();
+        assert_eq!(back, assets);
+        assert_eq!(
+            back.of("objects").map(|(id, _)| id).collect::<Vec<_>>(),
+            ["barrel", "trees/oak"]
+        );
+
+        let mut fewer = back.clone();
+        fewer.kinds.get_mut("objects").unwrap().remove("barrel");
+        fewer.write(&f).unwrap();
+        assert!(f.read("assets/objects/barrel.object.json").unwrap().is_none());
+        assert_eq!(Assets::read(&f).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn metadata_must_name_a_file_that_is_there_and_every_file_needs_metadata() {
+        let (_dir, f) = folder();
+        f.write("assets/objects/crate.json", b"{\"name\": \"Crate\"}")
+            .unwrap();
+        assert!(
+            matches!(Assets::read(&f), Err(Error::Invalid(..))),
+            "names no file"
+        );
+        f.write("assets/objects/crate.json", b"{\"file\": \"crate.object.json\"}")
+            .unwrap();
+        assert!(
+            matches!(Assets::read(&f), Err(Error::Invalid(..))),
+            "its file isn't there"
+        );
+        f.write("assets/objects/crate.object.json", b"{}").unwrap();
+        assert_eq!(Assets::read(&f).unwrap().len(), 1);
+        f.write("assets/objects/stray.mesh", b"x").unwrap();
+        assert!(
+            matches!(Assets::read(&f), Err(Error::Invalid(..))),
+            "a file no metadata names"
+        );
+    }
+
+    #[test]
+    fn an_assets_file_cant_be_named_as_metadata_is() {
+        let mut assets = Assets::default();
+        let bad = Asset::new(Map::new(), "other.json", Vec::new());
+        assert!(matches!(
+            assets.insert("objects", "a", bad),
+            Err(Error::Invalid(..))
+        ));
+        assert!(matches!(
+            assets.insert("Objects", "a", Asset::new(Map::new(), "a.mesh", Vec::new())),
+            Err(Error::Name(..))
+        ));
+    }
+}

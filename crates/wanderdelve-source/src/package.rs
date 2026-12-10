@@ -1,6 +1,7 @@
-//! A package's source, whole: its manifest, its own records and its Lands.
+//! A package's source, whole: its manifest, its own records, its assets and its Lands.
 
 use crate::Error;
+use crate::assets::Assets;
 use crate::files::Folder;
 use crate::land::Land;
 use crate::manifest::Manifest;
@@ -12,6 +13,7 @@ use std::path::Path;
 pub struct Package {
     pub manifest: Manifest,
     pub records: Records,
+    pub assets: Assets,
     /// Its Lands, by key.
     pub lands: BTreeMap<String, Land>,
 }
@@ -21,6 +23,7 @@ impl Package {
         Package {
             manifest,
             records: Records::default(),
+            assets: Assets::default(),
             lands: BTreeMap::new(),
         }
     }
@@ -30,6 +33,7 @@ impl Package {
         let folder = Folder::open(path)?;
         let manifest = Manifest::read(&folder)?;
         let records = Records::read(&folder, "records")?;
+        let assets = Assets::read(&folder)?;
         let mut lands = BTreeMap::new();
         for key in folder.folders("lands")? {
             if !is_word(&key) {
@@ -40,6 +44,7 @@ impl Package {
         Ok(Package {
             manifest,
             records,
+            assets,
             lands,
         })
     }
@@ -50,6 +55,7 @@ impl Package {
         let folder = Folder::create(path)?;
         self.manifest.write(&folder)?;
         self.records.write(&folder, "records")?;
+        self.assets.write(&folder)?;
         for key in folder.folders("lands")? {
             if !self.lands.contains_key(&key) {
                 folder.remove_folder(&format!("lands/{key}"))?;
