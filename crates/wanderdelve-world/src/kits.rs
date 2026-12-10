@@ -131,6 +131,36 @@ pub fn from_kit(id: &str) -> bool {
 
 /// A kit's ability as a creature picks it, with its params set, under its id <kit>/<name>.
 pub fn kit_ability(kits: &Kits, pick: &AbilityPick) -> Result<Ability, String> {
+    serde_json::from_value(kit_ability_json(kits, pick)?).map_err(|e| e.to_string())
+}
+
+/// Each kit's statuses as JSON, the game's and the world's own, by kit, for what reads more of
+/// them than the game plays, such as how they look. A world kit `read_kits` leaves out is left
+/// out here too.
+pub(crate) fn kit_status_jsons(files: &Files) -> BTreeMap<String, Vec<Value>> {
+    let statuses = |v: &Value| v["statuses"].as_array().cloned().unwrap_or_default();
+    let mut out: BTreeMap<String, Vec<Value>> = KIT_FILES
+        .iter()
+        .filter_map(|(name, raw)| Some((name.to_string(), statuses(&serde_json::from_str(raw).ok()?))))
+        .collect();
+    let kits = read_kits(files);
+    for p in files.list("kits").unwrap_or_default() {
+        let Some(id) = p.strip_prefix("kits/").and_then(|f| f.strip_suffix(".json")) else {
+            continue;
+        };
+        if STOCK_KITS.contains_key(id) || !kits.contains_key(id) {
+            continue;
+        }
+        if let Ok(Some(v)) = files.json::<Value>(&p) {
+            out.insert(id.to_string(), statuses(&v));
+        }
+    }
+    out
+}
+
+/// A kit's ability as a creature picks it, as JSON, with its params set, under its id
+/// <kit>/<name>.
+pub fn kit_ability_json(kits: &Kits, pick: &AbilityPick) -> Result<Value, String> {
     let (kit_name, name) = pick.id.split_once('/').unwrap_or((pick.id.as_str(), ""));
     let Some(k) = kits.get(kit_name) else {
         return Err(format!("there's no {kit_name} kit"));
@@ -160,7 +190,7 @@ pub fn kit_ability(kits: &Kits, pick: &AbilityPick) -> Result<Ability, String> {
         }
     }
     tree["id"] = Value::String(pick.id.clone());
-    serde_json::from_value(tree).map_err(|e| e.to_string())
+    Ok(tree)
 }
 
 /// A number as Go's JSON writes a float: whole ones without a point, so they read as integers too.

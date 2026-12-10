@@ -484,6 +484,70 @@ pub(crate) fn read_game_data<T: serde::de::DeserializeOwned>(
     out
 }
 
+/// The class each creature and NPC casts with, as `kit_of` builds it, as JSON, for what reads
+/// more of it than the game plays, such as how its abilities and statuses look: its abilities,
+/// kit ones with their params set, and the world's statuses and those of each kit it picks from.
+pub(crate) fn class_jsons(files: &Files) -> Vec<serde_json::Value> {
+    let by_id = |dir: &str| -> Vec<(String, serde_json::Value)> {
+        json_files(files, dir)
+            .into_iter()
+            .filter_map(|p| files.json::<serde_json::Value>(&p).ok().flatten())
+            .filter_map(|v| Some((v["id"].as_str().filter(|id| !id.is_empty())?.to_string(), v)))
+            .collect()
+    };
+    let abilities: BTreeMap<String, serde_json::Value> = by_id("abilities").into_iter().collect();
+    let statuses: Vec<serde_json::Value> = by_id("statuses").into_iter().map(|(_, v)| v).collect();
+    let kits = crate::kits::read_kits(files);
+    let kit_statuses = crate::kits::kit_status_jsons(files);
+    let mut out = Vec::new();
+    for c in read_creatures(files).into_iter().chain(read_npcs(files)) {
+        let mut picks = c.abilities.clone();
+        if !c.on_death.is_empty() {
+            picks.push(AbilityPick {
+                id: c.on_death.clone(),
+                ..AbilityPick::default()
+            });
+        }
+        let mut used: Vec<&str> = Vec::new();
+        let mut list: Vec<serde_json::Value> = Vec::new();
+        for pick in &picks {
+            if list.iter().any(|a| a["id"] == pick.id.as_str()) {
+                continue;
+            }
+            if from_kit(&pick.id) {
+                if let Ok(a) = crate::kits::kit_ability_json(&kits, pick) {
+                    list.push(a);
+                    used.push(pick.id.split_once('/').map_or(pick.id.as_str(), |(k, _)| k));
+                }
+            } else if let Some(a) = abilities.get(&pick.id) {
+                list.push(a.clone());
+            }
+        }
+        if from_kit(&c.stealthed) {
+            used.push(
+                c.stealthed
+                    .split_once('/')
+                    .map_or(c.stealthed.as_str(), |(k, _)| k),
+            );
+        }
+        let mut own = statuses.clone();
+        let mut kits_used: Vec<&str> = Vec::new();
+        for k in used {
+            if !kits_used.contains(&k) {
+                kits_used.push(k);
+                own.extend(kit_statuses.get(k).into_iter().flatten().cloned());
+            }
+        }
+        out.push(serde_json::json!({
+            "id": format!("creatures/{}", c.id),
+            "name": c.name,
+            "abilities": list,
+            "statuses": own,
+        }));
+    }
+    out
+}
+
 /// What a creature casts with: a class with the id creatures/<id>, of its abilities, the world's
 /// statuses and those of each kit it picks from, and its resource, or None if it has no abilities
 /// there are. Play builds the same from the files (client/src/play/creatureKit.js). An onDeath

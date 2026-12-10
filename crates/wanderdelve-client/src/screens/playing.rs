@@ -177,8 +177,10 @@ impl Session {
         let looks = files
             .as_ref()
             .map(|f| {
-                crate::looks::Looks::of(&wanderdelve_world::World::class_jsons_in(f))
-                    .with_origins(&wanderdelve_world::World::origin_jsons_in(f))
+                // The classes, and what creatures and items cast with, as the server names them.
+                let mut casters = wanderdelve_world::World::class_jsons_in(f);
+                casters.extend(wanderdelve_world::World::caster_jsons_in(f));
+                crate::looks::Looks::of(&casters).with_origins(&wanderdelve_world::World::origin_jsons_in(f))
             })
             .unwrap_or_default();
         Session {

@@ -219,6 +219,41 @@ mod tests {
     }
 }
 
+/// What the items you can use carry, each as a class of its own as `item_classes` makes it, as
+/// JSON, for what reads more of it than the game plays, such as how its ability looks: the
+/// ability as item:<item id> and each status as item:<item id>:<its id>.
+pub fn item_class_jsons(lib: &Library) -> Vec<serde_json::Value> {
+    let mut ids: Vec<&String> = lib.items.keys().collect();
+    ids.sort();
+    let mut out = Vec::new();
+    for id in ids {
+        let it = &lib.items[id];
+        let Some(r#use) = &it.r#use else { continue };
+        let Ok(mut ability) = serde_json::from_str::<serde_json::Value>(r#use.get()) else {
+            continue;
+        };
+        if !ability.is_object() {
+            continue;
+        }
+        ability["id"] = wanderdelve_rules::combat::item_ability_id(id).into();
+        let mut statuses: Vec<serde_json::Value> = it
+            .statuses
+            .as_ref()
+            .and_then(|s| serde_json::from_str(s.get()).ok())
+            .unwrap_or_default();
+        for s in statuses.iter_mut().filter(|s| s.is_object()) {
+            let own = s["id"].as_str().unwrap_or_default().to_string();
+            s["id"] = format!("{}:{own}", wanderdelve_rules::combat::item_ability_id(id)).into();
+        }
+        out.push(serde_json::json!({
+            "id": format!("{}{id}", wanderdelve_rules::combat::ITEM_CLASS_PREFIX),
+            "abilities": [ability],
+            "statuses": statuses,
+        }));
+    }
+    out
+}
+
 /// What the items you can use carry, each as a class of its own, in a steady order. An item
 /// whose `use` can't be read is left out.
 pub fn item_classes(lib: &Library) -> Vec<Class> {

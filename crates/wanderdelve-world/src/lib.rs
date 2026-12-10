@@ -276,6 +276,25 @@ impl World {
         }
     }
 
+    /// The class each creature, NPC and usable item casts with, as JSON, as the game plays them
+    /// (`creatures/<id>` and `items/<id>`), for what reads more of them than the game plays, such
+    /// as how their abilities and statuses look.
+    pub fn caster_jsons_in(files: &Files) -> Vec<serde_json::Value> {
+        let Ok(Some(info)) = files.json::<WorldJson>("world.json") else {
+            return Vec::new();
+        };
+        let mut professions = professions::read_professions(files, &info.professions.unwrap_or_default());
+        let library = items::read_items(
+            files,
+            &info.item_collections.unwrap_or_default(),
+            &info.item_template_collections.unwrap_or_default(),
+            professions::profession_items(&mut professions),
+        );
+        let mut out = creatures::class_jsons(files);
+        out.extend(items::item_class_jsons(&library));
+        out
+    }
+
     /// The JSON of each origin the world offers, its own or the stock one, for what reads more of
     /// them than the game plays, such as how their abilities look. Those that aren't JSON are left
     /// out.
@@ -623,6 +642,108 @@ mod tests {
         std::fs::write(dir.path().join("world.json"), "{nope").unwrap();
         assert!(World::classes_in(&Files::open(dir.path()).unwrap()).is_empty());
         assert!(World::class_jsons_in(&Files::open(dir.path()).unwrap()).is_empty());
+    }
+
+    #[test]
+    fn reads_what_creatures_and_items_cast_with_as_the_game_names_it() {
+        let files =
+            Files::open(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world"))
+                .unwrap();
+        let casters = World::caster_jsons_in(&files);
+        let find = |id: &str| {
+            casters
+                .iter()
+                .find(|c| c["id"] == id)
+                .unwrap_or_else(|| panic!("{id}"))
+        };
+        // A creature's kit abilities, with their params set and their sounds, and its kits' statuses.
+        let bear = find("creatures/stock/bear");
+        let ids: Vec<&str> = bear["abilities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|a| a["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(ids, ["beast/bite", "beast/hide"]);
+        assert!(
+            bear["abilities"][0]["sounds"]
+                .as_array()
+                .is_some_and(|s| !s.is_empty())
+        );
+        assert!(!bear["statuses"].as_array().unwrap().is_empty());
+        let kit = kits::read_kits(&files);
+        let pick = kits::AbilityPick {
+            id: "beast/bite".into(),
+            ..Default::default()
+        };
+        let typed = kits::kit_ability(&kit, &pick).unwrap();
+        let json = kits::kit_ability_json(&kit, &pick).unwrap();
+        assert_eq!(json["id"], typed.id.as_str());
+        // An item's use, and its statuses, under the ids play gives them.
+        let bomb = find("items/stock/copper-bomb");
+        assert_eq!(bomb["abilities"][0]["id"], "item:stock/copper-bomb");
+        let status = bomb["statuses"][0]["id"].as_str().unwrap();
+        assert!(status.starts_with("item:stock/copper-bomb:"), "{status}");
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("world.json"), "{nope").unwrap();
+        assert!(World::caster_jsons_in(&Files::open(dir.path()).unwrap()).is_empty());
+    }
+
+    #[test]
+    fn a_creature_casts_with_the_worlds_abilities_its_on_death_and_its_stealths_kit() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path();
+        std::fs::write(
+            p.join("world.json"),
+            r#"{"version": 2, "name": "T", "continents": []}"#,
+        )
+        .unwrap();
+        for d in ["creatures", "abilities", "statuses", "kits"] {
+            std::fs::create_dir(p.join(d)).unwrap();
+        }
+        std::fs::write(
+            p.join("creatures/lurk0001.json"),
+            r#"{"id": "lurk0001", "name": "Lurker", "abilities": [{"id": "gnaw"}, {"id": "gnaw"}, {"id": "missing"}, {"id": "swamp/spit"}],
+                "onDeath": "burst", "stealthed": "beast/hide"}"#,
+        )
+        .unwrap();
+        for (id, sound) in [("gnaw", "crunch"), ("burst", "pop")] {
+            std::fs::write(
+                p.join(format!("abilities/{id}.json")),
+                format!(r#"{{"id": "{id}", "sounds": [{{"sound": "{sound}", "when": "impact"}}]}}"#),
+            )
+            .unwrap();
+        }
+        std::fs::write(p.join("statuses/wet.json"), r#"{"id": "wet"}"#).unwrap();
+        std::fs::write(
+            p.join("kits/swamp.json"),
+            r#"{"id": "swamp", "abilities": [{"id": "spit", "ability": {"name": "Spit", "target": "enemy"}}],
+                "statuses": [{"id": "slimed"}]}"#,
+        )
+        .unwrap();
+        // A world's kit can't stand in for one the game ships.
+        std::fs::write(
+            p.join("kits/beast.json"),
+            r#"{"id": "beast", "abilities": [], "statuses": []}"#,
+        )
+        .unwrap();
+        let casters = World::caster_jsons_in(&Files::open(p).unwrap());
+        let lurker = casters.iter().find(|c| c["id"] == "creatures/lurk0001").unwrap();
+        let ids: Vec<&str> = lurker["abilities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|a| a["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(ids, ["gnaw", "swamp/spit", "burst"]);
+        let statuses: Vec<&str> = lurker["statuses"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(statuses[..2], ["wet", "slimed"]);
+        assert!(statuses.len() > 1, "the beast kit's statuses: {statuses:?}");
     }
 
     #[test]

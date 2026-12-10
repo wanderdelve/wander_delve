@@ -251,3 +251,19 @@ fn a_class_plays_its_origins_abilities_under_its_own_name() {
     assert_eq!(looks.status("knight", "guard").unwrap().name, "Guard");
     assert!(looks.ability("knight", "nothing").is_none());
 }
+
+#[test]
+fn mobs_and_items_abilities_look_as_the_world_says() {
+    let files = wanderdelve_world::files::Files::open(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world"),
+    )
+    .unwrap();
+    let looks = Looks::of(&wanderdelve_world::World::caster_jsons_in(&files));
+    let bite = looks.ability("creatures/stock/bear", "beast/bite").unwrap();
+    assert!(!bite.sounds.is_empty());
+    assert!(
+        looks
+            .ability("items/stock/copper-bomb", "item:stock/copper-bomb")
+            .is_some()
+    );
+}
