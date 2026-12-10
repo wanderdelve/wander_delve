@@ -22,6 +22,8 @@ solidmesh-clipper = "0.2"
 indexmap = "2"
 libm = "0.2"
 meshopt = "0.7"
+postcard = { version = "1.2.0", features = ["use-std"] }
+sha2 = "0.11.3"
 
 [dev-dependencies]
 base64 = "0.22"

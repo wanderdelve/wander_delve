@@ -11,6 +11,7 @@ mod biomes;
 mod cache;
 mod cavemesh;
 mod caves;
+pub mod derived;
 mod digits;
 pub mod entrance_mouths;
 #[cfg(test)]
