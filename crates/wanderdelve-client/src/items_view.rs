@@ -36,12 +36,15 @@ pub struct ItemsWindows {
     /// The place of the item picked, and whether you've asked to destroy it.
     picked: Option<String>,
     destroying: bool,
+    /// A bag slot whose item you've asked to put on the letter you're writing.
+    pub attach: Option<String>,
 }
 
-/// What's open that a bag's item can go to: a shop, by its NPC's id.
+/// What's open that a bag's item can go to: a shop, by its NPC's id, or a letter you're writing.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Open {
     pub shop: Option<i64>,
+    pub mail: bool,
 }
 
 impl ItemsWindows {
@@ -225,6 +228,9 @@ impl ItemsWindows {
                     .clicked()
             {
                 send.push(sell(npc, place));
+            }
+            if open.mail && place.starts_with("bag:") && ui.button("Attach").clicked() {
+                self.attach = Some(place.to_string());
             }
             if ui.button("Destroy").clicked() {
                 self.destroying = true;

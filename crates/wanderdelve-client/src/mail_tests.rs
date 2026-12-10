@@ -77,17 +77,17 @@ fn a_mailbox_is_in_reach_within_15_feet_and_another_continents_are_forgotten() {
     assert!(mail.mailboxes.is_empty());
 }
 
-type Shown = (Mail, MailWindow, Vec<ClientMessage>);
+type Shown = (Mail, MailWindow, Vec<ClientMessage>, crate::items::Inventory);
 
 fn harness(mail: Mail) -> Harness<'static, Shown> {
     let mut harness = Harness::new_ui_state(
-        |ui, (mail, window, sent): &mut Shown| {
+        |ui, (mail, window, sent, inventory): &mut Shown| {
             let ctx = &ui.ctx().clone();
             crate::theme::install(ctx);
-            sent.extend(window.show(ctx, mail, 0.0));
+            sent.extend(window.show(ctx, mail, inventory, 0.0));
             sent.extend(check_mail(ctx, mail, [100.0, 5.0, 100.0]));
         },
-        (mail, MailWindow::default(), Vec::new()),
+        (mail, MailWindow::default(), Vec::new(), Default::default()),
     );
     harness.run();
     harness
@@ -205,6 +205,84 @@ fn a_letter_is_written_and_sent_with_copper_and_cleared_once_it_goes() {
             .unwrap_or_default(),
         ""
     );
+}
+
+fn carrying(items: &[(&str, &str, i64)]) -> ServerMessage {
+    ServerMessage::Inventory(wanderdelve_protocol::messages::InventoryFromServer {
+        items: items
+            .iter()
+            .map(|(at, name, count)| ShownItem {
+                at: (*at).into(),
+                name: (*name).into(),
+                count: *count,
+                ..Default::default()
+            })
+            .collect(),
+        ..Default::default()
+    })
+}
+
+#[test]
+fn a_letter_carries_items_from_your_bags_with_postage_for_each() {
+    let mut harness = harness(open_with(Vec::new()));
+    harness.state_mut().3.hear(&carrying(&[
+        ("bag:0", "Linen Cloth", 5),
+        ("bag:1", "Copper Ring", 1),
+        ("bag:2", "Old Hat", 1),
+    ]));
+    assert!(!harness.state().1.writing(&harness.state().0));
+    for place in ["bag:0", "bag:1", "bag:2", "bag:1", "head"] {
+        harness.state_mut().1.attach(place);
+    }
+    harness.run();
+    assert!(
+        harness.state().1.writing(&harness.state().0),
+        "attaching opens the letter"
+    );
+    assert!(
+        harness.query_by_label("Items (3/12)").is_some(),
+        "once each, from bags only"
+    );
+    assert!(harness.query_by_label("Postage: 90c").is_some());
+    harness.get_by_label("Copper Ring").click();
+    harness.run();
+    assert!(harness.query_by_label("Postage: 60c").is_some());
+    // An item that leaves your bags leaves the letter.
+    harness
+        .state_mut()
+        .3
+        .hear(&carrying(&[("bag:0", "Linen Cloth", 5)]));
+    harness.run();
+    assert!(harness.query_by_label("Items (1/12)").is_some());
+    harness.get_by_label("To").focus();
+    harness.get_by_label("To").type_text("Bob");
+    harness.run();
+    harness
+        .get_by_role_and_label(egui::accesskit::Role::Button, "Send")
+        .click();
+    harness.run();
+    assert_eq!(sent(&mut harness)[0]["items"], serde_json::json!(["bag:0"]));
+}
+
+#[test]
+fn a_letter_takes_twelve_items_at_most() {
+    let mut window = MailWindow::default();
+    for k in 0..14 {
+        window.attach(&format!("bag:{k}"));
+    }
+    let mut harness = harness(open_with(Vec::new()));
+    let items: Vec<(String, String, i64)> = (0..14)
+        .map(|k| (format!("bag:{k}"), format!("Stone {k}"), 1))
+        .collect();
+    let items: Vec<(&str, &str, i64)> = items
+        .iter()
+        .map(|(a, n, c)| (a.as_str(), n.as_str(), *c))
+        .collect();
+    harness.state_mut().3.hear(&carrying(&items));
+    harness.state_mut().1 = window;
+    harness.run();
+    assert!(harness.query_by_label("Items (12/12)").is_some());
+    assert!(harness.query_by_label("Stone 12").is_none());
 }
 
 #[test]

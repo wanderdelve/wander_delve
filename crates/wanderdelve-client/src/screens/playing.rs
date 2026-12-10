@@ -597,7 +597,7 @@ impl PlayingScreen {
             .as_ref()
             .map(|w| w.walker.at)
             .or(scene.you.as_ref().map(|y| y.at));
-        for message in mail_window.show(ui.ctx(), mail, unix_now()) {
+        for message in mail_window.show(ui.ctx(), mail, inventory, unix_now()) {
             conn.send(message);
         }
         let wearer = scene
@@ -686,7 +686,10 @@ impl PlayingScreen {
         for message in quest_windows.show(ui.ctx(), quests, wearer.level) {
             conn.send(message);
         }
-        let open = crate::items_view::Open { shop: shop.npc() };
+        let open = crate::items_view::Open {
+            shop: shop.npc(),
+            mail: mail_window.writing(mail),
+        };
         // A usable item dragged out of your bags can go on your bars, as an ability does.
         if carry.is_none()
             && let Some(place) = egui::DragAndDrop::payload::<String>(ui.ctx())
@@ -695,6 +698,9 @@ impl PlayingScreen {
         }
         for message in items_windows.show(ui.ctx(), inventory, &wearer, target, open) {
             conn.send(message);
+        }
+        if let Some(place) = items_windows.attach.take() {
+            mail_window.attach(&place);
         }
         for message in crate::loot_view::show(ui.ctx(), loot, here, scene.now(), wearer.level) {
             conn.send(message);

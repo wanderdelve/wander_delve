@@ -135,7 +135,10 @@ fn a_right_click_takes_off_or_sells_to_an_open_shop() {
         [serde_json::json!({"type": "moveItem", "from": "head", "to": "bag:2"})]
     );
 
-    let mut harness = self::harness(Open { shop: Some(5) });
+    let mut harness = self::harness(Open {
+        shop: Some(5),
+        ..Default::default()
+    });
     harness.get_by_label("Copper Ring").click_secondary();
     harness.run();
     harness.get_by_label("Copper Ring").click();
@@ -149,6 +152,27 @@ fn a_right_click_takes_off_or_sells_to_an_open_shop() {
             serde_json::json!({"type": "sell", "id": 5, "slot": "bag:0"}),
         ]
     );
+}
+
+#[test]
+fn a_picked_bag_item_is_attached_to_the_letter_youre_writing() {
+    let mut harness = harness(Open::default());
+    harness.get_by_label("Copper Ring").click();
+    harness.run();
+    assert!(harness.query_by_label("Attach").is_none());
+    let mut harness = harness_with_mail();
+    harness.get_by_label("Copper Ring").click();
+    harness.run();
+    harness.get_by_label("Attach").click();
+    harness.run();
+    assert_eq!(harness.state().1.attach.as_deref(), Some("bag:0"));
+}
+
+fn harness_with_mail() -> Harness<'static, Shown> {
+    harness(Open {
+        mail: true,
+        ..Default::default()
+    })
 }
 
 #[test]

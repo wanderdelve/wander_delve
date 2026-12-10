@@ -1,8 +1,9 @@
 //! The Mail window, open while your mail is: an inbox of your letters, newest first, and a letter
 //! to write. Opening a letter marks it read and shows what's on it, to take one thing at a time or
 //! all at once; one that asks to be paid for its items, cash on delivery, is paid first. A letter
-//! can be sent back, unless an NPC sent it, and deleted once it's empty. Also the Check mail
-//! prompt while you stand at a mailbox.
+//! can be sent back, unless an NPC sent it, and deleted once it's empty. A letter you write takes
+//! copper and up to 12 items from your bags, with postage for each. Also the Check mail prompt
+//! while you stand at a mailbox.
 
 use egui::RichText;
 use wanderdelve_protocol::messages::{
@@ -10,6 +11,7 @@ use wanderdelve_protocol::messages::{
     TakeMailFromClient, UseObjectFromClient,
 };
 
+use crate::items::Inventory;
 use crate::mail::{self, Mail};
 use crate::theme;
 
@@ -29,7 +31,12 @@ struct Draft {
     gold: String,
     silver: String,
     copper: String,
+    /// The bag slots of the items on it, in order.
+    items: Vec<String>,
 }
+
+/// The most items a letter takes.
+pub const MOST_ITEMS: usize = 12;
 
 /// The Mail window's state between frames.
 #[derive(Debug, Default)]
@@ -41,9 +48,30 @@ pub struct MailWindow {
 }
 
 impl MailWindow {
+    /// Whether you're writing a letter, so a bag's item can go on it.
+    pub fn writing(&self, mail: &Mail) -> bool {
+        mail.open && self.tab == Tab::Send
+    }
+
+    /// Puts the item at bag slot `place` on the letter you're writing, if there's room and it
+    /// isn't on it already.
+    pub fn attach(&mut self, place: &str) {
+        let items = &mut self.draft.items;
+        if place.starts_with("bag:") && !items.iter().any(|p| p == place) && items.len() < MOST_ITEMS {
+            items.push(place.into());
+        }
+        self.tab = Tab::Send;
+    }
+
     /// Draws it while your mail's open, giving what to send the server. `now` is the time in
-    /// seconds since 1970.
-    pub fn show(&mut self, ctx: &egui::Context, mail: &mut Mail, now: f64) -> Vec<ClientMessage> {
+    /// seconds since 1970, and `inventory` what you carry, to put on a letter.
+    pub fn show(
+        &mut self,
+        ctx: &egui::Context,
+        mail: &mut Mail,
+        inventory: &Inventory,
+        now: f64,
+    ) -> Vec<ClientMessage> {
         let mut send = Vec::new();
         if mail.sent {
             mail.sent = false;
@@ -71,7 +99,7 @@ impl MailWindow {
                 ui.separator();
                 match self.tab {
                     Tab::Inbox => self.inbox(ui, mail, now, &mut send),
-                    Tab::Send => self.write(ui, &mut send),
+                    Tab::Send => self.write(ui, inventory, &mut send),
                 }
             });
         if !open {
@@ -119,8 +147,10 @@ impl MailWindow {
         read(ui, letter, now, send);
     }
 
-    fn write(&mut self, ui: &mut egui::Ui, send: &mut Vec<ClientMessage>) {
+    fn write(&mut self, ui: &mut egui::Ui, inventory: &Inventory, send: &mut Vec<ClientMessage>) {
         let d = &mut self.draft;
+        // An item that's left its slot is off the letter.
+        d.items.retain(|place| inventory.at(place).is_some());
         field(ui, "To", &mut d.to, "mail to", 200.0);
         field(ui, "Subject", &mut d.subject, "mail subject", 300.0);
         let label = ui.label(theme::muted("Letter"));
@@ -136,9 +166,11 @@ impl MailWindow {
             field(ui, "Silver", &mut d.silver, "mail silver", 40.0);
             field(ui, "Copper", &mut d.copper, "mail copper", 40.0);
         });
+        self.items(ui, inventory);
+        let d = &mut self.draft;
         ui.label(theme::muted(format!(
             "Postage: {}",
-            mail::coin_words(mail::postage_for(0))
+            mail::coin_words(mail::postage_for(d.items.len()))
         )));
         let ready = !d.to.trim().is_empty();
         if ui.add_enabled(ready, egui::Button::new("Send")).clicked() {
@@ -147,8 +179,50 @@ impl MailWindow {
                 subject: d.subject.trim().into(),
                 body: d.body.trim().into(),
                 gold: mail::copper_of(&d.gold, &d.silver, &d.copper),
+                items: d.items.clone(),
                 ..Default::default()
             }));
+        }
+    }
+}
+
+impl MailWindow {
+    /// The items on the letter, each taken off by a click, and a place to drop more from your
+    /// bags.
+    fn items(&mut self, ui: &mut egui::Ui, inventory: &Inventory) {
+        let items = &mut self.draft.items;
+        let hint = if items.is_empty() {
+            "Drag items here from your bags, or pick one there and Attach it."
+        } else {
+            "Click an item to take it off."
+        };
+        let frame = egui::Frame::group(ui.style()).show(ui, |ui| {
+            ui.set_min_width(400.0);
+            ui.label(theme::muted(format!("Items ({}/{MOST_ITEMS})", items.len())));
+            ui.horizontal_wrapped(|ui| {
+                let mut off = None;
+                for (k, place) in items.iter().enumerate() {
+                    let Some(item) = inventory.at(place) else {
+                        continue;
+                    };
+                    let name = if item.count > 1 {
+                        format!("{} ×{}", item.name, item.count)
+                    } else {
+                        item.name.clone()
+                    };
+                    let color = crate::items::quality_color(&item.quality);
+                    if ui.button(RichText::new(name).color(color)).clicked() {
+                        off = Some(k);
+                    }
+                }
+                if let Some(k) = off {
+                    items.remove(k);
+                }
+            });
+            ui.label(theme::muted(hint));
+        });
+        if let Some(place) = frame.response.dnd_release_payload::<String>() {
+            self.attach(&place);
         }
     }
 }
