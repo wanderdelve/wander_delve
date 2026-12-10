@@ -3,7 +3,8 @@
 //! three.js makes them, corner for corner, so the two draw the same mesh. Round ones have 8 sides,
 //! the play look's `facet`; `crude` ones, for far off, 6 and a sphere of 20 faces. An icosahedron
 //! is always 20 faces, faceted, for pebbles, crags and flower heads. A dome is the top half of a
-//! sphere on a flat floor, drawn smooth (`dome_normal`), for mushroom caps.
+//! sphere on a flat floor, drawn smooth (`dome_normal`), for mushroom caps. A polygon is an outline
+//! lying flat across the box's middle (`polygon`), for patches and lily pads.
 
 use glam::DVec3;
 
@@ -165,6 +166,49 @@ pub fn dome_normal(corner: DVec3, triangle: &[DVec3; 3], size: DVec3) -> Option<
     let radii = DVec3::new(0.5, 1.0, 0.5) * size;
     let from = (corner + DVec3::new(0.0, 0.5, 0.0)) * size;
     Some((from / (radii * radii)).normalize_or_zero())
+}
+
+/// A flat outline lying across the unit box's middle, facing up: its corners in order either way
+/// round, each [x, z] a share of the box's width and depth, filled by clipping off its corners one
+/// at a time, so it may be any shape that doesn't cross itself. None for fewer than 3 corners.
+pub fn polygon(outline: &[[f64; 2]]) -> Option<Triangles> {
+    if outline.len() < 3 {
+        return None;
+    }
+    // Seen from above, x east and z south: (x, -z) runs anticlockwise for a face up.
+    let flat = |i: usize| glam::DVec2::new(outline[i][0], -outline[i][1]);
+    let turn = |o: glam::DVec2, a: glam::DVec2, b: glam::DVec2| (a - o).perp_dot(b - o);
+    let area: f64 = (0..outline.len())
+        .map(|i| flat(i).perp_dot(flat((i + 1) % outline.len())))
+        .sum();
+    let mut left: Vec<usize> = (0..outline.len()).collect();
+    if area < 0.0 {
+        left.reverse();
+    }
+    let corner = |i: usize| DVec3::new(outline[i][0], 0.0, outline[i][1]);
+    let mut out = Vec::new();
+    while left.len() > 3 {
+        let n = left.len();
+        let ear = (0..n).find(|&k| {
+            let (a, b, c) = (left[(k + n - 1) % n], left[k], left[(k + 1) % n]);
+            let (pa, pb, pc) = (flat(a), flat(b), flat(c));
+            turn(pa, pb, pc) > 1e-12
+                && !left.iter().any(|&o| {
+                    o != a
+                        && o != b
+                        && o != c
+                        && turn(pa, pb, flat(o)) >= 0.0
+                        && turn(pb, pc, flat(o)) >= 0.0
+                        && turn(pc, pa, flat(o)) >= 0.0
+                })
+        });
+        // An outline that crosses itself has no ear left: what's left is cut off as it is.
+        let k = ear.unwrap_or(0);
+        out.push([left[(k + n - 1) % n], left[k], left[(k + 1) % n]].map(corner));
+        left.remove(k);
+    }
+    out.push([left[0], left[1], left[2]].map(corner));
+    Some(out)
 }
 
 /// three.js's CylinderGeometry(top, bottom, 1, sides), closed: its side, then its top, then its

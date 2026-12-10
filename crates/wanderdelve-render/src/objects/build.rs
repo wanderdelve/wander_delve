@@ -7,7 +7,7 @@
 use glam::{DQuat, DVec3};
 
 use super::csg::{Corner, subtract};
-use super::primitives::{TYPES, dome_normal, primitive};
+use super::primitives::{TYPES, dome_normal, polygon, primitive};
 use super::recipe::{Piece, Recipe};
 use super::tubes::{Section, tubes_geometry};
 
@@ -116,7 +116,10 @@ pub(crate) fn turn_of(turn: [f64; 3]) -> DQuat {
 
 /// A piece's triangles in place in its object, or None for one that isn't a primitive.
 pub fn piece_triangles(piece: &Piece, crude: bool) -> Option<Vec<[DVec3; 3]>> {
-    let unit = primitive(&piece.kind, piece.taper.unwrap_or(1.0), crude)?;
+    let unit = match piece.kind.as_str() {
+        "polygon" => polygon(piece.outline.as_deref()?)?,
+        kind => primitive(kind, piece.taper.unwrap_or(1.0), crude)?,
+    };
     let (size, at, q) = (
         DVec3::from_array(piece.size),
         DVec3::from_array(piece.at),
@@ -292,7 +295,9 @@ pub fn object_mesh(recipe: &Recipe, params: &[String]) -> Option<ObjectMesh> {
             .collect();
         Some(all.chunks(3).map(|t| [t[0], t[1], t[2]]).collect())
     };
-    let drawn = |p: &Piece| (TYPES.contains(&p.kind.as_str()) || p.kind == "tubes") && !p.pictured();
+    let drawn = |p: &Piece| {
+        (TYPES.contains(&p.kind.as_str()) || matches!(p.kind.as_str(), "tubes" | "polygon")) && !p.pictured()
+    };
     let holes: Vec<Vec<[Corner; 3]>> = recipe
         .pieces
         .iter()

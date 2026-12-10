@@ -123,6 +123,49 @@ fn a_domes_curve_is_smooth_and_its_floor_flat_all_facing_out() {
 }
 
 #[test]
+fn a_polygon_lies_flat_facing_up_filling_its_outline_whichever_way_round() {
+    // A lily pad: a disc with a notch cut to its middle, so not convex.
+    let pad: Vec<[f64; 2]> = std::iter::once([0.0, 0.0])
+        .chain((0..=10).map(|i| {
+            let a = 0.3 + f64::from(i) / 10.0 * (std::f64::consts::TAU - 0.6);
+            [0.5 * a.cos(), -0.5 * a.sin()]
+        }))
+        .collect();
+    let area = |outline: &[[f64; 2]]| {
+        let n = outline.len();
+        (0..n)
+            .map(|i| {
+                let (a, b) = (outline[i], outline[(i + 1) % n]);
+                a[0] * b[1] - b[0] * a[1]
+            })
+            .sum::<f64>()
+            .abs()
+            / 2.0
+    };
+    for outline in [pad.clone(), pad.iter().rev().copied().collect()] {
+        let recipe: super::recipe::Recipe = serde_json::from_value(serde_json::json!({
+            "palette": [{"color": "#30a030"}],
+            "pieces": [{"type": "polygon", "outline": outline, "size": [2.0, 0.1, 2.0], "at": [0.0, 0.05, 0.0], "turn": [0, 0, 0], "color": 0}]
+        }))
+        .unwrap();
+        let mesh = object_mesh(&recipe, &[]).unwrap();
+        assert_eq!(mesh.triangles(), outline.len() - 2);
+        assert!(mesh.normals.iter().all(|n| n[1] > 0.999), "facing up");
+        assert!(mesh.positions.iter().all(|p| (p[1] - 0.05).abs() < 1e-6), "flat");
+        let filled: f64 = mesh
+            .positions
+            .chunks(3)
+            .map(|t| {
+                let [a, b, c] = [t[0], t[1], t[2]].map(glam::Vec3::from);
+                f64::from((b - a).cross(c - a).length()) / 2.0
+            })
+            .sum();
+        assert!((filled - area(&outline) * 4.0).abs() < 1e-4, "{filled}");
+    }
+    assert!(super::primitives::polygon(&[[0.0, 0.0], [1.0, 0.0]]).is_none());
+}
+
+#[test]
 fn a_placements_params_take_the_palettes_param_colours_in_turn() {
     let recipe: super::recipe::Recipe = serde_json::from_value(serde_json::json!({
         "palette": [{"color": "#ff0000", "param": true}, {"color": "#00ff00"}, {"color": "#0000ff", "param": true}],

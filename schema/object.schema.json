@@ -222,7 +222,7 @@
         "properties": {
           "type": {
             "type": "string",
-            "description": "a primitive (box, wedge, cylinder, cone, sphere, pyramid, tetrahedron, dodecahedron; icosahedron, a faceted 20-sided one; or dome, the top half of a sphere on a flat floor, drawn smooth); tubes, a tube set; cards, a card set; flowingSurface, a flowing surface; or cloud, a cloud of moving puffs"
+            "description": "a primitive (box, wedge, cylinder, cone, sphere, pyramid, tetrahedron, dodecahedron; icosahedron, a faceted 20-sided one; or dome, the top half of a sphere on a flat floor, drawn smooth); polygon, a flat outline lying across its box's middle, facing up; tubes, a tube set; cards, a card set; flowingSurface, a flowing surface; or cloud, a cloud of moving puffs"
           },
           "size": {
             "type": "array",
@@ -257,6 +257,22 @@
           },
           "taper": {
             "type": "number"
+          },
+          "outline": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 32,
+            "description": "a polygon's corners in order either way round, each [x, z] a share of its box's width and depth from its middle, -0.5 to 0.5; it may be any shape that doesn't cross itself. A ragged patch is a few objects in a variant set, each its own outline",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": -0.5,
+                "maximum": 0.5
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
           },
           "tubes": {
             "type": "array",
