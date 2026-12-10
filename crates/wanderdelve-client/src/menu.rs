@@ -2,7 +2,8 @@
 //! `escape.js` have them.
 //!
 //! The menu opens from its button in the bottom right corner, or Escape: each entry opens a
-//! window as its key does, with the key beside it, then Log off and Leave now. Logging off asks
+//! window as its key does, with the key beside it, then what play adds, such as the volumes, then
+//! Log off and Leave now. Logging off asks
 //! the server, which makes you wait out of combat, standing still, and says when you're done; Stay
 //! or Escape calls it off. Leave now goes at once, and a server keeps your character in the world a
 //! while. Escape closes the windows that are open, or with none, lets go of your target, or with no
@@ -124,7 +125,7 @@ impl Menu {
                 .collapsible(false)
                 .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
                 .show(ctx, |ui| {
-                    ui.set_width(220.0);
+                    ui.set_width(300.0);
                     for (label, action) in ENTRIES {
                         ui.horizontal(|ui| {
                             if ui.button(label).clicked() {

@@ -9,7 +9,7 @@ use super::session::Session;
 
 impl Session {
     /// Shows the windows round the view, each sending what you ask in it.
-    pub(super) fn show_windows(&mut self, ctx: &egui::Context, shared: &Shared) {
+    pub(super) fn show_windows(&mut self, ctx: &egui::Context, shared: &mut Shared) {
         let you = self.scene.you.as_ref().map_or(0, |you| you.id);
         let asked = self
             .social_window
@@ -97,6 +97,7 @@ impl Session {
         let host = self.host.as_ref();
         let who = self.scene.you.as_ref().map_or("Your", |you| you.name.as_str());
         let (lan, lan_password, lan_problem) = (&mut self.lan, &mut self.lan_password, &mut self.lan_problem);
+        let (audio, interface_changed) = (&mut shared.options.audio, &mut self.interface_changed);
         let more = |ui: &mut egui::Ui| {
             if let Some(walking) = walking.as_mut() {
                 let label = if walking.walk_to.on {
@@ -114,6 +115,16 @@ impl Session {
             if let Some(host) = host {
                 ui.add_space(4.0);
                 super::open_to_lan(ui, host, who, lan, lan_password, lan_problem, shared.lan_port);
+            }
+            ui.separator();
+            // The volumes, as in Options, kept once you let go of them.
+            for (label, volume, muted) in audio.each() {
+                ui.horizontal(|ui| {
+                    let label = ui.add_sized([64.0, 18.0], egui::Label::new(label));
+                    if crate::volume_view::volume(ui, label.id, volume, muted, 110.0) {
+                        *interface_changed = true;
+                    }
+                });
             }
             ui.separator();
         };

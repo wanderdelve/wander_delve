@@ -1002,3 +1002,23 @@ fn abilities_sound_as_theyre_used() {
     });
     leave(&mut harness);
 }
+
+#[test]
+fn the_play_menu_mutes_a_volume_and_keeps_it() {
+    let (dir, mut shared) = fresh();
+    shared.worlds = Arc::new(your_worlds(dir.path()));
+    let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
+    enter_as_nev(&mut harness);
+    open_the_menu(&mut harness);
+    harness.get_all_by_label("Mute").next().unwrap().click();
+    run_until(&mut harness, "muted", |h| {
+        h.state().shared().options.audio.master_muted
+    });
+    run_until(&mut harness, "saved", |_| {
+        crate::Options::load(&dir.path().join("options.toml"))
+            .options
+            .audio
+            .master_muted
+    });
+    leave(&mut harness);
+}
