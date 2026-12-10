@@ -330,7 +330,7 @@ pub fn object_mesh(recipe: &Recipe, params: &[String]) -> Option<ObjectMesh> {
 }
 
 /// Whether two sets of triangles' bounding boxes meet.
-fn overlaps(a: &[[Corner; 3]], b: &[[Corner; 3]]) -> bool {
+pub(crate) fn overlaps(a: &[[Corner; 3]], b: &[[Corner; 3]]) -> bool {
     let bounds = |t: &[[Corner; 3]]| {
         t.iter()
             .flatten()

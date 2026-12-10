@@ -467,3 +467,53 @@ fn images_are_coloured_as_the_old_client_colours_them() {
         ("tiled", 64)
     );
 }
+
+#[test]
+fn tiled_pieces_are_laid_as_the_old_client_lays_them() {
+    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
+    let recipes = super::recipes(&package).unwrap();
+    let images = super::images::images(&package).unwrap();
+    let theirs: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(fixture().join("tiled.json")).unwrap()).unwrap();
+    for (id, sets) in theirs.as_object().unwrap() {
+        let recipe = &recipes[id];
+        let ours = super::tiled::tiled_sets(recipe, &|image| images.contains_key(image));
+        let sets = sets.as_array().unwrap();
+        assert_eq!(ours.len(), sets.len(), "{id}: sets");
+        for (set, their) in ours.iter().zip(sets) {
+            assert_eq!(set.image, their["image"].as_str().unwrap(), "{id}");
+            let at = |n: &str| their[n].as_array().unwrap().clone();
+            if recipe.pieces.iter().any(|p| p.cut) {
+                // Holes are cut by a different method, which splits the faces differently: what's
+                // left has the same area.
+                let area = |p: &[f64]| -> f64 {
+                    p.chunks(9)
+                        .map(|t| {
+                            let v = |k: usize| glam::DVec3::new(t[k], t[k + 1], t[k + 2]);
+                            (v(3) - v(0)).cross(v(6) - v(0)).length() / 2.0
+                        })
+                        .sum()
+                };
+                let ours: Vec<f64> = set.positions.iter().flatten().map(|&v| f64::from(v)).collect();
+                let theirs: Vec<f64> = at("position").iter().map(|v| v.as_f64().unwrap()).collect();
+                let (a, b) = (area(&ours), area(&theirs));
+                assert!((a - b).abs() < 0.01 * b, "{id}: area {a}, theirs {b}");
+                continue;
+            }
+            for (what, off) in [
+                (
+                    "positions",
+                    worst(set.positions.iter().flatten().copied(), &at("position")),
+                ),
+                (
+                    "normals",
+                    worst(set.normals.iter().flatten().copied(), &at("normal")),
+                ),
+                ("uvs", worst(set.uvs.iter().flatten().copied(), &at("uv"))),
+                ("jitter", worst(set.jitter.iter().copied(), &at("jitter"))),
+            ] {
+                assert!(off < 1e-3, "{id}: {what} off by {off}");
+            }
+        }
+    }
+}

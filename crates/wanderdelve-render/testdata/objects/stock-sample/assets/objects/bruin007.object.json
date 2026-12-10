@@ -1,0 +1,85 @@
+{
+  "palette": [
+    {
+      "color": "#6e6a62",
+      "param": true,
+      "name": "stone"
+    },
+    {
+      "color": "#5f7a3a",
+      "param": true,
+      "name": "moss"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "box",
+      "size": [12, 6, 2],
+      "at": [0, 3, 0],
+      "turn": [0, 0, 0],
+      "color": 0,
+      "tile": {
+        "image": "bistone0",
+        "every": 1.5,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "box",
+      "size": [3, 4, 3],
+      "at": [-1.5, 2.4, 0],
+      "turn": [0, 0, 0],
+      "color": 0,
+      "cut": true
+    },
+    {
+      "type": "cylinder",
+      "size": [3, 3, 3],
+      "at": [-1.5, 4.4, 0],
+      "turn": [90, 0, 90],
+      "color": 0,
+      "cut": true
+    },
+    {
+      "type": "box",
+      "size": [6, 4, 3],
+      "at": [4.4, 6.6, 0],
+      "turn": [0, 0, 35],
+      "color": 0,
+      "cut": true
+    },
+    {
+      "type": "wedge",
+      "size": [4, 2, 2],
+      "at": [-4, 7, 0],
+      "turn": [90, 0, 0],
+      "color": 0,
+      "tile": {
+        "image": "bistone0",
+        "every": 1.5,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "box",
+      "size": [1.2, 0.8, 1],
+      "at": [6.6, 0.4, 1.5],
+      "turn": [20, 0, 10],
+      "color": 0
+    },
+    {
+      "type": "box",
+      "size": [1, 0.7, 0.9],
+      "at": [5.6, 0.35, 2.3],
+      "turn": [-30, 0, 0],
+      "color": 0
+    },
+    {
+      "type": "sphere",
+      "size": [3, 0.5, 2.2],
+      "at": [-4.5, 6, 0],
+      "turn": [0, 0, 0],
+      "color": 1
+    }
+  ]
+}

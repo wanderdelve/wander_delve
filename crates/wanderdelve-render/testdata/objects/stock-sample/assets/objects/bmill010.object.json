@@ -1,0 +1,35 @@
+{
+  "palette": [
+    {
+      "color": "#5a4430",
+      "param": true,
+      "name": "bark"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "sphere",
+      "size": [7, 2.2, 5],
+      "at": [0, 0.6, 0],
+      "turn": [0, 0, 0],
+      "color": 0,
+      "tile": {
+        "image": "bithtch0",
+        "every": 1.5,
+        "jitter": 0.15
+      }
+    },
+    {
+      "type": "sphere",
+      "size": [4, 1.6, 3],
+      "at": [1.5, 1, 0.5],
+      "turn": [0, 0, 0],
+      "color": 0,
+      "tile": {
+        "image": "bithtch0",
+        "every": 1.5,
+        "jitter": 0.15
+      }
+    }
+  ]
+}

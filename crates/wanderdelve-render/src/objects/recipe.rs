@@ -45,9 +45,21 @@ pub struct Piece {
     pub kinds: Option<Vec<CardKind>>,
     pub crown: Option<[f64; 3]>,
     pub cards: Option<Vec<String>>,
+    /// A repeating image laid over it.
+    pub tile: Option<Tile>,
     /// Built crude, with fewer sides round, as in a lo-fi rendition.
     #[serde(skip)]
     pub crude: bool,
+}
+
+/// A repeating image a piece wears over it: the image, how many feet a copy covers each way, and
+/// how much lighter or darker each copy may be.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct Tile {
+    pub image: String,
+    pub every: f64,
+    #[serde(default)]
+    pub jitter: f64,
 }
 
 /// A built object's definition.

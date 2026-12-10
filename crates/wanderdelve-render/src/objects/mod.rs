@@ -9,6 +9,7 @@ pub mod lofi;
 pub mod pictures;
 pub mod primitives;
 pub mod recipe;
+pub mod tiled;
 pub mod tubes;
 
 use std::collections::HashMap;
