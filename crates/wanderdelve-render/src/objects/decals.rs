@@ -3,7 +3,7 @@
 //! names its face by the face's outward direction in the piece's unit box, and says where on the
 //! face its middle is, how big it is and how far it's spun.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{LazyLock, Mutex};
 
 use glam::{DQuat, DVec3};
@@ -197,16 +197,17 @@ pub struct SignSet {
     pub rgba: Vec<u8>,
 }
 
-/// The object's signs, in its `colors`; a sign with nothing to say, or on a face its piece hasn't
-/// got or a cut piece, shows none.
-pub fn sign_sets(recipe: &Recipe, colors: &[&str]) -> Vec<SignSet> {
+/// The object's signs, in its `colors`, each saying what `placed` gives its name, or else its own
+/// words; a sign with nothing to say, or on a face its piece hasn't got or a cut piece, shows none.
+pub fn sign_sets(recipe: &Recipe, colors: &[&str], placed: &BTreeMap<String, String>) -> Vec<SignSet> {
     let mut sets = Vec::new();
     for piece in recipe.pieces.iter().filter(|p| !p.cut) {
         for text in &piece.texts {
             let Some((corners, normal)) = spot_corners(piece, &text.spot) else {
                 continue;
             };
-            let layout = layout_text(&text.text, text.spot.size[0], text.spot.size[1]);
+            let says = placed.get(&text.name).unwrap_or(&text.text);
+            let layout = layout_text(says, text.spot.size[0], text.spot.size[1]);
             if layout.on.is_empty() {
                 continue;
             }

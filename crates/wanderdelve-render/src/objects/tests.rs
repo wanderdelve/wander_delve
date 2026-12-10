@@ -185,6 +185,30 @@ impl crate::ground::tiles::TileSource for Placed {
         if (tx, tz) == (5, 0) {
             return vec![at("built:bvill014", 1.0, 1.0, 6.0)];
         }
+        if (tx, tz) == (6, 0) {
+            let looks = |colors: &[&str], east: &str| {
+                Some(std::sync::Arc::new(wanderdelve_ground::Looks {
+                    colors: colors.iter().map(|c| c.to_string()).collect(),
+                    texts: [("east".to_string(), east.to_string())].into_iter().collect(),
+                }))
+            };
+            let red = looks(&["#aa2020"], "OAKBY");
+            return vec![
+                at("built:bvill014", 1.0, 1.0, 6.0),
+                crate::ground::tiles::PlacedObject {
+                    looks: red.clone(),
+                    ..at("built:bvill014", 2.0, 1.0, 6.0)
+                },
+                crate::ground::tiles::PlacedObject {
+                    looks: red,
+                    ..at("built:bvill014", 3.0, 1.0, 6.0)
+                },
+                crate::ground::tiles::PlacedObject {
+                    looks: looks(&[], "ASHFORD"),
+                    ..at("built:bvill014", 4.0, 1.0, 6.0)
+                },
+            ];
+        }
         if (tx, tz) != (0, 0) {
             return Vec::new();
         }
@@ -703,4 +727,77 @@ fn signs_show_their_words_in_their_ink() {
         assert_eq!(sign.levels, [layout.rgba([0, 0, 0])], "{}", text.text);
     }
     assert_eq!(made.pictures.len(), 2);
+}
+
+#[test]
+fn placed_objects_wear_their_own_colours_and_wording_sharing_a_mesh_where_they_look_alike() {
+    use crate::passes::objects::Wears;
+    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
+    let recipes: std::collections::HashMap<_, _> = super::recipes(&package)
+        .unwrap()
+        .into_iter()
+        .map(|(id, r)| (format!("built:{id}"), std::sync::Arc::new(r)))
+        .collect();
+    let source: crate::ground::loader::Shared = std::sync::Arc::new(Placed(recipes.clone()));
+    let made = crate::passes::objects::make(&source, (6, 0), &mut Default::default());
+    let kinds: Vec<&str> = made.meshes.iter().map(|(k, _)| k.as_str()).collect();
+    let (plain, red, ashford) = (
+        "built:bvill014",
+        "built:bvill014~#aa2020~east=OAKBY",
+        "built:bvill014~~east=ASHFORD",
+    );
+    assert_eq!(kinds, [plain, red, ashford]);
+    let copies: Vec<(&str, usize)> = made.copies.iter().map(|(k, c)| (k.as_str(), c.len())).collect();
+    assert_eq!(
+        copies,
+        [(plain, 1), (red, 2), (ashford, 1)],
+        "the two alike share one mesh"
+    );
+
+    // The red one's wood, its first palette parameter, is red; the rest keep the kind's colours.
+    let colors = |kind: &str| -> Vec<[f32; 3]> {
+        let parts = &made.meshes.iter().find(|(k, _)| k == kind).unwrap().1;
+        let plain = parts.iter().find(|p| p.wears == Wears::Plain).unwrap();
+        plain.corners.iter().map(|c| c.color).collect()
+    };
+    let recipe = &recipes["built:bvill014"];
+    let built = |params: &[String]| super::build::object_mesh(recipe, params).unwrap().colors;
+    assert_eq!(colors(red), built(&["#aa2020".to_string()]));
+    assert_ne!(colors(red), colors(plain));
+    assert_eq!(colors(plain), built(&[]));
+    assert_eq!(colors(ashford), built(&[]));
+
+    // Each sign says what its placement gives its name, or its own words.
+    let texts: Vec<&super::decals::Text> = recipe.pieces.iter().flat_map(|p| &p.texts).collect();
+    let east = texts.iter().find(|t| t.name == "east").unwrap();
+    let lettered = |says: &str| super::lettering::layout_text(says, east.spot.size[0], east.spot.size[1]);
+    let sign = |kind: &str| {
+        made.pictures
+            .iter()
+            .find(|p| p.key.starts_with(kind) && p.key.ends_with("#sign0"))
+            .unwrap()
+    };
+    let n = recipe
+        .pieces
+        .iter()
+        .flat_map(|p| &p.texts)
+        .position(|t| t.name == "east")
+        .unwrap();
+    assert_eq!(n, 0, "the east sign is the first");
+    assert_eq!(
+        sign(&format!("{red}#")).size,
+        [lettered("OAKBY").cols as u32, lettered("OAKBY").rows as u32]
+    );
+    assert_eq!(
+        sign(&format!("{red}#")).levels,
+        [lettered("OAKBY").rgba([0, 0, 0])]
+    );
+    assert_eq!(
+        sign(&format!("{ashford}#")).levels,
+        [lettered("ASHFORD").rgba([0, 0, 0])]
+    );
+    assert_eq!(
+        sign(&format!("{plain}#")).levels,
+        [lettered(&east.text).rgba([0, 0, 0])]
+    );
 }

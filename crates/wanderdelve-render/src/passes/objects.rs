@@ -9,8 +9,11 @@
 //! Barked tubes and leaf cards are drawn apart, a mesh a picture (`objects/pictures.rs`), with a
 //! pipeline of their own that wears the picture, its see-through parts cut away.
 
+use std::collections::BTreeMap;
+
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{Receiver, Sender, channel};
+use wanderdelve_ground::Looks;
 
 use bytemuck::{Pod, Zeroable};
 use wgpu::util::DeviceExt;
@@ -180,18 +183,21 @@ fn decal_corners(set: &DecalSet) -> Vec<ObjectVertex> {
 
 /// Kind `kind`'s parts, from its recipe: its plain mesh, if it has one, a mesh for each picture it
 /// wears of the pictures `source` has, and one for each image tiled over it or laid on its faces
-/// and each sign's words; and those images and its signs' lettering, in its colours.
-fn parts(source: &Shared, kind: &str, recipe: &Recipe) -> (Vec<Part>, Vec<Decoded>) {
+/// and each sign's words; and those images and its signs' lettering, in its colours, with `looks`'
+/// colours and wording in place of its own where a placement gives them.
+fn parts(source: &Shared, kind: &str, recipe: &Recipe, looks: Option<&Looks>) -> (Vec<Part>, Vec<Decoded>) {
+    let none = BTreeMap::new();
+    let (params, placed) = looks.map_or((&[][..], &none), |l| (&l.colors[..], &l.texts));
     let uses = |key: &str| source.object_picture(key).map(|p| p.use_);
-    let plain = object_mesh(recipe, &[]).map(|mesh| Part {
+    let plain = object_mesh(recipe, params).map(|mesh| Part {
         wears: Wears::Plain,
         corners: corners(&mesh),
     });
-    let pictured = picture_sets(recipe, &[], &uses).into_iter().map(|set| Part {
+    let pictured = picture_sets(recipe, params, &uses).into_iter().map(|set| Part {
         corners: set_corners(&set),
         wears: Wears::Picture(set.picture),
     });
-    let colors = recipe.colors(&[]);
+    let colors = recipe.colors(params);
     let has = |id: &str| source.object_image(id).is_some();
     let tiled = tiled_sets(recipe, &has)
         .into_iter()
@@ -220,7 +226,7 @@ fn parts(source: &Shared, kind: &str, recipe: &Recipe) -> (Vec<Part>, Vec<Decode
             wears: Wears::Overlay(key),
         });
     }
-    for (n, sign) in sign_sets(recipe, &colors).into_iter().enumerate() {
+    for (n, sign) in sign_sets(recipe, &colors, placed).into_iter().enumerate() {
         let key = format!("{kind}#sign{n}");
         let set = DecalSet {
             image: key.clone(),
@@ -263,9 +269,24 @@ fn decode(key: &str, picture: &Picture) -> Option<Decoded> {
     })
 }
 
+/// What a placed object is drawn as: its kind, or with colours or wording of its own, its kind and
+/// those, so copies that look alike share a mesh.
+pub fn drawn_kind(kind: &str, looks: Option<&Looks>) -> String {
+    let Some(looks) = looks else {
+        return kind.to_string();
+    };
+    let texts: Vec<String> = looks
+        .texts
+        .iter()
+        .map(|(name, text)| format!("{name}={text}"))
+        .collect();
+    format!("{kind}~{}~{}", looks.colors.join(","), texts.join(";"))
+}
+
 /// What a tile's objects are: its copies of each kind there's anything to draw of, and the meshes
 /// of those not yet in `kept`, and the pictures they wear not yet decoded, which it adds to it. A
-/// kind's lo-fi rendition is a kind of its own, the kind with LOFI after it.
+/// placed object with colours or wording of its own is drawn as a kind of its own (drawn_kind),
+/// and a kind's lo-fi rendition is a kind of its own, the kind with LOFI after it.
 pub fn make(source: &Shared, tile: (i64, i64), kept: &mut Kept) -> Made {
     let mut made = Made {
         tile,
@@ -279,9 +300,10 @@ pub fn make(source: &Shared, tile: (i64, i64), kept: &mut Kept) -> Made {
         let Some(recipe) = source.object_recipe(&placed.kind) else {
             continue;
         };
+        let looks = placed.looks.as_deref();
         let mut drawn = |kind: String, recipe: Option<&Recipe>| {
             *built.entry(kind.clone()).or_insert_with(|| {
-                let (parts, images) = recipe.map(|r| parts(source, &kind, r)).unwrap_or_default();
+                let (parts, images) = recipe.map(|r| parts(source, &kind, r, looks)).unwrap_or_default();
                 made.pictures.extend(images);
                 for key in parts.iter().filter_map(|p| match &p.wears {
                     Wears::Picture(key) => Some(key),
@@ -300,12 +322,12 @@ pub fn make(source: &Shared, tile: (i64, i64), kept: &mut Kept) -> Made {
                 any
             })
         };
-        if !drawn(placed.kind.clone(), Some(&recipe)) {
+        let kind = drawn_kind(&placed.kind, looks);
+        if !drawn(kind.clone(), Some(&recipe)) {
             continue;
         }
         let large = placed.height * placed.scale >= LARGE_HEIGHT_FT;
-        let lofi =
-            large && recipe.lofi && drawn(format!("{}{LOFI}", placed.kind), lofi_recipe(&recipe).as_ref());
+        let lofi = large && recipe.lofi && drawn(format!("{kind}{LOFI}"), lofi_recipe(&recipe).as_ref());
         let [x, y, z] = placed.at;
         let copy = Copy {
             foot: [x as f32, y as f32, z as f32],
@@ -316,22 +338,19 @@ pub fn make(source: &Shared, tile: (i64, i64), kept: &mut Kept) -> Made {
         };
         let reach = if large { LARGE_FT } else { SMALL_FT };
         if lofi {
-            by_kind
-                .entry(format!("{}{LOFI}", placed.kind))
-                .or_default()
-                .push(Copy {
-                    from: LOFI_FT,
-                    out_from: LARGE_FT - FADE_FT,
-                    out_to: LARGE_FT,
-                    ..copy
-                });
+            by_kind.entry(format!("{kind}{LOFI}")).or_default().push(Copy {
+                from: LOFI_FT,
+                out_from: LARGE_FT - FADE_FT,
+                out_to: LARGE_FT,
+                ..copy
+            });
         }
         let (out_from, out_to) = if lofi {
             (LOFI_FT, LOFI_FT + FADE_FT)
         } else {
             (reach - FADE_FT, reach)
         };
-        by_kind.entry(placed.kind).or_default().push(Copy {
+        by_kind.entry(kind).or_default().push(Copy {
             out_from,
             out_to,
             ..copy
