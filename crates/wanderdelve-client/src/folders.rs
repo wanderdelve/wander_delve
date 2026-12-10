@@ -67,15 +67,17 @@ impl Folders {
         wanderdelve_game::games_dir(&self.root)
     }
 
-    /// Copies in the packages bundled with the app that aren't installed yet, each World with a
-    /// first Game, logging what it did.
+    /// Copies in the packages bundled with the app that aren't installed yet, each new World with
+    /// a first Game and each release a Game pins another build of in its place, logging what it
+    /// did.
     pub fn copy_in_bundled(&self, bundled: &Path) {
         let packages = wanderdelve_game::installed::Packages::new(self.packages());
         for copied in wanderdelve_game::bundled::copy_in(bundled, &packages, &self.games()) {
             match copied {
-                wanderdelve_game::bundled::Copied::Installed(path, game) => tracing::info!(
+                wanderdelve_game::bundled::Copied::Installed { path, game, swapped } => tracing::info!(
                     package = %path.display(),
                     game = %game.map(|g| g.folder.display().to_string()).unwrap_or_default(),
+                    swapped = ?swapped.iter().map(|g| g.folder.display().to_string()).collect::<Vec<_>>(),
                     "installed a bundled package"
                 ),
                 wanderdelve_game::bundled::Copied::Failed(path, e) => {
