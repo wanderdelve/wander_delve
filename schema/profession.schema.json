@@ -256,6 +256,7 @@
       "additionalProperties": false,
       "properties": {
         "item": {
+          "x-refers": "item",
           "$ref": "common.schema.json#/$defs/itemRef"
         },
         "count": {
@@ -316,6 +317,7 @@
               "type": "string"
             },
             "creature": {
+              "x-refers": "creature",
               "type": "string",
               "description": "one creature, by id"
             },
@@ -333,6 +335,7 @@
           "description": "drops the one with the highest item level at or under the gear for the creature's level (5 item levels a level), or the lowest"
         },
         "item": {
+          "x-refers": "item",
           "$ref": "common.schema.json#/$defs/itemRef",
           "description": "one item it always drops"
         },
@@ -424,6 +427,7 @@
             "additionalProperties": false,
             "properties": {
               "item": {
+                "x-refers": "item",
                 "$ref": "common.schema.json#/$defs/itemRef"
               },
               "count": {
@@ -456,6 +460,7 @@
           "additionalProperties": false,
           "properties": {
             "item": {
+              "x-refers": "item",
               "$ref": "common.schema.json#/$defs/itemRef"
             },
             "count": {
@@ -552,6 +557,7 @@
           "pattern": "^[a-z0-9][a-z0-9_-]*$"
         },
         "item": {
+          "x-refers": "item",
           "$ref": "common.schema.json#/$defs/itemRef"
         },
         "count": {

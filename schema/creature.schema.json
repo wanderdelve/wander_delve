@@ -241,6 +241,7 @@
             ],
             "properties": {
               "item": {
+                "x-refers": "item",
                 "$ref": "common.schema.json#/$defs/itemRef"
               },
               "chance": {
@@ -272,6 +273,7 @@
       "description": "free-form notes on intent and backstory; the game never reads them"
     },
     "faction": {
+      "x-refers": "faction",
       "type": "string",
       "pattern": "^[0-9a-z]{8}$",
       "description": "the reputation faction it belongs to, by id: it treats each character by their standing with it, attacking those Hostile or worse, fought by those under Friendly or at war, and friendly to the rest"

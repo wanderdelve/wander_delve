@@ -55,13 +55,19 @@ struct Compiler {
 
 /// Reads the schema at dir/file and maps where its documents refer to things.
 pub fn compile(dir: impl AsRef<Path>, file: &str) -> Result<Map> {
+    compile_at(dir, file, "")
+}
+
+/// Maps where documents refer to things, as the part of the schema at dir/file that JSON pointer
+/// `pointer` names describes them: `/$defs/quest` for one quest of a quests file.
+pub fn compile_at(dir: impl AsRef<Path>, file: &str, pointer: &str) -> Result<Map> {
     let mut c = Compiler {
         dir: dir.as_ref().to_path_buf(),
         files: HashMap::new(),
         defs: BTreeMap::new(),
     };
-    let root = c.file(file)?;
-    let n = c.node(file, &root)?;
+    let (_, at) = c.resolve(file, &format!("{file}#{pointer}"))?;
+    let n = c.node(file, &at)?;
     let mut m = Map {
         root: Some(n),
         defs: c.defs,
@@ -183,10 +189,32 @@ impl Compiler {
                 if key != "allOf" {
                     child.needs = Vec::new(); // each branch's own, not the whole object's
                 }
+                self.join_refs(&mut n, &mut child).map_err(|e| e.context(key))?;
                 merge(&mut n, child).map_err(|e| e.context(key))?;
             }
         }
         Ok(n)
+    }
+}
+
+impl Compiler {
+    /// Where branches `a` and `b` of a field are each another schema, and not the same one, makes
+    /// `a` the two of them in one, so the field means both.
+    fn join_refs(&mut self, a: &mut Node, b: &mut Node) -> Result<()> {
+        if a.r#ref.is_empty() || b.r#ref.is_empty() || a.r#ref == b.r#ref {
+            return Ok(());
+        }
+        let name = format!("{}|{}", a.r#ref, b.r#ref);
+        if !self.defs.contains_key(&name) {
+            let mut joined = self.defs.get(&a.r#ref).cloned().unwrap_or_default();
+            let other = self.defs.get(&b.r#ref).cloned().unwrap_or_default();
+            self.join_refs(&mut joined, &mut other.clone())?;
+            merge(&mut joined, other)?;
+            self.defs.insert(name.clone(), joined);
+        }
+        a.r#ref = name;
+        b.r#ref = String::new();
+        Ok(())
     }
 }
 
@@ -330,9 +358,116 @@ impl Map {
     }
 }
 
+/// What in `doc` names something that isn't there, as `map` marks where it names things:
+/// `has(kind, id)` says whether a thing of that kind is, or None for a kind it doesn't know,
+/// which is left unchecked. Each problem gives the field's path in the document.
+pub fn missing(map: &Map, doc: &Value, has: &dyn Fn(&str, &str) -> Option<bool>) -> Vec<String> {
+    fn walk(
+        map: &Map,
+        n: Option<&Node>,
+        v: Option<&Value>,
+        at: &str,
+        has: &dyn Fn(&str, &str) -> Option<bool>,
+        out: &mut Vec<String>,
+    ) {
+        let (Some(n), Some(v)) = (n, v.filter(|v| !v.is_null())) else {
+            return;
+        };
+        if !n.r#ref.is_empty() {
+            walk(map, map.defs.get(&n.r#ref), Some(v), at, has, out);
+        }
+        if !n.refers.is_empty() {
+            if let Some(id) = v.as_str().filter(|id| !id.is_empty())
+                && has(&n.refers, id) == Some(false)
+            {
+                let problem = format!("{at} names {} {id}, which isn't there", n.refers);
+                if !out.contains(&problem) {
+                    out.push(problem);
+                }
+            }
+            return;
+        }
+        let field = |key: &str| {
+            if at.is_empty() {
+                key.to_string()
+            } else {
+                format!("{at}.{key}")
+            }
+        };
+        if let Some(obj) = v.as_object() {
+            for (key, p) in &n.props {
+                walk(map, Some(p), obj.get(key), &field(key), has, out);
+            }
+            if let Some(values) = &n.values {
+                for key in sorted_keys(obj) {
+                    walk(map, Some(values), obj.get(key), &field(key), has, out);
+                }
+            }
+        }
+        if let (Some(list), Some(items)) = (v.as_array(), &n.items) {
+            for (i, each) in list.iter().enumerate() {
+                walk(map, Some(items), Some(each), &format!("{at}[{i}]"), has, out);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(map, map.root.as_ref(), Some(doc), "", has, &mut out);
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn missing_names_each_field_whose_thing_isnt_there() {
+        let dir = tempfile::tempdir().unwrap();
+        let schema = serde_json::json!({
+            "type": "object",
+            "properties": {"list": {"type": "array", "items": {"$ref": "#/$defs/one"}}},
+            "$defs": {
+                "one": {
+                    "type": "object",
+                    "properties": {
+                        "giver": {"x-refers": "npc", "type": "string"},
+                        "items": {"type": "array", "items": {"x-refers": "item", "type": "string"}},
+                        "about": {"x-refers": "lore", "type": "string"},
+                        "rest": {"type": "object", "additionalProperties": {"x-refers": "item", "type": "string"}}
+                    }
+                }
+            }
+        });
+        std::fs::write(dir.path().join("q.schema.json"), schema.to_string()).unwrap();
+        let one = compile_at(dir.path(), "q.schema.json", "/$defs/one").unwrap();
+        let has = |kind: &str, id: &str| match kind {
+            "npc" => Some(id == "elsa"),
+            "item" => Some(id.starts_with("stock/")),
+            _ => None,
+        };
+        let doc = serde_json::json!({
+            "giver": "bo",
+            "items": ["stock/ring", "nope", "nope"],
+            "about": "anything",
+            "rest": {"b": "stock/cake", "a": "gone"}
+        });
+        assert_eq!(
+            missing(&one, &doc, &has),
+            [
+                "giver names npc bo, which isn't there",
+                "items[1] names item nope, which isn't there",
+                "items[2] names item nope, which isn't there",
+                "rest.a names item gone, which isn't there",
+            ]
+        );
+        assert!(missing(&one, &serde_json::json!({"giver": "elsa"}), &has).is_empty());
+
+        let whole = compile(dir.path(), "q.schema.json").unwrap();
+        let doc = serde_json::json!({"list": [{"giver": "elsa"}, {"giver": "cy"}]});
+        assert_eq!(
+            missing(&whole, &doc, &has),
+            ["list[1].giver names npc cy, which isn't there"]
+        );
+    }
 
     fn testdata() -> String {
         format!("{}/testdata/schemarefs", env!("CARGO_MANIFEST_DIR"))

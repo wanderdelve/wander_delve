@@ -130,6 +130,7 @@
       "description": "using it from the bags makes another item, using it up and what uses lists, for a quest such as testing samples or putting halves together",
       "properties": {
         "item": {
+          "x-refers": "item",
           "type": "string",
           "description": "the item it makes"
         },
@@ -148,6 +149,7 @@
             "additionalProperties": false,
             "properties": {
               "item": {
+                "x-refers": "item",
                 "type": "string"
               },
               "count": {
@@ -186,6 +188,7 @@
       "description": "the skill in a profession, by id, you need to use or wear it",
       "properties": {
         "profession": {
+          "x-refers": "profession",
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9_-]*$"
         },
@@ -205,6 +208,7 @@
       "description": "makes it a gathering profession's tool, as a fishing pole is: using it from your bags fishes with it, and while it's in your bags it adds bonus to your skill",
       "properties": {
         "profession": {
+          "x-refers": "profession",
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9_-]*$"
         },
@@ -226,6 +230,7 @@
       "description": "using it, as a lure, adds skill to a profession for duration seconds",
       "properties": {
         "profession": {
+          "x-refers": "profession",
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9_-]*$"
         },

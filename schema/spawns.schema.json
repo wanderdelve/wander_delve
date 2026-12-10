@@ -45,6 +45,7 @@
               ],
               "properties": {
                 "creature": {
+                  "x-refers": "creature",
                   "$ref": "common.schema.json#/$defs/creatureId"
                 },
                 "density": {
@@ -100,9 +101,11 @@
             "$ref": "common.schema.json#/$defs/id"
           },
           "creature": {
+            "x-refers": "creature",
             "$ref": "common.schema.json#/$defs/creatureId"
           },
           "npc": {
+            "x-refers": "npc",
             "$ref": "common.schema.json#/$defs/id"
           },
           "name": {
@@ -118,6 +121,7 @@
             "description": "which way a placed NPC's looks lean, in place of its kind's or a random one"
           },
           "dialogue": {
+            "x-refers": "dialogue",
             "$ref": "common.schema.json#/$defs/id",
             "description": "what a placed NPC says when talked to, from dialogues/<id>.json; without one, it says one of its kind's lines"
           },
@@ -162,6 +166,7 @@
             "additionalProperties": false,
             "properties": {
               "profession": {
+                "x-refers": "profession",
                 "type": "string",
                 "description": "a profession the world lists"
               },
@@ -258,6 +263,7 @@
             "description": "the spawn area that scattered this mob; /create scatters it again with the rest, until it's edited by hand"
           },
           "faction": {
+            "x-refers": "faction",
             "type": "string",
             "pattern": "^[0-9a-z]{8}$",
             "description": "the reputation faction it belongs to, in place of its kind's"

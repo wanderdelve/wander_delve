@@ -25,6 +25,7 @@ pub mod quests;
 #[cfg(test)]
 mod quests_tests;
 mod recipesources;
+pub mod references;
 pub mod source;
 #[cfg(test)]
 mod source_tests;

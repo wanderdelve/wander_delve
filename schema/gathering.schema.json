@@ -20,7 +20,7 @@
       "additionalProperties": false,
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "profession": { "type": "string", "description": "a profession the world has that gathers from nodes, by id" },
+        "profession": { "x-refers": "profession", "type": "string", "description": "a profession the world has that gathers from nodes, by id" },
         "at": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "description": "[x, z] in continent feet" },
         "y": { "type": "number", "description": "the height it stands at, in a cave or on a slab; on the ground without one" },
         "nodes": { "type": "array", "items": { "type": "string" }, "description": "the kinds of the profession's node that spawn there, by id; any that suit the zone's levels without" },
@@ -34,8 +34,8 @@
       "additionalProperties": false,
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "zone": { "type": "string", "description": "a zone in the continent's layout.json, by id" },
-        "profession": { "type": "string" },
+        "zone": { "x-refers": "zone", "type": "string", "description": "a zone in the continent's layout.json, by id" },
+        "profession": { "x-refers": "profession", "type": "string" },
         "count": { "type": "integer", "minimum": 0 }
       }
     }

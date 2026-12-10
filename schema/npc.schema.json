@@ -102,6 +102,7 @@
       "description": "free-form notes on intent and backstory; the game never reads them"
     },
     "faction": {
+      "x-refers": "faction",
       "type": "string",
       "pattern": "^[0-9a-z]{8}$",
       "description": "the reputation faction it belongs to, by id: under Neutral it won't talk, trade, train or give quests, Hostile or worse it attacks on sight, and only those at war with the faction can fight it"

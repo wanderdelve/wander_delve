@@ -38,6 +38,7 @@
         ],
         "properties": {
           "item": {
+            "x-refers": "item",
             "$ref": "#/$defs/itemId"
           },
           "count": {
@@ -120,6 +121,7 @@
           "description": "how hard it is; sets its XP and money unless rewards say otherwise"
         },
         "zone": {
+          "x-refers": "zone",
           "type": "string",
           "description": "the id of the zone in this continent's layout.json that the quest log lists it under"
         },
@@ -138,6 +140,7 @@
           "minItems": 1,
           "uniqueItems": true,
           "items": {
+            "x-refers": "class",
             "$ref": "common.schema.json#/$defs/classId"
           },
           "description": "the only classes it's offered to; every class when left out"
@@ -151,6 +154,7 @@
           "description": "offered only to characters whose standing with a faction is from min to max, each a standing, both as high as they go",
           "properties": {
             "faction": {
+              "x-refers": "faction",
               "type": "string",
               "pattern": "^[0-9a-z]{8}$"
             },
@@ -172,6 +176,7 @@
           "description": "offered only to characters with this skill or more in a profession, by id",
           "properties": {
             "profession": {
+              "x-refers": "profession",
               "type": "string",
               "pattern": "^[a-z0-9][a-z0-9_-]*$"
             },
@@ -214,22 +219,27 @@
           "description": "offered again once a day, from the daily reset, up to 25 daily quests a day"
         },
         "giver": {
+          "x-refers": "placed-npc",
           "$ref": "common.schema.json#/$defs/id",
           "description": "the placed NPC on this continent who offers it, by its id in spawns.json. Exactly one of giver, giverObject and startItem is set"
         },
         "giverObject": {
+          "x-refers": "placed-object",
           "$ref": "common.schema.json#/$defs/id",
           "description": "the placed object on this continent that offers it, such as a poster, by its id in its placed file"
         },
         "startItem": {
+          "x-refers": "item",
           "$ref": "common.schema.json#/$defs/id",
           "description": "an item that offers it when you use it from your bags. It's used up when you take the quest, unless the quest has you bring it"
         },
         "turnIn": {
+          "x-refers": "placed-npc",
           "$ref": "#/$defs/elsewhere",
           "description": "the placed NPC you hand it in to; where it's given when neither this nor turnInObject is set"
         },
         "turnInObject": {
+          "x-refers": "placed-object",
           "$ref": "#/$defs/elsewhere",
           "description": "the placed object you hand it in to instead"
         },
@@ -310,6 +320,7 @@
             "additionalProperties": false,
             "properties": {
               "item": {
+                "x-refers": "item",
                 "$ref": "#/$defs/itemId"
               },
               "count": {
@@ -397,6 +408,7 @@
           ],
           "properties": {
             "kill": {
+              "x-refers": "creature",
               "$ref": "common.schema.json#/$defs/creatureId"
             },
             "count": {
@@ -416,6 +428,7 @@
           ],
           "properties": {
             "bring": {
+              "x-refers": "item",
               "$ref": "#/$defs/itemId"
             },
             "count": {
@@ -440,6 +453,7 @@
           ],
           "properties": {
             "standing": {
+              "x-refers": "faction",
               "type": "string",
               "pattern": "^[0-9a-z]{8}$",
               "description": "a faction, by id; done while your standing with it is atLeast or better"
@@ -455,6 +469,7 @@
           ],
           "properties": {
             "talk": {
+              "x-refers": "placed-npc",
               "$ref": "#/$defs/elsewhere",
               "description": "a placed NPC"
             }
@@ -564,6 +579,7 @@
           ],
           "properties": {
             "creature": {
+              "x-refers": "creature",
               "$ref": "common.schema.json#/$defs/creatureId"
             },
             "area": {
@@ -578,6 +594,7 @@
           ],
           "properties": {
             "object": {
+              "x-refers": "placed-object",
               "$ref": "common.schema.json#/$defs/id",
               "description": "one placed object, by its id"
             }
@@ -755,10 +772,12 @@
           "description": "a class ability, by its id"
         },
         "item": {
+          "x-refers": "item",
           "$ref": "#/$defs/itemId",
           "description": "an item, used from the bags or a bar"
         },
         "creature": {
+          "x-refers": "creature",
           "$ref": "common.schema.json#/$defs/creatureId",
           "description": "each one counts once while it lives"
         },
@@ -767,6 +786,7 @@
           "description": "only creatures placed in this area count, wherever they are"
         },
         "object": {
+          "x-refers": "placed-object",
           "$ref": "#/$defs/elsewhere",
           "description": "a placed object, by its id, that's gone for you once it counts, as for use"
         },

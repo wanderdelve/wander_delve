@@ -1,0 +1,583 @@
+{
+  "creatures": {
+    "root": {
+      "props": {
+        "faction": {
+          "refers": "faction"
+        },
+        "loot": {
+          "props": {
+            "items": {
+              "items": {
+                "props": {
+                  "item": {
+                    "refers": "item"
+                  }
+                },
+                "needs": [
+                  "item"
+                ]
+              }
+            }
+          }
+        },
+        "resource": {
+          "ref": "common.schema.json#/$defs/resource"
+        }
+      }
+    },
+    "defs": {
+      "common.schema.json#/$defs/resource": {
+        "props": {
+          "specializations": {
+            "items": {
+              "refers": "specialization"
+            }
+          }
+        }
+      }
+    }
+  },
+  "gathering-points": {
+    "root": {
+      "props": {
+        "profession": {
+          "refers": "profession"
+        }
+      },
+      "needs": [
+        "profession"
+      ]
+    }
+  },
+  "gathering-targets": {
+    "root": {
+      "props": {
+        "profession": {
+          "refers": "profession"
+        },
+        "zone": {
+          "refers": "zone"
+        }
+      },
+      "needs": [
+        "profession",
+        "zone"
+      ]
+    }
+  },
+  "items": {
+    "root": {
+      "props": {
+        "boost": {
+          "props": {
+            "profession": {
+              "refers": "profession"
+            }
+          },
+          "needs": [
+            "profession"
+          ]
+        },
+        "gatherTool": {
+          "props": {
+            "profession": {
+              "refers": "profession"
+            }
+          },
+          "needs": [
+            "profession"
+          ]
+        },
+        "makes": {
+          "props": {
+            "item": {
+              "refers": "item"
+            },
+            "uses": {
+              "items": {
+                "props": {
+                  "item": {
+                    "refers": "item"
+                  }
+                },
+                "needs": [
+                  "item"
+                ]
+              }
+            }
+          },
+          "needs": [
+            "item"
+          ]
+        },
+        "requiresProfession": {
+          "props": {
+            "profession": {
+              "refers": "profession"
+            }
+          },
+          "needs": [
+            "profession"
+          ]
+        }
+      }
+    }
+  },
+  "loot-tables": {
+    "root": {
+      "props": {
+        "bands": {
+          "ref": "loot-tables.schema.json#/$defs/bands"
+        }
+      }
+    },
+    "defs": {
+      "loot-tables.schema.json#/$defs/bands": {
+        "items": {
+          "props": {
+            "pools": {
+              "items": {
+                "ref": "loot-tables.schema.json#/$defs/pool"
+              }
+            }
+          }
+        }
+      },
+      "loot-tables.schema.json#/$defs/pool": {
+        "props": {
+          "items": {
+            "items": {
+              "refers": "item"
+            }
+          }
+        }
+      }
+    }
+  },
+  "npcs": {
+    "root": {
+      "props": {
+        "faction": {
+          "refers": "faction"
+        },
+        "resource": {
+          "ref": "creature.schema.json#/properties/resource"
+        }
+      }
+    },
+    "defs": {
+      "common.schema.json#/$defs/resource": {
+        "props": {
+          "specializations": {
+            "items": {
+              "refers": "specialization"
+            }
+          }
+        }
+      },
+      "creature.schema.json#/properties/resource": {
+        "ref": "common.schema.json#/$defs/resource"
+      }
+    }
+  },
+  "professions": {
+    "root": {
+      "props": {
+        "catches": {
+          "items": {
+            "ref": "profession.schema.json#/$defs/catch"
+          }
+        },
+        "corpses": {
+          "items": {
+            "ref": "profession.schema.json#/$defs/corpse"
+          }
+        },
+        "drops": {
+          "items": {
+            "ref": "profession.schema.json#/$defs/drop"
+          }
+        },
+        "items": {
+          "items": {
+            "ref": "item.schema.json#"
+          }
+        },
+        "nodes": {
+          "items": {
+            "ref": "profession.schema.json#/$defs/node"
+          }
+        },
+        "recipes": {
+          "items": {
+            "ref": "profession.schema.json#/$defs/recipe"
+          }
+        }
+      }
+    },
+    "defs": {
+      "item.schema.json#": {
+        "props": {
+          "boost": {
+            "props": {
+              "profession": {
+                "refers": "profession"
+              }
+            },
+            "needs": [
+              "profession"
+            ]
+          },
+          "gatherTool": {
+            "props": {
+              "profession": {
+                "refers": "profession"
+              }
+            },
+            "needs": [
+              "profession"
+            ]
+          },
+          "makes": {
+            "props": {
+              "item": {
+                "refers": "item"
+              },
+              "uses": {
+                "items": {
+                  "props": {
+                    "item": {
+                      "refers": "item"
+                    }
+                  },
+                  "needs": [
+                    "item"
+                  ]
+                }
+              }
+            },
+            "needs": [
+              "item"
+            ]
+          },
+          "requiresProfession": {
+            "props": {
+              "profession": {
+                "refers": "profession"
+              }
+            },
+            "needs": [
+              "profession"
+            ]
+          }
+        }
+      },
+      "profession.schema.json#/$defs/catch": {
+        "props": {
+          "item": {
+            "refers": "item"
+          }
+        },
+        "needs": [
+          "item"
+        ]
+      },
+      "profession.schema.json#/$defs/corpse": {
+        "props": {
+          "from": {
+            "ref": "profession.schema.json#/$defs/drop/properties/from"
+          },
+          "loot": {
+            "items": {
+              "ref": "profession.schema.json#/$defs/loot"
+            }
+          }
+        }
+      },
+      "profession.schema.json#/$defs/drop": {
+        "props": {
+          "from": {
+            "props": {
+              "creature": {
+                "refers": "creature"
+              }
+            }
+          },
+          "item": {
+            "refers": "item"
+          }
+        }
+      },
+      "profession.schema.json#/$defs/drop/properties/from": {
+        "props": {
+          "creature": {
+            "refers": "creature"
+          }
+        }
+      },
+      "profession.schema.json#/$defs/loot": {
+        "props": {
+          "item": {
+            "refers": "item"
+          }
+        },
+        "needs": [
+          "item"
+        ]
+      },
+      "profession.schema.json#/$defs/node": {
+        "props": {
+          "loot": {
+            "items": {
+              "ref": "profession.schema.json#/$defs/loot"
+            }
+          }
+        }
+      },
+      "profession.schema.json#/$defs/recipe": {
+        "props": {
+          "breaksDown": {
+            "items": {
+              "props": {
+                "loot": {
+                  "items": {
+                    "ref": "profession.schema.json#/$defs/loot"
+                  }
+                }
+              }
+            }
+          },
+          "makes": {
+            "props": {
+              "item": {
+                "refers": "item"
+              }
+            },
+            "needs": [
+              "item"
+            ]
+          },
+          "reagents": {
+            "items": {
+              "props": {
+                "item": {
+                  "refers": "item"
+                }
+              },
+              "needs": [
+                "item"
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "quests": {
+    "root": {
+      "props": {
+        "classes": {
+          "items": {
+            "refers": "class"
+          }
+        },
+        "given": {
+          "ref": "quests.schema.json#/$defs/items"
+        },
+        "giver": {
+          "refers": "placed-npc"
+        },
+        "giverObject": {
+          "refers": "placed-object"
+        },
+        "objectives": {
+          "items": {
+            "ref": "quests.schema.json#/$defs/objective"
+          }
+        },
+        "requiresProfession": {
+          "props": {
+            "profession": {
+              "refers": "profession"
+            }
+          },
+          "needs": [
+            "profession"
+          ]
+        },
+        "requiresStanding": {
+          "props": {
+            "faction": {
+              "refers": "faction"
+            }
+          },
+          "needs": [
+            "faction"
+          ]
+        },
+        "rewards": {
+          "ref": "quests.schema.json#/$defs/rewards"
+        },
+        "sourceItems": {
+          "items": {
+            "props": {
+              "drops": {
+                "items": {
+                  "ref": "quests.schema.json#/$defs/drop"
+                }
+              },
+              "item": {
+                "refers": "item"
+              }
+            },
+            "needs": [
+              "item"
+            ]
+          }
+        },
+        "startItem": {
+          "refers": "item"
+        },
+        "turnIn": {
+          "refers": "placed-npc"
+        },
+        "turnInObject": {
+          "refers": "placed-object"
+        },
+        "zone": {
+          "refers": "zone"
+        }
+      }
+    },
+    "defs": {
+      "quests.schema.json#/$defs/act": {
+        "props": {
+          "creature": {
+            "refers": "creature"
+          },
+          "item": {
+            "refers": "item"
+          },
+          "object": {
+            "refers": "placed-object"
+          }
+        }
+      },
+      "quests.schema.json#/$defs/drop": {
+        "props": {
+          "creature": {
+            "refers": "creature"
+          },
+          "object": {
+            "refers": "placed-object"
+          }
+        }
+      },
+      "quests.schema.json#/$defs/items": {
+        "items": {
+          "props": {
+            "item": {
+              "refers": "item"
+            }
+          },
+          "needs": [
+            "item"
+          ]
+        }
+      },
+      "quests.schema.json#/$defs/objective": {
+        "props": {
+          "act": {
+            "items": {
+              "ref": "quests.schema.json#/$defs/act"
+            }
+          },
+          "bring": {
+            "refers": "item"
+          },
+          "drops": {
+            "items": {
+              "ref": "quests.schema.json#/$defs/drop"
+            }
+          },
+          "kill": {
+            "refers": "creature"
+          },
+          "standing": {
+            "refers": "faction"
+          },
+          "talk": {
+            "refers": "placed-npc"
+          }
+        }
+      },
+      "quests.schema.json#/$defs/rewardMail": {
+        "props": {
+          "items": {
+            "ref": "quests.schema.json#/$defs/items"
+          }
+        }
+      },
+      "quests.schema.json#/$defs/rewards": {
+        "props": {
+          "choice": {
+            "ref": "quests.schema.json#/$defs/items"
+          },
+          "items": {
+            "ref": "quests.schema.json#/$defs/items"
+          },
+          "mail": {
+            "ref": "quests.schema.json#/$defs/rewardMail"
+          }
+        }
+      }
+    }
+  },
+  "spawn-areas": {
+    "root": {
+      "props": {
+        "spawns": {
+          "items": {
+            "props": {
+              "creature": {
+                "refers": "creature"
+              }
+            },
+            "needs": [
+              "creature"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "spawns": {
+    "root": {
+      "props": {
+        "creature": {
+          "refers": "creature"
+        },
+        "dialogue": {
+          "refers": "dialogue"
+        },
+        "faction": {
+          "refers": "faction"
+        },
+        "npc": {
+          "refers": "npc"
+        },
+        "trains": {
+          "props": {
+            "profession": {
+              "refers": "profession"
+            }
+          },
+          "needs": [
+            "profession"
+          ]
+        }
+      }
+    }
+  }
+}
