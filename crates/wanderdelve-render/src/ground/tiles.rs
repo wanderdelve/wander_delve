@@ -62,6 +62,12 @@ pub trait TileSource {
         None
     }
 
+    /// An image built objects tile over their pieces or lay on their faces, by id, or None for one
+    /// it hasn't got.
+    fn object_image(&self, _id: &str) -> Option<Arc<crate::objects::images::Image>> {
+        None
+    }
+
     /// A picture built objects wear, `bark:<name>` or `sheet:<name>`, or None for one it hasn't
     /// got.
     fn object_picture(&self, _key: &str) -> Option<Arc<crate::objects::pictures::Picture>> {

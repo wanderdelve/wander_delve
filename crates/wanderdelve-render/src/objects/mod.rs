@@ -4,6 +4,7 @@
 pub mod build;
 pub mod cards;
 pub mod csg;
+pub mod images;
 pub mod lofi;
 pub mod pictures;
 pub mod primitives;
@@ -13,6 +14,7 @@ pub mod tubes;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use images::Image;
 use pictures::Picture;
 use recipe::Recipe;
 use wanderdelve_ground::platter::Platters;
@@ -43,6 +45,8 @@ pub struct Catalogue {
     pub recipes: HashMap<String, Arc<Recipe>>,
     /// The barks and sheets they wear, by key, `bark:<name>` or `sheet:<name>`.
     pub pictures: HashMap<String, Arc<Picture>>,
+    /// The images they tile over their pieces and lay on their faces, by id.
+    pub images: HashMap<String, Arc<Image>>,
 }
 
 impl Catalogue {
@@ -56,6 +60,9 @@ impl Catalogue {
             }
             for (key, picture) in pictures::pictures(&package)? {
                 out.pictures.insert(key, Arc::new(picture));
+            }
+            for (id, image) in images::images(&package)? {
+                out.images.insert(id, Arc::new(image));
             }
         }
         Ok(out)
@@ -115,6 +122,13 @@ impl TileSource for WithObjects {
             .get(kind)
             .cloned()
             .or_else(|| self.inner.object_recipe(kind))
+    }
+    fn object_image(&self, id: &str) -> Option<Arc<Image>> {
+        self.catalogue
+            .images
+            .get(id)
+            .cloned()
+            .or_else(|| self.inner.object_image(id))
     }
     fn object_picture(&self, key: &str) -> Option<Arc<Picture>> {
         self.catalogue

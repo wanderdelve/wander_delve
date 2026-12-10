@@ -439,3 +439,31 @@ fn a_tree_is_drawn_by_its_pictured_parts_each_picture_decoded_once() {
     let again = crate::passes::objects::make(&source, (2, 0), &mut kept);
     assert!(again.meshes.is_empty() && again.pictures.is_empty());
 }
+
+#[test]
+fn images_are_coloured_as_the_old_client_colours_them() {
+    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
+    let images = super::images::images(&package).unwrap();
+    let theirs: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(fixture().join("images.json")).unwrap()).unwrap();
+    let colors: Vec<&str> = theirs["colors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c.as_str().unwrap())
+        .collect();
+    for id in ["biblock0", "bi0lpqm0"] {
+        let ours = images[id].rgba(&colors);
+        let want: Vec<u8> = theirs[id]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_u64().unwrap() as u8)
+            .collect();
+        assert_eq!(ours, want, "{id}");
+    }
+    assert_eq!(
+        (images["biblock0"].kind.as_str(), images["biblock0"].size()),
+        ("tiled", 64)
+    );
+}
