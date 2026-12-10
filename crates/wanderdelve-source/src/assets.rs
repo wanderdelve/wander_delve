@@ -9,6 +9,7 @@
 
 use crate::files::Folder;
 use crate::records::{is_id, is_word};
+use crate::written::{self, Written};
 use crate::{Error, pretty};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -16,13 +17,22 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) const DIR: &str = "assets";
 const EXT: &str = ".json";
 
-/// One asset: its metadata, and its file's name and bytes.
-#[derive(Debug, Clone, PartialEq)]
+/// One asset: its metadata, and its file's name and bytes. Two are equal when those are, whatever
+/// their stamps.
+#[derive(Debug, Clone)]
 pub struct Asset {
     pub meta: Map<String, Value>,
     /// Its file's name, in the folder its metadata's in.
     pub file: String,
     pub bytes: Vec<u8>,
+    /// Its metadata's stamp as it was read: which build last wrote it, and when.
+    pub written: Option<Written>,
+}
+
+impl PartialEq for Asset {
+    fn eq(&self, other: &Self) -> bool {
+        (&self.meta, &self.file, &self.bytes) == (&other.meta, &other.file, &other.bytes)
+    }
 }
 
 impl Asset {
@@ -33,6 +43,7 @@ impl Asset {
             meta,
             file: file.into(),
             bytes,
+            written: None,
         }
     }
 }
@@ -64,6 +75,8 @@ pub struct Listed {
     pub meta: Map<String, Value>,
     pub file: String,
     pub path: String,
+    /// Its metadata's stamp, kept apart from the metadata.
+    pub written: Option<Map<String, Value>>,
 }
 
 /// The package's assets of kind `kind`, their metadata read and checked but not their files; none
@@ -108,7 +121,10 @@ pub fn meta(folder: &Folder, kind: &str, id: &str) -> Result<Option<Map<String, 
         return Ok(None);
     };
     match serde_json::from_slice(&bytes).map_err(|e| Error::Json(path.clone(), e))? {
-        Value::Object(meta) => Ok(Some(meta)),
+        Value::Object(mut meta) => {
+            written::take(&mut meta);
+            Ok(Some(meta))
+        }
         _ => Err(Error::Invalid(path, "metadata is a JSON object".into())),
     }
 }
@@ -148,6 +164,7 @@ fn released(
             meta: meta.clone(),
             file,
             path,
+            written: contents.asset_written.get(&(k.clone(), id.clone())).cloned(),
         });
     }
     Ok(out)
@@ -168,9 +185,10 @@ fn listed(folder: &Folder, kind: &str, files: &[String]) -> Result<Vec<Listed>, 
         let path = format!("{DIR}/{kind}/{file}");
         let bytes = folder.read(&path)?.expect("a file just listed is there");
         let value: Value = serde_json::from_slice(&bytes).map_err(|e| Error::Json(path.clone(), e))?;
-        let Value::Object(meta) = value else {
+        let Value::Object(mut meta) = value else {
             return Err(Error::Invalid(path, "metadata is a JSON object".into()));
         };
+        let stamp = written::take(&mut meta);
         let name = meta
             .get("file")
             .and_then(Value::as_str)
@@ -187,6 +205,7 @@ fn listed(folder: &Folder, kind: &str, files: &[String]) -> Result<Vec<Listed>, 
             meta,
             file: name,
             path: at,
+            written: stamp,
         });
     }
     Ok(out)
@@ -209,6 +228,7 @@ impl Assets {
                 out.kinds.entry(kind.to_string()).or_default().insert(
                     l.id,
                     Asset {
+                        written: Some(Written::of(l.written, &l.meta)),
                         meta: l.meta,
                         file: l.file,
                         bytes,
@@ -242,8 +262,11 @@ impl Assets {
             for (id, asset) in ids {
                 let mut meta = asset.meta.clone();
                 meta.insert("file".into(), Value::String(asset.file.clone()));
+                let meta_path = format!("{DIR}/{kind}/{id}{EXT}");
+                let there = folder.read(&meta_path)?;
+                let meta = written::to_write(&meta, there.as_deref(), asset.written.as_ref());
                 let files = [
-                    (format!("{DIR}/{kind}/{id}{EXT}"), pretty(&Value::Object(meta))),
+                    (meta_path, pretty(&meta)),
                     (
                         format!("{}/{}", folder_of(kind, id), asset.file),
                         asset.bytes.clone(),
@@ -328,13 +351,28 @@ mod tests {
         let oak = Asset::new(meta(json!({"name": "Oak"})), "oak.object.json", b"{}".to_vec());
         assets.insert("objects", "trees/oak", oak).unwrap();
         assets.write(&f).unwrap();
-        assert_eq!(
-            f.read("assets/objects/barrel.json").unwrap().unwrap(),
-            b"{\n  \"name\": \"Barrel\",\n  \"tags\": [\"wood\"],\n  \"file\": \"barrel.object.json\"\n}\n"
+        let text = String::from_utf8(f.read("assets/objects/barrel.json").unwrap().unwrap()).unwrap();
+        assert!(
+            text.starts_with(
+                "{\n  \"name\": \"Barrel\",\n  \"tags\": [\"wood\"],\n  \"file\": \"barrel.object.json\",\n  \"$written\": {\n    \"build\": "
+            ),
+            "{text}"
         );
         assert!(f.read("assets/objects/trees/oak.object.json").unwrap().is_some());
         let back = Assets::read(&f).unwrap();
         assert_eq!(back, assets);
+        let barrel = back.get("objects", "barrel").unwrap();
+        assert!(
+            !barrel.meta.contains_key(crate::written::FIELD),
+            "read, the stamp's kept apart"
+        );
+        assert!(barrel.written.as_ref().unwrap().stamp.is_some());
+        assert!(
+            !super::meta(&f, "objects", "barrel")
+                .unwrap()
+                .unwrap()
+                .contains_key(crate::written::FIELD)
+        );
         assert_eq!(
             back.of("objects").map(|(id, _)| id).collect::<Vec<_>>(),
             ["barrel", "trees/oak"]

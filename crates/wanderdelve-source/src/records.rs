@@ -4,18 +4,31 @@
 //!
 //! Records are kept as JSON values, fields in their order, so a field this app doesn't know still
 //! comes back out as it went in. Writing leaves alone each file that's already as it would be written.
+//!
+//! Each record's file ends with its stamp, `$written` (see `written`): read, it's kept beside the
+//! record, not in it; written, it's kept while the record's the same and made fresh once it changes.
 
 use crate::files::Folder;
+use crate::written::{self, Written};
 use crate::{Error, pretty};
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 
 const EXT: &str = ".json";
 
-/// A records folder's records, by kind and then id.
-#[derive(Debug, Clone, Default, PartialEq)]
+/// A records folder's records, by kind and then id. Two are equal when their records are, whatever
+/// their stamps.
+#[derive(Debug, Clone, Default)]
 pub struct Records {
     kinds: BTreeMap<String, BTreeMap<String, Map<String, Value>>>,
+    /// Each record's stamp, as it was read, by kind and id.
+    written: BTreeMap<(String, String), Written>,
+}
+
+impl PartialEq for Records {
+    fn eq(&self, other: &Self) -> bool {
+        self.kinds == other.kinds
+    }
 }
 
 impl Records {
@@ -49,9 +62,12 @@ impl Records {
                 let bytes = folder.read(&path)?.expect("a file just listed is there");
                 let value: Value =
                     serde_json::from_slice(&bytes).map_err(|e| Error::Json(path.clone(), e))?;
-                let Value::Object(record) = value else {
+                let Value::Object(mut record) = value else {
                     return Err(Error::Invalid(path, "a record is a JSON object".to_string()));
                 };
+                let stamp = written::take(&mut record);
+                out.written
+                    .insert((kind.clone(), id.to_string()), Written::of(stamp, &record));
                 out.kinds
                     .entry(kind.clone())
                     .or_default()
@@ -78,13 +94,30 @@ impl Records {
         for (kind, ids) in &self.kinds {
             for (id, record) in ids {
                 let path = format!("{dir}/{kind}/{id}{EXT}");
-                let bytes = pretty(&Value::Object(record.clone()));
-                if folder.read(&path)?.as_deref() != Some(&bytes[..]) {
+                let there = folder.read(&path)?;
+                let held = self.written.get(&(kind.clone(), id.clone()));
+                let bytes = pretty(&written::to_write(record, there.as_deref(), held));
+                if there.as_deref() != Some(&bytes[..]) {
                     folder.write(&path, &bytes)?;
                 }
             }
         }
         Ok(())
+    }
+
+    /// A record's stamp, as it was read: which build last wrote it, and when.
+    pub fn written(&self, kind: &str, id: &str) -> Option<&Map<String, Value>> {
+        self.written
+            .get(&(kind.to_string(), id.to_string()))
+            .and_then(|w| w.stamp.as_ref())
+    }
+
+    /// Sets the stamp a record was read with, as a release's records file keeps it apart.
+    pub fn set_written(&mut self, kind: &str, id: &str, stamp: Map<String, Value>) {
+        if let Some(record) = self.get(kind, id) {
+            let w = Written::of(Some(stamp), record);
+            self.written.insert((kind.to_string(), id.to_string()), w);
+        }
     }
 
     pub fn get(&self, kind: &str, id: &str) -> Option<&Map<String, Value>> {
@@ -112,6 +145,7 @@ impl Records {
 
     /// Takes a record out, giving it back.
     pub fn remove(&mut self, kind: &str, id: &str) -> Option<Map<String, Value>> {
+        self.written.remove(&(kind.to_string(), id.to_string()));
         let ids = self.kinds.get_mut(kind)?;
         let out = ids.remove(id);
         if ids.is_empty() {
@@ -193,9 +227,11 @@ mod tests {
         .unwrap();
         r.write(&f, "records").unwrap();
         let text = String::from_utf8(f.read("records/npcs/warden-elsa.json").unwrap().unwrap()).unwrap();
-        assert_eq!(
-            text,
-            "{\n  \"id\": \"warden-elsa\",\n  \"name\": \"Elsa\",\n  \"a\": 1\n}\n"
+        assert!(
+            text.starts_with(
+                "{\n  \"id\": \"warden-elsa\",\n  \"name\": \"Elsa\",\n  \"a\": 1,\n  \"$written\": {\n    \"build\": "
+            ),
+            "{text}"
         );
         assert!(
             f.read("records/items/custom_items/iron-ring.json")
@@ -234,6 +270,58 @@ mod tests {
         assert_eq!(f.walk("records").unwrap(), vec!["lore/a.json"]);
         assert!(r.remove("lore", "a").is_some());
         assert!(r.is_empty());
+    }
+
+    #[test]
+    fn a_stamp_is_read_apart_and_kept_till_the_record_changes() {
+        let (_dir, f) = folder();
+        let stamped = "{\n  \"name\": \"Elsa\",\n  \"$written\": {\n    \"build\": \"0.0.1+old\",\n    \"at\": \"2026-01-01T00:00:00Z\"\n  }\n}\n";
+        f.write("records/npcs/elsa.json", stamped.as_bytes()).unwrap();
+        f.write("records/npcs/bo.json", b"{\n  \"name\": \"Bo\"\n}\n")
+            .unwrap();
+        let mut r = Records::read(&f, "records").unwrap();
+        assert_eq!(r.get("npcs", "elsa").unwrap(), &object(json!({"name": "Elsa"})));
+        assert_eq!(r.written("npcs", "elsa").unwrap()["build"], "0.0.1+old");
+        assert!(r.written("npcs", "bo").is_none());
+
+        // Unchanged, both files stay as they were, the one without a stamp too.
+        r.write(&f, "records").unwrap();
+        assert_eq!(
+            f.read("records/npcs/elsa.json").unwrap().unwrap(),
+            stamped.as_bytes()
+        );
+        assert_eq!(
+            f.read("records/npcs/bo.json").unwrap().unwrap(),
+            b"{\n  \"name\": \"Bo\"\n}\n"
+        );
+
+        // Changed, it gets this build's stamp.
+        r.get_mut("npcs", "elsa")
+            .unwrap()
+            .insert("level".into(), json!(3));
+        r.write(&f, "records").unwrap();
+        let back = Records::read(&f, "records").unwrap();
+        assert_eq!(
+            back.written("npcs", "elsa").unwrap()["build"],
+            crate::written::build()
+        );
+        assert_eq!(back.get("npcs", "elsa").unwrap()["level"], 3);
+
+        // Written to a fresh folder, an unchanged record keeps the stamp it was read with, or
+        // its having none.
+        let (_other, g) = folder();
+        let mut moved = Records::read(&f, "records").unwrap();
+        moved.write(&g, "records").unwrap();
+        assert_eq!(
+            g.read("records/npcs/bo.json").unwrap().unwrap(),
+            b"{\n  \"name\": \"Bo\"\n}\n"
+        );
+        let (_third, h) = folder();
+        moved.set_written("npcs", "bo", object(json!({"build": "0.0.2+mid", "at": "t"})));
+        moved.write(&h, "records").unwrap();
+        let back = Records::read(&h, "records").unwrap();
+        assert_eq!(back.written("npcs", "bo").unwrap()["build"], "0.0.2+mid");
+        assert_eq!(back.written("npcs", "elsa"), moved.written("npcs", "elsa"));
     }
 
     #[test]

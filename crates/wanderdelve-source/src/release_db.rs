@@ -42,6 +42,8 @@ pub struct Contents {
     pub lands: BTreeMap<String, (Map<String, Value>, Records)>,
     /// Each asset's metadata, its `file` among it, by kind and id.
     pub assets: BTreeMap<(String, String), Map<String, Value>>,
+    /// Each asset's metadata's stamp, where it has one, by kind and id.
+    pub asset_written: BTreeMap<(String, String), Map<String, Value>>,
 }
 
 fn sql(e: rusqlite::Error) -> Error {
