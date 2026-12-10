@@ -54,6 +54,12 @@ fn main() -> anyhow::Result<()> {
         .with_context(|| format!("couldn't make {}", folders.root().display()))?;
     let _log = log_to(&folders)?;
     tracing::info!(root = %folders.root().display(), "keeping files in");
+    let program = std::env::current_exe().unwrap_or_default();
+    if let Some(bundled) =
+        wanderdelve_client::folders::bundled(std::env::var_os("DELVE_BUNDLED").map(Into::into), &program)
+    {
+        folders.copy_in_bundled(&bundled);
+    }
     let loaded = Options::load(&folders.options());
     if let Some(problem) = loaded.problem {
         tracing::warn!("{problem}");

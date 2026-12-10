@@ -47,7 +47,14 @@ impl Folders {
 
     /// Makes the folders that don't exist yet.
     pub fn create(&self) -> io::Result<()> {
-        for dir in [&self.root, &self.cache, &self.logs(), &self.worlds()] {
+        for dir in [
+            &self.root,
+            &self.cache,
+            &self.logs(),
+            &self.worlds(),
+            &self.packages(),
+            &self.games(),
+        ] {
             std::fs::create_dir_all(dir)?;
         }
         Ok(())
@@ -68,11 +75,33 @@ impl Folders {
         self.root.join("options.toml")
     }
 
-    /// The packages installed, each a folder, such as stock-objects.
+    /// The packages installed: release zips, and package folders such as stock-objects.
     pub fn packages(&self) -> PathBuf {
         self.root.join("packages")
     }
 
+    /// The Games, a folder each.
+    pub fn games(&self) -> PathBuf {
+        self.root.join("games")
+    }
+
+    /// Copies in the packages bundled with the app that aren't installed yet, each World with a
+    /// first Game, logging what it did.
+    pub fn copy_in_bundled(&self, bundled: &Path) {
+        let packages = wanderdelve_game::installed::Packages::new(self.packages());
+        for copied in wanderdelve_game::bundled::copy_in(bundled, &packages, &self.games()) {
+            match copied {
+                wanderdelve_game::bundled::Copied::Installed(path, game) => tracing::info!(
+                    package = %path.display(),
+                    game = %game.map(|g| g.folder.display().to_string()).unwrap_or_default(),
+                    "installed a bundled package"
+                ),
+                wanderdelve_game::bundled::Copied::Failed(path, e) => {
+                    tracing::warn!("couldn't install the bundled {}: {e}", path.display())
+                }
+            }
+        }
+    }
     /// The world zips Play lists, with their save files, until Games replace them.
     pub fn worlds(&self) -> PathBuf {
         self.root.join("worlds")
@@ -97,4 +126,16 @@ impl Folders {
     pub fn logs(&self) -> PathBuf {
         self.root.join("logs")
     }
+}
+
+/// Where the packages bundled with the app are: `DELVE_BUNDLED`, or else the `bundled/` beside the
+/// app's program, or in a macOS app's `Resources/`.
+pub fn bundled(env: Option<PathBuf>, program: &Path) -> Option<PathBuf> {
+    if env.is_some() {
+        return env;
+    }
+    let dir = program.parent()?;
+    [dir.join("bundled"), dir.join("../Resources/bundled")]
+        .into_iter()
+        .find(|d| d.is_dir())
 }

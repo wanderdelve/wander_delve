@@ -10,6 +10,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+pub mod bundled;
 pub mod installed;
 
 use serde::{Deserialize, Serialize};

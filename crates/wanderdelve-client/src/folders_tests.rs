@@ -34,3 +34,26 @@ fn the_standard_root_is_named_by_us_in_the_os_data_folder() {
         assert_eq!(folders.cache(), folders.root().join("cache"));
     }
 }
+
+#[test]
+fn bundled_packages_are_beside_the_program_or_where_delve_bundled_says() {
+    let dir = tempfile::tempdir().unwrap();
+    let program = dir.path().join("MacOS/wanderdelve");
+    std::fs::create_dir_all(dir.path().join("MacOS")).unwrap();
+    assert_eq!(crate::folders::bundled(None, &program), None);
+    std::fs::create_dir_all(dir.path().join("Resources/bundled")).unwrap();
+    assert_eq!(
+        crate::folders::bundled(None, &program)
+            .unwrap()
+            .canonicalize()
+            .unwrap(),
+        dir.path().join("Resources/bundled").canonicalize().unwrap()
+    );
+    std::fs::create_dir_all(dir.path().join("MacOS/bundled")).unwrap();
+    assert_eq!(
+        crate::folders::bundled(None, &program),
+        Some(dir.path().join("MacOS/bundled"))
+    );
+    let mine = std::path::PathBuf::from("/elsewhere");
+    assert_eq!(crate::folders::bundled(Some(mine.clone()), &program), Some(mine));
+}
