@@ -58,12 +58,7 @@ fn objects_are_built_as_the_old_client_builds_them_corner_for_corner() {
     let theirs: serde_json::Value =
         serde_json::from_slice(&std::fs::read(fixture().join("meshes.json")).unwrap()).unwrap();
     let theirs = theirs.as_object().unwrap();
-    // All but those with holes, whose triangles are cut differently.
-    let whole = recipes
-        .values()
-        .filter(|r| !r.pieces.iter().any(|p| p.cut))
-        .count();
-    assert_eq!(whole, theirs.len());
+    assert_eq!(theirs.len(), 15);
     for (id, mesh) in theirs {
         same_as_theirs(id, &object_mesh(&recipes[id], &[]).unwrap(), mesh);
     }
@@ -281,4 +276,26 @@ fn a_large_lofi_copy_is_drawn_whole_near_and_lofi_far() {
         reaches("built:bfarm001#lofi"),
         [[LOFI_FT, LARGE_FT - FADE_FT, LARGE_FT]]
     );
+}
+
+#[test]
+fn tubes_are_built_as_the_old_client_builds_them_normals_and_all() {
+    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
+    let recipes = super::recipes(&package).unwrap();
+    let theirs: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(fixture().join("tubes.json")).unwrap()).unwrap();
+    for (id, both) in theirs.as_object().unwrap() {
+        assert!(
+            recipes[id].pieces.iter().any(|p| p.kind == "tubes"),
+            "{id} has tubes"
+        );
+        let ours = object_mesh(&recipes[id], &[]).unwrap();
+        let mesh = &both["mesh"];
+        same_as_theirs(id, &ours, mesh);
+        let normal = worst(
+            ours.normals.iter().flatten().copied(),
+            mesh["normal"].as_array().unwrap(),
+        );
+        assert!(normal < 1e-4, "{id}: normals off by {normal}");
+    }
 }

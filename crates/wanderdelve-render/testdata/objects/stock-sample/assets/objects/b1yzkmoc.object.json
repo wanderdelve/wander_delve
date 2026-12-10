@@ -1,0 +1,25 @@
+{
+  "palette": [
+    {
+      "color": "#34b0a4",
+      "param": true,
+      "name": "leaves"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "tubes",
+      "size": [6.11, 1.97, 5.94],
+      "at": [0.3, 0.8, 0.3],
+      "turn": [0, 0, 0],
+      "color": 0,
+      "tubes": ["AAf9f6f9AGgIgBf9AHgUgBf9AGgef-f-AE", "AAf9f6f9AGgEgCf2AHgLgDfuAGgRf_foAE", "AAf9f6f9AGf4gEf0AHf0gGfsAGfwgAfkAE", "AAf9f6f9AGf0gBf-AHfrgCf_AGfjf-gAAE", "AAf9f6f9AGf5gCgIAHf0gDgTAGfwf_gcAE", "AAf9f6f9AGgBgBgGAHgGgCgOAGgJf-gVAE"],
+      "sides": 4,
+      "aspect": 5
+    }
+  ],
+  "blocksSight": false,
+  "walkThrough": true,
+  "sizeVary": 0.1,
+  "colorVary": 0.1
+}

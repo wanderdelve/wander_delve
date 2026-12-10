@@ -9,6 +9,7 @@ use glam::{DQuat, DVec3};
 use super::csg::{Corner, subtract};
 use super::primitives::{TYPES, primitive};
 use super::recipe::{Piece, Recipe};
+use super::tubes::{Section, tubes_geometry};
 
 /// How far a piece's brightness strays, all told.
 const PIECE_TINT: f64 = 0.14;
@@ -124,6 +125,37 @@ pub fn piece_triangles(piece: &Piece, crude: bool) -> Option<Vec<[DVec3; 3]>> {
     Some(unit.into_iter().map(|t| t.map(|p| q * (p * size) + at)).collect())
 }
 
+/// A piece's corners in place in its object, their own normals (zero for their faces'), and their
+/// edge distances and edging; or None for a piece that isn't a primitive or tube set.
+#[allow(clippy::type_complexity)]
+fn piece_corners(piece: &Piece) -> Option<(Vec<DVec3>, Vec<DVec3>, (Vec<[f32; 4]>, Vec<f32>))> {
+    if piece.kind == "tubes" {
+        let section = Section {
+            sides: piece.sides,
+            aspect: piece.aspect.unwrap_or(1.0),
+            crude: piece.crude,
+            bark: [1.0, 1.0],
+        };
+        let corners = tubes_geometry(piece.tubes.as_deref().unwrap_or_default(), section);
+        let (at, q) = (DVec3::from_array(piece.at), turn_of(piece.turn));
+        let points = corners.iter().map(|c| q * c.at + at).collect();
+        let normals = corners.iter().map(|c| q * c.out).collect();
+        let dist = corners
+            .iter()
+            .map(|c| c.edge.unwrap_or_default().map(|d| d as f32))
+            .collect();
+        let on = corners
+            .iter()
+            .map(|c| if c.edge.is_some() { 0.5 } else { 0.0 })
+            .collect();
+        return Some((points, normals, (dist, on)));
+    }
+    let tris = piece_triangles(piece, piece.crude)?;
+    let points: Vec<DVec3> = tris.into_iter().flatten().collect();
+    let edged = edges(piece, points.len());
+    Some((points.clone(), vec![DVec3::ZERO; points.len()], edged))
+}
+
 /// A face: its key, whether it's flat, and its corners: across it, up it, and which corner.
 type Face = (String, bool, Vec<(f64, f64, usize)>);
 
@@ -153,7 +185,12 @@ fn edges(piece: &Piece, count: usize) -> (Vec<[f32; 4]>, Vec<f32>) {
         return (dist, on);
     };
     let size = DVec3::from_array(piece.size);
-    let p: Vec<DVec3> = unit.into_iter().flatten().map(|q| q * size).collect();
+    // In float32, as the old client's buffers hold them, so faces group as its do.
+    let p: Vec<DVec3> = unit
+        .into_iter()
+        .flatten()
+        .map(|q| (q * size).as_vec3().as_dvec3())
+        .collect();
     if p.len() != count {
         return (dist, on);
     }
@@ -222,8 +259,7 @@ pub fn object_mesh(recipe: &Recipe, params: &[String]) -> Option<ObjectMesh> {
     };
     // Each piece's corners, coloured and edged; the holes plain, in their palette colour.
     let corners = |piece: &Piece, shade: Option<f64>| -> Option<Vec<[Corner; 3]>> {
-        let tris = piece_triangles(piece, piece.crude)?;
-        let points: Vec<DVec3> = tris.into_iter().flatten().collect();
+        let (points, normals, edged) = piece_corners(piece)?;
         let mut tint = vec![color_of(piece); points.len()];
         if let Some(n) = shade {
             let c = offset_hue(
@@ -235,18 +271,19 @@ pub fn object_mesh(recipe: &Recipe, params: &[String]) -> Option<ObjectMesh> {
                 0.84 + 0.2 * up_share(y, low, high)
             });
         }
-        let (dist, on) = edges(piece, points.len());
+        let (dist, on) = edged;
         let all: Vec<Corner> = (0..points.len())
             .map(|i| Corner {
                 at: points[i],
                 color: tint[i],
                 edge_dist: dist[i].map(f64::from),
                 edge_on: f64::from(on[i]),
+                normal: normals[i],
             })
             .collect();
         Some(all.chunks(3).map(|t| [t[0], t[1], t[2]]).collect())
     };
-    let drawn = |p: &Piece| TYPES.contains(&p.kind.as_str()) && !p.pictured();
+    let drawn = |p: &Piece| (TYPES.contains(&p.kind.as_str()) || p.kind == "tubes") && !p.pictured();
     let holes: Vec<Vec<[Corner; 3]>> = recipe
         .pieces
         .iter()
@@ -278,15 +315,13 @@ pub fn object_mesh(recipe: &Recipe, params: &[String]) -> Option<ObjectMesh> {
     });
     let mut mesh = ObjectMesh::default();
     for (t, c) in all.chunks(3).zip(colors.chunks(3)) {
-        let normal = (t[1].at - t[0].at)
-            .cross(t[2].at - t[0].at)
-            .normalize_or_zero()
-            .as_vec3()
-            .to_array();
+        let face = (t[1].at - t[0].at).cross(t[2].at - t[0].at).normalize_or_zero();
         for k in 0..3 {
             mesh.positions.push(t[k].at.as_vec3().to_array());
             mesh.colors.push(c[k].as_vec3().to_array());
-            mesh.normals.push(normal);
+            let own = t[k].normal;
+            mesh.normals
+                .push(if own == DVec3::ZERO { face } else { own }.as_vec3().to_array());
             mesh.edge_dist.push(t[k].edge_dist.map(|d| d as f32));
             mesh.edge_on.push(t[k].edge_on as f32);
         }

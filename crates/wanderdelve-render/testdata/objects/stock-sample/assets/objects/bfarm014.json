@@ -1,0 +1,7 @@
+{
+  "name": "pumpkin",
+  "tags": ["crops"],
+  "set": "pumpkins",
+  "collection": "farmyard",
+  "file": "bfarm014.object.json"
+}

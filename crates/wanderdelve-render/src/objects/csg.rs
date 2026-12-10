@@ -14,6 +14,8 @@ pub struct Corner {
     pub color: DVec3,
     pub edge_dist: [f64; 4],
     pub edge_on: f64,
+    /// Its own normal, or zero for its face's.
+    pub normal: DVec3,
 }
 
 impl Corner {
@@ -27,6 +29,7 @@ impl Corner {
             color: self.color.lerp(other.color, t),
             edge_dist,
             edge_on: self.edge_on + (other.edge_on - self.edge_on) * t,
+            normal: self.normal.lerp(other.normal, t),
         }
     }
 }

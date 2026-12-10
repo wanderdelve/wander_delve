@@ -6,6 +6,7 @@ pub mod csg;
 pub mod lofi;
 pub mod primitives;
 pub mod recipe;
+pub mod tubes;
 
 use std::collections::HashMap;
 use std::sync::Arc;

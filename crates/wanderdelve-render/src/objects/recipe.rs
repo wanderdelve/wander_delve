@@ -32,6 +32,11 @@ pub struct Piece {
     pub cut: bool,
     /// A tube set's bark picture.
     pub bark: Option<String>,
+    /// A tube set's tubes, packed, as `objects/tubes.rs` reads them.
+    pub tubes: Option<Vec<String>>,
+    /// A tube set's flat sides, or None for round, and how wide its section is for its height.
+    pub sides: Option<usize>,
+    pub aspect: Option<f64>,
     /// Built crude, with fewer sides round, as in a lo-fi rendition.
     #[serde(skip)]
     pub crude: bool,

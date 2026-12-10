@@ -1,0 +1,82 @@
+{
+  "palette": [
+    {
+      "color": "#b8bcc4",
+      "param": true,
+      "name": "steel"
+    },
+    {
+      "color": "#aaa49c",
+      "param": true,
+      "name": "worn iron"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "cylinder",
+      "size": [1.4, 2, 1.4],
+      "at": [0, 1, 0],
+      "turn": [0, 0, 0],
+      "color": 0
+    },
+    {
+      "type": "cylinder",
+      "size": [1.52, 0.3, 1.52],
+      "at": [0, 0.3, 0],
+      "turn": [0, 0, 0],
+      "color": 1
+    },
+    {
+      "type": "cylinder",
+      "size": [1.52, 0.3, 1.52],
+      "at": [0, 1.75, 0],
+      "turn": [0, 0, 0],
+      "color": 1
+    },
+    {
+      "type": "cylinder",
+      "size": [1.4, 0.55, 1.4],
+      "at": [0, 2.27, 0],
+      "turn": [0, 0, 0],
+      "color": 0,
+      "taper": 0.6
+    },
+    {
+      "type": "cylinder",
+      "size": [0.86, 0.45, 0.86],
+      "at": [0, 2.75, 0],
+      "turn": [0, 0, 0],
+      "color": 0
+    },
+    {
+      "type": "cylinder",
+      "size": [1.05, 0.22, 1.05],
+      "at": [0, 3.06, 0],
+      "turn": [0, 0, 0],
+      "color": 1
+    },
+    {
+      "type": "sphere",
+      "size": [0.35, 0.3, 0.35],
+      "at": [0, 3.22, 0],
+      "turn": [0, 0, 0],
+      "color": 1
+    },
+    {
+      "type": "tubes",
+      "size": [0.4, 0.22, 0.5],
+      "at": [-0.7, 2.6, 0],
+      "turn": [0, 0, 0],
+      "color": 1,
+      "tubes": ["AAgCf_f-AGf_gAgAAGgCf_gCAG"]
+    },
+    {
+      "type": "tubes",
+      "size": [0.4, 0.22, 0.5],
+      "at": [0.7, 2.6, 0],
+      "turn": [0, 0, 0],
+      "color": 1,
+      "tubes": ["AAf-f_f-AGgBgAgAAGf-f_gCAG"]
+    }
+  ]
+}
