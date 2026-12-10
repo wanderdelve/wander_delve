@@ -153,6 +153,8 @@ struct Session {
     erred: bool,
     /// How many windows were open last frame, for the sound of one opening or closing.
     windows_open: usize,
+    /// Everyone's steps, for their sounds.
+    footsteps: crate::footsteps::Footsteps,
     record_windows: crate::records_view::RecordWindows,
 }
 
@@ -230,6 +232,7 @@ impl Session {
             told: None,
             erred: false,
             windows_open: 0,
+            footsteps: crate::footsteps::Footsteps::default(),
             record_windows: crate::records_view::RecordWindows::default(),
             book,
         }
@@ -675,6 +678,7 @@ impl PlayingScreen {
             numbers,
             erred,
             windows_open,
+            footsteps,
             ..
         } = session.as_mut();
         // What you typed lately and the meter's state carry on from your last session.
@@ -1285,6 +1289,15 @@ impl PlayingScreen {
             if let Some(you) = scene.you.as_ref() {
                 scene.shown.insert(you.id, walking.walker.at);
             }
+            // Everyone's footfalls, heard from where you stand, the way the camera looks.
+            shared
+                .audio
+                .hear_from(crate::audio::Ears::of(walking.walker.at, &camera));
+            for step in footsteps.frame(dt, &bodies(scene, walking)) {
+                shared
+                    .audio
+                    .play_at(crate::audio::Bus::Effects, &step.sound(), step.at);
+            }
             stage.auras(scene, looks);
             stage.frame(scene);
             // Everyone sees the same sky: the server's time of day, run on by this clock.
@@ -1683,4 +1696,22 @@ fn death_panel(ui: &mut egui::Ui, view: egui::Rect, panel: &death::Panel) -> Vec
             });
         });
     asks
+}
+
+/// You and everyone near you, as drawn, for their footsteps.
+fn bodies(scene: &Scene, walking: &crate::walking::Walking) -> Vec<crate::footsteps::Body> {
+    let w = &walking.walker;
+    let you = scene.you.as_ref().map(|you| crate::footsteps::Body {
+        id: you.id,
+        at: w.at,
+        grounded: w.air_time == 0.0 && !w.motion.swimming && w.trip.is_none() && !w.dead,
+        mine: true,
+    });
+    let others = walking.others.drawn.iter().map(|(id, d)| crate::footsteps::Body {
+        id: *id,
+        at: d.shown,
+        grounded: d.vy == 0.0 && !d.mv.swim && d.trip.is_none(),
+        mine: false,
+    });
+    you.into_iter().chain(others).collect()
 }

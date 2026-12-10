@@ -914,3 +914,22 @@ fn the_servers_errors_say_no() {
     });
     leave(&mut harness);
 }
+
+#[test]
+fn your_feet_step_as_you_walk() {
+    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_knight_in(quiet_knights_world());
+    let steps = |h: &Harness<'static, App>| {
+        h.state()
+            .shared()
+            .audio
+            .asked()
+            .iter()
+            .filter(|s| **s == "footstep")
+            .count()
+    };
+    assert_eq!(steps(&harness), 0);
+    harness.key_down(egui::Key::W);
+    run_until(&mut harness, "stepped twice", |h| steps(h) >= 2);
+    harness.key_up(egui::Key::W);
+    leave(&mut harness);
+}

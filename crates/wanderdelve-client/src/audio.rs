@@ -50,6 +50,58 @@ pub struct Audio<B: Backend = DefaultBackend> {
     pub library: Library,
     /// The sounds asked for lately, the last last, played or not: for tests to hear.
     asked: std::collections::VecDeque<String>,
+    /// Where you hear from, once play's placed them.
+    ears: Option<Ears>,
+}
+
+/// Nearer than this, a sound is as loud as it gets.
+pub const HEARD_AT_FULL_FT: f64 = 12.0;
+/// A sound isn't played if distance leaves less than this share of it.
+pub const HEARD_UNTIL: f64 = 0.04;
+/// How far to one side a sound can be heard, so none is only in one ear.
+const WIDEST_PAN: f64 = 0.8;
+
+/// The share of a sound's volume left `feet` off.
+pub fn heard_at(feet: f64) -> f64 {
+    HEARD_AT_FULL_FT / (HEARD_AT_FULL_FT + (feet - HEARD_AT_FULL_FT).max(0.0))
+}
+
+/// Where you hear from: your character, turned the way the camera looks.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Ears {
+    pub at: [f64; 3],
+    /// The way to your right, across the ground, a unit vector in x and z.
+    pub right: [f64; 2],
+}
+
+impl Ears {
+    /// Ears at `at`, facing the way `camera` looks.
+    pub fn of(at: [f64; 3], camera: &wanderdelve_render::Camera) -> Ears {
+        let right = camera.turn() * glam::Vec3::X;
+        let (x, z) = (f64::from(right.x), f64::from(right.z));
+        let len = x.hypot(z);
+        let right = if len > 1e-6 {
+            [x / len, z / len]
+        } else {
+            [1.0, 0.0]
+        };
+        Ears { at, right }
+    }
+
+    /// How much of a sound from `from` they hear, and how far to the right, -1 to 1.
+    pub fn hear(&self, from: [f64; 3]) -> (f64, f32) {
+        let d = [from[0] - self.at[0], from[1] - self.at[1], from[2] - self.at[2]];
+        let off = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+        let across = d[0].hypot(d[2]);
+        // Close by, a sound's barely to one side, so your own steps stay in the middle.
+        let pan = if across < 1e-6 {
+            0.0
+        } else {
+            let side = (d[0] * self.right[0] + d[2] * self.right[1]) / across;
+            side * WIDEST_PAN * across / (across + 4.0)
+        };
+        (heard_at(off), pan as f32)
+    }
 }
 
 /// How many of the sounds asked for lately are kept.
@@ -73,6 +125,7 @@ impl<B: Backend> Audio<B> {
             volumes: None,
             library: Library::default(),
             asked: Default::default(),
+            ears: None,
         }
     }
 
@@ -98,6 +151,7 @@ impl<B: Backend> Audio<B> {
             volumes: None,
             library: Library::default(),
             asked: Default::default(),
+            ears: None,
         })
     }
 
@@ -127,9 +181,29 @@ impl<B: Backend> Audio<B> {
         self.volumes.as_ref()
     }
 
-    /// Plays one of `sound`'s recordings, picked at random, on `bus`. Says whether it played: not
-    /// without sound, or a sound the library doesn't hold.
+    /// Plays one of `sound`'s recordings, picked at random, on `bus`, from nowhere. Says whether
+    /// it played: not without sound, or a sound the library doesn't hold.
     pub fn play(&mut self, bus: Bus, sound: &Sound) -> bool {
+        self.play_heard(bus, sound, 1.0, 0.0)
+    }
+
+    /// Plays `sound` on `bus` from `from`, in feet in the world, as loud and to the side as the
+    /// ears last placed hear it: from nowhere before they're placed. Says whether it played: not
+    /// too far off to hear either.
+    pub fn play_at(&mut self, bus: Bus, sound: &Sound, from: [f64; 3]) -> bool {
+        let (share, pan) = self.ears.map_or((1.0, 0.0), |ears| ears.hear(from));
+        if share < HEARD_UNTIL {
+            return false;
+        }
+        self.play_heard(bus, sound, share, pan)
+    }
+
+    /// Puts your ears where `ears` says, for the sounds played from places.
+    pub fn hear_from(&mut self, ears: Ears) {
+        self.ears = Some(ears);
+    }
+
+    fn play_heard(&mut self, bus: Bus, sound: &Sound, share: f64, pan: f32) -> bool {
         if self.asked.len() == ASKED_KEPT {
             self.asked.pop_front();
         }
@@ -142,7 +216,8 @@ impl<B: Backend> Audio<B> {
             return false;
         }
         let data = recordings[fastrand::usize(..recordings.len())]
-            .volume(amplitude_decibels(sound.volume))
+            .volume(amplitude_decibels(sound.volume * share))
+            .panning(kira::Panning(pan))
             .playback_rate(sound.pitch_at(fastrand::f64() * 2.0 - 1.0));
         let track = match bus {
             Bus::Effects => &mut out.effects,

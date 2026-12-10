@@ -43,3 +43,44 @@ fn without_one_the_game_plays_on_in_silence() {
     audio.set_volumes(&options::Audio::default());
     assert_eq!(audio.volumes(), Some(&options::Audio::default()));
 }
+
+#[test]
+fn sounds_fade_past_a_dozen_feet_and_come_from_their_side() {
+    use crate::audio::{Ears, HEARD_AT_FULL_FT, heard_at};
+    assert_eq!(heard_at(0.0), 1.0);
+    assert_eq!(heard_at(HEARD_AT_FULL_FT), 1.0);
+    assert!((heard_at(24.0) - 0.5).abs() < 1e-9);
+    // The camera looking down -z from behind you: its right is +x.
+    let camera = wanderdelve_render::Camera {
+        at: glam::Vec3::new(0.0, 10.0, 20.0),
+        heading: 0.0,
+        tilt: 0.0,
+        fov: 60.0,
+        aspect: 1.0,
+    };
+    let ears = Ears::of([0.0, 0.0, 0.0], &camera);
+    let forward = camera.forward();
+    let right = ears.right;
+    // Right is across the way it looks.
+    assert!((right[0] * f64::from(forward.x) + right[1] * f64::from(forward.z)).abs() < 1e-6);
+    let (share, pan) = ears.hear([right[0] * 30.0, 0.0, right[1] * 30.0]);
+    assert!((share - 12.0 / 30.0).abs() < 1e-9);
+    assert!(pan > 0.5 && pan <= 0.8, "{pan}");
+    let (_, left) = ears.hear([-right[0] * 30.0, 0.0, -right[1] * 30.0]);
+    assert!((left + pan).abs() < 1e-6);
+    assert_eq!(ears.hear([0.0, 0.0, 0.0]), (1.0, 0.0));
+}
+
+#[test]
+fn a_sound_too_far_off_to_hear_isnt_played() {
+    let mut audio = Audio::<MockBackend>::silent();
+    let sound = crate::sounds::Sound::named("whoosh");
+    assert!(!audio.play_at(Bus::Effects, &sound, [1000.0, 0.0, 0.0]));
+    assert_eq!(audio.asked(), ["whoosh"]);
+    audio.hear_from(crate::audio::Ears {
+        at: [0.0; 3],
+        right: [1.0, 0.0],
+    });
+    assert!(!audio.play_at(Bus::Effects, &sound, [1000.0, 0.0, 0.0]));
+    assert_eq!(audio.asked(), ["whoosh"]);
+}
