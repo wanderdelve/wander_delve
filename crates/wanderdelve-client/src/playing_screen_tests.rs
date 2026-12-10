@@ -730,6 +730,10 @@ fn m_opens_the_map() {
     run_until(&mut harness, "opened the map", |h| {
         h.query_by_label("Whole continent").is_some()
     });
+    harness.key_press(egui::Key::Escape);
+    run_until(&mut harness, "closed the map", |h| {
+        h.query_by_label("Whole continent").is_none()
+    });
     leave(&mut harness);
 }
 

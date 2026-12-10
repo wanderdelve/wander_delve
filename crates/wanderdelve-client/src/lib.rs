@@ -65,6 +65,7 @@ pub mod targeting;
 pub mod theme;
 pub mod timeline;
 pub mod tips;
+pub mod ui_scale;
 pub mod usable;
 pub mod vendor;
 pub mod walk_to;
@@ -188,6 +189,8 @@ mod testing;
 mod timeline_tests;
 #[cfg(test)]
 mod tips_tests;
+#[cfg(test)]
+mod ui_scale_tests;
 #[cfg(test)]
 mod usable_tests;
 #[cfg(test)]

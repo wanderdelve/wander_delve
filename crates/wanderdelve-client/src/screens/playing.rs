@@ -448,6 +448,10 @@ impl Screen for PlayingScreen {
         "Playing"
     }
 
+    fn ui_share(&self, shared: &Shared) -> Option<f32> {
+        matches!(self.stage, Stage::Playing(_)).then_some(shared.options.interface.size)
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
         match &mut self.stage {
             Stage::Waiting => self.start(ui.ctx(), shared),

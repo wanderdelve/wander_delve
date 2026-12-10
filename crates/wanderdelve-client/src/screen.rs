@@ -20,6 +20,12 @@ pub trait Screen {
     fn has_header(&self) -> bool {
         true
     }
+
+    /// The share of its size for the window's height this screen's drawn at, or `None` for the
+    /// app's usual size. Play's interface scales with the window.
+    fn ui_share(&self, _shared: &Shared) -> Option<f32> {
+        None
+    }
 }
 
 /// Where to go after a frame.

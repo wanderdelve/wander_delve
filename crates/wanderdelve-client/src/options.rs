@@ -201,6 +201,8 @@ pub struct Interface {
     pub auto_loot: bool,
     /// Bad words other players say show as asterisks.
     pub chat_filter: bool,
+    /// How big play's interface is, as a share of its size for the window's height.
+    pub size: f32,
 }
 
 impl Default for Interface {
@@ -215,6 +217,7 @@ impl Default for Interface {
             meter_open: false,
             auto_loot: true,
             chat_filter: true,
+            size: 1.0,
         }
     }
 }
