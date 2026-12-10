@@ -65,9 +65,6 @@ fn fade_out() -> f64 {
 fn enter_cooldown() -> f64 {
     900.0
 }
-fn orchestral() -> String {
-    "orchestral".into()
-}
 
 /// A piece of a score, as its JSON lists it.
 #[derive(Debug, Clone, Deserialize)]
@@ -80,7 +77,6 @@ struct Listed {
 
 #[derive(Debug, Deserialize)]
 struct ScoreJson {
-    #[serde(default = "orchestral")]
     soundfont: String,
     timing: Timing,
     pieces: Vec<Listed>,
@@ -97,9 +93,9 @@ pub struct ScorePiece {
 
 /// A score: the music for a place.
 pub struct Score {
-    /// What places call it, such as `stock/market-town`.
+    /// What places call it, such as `stock-music:market-town`.
     pub name: String,
-    /// The soundfont it plays through, by name.
+    /// The soundfont it plays through, as `<package>:<name>`.
     pub soundfont: String,
     pub timing: Timing,
     /// Those that read: a piece whose file is missing or broken is left out.
@@ -107,9 +103,18 @@ pub struct Score {
 }
 
 impl Score {
-    /// The score `name` from its `score.json` and its pieces' files, each read by `file`.
-    pub fn read(name: &str, json: &[u8], file: impl Fn(&str) -> Option<Vec<u8>>) -> Result<Score, String> {
-        let read: ScoreJson = serde_json::from_slice(json).map_err(|e| e.to_string())?;
+    /// The score `name` from its `score.json` and its pieces' files, each read by `file`, held by
+    /// package `owner`: a soundfont it names bare is that package's own.
+    pub fn read(
+        name: &str,
+        owner: &str,
+        json: &[u8],
+        file: impl Fn(&str) -> Option<Vec<u8>>,
+    ) -> Result<Score, String> {
+        let mut read: ScoreJson = serde_json::from_slice(json).map_err(|e| e.to_string())?;
+        if !read.soundfont.contains(':') {
+            read.soundfont = format!("{owner}:{}", read.soundfont);
+        }
         let pieces = read
             .pieces
             .into_iter()

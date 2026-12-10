@@ -235,7 +235,7 @@
       "description": "the score for the whole world, where nothing more specific names one"
     },
     "scores": {
-      "description": "The world's own scores, each a folder music/<name>/ with its score.json. Places name these by name, and stock ones as stock/<name>.",
+      "description": "The world's own scores, each a folder music/<name>/ with its score.json. Places name these by name, and a package's as <package>:<name>.",
       "type": "array",
       "uniqueItems": true,
       "items": {
@@ -247,7 +247,7 @@
       }
     },
     "bossTracks": {
-      "description": "The world's own boss tracks, each a folder music/bosses/<name>/ with its boss.json. Bosses name these by name, and stock ones as stock/<name>.",
+      "description": "The world's own boss tracks, each a folder music/bosses/<name>/ with its boss.json. Bosses name these by name, and a package's as <package>:<name>.",
       "type": "array",
       "uniqueItems": true,
       "items": {

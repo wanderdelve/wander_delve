@@ -2097,8 +2097,8 @@
     },
     "scoreRef": {
       "type": "string",
-      "pattern": "^(none|(stock/)?[a-z0-9]+(-[a-z0-9]+)*)$",
-      "description": "the score that plays in a place: a score of the world's own by name, a stock one as stock/<name>, or none for silence. The most specific place you're in that names one wins: cave network, location, its region, zone, continent, then the world."
+      "pattern": "^(none|([a-z0-9]+(-[a-z0-9]+)*:)?[a-z0-9]+(-[a-z0-9]+)*)$",
+      "description": "the score that plays in a place: a package's as <package>:<name>, such as stock-music:market-town, a score of the world's own by its name alone, or none for silence. The most specific place you're in that names one wins: cave network, location, its region, zone, continent, then the world."
     },
     "loreRefs": {
       "type": "array",

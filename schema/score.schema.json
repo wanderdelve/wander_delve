@@ -50,8 +50,8 @@
     },
     "soundfont": {
       "type": "string",
-      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-      "description": "the soundfont it's written for, by name, such as orchestral: a stock font, or a world's own in world.json's soundfonts"
+      "pattern": "^([a-z0-9]+(-[a-z0-9]+)*:)?[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "the soundfont it's written for: a package's as <package>:<name>, such as stock-soundfonts:orchestral, or by its name alone one of the score's own package"
     },
     "notes": {
       "type": "string",
@@ -146,8 +146,8 @@
     },
     "boss": {
       "type": "string",
-      "pattern": "^(stock/)?[a-z0-9]+(-[a-z0-9]+)*$",
-      "description": "a boss track to suggest for bosses in the score's places: stock/<name> or the world's own"
+      "pattern": "^([a-z0-9]+(-[a-z0-9]+)*:)?[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "a boss track to suggest for bosses in the score's places: a package's as <package>:<name>, or by its name alone one of the score's own package"
     }
   }
 }

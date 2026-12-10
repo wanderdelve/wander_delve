@@ -1,8 +1,7 @@
-//! The stock scores and soundfonts, from the asset packages that hold them: a score's
-//! `assets/scores/<name>.json` names its `score.json`, its pieces beside it in
-//! `assets/scores/<name>/`, and a font's `assets/soundfonts/<name>.json` names its SF2. The first
-//! package to hold a name has it. A font is big, so it's read on a thread of its own the first time
-//! a score asks for it.
+//! The scores and soundfonts in the asset packages, each named with its package as
+//! `<package>:<name>`: a score's `assets/scores/<name>.json` names its `score.json`, its pieces
+//! beside it in `assets/scores/<name>/`, and a font's `assets/soundfonts/<name>.json` names its
+//! SF2. A font is big, so it's read on a thread of its own the first time a score asks for it.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -20,27 +19,30 @@ type Loading = Arc<Mutex<Option<Result<Font, String>>>>;
 /// An asset's file: its package's folder and its path there.
 type At = (Folder, String);
 
-/// The stock scores and soundfonts the packages hold.
+/// The scores and soundfonts the packages hold.
 #[derive(Default)]
 pub struct Shelf {
-    /// Each score's `score.json`, by name.
+    /// Each score's `score.json`, by `<package>:<name>`.
     scores: HashMap<String, At>,
-    /// Each font's SF2, by name.
+    /// Each font's SF2, by `<package>:<name>`.
     fonts: HashMap<String, At>,
     loading: HashMap<String, Loading>,
 }
 
-/// Each asset's file of kind `kind` in set `set`'s packages, by its id, the first package's. Only
-/// those whose ids have no folders are read: a score's pieces are assets of their own, in a folder
-/// named for it, read by name as the score's played. A
-/// package whose metadata of the kind doesn't read is passed over, with a warning.
+/// Each asset's file of kind `kind` in set `set`'s packages, by `<package>:<id>`. Only those whose
+/// ids have no folders are read: a score's pieces are assets of their own, in a folder named for
+/// it, read by name as the score's played. A package whose metadata of the kind doesn't read is
+/// passed over, with a warning.
 fn assets(set: &PackageSet, kind: &str) -> HashMap<String, At> {
     let mut out = HashMap::new();
     for member in set.members() {
         match list_top(&member.folder, kind) {
             Ok(listed) => {
                 for l in listed {
-                    out.entry(l.id).or_insert_with(|| (member.folder.clone(), l.path));
+                    out.insert(
+                        format!("{}:{}", member.slug(), l.id),
+                        (member.folder.clone(), l.path),
+                    );
                 }
             }
             Err(e) => tracing::warn!("{}'s {kind} don't read: {e}", member.slug()),
@@ -67,7 +69,7 @@ impl Shelf {
         }
     }
 
-    /// How many stock scores it holds.
+    /// How many scores it holds.
     pub fn len(&self) -> usize {
         self.scores.len()
     }
@@ -76,19 +78,20 @@ impl Shelf {
         self.scores.is_empty()
     }
 
-    /// The stock score `name`, read, as places call it (`stock/<name>`); none where it isn't
-    /// held or doesn't read.
+    /// The score `name`, read, as places call it (`<package>:<name>`); none where it isn't held
+    /// or doesn't read.
     pub fn score(&self, name: &str) -> Option<Score> {
         let (folder, path) = self.scores.get(name)?;
+        let (owner, id) = name.split_once(':')?;
         // Its pieces are in the folder named for it, beside its score.json.
         let dir = match path.rsplit_once('/') {
-            Some((dirs, _)) => format!("{dirs}/{name}"),
-            None => name.to_string(),
+            Some((dirs, _)) => format!("{dirs}/{id}"),
+            None => id.to_string(),
         };
         let json = read(&(folder.clone(), path.clone()))
             .map_err(|e| tracing::warn!("score {name} doesn't read: {e}"))
             .ok()?;
-        Score::read(&format!("stock/{name}"), &json, |file| {
+        Score::read(name, owner, &json, |file| {
             read(&(folder.clone(), format!("{dir}/{file}"))).ok()
         })
         .map_err(|e| tracing::warn!("score {name} doesn't read: {e}"))
@@ -102,7 +105,7 @@ impl Shelf {
             .is_some_and(|l| l.lock().expect("a font's lock").is_none())
     }
 
-    /// The font `name`, once it's read: the first ask starts reading it on a thread, and it's
+    /// The font `name` (`<package>:<name>`), once it's read: the first ask starts reading it on a thread, and it's
     /// none till that's done, or for good where it isn't held or doesn't read.
     pub fn font(&mut self, name: &str) -> Option<Font> {
         let loading = match self.loading.get(name) {

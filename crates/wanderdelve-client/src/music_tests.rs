@@ -45,13 +45,14 @@ fn beats(file: &str) -> Option<u16> {
 }
 
 fn score(name: &str, pieces: &str) -> Arc<Score> {
-    let json = format!(r#"{{"timing": {{"silence": [10, 20]}}, "pieces": [{pieces}]}}"#);
-    Arc::new(Score::read(name, json.as_bytes(), |f| beats(f).map(note_midi)).unwrap())
+    let json =
+        format!(r#"{{"soundfont": "fonts:tone", "timing": {{"silence": [10, 20]}}, "pieces": [{pieces}]}}"#);
+    Arc::new(Score::read(name, "music", json.as_bytes(), |f| beats(f).map(note_midi)).unwrap())
 }
 
 fn town() -> Arc<Score> {
     score(
-        "stock/market-town",
+        "stock-music:market-town",
         r#"{"file": "day-1.mid", "kind": "explore", "when": "day"},
            {"file": "day-2.mid", "kind": "explore", "when": "day"},
            {"file": "night-1.mid", "kind": "explore", "when": "night"},
@@ -82,21 +83,27 @@ fn a_score_reads_its_pieces_and_leaves_out_those_that_dont() {
         ),
         ([10.0, 20.0], 2.0, 3.0, 900.0)
     );
+    assert_eq!(s.soundfont, "fonts:tone");
     let broken = Score::read(
         "y",
-        br#"{"timing": {"silence": [1, 2]}, "pieces": [{"file": "a.mid", "kind": "explore"}]}"#,
+        "music",
+        br#"{"soundfont": "tone", "timing": {"silence": [1, 2]}, "pieces": [{"file": "a.mid", "kind": "explore"}]}"#,
         |_| Some(b"not midi".to_vec()),
     )
     .unwrap();
     assert!(broken.pieces.is_empty());
-    assert!(Score::read("z", b"{}", |_| None).is_err());
+    assert_eq!(
+        broken.soundfont, "music:tone",
+        "a bare font is its score's package's own"
+    );
+    assert!(Score::read("z", "music", b"{}", |_| None).is_err());
 }
 
 #[test]
 fn coming_to_a_place_plays_its_entering_cue_then_its_music() {
     let (mut c, mut band) = (conductor(), Band::default());
     c.set_place(Some("zone:a"), Some(town()), 0.0, &mut band);
-    assert_eq!(c.score(), Some("stock/market-town"));
+    assert_eq!(c.score(), Some("stock-music:market-town"));
     assert_eq!(c.state(), State::Cue);
     let (seconds, _, over, _) = band.last();
     assert_eq!((*seconds, *over), (0.5, true), "the cue, over the music");

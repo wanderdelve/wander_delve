@@ -31,17 +31,17 @@ fn world() -> (tempfile::TempDir, Source) {
     write(
         root,
         "world.json",
-        br#"{"score": "stock/dune-sea", "scores": ["hearth"],
-            "continents": [{"key": "main", "name": "Main", "score": "stock/deep-crypt"}, {"key": "isle", "name": "Isle"}]}"#,
+        br#"{"score": "stock-music:dune-sea", "scores": ["hearth"],
+            "continents": [{"key": "main", "name": "Main", "score": "stock-music:deep-crypt"}, {"key": "isle", "name": "Isle"}]}"#,
     );
     write(
         root,
         "places/continents/main/layout.json",
         format!(
-            r#"{{"zones": [{{"id": "glen", "name": "Glen", "points": {SQUARE}, "score": "stock/ancient-forest"}},
+            r#"{{"zones": [{{"id": "glen", "name": "Glen", "points": {SQUARE}, "score": "stock-music:ancient-forest"}},
                           {{"id": "moor", "name": "Moor", "points": {SQUARE}}}],
                 "locations": [{{"id": "inn", "name": "Inn", "area": "inn-area", "regionArea": "inn-region",
-                               "score": "hearth", "regionScore": "stock/market-town"}},
+                               "score": "hearth", "regionScore": "stock-music:market-town"}},
                              {{"id": "mill", "name": "Mill", "area": "mill-area", "score": "none"}}]}}"#
         )
         .as_bytes(),
@@ -57,12 +57,12 @@ fn world() -> (tempfile::TempDir, Source) {
     write(
         root,
         "places/continents/main/caves/layout.json",
-        br#"{"version": 2, "networks": [{"slug": "old-mine", "score": "stock/dripping-cave"}, {"slug": "bare-cave"}]}"#,
+        br#"{"version": 2, "networks": [{"slug": "old-mine", "score": "stock-music:dripping-cave"}, {"slug": "bare-cave"}]}"#,
     );
     write(
         root,
         "music/hearth/score.json",
-        br#"{"timing": {"silence": [1, 2]}, "pieces": [{"file": "a.mid", "kind": "explore"}]}"#,
+        br#"{"soundfont": "stock-soundfonts:orchestral", "timing": {"silence": [1, 2]}, "pieces": [{"file": "a.mid", "kind": "explore"}]}"#,
     );
     write(root, "music/hearth/a.mid", &note_midi(2));
     let files = Source::from(Files::open(root).unwrap());
@@ -76,12 +76,12 @@ fn the_most_specific_place_naming_a_score_wins() {
     let at = |zone: &str, location: &str, at: [f64; 2]| main.at(None, zone, location, at);
     assert_eq!(
         main.at(Some("old-mine"), "glen", "inn", [15.0, 15.0]),
-        Some(("cave:old-mine".into(), Some("stock/dripping-cave".into()))),
+        Some(("cave:old-mine".into(), Some("stock-music:dripping-cave".into()))),
         "a cave's score wins over the places above"
     );
     assert_eq!(
         main.at(Some("bare-cave"), "glen", "", [80.0, 80.0]),
-        Some(("zone:glen".into(), Some("stock/ancient-forest".into()))),
+        Some(("zone:glen".into(), Some("stock-music:ancient-forest".into()))),
         "a cave naming none has the place's"
     );
     assert_eq!(
@@ -90,16 +90,16 @@ fn the_most_specific_place_naming_a_score_wins() {
     );
     assert_eq!(
         at("glen", "", [40.0, 40.0]),
-        Some(("region:inn".into(), Some("stock/market-town".into()))),
+        Some(("region:inn".into(), Some("stock-music:market-town".into()))),
         "in the inn's region, out of its outline"
     );
     assert_eq!(
         at("glen", "", [80.0, 80.0]),
-        Some(("zone:glen".into(), Some("stock/ancient-forest".into())))
+        Some(("zone:glen".into(), Some("stock-music:ancient-forest".into())))
     );
     assert_eq!(
         at("moor", "", [80.0, 80.0]),
-        Some(("continent:main".into(), Some("stock/deep-crypt".into())))
+        Some(("continent:main".into(), Some("stock-music:deep-crypt".into())))
     );
     assert_eq!(
         at("glen", "mill", [65.0, 65.0]),
@@ -109,7 +109,7 @@ fn the_most_specific_place_naming_a_score_wins() {
     let isle = Places::read(&files, "isle");
     assert_eq!(
         isle.at(None, "", "", [0.0, 0.0]),
-        Some(("world".into(), Some("stock/dune-sea".into())))
+        Some(("world".into(), Some("stock-music:dune-sea".into())))
     );
     let bare = tempfile::tempdir().unwrap();
     write(bare.path(), "world.json", b"{}");
@@ -149,7 +149,7 @@ fn packages() -> tempfile::TempDir {
     write(
         root,
         "stock-music/assets/scores/glade.score.json",
-        br#"{"timing": {"silence": [1, 2]}, "pieces": [
+        br#"{"soundfont": "stock-soundfonts:orchestral", "timing": {"silence": [1, 2]}, "pieces": [
             {"file": "day-1.mid", "kind": "explore"}, {"file": "day-2.mid", "kind": "explore"},
             {"file": "quest-done-1.mid", "kind": "questDone"}]}"#,
     );
@@ -190,11 +190,22 @@ fn the_shelf_holds_the_packages_scores_and_fonts() {
     let dir = packages();
     let mut shelf = Shelf::of(&set(dir.path()));
     assert_eq!(shelf.len(), 1, "a package whose scores don't read is left out");
-    let glade = shelf.score("glade").unwrap();
-    assert_eq!((glade.name.as_str(), glade.pieces.len()), ("stock/glade", 3));
-    assert!(shelf.score("odd").is_none());
-    assert!(font_in(&mut shelf, "orchestral"));
-    assert!(!font_in(&mut shelf, "broken") && shelf.font("broken").is_none());
+    let glade = shelf.score("stock-music:glade").unwrap();
+    assert_eq!(
+        (glade.name.as_str(), glade.pieces.len()),
+        ("stock-music:glade", 3)
+    );
+    assert_eq!(glade.soundfont, "stock-soundfonts:orchestral");
+    assert!(
+        shelf.score("glade").is_none(),
+        "a package's score is named with its package"
+    );
+    assert!(shelf.score("zz-odd:odd").is_none());
+    assert!(font_in(&mut shelf, "stock-soundfonts:orchestral"));
+    assert!(!font_in(&mut shelf, "orchestral"));
+    assert!(
+        !font_in(&mut shelf, "stock-soundfonts:broken") && shelf.font("stock-soundfonts:broken").is_none()
+    );
     assert!(shelf.font("none-such").is_none());
     assert!(Shelf::of(&set(&dir.path().join("none"))).is_empty());
 }
@@ -236,13 +247,13 @@ fn play_plays_the_score_for_where_you_are_once_its_font_is_read() {
     write(
         dir.path(),
         "places/continents/main/layout.json",
-        format!(r#"{{"zones": [{{"id": "glen", "points": {SQUARE}, "score": "stock/glade"}}, {{"id": "moor", "points": {SQUARE}, "score": "hearth"}}]}}"#).as_bytes(),
+        format!(r#"{{"zones": [{{"id": "glen", "points": {SQUARE}, "score": "stock-music:glade"}}, {{"id": "moor", "points": {SQUARE}, "score": "hearth"}}]}}"#).as_bytes(),
     );
     let files = Source::from(Files::open(dir.path()).unwrap());
     let mut audio = audio(packages.path());
     let mut music = Music::new(Box::new(|| 0.0));
     play_in(&mut music, &mut audio, &files, "glen");
-    assert_eq!(music.score(), Some("stock/glade"));
+    assert_eq!(music.score(), Some("stock-music:glade"));
     assert_eq!(music.conductor().state(), State::Playing);
     music.sting(crate::music::Kind::QuestDone, &mut audio);
     play_in(&mut music, &mut audio, &files, "moor");

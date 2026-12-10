@@ -1,7 +1,7 @@
 //! Which score plays where, and play's music: places name scores, and the most specific you're in
 //! that names one wins: a cave network, in its air; a location, inside its outline; its region; a zone; a continent; the
-//! world. `none` names silence. A stock score is `stock/<name>`, from the packages; any other is
-//! the world's own, `music/<name>/score.json` in its files. Ports the old client's `places.js` and
+//! world. `none` names silence. A score named with its package, `<package>:<name>`, is that
+//! package's; a bare name is the world's own, `music/<name>/score.json` in its files. Ports the old client's `places.js` and
 //! `play/music.js`.
 
 use std::collections::HashMap;
@@ -277,7 +277,7 @@ impl Music {
         &self.conductor
     }
 
-    /// The score `name` names, read once: a stock one from the packages, or the world's own.
+    /// The score `name` names, read once: one of a package's, or the world's own.
     fn score_named<B: Backend>(
         &mut self,
         name: &str,
@@ -287,10 +287,14 @@ impl Music {
         if let Some(kept) = self.kept.get(name) {
             return kept.clone();
         }
-        let read = match name.strip_prefix("stock/") {
-            Some(stock) => audio.scores.score(stock),
-            None => source.score(name).and_then(|(json, dir)| {
-                Score::read(name, &json, |f| source.asset(&format!("{dir}/{f}")))
+        let owner = match source {
+            Source::Package(p) => p.slug.as_str(),
+            Source::Files(_) => "",
+        };
+        let read = match name.contains(':') {
+            true => audio.scores.score(name),
+            false => source.score(name).and_then(|(json, dir)| {
+                Score::read(name, owner, &json, |f| source.asset(&format!("{dir}/{f}")))
                     .map_err(|e| tracing::warn!("score {name} doesn't read: {e}"))
                     .ok()
             }),
