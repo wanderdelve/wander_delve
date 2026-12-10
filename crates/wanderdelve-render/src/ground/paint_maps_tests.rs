@@ -1,7 +1,7 @@
 use serde_json::Value;
 use wanderdelve_ground::paint::Paint;
 
-use crate::ground::paint_maps::{NONE, painted, unpainted};
+use crate::ground::paint_maps::painted;
 
 fn fixture() -> (Paint, Value) {
     let lines: Vec<&str> = include_str!("../../../../testdata/paint/tile.txt")
@@ -33,13 +33,6 @@ fn weights_every_two_feet_are_the_old_clients_sealed_at_chunk_edges() {
             assert!(got[c].abs_diff(rgba[c]) <= 1, "texel {k}: {got:?} vs {rgba:?}");
         }
     }
-}
-
-#[test]
-fn unpainted_tiles_have_no_looks() {
-    let maps = unpainted();
-    assert_eq!(&maps.chunks[..4], [NONE; 4]);
-    assert!(maps.weights.iter().all(|&w| w == 0));
 }
 
 #[test]

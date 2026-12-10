@@ -93,3 +93,22 @@ fn heights_are_bordered_by_the_neighbours_corners_or_their_own_edges() {
     assert_eq!(at(0, 5), 0.0, "no tile west: its own edge");
     assert_eq!(at(5, 0), 4.0, "no tile north: its own edge");
 }
+
+#[test]
+fn unpainted_tiles_take_paint_from_their_features_the_sea_off_the_tiles_making_shore() {
+    let source = Arc::new(East {
+        read: Mutex::new(Vec::new()),
+    });
+    let loader = Loader::new(source.clone());
+    loader.want(&[(0, 0)]);
+    let ready = drain(&loader).remove(0).ready.unwrap();
+    assert_ne!(
+        &ready.maps.chunks[..4],
+        [crate::ground::paint_maps::NONE; 4],
+        "the near ground has looks to draw"
+    );
+    let rgb = |i: usize, j: usize| ready.rgba[(j * TILE_CELLS + i) * 4..][..3].to_vec();
+    // Low ground beside the sea to the west is shore; further in it's the biome's flat ground.
+    assert_ne!(rgb(0, 30), rgb(30, 30));
+    assert_eq!(rgb(30, 30), rgb(40, 50));
+}

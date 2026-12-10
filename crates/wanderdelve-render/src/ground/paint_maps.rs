@@ -286,17 +286,3 @@ pub fn painted<'a>(paint: &'a Paint, around: impl Fn(i64, i64) -> Option<&'a Pai
     }
     PaintMaps { chunks, weights }
 }
-
-/// An unpainted tile's maps: no looks, so the shader draws each cell's own colour.
-pub fn unpainted() -> PaintMaps {
-    let mut chunks = vec![0u8; CHUNKS_WIDE * CHUNKS * 4];
-    for cz in 0..CHUNKS {
-        for cx in 0..CHUNKS {
-            chunks[(cz * CHUNKS_WIDE + cx) * 4..][..4].fill(NONE);
-        }
-    }
-    PaintMaps {
-        chunks,
-        weights: vec![0; SPOTS_SIDE * SPOTS_SIDE * 4],
-    }
-}

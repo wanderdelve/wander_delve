@@ -567,7 +567,8 @@ fn draws_a_structures_walls_in_its_themes_surfaces() {
         .filter(|p| p[1] as i32 > p[0] as i32 + 10 && p[1] as i32 > p[2] as i32 + 40)
         .count();
     assert!(brick > 8000, "{brick} brick pixels");
-    assert!(lawn > 200, "{lawn} lawn pixels");
+    // The lawn wears its features' paint, grass with paler patches, so not every pixel is as green.
+    assert!(lawn > 100, "{lawn} lawn pixels");
 }
 
 #[test]

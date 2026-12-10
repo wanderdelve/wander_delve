@@ -16,7 +16,7 @@ use serde::Deserialize;
 use wanderdelve_ground::paint::{Chunk, LAYERS, POINTS, Paint, WEIGHT_STEPS};
 use wanderdelve_ground::{CELL_CORNERS, CELL_FT, CHUNK_CELLS, DrawnTile, TILE_CELLS, WATER_TYPES};
 
-use crate::clutter::cells::slope_of;
+use crate::clutter::cells::{near_water, slope_of};
 use crate::looks::LOOKS;
 
 const STEEP_DEG: f64 = 50.0;
@@ -333,4 +333,27 @@ pub fn feature_paint(tile: &DrawnTile, near: &[f32], runs: &[f32]) -> Paint {
         chunks: (0..chunks).map(|c| chunk_from_cells(&cells, c)).collect(),
         maps: HashMap::new(),
     }
+}
+
+/// A tile's paint from its features, with the water near its cells read from its neighbours too,
+/// `around(di, dj)` giving the tile that far over, or None where there's none: off the tiles is
+/// the sea, as clutter has it.
+pub fn paint_of<'a>(own: &DrawnTile, around: impl Fn(i64, i64) -> Option<&'a DrawnTile>) -> Paint {
+    let n = TILE_CELLS as i64;
+    let [near, runs, _] = near_water(own, |i, j| {
+        let (di, dj) = (i.div_euclid(n), j.div_euclid(n));
+        let k = (j.rem_euclid(n) * n + i.rem_euclid(n)) as usize;
+        let level_of = |t: &DrawnTile| {
+            let level = t.level.as_ref()?[k];
+            (!level.is_nan()).then(|| (level, t.kind.get(k).copied().unwrap_or(0)))
+        };
+        if (di, dj) == (0, 0) {
+            return level_of(own);
+        }
+        match around(di, dj) {
+            Some(t) => level_of(t),
+            None => Some((0.0, 0)),
+        }
+    });
+    feature_paint(own, &near, &runs)
 }

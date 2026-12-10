@@ -13,6 +13,7 @@ use crate::ground::TileSource;
 use crate::ground::cdlod::Bounds;
 use crate::ground::cliffs::{CliffFaces, cliff_faces, with_mouth};
 use crate::ground::colors;
+use crate::ground::features::paint_of;
 use crate::ground::paint_maps::{self, PaintMaps};
 use crate::ground::water::{WaterVertex, water_surface};
 
@@ -36,16 +37,37 @@ pub struct Ready {
 pub const BORDERED: usize = CELL_CORNERS + 2;
 
 /// How many tiles the worker keeps read: enough that a tile's neighbours, read with it, are mostly
-/// still there when they're wanted themselves.
-const CACHED: usize = 48;
+/// still there when they're wanted themselves, and theirs, for the water near their cells.
+const CACHED: usize = 64;
 
 /// A tile read, or None where there's none.
 type Read = Option<Arc<DrawnTile>>;
 
-/// The tiles the worker has read lately, newest last.
+/// Tiles kept, newest last.
+type Kept = VecDeque<((i64, i64), Read)>;
+
+/// The tiles the worker has read lately, as read and painted: one no one has painted takes paint
+/// from its features (`features.rs`).
 struct Cache<'a> {
     source: &'a dyn TileSource,
-    tiles: VecDeque<((i64, i64), Read)>,
+    tiles: Kept,
+    painted: Kept,
+}
+
+/// A tile kept, moved to the back as the newest, or None where it isn't kept.
+fn kept(tiles: &mut Kept, tile: (i64, i64)) -> Option<Read> {
+    let at = tiles.iter().position(|(t, _)| *t == tile)?;
+    let kept = tiles.remove(at).expect("just found");
+    tiles.push_back(kept.clone());
+    Some(kept.1)
+}
+
+/// Keeps a tile as the newest, letting the oldest go past CACHED.
+fn keep(tiles: &mut Kept, tile: (i64, i64), read: Read) {
+    tiles.push_back((tile, read));
+    if tiles.len() > CACHED {
+        tiles.pop_front();
+    }
 }
 
 impl<'a> Cache<'a> {
@@ -53,20 +75,42 @@ impl<'a> Cache<'a> {
         Cache {
             source,
             tiles: VecDeque::new(),
+            painted: VecDeque::new(),
         }
     }
 
-    fn get(&mut self, tile: (i64, i64)) -> Option<Arc<DrawnTile>> {
-        if let Some(at) = self.tiles.iter().position(|(t, _)| *t == tile) {
-            let kept = self.tiles.remove(at).expect("just found");
-            self.tiles.push_back(kept.clone());
-            return kept.1;
+    /// A tile as the source has it.
+    fn read(&mut self, tile: (i64, i64)) -> Read {
+        if let Some(read) = kept(&mut self.tiles, tile) {
+            return read;
         }
         let read = self.source.tile(tile.0, tile.1).map(Arc::new);
-        self.tiles.push_back((tile, read.clone()));
-        if self.tiles.len() > CACHED {
-            self.tiles.pop_front();
+        keep(&mut self.tiles, tile, read.clone());
+        read
+    }
+
+    /// A tile with its paint, its features' where no one's painted it.
+    fn get(&mut self, tile: (i64, i64)) -> Read {
+        if let Some(read) = kept(&mut self.painted, tile) {
+            return read;
         }
+        let read = self.read(tile).map(|drawn| {
+            if drawn.paint.is_some() {
+                return drawn;
+            }
+            let around: Vec<Read> = (-1..=1)
+                .flat_map(|dj| (-1..=1).map(move |di| (di, dj)))
+                .map(|(di, dj)| self.read((tile.0 + di, tile.1 + dj)))
+                .collect();
+            let paint = paint_of(&drawn, |di, dj| {
+                around[((dj + 1) * 3 + di + 1) as usize].as_deref()
+            });
+            Arc::new(DrawnTile {
+                paint: Some(paint),
+                ..(*drawn).clone()
+            })
+        });
+        keep(&mut self.painted, tile, read.clone());
         read
     }
 }
@@ -85,13 +129,9 @@ fn ready(cache: &mut Cache<'_>, tile: (i64, i64)) -> Option<Ready> {
         })
         .collect();
     let near = |di: i64, dj: i64| around[((dj + 1) * 3 + di + 1) as usize].as_deref();
-    let (cells, maps) = match &drawn.paint {
-        Some(paint) => (
-            colors::painted(paint),
-            paint_maps::painted(paint, |di, dj| near(di, dj).and_then(|t| t.paint.as_ref())),
-        ),
-        None => (colors::unpainted(&drawn.terrain), paint_maps::unpainted()),
-    };
+    let paint = drawn.paint.as_ref().expect("the cache paints every tile");
+    let cells = colors::painted(paint);
+    let maps = paint_maps::painted(paint, |di, dj| near(di, dj).and_then(|t| t.paint.as_ref()));
     let heights = bordered(&drawn.heights, |di, dj| {
         near(di, dj).map(|t| t.heights.as_slice())
     });
