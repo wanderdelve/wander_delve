@@ -174,7 +174,7 @@ fn painted(chunk: &Chunk, ti: usize, tj: usize) -> Option<Paint> {
 }
 
 /// A tree or object as the ground keeps it.
-fn placement_of(p: &wanderdelve_source::Placement) -> Placement {
+pub(crate) fn placement_of(p: &wanderdelve_source::Placement) -> Placement {
     let (absolute, y) = match p.y() {
         Some(y) => (true, y),
         None => (false, p.lift),

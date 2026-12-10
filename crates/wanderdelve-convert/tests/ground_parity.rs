@@ -1,6 +1,10 @@
 //! A converted package's ground makes the same tiles as the world's plates it came from.
 
+use std::collections::HashMap;
 use std::path::Path;
+use wanderdelve_ground::baking::Network;
+use wanderdelve_ground::entrance_mouths::{entrance_mouth, mouth_tiles};
+use wanderdelve_ground::mouths::{Mouth, cut, holes};
 
 use wanderdelve_ground::grid_tiles::tiles_of;
 use wanderdelve_ground::paint::Paint;
@@ -54,6 +58,28 @@ fn differs(old: &Tile, new: &Tile) -> Option<String> {
         format!("{p:?} {scale}")
     };
     // Road cells are counted across the world (stale_road_cells), not tile by tile.
+    let by_entrance = |t: &Tile| {
+        let mut m = t.mouths.clone();
+        m.sort_by(|a, b| a.entrance.cmp(&b.entrance));
+        m
+    };
+    if by_entrance(old) != by_entrance(new) {
+        return Some(format!(
+            "mouths: {:?} vs {:?}",
+            by_entrance(old),
+            by_entrance(new)
+        ));
+    }
+    if old.holes != new.holes || old.cut != new.cut {
+        return Some("mouths' holes or cut cells".to_string());
+    }
+    let mut rims: Vec<(i64, f64)> = old.rim.iter().map(|(&k, &v)| (k, v)).collect();
+    let mut new_rims: Vec<(i64, f64)> = new.rim.iter().map(|(&k, &v)| (k, v)).collect();
+    rims.sort_by_key(|r| r.0);
+    new_rims.sort_by_key(|r| r.0);
+    if rims != new_rims {
+        return Some("mouths' rim heights".to_string());
+    }
     let mut a: Vec<String> = old.placed.iter().map(line).collect();
     let mut b: Vec<String> = new.placed.iter().map(line).collect();
     a.sort();
@@ -113,6 +139,34 @@ fn road_cells_of(package: &Path, land: &str) -> wanderdelve_ground::road_cells::
     )
 }
 
+/// A Land's cave mouths by tile, traced from the package's entrances and voxels; a point with no
+/// rim round it, which would take the ground's height, is NaN.
+fn mouths_of(package: &Path, land: &str) -> HashMap<(i64, i64), Vec<Mouth>> {
+    let set = std::sync::Arc::new(wanderdelve_source::PackageSet::open(&[package.into()]).unwrap());
+    let slug = set.members()[0].slug().to_string();
+    let source = wanderdelve_world::source::Source::package(set, &slug).unwrap();
+    let caves = wanderdelve_source::Land::read_caves(&Folder::open(package).unwrap(), land).unwrap();
+    let mut out: HashMap<(i64, i64), Vec<Mouth>> = HashMap::new();
+    for (_, v) in source.land_records(land, "cave-entrances") {
+        let Some(c) = v.get("carved") else { continue };
+        let net = c["net"].as_str().unwrap();
+        let at: Vec<f64> = c["mouth"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|n| n.as_f64().unwrap())
+            .collect();
+        let network = Network::of(&caves.get(net).unwrap().voxels);
+        let id = c["id"].as_str().unwrap();
+        if let Some(mouth) = entrance_mouth(id, net, &network, [at[0], at[1], at[2]], |_, _| f64::NAN) {
+            for tile in mouth_tiles(&mouth) {
+                out.entry(tile).or_default().push(mouth.clone());
+            }
+        }
+    }
+    out
+}
+
 fn same_tiles(world: &Path, package: &Path) {
     let folder = Folder::open(package).unwrap();
     let mut wrong = Vec::new();
@@ -121,6 +175,7 @@ fn same_tiles(world: &Path, package: &Path) {
         let land = land.unwrap().file_name().to_string_lossy().to_string();
         let plates = world.join("places/continents").join(&land).join("plates");
         let roads = road_cells_of(package, &land);
+        let mouths = mouths_of(package, &land);
         let Ok(entries) = std::fs::read_dir(&plates) else {
             continue;
         };
@@ -139,6 +194,11 @@ fn same_tiles(world: &Path, package: &Path) {
             for (&k, tile) in new.iter_mut() {
                 let (tx, tz) = (i64::from(cx) * 8 + k as i64 % 8, i64::from(cz) * 8 + k as i64 / 8);
                 tile.road = roads.tile(tx, tz);
+                if let Some(m) = mouths.get(&(tx, tz)) {
+                    tile.mouths = m.clone();
+                    tile.holes = holes(&tile.mouths, tx, tz);
+                    (tile.cut, tile.rim) = cut(&tile.mouths, tx, tz, &tile.holes);
+                }
             }
             let mut keys: Vec<usize> = old.keys().chain(new.keys()).copied().collect();
             keys.sort_unstable();
@@ -190,8 +250,8 @@ fn real_worlds_make_the_same_tiles_from_their_packages() {
 }
 
 /// Each world's ground, from its files and from its package, sampled across its plates: the same
-/// but for caves, their mouths and the seams the converter settled, which come later or differ on
-/// purpose.
+/// but for the seams the converter settled, which differ on purpose. Caves are stood on in
+/// cave_parity.
 #[test]
 #[ignore]
 fn real_worlds_stand_the_same_on_their_packages() {

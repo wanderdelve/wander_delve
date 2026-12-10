@@ -450,6 +450,11 @@ impl Land {
         Ok(land)
     }
 
+    /// Land `key`'s cave networks, in the package in `folder`.
+    pub fn read_caves(folder: &Folder, key: &str) -> Result<Caves, Error> {
+        Caves::read(folder, &format!("lands/{key}/caves"))
+    }
+
     /// Land `key` of the package in `folder`, its settings and records alone, leaving its ground,
     /// placements and caves unread.
     pub fn read_records(folder: &Folder, key: &str) -> Result<Self, Error> {
@@ -548,6 +553,28 @@ mod tests {
         assert_eq!(g.terrain(3, 4), Some(17));
         assert_eq!(g.terrain(4, 4), Some(0));
         assert!(!g.set_terrain(9999, 0, 1));
+    }
+
+    #[test]
+    fn reads_its_caves_alone() {
+        use crate::caves::{Cave, Voxels};
+        let (_dir, f) = folder();
+        let mut land = Land::new("isle").unwrap();
+        let voxels = Voxels::empty([0, 0, 0], [0, 0, 0], [8, 8, 8]);
+        land.caves
+            .insert(
+                "pit",
+                Cave {
+                    voxels: voxels.clone(),
+                    objects: Vec::new(),
+                },
+            )
+            .unwrap();
+        land.write(&f).unwrap();
+        let caves = Land::read_caves(&f, "isle").unwrap();
+        assert_eq!(caves.nets().collect::<Vec<_>>(), ["pit"]);
+        assert_eq!(caves.get("pit").unwrap().voxels, voxels);
+        assert_eq!(Land::read_caves(&f, "elsewhere").unwrap().nets().count(), 0);
     }
 
     #[test]

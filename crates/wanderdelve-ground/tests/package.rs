@@ -92,3 +92,87 @@ fn a_package_land_is_walked_as_plates_were() {
     assert!(g.platter(0, 0).unwrap().is_none() && g.platters().unwrap().is_empty());
     assert!(g.source().files().is_none());
 }
+
+/// A package whose Land `main`, its ground at 10 ft, has network `pit`: a room 60 ft square whose
+/// floor is at -20 ft, and a shaft 12 ft square up through its middle, open to the sky, with entrance
+/// `e1` at its top and a lantern in the room.
+fn caves(dir: &Path) -> Ground {
+    use wanderdelve_source::caves::{Cave, Span, Voxels};
+    let mut p = Package::new(Manifest::new("pit", Kind::World, "Pit"));
+    p.records
+        .insert("world", "settings", map(json!({"name": "Pit"})))
+        .unwrap();
+    let mut land = Land::new("main").unwrap();
+    land.ground.insert(0, 0, Chunk::flat(40));
+    let mut voxels = Voxels::empty([0, 0, 0], [1000, -20, 1000], [1100, 12, 1100]);
+    let (w, _) = voxels.size();
+    for k in 5..20 {
+        for i in 5..20 {
+            let shaft = (10..13).contains(&i) && (10..13).contains(&k);
+            voxels.columns[k * w + i] = vec![Span {
+                floor: 0,
+                height: if shaft { 8 } else { 4 },
+                open: shaft,
+            }];
+        }
+    }
+    let mut lantern = Placement::new("lantern", 1030.0, 1030.0);
+    lantern.id = Some("objx0002".into());
+    lantern.settings = Some(map(json!({"id": "objx0002", "label": "Lantern"})));
+    land.caves
+        .insert(
+            "pit",
+            Cave {
+                voxels,
+                objects: vec![lantern],
+            },
+        )
+        .unwrap();
+    land.records
+        .insert(
+            "cave-networks",
+            "pit",
+            map(json!({"slug": "pit", "hewn": true, "box": [1000, -20, 1000, 1100, 12, 1100]})),
+        )
+        .unwrap();
+    let entrance = json!({"id": "e1", "net": "pit", "mouth": [1046, 10, 1046], "yaw": 0, "width": 12});
+    let mut record = entrance.clone();
+    record["carved"] = entrance;
+    land.records.insert("cave-entrances", "e1", map(record)).unwrap();
+    p.lands.insert("main".into(), land);
+    let path = dir.join("pit");
+    p.write(&path).unwrap();
+    let set = Arc::new(PackageSet::open(&[path]).unwrap());
+    Ground::of(Arc::new(Source::package(set, "pit").unwrap()), "main")
+}
+
+#[test]
+fn a_package_land_bakes_its_caves_and_opens_their_mouths() {
+    let dir = tempfile::tempdir().unwrap();
+    let g = caves(dir.path());
+    let boxes = g.cave_boxes().unwrap();
+    assert_eq!(boxes.len(), 1);
+    assert_eq!((boxes[0].slug.as_str(), boxes[0].hewn), ("pit", true));
+    assert_eq!(boxes[0].bounds, Some([1000, -20, 1000, 1100, 12, 1100]));
+    let entrances = g.cave_entrances().unwrap();
+    assert_eq!((entrances.len(), entrances[0].id.as_str()), (1, "e1"));
+    let bake = g.cave_bake_of("pit").unwrap().expect("baked as the ground loads");
+    assert!(bake.meshes().any(|(_, indices)| !indices.is_empty()));
+    assert!(g.cave_bake_of("nowhere").unwrap().is_none());
+    // The room's floor, under the ground.
+    let room = g.at(1030.0, 1030.0).unwrap();
+    assert_eq!(room.ground, 10.0);
+    assert!(
+        room.floors.iter().any(|f| (f + 20.0).abs() < 0.01),
+        "{:?}",
+        room.floors
+    );
+    assert_eq!(g.cave_net(1030.0, -19.0, 1030.0).unwrap().as_deref(), Some("pit"));
+    assert_eq!(g.cave_net(1030.0, 11.0, 1030.0).unwrap(), None);
+    // The shaft opens a mouth in the ground.
+    assert!(g.in_mouth(1046.0, 1046.0).unwrap());
+    assert!(!g.in_mouth(1030.0, 1030.0).unwrap());
+    let objects = g.tile_objects();
+    assert_eq!(objects.len(), 1);
+    assert_eq!((objects[0].id.as_str(), objects[0].x), ("objx0002", 1030.0));
+}

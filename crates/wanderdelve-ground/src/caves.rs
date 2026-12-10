@@ -1,7 +1,9 @@
 //! Caves (.agents/formats.md): the cave networks the cave layout lists, each with its box, as the
-//! game has them: by their bakes and the objects placed in them, never their voxels, which are the
-//! editor's. A network with no bake isn't in the game. A character stands on a baked network's
-//! floors and can't walk into its rock.
+//! game has them: by their bakes and the objects placed in them. A network with no bake isn't in
+//! the game. A character stands on a baked network's floors and can't walk into its rock.
+//!
+//! A World package keeps only a network's voxels: its bake (baking.rs) and the mouths its entrances
+//! open in the ground (entrance_mouths.rs) are worked out from them as the ground loads, once.
 //!
 //! A bake (client/src/v2/caveBakeFile.js) is a network's mesh, the rock as players meet it, baked
 //! from its voxels by the editor, a line per 256 ft section. Where things meet it follows
@@ -19,11 +21,18 @@ use std::sync::Arc;
 
 use serde::Deserialize;
 
+use crate::baking::{Network, bake};
 use crate::digits::digits_to_bytes;
+use crate::entrance_mouths::{entrance_mouth, mouth_tiles};
+use crate::faces::{face_height, splits_down};
 use crate::meshopt::{decode_index_buffer, decode_vertex_buffer};
+use crate::mouths::Mouth;
 use crate::mouths::PIECE_FT;
 use crate::placements::{Placement, read_kinds, read_placements};
+use crate::plate::CELL_FT;
 use crate::{BODY_HEIGHTS, Error, Ground, Result, TILE_FT, bail};
+use wanderdelve_source::grid::{CELLS as GRID_CELLS, CORNERS as GRID_CORNERS};
+use wanderdelve_world::source::Source;
 
 /// The editor's voxels, which bakes are made from: their grid sets how far a bake reaches.
 pub(crate) const VOXEL_FT: f64 = 4.0;
@@ -645,10 +654,137 @@ pub struct NetSpan {
     pub span: BakeSpan,
 }
 
+/// A package Land's cave networks, worked out once as the ground loads: each network's air and
+/// box, the objects placed in it, the entrances, and the mouths they open in the ground, by tile.
+#[derive(Default)]
+pub(crate) struct LandCaves {
+    networks: Vec<(CaveBox, Arc<Network>)>,
+    objects: HashMap<String, Arc<Vec<Placement>>>,
+    entrances: Arc<Vec<CaveEntrance>>,
+    pub(crate) mouths: HashMap<(i64, i64), Vec<Mouth>>,
+}
+
 impl Ground {
+    /// A package Land's cave networks, worked out once; none for a world in today's files.
+    pub(crate) fn land_caves(&self) -> Result<Arc<LandCaves>> {
+        self.land_caves.get(&(), || {
+            let Source::Package(package) = &**self.source() else {
+                return Ok(Arc::default());
+            };
+            let caves = wanderdelve_source::land::Land::read_caves(&package.folder, &self.continent)
+                .map_err(|e| Error::new(format!("{}'s caves: {e}", self.continent)))?;
+            let hewn: HashMap<String, bool> = self
+                .source()
+                .land_records(&self.continent, "cave-networks")
+                .into_iter()
+                .filter_map(|(id, v)| {
+                    let slug = v.get("slug").and_then(|s| s.as_str()).unwrap_or(&id).to_string();
+                    Some((slug, v.get("hewn")?.as_bool()?))
+                })
+                .collect();
+            let mut out = LandCaves::default();
+            for slug in caves.nets() {
+                let cave = caves.get(slug).expect("a listed network");
+                let network = Network::of(&cave.voxels);
+                let origin = network.origin;
+                let objects = cave
+                    .objects
+                    .iter()
+                    .map(|p| {
+                        let mut p = crate::grid_tiles::placement_of(p);
+                        p.x += origin[0] as f64;
+                        p.z += origin[2] as f64;
+                        if p.absolute {
+                            p.y += origin[1] as f64;
+                        }
+                        p
+                    })
+                    .collect();
+                out.objects.insert(slug.to_string(), Arc::new(objects));
+                let b = CaveBox {
+                    slug: slug.to_string(),
+                    bounds: Some(network.bounds),
+                    origin,
+                    hewn: hewn.get(slug).copied().unwrap_or(false),
+                };
+                out.networks.push((b, Arc::new(network)));
+            }
+            let mut entrances = Vec::new();
+            let mut carved = Vec::new();
+            for (id, v) in self.source().land_records(&self.continent, "cave-entrances") {
+                match serde_json::from_value::<CaveEntrance>(v.clone()) {
+                    Ok(e) => entrances.push(e),
+                    Err(e) => tracing::warn!("worlds: skipping cave entrance {id}: {e}"),
+                }
+                if let Some(c) = v.get("carved") {
+                    match serde_json::from_value::<CaveEntrance>(c.clone()) {
+                        Ok(e) => carved.push(e),
+                        Err(e) => tracing::warn!("worlds: skipping cave entrance {id}'s mouth: {e}"),
+                    }
+                }
+            }
+            out.entrances = Arc::new(entrances);
+            let heights = std::cell::RefCell::new(HashMap::new());
+            let height_at = |x: f64, z: f64| self.grid_height(&package.folder, &heights, x, z);
+            for e in carved {
+                let Some((_, network)) = out.networks.iter().find(|(b, _)| b.slug == e.net) else {
+                    tracing::warn!(
+                        "worlds: cave entrance {} is of network {}, which isn't there",
+                        e.id,
+                        e.net
+                    );
+                    continue;
+                };
+                let Some(mouth) = entrance_mouth(&e.id, &e.net, network, e.mouth, height_at) else {
+                    continue;
+                };
+                for tile in mouth_tiles(&mouth) {
+                    out.mouths.entry(tile).or_default().push(mouth.clone());
+                }
+            }
+            Ok(Arc::new(out))
+        })
+    }
+
+    /// The ground's height at (x, z) as a package's heights have it, the ground's chunks read as
+    /// they're needed into `chunks`; 0 where it has none.
+    fn grid_height(
+        &self,
+        folder: &wanderdelve_source::files::Folder,
+        chunks: &std::cell::RefCell<HashMap<(i64, i64), Option<wanderdelve_source::land::Chunk>>>,
+        x: f64,
+        z: f64,
+    ) -> f64 {
+        let (gi, gj) = ((x / CELL_FT).floor() as i64, (z / CELL_FT).floor() as i64);
+        let side = GRID_CELLS as i64;
+        let (cx, cz) = (gi.div_euclid(side), gj.div_euclid(side));
+        let mut chunks = chunks.borrow_mut();
+        let chunk = chunks.entry((cx, cz)).or_insert_with(|| {
+            wanderdelve_source::land::Ground::read_chunk(folder, &self.continent, cx as i32, cz as i32)
+                .ok()
+                .flatten()
+        });
+        let Some(chunk) = chunk else { return 0.0 };
+        let (i, j) = ((gi - cx * side) as usize, (gj - cz * side) as usize);
+        let at = |i: usize, j: usize| *chunk.heights.get(j * GRID_CORNERS + i) as f64 / 4.0;
+        face_height(
+            at(i, j),
+            at(i + 1, j),
+            at(i, j + 1),
+            at(i + 1, j + 1),
+            x / CELL_FT - gi as f64,
+            z / CELL_FT - gj as f64,
+            splits_down(gi, gj),
+        )
+    }
+
     /// The continent's cave networks with files, from its cave layout, read once.
     pub fn cave_boxes(&self) -> Result<Arc<Vec<CaveBox>>> {
         self.cave_index.get(&(), || {
+            if matches!(&**self.source(), Source::Package(_)) {
+                let caves = self.land_caves()?;
+                return Ok(Arc::new(caves.networks.iter().map(|(b, _)| b.clone()).collect()));
+            }
             let name = format!("places/continents/{}/caves/layout.json", self.continent);
             let Some(data) = self.file(&name)? else {
                 return Ok(Arc::default());
@@ -723,6 +859,9 @@ impl Ground {
     /// The continent's cave entrances, from its cave layout, read once.
     pub fn cave_entrances(&self) -> Result<Arc<Vec<CaveEntrance>>> {
         self.cave_entrances.get(&(), || {
+            if matches!(&**self.source(), Source::Package(_)) {
+                return Ok(self.land_caves()?.entrances.clone());
+            }
             let name = format!("places/continents/{}/caves/layout.json", self.continent);
             let Some(data) = self.file(&name)? else {
                 return Ok(Arc::default());
@@ -744,6 +883,14 @@ impl Ground {
     /// it with CaveBake::clear.
     pub fn cave_bake_of(&self, slug: &str) -> Result<Option<Arc<CaveBake>>> {
         self.bakes.get(&slug.to_string(), || {
+            if matches!(&**self.source(), Source::Package(_)) {
+                let caves = self.land_caves()?;
+                return Ok(caves
+                    .networks
+                    .iter()
+                    .find(|(b, _)| b.slug == slug)
+                    .map(|(_, n)| Arc::new(CaveBake::of(n.origin, bake(n)))));
+            }
             let name = format!("places/continents/{}/caves/{slug}.bake", self.continent);
             let Some(data) = self.file(&name)? else {
                 return Ok(None);
@@ -758,6 +905,10 @@ impl Ground {
     /// The objects placed in network `slug`, from its objects file, read once.
     pub(crate) fn cave_objects_of(&self, slug: &str) -> Result<Arc<Vec<Placement>>> {
         self.cave_objects.get(&slug.to_string(), || {
+            if matches!(&**self.source(), Source::Package(_)) {
+                let caves = self.land_caves();
+                return Ok(caves.map(|c| c.objects.get(slug).cloned().unwrap_or_default()));
+            }
             let name = format!("places/continents/{}/caves/{slug}.objects", self.continent);
             let Some(data) = self.file(&name)? else {
                 return Ok(Ok(Arc::default()));

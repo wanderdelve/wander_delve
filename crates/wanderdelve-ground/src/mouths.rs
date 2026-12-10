@@ -11,7 +11,7 @@ use crate::plate::{CELL_FT, TILE_CELLS};
 use crate::{Result, bail};
 
 /// The ways a step goes: east, southeast, south, southwest, west, northwest, north, northeast.
-const MOUTH_STEPS: [[i64; 2]; 8] = [
+pub(crate) const MOUTH_STEPS: [[i64; 2]; 8] = [
     [1, 0],
     [1, 1],
     [0, 1],

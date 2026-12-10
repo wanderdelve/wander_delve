@@ -354,7 +354,8 @@ fn secret_of(object: &str, raw: &serde_json::Value) -> bool {
 }
 
 impl Ground {
-    /// A package's tile objects (tile_objects), chunk by chunk in order. Its caves have none yet.
+    /// A package's tile objects (tile_objects): its cave networks' in order of slug, then chunk by
+    /// chunk in order.
     fn package_tile_objects(&self) -> Vec<Placement> {
         let Source::Package(package) = &**self.source() else {
             return Vec::new();
@@ -374,6 +375,17 @@ impl Ground {
             .collect();
         chunks.sort_unstable();
         let mut out = Vec::new();
+        match self.cave_boxes() {
+            Ok(boxes) => {
+                for b in boxes.iter() {
+                    match self.cave_objects_of(&b.slug) {
+                        Ok(list) => out.extend(list.iter().filter(|p| p.hand || !p.id.is_empty()).cloned()),
+                        Err(e) => tracing::warn!("worlds: skipping cave {}'s objects: {e}", b.slug),
+                    }
+                }
+            }
+            Err(e) => tracing::warn!("worlds: skipping {}'s caves: {e}", self.continent),
+        }
         for (px, pz) in chunks {
             match self.plate(px, pz) {
                 Ok(Some(plate)) => {

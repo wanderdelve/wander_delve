@@ -77,8 +77,65 @@ fn compare(world: &Path, package: &Path) {
                 "{net}: {same} of {all} sections the same, {tris} triangles vs {old_tris}, baked in {took:?}"
             );
             assert_eq!(same, all, "{net}'s sections");
+            if fresh_bake(world, &land, net) {
+                stand_the_same(world, package, &land, &network.bounds);
+            }
         }
     }
+}
+
+/// Whether the world's own bake of `net` is as fresh as BAKES's, where BAKES has one.
+fn fresh_bake(world: &Path, land: &str, net: &str) -> bool {
+    let kept = world.join(format!("places/continents/{land}/caves/{net}.bake"));
+    match std::env::var("BAKES") {
+        Ok(d) => std::fs::read(PathBuf::from(d).join(format!("{net}.bake"))).ok() == std::fs::read(kept).ok(),
+        Err(_) => true,
+    }
+}
+
+/// The ground in and round a network's box, from the world's files and from its package, stood on
+/// every few feet: the same floors, footholds and mouths.
+fn stand_the_same(world: &Path, package: &Path, land: &str, b: &[i64; 6]) {
+    use std::sync::Arc;
+    use wanderdelve_ground::Ground;
+    use wanderdelve_world::World;
+    let files = World::open(world).unwrap();
+    let set = Arc::new(wanderdelve_source::PackageSet::open(&[package.into()]).unwrap());
+    let slug = set.members()[0].slug().to_string();
+    let packaged = World::read_package(set, &slug).unwrap();
+    let (old, new) = (
+        Ground::of(files.source.clone(), land),
+        Ground::of(packaged.source.clone(), land),
+    );
+    let (mut count, mut wrong) = (0, Vec::new());
+    let mut x = b[0] as f64 - 32.0 + 0.37;
+    while x < b[3] as f64 + 32.0 {
+        let mut z = b[2] as f64 - 32.0 + 0.61;
+        while z < b[5] as f64 + 32.0 {
+            let (s, t) = (old.at(x, z).unwrap(), new.at(x, z).unwrap());
+            count += 1;
+            let close = |a: &[f64], b: &[f64]| {
+                a.len() == b.len() && a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-6)
+            };
+            if !(close(&s.floors, &t.floors)
+                && close(&s.footholds, &t.footholds)
+                && s.open == t.open
+                && (s.ground - t.ground).abs() < 1e-6
+                && old.in_mouth(x, z).unwrap() == new.in_mouth(x, z).unwrap())
+            {
+                wrong.push(format!("at {x}, {z}: {s:?}\n  vs {t:?}"));
+            }
+            z += 3.0;
+        }
+        x += 3.0;
+    }
+    eprintln!("  stood on {count} points: {} differ", wrong.len());
+    assert!(
+        wrong.is_empty(),
+        "{} of {count} differ, first: {:#?}",
+        wrong.len(),
+        &wrong[..wrong.len().min(3)]
+    );
 }
 
 #[test]

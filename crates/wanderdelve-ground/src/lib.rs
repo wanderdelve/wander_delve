@@ -12,6 +12,9 @@ mod cache;
 mod cavemesh;
 mod caves;
 mod digits;
+pub mod entrance_mouths;
+#[cfg(test)]
+mod entrance_mouths_tests;
 mod error;
 mod faces;
 mod fill;
@@ -22,7 +25,7 @@ mod grid_tiles_tests;
 mod kinds;
 pub mod lootables;
 mod meshopt;
-mod mouths;
+pub mod mouths;
 mod navfurniture;
 mod navmesh;
 mod navsearch;
@@ -172,6 +175,8 @@ pub struct Ground {
     /// The cave layout's networks with files (caves.rs).
     cave_index: Cache<(), Arc<Vec<caves::CaveBox>>>,
     cave_entrances: Cache<(), Arc<Vec<caves::CaveEntrance>>>,
+    /// A package Land's cave networks, worked out once (caves.rs).
+    land_caves: Cache<(), Arc<caves::LandCaves>>,
     /// Cave networks' bakes, by slug, None for none.
     bakes: Cache<String, Option<Arc<caves::CaveBake>>>,
     /// The objects placed in cave networks, by slug.
@@ -224,6 +229,7 @@ impl Ground {
             filled: Cache::default(),
             cave_index: Cache::default(),
             cave_entrances: Cache::default(),
+            land_caves: Cache::default(),
             bakes: Cache::default(),
             cave_objects: Cache::default(),
             caves_beside: Cache::default(),
@@ -485,6 +491,7 @@ impl Ground {
                 cz,
             )
             .map_err(err)?;
+            let caves = self.land_caves()?;
             p.tiles = grid_tiles::tiles_of(&chunk, &placed, px, pz);
             for (&index, tile) in p.tiles.iter_mut() {
                 let (tx, tz) = (
@@ -492,6 +499,11 @@ impl Ground {
                     pz * PLATE_TILES + index as i64 / PLATE_TILES,
                 );
                 tile.road = land.roads.tile(tx, tz);
+                if let Some(mouths) = caves.mouths.get(&(tx, tz)) {
+                    tile.mouths = mouths.clone();
+                    tile.holes = mouths::holes(&tile.mouths, tx, tz);
+                    (tile.cut, tile.rim) = mouths::cut(&tile.mouths, tx, tz, &tile.holes);
+                }
             }
         }
         let mut objects = Vec::new();
