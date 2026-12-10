@@ -314,3 +314,69 @@ pub fn tubes_geometry(texts: &[String], section: Section) -> Vec<TubeCorner> {
     }
     out
 }
+
+fn pack12(n: i32) -> [u8; 2] {
+    [DIGITS[(n >> 6) as usize], DIGITS[(n & 63) as usize]]
+}
+
+/// A tube as its packed string, values past what the format holds kept to its ends.
+pub fn pack_tube(tube: &Tube) -> String {
+    let step = |v: f64, by: f64, lo: i32, hi: i32| ((v / by + 0.5).floor() as i32).clamp(lo, hi);
+    let mut out = pack12(tube.parent.map_or(0, |p| p as i32 + 1)).to_vec();
+    for &[x, y, z, r] in &tube.points {
+        for v in [x, y, z] {
+            out.extend(pack12(step(v, POINT_STEP_FT, -HALF, HALF - 1) + HALF));
+        }
+        out.extend(pack12(step(r, RADIUS_STEP_FT, 0, 2 * HALF - 1)));
+    }
+    String::from_utf8(out).expect("digits are ASCII")
+}
+
+/// A line's points, [x, y, z, radius] each, thinned by the standard line-simplifying method: the
+/// ends are kept, and a point between kept ones is kept where it's more than `tolerance` off the
+/// line between them, its radius counting as a fourth way to be off.
+pub fn simplified(points: &[[f64; 4]], tolerance: f64) -> Vec<[f64; 4]> {
+    if points.len() <= 2 {
+        return points.to_vec();
+    }
+    let off = |p: &[f64; 4], a: &[f64; 4], b: &[f64; 4]| {
+        let ab: [f64; 4] = std::array::from_fn(|k| b[k] - a[k]);
+        let ap: [f64; 4] = std::array::from_fn(|k| p[k] - a[k]);
+        let long: f64 = ab.iter().map(|v| v * v).sum();
+        let t = if long > 0.0 {
+            (ab.iter().zip(&ap).map(|(u, v)| u * v).sum::<f64>() / long).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        ap.iter()
+            .zip(&ab)
+            .map(|(p, d)| (p - t * d).powi(2))
+            .sum::<f64>()
+            .sqrt()
+    };
+    let mut keep = vec![false; points.len()];
+    keep[0] = true;
+    keep[points.len() - 1] = true;
+    let mut spans = vec![(0, points.len() - 1)];
+    while let Some((lo, hi)) = spans.pop() {
+        let mut far = None;
+        let mut most = tolerance;
+        for i in lo + 1..hi {
+            let d = off(&points[i], &points[lo], &points[hi]);
+            if d > most {
+                (far, most) = (Some(i), d);
+            }
+        }
+        if let Some(far) = far {
+            keep[far] = true;
+            spans.push((lo, far));
+            spans.push((far, hi));
+        }
+    }
+    points
+        .iter()
+        .zip(keep)
+        .filter(|(_, k)| *k)
+        .map(|(p, _)| *p)
+        .collect()
+}

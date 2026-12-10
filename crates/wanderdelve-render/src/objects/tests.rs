@@ -330,12 +330,33 @@ fn fixture_uses(key: &str) -> Option<super::pictures::Use> {
 
 #[test]
 fn barked_tubes_and_cards_are_built_as_the_old_client_builds_them() {
+    pictured_as_theirs("pictures.json", false);
+}
+
+#[test]
+fn lofi_trees_thin_their_tubes_and_cards_as_the_old_client_does() {
+    pictured_as_theirs("pictures-lofi.json", true);
+}
+
+/// The fixture's objects, or their lo-fi renditions, built as the old client builds them in
+/// `file`: their pictured sets and their plain mesh.
+fn pictured_as_theirs(file: &str, lofi: bool) {
     let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
     let recipes = super::recipes(&package).unwrap();
     let theirs: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(fixture().join("pictures.json")).unwrap()).unwrap();
+        serde_json::from_slice(&std::fs::read(fixture().join(file)).unwrap()).unwrap();
     for (id, both) in theirs.as_object().unwrap() {
-        let ours = super::pictures::picture_sets(&recipes[id], &[], &fixture_uses);
+        let recipe = if lofi {
+            let rendition = super::lofi::lofi_recipe(&recipes[id]);
+            assert_eq!(rendition.is_none(), both.is_null(), "{id}: a rendition");
+            let Some(rendition) = rendition else {
+                continue;
+            };
+            rendition
+        } else {
+            recipes[id].clone()
+        };
+        let ours = super::pictures::picture_sets(&recipe, &[], &fixture_uses);
         let sets = both["pictures"].as_array().unwrap();
         assert_eq!(ours.len(), sets.len(), "{id}: sets");
         for (set, their) in ours.iter().zip(sets) {
@@ -365,7 +386,7 @@ fn barked_tubes_and_cards_are_built_as_the_old_client_builds_them() {
             }
         }
         // Their plain pieces are in the object's mesh as before.
-        let mesh = object_mesh(&recipes[id], &[]);
+        let mesh = object_mesh(&recipe, &[]);
         assert_eq!(mesh.is_some(), !both["mesh"].is_null(), "{id}: mesh");
         if let Some(mesh) = mesh {
             same_as_theirs(id, &mesh, &both["mesh"]);

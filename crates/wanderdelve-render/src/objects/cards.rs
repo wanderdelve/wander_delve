@@ -153,3 +153,29 @@ pub fn cards_geometry(
     }
     out
 }
+
+/// A card's scale as its 6 bits.
+fn scale_code(scale: f64) -> u128 {
+    ((32.0 + 32.0 * scale.log2() + 0.5).floor()).clamp(0.0, 63.0) as u128
+}
+
+/// A card as its characters, values past what the format holds kept to its ends.
+pub fn pack_card(card: &Card) -> String {
+    let coord = |v: f64| (((v / 0.1 + 0.5).floor() as i64).clamp(-1024, 1023) + 1024) as u128;
+    let turn = |deg: f64| (((deg / 360.0 * 256.0 + 0.5).floor() as i64).rem_euclid(256)) as u128;
+    let values = [
+        (card.kind as u128).min(7),
+        coord(card.at[0]),
+        coord(card.at[1]),
+        coord(card.at[2]),
+        turn(card.turn[0]),
+        turn(card.turn[1]),
+        turn(card.turn[2]),
+        scale_code(card.scale),
+    ];
+    let bits = FIELDS.iter().zip(values).fold(0u128, |b, (w, v)| (b << w) | v);
+    (0..CARD_CHARS)
+        .rev()
+        .map(|k| DIGITS[((bits >> (6 * k)) & 63) as usize] as char)
+        .collect()
+}
