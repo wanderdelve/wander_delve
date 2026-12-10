@@ -1,6 +1,6 @@
 {
   "id": "tbfetch1",
-  "title": "Fetch",
+  "name": "Fetch",
   "giver": "warden-elsa",
   "objectives": [
     {
@@ -8,5 +8,9 @@
       "item": "custom_items/iron-ring",
       "count": 1
     }
-  ]
+  ],
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-10T16:43:59Z"
+  }
 }

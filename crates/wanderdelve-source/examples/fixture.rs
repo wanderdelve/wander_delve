@@ -16,9 +16,7 @@ fn object(v: Value) -> Map<String, Value> {
 
 fn main() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/package");
-    if root.exists() {
-        std::fs::remove_dir_all(&root).expect("the old fixture goes");
-    }
+    // Written over the fixture there, so a record that hasn't changed keeps its file and stamp.
     let mut p = Package::new(Manifest::new("fixture", Kind::World, "Fixture"));
     p.records
         .insert(
@@ -41,7 +39,7 @@ fn main() {
     let mut land = Land::new("verdant").unwrap();
     land.settings = object(json!({"name": "Verdant", "score": "stock/open-vale"}));
     land.records
-        .insert("quests", "tbfetch1", object(json!({"id": "tbfetch1", "title": "Fetch", "giver": "warden-elsa", "objectives": [{"kind": "collect", "item": "custom_items/iron-ring", "count": 1}]})))
+        .insert("quests", "tbfetch1", object(json!({"id": "tbfetch1", "name": "Fetch", "giver": "warden-elsa", "objectives": [{"kind": "collect", "item": "custom_items/iron-ring", "count": 1}]})))
         .unwrap();
     land.records
         .insert(

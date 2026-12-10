@@ -468,6 +468,21 @@ fn only_one(refs: &[&str]) -> bool {
     refs.iter().filter(|r| !r.is_empty()).count() == 1
 }
 
+/// What a quest lacks to be whole, or None where it's whole.
+fn not_whole(q: &Quest) -> Option<&'static str> {
+    if q.id.is_empty() {
+        Some("it has no id")
+    } else if q.name.is_empty() {
+        Some("it has no name")
+    } else if !only_one(&[&q.giver, &q.giver_object, &q.start_item]) {
+        Some("it needs exactly one of giver, giverObject and startItem")
+    } else if !q.turn_in.is_empty() && !q.turn_in_object.is_empty() {
+        Some("it has both turnIn and turnInObject")
+    } else {
+        None
+    }
+}
+
 /// Each continent's quests, leaving out any that aren't whole.
 pub(crate) fn read_quests(source: &Source, continents: &[String]) -> Quests {
     #[derive(Deserialize)]
@@ -487,15 +502,19 @@ pub(crate) fn read_quests(source: &Source, continents: &[String]) -> Quests {
         };
         let zones = read_zone_names(source, c);
         for q in file.quests {
-            let Some(mut q) = q.filter(|q| {
-                !q.id.is_empty()
-                    && !q.name.is_empty()
-                    && only_one(&[&q.giver, &q.giver_object, &q.start_item])
-                    && (q.turn_in.is_empty() || q.turn_in_object.is_empty())
-            }) else {
-                tracing::warn!("worlds: skipping a quest in {path} that isn't whole");
+            let Some(mut q) = q else {
+                tracing::warn!("worlds: skipping a quest in {path} that isn't an object");
                 continue;
             };
+            if let Some(why) = not_whole(&q) {
+                let named = if q.id.is_empty() {
+                    "a quest".to_string()
+                } else {
+                    format!("quest {}", q.id)
+                };
+                tracing::warn!("worlds: skipping {named} in {path}: {why}");
+                continue;
+            }
             if !q.start_item.is_empty() && q.turn_in.is_empty() && q.turn_in_object.is_empty() {
                 tracing::warn!(
                     "worlds: skipping quest {} in {path}, which an item starts but nothing takes",
