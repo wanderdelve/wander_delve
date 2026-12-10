@@ -59,3 +59,50 @@ fn a_placements_own_night_setting_wins_over_its_kinds() {
     assert!(!day.night);
     assert_eq!(day.radius, 10.0, "scaled with the object and the setting");
 }
+
+#[test]
+fn lights_see_the_ground_spots_the_old_client_says_past_hills_and_slabs() {
+    use super::records::{Blocker, Reach, Spot, ground_record};
+    let theirs = fixture("light-records.json");
+    let slabs: Vec<wanderdelve_ground::Slab> = theirs["slabs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| wanderdelve_ground::Slab::read(s.clone()).unwrap())
+        .collect();
+    let blockers: Vec<&dyn Blocker> = slabs.iter().map(|s| s as &dyn Blocker).collect();
+    let height_at = |x: f64, z: f64| Some(10.0 * (x / 40.0).sin() + 6.0 * (z / 33.0).cos() + 0.02 * x);
+    let (mut blocked, mut hidden_by_hills) = (0, 0);
+    for case in theirs["lights"].as_array().unwrap() {
+        let light: Reach = Reach {
+            at: std::array::from_fn(|k| case["light"]["at"][k].as_f64().unwrap()),
+            radius: case["light"]["radius"].as_f64().unwrap(),
+        };
+        let ours = ground_record(light, &blockers, &height_at);
+        let g = &case["ground"];
+        assert_eq!(
+            (ours.i0, ours.j0),
+            (g["i0"].as_i64().unwrap(), g["j0"].as_i64().unwrap())
+        );
+        assert_eq!(
+            (ours.w, ours.h),
+            (
+                g["w"].as_u64().unwrap() as usize,
+                g["h"].as_u64().unwrap() as usize
+            )
+        );
+        let want: Vec<Spot> = g["bits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|b| if b == 1 { Spot::Seen } else { Spot::Hidden })
+            .collect();
+        let differ = ours.spots.iter().zip(&want).filter(|(a, b)| a != b).count();
+        assert_eq!(differ, 0, "{light:?}: {differ} spots differ");
+        let open = ground_record(light, &[], &height_at);
+        blocked += open.spots.iter().zip(&ours.spots).filter(|(a, b)| a != b).count();
+        hidden_by_hills += ours.spots.iter().filter(|s| **s == Spot::Hidden).count();
+    }
+    assert!(blocked > 0, "the slabs are in the way of some");
+    assert!(hidden_by_hills > 0);
+}
