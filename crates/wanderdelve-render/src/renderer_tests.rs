@@ -1191,7 +1191,8 @@ fn a_lamps_glow_shows_at_night_round_its_light() {
     );
 }
 
-/// The test world, with a crate on the floor of its domed cave, and a lamp before it, or not.
+/// The test world, with a crate on the floor of its domed cave, and a lamp lit only at night
+/// before it, or not.
 struct CaveLamp(crate::ground::loader::Shared, bool);
 
 impl crate::ground::tiles::TileSource for CaveLamp {
@@ -1259,7 +1260,7 @@ impl crate::ground::tiles::TileSource for CaveLamp {
     fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
         let recipe: &[u8] = match kind {
             "built:lamp" => {
-                br##"{"palette": [], "pieces": [], "light": {"color": "#ffb86b", "motion": "steady", "radius": 40, "strength": 1, "at": [0, 8, 0]}}"##
+                br##"{"palette": [], "pieces": [], "light": {"color": "#ffb86b", "motion": "steady", "night": true, "radius": 40, "strength": 1, "at": [0, 8, 0]}}"##
             }
             "built:crate" => {
                 br##"{"palette": [{"color": "#aaaaaa"}], "pieces": [{"type": "box", "size": [3, 3, 3], "at": [0, 1.5, 0]}]}"##

@@ -1116,6 +1116,8 @@ fn lights_in_caves_and_the_day_at_their_mouths_spread_through_the_caves_air() {
         .iter()
         .find(|e| e.motion == super::sources::Motion::Day);
     assert!(day.is_some(), "the day has its palette entry");
+    // The lamps are lit only at night, but in caves they shine by day too.
+    assert!(shown.entries.iter().all(|e| !e.night), "{:?}", shown.entries);
     // The sealed room's lamp lights nothing on the ground over it.
     let texel = |x: f64, z: f64| {
         let (i, j) = (

@@ -115,7 +115,7 @@ fn id_of(s: &Source) -> String {
 impl LightWork {
     /// The placed lights near (x, z) from `source`, the `most` nearest, as the shaders take them.
     pub fn work(&mut self, source: &dyn TileSource, x: f64, z: f64, most: usize) -> Shown {
-        let mut sources = sources_within(source, x, z, ACTIVE_FT);
+        let mut sources = sources_within(source, x, z, ACTIVE_FT, &mut self.caves);
         let away = |s: &Source| (s.at[0] - x).hypot(s.at[2] - z);
         sources.sort_by(|a, b| away(a).total_cmp(&away(b)));
         sources.truncate(most);
@@ -325,8 +325,9 @@ impl LightWork {
     }
 }
 
-/// The placed lights within `reach` of (x, z): lit objects', and structures' light fixtures.
-fn sources_within(source: &dyn TileSource, x: f64, z: f64, reach: f64) -> Vec<Source> {
+/// The placed lights within `reach` of (x, z): lit objects', and structures' light fixtures. Those
+/// in caves, which the day never reaches, shine by day too.
+fn sources_within(source: &dyn TileSource, x: f64, z: f64, reach: f64, caves: &mut CaveAir) -> Vec<Source> {
     let mut sources = Vec::new();
     for (tx, tz) in within(x as f32, z as f32, reach as f32) {
         for object in source.placed_objects(tx, tz) {
@@ -338,6 +339,11 @@ fn sources_within(source: &dyn TileSource, x: f64, z: f64, reach: f64) -> Vec<So
     }
     sources.extend(fixtures_round(source, x, z, reach));
     sources.retain(|s| (s.at[0] - x).hypot(s.at[2] - z) < reach);
+    for s in &mut sources {
+        if s.night && caves.in_cave(source, s.at) {
+            s.night = false;
+        }
+    }
     sources
 }
 
@@ -432,7 +438,7 @@ impl LightWork {
     /// `lighting/lighting.js` has them (splitHalos): those within NEAR_HALO_FT seen or not by a
     /// line from their light, past slabs, structures and the ground.
     pub fn halos(&mut self, source: &dyn TileSource, eye: [f64; 3], sight: f64) -> Vec<Halo> {
-        let sources = sources_within(source, eye[0], eye[2], sight);
+        let sources = sources_within(source, eye[0], eye[2], sight, &mut self.caves);
         let near = |s: &Source| distance3(s.at, eye) < NEAR_HALO_FT;
         let plates = if sources.iter().any(near) {
             plates_round(&[Source {
