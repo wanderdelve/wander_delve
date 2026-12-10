@@ -125,3 +125,45 @@ fn the_frond_picture_has_a_stem_and_leaflets_on_clear() {
     let share = covered / f64::from(FROND_W * FROND_H);
     assert!((0.2..0.8).contains(&share), "leaflets cover {share}");
 }
+
+/// A flat dry tile 10 ft up, all of terrain 0.
+fn dry_tile() -> wanderdelve_ground::DrawnTile {
+    use wanderdelve_ground::{CELL_CORNERS, TILE_CELLS};
+    wanderdelve_ground::DrawnTile {
+        heights: vec![10.0; CELL_CORNERS * CELL_CORNERS],
+        terrain: vec![0; TILE_CELLS * TILE_CELLS],
+        level: None,
+        kind: Vec::new(),
+        flow: None,
+        paint: None,
+        mouth: None,
+    }
+}
+
+#[test]
+fn a_dry_cell_knows_the_highest_water_within_two_cells() {
+    use super::cells::{cell, near_water};
+    let tile = dry_tile();
+    // A river runs down the tile's east edge, just off it, at 9 ft; the sea lies to the north.
+    let near = near_water(&tile, |i, j| match (i, j) {
+        (64, _) => Some((9.0, 4)),
+        (_, -1) => Some((0.0, 0)),
+        _ => None,
+    });
+    let at = |i: usize, j: usize| cell(&tile, &near, i, j);
+    assert_eq!(at(30, 30).water, None, "far from both");
+    let bank = at(62, 30).water.unwrap();
+    assert!(!bank.wet && bank.running && !bank.sea);
+    assert_eq!(bank.level, 9.0);
+    assert_eq!(at(61, 30).water, None, "three cells off");
+    let shore = at(30, 0).water.unwrap();
+    assert!(shore.sea && !shore.running && shore.level == 0.0);
+    let c = at(5, 5);
+    assert_eq!((c.height, c.slope, c.biome), (10.0, 0.0, 0));
+}
+
+#[test]
+fn slopes_are_in_degrees() {
+    let s = super::cells::slope_of(0.0, 8.0, 0.0, 8.0, 8.0);
+    assert!((s - 45.0).abs() < 1e-9);
+}

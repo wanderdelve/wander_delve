@@ -1,0 +1,91 @@
+use super::*;
+
+#[test]
+fn each_piece_has_its_own_number_as_the_old_client_gives_it() {
+    let theirs = [
+        (100.3, -42.7, 0.27682344149798155),
+        (-3000.12, 777.5, 0.5729665404651314),
+        (0.0, 0.0, 0.0),
+        (5.125, 9.875, 0.2517881658859551),
+    ];
+    for (x, z, own) in theirs {
+        assert!((f64::from(own_number(x, z)) - own).abs() < 1e-7, "{x}, {z}");
+    }
+}
+
+#[test]
+fn pieces_thin_out_across_the_fade_each_at_its_own_distance() {
+    let from = RADIUS_FT * FADE_FROM;
+    assert!(shows(0.0, from - 1.0), "everything shows nearer than the fade");
+    assert!(!shows(0.0, from + 1.0));
+    assert!(shows(0.99, RADIUS_FT - 5.0));
+    assert!(!shows(0.99, RADIUS_FT));
+}
+
+#[test]
+fn each_part_of_a_piece_goes_with_its_shape() {
+    let flowers = Clutter {
+        kind: "flowers",
+        x: 10.0,
+        y: 2.0,
+        z: 20.0,
+        yaw: 1.0,
+        scale: 0.8,
+        normal: [0.0, 1.0, 0.0],
+        colors: vec![Some([0.2, 0.5, 0.2]), Some([1.0, 1.0, 1.0])],
+    };
+    let fern = Clutter {
+        kind: "fern",
+        yaw: 0.003,
+        colors: vec![Some([0.2, 0.5, 0.2])],
+        ..flowers.clone()
+    };
+    let bloomless = Clutter {
+        colors: vec![Some([0.2, 0.5, 0.2]), None],
+        ..flowers.clone()
+    };
+    let slots = pieces(&[flowers, fern, bloomless]);
+    let keys: Vec<Slot> = slots.keys().copied().collect();
+    // A fern's variant is picked by its turn: floor(3) % 4.
+    assert_eq!(keys, [("blooms", 0), ("fern", 3), ("stems", 0)]);
+    assert_eq!(slots[&("stems", 0)].len(), 2);
+    assert_eq!(slots[&("blooms", 0)].len(), 1, "a part left out isn't drawn");
+    let bloom = slots[&("blooms", 0)][0];
+    assert_eq!(
+        (bloom.at, bloom.scale, bloom.color),
+        ([10.0, 2.0, 20.0], 0.8, [1.0, 1.0, 1.0])
+    );
+}
+
+#[test]
+fn a_tile_with_no_ground_grows_nothing() {
+    struct Nothing;
+    impl crate::ground::tiles::TileSource for Nothing {
+        fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+            None
+        }
+    }
+    let source: Shared = std::sync::Arc::new(Nothing);
+    assert!(make(&source, (0, 0)).is_empty());
+}
+
+#[test]
+fn the_test_worlds_ground_grows_clutter_but_not_in_cave_mouths() {
+    let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
+    let files = std::sync::Arc::new(wanderdelve_world::files::Files::open(&world).unwrap());
+    let source: Shared = std::sync::Arc::new(wanderdelve_ground::Ground::new(files, "main"));
+    let grown = make(&source, (0, 0));
+    assert!(grown.len() > 1000, "{} pieces", grown.len());
+    assert!(
+        grown
+            .iter()
+            .all(|c| (0.0..512.0).contains(&c.x) && (0.0..512.0).contains(&c.z))
+    );
+    let tile = source.tile(0, 0).unwrap();
+    if let Some(mouth) = tile.mouth {
+        for c in &grown {
+            let k = (c.z / 8.0).floor() as usize * 64 + (c.x / 8.0).floor() as usize;
+            assert!(!mouth.cells.contains(&k));
+        }
+    }
+}

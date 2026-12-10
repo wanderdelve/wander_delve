@@ -5,6 +5,7 @@ use crate::ground::loader::Shared;
 use crate::{Camera, Gpu, Settings};
 
 pub mod caves;
+pub mod clutter;
 pub mod ground;
 pub mod objects;
 pub mod particles;
@@ -66,6 +67,7 @@ pub fn sources() -> Vec<(&'static str, String)> {
         ("caves", source(include_str!("caves.wgsl"))),
         ("slabs", source(include_str!("slabs.wgsl"))),
         ("objects", source(include_str!("objects.wgsl"))),
+        ("clutter", source(include_str!("clutter.wgsl"))),
         ("water", source(include_str!("water.wgsl"))),
         ("particles", source(include_str!("particles.wgsl"))),
         ("shapes", source(include_str!("shapes.wgsl"))),

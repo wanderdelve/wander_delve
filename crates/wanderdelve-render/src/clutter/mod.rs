@@ -4,6 +4,7 @@
 //! simple shape with a range of colours; every instance gets its own size, turn and colours from
 //! those ranges. Where each grows is `place.rs`.
 
+pub mod cells;
 pub mod place;
 pub mod shapes;
 

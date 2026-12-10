@@ -6,6 +6,7 @@ use crate::budget::Budget;
 use crate::frame::FrameUniforms;
 use crate::ground::loader::Shared;
 use crate::passes::caves::CavePass;
+use crate::passes::clutter::ClutterPass;
 use crate::passes::ground::GroundPass;
 use crate::passes::objects::ObjectPass;
 use crate::passes::particles::ParticlePass;
@@ -112,6 +113,7 @@ impl Renderer {
             Box::new(CavePass::new(&context)),
             Box::new(SlabPass::new(&context)),
             Box::new(ObjectPass::new(&context)),
+            Box::new(ClutterPass::new(&context)),
             // After the slabs' lids, which hide it inside boats.
             Box::new(SeaPass::new(&context)),
             Box::new(GroundPass::new(&context)),
