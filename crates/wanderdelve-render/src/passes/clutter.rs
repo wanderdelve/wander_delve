@@ -18,7 +18,7 @@ use crate::clutter::place::{Clutter, tile_clutter};
 use crate::clutter::shapes::{FROND_H, FROND_W, frond_picture, variants};
 use crate::ground::loader::Shared;
 use crate::ground::tiles::within;
-use crate::passes::{Context, Pass, Prepare, shader};
+use crate::passes::{Context, Pass, Prepare, halved, shader};
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
 use wanderdelve_ground::{CELL_FT, TILE_CELLS, TILE_FT};
 
@@ -187,31 +187,6 @@ impl Worker {
 pub fn shows(own: f32, d: f32) -> bool {
     let from = RADIUS_FT * FADE_FROM;
     d < from + own * (RADIUS_FT - from)
-}
-
-/// A picture's levels, each half the last down to a pixel, averaging fours.
-fn halved(rgba: &[u8], mut w: usize, mut h: usize) -> Vec<Vec<u8>> {
-    let mut levels = vec![rgba.to_vec()];
-    while w > 1 || h > 1 {
-        let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
-        let last = levels.last().expect("one at least");
-        let mut next = vec![0u8; nw * nh * 4];
-        for y in 0..nh {
-            for x in 0..nw {
-                for c in 0..4 {
-                    let mut sum = 0u32;
-                    for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                        let (sx, sy) = ((x * 2 + dx).min(w - 1), (y * 2 + dy).min(h - 1));
-                        sum += u32::from(last[(sy * w + sx) * 4 + c]);
-                    }
-                    next[(y * nw + x) * 4 + c] = (sum / 4) as u8;
-                }
-            }
-        }
-        levels.push(next);
-        (w, h) = (nw, nh);
-    }
-    levels
 }
 
 pub struct ClutterPass {

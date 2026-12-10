@@ -5,6 +5,9 @@
 //! is drawn whole to LOFI_FT and as its lo-fi rendition past it: the rendition grows in over the
 //! FADE_FT before it and the whole one shrinks away over the FADE_FT after, so one or the other is
 //! always whole.
+//!
+//! Barked tubes and leaf cards are drawn apart, a mesh a picture (`objects/pictures.rs`), with a
+//! pipeline of their own that wears the picture, its see-through parts cut away.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -16,7 +19,9 @@ use crate::ground::loader::Shared;
 use crate::ground::tiles::within;
 use crate::objects::build::{ObjectMesh, copy_tint, object_mesh};
 use crate::objects::lofi::lofi_recipe;
-use crate::passes::{Context, Pass, Prepare, shader};
+use crate::objects::pictures::{Picture, PictureSet, picture_sets};
+use crate::objects::recipe::Recipe;
+use crate::passes::{Context, Pass, Prepare, halved, shader};
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
 
 /// How far from the camera small objects are drawn, and large ones.
@@ -42,6 +47,8 @@ pub struct ObjectVertex {
     pub normal: [f32; 3],
     pub edge_dist: [f32; 4],
     pub edge_on: f32,
+    /// Where it is on its picture, for a pictured part.
+    pub uv: [f32; 2],
 }
 
 /// One placed copy of a kind.
@@ -59,11 +66,34 @@ pub struct Copy {
     pub out_to: f32,
 }
 
-/// A tile's objects, made: the meshes of the kinds first met in it, and its copies by kind.
+/// One mesh of a kind: its plain pieces, or those wearing a picture, by its key.
+pub struct Part {
+    pub picture: Option<String>,
+    pub corners: Vec<ObjectVertex>,
+}
+
+/// A picture decoded: its key, its size, and its levels, each half the last.
+pub struct Decoded {
+    pub key: String,
+    pub size: [u32; 2],
+    pub levels: Vec<Vec<u8>>,
+}
+
+/// A tile's objects, made: the meshes of the kinds first met in it, the pictures first worn in
+/// it, and its copies by kind.
 pub struct Made {
     pub tile: (i64, i64),
-    pub meshes: Vec<(String, Vec<ObjectVertex>)>,
+    pub meshes: Vec<(String, Vec<Part>)>,
+    pub pictures: Vec<Decoded>,
     pub copies: Vec<(String, Vec<Copy>)>,
+}
+
+/// What the thread making tiles' objects has made already: whether each kind met has anything to
+/// draw, and the pictures decoded.
+#[derive(Default)]
+pub struct Kept {
+    built: HashMap<String, bool>,
+    pictures: HashSet<String>,
 }
 
 /// A mesh's corners, as the pass draws them.
@@ -75,42 +105,95 @@ fn corners(mesh: &ObjectMesh) -> Vec<ObjectVertex> {
             normal: mesh.normals[i],
             edge_dist: mesh.edge_dist[i],
             edge_on: mesh.edge_on[i],
+            uv: [0.0; 2],
         })
         .collect()
 }
 
-/// What a tile's objects are: its copies of each kind there's a mesh for, and the meshes of those
-/// not in `built`, which it adds them to. A kind's lo-fi rendition is a kind of its own, the kind
-/// with LOFI after it.
-pub fn make(source: &Shared, tile: (i64, i64), built: &mut HashMap<String, bool>) -> Made {
+/// A pictured set's corners, as the pass draws them.
+fn set_corners(set: &PictureSet) -> Vec<ObjectVertex> {
+    (0..set.positions.len())
+        .map(|i| ObjectVertex {
+            at: set.positions[i],
+            color: set.colors[i],
+            normal: set.normals[i],
+            uv: set.uvs[i],
+            ..Default::default()
+        })
+        .collect()
+}
+
+/// A recipe's parts: its plain mesh, if it has one, and a mesh for each picture it wears, of the
+/// pictures `source` has.
+fn parts(source: &Shared, recipe: &Recipe) -> Vec<Part> {
+    let uses = |key: &str| source.object_picture(key).map(|p| p.use_);
+    let plain = object_mesh(recipe, &[]).map(|mesh| Part {
+        picture: None,
+        corners: corners(&mesh),
+    });
+    let pictured = picture_sets(recipe, &[], &uses).into_iter().map(|set| Part {
+        corners: set_corners(&set),
+        picture: Some(set.picture),
+    });
+    plain.into_iter().chain(pictured).collect()
+}
+
+/// A picture's file decoded and halved down to a pixel, or None for one that won't decode.
+fn decode(key: &str, picture: &Picture) -> Option<Decoded> {
+    let rgba = match image::load_from_memory(&picture.bytes) {
+        Ok(image) => image.to_rgba8(),
+        Err(e) => {
+            eprintln!("couldn't read picture {key}: {e}");
+            return None;
+        }
+    };
+    let (w, h) = rgba.dimensions();
+    Some(Decoded {
+        key: key.to_string(),
+        size: [w, h],
+        levels: halved(rgba.as_raw(), w as usize, h as usize),
+    })
+}
+
+/// What a tile's objects are: its copies of each kind there's anything to draw of, and the meshes
+/// of those not yet in `kept`, and the pictures they wear not yet decoded, which it adds to it. A
+/// kind's lo-fi rendition is a kind of its own, the kind with LOFI after it.
+pub fn make(source: &Shared, tile: (i64, i64), kept: &mut Kept) -> Made {
     let mut made = Made {
         tile,
         meshes: Vec::new(),
+        pictures: Vec::new(),
         copies: Vec::new(),
     };
+    let Kept { built, pictures } = kept;
     let mut by_kind: HashMap<String, Vec<Copy>> = HashMap::new();
     for placed in source.placed_objects(tile.0, tile.1) {
         let Some(recipe) = source.object_recipe(&placed.kind) else {
             continue;
         };
-        let mut drawn = |kind: String, mesh: &dyn Fn() -> Option<ObjectMesh>| {
-            *built.entry(kind.clone()).or_insert_with(|| match mesh() {
-                Some(mesh) => {
-                    made.meshes.push((kind, corners(&mesh)));
-                    true
+        let mut drawn = |kind: String, recipe: Option<&Recipe>| {
+            *built.entry(kind.clone()).or_insert_with(|| {
+                let parts = recipe.map(|r| parts(source, r)).unwrap_or_default();
+                for key in parts.iter().filter_map(|p| p.picture.as_ref()) {
+                    if pictures.insert(key.clone())
+                        && let Some(decoded) = source.object_picture(key).and_then(|p| decode(key, &p))
+                    {
+                        made.pictures.push(decoded);
+                    }
                 }
-                None => false,
+                let any = !parts.is_empty();
+                if any {
+                    made.meshes.push((kind, parts));
+                }
+                any
             })
         };
-        if !drawn(placed.kind.clone(), &|| object_mesh(&recipe, &[])) {
+        if !drawn(placed.kind.clone(), Some(&recipe)) {
             continue;
         }
         let large = placed.height * placed.scale >= LARGE_HEIGHT_FT;
-        let lofi = large
-            && recipe.lofi
-            && drawn(format!("{}{LOFI}", placed.kind), &|| {
-                lofi_recipe(&recipe).and_then(|r| object_mesh(&r, &[]))
-            });
+        let lofi =
+            large && recipe.lofi && drawn(format!("{}{LOFI}", placed.kind), lofi_recipe(&recipe).as_ref());
         let [x, y, z] = placed.at;
         let copy = Copy {
             foot: [x as f32, y as f32, z as f32],
@@ -162,9 +245,9 @@ impl Worker {
         std::thread::Builder::new()
             .name("objects".into())
             .spawn(move || {
-                let mut built = HashMap::new();
+                let mut kept = Kept::default();
                 for tile in asked {
-                    if send.send(make(&theirs, tile, &mut built)).is_err() {
+                    if send.send(make(&theirs, tile, &mut kept)).is_err() {
                         return;
                     }
                 }
@@ -180,11 +263,19 @@ type KindCopies = (String, Vec<Copy>);
 /// A kind's copies in every tile drawn: the kind, their buffer, and how many.
 type Batch = (String, wgpu::Buffer, u32);
 
+/// A part of a kind on the GPU: the picture it wears, if any, its mesh and how many corners.
+type GpuPart = (Option<String>, wgpu::Buffer, u32);
+
 pub struct ObjectPass {
     pipeline: wgpu::RenderPipeline,
+    pictured: wgpu::RenderPipeline,
+    picture_layout: wgpu::BindGroupLayout,
+    sampler: wgpu::Sampler,
     worker: Option<Worker>,
-    /// Each kind's mesh and how many corners it has.
-    kinds: HashMap<String, (wgpu::Buffer, u32)>,
+    /// Each kind's parts.
+    kinds: HashMap<String, Vec<GpuPart>>,
+    /// Each picture decoded, ready to wear.
+    pictures: HashMap<String, wgpu::BindGroup>,
     asked: HashSet<(i64, i64)>,
     /// Each tile made: its copies of each kind.
     tiles: HashMap<(i64, i64), Vec<KindCopies>>,
@@ -192,74 +283,163 @@ pub struct ObjectPass {
     batches: Vec<Batch>,
 }
 
+/// The objects' pipeline: plain with `layouts` the frame's alone, or wearing a picture with its
+/// layout after, drawn by the shader's fragment entry point `fs`.
+fn pipeline(
+    context: &Context<'_>,
+    module: &wgpu::ShaderModule,
+    layouts: &[Option<&wgpu::BindGroupLayout>],
+    fs: &str,
+) -> wgpu::RenderPipeline {
+    let device = context.device;
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("objects"),
+        bind_group_layouts: layouts,
+        immediate_size: 0,
+    });
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("objects"),
+        layout: Some(&layout),
+        vertex: wgpu::VertexState {
+            module,
+            entry_point: Some("vs"),
+            compilation_options: Default::default(),
+            buffers: &[
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<ObjectVertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![
+                        0 => Float32x3, 1 => Float32x3, 2 => Float32x3, 8 => Float32x4, 9 => Float32, 10 => Float32x2
+                    ],
+                }),
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<Copy>() as u64,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &wgpu::vertex_attr_array![
+                        3 => Float32x3, 4 => Float32, 5 => Float32x3, 6 => Float32, 7 => Float32x3
+                    ],
+                }),
+            ],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module,
+            entry_point: Some(fs),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format: COLOR_FORMAT,
+                blend: None,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        // Seen from both sides, as the old client draws them.
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
+        multisample: wgpu::MultisampleState {
+            count: SAMPLES,
+            ..Default::default()
+        },
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
 impl ObjectPass {
     pub fn new(context: &Context<'_>) -> ObjectPass {
         let device = context.device;
         let module = shader(context, "objects", include_str!("objects.wgsl"));
-        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("objects"),
-            bind_group_layouts: &[Some(context.frame_layout)],
-            immediate_size: 0,
+        let picture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("object picture"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
         });
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("objects"),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs"),
-                compilation_options: Default::default(),
-                buffers: &[
-                    Some(wgpu::VertexBufferLayout {
-                        array_stride: std::mem::size_of::<ObjectVertex>() as u64,
-                        step_mode: wgpu::VertexStepMode::Vertex,
-                        attributes: &wgpu::vertex_attr_array![
-                            0 => Float32x3, 1 => Float32x3, 2 => Float32x3, 8 => Float32x4, 9 => Float32
-                        ],
-                    }),
-                    Some(wgpu::VertexBufferLayout {
-                        array_stride: std::mem::size_of::<Copy>() as u64,
-                        step_mode: wgpu::VertexStepMode::Instance,
-                        attributes: &wgpu::vertex_attr_array![
-                            3 => Float32x3, 4 => Float32, 5 => Float32x3, 6 => Float32, 7 => Float32x3
-                        ],
-                    }),
-                ],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs"),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: COLOR_FORMAT,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            // Seen from both sides, as the old client draws them.
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: wgpu::MultisampleState {
-                count: SAMPLES,
-                ..Default::default()
-            },
-            multiview_mask: None,
-            cache: None,
+        // Barks repeat round and along their tubes.
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("object picture"),
+            address_mode_u: wgpu::AddressMode::Repeat,
+            address_mode_v: wgpu::AddressMode::Repeat,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            anisotropy_clamp: 8,
+            ..Default::default()
         });
         ObjectPass {
-            pipeline,
+            pipeline: pipeline(context, &module, &[Some(context.frame_layout)], "fs"),
+            pictured: pipeline(
+                context,
+                &module,
+                &[Some(context.frame_layout), Some(&picture_layout)],
+                "fs_pictured",
+            ),
+            picture_layout,
+            sampler,
             worker: None,
             kinds: HashMap::new(),
+            pictures: HashMap::new(),
             asked: HashSet::new(),
             tiles: HashMap::new(),
             drawn: Vec::new(),
             batches: Vec::new(),
         }
+    }
+
+    /// A decoded picture on the GPU, ready to wear.
+    fn upload(&self, gpu: &crate::Gpu, picture: &Decoded) -> wgpu::BindGroup {
+        let texture = gpu.device.create_texture_with_data(
+            &gpu.queue,
+            &wgpu::TextureDescriptor {
+                label: Some("object picture"),
+                size: wgpu::Extent3d {
+                    width: picture.size[0],
+                    height: picture.size[1],
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: picture.levels.len() as u32,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba8UnormSrgb,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+            },
+            wgpu::util::TextureDataOrder::MipMajor,
+            &picture.levels.concat(),
+        );
+        gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("object picture"),
+            layout: &self.picture_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&texture.create_view(&Default::default())),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
+            ],
+        })
     }
 }
 
@@ -314,6 +494,7 @@ impl Pass for ObjectPass {
         {
             self.worker = Some(Worker::new(source.clone()));
             self.kinds.clear();
+            self.pictures.clear();
             self.asked.clear();
             self.tiles.clear();
             self.batches.clear();
@@ -321,14 +502,25 @@ impl Pass for ObjectPass {
         let worker = self.worker.as_ref().expect("just made");
         let device = &prepare.gpu.device;
         let mut changed = false;
-        for made in worker.done.try_iter() {
-            for (kind, corners) in made.meshes {
-                let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                    label: Some("object"),
-                    contents: bytemuck::cast_slice(&corners),
-                    usage: wgpu::BufferUsages::VERTEX,
-                });
-                self.kinds.insert(kind, (buffer, corners.len() as u32));
+        let made: Vec<Made> = worker.done.try_iter().collect();
+        for made in made {
+            for picture in &made.pictures {
+                let group = self.upload(prepare.gpu, picture);
+                self.pictures.insert(picture.key.clone(), group);
+            }
+            for (kind, parts) in made.meshes {
+                let parts = parts
+                    .into_iter()
+                    .map(|part| {
+                        let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                            label: Some("object"),
+                            contents: bytemuck::cast_slice(&part.corners),
+                            usage: wgpu::BufferUsages::VERTEX,
+                        });
+                        (part.picture, buffer, part.corners.len() as u32)
+                    })
+                    .collect();
+                self.kinds.insert(kind, parts);
             }
             changed |= self.drawn.contains(&made.tile);
             self.tiles.insert(made.tile, made.copies);
@@ -355,14 +547,25 @@ impl Pass for ObjectPass {
     }
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
-        pass.set_pipeline(&self.pipeline);
-        for (kind, buffer, count) in &self.batches {
-            let Some((mesh, corners)) = self.kinds.get(kind) else {
-                continue;
-            };
-            pass.set_vertex_buffer(0, mesh.slice(..));
-            pass.set_vertex_buffer(1, buffer.slice(..));
-            pass.draw(0..*corners, 0..*count);
+        // The plain parts first, then those wearing pictures, so each pipeline is set once.
+        for wearing in [false, true] {
+            pass.set_pipeline(if wearing { &self.pictured } else { &self.pipeline });
+            for (kind, buffer, count) in &self.batches {
+                for (picture, mesh, corners) in self.kinds.get(kind).into_iter().flatten() {
+                    if picture.is_some() != wearing {
+                        continue;
+                    }
+                    if let Some(picture) = picture {
+                        let Some(group) = self.pictures.get(picture) else {
+                            continue;
+                        };
+                        pass.set_bind_group(1, group, &[]);
+                    }
+                    pass.set_vertex_buffer(0, mesh.slice(..));
+                    pass.set_vertex_buffer(1, buffer.slice(..));
+                    pass.draw(0..*corners, 0..*count);
+                }
+            }
         }
     }
 }

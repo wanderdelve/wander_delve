@@ -61,6 +61,12 @@ pub trait TileSource {
     fn object_recipe(&self, _kind: &str) -> Option<Arc<crate::objects::recipe::Recipe>> {
         None
     }
+
+    /// A picture built objects wear, `bark:<name>` or `sheet:<name>`, or None for one it hasn't
+    /// got.
+    fn object_picture(&self, _key: &str) -> Option<Arc<crate::objects::pictures::Picture>> {
+        None
+    }
 }
 
 /// A tree or object placed in a tile: its kind, where its foot stands, its turn about up in

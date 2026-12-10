@@ -2,11 +2,17 @@
 // about up, scaled and stood where it's placed, its colours times its tint, each flat face painted
 // as a board or block would be, a dark line round its edge and a lighter band inside it, lit as
 // the ground is and fogged. A copy shrinks away over the end of its reach from the camera, so it
-// doesn't pop, and a lo-fi rendition grows in over the FADE_FT before its start.
+// doesn't pop, and a lo-fi rendition grows in over the FADE_FT before its start. Barked tubes and
+// leaf cards wear their picture, times their colours, its see-through parts cut away.
 
 const FADE_FT: f32 = 40.0;
 // How far in from a face's edge its paint reaches, at most.
 const EDGE_FT: f32 = 0.22;
+// What's see-through on a picture: below this opacity.
+const CUTOFF: f32 = 0.5;
+
+@group(1) @binding(0) var picture: texture_2d<f32>;
+@group(1) @binding(1) var picture_sampler: sampler;
 
 struct ObjectIn {
     @location(0) at: vec3<f32>,
@@ -14,6 +20,7 @@ struct ObjectIn {
     @location(2) normal: vec3<f32>,
     @location(8) edge_dist: vec4<f32>,
     @location(9) edge_on: f32,
+    @location(10) uv: vec2<f32>,
     // Each copy's: where its foot stands, its turn about up, its tint, its scale, and how far
     // from the camera it's drawn: from where (if more than 0), and where it shrinks away.
     @location(3) foot: vec3<f32>,
@@ -30,6 +37,7 @@ struct ObjectOut {
     @location(2) normal: vec3<f32>,
     @location(3) edge_dist: vec4<f32>,
     @location(4) edge_on: f32,
+    @location(5) uv: vec2<f32>,
 }
 
 // `p` turned by `yaw` about up, as three.js turns it.
@@ -54,6 +62,7 @@ fn vs(in: ObjectIn) -> ObjectOut {
     out.normal = turned(in.normal, in.yaw);
     out.edge_dist = in.edge_dist;
     out.edge_on = in.edge_on;
+    out.uv = in.uv;
     return out;
 }
 
@@ -74,5 +83,15 @@ fn fs(in: ObjectOut) -> @location(0) vec4<f32> {
         color *= k;
     }
     let shaded = to_srgb(lit(color, normalize(in.normal)));
+    return vec4<f32>(fogged(shaded, in.at), 1.0);
+}
+
+@fragment
+fn fs_pictured(in: ObjectOut) -> @location(0) vec4<f32> {
+    let seen = textureSample(picture, picture_sampler, in.uv);
+    if seen.a < CUTOFF {
+        discard;
+    }
+    let shaded = to_srgb(lit(seen.rgb * in.color, normalize(in.normal)));
     return vec4<f32>(fogged(shaded, in.at), 1.0);
 }

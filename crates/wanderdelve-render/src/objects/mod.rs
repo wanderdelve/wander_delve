@@ -13,6 +13,7 @@ pub mod tubes;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use pictures::Picture;
 use recipe::Recipe;
 use wanderdelve_ground::platter::Platters;
 use wanderdelve_ground::{DrawnTile, Placement, Slab, Structure};
@@ -35,11 +36,13 @@ pub fn recipes(package: &Package) -> anyhow::Result<HashMap<String, Recipe>> {
         .collect()
 }
 
-/// The kinds of built object there are to draw, by kind, `built:<id>`: from the packages read,
-/// a later one's in place of an earlier one's.
+/// The kinds of built object there are to draw, by kind, `built:<id>`, and the pictures they
+/// wear: from the packages read, a later one's in place of an earlier one's.
 #[derive(Debug, Default)]
 pub struct Catalogue {
     pub recipes: HashMap<String, Arc<Recipe>>,
+    /// The barks and sheets they wear, by key, `bark:<name>` or `sheet:<name>`.
+    pub pictures: HashMap<String, Arc<Picture>>,
 }
 
 impl Catalogue {
@@ -50,6 +53,9 @@ impl Catalogue {
             let package = Package::read(path).map_err(|e| anyhow::anyhow!("{}: {e}", path.display()))?;
             for (id, recipe) in recipes(&package)? {
                 out.recipes.insert(format!("built:{id}"), Arc::new(recipe));
+            }
+            for (key, picture) in pictures::pictures(&package)? {
+                out.pictures.insert(key, Arc::new(picture));
             }
         }
         Ok(out)
@@ -109,6 +115,13 @@ impl TileSource for WithObjects {
             .get(kind)
             .cloned()
             .or_else(|| self.inner.object_recipe(kind))
+    }
+    fn object_picture(&self, key: &str) -> Option<Arc<Picture>> {
+        self.catalogue
+            .pictures
+            .get(key)
+            .cloned()
+            .or_else(|| self.inner.object_picture(key))
     }
 }
 

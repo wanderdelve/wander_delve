@@ -158,9 +158,6 @@ impl crate::ground::tiles::TileSource for Placed {
         None
     }
     fn placed_objects(&self, tx: i64, tz: i64) -> Vec<crate::ground::tiles::PlacedObject> {
-        if (tx, tz) != (0, 0) {
-            return Vec::new();
-        }
         let at = |kind: &str, x: f64, scale: f64, height: f64| crate::ground::tiles::PlacedObject {
             kind: kind.into(),
             at: [x, 2.0, 10.0],
@@ -168,6 +165,15 @@ impl crate::ground::tiles::TileSource for Placed {
             scale,
             height,
         };
+        if (tx, tz) == (2, 0) {
+            return vec![
+                at("built:b06ehn4o", 1.0, 1.0, 8.0),
+                at("built:b1gvz6c3", 3.0, 1.0, 4.0),
+            ];
+        }
+        if (tx, tz) != (0, 0) {
+            return Vec::new();
+        }
         vec![
             at("built:bfarm001", 1.0, 1.0, 2.0),
             at("built:bfarm001", 5.0, 6.0, 2.0),
@@ -177,6 +183,17 @@ impl crate::ground::tiles::TileSource for Placed {
     }
     fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<super::recipe::Recipe>> {
         self.0.get(kind).cloned()
+    }
+    /// The fixture's barks and sheets, each a 2 by 2 picture.
+    fn object_picture(&self, key: &str) -> Option<std::sync::Arc<super::pictures::Picture>> {
+        let mut bytes = Vec::new();
+        image::RgbaImage::from_pixel(2, 2, image::Rgba([90, 120, 60, 255]))
+            .write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png)
+            .unwrap();
+        Some(std::sync::Arc::new(super::pictures::Picture {
+            use_: fixture_uses(key)?,
+            bytes,
+        }))
     }
 }
 
@@ -189,7 +206,7 @@ fn a_tiles_copies_go_with_each_kinds_mesh_made_once() {
         .map(|(id, r)| (format!("built:{id}"), std::sync::Arc::new(r)))
         .collect();
     let source: crate::ground::loader::Shared = std::sync::Arc::new(Placed(recipes));
-    let mut built = std::collections::HashMap::new();
+    let mut built = crate::passes::objects::Kept::default();
     let made = crate::passes::objects::make(&source, (0, 0), &mut built);
     let kinds: Vec<&str> = made.meshes.iter().map(|(k, _)| k.as_str()).collect();
     assert_eq!(
@@ -257,7 +274,7 @@ fn a_large_lofi_copy_is_drawn_whole_near_and_lofi_far() {
     bale.lofi = true;
     let recipes = [("built:bfarm001".to_string(), std::sync::Arc::new(bale))].into();
     let source: crate::ground::loader::Shared = std::sync::Arc::new(Placed(recipes));
-    let made = make(&source, (0, 0), &mut std::collections::HashMap::new());
+    let made = make(&source, (0, 0), &mut Default::default());
     let kinds: Vec<&str> = made.meshes.iter().map(|(k, _)| k.as_str()).collect();
     assert_eq!(kinds, ["built:bfarm001", "built:bfarm001#lofi"]);
     let reaches = |kind: &str| -> Vec<[f32; 3]> {
@@ -354,4 +371,50 @@ fn barked_tubes_and_cards_are_built_as_the_old_client_builds_them() {
             same_as_theirs(id, &mesh, &both["mesh"]);
         }
     }
+}
+
+#[test]
+fn a_tree_is_drawn_by_its_pictured_parts_each_picture_decoded_once() {
+    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
+    let recipes = super::recipes(&package)
+        .unwrap()
+        .into_iter()
+        .map(|(id, r)| (format!("built:{id}"), std::sync::Arc::new(r)))
+        .collect();
+    let source: crate::ground::loader::Shared = std::sync::Arc::new(Placed(recipes));
+    let mut kept = crate::passes::objects::Kept::default();
+    let made = crate::passes::objects::make(&source, (2, 0), &mut kept);
+    let parts: Vec<(&str, Vec<Option<&str>>)> = made
+        .meshes
+        .iter()
+        .map(|(kind, parts)| {
+            (
+                kind.as_str(),
+                parts.iter().map(|p| p.picture.as_deref()).collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        parts,
+        [
+            ("built:b06ehn4o", vec![Some("bark:palm"), Some("sheet:palm")]),
+            ("built:b1gvz6c3", vec![None, Some("sheet:broadleaf")]),
+        ]
+    );
+    let decoded: Vec<(&str, [u32; 2], usize)> = made
+        .pictures
+        .iter()
+        .map(|p| (p.key.as_str(), p.size, p.levels.len()))
+        .collect();
+    assert_eq!(
+        decoded,
+        [
+            ("bark:palm", [2, 2], 2),
+            ("sheet:palm", [2, 2], 2),
+            ("sheet:broadleaf", [2, 2], 2)
+        ]
+    );
+    assert_eq!(made.copies.len(), 2, "both are drawn");
+    let again = crate::passes::objects::make(&source, (2, 0), &mut kept);
+    assert!(again.meshes.is_empty() && again.pictures.is_empty());
 }
