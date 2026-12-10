@@ -3,8 +3,11 @@
 //! Packages come from anyone, so a path is only ever a run of plain names (lowercase letters, digits,
 //! `-`, `_` and `.`, not starting with `.`), links that lead out of the folder are refused, and a file
 //! is read only up to a size cap.
+//!
+//! A released package is its zip, read in place the same way and never written (zipped.rs).
 
 use crate::Error;
+use crate::zipped::Zipped;
 use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -14,20 +17,44 @@ pub const MAX_FILE: u64 = 256 << 20;
 /// The most files a walk of a folder may find.
 pub const MAX_FILES: usize = 500_000;
 
-/// A package's folder.
+/// A package's folder, or its release zip.
 #[derive(Debug, Clone)]
 pub struct Folder {
     root: PathBuf,
+    zip: Option<std::sync::Arc<Zipped>>,
 }
 
 impl Folder {
-    /// The package in folder `path`, which has to be there.
+    /// The package in folder `path`, or in the release zip at `path`, which has to be there.
     pub fn open(path: &Path) -> Result<Self, Error> {
         let root = path.canonicalize().map_err(|e| io(path, e))?;
+        if root.is_file() {
+            let zip = Zipped::open(&root)?;
+            return Ok(Folder {
+                root,
+                zip: Some(std::sync::Arc::new(zip)),
+            });
+        }
         if !root.is_dir() {
             return Err(Error::Invalid(shown(path), "isn't a folder".to_string()));
         }
-        Ok(Folder { root })
+        Ok(Folder { root, zip: None })
+    }
+
+    /// Whether it's a release zip, which can't be changed.
+    pub fn is_release(&self) -> bool {
+        self.zip.is_some()
+    }
+
+    /// An error for changing `name` in a release zip, which can't be.
+    fn unchangeable(&self, name: &str) -> Result<(), Error> {
+        match &self.zip {
+            Some(zip) => Err(Error::Invalid(
+                format!("{}: {name}", zip.path().display()),
+                "is in a release, which can't be changed".into(),
+            )),
+            None => Ok(()),
+        }
     }
 
     /// Makes folder `path` if it isn't there, and opens it.
@@ -42,6 +69,9 @@ impl Folder {
 
     /// A file's bytes, or None when the package hasn't got it.
     pub fn read(&self, name: &str) -> Result<Option<Vec<u8>>, Error> {
+        if let Some(zip) = &self.zip {
+            return zip.read(name);
+        }
         let Some(real) = self.existing(name)? else {
             return Ok(None);
         };
@@ -61,6 +91,7 @@ impl Folder {
 
     /// Writes a file, making the folders it's in.
     pub fn write(&self, name: &str, bytes: &[u8]) -> Result<(), Error> {
+        self.unchangeable(name)?;
         let path = self.path(name)?;
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| Error::Io(name.to_string(), e))?;
@@ -77,6 +108,7 @@ impl Folder {
 
     /// Takes a file away, if it's there.
     pub fn remove(&self, name: &str) -> Result<(), Error> {
+        self.unchangeable(name)?;
         if let Some(real) = self.existing(name)?
             && real.is_file()
         {
@@ -87,6 +119,7 @@ impl Folder {
 
     /// Takes away folder `dir` and everything in it, if it's there.
     pub fn remove_folder(&self, dir: &str) -> Result<(), Error> {
+        self.unchangeable(dir)?;
         let path = self.path(dir)?;
         if path.is_symlink() {
             return Err(Error::Outside(dir.to_string()));
@@ -101,6 +134,7 @@ impl Folder {
 
     /// Takes away the empty folders under folder `dir`, and `dir` itself if it's left empty.
     pub fn prune(&self, dir: &str) -> Result<(), Error> {
+        self.unchangeable(dir)?;
         for sub in self.folders(dir)? {
             self.prune(&join(dir, &sub))?;
         }
@@ -151,6 +185,9 @@ impl Folder {
     }
 
     fn entries(&self, dir: &str, folders: bool) -> Result<Vec<String>, Error> {
+        if let Some(zip) = &self.zip {
+            return zip.entries(dir, folders);
+        }
         let real = if dir.is_empty() {
             Some(self.root.clone())
         } else {

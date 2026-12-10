@@ -13,6 +13,7 @@ pub mod package;
 pub mod placements;
 pub mod records;
 pub mod set;
+pub mod zipped;
 
 pub use caves::{Cave, Caves, Span, Voxels};
 pub use land::{Chunk, Ground, Land};
