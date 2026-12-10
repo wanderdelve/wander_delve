@@ -248,3 +248,72 @@ fn a_package_worlds_object_kinds_are_found_where_their_ids_say() {
     );
     assert_eq!(ground.package_object_tags("b001"), None);
 }
+
+#[test]
+fn a_package_worlds_quests_find_the_objects_they_name_however_each_names_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut stock = Package::new(Manifest::new("stock-objects", Kind::Assets, "Stock"));
+    stock
+        .assets
+        .insert("objects", "b001", object([4.0, 2.0], 5.0, true))
+        .unwrap();
+    stock.write(&dir.path().join("stock-objects")).unwrap();
+    let mut p = Package::new(Manifest::new("small", Kind::World, "Small"));
+    p.records
+        .insert(
+            "world",
+            "settings",
+            map(
+                json!({"name": "Small", "continents": [{"key": "main", "name": "Main"}],
+            "itemCollections": {"mine": "items/mine.json"}}),
+            ),
+        )
+        .unwrap();
+    p.assets
+        .insert("objects", "stool", object([2.0, 2.0], 2.0, false))
+        .unwrap();
+    let kit = json!({"id": "kit00001", "name": "Kit",
+        "makes": {"item": "kit00001", "uses": [], "near": "built:b001"}});
+    p.records.insert("items", "mine/kit00001", map(kit)).unwrap();
+    let mut land = Land::new("main").unwrap();
+    land.ground.insert(0, 0, Chunk::flat(40));
+    let quest = json!({"id": "sit00001", "name": "Sit", "giver": "hols",
+    "objectPools": [{"id": "seats", "type": "stool", "show": 1, "spots": [{"at": [900, 900]}]}],
+    "objectives": [
+        {"id": "a", "use": "kind:built:b001", "count": 1, "text": "Touch a crate"},
+        {"id": "b", "bring": "pelt0001", "count": 1, "drops": [{"objectKind": "small:stool", "chance": 1}]}
+    ]});
+    land.records.insert("quests", "sit00001", map(quest)).unwrap();
+    let mut placed = Placement::new("stock-objects:b001", 100.0, 100.0);
+    placed.by_hand = true;
+    land.placements.add(placed).unwrap();
+    let mut placed = Placement::new("stool", 200.0, 100.0);
+    placed.by_hand = true;
+    land.placements.add(placed).unwrap();
+    let mut placed = Placement::new("built:zzzz", 300.0, 100.0);
+    placed.by_hand = true;
+    land.placements.add(placed).unwrap();
+    p.lands.insert("main".into(), land);
+    p.write(&dir.path().join("small")).unwrap();
+    let set =
+        Arc::new(PackageSet::open(&[dir.path().join("small"), dir.path().join("stock-objects")]).unwrap());
+
+    let world = wanderdelve_world::World::read_package(set.clone(), "small").unwrap();
+    let q = &world.quests.by_id["sit00001"];
+    assert_eq!(q.objectives[0].r#use, "kind:stock-objects:b001");
+    assert_eq!(q.objectives[1].drops[0].object_kind, "small:stool");
+    assert_eq!(q.object_pools[0].r#type, "small:stool");
+    let kit = world.items.items.values().find(|i| i.name == "Kit").unwrap();
+    assert_eq!(kit.makes.as_ref().unwrap().near, "stock-objects:b001");
+
+    let ground = Ground::of(Arc::new(Source::package(set, "small").unwrap()), "main");
+    let grounds = std::collections::BTreeMap::from([("main".to_string(), &ground)]);
+    let found = wanderdelve_ground::questobjects::read_quest_objects(&world, &grounds);
+    let mut types: Vec<&str> = found["main"].iter().map(|o| o.r#type.as_str()).collect();
+    types.sort();
+    assert_eq!(
+        types,
+        ["small:stool", "small:stool", "stock-objects:b001"],
+        "the pool's and both placed"
+    );
+}

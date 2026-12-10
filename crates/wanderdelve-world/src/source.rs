@@ -225,6 +225,38 @@ impl Source {
 }
 
 impl Source {
+    /// The key object kind `kind` is known by in this world, or None for an object a package World
+    /// hasn't. In a package World it's `<slug>:<id>`: a bare id is its own, `<slug>:<id>` another
+    /// package's, and `built:<id>`, as world files and the built-in data name objects, whichever
+    /// package has it. In world files it's the kind as it is.
+    pub fn object_key(&self, kind: &str) -> Option<String> {
+        let Source::Package(world) = self else {
+            return Some(kind.to_string());
+        };
+        let has = |slug: &str, id: &str| {
+            world.set.get(slug).is_some_and(|m| {
+                matches!(
+                    wanderdelve_source::assets::meta(&m.folder, "objects", id),
+                    Ok(Some(_))
+                )
+            })
+        };
+        let found = match kind.strip_prefix("built:") {
+            Some(id) => world
+                .set
+                .members()
+                .iter()
+                .find(|m| has(m.slug(), id))
+                .map(|m| (m.slug(), id)),
+            None => world
+                .set
+                .resolve(&world.slug, kind)
+                .ok()
+                .filter(|(slug, id)| has(slug, id)),
+        };
+        found.map(|(slug, id)| format!("{slug}:{id}"))
+    }
+
     /// The world's own score `name`: its `score.json`, and the folder its pieces are in, for
     /// `asset`. In world files it's `music/<name>/`; a package keeps it as the stock music does,
     /// asset `<name>` of kind `scores` naming its score, its pieces in `assets/scores/<name>/`.

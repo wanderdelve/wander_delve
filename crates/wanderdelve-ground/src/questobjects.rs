@@ -37,10 +37,11 @@ pub fn read_quest_objects(
     }
     for (continent, ground) in grounds {
         for p in ground.tile_objects() {
-            if ids.contains(&p.id) || kinds.contains(&p.kind) {
+            let kind = ground.kind_key(&p.kind);
+            if ids.contains(&p.id) || kinds.contains(&kind) {
                 out.entry(continent.clone()).or_default().push(QuestObject {
                     id: p.id.clone(),
-                    r#type: p.kind.clone(),
+                    r#type: kind,
                     x: p.x,
                     z: p.z,
                     edge: ground.kind_edge(&p.kind, p.scale),

@@ -94,7 +94,7 @@ pub fn read_texts(world: &World, ground: &Ground, lootables: &[Lootable]) -> (Ve
         if !s.text.is_empty() {
             readables.push(Readable {
                 id: p.id.clone(),
-                r#type: p.kind.clone(),
+                r#type: ground.kind_key(&p.kind),
                 x: p.x,
                 z: p.z,
                 edge: ground.object_edge(&p),
@@ -122,7 +122,7 @@ pub fn read_texts(world: &World, ground: &Ground, lootables: &[Lootable]) -> (Ve
             .unwrap_or_default();
         secrets.push(Secret {
             id: p.id.clone(),
-            r#type: p.kind.clone(),
+            r#type: ground.kind_key(&p.kind),
             label: s.label.clone(),
             x: p.x,
             z: p.z,
@@ -266,7 +266,7 @@ pub fn read_lootables(world: &World, ground: &Ground) -> Vec<Lootable> {
         let Some(loot) = s.loot else { continue };
         let mut l = Lootable {
             id: p.id.clone(),
-            r#type: p.kind.clone(),
+            r#type: ground.kind_key(&p.kind),
             x: p.x,
             z: p.z,
             edge: ground.object_edge(&p),

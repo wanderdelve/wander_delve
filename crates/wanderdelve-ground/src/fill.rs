@@ -35,34 +35,19 @@ impl Ground {
     /// in whichever of its packages has it. In world files it's the kind as it is. None where a
     /// package World has no such object.
     pub fn object_key(&self, kind: &str) -> Option<String> {
-        let Source::Package(world) = &*self.source else {
+        if !matches!(&*self.source, Source::Package(_)) {
             return Some(kind.to_string());
-        };
-        let found = self.object_keys.get(&kind.to_string(), || {
-            let has = |slug: &str, id: &str| {
-                world.set.get(slug).is_some_and(|m| {
-                    matches!(
-                        wanderdelve_source::assets::meta(&m.folder, "objects", id),
-                        Ok(Some(_))
-                    )
-                })
-            };
-            let found = match kind.strip_prefix("built:") {
-                Some(id) => world
-                    .set
-                    .members()
-                    .iter()
-                    .find(|m| has(m.slug(), id))
-                    .map(|m| (m.slug(), id)),
-                None => world
-                    .set
-                    .resolve(&world.slug, kind)
-                    .ok()
-                    .filter(|(slug, id)| has(slug, id)),
-            };
-            Ok(found.map(|(slug, id)| format!("{slug}:{id}")))
-        });
+        }
+        let found = self
+            .object_keys
+            .get(&kind.to_string(), || Ok(self.source.object_key(kind)));
         found.ok().flatten()
+    }
+
+    /// The key object kind `kind` is known by here, as `object_key` gives it, or the kind as it
+    /// is for an object a package World hasn't: what its placements are told apart by.
+    pub fn kind_key(&self, kind: &str) -> String {
+        self.object_key(kind).unwrap_or_else(|| kind.to_string())
     }
 
     /// A package World's object of kind `kind`: its size and solid, as its definition keeps them,

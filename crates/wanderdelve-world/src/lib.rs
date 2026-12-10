@@ -20,6 +20,7 @@ pub mod gathering;
 pub mod items;
 pub mod kits;
 pub mod loot;
+mod objectkinds;
 pub mod professions;
 pub mod quests;
 #[cfg(test)]
@@ -435,8 +436,9 @@ impl World {
             .collect();
         let zones = zones::read_zones(&source, &keys);
         let areas = areas::read_areas(&source, &keys);
+        let mut quests = quests::read_quests(&source, &keys);
+        objectkinds::key_object_kinds(&source, &mut professions, &mut library, &mut quests);
         let gathering = gathering::read_gathering(&source, &keys, &professions);
-        let quests = quests::read_quests(&source, &keys);
         {
             let creature = |id: &str| find(&creatures, id).map(|c| c.as_ref());
             let givers = recipesources::Givers {
