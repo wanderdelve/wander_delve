@@ -2,7 +2,8 @@
 //! to write. Opening a letter marks it read and shows what's on it, to take one thing at a time or
 //! all at once; one that asks to be paid for its items, cash on delivery, is paid first. A letter
 //! can be sent back, unless an NPC sent it, and deleted once it's empty. A letter you write takes
-//! copper and up to 12 items from your bags, with postage for each. Also the Check mail prompt
+//! copper and up to 12 items from your bags, with postage for each, and with items it can
+//! ask its copper on delivery instead. Also the Check mail prompt
 //! while you stand at a mailbox.
 
 use egui::RichText;
@@ -33,6 +34,8 @@ struct Draft {
     copper: String,
     /// The bag slots of the items on it, in order.
     items: Vec<String>,
+    /// Whether its copper is asked of the recipient on delivery, rather than sent.
+    cod: bool,
 }
 
 /// The most items a letter takes.
@@ -161,6 +164,18 @@ impl MailWindow {
                 .desired_width(400.0),
         )
         .labelled_by(label.id);
+        // Asking copper on delivery needs items to pay for.
+        if d.items.is_empty() {
+            d.cod = false;
+        }
+        ui.horizontal(|ui| {
+            ui.radio_value(&mut d.cod, false, "Send copper");
+            ui.add_enabled_ui(!d.items.is_empty(), |ui| {
+                ui.radio_value(&mut d.cod, true, "Ask on delivery")
+                    .on_hover_text("The recipient pays this to take the items.")
+                    .on_disabled_hover_text("Put items on the letter to ask for copper on delivery.");
+            });
+        });
         ui.horizontal(|ui| {
             field(ui, "Gold", &mut d.gold, "mail gold", 50.0);
             field(ui, "Silver", &mut d.silver, "mail silver", 40.0);
@@ -173,12 +188,14 @@ impl MailWindow {
             mail::coin_words(mail::postage_for(d.items.len()))
         )));
         let ready = !d.to.trim().is_empty();
+        let copper = mail::copper_of(&d.gold, &d.silver, &d.copper);
         if ui.add_enabled(ready, egui::Button::new("Send")).clicked() {
             send.push(ClientMessage::SendMail(SendMailFromClient {
                 to: d.to.trim().into(),
                 subject: d.subject.trim().into(),
                 body: d.body.trim().into(),
-                gold: mail::copper_of(&d.gold, &d.silver, &d.copper),
+                gold: if d.cod { 0 } else { copper },
+                cod: if d.cod { copper } else { 0 },
                 items: d.items.clone(),
                 ..Default::default()
             }));

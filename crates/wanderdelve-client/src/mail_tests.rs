@@ -265,6 +265,51 @@ fn a_letter_carries_items_from_your_bags_with_postage_for_each() {
 }
 
 #[test]
+fn a_letter_with_items_can_ask_its_copper_on_delivery() {
+    let mut harness = harness(open_with(Vec::new()));
+    harness.get_by_label("Write").click();
+    harness.run();
+    assert!(
+        harness
+            .get_by_label("Ask on delivery")
+            .accesskit_node()
+            .is_disabled()
+    );
+    harness
+        .state_mut()
+        .3
+        .hear(&carrying(&[("bag:0", "Linen Cloth", 5)]));
+    harness.state_mut().1.attach("bag:0");
+    harness.run();
+    harness.get_by_label("Ask on delivery").click();
+    harness.run();
+    for (field, text) in [("To", "Bob"), ("Silver", "3")] {
+        harness.get_by_label(field).focus();
+        harness.get_by_label(field).type_text(text);
+        harness.run();
+    }
+    harness
+        .get_by_role_and_label(egui::accesskit::Role::Button, "Send")
+        .click();
+    harness.run();
+    let sent = sent(&mut harness);
+    assert_eq!(
+        (&sent[0]["gold"], &sent[0]["cod"]),
+        (&serde_json::json!(0), &serde_json::json!(300))
+    );
+    // Taking the items off sends the copper instead.
+    harness.get_by_label("Linen Cloth ×5").click();
+    harness.run();
+    harness
+        .get_by_role_and_label(egui::accesskit::Role::Button, "Send")
+        .click();
+    harness.run();
+    let sent = self::sent(&mut harness);
+    assert_eq!(sent[0]["gold"], serde_json::json!(300));
+    assert!(sent[0].get("cod").is_none_or(|c| c == 0));
+}
+
+#[test]
 fn a_letter_takes_twelve_items_at_most() {
     let mut window = MailWindow::default();
     for k in 0..14 {
