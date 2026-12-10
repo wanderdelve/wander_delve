@@ -828,3 +828,17 @@ fn escape_opens_the_menu_closes_windows_and_logging_off_can_be_called_off() {
     });
     leave(&mut harness);
 }
+
+#[test]
+fn what_you_say_shows_in_the_log_and_over_your_head() {
+    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_knight();
+    harness.key_press(egui::Key::Enter);
+    harness.step();
+    harness.event(egui::Event::Text("hello there".into()));
+    harness.step();
+    harness.key_press(egui::Key::Enter);
+    run_until(&mut harness, "said it", |h| {
+        h.query_by_label_contains("says: hello there").is_some()
+    });
+    leave(&mut harness);
+}

@@ -137,6 +137,8 @@ struct Session {
     library_windows: crate::library_view::LibraryWindows,
     /// The play menu, and logging off.
     menu: crate::menu::Menu,
+    /// What people near you said, over their heads.
+    bubbles: crate::bubbles::Bubbles,
     record_windows: crate::records_view::RecordWindows,
 }
 
@@ -210,6 +212,7 @@ impl Session {
             library: crate::library::Library::default(),
             library_windows: crate::library_view::LibraryWindows::default(),
             menu: crate::menu::Menu::default(),
+            bubbles: crate::bubbles::Bubbles::default(),
             record_windows: crate::records_view::RecordWindows::default(),
             book,
         }
@@ -221,6 +224,7 @@ impl Session {
         self.scene.hear(message);
         let you = self.scene.you.as_ref().map_or(0, |you| you.id);
         self.log.hear(message, you, self.scene.now());
+        self.bubbles.hear(message, you, self.scene.now(), self.log.filter);
         self.meter.hear(message);
         self.social.hear(message, self.scene.now());
         self.mail.hear(message);
@@ -554,6 +558,7 @@ impl PlayingScreen {
             library,
             library_windows,
             menu,
+            bubbles,
             numbers,
             ..
         } = session.as_mut();
@@ -1149,6 +1154,7 @@ impl PlayingScreen {
                 hud::target_ring(&hud_painter, rect, scene, camera);
                 hud::plates(&hud_painter, rect, scene, camera);
                 crate::quest_view::marks(&hud_painter, rect, scene, quests, camera);
+                crate::bubbles::draw(&hud_painter, rect, scene, camera, bubbles, scene.now());
                 floats.age(scene.now());
                 crate::combat_text::draw(&hud_painter, rect, scene, camera, floats);
             }

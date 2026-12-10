@@ -5,6 +5,7 @@ pub mod app;
 pub mod arrange;
 pub mod bars;
 pub mod bot;
+pub mod bubbles;
 pub mod camera_rig;
 pub mod character_keys;
 pub mod chat_filter;
@@ -79,6 +80,8 @@ mod arrange_tests;
 mod bars_tests;
 #[cfg(test)]
 mod bot_tests;
+#[cfg(test)]
+mod bubbles_tests;
 #[cfg(test)]
 mod camera_rig_tests;
 #[cfg(test)]
