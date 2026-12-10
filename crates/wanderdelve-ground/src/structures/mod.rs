@@ -623,6 +623,30 @@ impl PreparedStructure {
         Cow::Owned(out)
     }
 
+    /// The box round everything solid in it, x0, y0, z0, x1, y1, z1, all infinite for a structure
+    /// with nothing in it.
+    pub fn bounds(&self) -> [f64; 6] {
+        self.box_
+    }
+
+    /// The top of the highest floor, flat roof or sloped roof over (x, z), or -infinity: what's
+    /// over a spot for the day, as walls' tops and stairs don't cover much.
+    pub fn cover_at(&self, x: f64, z: f64) -> f64 {
+        let here = self.near(x, z, 0.0);
+        let mut top = f64::NEG_INFINITY;
+        for s in here.slabs.iter().map(|&k| &self.slabs[k]) {
+            if s.top > top && s.on(x, z) {
+                top = s.top;
+            }
+        }
+        for f in here.roofs.iter().map(|&k| &self.roofs[k]) {
+            if holds(&f.face.points, x, z) {
+                top = top.max(height_on(f.face.plane, x, z) + f.thickness);
+            }
+        }
+        top
+    }
+
     /// Its floors' objects, in its own feet, y their bottoms.
     pub fn objects(&self) -> &[Thing] {
         &self.objects

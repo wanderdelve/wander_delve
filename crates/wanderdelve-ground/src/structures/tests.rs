@@ -247,3 +247,20 @@ fn plinth() {
     let stilted = read(r#"{"plinth":{"out":2},"foundation":"stilts"}"#);
     assert!(added(&stilted, 5.0, -1.0).is_empty(), "on stilts");
 }
+
+#[test]
+fn whats_over_a_spot_is_its_highest_floor_or_roof() {
+    let data = testdata();
+    let cottage = prepare(&structure(&data["structures"]["cottage"]));
+    let over = cottage.cover_at(16.0, 12.0);
+    let floors = cottage.footholds(16.0, 12.0, 0.0);
+    assert!(
+        over > *floors.last().unwrap(),
+        "the roof's over its top floor: {over} {floors:?}"
+    );
+    assert_eq!(cottage.cover_at(-40.0, -40.0), f64::NEG_INFINITY);
+    let b = cottage.bounds();
+    assert!(b[0] <= 0.0 && b[3] >= 32.0 && b[4] >= over, "{b:?}");
+    let empty = prepare(&Structure::default());
+    assert_eq!(empty.bounds()[0], f64::INFINITY);
+}

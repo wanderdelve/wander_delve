@@ -73,6 +73,9 @@ pub struct StructureFloor {
     /// Its light fixtures.
     #[serde(deserialize_with = "null_default")]
     pub lights: Vec<StructureLight>,
+    /// How much of the sky's light a spot in it the day doesn't reach keeps, by name
+    /// ("pitch-dark", "dark", "dim" or "lit"), or None for the default.
+    pub ambient: Option<String>,
 }
 
 /// A light fixture on a floor: a sconce, chandelier, brazier, candle or lamp, at [x, z], `up` over
@@ -94,6 +97,8 @@ pub struct StructureRoom {
     #[serde(deserialize_with = "null_default")]
     pub outline: Vec<Vec<f64>>,
     pub theme: String,
+    /// Its own ambient light, over its floor's.
+    pub ambient: Option<String>,
 }
 
 /// What a wall's sides are painted, each a surface as a slab's is written, in place of their
