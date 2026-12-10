@@ -84,6 +84,15 @@ pub fn log_in(saves: &Saves, who: &Credentials) -> Result<i64, String> {
     crate::create::check_name(name)?;
     let mode = mode(saves)?;
     let known = saves.player(name).map_err(|e| e.to_string())?;
+    if let Some((id, _)) = &known {
+        match saves.barred(*id).map_err(|e| e.to_string())? {
+            Some(wanderdelve_saves::Barred::Deleted) => {
+                return Err(format!("{name} has been removed from this Game"));
+            }
+            Some(wanderdelve_saves::Barred::Banned) => return Err(format!("{name} is banned here")),
+            None => {}
+        }
+    }
     match (mode, known) {
         (_, Some((id, Some(hash)))) => {
             if verify(&who.password, &hash) {
@@ -298,6 +307,27 @@ mod tests {
         let phrase = passphrase().unwrap();
         assert_eq!(phrase.len(), 9);
         assert_eq!(phrase.chars().nth(4), Some('-'));
+    }
+
+    #[test]
+    fn deleted_and_banned_players_cant_log_in() {
+        let saves = Saves::in_memory().unwrap();
+        let id = log_in(&saves, &who("Ada", "", "")).unwrap();
+        saves.set_player_banned(id, Some("now")).unwrap();
+        assert!(
+            log_in(&saves, &who("ada", "", ""))
+                .unwrap_err()
+                .contains("banned")
+        );
+        saves.set_player_banned(id, None).unwrap();
+        saves.set_player_deleted(id, Some("now")).unwrap();
+        assert!(
+            log_in(&saves, &who("Ada", "", ""))
+                .unwrap_err()
+                .contains("removed")
+        );
+        saves.set_player_deleted(id, None).unwrap();
+        assert_eq!(log_in(&saves, &who("Ada", "", "")).unwrap(), id);
     }
 
     #[test]

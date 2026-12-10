@@ -47,12 +47,25 @@ impl ReadOnly {
     }
 }
 
-/// The characters of the account with this handle, whatever its case, highest level first.
+/// The characters of the account with this handle, whatever its case, highest level first,
+/// leaving out deleted ones and those of a deleted player.
 pub(crate) fn characters_of(conn: &Connection, handle: &str) -> Result<Vec<Listed>> {
-    let mut query = conn.prepare(
-        "SELECT id, origin, class, specialization, level FROM characters
-         WHERE handle = ?1 COLLATE NOCASE ORDER BY level DESC, id",
+    // A file from before deleting was kept has nothing deleted.
+    let deletes: bool = conn.query_row(
+        "SELECT count(*) > 0 FROM pragma_table_info('characters') WHERE name = 'deleted_at'",
+        [],
+        |r| r.get(0),
     )?;
+    let sql = if deletes {
+        "SELECT id, origin, class, specialization, level FROM characters c
+         WHERE handle = ?1 COLLATE NOCASE AND c.deleted_at IS NULL
+           AND NOT EXISTS (SELECT 1 FROM players p WHERE p.id = c.user_id AND p.deleted_at IS NOT NULL)
+         ORDER BY level DESC, id"
+    } else {
+        "SELECT id, origin, class, specialization, level FROM characters
+         WHERE handle = ?1 COLLATE NOCASE ORDER BY level DESC, id"
+    };
+    let mut query = conn.prepare(sql)?;
     let rows = query.query_map(params![handle.trim()], |row| {
         Ok(Listed {
             id: row.get(0)?,

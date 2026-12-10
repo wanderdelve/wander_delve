@@ -5,6 +5,7 @@
 //! itself only updates them: where they are, their build, level and experience, their death, the
 //! summons that stay with them, what they wear and carry and the lootable objects they've looted.
 
+mod admin;
 mod kept;
 mod keys;
 mod listing;
@@ -13,6 +14,7 @@ mod records;
 mod social;
 mod spots;
 
+pub use admin::{Barred, ManagedCharacter, PlayerRow};
 pub use listing::{Listed, ReadOnly};
 pub use mail::KeptLetter;
 pub use social::{PLAYER_PERSONAS, People, Person, Seen, persona_of};
@@ -353,6 +355,11 @@ const MIGRATIONS: &[&str] = &[
     DROP TABLE IF EXISTS guild_applications;
     DROP TABLE IF EXISTS guild_members;
     DROP TABLE IF EXISTS guilds;",
+    // Deleted and banned: a player or character deleted keeps its rows and name, and can be
+    // restored; a banned player can't log in.
+    "ALTER TABLE players ADD COLUMN deleted_at TEXT;
+    ALTER TABLE players ADD COLUMN banned_at TEXT;
+    ALTER TABLE characters ADD COLUMN deleted_at TEXT;",
 ];
 
 /// A character's level and experience, as the game keeps them.
@@ -456,11 +463,20 @@ impl Saves {
     }
 
     /// The player's character with this id, to play, going by its player's name. None if there's
-    /// no such character, or it isn't that player's.
+    /// no such character, it isn't that player's, or it or its player is deleted.
     pub fn to_play(&self, player: &str, id: i64) -> Result<Option<Character>> {
         let Some(mut c) = self.character(id)? else {
             return Ok(None);
         };
+        let deleted: bool = self.conn.query_row(
+            "SELECT c.deleted_at IS NOT NULL OR p.deleted_at IS NOT NULL
+             FROM characters c LEFT JOIN players p ON p.id = c.user_id WHERE c.id = ?1",
+            [id],
+            |r| Ok(r.get::<_, Option<bool>>(0)?.unwrap_or(false)),
+        )?;
+        if deleted {
+            return Ok(None);
+        }
         match self.player_name(c.user_id)? {
             Some(name) if name.eq_ignore_ascii_case(player.trim()) => {
                 c.name = name;
@@ -1305,8 +1321,27 @@ mod tests {
         let at = MIGRATIONS.iter().position(|m| m.contains(marker)).unwrap();
         saves
             .conn
-            .execute_batch("DROP TABLE grid_spots; DROP TABLE character_keys; ALTER TABLE characters DROP COLUMN own_keys;")
+            .execute_batch(
+                "ALTER TABLE characters DROP COLUMN deleted_at;
+                 DROP TABLE grid_spots; DROP TABLE character_keys; ALTER TABLE characters DROP COLUMN own_keys;",
+            )
             .unwrap();
+        let players: bool = saves
+            .conn
+            .query_row(
+                "SELECT count(*) > 0 FROM sqlite_master WHERE name = 'players'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        if players {
+            saves
+                .conn
+                .execute_batch(
+                    "ALTER TABLE players DROP COLUMN banned_at; ALTER TABLE players DROP COLUMN deleted_at;",
+                )
+                .unwrap();
+        }
         saves.conn.pragma_update(None, "user_version", at as i64).unwrap();
     }
 
