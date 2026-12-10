@@ -884,3 +884,33 @@ fn a_dropped_connection_tries_to_enter_again() {
     });
     tap(&mut harness, "Back to Play");
 }
+
+#[test]
+fn a_window_opening_turns_a_page_and_closing_shuts_a_book() {
+    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_knight_in(quiet_knights_world());
+    let heard = |h: &Harness<'static, App>, sound: &str| h.state().shared().audio.asked().contains(&sound);
+    harness.key_press(egui::Key::P);
+    run_until(&mut harness, "turned a page", |h| heard(h, "ui-open"));
+    assert!(!heard(&harness, "ui-close"));
+    harness.key_press(egui::Key::Escape);
+    run_until(&mut harness, "shut a book", |h| heard(h, "ui-close"));
+    leave(&mut harness);
+}
+
+#[test]
+fn the_servers_errors_say_no() {
+    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_knight_in(quiet_knights_world());
+    harness.key_press(egui::Key::Enter);
+    harness.step();
+    harness
+        .query_all_by_role(egui::accesskit::Role::TextInput)
+        .find(|n| n.is_focused())
+        .expect("the log's box is open")
+        .type_text("/nosuch");
+    harness.step();
+    harness.key_press(egui::Key::Enter);
+    run_until(&mut harness, "said no", |h| {
+        h.state().shared().audio.asked().contains(&"ui-error")
+    });
+    leave(&mut harness);
+}

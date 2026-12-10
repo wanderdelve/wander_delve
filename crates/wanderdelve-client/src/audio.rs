@@ -48,7 +48,12 @@ pub struct Audio<B: Backend = DefaultBackend> {
     volumes: Option<options::Audio>,
     /// The stock sounds there are to play.
     pub library: Library,
+    /// The sounds asked for lately, the last last, played or not: for tests to hear.
+    asked: std::collections::VecDeque<String>,
 }
+
+/// How many of the sounds asked for lately are kept.
+const ASKED_KEPT: usize = 32;
 
 impl Audio {
     /// Sound on the system's device, or silence if there's none.
@@ -67,6 +72,7 @@ impl<B: Backend> Audio<B> {
             out: None,
             volumes: None,
             library: Library::default(),
+            asked: Default::default(),
         }
     }
 
@@ -91,6 +97,7 @@ impl<B: Backend> Audio<B> {
             }),
             volumes: None,
             library: Library::default(),
+            asked: Default::default(),
         })
     }
 
@@ -123,6 +130,10 @@ impl<B: Backend> Audio<B> {
     /// Plays one of `sound`'s recordings, picked at random, on `bus`. Says whether it played: not
     /// without sound, or a sound the library doesn't hold.
     pub fn play(&mut self, bus: Bus, sound: &Sound) -> bool {
+        if self.asked.len() == ASKED_KEPT {
+            self.asked.pop_front();
+        }
+        self.asked.push_back(sound.sound.clone());
         let Some(out) = self.out.as_mut() else {
             return false;
         };
@@ -145,6 +156,11 @@ impl<B: Backend> Audio<B> {
                 false
             }
         }
+    }
+
+    /// The sounds asked for lately, the last last, played or not.
+    pub fn asked(&self) -> Vec<&str> {
+        self.asked.iter().map(String::as_str).collect()
     }
 
     /// The bus `bus` plays on, with sound.

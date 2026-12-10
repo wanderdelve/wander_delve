@@ -17,6 +17,7 @@ pub mod grid;
 pub mod grid_spots;
 pub mod grid_spots_view;
 pub mod hud;
+pub mod interface_sounds;
 pub mod items;
 pub mod items_view;
 pub mod keychain;
@@ -107,6 +108,8 @@ mod grid_spots_view_tests;
 mod grid_tests;
 #[cfg(test)]
 mod hud_tests;
+#[cfg(test)]
+mod interface_sounds_tests;
 #[cfg(test)]
 mod items_tests;
 #[cfg(test)]

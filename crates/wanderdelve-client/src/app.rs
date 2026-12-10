@@ -2,6 +2,8 @@
 
 use egui::{Key, Margin};
 
+use crate::audio::Bus;
+use crate::interface_sounds::{self, Cues};
 use crate::screen::{Nav, Screen};
 use crate::{Shared, theme};
 
@@ -10,6 +12,8 @@ pub struct App {
     stack: Vec<Box<dyn Screen>>,
     shared: Shared,
     quit: bool,
+    /// The interface's sounds waiting to come together.
+    cues: Cues,
 }
 
 impl App {
@@ -19,6 +23,7 @@ impl App {
             stack: vec![Box::new(first)],
             shared,
             quit: false,
+            cues: Cues::default(),
         }
     }
 
@@ -63,7 +68,24 @@ impl App {
         {
             nav = Nav::Back;
         }
+        self.sound(ui.ctx());
         self.go(nav, ui.ctx());
+    }
+
+    /// Plays the interface's sounds asked for this frame, once they've come together.
+    fn sound(&mut self, ctx: &egui::Context) {
+        let now = std::time::Instant::now();
+        for cue in interface_sounds::asked(ctx) {
+            if let Some(cue) = self.cues.hear(cue, now) {
+                self.shared.audio.play(Bus::Effects, &cue.sound());
+            }
+        }
+        if let Some(cue) = self.cues.due(now) {
+            self.shared.audio.play(Bus::Effects, &cue.sound());
+        }
+        if self.cues.waiting() {
+            ctx.request_repaint_after(interface_sounds::TOGETHER);
+        }
     }
 
     fn go(&mut self, nav: Nav, ctx: &egui::Context) {

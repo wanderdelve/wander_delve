@@ -149,6 +149,10 @@ struct Session {
     bubbles: crate::bubbles::Bubbles,
     /// The last error the server sent, and when, which says why if the connection then ends.
     told: Option<(String, std::time::Instant)>,
+    /// Whether the server sent an error since the last frame, for its sound.
+    erred: bool,
+    /// How many windows were open last frame, for the sound of one opening or closing.
+    windows_open: usize,
     record_windows: crate::records_view::RecordWindows,
 }
 
@@ -224,6 +228,8 @@ impl Session {
             menu: crate::menu::Menu::default(),
             bubbles: crate::bubbles::Bubbles::default(),
             told: None,
+            erred: false,
+            windows_open: 0,
             record_windows: crate::records_view::RecordWindows::default(),
             book,
         }
@@ -238,6 +244,13 @@ impl Session {
         self.bubbles.hear(message, you, self.scene.now(), self.log.filter);
         if let ServerMessage::Error(m) = message {
             self.told = Some((m.message.clone(), std::time::Instant::now()));
+            self.erred = true;
+        }
+        // The server's refusals come as error lines in the log.
+        if let ServerMessage::Log(l) = message
+            && l.kind == "error"
+        {
+            self.erred = true;
         }
         self.meter.hear(message);
         self.social.hear(message, self.scene.now());
@@ -660,6 +673,8 @@ impl PlayingScreen {
             menu,
             bubbles,
             numbers,
+            erred,
+            windows_open,
             ..
         } = session.as_mut();
         // What you typed lately and the meter's state carry on from your last session.
@@ -1063,33 +1078,46 @@ impl PlayingScreen {
             // Escape calls off logging off, closes the windows, lets go of your target, or opens
             // the menu, unless a text field has the keys.
             // Play takes Escape, so it never goes back a screen as it does elsewhere.
+            let windows = [
+                shop.open.is_some(),
+                loot.open.is_some(),
+                talking.is_some(),
+                quests.open.is_some(),
+                crafts.crafting.is_some(),
+                crafts.trainer.is_some(),
+                objects.open.is_some(),
+                objects.reading.is_some(),
+                library.inspected.is_some(),
+                menu.open,
+                quest_windows.log_open,
+                profession_windows.open,
+                maps.open,
+                record_windows.achievements_open,
+                record_windows.reputation_open,
+                record_windows.secrets_open,
+                library_windows.library_open,
+                items_windows.bags_open,
+                items_windows.character_open,
+                social_window.open,
+                mail.open,
+                spellbook.open,
+                spots_window.open,
+                keys.open,
+            ]
+            .into_iter()
+            .filter(|open| *open)
+            .count();
+            // A window opening turns a page, one closing shuts a book, and an error says no.
+            if let Some(cue) = crate::interface_sounds::Cue::windows(*windows_open, windows) {
+                crate::interface_sounds::ask(ui.ctx(), cue);
+            }
+            *windows_open = windows;
+            if std::mem::take(erred) {
+                crate::interface_sounds::ask(ui.ctx(), crate::interface_sounds::Cue::Error);
+            }
             let escaped = ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
             if escaped {
-                let open = shop.open.is_some()
-                    || loot.open.is_some()
-                    || talking.is_some()
-                    || quests.open.is_some()
-                    || crafts.crafting.is_some()
-                    || crafts.trainer.is_some()
-                    || objects.open.is_some()
-                    || objects.reading.is_some()
-                    || library.inspected.is_some()
-                    || menu.open
-                    || quest_windows.log_open
-                    || profession_windows.open
-                    || maps.open
-                    || record_windows.achievements_open
-                    || record_windows.reputation_open
-                    || record_windows.secrets_open
-                    || library_windows.library_open
-                    || items_windows.bags_open
-                    || items_windows.character_open
-                    || social_window.open
-                    || mail.open
-                    || spellbook.open
-                    || spots_window.open
-                    || *picking_pet_spot
-                    || keys.open;
+                let open = windows > 0 || *picking_pet_spot;
                 let taken = ui.ctx().egui_wants_keyboard_input();
                 match crate::menu::escape(taken, menu.logging_off.is_some(), open, target != 0) {
                     crate::menu::Escape::Nothing => {}
