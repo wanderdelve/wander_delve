@@ -4,16 +4,17 @@
 //! volume and pitch, the pitch varied a little each time.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use wanderdelve_source::PackageSet;
+use wanderdelve_source::assets::list;
+use wanderdelve_source::files::Folder;
 
 use kira::sound::static_sound::StaticSoundData;
 use serde::Deserialize;
 
-/// A recording's metadata, as its package keeps it: its file, and the sound it's one of, or one
+/// A recording's metadata, as its package keeps it, beyond its file: the sound it's one of, or one
 /// of its own named by its id.
 #[derive(Debug, Clone, Deserialize)]
 struct Meta {
-    file: String,
     #[serde(default)]
     sound: Option<String>,
 }
@@ -56,57 +57,47 @@ impl Sound {
 /// The stock sounds the packages hold, by name.
 #[derive(Default)]
 pub struct Library {
-    /// Each sound's recordings' files.
-    files: HashMap<String, Vec<PathBuf>>,
+    /// Each sound's recordings' files: their packages' folders and their paths in them.
+    files: HashMap<String, Vec<(Folder, String)>>,
     /// Those read so far; empty for a sound whose recordings don't read.
     read: HashMap<String, Vec<StaticSoundData>>,
 }
 
 impl Library {
-    /// The sounds of every package in `packages`. A package without sounds, or a sound whose
-    /// metadata doesn't read, is passed over.
-    pub fn of(packages: &Path) -> Library {
-        let mut files = HashMap::new();
-        let Ok(dirs) = std::fs::read_dir(packages) else {
-            return Library::default();
-        };
-        let mut dirs: Vec<PathBuf> = dirs.flatten().map(|d| d.path().join("assets/sounds")).collect();
-        dirs.sort();
-        for dir in dirs {
-            let Ok(entries) = std::fs::read_dir(&dir) else {
-                continue;
-            };
-            for entry in entries.flatten() {
-                let path = entry.path();
-                if path.extension().is_none_or(|e| e != "json") {
+    /// The sounds of every package in set `set`. A package whose sounds' metadata doesn't read is
+    /// passed over, with a warning.
+    pub fn of(set: &PackageSet) -> Library {
+        let mut files: HashMap<String, (String, Vec<(Folder, String)>)> = HashMap::new();
+        for member in set.members() {
+            let listed = match list(&member.folder, "sounds") {
+                Ok(listed) => listed,
+                Err(e) => {
+                    tracing::warn!("{}'s sounds don't read: {e}", member.slug());
                     continue;
                 }
-                let meta: Meta = match std::fs::read(&path)
-                    .map_err(|e| e.to_string())
-                    .and_then(|b| serde_json::from_slice(&b).map_err(|e| e.to_string()))
-                {
+            };
+            for l in listed {
+                let meta: Meta = match serde_json::from_value(serde_json::Value::Object(l.meta)) {
                     Ok(meta) => meta,
                     Err(e) => {
-                        tracing::warn!("sound {} doesn't read: {e}", path.display());
+                        tracing::warn!("{}'s sound {} doesn't read: {e}", member.slug(), l.id);
                         continue;
                     }
                 };
-                let id = path
-                    .file_stem()
-                    .map(|s| s.to_string_lossy().into_owned())
-                    .unwrap_or_default();
-                let sound = meta.sound.unwrap_or(id);
+                let sound = meta.sound.unwrap_or(l.id);
                 // The first package with a sound has it all.
-                let (owner, list) = files.entry(sound).or_insert_with(|| (dir.clone(), Vec::new()));
-                if *owner == dir {
-                    list.push(dir.join(&meta.file));
+                let (owner, list) = files
+                    .entry(sound)
+                    .or_insert_with(|| (member.slug().to_string(), Vec::new()));
+                if owner == member.slug() {
+                    list.push((member.folder.clone(), l.path));
                 }
             }
         }
         let files = files
             .into_iter()
             .map(|(sound, (_, mut list))| {
-                list.sort();
+                list.sort_by(|a, b| a.1.cmp(&b.1));
                 (sound, list)
             })
             .collect();
@@ -134,12 +125,16 @@ impl Library {
                 .get(name)
                 .into_iter()
                 .flatten()
-                .filter_map(|path| match StaticSoundData::from_file(path) {
-                    Ok(data) => Some(data),
-                    Err(e) => {
-                        tracing::warn!("sound {} doesn't read: {e}", path.display());
-                        None
-                    }
+                .filter_map(|(folder, path)| {
+                    let read = folder
+                        .read(path)
+                        .map_err(|e| e.to_string())
+                        .and_then(|b| b.ok_or_else(|| "it isn't there".to_string()))
+                        .and_then(|b| {
+                            StaticSoundData::from_cursor(std::io::Cursor::new(b)).map_err(|e| e.to_string())
+                        });
+                    read.map_err(|e| tracing::warn!("sound {path} doesn't read: {e}"))
+                        .ok()
                 })
                 .collect();
             self.read.insert(name.to_string(), read);

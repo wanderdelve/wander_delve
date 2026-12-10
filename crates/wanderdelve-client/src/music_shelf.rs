@@ -5,75 +5,64 @@
 //! a score asks for it.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use serde::Deserialize;
+use wanderdelve_source::PackageSet;
+use wanderdelve_source::assets::list;
+use wanderdelve_source::files::Folder;
 
 use crate::music::Score;
 use crate::synth::Font;
 
-#[derive(Deserialize)]
-struct Meta {
-    file: String,
-}
-
 /// A font being read, then read or not.
 type Loading = Arc<Mutex<Option<Result<Font, String>>>>;
+
+/// An asset's file: its package's folder and its path there.
+type At = (Folder, String);
 
 /// The stock scores and soundfonts the packages hold.
 #[derive(Default)]
 pub struct Shelf {
     /// Each score's `score.json`, by name.
-    scores: HashMap<String, PathBuf>,
+    scores: HashMap<String, At>,
     /// Each font's SF2, by name.
-    fonts: HashMap<String, PathBuf>,
+    fonts: HashMap<String, At>,
     loading: HashMap<String, Loading>,
 }
 
-/// Each asset's file in `kind` of the packages in `packages`, by its id, the first package's.
-fn assets(packages: &Path, kind: &str) -> HashMap<String, PathBuf> {
+/// Each asset's file of kind `kind` in set `set`'s packages, by its id, the first package's, leaving
+/// out those in folders. A
+/// package whose metadata of the kind doesn't read is passed over, with a warning.
+fn assets(set: &PackageSet, kind: &str) -> HashMap<String, At> {
     let mut out = HashMap::new();
-    let Ok(dirs) = std::fs::read_dir(packages) else {
-        return out;
-    };
-    let mut dirs: Vec<PathBuf> = dirs
-        .flatten()
-        .map(|d| d.path().join("assets").join(kind))
-        .collect();
-    dirs.sort();
-    for dir in dirs {
-        let Ok(entries) = std::fs::read_dir(&dir) else {
-            continue;
-        };
-        for path in entries.flatten().map(|e| e.path()) {
-            if path.extension().is_none_or(|e| e != "json") {
-                continue;
-            }
-            let id = path
-                .file_stem()
-                .map(|s| s.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            let meta = std::fs::read(&path)
-                .map_err(|e| e.to_string())
-                .and_then(|b| serde_json::from_slice::<Meta>(&b).map_err(|e| e.to_string()));
-            match meta {
-                Ok(meta) => {
-                    out.entry(id).or_insert_with(|| dir.join(meta.file));
+    for member in set.members() {
+        match list(&member.folder, kind) {
+            Ok(listed) => {
+                // A score's pieces are assets of their own, in a folder named for it.
+                for l in listed.into_iter().filter(|l| !l.id.contains('/')) {
+                    out.entry(l.id).or_insert_with(|| (member.folder.clone(), l.path));
                 }
-                Err(e) => tracing::warn!("{kind} {} doesn't read: {e}", path.display()),
             }
+            Err(e) => tracing::warn!("{}'s {kind} don't read: {e}", member.slug()),
         }
     }
     out
 }
 
+/// A file in a package, or why not.
+fn read((folder, path): &At) -> Result<Vec<u8>, String> {
+    folder
+        .read(path)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| format!("{path} isn't there"))
+}
+
 impl Shelf {
-    /// The scores and fonts of every package in `packages`.
-    pub fn of(packages: &Path) -> Shelf {
+    /// The scores and fonts of every package in set `set`.
+    pub fn of(set: &PackageSet) -> Shelf {
         Shelf {
-            scores: assets(packages, "scores"),
-            fonts: assets(packages, "soundfonts"),
+            scores: assets(set, "scores"),
+            fonts: assets(set, "soundfonts"),
             loading: HashMap::new(),
         }
     }
@@ -90,13 +79,17 @@ impl Shelf {
     /// The stock score `name`, read, as places call it (`stock/<name>`); none where it isn't
     /// held or doesn't read.
     pub fn score(&self, name: &str) -> Option<Score> {
-        let path = self.scores.get(name)?;
-        let dir = path.parent()?.join(name);
-        let json = std::fs::read(path)
+        let (folder, path) = self.scores.get(name)?;
+        // Its pieces are in the folder named for it, beside its score.json.
+        let dir = match path.rsplit_once('/') {
+            Some((dirs, _)) => format!("{dirs}/{name}"),
+            None => name.to_string(),
+        };
+        let json = read(&(folder.clone(), path.clone()))
             .map_err(|e| tracing::warn!("score {name} doesn't read: {e}"))
             .ok()?;
         Score::read(&format!("stock/{name}"), &json, |file| {
-            std::fs::read(dir.join(file)).ok()
+            read(&(folder.clone(), format!("{dir}/{file}"))).ok()
         })
         .map_err(|e| tracing::warn!("score {name} doesn't read: {e}"))
         .ok()
@@ -117,7 +110,7 @@ impl Shelf {
             None => {
                 let loading: Loading = Arc::default();
                 self.loading.insert(name.to_string(), loading.clone());
-                let Some(path) = self.fonts.get(name).cloned() else {
+                let Some(at) = self.fonts.get(name).cloned() else {
                     tracing::warn!("no soundfont {name} in the packages");
                     *loading.lock().expect("a font's lock") = Some(Err("not held".into()));
                     return None;
@@ -125,9 +118,7 @@ impl Shelf {
                 let into = loading.clone();
                 let name = name.to_string();
                 std::thread::spawn(move || {
-                    let read = std::fs::read(&path)
-                        .map_err(|e| e.to_string())
-                        .and_then(|bytes| Font::read(&bytes));
+                    let read = read(&at).and_then(|bytes| Font::read(&bytes));
                     if let Err(e) = &read {
                         tracing::warn!("soundfont {name} doesn't read: {e}");
                     }

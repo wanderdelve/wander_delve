@@ -65,20 +65,34 @@ pub fn packages() -> tempfile::TempDir {
         r#"{"sound": "whoosh", "file": "whoosh-9.wav"}"#,
     )
     .unwrap();
-    std::fs::write(sounds.join("garbled.json"), "{").unwrap();
+    let garbled = dir.path().join("zz-garbled/assets/sounds");
+    std::fs::create_dir_all(&garbled).unwrap();
+    std::fs::write(garbled.join("garbled.json"), "{").unwrap();
+    for slug in ["stock-sounds", "stock-trees", "zz-more", "zz-garbled"] {
+        std::fs::write(
+            dir.path().join(slug).join("package.json"),
+            format!(r#"{{"slug": "{slug}", "kind": "assets", "name": "{slug}", "version": "0.1.0", "format": 1, "dependencies": []}}"#),
+        )
+        .unwrap();
+    }
     dir
+}
+
+/// The packages in `dir`, as a set.
+pub fn set(dir: &std::path::Path) -> wanderdelve_source::PackageSet {
+    wanderdelve_source::PackageSet::in_folder(dir).unwrap()
 }
 
 #[test]
 fn the_library_holds_each_packages_sounds_and_reads_them_as_theyre_wanted() {
     let dir = packages();
-    let mut library = Library::of(dir.path());
+    let mut library = Library::of(&set(dir.path()));
     assert_eq!(library.len(), 3);
     assert_eq!(library.recordings("whoosh").len(), 2);
     assert_eq!(library.recordings("lone").len(), 1);
     assert!(library.recordings("broken").is_empty());
     assert!(library.recordings("nothing").is_empty());
-    assert!(Library::of(&dir.path().join("none")).is_empty());
+    assert!(Library::of(&set(&dir.path().join("none"))).is_empty());
 }
 
 #[test]
@@ -103,10 +117,10 @@ fn sounds_play_on_a_device_and_not_in_silence() {
         ..Default::default()
     })
     .unwrap();
-    audio.library = Library::of(dir.path());
+    audio.library = Library::of(&set(dir.path()));
     assert!(audio.play(Bus::Effects, &Sound::named("whoosh")));
     assert!(!audio.play(Bus::Effects, &Sound::named("nothing")));
     let mut silent = Audio::<MockBackend>::silent();
-    silent.library = Library::of(dir.path());
+    silent.library = Library::of(&set(dir.path()));
     assert!(!silent.play(Bus::Effects, &Sound::named("whoosh")));
 }

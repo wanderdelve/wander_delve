@@ -11,6 +11,7 @@ use crate::music::State;
 use crate::music_places::{Here, Music, Places};
 use crate::music_shelf::Shelf;
 use crate::options;
+use crate::sounds_tests::set;
 use crate::synth_tests::{note_midi, tone_font_sf2};
 
 fn write(root: &Path, path: &str, bytes: &[u8]) {
@@ -163,7 +164,14 @@ fn packages() -> tempfile::TempDir {
             format!(r#"{{"file": "{file}.mid"}}"#).as_bytes(),
         );
     }
-    write(root, "stock-music/assets/scores/odd.json", b"not json");
+    write(root, "zz-odd/assets/scores/odd.json", b"not json");
+    for slug in ["stock-soundfonts", "stock-music", "zz-odd"] {
+        write(
+            root,
+            &format!("{slug}/package.json"),
+            format!(r#"{{"slug": "{slug}", "kind": "assets", "name": "{slug}", "version": "0.1.0", "format": 1, "dependencies": []}}"#).as_bytes(),
+        );
+    }
     dir
 }
 
@@ -179,15 +187,15 @@ fn font_in(shelf: &mut Shelf, name: &str) -> bool {
 #[test]
 fn the_shelf_holds_the_packages_scores_and_fonts() {
     let dir = packages();
-    let mut shelf = Shelf::of(dir.path());
-    assert_eq!(shelf.len(), 1, "a score whose JSON doesn't read is left out");
+    let mut shelf = Shelf::of(&set(dir.path()));
+    assert_eq!(shelf.len(), 1, "a package whose scores don't read is left out");
     let glade = shelf.score("glade").unwrap();
     assert_eq!((glade.name.as_str(), glade.pieces.len()), ("stock/glade", 3));
     assert!(shelf.score("odd").is_none());
     assert!(font_in(&mut shelf, "orchestral"));
     assert!(!font_in(&mut shelf, "broken") && shelf.font("broken").is_none());
     assert!(shelf.font("none-such").is_none());
-    assert!(Shelf::of(&dir.path().join("none")).is_empty());
+    assert!(Shelf::of(&set(&dir.path().join("none"))).is_empty());
 }
 
 fn audio(packages: &Path) -> Audio<MockBackend> {
@@ -196,7 +204,7 @@ fn audio(packages: &Path) -> Audio<MockBackend> {
         ..Default::default()
     })
     .unwrap();
-    audio.scores = Shelf::of(packages);
+    audio.scores = Shelf::of(&set(packages));
     audio
 }
 

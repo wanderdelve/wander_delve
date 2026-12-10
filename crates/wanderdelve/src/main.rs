@@ -62,9 +62,10 @@ fn main() -> anyhow::Result<()> {
     shared.keychain = wanderdelve_client::keychain::Os::or_in_memory();
     shared.audio = wanderdelve_client::audio::Audio::open();
     let packages = wanderdelve_client::packages::folder(&shared.folders.packages());
-    shared.audio.library = wanderdelve_client::sounds::Library::of(&packages);
+    let set = wanderdelve_client::packages::set(&packages);
+    shared.audio.library = wanderdelve_client::sounds::Library::of(&set);
     tracing::info!(sounds = shared.audio.library.len(), packages = %packages.display(), "sounds");
-    shared.audio.scores = wanderdelve_client::music_shelf::Shelf::of(&packages);
+    shared.audio.scores = wanderdelve_client::music_shelf::Shelf::of(&set);
     tracing::info!(scores = shared.audio.scores.len(), "music");
     shared.server = args.server;
     shared.password = args.password.unwrap_or_default();

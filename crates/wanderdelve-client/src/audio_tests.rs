@@ -95,7 +95,7 @@ fn no_more_than_two_dozen_play_and_yours_go_last() {
         ..Default::default()
     })
     .unwrap();
-    audio.library = Library::of(dir.path());
+    audio.library = Library::of(&crate::sounds_tests::set(dir.path()));
     let theirs = How {
         at: Some([0.0; 3]),
         ..How::default()
