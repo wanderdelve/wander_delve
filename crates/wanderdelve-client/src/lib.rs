@@ -37,7 +37,7 @@ pub mod loot;
 pub mod loot_view;
 pub mod mail;
 pub mod mail_view;
-pub mod manage;
+pub use wanderdelve_server::manage;
 pub mod map;
 pub mod map_shapes;
 pub mod map_view;
@@ -146,8 +146,6 @@ mod loot_tests;
 mod mail_tests;
 #[cfg(test)]
 mod manage_screen_tests;
-#[cfg(test)]
-mod manage_tests;
 #[cfg(test)]
 mod map_shapes_tests;
 #[cfg(test)]

@@ -10,6 +10,7 @@ pub mod import;
 pub mod keys;
 pub mod lan;
 pub mod load_test;
+pub mod manage;
 pub mod motion;
 pub mod saver;
 pub mod stamps;

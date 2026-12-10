@@ -1,13 +1,13 @@
-//! What Manage shows and does for the Games on this machine: each Game with its World and
-//! packages, the Worlds a new one can be made of, making one, and supplying a missing package's
-//! zip. It never changes a running Game.
+//! What Manage does for the Games in a data folder, the app's or a server's: one that holds a
+//! `games/` and a `packages/`. It lists each Game with its World and packages, and the Worlds a new
+//! one can be made of; makes one; supplies a missing package's zip; and lists and changes a Game's
+//! players and characters. The app's Manage screen and the server's command line both use it. It
+//! never changes a running Game.
 
 use std::path::{Path, PathBuf};
 
 use wanderdelve_game::installed::{Installed, Packages};
 use wanderdelve_game::{Game, Pin};
-
-use crate::Folders;
 
 /// A Game on this machine, as Manage lists it.
 #[derive(Debug, Clone)]
@@ -45,16 +45,26 @@ impl GameRow {
     }
 }
 
-/// The Games in the app's `games/`, by name.
-pub fn games(folders: &Folders) -> Vec<GameRow> {
-    let Ok(read) = std::fs::read_dir(folders.games()) else {
+/// The `games/` in data folder `root`.
+pub fn games_in(root: &Path) -> PathBuf {
+    root.join("games")
+}
+
+/// The `packages/` in data folder `root`.
+pub fn packages_in(root: &Path) -> PathBuf {
+    root.join("packages")
+}
+
+/// The Games in data folder `root`, by name.
+pub fn games(root: &Path) -> Vec<GameRow> {
+    let Ok(read) = std::fs::read_dir(games_in(root)) else {
         return Vec::new();
     };
     let mut rows: Vec<GameRow> = read
         .flatten()
         .map(|e| e.path())
         .filter(|p| p.join(wanderdelve_game::GAME_FILE).is_file())
-        .map(|folder| row(folders, &folder))
+        .map(|folder| row(root, &folder))
         .collect();
     rows.sort_by(|a, b| {
         a.name
@@ -66,7 +76,7 @@ pub fn games(folders: &Folders) -> Vec<GameRow> {
 }
 
 /// The Game in `folder`, as Manage lists it.
-pub fn row(folders: &Folders, folder: &Path) -> GameRow {
+pub fn row(root: &Path, folder: &Path) -> GameRow {
     let shown = folder
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -76,7 +86,7 @@ pub fn row(folders: &Folders, folder: &Path) -> GameRow {
             folder: folder.to_path_buf(),
             name: game.file.name.clone(),
             running: game.is_running(),
-            packages: game.installed(&folders.packages()),
+            packages: game.installed(&packages_in(root)),
             game: Ok(game),
         },
         Err(e) => GameRow {
@@ -90,8 +100,8 @@ pub fn row(folders: &Folders, folder: &Path) -> GameRow {
 }
 
 /// The installed Worlds a Game can be made of, by name, newest version first.
-pub fn worlds(folders: &Folders) -> Vec<Installed> {
-    let mut worlds = Packages::new(folders.packages()).of_kind(wanderdelve_source::Kind::World);
+pub fn worlds(root: &Path) -> Vec<Installed> {
+    let mut worlds = Packages::new(packages_in(root)).of_kind(wanderdelve_source::Kind::World);
     worlds.sort_by(|a, b| {
         a.manifest
             .name
@@ -104,24 +114,24 @@ pub fn worlds(folders: &Folders) -> Vec<Installed> {
 
 /// Makes a Game called `name` of the World release at `world`, pinned to it and the newest
 /// installed of what it needs.
-pub fn make(folders: &Folders, name: &str, world: &Path) -> Result<Game, String> {
+pub fn make(root: &Path, name: &str, world: &Path) -> Result<Game, String> {
     let name = name.trim();
     if name.is_empty() {
         return Err("Give it a name.".into());
     }
-    let folder = wanderdelve_game::free_folder(&folders.games(), name);
-    let game = Game::of_world(&folder, name, world, &folders.packages()).map_err(|e| e.to_string())?;
+    let folder = wanderdelve_game::free_folder(&games_in(root), name);
+    let game = Game::of_world(&folder, name, world, &packages_in(root)).map_err(|e| e.to_string())?;
     game.write().map_err(|e| e.to_string())?;
     Ok(game)
 }
 
 /// Installs the zip at `zip` for one of the Game at `folder`'s missing packages. Refused while
 /// it's running.
-pub fn supply(folders: &Folders, folder: &Path, zip: &Path) -> Result<(), String> {
+pub fn supply(root: &Path, folder: &Path, zip: &Path) -> Result<(), String> {
     let game = Game::read(folder).map_err(|e| e.to_string())?;
     let _running = game.lock().map_err(|e| e.to_string())?;
     let bytes = std::fs::read(zip).map_err(|e| format!("couldn't read {}: {e}", zip.display()))?;
-    game.supply(&Packages::new(folders.packages()), &bytes)
+    game.supply(&Packages::new(packages_in(root)), &bytes)
         .map(|_| ())
         .map_err(|e| e.to_string())
 }
@@ -165,7 +175,7 @@ fn with_saves<T>(
 pub fn users(folder: &Path) -> Result<Users, String> {
     with_saves(folder, |saves| {
         Ok(Users {
-            mode: wanderdelve_server::auth::mode(saves)?,
+            mode: crate::auth::mode(saves)?,
             players: saves.players().map_err(|e| e.to_string())?,
         })
     })
@@ -180,7 +190,7 @@ pub fn characters(folder: &Path, player: i64) -> Result<Vec<wanderdelve_saves::M
 
 /// Makes `change` to the Game at `folder`. Refused while it's running.
 pub fn change(folder: &Path, change: &Change) -> Result<(), String> {
-    let now = wanderdelve_server::stamps::now();
+    let now = crate::stamps::now();
     with_saves(folder, |saves| {
         let done = match change {
             Change::DeletePlayer(id) => saves.set_player_deleted(*id, Some(&now)),
@@ -191,18 +201,10 @@ pub fn change(folder: &Path, change: &Change) -> Result<(), String> {
             Change::DeleteCharacter(id) => saves.set_character_deleted(*id, Some(&now)),
             Change::RestoreCharacter(id) => saves.set_character_deleted(*id, None),
             Change::Trusted => {
-                return wanderdelve_server::auth::set_mode(
-                    saves,
-                    wanderdelve_protocol::login::Mode::Trusted,
-                    None,
-                );
+                return crate::auth::set_mode(saves, wanderdelve_protocol::login::Mode::Trusted, None);
             }
             Change::Open(shared) => {
-                return wanderdelve_server::auth::set_mode(
-                    saves,
-                    wanderdelve_protocol::login::Mode::Open,
-                    Some(shared),
-                );
+                return crate::auth::set_mode(saves, wanderdelve_protocol::login::Mode::Open, Some(shared));
             }
         };
         done.map_err(|e| e.to_string())

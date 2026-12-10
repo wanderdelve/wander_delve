@@ -74,7 +74,7 @@ impl Screen for ManageScreen {
 
     fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
         if self.games.is_none() {
-            self.games = Some(manage::games(&shared.folders));
+            self.games = Some(manage::games(shared.folders.root()));
         }
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
@@ -131,7 +131,7 @@ impl ManageScreen {
             self.pane = Pane::New;
             self.problem = None;
             self.name.clear();
-            self.worlds = manage::worlds(&shared.folders);
+            self.worlds = manage::worlds(shared.folders.root());
             self.world = self.worlds.first().map(|w| w.path.clone());
         }
     }
@@ -186,7 +186,7 @@ impl ManageScreen {
                             .set_title(format!("The zip of {} {}", pin.slug, pin.version))
                             .add_filter("Package release", &["zip"])
                             .pick_file()
-                            && let Err(why) = manage::supply(&shared.folders, folder, &zip)
+                            && let Err(why) = manage::supply(shared.folders.root(), folder, &zip)
                         {
                             self.problem = Some(why);
                         }
@@ -232,7 +232,7 @@ impl ManageScreen {
         } else if make.clicked()
             && let Some(world) = &self.world
         {
-            match manage::make(&shared.folders, &self.name, world) {
+            match manage::make(shared.folders.root(), &self.name, world) {
                 Ok(game) => {
                     self.games = None;
                     self.pane = Pane::Game(game.folder);
