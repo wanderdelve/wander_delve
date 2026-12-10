@@ -60,6 +60,8 @@ mod warm;
 /// A tile as drawing needs it: its corner heights, its cells' terrains and water, and its paint.
 #[derive(Clone, Debug)]
 pub struct DrawnTile {
+    /// The biomes its cells' terrains are among.
+    pub biomes: Arc<Biomes>,
     /// `CELL_CORNERS` × `CELL_CORNERS` corner heights, row by row, feet.
     pub heights: Vec<f32>,
     /// Each cell's terrain, its place among the ground's biomes' terrains (`Ground::biomes`), row
@@ -659,6 +661,7 @@ impl Ground {
                 .transpose()
                 .map_err(|e| e.context(format!("tile {tx}, {tz}'s paint")))?;
             Ok(DrawnTile {
+                biomes: self.biomes.clone(),
                 heights: tile.heights.clone(),
                 terrain: tile.biome.iter().map(|&c| self.biomes.place(c)).collect(),
                 level: tile.level.clone(),

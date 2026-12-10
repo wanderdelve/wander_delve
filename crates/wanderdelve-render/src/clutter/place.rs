@@ -4,7 +4,7 @@
 //! kind of place, gathered into patches covering about `patches` of it where it says.
 
 use std::collections::HashSet;
-use std::sync::LazyLock;
+use std::sync::Arc;
 
 use serde::Deserialize;
 use wanderdelve_ground::{Biomes, CELL_FT, TILE_FT};
@@ -102,14 +102,11 @@ const WATER_RULES: [WaterRule; 10] = [
     ("waterweed", "stillBed", 0.5, 0.4, &[], true),
 ];
 
-#[derive(Deserialize)]
-struct BiomeFile {
-    biomes: Vec<BiomeDef>,
-}
-
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 struct BiomeDef {
+    #[serde(default)]
     tags: Vec<String>,
+    #[serde(default)]
     clutter: BiomeClutter,
     #[serde(rename = "subBiomes", default)]
     sub_biomes: Vec<SubDef>,
@@ -149,11 +146,20 @@ struct Table {
     barren: Vec<bool>,
 }
 
-static TABLE: LazyLock<Table> = LazyLock::new(|| {
-    let file: BiomeFile =
-        serde_json::from_str(include_str!("../../../../data/stock/biomes.json")).expect("the stock biomes");
-    let defs = &file.biomes;
-    let count = Biomes::stock().biomes.len() as i32;
+/// The rules of `biomes`' terrains.
+fn table(biomes: &Biomes) -> Arc<Table> {
+    biomes.derived("clutter rules", make_table)
+}
+
+fn make_table(biomes: &Biomes) -> Table {
+    let defs: Vec<BiomeDef> = biomes
+        .biomes
+        .iter()
+        .map(|b| serde_json::from_value(b.definition.clone()).unwrap_or_default())
+        .collect();
+    let defs = &defs;
+    let count = biomes.biomes.len() as i32;
+    let numbered = |n: usize| biomes.biomes.iter().position(|b| b.number == n);
     // A rule's `r` stays as others come and go: from its biome's place, and its terrain's in
     // its biome, which never change.
     let stable = |b: usize, t: usize| {
@@ -188,7 +194,10 @@ static TABLE: LazyLock<Table> = LazyLock::new(|| {
                 Some(SubDef {
                     clutter_as: Some(other),
                     ..
-                }) => (&defs[*other].clutter, *other, 0),
+                }) if numbered(*other).is_some() => {
+                    let other = numbered(*other).expect("just found");
+                    (&defs[other].clutter, other, 0)
+                }
                 _ => (&def.clutter, b, 0),
             };
             table.ground.push(rules(&source.ground, 64, sb, st));
@@ -199,7 +208,7 @@ static TABLE: LazyLock<Table> = LazyLock::new(|| {
         }
     }
     table
-});
+}
 
 /// The kinds of place a cell is, for rules' places, from its height, slope in degrees and water.
 pub fn place_of(height: f64, slope: f64, water: Option<Water>) -> HashSet<&'static str> {
@@ -284,10 +293,11 @@ fn ground_normal(height_at: &impl Fn(f64, f64) -> f64, x: f64, z: f64) -> [f64; 
 pub fn tile_clutter(
     tx: i64,
     tz: i64,
+    biomes: &Biomes,
     cell_at: impl Fn(usize, usize) -> Cell,
     height_at: impl Fn(f64, f64) -> f64,
 ) -> Vec<Clutter> {
-    let table = &*TABLE;
+    let table = table(biomes);
     let n = (TILE_FT / CELL_FT) as usize;
     // The rules' counts are for a 4 ft square of ground.
     let per_cell = (CELL_FT / 4.0).powi(2);
@@ -357,7 +367,7 @@ pub fn tile_clutter(
             };
             let wet = cell.water.is_some_and(|w| w.wet);
             if !wet && cell.slope < STEEP_DEG {
-                for rule in &table.ground[cell.biome] {
+                for rule in table.ground.get(cell.biome).into_iter().flatten() {
                     add(&rule.kind, rule.per, rule.patches, rule.r);
                 }
             }
@@ -366,15 +376,21 @@ pub fn tile_clutter(
             }
             let places = place_of(cell.height, cell.slope, cell.water);
             for (r, (kind, at, per, patches, tags, grows)) in WATER_RULES.iter().enumerate() {
-                let tagged =
-                    tags.is_empty() || tags.iter().any(|t| table.tags[cell.biome].iter().any(|o| o == t));
-                if !places.contains(at) || !tagged || (*grows && table.barren[cell.biome]) {
+                let tagged = tags.is_empty()
+                    || tags.iter().any(|t| {
+                        table
+                            .tags
+                            .get(cell.biome)
+                            .is_some_and(|own| own.contains(&t.to_string()))
+                    });
+                if !places.contains(at) || !tagged || (*grows && table.barren.get(cell.biome) == Some(&true))
+                {
                     continue;
                 }
                 add(kind, *per, *patches, r as i32);
             }
             if places.contains("shore") || places.contains("bank") {
-                for rule in &table.shore[cell.biome] {
+                for rule in table.shore.get(cell.biome).into_iter().flatten() {
                     add(&rule.kind, rule.per, rule.patches, rule.r);
                 }
             }

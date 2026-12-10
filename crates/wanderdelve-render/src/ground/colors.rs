@@ -78,8 +78,7 @@ pub fn painted(paint: &Paint) -> Vec<[u8; 3]> {
 
 /// An unpainted tile's cells' colours: each its biome's look for flat ground. Plates from before
 /// paint, as the fixture world's are, draw this way.
-pub fn unpainted(terrain: &[u16]) -> Vec<[u8; 3]> {
-    let biomes = Biomes::stock();
+pub fn unpainted(terrain: &[u16], biomes: &Biomes) -> Vec<[u8; 3]> {
     terrain
         .iter()
         .map(|&t| {

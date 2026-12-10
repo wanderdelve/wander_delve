@@ -159,6 +159,7 @@ pub fn make(source: &Shared, tile: (i64, i64)) -> Vec<Clutter> {
     let all = tile_clutter(
         tile.0,
         tile.1,
+        &own.biomes,
         |i, j| cell(&own, &near, i, j),
         |x, z| source.ground_height(x, z).unwrap_or(0.0),
     );
@@ -184,11 +185,8 @@ pub fn make(source: &Shared, tile: (i64, i64)) -> Vec<Clutter> {
                 let j = (((z - z0) / CELL_FT).floor().max(0.0) as usize).min(TILE_CELLS - 1);
                 cell(&own, &near, i, j)
             };
-            let tags_at = |x: f64, z: f64| -> Vec<String> {
-                wanderdelve_ground::Biomes::stock()
-                    .tags(cell_of(x, z).biome as u16)
-                    .to_vec()
-            };
+            let tags_at =
+                |x: f64, z: f64| -> Vec<String> { own.biomes.tags(cell_of(x, z).biome as u16).to_vec() };
             // Bare rock: ground too steep to stand on, which the ground draws as rock.
             let rock_at = |x: f64, z: f64| cell_of(x, z).slope >= STEEP_DEG;
             let ground: Vec<f64> = pieces.corners.iter().flatten().map(|&v| f64::from(v)).collect();

@@ -155,7 +155,7 @@ impl CaveGround for GroundRound<'_> {
             let tile = self.ground.drawn_tile(tx, tz).ok().flatten()?;
             Some(match &tile.paint {
                 Some(paint) => colors::painted(paint),
-                None => colors::unpainted(&tile.terrain),
+                None => colors::unpainted(&tile.terrain, &tile.biomes),
             })
         });
         let Some(cells) = cells else { return [0.5; 3] };

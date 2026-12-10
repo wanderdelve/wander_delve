@@ -87,6 +87,7 @@ impl crate::ground::TileSource for Lawn {
     fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
         use wanderdelve_ground::{CELL_CORNERS, TILE_CELLS};
         Some(wanderdelve_ground::DrawnTile {
+            biomes: wanderdelve_ground::Biomes::stock(),
             heights: vec![0.0; CELL_CORNERS * CELL_CORNERS],
             terrain: vec![0; TILE_CELLS * TILE_CELLS],
             level: None,
@@ -257,6 +258,7 @@ impl crate::ground::TileSource for Lake {
     fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
         use wanderdelve_ground::{CELL_CORNERS, TILE_CELLS};
         Some(wanderdelve_ground::DrawnTile {
+            biomes: wanderdelve_ground::Biomes::stock(),
             heights: vec![-6.0; CELL_CORNERS * CELL_CORNERS],
             terrain: vec![self.0; TILE_CELLS * TILE_CELLS],
             level: Some(vec![0.0; TILE_CELLS * TILE_CELLS]),

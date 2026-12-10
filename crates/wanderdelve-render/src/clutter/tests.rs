@@ -40,7 +40,7 @@ fn height_at(x: f64, z: f64) -> f64 {
 fn clutter_grows_where_the_old_client_grows_it() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/clutter/tile.json");
     let theirs: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
-    let ours = tile_clutter(1, -2, cell_at, height_at);
+    let ours = tile_clutter(1, -2, &wanderdelve_ground::Biomes::stock(), cell_at, height_at);
     assert_eq!(ours.len() as u64, theirs["count"].as_u64().unwrap());
     let mut counts = std::collections::BTreeMap::<&str, u64>::new();
     for c in &ours {
@@ -152,6 +152,7 @@ fn the_frond_picture_has_a_stem_and_leaflets_on_clear() {
 fn dry_tile() -> wanderdelve_ground::DrawnTile {
     use wanderdelve_ground::{CELL_CORNERS, TILE_CELLS};
     wanderdelve_ground::DrawnTile {
+        biomes: wanderdelve_ground::Biomes::stock(),
         heights: vec![10.0; CELL_CORNERS * CELL_CORNERS],
         terrain: vec![0; TILE_CELLS * TILE_CELLS],
         level: None,

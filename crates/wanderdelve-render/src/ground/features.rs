@@ -10,11 +10,11 @@
 //! - flat: the rest.
 
 use std::collections::HashMap;
-use std::sync::LazyLock;
+use std::sync::Arc;
 
 use serde::Deserialize;
 use wanderdelve_ground::paint::{Chunk, LAYERS, POINTS, Paint, WEIGHT_STEPS};
-use wanderdelve_ground::{CELL_CORNERS, CELL_FT, CHUNK_CELLS, DrawnTile, TILE_CELLS, WATER_TYPES};
+use wanderdelve_ground::{Biomes, CELL_CORNERS, CELL_FT, CHUNK_CELLS, DrawnTile, TILE_CELLS, WATER_TYPES};
 
 use crate::clutter::cells::{near_water, slope_of};
 use crate::looks::LOOKS;
@@ -28,13 +28,9 @@ const PATCH_STEPS: f64 = 63.0;
 /// A class's looks: its look, its patches' look, and how much of it is patches.
 type ClassLooks = (String, String, f64);
 
-#[derive(Deserialize)]
-struct BiomeFile {
-    biomes: Vec<BiomeDef>,
-}
-
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 struct BiomeDef {
+    #[serde(default)]
     ground: HashMap<String, ClassDef>,
     #[serde(rename = "subBiomes", default)]
     sub_biomes: Vec<SubDef>,
@@ -55,33 +51,39 @@ struct ClassDef {
     share: f64,
 }
 
-/// Each terrain's classes' looks, by terrain index: its own where its sub-biome has some, else
-/// those of the biome its groundAs names, else its biome's.
-static TERRAINS: LazyLock<Vec<HashMap<String, ClassLooks>>> = LazyLock::new(|| {
-    let file: BiomeFile =
-        serde_json::from_str(include_str!("../../../../data/stock/biomes.json")).expect("the stock biomes");
-    let classes = |ground: &HashMap<String, ClassDef>| -> HashMap<String, ClassLooks> {
-        ground
+/// Each terrain's classes' looks, by its place among `biomes`' terrains: its own where its
+/// sub-biome has some, else those of the biome its groundAs names, else its biome's.
+fn terrain_classes(biomes: &Biomes) -> Arc<Vec<HashMap<String, ClassLooks>>> {
+    biomes.derived("ground classes", |biomes| {
+        let defs: Vec<BiomeDef> = biomes
+            .biomes
             .iter()
-            .map(|(kind, d)| {
-                let patch = d.patch.clone().unwrap_or_else(|| d.look.clone());
-                (kind.clone(), (d.look.clone(), patch, d.share))
-            })
-            .collect()
-    };
-    let mut out = Vec::new();
-    for def in &file.biomes {
-        out.push(classes(&def.ground));
-        for sub in &def.sub_biomes {
-            out.push(match (&sub.ground, sub.ground_as) {
-                (Some(own), _) => classes(own),
-                (None, Some(other)) => classes(&file.biomes[other].ground),
-                (None, None) => classes(&def.ground),
-            });
+            .map(|b| serde_json::from_value(b.definition.clone()).unwrap_or_default())
+            .collect();
+        let classes = |ground: &HashMap<String, ClassDef>| -> HashMap<String, ClassLooks> {
+            ground
+                .iter()
+                .map(|(kind, d)| {
+                    let patch = d.patch.clone().unwrap_or_else(|| d.look.clone());
+                    (kind.clone(), (d.look.clone(), patch, d.share))
+                })
+                .collect()
+        };
+        let numbered = |n: usize| biomes.biomes.iter().position(|b| b.number == n).map(|k| &defs[k]);
+        let mut out = Vec::new();
+        for def in &defs {
+            out.push(classes(&def.ground));
+            for sub in &def.sub_biomes {
+                out.push(match (&sub.ground, sub.ground_as.and_then(numbered)) {
+                    (Some(own), _) => classes(own),
+                    (None, Some(other)) => classes(&other.ground),
+                    (None, None) => classes(&def.ground),
+                });
+            }
         }
-    }
-    out
-});
+        out
+    })
+}
 
 /// The bed under each of WATER_TYPES, as biomes' classes are.
 fn bed(kind: u8) -> (&'static str, &'static str, f64) {
@@ -132,6 +134,7 @@ pub struct CellLooks {
 /// water near each cell, `near`, and of running water, `runs`, NaN where there's none (as
 /// `clutter::cells::near_water` finds them).
 pub fn cell_looks(tile: &DrawnTile, near: &[f32], runs: &[f32]) -> CellLooks {
+    let terrains = terrain_classes(&tile.biomes);
     let n = TILE_CELLS;
     let mut out = CellLooks {
         looks: vec![0; n * n],
@@ -169,9 +172,10 @@ pub fn cell_looks(tile: &DrawnTile, near: &[f32], runs: &[f32]) -> CellLooks {
                 let (l, p, s) = bed(water.as_ref().map_or(0, |w| w.kind));
                 (l.to_string(), p.to_string(), s)
             } else {
-                let classes = TERRAINS.get(usize::from(tile.terrain[k])).unwrap_or(&TERRAINS[0]);
-                classes
-                    .get(kind)
+                terrains
+                    .get(usize::from(tile.terrain[k]))
+                    .or(terrains.first())
+                    .and_then(|classes| classes.get(kind))
                     .cloned()
                     .unwrap_or_else(|| (String::new(), String::new(), 0.0))
             };

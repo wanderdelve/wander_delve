@@ -4,8 +4,9 @@
 //! BIOME_TERRAINS plus its sub-biome; the ground gives drawing each cell's place among the table's
 //! terrains instead. And water types (client/src/v2/water.js).
 
+use std::any::Any;
 use std::collections::HashMap;
-use std::sync::{Arc, LazyLock};
+use std::sync::{Arc, LazyLock, Mutex};
 
 use serde::Deserialize;
 
@@ -81,6 +82,17 @@ pub struct Biomes {
     pub first: Vec<usize>,
     /// Each terrain's place, by its code.
     by_code: HashMap<u16, u16>,
+    derived: Derived,
+}
+
+/// What's been worked out from a table, by name.
+#[derive(Clone, Default)]
+struct Derived(Arc<Mutex<HashMap<&'static str, Arc<dyn Any + Send + Sync>>>>);
+
+impl std::fmt::Debug for Derived {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Derived")
+    }
 }
 
 impl Biomes {
@@ -109,6 +121,21 @@ impl Biomes {
             });
         }
         Ok(out)
+    }
+
+    /// What `make` works out from the table, kept under `name` the first time it's asked for.
+    pub fn derived<T: Any + Send + Sync>(
+        &self,
+        name: &'static str,
+        make: impl FnOnce(&Biomes) -> T,
+    ) -> Arc<T> {
+        let mut kept = self.derived.0.lock().expect("a biome table's derived data");
+        if let Some(found) = kept.get(name).and_then(|d| d.clone().downcast::<T>().ok()) {
+            return found;
+        }
+        let made = Arc::new(make(self));
+        kept.insert(name, made.clone());
+        made
     }
 
     /// The stock biomes, numbered by their ids.

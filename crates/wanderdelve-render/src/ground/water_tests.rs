@@ -15,6 +15,7 @@ fn tile(ground: f32, level: f32, kind: u8, wet: impl Fn(usize, usize) -> bool) -
         }
     }
     DrawnTile {
+        biomes: wanderdelve_ground::Biomes::stock(),
         heights: vec![ground; CELL_CORNERS * CELL_CORNERS],
         terrain: vec![0; CELLS],
         level: Some(levels),
@@ -28,6 +29,7 @@ fn tile(ground: f32, level: f32, kind: u8, wet: impl Fn(usize, usize) -> bool) -
 
 fn dry(ground: f32) -> DrawnTile {
     DrawnTile {
+        biomes: wanderdelve_ground::Biomes::stock(),
         level: None,
         kind: Vec::new(),
         ..tile(ground, 0.0, 0, |_, _| false)
@@ -103,10 +105,18 @@ fn the_sea_reaches_a_cell_onto_ground_rising_out_of_it() {
 
 #[test]
 fn biomes_change_how_water_looks() {
-    let lake = look_of(1, 0);
+    let lake = look_of(1, 0, &wanderdelve_ground::Biomes::stock());
     assert!(!lake.lava && lake.opacity == 0.85);
-    let volcanic = look_of(1, wanderdelve_ground::Biomes::stock().first[26] as u16);
+    let volcanic = look_of(
+        1,
+        wanderdelve_ground::Biomes::stock().first[26] as u16,
+        &wanderdelve_ground::Biomes::stock(),
+    );
     assert!(volcanic.lava && volcanic.opacity == 1.0);
-    let snowy = look_of(1, wanderdelve_ground::Biomes::stock().first[9] as u16);
+    let snowy = look_of(
+        1,
+        wanderdelve_ground::Biomes::stock().first[9] as u16,
+        &wanderdelve_ground::Biomes::stock(),
+    );
     assert_eq!(snowy.still, 1.0);
 }

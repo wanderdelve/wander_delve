@@ -24,5 +24,8 @@ fn painted_cells_colour_as_the_old_client_colours_them_from_afar() {
 #[test]
 fn unpainted_cells_take_their_biomes_look_for_flat_ground() {
     // Terrain 0 is plains, whose flat ground is grass.
-    assert_eq!(unpainted(&[0, 0]), vec![LOOKS.rgb(0); 2]);
+    assert_eq!(
+        unpainted(&[0, 0], &wanderdelve_ground::Biomes::stock()),
+        vec![LOOKS.rgb(0); 2]
+    );
 }

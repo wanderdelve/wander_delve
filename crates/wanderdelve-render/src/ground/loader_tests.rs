@@ -16,6 +16,7 @@ impl TileSource for East {
         std::thread::sleep(Duration::from_millis(5));
         self.read.lock().unwrap().push((tx, tz));
         (tx >= 0).then(|| DrawnTile {
+            biomes: wanderdelve_ground::Biomes::stock(),
             heights: vec![tx as f32; CELL_CORNERS * CELL_CORNERS],
             terrain: vec![0; TILE_CELLS * TILE_CELLS],
             level: None,

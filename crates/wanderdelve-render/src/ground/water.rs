@@ -57,7 +57,7 @@ fn hex(color: &str) -> Option<[f32; 3]> {
 }
 
 /// How water of type `kind` (into `WATER_TYPES`) looks on terrain `terrain`.
-pub fn look_of(kind: u8, terrain: u16) -> WaterLook {
+pub fn look_of(kind: u8, terrain: u16, biomes: &wanderdelve_ground::Biomes) -> WaterLook {
     let (color, opacity) = TYPE_LOOKS[(kind as usize).min(WATER_TYPES.len() - 1)];
     let mut look = WaterLook {
         color: rgb(color).to_array(),
@@ -66,7 +66,7 @@ pub fn look_of(kind: u8, terrain: u16) -> WaterLook {
         emissive: [0.0; 3],
         lava: false,
     };
-    if let Some(water) = wanderdelve_ground::Biomes::stock().water(terrain) {
+    if let Some(water) = biomes.water(terrain) {
         if let Some(c) = water.color.as_deref().and_then(hex) {
             look.color = c;
         }
@@ -171,7 +171,7 @@ pub fn water_surface<'a>(
     let deep_cell = |i: usize, j: usize, l: f32| {
         deep(i, j, l) && deep(i + 1, j, l) && deep(i, j + 1, l) && deep(i + 1, j + 1, l)
     };
-    let look_at = |k: usize| look_of(kind[k], own.terrain.get(k).copied().unwrap_or(0));
+    let look_at = |k: usize| look_of(kind[k], own.terrain.get(k).copied().unwrap_or(0), &own.biomes);
     let (x0, z0) = (tile.0 as f32 * TILE_FT as f32, tile.1 as f32 * TILE_FT as f32);
     let cell_ft = CELL_FT as f32;
     let mut out = Vec::new();

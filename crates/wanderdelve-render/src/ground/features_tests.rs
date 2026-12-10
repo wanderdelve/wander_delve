@@ -39,6 +39,7 @@ fn tile() -> DrawnTile {
         }
     }
     DrawnTile {
+        biomes: wanderdelve_ground::Biomes::stock(),
         heights,
         terrain,
         level: Some(level),
@@ -134,6 +135,7 @@ fn chunks_keep_the_layers_most_of_their_cells_have_as_the_old_client_paints_them
 fn flat_dry_ground_of_one_biome_is_one_look_a_chunk() {
     let n = TILE_CELLS;
     let tile = DrawnTile {
+        biomes: wanderdelve_ground::Biomes::stock(),
         heights: vec![5.0; CELL_CORNERS * CELL_CORNERS],
         terrain: vec![0; n * n],
         level: None,
