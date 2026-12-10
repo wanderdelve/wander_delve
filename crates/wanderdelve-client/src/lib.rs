@@ -48,6 +48,7 @@ pub mod professions;
 pub mod professions_view;
 pub mod quest_view;
 pub mod quests;
+pub mod reconnect;
 pub mod records;
 pub mod records_view;
 pub mod reports;
@@ -159,6 +160,8 @@ mod professions_view_tests;
 mod quest_view_tests;
 #[cfg(test)]
 mod quests_tests;
+#[cfg(test)]
+mod reconnect_tests;
 #[cfg(test)]
 mod records_tests;
 #[cfg(test)]

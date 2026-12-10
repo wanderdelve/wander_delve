@@ -1,6 +1,7 @@
 //! Playing: on a server, once it's checked that it runs the world you picked, or alone, on the
 //! app's own server.
 
+use crate::reconnect::{self, AfterClose};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -37,6 +38,8 @@ pub struct PlayingScreen {
     /// The login the server asks for, if it asks.
     logs_in: Option<Credentials>,
     stage: Stage,
+    /// The tries to enter again since the connection dropped, while it's getting back in.
+    reconnecting: Option<u32>,
 }
 
 enum Stage {
@@ -47,6 +50,11 @@ enum Stage {
     /// Starting the app's own server.
     Starting(Loading<Result<Host, String>>),
     Playing(Box<Session>),
+    /// The connection dropped, why, and when to enter again.
+    Retrying {
+        why: String,
+        at: std::time::Instant,
+    },
     /// It ended, and why.
     Ended(String),
 }
@@ -139,6 +147,8 @@ struct Session {
     menu: crate::menu::Menu,
     /// What people near you said, over their heads.
     bubbles: crate::bubbles::Bubbles,
+    /// The last error the server sent, and when, which says why if the connection then ends.
+    told: Option<(String, std::time::Instant)>,
     record_windows: crate::records_view::RecordWindows,
 }
 
@@ -213,6 +223,7 @@ impl Session {
             library_windows: crate::library_view::LibraryWindows::default(),
             menu: crate::menu::Menu::default(),
             bubbles: crate::bubbles::Bubbles::default(),
+            told: None,
             record_windows: crate::records_view::RecordWindows::default(),
             book,
         }
@@ -225,6 +236,9 @@ impl Session {
         let you = self.scene.you.as_ref().map_or(0, |you| you.id);
         self.log.hear(message, you, self.scene.now());
         self.bubbles.hear(message, you, self.scene.now(), self.log.filter);
+        if let ServerMessage::Error(m) = message {
+            self.told = Some((m.message.clone(), std::time::Instant::now()));
+        }
         self.meter.hear(message);
         self.social.hear(message, self.scene.now());
         self.mail.hear(message);
@@ -332,6 +346,7 @@ impl PlayingScreen {
             login,
             logs_in,
             stage: Stage::Waiting,
+            reconnecting: None,
         }
     }
 
@@ -343,6 +358,7 @@ impl PlayingScreen {
             login,
             logs_in: None,
             stage: Stage::Waiting,
+            reconnecting: None,
         }
     }
 
@@ -375,6 +391,26 @@ impl PlayingScreen {
         }));
     }
 
+    /// Waits to enter again, try `tries` since the connection dropped with `why`.
+    fn retry(&mut self, why: String, tries: u32) {
+        self.reconnecting = Some(tries);
+        self.stage = Stage::Retrying {
+            why,
+            at: std::time::Instant::now() + reconnect::delay(tries),
+        };
+    }
+
+    /// Ends with `why`, or while getting back in, waits to try again.
+    fn ended_or_retried(&self, why: String) -> Stage {
+        match self.reconnecting {
+            Some(n) => Stage::Retrying {
+                why,
+                at: std::time::Instant::now() + reconnect::delay(n + 1),
+            },
+            None => Stage::Ended(why),
+        }
+    }
+
     /// Plays on the app's own server, once it's started.
     fn started(&self, ctx: &egui::Context, host: Result<Host, String>) -> Stage {
         let host = match host {
@@ -403,7 +439,7 @@ impl PlayingScreen {
             pins,
         } = match checked {
             Ok(checked) => checked,
-            Err(why) => return Stage::Ended(why),
+            Err(why) => return self.ended_or_retried(why),
         };
         let server = if status.name.is_empty() {
             addr
@@ -458,6 +494,9 @@ impl Screen for PlayingScreen {
             Stage::Checking(loading) => {
                 if let Some(checked) = loading.take() {
                     self.stage = self.checked(ui.ctx(), checked);
+                    if matches!(self.stage, Stage::Retrying { .. }) {
+                        self.reconnecting = self.reconnecting.map(|n| n + 1);
+                    }
                 }
             }
             Stage::Starting(loading) => {
@@ -468,14 +507,42 @@ impl Screen for PlayingScreen {
             Stage::Playing(session) => {
                 session.scene.advance(session.began.elapsed().as_secs_f64());
                 session.log.filter = shared.options.interface.chat_filter;
+                if session.scene.you.is_some() {
+                    self.reconnecting = None;
+                }
                 for heard in session.conn.heard() {
                     match heard {
                         Heard::Message(message) => session.hear(&message),
                         Heard::Closed(why) => {
-                            self.stage = Stage::Ended(why);
+                            let told = session
+                                .told
+                                .as_ref()
+                                .filter(|(_, at)| at.elapsed() <= reconnect::TOLD_WITHIN)
+                                .map(|(text, _)| text.as_str());
+                            let welcomed = session.scene.you.is_some();
+                            match reconnect::after_close(self.addr.is_some(), session.menu.leave, told, &why)
+                            {
+                                AfterClose::Leave => return Nav::Back,
+                                AfterClose::End(why) => self.stage = Stage::Ended(why),
+                                AfterClose::Retry => {
+                                    let tries = match self.reconnecting {
+                                        Some(n) if !welcomed => n + 1,
+                                        _ => 0,
+                                    };
+                                    self.retry(why, tries);
+                                }
+                            }
                             break;
                         }
                     }
+                }
+            }
+            Stage::Retrying { at, .. } => {
+                let wait = at.saturating_duration_since(std::time::Instant::now());
+                if wait.is_zero() {
+                    self.stage = Stage::Waiting;
+                } else {
+                    ui.ctx().request_repaint_after(wait);
                 }
             }
             Stage::Ended(_) => {}
@@ -493,14 +560,43 @@ impl Screen for PlayingScreen {
                 });
                 Nav::Stay
             }
+            Stage::Retrying { why, at } => {
+                let wait = at.saturating_duration_since(std::time::Instant::now());
+                ui.label(theme::heading("Reconnecting", 22.0));
+                ui.label(theme::muted(format!("The connection dropped: {why}.")));
+                if !wait.is_zero() {
+                    ui.label(theme::muted(format!(
+                        "Trying again in {} s.",
+                        wait.as_secs_f32().ceil()
+                    )));
+                }
+                ui.add_space(16.0);
+                ui.horizontal(|ui| {
+                    if ui.button("Try now").clicked() {
+                        self.stage = Stage::Waiting;
+                    }
+                    if ui.button("Back to Play").clicked() {
+                        return Nav::Back;
+                    }
+                    Nav::Stay
+                })
+                .inner
+            }
             Stage::Ended(why) => {
                 ui.label(theme::heading("You're out of the game", 22.0));
                 ui.label(theme::muted(why));
                 ui.add_space(16.0);
-                if ui.button("Back to Play").clicked() {
-                    return Nav::Back;
-                }
-                Nav::Stay
+                let mut nav = Nav::Stay;
+                ui.horizontal(|ui| {
+                    if self.addr.is_some() && ui.button("Try again").clicked() {
+                        self.reconnecting = None;
+                        self.stage = Stage::Waiting;
+                    }
+                    if ui.button("Back to Play").clicked() {
+                        nav = Nav::Back;
+                    }
+                });
+                nav
             }
             Stage::Playing(_) => self.playing(ui, shared),
         }

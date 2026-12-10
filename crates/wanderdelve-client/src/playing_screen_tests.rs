@@ -846,3 +846,41 @@ fn what_you_say_shows_in_the_log_and_over_your_head() {
     });
     leave(&mut harness);
 }
+
+#[test]
+fn entering_somewhere_else_puts_you_out_here_with_try_again_not_a_retry() {
+    let server = Server::on(&fixture());
+    let enter = || {
+        let (dir, mut shared) = fresh();
+        shared.worlds = Arc::new(your_worlds(dir.path()));
+        shared.server = Some(server.addr.clone());
+        let playing = PlayingScreen::new(&server.addr, "fixture", Login::Named("Ada".into()), None);
+        let mut harness = testing::harness(App::new(playing, shared));
+        run_until(&mut harness, "entered", |h| h.query_by_label("Ada").is_some());
+        (dir, harness)
+    };
+    let (_first_dir, mut first) = enter();
+    let (_second_dir, second) = enter();
+    run_until(&mut first, "was put out", |h| {
+        h.query_by_label("You entered the game somewhere else.").is_some()
+    });
+    assert!(first.query_by_label("Try again").is_some());
+    assert!(first.query_by_label("Reconnecting").is_none());
+    assert!(second.query_by_label("Ada").is_some(), "the second plays on");
+}
+
+#[test]
+fn a_dropped_connection_tries_to_enter_again() {
+    let server = Server::on(&fixture());
+    let (dir, mut shared) = fresh();
+    shared.worlds = Arc::new(your_worlds(dir.path()));
+    shared.server = Some(server.addr.clone());
+    let playing = PlayingScreen::new(&server.addr, "fixture", Login::Named("Ada".into()), None);
+    let mut harness = testing::harness(App::new(playing, shared));
+    run_until(&mut harness, "entered", |h| h.query_by_label("Ada").is_some());
+    drop(server);
+    run_until(&mut harness, "reconnecting", |h| {
+        h.query_by_label("Reconnecting").is_some()
+    });
+    tap(&mut harness, "Back to Play");
+}
