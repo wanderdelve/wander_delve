@@ -89,8 +89,8 @@ fn main() -> anyhow::Result<()> {
     shell::run(App::new(Start::default(), shared))
 }
 
-/// Logs to the terminal and to a file a day in the logs folder, keeping a week of them. Logs
-/// reach the file until the guard drops.
+/// Logs to the terminal and to a file a day in the logs folder, keeping a week of them, and keeps
+/// the recent warnings and errors for problem reports. Logs reach the file until the guard drops.
 fn log_to(folders: &Folders) -> anyhow::Result<WorkerGuard> {
     let files = RollingFileAppender::builder()
         .rotation(Rotation::DAILY)
@@ -107,6 +107,12 @@ fn log_to(folders: &Folders) -> anyhow::Result<WorkerGuard> {
             tracing_subscriber::fmt::layer()
                 .with_ansi(false)
                 .with_writer(file),
+        )
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_ansi(false)
+                .with_writer(wanderdelve_client::recent_log::Keeper::default)
+                .with_filter(tracing_subscriber::filter::LevelFilter::WARN),
         )
         .init();
     Ok(guard)

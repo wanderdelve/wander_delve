@@ -60,6 +60,7 @@ pub mod professions_view;
 pub mod quest_map;
 pub mod quest_view;
 pub mod quests;
+pub mod recent_log;
 pub mod reconnect;
 pub mod records;
 pub mod records_view;
