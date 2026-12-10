@@ -7,6 +7,7 @@
 pub mod baking;
 #[cfg(test)]
 mod baking_tests;
+pub mod biome_assets;
 mod biomes;
 mod cache;
 mod cavemesh;
@@ -169,7 +170,8 @@ struct Plate {
 pub struct Ground {
     source: Arc<Source>,
     continent: String,
-    biomes: Arc<Biomes>,
+    /// The biomes its cells store, read when first asked for.
+    biomes: std::sync::OnceLock<Arc<Biomes>>,
     /// A package Land's slabs by plate, and its placed structures with the tiles they reach.
     land: Cache<(), Arc<LandPlaced>>,
     plates: Cache<(i64, i64), Option<Arc<Plate>>>,
@@ -216,6 +218,13 @@ pub struct Ground {
     warmer: warm::Warmer,
 }
 
+/// A Land's `biomes.json`: the biomes its cells store, by name, each at the place cells store it
+/// by; null for a place no biome is at.
+#[derive(serde::Deserialize)]
+struct LandBiomes {
+    biomes: Vec<Option<String>>,
+}
+
 /// What a package Land places across its plates: its slabs, each by the plate it's at, and its
 /// placed structures, each with the tiles it reaches.
 #[derive(Default)]
@@ -237,7 +246,7 @@ impl Ground {
         Ground {
             source,
             continent: continent.to_string(),
-            biomes: Biomes::stock(),
+            biomes: std::sync::OnceLock::new(),
             land: Cache::default(),
             plates: Cache::default(),
             platters: Cache::default(),
@@ -661,9 +670,9 @@ impl Ground {
                 .transpose()
                 .map_err(|e| e.context(format!("tile {tx}, {tz}'s paint")))?;
             Ok(DrawnTile {
-                biomes: self.biomes.clone(),
+                biomes: self.biomes().clone(),
                 heights: tile.heights.clone(),
-                terrain: tile.biome.iter().map(|&c| self.biomes.place(c)).collect(),
+                terrain: tile.biome.iter().map(|&c| self.biomes().place(c)).collect(),
                 level: tile.level.clone(),
                 kind: tile.kind.clone(),
                 flow: tile.flow.clone(),
@@ -784,16 +793,52 @@ impl Ground {
         let (tx, tz, k) = Self::cell(x, z);
         Ok(self
             .with_tile(tx, tz, |t| {
-                let b = self.biomes.place(*t.biome.get(k)?);
-                let biome = self.biomes.biome(b)?;
+                let b = self.biomes().place(*t.biome.get(k)?);
+                let biome = self.biomes().biome(b)?;
                 Some((biome.name.clone(), biome.tags.clone()))
             })?
             .flatten())
     }
 
-    /// The biomes its cells' terrains are among.
+    /// The biomes its cells' terrains are among: a package Land's, those it lists from its
+    /// set's packages; world files', the stock biomes, unless `with_biomes` gave others.
     pub fn biomes(&self) -> &Arc<Biomes> {
-        &self.biomes
+        self.biomes.get_or_init(|| match &*self.source {
+            Source::Files(_) => Biomes::stock(),
+            Source::Package(world) => Arc::new(self.land_biomes(world).unwrap_or_else(|e| {
+                eprintln!("couldn't read land {}'s biomes: {e}", self.continent);
+                Biomes::default()
+            })),
+        })
+    }
+
+    /// The ground with `biomes` for the biomes its cells store.
+    pub fn with_biomes(self, biomes: Arc<Biomes>) -> Ground {
+        let _ = self.biomes.set(biomes);
+        self
+    }
+
+    /// The biomes a package Land lists in `lands/<land>/biomes.json`, found among its set's
+    /// packages.
+    fn land_biomes(
+        &self,
+        world: &wanderdelve_world::source::PackageWorld,
+    ) -> std::result::Result<Biomes, String> {
+        let path = format!("lands/{}/biomes.json", self.continent);
+        let Some(bytes) = world.folder.read(&path).map_err(|e| e.to_string())? else {
+            return Ok(Biomes::default());
+        };
+        let palette: LandBiomes = serde_json::from_slice(&bytes).map_err(|e| format!("{path}: {e}"))?;
+        let all = biome_assets::biome_assets(&world.set)?;
+        let (biomes, missing) = biome_assets::palette_biomes(&palette.biomes, &world.slug, &all);
+        if !missing.is_empty() {
+            eprintln!(
+                "land {} lists biomes no package has: {}",
+                self.continent,
+                missing.join(", ")
+            );
+        }
+        Ok(biomes)
     }
 
     /// The water at (x, z): its level and type, or None where it's dry. Off the tiles it's the

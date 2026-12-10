@@ -1,0 +1,165 @@
+//! Biomes from packages: each package's `biomes` assets, a definition each, named `<slug>:<id>`.
+//! A World package's Land lists the biomes its cells store, by name, in
+//! `lands/<land>/biomes.json`: a cell stores a biome as its place in that list. Old-format world
+//! files store a biome by the number its metadata gives it.
+
+use std::collections::HashMap;
+
+use serde_json::{Map, Value};
+use wanderdelve_source::PackageSet;
+
+use crate::biomes::Biomes;
+
+/// The asset kind biomes are.
+pub const KIND: &str = "biomes";
+
+/// The fields of a sub-biome that name another biome, to take its ground or clutter.
+const BORROWS: [&str; 2] = ["groundAs", "clutterAs"];
+
+/// A biome among a set's packages: its name, the number world files store it by, if it has one,
+/// and its definition.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BiomeAsset {
+    pub name: String,
+    pub number: Option<usize>,
+    pub definition: Value,
+}
+
+/// Every biome in `set`'s packages, by package in order of slug. A biome's definition has its
+/// metadata's name where it has none of its own, and the biomes its sub-biomes borrow from by
+/// their full names.
+pub fn biome_assets(set: &PackageSet) -> Result<Vec<BiomeAsset>, String> {
+    let mut out = Vec::new();
+    for m in set.members() {
+        let slug = m.slug();
+        let assets = set.assets(slug, &[KIND]).map_err(|e| e.to_string())?;
+        for (id, asset) in assets.of(KIND) {
+            let name = format!("{slug}:{id}");
+            let mut definition: Value =
+                serde_json::from_slice(&asset.bytes).map_err(|e| format!("{name}: {e}"))?;
+            let Some(fields) = definition.as_object_mut() else {
+                return Err(format!("{name}: isn't a JSON object"));
+            };
+            if !fields.contains_key("name") {
+                let shown = asset.meta.get("name").cloned().unwrap_or_else(|| id.into());
+                fields.insert("name".into(), shown);
+            }
+            for sub in subs(fields) {
+                for field in BORROWS {
+                    if let Some(Value::String(other)) = sub.get_mut(field)
+                        && !other.contains(':')
+                    {
+                        *other = format!("{slug}:{other}");
+                    }
+                }
+            }
+            let number = asset
+                .meta
+                .get("number")
+                .and_then(Value::as_u64)
+                .map(|n| n as usize);
+            out.push(BiomeAsset {
+                name,
+                number,
+                definition,
+            });
+        }
+    }
+    Ok(out)
+}
+
+fn subs(fields: &mut Map<String, Value>) -> impl Iterator<Item = &mut Map<String, Value>> {
+    fields
+        .get_mut("subBiomes")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_object_mut)
+}
+
+/// The table of a Land's biomes: those `palette` names, each numbered by its place in it, `from`
+/// being the package a bare name is in. Biomes its sub-biomes borrow from come after, numbered
+/// past the palette's. Also the names it lists that aren't among `all`.
+pub fn palette_biomes(palette: &[Option<String>], from: &str, all: &[BiomeAsset]) -> (Biomes, Vec<String>) {
+    let by_name: HashMap<&str, &BiomeAsset> = all.iter().map(|b| (b.name.as_str(), b)).collect();
+    let full = |name: &str| match name.contains(':') {
+        true => name.to_string(),
+        false => format!("{from}:{name}"),
+    };
+    let mut chosen: Vec<(usize, &BiomeAsset)> = Vec::new();
+    let mut missing = Vec::new();
+    for (k, name) in palette.iter().enumerate() {
+        let Some(name) = name else { continue };
+        match by_name.get(full(name).as_str()) {
+            Some(b) => chosen.push((k, b)),
+            None => missing.push(name.clone()),
+        }
+    }
+    // The biomes borrowed from, in turn, until none is new.
+    let mut next = palette.len();
+    let mut k = 0;
+    while k < chosen.len() {
+        for other in borrowed(&chosen[k].1.definition) {
+            if !chosen.iter().any(|(_, b)| b.name == other)
+                && let Some(b) = by_name.get(other.as_str())
+            {
+                chosen.push((next, b));
+                next += 1;
+            }
+        }
+        k += 1;
+    }
+    (table(&chosen), missing)
+}
+
+/// The table of every biome among `all` with a number, as world files store them; for a number
+/// two have, the first.
+pub fn numbered_biomes(all: &[BiomeAsset]) -> Biomes {
+    let mut chosen: Vec<(usize, &BiomeAsset)> = Vec::new();
+    for b in all {
+        if let Some(n) = b.number
+            && !chosen.iter().any(|(m, _)| *m == n)
+        {
+            chosen.push((n, b));
+        }
+    }
+    chosen.sort_by_key(|(n, _)| *n);
+    table(&chosen)
+}
+
+/// The names of the biomes a definition's sub-biomes borrow from.
+fn borrowed(definition: &Value) -> Vec<String> {
+    let subs = definition["subBiomes"].as_array().into_iter().flatten();
+    subs.flat_map(|s| BORROWS.iter().filter_map(|f| s[f].as_str().map(str::to_string)))
+        .collect()
+}
+
+/// The table of `chosen` biomes, each with its number, the biomes their sub-biomes borrow from
+/// named by their numbers there, and left out where they aren't there.
+fn table(chosen: &[(usize, &BiomeAsset)]) -> Biomes {
+    let numbers: HashMap<&str, usize> = chosen.iter().map(|(n, b)| (b.name.as_str(), *n)).collect();
+    let definitions = chosen
+        .iter()
+        .map(|(n, b)| {
+            let mut definition = b.definition.clone();
+            if let Some(fields) = definition.as_object_mut() {
+                for sub in subs(fields) {
+                    for field in BORROWS {
+                        match sub
+                            .get(field)
+                            .and_then(Value::as_str)
+                            .and_then(|o| numbers.get(o))
+                        {
+                            Some(&n) => sub.insert(field.into(), n.into()),
+                            None => sub.remove(field),
+                        };
+                    }
+                }
+            }
+            (*n, definition)
+        })
+        // A broken definition is left out.
+        .filter(|one| Biomes::of(vec![one.clone()]).is_ok())
+        .collect();
+    Biomes::of(definitions).unwrap_or_default()
+}
