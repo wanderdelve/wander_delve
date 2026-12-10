@@ -703,3 +703,61 @@ fn a_structures_fixture_lights_its_own_wall_in_the_atlas() {
         "no wall, no faces lit"
     );
 }
+
+/// A lamp shining from 8 ft over (100, 100), with a thing standing at (112, 100): 6 ft high, its
+/// footprint a circle `circle` ft round.
+struct LampAndBoulder(f64);
+
+impl crate::ground::tiles::TileSource for LampAndBoulder {
+    fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        None
+    }
+    fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
+        Some(0.0)
+    }
+    fn placed_objects(&self, tx: i64, tz: i64) -> Vec<PlacedObject> {
+        Lamps(vec![[100.0, 0.0, 100.0]]).placed_objects(tx, tz)
+    }
+    fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
+        Lamps(Vec::new()).object_recipe(kind)
+    }
+    fn tile_things(&self, tx: i64, tz: i64) -> Vec<wanderdelve_ground::Thing> {
+        if (tx, tz) != (0, 0) || self.0 == 0.0 {
+            return Vec::new();
+        }
+        vec![wanderdelve_ground::Thing {
+            kind: "boulder".into(),
+            x: 112.0,
+            z: 100.0,
+            height: 6.0,
+            scale: 1.0,
+            footprint: wanderdelve_ground::Footprint {
+                circle: self.0,
+                ..Default::default()
+            },
+            seated: true,
+            ..Default::default()
+        }]
+    }
+}
+
+#[test]
+fn a_boulder_shades_the_ground_behind_it_from_a_lamp_but_a_slim_post_doesnt() {
+    use super::window::{LightWork, WINDOW_TEXELS};
+    let lit = |circle: f64, x: f64| -> u32 {
+        let shown = LightWork::default().work(&LampAndBoulder(circle), 100.0, 100.0, 64);
+        let (i, j) = (
+            (x / 8.0) as i64 - shown.window_at.0,
+            (100 / 8) as i64 - shown.window_at.1,
+        );
+        let at = (j as usize * WINDOW_TEXELS + i as usize) * 4;
+        (0..2)
+            .flat_map(|l| shown.window[l][at..at + 4].to_vec())
+            .map(u32::from)
+            .sum()
+    };
+    assert!(lit(0.0, 120.0) > 0, "nothing in the way");
+    assert_eq!(lit(3.0, 120.0), 0, "behind the boulder");
+    assert!(lit(3.0, 96.0) > 0, "on the lamp's other side");
+    assert!(lit(0.5, 120.0) > 0, "a post too slim to cast shade");
+}

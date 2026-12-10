@@ -65,6 +65,11 @@ pub trait TileSource {
     }
 
     /// The trees and objects placed in tile (tx, tz), each where it stands.
+    /// The trees and objects placed in tile (tx, tz), as they stand in the way.
+    fn tile_things(&self, _tx: i64, _tz: i64) -> Vec<wanderdelve_ground::Thing> {
+        Vec::new()
+    }
+
     fn placed_objects(&self, _tx: i64, _tz: i64) -> Vec<PlacedObject> {
         Vec::new()
     }
@@ -203,6 +208,13 @@ impl TileSource for Ground {
 
     fn water_level(&self, x: f64, z: f64) -> Option<f64> {
         self.water_at(x, z).ok().flatten().map(|(level, _)| level)
+    }
+
+    fn tile_things(&self, tx: i64, tz: i64) -> Vec<wanderdelve_ground::Thing> {
+        self.things_in_tile(tx, tz).unwrap_or_else(|e| {
+            eprintln!("couldn't read tile {tx}, {tz}'s objects: {e}");
+            Vec::new()
+        })
     }
 
     fn placed_objects(&self, tx: i64, tz: i64) -> Vec<PlacedObject> {

@@ -160,6 +160,9 @@ impl TileSource for WithObjects {
     fn placed_objects(&self, tx: i64, tz: i64) -> Vec<PlacedObject> {
         self.inner.placed_objects(tx, tz)
     }
+    fn tile_things(&self, tx: i64, tz: i64) -> Vec<wanderdelve_ground::Thing> {
+        self.inner.tile_things(tx, tz)
+    }
     fn object_recipe(&self, kind: &str) -> Option<Arc<Recipe>> {
         self.catalogue
             .recipes

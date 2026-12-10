@@ -15,7 +15,9 @@ use super::atlas::{Atlas, FaceLight, face_key, structure_face_key};
 use super::channels::{AREA_FT, CHANNELS, Lit, assign_channels};
 use super::ground::{Shining, TILE_CORNERS, TILE_SPOTS, TileLight, add_ground, byte, face_adds};
 use super::palette::{Entry, Palette};
-use super::records::{AirRecord, Blocker, FaceRecord, GroundRecord, LitStructure, Reach, air_record, record};
+use super::records::{
+    AirRecord, Blocker, FaceRecord, GroundRecord, LitStructure, Reach, Shade, air_record, record,
+};
 use super::sources::{Source, fixture_sources, sources_of};
 use crate::ground::tiles::{TileSource, within};
 use crate::structures::build;
@@ -88,10 +90,12 @@ impl LightWork {
         let plates = plates_round(&sources);
         let slabs = slabs_on(source, &plates);
         let structures = self.structures_on(source, &plates);
+        let shades = shades_round(source, &sources);
         let blockers: Vec<&dyn Blocker> = slabs
             .iter()
             .map(|(_, _, s)| s as &dyn Blocker)
             .chain(structures.iter().map(|s| s as &dyn Blocker))
+            .chain(shades.iter().map(|s| s as &dyn Blocker))
             .collect();
         let height_at = |x: f64, z: f64| source.ground_height(x, z);
         let ids: Vec<String> = sources.iter().map(id_of).collect();
@@ -255,6 +259,45 @@ impl LightWork {
         }
         out
     }
+}
+
+/// How far past a light's reach trees and objects are looked for, to find any that could stand in
+/// its way.
+const SHADE_REACH_FT: f64 = 32.0;
+
+/// The trees and objects that cast shade near the lights, each once: within a light's reach of it
+/// but for their own footprint's.
+fn shades_round(source: &dyn TileSource, sources: &[Source]) -> Vec<Shade> {
+    let mut tiles = HashSet::new();
+    for s in sources {
+        tiles.extend(within(
+            s.at[0] as f32,
+            s.at[2] as f32,
+            (s.radius + SHADE_REACH_FT) as f32,
+        ));
+    }
+    let mut tiles: Vec<_> = tiles.into_iter().collect();
+    tiles.sort_unstable();
+    let mut out = Vec::new();
+    for (tx, tz) in tiles {
+        for thing in source.tile_things(tx, tz) {
+            if source
+                .object_recipe(&thing.kind)
+                .is_some_and(|r| r.blocks_sight == Some(false))
+            {
+                continue;
+            }
+            let Some(shade) = Shade::of(thing) else { continue };
+            let (x, z) = (shade.0.thing.x, shade.0.thing.z);
+            if sources
+                .iter()
+                .any(|s| (s.at[0] - x).hypot(s.at[2] - z) < s.radius + shade.reach())
+            {
+                out.push(shade);
+            }
+        }
+    }
+    out
 }
 
 /// The plates the lights can reach, with slabs' own reach.

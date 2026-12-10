@@ -83,6 +83,9 @@ pub struct Recipe {
     /// How it shines, or None for an object that doesn't.
     #[serde(default)]
     pub light: Option<crate::lighting::sources::Light>,
+    /// False for one you see through, which casts no shade.
+    #[serde(default)]
+    pub blocks_sight: Option<bool>,
 }
 
 impl Recipe {

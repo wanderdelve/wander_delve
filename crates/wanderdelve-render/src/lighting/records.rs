@@ -207,6 +207,63 @@ impl Blocker for LitStructure {
     }
 }
 
+/// How far apart a line's looked at against a tree's or object's footprint.
+const SOLID_STEP_FT: f64 = 1.0;
+/// Trees and objects slimmer than this would only speckle the spots, so cast no shade.
+pub const MIN_SHADE_FT: f64 = 1.2;
+
+/// A tree or object that casts shade: by its kind's solid, or else its upright footprint.
+pub struct Shade(pub wanderdelve_ground::SightSolid);
+
+impl Shade {
+    /// `thing` standing at its bottom, if it's solid and big enough to cast shade: not open, with
+    /// a height, and a circle or a rectangle at least MIN_SHADE_FT across, as the old client has
+    /// it (castsShade).
+    pub fn of(thing: wanderdelve_ground::Thing) -> Option<Shade> {
+        let f = &thing.footprint;
+        let size = if f.circle > 0.0 {
+            f.circle
+        } else if f.rect.len() == 2 {
+            f.rect[0].min(f.rect[1]) / 2.0
+        } else {
+            0.0
+        };
+        (f.open == 0.0 && thing.height > 0.0 && size >= MIN_SHADE_FT).then(|| {
+            let bottom = thing.bottom;
+            Shade(wanderdelve_ground::SightSolid { thing, bottom })
+        })
+    }
+
+    /// How far its footprint reaches from its middle.
+    pub fn reach(&self) -> f64 {
+        let f = &self.0.thing.footprint;
+        if f.circle > 0.0 {
+            f.circle
+        } else if f.rect.len() == 2 {
+            f.rect[0].hypot(f.rect[1]) / 2.0
+        } else {
+            0.0
+        }
+    }
+}
+
+impl Blocker for Shade {
+    fn sphere(&self) -> ([f64; 3], f64) {
+        let t = &self.0.thing;
+        let half = t.height / 2.0;
+        ([t.x, self.0.bottom + half, t.z], self.reach().hypot(half) + 0.5)
+    }
+    fn enters(&self, a: [f64; 3], b: [f64; 3]) -> bool {
+        self.0.blocks_line(a, b, SOLID_STEP_FT)
+    }
+    fn holds(&self, p: [f64; 3]) -> bool {
+        self.0.holds(p[0], p[1], p[2])
+    }
+    fn faces_near(&self, _at: [f64; 3], _r: f64) -> Vec<Face> {
+        Vec::new()
+    }
+}
+
 /// A placed structure, by its solids, glass among them, with no faces.
 impl Blocker for wanderdelve_ground::PlacedStructure {
     fn sphere(&self) -> ([f64; 3], f64) {

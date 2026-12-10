@@ -25,9 +25,30 @@ pub struct SightSolid {
 impl SightSolid {
     /// Whether the point is in its upright footprint, a tree's trunk. One with a solid is looked at
     /// along the whole line instead (sight_clear).
-    fn holds(&self, x: f64, y: f64, z: f64) -> bool {
+    pub fn holds(&self, x: f64, y: f64, z: f64) -> bool {
         let up = y - self.bottom;
         up >= 0.0 && up <= self.thing.height && self.thing.inside(x, z)
+    }
+
+    /// Whether it's in the way of the line from a to b, by its solid, or else its footprint looked
+    /// at every `step` feet along. One either end is in doesn't count.
+    pub fn blocks_line(&self, a: [f64; 3], b: [f64; 3], step: f64) -> bool {
+        if let Some(solid) = &self.thing.solid {
+            return self.thing.standing(solid, self.bottom).blocks_sight(a, b);
+        }
+        if self.holds(a[0], a[1], a[2]) || self.holds(b[0], b[1], b[2]) {
+            return false;
+        }
+        let length = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2) + (b[2] - a[2]).powi(2)).sqrt();
+        let steps = ((length / step).ceil() as usize).max(1);
+        (1..steps).any(|n| {
+            let u = n as f64 / steps as f64;
+            self.holds(
+                a[0] + (b[0] - a[0]) * u,
+                a[1] + (b[1] - a[1]) * u,
+                a[2] + (b[2] - a[2]) * u,
+            )
+        })
     }
 }
 
