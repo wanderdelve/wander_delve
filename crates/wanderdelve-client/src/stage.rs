@@ -13,7 +13,7 @@ use wanderdelve_render::shapes::{
     AREA_OPACITY, AREA_S, DECALS, Mesh, ShapeSpec, SharedShapes, area, disc, fade_at,
 };
 
-use crate::looks::{ChannelLook, Looks, Visual};
+use crate::looks::{AbilityLook, ChannelLook, Looks, SoundLook, Visual};
 use crate::scene::Scene;
 use crate::timeline::{Event, MELEE_FT, On, Timeline, timeline};
 
@@ -246,8 +246,48 @@ impl Stage {
             },
         };
         look.sounds = crate::sound_conditions::sounds_heard(&look.sounds, &facts);
-        let spot = m.spot.map(vec);
-        let from = feet(scene, m.id);
+        self.run(m.id, target, m.spot.map(vec), &look, scene);
+    }
+
+    /// Starts playing a plain swing, one that isn't an ability, as the server says someone swung
+    /// at `target`: an attack, with its trail and a whoosh.
+    pub fn swung(&mut self, caster: i64, target: i64, scene: &Scene) {
+        let look = AbilityLook {
+            id: "swing".into(),
+            name: "swing".into(),
+            target: "enemy".into(),
+            school: "physical".into(),
+            range: serde_json::Value::String("melee".into()),
+            animation: "attack".into(),
+            sounds: vec![SoundLook {
+                sound: crate::sounds::Sound {
+                    volume: 0.5,
+                    pitch_variation: 0.08,
+                    ..crate::sounds::Sound::named("whoosh")
+                },
+                when: "launch".into(),
+                on: None,
+                delay: 0.0,
+                looped: false,
+                if_all: None,
+                if_mine: None,
+                if_not_mine: None,
+            }],
+            ..AbilityLook::default()
+        };
+        self.run(caster, (target != 0).then_some(target), None, &look, scene);
+    }
+
+    /// Starts `look`'s timeline from `caster` now, at `target` or `spot`.
+    fn run(
+        &mut self,
+        caster: i64,
+        target: Option<i64>,
+        spot: Option<Vec3>,
+        look: &AbilityLook,
+        scene: &Scene,
+    ) {
+        let from = feet(scene, caster);
         let to = target.and_then(|t| feet(scene, t)).or(spot);
         let distance = match (from, to) {
             (Some(a), Some(b)) => a.distance(b) as f64,
@@ -255,11 +295,11 @@ impl Stage {
         };
         self.next_id += 1;
         self.runs.push(Run {
-            caster: m.id,
+            caster,
             target,
             spot,
             began: scene.now(),
-            line: timeline(&look, distance),
+            line: timeline(look, distance),
             next: 0,
             id: self.next_id,
         });

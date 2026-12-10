@@ -433,3 +433,17 @@ fn sounds_on_conditions_are_judged_as_the_ability_is_used() {
     let names: Vec<&str> = stage.heard.iter().map(|h| h.sound.sound.as_str()).collect();
     assert_eq!(names, ["theirs"]);
 }
+
+#[test]
+fn a_plain_swing_whooshes_and_leaves_a_trail() {
+    let mut scene = scene();
+    let mut stage = Stage::default();
+    scene.advance(5.0);
+    stage.swung(2, 1, &scene);
+    stage.frame(&scene);
+    let whoosh = &stage.heard[0];
+    assert_eq!(whoosh.sound.sound, "whoosh");
+    assert_eq!(whoosh.at, [30.0, 0.0, 0.0]);
+    assert!(!whoosh.mine);
+    assert!(stage.busy());
+}
