@@ -279,6 +279,10 @@ mod tests {
         );
         let (m, l) = &set.list("sounds").unwrap()[1];
         assert_eq!(m.folder.read(&l.path).unwrap().unwrap(), b"thud");
+        let top = super::assets::list_top(&set.get("beta").unwrap().folder, "sounds").unwrap();
+        assert!(top.is_empty(), "deep/thud is in a folder");
+        let fonts = super::assets::list_top(&set.get("beta").unwrap().folder, "fonts").unwrap();
+        assert_eq!(fonts[0].id, "big");
         let beta = set.assets("beta", &["sounds"]).unwrap();
         assert_eq!(beta.len(), 1, "fonts not read");
         assert!(set.assets("gamma", &["sounds"]).unwrap().is_empty());

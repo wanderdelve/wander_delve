@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use wanderdelve_source::PackageSet;
-use wanderdelve_source::assets::list;
+use wanderdelve_source::assets::list_top;
 use wanderdelve_source::files::Folder;
 
 use crate::music::Score;
@@ -30,16 +30,16 @@ pub struct Shelf {
     loading: HashMap<String, Loading>,
 }
 
-/// Each asset's file of kind `kind` in set `set`'s packages, by its id, the first package's, leaving
-/// out those in folders. A
+/// Each asset's file of kind `kind` in set `set`'s packages, by its id, the first package's. Only
+/// those whose ids have no folders are read: a score's pieces are assets of their own, in a folder
+/// named for it, read by name as the score's played. A
 /// package whose metadata of the kind doesn't read is passed over, with a warning.
 fn assets(set: &PackageSet, kind: &str) -> HashMap<String, At> {
     let mut out = HashMap::new();
     for member in set.members() {
-        match list(&member.folder, kind) {
+        match list_top(&member.folder, kind) {
             Ok(listed) => {
-                // A score's pieces are assets of their own, in a folder named for it.
-                for l in listed.into_iter().filter(|l| !l.id.contains('/')) {
+                for l in listed {
                     out.entry(l.id).or_insert_with(|| (member.folder.clone(), l.path));
                 }
             }

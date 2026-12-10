@@ -69,14 +69,34 @@ pub struct Listed {
 /// The package's assets of kind `kind`, their metadata read and checked but not their files; none
 /// when it hasn't got the kind.
 pub fn list(folder: &Folder, kind: &str) -> Result<Vec<Listed>, Error> {
+    let files = folder.walk(&format!("{DIR}/{kind}"))?;
+    let out = listed(folder, kind, &files)?;
+    let named: BTreeSet<&str> = out.iter().map(|l| l.path.as_str()).collect();
+    for file in &files {
+        let path = format!("{DIR}/{kind}/{file}");
+        if !is_meta(file) && !named.contains(path.as_str()) {
+            return Err(Error::Invalid(path, "no asset's metadata names it".into()));
+        }
+    }
+    Ok(out)
+}
+
+/// The package's assets of kind `kind` whose ids have no folders in them, as `list` gives them,
+/// leaving the rest of the kind's files unread and unchecked.
+pub fn list_top(folder: &Folder, kind: &str) -> Result<Vec<Listed>, Error> {
+    let files = folder.files(&format!("{DIR}/{kind}"))?;
+    listed(folder, kind, &files)
+}
+
+/// The assets whose metadata is among `files`, each a path under the kind's folder, checking each
+/// names a file of its own among them.
+fn listed(folder: &Folder, kind: &str, files: &[String]) -> Result<Vec<Listed>, Error> {
     if !is_word(kind) {
         return Err(Error::Name(format!("{DIR}/{kind}")));
     }
-    let files = folder.walk(&format!("{DIR}/{kind}"))?;
     let all: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let mut out = Vec::new();
-    let mut named = BTreeSet::new();
-    for file in &files {
+    for file in files {
         let Some(id) = file.strip_suffix(EXT).filter(|id| is_id(id)) else {
             continue;
         };
@@ -97,19 +117,12 @@ pub fn list(folder: &Folder, kind: &str) -> Result<Vec<Listed>, Error> {
         if !all.contains(within) {
             return Err(Error::Invalid(path, format!("names {name}, which isn't there")));
         }
-        named.insert(at.clone());
         out.push(Listed {
             id: id.to_string(),
             meta,
             file: name,
             path: at,
         });
-    }
-    for file in &files {
-        let path = format!("{DIR}/{kind}/{file}");
-        if !is_meta(file) && !named.contains(&path) {
-            return Err(Error::Invalid(path, "no asset's metadata names it".into()));
-        }
     }
     Ok(out)
 }
