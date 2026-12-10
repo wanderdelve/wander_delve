@@ -1,0 +1,229 @@
+{
+  "name": "highlands",
+  "tags": [
+    "highlands"
+  ],
+  "color": "#7a6a84",
+  "ground": {
+    "flat": {
+      "look": "moorGrass",
+      "patch": "heather",
+      "share": 0.45
+    },
+    "slope": {
+      "look": "moorGrass",
+      "patch": "peat",
+      "share": 0.3
+    },
+    "steep": {
+      "look": "grayStone",
+      "patch": "rock",
+      "share": 0.4
+    },
+    "shore": {
+      "look": "peat",
+      "patch": "gravel",
+      "share": 0.4
+    },
+    "bank": {
+      "look": "peat",
+      "patch": "gravel",
+      "share": 0.5
+    }
+  },
+  "water": {
+    "color": "#3c3428",
+    "opacity": 0.92
+  },
+  "clutter": {
+    "ground": [
+      {
+        "kind": "heather",
+        "per": 0.45,
+        "patches": 0.55
+      },
+      {
+        "kind": "coolGrass",
+        "per": 0.5
+      },
+      {
+        "kind": "bracken",
+        "per": 0.18,
+        "patches": 0.3
+      },
+      {
+        "kind": "gorse",
+        "per": 0.04,
+        "patches": 0.2
+      },
+      {
+        "kind": "stone",
+        "per": 0.08
+      },
+      {
+        "kind": "pebble",
+        "per": 0.2
+      }
+    ],
+    "shore": [
+      {
+        "kind": "heather",
+        "per": 0.4,
+        "patches": 0.5
+      },
+      {
+        "kind": "coolGrass",
+        "per": 0.8
+      },
+      {
+        "kind": "stone",
+        "per": 0.2
+      }
+    ]
+  },
+  "scatters": [
+    {
+      "objects": [
+        "stock-trees:trees/crooked oak",
+        "stock-trees:trees/gnarled oak",
+        "stock-trees:trees/twisted yew",
+        "stock-trees:trees/spreading broadleaf"
+      ],
+      "spacing": 300,
+      "scale": [
+        0.8,
+        1.15
+      ],
+      "where": {
+        "slope": [
+          [
+            0,
+            40
+          ],
+          [
+            40,
+            50,
+            0.4
+          ]
+        ],
+        "aboveFloor": [
+          [
+            0,
+            200
+          ],
+          [
+            200,
+            400,
+            0.45
+          ],
+          [
+            400,
+            9999,
+            0.15
+          ]
+        ],
+        "water": [
+          [
+            0,
+            4,
+            0.3
+          ],
+          [
+            4,
+            9999
+          ]
+        ],
+        "cliff": [
+          [
+            0,
+            10,
+            0.25
+          ],
+          [
+            10,
+            9999
+          ]
+        ]
+      },
+      "subBiomes": {
+        "1": 0.4,
+        "2": 0.3
+      }
+    },
+    {
+      "objects": [
+        "stock-objects:stones/boulder",
+        "stock-objects:stones/mossy boulder"
+      ],
+      "spacing": 330,
+      "scale": [
+        0.8,
+        1.2
+      ],
+      "where": {
+        "slope": [
+          [
+            0,
+            45
+          ]
+        ]
+      },
+      "subBiomes": {
+        "2": 3
+      }
+    },
+    {
+      "objects": [
+        "stock-objects:stones/outcrop",
+        "stock-objects:stones/rock"
+      ],
+      "spacing": 520,
+      "scale": [
+        0.8,
+        1.2
+      ],
+      "where": {
+        "slope": [
+          [
+            5,
+            45
+          ]
+        ]
+      },
+      "subBiomes": {
+        "2": 3
+      }
+    },
+    {
+      "objects": [
+        "stock-objects:flora/bush",
+        "stock-objects:flora/shrubs"
+      ],
+      "spacing": 260,
+      "scale": [
+        0.8,
+        1.2
+      ],
+      "where": {
+        "slope": [
+          [
+            0,
+            35
+          ]
+        ]
+      }
+    }
+  ],
+  "subBiomes": [
+    {
+      "id": 1,
+      "name": "sparse"
+    },
+    {
+      "id": 2,
+      "name": "rocky",
+      "groundAs": "rocky",
+      "clutterAs": "rocky"
+    }
+  ]
+}

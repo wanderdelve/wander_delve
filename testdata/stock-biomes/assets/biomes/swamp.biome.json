@@ -1,0 +1,65 @@
+{
+  "name": "swamp",
+  "tags": [
+    "swamp"
+  ],
+  "color": "#56704a",
+  "ground": {
+    "flat": {
+      "look": "mud",
+      "patch": "moss",
+      "share": 0.45
+    },
+    "slope": {
+      "look": "mud",
+      "patch": "grass",
+      "share": 0.4
+    },
+    "steep": {
+      "look": "rock"
+    },
+    "shore": {
+      "look": "mud"
+    },
+    "bank": {
+      "look": "mud",
+      "patch": "moss",
+      "share": 0.3
+    }
+  },
+  "water": null,
+  "clutter": {
+    "ground": [
+      {
+        "kind": "swampFern",
+        "per": 0.5,
+        "patches": 0.5
+      },
+      {
+        "kind": "paleMushrooms",
+        "per": 0.08
+      },
+      {
+        "kind": "shadeGrass",
+        "per": 0.4
+      }
+    ],
+    "shore": [
+      {
+        "kind": "swampFern",
+        "per": 0.4,
+        "patches": 0.5
+      },
+      {
+        "kind": "paleMushrooms",
+        "per": 0.1
+      }
+    ]
+  },
+  "subBiomes": [
+    {
+      "id": 1,
+      "name": "sparse"
+    }
+  ]
+}

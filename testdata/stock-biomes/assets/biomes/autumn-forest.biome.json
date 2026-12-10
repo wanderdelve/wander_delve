@@ -1,0 +1,397 @@
+{
+  "name": "autumn forest",
+  "tags": [
+    "autumn forest"
+  ],
+  "color": "#c8862a",
+  "ground": {
+    "flat": {
+      "look": "fallenGold",
+      "patch": "rustGrass",
+      "share": 0.35
+    },
+    "slope": {
+      "look": "dirt",
+      "patch": "fallenGold",
+      "share": 0.4
+    },
+    "steep": {
+      "look": "rock"
+    },
+    "shore": {
+      "look": "sand",
+      "patch": "dirt",
+      "share": 0.2
+    },
+    "bank": {
+      "look": "dirt",
+      "patch": "fallenGold",
+      "share": 0.3
+    }
+  },
+  "water": null,
+  "clutter": {
+    "ground": [
+      {
+        "kind": "goldLeaves",
+        "per": 1,
+        "patches": 0.5
+      },
+      {
+        "kind": "goldGrass",
+        "per": 0.35
+      },
+      {
+        "kind": "fern",
+        "per": 0.12,
+        "patches": 0.3
+      },
+      {
+        "kind": "twig",
+        "per": 0.15
+      },
+      {
+        "kind": "mushrooms",
+        "per": 0.04
+      }
+    ],
+    "shore": [
+      {
+        "kind": "goldLeaves",
+        "per": 0.8,
+        "patches": 0.5
+      },
+      {
+        "kind": "twig",
+        "per": 0.2
+      }
+    ]
+  },
+  "scatters": [
+    {
+      "objects": [
+        "stock-trees:trees/great autumn"
+      ],
+      "spacing": 320,
+      "scale": [
+        0.85,
+        1.1
+      ],
+      "where": {
+        "slope": [
+          [
+            0,
+            30
+          ],
+          [
+            30,
+            40,
+            0.75
+          ],
+          [
+            40,
+            50,
+            0.4
+          ]
+        ],
+        "aboveFloor": [
+          [
+            0,
+            200
+          ],
+          [
+            200,
+            400,
+            0.45
+          ],
+          [
+            400,
+            9999,
+            0.15
+          ]
+        ],
+        "water": [
+          [
+            0,
+            4,
+            0.3
+          ],
+          [
+            4,
+            9999
+          ]
+        ],
+        "edge": [
+          [
+            0,
+            50,
+            0.35
+          ],
+          [
+            50,
+            150,
+            0.7
+          ],
+          [
+            150,
+            9999
+          ]
+        ],
+        "cliff": [
+          [
+            0,
+            10,
+            0.25
+          ],
+          [
+            10,
+            9999
+          ]
+        ]
+      },
+      "subBiomes": {
+        "1": 0.35,
+        "2": 0.3
+      }
+    },
+    {
+      "objects": [
+        "stock-trees:trees/autumn dome",
+        "stock-trees:trees/autumn column",
+        "stock-trees:trees/autumn twin",
+        "stock-trees:trees/spreading autumn",
+        "stock-trees:trees/high autumn",
+        "stock-trees:trees/leaning autumn",
+        "stock-trees:trees/round maple",
+        "stock-trees:trees/flame maple"
+      ],
+      "spacing": 65,
+      "scale": [
+        0.85,
+        1.15
+      ],
+      "where": {
+        "slope": [
+          [
+            0,
+            30
+          ],
+          [
+            30,
+            40,
+            0.75
+          ],
+          [
+            40,
+            50,
+            0.4
+          ]
+        ],
+        "aboveFloor": [
+          [
+            0,
+            200
+          ],
+          [
+            200,
+            400,
+            0.45
+          ],
+          [
+            400,
+            9999,
+            0.15
+          ]
+        ],
+        "water": [
+          [
+            0,
+            4,
+            0.3
+          ],
+          [
+            4,
+            9999
+          ]
+        ],
+        "edge": [
+          [
+            0,
+            50,
+            0.35
+          ],
+          [
+            50,
+            150,
+            0.7
+          ],
+          [
+            150,
+            9999
+          ]
+        ],
+        "cliff": [
+          [
+            0,
+            10,
+            0.25
+          ],
+          [
+            10,
+            9999
+          ]
+        ]
+      },
+      "subBiomes": {
+        "1": 0.35,
+        "2": 0.3
+      }
+    },
+    {
+      "objects": [
+        "stock-trees:trees/young autumn",
+        "stock-trees:trees/autumn sapling",
+        "stock-trees:trees/maple sapling"
+      ],
+      "spacing": 150,
+      "scale": [
+        0.8,
+        1.2
+      ],
+      "where": {
+        "slope": [
+          [
+            0,
+            35
+          ]
+        ],
+        "edge": [
+          [
+            0,
+            60,
+            2
+          ],
+          [
+            60,
+            9999
+          ]
+        ]
+      },
+      "subBiomes": {
+        "1": 0.6
+      }
+    },
+    {
+      "objects": [
+        "stock-objects:flora/bush",
+        "stock-objects:flora/shrubs"
+      ],
+      "spacing": 110,
+      "scale": [
+        0.8,
+        1.2
+      ],
+      "where": {
+        "slope": [
+          [
+            0,
+            35
+          ]
+        ],
+        "edge": [
+          [
+            0,
+            60,
+            2
+          ],
+          [
+            60,
+            9999
+          ]
+        ]
+      }
+    },
+    {
+      "objects": [
+        "stock-objects:fallen/stump",
+        "stock-objects:fallen/hollow stump"
+      ],
+      "spacing": 400,
+      "scale": [
+        0.8,
+        1.2
+      ],
+      "where": {
+        "slope": [
+          [
+            0,
+            25
+          ]
+        ]
+      }
+    },
+    {
+      "objects": [
+        "stock-objects:fallen/log",
+        "stock-objects:fallen/rotting log"
+      ],
+      "spacing": 500,
+      "scale": [
+        0.8,
+        1.2
+      ],
+      "where": {
+        "slope": [
+          [
+            0,
+            20
+          ]
+        ]
+      }
+    },
+    {
+      "objects": [
+        "stock-objects:stones/mossy boulder"
+      ],
+      "spacing": 300,
+      "scale": [
+        0.8,
+        1.2
+      ],
+      "where": {
+        "slope": [
+          [
+            0,
+            20
+          ]
+        ],
+        "aboveFloor": [
+          [
+            0,
+            25
+          ],
+          [
+            25,
+            9999,
+            0.2
+          ]
+        ]
+      },
+      "subBiomes": {
+        "2": 4
+      }
+    }
+  ],
+  "subBiomes": [
+    {
+      "id": 1,
+      "name": "sparse"
+    },
+    {
+      "id": 2,
+      "name": "rocky",
+      "groundAs": "rocky",
+      "clutterAs": "rocky"
+    }
+  ]
+}

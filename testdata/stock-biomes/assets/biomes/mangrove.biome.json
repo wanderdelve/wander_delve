@@ -1,0 +1,71 @@
+{
+  "name": "mangrove",
+  "tags": [
+    "mangrove"
+  ],
+  "color": "#5f5a30",
+  "ground": {
+    "flat": {
+      "look": "blackMud",
+      "patch": "jungleMoss",
+      "share": 0.3
+    },
+    "slope": {
+      "look": "blackMud",
+      "patch": "jungleFloor",
+      "share": 0.35
+    },
+    "steep": {
+      "look": "rock",
+      "patch": "blackMud",
+      "share": 0.25
+    },
+    "shore": {
+      "look": "blackMud"
+    },
+    "bank": {
+      "look": "blackMud",
+      "patch": "silt",
+      "share": 0.3
+    }
+  },
+  "water": {
+    "color": "#5f5230",
+    "opacity": 0.93
+  },
+  "clutter": {
+    "ground": [
+      {
+        "kind": "mudGrass",
+        "per": 0.5,
+        "patches": 0.5
+      },
+      {
+        "kind": "swampFern",
+        "per": 0.25,
+        "patches": 0.45
+      },
+      {
+        "kind": "twig",
+        "per": 0.1
+      }
+    ],
+    "shore": [
+      {
+        "kind": "mudGrass",
+        "per": 0.8,
+        "patches": 0.5
+      },
+      {
+        "kind": "twig",
+        "per": 0.2
+      }
+    ]
+  },
+  "subBiomes": [
+    {
+      "id": 1,
+      "name": "sparse"
+    }
+  ]
+}

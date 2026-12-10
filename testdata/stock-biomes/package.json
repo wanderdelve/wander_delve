@@ -1,0 +1,19 @@
+{
+  "slug": "stock-biomes",
+  "kind": "assets",
+  "name": "Stock biomes",
+  "version": "0.1.0",
+  "format": 1,
+  "dependencies": [
+    {
+      "slug": "stock-objects",
+      "version": "0.2.0",
+      "hash": "214dad0d5fa6cd60605ab6806147a1910f5fc9b9425e48ef3f3c039931a0bf77"
+    },
+    {
+      "slug": "stock-trees",
+      "version": "0.2.0",
+      "hash": "dc9b47262c589d200527254aa2cbb3c492b8839aef6220d7c070bf91d29bb8e1"
+    }
+  ]
+}

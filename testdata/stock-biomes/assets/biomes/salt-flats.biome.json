@@ -1,0 +1,60 @@
+{
+  "name": "salt flats",
+  "tags": [
+    "salt flats"
+  ],
+  "color": "#ece8dc",
+  "ground": {
+    "flat": {
+      "look": "salt",
+      "patch": "grayCrust",
+      "share": 0.35
+    },
+    "slope": {
+      "look": "grayCrust",
+      "patch": "baked",
+      "share": 0.3
+    },
+    "steep": {
+      "look": "sandstone",
+      "patch": "grayStone",
+      "share": 0.3
+    },
+    "shore": {
+      "look": "salt",
+      "patch": "silt",
+      "share": 0.25
+    },
+    "bank": {
+      "look": "grayCrust",
+      "patch": "gravel",
+      "share": 0.3
+    }
+  },
+  "water": {
+    "color": "#9fd8d0",
+    "opacity": 0.8
+  },
+  "clutter": {
+    "ground": [
+      {
+        "kind": "saltCrust",
+        "per": 0.4,
+        "patches": 0.5
+      },
+      {
+        "kind": "pebble",
+        "per": 0.03
+      }
+    ],
+    "shore": [
+      {
+        "kind": "saltCrust",
+        "per": 0.8,
+        "patches": 0.5
+      }
+    ],
+    "barren": true
+  },
+  "subBiomes": []
+}

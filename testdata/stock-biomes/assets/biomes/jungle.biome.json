@@ -1,0 +1,87 @@
+{
+  "name": "jungle",
+  "tags": [
+    "jungle"
+  ],
+  "color": "#1f8a3c",
+  "ground": {
+    "flat": {
+      "look": "jungleFloor",
+      "patch": "jungleMoss",
+      "share": 0.45
+    },
+    "slope": {
+      "look": "jungleMud",
+      "patch": "jungleFloor",
+      "share": 0.4
+    },
+    "steep": {
+      "look": "rock",
+      "patch": "jungleMoss",
+      "share": 0.25
+    },
+    "shore": {
+      "look": "jungleMud",
+      "patch": "sand",
+      "share": 0.25
+    },
+    "bank": {
+      "look": "jungleMud",
+      "patch": "jungleMoss",
+      "share": 0.35
+    }
+  },
+  "water": {
+    "color": "#3f7a58"
+  },
+  "clutter": {
+    "ground": [
+      {
+        "kind": "jungleGrass",
+        "per": 0.5
+      },
+      {
+        "kind": "bigFern",
+        "per": 0.4,
+        "patches": 0.55
+      },
+      {
+        "kind": "fern",
+        "per": 0.5,
+        "patches": 0.5
+      },
+      {
+        "kind": "brightFlowers",
+        "per": 0.1,
+        "patches": 0.2
+      },
+      {
+        "kind": "mushrooms",
+        "per": 0.04
+      }
+    ],
+    "shore": [
+      {
+        "kind": "bigFern",
+        "per": 0.4,
+        "patches": 0.5
+      },
+      {
+        "kind": "jungleGrass",
+        "per": 0.8
+      }
+    ]
+  },
+  "subBiomes": [
+    {
+      "id": 1,
+      "name": "sparse"
+    },
+    {
+      "id": 2,
+      "name": "rocky",
+      "groundAs": "rocky",
+      "clutterAs": "rocky"
+    }
+  ]
+}

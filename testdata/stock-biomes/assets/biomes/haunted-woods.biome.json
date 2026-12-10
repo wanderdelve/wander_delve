@@ -1,0 +1,82 @@
+{
+  "name": "haunted woods",
+  "tags": [
+    "haunted woods"
+  ],
+  "color": "#3a3e3a",
+  "ground": {
+    "flat": {
+      "look": "grimLitter",
+      "patch": "grimMoss",
+      "share": 0.35
+    },
+    "slope": {
+      "look": "grimLitter",
+      "patch": "scree",
+      "share": 0.25
+    },
+    "steep": {
+      "look": "blackRock",
+      "patch": "rock",
+      "share": 0.3
+    },
+    "shore": {
+      "look": "blackMud",
+      "patch": "grimLitter",
+      "share": 0.3
+    },
+    "bank": {
+      "look": "blackMud",
+      "patch": "gravel",
+      "share": 0.2
+    }
+  },
+  "water": {
+    "color": "#2a3036",
+    "opacity": 0.93
+  },
+  "clutter": {
+    "ground": [
+      {
+        "kind": "grimGrass",
+        "per": 0.35,
+        "patches": 0.55
+      },
+      {
+        "kind": "twig",
+        "per": 0.25
+      },
+      {
+        "kind": "paleMushrooms",
+        "per": 0.08
+      },
+      {
+        "kind": "stone",
+        "per": 0.04
+      }
+    ],
+    "shore": [
+      {
+        "kind": "grimGrass",
+        "per": 0.6,
+        "patches": 0.5
+      },
+      {
+        "kind": "twig",
+        "per": 0.3
+      }
+    ]
+  },
+  "subBiomes": [
+    {
+      "id": 1,
+      "name": "sparse"
+    },
+    {
+      "id": 2,
+      "name": "rocky",
+      "groundAs": "rocky",
+      "clutterAs": "rocky"
+    }
+  ]
+}

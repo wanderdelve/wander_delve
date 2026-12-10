@@ -1,0 +1,318 @@
+{
+  "name": "taiga",
+  "tags": [
+    "taiga"
+  ],
+  "color": "#2c5a4a",
+  "ground": {
+    "flat": {
+      "look": "needles",
+      "patch": "coolMoss",
+      "share": 0.35
+    },
+    "slope": {
+      "look": "dirt",
+      "patch": "needles",
+      "share": 0.4
+    },
+    "steep": {
+      "look": "grayStone",
+      "patch": "rock",
+      "share": 0.3
+    },
+    "shore": {
+      "look": "gravel",
+      "patch": "dirt",
+      "share": 0.3
+    },
+    "bank": {
+      "look": "gravel",
+      "patch": "coolMoss",
+      "share": 0.3
+    }
+  },
+  "water": null,
+  "clutter": {
+    "ground": [
+      {
+        "kind": "coolGrass",
+        "per": 0.5,
+        "patches": 0.5
+      },
+      {
+        "kind": "bush",
+        "per": 0.03
+      },
+      {
+        "kind": "fern",
+        "per": 0.12,
+        "patches": 0.3
+      },
+      {
+        "kind": "pebble",
+        "per": 0.15
+      },
+      {
+        "kind": "twig",
+        "per": 0.12
+      },
+      {
+        "kind": "mushrooms",
+        "per": 0.03
+      }
+    ],
+    "shore": [
+      {
+        "kind": "coolGrass",
+        "per": 0.6,
+        "patches": 0.5
+      },
+      {
+        "kind": "stone",
+        "per": 0.1
+      }
+    ]
+  },
+  "scatters": [
+    {
+      "objects": [
+        "stock-trees:trees/tall spruce",
+        "stock-trees:trees/white spruce",
+        "stock-trees:trees/black spruce",
+        "stock-trees:trees/spire fir",
+        "stock-trees:trees/tall fir",
+        "stock-trees:trees/drunken spruce"
+      ],
+      "spacing": 65,
+      "scale": [
+        0.85,
+        1.15
+      ],
+      "where": {
+        "slope": [
+          [
+            0,
+            30
+          ],
+          [
+            30,
+            40,
+            0.75
+          ],
+          [
+            40,
+            50,
+            0.4
+          ]
+        ],
+        "aboveFloor": [
+          [
+            0,
+            200
+          ],
+          [
+            200,
+            400,
+            0.45
+          ],
+          [
+            400,
+            9999,
+            0.15
+          ]
+        ],
+        "water": [
+          [
+            0,
+            4,
+            0.3
+          ],
+          [
+            4,
+            9999
+          ]
+        ],
+        "edge": [
+          [
+            0,
+            50,
+            0.35
+          ],
+          [
+            50,
+            150,
+            0.7
+          ],
+          [
+            150,
+            9999
+          ]
+        ],
+        "cliff": [
+          [
+            0,
+            10,
+            0.25
+          ],
+          [
+            10,
+            9999
+          ]
+        ]
+      },
+      "subBiomes": {
+        "1": 0.35,
+        "2": 0.3
+      }
+    },
+    {
+      "objects": [
+        "stock-trees:trees/young spruce",
+        "stock-trees:trees/young fir"
+      ],
+      "spacing": 200,
+      "scale": [
+        0.8,
+        1.2
+      ],
+      "where": {
+        "slope": [
+          [
+            0,
+            40
+          ]
+        ],
+        "aboveFloor": [
+          [
+            0,
+            200
+          ],
+          [
+            200,
+            400,
+            0.45
+          ],
+          [
+            400,
+            9999,
+            0.15
+          ]
+        ],
+        "edge": [
+          [
+            0,
+            60,
+            2
+          ],
+          [
+            60,
+            9999
+          ]
+        ]
+      },
+      "subBiomes": {
+        "1": 0.6
+      }
+    },
+    {
+      "objects": [
+        "stock-trees:trees/dead spruce",
+        "stock-trees:trees/dead fir"
+      ],
+      "spacing": 500,
+      "scale": [
+        0.8,
+        1.2
+      ],
+      "where": {
+        "slope": [
+          [
+            0,
+            40
+          ]
+        ]
+      }
+    },
+    {
+      "objects": [
+        "stock-trees:trees/black spruce stump",
+        "stock-objects:fallen/stump"
+      ],
+      "spacing": 350,
+      "scale": [
+        0.8,
+        1.2
+      ],
+      "where": {
+        "slope": [
+          [
+            0,
+            30
+          ]
+        ]
+      }
+    },
+    {
+      "objects": [
+        "stock-trees:trees/black spruce log"
+      ],
+      "spacing": 450,
+      "scale": [
+        0.8,
+        1.2
+      ],
+      "where": {
+        "slope": [
+          [
+            0,
+            25
+          ]
+        ]
+      }
+    },
+    {
+      "objects": [
+        "stock-objects:stones/boulder"
+      ],
+      "spacing": 300,
+      "scale": [
+        0.8,
+        1.2
+      ],
+      "where": {
+        "slope": [
+          [
+            0,
+            30
+          ]
+        ],
+        "aboveFloor": [
+          [
+            0,
+            25
+          ],
+          [
+            25,
+            9999,
+            0.2
+          ]
+        ]
+      },
+      "subBiomes": {
+        "2": 4
+      }
+    }
+  ],
+  "subBiomes": [
+    {
+      "id": 1,
+      "name": "sparse"
+    },
+    {
+      "id": 2,
+      "name": "rocky",
+      "groundAs": "rocky",
+      "clutterAs": "rocky"
+    }
+  ]
+}

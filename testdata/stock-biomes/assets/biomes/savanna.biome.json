@@ -1,0 +1,81 @@
+{
+  "name": "savanna",
+  "tags": [
+    "savanna"
+  ],
+  "color": "#c8b060",
+  "ground": {
+    "flat": {
+      "look": "straw",
+      "patch": "baked",
+      "share": 0.3
+    },
+    "slope": {
+      "look": "baked",
+      "patch": "straw",
+      "share": 0.4
+    },
+    "steep": {
+      "look": "sandstone",
+      "patch": "rock",
+      "share": 0.3
+    },
+    "shore": {
+      "look": "baked",
+      "patch": "sand",
+      "share": 0.3
+    },
+    "bank": {
+      "look": "baked",
+      "patch": "gravel",
+      "share": 0.3
+    }
+  },
+  "water": {
+    "color": "#6d8a5e"
+  },
+  "clutter": {
+    "ground": [
+      {
+        "kind": "dryGrass",
+        "per": 0.8
+      },
+      {
+        "kind": "sandGrass",
+        "per": 0.5,
+        "patches": 0.5
+      },
+      {
+        "kind": "scrub",
+        "per": 0.03
+      },
+      {
+        "kind": "pebble",
+        "per": 0.08
+      }
+    ],
+    "shore": [
+      {
+        "kind": "sandGrass",
+        "per": 0.6,
+        "patches": 0.5
+      },
+      {
+        "kind": "pebble",
+        "per": 0.1
+      }
+    ]
+  },
+  "subBiomes": [
+    {
+      "id": 1,
+      "name": "sparse"
+    },
+    {
+      "id": 2,
+      "name": "rocky",
+      "groundAs": "rocky",
+      "clutterAs": "rocky"
+    }
+  ]
+}

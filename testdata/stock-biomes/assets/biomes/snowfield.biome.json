@@ -1,0 +1,81 @@
+{
+  "name": "snowfield",
+  "tags": [
+    "snowfield"
+  ],
+  "color": "#ecf2f6",
+  "ground": {
+    "flat": {
+      "look": "snow",
+      "patch": "blueSnow",
+      "share": 0.25
+    },
+    "slope": {
+      "look": "snow",
+      "patch": "blueSnow",
+      "share": 0.35
+    },
+    "steep": {
+      "look": "grayStone",
+      "patch": "blueSnow",
+      "share": 0.25
+    },
+    "shore": {
+      "look": "blueSnow",
+      "patch": "snow",
+      "share": 0.3
+    },
+    "bank": {
+      "look": "blueSnow",
+      "patch": "gravel",
+      "share": 0.3
+    }
+  },
+  "water": {
+    "color": "#e2f2fa",
+    "opacity": 0.98,
+    "still": 1
+  },
+  "clutter": {
+    "ground": [
+      {
+        "kind": "snowClump",
+        "per": 0.2,
+        "patches": 0.4
+      },
+      {
+        "kind": "snowStone",
+        "per": 0.05
+      },
+      {
+        "kind": "frostGrass",
+        "per": 0.03,
+        "patches": 0.2
+      }
+    ],
+    "shore": [
+      {
+        "kind": "snowStone",
+        "per": 0.2
+      },
+      {
+        "kind": "snowClump",
+        "per": 0.2,
+        "patches": 0.4
+      }
+    ],
+    "barren": true
+  },
+  "subBiomes": [
+    {
+      "id": 1,
+      "name": "sparse"
+    },
+    {
+      "id": 2,
+      "name": "rocky",
+      "groundAs": "rocky",
+      "clutterAs": "rocky"
+    }
+  ]
+}

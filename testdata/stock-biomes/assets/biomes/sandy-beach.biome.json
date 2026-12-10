@@ -1,0 +1,80 @@
+{
+  "name": "sandy beach",
+  "tags": [
+    "sandy beach"
+  ],
+  "color": "#ecd9a8",
+  "ground": {
+    "flat": {
+      "look": "paleSand",
+      "patch": "sand",
+      "share": 0.3
+    },
+    "slope": {
+      "look": "sand",
+      "patch": "paleSand",
+      "share": 0.3
+    },
+    "steep": {
+      "look": "sandstone",
+      "patch": "rock",
+      "share": 0.3
+    },
+    "shore": {
+      "look": "paleSand",
+      "patch": "sand",
+      "share": 0.2
+    },
+    "bank": {
+      "look": "sand",
+      "patch": "gravel",
+      "share": 0.3
+    }
+  },
+  "water": {
+    "color": "#3498b8",
+    "opacity": 0.8
+  },
+  "clutter": {
+    "ground": [
+      {
+        "kind": "sandGrass",
+        "per": 0.15,
+        "patches": 0.3
+      },
+      {
+        "kind": "shell",
+        "per": 0.2
+      },
+      {
+        "kind": "driftwood",
+        "per": 0.015
+      },
+      {
+        "kind": "pebble",
+        "per": 0.06
+      },
+      {
+        "kind": "seaweed",
+        "per": 0.02,
+        "patches": 0.2
+      }
+    ],
+    "shore": [
+      {
+        "kind": "shell",
+        "per": 0.4
+      },
+      {
+        "kind": "driftwood",
+        "per": 0.03
+      },
+      {
+        "kind": "seaweed",
+        "per": 0.05,
+        "patches": 0.3
+      }
+    ]
+  },
+  "subBiomes": []
+}

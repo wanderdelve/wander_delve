@@ -1,0 +1,68 @@
+{
+  "name": "sand desert",
+  "tags": [
+    "sand desert"
+  ],
+  "color": "#d6b276",
+  "ground": {
+    "flat": {
+      "look": "duneSand",
+      "patch": "paleSand",
+      "share": 0.3
+    },
+    "slope": {
+      "look": "duneSand",
+      "patch": "sandstone",
+      "share": 0.15
+    },
+    "steep": {
+      "look": "sandstone"
+    },
+    "shore": {
+      "look": "paleSand",
+      "patch": "duneSand",
+      "share": 0.3
+    },
+    "bank": {
+      "look": "paleSand",
+      "patch": "gravel",
+      "share": 0.3
+    }
+  },
+  "water": {
+    "color": "#2f9fae"
+  },
+  "clutter": {
+    "ground": [
+      {
+        "kind": "sandStone",
+        "per": 0.04
+      },
+      {
+        "kind": "sandGrass",
+        "per": 0.05,
+        "patches": 0.2
+      }
+    ],
+    "shore": [
+      {
+        "kind": "brightGrass",
+        "per": 0.6,
+        "patches": 0.5
+      },
+      {
+        "kind": "sandGrass",
+        "per": 0.4,
+        "patches": 0.4
+      }
+    ]
+  },
+  "subBiomes": [
+    {
+      "id": 1,
+      "name": "rocky",
+      "groundAs": "rocky",
+      "clutterAs": "rocky"
+    }
+  ]
+}

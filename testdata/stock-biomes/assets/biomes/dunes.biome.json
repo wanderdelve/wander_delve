@@ -1,0 +1,103 @@
+{
+  "name": "dunes",
+  "tags": [
+    "dunes"
+  ],
+  "color": "#e2c088",
+  "ground": {
+    "flat": {
+      "look": "duneSand",
+      "patch": "paleSand",
+      "share": 0.3
+    },
+    "slope": {
+      "look": "duneSand",
+      "patch": "paleSand",
+      "share": 0.2
+    },
+    "steep": {
+      "look": "sandstone"
+    },
+    "shore": {
+      "look": "paleSand",
+      "patch": "duneSand",
+      "share": 0.3
+    },
+    "bank": {
+      "look": "paleSand",
+      "patch": "gravel",
+      "share": 0.3
+    }
+  },
+  "water": {
+    "color": "#2f9fae"
+  },
+  "clutter": {
+    "ground": [],
+    "shore": [
+      {
+        "kind": "brightGrass",
+        "per": 0.6,
+        "patches": 0.5
+      },
+      {
+        "kind": "sandGrass",
+        "per": 0.4,
+        "patches": 0.4
+      }
+    ]
+  },
+  "subBiomes": [
+    {
+      "id": 1,
+      "name": "rock",
+      "ground": {
+        "flat": {
+          "look": "sandstone",
+          "patch": "duneSand",
+          "share": 0.3
+        },
+        "slope": {
+          "look": "sandstone",
+          "patch": "grayStone",
+          "share": 0.3
+        },
+        "steep": {
+          "look": "grayStone",
+          "patch": "sandstone",
+          "share": 0.3
+        },
+        "shore": {
+          "look": "paleSand",
+          "patch": "sandstone",
+          "share": 0.3
+        },
+        "bank": {
+          "look": "sandstone",
+          "patch": "gravel",
+          "share": 0.3
+        }
+      },
+      "clutter": {
+        "ground": [
+          {
+            "kind": "pebble",
+            "per": 0.2
+          }
+        ],
+        "shore": [
+          {
+            "kind": "sandStone",
+            "per": 0.3
+          },
+          {
+            "kind": "sandGrass",
+            "per": 0.2,
+            "patches": 0.4
+          }
+        ]
+      },
+      "color": "#b8885a"
+    }
+  ]
+}

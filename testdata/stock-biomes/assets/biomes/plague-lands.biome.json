@@ -1,0 +1,81 @@
+{
+  "name": "plague lands",
+  "tags": [
+    "plague lands"
+  ],
+  "color": "#8a8a34",
+  "ground": {
+    "flat": {
+      "look": "sickGrass",
+      "patch": "sickDirt",
+      "share": 0.45
+    },
+    "slope": {
+      "look": "sickDirt",
+      "patch": "sickMud",
+      "share": 0.35
+    },
+    "steep": {
+      "look": "grayStone",
+      "patch": "sickDirt",
+      "share": 0.2
+    },
+    "shore": {
+      "look": "sickMud"
+    },
+    "bank": {
+      "look": "sickMud",
+      "patch": "gravel",
+      "share": 0.2
+    }
+  },
+  "water": {
+    "color": "#6c7a28",
+    "opacity": 0.94
+  },
+  "clutter": {
+    "ground": [
+      {
+        "kind": "sickGrass",
+        "per": 0.5,
+        "patches": 0.55
+      },
+      {
+        "kind": "sickCaps",
+        "per": 0.1,
+        "patches": 0.3
+      },
+      {
+        "kind": "twig",
+        "per": 0.1
+      },
+      {
+        "kind": "pebble",
+        "per": 0.1
+      }
+    ],
+    "shore": [
+      {
+        "kind": "sickCaps",
+        "per": 0.3,
+        "patches": 0.4
+      },
+      {
+        "kind": "sickGrass",
+        "per": 0.5
+      }
+    ]
+  },
+  "subBiomes": [
+    {
+      "id": 1,
+      "name": "sparse"
+    },
+    {
+      "id": 2,
+      "name": "rocky",
+      "groundAs": "rocky",
+      "clutterAs": "rocky"
+    }
+  ]
+}

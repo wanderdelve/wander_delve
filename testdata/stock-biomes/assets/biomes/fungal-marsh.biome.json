@@ -1,0 +1,72 @@
+{
+  "name": "fungal marsh",
+  "tags": [
+    "fungal marsh"
+  ],
+  "color": "#2c8a8a",
+  "ground": {
+    "flat": {
+      "look": "tealMoss",
+      "patch": "glowMoss",
+      "share": 0.2
+    },
+    "slope": {
+      "look": "tealMud",
+      "patch": "tealMoss",
+      "share": 0.4
+    },
+    "steep": {
+      "look": "blackRock",
+      "patch": "tealMoss",
+      "share": 0.25
+    },
+    "shore": {
+      "look": "tealMud"
+    },
+    "bank": {
+      "look": "tealMud",
+      "patch": "glowMoss",
+      "share": 0.2
+    }
+  },
+  "water": {
+    "color": "#2c9a96",
+    "emissive": "#0a2c2c"
+  },
+  "clutter": {
+    "ground": [
+      {
+        "kind": "glowGrass",
+        "per": 0.35,
+        "patches": 0.55
+      },
+      {
+        "kind": "glowCaps",
+        "per": 0.5,
+        "patches": 0.5
+      },
+      {
+        "kind": "swampFern",
+        "per": 0.15,
+        "patches": 0.35
+      }
+    ],
+    "shore": [
+      {
+        "kind": "glowCaps",
+        "per": 0.7,
+        "patches": 0.5
+      },
+      {
+        "kind": "glowGrass",
+        "per": 0.6
+      }
+    ]
+  },
+  "subBiomes": [
+    {
+      "id": 1,
+      "name": "sparse"
+    }
+  ]
+}

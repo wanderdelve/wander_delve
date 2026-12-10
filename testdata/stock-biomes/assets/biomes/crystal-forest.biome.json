@@ -1,0 +1,80 @@
+{
+  "name": "crystal forest",
+  "tags": [
+    "crystal forest"
+  ],
+  "color": "#a07ae0",
+  "ground": {
+    "flat": {
+      "look": "lilacDirt",
+      "patch": "duskLitter",
+      "share": 0.35
+    },
+    "slope": {
+      "look": "lilacDirt",
+      "patch": "lilacRock",
+      "share": 0.3
+    },
+    "steep": {
+      "look": "lilacRock",
+      "patch": "rock",
+      "share": 0.25
+    },
+    "shore": {
+      "look": "lilacDirt",
+      "patch": "gravel",
+      "share": 0.3
+    },
+    "bank": {
+      "look": "lilacDirt",
+      "patch": "lilacRock",
+      "share": 0.3
+    }
+  },
+  "water": {
+    "color": "#9a7ae0",
+    "emissive": "#1c1038"
+  },
+  "clutter": {
+    "ground": [
+      {
+        "kind": "lilacTuft",
+        "per": 0.6,
+        "patches": 0.5
+      },
+      {
+        "kind": "crystalShard",
+        "per": 0.2,
+        "patches": 0.35
+      },
+      {
+        "kind": "pebble",
+        "per": 0.1
+      }
+    ],
+    "shore": [
+      {
+        "kind": "crystalShard",
+        "per": 0.5,
+        "patches": 0.4
+      },
+      {
+        "kind": "lilacTuft",
+        "per": 0.4
+      }
+    ],
+    "barren": true
+  },
+  "subBiomes": [
+    {
+      "id": 1,
+      "name": "sparse"
+    },
+    {
+      "id": 2,
+      "name": "rocky",
+      "groundAs": "rocky",
+      "clutterAs": "rocky"
+    }
+  ]
+}

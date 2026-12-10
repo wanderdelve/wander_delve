@@ -1,0 +1,78 @@
+{
+  "name": "blossom valley",
+  "tags": [
+    "blossom valley"
+  ],
+  "color": "#f0b4c8",
+  "ground": {
+    "flat": {
+      "look": "softGrass",
+      "patch": "fallenPink",
+      "share": 0.3
+    },
+    "slope": {
+      "look": "softGrass",
+      "patch": "dirt",
+      "share": 0.3
+    },
+    "steep": {
+      "look": "rock"
+    },
+    "shore": {
+      "look": "sand",
+      "patch": "softGrass",
+      "share": 0.2
+    },
+    "bank": {
+      "look": "softGrass",
+      "patch": "gravel",
+      "share": 0.35
+    }
+  },
+  "water": null,
+  "clutter": {
+    "ground": [
+      {
+        "kind": "softGrass",
+        "per": 0.8
+      },
+      {
+        "kind": "petals",
+        "per": 0.6,
+        "patches": 0.45
+      },
+      {
+        "kind": "pinkFlowers",
+        "per": 0.4,
+        "patches": 0.3
+      },
+      {
+        "kind": "pebble",
+        "per": 0.05
+      }
+    ],
+    "shore": [
+      {
+        "kind": "petals",
+        "per": 0.5,
+        "patches": 0.5
+      },
+      {
+        "kind": "softGrass",
+        "per": 1
+      }
+    ]
+  },
+  "subBiomes": [
+    {
+      "id": 1,
+      "name": "sparse"
+    },
+    {
+      "id": 2,
+      "name": "rocky",
+      "groundAs": "rocky",
+      "clutterAs": "rocky"
+    }
+  ]
+}

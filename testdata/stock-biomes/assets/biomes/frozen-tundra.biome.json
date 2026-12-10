@@ -1,0 +1,86 @@
+{
+  "name": "frozen tundra",
+  "tags": [
+    "frozen tundra"
+  ],
+  "color": "#a8a88c",
+  "ground": {
+    "flat": {
+      "look": "deadTurf",
+      "patch": "snow",
+      "share": 0.45
+    },
+    "slope": {
+      "look": "deadTurf",
+      "patch": "scree",
+      "share": 0.35
+    },
+    "steep": {
+      "look": "grayStone",
+      "patch": "rock",
+      "share": 0.3
+    },
+    "shore": {
+      "look": "gravel",
+      "patch": "snow",
+      "share": 0.4
+    },
+    "bank": {
+      "look": "gravel",
+      "patch": "deadTurf",
+      "share": 0.3
+    }
+  },
+  "water": {
+    "color": "#e2f2fa",
+    "opacity": 0.98,
+    "still": 1
+  },
+  "clutter": {
+    "ground": [
+      {
+        "kind": "frostGrass",
+        "per": 0.4,
+        "patches": 0.55
+      },
+      {
+        "kind": "snowClump",
+        "per": 0.3,
+        "patches": 0.45
+      },
+      {
+        "kind": "lichen",
+        "per": 0.2,
+        "patches": 0.3
+      },
+      {
+        "kind": "stone",
+        "per": 0.08
+      },
+      {
+        "kind": "pebble",
+        "per": 0.2
+      }
+    ],
+    "shore": [
+      {
+        "kind": "frostGrass",
+        "per": 0.6,
+        "patches": 0.5
+      },
+      {
+        "kind": "stone",
+        "per": 0.15
+      }
+    ],
+    "barren": true
+  },
+  "subBiomes": [
+    {
+      "id": 1,
+      "name": "rocky",
+      "groundAs": "rocky",
+      "clutterAs": "rocky"
+    }
+  ]
+}

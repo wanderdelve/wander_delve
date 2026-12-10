@@ -1,0 +1,83 @@
+{
+  "name": "primeval valley",
+  "tags": [
+    "primeval valley"
+  ],
+  "color": "#5cbb50",
+  "ground": {
+    "flat": {
+      "look": "brightGrass",
+      "patch": "jungleMoss",
+      "share": 0.4
+    },
+    "slope": {
+      "look": "jungleMoss",
+      "patch": "jungleMud",
+      "share": 0.35
+    },
+    "steep": {
+      "look": "redRock",
+      "patch": "rock",
+      "share": 0.4
+    },
+    "shore": {
+      "look": "jungleMud",
+      "patch": "sand",
+      "share": 0.3
+    },
+    "bank": {
+      "look": "jungleMud",
+      "patch": "gravel",
+      "share": 0.3
+    }
+  },
+  "water": {
+    "color": "#5cbba4"
+  },
+  "clutter": {
+    "ground": [
+      {
+        "kind": "bigFern",
+        "per": 0.5,
+        "patches": 0.55
+      },
+      {
+        "kind": "brightGrass",
+        "per": 0.5
+      },
+      {
+        "kind": "brightFlowers",
+        "per": 0.2,
+        "patches": 0.3
+      },
+      {
+        "kind": "stone",
+        "per": 0.05
+      }
+    ],
+    "shore": [
+      {
+        "kind": "bigFern",
+        "per": 0.4,
+        "patches": 0.5
+      },
+      {
+        "kind": "brightFlowers",
+        "per": 0.2,
+        "patches": 0.3
+      }
+    ]
+  },
+  "subBiomes": [
+    {
+      "id": 1,
+      "name": "sparse"
+    },
+    {
+      "id": 2,
+      "name": "rocky",
+      "groundAs": "rocky",
+      "clutterAs": "rocky"
+    }
+  ]
+}

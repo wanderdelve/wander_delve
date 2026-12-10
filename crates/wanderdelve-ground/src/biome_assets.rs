@@ -7,6 +7,7 @@ use std::collections::HashMap;
 
 use serde_json::{Map, Value};
 use wanderdelve_source::PackageSet;
+use wanderdelve_source::assets::Assets;
 
 use crate::biomes::Biomes;
 
@@ -31,39 +32,45 @@ pub struct BiomeAsset {
 pub fn biome_assets(set: &PackageSet) -> Result<Vec<BiomeAsset>, String> {
     let mut out = Vec::new();
     for m in set.members() {
-        let slug = m.slug();
-        let assets = set.assets(slug, &[KIND]).map_err(|e| e.to_string())?;
-        for (id, asset) in assets.of(KIND) {
-            let name = format!("{slug}:{id}");
-            let mut definition: Value =
-                serde_json::from_slice(&asset.bytes).map_err(|e| format!("{name}: {e}"))?;
-            let Some(fields) = definition.as_object_mut() else {
-                return Err(format!("{name}: isn't a JSON object"));
-            };
-            if !fields.contains_key("name") {
-                let shown = asset.meta.get("name").cloned().unwrap_or_else(|| id.into());
-                fields.insert("name".into(), shown);
-            }
-            for sub in subs(fields) {
-                for field in BORROWS {
-                    if let Some(Value::String(other)) = sub.get_mut(field)
-                        && !other.contains(':')
-                    {
-                        *other = format!("{slug}:{other}");
-                    }
+        let assets = set.assets(m.slug(), &[KIND]).map_err(|e| e.to_string())?;
+        out.extend(package_biomes(m.slug(), &assets)?);
+    }
+    Ok(out)
+}
+
+/// The biomes among package `slug`'s `assets`, as biome_assets gives them.
+pub fn package_biomes(slug: &str, assets: &Assets) -> Result<Vec<BiomeAsset>, String> {
+    let mut out = Vec::new();
+    for (id, asset) in assets.of(KIND) {
+        let name = format!("{slug}:{id}");
+        let mut definition: Value =
+            serde_json::from_slice(&asset.bytes).map_err(|e| format!("{name}: {e}"))?;
+        let Some(fields) = definition.as_object_mut() else {
+            return Err(format!("{name}: isn't a JSON object"));
+        };
+        if !fields.contains_key("name") {
+            let shown = asset.meta.get("name").cloned().unwrap_or_else(|| id.into());
+            fields.insert("name".into(), shown);
+        }
+        for sub in subs(fields) {
+            for field in BORROWS {
+                if let Some(Value::String(other)) = sub.get_mut(field)
+                    && !other.contains(':')
+                {
+                    *other = format!("{slug}:{other}");
                 }
             }
-            let number = asset
-                .meta
-                .get("number")
-                .and_then(Value::as_u64)
-                .map(|n| n as usize);
-            out.push(BiomeAsset {
-                name,
-                number,
-                definition,
-            });
         }
+        let number = asset
+            .meta
+            .get("number")
+            .and_then(Value::as_u64)
+            .map(|n| n as usize);
+        out.push(BiomeAsset {
+            name,
+            number,
+            definition,
+        });
     }
     Ok(out)
 }
@@ -162,4 +169,40 @@ fn table(chosen: &[(usize, &BiomeAsset)]) -> Biomes {
         .filter(|one| Biomes::of(vec![one.clone()]).is_ok())
         .collect();
     Biomes::of(definitions).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wanderdelve_source::files::Folder;
+
+    /// The stock-biomes package, as checked in for tests.
+    fn stock_package() -> Biomes {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/stock-biomes");
+        let folder = Folder::open(std::path::Path::new(path)).unwrap();
+        let assets = Assets::read_kinds(&folder, &[KIND]).unwrap();
+        numbered_biomes(&package_biomes("stock-biomes", &assets).unwrap())
+    }
+
+    #[test]
+    fn the_stock_biomes_package_reads_as_the_built_in_table() {
+        let (package, built_in) = (stock_package(), Biomes::stock());
+        assert_eq!(package.biomes.len(), built_in.biomes.len());
+        assert_eq!(package.first, built_in.first);
+        for (ours, theirs) in package.biomes.iter().zip(&built_in.biomes) {
+            assert_eq!(
+                (ours.number, &ours.name, &ours.tags),
+                (theirs.number, &theirs.name, &theirs.tags)
+            );
+            assert_eq!(ours.water, theirs.water);
+            let (mut a, mut b) = (ours.definition.clone(), theirs.definition.clone());
+            // Scatters name objects by package now, and the built-in table's biomes have ids.
+            for d in [&mut a, &mut b] {
+                let fields = d.as_object_mut().unwrap();
+                fields.remove("scatters");
+                fields.remove("id");
+            }
+            assert_eq!(a, b, "{}", ours.name);
+        }
+    }
 }

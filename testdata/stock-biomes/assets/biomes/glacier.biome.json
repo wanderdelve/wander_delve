@@ -1,0 +1,69 @@
+{
+  "name": "glacier",
+  "tags": [
+    "glacier"
+  ],
+  "color": "#8cc4e4",
+  "ground": {
+    "flat": {
+      "look": "snow",
+      "patch": "ice",
+      "share": 0.45
+    },
+    "slope": {
+      "look": "ice",
+      "patch": "blueSnow",
+      "share": 0.35
+    },
+    "steep": {
+      "look": "deepIce",
+      "patch": "ice",
+      "share": 0.3
+    },
+    "shore": {
+      "look": "ice",
+      "patch": "snow",
+      "share": 0.3
+    },
+    "bank": {
+      "look": "ice",
+      "patch": "gravel",
+      "share": 0.2
+    }
+  },
+  "water": {
+    "color": "#b6e0f6",
+    "opacity": 0.98,
+    "still": 1
+  },
+  "clutter": {
+    "ground": [
+      {
+        "kind": "iceShard",
+        "per": 0.08,
+        "patches": 0.3
+      },
+      {
+        "kind": "snowClump",
+        "per": 0.1,
+        "patches": 0.4
+      }
+    ],
+    "shore": [
+      {
+        "kind": "iceShard",
+        "per": 0.4,
+        "patches": 0.5
+      }
+    ],
+    "barren": true
+  },
+  "subBiomes": [
+    {
+      "id": 1,
+      "name": "rocky",
+      "groundAs": "rocky",
+      "clutterAs": "rocky"
+    }
+  ]
+}

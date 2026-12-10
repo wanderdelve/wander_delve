@@ -1,0 +1,81 @@
+{
+  "name": "corrupted waste",
+  "tags": [
+    "corrupted waste"
+  ],
+  "color": "#8a3040",
+  "ground": {
+    "flat": {
+      "look": "redCrust",
+      "patch": "venomDirt",
+      "share": 0.25
+    },
+    "slope": {
+      "look": "redCrust",
+      "patch": "scorched",
+      "share": 0.35
+    },
+    "steep": {
+      "look": "wineRock",
+      "patch": "blackRock",
+      "share": 0.25
+    },
+    "shore": {
+      "look": "scorched",
+      "patch": "venomDirt",
+      "share": 0.25
+    },
+    "bank": {
+      "look": "scorched",
+      "patch": "venomDirt",
+      "share": 0.25
+    }
+  },
+  "water": {
+    "color": "#58c044",
+    "opacity": 0.95,
+    "emissive": "#16400c"
+  },
+  "clutter": {
+    "ground": [
+      {
+        "kind": "thornPlant",
+        "per": 0.12,
+        "patches": 0.35
+      },
+      {
+        "kind": "wineStone",
+        "per": 0.2
+      },
+      {
+        "kind": "sickGrass",
+        "per": 0.15,
+        "patches": 0.25
+      }
+    ],
+    "shore": [
+      {
+        "kind": "wineStone",
+        "per": 0.4
+      },
+      {
+        "kind": "thornPlant",
+        "per": 0.15,
+        "patches": 0.3
+      }
+    ],
+    "barren": true
+  },
+  "subBiomes": [
+    {
+      "id": 1,
+      "name": "sparse"
+    },
+    {
+      "id": 2,
+      "name": "rocky",
+      "groundAs": "rocky",
+      "clutterAs": "rocky"
+    }
+  ]
+}

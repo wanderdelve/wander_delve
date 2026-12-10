@@ -1,0 +1,83 @@
+{
+  "name": "enchanted glade",
+  "tags": [
+    "enchanted glade"
+  ],
+  "color": "#7a8ad0",
+  "ground": {
+    "flat": {
+      "look": "silverGrass",
+      "patch": "duskMoss",
+      "share": 0.35
+    },
+    "slope": {
+      "look": "silverGrass",
+      "patch": "duskLitter",
+      "share": 0.3
+    },
+    "steep": {
+      "look": "grayStone",
+      "patch": "duskMoss",
+      "share": 0.25
+    },
+    "shore": {
+      "look": "duskMoss",
+      "patch": "sand",
+      "share": 0.2
+    },
+    "bank": {
+      "look": "duskMoss",
+      "patch": "gravel",
+      "share": 0.3
+    }
+  },
+  "water": {
+    "color": "#6a80d0",
+    "emissive": "#101838"
+  },
+  "clutter": {
+    "ground": [
+      {
+        "kind": "silverTuft",
+        "per": 0.6
+      },
+      {
+        "kind": "glowFlowers",
+        "per": 0.3,
+        "patches": 0.35
+      },
+      {
+        "kind": "duskFern",
+        "per": 0.2,
+        "patches": 0.35
+      },
+      {
+        "kind": "glowCaps",
+        "per": 0.04
+      }
+    ],
+    "shore": [
+      {
+        "kind": "glowFlowers",
+        "per": 0.5,
+        "patches": 0.4
+      },
+      {
+        "kind": "silverTuft",
+        "per": 0.6
+      }
+    ]
+  },
+  "subBiomes": [
+    {
+      "id": 1,
+      "name": "sparse"
+    },
+    {
+      "id": 2,
+      "name": "rocky",
+      "groundAs": "rocky",
+      "clutterAs": "rocky"
+    }
+  ]
+}

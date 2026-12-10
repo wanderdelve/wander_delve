@@ -1,0 +1,82 @@
+{
+  "name": "red canyon",
+  "tags": [
+    "red canyon"
+  ],
+  "color": "#b05a38",
+  "ground": {
+    "flat": {
+      "look": "redDirt",
+      "patch": "redSand",
+      "share": 0.4
+    },
+    "slope": {
+      "look": "redDirt",
+      "patch": "redRock",
+      "share": 0.3
+    },
+    "steep": {
+      "look": "redRock",
+      "patch": "sandstone",
+      "share": 0.2
+    },
+    "shore": {
+      "look": "redSand",
+      "patch": "redDirt",
+      "share": 0.3
+    },
+    "bank": {
+      "look": "redSand",
+      "patch": "gravel",
+      "share": 0.3
+    }
+  },
+  "water": {
+    "color": "#8a6a48",
+    "opacity": 0.9
+  },
+  "clutter": {
+    "ground": [
+      {
+        "kind": "redStone",
+        "per": 0.25
+      },
+      {
+        "kind": "dryGrass",
+        "per": 0.2,
+        "patches": 0.3
+      },
+      {
+        "kind": "scrub",
+        "per": 0.04
+      },
+      {
+        "kind": "pebble",
+        "per": 0.25
+      }
+    ],
+    "shore": [
+      {
+        "kind": "redStone",
+        "per": 0.4
+      },
+      {
+        "kind": "dryGrass",
+        "per": 0.2,
+        "patches": 0.3
+      }
+    ]
+  },
+  "subBiomes": [
+    {
+      "id": 1,
+      "name": "sparse"
+    },
+    {
+      "id": 2,
+      "name": "rocky",
+      "groundAs": "rocky",
+      "clutterAs": "rocky"
+    }
+  ]
+}

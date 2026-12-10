@@ -1,0 +1,81 @@
+{
+  "name": "tropical coast",
+  "tags": [
+    "tropical coast"
+  ],
+  "color": "#2fb5a8",
+  "ground": {
+    "flat": {
+      "look": "brightGrass",
+      "patch": "paleSand",
+      "share": 0.35
+    },
+    "slope": {
+      "look": "brightGrass",
+      "patch": "sand",
+      "share": 0.3
+    },
+    "steep": {
+      "look": "sandstone",
+      "patch": "rock",
+      "share": 0.3
+    },
+    "shore": {
+      "look": "paleSand"
+    },
+    "bank": {
+      "look": "paleSand",
+      "patch": "gravel",
+      "share": 0.3
+    }
+  },
+  "water": {
+    "color": "#27b5b8",
+    "opacity": 0.8
+  },
+  "clutter": {
+    "ground": [
+      {
+        "kind": "brightGrass",
+        "per": 0.45,
+        "patches": 0.55
+      },
+      {
+        "kind": "brightFlowers",
+        "per": 0.08,
+        "patches": 0.2
+      },
+      {
+        "kind": "shell",
+        "per": 0.04
+      },
+      {
+        "kind": "sandGrass",
+        "per": 0.15,
+        "patches": 0.3
+      }
+    ],
+    "shore": [
+      {
+        "kind": "shell",
+        "per": 0.3
+      },
+      {
+        "kind": "driftwood",
+        "per": 0.02
+      }
+    ]
+  },
+  "subBiomes": [
+    {
+      "id": 1,
+      "name": "sparse"
+    },
+    {
+      "id": 2,
+      "name": "rocky",
+      "groundAs": "rocky",
+      "clutterAs": "rocky"
+    }
+  ]
+}

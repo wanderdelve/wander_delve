@@ -1,0 +1,79 @@
+{
+  "name": "volcanic waste",
+  "tags": [
+    "volcanic waste"
+  ],
+  "color": "#e0501c",
+  "ground": {
+    "flat": {
+      "look": "ash",
+      "patch": "cinder",
+      "share": 0.4
+    },
+    "slope": {
+      "look": "cinder",
+      "patch": "scorched",
+      "share": 0.35
+    },
+    "steep": {
+      "look": "basalt"
+    },
+    "shore": {
+      "look": "cinder",
+      "patch": "basalt",
+      "share": 0.3
+    },
+    "bank": {
+      "look": "cinder",
+      "patch": "basalt",
+      "share": 0.3
+    }
+  },
+  "water": {
+    "color": "#c8440c",
+    "opacity": 1,
+    "lava": true
+  },
+  "clutter": {
+    "ground": [
+      {
+        "kind": "ashPatch",
+        "per": 0.25,
+        "patches": 0.45
+      },
+      {
+        "kind": "cinderStone",
+        "per": 0.3
+      },
+      {
+        "kind": "ember",
+        "per": 0.08,
+        "patches": 0.25
+      }
+    ],
+    "shore": [
+      {
+        "kind": "cinderStone",
+        "per": 0.6
+      },
+      {
+        "kind": "ember",
+        "per": 0.2,
+        "patches": 0.3
+      }
+    ],
+    "barren": true
+  },
+  "subBiomes": [
+    {
+      "id": 1,
+      "name": "sparse"
+    },
+    {
+      "id": 2,
+      "name": "rocky",
+      "groundAs": "rocky",
+      "clutterAs": "rocky"
+    }
+  ]
+}
