@@ -83,6 +83,12 @@ fn the_minimap_names_your_zone_and_tracks_professions_nodes() {
 fn the_map_opens_with_its_fits() {
     let mut maps = Maps::default();
     maps.open = true;
+    maps.roads = ["road", "footpath"]
+        .map(|kind| crate::map::Road {
+            kind: kind.into(),
+            points: vec![[0.0, 0.0, 14.0], [200.0, 80.0, 14.0]],
+        })
+        .to_vec();
     let mut h = harness(maps);
     h.get_by_label("Fit to zone").click();
     h.run();

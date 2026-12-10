@@ -16,7 +16,7 @@ use wanderdelve_protocol::messages::{GatherNode, ServerMessage, ShownProfession}
 use wanderdelve_world::files::Files;
 use wanderdelve_world::zones::{Location, Zone};
 
-use crate::map::{self, FOG_FT, PLATTER_FT, View};
+use crate::map::{self, FOG_FT, PLATTER_FT, Road, View};
 
 /// The minimap's side, in points, and how near it looks, in pixels a foot.
 pub const MINIMAP_PX: f32 = 180.0;
@@ -27,10 +27,12 @@ const WHEEL_ZOOM: f32 = 1.0015;
 const BACKDROP: Color32 = Color32::from_rgb(0x2a, 0x2e, 0x33);
 const YOU: Color32 = Color32::from_rgb(0xff, 0xd3, 0x4d);
 const PARTY: Color32 = Color32::from_rgb(0x50, 0xb0, 0xff);
+const ROAD: Color32 = Color32::from_rgb(0x9a, 0x6a, 0x3a);
 
 /// What a thread made of a continent: its zones and pictures.
 struct Made {
     zones: Vec<Zone>,
+    roads: Vec<Road>,
     pictures: Vec<((i64, i64), ColorImage)>,
 }
 
@@ -51,6 +53,8 @@ pub struct Maps {
     /// What the pictures were made for, the continent's zones, and the pictures.
     made_for: Option<(String, BTreeSet<String>)>,
     zones: Vec<Zone>,
+    /// The continent's footpaths, trails and roads.
+    pub roads: Vec<Road>,
     pictures: Vec<((i64, i64), TextureHandle)>,
     making: Option<Receiver<Made>>,
     /// The zone name shown large as you come into it, and since when.
@@ -104,6 +108,7 @@ impl Maps {
         if let Some(made) = self.making.as_ref().and_then(|r| r.try_recv().ok()) {
             self.making = None;
             self.zones = made.zones;
+            self.roads = made.roads;
             self.pictures = made
                 .pictures
                 .into_iter()
@@ -132,7 +137,12 @@ impl Maps {
         std::thread::spawn(move || {
             let (zones, locations) = wanderdelve_world::World::zones_in(&files, &continent);
             let pictures = pictures(&ground, &zones, &locations, &found);
-            let _ = send.send(Made { zones, pictures });
+            let roads = map::roads_of(&files, &continent);
+            let _ = send.send(Made {
+                zones,
+                roads,
+                pictures,
+            });
             ctx.request_repaint();
         });
     }
@@ -201,6 +211,22 @@ impl Maps {
                     Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
                     Color32::WHITE,
                 );
+            }
+        }
+        // Roads draw as wide as they are, but never thinner than a line; footpaths dashed.
+        for road in &self.roads {
+            let least = if road.kind == "road" { 2.5 } else { 1.5 };
+            let width = (road.points[0][2] as f32 * view.scale).max(least);
+            let points: Vec<Pos2> = road
+                .points
+                .iter()
+                .map(|p| view.to_screen(rect, p[0], p[1]))
+                .collect();
+            let stroke = Stroke::new(width, ROAD);
+            if road.kind == "footpath" {
+                painter.extend(Shape::dashed_line(&points, stroke, 4.0, 3.0));
+            } else {
+                painter.add(Shape::line(points, stroke));
             }
         }
         for (_, at) in &you.party {

@@ -315,3 +315,42 @@ pub fn bounds(points: &[[f64; 2]]) -> Option<([f64; 2], [f64; 2])> {
     }
     Some((lo, hi))
 }
+
+/// A footpath, trail or road, as the map draws it: its kind, and its corners [x, z, width] in
+/// continent feet.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Road {
+    pub kind: String,
+    pub points: Vec<[f64; 3]>,
+}
+
+/// The roads of `continent`, from its `roads.json`: none if it has none or doesn't read.
+pub fn roads_of(files: &wanderdelve_world::files::Files, continent: &str) -> Vec<Road> {
+    let name = format!("places/continents/{continent}/roads.json");
+    let read: Option<serde_json::Value> = match files.json(&name) {
+        Ok(read) => read,
+        Err(e) => {
+            tracing::warn!("map: {name} doesn't read: {e}");
+            None
+        }
+    };
+    let Some(roads) = read.as_ref().and_then(|r| r["roads"].as_array()) else {
+        return Vec::new();
+    };
+    roads
+        .iter()
+        .map(|r| Road {
+            kind: r["kind"].as_str().unwrap_or("road").to_string(),
+            points: r["points"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|p| {
+                    let n = |k: usize| p.get(k).and_then(serde_json::Value::as_f64);
+                    Some([n(0)?, n(1)?, n(2).unwrap_or(4.0)])
+                })
+                .collect(),
+        })
+        .filter(|r| r.points.len() >= 2)
+        .collect()
+}

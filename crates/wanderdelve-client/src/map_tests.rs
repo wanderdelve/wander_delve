@@ -113,3 +113,29 @@ fn the_view_fits_pans_and_zooms_round_the_pointer() {
         Some(([-2.0, 3.0], [1.0, 5.0]))
     );
 }
+
+#[test]
+fn roads_are_read_from_the_continents_roads_file() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("world.json"), r#"{"version": 2}"#).unwrap();
+    let place = dir.path().join("places/continents/main");
+    std::fs::create_dir_all(&place).unwrap();
+    std::fs::write(
+        place.join("roads.json"),
+        r#"{"version": 1, "roads": [
+            {"id": "roada001", "kind": "trail", "points": [[0, 0, 6], [100, 50, 6]]},
+            {"id": "roada002", "kind": "road", "points": [[5, 5, 14]]}
+        ]}"#,
+    )
+    .unwrap();
+    let files = wanderdelve_world::files::Files::open(dir.path()).unwrap();
+    assert_eq!(
+        crate::map::roads_of(&files, "main"),
+        [crate::map::Road {
+            kind: "trail".into(),
+            points: vec![[0.0, 0.0, 6.0], [100.0, 50.0, 6.0]],
+        }],
+        "a road needs two points"
+    );
+    assert!(crate::map::roads_of(&files, "elsewhere").is_empty());
+}
