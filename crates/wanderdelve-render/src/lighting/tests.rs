@@ -822,3 +822,53 @@ fn a_lights_glow_is_near_and_seen_but_not_through_a_wall_and_far_ones_arent_look
         "out of sight"
     );
 }
+
+#[test]
+fn the_skys_light_spills_into_a_structures_darker_rooms_shining_with_the_day() {
+    use super::palette::{Entry, value};
+    use super::sources::{Motion, fixture_sources};
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/structure-daylight.json");
+    let file: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let rooms: wanderdelve_ground::Structure =
+        serde_json::from_value(file["rooms_structure"].clone()).unwrap();
+    let placement = wanderdelve_ground::Placement {
+        at: [100.0, 5.0, 200.0],
+        turn: 90.0,
+        ..Default::default()
+    };
+    let spills: Vec<_> = fixture_sources(&placement, &rooms, 1.0)
+        .into_iter()
+        .filter(|s| s.motion == Motion::Day)
+        .collect();
+    // Through the doorway into the dark room, and down the stairwell from the lit loft.
+    assert_eq!(spills.len(), 2);
+    let doorway = &spills[0];
+    // (19, 3.5, 10) in its own feet, turned a quarter.
+    let want = [100.0 - 10.0, 8.5, 200.0 + 19.0];
+    assert!(
+        doorway.at.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-9),
+        "{:?}",
+        doorway.at
+    );
+    assert_eq!(
+        (doorway.radius, doorway.strength, doorway.color.as_str()),
+        (18.0, 2.13, "#dde6f2")
+    );
+    let entry = Entry {
+        index: 1,
+        color: [0.5, 0.6, 0.7],
+        motion: Motion::Day,
+        night: false,
+        variant: 0,
+    };
+    assert_eq!(
+        value(&entry, 0.0, 0.0, false, 0.2),
+        [0.5, 0.6, 0.7, 0.0],
+        "by day, whether lights are on or not"
+    );
+    assert_eq!(
+        value(&entry, 0.0, 1.0, true, 1.0),
+        [0.0, 0.0, 0.0, 0.0],
+        "out at night"
+    );
+}

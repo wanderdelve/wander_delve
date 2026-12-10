@@ -610,9 +610,11 @@ fn draws_a_structures_walls_in_its_themes_surfaces() {
 #[ignore = "needs a GPU"]
 fn a_structures_walls_are_darker_inside_where_the_day_doesnt_reach() {
     let gpu = Gpu::headless().unwrap();
-    // Its wall along z = 100 from inside, roofed and open to the sky.
+    // Its wall along z = 100 from inside, roofed and open to the sky, with no placed lights, as
+    // the sky's light spilling down its stairwell would light it.
     let look = |source: crate::ground::loader::Shared, name: &str| {
         let mut renderer = Renderer::new(&gpu);
+        renderer.settings.lights = 0;
         renderer.ground = Some(source);
         let (at, heading) = (Vec3::new(108.0, 5.0, 112.0), 180.0);
         let camera = Camera {

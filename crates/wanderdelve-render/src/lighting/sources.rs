@@ -16,6 +16,9 @@ pub enum Motion {
     Flicker,
     /// A slow swell.
     Pulse,
+    /// With the day, as the sky's light spilling into a structure's darker spaces does: full by
+    /// day, out at night, and never dimmed by the day as other lights are.
+    Day,
 }
 
 impl Motion {
@@ -24,6 +27,7 @@ impl Motion {
             Motion::Steady => "steady",
             Motion::Flicker => "flicker",
             Motion::Pulse => "pulse",
+            Motion::Day => "day",
         }
     }
 }
@@ -184,6 +188,20 @@ pub fn fixture_sources(
                 variant: variant_at(light.motion, at[0], at[2]),
             });
         }
+    }
+    // The sky's light spilling between its spaces (structures/ambient.rs).
+    for spill in crate::structures::ambient::spills(structure) {
+        let [x, y, z] = spill.point;
+        let p = placement.at;
+        out.push(Source {
+            at: [p[0] + x * c - z * s, p[1] + y, p[2] + x * s + z * c],
+            radius: spill.radius * reach,
+            strength: spill.strength,
+            color: crate::structures::ambient::SPILL_COLOR.into(),
+            motion: Motion::Day,
+            night: false,
+            variant: 0,
+        });
     }
     out
 }

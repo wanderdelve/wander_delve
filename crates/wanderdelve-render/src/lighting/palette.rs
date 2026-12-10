@@ -95,16 +95,30 @@ impl Palette {
 
 /// An entry's value at `now_ms` with darkness `dark`.
 pub fn value(e: &Entry, now_ms: f64, dark: f64, on: bool, strength: f64) -> [f32; 4] {
-    let mut amount = if e.night { dark } else { 1.0 };
+    let day = e.motion == Motion::Day;
+    let mut amount = if e.night {
+        dark
+    } else if day {
+        1.0 - dark
+    } else {
+        1.0
+    };
     match e.motion {
         Motion::Flicker => {
             let (p, offset) = FLICKER_PLAYS[e.variant as usize % FLICKER_PLAYS.len()];
             amount *= 1.0 + (play(p, offset, now_ms) - 1.0) * FLICKER_DEPTH;
         }
         Motion::Pulse => amount *= 0.8 + 0.2 * (now_ms / 1000.0 / PULSE_S * std::f64::consts::TAU).sin(),
-        Motion::Steady => {}
+        Motion::Steady | Motion::Day => {}
     }
-    let shown = if on { amount * strength } else { 0.0 };
+    let shown = if day {
+        amount
+    } else if on {
+        amount * strength
+    } else {
+        0.0
+    };
     let [r, g, b] = e.color.map(|c| (c * shown) as f32);
-    [r, g, b, if e.night { 0.0 } else { 1.0 }]
+    // The day dims all but night lights and its own.
+    [r, g, b, if e.night || day { 0.0 } else { 1.0 }]
 }
