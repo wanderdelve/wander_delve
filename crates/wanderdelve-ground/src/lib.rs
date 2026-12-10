@@ -4,6 +4,9 @@
 //! beside it), checked on the same fixture world and what the client finds on it
 //! (game-server/internal/worlds/testdata).
 
+pub mod baking;
+#[cfg(test)]
+mod baking_tests;
 mod biomes;
 mod cache;
 mod cavemesh;
@@ -84,6 +87,7 @@ pub struct MouthPieces {
 pub use biomes::{BIOMES, BiomeWater, WATER_TYPES, biome_name, biome_tags, biome_water};
 pub use caves::{
     BakeCrossing, BakeSpan, CAVE_ROCK, CaveBake, CaveBox, CaveEntrance, MOUTH_ROCK_FT, MouthRock, NetSpan,
+    read_cave_bake,
 };
 pub use error::{Error, Result};
 pub use kinds::{KindEntry, STOCK_KINDS};

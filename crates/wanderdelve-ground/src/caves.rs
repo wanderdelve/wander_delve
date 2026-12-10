@@ -90,6 +90,40 @@ pub struct CaveBake {
 }
 
 impl CaveBake {
+    /// The bake of a network baked as the ground loads, its origin `origin`.
+    pub fn of(origin: [i64; 3], baked: HashMap<(i64, i64), crate::baking::Baked>) -> CaveBake {
+        let sections = baked
+            .into_iter()
+            .map(|((sx, sz), b)| {
+                let mut s = BakeSection {
+                    positions: b.positions.iter().map(|&v| f64::from(v)).collect(),
+                    indices: b.indices,
+                    bins: Vec::new(),
+                };
+                s.bin(
+                    (origin[0] + sx * BAKE_SECTION_FT) as f64,
+                    (origin[2] + sz * BAKE_SECTION_FT) as f64,
+                );
+                ((sx, sz), s)
+            })
+            .collect();
+        CaveBake { origin, sections }
+    }
+
+    /// Its sections' keys, [sx, sz] from its origin.
+    pub fn section_keys(&self) -> Vec<(i64, i64)> {
+        let mut out: Vec<(i64, i64)> = self.sections.keys().copied().collect();
+        out.sort();
+        out
+    }
+
+    /// Section (sx, sz)'s corners and triangles.
+    pub fn section(&self, sx: i64, sz: i64) -> Option<(&[f64], &[u32])> {
+        self.sections
+            .get(&(sx, sz))
+            .map(|s| (s.positions.as_slice(), s.indices.as_slice()))
+    }
+
     /// Each section's mesh, in continent feet: three numbers a corner, and three corners a
     /// triangle, wound to face the air.
     pub fn meshes(&self) -> impl Iterator<Item = (&[f64], &[u32])> {

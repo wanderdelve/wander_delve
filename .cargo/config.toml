@@ -1,0 +1,5 @@
+[env]
+# The cave baker's simplifier (meshopt, in C++) has to round the same on every machine, so the game
+# server walks the caves the client draws: no fused multiply-adds, which some compilers make by
+# default where the processor has them.
+CXXFLAGS = "-ffp-contract=off"
