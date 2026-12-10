@@ -87,6 +87,15 @@ struct Near<'a> {
 }
 
 /// The blockers that can matter to `light`.
+/// Where a line may pass under the ground, through cave air, as a cave light's way out of its
+/// mouth does: clear(x, y, z).
+pub type Clear<'a> = &'a dyn Fn(f64, f64, f64) -> bool;
+
+/// Nowhere under the ground is clear.
+pub fn never(_: f64, _: f64, _: f64) -> bool {
+    false
+}
+
 fn blockers_for<'a>(light: Reach, blockers: &[&'a dyn Blocker]) -> Vec<Near<'a>> {
     blockers
         .iter()
@@ -110,7 +119,13 @@ fn hits_segment(n: &Near<'_>, a: [f64; 3], b: [f64; 3]) -> bool {
 }
 
 /// Whether `light` sees spot p, past `near` and the ground.
-fn seen(light: Reach, p: [f64; 3], near: &[Near<'_>], height_at: &dyn Fn(f64, f64) -> Option<f64>) -> bool {
+fn seen(
+    light: Reach,
+    p: [f64; 3],
+    near: &[Near<'_>],
+    height_at: &dyn Fn(f64, f64) -> Option<f64>,
+    clear: Clear<'_>,
+) -> bool {
     let a = light.at;
     let d: [f64; 3] = std::array::from_fn(|k| p[k] - a[k]);
     let length = distance(p, a);
@@ -130,7 +145,7 @@ fn seen(light: Reach, p: [f64; 3], near: &[Near<'_>], height_at: &dyn Fn(f64, f6
             continue;
         }
         let [x, y, z] = std::array::from_fn(|k| a[k] + d[k] * t);
-        if height_at(x, z).is_some_and(|h| y < h - ROCK_LEEWAY_FT) {
+        if height_at(x, z).is_some_and(|h| y < h - ROCK_LEEWAY_FT) && !clear(x, y, z) {
             return false;
         }
     }
@@ -166,6 +181,19 @@ pub struct GroundRecord {
     pub w: usize,
     pub h: usize,
     pub spots: Vec<Spot>,
+}
+
+impl GroundRecord {
+    /// A record of nothing seen.
+    pub fn none() -> GroundRecord {
+        GroundRecord {
+            i0: 0,
+            j0: 0,
+            w: 0,
+            h: 0,
+            spots: Vec::new(),
+        }
+    }
 }
 
 /// A placed structure, by its solids, glass among them, and its flat faces as it's drawn
@@ -224,7 +252,7 @@ pub fn line_clear(
         at: a,
         radius: distance(a, b) + 1.0,
     };
-    seen(reach, b, &blockers_for(reach, blockers), height_at)
+    seen(reach, b, &blockers_for(reach, blockers), height_at, &never)
 }
 
 /// A tree or object that casts shade: by its kind's solid, or else its upright footprint.
@@ -317,9 +345,10 @@ pub fn record(
     light: Reach,
     blockers: &[&dyn Blocker],
     height_at: &dyn Fn(f64, f64) -> Option<f64>,
+    clear: Clear<'_>,
 ) -> Record {
     let near = blockers_for(light, blockers);
-    let ground = ground_of(light, &near, height_at);
+    let ground = ground_of(light, &near, height_at, clear);
     let mut faces = Vec::new();
     for n in &near {
         for face in n.blocker.faces_near(light.at, light.radius) {
@@ -333,7 +362,7 @@ pub fn record(
                     }
                     let spot = if inside(p, &near) {
                         Spot::Inside
-                    } else if seen(light, p, &near, height_at) {
+                    } else if seen(light, p, &near, height_at, clear) {
                         Spot::Seen
                     } else {
                         Spot::Hidden
@@ -360,11 +389,17 @@ pub fn ground_record(
     light: Reach,
     blockers: &[&dyn Blocker],
     height_at: &dyn Fn(f64, f64) -> Option<f64>,
+    clear: Clear<'_>,
 ) -> GroundRecord {
-    ground_of(light, &blockers_for(light, blockers), height_at)
+    ground_of(light, &blockers_for(light, blockers), height_at, clear)
 }
 
-fn ground_of(light: Reach, near: &[Near<'_>], height_at: &dyn Fn(f64, f64) -> Option<f64>) -> GroundRecord {
+fn ground_of(
+    light: Reach,
+    near: &[Near<'_>],
+    height_at: &dyn Fn(f64, f64) -> Option<f64>,
+    clear: Clear<'_>,
+) -> GroundRecord {
     let [lx, _, lz] = light.at;
     let r = light.radius;
     let i0 = ((lx - r) / CELL_FT).floor() as i64;
@@ -385,7 +420,7 @@ fn ground_of(light: Reach, near: &[Near<'_>], height_at: &dyn Fn(f64, f64) -> Op
             }
             spots[j * w + i] = if inside(p, near) {
                 Spot::Inside
-            } else if seen(light, p, near, height_at) {
+            } else if seen(light, p, near, height_at, clear) {
                 Spot::Seen
             } else {
                 Spot::Hidden
@@ -418,12 +453,26 @@ pub struct AirRecord {
     pub seen: Vec<Vec<bool>>,
 }
 
+impl AirRecord {
+    /// A record of nothing seen.
+    pub fn none() -> AirRecord {
+        AirRecord {
+            i0: 0,
+            j0: 0,
+            w: 0,
+            h: 0,
+            seen: Vec::new(),
+        }
+    }
+}
+
 /// What `light` sees of the air over the ground, at each of `heights`, past `blockers` and the
 /// ground.
 pub fn air_record(
     light: Reach,
     blockers: &[&dyn Blocker],
     height_at: &dyn Fn(f64, f64) -> Option<f64>,
+    clear: Clear<'_>,
     heights: &[f64],
 ) -> AirRecord {
     let near = blockers_for(light, blockers);
@@ -444,7 +493,7 @@ pub fn air_record(
             for (k, up) in heights.iter().enumerate() {
                 let p = [x, g + up, z];
                 seen_at[j * w + i][k] =
-                    distance(p, light.at) < r && !inside(p, &near) && seen(light, p, &near, height_at);
+                    distance(p, light.at) < r && !inside(p, &near) && seen(light, p, &near, height_at, clear);
             }
         }
     }

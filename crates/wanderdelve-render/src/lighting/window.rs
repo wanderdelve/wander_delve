@@ -4,7 +4,9 @@
 //! window of texels CELL_FT apart, a texel a ground corner, and the slab faces' light in an atlas.
 //! Records are kept by light, so a light that stays is worked out once.
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::hash::{Hash, Hasher};
 
 use std::sync::Arc;
 
@@ -12,13 +14,16 @@ use wanderdelve_ground::{CELL_FT, PLATE_FT, PreparedStructure, SLAB_REACH_FT, Sl
 
 use super::air::{AIR_FT, AirLight, add_air, air_window};
 use super::atlas::{Atlas, FaceLight, face_key, structure_face_key};
+use super::cave_field::{CaveField, light_seeds};
+use super::caves::{CaveAir, DAYLIGHT_COLOR, DAYLIGHT_STRENGTH};
 use super::channels::{AREA_FT, CHANNELS, Lit, assign_channels};
 use super::ground::{Shining, TILE_CORNERS, TILE_SPOTS, TileLight, add_ground, byte, face_adds};
 use super::palette::{Entry, Palette};
 use super::records::{
-    AirRecord, Blocker, FaceRecord, GroundRecord, LitStructure, Reach, Shade, air_record, line_clear, record,
+    AirRecord, Blocker, Clear, FaceRecord, GroundRecord, LitStructure, Reach, Shade, air_record, line_clear,
+    never, record,
 };
-use super::sources::{Source, fixture_sources, sources_of};
+use super::sources::{Motion, Source, fixture_sources, sources_of};
 use crate::ground::tiles::{TileSource, within};
 use crate::structures::build;
 use crate::structures::faces::LightFace;
@@ -48,6 +53,10 @@ pub struct Shown {
     pub lights: usize,
     /// The glows of the lights in sight.
     pub halos: Vec<Halo>,
+    /// The light through caves' air, from the lights in them and the day at their mouths, and a
+    /// key that changes when it does.
+    pub caves: Arc<Vec<CaveShine>>,
+    pub caves_key: u64,
 }
 
 /// Glows this near the camera are drawn over everything, as much as their light's seen from it.
@@ -74,13 +83,28 @@ pub struct LightWork {
     /// Structures as they're walked, by their id, made the first time one's near a light.
     prepared: HashMap<String, (Arc<PreparedStructure>, Arc<Vec<LightFace>>)>,
     channels: HashMap<String, usize>,
+    /// The caves as the lights see them.
+    caves: CaveAir,
+    /// The day's light through each cave mouth's air, by the mouth's id.
+    mouths: HashMap<String, Arc<CaveField>>,
 }
 
-/// What a light sees: on the ground, and on slab faces, by the faces' keys.
+/// What a light sees: on the ground, and on slab faces, by the faces' keys; and for one in a cave,
+/// the light it spreads through the cave's air.
 struct Kept {
     ground: GroundRecord,
     air: AirRecord,
     faces: Vec<(u32, FaceRecord)>,
+    field: Option<Arc<CaveField>>,
+}
+
+/// Light through a cave's air (cave_field.rs): its channel, how far and how strong.
+#[derive(Debug, Clone)]
+pub struct CaveShine {
+    pub field: Arc<CaveField>,
+    pub channel: usize,
+    pub radius: f64,
+    pub strength: f64,
 }
 
 /// A light's id: where it is, how far it reaches, its settings and its strength.
@@ -109,13 +133,36 @@ impl LightWork {
         let ids: Vec<String> = sources.iter().map(id_of).collect();
         let keep: HashSet<&String> = ids.iter().collect();
         self.records.retain(|id, _| keep.contains(id));
+        let caves = RefCell::new(std::mem::take(&mut self.caves));
+        let in_cave = |x: f64, y: f64, z: f64| caves.borrow_mut().in_cave(source, [x, y, z]);
+        let mut air_of = |ci: i64, cj: i64, c: i64| caves.borrow_mut().air(source, ci, cj, c);
         for (s, id) in sources.iter().zip(&ids) {
-            self.records.entry(id.clone()).or_insert_with(|| {
-                let reach = Reach {
-                    at: s.at,
-                    radius: s.radius,
-                };
-                let seen = record(reach, &blockers, &height_at);
+            if self.records.contains_key(id) {
+                continue;
+            }
+            let reach = Reach {
+                at: s.at,
+                radius: s.radius,
+            };
+            // A light in a cave spreads through its air, and reaches the surface only out of a
+            // mouth, by lines that may pass through cave air under the ground.
+            let field = in_cave(s.at[0], s.at[1], s.at[2])
+                .then(|| Arc::new(CaveField::new(&light_seeds(s.at), s.radius, &mut air_of)));
+            let clear: Clear<'_> = if field.is_some() { &in_cave } else { &never };
+            if field.as_ref().is_some_and(|f| !f.reaches_open) {
+                self.records.insert(
+                    id.clone(),
+                    Kept {
+                        ground: GroundRecord::none(),
+                        air: AirRecord::none(),
+                        faces: Vec::new(),
+                        field,
+                    },
+                );
+                continue;
+            }
+            self.records.insert(id.clone(), {
+                let seen = record(reach, &blockers, &height_at, clear);
                 let faces = seen
                     .faces
                     .into_iter()
@@ -131,21 +178,54 @@ impl LightWork {
                     .collect();
                 Kept {
                     ground: seen.ground,
-                    air: air_record(reach, &blockers, &height_at, &AIR_FT),
+                    air: air_record(reach, &blockers, &height_at, clear, &AIR_FT),
                     faces,
+                    field,
                 }
             });
         }
+        // The day through each cave mouth near, shining with the day.
+        let mouths = caves.borrow_mut().mouths(source, x, z, ACTIVE_FT);
+        let mouth_ids: Vec<String> = mouths
+            .iter()
+            .map(|m| format!("mouth:{},{}:{}", m.first.0, m.first.1, m.columns))
+            .collect();
+        self.mouths.retain(|id, _| mouth_ids.contains(id));
+        for (m, id) in mouths.iter().zip(&mouth_ids) {
+            if !self.mouths.contains_key(id) {
+                let field = CaveField::new(&m.seeds, m.radius, &mut air_of);
+                self.mouths.insert(id.clone(), Arc::new(field));
+            }
+        }
+        self.caves = caves.into_inner();
+        let daylight: Vec<Source> = mouths
+            .iter()
+            .map(|m| Source {
+                at: m.at,
+                radius: m.radius,
+                strength: DAYLIGHT_STRENGTH,
+                color: DAYLIGHT_COLOR.into(),
+                motion: Motion::Day,
+                night: false,
+                variant: 0,
+            })
+            .collect();
+        let reaches = sources
+            .iter()
+            .map(|_| None)
+            .chain(mouths.iter().map(|m| Some(m.reach)));
         let lits: Vec<Lit> = sources
             .iter()
-            .zip(&ids)
-            .map(|(s, id)| {
+            .chain(&daylight)
+            .zip(ids.iter().chain(&mouth_ids))
+            .zip(reaches)
+            .map(|((s, id), reach)| {
                 let entry = self.palette.entry_of(s);
                 Lit {
                     id: id.clone(),
                     at: s.at,
                     radius: s.radius,
-                    reach: None,
+                    reach,
                     strength: s.strength,
                     palette: entry.index,
                     color: entry.color,
@@ -154,8 +234,28 @@ impl LightWork {
             .collect();
         let colors: HashMap<u8, [f64; 3]> = self.palette.entries().map(|e| (e.index, e.color)).collect();
         let channels = assign_channels(&lits, &|p| colors.get(&p).copied(), &self.channels);
+        // The light through caves' air, and a key that changes with which lights and channels.
+        let mut cave_shine = Vec::new();
+        let mut hash = std::collections::hash_map::DefaultHasher::new();
+        for (k, id) in ids.iter().chain(&mouth_ids).enumerate() {
+            let (field, s) = match k.checked_sub(ids.len()) {
+                None => (self.records[id].field.clone(), &sources[k]),
+                Some(m) => (self.mouths.get(id).cloned(), &daylight[m]),
+            };
+            if let Some(field) = field {
+                (id, channels.channel[k]).hash(&mut hash);
+                cave_shine.push(CaveShine {
+                    field,
+                    channel: channels.channel[k],
+                    radius: s.radius,
+                    strength: s.strength,
+                });
+            }
+        }
+        let caves_key = hash.finish();
         self.channels = ids
             .iter()
+            .chain(&mouth_ids)
             .zip(channels.channel.iter().zip(&channels.borrowed))
             .filter(|(_, (_, borrowed))| !**borrowed)
             .map(|(id, (c, _))| (id.clone(), *c))
@@ -219,6 +319,8 @@ impl LightWork {
             air: air_window(&air, window_at, WINDOW_TEXELS),
             lights: sources.len(),
             halos: Vec::new(),
+            caves: Arc::new(cave_shine),
+            caves_key,
         }
     }
 }

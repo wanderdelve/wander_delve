@@ -78,7 +78,7 @@ fn lights_see_the_spots_the_old_client_says_on_the_ground_and_slabs_past_hills_a
             at: std::array::from_fn(|k| case["light"]["at"][k].as_f64().unwrap()),
             radius: case["light"]["radius"].as_f64().unwrap(),
         };
-        let ours = ground_record(light, &blockers, &height_at);
+        let ours = ground_record(light, &blockers, &height_at, &super::records::never);
         let g = &case["ground"];
         assert_eq!(
             (ours.i0, ours.j0),
@@ -99,7 +99,7 @@ fn lights_see_the_spots_the_old_client_says_on_the_ground_and_slabs_past_hills_a
             .collect();
         let differ = ours.spots.iter().zip(&want).filter(|(a, b)| a != b).count();
         assert_eq!(differ, 0, "{light:?}: {differ} spots differ");
-        let faces = super::records::record(light, &blockers, &height_at).faces;
+        let faces = super::records::record(light, &blockers, &height_at, &super::records::never).faces;
         let want_faces = case["faces"].as_array().unwrap();
         assert_eq!(faces.len(), want_faces.len(), "{light:?}");
         for (f, w) in faces.iter().zip(want_faces) {
@@ -119,7 +119,7 @@ fn lights_see_the_spots_the_old_client_says_on_the_ground_and_slabs_past_hills_a
             assert_eq!(bits, want, "{light:?}: slab {} face {}", f.blocker, f.face.id);
             faces_seen += 1;
         }
-        let open = ground_record(light, &[], &height_at);
+        let open = ground_record(light, &[], &height_at, &super::records::never);
         blocked += open.spots.iter().zip(&ours.spots).filter(|(a, b)| a != b).count();
         hidden_by_hills += ours.spots.iter().filter(|s| **s == Spot::Hidden).count();
     }
@@ -308,6 +308,7 @@ fn lights_shed_on_the_ground_what_the_old_client_sheds() {
             },
             &blockers,
             &height_at,
+            &super::records::never,
         );
         add_ground(light, &record, &height_at, &mut tiles);
     }
@@ -421,7 +422,14 @@ fn lights_shed_on_slab_faces_what_the_old_client_sheds() {
         let at: [f64; 3] = std::array::from_fn(|k| case["light"]["at"][k].as_f64().unwrap());
         let radius = case["light"]["radius"].as_f64().unwrap();
         let strength = 0.5 + n as f64 * 0.4;
-        for face in record(Reach { at, radius }, &blockers, &height_at).faces {
+        for face in record(
+            Reach { at, radius },
+            &blockers,
+            &height_at,
+            &super::records::never,
+        )
+        .faces
+        {
             ours.push((
                 n,
                 face.blocker,
@@ -1059,4 +1067,66 @@ fn the_ground_gives_the_lights_its_caves_air() {
     let mut caves = super::caves::CaveAir::default();
     assert!(caves.in_cave(&ground, [530.0, 12.0, 300.0]));
     assert!(!caves.mouths(&ground, 530.0, 300.0, 1100.0).is_empty());
+}
+
+/// The tunnel, with a lamp in it near its shaft, and one in its sealed room.
+struct TunnelLamps;
+
+impl crate::ground::tiles::TileSource for TunnelLamps {
+    fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        None
+    }
+    fn ground_height(&self, x: f64, z: f64) -> Option<f64> {
+        Tunnel.ground_height(x, z)
+    }
+    fn near_caves(&self, x: f64, z: f64) -> bool {
+        Tunnel.near_caves(x, z)
+    }
+    fn cave_air(&self, x: f64, z: f64) -> Vec<[f64; 2]> {
+        Tunnel.cave_air(x, z)
+    }
+    fn placed_objects(&self, tx: i64, tz: i64) -> Vec<PlacedObject> {
+        Lamps(vec![[10.0, 2.0, 2.0], [210.0, 4.0, 10.0]]).placed_objects(tx, tz)
+    }
+    fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
+        Lamps(Vec::new()).object_recipe(kind)
+    }
+}
+
+#[test]
+fn lights_in_caves_and_the_day_at_their_mouths_spread_through_the_caves_air() {
+    use super::window::LightWork;
+    use crate::ground::tiles::TileSource;
+    let shown = LightWork::default().work(&TunnelLamps, 100.0, 0.0, 64);
+    assert_eq!(shown.lights, 2);
+    // Each lamp's, then the day's at the shaft.
+    assert_eq!(shown.caves.len(), 3);
+    let [tunnel, room, mouth] = [0, 1, 2].map(|k| &shown.caves[k]);
+    assert!(tunnel.field.at([30.0, 12.0, 2.0]).is_some(), "along the tunnel");
+    assert!(tunnel.field.at([210.0, 12.0, 10.0]).is_none());
+    assert!(tunnel.field.reaches_open, "up the shaft");
+    assert!(!room.field.reaches_open && room.field.at([212.0, 12.0, 12.0]).is_some());
+    assert_eq!((mouth.radius, mouth.strength), (15.0, 1.0));
+    assert!(
+        mouth.field.at([2.0, 30.0, 2.0]).is_some(),
+        "the day down the shaft"
+    );
+    let day = shown
+        .entries
+        .iter()
+        .find(|e| e.motion == super::sources::Motion::Day);
+    assert!(day.is_some(), "the day has its palette entry");
+    // The sealed room's lamp lights nothing on the ground over it.
+    let texel = |x: f64, z: f64| {
+        let (i, j) = (
+            (x / 8.0) as i64 - shown.window_at.0,
+            (z / 8.0) as i64 - shown.window_at.1,
+        );
+        let at = (j as usize * super::window::WINDOW_TEXELS + i as usize) * 4;
+        [&shown.window[0][at..at + 4], &shown.window[1][at..at + 4]].concat()
+    };
+    assert!(texel(208.0, 8.0).iter().all(|v| *v == 0));
+    let again = LightWork::default().work(&TunnelLamps, 100.0, 0.0, 64);
+    assert_eq!(again.caves_key, shown.caves_key, "the same each time");
+    assert!(TunnelLamps.near_caves(0.0, 0.0));
 }
