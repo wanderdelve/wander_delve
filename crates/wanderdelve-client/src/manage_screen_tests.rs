@@ -57,3 +57,38 @@ fn a_running_game_is_shown_but_not_changed_and_a_missing_package_asks_for_its_zi
     assert!(harness.query_by_label("missing").is_some());
     assert!(harness.query_by_label("Supply zip…").is_some());
 }
+
+#[test]
+fn the_users_tab_bans_a_player_and_deletes_a_character() {
+    let (data, shared) = fresh();
+    game_in(data.path(), "mine", "Mine");
+    let folder = data.path().join("games/mine");
+    let saves = wanderdelve_saves::Saves::open(folder.join("save.sqlite")).unwrap();
+    saves
+        .create_character(&wanderdelve_protocol::create::NewCharacter {
+            player: "Ada".into(),
+            origin: "stock/human".into(),
+            class: "stock/knight".into(),
+            ..Default::default()
+        })
+        .unwrap();
+    drop(saves);
+    let mut harness = testing::harness(App::new(ManageScreen::default(), shared));
+    harness.get_by_label_contains("Mine ").click();
+    harness.run();
+    click(&mut harness, "Users and characters");
+    assert!(harness.query_by_label_contains("Trusted").is_some());
+    harness.get_by_label_contains("Ada").click();
+    harness.run();
+    assert!(harness.query_by_label_contains("Knight · level 1").is_some());
+    click(&mut harness, "Ban");
+    assert!(harness.query_by_label("Unban").is_some());
+    click(&mut harness, "Delete character");
+    assert!(harness.query_by_label("Restore character").is_some());
+
+    click(&mut harness, "Open it…");
+    click(&mut harness, "Open with it");
+    assert!(harness.query_by_label_contains("Open, newcomers").is_some());
+    let users = crate::manage::users(&folder).unwrap();
+    assert!(users.players[0].banned_at.is_some());
+}

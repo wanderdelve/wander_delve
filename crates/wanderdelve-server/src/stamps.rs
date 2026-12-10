@@ -5,6 +5,14 @@ use wanderdelve_combat::Time;
 
 const DAY: i64 = 86_400;
 
+/// Now, stamped.
+pub fn now() -> String {
+    let since = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
+    stamp(Time(i64::try_from(since.as_nanos()).unwrap_or(i64::MAX)))
+}
+
 /// A moment as RFC 3339 in UTC, with as many places of a second as it needs.
 pub fn stamp(t: Time) -> String {
     let (secs, nanos) = (t.0.div_euclid(1_000_000_000), t.0.rem_euclid(1_000_000_000));

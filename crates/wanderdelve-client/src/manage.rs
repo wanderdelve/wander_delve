@@ -125,3 +125,130 @@ pub fn supply(folders: &Folders, folder: &Path, zip: &Path) -> Result<(), String
         .map(|_| ())
         .map_err(|e| e.to_string())
 }
+
+/// A stopped Game's players, as its save file has them, and how they join.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Users {
+    pub mode: wanderdelve_protocol::login::Mode,
+    pub players: Vec<wanderdelve_saves::PlayerRow>,
+}
+
+/// A change Manage makes to a stopped Game's players and characters.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Change {
+    DeletePlayer(i64),
+    RestorePlayer(i64),
+    Ban(i64),
+    Unban(i64),
+    /// Clears a player's password, so they set a new one as they next log in.
+    ResetPassword(i64),
+    DeleteCharacter(i64),
+    RestoreCharacter(i64),
+    /// Anyone joins by name alone.
+    Trusted,
+    /// Newcomers join with this shared password, then their own.
+    Open(String),
+}
+
+/// The Game at `folder`'s save file, opened while the Game's locked, so it isn't running.
+fn with_saves<T>(
+    folder: &Path,
+    then: impl FnOnce(&wanderdelve_saves::Saves) -> Result<T, String>,
+) -> Result<T, String> {
+    let game = Game::read(folder).map_err(|e| e.to_string())?;
+    let _running = game.lock().map_err(|e| e.to_string())?;
+    let saves = wanderdelve_saves::Saves::open(game.save()).map_err(|e| e.to_string())?;
+    then(&saves)
+}
+
+/// The Game at `folder`'s players and how they join. Refused while it's running.
+pub fn users(folder: &Path) -> Result<Users, String> {
+    with_saves(folder, |saves| {
+        Ok(Users {
+            mode: wanderdelve_server::auth::mode(saves)?,
+            players: saves.players().map_err(|e| e.to_string())?,
+        })
+    })
+}
+
+/// A player's characters in the Game at `folder`. Refused while it's running.
+pub fn characters(folder: &Path, player: i64) -> Result<Vec<wanderdelve_saves::ManagedCharacter>, String> {
+    with_saves(folder, |saves| {
+        saves.characters_of_player(player).map_err(|e| e.to_string())
+    })
+}
+
+/// Makes `change` to the Game at `folder`. Refused while it's running.
+pub fn change(folder: &Path, change: &Change) -> Result<(), String> {
+    let now = wanderdelve_server::stamps::now();
+    with_saves(folder, |saves| {
+        let done = match change {
+            Change::DeletePlayer(id) => saves.set_player_deleted(*id, Some(&now)),
+            Change::RestorePlayer(id) => saves.set_player_deleted(*id, None),
+            Change::Ban(id) => saves.set_player_banned(*id, Some(&now)),
+            Change::Unban(id) => saves.set_player_banned(*id, None),
+            Change::ResetPassword(id) => saves.clear_password(*id),
+            Change::DeleteCharacter(id) => saves.set_character_deleted(*id, Some(&now)),
+            Change::RestoreCharacter(id) => saves.set_character_deleted(*id, None),
+            Change::Trusted => {
+                return wanderdelve_server::auth::set_mode(
+                    saves,
+                    wanderdelve_protocol::login::Mode::Trusted,
+                    None,
+                );
+            }
+            Change::Open(shared) => {
+                return wanderdelve_server::auth::set_mode(
+                    saves,
+                    wanderdelve_protocol::login::Mode::Open,
+                    Some(shared),
+                );
+            }
+        };
+        done.map_err(|e| e.to_string())
+    })
+}
+
+/// A character's class, specialization and level, as Manage heads it.
+pub fn character_title(c: &wanderdelve_saves::ManagedCharacter) -> String {
+    let mut parts: Vec<String> = [&c.class, &c.specialization]
+        .into_iter()
+        .flatten()
+        .map(|id| shown_id(id))
+        .collect();
+    parts.push(format!("level {}", c.level));
+    parts.join(" · ")
+}
+
+/// Where a character stands, its money and how many items it has, and whether it's deleted.
+pub fn character_line(c: &wanderdelve_saves::ManagedCharacter) -> String {
+    let at = match (&c.continent, c.at) {
+        (Some(continent), Some((x, z))) => format!("{continent} at {x:.0}, {z:.0}"),
+        _ => "not entered yet".into(),
+    };
+    let mut line = format!("{at} · {} · {} items", money(c.copper), c.items);
+    if c.deleted_at.is_some() {
+        line.push_str(" · deleted");
+    }
+    line
+}
+
+/// An id as a name: its last part, capitalised, dashes as spaces.
+fn shown_id(id: &str) -> String {
+    let last = id.rsplit('/').next().unwrap_or(id).replace('-', " ");
+    let mut chars = last.chars();
+    chars
+        .next()
+        .map(|first| first.to_uppercase().chain(chars).collect())
+        .unwrap_or_default()
+}
+
+/// Copper as gold, silver and copper.
+fn money(copper: i64) -> String {
+    let (g, s, c) = (copper / 10_000, copper / 100 % 100, copper % 100);
+    match (g, s) {
+        (0, 0) => format!("{c}c"),
+        (0, _) => format!("{s}s {c}c"),
+        _ => format!("{g}g {s}s {c}c"),
+    }
+}

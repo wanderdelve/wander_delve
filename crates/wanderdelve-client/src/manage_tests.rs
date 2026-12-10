@@ -68,3 +68,74 @@ fn a_missing_package_is_supplied_by_its_zip_but_not_while_the_game_runs() {
     manage::supply(&folders, &folder, &kept).unwrap();
     assert_eq!(manage::row(&folders, &folder).missing(), 0);
 }
+
+/// A Game in `dir` whose save has Ada with two characters and Bob with one.
+fn game_with_players(dir: &std::path::Path) -> std::path::PathBuf {
+    game_in(dir, "mine", "Mine");
+    let folder = dir.join("games/mine");
+    let saves = wanderdelve_saves::Saves::open(folder.join("save.sqlite")).unwrap();
+    for player in ["Ada", "Ada", "Bob"] {
+        saves
+            .create_character(&wanderdelve_protocol::create::NewCharacter {
+                player: player.into(),
+                origin: "stock/human".into(),
+                class: "stock/death-knight".into(),
+                ..Default::default()
+            })
+            .unwrap();
+    }
+    folder
+}
+
+#[test]
+fn a_stopped_games_players_are_deleted_banned_and_restored() {
+    use manage::Change;
+    use wanderdelve_protocol::login::Mode;
+    let dir = tempfile::tempdir().unwrap();
+    let folder = game_with_players(dir.path());
+    let users = manage::users(&folder).unwrap();
+    assert_eq!(users.mode, Mode::Trusted);
+    let names: Vec<(&str, i64)> = users
+        .players
+        .iter()
+        .map(|p| (p.name.as_str(), p.characters))
+        .collect();
+    assert_eq!(names, [("Ada", 2), ("Bob", 1)]);
+    let (ada, bob) = (users.players[0].id, users.players[1].id);
+
+    manage::change(&folder, &Change::Ban(bob)).unwrap();
+    manage::change(&folder, &Change::DeletePlayer(ada)).unwrap();
+    let users = manage::users(&folder).unwrap();
+    assert!(users.players[0].deleted_at.is_some() && users.players[1].banned_at.is_some());
+    manage::change(&folder, &Change::RestorePlayer(ada)).unwrap();
+    manage::change(&folder, &Change::Unban(bob)).unwrap();
+    assert!(
+        manage::users(&folder)
+            .unwrap()
+            .players
+            .iter()
+            .all(|p| p.deleted_at.is_none() && p.banned_at.is_none())
+    );
+
+    let characters = manage::characters(&folder, ada).unwrap();
+    assert_eq!(characters.len(), 2);
+    assert_eq!(manage::character_title(&characters[0]), "Death knight · level 1");
+    assert_eq!(
+        manage::character_line(&characters[0]),
+        "not entered yet · 0c · 0 items"
+    );
+    manage::change(&folder, &Change::DeleteCharacter(characters[0].id)).unwrap();
+    let characters = manage::characters(&folder, ada).unwrap();
+    assert!(manage::character_line(&characters[0]).ends_with("deleted"));
+
+    assert!(manage::change(&folder, &Change::Open("short".into())).is_err());
+    manage::change(&folder, &Change::Open("letmein1".into())).unwrap();
+    assert_eq!(manage::users(&folder).unwrap().mode, Mode::Open);
+    manage::change(&folder, &Change::Trusted).unwrap();
+    assert_eq!(manage::users(&folder).unwrap().mode, Mode::Trusted);
+
+    let game = wanderdelve_game::Game::read(&folder).unwrap();
+    let _running = game.lock().unwrap();
+    assert!(manage::users(&folder).is_err());
+    assert!(manage::change(&folder, &Change::Ban(bob)).is_err());
+}

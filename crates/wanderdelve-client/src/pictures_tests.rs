@@ -814,4 +814,33 @@ fn pictures_of_manage() {
             click(h, "+ New Game");
         },
     );
+    let (dir, shared) = fresh();
+    crate::worlds_tests::game_in(dir.path(), "first", "First");
+    let saves = wanderdelve_saves::Saves::open(dir.path().join("games/first/save.sqlite")).unwrap();
+    for (player, class) in [
+        ("Ada", "stock/knight"),
+        ("Ada", "stock/cleric"),
+        ("Bob", "stock/mage"),
+    ] {
+        saves
+            .create_character(&wanderdelve_protocol::create::NewCharacter {
+                player: player.into(),
+                origin: "stock/human".into(),
+                class: class.into(),
+                ..Default::default()
+            })
+            .unwrap();
+    }
+    drop(saves);
+    picture(
+        "manage-users",
+        crate::screens::manage::ManageScreen::default(),
+        shared,
+        |h| {
+            h.get_by_label_contains("First ").click();
+            h.run();
+            click(h, "Users and characters");
+            h.get_by_label_contains("Ada").click();
+        },
+    );
 }
