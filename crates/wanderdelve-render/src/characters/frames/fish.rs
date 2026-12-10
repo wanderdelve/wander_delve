@@ -156,9 +156,10 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let canonical = mirrored(&joints(&sp), 1.0);
     let index = index_of(&canonical);
     let at = |name: &str| canonical[index[name]].at;
-    let mut out = MeshOut::new(index.clone());
-    let painter = Painter::for_frame(look, bodies, AREA_GROUPS, look.height / s);
-    out.paint = Box::new(move |area, tone, at| painter.paint(area, tone, at));
+    let out = MeshOut::painted(
+        index.clone(),
+        Painter::for_frame(look, bodies, AREA_GROUPS, look.height / s),
+    );
     let mut b = Build {
         out,
         at: &at,

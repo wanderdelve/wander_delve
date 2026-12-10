@@ -126,9 +126,10 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let big = 0.8 + 0.4 * look.head;
     let (plume, belly, horn, dark) = (tag("plumage"), tag("belly"), tag("beak"), tag("dark"));
     let red = tag("comb");
-    let mut out = MeshOut::new(index.clone());
-    let painter = Painter::for_frame(look, bodies, AREA_GROUPS, look.height / s);
-    out.paint = Box::new(move |area, tone, at| painter.paint(area, tone, at));
+    let mut out = MeshOut::painted(
+        index.clone(),
+        Painter::for_frame(look, bodies, AREA_GROUPS, look.height / s),
+    );
     let d = along(&sp);
     let (p, n, h) = (at("pelvis"), at("neck"), at("head"));
     let (tilt, body, fat, span, chord) = (

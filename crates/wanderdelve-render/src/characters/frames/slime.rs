@@ -55,9 +55,10 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let s = look.height;
     let canonical = mirrored(&joints(wisp), 1.0);
     let wide = 0.8 + 0.4 * look.build;
-    let mut out = MeshOut::new(index_of(&canonical));
-    let painter = Painter::for_frame(look, bodies, AREA_GROUPS, 1.0);
-    out.paint = Box::new(move |area, tone, at| painter.paint(area, tone, at));
+    let mut out = MeshOut::painted(
+        index_of(&canonical),
+        Painter::for_frame(look, bodies, AREA_GROUPS, 1.0),
+    );
     if wisp {
         wisp_body(&mut out, wide);
         return Some(scaled(out, &canonical, s, true));

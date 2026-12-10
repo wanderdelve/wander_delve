@@ -78,9 +78,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let big = 0.85 + 0.3 * look.build;
     let (hide, inner, iris) = (tag("hide"), tag("mouth"), tag("eyes"));
     let (white, dark, tooth) = (tag("eyeWhites"), tag("dark"), tag("teeth"));
-    let mut out = MeshOut::new(index.clone());
-    let painter = Painter::for_frame(look, bodies, AREA_GROUPS, 1.0);
-    out.paint = Box::new(move |area, tone, at| painter.paint(area, tone, at));
+    let mut out = MeshOut::painted(index.clone(), Painter::for_frame(look, bodies, AREA_GROUPS, 1.0));
     let c = at("body");
     let r = R * big;
     let bb = bone("body");

@@ -448,10 +448,11 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let limb = sp.limb * (0.9 + 0.3 * look.limbs);
     let big = sp.head * (0.8 + 0.4 * look.head);
     let scaly = sp.is("lizard");
-    let mut out = MeshOut::new(index.clone());
     // Faces are tagged with their areas, and painted by the look's coloration.
-    let painter = Painter::for_frame(look, bodies, AREA_GROUPS, tall_of(&sp));
-    out.paint = Box::new(move |area, tone, at| painter.paint(area, tone, at));
+    let mut out = MeshOut::painted(
+        index.clone(),
+        Painter::for_frame(look, bodies, AREA_GROUPS, tall_of(&sp)),
+    );
     // Fire, molten rock, fungus and the like mark every face but the eyes.
     let wear = flesh_wear_of(&look.flesh, look.height / 6.0 / s);
     out.wear = wear.clone();

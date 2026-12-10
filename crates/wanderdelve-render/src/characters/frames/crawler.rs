@@ -250,9 +250,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let build = 0.8 + 0.4 * look.build;
     let limb = (0.8 + 0.4 * look.limbs) * sp.thick;
     let (body, mark, horn, eyes) = (tag("carapace"), tag("markings"), tag("claws"), tag("eyes"));
-    let mut out = MeshOut::new(index.clone());
-    let painter = Painter::for_frame(look, bodies, AREA_GROUPS, 1.0);
-    out.paint = Box::new(move |area, tone, at| painter.paint(area, tone, at));
+    let mut out = MeshOut::painted(index.clone(), Painter::for_frame(look, bodies, AREA_GROUPS, 1.0));
     let y = sp.y;
     let forward = [0.0, 0.0, 1.0];
     let fixed = |b: Bones| move |_: f64| b.clone();

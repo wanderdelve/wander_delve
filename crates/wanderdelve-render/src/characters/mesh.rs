@@ -336,6 +336,13 @@ pub struct MeshOut {
 }
 
 impl MeshOut {
+    /// A mesh on bones by name, `index` giving each bone's place, its areas painted by `painter`.
+    pub fn painted(index: HashMap<String, usize>, painter: super::paint::Painter) -> Self {
+        let mut out = Self::new(index);
+        out.paint = Box::new(move |area, tone, at| painter.paint(area, tone, at));
+        out
+    }
+
     /// A mesh on bones by name, `index` giving each bone's place.
     pub fn new(index: HashMap<String, usize>) -> Self {
         Self {

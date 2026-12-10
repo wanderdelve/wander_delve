@@ -147,9 +147,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let pale = hide.shade_clamped(1.35);
     let tooth = tag("teeth");
     let eyes = tag("eyes");
-    let mut out = MeshOut::new(index.clone());
-    let painter = Painter::for_frame(look, bodies, AREA_GROUPS, 1.0);
-    out.paint = Box::new(move |area, tone, at| painter.paint(area, tone, at));
+    let mut out = MeshOut::painted(index.clone(), Painter::for_frame(look, bodies, AREA_GROUPS, 1.0));
     let (p, c, n, h) = (at("pelvis"), at("spine_01"), at("neck"), at("head"));
     let w = sp.fat * build;
     // A flat piece seen from both sides, fanned from its first corner.

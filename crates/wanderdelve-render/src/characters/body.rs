@@ -561,9 +561,7 @@ pub fn body_mesh(look: &Look, bodies: &Bodies) -> BodyMesh {
     } else {
         c.primary.shade(0.45)
     };
-    let mut out = MeshOut::new(frame.index.clone());
-    let painter = Painter::for_look(look, bodies);
-    out.paint = Box::new(move |area, tone, at| painter.paint(area, tone, at));
+    let mut out = MeshOut::painted(frame.index.clone(), Painter::for_look(look, bodies));
 
     // The trunk, crotch to neck. The chest has extra rings, and the trunk extra sides, so the bust
     // rounds off rather than coming to a point. The bust follows the chest's bone alone, and the

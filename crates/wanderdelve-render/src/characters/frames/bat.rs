@@ -57,9 +57,10 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let build = 0.8 + 0.4 * look.build;
     let big = 0.8 + 0.4 * look.head;
     let (fur, skin, claw) = (tag("fur"), tag("wings"), tag("claws"));
-    let mut out = MeshOut::new(index.clone());
-    let painter = Painter::for_frame(look, bodies, AREA_GROUPS, look.height / s);
-    out.paint = Box::new(move |area, tone, at| painter.paint(area, tone, at));
+    let mut out = MeshOut::painted(
+        index.clone(),
+        Painter::for_frame(look, bodies, AREA_GROUPS, look.height / s),
+    );
     let belly = fur.shade_clamped(1.2);
 
     // The body, rump to the neck, tipped up, furred, paler underneath.

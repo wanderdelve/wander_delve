@@ -110,9 +110,10 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let build = 0.8 + 0.4 * look.build;
     let big = sp.n("head", f64::NAN) * (0.8 + 0.4 * look.head);
     let (scales, belly, mark, dark) = (tag("scales"), tag("belly"), tag("markings"), tag("dark"));
-    let mut out = MeshOut::new(index.clone());
-    let painter = Painter::for_frame(look, bodies, AREA_GROUPS, look.height / s);
-    out.paint = Box::new(move |area, tone, at| painter.paint(area, tone, at));
+    let mut out = MeshOut::painted(
+        index.clone(),
+        Painter::for_frame(look, bodies, AREA_GROUPS, look.height / s),
+    );
 
     // The body, tail tip to the back of the head, a ring at each joint and between: a point
     // between two joints follows the first; one at a joint is shared with its parent.

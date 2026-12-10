@@ -158,9 +158,10 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let big = sp.n("head", f64::NAN) * (0.8 + 0.4 * look.head);
     let (scales, belly, horn, dark) = (tag("scales"), tag("belly"), tag("horns"), tag("dark"));
     let ridge = scales.shade_clamped(0.7);
-    let mut out = MeshOut::new(index.clone());
-    let painter = Painter::for_frame(look, bodies, AREA_GROUPS, look.height / s);
-    out.paint = Box::new(move |area, tone, at| painter.paint(area, tone, at));
+    let mut out = MeshOut::painted(
+        index.clone(),
+        Painter::for_frame(look, bodies, AREA_GROUPS, look.height / s),
+    );
     let scaled_by = |angle: f64| {
         if angle.abs() < 0.9 {
             belly.clone()
