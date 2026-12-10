@@ -21,6 +21,7 @@ wanderdelve-nav = { version = "0.1.0", path = "../wanderdelve-nav" }
 wanderdelve-protocol = { version = "0.1.0", path = "../wanderdelve-protocol" }
 wanderdelve-rules = { version = "0.1.0", path = "../wanderdelve-rules" }
 wanderdelve-saves = { version = "0.1.0", path = "../wanderdelve-saves" }
+wanderdelve-source = { version = "0.1.0", path = "../wanderdelve-source" }
 wanderdelve-world = { version = "0.1.0", path = "../wanderdelve-world" }
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
 tokio-tungstenite = "0.30.0"

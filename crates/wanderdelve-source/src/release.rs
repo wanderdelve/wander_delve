@@ -40,6 +40,14 @@ impl Release {
             &self.hash[..8]
         )
     }
+
+    /// Writes it into folder `dir`, making the folder, under its file name: where it went.
+    pub fn write_to(&self, dir: &Path) -> Result<std::path::PathBuf, Error> {
+        std::fs::create_dir_all(dir).map_err(|e| Error::Io(dir.display().to_string(), e))?;
+        let path = dir.join(self.file_name());
+        std::fs::write(&path, &self.bytes).map_err(|e| Error::Io(path.display().to_string(), e))?;
+        Ok(path)
+    }
 }
 
 /// The release of the package in source folder `path`.
@@ -228,8 +236,8 @@ mod tests {
         let release = build(&src).unwrap();
         let installed = dir.path().join("installed");
         std::fs::create_dir(&installed).unwrap();
-        let path = installed.join(release.file_name());
-        std::fs::write(&path, &release.bytes).unwrap();
+        let path = release.write_to(&installed).unwrap();
+        assert_eq!(path, installed.join(release.file_name()));
 
         let back = Package::read(&path).unwrap();
         assert_eq!(back.records, package.records);

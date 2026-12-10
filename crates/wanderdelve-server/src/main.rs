@@ -6,7 +6,7 @@ use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 use wanderdelve_protocol::login::Mode;
 use wanderdelve_server::cli::{
-    Cli, Command, ImportCharacters, Invite, LoadTestArgs, Logins, Password, Serve,
+    Cli, Command, ImportCharacters, Invite, LoadTestArgs, Logins, Password, Release, Serve,
 };
 
 #[tokio::main]
@@ -21,7 +21,21 @@ async fn main() -> anyhow::Result<()> {
         Command::Logins(logins) => set_logins(logins),
         Command::Invite(invite) => make_invite(&invite),
         Command::Password(password) => set_password(&password),
+        Command::Release(release) => build_release(&release),
     }
+}
+
+fn build_release(args: &Release) -> anyhow::Result<()> {
+    let release = wanderdelve_source::release::build(&args.package)
+        .with_context(|| format!("can't build {}", args.package.display()))?;
+    let path = release.write_to(&args.out)?;
+    println!(
+        "{}: {:.1} MB, SHA-256 {}",
+        path.display(),
+        release.bytes.len() as f64 / (1 << 20) as f64,
+        release.hash
+    );
+    Ok(())
 }
 
 fn set_logins(logins: Logins) -> anyhow::Result<()> {

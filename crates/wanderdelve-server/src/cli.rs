@@ -33,6 +33,17 @@ pub enum Command {
     /// Gives a player a password, as for one who never set one before the server stopped
     /// trusting names. Run it while the server's stopped.
     Password(Password),
+    /// Builds a package's source into its release zip, named for its hash, and prints where it
+    /// went.
+    Release(Release),
+}
+
+#[derive(Debug, clap::Args)]
+pub struct Release {
+    /// The package's source folder.
+    pub package: PathBuf,
+    /// The folder to put the release in.
+    pub out: PathBuf,
 }
 
 #[derive(Debug, clap::Args)]

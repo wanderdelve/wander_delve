@@ -41,6 +41,8 @@ cargo run -p wanderdelve-server -- import-characters characters.jsonl --saves tm
 cargo run -p wanderdelve-server -- serve --world <folder|zip> --saves tmp/saves.sqlite --port <port>
 ```
 
+A World package plays the same way, from its source folder or its release zip. Build the release with `cargo run --release -p wanderdelve-server -- release <source folder> <out folder>`.
+
 The export comes from Rails, in the old repo: `bin/rails 'native:export_characters[owner/repo,tmp/characters.jsonl]'`.
 
 `serve` listens on `127.0.0.1` unless `--host` says otherwise, since while logins are trusted, anyone who can reach it can play as anyone. Set how players log in while it's stopped:

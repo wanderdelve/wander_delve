@@ -1,6 +1,6 @@
 # Package source
 
-What authors keep in git: the source a package is built from. The compactor builds a release zip from it, with tiles and everything derived from them. Nothing in the source is derived: no tiles, plates, platters, bakes, navmeshes or road cells. `wanderdelve-source` reads and writes it.
+What authors keep in git: the source a package is built from. A release zip is built from it (Releases, at the end), and the compactor will add tiles and everything derived from them. Nothing in the source is derived: no tiles, plates, platters, bakes, navmeshes or road cells. `wanderdelve-source` reads and writes it.
 
 Coordinates are feet in the Land, x east and z south, y up. Heights are quarter feet.
 
@@ -145,3 +145,16 @@ Objects placed in a cave network go in `caves/<network>.objects.jsonl` the same 
 ## Cave networks
 
 A network's record (`records/cave-networks/<network>.json`) holds its box, origin, entrances and score, as today's cave layout has them. Its air is `caves/<network>.voxels`: a 16-byte header as a grid chunk's, with layer 6 and its form 0, and `cx` and `cz` 0; then its origin, 3 `i32` feet, a multiple of 8 across and 4 up; its box from the origin, 6 `i32` feet (x, y, z of the low corner, then of the high one), multiples of 4; then for each 4 ft column in the box, row by row from the north, a `u8` count of its spans and each span lowest first, as 3 `u16`: its floor in voxels over the box's bottom, its height in voxels, and 1 where it's open to the sky, else 0. Spans in a column have rock between them, at least a voxel, and stay in the box. A box holds at most 2,048 x 2,048 columns.
+
+## Releases
+
+A release is one zip, what the client and server install and read in place: `wanderdelve-server release <source folder> <out folder>` builds it. It holds:
+
+- `package.json`, the manifest, with `holds` added: the kinds of its own records, its Lands' keys and the kinds of its assets, each in order.
+- `records.sqlite`: the package's records, each Land's settings and records, and every asset's metadata, in tables `records`, `lands`, `land_records` and `assets`, each record as its JSON. Its `application_id` marks it, and its `user_version` is the format.
+- Every other file at its path in the source: each Land's ground, placements and caves, and each asset's file. No `land.json`, records or metadata files.
+
+The same source always builds the same bytes: files in order of path, each with the same date (1980-01-01) and permissions, deflated alike, and the records file's rows put in in order and vacuumed. A release's hash is the zip's SHA-256, and it's installed as `<slug>-<version>-<hash8>.zip`.
+
+A release comes from anyone. Opening one checks the whole zip first: plain paths only, no links, nothing encrypted or stored but plainly or deflated, no name twice, and caps on the count of files, each one's size and their total. Its records file is opened in memory and read-only, in SQLite's defensive mode with `trusted_schema` off, and checked whole before any query: the integrity check, its marks, and a schema of exactly our tables. A package or records file of a newer format than the app's isn't read, and says to upgrade the app.
+

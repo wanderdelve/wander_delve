@@ -5572,6 +5572,7 @@ dependencies = [
  "wanderdelve-protocol",
  "wanderdelve-rules",
  "wanderdelve-saves",
+ "wanderdelve-source",
  "wanderdelve-world",
  "zip",
 ]
