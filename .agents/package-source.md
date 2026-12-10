@@ -62,7 +62,7 @@ An asset is a file read as it is, and its metadata. Under `assets/<kind>/`, `<id
 }
 ```
 
-An `assets` package holds assets and nothing else of its own. The stock objects and stock trees are such packages, each a definition per object kind under `assets/objects/`. The stock sounds are one too: each recording is an asset under `assets/sounds/`, its metadata's `sound` naming the sound it's one of, as abilities name it.
+An `assets` package holds assets and nothing else of its own. The stock objects and stock trees are such packages, each a definition per object kind under `assets/objects/`. The stock sounds are one too: each recording is an asset under `assets/sounds/`, its metadata's `sound` naming the sound it's one of, as abilities name it. The stock music has each score's `score.json` as an asset under `assets/scores/` and each of its MIDI files as one under `assets/scores/<score>/`, where the score's `file`s find them, boss tracks the same under `assets/bosses/`. It depends on stock-soundfonts, whose `assets/soundfonts/orchestral` is the font scores ask for by name.
 
 ## Ground
 
