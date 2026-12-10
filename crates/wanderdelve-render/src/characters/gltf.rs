@@ -5,14 +5,15 @@
 //! - Bone `i` is node `i`, resting unturned at its place against its parent's.
 //! - Each part is a mesh of its own, on a node of its own, skinned to the skeleton. Only the parts
 //!   a plain look shows are in the scene, so a viewer shows one whole body.
-//! - Each corner carries its paint (`_PAINT`, a place in the model's paint list) and whether it's
-//!   chain mail (`_MAIL`) besides its position, color, bones and weights.
+//! - Each corner carries its paint (`_PAINT`, a place in the model's paint list), its wear
+//!   (`_WEAR`, one more than a place in the model's wear list, 0 for none) and whether it's chain
+//!   mail (`_MAIL`) besides its position, color, bones and weights.
 //! - Colors are linear, as glTF has them.
 
 use std::collections::HashMap;
 
 use anyhow::{Context, anyhow, bail};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use super::body::Bone;
 
@@ -41,6 +42,7 @@ pub struct Part {
     pub joints: Vec<u16>,
     pub weights: Vec<f32>,
     pub paints: Vec<u16>,
+    pub wears: Vec<u16>,
     pub mail: Vec<f32>,
     /// Each morph target's moves of its corners, in the order of the model's targets.
     pub targets: Vec<Vec<f32>>,
@@ -190,22 +192,28 @@ pub fn write(m: &Model) -> Vec<u8> {
             "WEIGHTS_0": bin.floats(&part.weights, 4, false),
             "_PAINT": bin.shorts(&part.paints, 1),
         });
+        if !part.wears.is_empty() {
+            attributes["_WEAR"] = json!(bin.shorts(&part.wears, 1));
+        }
         if !part.mail.is_empty() {
             attributes["_MAIL"] = json!(bin.floats(&part.mail, 1, false));
         }
-        let targets: Vec<Value> = part
-            .targets
+        // Only the targets that move the part, named in its extras.
+        let moving: Vec<usize> = (0..part.targets.len())
+            .filter(|&t| part.targets[t].iter().any(|v| v.abs() > 1e-6))
+            .collect();
+        let targets: Vec<Value> = moving
             .iter()
-            .map(|t| json!({"POSITION": bin.floats(t, 3, true)}))
+            .map(|&t| json!({"POSITION": bin.floats(&part.targets[t], 3, true)}))
             .collect();
         let mut mesh = json!({
             "name": part.name,
             "primitives": [{"attributes": attributes, "targets": targets}],
             "extras": part.extras,
         });
-        if !m.targets.is_empty() {
-            mesh["weights"] = json!(vec![0.0; m.targets.len()]);
-            mesh["extras"]["targetNames"] = json!(m.targets);
+        if !moving.is_empty() {
+            mesh["weights"] = json!(vec![0.0; moving.len()]);
+            mesh["extras"]["targetNames"] = json!(moving.iter().map(|&t| &m.targets[t]).collect::<Vec<_>>());
         }
         meshes.push(mesh);
         nodes.push(json!({"name": part.name, "mesh": meshes.len() - 1, "skin": 0}));
@@ -235,7 +243,7 @@ pub fn write(m: &Model) -> Vec<u8> {
         animations.push(json!({"name": clip.name, "samplers": samplers, "channels": channels}));
     }
     let mut doc = json!({
-        "asset": {"version": "2.0", "generator": "wanderdelve"},
+        "asset": {"version": "2.0", "generator": "wanderdelve", "extras": {"targets": m.targets}},
         "scene": 0,
         "scenes": [{"nodes": scene}],
         "nodes": nodes,
@@ -337,12 +345,19 @@ pub fn read(bytes: &[u8]) -> anyhow::Result<Model> {
                 .collect::<Vec<_>>()
         })
         .collect();
-    let mut targets = Vec::new();
+    let targets: Vec<String> = match extras_of(&doc.as_json().asset.extras)?.get("targets") {
+        Some(t) => serde_json::from_value(t.clone())?,
+        None => Vec::new(),
+    };
     let mut parts = Vec::new();
     for mesh in doc.meshes() {
         let mut extras = extras_of(mesh.extras())?;
-        if let Some(names) = extras.as_object_mut().and_then(|e| e.remove("targetNames")) {
-            targets = serde_json::from_value(names)?;
+        let own: Vec<String> = match extras.as_object_mut().and_then(|e| e.remove("targetNames")) {
+            Some(names) => serde_json::from_value(names)?,
+            None => Vec::new(),
+        };
+        if extras.as_object().is_some_and(Map::is_empty) {
+            extras = Value::Null;
         }
         let prim = mesh
             .primitives()
@@ -350,12 +365,15 @@ pub fn read(bytes: &[u8]) -> anyhow::Result<Model> {
             .ok_or_else(|| anyhow!("mesh {} is empty", mesh.index()))?;
         let reader = prim.reader(data);
         let custom = |name: &str| prim.get(&gltf::Semantic::Extras(name.into()));
-        let paints = match custom("PAINT") {
-            Some(a) => gltf::accessor::Iter::<u16>::new(a, data)
-                .ok_or_else(|| anyhow!("unreadable _PAINT"))?
-                .collect(),
-            None => Vec::new(),
+        let shorts = |name: &str| -> anyhow::Result<Vec<u16>> {
+            Ok(match custom(name) {
+                Some(a) => gltf::accessor::Iter::<u16>::new(a, data)
+                    .ok_or_else(|| anyhow!("unreadable _{name}"))?
+                    .collect(),
+                None => Vec::new(),
+            })
         };
+        let (paints, wears) = (shorts("PAINT")?, shorts("WEAR")?);
         let mail = match custom("MAIL") {
             Some(a) => gltf::accessor::Iter::<f32>::new(a, data)
                 .ok_or_else(|| anyhow!("unreadable _MAIL"))?
@@ -380,12 +398,23 @@ pub fn read(bytes: &[u8]) -> anyhow::Result<Model> {
                 .map(|w| w.into_f32().flatten().collect())
                 .unwrap_or_default(),
             paints,
+            wears,
             mail,
-            targets: reader
-                .read_morph_targets()
-                .map(|(p, _, _)| p.into_iter().flatten().flatten().collect())
-                .collect(),
+            targets: Vec::new(),
         });
+        let part = parts.last_mut().expect("just pushed");
+        let read: Vec<Vec<f32>> = reader
+            .read_morph_targets()
+            .map(|(p, _, _)| p.into_iter().flatten().flatten().collect())
+            .collect();
+        part.targets = vec![vec![0.0; part.positions.len()]; targets.len()];
+        for (name, moves) in own.iter().zip(read) {
+            let t = targets
+                .iter()
+                .position(|n| n == name)
+                .ok_or_else(|| anyhow!("mesh {} has a target {name} the model doesn't", mesh.index()))?;
+            part.targets[t] = moves;
+        }
     }
     let mut clips = Vec::new();
     for anim in doc.animations() {

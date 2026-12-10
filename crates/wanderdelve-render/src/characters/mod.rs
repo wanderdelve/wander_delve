@@ -9,6 +9,7 @@ pub mod bodies;
 pub mod body;
 pub mod cast;
 pub mod clips;
+pub mod export;
 pub mod extras;
 pub mod figures;
 pub mod frames;
@@ -34,6 +35,8 @@ mod body_tests;
 mod cast_tests;
 #[cfg(test)]
 mod clips_tests;
+#[cfg(test)]
+mod export_tests;
 #[cfg(test)]
 mod figures_tests;
 #[cfg(test)]

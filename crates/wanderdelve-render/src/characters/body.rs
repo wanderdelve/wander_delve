@@ -460,7 +460,7 @@ pub fn flesh_wear_of(flesh: &str, s: f64) -> Option<Wear> {
 }
 
 /// Fleshes that wear no clothes: shirt, trousers and boots are all the flesh.
-const UNCLOTHED: [&str; 9] = [
+pub(super) const UNCLOTHED: [&str; 9] = [
     "fur", "shell", "chitin", "bark", "fungal", "wrapped", "molten", "spirit", "shadow",
 ];
 

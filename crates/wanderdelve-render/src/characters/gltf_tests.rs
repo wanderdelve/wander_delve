@@ -27,6 +27,7 @@ fn a_model_reads_back_as_it_was_written() {
         joints: vec![1, 0, 0, 0, 0, 2, 0, 0, 2, 1, 0, 0],
         weights: vec![1.0, 0.0, 0.0, 0.0, 0.5, 0.5, 0.0, 0.0, 0.25, 0.75, 0.0, 0.0],
         paints: vec![0, 1, 1],
+        wears: vec![0, 0, 1],
         mail: vec![0.0, 1.0, 0.0],
         targets: vec![vec![0.1; 9], vec![-0.2; 9]],
     };

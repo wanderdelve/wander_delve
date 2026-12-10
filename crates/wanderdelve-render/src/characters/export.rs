@@ -1,0 +1,392 @@
+//! A body written out as a glTF model: its plain look's parts, a morph target for each end of each
+//! slider, and a variant of each part an option changes.
+//!
+//! - Everything is built steady: the same corners at every slider setting, wear and armor colors
+//!   noted rather than put on.
+//! - Each slider has two targets, `<slider>_lo` and `<slider>_hi`, its move from the middle to 0
+//!   and to 1. Its joints' moves are in the model's extras, under `joints`, in the same order.
+//! - Each option (`hair` `long`, `armor:chest` `plate`) is built on the plain look by itself. The
+//!   parts it changes or adds are variants named `<part>|<key>=<value>`; the plain parts it
+//!   changes or takes away are its `hides`. Options don't know about each other: a reader puts
+//!   them on one after another, a later one winning.
+//! - A flesh's wear and whether it wears clothes go on as the file is read, so a flesh's variants
+//!   are only the parts it reshapes. Its option has its `wear` and whether it's `bare`, its
+//!   clothes the skin's colors.
+//! - The model's extras also hold its paints and wears, that the corners point into.
+
+use std::collections::{BTreeMap, HashMap};
+
+use serde_json::{Map, Value, json};
+
+use super::bodies::Bodies;
+use super::body::{BodyMesh, Bone, body_mesh};
+use super::frames;
+use super::gltf::{Model, Part};
+use super::look::{self, Look};
+use super::mesh::{Paint, Wear};
+
+/// The sliders, by their name in a look, each a morph target at either end.
+pub const SLIDERS: [&str; 18] = [
+    "build",
+    "limbs",
+    "shoulders",
+    "waist",
+    "hips",
+    "jaw",
+    "arms",
+    "legs",
+    "head",
+    "faceLength",
+    "chin",
+    "eyeSize",
+    "feet",
+    "hornThickness",
+    "snout",
+    "brow",
+    "bust",
+    "rear",
+];
+
+/// An option: its key, its value, and what it sets in a look.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Choice {
+    pub key: String,
+    pub value: String,
+    pub patch: Value,
+}
+
+/// Every option a person's look has, each but its plain value.
+pub fn choices() -> Vec<Choice> {
+    let mut out = Vec::new();
+    let mut one = |key: &str, values: &[&str], plain: &str| {
+        for v in values.iter().filter(|v| **v != plain) {
+            out.push(Choice {
+                key: key.into(),
+                value: (*v).into(),
+                patch: json!({key: v}),
+            });
+        }
+    };
+    one("hair", &look::HAIR, "bald");
+    one("beard", &look::BEARD, "none");
+    one("expression", &look::EXPRESSIONS, "neutral");
+    one("lips", &look::LIPS, "default");
+    one("ears", &look::EARS, "round");
+    one("nose", &look::NOSE, "human");
+    one("tusks", &look::TUSKS, "none");
+    one("muzzle", &look::MUZZLE, "none");
+    one("horns", &look::HORNS, "none");
+    one("crest", &look::CREST, "none");
+    one("tail", &look::TAIL, "none");
+    one("wings", &look::WINGS, "none");
+    one("flesh", &look::FLESH, "living");
+    one("hands", &look::HANDS, "hands");
+    one("lowerArms", &look::LOWER_ARMS, "none");
+    one("lower", &look::LOWER, "legs");
+    for (key, values) in [("face", &look::FACE[..]), ("jewelry", &look::JEWELRY[..])] {
+        for v in values {
+            out.push(Choice {
+                key: key.into(),
+                value: (*v).into(),
+                patch: json!({key: [v]}),
+            });
+        }
+    }
+    for slot in look::ARMOR_SLOTS {
+        for kind in look::ARMOR_TYPES {
+            out.push(Choice {
+                key: format!("armor:{slot}"),
+                value: kind.into(),
+                patch: json!({"armor": {slot: {"type": kind, "colors": ["#808080", "#404040"]}}}),
+            });
+        }
+    }
+    out
+}
+
+/// A look's raw value with `patch`'s keys set over it.
+fn patched(base: &Value, patch: &Value) -> Value {
+    let mut out = base.clone();
+    for (k, v) in patch.as_object().into_iter().flatten() {
+        out[k] = v.clone();
+    }
+    out
+}
+
+/// The mesh of a raw look, built steady.
+fn build(raw: &Value, bodies: &Bodies) -> BodyMesh {
+    let mut look = Look::from_value(raw);
+    look.steady = true;
+    match frames::frame_of_look(&look, bodies) {
+        Some(_) => frames::mesh(&look, bodies).expect("a frame builds"),
+        None => body_mesh(&look, bodies),
+    }
+}
+
+/// One part of a mesh, its corners gathered in order.
+#[derive(Debug, Clone, PartialEq)]
+struct Piece {
+    positions: Vec<f32>,
+    colors: Vec<f32>,
+    joints: Vec<String>,
+    weights: Vec<f32>,
+    paints: Vec<Paint>,
+    wears: Vec<Option<Wear>>,
+    mail: Vec<f32>,
+}
+
+fn pieces(m: &BodyMesh) -> BTreeMap<String, Piece> {
+    let mut out: BTreeMap<String, Piece> = BTreeMap::new();
+    for c in 0..m.parts.len() {
+        let p = out
+            .entry(m.part_names[m.parts[c] as usize].clone())
+            .or_insert_with(|| Piece {
+                positions: Vec::new(),
+                colors: Vec::new(),
+                joints: Vec::new(),
+                weights: Vec::new(),
+                paints: Vec::new(),
+                wears: Vec::new(),
+                mail: Vec::new(),
+            });
+        p.positions.extend_from_slice(&m.positions[c * 3..c * 3 + 3]);
+        p.colors.extend_from_slice(&m.colors[c * 3..c * 3 + 3]);
+        for k in 0..4 {
+            p.joints
+                .push(m.bones[m.skin_index[c * 4 + k] as usize].name.clone());
+        }
+        p.weights.extend_from_slice(&m.skin_weight[c * 4..c * 4 + 4]);
+        p.paints.push(m.paint_list[m.paints[c] as usize].clone());
+        p.wears.push(match m.wears[c] {
+            0 => None,
+            w => Some(m.wear_list[w as usize - 1].clone()),
+        });
+        p.mail.push(m.mail[c]);
+    }
+    out
+}
+
+/// The slider builds of a look: each slider at 0, then at 1, by target.
+fn ends(raw: &Value, bodies: &Bodies) -> Vec<BodyMesh> {
+    SLIDERS
+        .iter()
+        .flat_map(|s| [0.0, 1.0].map(|v| build(&patched(raw, &json!({*s: v})), bodies)))
+        .collect()
+}
+
+/// A color as glTF has it: linear, not sRGB.
+fn linear(v: f32) -> f32 {
+    if v <= 0.04045 {
+        v / 12.92
+    } else {
+        ((v + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+/// A paint as the model's extras hold it.
+pub fn paint_value(p: &Paint) -> Value {
+    match p {
+        Paint::Rgb(c) => json!({"rgb": c}),
+        Paint::Area(a, tone) => json!({"area": a, "tone": tone}),
+        Paint::Tinted(a, shares) => json!({"area": a, "tint": shares}),
+    }
+}
+
+/// A wear as the model's extras hold it.
+pub fn wear_value(w: &Wear) -> Value {
+    json!({
+        "style": w.style,
+        "seed": w.seed,
+        "jitter": w.jitter,
+        "holes": w.holes,
+        "spikes": w.spikes,
+        "only": w.only,
+    })
+}
+
+/// What's gathered as the model's written: its bones, paints and wears, each by its place.
+struct Gathered {
+    bones: Vec<Bone>,
+    bone_at: HashMap<String, usize>,
+    /// Each bone's move at each target, from the first build that has it.
+    joints: Vec<Vec<[f64; 3]>>,
+    paints: Vec<Paint>,
+    wears: Vec<Wear>,
+}
+
+impl Gathered {
+    /// Takes in the bones of `plain` and of its slider builds `ends`, any not yet seen.
+    fn bones_of(&mut self, plain: &BodyMesh, ends: &[BodyMesh]) {
+        for b in &plain.bones {
+            if self.bone_at.contains_key(&b.name) {
+                continue;
+            }
+            self.bone_at.insert(b.name.clone(), self.bones.len());
+            self.bones.push(b.clone());
+            let moves = ends
+                .iter()
+                .map(|m| {
+                    m.bones
+                        .iter()
+                        .find(|e| e.name == b.name)
+                        .map_or([0.0; 3], |e| [0, 1, 2].map(|k| e.at[k] - b.at[k]))
+                })
+                .collect();
+            self.joints.push(moves);
+        }
+    }
+
+    fn paint(&mut self, p: &Paint) -> u16 {
+        match self.paints.iter().position(|x| x == p) {
+            Some(i) => i as u16,
+            None => {
+                self.paints.push(p.clone());
+                (self.paints.len() - 1) as u16
+            }
+        }
+    }
+
+    fn wear(&mut self, w: &Option<Wear>) -> u16 {
+        let Some(w) = w else { return 0 };
+        match self.wears.iter().position(|x| x == w) {
+            Some(i) => i as u16 + 1,
+            None => {
+                self.wears.push(w.clone());
+                self.wears.len() as u16
+            }
+        }
+    }
+
+    /// A part as the file holds it: `piece`, with its moves at each end of each slider where the
+    /// slider builds have the part with the same corners.
+    fn part(
+        &mut self,
+        name: String,
+        shown: bool,
+        extras: Value,
+        piece: &Piece,
+        ends: &[BTreeMap<String, Piece>],
+        part: &str,
+    ) -> Part {
+        let targets = ends
+            .iter()
+            .map(|e| match e.get(part) {
+                Some(p) if p.positions.len() == piece.positions.len() => p
+                    .positions
+                    .iter()
+                    .zip(&piece.positions)
+                    .map(|(a, b)| a - b)
+                    .collect(),
+                _ => vec![0.0; piece.positions.len()],
+            })
+            .collect();
+        Part {
+            name,
+            shown,
+            extras,
+            positions: piece.positions.clone(),
+            colors: piece.colors.iter().copied().map(linear).collect(),
+            joints: piece.joints.iter().map(|j| self.bone_at[j] as u16).collect(),
+            weights: piece.weights.clone(),
+            paints: piece.paints.iter().map(|p| self.paint(p)).collect(),
+            wears: piece.wears.iter().map(|w| self.wear(w)).collect(),
+            mail: piece.mail.clone(),
+            targets,
+        }
+    }
+}
+
+/// Body `body` as a model, with variants for `choices`.
+pub fn export(body: &str, bodies: &Bodies, choices: &[Choice]) -> Model {
+    let plain_raw = json!({"body": body, "hair": "bald"});
+    let plain = build(&plain_raw, bodies);
+    let plain_ends = ends(&plain_raw, bodies);
+    let mut g = Gathered {
+        bones: Vec::new(),
+        bone_at: HashMap::new(),
+        joints: Vec::new(),
+        paints: Vec::new(),
+        wears: Vec::new(),
+    };
+    g.bones_of(&plain, &plain_ends);
+    let plain_pieces = pieces(&plain);
+    let plain_end_pieces: Vec<_> = plain_ends.iter().map(pieces).collect();
+    let mut parts = Vec::new();
+    for (name, piece) in &plain_pieces {
+        let part = g.part(name.clone(), true, Value::Null, piece, &plain_end_pieces, name);
+        parts.push(part);
+    }
+    let mut options = Vec::new();
+    for choice in choices {
+        let raw = patched(&plain_raw, &choice.patch);
+        let with = build(&raw, bodies);
+        let with_pieces = pieces(&with);
+        let flesh = choice.key == "flesh";
+        let differs = |name: &String| match (plain_pieces.get(name), with_pieces.get(name)) {
+            (Some(a), Some(b)) if flesh => {
+                (&a.positions, &a.joints, &a.weights, &a.mail)
+                    != (&b.positions, &b.joints, &b.weights, &b.mail)
+            }
+            (a, b) => a != b,
+        };
+        let changed: Vec<&String> = with_pieces.keys().filter(|name| differs(name)).collect();
+        let hides: Vec<&String> = plain_pieces.keys().filter(|name| differs(name)).collect();
+        if changed.is_empty() && hides.is_empty() && !flesh {
+            continue;
+        }
+        let with_ends = if changed.is_empty() {
+            Vec::new()
+        } else {
+            ends(&raw, bodies)
+        };
+        if !with_ends.is_empty() {
+            g.bones_of(&with, &with_ends);
+        }
+        let with_end_pieces: Vec<_> = with_ends.iter().map(pieces).collect();
+        let mut names = Vec::new();
+        for name in changed {
+            let variant = format!("{name}|{}={}", choice.key, choice.value);
+            let extras = json!({"option": choice.key, "value": choice.value});
+            let part = g.part(
+                variant.clone(),
+                false,
+                extras,
+                &with_pieces[name],
+                &with_end_pieces,
+                name,
+            );
+            parts.push(part);
+            names.push(variant);
+        }
+        let mut option = json!({"key": choice.key, "value": choice.value, "parts": names, "hides": hides});
+        if flesh {
+            let wears: Vec<Value> = with.wear_list.iter().map(wear_value).collect();
+            option["wear"] = wears.first().cloned().unwrap_or(Value::Null);
+            option["bare"] = json!(super::body::UNCLOTHED.contains(&choice.value.as_str()));
+        }
+        options.push(option);
+    }
+    let targets: Vec<String> = SLIDERS
+        .iter()
+        .flat_map(|s| [format!("{s}_lo"), format!("{s}_hi")])
+        .collect();
+    let mut joints = Map::new();
+    for (t, name) in targets.iter().enumerate() {
+        let moves: Vec<[f64; 3]> = g.joints.iter().map(|m| m[t]).collect();
+        joints.insert(name.clone(), json!(moves));
+    }
+    Model {
+        bones: g.bones,
+        targets,
+        parts,
+        clips: Vec::new(),
+        extras: json!({
+            "body": body,
+            "height": Look::from_value(&plain_raw).height,
+            "paints": g.paints.iter().map(paint_value).collect::<Vec<_>>(),
+            "wears": g.wears.iter().map(wear_value).collect::<Vec<_>>(),
+            "options": options,
+            "joints": joints,
+        }),
+    }
+}
