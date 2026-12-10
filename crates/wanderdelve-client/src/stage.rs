@@ -222,6 +222,30 @@ impl Stage {
             });
         }
         let target = (m.target != 0).then_some(m.target);
+        // Its sounds on conditions are judged now, from what this client's been sent.
+        let mine = scene.you.as_ref().is_some_and(|you| you.id == m.id);
+        let facts = crate::sound_conditions::Facts {
+            mine,
+            on_self: scene.unit(m.id).map_or_else(Default::default, |c| {
+                crate::sound_conditions::stacks_from(&c.statuses, m.id)
+            }),
+            on_target: target
+                .and_then(|t| scene.unit(t))
+                .map_or_else(Default::default, |c| {
+                    crate::sound_conditions::stacks_from(&c.statuses, m.id)
+                }),
+            resources: if mine {
+                scene.resources.clone()
+            } else {
+                Default::default()
+            },
+            max: if mine {
+                scene.max_resources.clone()
+            } else {
+                Default::default()
+            },
+        };
+        look.sounds = crate::sound_conditions::sounds_heard(&look.sounds, &facts);
         let spot = m.spot.map(vec);
         let from = feet(scene, m.id);
         let to = target.and_then(|t| feet(scene, t)).or(spot);

@@ -390,3 +390,46 @@ fn a_cast_cut_short_hushes_what_it_held() {
     stage.frame(&scene);
     assert!(stage.hushed.is_empty() && stage.heard.is_empty());
 }
+
+#[test]
+fn sounds_on_conditions_are_judged_as_the_ability_is_used() {
+    let looks = Looks::of(&[json!({
+        "id": "mage",
+        "abilities": [
+            {"id": "bolt", "target": "enemy", "range": 90,
+             "sounds": [
+                {"sound": "mine", "when": "cast", "ifMine": []},
+                {"sound": "theirs", "when": "cast", "ifNotMine": []},
+                {"sound": "marked", "when": "cast", "if": [{"status": "mark", "on": "target"}]}
+             ]}
+        ]
+    })]);
+    let mut scene = scene();
+    scene.hear(&ServerMessage::StatusOn(StatusOnFromServer {
+        id: 2,
+        status: "mark".into(),
+        from: 1,
+        class: "mage".into(),
+        stacks: 1,
+        lasts: 10.0,
+    }));
+    let mut stage = Stage::default();
+    stage.used(&used("bolt", 0.0), &looks, &scene);
+    stage.frame(&scene);
+    let names: Vec<&str> = stage.heard.iter().map(|h| h.sound.sound.as_str()).collect();
+    assert_eq!(names, ["mine", "marked"]);
+    // The foe's own use, heard by you.
+    stage.heard.clear();
+    stage.used(
+        &UsedFromServer {
+            id: 2,
+            target: 1,
+            ..used("bolt", 0.0)
+        },
+        &looks,
+        &scene,
+    );
+    stage.frame(&scene);
+    let names: Vec<&str> = stage.heard.iter().map(|h| h.sound.sound.as_str()).collect();
+    assert_eq!(names, ["theirs"]);
+}

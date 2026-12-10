@@ -65,6 +65,7 @@ pub mod servers;
 pub mod social;
 pub mod social_view;
 pub mod solo;
+pub mod sound_conditions;
 pub mod sounds;
 pub mod spellbook;
 pub mod stage;
@@ -195,6 +196,8 @@ mod servers_tests;
 mod social_tests;
 #[cfg(test)]
 mod solo_tests;
+#[cfg(test)]
+mod sound_conditions_tests;
 #[cfg(test)]
 mod sounds_tests;
 #[cfg(test)]
