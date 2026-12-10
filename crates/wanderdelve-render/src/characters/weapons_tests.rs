@@ -3,6 +3,7 @@ use serde_json::Value;
 use super::look::Look;
 use super::math::hex;
 use super::quat::rotate;
+use super::recipe_tests::fixture;
 use super::weapons::{items, sheath_of, weapon_mesh};
 
 fn near(a: &[f64], b: &[f64], tolerance: f64) -> bool {
@@ -13,8 +14,7 @@ fn near(a: &[f64], b: &[f64], tolerance: f64) -> bool {
 
 #[test]
 fn every_item_is_made_as_the_browser_client_made_it() {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/character-weapons.json");
-    let fixture: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let fixture = fixture("character-weapons.json");
     let c = |name: &str| hex(fixture["colors"][name].as_str().unwrap());
     let colors = [c("steel"), c("wood"), c("metal"), c("primary")];
     let numbers = |v: &Value| {

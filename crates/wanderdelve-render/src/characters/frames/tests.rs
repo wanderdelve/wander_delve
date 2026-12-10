@@ -8,7 +8,7 @@ use serde_json::Value;
 use super::super::bodies::{Bodies, BodyDef};
 use super::super::look::Look;
 use super::super::recipe::resolve_recipe_value;
-use super::super::recipe_tests::{close, fixture, lcg, sample_bodies};
+use super::super::recipe_tests::{close, fixture, lcg, near, num, sample_bodies, sum};
 use super::{clip, clip_names, mesh, native_height, rig_of, roles};
 
 /// The sample bodies and every creature body, from testdata/characters.
@@ -30,25 +30,6 @@ pub(in super::super) fn creature_bodies() -> Bodies {
         );
     }
     bodies
-}
-
-/// A fixture number, NaN where the old client's was not a number (null in JSON).
-fn num(v: &Value) -> f64 {
-    v.as_f64().unwrap_or(f64::NAN)
-}
-
-/// Whether two numbers match within `tol` of the larger's size, NaN matching NaN.
-fn near(a: f64, b: f64, tol: f64) -> bool {
-    (a.is_nan() && b.is_nan()) || (a - b).abs() <= tol * a.abs().max(b.abs()).max(1.0)
-}
-
-/// Sums weighted by place, as the fixture's script makes them, leaving out what isn't a number.
-fn sum(values: impl Iterator<Item = f64>, width: usize) -> f64 {
-    values
-        .enumerate()
-        .filter(|(_, v)| !v.is_nan())
-        .map(|(i, v)| (((i / width) % 97) + 1) as f64 * v)
-        .sum()
 }
 
 /// Holds the frames of the fixture's cases on `skeletons` to the old client's, panicking with

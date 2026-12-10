@@ -1,27 +1,6 @@
-use serde_json::Value;
-
 use super::body::body_mesh;
 use super::look::Look;
-use super::recipe_tests::{fixture, sample_bodies};
-
-/// A fixture number, NaN where the old client's was not a number (null in JSON).
-fn num(v: &Value) -> f64 {
-    v.as_f64().unwrap_or(f64::NAN)
-}
-
-/// Whether two numbers match within `tol` of the larger's size, NaN matching NaN.
-fn near(a: f64, b: f64, tol: f64) -> bool {
-    (a.is_nan() && b.is_nan()) || (a - b).abs() <= tol * a.abs().max(b.abs()).max(1.0)
-}
-
-/// Sums weighted by place, as the fixture's script makes them, leaving out what isn't a number.
-fn sum(values: impl Iterator<Item = f64>, width: usize) -> f64 {
-    values
-        .enumerate()
-        .filter(|(_, v)| !v.is_nan())
-        .map(|(i, v)| (((i / width) % 97) + 1) as f64 * v)
-        .sum()
-}
+use super::recipe_tests::{fixture, near, num, sample_bodies, sum};
 
 #[test]
 fn bodies_are_built_as_the_old_client_builds_them() {
