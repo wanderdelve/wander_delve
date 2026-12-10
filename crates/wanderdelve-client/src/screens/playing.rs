@@ -810,7 +810,6 @@ impl PlayingScreen {
         if let Some(walking) = walking.as_ref() {
             maps.keep(
                 ui.ctx(),
-                files.as_ref(),
                 &walking.continent,
                 &walking.ground,
                 [walking.walker.at[0], walking.walker.at[2]],

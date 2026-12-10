@@ -310,22 +310,12 @@ pub struct Road {
     pub points: Vec<[f64; 3]>,
 }
 
-/// The roads of `continent`, from its `roads.json`: none if it has none or doesn't read.
-pub fn roads_of(files: &wanderdelve_world::files::Files, continent: &str) -> Vec<Road> {
-    let name = format!("places/continents/{continent}/roads.json");
-    let read: Option<serde_json::Value> = match files.json(&name) {
-        Ok(read) => read,
-        Err(e) => {
-            tracing::warn!("map: {name} doesn't read: {e}");
-            None
-        }
-    };
-    let Some(roads) = read.as_ref().and_then(|r| r["roads"].as_array()) else {
-        return Vec::new();
-    };
-    roads
+/// The roads of `continent`, from its road records: none if it has none.
+pub fn roads_of(source: &wanderdelve_world::source::Source, continent: &str) -> Vec<Road> {
+    source
+        .land_records(continent, "roads")
         .iter()
-        .map(|r| Road {
+        .map(|(_, r)| Road {
             kind: r["kind"].as_str().unwrap_or("road").to_string(),
             points: r["points"]
                 .as_array()
@@ -342,8 +332,8 @@ pub fn roads_of(files: &wanderdelve_world::files::Files, continent: &str) -> Vec
 }
 
 /// Where new characters start on `continent`, from the world's origins, [x, z] in feet.
-pub fn spawns_of(files: &wanderdelve_world::files::Files, continent: &str) -> Vec<[f64; 2]> {
-    let info: Option<serde_json::Value> = files.json("world.json").ok().flatten();
+pub fn spawns_of(source: &wanderdelve_world::source::Source, continent: &str) -> Vec<[f64; 2]> {
+    let info: Option<serde_json::Value> = source.settings().ok().flatten();
     let Some(origins) = info.as_ref().and_then(|i| i["origins"].as_array()) else {
         return Vec::new();
     };

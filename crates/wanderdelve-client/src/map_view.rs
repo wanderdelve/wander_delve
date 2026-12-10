@@ -13,7 +13,6 @@ use std::sync::mpsc::{Receiver, channel};
 use egui::{Color32, ColorImage, Pos2, Rect, Shape, Stroke, TextureHandle, vec2};
 use wanderdelve_ground::Ground;
 use wanderdelve_protocol::messages::{GatherNode, ServerMessage, ShownProfession};
-use wanderdelve_world::files::Files;
 use wanderdelve_world::zones::Zone;
 
 use crate::map::{self, FOG_FT, PLATTER_FT, Road, View};
@@ -131,14 +130,7 @@ impl Maps {
 
     /// Keeps the pictures in step with `continent` and what you've found: starts making them
     /// again when either changes, and takes them in once made.
-    pub fn keep(
-        &mut self,
-        ctx: &egui::Context,
-        files: Option<&Arc<Files>>,
-        continent: &str,
-        ground: &Arc<Ground>,
-        at: [f64; 2],
-    ) {
+    pub fn keep(&mut self, ctx: &egui::Context, continent: &str, ground: &Arc<Ground>, at: [f64; 2]) {
         if let Some(made) = self.making.as_ref().and_then(|r| r.try_recv().ok()) {
             self.making = None;
             self.zones = made.zones;
@@ -159,9 +151,6 @@ impl Maps {
         if self.making.is_some() || self.made_for.as_ref() == Some(&want) {
             return;
         }
-        let Some(files) = files.cloned() else {
-            return;
-        };
         self.made_for = Some(want);
         let (send, receive) = channel();
         self.making = Some(receive);
@@ -173,12 +162,10 @@ impl Maps {
         );
         let home = self.home.clone();
         std::thread::spawn(move || {
-            let (zones, locations) = wanderdelve_world::World::zones_in(
-                &wanderdelve_world::source::Source::from(files.clone()),
-                &continent,
-            );
-            let roads = map::roads_of(&files, &continent);
-            let spawns = map::spawns_of(&files, &continent);
+            let source = ground.source();
+            let (zones, locations) = wanderdelve_world::World::zones_in(source, &continent);
+            let roads = map::roads_of(source, &continent);
+            let spawns = map::spawns_of(source, &continent);
             let platters = ground.platters().unwrap_or_else(|e| {
                 tracing::warn!("map: the continent's platters don't read: {e}");
                 Vec::new()

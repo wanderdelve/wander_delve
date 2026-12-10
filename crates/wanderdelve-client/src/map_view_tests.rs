@@ -134,7 +134,7 @@ fn the_ground_is_shaped_on_a_thread_of_its_own() {
     let deadline = std::time::Instant::now() + crate::testing::WAIT;
     while !maps.shaped() {
         assert!(std::time::Instant::now() < deadline, "no shapes came");
-        maps.keep(&ctx, Some(&files), "main", &ground, [0.0, 0.0]);
+        maps.keep(&ctx, "main", &ground, [0.0, 0.0]);
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     assert_eq!(maps.pictured(), 0, "no zones, no fog to picture");

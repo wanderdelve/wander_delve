@@ -134,13 +134,14 @@ fn roads_are_read_from_the_continents_roads_file() {
     )
     .unwrap();
     let files = wanderdelve_world::files::Files::open(dir.path()).unwrap();
+    let source = wanderdelve_world::source::Source::from(files);
     assert_eq!(
-        crate::map::roads_of(&files, "main"),
+        crate::map::roads_of(&source, "main"),
         [crate::map::Road {
             kind: "trail".into(),
             points: vec![[0.0, 0.0, 6.0], [100.0, 50.0, 6.0]],
         }],
         "a road needs two points"
     );
-    assert!(crate::map::roads_of(&files, "elsewhere").is_empty());
+    assert!(crate::map::roads_of(&source, "elsewhere").is_empty());
 }
