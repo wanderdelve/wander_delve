@@ -338,7 +338,12 @@
           },
           "sheet": {
             "enum": ["broadleaf", "fir", "snowfir", "spruce", "dead", "pine", "acacia", "palm", "jungle", "vines", "swamp", "redwood", "cloudpine", "maple", "willow", "magnolia", "cherry", "sycamore", "locust", "birch", "mushroom", "crystal", "lantern", "silverleaf", "charred", "scorchedpine", "blight", "blightfir", "barefir", "thorn", "gnarled", "autumn", "bamboo", "treefern"],
-            "description": "a card set's stock sheet, the pictures its cards show"
+            "description": "a card set's or leafset's stock sheet, the pictures its cards or strips show; a leafset without one is its color alone"
+          },
+          "cell": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "the cell of its sheet each of a leafset's strips shows, counted across then down: from the strip's foot at the cell's bottom to its tip at the top, by distance along it, and across its width. A pictured strip mostly keeps a steady width and lets the picture's clear parts give its shape"
           },
           "kinds": {
             "type": "array",

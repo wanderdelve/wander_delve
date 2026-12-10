@@ -1,5 +1,6 @@
-//! An object's pictured pieces: tube sets wearing a bark and card sets cut from a sheet, drawn
-//! apart from the rest with their pictures, one set of triangles a picture, as the old client's
+//! An object's pictured pieces: tube sets wearing a bark, and card sets and leafsets cut from a
+//! sheet, each of a leafset's strips showing one cell from its foot to its tip, drawn apart from
+//! the rest with their pictures, one set of triangles a picture, as the old client's
 //! `pictureSets` makes them. The pictures are assets packages such as stock-trees keep: a bark,
 //! `assets/barks/<name>.json`, says how many feet round and along its picture covers, `size`; a
 //! sheet, `assets/sheets/<name>.json`, how many cells it's cut into, `columns` and `rows`.
@@ -10,8 +11,9 @@ use glam::DVec3;
 use serde::Deserialize;
 use wanderdelve_source::package::Package;
 
-use super::build::{NO_RANGE, linear, turn_of};
-use super::cards::cards_geometry;
+use super::build::{GROUND_SHADE_FT, NO_RANGE, linear, turn_of};
+use super::cards::{cards_geometry, cell_uvs};
+use super::leafsets::leafset_geometry;
 use super::recipe::{Piece, Recipe};
 use super::tubes::{Section, tubes_geometry};
 
@@ -90,7 +92,7 @@ pub struct PictureSet {
 /// The picture a piece is drawn with, by key, if it's one of `uses`.
 pub fn picture_of(piece: &Piece, uses: &dyn Fn(&str) -> Option<Use>) -> Option<(String, Use)> {
     let key = match piece.kind.as_str() {
-        "cards" => format!("sheet:{}", piece.sheet.as_deref()?),
+        "cards" | "leafset" => format!("sheet:{}", piece.sheet.as_deref()?),
         "tubes" if !piece.cut => format!("bark:{}", piece.bark.as_deref()?),
         _ => return None,
     };
@@ -138,6 +140,20 @@ pub fn picture_sets(
                 tubes_geometry(piece.tubes.as_deref().unwrap_or_default(), section)
                     .into_iter()
                     .map(|c| (c.at, c.out, c.uv, DVec3::ONE))
+                    .collect()
+            }
+            Use::Sheet { columns, rows } if piece.kind == "leafset" => {
+                let [u0, v0, u1, v1] = cell_uvs(columns, rows, piece.cell.unwrap_or(0));
+                let (at, q) = (DVec3::from_array(piece.at), turn_of(piece.turn));
+                leafset_geometry(piece.strips.as_deref().unwrap_or_default())
+                    .into_iter()
+                    .map(|c| {
+                        // Darker toward the ground, as the plain pieces are.
+                        let y = (q * c.at + at).y;
+                        let shade = 0.55 + 0.45 * (y / GROUND_SHADE_FT).clamp(0.0, 1.0);
+                        let uv = [u0 + (u1 - u0) * c.uv[0], v0 + (v1 - v0) * c.uv[1]];
+                        (c.at, c.out, uv, DVec3::splat(shade))
+                    })
                     .collect()
             }
             Use::Sheet { columns, rows } => cards_geometry(

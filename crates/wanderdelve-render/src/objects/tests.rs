@@ -192,6 +192,45 @@ fn a_leafsets_strips_are_drawn_in_its_colour_turned_and_moved_as_its_piece_is() 
 }
 
 #[test]
+fn a_pictured_leafsets_strips_each_show_its_cell_from_foot_to_tip() {
+    use super::pictures::{Use, picture_sets};
+    let recipe: super::recipe::Recipe = serde_json::from_value(serde_json::json!({
+        "palette": [{"color": "#ffffff", "ranges": [{"hue": [90, 120], "sat": [40, 60], "light": [30, 50]}]}],
+        "pieces": [{"type": "leafset", "size": [0.2, 2, 0.2], "at": [0, 0, 0], "turn": [0, 0, 0], "color": 0,
+            "sheet": "grass", "cell": 3, "strips": [[[0, 0, 0, 0.2, 0], [0, 2, 0, 0.2, 0]]]}]
+    }))
+    .unwrap();
+    assert!(recipe.pieces[0].pictured());
+    assert!(
+        object_mesh(&recipe, &[]).is_none(),
+        "drawn with its picture alone"
+    );
+    let uses = |key: &str| (key == "sheet:grass").then_some(Use::Sheet { columns: 2, rows: 2 });
+    let sets = picture_sets(&recipe, &[], &uses);
+    assert_eq!(sets.len(), 1);
+    let set = &sets[0];
+    assert_eq!((set.picture.as_str(), set.positions.len()), ("sheet:grass", 12));
+    // Cell 3, the bottom right of the sheet: its foot at the cell's foot, its tip at its top.
+    for (p, uv) in set.positions.iter().zip(&set.uvs) {
+        assert!((0.5..=1.0).contains(&uv[0]), "{uv:?}");
+        let want = 1.0 - 0.5 * p[1] / 2.0;
+        assert!((uv[1] - want).abs() < 1e-6, "{p:?}: {uv:?}");
+    }
+    assert!(
+        set.swatches.iter().all(|s| *s == 0),
+        "its colour picked from its range"
+    );
+    // Darker at its foot, by the ground.
+    let foot = set.positions.iter().position(|p| p[1] == 0.0).unwrap();
+    let tip = set.positions.iter().position(|p| p[1] == 2.0).unwrap();
+    assert!(set.colors[foot][0] < set.colors[tip][0]);
+    assert!(
+        picture_sets(&recipe, &[], &|_: &str| None).is_empty(),
+        "nothing without its sheet"
+    );
+}
+
+#[test]
 fn a_placements_params_take_the_palettes_param_colours_in_turn() {
     let recipe: super::recipe::Recipe = serde_json::from_value(serde_json::json!({
         "palette": [{"color": "#ff0000", "param": true}, {"color": "#00ff00"}, {"color": "#0000ff", "param": true}],

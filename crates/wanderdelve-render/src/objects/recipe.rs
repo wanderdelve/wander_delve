@@ -53,7 +53,7 @@ pub struct Piece {
     /// A tube set's flat sides, or None for round, and how wide its section is for its height.
     pub sides: Option<usize>,
     pub aspect: Option<f64>,
-    /// A card set's sheet picture, its kinds of card, the point its cards face out from, and its
+    /// A card set's or leafset's sheet picture, a card set's kinds of card, the point its cards face out from, and its
     /// cards, packed, as `objects/cards.rs` reads them.
     pub sheet: Option<String>,
     pub kinds: Option<Vec<CardKind>>,
@@ -62,6 +62,8 @@ pub struct Piece {
     /// A leafset's strips, each its points [x, y, z, width, twist], as `objects/leafsets.rs` reads
     /// them.
     pub strips: Option<Vec<Vec<[f64; 5]>>>,
+    /// The cell of its sheet a pictured leafset's strips each show, counted across then down.
+    pub cell: Option<usize>,
     /// A repeating image laid over it.
     pub tile: Option<Tile>,
     /// Images laid on its faces.
@@ -148,10 +150,11 @@ impl Recipe {
 }
 
 impl Piece {
-    /// Whether it's drawn with a picture, apart from the rest: leaf cards, a barked tube set,
-    /// flowing water and clouds.
+    /// Whether it's drawn with a picture, apart from the rest: leaf cards, a barked tube set, a
+    /// leafset wearing a sheet, flowing water and clouds.
     pub fn pictured(&self) -> bool {
         matches!(self.kind.as_str(), "cards" | "flowingSurface" | "cloud")
             || (self.kind == "tubes" && self.bark.is_some())
+            || (self.kind == "leafset" && self.sheet.is_some())
     }
 }

@@ -1785,3 +1785,91 @@ fn each_copy_picks_its_colour_from_its_ranges_and_a_plain_one_keeps_its_own() {
     let again = picture.read(&gpu);
     assert!(image.pixels().zip(again.pixels()).all(|(a, b)| a == b));
 }
+
+/// A lawn with tufts of grass, each nine leafset blades rising and leaning out, every tuft its own
+/// green from a range.
+struct Tufts;
+
+impl crate::ground::TileSource for Tufts {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        crate::ground::TileSource::tile(&Lawn, tx, tz)
+    }
+    fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
+        Some(0.0)
+    }
+    fn placed_objects(&self, tx: i64, tz: i64) -> Vec<crate::ground::tiles::PlacedObject> {
+        if (tx, tz) != (0, 0) {
+            return Vec::new();
+        }
+        (0..5)
+            .flat_map(|i| (0..3).map(move |j| (i, j)))
+            .map(|(i, j)| crate::ground::tiles::PlacedObject {
+                kind: "built:tuft".into(),
+                at: [98.0 + f64::from(i), 0.0, 100.0 + f64::from(j)],
+                yaw: f64::from(i * 3 + j),
+                scale: 1.0,
+                height: 1.0,
+                looks: None,
+                night: None,
+            })
+            .collect()
+    }
+    fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
+        if kind != "built:tuft" {
+            return None;
+        }
+        let strips: Vec<Vec<[f64; 5]>> = (0..9)
+            .map(|b| {
+                let a = f64::from(b) / 9.0 * std::f64::consts::TAU;
+                let (dx, dz) = (a.cos(), a.sin());
+                (0..=3)
+                    .map(|s| {
+                        let t = f64::from(s) / 3.0;
+                        let out = 0.3 * t * t;
+                        [dx * (0.05 + out), t, dz * (0.05 + out), 0.12 * (1.0 - t), 0.0]
+                    })
+                    .collect()
+            })
+            .collect();
+        let recipe = serde_json::json!({
+            "palette": [{"color": "#ff00ff", "ranges": [{"hue": [80, 120], "sat": [35, 60], "light": [25, 45]}]}],
+            "pieces": [{"type": "leafset", "size": [1, 1, 1], "at": [0, 0, 0], "turn": [0, 0, 0], "color": 0, "strips": strips}]
+        });
+        Some(std::sync::Arc::new(serde_json::from_value(recipe).unwrap()))
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn tufts_of_leafset_grass_stand_in_greens_of_their_own() {
+    let gpu = Gpu::headless().unwrap();
+    let camera = Camera {
+        at: Vec3::new(100.0, 6.0, 101.0),
+        heading: 0.0,
+        tilt: -89.0,
+        fov: 60.0,
+        aspect: 1.0,
+    };
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(Tufts));
+    renderer.settle(&gpu, &camera);
+    let picture = Offscreen::new(&gpu, 256, 256);
+    renderer.draw(&gpu, &camera, &picture.view(), (256, 256));
+    let image = picture.read(&gpu);
+    if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+        image.save(format!("{dir}/leafset-tufts.png")).unwrap();
+    }
+    // Not the magenta the palette names: the range's greens, and not all one green.
+    let greens: Vec<[i32; 3]> = image
+        .pixels()
+        .map(|p| [0, 1, 2].map(|k| i32::from(p.0[k])))
+        .filter(|c| c[1] > c[0] + 10 && c[1] > c[2] + 10)
+        .collect();
+    assert!(greens.len() > 500, "{} green pixels", greens.len());
+    assert!(
+        !image
+            .pixels()
+            .any(|p| p.0[0] > 150 && p.0[2] > 150 && p.0[1] < 80),
+        "no magenta"
+    );
+}

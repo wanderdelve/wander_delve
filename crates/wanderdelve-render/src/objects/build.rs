@@ -15,7 +15,7 @@ use super::tubes::{Section, tubes_geometry};
 /// How far a piece's brightness strays, all told.
 const PIECE_TINT: f64 = 0.14;
 /// How high the ground's shade reaches, in feet.
-const GROUND_SHADE_FT: f64 = 1.5;
+pub(crate) const GROUND_SHADE_FT: f64 = 1.5;
 
 /// A mesh: triangles, three corners each, with a colour and the triangle's normal at each.
 #[derive(Debug, Clone, Default, PartialEq)]
