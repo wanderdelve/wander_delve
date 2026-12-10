@@ -39,6 +39,9 @@ enum Command {
         /// Leaves the fog out.
         #[arg(long)]
         no_fog: bool,
+        /// Draws the views at midnight, not midday.
+        #[arg(long)]
+        night: bool,
         /// Draws the views with the old client too, from its repo here, and puts each beside
         /// ours as `<name>.beside.png`: ours on the left.
         #[arg(long, env = "DELVE_RAILS_REPO", value_name = "OLD_REPO")]
@@ -67,6 +70,7 @@ fn main() -> anyhow::Result<()> {
             size,
             continent,
             no_fog,
+            night,
             beside,
             packages,
         } => {
@@ -90,6 +94,10 @@ fn main() -> anyhow::Result<()> {
             println!("drawing {}, continent {continent}, on {}", world.name, gpu.name());
             let mut renderer = Renderer::new(&gpu);
             renderer.fogged = !no_fog;
+            if night {
+                use wanderdelve_render::day_night::{MIDNIGHT, sky_at};
+                renderer.sky = wanderdelve_render::sky::Sky::at(&sky_at(MIDNIGHT));
+            }
             renderer.ground = Some(match &packages {
                 Some(dir) => {
                     let catalogue = Catalogue::read(&wanderdelve_source::PackageSet::in_folder(dir)?)?
