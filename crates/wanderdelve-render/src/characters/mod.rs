@@ -12,6 +12,7 @@ pub mod clips;
 pub mod extras;
 pub mod figures;
 pub mod frames;
+pub mod gltf;
 pub mod head;
 pub mod look;
 pub mod math;
@@ -35,6 +36,8 @@ mod cast_tests;
 mod clips_tests;
 #[cfg(test)]
 mod figures_tests;
+#[cfg(test)]
+mod gltf_tests;
 #[cfg(test)]
 mod recipe_tests;
 #[cfg(test)]

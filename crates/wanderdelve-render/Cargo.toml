@@ -28,6 +28,7 @@ earcutr = "0.5"
 solidmesh-clipper = "0.2"
 tracing = "0.1.44"
 glam = { version = "0.30.10", features = ["bytemuck"] }
+gltf = { version = "1.4.1", default-features = false, features = ["utils", "names", "extras"] }
 image = { version = "0.25.10", default-features = false, features = ["png", "webp", "jpeg"] }
 pollster = "1.0.3"
 serde = { version = "1.0.229", features = ["derive"] }
