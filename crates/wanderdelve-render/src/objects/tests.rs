@@ -178,6 +178,9 @@ impl crate::ground::tiles::TileSource for Placed {
                 at("built:bmill002", 5.0, 2.0, 4.0),
             ];
         }
+        if (tx, tz) == (4, 0) {
+            return vec![at("built:b0e0c5ed", 1.0, 1.0, 6.0)];
+        }
         if (tx, tz) != (0, 0) {
             return Vec::new();
         }
@@ -577,4 +580,67 @@ fn tiled_kinds_wear_overlays_their_images_in_their_own_colours_made_once_a_kind(
         overlaid.iter().all(|c| c.edge_on == 0.1),
         "each corner carries its jitter"
     );
+}
+
+#[test]
+fn decals_are_laid_on_their_faces_as_the_old_client_lays_them() {
+    let theirs: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(fixture().join("decals.json")).unwrap()).unwrap();
+    let recipe: super::recipe::Recipe = serde_json::from_value(theirs["object"].clone()).unwrap();
+    let mut positions = Vec::new();
+    let mut normals = Vec::new();
+    let mut images = Vec::new();
+    for piece in recipe.pieces.iter().filter(|p| !p.cut) {
+        for decal in piece.decals.iter().filter(|d| d.image != "gone0000") {
+            let Some((corners, normal)) = super::decals::decal_corners(piece, decal) else {
+                continue;
+            };
+            images.push(decal.image.as_str());
+            for k in [0, 1, 2, 0, 2, 3] {
+                positions.extend(corners[k].as_vec3().to_array());
+                normals.extend(normal.as_vec3().to_array());
+            }
+        }
+    }
+    let want: Vec<&str> = theirs["images"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    assert_eq!(images, want);
+    let at = |n: &str| theirs[n].as_array().unwrap().clone();
+    assert!(worst(positions.into_iter(), &at("position")) < 1e-3, "positions");
+    assert!(worst(normals.into_iter(), &at("normal")) < 1e-3, "normals");
+
+    let sets = super::decals::decal_sets(&recipe, &|id| id != "gone0000");
+    let by_image: Vec<(&str, usize)> = sets
+        .iter()
+        .map(|s| (s.image.as_str(), s.positions.len() / 6))
+        .collect();
+    assert_eq!(by_image, [("bihqgk08", 4), ("bi0lpqm0", 3)]);
+}
+
+#[test]
+fn decals_are_overlays_in_their_kinds_colours() {
+    use crate::passes::objects::Wears;
+    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
+    let recipes: std::collections::HashMap<_, _> = super::recipes(&package)
+        .unwrap()
+        .into_iter()
+        .map(|(id, r)| (format!("built:{id}"), std::sync::Arc::new(r)))
+        .collect();
+    let source: crate::ground::loader::Shared = std::sync::Arc::new(Placed(recipes.clone()));
+    let made = crate::passes::objects::make(&source, (4, 0), &mut Default::default());
+    let (kind, parts) = &made.meshes[0];
+    let overlay = parts.last().unwrap();
+    assert_eq!(overlay.wears, Wears::Overlay("built:b0e0c5ed@bihqgk08".into()));
+    assert_eq!(overlay.corners.len(), 6, "one decal, two triangles");
+    assert!(
+        overlay.corners.iter().all(|c| c.edge_on == 0.0),
+        "decals don't jitter"
+    );
+    let sign = &super::images::images(&package).unwrap()["bihqgk08"];
+    assert_eq!(made.pictures.len(), 1);
+    assert_eq!(made.pictures[0].levels, [sign.rgba(&recipes[kind].colors(&[]))]);
 }

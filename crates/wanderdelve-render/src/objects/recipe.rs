@@ -47,6 +47,9 @@ pub struct Piece {
     pub cards: Option<Vec<String>>,
     /// A repeating image laid over it.
     pub tile: Option<Tile>,
+    /// Images laid on its faces.
+    #[serde(default)]
+    pub decals: Vec<super::decals::Decal>,
     /// Built crude, with fewer sides round, as in a lo-fi rendition.
     #[serde(skip)]
     pub crude: bool,

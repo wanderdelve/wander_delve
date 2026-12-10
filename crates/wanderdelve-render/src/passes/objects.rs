@@ -18,6 +18,7 @@ use wgpu::util::DeviceExt;
 use crate::ground::loader::Shared;
 use crate::ground::tiles::within;
 use crate::objects::build::{ObjectMesh, copy_tint, object_mesh};
+use crate::objects::decals::{DecalSet, decal_sets};
 use crate::objects::lofi::lofi_recipe;
 use crate::objects::pictures::{Picture, PictureSet, picture_sets};
 use crate::objects::recipe::Recipe;
@@ -164,9 +165,22 @@ fn tiled_corners(set: &TiledSet) -> Vec<ObjectVertex> {
         .collect()
 }
 
+/// A decal set's corners, as the pass draws them, with no jitter.
+fn decal_corners(set: &DecalSet) -> Vec<ObjectVertex> {
+    (0..set.positions.len())
+        .map(|i| ObjectVertex {
+            at: set.positions[i],
+            color: [1.0; 3],
+            normal: set.normals[i],
+            uv: set.uvs[i],
+            ..Default::default()
+        })
+        .collect()
+}
+
 /// Kind `kind`'s parts, from its recipe: its plain mesh, if it has one, a mesh for each picture it
-/// wears of the pictures `source` has, and one for each image tiled over it; and those images, in
-/// its colours.
+/// wears of the pictures `source` has, and one for each image tiled over it or laid on its faces;
+/// and those images, in its colours.
 fn parts(source: &Shared, kind: &str, recipe: &Recipe) -> (Vec<Part>, Vec<Decoded>) {
     let uses = |key: &str| source.object_picture(key).map(|p| p.use_);
     let plain = object_mesh(recipe, &[]).map(|mesh| Part {
@@ -178,26 +192,38 @@ fn parts(source: &Shared, kind: &str, recipe: &Recipe) -> (Vec<Part>, Vec<Decode
         wears: Wears::Picture(set.picture),
     });
     let colors = recipe.colors(&[]);
-    let mut images = Vec::new();
-    let mut tiled = Vec::new();
-    for set in tiled_sets(recipe, &|id| source.object_image(id).is_some()) {
-        let Some(image) = source.object_image(&set.image) else {
+    let has = |id: &str| source.object_image(id).is_some();
+    let tiled = tiled_sets(recipe, &has)
+        .into_iter()
+        .map(|s| (s.image.clone(), tiled_corners(&s)));
+    let decals = decal_sets(recipe, &has)
+        .into_iter()
+        .map(|s| (s.image.clone(), decal_corners(&s)));
+    let mut images: Vec<Decoded> = Vec::new();
+    let mut overlays = Vec::new();
+    for (id, corners) in tiled.chain(decals) {
+        let Some(image) = source.object_image(&id) else {
             continue;
         };
-        let key = format!("{kind}@{}", set.image);
-        let size = image.size() as u32;
-        images.push(Decoded {
-            key: key.clone(),
-            size: [size, size],
-            levels: vec![image.rgba(&colors)],
-            crisp: true,
-        });
-        tiled.push(Part {
-            corners: tiled_corners(&set),
+        let key = format!("{kind}@{id}");
+        if !images.iter().any(|i| i.key == key) {
+            let size = image.size() as u32;
+            images.push(Decoded {
+                key: key.clone(),
+                size: [size, size],
+                levels: vec![image.rgba(&colors)],
+                crisp: true,
+            });
+        }
+        overlays.push(Part {
+            corners,
             wears: Wears::Overlay(key),
         });
     }
-    (plain.into_iter().chain(pictured).chain(tiled).collect(), images)
+    (
+        plain.into_iter().chain(pictured).chain(overlays).collect(),
+        images,
+    )
 }
 
 /// A picture's file decoded and halved down to a pixel, or None for one that won't decode.

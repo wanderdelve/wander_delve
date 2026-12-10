@@ -4,6 +4,7 @@
 pub mod build;
 pub mod cards;
 pub mod csg;
+pub mod decals;
 pub mod images;
 pub mod lofi;
 pub mod pictures;
