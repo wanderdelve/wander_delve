@@ -9,6 +9,8 @@ Coordinates are feet in the Land, x east and z south, y up. Heights are quarter 
 ```
 package.json
 cover.png
+license.md
+attributions.md
 records/<kind>/<id>.json
 lands/<land>/land.json
 lands/<land>/records/<kind>/<id>.json
@@ -20,6 +22,7 @@ assets/...
 ```
 
 - `cover.png`, if there is one, is a World's picture, shown beside its Games in Play and while one starts.
+- `license.md` gives the terms the package is under, and `attributions.md` the credits its sources ask for. Releases carry both as they are. Each stock package is CC0, and says so in its `license.md` with the CC0 1.0 legal code; a source under other terms, such as stock-soundfonts' font, has them there too.
 - `records/` holds the package's own records: creatures, NPCs, dialogues, items, classes, professions, lore, structures, templates, notes and the rest.
 - A Land is a continent. `land.json` holds its own settings. Its `records/` hold what's placed in it or drawn on it: quests, spawns, regions, roads, worn areas, zones, gathering, slabs, structures placed, cave networks.
 - `ground/` holds its grids, a file a chunk and layer. `placements/` holds its trees and objects. `caves/` holds each cave network's air.

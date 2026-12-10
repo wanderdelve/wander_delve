@@ -24,6 +24,10 @@ use crate::release_db::{self, Contents};
 /// A World's picture, kept in its release as it is.
 pub const COVER: &str = "cover.png";
 
+/// The terms a package is under, and the credits its sources ask for, kept in its release as
+/// they are, so they go wherever it does.
+pub const NOTICES: [&str; 2] = ["license.md", "attributions.md"];
+
 /// A package's release.
 pub struct Release {
     pub manifest: Manifest,
@@ -69,8 +73,10 @@ pub fn build(path: &Path) -> Result<Release, Error> {
     };
     // Each file kept as it is, by its path in the zip.
     let mut files: Vec<String> = Vec::new();
-    if folder.read(COVER)?.is_some() {
-        files.push(COVER.to_string());
+    for kept in std::iter::once(COVER).chain(NOTICES) {
+        if folder.read(kept)?.is_some() {
+            files.push(kept.to_string());
+        }
     }
     for key in folder.folders("lands")? {
         if !is_word(&key) {
@@ -200,6 +206,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let package = source(dir.path());
         std::fs::write(dir.path().join(super::COVER), b"a picture").unwrap();
+        std::fs::write(dir.path().join("license.md"), b"CC0").unwrap();
+        std::fs::write(dir.path().join("attributions.md"), b"thanks").unwrap();
+        std::fs::write(dir.path().join("README.md"), b"notes").unwrap();
         let release = build(dir.path()).unwrap();
         let again = build(dir.path()).unwrap();
         assert_eq!((&release.bytes, &release.hash), (&again.bytes, &again.hash));
@@ -220,14 +229,17 @@ mod tests {
             walked,
             [
                 "assets/scores/vale/a.mid",
+                "attributions.md",
                 "cover.png",
                 "lands/main/placements/0_0.jsonl",
+                "license.md",
                 "package.json",
                 "records.sqlite",
             ]
         );
         assert!(!zip.files("lands/main/ground").unwrap().is_empty());
         assert_eq!(zip.read("assets/scores/vale/a.mid").unwrap().unwrap(), b"midi");
+        assert_eq!(zip.read("license.md").unwrap().unwrap(), b"CC0");
         let manifest = Manifest::read(&zip).unwrap();
         assert_eq!(
             manifest.holds,
