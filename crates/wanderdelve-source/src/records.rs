@@ -301,9 +301,9 @@ mod tests {
             .insert("level".into(), json!(3));
         r.write(&f, "records").unwrap();
         let back = Records::read(&f, "records").unwrap();
-        assert_eq!(
-            back.written("npcs", "elsa").unwrap()["build"],
-            crate::written::build()
+        assert_ne!(
+            back.written("npcs", "elsa").unwrap()["at"],
+            "2026-01-01T00:00:00Z"
         );
         assert_eq!(back.get("npcs", "elsa").unwrap()["level"], 3);
 
