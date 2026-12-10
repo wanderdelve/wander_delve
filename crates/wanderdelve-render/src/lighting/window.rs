@@ -8,11 +8,12 @@ use std::collections::{HashMap, HashSet};
 
 use wanderdelve_ground::{CELL_FT, PLATE_FT, SLAB_REACH_FT, Slab};
 
+use super::air::{AIR_FT, AirLight, add_air, air_window};
 use super::atlas::{Atlas, FaceLight, face_key};
 use super::channels::{AREA_FT, CHANNELS, Lit, assign_channels};
 use super::ground::{Shining, TILE_CORNERS, TILE_SPOTS, TileLight, add_ground, byte, face_adds};
 use super::palette::{Entry, Palette};
-use super::records::{Blocker, FaceRecord, GroundRecord, Reach, record};
+use super::records::{AirRecord, Blocker, FaceRecord, GroundRecord, Reach, air_record, record};
 use super::sources::{Source, sources_of};
 use crate::ground::tiles::{TileSource, within};
 
@@ -35,6 +36,8 @@ pub struct Shown {
     pub window_at: (i64, i64),
     pub window: [Vec<u8>; 2],
     pub atlas: Atlas,
+    /// The air's light over the ground window's corners (air.rs), layer by layer.
+    pub air: Vec<Vec<u8>>,
     /// How many lights shine.
     pub lights: usize,
 }
@@ -50,6 +53,7 @@ pub struct LightWork {
 /// What a light sees: on the ground, and on slab faces, by the faces' keys.
 struct Kept {
     ground: GroundRecord,
+    air: AirRecord,
     faces: Vec<(u32, FaceRecord)>,
 }
 
@@ -79,14 +83,11 @@ impl LightWork {
         self.records.retain(|id, _| keep.contains(id));
         for (s, id) in sources.iter().zip(&ids) {
             self.records.entry(id.clone()).or_insert_with(|| {
-                let seen = record(
-                    Reach {
-                        at: s.at,
-                        radius: s.radius,
-                    },
-                    &blockers,
-                    &height_at,
-                );
+                let reach = Reach {
+                    at: s.at,
+                    radius: s.radius,
+                };
+                let seen = record(reach, &blockers, &height_at);
                 let faces = seen
                     .faces
                     .into_iter()
@@ -97,6 +98,7 @@ impl LightWork {
                     .collect();
                 Kept {
                     ground: seen.ground,
+                    air: air_record(reach, &blockers, &height_at, &AIR_FT),
                     faces,
                 }
             });
@@ -127,6 +129,7 @@ impl LightWork {
             .collect();
         let mut tiles = TileLight::new();
         let mut faces: HashMap<u32, FaceLight> = HashMap::new();
+        let mut air = AirLight::new();
         for ((s, id), &channel) in sources.iter().zip(&ids).zip(&channels.channel) {
             let light = Shining {
                 at: s.at,
@@ -136,6 +139,7 @@ impl LightWork {
             };
             let kept = &self.records[id];
             add_ground(light, &kept.ground, &height_at, &mut tiles);
+            add_air(light, &kept.air, &height_at, &mut air);
             for (key, face) in &kept.faces {
                 let (nu, nv) = (face.face.nu, face.face.nv);
                 let lit = faces.entry(*key).or_insert_with(|| FaceLight {
@@ -179,6 +183,7 @@ impl LightWork {
             window_at,
             window: window_of(&tiles, window_at),
             atlas: Atlas::pack(faces.into_values().collect()),
+            air: air_window(&air, window_at, WINDOW_TEXELS),
             lights: sources.len(),
         }
     }

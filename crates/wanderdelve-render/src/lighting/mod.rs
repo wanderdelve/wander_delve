@@ -4,6 +4,7 @@
 //! light they shed on the ground (`ground`), all of it round the camera as the shaders take
 //! it (`window`), and on the GPU (`gpu`).
 
+pub mod air;
 pub mod atlas;
 pub mod channels;
 pub mod faces;

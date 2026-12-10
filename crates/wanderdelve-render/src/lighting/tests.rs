@@ -545,3 +545,40 @@ fn a_lamp_over_a_slab_lights_its_top_in_the_atlas_and_not_its_underside() {
         "the underside faces away"
     );
 }
+
+#[test]
+fn a_lamp_lights_the_air_round_it_but_not_under_a_slab_and_says_where_it_shines_from() {
+    use super::air::LAYERS_PER_LEVEL;
+    use super::window::WINDOW_TEXELS;
+    // The lamp shines from 14 ft over (112, 112), over a slab 3 to 4 ft up from 100 to 124.
+    let shown = super::window::LightWork::default().work(
+        &LampsAndSlab(Lamps(vec![[112.0, 6.0, 112.0]])),
+        112.0,
+        112.0,
+    );
+    let texel = |x: f64, z: f64| {
+        let (i, j) = (
+            (x / 8.0) as i64 - shown.window_at.0,
+            (z / 8.0) as i64 - shown.window_at.1,
+        );
+        (j as usize * WINDOW_TEXELS + i as usize) * 4
+    };
+    let amount = |level: usize, x: f64, z: f64| -> u32 {
+        let at = texel(x, z);
+        (0..2)
+            .flat_map(|l| shown.air[level * LAYERS_PER_LEVEL + l][at..at + 4].to_vec())
+            .map(u32::from)
+            .sum()
+    };
+    // Under the slab, 1 ft up: hidden. Over it, 8 ft up: lit. Out past it, 1 ft up: lit.
+    assert_eq!(amount(0, 112.0, 120.0), 0);
+    assert!(amount(1, 112.0, 120.0) > 0);
+    assert!(amount(0, 136.0, 112.0) > 0);
+    // Far off: nothing.
+    assert_eq!(amount(1, 400.0, 400.0), 0);
+    // At (136, 112), 8 ft up, the lamp's west of it, and a little up: the way points -x.
+    let at = texel(136.0, 112.0);
+    let way = &shown.air[LAYERS_PER_LEVEL + 2][at..at + 4];
+    assert_eq!(way[3], 255);
+    assert!(way[0] < 40 && way[1] >= 128, "{way:?}");
+}

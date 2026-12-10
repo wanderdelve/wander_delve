@@ -279,3 +279,53 @@ pub fn falloff(d: f64, r: f64) -> f64 {
     let x = 1.0 - (d * d) / (r * r);
     if x > 0.0 { x * x } else { 0.0 }
 }
+
+/// Which of the points over the ground's corners within a light's reach it sees, at each of
+/// `heights` feet over the ground: (i0, j0) the first corner, w by h of them, row by row.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AirRecord {
+    pub i0: i64,
+    pub j0: i64,
+    pub w: usize,
+    pub h: usize,
+    pub seen: Vec<Vec<bool>>,
+}
+
+/// What `light` sees of the air over the ground, at each of `heights`, past `blockers` and the
+/// ground.
+pub fn air_record(
+    light: Reach,
+    blockers: &[&dyn Blocker],
+    height_at: &dyn Fn(f64, f64) -> Option<f64>,
+    heights: &[f64],
+) -> AirRecord {
+    let near = blockers_for(light, blockers);
+    let [lx, _, lz] = light.at;
+    let r = light.radius;
+    let i0 = ((lx - r) / CELL_FT).floor() as i64;
+    let j0 = ((lz - r) / CELL_FT).floor() as i64;
+    let w = (((lx + r) / CELL_FT).ceil() as i64 - i0 + 1) as usize;
+    let h = (((lz + r) / CELL_FT).ceil() as i64 - j0 + 1) as usize;
+    let mut seen_at = vec![vec![false; heights.len()]; w * h];
+    for j in 0..h {
+        for i in 0..w {
+            let (x, z) = ((i0 + i as i64) as f64 * CELL_FT, (j0 + j as i64) as f64 * CELL_FT);
+            if (x - lx).hypot(z - lz) >= r {
+                continue;
+            }
+            let Some(g) = height_at(x, z) else { continue };
+            for (k, up) in heights.iter().enumerate() {
+                let p = [x, g + up, z];
+                seen_at[j * w + i][k] =
+                    distance(p, light.at) < r && !inside(p, &near) && seen(light, p, &near, height_at);
+            }
+        }
+    }
+    AirRecord {
+        i0,
+        j0,
+        w,
+        h,
+        seen: seen_at,
+    }
+}
