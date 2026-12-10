@@ -1,0 +1,632 @@
+//! Characters' animation clips, a port of the old client's `character/animations.js` as three.js
+//! plays it: the clips baked onto the humanoid skeleton (a stock-characters package's `clips`
+//! asset), each frame a turn per bone and how far the pelvis moves from rest, in feet for a 6ft
+//! body; made into each character's own clips, its pelvis moving in proportion to its height and
+//! its tail and wings swaying; and played to pose its bones, as skinning matrices.
+
+use std::collections::HashMap;
+
+use glam::{DMat4, DQuat, DVec3};
+use serde::Deserialize;
+
+use super::body::Bone;
+use super::look::Look;
+
+/// The baked clips, as the package keeps them.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Baked {
+    pub fps: f64,
+    /// The bones each frame turns, in its order.
+    pub bones: Vec<String>,
+    pub clips: HashMap<String, BakedClip>,
+}
+
+/// A baked clip: how many frames, the frames' numbers as base64 little-endian 16-bit integers,
+/// and for one that moves along the ground, how fast, in feet a second for a 6ft body.
+#[derive(Debug, Clone, Deserialize)]
+pub struct BakedClip {
+    pub frames: usize,
+    pub data: String,
+    #[serde(default)]
+    pub speed: Option<f64>,
+}
+
+/// A clip's frames as numbers: when each is, each bone's turn at each, and how far the pelvis
+/// has moved from rest.
+#[derive(Debug, Clone)]
+pub struct Decoded {
+    pub times: Vec<f32>,
+    pub rotations: HashMap<String, Vec<[f32; 4]>>,
+    pub pelvis: Vec<[f32; 3]>,
+}
+
+impl Baked {
+    /// The clips in a package's `clips` asset.
+    pub fn parse(json: &str) -> serde_json::Result<Baked> {
+        serde_json::from_str(json)
+    }
+
+    /// Clip `name`'s frames, straightened if it hunches (STRAIGHTENED), or None for one there
+    /// isn't.
+    pub fn decode(&self, name: &str) -> Option<Decoded> {
+        let mut clip = self.decode_raw(name)?;
+        if let Some((toward, bones)) = straightened(name)
+            && let Some(toward) = self.decode_raw(toward)
+        {
+            straighten(&mut clip, &toward, bones);
+        }
+        Some(clip)
+    }
+
+    fn decode_raw(&self, name: &str) -> Option<Decoded> {
+        let baked = self.clips.get(name)?;
+        let bytes = base64(&baked.data);
+        let values: Vec<i16> = bytes
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|&b| i16::from_le_bytes(b))
+            .collect();
+        let n = self.bones.len();
+        let stride = n * 4 + 3;
+        let frames = baked.frames;
+        let times = (0..frames).map(|f| (f as f64 / self.fps) as f32).collect();
+        let mut rotations: HashMap<String, Vec<[f32; 4]>> = self
+            .bones
+            .iter()
+            .map(|b| (b.clone(), Vec::with_capacity(frames)))
+            .collect();
+        let mut pelvis = Vec::with_capacity(frames);
+        for f in 0..frames {
+            for (b, bone) in self.bones.iter().enumerate() {
+                let at = f * stride + b * 4;
+                let q = [0, 1, 2, 3].map(|k| (f64::from(values[at + k]) / 32767.0) as f32);
+                rotations.get_mut(bone).expect("each bone").push(q);
+            }
+            let at = f * stride + n * 4;
+            pelvis.push([0, 1, 2].map(|k| (f64::from(values[at + k]) / 1000.0) as f32));
+        }
+        Some(Decoded {
+            times,
+            rotations,
+            pelvis,
+        })
+    }
+}
+
+/// Standard base64, as `atob` reads it.
+fn base64(text: &str) -> Vec<u8> {
+    let value = |c: u8| match c {
+        b'A'..=b'Z' => Some(c - b'A'),
+        b'a'..=b'z' => Some(c - b'a' + 26),
+        b'0'..=b'9' => Some(c - b'0' + 52),
+        b'+' => Some(62),
+        b'/' => Some(63),
+        _ => None,
+    };
+    let mut out = Vec::with_capacity(text.len() * 3 / 4);
+    let (mut acc, mut bits) = (0u32, 0);
+    for v in text.bytes().filter_map(value) {
+        acc = (acc << 6) | u32::from(v);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+        }
+    }
+    out
+}
+
+/// Baked clips whose backs hunch more than they should: each named bone is turned that share of
+/// the way toward how it stands in the first frame of another clip, every frame. The jump's loop
+/// curls the upper back and pokes the head forward.
+fn straightened(name: &str) -> Option<(&'static str, &'static [(&'static str, f64)])> {
+    match name {
+        "Jump_Loop" => Some((
+            "Idle_Loop",
+            &[
+                ("spine_02", 0.5),
+                ("spine_03", 0.7),
+                ("neck_01", 0.7),
+                ("head", 0.6),
+            ],
+        )),
+        _ => None,
+    }
+}
+
+/// Turns `clip`'s bones toward `toward`'s first frame by their shares, in place.
+fn straighten(clip: &mut Decoded, toward: &Decoded, bones: &[(&str, f64)]) {
+    for &(bone, share) in bones {
+        let to = toward.rotations[bone][0].map(f64::from);
+        for q in clip.rotations.get_mut(bone).into_iter().flatten() {
+            *q = slerp(q.map(f64::from), to, share).map(|v| v as f32);
+        }
+    }
+}
+
+/// Spherical interpolation from `a` to `b` by `t`, as three.js's Quaternion.slerp does it.
+fn slerp(a: [f64; 4], b: [f64; 4], t: f64) -> [f64; 4] {
+    if a == b {
+        return a;
+    }
+    let mut b = b;
+    let mut dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+    if dot < 0.0 {
+        b = b.map(|v| -v);
+        dot = -dot;
+    }
+    let (mut s, mut t) = (1.0 - t, t);
+    if dot < 0.9995 {
+        let theta = dot.acos();
+        let sin = theta.sin();
+        s = (s * theta).sin() / sin;
+        t = (t * theta).sin() / sin;
+        [0, 1, 2, 3].map(|k| a[k] * s + b[k] * t)
+    } else {
+        let q = [0, 1, 2, 3].map(|k| a[k] * s + b[k] * t);
+        let length = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).sqrt();
+        if length == 0.0 {
+            [0.0, 0.0, 0.0, 1.0]
+        } else {
+            q.map(|v| v / length)
+        }
+    }
+}
+
+/// When a melee hit lands in a swing, in seconds.
+const STRIKE_S: f64 = 0.3;
+
+/// Baked swings too slow for a melee hit landing STRIKE_S in: when each reaches its target, and
+/// how much faster to play what comes after.
+fn slow_swing(name: &str) -> Option<(f64, f64)> {
+    match name {
+        "Sword_Attack" => Some((0.4, 1.5)),
+        "Zombie_Scratch" => Some((0.57, 1.5)),
+        _ => None,
+    }
+}
+
+/// How a bone moves through a clip: turns, or the pelvis's place, at each of the clip's times.
+#[derive(Debug, Clone)]
+enum Track {
+    Turn(Vec<[f32; 4]>),
+    Place(Vec<[f32; 3]>),
+}
+
+/// One of a character's clips: how long it is, how fast it moves along the ground for a 6ft
+/// body (0 for one that doesn't), and each bone's track, by its place in the skeleton.
+#[derive(Debug, Clone)]
+pub struct Clip {
+    pub name: String,
+    pub duration: f64,
+    pub speed: f64,
+    times: Vec<f32>,
+    tracks: Vec<(usize, Track)>,
+}
+
+/// A character's skeleton as its clips pose it: its bones, where each rests against its parent,
+/// and where each rests in the body.
+#[derive(Debug, Clone)]
+pub struct Rig {
+    pub bones: Vec<Bone>,
+    parents: Vec<Option<usize>>,
+    offsets: Vec<DVec3>,
+    /// How far clips move the pelvis, as far as for a 6ft body in proportion to its pelvis's
+    /// height.
+    pub scale: f64,
+    /// Whether its small wings fold against its back.
+    folded: bool,
+}
+
+impl Rig {
+    /// The rig of a body's bones.
+    pub fn new(bones: &[Bone], look: &Look) -> Rig {
+        let index: HashMap<&str, usize> = bones
+            .iter()
+            .enumerate()
+            .map(|(i, b)| (b.name.as_str(), i))
+            .collect();
+        let parents: Vec<Option<usize>> = bones
+            .iter()
+            .map(|b| b.parent.as_deref().and_then(|p| index.get(p).copied()))
+            .collect();
+        let offsets = bones
+            .iter()
+            .zip(&parents)
+            .map(|(b, p)| {
+                let base = p.map_or([0.0; 3], |p| bones[p].at);
+                DVec3::new(b.at[0] - base[0], b.at[1] - base[1], b.at[2] - base[2])
+            })
+            .collect();
+        let scale = bones
+            .iter()
+            .find(|b| b.name == "pelvis")
+            .map_or(1.0, |b| b.at[1] / 3.15);
+        Rig {
+            bones: bones.to_vec(),
+            parents,
+            offsets,
+            scale,
+            folded: look.wings == "small",
+        }
+    }
+
+    fn index(&self, name: &str) -> Option<usize> {
+        self.bones.iter().position(|b| b.name == name)
+    }
+
+    /// Baked clip `name` made for this rig, or None where there's no such clip.
+    pub fn clip(&self, baked: &Baked, name: &str) -> Option<Clip> {
+        let decoded = baked.decode(name)?;
+        let times: Vec<f32> = match slow_swing(name) {
+            Some((strikes, after)) => decoded
+                .times
+                .iter()
+                .map(|&t| {
+                    let t = f64::from(t);
+                    (if t <= strikes {
+                        t * STRIKE_S / strikes
+                    } else {
+                        STRIKE_S + (t - strikes) / after
+                    }) as f32
+                })
+                .collect(),
+            None => decoded.times.clone(),
+        };
+        let mut tracks = Vec::new();
+        for (bone, values) in &decoded.rotations {
+            if let Some(i) = self.index(bone) {
+                tracks.push((i, Track::Turn(values.clone())));
+            }
+            // A second pair of arms moves as the first.
+            let second = match bone.strip_suffix("_l") {
+                Some(base) => format!("{base}2_l"),
+                None => bone
+                    .strip_suffix("_r")
+                    .map_or(String::new(), |base| format!("{base}2_r")),
+            };
+            let arm = ["clavicle", "upperarm", "lowerarm", "hand"]
+                .iter()
+                .any(|a| bone.starts_with(&format!("{a}_")));
+            if arm
+                && self.index("upperarm2_l").is_some()
+                && let Some(i) = self.index(&second)
+            {
+                tracks.push((i, Track::Turn(values.clone())));
+            }
+        }
+        if let Some(pelvis) = self.index("pelvis") {
+            let rest = self.offsets[pelvis];
+            let s = self.scale;
+            let places = decoded
+                .pelvis
+                .iter()
+                .map(|v| {
+                    [
+                        (rest.x + f64::from(v[0]) * s) as f32,
+                        (rest.y + f64::from(v[1]) * s) as f32,
+                        (rest.z + f64::from(v[2]) * s) as f32,
+                    ]
+                })
+                .collect();
+            tracks.push((pelvis, Track::Place(places)));
+        }
+        let last = times.last().copied().map_or(0.0, f64::from);
+        let duration = if last != 0.0 { last } else { 1.0 / baked.fps };
+        let speed = baked.clips[name].speed.unwrap_or(0.0);
+        // A tail and wings sway through every clip, since the baked clips don't move them.
+        let extras: Vec<&str> = self
+            .bones
+            .iter()
+            .map(|b| b.name.as_str())
+            .filter(|n| {
+                ["tail_0", "wing_0", "lower_0", "fore_0", "hind_0", "horsetail_0"]
+                    .iter()
+                    .any(|p| n.starts_with(p))
+            })
+            .collect();
+        let spread = name.starts_with("Jump_") || name.starts_with("Spell_");
+        for (bone, sway) in extra_sway(&extras, duration, speed, self.folded, spread) {
+            let values = times
+                .iter()
+                .map(|&t| euler_xyz(sway(f64::from(t))).map(|v| v as f32))
+                .collect();
+            if let Some(i) = self.index(bone) {
+                tracks.push((i, Track::Turn(values)));
+            }
+        }
+        Some(Clip {
+            name: name.to_string(),
+            duration,
+            speed,
+            times,
+            tracks,
+        })
+    }
+
+    /// Each bone's skinning matrix, column by column, with `clip` played to `t` seconds, looping:
+    /// where it is in the world of the body times where it rests, undone.
+    pub fn pose(&self, clip: Option<&Clip>, t: f64) -> Vec<[f32; 16]> {
+        let mut turns = vec![DQuat::IDENTITY; self.bones.len()];
+        let mut places = self.offsets.clone();
+        if let Some(clip) = clip {
+            let t = t - (t / clip.duration).floor() * clip.duration;
+            let (k, alpha) = interval(&clip.times, t);
+            for (i, track) in &clip.tracks {
+                match track {
+                    Track::Turn(q) => {
+                        let a = q[k].map(f64::from);
+                        let b = q[(k + 1).min(q.len() - 1)].map(f64::from);
+                        let [x, y, z, w] = slerp(a, b, alpha);
+                        turns[*i] = DQuat::from_xyzw(x, y, z, w);
+                    }
+                    Track::Place(p) => {
+                        let a = p[k].map(f64::from);
+                        let b = p[(k + 1).min(p.len() - 1)].map(f64::from);
+                        places[*i] = DVec3::new(
+                            a[0] + (b[0] - a[0]) * alpha,
+                            a[1] + (b[1] - a[1]) * alpha,
+                            a[2] + (b[2] - a[2]) * alpha,
+                        );
+                    }
+                }
+            }
+        }
+        let mut world: Vec<DMat4> = Vec::with_capacity(self.bones.len());
+        for i in 0..self.bones.len() {
+            let local = DMat4::from_rotation_translation(turns[i], places[i]);
+            let w = match self.parents[i] {
+                Some(p) => world[p] * local,
+                None => local,
+            };
+            world.push(w);
+        }
+        world
+            .iter()
+            .zip(&self.bones)
+            .map(|(w, b)| {
+                let rest = DMat4::from_translation(DVec3::new(-b.at[0], -b.at[1], -b.at[2]));
+                (*w * rest).to_cols_array().map(|v| v as f32)
+            })
+            .collect()
+    }
+}
+
+/// Which frame `t` is after, and how far on to the next it is, as three.js finds it.
+fn interval(times: &[f32], t: f64) -> (usize, f64) {
+    let n = times.len();
+    if n < 2 || t <= f64::from(times[0]) {
+        return (0, 0.0);
+    }
+    if t >= f64::from(times[n - 1]) {
+        return (n - 1, 0.0);
+    }
+    let k = times.partition_point(|&v| f64::from(v) <= t) - 1;
+    let (a, b) = (f64::from(times[k]), f64::from(times[k + 1]));
+    (k, (t - a) / (b - a))
+}
+
+/// A turn by Euler angles about x, then y, then z, as three.js's Quaternion.setFromEuler makes it.
+fn euler_xyz([x, y, z]: [f64; 3]) -> [f64; 4] {
+    let (c1, c2, c3) = ((x / 2.0).cos(), (y / 2.0).cos(), (z / 2.0).cos());
+    let (s1, s2, s3) = ((x / 2.0).sin(), (y / 2.0).sin(), (z / 2.0).sin());
+    [
+        s1 * c2 * c3 + c1 * s2 * s3,
+        c1 * s2 * c3 - s1 * c2 * s3,
+        c1 * c2 * s3 + s1 * s2 * c3,
+        c1 * c2 * c3 - s1 * s2 * s3,
+    ]
+}
+
+/// A sway: a bone's Euler angles at a time.
+type Sway = Box<dyn Fn(f64) -> [f64; 3]>;
+
+/// How the bones a body carries besides arms and legs sway through a clip `duration` long that
+/// moves `speed` (extras.js's extraSway): a tail swishes, wings breathe and, folded small ones,
+/// spread for a jump or a cast; a horse's or drake's legs step to the stride.
+fn extra_sway<'a>(
+    names: &[&'a str],
+    duration: f64,
+    speed: f64,
+    folded: bool,
+    spread: bool,
+) -> Vec<(&'a str, Sway)> {
+    use std::f64::consts::PI;
+    let open = if folded && spread { 1.0 } else { 0.0 };
+    let cycles = (duration / 1.6).round().max(1.0);
+    let w = move |t: f64| PI * 2.0 * cycles * t / duration;
+    let stride = move |t: f64| PI * 2.0 * t / duration;
+    let fast = speed > 6.0;
+    let mut sway: Vec<(&str, Sway)> = Vec::new();
+    for &name in names {
+        let digit = |prefix: &str| -> Option<u32> {
+            name.strip_prefix(prefix)
+                .and_then(|r| r.chars().next())
+                .and_then(|c| c.to_digit(10))
+        };
+        if let Some(rest) = name
+            .strip_prefix("fore_0")
+            .or_else(|| name.strip_prefix("hind_0"))
+        {
+            let fore = name.starts_with("fore");
+            let mut parts = rest.split('_');
+            let (Some(n), Some(side)) = (parts.next(), parts.next()) else {
+                continue;
+            };
+            if speed == 0.0 {
+                continue;
+            }
+            let phase = match (fast, fore, side) {
+                (true, false, "l") => 0.0,
+                (true, false, _) => 0.08,
+                (true, true, "l") => 0.5,
+                (true, true, _) => 0.58,
+                (false, false, "l") => 0.0,
+                (false, true, "l") => 0.25,
+                (false, false, _) => 0.5,
+                (false, true, _) => 0.75,
+            };
+            let a = stride(0.0) + PI * 2.0 * phase;
+            let (swing, lift) = if fast { (0.6, 1.1) } else { (0.32, 0.7) };
+            let n = n.to_string();
+            sway.push((
+                name,
+                Box::new(move |t| {
+                    let turn = stride(t) + a;
+                    let fold = lift * (-turn.cos()).max(0.0);
+                    if n == "1" {
+                        [swing * turn.sin() - if fore { 0.0 } else { 0.3 * fold }, 0.0, 0.0]
+                    } else if n == "2" {
+                        [if fore { 1.1 * fold } else { -0.8 * fold }, 0.0, 0.0]
+                    } else {
+                        [if fore { 0.6 * fold } else { 0.9 * fold }, 0.0, 0.0]
+                    }
+                }),
+            ));
+            continue;
+        }
+        if let Some(i) = digit("lower_0") {
+            let i = f64::from(i);
+            let amount = if speed != 0.0 { 0.18 } else { 0.06 };
+            sway.push((
+                name,
+                Box::new(move |t| {
+                    let at = if speed != 0.0 { stride(t) * 2.0 } else { w(t) };
+                    [
+                        0.0,
+                        if i > 2.0 {
+                            amount * (at - 0.9 * i).sin()
+                        } else {
+                            0.0
+                        },
+                        0.0,
+                    ]
+                }),
+            ));
+            continue;
+        }
+        if let Some(i) = digit("horsetail_0") {
+            let i = f64::from(i);
+            sway.push((
+                name,
+                Box::new(move |t| [if fast { -0.5 } else { 0.0 }, 0.1 * (w(t) - 0.6 * i).sin(), 0.0]),
+            ));
+            continue;
+        }
+        if let Some(i) = digit("tail_0") {
+            let i = f64::from(i);
+            sway.push((name, Box::new(move |t| [0.0, 0.12 * (w(t) - 0.6 * i).sin(), 0.0])));
+        }
+        if let Some(n) = digit("wing_0") {
+            let x = if name.ends_with("_l") { 1.0 } else { -1.0 };
+            let breathe_by =
+                x * if n == 1 { 0.06 } else { 0.03 } * if folded && open == 0.0 { 0.2 } else { 1.0 };
+            let (lift, turn) = match n {
+                1 => (0.9, 0.55),
+                2 => (0.45, 0.0),
+                3 => (0.2, 0.0),
+                4 => (0.15, 0.0),
+                5 => (-0.65, 0.0),
+                _ => (-1.45, 0.0),
+            };
+            sway.push((
+                name,
+                Box::new(move |t| [0.0, x * turn * open, breathe_by * w(t).sin() + x * lift * open]),
+            ));
+        }
+    }
+    sway
+}
+
+/// What a creature does, each played by one of its clips.
+pub const ROLES: [&str; 16] = [
+    "idle",
+    "walk",
+    "run",
+    "fly",
+    "attack",
+    "bigAttack",
+    "cast",
+    "shoot",
+    "breath",
+    "battleCry",
+    "hit",
+    "death",
+    "yield",
+    "pray",
+    "windup",
+    "released",
+];
+
+/// The kind of attacks a weapon makes (weapons.js's attackGroup).
+pub fn attack_group(weapon: &str) -> &'static str {
+    match weapon {
+        "sword" | "axe" | "mace" | "dagger" | "fist" | "wand" => "oneHanded",
+        "greatsword" | "greataxe" | "maul" | "polearm" | "staff" => "twoHanded",
+        "bow" => "bow",
+        "crossbow" | "gun" => "firearm",
+        "thrown" => "thrown",
+        _ => "unarmed",
+    }
+}
+
+/// The clip for each role a humanoid's look plays, by role (animations.js's roleClips): its
+/// attacks go with how its weapon attacks, empty-handed with claws it tears, and a shambling one
+/// stands, walks and runs as a zombie does. A role it has no clip for isn't there.
+pub fn role_clips(look: &Look) -> HashMap<&'static str, &'static str> {
+    let group = attack_group(&look.weapon);
+    let (attack, big, shoot) = if group == "unarmed" && look.unarmed == "claw" {
+        ("Zombie_Scratch", "Zombie_Scratch", None)
+    } else {
+        match group {
+            "oneHanded" => ("Sword_Attack", "Sword_Regular_B", None),
+            "twoHanded" => ("TwoHand_Chop", "TwoHand_Sweep", None),
+            "bow" => ("Bow_Shoot", "Bow_Shoot", Some("Bow_Shoot")),
+            "firearm" => ("Firearm_Shoot", "Firearm_Shoot", Some("Firearm_Shoot")),
+            "thrown" => ("OverhandThrow", "OverhandThrow", Some("OverhandThrow")),
+            _ => ("Punch_Jab", "Punch_Cross", None),
+        }
+    };
+    let (idle, walk, run) = if look.gait == "shamble" {
+        ("Zombie_Idle_Loop", "Zombie_Walk_Fwd_Loop", "Zombie_Walk_Fwd_Loop")
+    } else {
+        ("Idle_Loop", "Walk_Loop", "Run_Fwd_Loop")
+    };
+    let mut roles = HashMap::from([
+        ("idle", idle),
+        ("walk", walk),
+        ("run", run),
+        ("attack", attack),
+        ("bigAttack", big),
+        ("cast", "Spell_Simple_Shoot"),
+        ("battleCry", "Battle_Cry"),
+        ("hit", "Hit_Chest"),
+        ("death", "Death01"),
+        ("yield", "Kneel_Yield"),
+        ("pray", "Pray"),
+    ]);
+    if let Some(shoot) = shoot {
+        roles.insert("shoot", shoot);
+    }
+    match group {
+        "oneHanded" => {
+            roles.insert("windup", "Sword_Idle");
+            roles.insert("ready", "Sword_Idle");
+        }
+        "twoHanded" => {
+            roles.insert("windup", "TwoHand_Windup_Loop");
+            roles.insert("released", "TwoHand_Sweep_Release");
+            roles.insert("ready", "TwoHand_Idle_Loop");
+        }
+        _ => {}
+    }
+    roles
+}
+
+/// How fast to play a clip that moves along the ground so a character's feet keep pace with it
+/// going `speed` ft a second, and don't slide: 1 for a clip that doesn't move.
+pub fn stride_rate(clip: &Clip, rig: &Rig, speed: f64) -> f64 {
+    let ground = clip.speed * rig.scale;
+    if ground > 0.0 { speed / ground } else { 1.0 }
+}
