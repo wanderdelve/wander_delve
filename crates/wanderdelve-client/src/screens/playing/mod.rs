@@ -3,6 +3,7 @@
 
 mod connect;
 mod overlay;
+mod reporting;
 mod session;
 mod view;
 mod windows;

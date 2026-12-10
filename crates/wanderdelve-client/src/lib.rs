@@ -55,6 +55,7 @@ pub mod others;
 pub mod packages;
 pub mod pets;
 pub mod pins;
+pub mod problem_reports;
 pub mod professions;
 pub mod professions_view;
 pub mod quest_map;
@@ -190,6 +191,8 @@ mod pictures_tests;
 mod play_screen_tests;
 #[cfg(test)]
 mod playing_screen_tests;
+#[cfg(test)]
+mod problem_reports_tests;
 #[cfg(test)]
 mod professions_tests;
 #[cfg(test)]

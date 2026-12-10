@@ -17,7 +17,7 @@ use wanderdelve_protocol::messages::{
 use crate::theme;
 
 /// The menu's entries: what each says, and the action it runs, as its key does.
-pub const ENTRIES: [(&str, &str); 12] = [
+pub const ENTRIES: [(&str, &str); 13] = [
     ("Quest log", "quests"),
     ("Social", "social"),
     ("Reputation", "reputation"),
@@ -30,6 +30,7 @@ pub const ENTRIES: [(&str, &str); 12] = [
     ("Spellbook", "spellbook"),
     ("Professions", "professions"),
     ("Key settings", "keySettings"),
+    ("Report a problem…", "reportProblem"),
 ];
 
 /// What Escape does now.

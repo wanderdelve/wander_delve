@@ -311,3 +311,16 @@ fn the_chat_filter_masks_what_others_say_and_filter_turns_it_off() {
     );
     assert!(!log.filter);
 }
+
+#[test]
+fn bug_and_problem_ask_for_a_report_and_send_nothing() {
+    let mut log = Log::default();
+    assert_eq!(log.submit("/bug the door is stuck", 0.0), None);
+    assert_eq!(log.report.take().as_deref(), Some("the door is stuck"));
+    assert_eq!(log.submit("/Problem", 0.0), None);
+    assert_eq!(
+        log.report.take().as_deref(),
+        Some(""),
+        "alone, it opens the window"
+    );
+}

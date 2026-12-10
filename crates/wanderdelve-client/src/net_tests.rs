@@ -207,3 +207,25 @@ fn a_players_character_keeps_its_own_keys_on_the_server_and_no_one_elses_may() {
         "Sam has no such character here"
     );
 }
+
+#[test]
+fn a_report_is_filed_on_the_server_or_its_refusal_given() {
+    use wanderdelve_protocol::create::ProblemReport;
+    let server = Server::at_sea();
+    let pins = pins();
+    let report = ProblemReport {
+        kind: "bug".into(),
+        note: "stuck".into(),
+        ..Default::default()
+    };
+    let id = crate::net::file_report(&server.addr, &pins, "Nev", None, &report).unwrap();
+    assert!(id > 0);
+    let empty = ProblemReport {
+        note: String::new(),
+        ..report
+    };
+    assert_eq!(
+        crate::net::file_report(&server.addr, &pins, "Nev", None, &empty).unwrap_err(),
+        "say what went wrong"
+    );
+}

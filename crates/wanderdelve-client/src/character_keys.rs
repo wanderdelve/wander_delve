@@ -73,6 +73,11 @@ impl Keys {
         }
     }
 
+    /// Where the character is kept, its player and its id, or none for one played by its own name.
+    pub fn kept(&self) -> Option<&(Store, String, i64)> {
+        self.store.as_ref()
+    }
+
     /// The keys to play with: its own, if it keeps them, or yours.
     pub fn bindings<'a>(&'a self, yours: &'a KeyBindings) -> &'a KeyBindings {
         self.own.as_ref().unwrap_or(yours)

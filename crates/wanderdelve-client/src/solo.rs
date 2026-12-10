@@ -166,6 +166,18 @@ impl Host {
         runtime.block_on(self.state.saver.keys(player, id, set))
     }
 
+    /// What files problem reports as `player`, which may wait on the save file.
+    pub fn filer(&self, player: &str) -> crate::problem_reports::Filer {
+        let handle = self.runtime.as_ref().map(|r| r.handle().clone());
+        let saver = self.state.saver.clone();
+        let player = player.to_string();
+        Box::new(move |sent| {
+            let handle = handle.ok_or("the server has stopped")?;
+            let (report, screenshot) = wanderdelve_server::reports::check(&player, sent)?;
+            handle.block_on(saver.file_report(report, screenshot, wanderdelve_server::reports::PER_HOUR))
+        })
+    }
+
     /// The world it runs, which the app draws from too.
     pub fn world(&self) -> &Arc<World> {
         &self.state.world

@@ -91,6 +91,8 @@ pub struct Log {
     /// Whether bad words others say are masked, and a choice /filter made, for play to keep.
     pub filter: bool,
     pub filter_set: Option<bool>,
+    /// A problem report /bug asked for, its note or empty to open the window, for play to take.
+    pub report: Option<String>,
 }
 
 impl Default for Log {
@@ -117,6 +119,7 @@ impl Default for Log {
             location: String::new(),
             filter: true,
             filter_set: None,
+            report: None,
         }
     }
 }
@@ -305,6 +308,10 @@ impl Log {
                 self.add(text, "error", "");
                 None
             }
+            Typing::Report(note) => {
+                self.report = Some(note);
+                None
+            }
         }
     }
 
@@ -358,6 +365,8 @@ pub enum Typing {
     Command(String),
     /// Show an error in the log.
     Error(String),
+    /// Report a problem saying this, or with nothing said, open the window to.
+    Report(String),
 }
 
 /// The slash commands that pick a kind of chat, and keep saying it.
@@ -465,6 +474,7 @@ pub fn read_line(text: &str, kind: &str, to: &str, reply_to: &str) -> Typing {
         },
         "r" | "reply" if reply_to.is_empty() => Typing::Error("No one has whispered to you yet.".into()),
         "r" | "reply" => whisper(reply_to, said),
+        "bug" | "problem" => Typing::Report(said.into()),
         _ if EMOTES.iter().any(|(e, _)| *e == lower) => Typing::Emote(lower),
         _ => Typing::Command(line.into()),
     }

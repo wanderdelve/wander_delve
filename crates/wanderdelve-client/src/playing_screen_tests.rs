@@ -1022,3 +1022,56 @@ fn the_play_menu_mutes_a_volume_and_keeps_it() {
     });
     leave(&mut harness);
 }
+
+#[test]
+fn alone_you_report_problems_from_chat_and_the_menu_and_the_save_file_keeps_them() {
+    let (dir, mut harness, worlds, id) = enter_alone_as_a_knight();
+    let sent = |h: &Harness<'static, App>| h.query_all_by_label_contains("Your report's sent").count();
+
+    // /bug with a note sends it at once.
+    harness.key_press(egui::Key::Enter);
+    harness.step();
+    harness
+        .query_all_by_role(egui::accesskit::Role::TextInput)
+        .find(|n| n.is_focused())
+        .expect("the log's box is open")
+        .type_text("/bug the door is stuck");
+    harness.step();
+    harness.key_press(egui::Key::Enter);
+    run_until(&mut harness, "sent from chat", |h| sent(h) == 1);
+
+    // The menu's Report a problem opens the window, which sends its kind and note.
+    open_the_menu(&mut harness);
+    tap(&mut harness, "Report a problem…");
+    run_until(&mut harness, "opened the window", |h| {
+        h.query_by_label("Report a problem").is_some()
+    });
+    harness.get_by_role(egui::accesskit::Role::ComboBox).click();
+    harness.step();
+    harness.step();
+    tap(&mut harness, "The world looks wrong");
+    let note = harness.get_by_role(egui::accesskit::Role::MultilineTextInput);
+    note.focus();
+    note.type_text("a tree floats");
+    harness.step();
+    tap(&mut harness, "Send");
+    run_until(&mut harness, "sent from the window", |h| sent(h) == 2);
+    assert!(
+        harness.query_by_label("Report a problem").is_none(),
+        "the window closes"
+    );
+    leave(&mut harness);
+
+    let saves = Saves::open(worlds.saves("fixture")).unwrap();
+    let reports = saves.reports().unwrap();
+    let said: Vec<_> = reports
+        .iter()
+        .map(|r| (r.kind.as_str(), r.note.as_str()))
+        .collect();
+    assert_eq!(said, [("world", "a tree floats"), ("bug", "the door is stuck")]);
+    let report = &reports[0];
+    assert_eq!((report.player.as_str(), report.character), ("Nev", Some(id)));
+    assert!(report.place.starts_with("main "), "{}", report.place);
+    assert!(report.camera.starts_with("swung "), "{}", report.camera);
+    drop(dir);
+}

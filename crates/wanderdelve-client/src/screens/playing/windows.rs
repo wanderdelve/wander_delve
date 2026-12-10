@@ -26,6 +26,7 @@ impl Session {
             self.conn.send(answer);
         }
         self.spellbook.show(ctx, &self.scene, &self.book);
+        self.report_problems(ctx, shared);
         if let Some(ask) = self.spots_window.show(ctx, &mut self.scene, &self.book) {
             self.conn.send(ask);
         }
@@ -242,6 +243,9 @@ impl Session {
 
     /// Opens or closes the windows whose keys were `pressed`, or that were picked from the menu.
     pub(super) fn toggle_windows(&mut self, pressed: &[&str]) {
+        if pressed.contains(&"reportProblem") {
+            self.reports.open = !self.reports.open;
+        }
         if pressed.contains(&"keySettings") {
             self.keys.open = !self.keys.open;
         }
@@ -366,6 +370,7 @@ impl Session {
             self.spellbook.open.shut(close),
             self.spots_window.open.shut(close),
             self.keys.open.shut(close),
+            self.reports.open.shut(close),
         ];
         talks
             .into_iter()

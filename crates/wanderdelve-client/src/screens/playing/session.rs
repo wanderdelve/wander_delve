@@ -96,6 +96,8 @@ pub(super) struct Session {
     pub(super) library_windows: crate::library_view::LibraryWindows,
     /// The play menu, and logging off.
     pub(super) menu: crate::menu::Menu,
+    /// The Report a problem window, and a report on its way.
+    pub(super) reports: crate::problem_reports::Reports,
     /// What people near you said, over their heads.
     pub(super) bubbles: crate::bubbles::Bubbles,
     /// The last error the server sent, and when, which says why if the connection then ends.
@@ -186,6 +188,7 @@ impl Session {
             library: crate::library::Library::default(),
             library_windows: crate::library_view::LibraryWindows::default(),
             menu: crate::menu::Menu::default(),
+            reports: crate::problem_reports::Reports::default(),
             bubbles: crate::bubbles::Bubbles::default(),
             told: None,
             erred: false,

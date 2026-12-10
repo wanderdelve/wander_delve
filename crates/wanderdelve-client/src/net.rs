@@ -14,7 +14,7 @@ use rustls::{ClientConnection, StreamOwned};
 use tungstenite::client::IntoClientRequest;
 use tungstenite::{Message, WebSocket};
 use wanderdelve_protocol::PROTOCOL_VERSION;
-use wanderdelve_protocol::create::{CharacterKeys, Created, NewCharacter, Owned};
+use wanderdelve_protocol::create::{CharacterKeys, Created, Filed, NewCharacter, Owned, ProblemReport};
 use wanderdelve_protocol::login::{Credentials, SHARED_HEADER};
 use wanderdelve_protocol::messages::{ClientMessage, ServerMessage};
 use wanderdelve_protocol::status::Status;
@@ -452,6 +452,24 @@ pub fn keys(
         return Err(text);
     }
     serde_json::from_str(&text).map_err(|e| format!("{addr} answered oddly: {e}"))
+}
+
+/// Files `report` as `player` on the server at `addr`, giving its id.
+pub fn file_report(
+    addr: &str,
+    pins: &Arc<Pins>,
+    player: &str,
+    who: Option<&Credentials>,
+    report: &ProblemReport,
+) -> Result<i64, String> {
+    let path = format!("/reports?player={}", percent_encode(player.trim()));
+    let body = serde_json::to_string(report).map_err(|e| e.to_string())?;
+    let (code, text) = ask(addr, pins, "POST", &path, who, Some(&body))?;
+    if !(200..300).contains(&code) {
+        return Err(text);
+    }
+    let filed: Filed = serde_json::from_str(&text).map_err(|e| format!("{addr} answered oddly: {e}"))?;
+    Ok(filed.id)
 }
 
 /// A server's status, and how long it took to answer.
