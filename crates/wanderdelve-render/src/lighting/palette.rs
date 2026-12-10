@@ -8,8 +8,11 @@ use std::collections::HashMap;
 use super::sources::{Motion, Source};
 use crate::objects::build::linear;
 
-/// Light settings shown at once; entry 0 is no light, and past the last, the last is shared.
-pub const PALETTE: usize = 64;
+/// A light setting's place in the palette; 0 is no light.
+pub type Index = u16;
+/// The most light settings the palette holds, entry 0 for no light among them: one for every
+/// index, more than a world has settings, so no two settings ever share an entry.
+pub const PALETTE: usize = Index::MAX as usize + 1;
 /// How deep a flicker goes, and how often a pulsing light swells and fades, in seconds.
 const FLICKER_DEPTH: f64 = 0.5;
 const PULSE_S: f64 = 4.0;
@@ -23,7 +26,7 @@ const FLICKER_PLAYS: [(usize, f64); 3] = [(0, 0.0), (1, 5.0), (0, 11.0)];
 /// One light setting.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Entry {
-    pub index: u8,
+    pub index: Index,
     /// Linear.
     pub color: [f64; 3],
     pub motion: Motion,
@@ -57,18 +60,9 @@ fn play(p: usize, offset: f64, now_ms: f64) -> f64 {
 impl Palette {
     /// `source`'s settings' entry, made the first time they're seen.
     pub fn entry_of(&mut self, source: &Source) -> &Entry {
-        let key = source.key();
-        let size = self.entries.len();
-        let index = (size + 1).min(PALETTE - 1) as u8;
-        if index as usize != size + 1 {
-            // Full: they share the last.
-            return self
-                .entries
-                .values()
-                .find(|e| e.index as usize == PALETTE - 1)
-                .expect("the last entry");
-        }
-        self.entries.entry(key).or_insert_with(|| Entry {
+        let index =
+            Index::try_from(self.entries.len() + 1).expect("fewer light settings than the palette holds");
+        self.entries.entry(source.key()).or_insert_with(|| Entry {
             index,
             color: linear(&source.color).to_array(),
             motion: source.motion,
@@ -80,16 +74,6 @@ impl Palette {
     /// Every entry, in no order.
     pub fn entries(&self) -> impl Iterator<Item = &Entry> {
         self.entries.values()
-    }
-
-    /// The palette as the shaders take it, at `now_ms` with darkness `dark`, the lights `on` or
-    /// not, and `strength` times as bright.
-    pub fn values(&self, now_ms: f64, dark: f64, on: bool, strength: f64) -> [[f32; 4]; PALETTE] {
-        let mut out = [[0.0; 4]; PALETTE];
-        for e in self.entries.values() {
-            out[e.index as usize] = value(e, now_ms, dark, on, strength);
-        }
-        out
     }
 }
 

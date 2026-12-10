@@ -1,8 +1,9 @@
 //! The placed lights on the GPU, in every pass's group 0 beside the frame's uniforms: the
-//! palette as it is this moment, where the area grid and the ground window are, the camera they
+//! where the area grid and the ground window are, the camera they
 //! fade from, and the day's dimming (binding 1); the area grid's channels (2); the ground's light
 //! round the camera (3); how it's sampled between corners (4); the slab faces' light (5); and the
-//! table of where each face's is (6); and the light in the air over the ground window (7). A
+//! table of where each face's is (6); the light in the air over the ground window (7); and the
+//! palette as it is this moment, an entry for each light setting seen (8). A
 //! thread works out the lights
 //! (window.rs) as the camera moves LOOK_EVERY_FT.
 
@@ -24,7 +25,6 @@ use crate::ground::loader::Shared;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 struct LightUniforms {
-    palette: [[f32; 4]; PALETTE],
     /// The area grid's corner in feet, how wide an area is, and its areas a side.
     grid: [f32; 4],
     /// The ground window's corner in feet, how far apart its texels are, and its texels a side.
@@ -34,7 +34,7 @@ struct LightUniforms {
 }
 
 /// The bind group layout entries the lights add to the frame's.
-pub fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 7] {
+pub fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 8] {
     let fragment = wgpu::ShaderStages::VERTEX_FRAGMENT;
     let texture = |binding, sample_type| wgpu::BindGroupLayoutEntry {
         binding,
@@ -77,6 +77,16 @@ pub fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 7] {
             count: None,
         },
         texture(7, wgpu::TextureSampleType::Float { filterable: true }),
+        wgpu::BindGroupLayoutEntry {
+            binding: 8,
+            visibility: fragment,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Storage { read_only: true },
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        },
     ]
 }
 
@@ -126,6 +136,8 @@ impl Worker {
 /// The placed lights' GPU side.
 pub struct Lights {
     uniforms: wgpu::Buffer,
+    /// Each light setting's value now, by its palette index.
+    palette: wgpu::Buffer,
     grid: wgpu::Texture,
     window: wgpu::Texture,
     atlas: wgpu::Texture,
@@ -168,7 +180,7 @@ impl Lights {
                 view_formats: &[],
             })
         };
-        let grid = texture("light grid", GRID_AREAS, wgpu::TextureFormat::Rgba8Uint, 2);
+        let grid = texture("light grid", GRID_AREAS, wgpu::TextureFormat::Rgba16Uint, 2);
         let window = texture("ground light", WINDOW_TEXELS, wgpu::TextureFormat::Rgba8Unorm, 2);
         let atlas = texture("face light", ATLAS_TEXELS, wgpu::TextureFormat::Rgba8Unorm, 2);
         let air = texture(
@@ -192,6 +204,12 @@ impl Lights {
                 label: Some("lights"),
                 size: std::mem::size_of::<LightUniforms>() as u64,
                 usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            }),
+            palette: gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("light palette"),
+                size: (PALETTE * 16) as u64,
+                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             }),
             grid,
@@ -225,7 +243,7 @@ impl Lights {
     }
 
     /// The bind group entries the lights add to the frame's.
-    pub fn bind_entries(&self) -> [wgpu::BindGroupEntry<'_>; 7] {
+    pub fn bind_entries(&self) -> [wgpu::BindGroupEntry<'_>; 8] {
         [
             wgpu::BindGroupEntry {
                 binding: 1,
@@ -254,6 +272,10 @@ impl Lights {
             wgpu::BindGroupEntry {
                 binding: 7,
                 resource: wgpu::BindingResource::TextureView(&self.views[3]),
+            },
+            wgpu::BindGroupEntry {
+                binding: 8,
+                resource: self.palette.as_entire_binding(),
             },
         ]
     }
@@ -319,7 +341,8 @@ impl Lights {
     }
 
     fn show(&mut self, gpu: &Gpu, shown: Shown) {
-        let write = |texture: &wgpu::Texture, side: usize, rows: usize, layers: &[Vec<u8>]| {
+        // Each texel `texel` bytes.
+        let write = |texture: &wgpu::Texture, side: usize, rows: usize, texel: usize, layers: &[&[u8]]| {
             for (layer, bytes) in layers.iter().enumerate() {
                 gpu.queue.write_texture(
                     wgpu::TexelCopyTextureInfo {
@@ -335,7 +358,7 @@ impl Lights {
                     bytes,
                     wgpu::TexelCopyBufferLayout {
                         offset: 0,
-                        bytes_per_row: Some(side as u32 * 4),
+                        bytes_per_row: Some((side * texel) as u32),
                         rows_per_image: Some(rows as u32),
                     },
                     wgpu::Extent3d {
@@ -346,10 +369,23 @@ impl Lights {
                 );
             }
         };
-        write(&self.grid, GRID_AREAS, GRID_AREAS, &shown.grid);
-        write(&self.window, WINDOW_TEXELS, WINDOW_TEXELS, &shown.window);
-        write(&self.atlas, ATLAS_TEXELS, shown.atlas.rows, &shown.atlas.images);
-        write(&self.air, WINDOW_TEXELS, WINDOW_TEXELS, &shown.air);
+        let grid: Vec<&[u8]> = shown.grid.iter().map(|g| bytemuck::cast_slice(g)).collect();
+        write(&self.grid, GRID_AREAS, GRID_AREAS, 8, &grid);
+        write(
+            &self.window,
+            WINDOW_TEXELS,
+            WINDOW_TEXELS,
+            4,
+            &bytes(&shown.window),
+        );
+        write(
+            &self.atlas,
+            ATLAS_TEXELS,
+            shown.atlas.rows,
+            4,
+            &bytes(&shown.atlas.images),
+        );
+        write(&self.air, WINDOW_TEXELS, WINDOW_TEXELS, 4, &bytes(&shown.air));
         gpu.queue
             .write_buffer(&self.table, 0, bytemuck::cast_slice(&shown.atlas.table));
         self.entries = shown.entries;
@@ -361,11 +397,17 @@ impl Lights {
         self.halos = shown.halos;
     }
 
-    /// The palette entries' values `seconds` into the frame's clock, `darkness` 0 by day to 1 at
-    /// night.
-    pub fn palette(&self, seconds: f32, darkness: f32) -> [[f32; 4]; PALETTE] {
+    /// The palette's entries' values `seconds` into the frame's clock, `darkness` 0 by day to 1
+    /// at night, up to the last entry used.
+    pub fn palette(&self, seconds: f32, darkness: f32) -> Vec<[f32; 4]> {
         let (now, dark) = (f64::from(seconds) * 1000.0, f64::from(darkness));
-        let mut palette = [[0.0; 4]; PALETTE];
+        let used = self
+            .entries
+            .iter()
+            .map(|e| usize::from(e.index) + 1)
+            .max()
+            .unwrap_or(1);
+        let mut palette = vec![[0.0; 4]; used];
         for e in &self.entries {
             palette[e.index as usize] = value(e, now, dark, true, 1.0);
         }
@@ -377,7 +419,6 @@ impl Lights {
     pub fn write(&self, gpu: &Gpu, seconds: f32, darkness: f32, focus: glam::Vec3) {
         let dark = f64::from(darkness);
         let uniforms = LightUniforms {
-            palette: self.palette(seconds, darkness),
             grid: [
                 (self.grid_at.0 as f64 * AREA_FT) as f32,
                 (self.grid_at.1 as f64 * AREA_FT) as f32,
@@ -394,5 +435,13 @@ impl Lights {
         };
         gpu.queue
             .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
+        let palette = self.palette(seconds, darkness);
+        gpu.queue
+            .write_buffer(&self.palette, 0, bytemuck::cast_slice(&palette));
     }
+}
+
+/// Each layer's bytes.
+fn bytes(layers: &[Vec<u8>]) -> Vec<&[u8]> {
+    layers.iter().map(Vec::as_slice).collect()
 }

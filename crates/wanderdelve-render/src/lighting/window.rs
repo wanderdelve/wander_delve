@@ -43,7 +43,7 @@ pub const WINDOW_TEXELS: usize = 256;
 pub struct Shown {
     pub entries: Vec<Entry>,
     pub grid_at: (i64, i64),
-    pub grid: [Vec<u8>; 2],
+    pub grid: [Vec<super::palette::Index>; 2],
     pub window_at: (i64, i64),
     pub window: [Vec<u8>; 2],
     pub atlas: Atlas,
@@ -68,7 +68,7 @@ pub const NEAR_HALO_FT: f64 = 240.0;
 pub struct Halo {
     pub id: String,
     pub at: [f64; 3],
-    pub palette: u8,
+    pub palette: super::palette::Index,
     pub size: f64,
     pub bright: f64,
     pub near: bool,
@@ -232,7 +232,8 @@ impl LightWork {
                 }
             })
             .collect();
-        let colors: HashMap<u8, [f64; 3]> = self.palette.entries().map(|e| (e.index, e.color)).collect();
+        let colors: HashMap<super::palette::Index, [f64; 3]> =
+            self.palette.entries().map(|e| (e.index, e.color)).collect();
         let channels = assign_channels(&lits, &|p| colors.get(&p).copied(), &self.channels);
         // The light through caves' air, and a key that changes with which lights and channels.
         let mut cave_shine = Vec::new();

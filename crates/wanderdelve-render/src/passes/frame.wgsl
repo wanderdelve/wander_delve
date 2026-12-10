@@ -22,11 +22,9 @@ struct Frame {
 
 @group(0) @binding(0) var<uniform> frame: Frame;
 
-// The placed lights (lighting/gpu.rs): the palette as it is now, each entry's w 1 for lights the
-// day outshines on the surface; where the area grid and the ground window are; and the camera,
-// which they fade out from, with how much of a light the day leaves showing.
+// The placed lights (lighting/gpu.rs): where the area grid and the ground window are; and the
+// camera, which they fade out from, with how much of a light the day leaves showing.
 struct Lights {
-    palette: array<vec4<f32>, 64>,
     grid: vec4<f32>,
     window: vec4<f32>,
     focus: vec4<f32>,
@@ -47,6 +45,9 @@ struct Lights {
 // over the ground, a layer of channels 0 to 3, one of 4 to 7, and one of the way it comes from.
 @group(0) @binding(7) var air_light: texture_2d_array<f32>;
 const AIR_FT = array<f32, 3>(1.0, 8.0, 24.0);
+// The palette as it is now, an entry for each light setting, each entry's w 1 for lights the day
+// outshines on the surface.
+@group(0) @binding(8) var<storage, read> palette: array<vec4<f32>>;
 
 // A stored 1 means this much light, so lights can overlap; and lights fade out between these
 // distances from the camera.
@@ -57,7 +58,7 @@ const LIGHT_FADE_TO_FT: f32 = 800.0;
 const FACE_PROBES: u32 = 32u;
 
 fn light_entry(k: u32, dim: f32) -> vec3<f32> {
-    let p = lights.palette[k];
+    let p = palette[k];
     return p.rgb * mix(1.0, dim, p.w);
 }
 

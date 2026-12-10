@@ -22,7 +22,7 @@ pub struct Lit {
     pub radius: f64,
     pub reach: Option<f64>,
     pub strength: f64,
-    pub palette: u8,
+    pub palette: super::palette::Index,
     pub color: [f64; 3],
 }
 
@@ -32,7 +32,7 @@ pub struct Lit {
 pub struct Channels {
     pub channel: Vec<usize>,
     pub borrowed: Vec<bool>,
-    pub areas: BTreeMap<(i64, i64), [u8; CHANNELS]>,
+    pub areas: BTreeMap<(i64, i64), [super::palette::Index; CHANNELS]>,
 }
 
 /// The areas `light` reaches, and the spot it blends into past it.
@@ -60,7 +60,7 @@ fn areas_of(light: &Lit) -> Vec<(i64, i64)> {
 /// `color_of` gives a palette entry's colour.
 pub fn assign_channels(
     lights: &[Lit],
-    color_of: &dyn Fn(u8) -> Option<[f64; 3]>,
+    color_of: &dyn Fn(super::palette::Index) -> Option<[f64; 3]>,
     before: &HashMap<String, usize>,
 ) -> Channels {
     let mut out = Channels {

@@ -136,7 +136,7 @@ fn lights_get_the_channels_the_old_client_gives_them() {
     use super::channels::{Lit, assign_channels};
     let theirs = fixture("light-channels.json");
     let colors = &theirs["colors"];
-    let color_of = |p: u8| {
+    let color_of = |p: u16| {
         let c = colors.get(p.to_string())?;
         Some(std::array::from_fn(|k| c[k].as_f64().unwrap()))
     };
@@ -147,7 +147,7 @@ fn lights_get_the_channels_the_old_client_gives_them() {
             .unwrap()
             .iter()
             .map(|l| {
-                let palette = l["palette"].as_u64().unwrap() as u8;
+                let palette = l["palette"].as_u64().unwrap() as u16;
                 Lit {
                     id: l["id"].as_str().unwrap().to_string(),
                     at: std::array::from_fn(|k| l["at"][k].as_f64().unwrap()),
@@ -201,11 +201,11 @@ fn lights_get_the_channels_the_old_client_gives_them() {
         for (key, channels) in areas {
             let (ax, az) = key.split_once(',').unwrap();
             let got = ours.areas[&(ax.parse().unwrap(), az.parse().unwrap())];
-            let want: Vec<u8> = channels
+            let want: Vec<u16> = channels
                 .as_array()
                 .unwrap()
                 .iter()
-                .map(|c| c.as_u64().unwrap() as u8)
+                .map(|c| c.as_u64().unwrap() as u16)
                 .collect();
             assert_eq!(got.to_vec(), want, "area {key}");
         }
@@ -223,7 +223,7 @@ fn the_palette_flickers_pulses_and_waits_for_night_as_the_old_clients() {
         .unwrap()
         .iter()
         .map(|e| Entry {
-            index: e["index"].as_u64().unwrap() as u8,
+            index: e["index"].as_u64().unwrap() as u16,
             color: crate::objects::build::linear(e["hex"].as_str().unwrap()).to_array(),
             motion: serde_json::from_value::<Motion>(e["motion"].clone()).unwrap(),
             night: e["night"].as_bool().unwrap(),
@@ -252,8 +252,8 @@ fn the_palette_flickers_pulses_and_waits_for_night_as_the_old_clients() {
 }
 
 #[test]
-fn like_lights_share_a_palette_entry_and_the_last_is_shared_when_full() {
-    use super::palette::{PALETTE, Palette};
+fn like_lights_share_a_palette_entry_and_each_setting_keeps_its_own() {
+    use super::palette::Palette;
     use super::sources::{Motion, Source};
     let source = |color: String| Source {
         at: [0.0; 3],
@@ -268,14 +268,14 @@ fn like_lights_share_a_palette_entry_and_the_last_is_shared_when_full() {
     assert_eq!(palette.entry_of(&source("#ff0000".into())).index, 1);
     assert_eq!(palette.entry_of(&source("#00ff00".into())).index, 2);
     assert_eq!(palette.entry_of(&source("#ff0000".into())).index, 1);
-    for n in 0..100 {
-        palette.entry_of(&source(format!("#0000{n:02x}")));
+    // Hundreds of settings each get their own entry, and those seen before keep theirs.
+    for n in 0..1000 {
+        palette.entry_of(&source(format!("#00{:04x}", n)));
     }
-    assert_eq!(
-        palette.entry_of(&source("#123456".into())).index as usize,
-        PALETTE - 1
-    );
-    assert_eq!(palette.entries().count(), PALETTE - 1);
+    assert_eq!(palette.entry_of(&source("#123456".into())).index, 1003);
+    assert_eq!(palette.entry_of(&source("#00ff00".into())).index, 2);
+    assert_eq!(palette.entry_of(&source("#0003e7".into())).index, 1002);
+    assert_eq!(palette.entries().count(), 1003);
 }
 
 #[test]
