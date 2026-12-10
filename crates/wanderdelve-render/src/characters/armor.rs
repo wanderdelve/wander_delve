@@ -88,6 +88,7 @@ pub(super) fn dress_armor(out: &mut MeshOut, parts: &mut Parts, look: &Look, ctx
             only: None,
         });
         out.wear = wearing.clone();
+        let before = out.label(&format!("armor:{slot}"));
         let d = Dress {
             ctx,
             main: &main,
@@ -107,6 +108,7 @@ pub(super) fn dress_armor(out: &mut MeshOut, parts: &mut Parts, look: &Look, ctx
             ("head", kind) => d.head(out, parts, kind),
             _ => {}
         }
+        out.label(&before);
         out.wear = None;
     }
 }

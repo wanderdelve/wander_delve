@@ -116,3 +116,60 @@ fn bodies_are_built_as_the_old_client_builds_them() {
         failures.join("\n")
     );
 }
+
+/// Each part's corners, where they are and what they hang on, by part name.
+fn parts_of(m: &super::BodyMesh) -> std::collections::BTreeMap<String, Vec<u32>> {
+    let mut out: std::collections::BTreeMap<String, Vec<u32>> = Default::default();
+    for c in 0..m.positions.len() / 3 {
+        let e = out.entry(m.part_names[m.parts[c] as usize].clone()).or_default();
+        e.extend(m.positions[c * 3..c * 3 + 3].iter().map(|v| v.to_bits()));
+        e.extend(m.skin_index[c * 4..c * 4 + 4].iter().map(|&i| u32::from(i)));
+    }
+    out
+}
+
+#[test]
+fn every_corner_says_which_part_of_the_body_it_is() {
+    let bodies = sample_bodies();
+    let plain = serde_json::json!({"body": "humanoid", "hair": "bald"});
+    let base = body_mesh(&Look::from_value(&plain), &bodies);
+    assert_eq!(base.parts.len(), base.positions.len() / 3);
+    let parts = parts_of(&base);
+    for want in [
+        "trunk", "head", "ears", "nose", "eyes", "mouth", "arm_l", "leg_r", "foot_l",
+    ] {
+        assert!(parts.contains_key(want), "{want} in {:?}", parts.keys());
+    }
+    assert!(!parts.contains_key("body"), "nothing left unsaid");
+    // What each option changes, by part: + added, - gone, ~ reshaped.
+    let changes = |key: &str, value: serde_json::Value| {
+        let mut look = plain.clone();
+        look[key] = value;
+        let with = parts_of(&body_mesh(&Look::from_value(&look), &bodies));
+        let mut out = Vec::new();
+        for name in parts
+            .keys()
+            .chain(with.keys())
+            .collect::<std::collections::BTreeSet<_>>()
+        {
+            match (parts.get(name), with.get(name)) {
+                (Some(a), Some(b)) if a == b => {}
+                (None, Some(_)) => out.push(format!("+{name}")),
+                (Some(_), None) => out.push(format!("-{name}")),
+                _ => out.push(format!("~{name}")),
+            }
+        }
+        out.join(" ")
+    };
+    assert_eq!(changes("hair", "long".into()), "+hair");
+    assert_eq!(changes("horns", "ram".into()), "+horns");
+    assert_eq!(changes("tail", "whip".into()), "+tail");
+    assert_eq!(changes("ears", "pointed".into()), "~ears");
+    assert_eq!(changes("muzzle", "canine".into()), "-ears -mouth +muzzle -nose");
+    assert_eq!(
+        changes("lower", "horse".into()),
+        "-foot_l -foot_r -leg_l -leg_r +lower"
+    );
+    let plate = serde_json::json!({"chest": {"type": "plate", "colors": ["#888888", "#444444"]}});
+    assert_eq!(changes("armor", plate), "+armor:chest");
+}

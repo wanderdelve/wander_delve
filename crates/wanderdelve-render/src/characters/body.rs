@@ -132,6 +132,9 @@ pub struct BodyMesh {
     /// The corners colored from the skin, darkened, for lips and scars, that the old client left
     /// with no color, by their place.
     pub tinted: Vec<usize>,
+    /// Each corner's part (hair, ears, armor:chest, a limb's tube), as its place in `part_names`.
+    pub parts: Vec<u16>,
+    pub part_names: Vec<String>,
 }
 
 /// A name with its left side's ending, `_l`, swapped for `side`'s.
@@ -1000,11 +1003,14 @@ pub fn body_mesh(look: &Look, bodies: &Bodies) -> BodyMesh {
     }
     out.wear = None;
     if look.flesh == "stitched" {
+        out.label("stitches");
         stitches(&mut out, &trunk_rings, &parts, s);
+        out.label("body");
     }
     out.wear = rot;
-    for (_, part) in &parts.0 {
+    for (name, part) in &parts.0 {
         let color = part.color.clone();
+        out.label(name);
         out.tube(
             &part.rings,
             part.sides,
@@ -1030,6 +1036,8 @@ pub fn body_mesh(look: &Look, bodies: &Bodies) -> BodyMesh {
         scale,
         glow: false,
         tinted: out.tinted,
+        parts: out.parts,
+        part_names: out.part_names,
     }
 }
 

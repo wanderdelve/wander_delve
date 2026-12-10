@@ -1394,6 +1394,15 @@ fn graft(
         out.skin_weight
             .extend_from_slice(&source.skin_weight[v * 4..v * 4 + 4]);
         out.mail.push(source.mail[v]);
+        let name = &source.part_names[source.parts[v] as usize];
+        let part = match out.part_names.iter().position(|p| p == name) {
+            Some(i) => i,
+            None => {
+                out.part_names.push(name.clone());
+                out.part_names.len() - 1
+            }
+        };
+        out.parts.push(part as u16);
     }
     out.bones = bones;
     out

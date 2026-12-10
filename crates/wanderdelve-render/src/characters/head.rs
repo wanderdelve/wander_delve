@@ -327,6 +327,7 @@ pub(super) fn head(
     c: &Colors,
     chest_front: &dyn Fn(f64, f64) -> Option<f64>,
 ) -> Part {
+    let before = out.label("head");
     let jaw = 1.0 + 0.32 * (look.jaw - 0.5);
     // A long face drops the chin and narrows, a squat one lifts it and widens; a pointed chin
     // narrows the jaw to a point, under high cheekbones.
@@ -491,6 +492,7 @@ pub(super) fn head(
         let b = b.clone();
         move |_: usize| b.clone()
     };
+    out.label("nose");
     // Nose, between the eyes and the mouth: tip height, how far out, half its width at the base,
     // top.
     let (tip_y, out_ft, base_x, top_y) = match look.nose.as_str() {
@@ -538,6 +540,7 @@ pub(super) fn head(
             out.face([left, right, tip], &nose.shade(0.85), &bones, inside, None, false);
         }
     }
+    out.label("eyes");
     // Eyes lie on the face's own flat facet, just proud of it: an almond-shaped white, pointed at
     // either side, then a round iris as tall as the white and a pupil, each a little further out.
     // `pointed` pinches the outline to points at the sides, and `frame` gives the directions
@@ -649,6 +652,7 @@ pub(super) fn head(
 
     // Head-relative points, in the head's own feet, to scene points.
     let p = |x: f64, dy: f64, z: f64| [hx + x * s, hy + dy * s, hz + z * s];
+    out.label("ears");
     // Ears, flat blades from the sides of the head. A skull, and a creature with a snout, has no
     // round ones.
     let ear = back_ear(&look.ears).or_else(|| side_ear(&look.ears));
@@ -686,6 +690,7 @@ pub(super) fn head(
     let neck: Bones = vec![("neck_01".into(), 0.5), ("spine_03".into(), 0.5)];
     let hair_c = c.hair.clone();
     let down = [0.0, -1.0, 0.0];
+    out.label("hair");
     if hair == "long" {
         // A sheet of hair down the back to the shoulder blades.
         let sheet = [
@@ -1023,6 +1028,7 @@ pub(super) fn head(
         }
     }
 
+    out.label("beard");
     if look.beard == "goatee" {
         // A small tuft from under the lower lip, down over the point of the chin.
         let tuft = [p(0.0, 0.065, 0.41), p(0.0, -0.03, 0.41), p(0.0, -0.13, 0.37)];
@@ -1074,6 +1080,7 @@ pub(super) fn head(
         );
     }
 
+    out.label("mouth");
     // The mouth, lying on the face between the chin and cheek rings: strips along `x`, each point
     // [x, dy, height].
     let lower = |dy: f64, x: f64| -> V3 {
@@ -1189,6 +1196,7 @@ pub(super) fn head(
             mouth(out, &look.expression, &look.lips);
         }
     }
+    out.label("muzzle");
     if let Some(m) = &muzzle {
         let jk = 0.88 + 0.24 * look.jaw;
         // A snout out from the middle of the face, its lower jaw beneath it, teeth along its sides.
@@ -1397,6 +1405,7 @@ pub(super) fn head(
             );
         }
     }
+    out.label("crest");
     // A crest of spines down the middle of the head, from the brow over the crown and down the
     // back of the neck, in the horn color. A webbed crest is a smaller one, its spines joined by
     // skin into a fin. A helmet has a slot down its middle for either.
@@ -1459,6 +1468,7 @@ pub(super) fn head(
             }
         }
     }
+    out.label("horns");
     // Horns from the top of the head: rows of [across, up, forward] and thickness.
     for horn in horns_of(&look.horns) {
         let color = if look.horns == "antennae" {
@@ -1509,6 +1519,7 @@ pub(super) fn head(
             );
         }
     }
+    out.label("tusks");
     // Tusks up from the lower jaw either side of the mouth, curving out.
     let tusk = match look.tusks.as_str() {
         "small" => Some(0.035),
@@ -1541,6 +1552,7 @@ pub(super) fn head(
         }
     }
 
+    out.label("face");
     // Face markings and wear, laid a little proud of the face.
     let on = |dy: f64, x: f64, proud: f64| add(front(dy, x), [0.0, 0.0, proud * s]);
     let marked = |name: &str| look.face.iter().any(|f| f == name);
@@ -1706,6 +1718,7 @@ pub(super) fn head(
     }
 
     let worn_jewelry = |name: &str| look.jewelry.iter().any(|j| j == name);
+    out.label("jewelry");
     if worn_jewelry("earrings") {
         for x in [-0.385, 0.385] {
             out.gem(p(x, 0.14, 0.0), 0.045 * s, &c.metal, &bones);
@@ -1764,5 +1777,6 @@ pub(super) fn head(
             &bone("spine_03"),
         );
     }
+    out.label(&before);
     part
 }

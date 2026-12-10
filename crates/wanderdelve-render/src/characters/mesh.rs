@@ -331,6 +331,12 @@ pub struct MeshOut {
     pub tinted: Vec<usize>,
     pub mail: bool,
     pub wear: Option<Wear>,
+    /// The part of the body the faces being made are: "body" till something says otherwise.
+    part: String,
+    /// Each corner's part, as its place in `part_names`.
+    pub parts: Vec<u16>,
+    /// The parts' names, in the order their first faces were made.
+    pub part_names: Vec<String>,
     /// Turns an area and its tone, at a face's middle, into its color.
     pub paint: PaintFn,
 }
@@ -355,8 +361,17 @@ impl MeshOut {
             tinted: Vec::new(),
             mail: false,
             wear: None,
+            part: "body".into(),
+            parts: Vec::new(),
+            part_names: Vec::new(),
             paint: Box::new(|_, _, _| [0.5, 0.5, 0.5]),
         }
+    }
+
+    /// Makes the faces from here on part `name` (hair, ears, armor:chest), giving back the part
+    /// they were, to go back to.
+    pub fn label(&mut self, name: &str) -> String {
+        std::mem::replace(&mut self.part, name.to_string())
     }
 
     /// A triangle, turned to face away from `inside`, or toward it when `toward`, each corner on
@@ -417,6 +432,14 @@ impl MeshOut {
             if uncolored {
                 self.tinted.push(self.positions.len() / 3);
             }
+            let part = match self.part_names.iter().position(|p| *p == self.part) {
+                Some(i) => i,
+                None => {
+                    self.part_names.push(self.part.clone());
+                    self.part_names.len() - 1
+                }
+            };
+            self.parts.push(part as u16);
             self.positions.extend(corners[k]);
             self.colors.extend(rgb);
             self.marks.push(if self.mail { 1.0 } else { 0.0 });

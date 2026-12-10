@@ -343,7 +343,9 @@ fn chain_names(prefix: &str, points: usize) -> Vec<String> {
 
 /// Builds the lower body, tail and wings onto `out`.
 pub(super) fn build_extras(out: &mut MeshOut, look: &Look, frame: &Frame, s: f64, c: &Colors, trunk: f64) {
+    let before = out.label("lower");
     build_lower(out, look, frame, s, c, trunk);
+    out.label("tail");
     if let Some(tail) = tail_of(&look.tail) {
         let names = chain_names("tail", tail.points.len());
         let mut points: Vec<V3> = names.iter().map(|n| frame.at(n)).collect();
@@ -429,12 +431,14 @@ pub(super) fn build_extras(out: &mut MeshOut, look: &Look, frame: &Frame, s: f64
             );
         }
     }
+    out.label("wings");
     match look.wings.as_str() {
         "bat" => bat_wings(out, frame, s, c, 1.0),
         "small" => bat_wings(out, frame, s, c, SMALL_WING),
         "feather" => feather_wings(out, frame, s, c),
         _ => {}
     }
+    out.label(&before);
 }
 
 /// Below the waist: a chain of bones and its tube, or a beast's body and legs.
