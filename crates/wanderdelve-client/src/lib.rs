@@ -68,6 +68,7 @@ pub mod reports;
 pub mod scene;
 pub mod screen;
 pub mod screens;
+pub mod screenshot;
 pub mod servers;
 pub mod social;
 pub mod social_view;
@@ -287,6 +288,9 @@ pub struct Shared {
     pub view: Option<WorldView>,
     /// The picture the window last drew the world's view into, for a screen to show.
     pub view_texture: Option<egui::TextureId>,
+    /// Set to have the window read back the next world's view it draws into `screenshot`.
+    pub screenshot_wanted: bool,
+    pub screenshot: Option<image::RgbaImage>,
     /// The game's sound: the device's in the app, silent in tests.
     pub audio: audio::Audio,
 }
@@ -332,6 +336,8 @@ impl Shared {
             shared_password: String::new(),
             view: None,
             view_texture: None,
+            screenshot_wanted: false,
+            screenshot: None,
             audio: audio::Audio::silent(),
         }
     }

@@ -39,40 +39,46 @@ impl Offscreen {
 
     /// What's been drawn, waiting for the GPU to finish.
     pub fn read(&self, gpu: &Gpu) -> image::RgbaImage {
-        let row = self.width * 4;
-        let padded = row.div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT) * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
-        let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("offscreen readback"),
-            size: u64::from(padded * self.height),
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
-        let mut encoder = gpu.device.create_command_encoder(&Default::default());
-        encoder.copy_texture_to_buffer(
-            self.texture.as_image_copy(),
-            wgpu::TexelCopyBufferInfo {
-                buffer: &buffer,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(padded),
-                    rows_per_image: Some(self.height),
-                },
-            },
-            self.texture.size(),
-        );
-        gpu.queue.submit([encoder.finish()]);
-        let slice = buffer.slice(..);
-        slice.map_async(wgpu::MapMode::Read, |result| {
-            result.expect("the GPU gives back what it drew");
-        });
-        gpu.device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .expect("the GPU finishes drawing");
-        let mapped = slice.get_mapped_range().expect("the readback is mapped");
-        let mut pixels = Vec::with_capacity((row * self.height) as usize);
-        for line in mapped.chunks(padded as usize) {
-            pixels.extend_from_slice(&line[..row as usize]);
-        }
-        image::RgbaImage::from_raw(self.width, self.height, pixels).expect("a whole picture")
+        read_texture(gpu, &self.texture)
     }
+}
+
+/// What's been drawn into `texture`, which can be copied from, waiting for the GPU to finish.
+pub fn read_texture(gpu: &Gpu, texture: &wgpu::Texture) -> image::RgbaImage {
+    let (width, height) = (texture.width(), texture.height());
+    let row = width * 4;
+    let padded = row.div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT) * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+    let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("readback"),
+        size: u64::from(padded * height),
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let mut encoder = gpu.device.create_command_encoder(&Default::default());
+    encoder.copy_texture_to_buffer(
+        texture.as_image_copy(),
+        wgpu::TexelCopyBufferInfo {
+            buffer: &buffer,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(padded),
+                rows_per_image: Some(height),
+            },
+        },
+        texture.size(),
+    );
+    gpu.queue.submit([encoder.finish()]);
+    let slice = buffer.slice(..);
+    slice.map_async(wgpu::MapMode::Read, |result| {
+        result.expect("the GPU gives back what it drew");
+    });
+    gpu.device
+        .poll(wgpu::PollType::wait_indefinitely())
+        .expect("the GPU finishes drawing");
+    let mapped = slice.get_mapped_range().expect("the readback is mapped");
+    let mut pixels = Vec::with_capacity((row * height) as usize);
+    for line in mapped.chunks(padded as usize) {
+        pixels.extend_from_slice(&line[..row as usize]);
+    }
+    image::RgbaImage::from_raw(width, height, pixels).expect("a whole picture")
 }

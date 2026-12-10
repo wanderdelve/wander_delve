@@ -191,7 +191,16 @@ impl Open {
         if let Some(view) = app.shared_mut().view.take() {
             let graphics = app.shared().options.graphics.clone();
             let id = self.draw_world(view, &graphics);
-            app.shared_mut().view_texture = Some(id);
+            let shared = app.shared_mut();
+            shared.view_texture = Some(id);
+            if std::mem::take(&mut shared.screenshot_wanted)
+                && let Some((texture, _)) = self.world.as_ref().and_then(|w| w.picture.as_ref())
+            {
+                shared.screenshot = Some(wanderdelve_render::offscreen::read_texture(
+                    &self.gpu.render,
+                    texture,
+                ));
+            }
         }
         parts.world = world.elapsed();
 
@@ -255,7 +264,9 @@ impl Open {
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
                 format: wanderdelve_render::renderer::COLOR_FORMAT,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                    | wgpu::TextureUsages::TEXTURE_BINDING
+                    | wgpu::TextureUsages::COPY_SRC,
                 view_formats: &[],
             });
             let shown = texture.create_view(&Default::default());
