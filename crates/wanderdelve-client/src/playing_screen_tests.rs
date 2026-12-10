@@ -153,6 +153,8 @@ fn with_no_server_enter_plays_alone_and_leaving_saves() {
 
     let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
     enter_as_nev(&mut harness);
+    // Play has no Back: you leave from its menu.
+    assert!(harness.query_by_label("‹ Back").is_none());
     leave(&mut harness);
     assert_eq!(harness.state().titles(), ["Play"]);
 

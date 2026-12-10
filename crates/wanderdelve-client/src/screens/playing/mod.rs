@@ -74,6 +74,11 @@ impl Screen for PlayingScreen {
         "Playing"
     }
 
+    /// Play draws no header: you leave from its menu. Loading, or once it's ended, Back shows.
+    fn has_header(&self) -> bool {
+        !matches!(self.stage, Stage::Playing(_))
+    }
+
     fn ui_share(&self, shared: &Shared) -> Option<f32> {
         matches!(self.stage, Stage::Playing(_)).then_some(shared.options.interface.size)
     }
