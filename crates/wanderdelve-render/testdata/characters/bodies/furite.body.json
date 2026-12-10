@@ -1,0 +1,37 @@
+{
+  "skeleton": "humanoid",
+  "scale": 1.42,
+  "reach": 5.8,
+  "look": {
+    "build": [0.4, 0.6],
+    "limbs": [0.4, 0.6],
+    "lower": "vortex",
+    "flesh": "fire",
+    "hair": "spiky",
+    "expression": "grin",
+    "colors": {
+      "primary": "#ff8020",
+      "secondary": "#ff6010"
+    }
+  },
+  "patterns": {
+    "standard": {
+      "areas": {
+        "skin": "skin",
+        "hair": "hair",
+        "eyes": "eyes"
+      }
+    }
+  },
+  "colorations": [
+    {
+      "name": "furite 1",
+      "pattern": "standard",
+      "colors": {
+        "skin": "#ff8020",
+        "hair": "#ffc040",
+        "eyes": "#fff0a0"
+      }
+    }
+  ]
+}

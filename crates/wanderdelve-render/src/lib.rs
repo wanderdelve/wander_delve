@@ -7,6 +7,7 @@
 
 pub mod budget;
 pub mod camera;
+pub mod characters;
 pub mod clutter;
 pub mod day_night;
 pub mod frame;

@@ -1,0 +1,361 @@
+//! A character's look with every choice made, as recipe.rs resolves it and body.rs builds it,
+//! and the choices each setting has.
+
+use serde_json::{Map, Value};
+
+/// Hair styles: a person's, then what only creatures grow (a mushroom's cap, a tree's branches,
+/// a crown of leaves).
+pub const HAIR: [&str; 18] = [
+    "bald",
+    "short",
+    "receding",
+    "spiky",
+    "topknot",
+    "bun",
+    "ponytail",
+    "pigtails",
+    "bob",
+    "mullet",
+    "long",
+    "braids",
+    "dreadlocks",
+    "mohawk",
+    "afro",
+    "cap",
+    "branches",
+    "leaves",
+];
+/// Beards.
+pub const BEARD: [&str; 5] = ["none", "goatee", "handlebar", "full", "long"];
+/// The face's resting expressions.
+pub const EXPRESSIONS: [&str; 5] = ["neutral", "smile", "grin", "smirk", "frown"];
+/// The lips' shapes an expression is drawn on.
+pub const LIPS: [&str; 3] = ["default", "thin", "full"];
+/// Jewelry; a crown's gem is the paint color.
+pub const JEWELRY: [&str; 3] = ["earrings", "necklace", "crown"];
+/// Face markings and wear.
+pub const FACE: [&str; 5] = ["glasses", "sideburns", "scar", "eyepatch", "warpaint"];
+/// Ears' shapes.
+pub const EARS: [&str; 10] = [
+    "round", "peaked", "pointed", "long", "tipped", "swept", "leaf", "lofty", "trailing", "bear",
+];
+/// Noses' shapes.
+pub const NOSE: [&str; 5] = ["human", "long", "broad", "bulbous", "large"];
+/// Tusks' sizes.
+pub const TUSKS: [&str; 3] = ["none", "small", "large"];
+/// Snouts over the nose and mouth; a dragon's is a whole head.
+pub const MUZZLE: [&str; 9] = [
+    "none", "canine", "dragon", "reptile", "bovine", "frog", "boar", "bear", "insect",
+];
+/// Horns.
+pub const HORNS: [&str; 7] = ["none", "small", "bull", "ram", "swept", "antennae", "antlers"];
+/// Crests down the middle of the head.
+pub const CREST: [&str; 3] = ["none", "spines", "webbed"];
+/// Tails.
+pub const TAIL: [&str; 9] = [
+    "none", "reptile", "spined", "finned", "whip", "short", "thin", "tuft", "bushy",
+];
+/// Wings.
+pub const WINGS: [&str; 4] = ["none", "bat", "small", "feather"];
+/// Flesh: living, bone, and each that wears every face (body.rs's FLESH_WEAR).
+pub const FLESH: [&str; 18] = [
+    "living", "bone", "rotting", "stitched", "stone", "fire", "water", "air", "fur", "shell", "scaled",
+    "chitin", "wrapped", "spirit", "shadow", "bark", "fungal", "molten",
+];
+/// Hands, or a crab's pincers.
+pub const HANDS: [&str; 2] = ["hands", "pincers"];
+/// A second pair of arms, or none.
+pub const LOWER_ARMS: [&str; 2] = ["none", "pair"];
+/// What stands below the waist.
+pub const LOWER: [&str; 6] = ["legs", "hocked", "horse", "drake", "serpent", "vortex"];
+/// How it stands and moves.
+pub const GAIT: [&str; 2] = ["normal", "shamble"];
+/// How it fights with nothing in hand.
+pub const UNARMED: [&str; 2] = ["punch", "claw"];
+/// What a look can hold in its main hand.
+pub const WEAPONS: [&str; 16] = [
+    "none",
+    "sword",
+    "greatsword",
+    "axe",
+    "greataxe",
+    "mace",
+    "maul",
+    "dagger",
+    "fist",
+    "polearm",
+    "staff",
+    "bow",
+    "crossbow",
+    "gun",
+    "wand",
+    "thrown",
+];
+/// What it can hold in its off hand alongside a one-handed weapon.
+pub const OFFHANDS: [&str; 8] = ["none", "shield", "orb", "sword", "axe", "mace", "dagger", "fist"];
+/// How a weapon is made.
+pub const WEAPON_STYLES: [&str; 3] = ["fine", "crude", "savage"];
+/// Armor's slots, in the order it's put on.
+pub const ARMOR_SLOTS: [&str; 6] = ["head", "shoulders", "chest", "hands", "legs", "feet"];
+/// Armor's types.
+pub const ARMOR_TYPES: [&str; 4] = ["cloth", "leather", "chain", "plate"];
+/// How armor is worn.
+pub const ARMOR_STYLES: [&str; 3] = ["fine", "tattered", "savage"];
+
+/// The main and trim colors each armor type has unless its piece gives its own.
+pub fn armor_colors(kind: &str) -> [&'static str; 2] {
+    match kind {
+        "cloth" => ["#4a3e7a", "#c8b070"],
+        "leather" => ["#6b4a2e", "#3a2a1a"],
+        "chain" => ["#8a8e94", "#5a3a2a"],
+        _ => ["#a8adb5", "#c8a040"],
+    }
+}
+
+/// How an item is held: the bone it rides on, the way its grip points with the arm hanging, and
+/// whether it takes both hands. The old client's `weapons.js` HELD, as much as a body needs.
+pub struct Held {
+    pub bone: &'static str,
+    pub toward: [f64; 3],
+    pub two_handed: bool,
+}
+
+/// How each item is held, or None for one there's no such item.
+pub fn held(kind: &str) -> Option<Held> {
+    const DOWN_AHEAD: [f64; 3] = [0.0, -0.38, 0.92];
+    const UP_AHEAD: [f64; 3] = [0.0, 0.8, 0.6];
+    let (bone, toward, two_handed) = match kind {
+        "sword" | "axe" | "mace" | "dagger" | "wand" | "thrown" => ("hand_r", DOWN_AHEAD, false),
+        "greatsword" | "greataxe" | "maul" | "staff" | "crossbow" | "gun" => ("hand_r", DOWN_AHEAD, true),
+        "fist" => ("hand_r", [0.0, -1.0, 0.0], false),
+        "polearm" => ("hand_r", [0.0, -0.35, 0.94], true),
+        "bow" => ("hand_l", UP_AHEAD, true),
+        "shield" => ("lowerarm_l", [0.0, 0.17, 0.98], false),
+        "orb" => ("hand_l", [0.0, 0.0, 1.0], false),
+        _ => return None,
+    };
+    Some(Held {
+        bone,
+        toward,
+        two_handed,
+    })
+}
+
+/// Where an item rides; weapons held in the off hand move to the left hand.
+pub fn held_by(kind: &str, offhand: bool) -> Option<Held> {
+    let mut held = held(kind)?;
+    if offhand && held.bone == "hand_r" {
+        held.bone = "hand_l";
+    }
+    Some(held)
+}
+
+/// A piece of armor: its type, how it's worn, and its main and trim colors.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ArmorPiece {
+    pub kind: String,
+    pub style: String,
+    pub colors: [String; 2],
+}
+
+/// A look with every choice made. Numbers are 0 to 1 but height (feet to the top of the head);
+/// strings are one of this module's lists.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Look {
+    pub body: String,
+    pub height: f64,
+    pub build: f64,
+    pub limbs: f64,
+    pub shoulders: f64,
+    pub waist: f64,
+    pub hips: f64,
+    pub jaw: f64,
+    pub arms: f64,
+    pub legs: f64,
+    pub head: f64,
+    pub face_length: f64,
+    pub chin: f64,
+    pub eye_size: f64,
+    pub feet: f64,
+    pub horn_thickness: f64,
+    pub snout: f64,
+    pub brow: f64,
+    pub ears: String,
+    pub nose: String,
+    pub tusks: String,
+    pub muzzle: String,
+    pub horns: String,
+    pub crest: String,
+    pub tail: String,
+    pub wings: String,
+    pub flesh: String,
+    pub gait: String,
+    pub unarmed: String,
+    pub lower: String,
+    pub hands: String,
+    pub lower_arms: String,
+    pub bust: f64,
+    pub rear: f64,
+    pub hair: String,
+    pub beard: String,
+    pub expression: String,
+    pub lips: String,
+    pub jewelry: Vec<String>,
+    pub face: Vec<String>,
+    pub weapon: String,
+    pub offhand: String,
+    pub weapon_style: String,
+    pub offhand_style: String,
+    pub sheathed: bool,
+    /// Armor by slot, in ARMOR_SLOTS' order.
+    pub armor: Vec<(String, ArmorPiece)>,
+    /// `#rrggbb` colors by slot: skin, hair, eyes, primary, secondary, metal, steel, wood, paint,
+    /// horn and leaf.
+    pub colors: Vec<(String, String)>,
+    pub weapon_colors: Option<[String; 2]>,
+    pub offhand_colors: Option<[String; 2]>,
+    /// The body's coloration it's painted by, for a body that has them.
+    pub coloration: Option<String>,
+    /// Colors over its coloration's, by name.
+    pub paints: Vec<(String, String)>,
+    /// A creature's size against its body's.
+    pub scale: Option<f64>,
+    /// A creature's reach, in feet.
+    pub reach: Option<f64>,
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Self::from_value(&Value::Object(Map::new()))
+    }
+}
+
+impl Look {
+    /// The look a resolved look's JSON holds, with defaults for what it lacks.
+    pub fn from_value(value: &Value) -> Self {
+        let num = |key: &str, default: f64| value.get(key).and_then(Value::as_f64).unwrap_or(default);
+        let text = |key: &str, default: &str| {
+            value
+                .get(key)
+                .and_then(Value::as_str)
+                .unwrap_or(default)
+                .to_string()
+        };
+        let texts = |key: &str| -> Vec<String> {
+            value
+                .get(key)
+                .and_then(Value::as_array)
+                .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                .unwrap_or_default()
+        };
+        let pairs = |v: Option<&Value>| -> Vec<(String, String)> {
+            v.and_then(Value::as_object)
+                .map(|m| {
+                    m.iter()
+                        .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string())))
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        let two = |key: &str| -> Option<[String; 2]> {
+            let a = value.get(key)?.as_array()?;
+            Some([a.first()?.as_str()?.to_string(), a.get(1)?.as_str()?.to_string()])
+        };
+        let armor = value
+            .get("armor")
+            .and_then(Value::as_object)
+            .map(|m| {
+                m.iter()
+                    .filter_map(|(slot, p)| {
+                        let colors = p.get("colors")?.as_array()?;
+                        Some((
+                            slot.clone(),
+                            ArmorPiece {
+                                kind: p.get("type")?.as_str()?.to_string(),
+                                style: p
+                                    .get("style")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or("fine")
+                                    .to_string(),
+                                colors: [
+                                    colors.first()?.as_str()?.to_string(),
+                                    colors.get(1)?.as_str()?.to_string(),
+                                ],
+                            },
+                        ))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let mut colors = pairs(super::recipe::default_look().get("colors"));
+        for (k, v) in pairs(value.get("colors")) {
+            match colors.iter_mut().find(|(c, _)| *c == k) {
+                Some(slot) => slot.1 = v,
+                None => colors.push((k, v)),
+            }
+        }
+        Self {
+            body: text("body", "humanoid"),
+            height: num("height", 6.0),
+            build: num("build", 0.5),
+            limbs: num("limbs", 0.5),
+            shoulders: num("shoulders", 0.5),
+            waist: num("waist", 0.5),
+            hips: num("hips", 0.5),
+            jaw: num("jaw", 0.5),
+            arms: num("arms", 0.5),
+            legs: num("legs", 0.5),
+            head: num("head", 0.5),
+            face_length: num("faceLength", 0.5),
+            chin: num("chin", 0.0),
+            eye_size: num("eyeSize", 0.5),
+            feet: num("feet", 0.5),
+            horn_thickness: num("hornThickness", 0.5),
+            snout: num("snout", 0.5),
+            brow: num("brow", 0.5),
+            ears: text("ears", "round"),
+            nose: text("nose", "human"),
+            tusks: text("tusks", "none"),
+            muzzle: text("muzzle", "none"),
+            horns: text("horns", "none"),
+            crest: text("crest", "none"),
+            tail: text("tail", "none"),
+            wings: text("wings", "none"),
+            flesh: text("flesh", "living"),
+            gait: text("gait", "normal"),
+            unarmed: text("unarmed", "punch"),
+            lower: text("lower", "legs"),
+            hands: text("hands", "hands"),
+            lower_arms: text("lowerArms", "none"),
+            bust: num("bust", 0.0),
+            rear: num("rear", 0.3),
+            hair: text("hair", "short"),
+            beard: text("beard", "none"),
+            expression: text("expression", "neutral"),
+            lips: text("lips", "default"),
+            jewelry: texts("jewelry"),
+            face: texts("face"),
+            weapon: text("weapon", "none"),
+            offhand: text("offhand", "none"),
+            weapon_style: text("weaponStyle", "fine"),
+            offhand_style: text("offhandStyle", "fine"),
+            sheathed: value.get("sheathed").and_then(Value::as_bool).unwrap_or(false),
+            armor,
+            colors,
+            weapon_colors: two("weaponColors"),
+            offhand_colors: two("offhandColors"),
+            coloration: value
+                .get("coloration")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            paints: pairs(value.get("paints")),
+            scale: value.get("scale").and_then(Value::as_f64),
+            reach: value.get("reach").and_then(Value::as_f64),
+        }
+    }
+
+    /// The armor piece in a slot.
+    pub fn armor_in(&self, slot: &str) -> Option<&ArmorPiece> {
+        self.armor.iter().find(|(s, _)| s == slot).map(|(_, p)| p)
+    }
+}

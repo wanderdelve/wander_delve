@@ -1,0 +1,87 @@
+//! Bodies, as a characters package's `assets/bodies/<name>.body.json` has them (the old client's
+//! `character/bodies/*.json`): the skeleton a body is built on, how big it stands, the look its
+//! creatures pick from, and the colorations that paint it.
+
+use std::collections::BTreeMap;
+
+use serde_json::{Map, Value};
+
+/// One body.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct BodyDef {
+    /// The skeleton it's built on: `humanoid`, or a creature frame's.
+    pub skeleton: String,
+    /// Its size against its frame's own.
+    pub scale: Option<f64>,
+    /// How far it reaches from its middle, at its own size.
+    pub reach: Option<f64>,
+    /// The recipe its creatures' looks are picked from, under a world's own.
+    pub look: Map<String, Value>,
+    /// Its patterns by name, each `{ areas, groups, colors }` (paint.rs).
+    pub patterns: Map<String, Value>,
+    /// Its colorations, each `{ name, pattern, colors, weight }`.
+    pub colorations: Vec<Value>,
+    /// Its own groups of areas, each a list of areas and other groups.
+    pub groups: Map<String, Value>,
+}
+
+impl BodyDef {
+    /// A body from its JSON.
+    pub fn parse(json: &str) -> serde_json::Result<Self> {
+        let value: Value = serde_json::from_str(json)?;
+        Ok(Self::from_value(&value))
+    }
+
+    /// A body from its JSON, as parsed. What it lacks is left empty.
+    pub fn from_value(value: &Value) -> Self {
+        let object = |key: &str| {
+            value
+                .get(key)
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default()
+        };
+        Self {
+            skeleton: value
+                .get("skeleton")
+                .and_then(Value::as_str)
+                .unwrap_or("humanoid")
+                .to_string(),
+            scale: value.get("scale").and_then(Value::as_f64),
+            reach: value.get("reach").and_then(Value::as_f64),
+            look: object("look"),
+            patterns: object("patterns"),
+            colorations: value
+                .get("colorations")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default(),
+            groups: object("groups"),
+        }
+    }
+}
+
+/// The bodies in use, by name.
+#[derive(Debug, Clone, Default)]
+pub struct Bodies {
+    by_name: BTreeMap<String, BodyDef>,
+}
+
+impl Bodies {
+    /// No bodies: every look is a person's.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Puts a body in use under `name`.
+    pub fn insert(&mut self, name: impl Into<String>, body: BodyDef) {
+        self.by_name.insert(name.into(), body);
+    }
+
+    /// The body of a name, the shipped ones answering to `core:<name>` too.
+    pub fn get(&self, name: &str) -> Option<&BodyDef> {
+        self.by_name
+            .get(name)
+            .or_else(|| name.strip_prefix("core:").and_then(|n| self.by_name.get(n)))
+    }
+}
