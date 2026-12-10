@@ -1,0 +1,18 @@
+{
+  "palette": [
+    {
+      "color": "#5a4430",
+      "param": true,
+      "name": "bark"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "cylinder",
+      "size": [1.2, 5, 1.2],
+      "at": [0, 0.6, 0],
+      "turn": [0, 0, 90],
+      "color": 0
+    }
+  ]
+}

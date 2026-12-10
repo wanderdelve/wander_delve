@@ -1,0 +1,73 @@
+{
+  "palette": [
+    {
+      "color": "#7a828c",
+      "param": true,
+      "name": "stone"
+    },
+    {
+      "color": "#6f9a3a",
+      "param": true,
+      "name": "moss"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "sphere",
+      "size": [3.706, 3.477, 3.198],
+      "at": [0, 1.71, 0],
+      "turn": [60.131, 2.134, 1.594],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [2.493, 2.582, 2.158],
+      "at": [-0.418, 1.269, 0.65],
+      "turn": [24.793, -24.202, 24.359],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [2.534, 2.051, 2.193],
+      "at": [-0.622, 1.302, 0.261],
+      "turn": [218.444, -1.182, 28.174],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [2.156, 1.848, 1.866],
+      "at": [0.691, 1.324, -0.683],
+      "turn": [309.047, 19.769, 18.223],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "sphere",
+      "size": [3.656, 1.981, 3.026],
+      "at": [0.21, 2.768, -0.241],
+      "turn": [240.819, -7.551, 4.038],
+      "color": 1
+    }
+  ],
+  "sizeVary": 0.1,
+  "colorVary": 0.1
+}

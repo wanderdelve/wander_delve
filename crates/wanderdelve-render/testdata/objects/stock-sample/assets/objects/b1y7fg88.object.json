@@ -1,0 +1,31 @@
+{
+  "palette": [
+    {
+      "color": "#5c4630",
+      "param": true,
+      "name": "wood"
+    },
+    {
+      "color": "#2a4a7a",
+      "param": true,
+      "name": "cloth"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "cylinder",
+      "size": [0.25, 12, 0.25],
+      "at": [0, 6, 0],
+      "turn": [0, 0, 0],
+      "color": 0
+    },
+    {
+      "type": "wedge",
+      "size": [5, 1.8, 0.1],
+      "at": [2.6, 10.7, 0],
+      "turn": [0, 0, 0],
+      "color": 1
+    }
+  ],
+  "blocksSight": false
+}

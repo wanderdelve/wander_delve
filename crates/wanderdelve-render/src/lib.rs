@@ -12,6 +12,7 @@ pub mod frame;
 pub mod gpu;
 pub mod ground;
 pub mod looks;
+pub mod objects;
 pub mod offscreen;
 pub mod particles;
 pub mod passes;

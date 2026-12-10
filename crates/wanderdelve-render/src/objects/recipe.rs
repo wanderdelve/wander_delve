@@ -1,0 +1,80 @@
+//! A built object's definition, as the stock packages and a world's objects keep it
+//! (`schema/object.schema.json`): its palette and its pieces. What drawing doesn't use yet stays in
+//! the JSON.
+
+use serde::Deserialize;
+
+/// One colour of an object's palette; a placement may set the `param` ones.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct Swatch {
+    pub color: String,
+    #[serde(default)]
+    pub param: bool,
+}
+
+/// One piece of an object, in its own feet.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct Piece {
+    #[serde(rename = "type")]
+    pub kind: String,
+    /// Its box's size, centre, and turn in degrees: yaw, pitch, roll.
+    pub size: [f64; 3],
+    pub at: [f64; 3],
+    #[serde(default)]
+    pub turn: [f64; 3],
+    /// Its colour, by its place in the palette.
+    #[serde(default)]
+    pub color: usize,
+    /// A cylinder's top, as a share of its bottom.
+    pub taper: Option<f64>,
+    /// A hole taken out of the other pieces.
+    #[serde(default)]
+    pub cut: bool,
+    /// A tube set's bark picture.
+    pub bark: Option<String>,
+}
+
+/// A built object's definition.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Recipe {
+    pub palette: Vec<Swatch>,
+    pub pieces: Vec<Piece>,
+    /// Each copy's brightness and hue stray by up to this, by where it stands.
+    #[serde(default)]
+    pub color_vary: f64,
+    /// Rebuilt crude for far off.
+    #[serde(default)]
+    pub lofi: bool,
+}
+
+impl Recipe {
+    pub fn parse(bytes: &[u8]) -> Result<Recipe, serde_json::Error> {
+        serde_json::from_slice(bytes)
+    }
+
+    /// Its palette's colours, the `param` ones taken in turn from `params` where it has them.
+    pub fn colors<'a>(&'a self, params: &'a [String]) -> Vec<&'a str> {
+        let mut n = 0;
+        self.palette
+            .iter()
+            .map(|s| {
+                if s.param {
+                    n += 1;
+                    params.get(n - 1).map_or(s.color.as_str(), String::as_str)
+                } else {
+                    s.color.as_str()
+                }
+            })
+            .collect()
+    }
+}
+
+impl Piece {
+    /// Whether it's drawn with a picture, apart from the rest: leaf cards, a barked tube set,
+    /// flowing water and clouds.
+    pub fn pictured(&self) -> bool {
+        matches!(self.kind.as_str(), "cards" | "flowingSurface" | "cloud")
+            || (self.kind == "tubes" && self.bark.is_some())
+    }
+}

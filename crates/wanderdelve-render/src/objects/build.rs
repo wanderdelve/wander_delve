@@ -1,0 +1,184 @@
+//! A built object's mesh, as the old client builds it for play (`render/builtMeshes.js`
+//! objectGeometry, with the play look's `facet` and `shade`): each piece's primitive sized, turned
+//! and moved into place, coloured by its palette colour, each piece's colour straying a little
+//! from the next and darker toward its foot, and the whole darker toward the ground. Faces are
+//! flat, their normals each triangle's. Colours are linear, as the old client's are.
+
+use glam::{DQuat, DVec3};
+
+use super::primitives::{TYPES, primitive};
+use super::recipe::{Piece, Recipe};
+
+/// How far a piece's brightness strays, all told.
+const PIECE_TINT: f64 = 0.14;
+/// How high the ground's shade reaches, in feet.
+const GROUND_SHADE_FT: f64 = 1.5;
+
+/// A mesh: triangles, three corners each, with a colour and the triangle's normal at each.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ObjectMesh {
+    pub positions: Vec<[f32; 3]>,
+    pub colors: Vec<[f32; 3]>,
+    pub normals: Vec<[f32; 3]>,
+}
+
+impl ObjectMesh {
+    pub fn triangles(&self) -> usize {
+        self.positions.len() / 3
+    }
+}
+
+/// The old client's hash of a piece's place in its object, 0 to 1.
+fn hash(n: f64) -> f64 {
+    let x = (n * 127.1 + 311.7).sin() * 43758.5453;
+    x - x.floor()
+}
+
+/// A colour `#rrggbb`, linear, or magenta for one it can't read.
+pub fn linear(hex: &str) -> DVec3 {
+    let n = hex
+        .strip_prefix('#')
+        .and_then(|h| u32::from_str_radix(h, 16).ok())
+        .unwrap_or(0xff00ff);
+    let c = |shift: u32| {
+        let c = f64::from((n >> shift) & 0xff) / 255.0;
+        if c < 0.04045 {
+            c * 0.0773993808
+        } else {
+            (c * 0.9478672986 + 0.0521327014).powf(2.4)
+        }
+    };
+    DVec3::new(c(16), c(8), c(0))
+}
+
+/// A colour's hue moved by `dh` of a turn, as three.js's Color.offsetHSL(dh, 0, 0) moves it.
+fn offset_hue(c: DVec3, dh: f64) -> DVec3 {
+    let (r, g, b) = (c.x, c.y, c.z);
+    let (max, min) = (r.max(g).max(b), r.min(g).min(b));
+    let l = (min + max) / 2.0;
+    let (mut h, s) = if min == max {
+        (0.0, 0.0)
+    } else {
+        let d = max - min;
+        let s = if l <= 0.5 {
+            d / (max + min)
+        } else {
+            d / (2.0 - max - min)
+        };
+        let h = if max == r {
+            (g - b) / d + if g < b { 6.0 } else { 0.0 }
+        } else if max == g {
+            (b - r) / d + 2.0
+        } else {
+            (r - g) / d + 4.0
+        };
+        (h / 6.0, s)
+    };
+    h = (h + dh).rem_euclid(1.0);
+    let (s, l) = (s.clamp(0.0, 1.0), l.clamp(0.0, 1.0));
+    if s == 0.0 {
+        return DVec3::splat(l);
+    }
+    let p = if l <= 0.5 { l * (1.0 + s) } else { l + s - l * s };
+    let q = 2.0 * l - p;
+    let hue = |mut t: f64| {
+        if t < 0.0 {
+            t += 1.0;
+        }
+        if t > 1.0 {
+            t -= 1.0;
+        }
+        if t < 1.0 / 6.0 {
+            q + (p - q) * 6.0 * t
+        } else if t < 0.5 {
+            p
+        } else if t < 2.0 / 3.0 {
+            q + (p - q) * 6.0 * (2.0 / 3.0 - t)
+        } else {
+            q
+        }
+    };
+    DVec3::new(hue(h + 1.0 / 3.0), hue(h), hue(h - 1.0 / 3.0))
+}
+
+/// A piece's turn, yaw, pitch and roll in degrees, as three.js's Euler in "YXZ" order.
+fn turn_of(turn: [f64; 3]) -> DQuat {
+    let r = |d: f64| d.to_radians();
+    DQuat::from_euler(glam::EulerRot::YXZ, r(turn[0]), r(turn[1]), r(turn[2]))
+}
+
+/// A piece's triangles in place in its object, or None for one that isn't a primitive.
+pub fn piece_triangles(piece: &Piece, crude: bool) -> Option<Vec<[DVec3; 3]>> {
+    let unit = primitive(&piece.kind, piece.taper.unwrap_or(1.0), crude)?;
+    let (size, at, q) = (
+        DVec3::from_array(piece.size),
+        DVec3::from_array(piece.at),
+        turn_of(piece.turn),
+    );
+    Some(unit.into_iter().map(|t| t.map(|p| q * (p * size) + at)).collect())
+}
+
+/// Scales each corner's colour by `shade` of its height, the lowest and the highest.
+fn shade_by(points: &[DVec3], colors: &mut [DVec3], shade: impl Fn(f64, f64, f64) -> f64) {
+    let low = points.iter().map(|p| p.y).fold(f64::INFINITY, f64::min);
+    let high = points.iter().map(|p| p.y).fold(f64::NEG_INFINITY, f64::max);
+    for (p, c) in points.iter().zip(colors) {
+        *c *= shade(p.y, low, high);
+    }
+}
+
+fn up_share(y: f64, low: f64, high: f64) -> f64 {
+    ((y - low) / (high - low).max(0.1)).clamp(0.0, 1.0)
+}
+
+/// The object's mesh, its colours with `params` in place of its palette's parameters, or None
+/// when it has nothing drawn this way. Holes and pictured pieces aren't drawn yet.
+pub fn object_mesh(recipe: &Recipe, params: &[String]) -> Option<ObjectMesh> {
+    let palette: Vec<DVec3> = recipe.colors(params).into_iter().map(linear).collect();
+    let mut points = Vec::new();
+    let mut colors = Vec::new();
+    for (n, piece) in recipe.pieces.iter().enumerate() {
+        if piece.cut || piece.pictured() || !TYPES.contains(&piece.kind.as_str()) {
+            continue;
+        }
+        let Some(tris) = piece_triangles(piece, false) else {
+            continue;
+        };
+        let n = n as f64;
+        let base = palette
+            .get(piece.color)
+            .copied()
+            .unwrap_or(DVec3::new(1.0, 0.0, 1.0));
+        let c = offset_hue(
+            base * (1.0 + PIECE_TINT * (hash(n) - 0.5)),
+            (hash(n + 101.0) - 0.5) * 0.02,
+        );
+        let these: Vec<DVec3> = tris.into_iter().flatten().collect();
+        let mut tint = vec![c; these.len()];
+        shade_by(&these, &mut tint, |y, low, high| {
+            0.84 + 0.2 * up_share(y, low, high)
+        });
+        points.extend(these);
+        colors.extend(tint);
+    }
+    if points.is_empty() {
+        return None;
+    }
+    shade_by(&points, &mut colors, |y, low, high| {
+        (0.8 + 0.3 * up_share(y, low, high)) * (0.55 + 0.45 * (y / GROUND_SHADE_FT).clamp(0.0, 1.0))
+    });
+    let mut mesh = ObjectMesh::default();
+    for (t, c) in points.chunks(3).zip(colors.chunks(3)) {
+        let normal = (t[1] - t[0])
+            .cross(t[2] - t[0])
+            .normalize_or_zero()
+            .as_vec3()
+            .to_array();
+        for k in 0..3 {
+            mesh.positions.push(t[k].as_vec3().to_array());
+            mesh.colors.push(c[k].as_vec3().to_array());
+            mesh.normals.push(normal);
+        }
+    }
+    Some(mesh)
+}
