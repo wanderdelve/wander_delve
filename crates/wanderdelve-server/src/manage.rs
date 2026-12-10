@@ -120,7 +120,7 @@ pub fn make(root: &Path, name: &str, world: &Path) -> Result<Game, String> {
 /// Installs the zip at `zip` for one of the Game at `folder`'s missing packages. Refused while
 /// it's running.
 pub fn supply(root: &Path, folder: &Path, zip: &Path) -> Result<(), String> {
-    let game = Game::read(folder).map_err(|e| e.to_string())?;
+    let mut game = Game::read(folder).map_err(|e| e.to_string())?;
     let _running = game.lock().map_err(|e| e.to_string())?;
     let bytes = std::fs::read(zip).map_err(|e| format!("couldn't read {}: {e}", zip.display()))?;
     game.supply(&Packages::new(packages_dir(root)), &bytes)

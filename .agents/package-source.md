@@ -44,7 +44,7 @@ Folder and file names are lowercase letters, digits, `-`, `_` and `.`, and don't
 - `kind` is `world`, `system`, `land`, `dungeon` or `assets`.
 - `version` is semver, `major.minor.patch`.
 - `format` is the source format's version, `1`. A reader refuses one newer than it knows.
-- Each dependency is `{ "slug", "version" }` for a package it builds on, the lowest version it works with, or `{ "slug", "hash" }` for an asset package pinned by its zip's SHA-256, 64 lowercase hex digits.
+- Each dependency names a package it builds on by `slug`, with `version`, the lowest version it works with, `hash`, its release zip's SHA-256 in 64 lowercase hex digits to pin exactly that release, or both. A Game made from a World pins a dependency pinned by both even when it isn't installed yet, to be supplied.
 
 ## Sets
 

@@ -139,17 +139,13 @@ impl Manifest {
                 return bad("it depends on itself".to_string());
             }
             match (&d.version, &d.hash) {
-                (Some(_), None) => {}
-                (None, Some(hash)) if is_hash(hash) => {}
-                (None, Some(hash)) => {
+                (_, Some(hash)) if !is_hash(hash) => {
                     return bad(format!("{}'s hash {hash:?} isn't a SHA-256 in hex", d.slug));
                 }
-                _ => {
-                    return bad(format!(
-                        "dependency {} needs a version or a hash, not both",
-                        d.slug
-                    ));
+                (None, None) => {
+                    return bad(format!("dependency {} needs a version, a hash or both", d.slug));
                 }
+                _ => {}
             }
         }
         Ok(())
@@ -265,6 +261,23 @@ mod tests {
     }
 
     #[test]
+    fn a_dependency_names_a_version_a_hash_or_both() {
+        let (_dir, f) = folder();
+        let hash = "a".repeat(64);
+        for dep in [
+            r#"{"slug":"y","version":"1.0.0"}"#.to_string(),
+            format!(r#"{{"slug":"y","hash":"{hash}"}}"#),
+            format!(r#"{{"slug":"y","version":"1.0.0","hash":"{hash}"}}"#),
+        ] {
+            let text = format!(
+                r#"{{"slug":"x","kind":"world","name":"X","version":"1.0.0","format":1,"dependencies":[{dep}]}}"#
+            );
+            f.write(MANIFEST, text.as_bytes()).unwrap();
+            assert!(Manifest::read(&f).is_ok(), "{dep}");
+        }
+    }
+
+    #[test]
     fn bad_manifests_are_refused() {
         let (_dir, f) = folder();
         assert!(matches!(Manifest::read(&f), Err(Error::Invalid(..))));
@@ -275,6 +288,7 @@ mod tests {
             r#"{"slug":"x","kind":"world","name":"X","version":"1.0.0","format":1,"dependencies":[{"slug":"y"}]}"#,
             r#"{"slug":"x","kind":"world","name":"X","version":"1.0.0","format":1,"dependencies":[{"slug":"x","version":"1.0.0"}]}"#,
             r#"{"slug":"x","kind":"world","name":"X","version":"1.0.0","format":1,"dependencies":[{"slug":"y","hash":"abc"}]}"#,
+            r#"{"slug":"x","kind":"world","name":"X","version":"1.0.0","format":1,"dependencies":[{"slug":"y","version":"1.0.0","hash":"abc"}]}"#,
         ];
         for case in cases {
             f.write(MANIFEST, case.as_bytes()).unwrap();

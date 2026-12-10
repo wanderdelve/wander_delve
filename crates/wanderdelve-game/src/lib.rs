@@ -202,7 +202,8 @@ impl Game {
 
     /// Installs into `packages` a release supplied for one of its packages that's missing,
     /// refusing one it doesn't pin: where it went.
-    pub fn supply(&self, packages: &installed::Packages, bytes: &[u8]) -> Result<PathBuf> {
+    /// What it needs in turn is pinned too, and the Game written, where it wasn't yet.
+    pub fn supply(&mut self, packages: &installed::Packages, bytes: &[u8]) -> Result<PathBuf> {
         let hash = wanderdelve_source::release::hash_of_bytes(bytes);
         let Some(pin) = self.file.packages.iter().find(|p| p.hash == hash) else {
             return Err(Error::Invalid(format!(
@@ -211,6 +212,12 @@ impl Game {
             )));
         };
         let path = packages.install(bytes, Some(&pin.hash))?;
+        let needs = Manifest::read(&Folder::open(&path)?)?.dependencies;
+        let before = self.file.packages.len();
+        pin_needs(&mut self.file.packages, needs, packages)?;
+        if self.file.packages.len() != before {
+            self.write()?;
+        }
         Ok(path)
     }
 
@@ -230,22 +237,7 @@ impl Game {
         }
         let mut pins = vec![pin_of(&manifest, world)?];
         let installed = installed::Packages::new(packages);
-        let mut todo = manifest.dependencies.clone();
-        while let Some(need) = todo.pop() {
-            if pins.iter().any(|p| p.slug == need.slug) {
-                continue;
-            }
-            let Some((found, hash)) = installed.newest_fitting(&need)? else {
-                return Err(Error::Missing(need.slug.clone(), packages.display().to_string()));
-            };
-            todo.extend(found.manifest.dependencies.iter().cloned());
-            pins.push(Pin {
-                slug: found.manifest.slug,
-                version: found.manifest.version,
-                hash,
-            });
-        }
-        pins.sort_by(|a, b| a.slug.cmp(&b.slug));
+        pin_needs(&mut pins, manifest.dependencies.clone(), &installed)?;
         Ok(Game {
             folder: folder.to_path_buf(),
             file: GameFile {
@@ -255,6 +247,41 @@ impl Game {
             },
         })
     }
+}
+
+/// Pins in `pins` what `todo` needs, and what that needs in turn: the newest installed release
+/// that fits each. One pinned by its hash and version that isn't installed is pinned as it is,
+/// missing till it's supplied, and what it needs is pinned then.
+fn pin_needs(
+    pins: &mut Vec<Pin>,
+    mut todo: Vec<wanderdelve_source::manifest::Dependency>,
+    installed: &installed::Packages,
+) -> Result<()> {
+    while let Some(need) = todo.pop() {
+        if pins.iter().any(|p| p.slug == need.slug) {
+            continue;
+        }
+        match (installed.newest_fitting(&need)?, need.hash, need.version) {
+            (Some((found, hash)), _, _) => {
+                todo.extend(found.manifest.dependencies.iter().cloned());
+                pins.push(Pin {
+                    slug: found.manifest.slug,
+                    version: found.manifest.version,
+                    hash,
+                });
+            }
+            (None, Some(hash), Some(version)) => pins.push(Pin {
+                slug: need.slug,
+                version,
+                hash,
+            }),
+            (None, _, _) => {
+                return Err(Error::Missing(need.slug, installed.dir().display().to_string()));
+            }
+        }
+    }
+    pins.sort_by(|a, b| a.slug.cmp(&b.slug));
+    Ok(())
 }
 
 fn pin_of(manifest: &Manifest, path: &Path) -> Result<Pin> {

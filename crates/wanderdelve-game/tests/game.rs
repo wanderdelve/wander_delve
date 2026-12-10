@@ -136,7 +136,7 @@ fn a_missing_package_is_supplied_only_by_its_own_release() {
     let dir = tempfile::tempdir().unwrap();
     let world = released(dir.path());
     let packages = dir.path().join("packages");
-    let game = Game::of_world(&dir.path().join("games/mine"), "Mine", &world, &packages).unwrap();
+    let mut game = Game::of_world(&dir.path().join("games/mine"), "Mine", &world, &packages).unwrap();
     let bits = packages.join(game.file.packages[1].file_name());
     let bytes = std::fs::read(&bits).unwrap();
     std::fs::remove_file(&bits).unwrap();
@@ -192,4 +192,71 @@ fn a_newer_version_of_a_games_world_is_found_to_upgrade_to() {
     }
     let newer = game.newer_world(&packages).unwrap();
     assert_eq!(newer.manifest.version.to_string(), "0.3.0");
+}
+
+#[test]
+fn a_package_pinned_by_hash_but_missing_is_pinned_and_what_it_needs_pinned_once_supplied() {
+    let dir = tempfile::tempdir().unwrap();
+    let packages = dir.path().join("packages");
+    release(
+        dir.path(),
+        Package::new(Manifest::new("stock-fonts", Kind::Assets, "Fonts")),
+    );
+    let mut tunes = Manifest::new("stock-tunes", Kind::Assets, "Tunes");
+    tunes.dependencies.push(Dependency {
+        slug: "stock-fonts".into(),
+        version: Some("0.1.0".parse().unwrap()),
+        hash: None,
+    });
+    let tunes = release(dir.path(), Package::new(tunes));
+    let tunes_bytes = std::fs::read(&tunes).unwrap();
+    let tunes_hash = wanderdelve_source::release::hash_of_bytes(&tunes_bytes);
+    std::fs::remove_file(&tunes).unwrap();
+
+    let mut m = Manifest::new("small", Kind::World, "Small");
+    m.dependencies.push(Dependency {
+        slug: "stock-tunes".into(),
+        version: Some("0.1.0".parse().unwrap()),
+        hash: Some(tunes_hash.clone()),
+    });
+    let mut p = Package::new(m);
+    let settings = json!({"name": "Small"}).as_object().unwrap().clone();
+    p.records.insert("world", "settings", settings).unwrap();
+    let world = release(dir.path(), p);
+
+    let folder = dir.path().join("games/mine");
+    let mut game = Game::of_world(&folder, "Mine", &world, &packages).unwrap();
+    game.write().unwrap();
+    let slugs = |g: &Game| g.file.packages.iter().map(|p| p.slug.clone()).collect::<Vec<_>>();
+    assert_eq!(
+        slugs(&game),
+        ["small", "stock-tunes"],
+        "what tunes needs isn't known yet"
+    );
+    assert_eq!(game.file.packages[1].hash, tunes_hash);
+    assert!(game.load(&packages).is_err(), "tunes is missing");
+
+    let store = wanderdelve_game::installed::Packages::new(&packages);
+    game.supply(&store, &tunes_bytes).unwrap();
+    assert_eq!(slugs(&game), ["small", "stock-fonts", "stock-tunes"]);
+    assert_eq!(slugs(&Game::read(&folder).unwrap()), slugs(&game), "written");
+    assert!(game.load(&packages).is_ok());
+
+    let mut unpinned = Manifest::new("other", Kind::World, "Other");
+    unpinned.dependencies.push(Dependency {
+        slug: "stock-gone".into(),
+        version: Some("0.1.0".parse().unwrap()),
+        hash: None,
+    });
+    let mut p = Package::new(unpinned);
+    let settings = json!({"name": "Other"}).as_object().unwrap().clone();
+    p.records.insert("world", "settings", settings).unwrap();
+    let other = release(dir.path(), p);
+    assert!(
+        matches!(
+            Game::of_world(&dir.path().join("games/other"), "Other", &other, &packages),
+            Err(Error::Missing(..))
+        ),
+        "one not pinned by hash has to be installed"
+    );
 }
