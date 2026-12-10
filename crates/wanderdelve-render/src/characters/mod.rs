@@ -7,6 +7,7 @@
 pub mod armor;
 pub mod bodies;
 pub mod body;
+pub mod cast;
 pub mod clips;
 pub mod extras;
 pub mod figures;
@@ -24,6 +25,8 @@ pub use recipe::{resolve_recipe, resolve_recipe_value};
 
 #[cfg(test)]
 mod body_tests;
+#[cfg(test)]
+mod cast_tests;
 #[cfg(test)]
 mod clips_tests;
 #[cfg(test)]

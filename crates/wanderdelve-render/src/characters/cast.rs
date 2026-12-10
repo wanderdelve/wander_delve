@@ -1,0 +1,268 @@
+//! Everyone drawn, as the old client's `play/others.js` draws them: each unit's look filled in
+//! the same way each time it appears, built into a figure once, and played the clip for what it's
+//! doing, at the rate its feet keep pace with the ground.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use serde_json::Value;
+use wanderdelve_source::PackageSet;
+
+use super::bodies::{Bodies, BodyDef};
+use super::body::{body_mesh, skeleton};
+use super::clips::{Baked, Clip, Rig, role_clips, stride_rate};
+use super::figures::{Figure, FigureMesh};
+use super::look::Look;
+use super::recipe::resolve_recipe;
+
+/// What characters are made from: the bodies and the baked clips the packages hold, the
+/// stock-characters package's `bodies` and `clips` assets.
+#[derive(Debug, Default)]
+pub struct Kit {
+    pub bodies: Bodies,
+    pub baked: Option<Baked>,
+}
+
+impl Kit {
+    /// The kit in the packages of `set`: every body, and the clips named `baked`.
+    pub fn read(set: &PackageSet) -> anyhow::Result<Kit> {
+        let mut kit = Kit::default();
+        for member in set.members() {
+            let assets = set.assets(member.slug(), &["bodies", "clips"])?;
+            for (id, asset) in assets.of("bodies") {
+                let text = std::str::from_utf8(&asset.bytes)?;
+                let body = BodyDef::parse(text).map_err(|e| anyhow::anyhow!("body {id}: {e}"))?;
+                kit.bodies.insert(id, body);
+            }
+            for (id, asset) in assets.of("clips") {
+                if id == "baked" {
+                    let text = std::str::from_utf8(&asset.bytes)?;
+                    kit.baked = Some(Baked::parse(text).map_err(|e| anyhow::anyhow!("clips {id}: {e}"))?);
+                }
+            }
+        }
+        Ok(kit)
+    }
+}
+
+/// A unit's id at or under this is a corpse's, which keeps its own look.
+const CORPSE_IDS: i64 = -(1 << 40);
+/// How many looks a creature's mobs are drawn in, unless it says.
+const VARIANTS: i64 = 8;
+
+/// A seeded random, so someone's look fills in the same way each time they appear.
+fn seeded(seed: i64) -> impl FnMut() -> f64 {
+    let mut s = (seed as u32).max(1);
+    move || {
+        s = s.wrapping_mul(1664525).wrapping_add(1013904223);
+        f64::from(s) / 4294967296.0
+    }
+}
+
+/// The seed a unit's look fills in from: its id for one with its own look (a player, a corpse or
+/// an NPC), or else its variant's, one of `variants`.
+pub fn look_seed(id: i64, npc: bool, variants: i64) -> i64 {
+    if id >= 0 || id <= CORPSE_IDS || npc {
+        return id;
+    }
+    let variants = if variants > 0 { variants } else { VARIANTS };
+    let variant = id.abs() % variants;
+    i64::from(((variant + 1) as i32).wrapping_mul(0x9e3779b1_u32 as i32))
+}
+
+/// How a unit's moving: whether it moves and which way (ahead, back, left or right), walking or
+/// running and how fast, swimming, in the air, sitting, turning on the spot (1 left, -1 right),
+/// or dead.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Stance {
+    pub speed: f64,
+    pub way: Way,
+    pub walking: bool,
+    pub swimming: bool,
+    pub airborne: bool,
+    pub sitting: bool,
+    pub turning: i64,
+    pub dead: bool,
+}
+
+/// Which way a unit moves against the way it faces.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Way {
+    #[default]
+    Ahead,
+    Back,
+    Left,
+    Right,
+}
+
+/// A unit to draw this frame: its id, its look as the server gives it, whether it's an NPC, how
+/// many looks its creature comes in, where it stands and faces, and how it's moving.
+pub struct Unit<'a> {
+    pub id: i64,
+    pub look: &'a Value,
+    pub npc: bool,
+    pub variants: i64,
+    pub at: [f64; 3],
+    pub yaw: f64,
+    pub stance: Stance,
+}
+
+/// A unit as drawn: the look it was made from, its figure's mesh, its rig, its clips made so far,
+/// and the clip playing, how far through and whether it plays once.
+struct Drawn {
+    from: Value,
+    mesh: Arc<FigureMesh>,
+    rig: Rig,
+    look: Look,
+    clips: HashMap<String, Option<Clip>>,
+    playing: String,
+    time: f64,
+    once: bool,
+}
+
+/// Everyone drawn, by id.
+#[derive(Default)]
+pub struct Cast {
+    drawn: HashMap<i64, Drawn>,
+}
+
+impl Cast {
+    /// The figures of `units`, each moved on `dt` seconds through its clip, with what `kit` holds.
+    /// One whose body isn't a person's isn't drawn yet.
+    pub fn frame(&mut self, kit: &Kit, units: &[Unit<'_>], dt: f64) -> Vec<Figure> {
+        let ids: std::collections::HashSet<i64> = units.iter().map(|u| u.id).collect();
+        self.drawn.retain(|id, _| ids.contains(id));
+        let mut out = Vec::new();
+        for unit in units {
+            if self.drawn.get(&unit.id).is_none_or(|d| &d.from != unit.look) {
+                match made(kit, unit) {
+                    Some(drawn) => self.drawn.insert(unit.id, drawn),
+                    None => {
+                        self.drawn.remove(&unit.id);
+                        continue;
+                    }
+                };
+            }
+            let drawn = self.drawn.get_mut(&unit.id).expect("just made");
+            let pose = drawn.play(kit, &unit.stance, dt);
+            out.push(Figure::placed(
+                drawn.mesh.clone(),
+                &pose,
+                unit.at.map(|v| v as f32),
+                unit.yaw as f32,
+            ));
+        }
+        out
+    }
+}
+
+/// A unit's figure made from its look, or None for one whose body isn't a person's.
+fn made(kit: &Kit, unit: &Unit<'_>) -> Option<Drawn> {
+    let body = unit.look.get("body").and_then(Value::as_str).unwrap_or("");
+    if !body.is_empty()
+        && kit
+            .bodies
+            .get(body)
+            .is_some_and(|b: &BodyDef| b.skeleton != "humanoid")
+    {
+        return None;
+    }
+    let mut random = seeded(look_seed(unit.id, unit.npc, unit.variants));
+    let look = resolve_recipe(unit.look, &kit.bodies, &mut random);
+    let mesh = Arc::new(FigureMesh::of(&body_mesh(&look, &kit.bodies)));
+    let rig = Rig::new(&skeleton(&look), &look);
+    Some(Drawn {
+        from: unit.look.clone(),
+        mesh,
+        rig,
+        look,
+        clips: HashMap::new(),
+        playing: String::new(),
+        time: 0.0,
+        once: false,
+    })
+}
+
+/// The clips a person moving each way plays, walking and running.
+fn gait(walking: bool, way: Way) -> &'static str {
+    match (walking, way) {
+        (true, Way::Ahead) => "Walk_Loop",
+        (true, Way::Left) => "Walk_Left_Loop",
+        (true, Way::Right) => "Walk_Right_Loop",
+        (true, Way::Back) => "Walk_Back_Loop",
+        (false, Way::Ahead) => "Run_Fwd_Loop",
+        (false, Way::Left) => "Run_Left_Loop",
+        (false, Way::Right) => "Run_Right_Loop",
+        (false, Way::Back) => "Run_Back_Loop",
+    }
+}
+
+impl Drawn {
+    /// Its clip `name`, made the first time it's asked for.
+    fn clip(&mut self, kit: &Kit, name: &str) -> Option<&Clip> {
+        if !self.clips.contains_key(name) {
+            let clip = kit.baked.as_ref().and_then(|b| self.rig.clip(b, name));
+            self.clips.insert(name.to_string(), clip);
+        }
+        self.clips[name].as_ref()
+    }
+
+    /// Plays the clip for `stance` on `dt` seconds, as others.js's animate does, and gives its
+    /// bones' pose.
+    fn play(&mut self, kit: &Kit, stance: &Stance, dt: f64) -> Vec<[f32; 16]> {
+        let (name, once) = if stance.dead {
+            (
+                role_clips(&self.look).get("death").copied().unwrap_or("Death01"),
+                true,
+            )
+        } else if stance.swimming {
+            (
+                if stance.speed > 0.0 {
+                    "Swim_Fwd_Loop"
+                } else {
+                    "Swim_Idle_Loop"
+                },
+                false,
+            )
+        } else if stance.airborne {
+            ("Jump_Loop", false)
+        } else if stance.speed > 0.0 {
+            (gait(stance.walking, stance.way), false)
+        } else if stance.sitting {
+            ("Sit_Ground_Idle_Loop", false)
+        } else if stance.turning != 0 {
+            (
+                if stance.turning > 0 {
+                    "Turn_Left_Loop"
+                } else {
+                    "Turn_Right_Loop"
+                },
+                false,
+            )
+        } else {
+            ("Idle_Loop", false)
+        };
+        // A clip it hasn't got leaves it standing.
+        let name = if self.clip(kit, name).is_some() {
+            name
+        } else {
+            "Idle_Loop"
+        };
+        self.clip(kit, name);
+        if self.playing != name {
+            self.playing = name.to_string();
+            self.time = 0.0;
+            self.once = once;
+        }
+        let rig = &self.rig;
+        let Some(clip) = self.clips.get(name).and_then(Option::as_ref) else {
+            return rig.pose(None, 0.0);
+        };
+        self.time += dt * stride_rate(clip, rig, stance.speed);
+        if self.once {
+            // Played once, it holds its last frame.
+            self.time = self.time.min(clip.duration - 1e-6);
+        }
+        rig.pose(Some(clip), self.time)
+    }
+}

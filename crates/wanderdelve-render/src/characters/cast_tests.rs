@@ -1,0 +1,131 @@
+use serde_json::{Value, json};
+
+use super::cast::{Cast, Kit, Stance, Unit, Way, look_seed};
+
+/// A package holding the test bodies' orc, a wolf, and the sample clips, read as a kit.
+fn kit() -> (tempfile::TempDir, Kit) {
+    let dir = tempfile::tempdir().unwrap();
+    let package = dir.path().join("stock-characters");
+    let testdata = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/characters");
+    std::fs::create_dir_all(package.join("assets/bodies")).unwrap();
+    std::fs::create_dir_all(package.join("assets/clips")).unwrap();
+    std::fs::write(
+        package.join("package.json"),
+        r#"{"slug": "stock-characters", "kind": "assets", "name": "Stock characters", "version": "0.1.0", "format": 1, "dependencies": []}"#,
+    )
+    .unwrap();
+    let asset = |kind: &str, id: &str, bytes: Vec<u8>, ext: &str| {
+        let folder = package.join("assets").join(kind);
+        std::fs::write(folder.join(format!("{id}.{ext}.json")), bytes).unwrap();
+        std::fs::write(
+            folder.join(format!("{id}.json")),
+            format!(r#"{{"name": "{id}", "file": "{id}.{ext}.json"}}"#),
+        )
+        .unwrap();
+    };
+    asset(
+        "bodies",
+        "orc",
+        std::fs::read(testdata.join("bodies/orc.body.json")).unwrap(),
+        "body",
+    );
+    asset(
+        "bodies",
+        "wolf",
+        br#"{"skeleton": "quadruped", "look": {}}"#.to_vec(),
+        "body",
+    );
+    asset(
+        "clips",
+        "baked",
+        std::fs::read(testdata.join("clips.json")).unwrap(),
+        "clips",
+    );
+    let set = wanderdelve_source::PackageSet::in_folder(dir.path()).unwrap();
+    let kit = Kit::read(&set).unwrap();
+    (dir, kit)
+}
+
+fn unit(id: i64, look: &Value, stance: Stance) -> Unit<'_> {
+    Unit {
+        id,
+        look,
+        npc: false,
+        variants: 0,
+        at: [10.0, 0.0, 20.0],
+        yaw: 0.0,
+        stance,
+    }
+}
+
+#[test]
+fn the_kit_holds_the_packages_bodies_and_clips() {
+    let (_dir, kit) = kit();
+    assert!(kit.bodies.get("orc").is_some_and(|b| b.skeleton == "humanoid"));
+    assert!(kit.bodies.get("wolf").is_some());
+    assert!(
+        kit.baked
+            .as_ref()
+            .is_some_and(|b| b.clips.contains_key("Walk_Loop"))
+    );
+}
+
+#[test]
+fn looks_fill_in_from_the_seeds_the_old_client_gave_them() {
+    // Mobs share their creature's few looks; players, NPCs and corpses keep their own.
+    let wolves: std::collections::HashSet<i64> = (1..=100).map(|i| look_seed(-i, false, 0)).collect();
+    assert_eq!(wolves.len(), 8);
+    assert_eq!(look_seed(-3, false, 0), look_seed(-11, false, 0));
+    assert_eq!(
+        (1..=100)
+            .map(|i| look_seed(-i, false, 3))
+            .collect::<std::collections::HashSet<_>>()
+            .len(),
+        3
+    );
+    assert_eq!(look_seed(-5, true, 0), -5);
+    assert_eq!(look_seed(42, false, 0), 42);
+    assert_eq!(look_seed(-(1 << 41), false, 0), -(1 << 41));
+}
+
+#[test]
+fn everyone_is_drawn_once_made_and_moves_as_they_go() {
+    let (_dir, kit) = kit();
+    let mut cast = Cast::default();
+    let person = json!({"hair": "long"});
+    let orc = json!({"body": "orc"});
+    let wolf = json!({"body": "wolf"});
+    let standing = Stance::default();
+    let running = Stance {
+        speed: 7.5,
+        way: Way::Ahead,
+        walking: true,
+        ..Stance::default()
+    };
+    let units = [
+        unit(1, &person, standing.clone()),
+        unit(-7, &orc, running.clone()),
+        unit(-8, &wolf, standing.clone()),
+    ];
+    let figures = cast.frame(&kit, &units, 0.1);
+    // The wolf's body isn't a person's: it waits for its frame.
+    assert_eq!(figures.len(), 2);
+    let again = cast.frame(&kit, &units, 0.1);
+    assert_eq!(again[0].mesh.id, figures[0].mesh.id, "made once");
+    assert_ne!(again[1].matrices, figures[1].matrices, "the orc walks on");
+    // Placed where it stands: its root bone's matrix carries it there.
+    let root = glam::Mat4::from_cols_array(&figures[0].matrices[0]);
+    assert!((root.w_axis.truncate() - glam::Vec3::new(10.0, 0.0, 20.0)).length() < 1e-4);
+    // A new look is made again; one gone is let go.
+    let bald = json!({"hair": "bald"});
+    let figures = cast.frame(&kit, &[unit(1, &bald, standing.clone())], 0.1);
+    assert_ne!(figures[0].mesh.id, again[0].mesh.id);
+    // The dead fall once and lie still.
+    let dead = Stance {
+        dead: true,
+        ..Stance::default()
+    };
+    let first = cast.frame(&kit, &[unit(1, &bald, dead.clone())], 5.0);
+    let later = cast.frame(&kit, &[unit(1, &bald, dead)], 5.0);
+    assert_eq!(first[0].matrices, later[0].matrices);
+}
