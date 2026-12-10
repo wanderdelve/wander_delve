@@ -10,46 +10,33 @@ pub const FOLDER_NAME: &str = "wanderdelve";
 #[cfg(not(target_os = "linux"))]
 pub const FOLDER_NAME: &str = "WanderDelve";
 
-/// The app's folders. The root holds everything people keep: options, worlds, logs and later
-/// packages and Games. The cache holds what can be built or fetched again.
+/// The app's folders, all in its root: options, worlds, logs, packages and Games, and in `cache/`
+/// what can be derived again (`manage::cache_in`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Folders {
     root: PathBuf,
-    cache: PathBuf,
 }
 
 impl Folders {
     /// The standard place for this user: `~/Library/Application Support/WanderDelve` on macOS,
     /// `%LOCALAPPDATA%\WanderDelve` on Windows, `$XDG_DATA_HOME/wanderdelve` on Linux (by default
-    /// `~/.local/share/wanderdelve`). The cache goes in the OS's cache folder, or in the root's
-    /// `cache/` on Windows, where the two are the same folder.
+    /// `~/.local/share/wanderdelve`).
     ///
     /// `None` only where the OS gives no home folder.
     pub fn standard() -> Option<Folders> {
         let base = directories::BaseDirs::new()?;
-        let root = base.data_local_dir().join(FOLDER_NAME);
-        let cache = if base.cache_dir() == base.data_local_dir() {
-            root.join("cache")
-        } else {
-            base.cache_dir().join(FOLDER_NAME)
-        };
-        Some(Folders { root, cache })
+        Some(Folders::at(base.data_local_dir().join(FOLDER_NAME)))
     }
 
-    /// Everything in `root`, the cache in its `cache/`: for portable installs and tests.
+    /// Everything in `root`: for portable installs and tests.
     pub fn at(root: impl Into<PathBuf>) -> Folders {
-        let root = root.into();
-        Folders {
-            cache: root.join("cache"),
-            root,
-        }
+        Folders { root: root.into() }
     }
 
     /// Makes the folders that don't exist yet.
     pub fn create(&self) -> io::Result<()> {
         for dir in [
             &self.root,
-            &self.cache,
             &self.logs(),
             &self.worlds(),
             &self.packages(),
@@ -63,11 +50,6 @@ impl Folders {
     /// The root folder.
     pub fn root(&self) -> &Path {
         &self.root
-    }
-
-    /// The cache folder: downloads in progress, thumbnails and built caches.
-    pub fn cache(&self) -> &Path {
-        &self.cache
     }
 
     /// The options file.

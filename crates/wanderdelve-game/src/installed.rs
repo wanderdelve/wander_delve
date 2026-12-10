@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use wanderdelve_source::files::Folder;
-use wanderdelve_source::manifest::{Kind, Manifest, Version};
+use wanderdelve_source::manifest::{Kind, Manifest};
 use wanderdelve_source::release::hash_of;
 
 use crate::{Error, Game, Result};
@@ -126,13 +126,6 @@ impl Packages {
     pub fn install_file(&self, path: &Path) -> Result<PathBuf> {
         let bytes = std::fs::read(path).map_err(|e| Error::Io(path.display().to_string(), e))?;
         self.install(&bytes, None)
-    }
-
-    /// Whether a release with this hash is installed, by its name.
-    pub fn has(&self, slug: &str, version: Version, hash: &str) -> bool {
-        self.dir
-            .join(format!("{slug}-{version}-{}.zip", hash.get(..8).unwrap_or(hash)))
-            .is_file()
     }
 
     /// The installed packages, in order of slug then version; those that don't read are left

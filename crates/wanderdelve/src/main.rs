@@ -122,7 +122,7 @@ mod tests {
         let args = Args::try_parse_from(["wanderdelve", "--data-dir", "/games/wd"]).unwrap();
         let folders = args.folders().unwrap();
         assert_eq!(folders.root(), PathBuf::from("/games/wd"));
-        assert_eq!(folders.cache(), PathBuf::from("/games/wd/cache"));
+        assert_eq!(folders.games(), PathBuf::from("/games/wd/games"));
     }
 
     #[test]
