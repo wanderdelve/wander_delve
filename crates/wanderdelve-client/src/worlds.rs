@@ -21,6 +21,15 @@ pub struct WorldEntry {
     pub cover: Option<Arc<[u8]>>,
     /// Why it can't be played, if it can't.
     pub problem: Option<String>,
+    /// A newer version of a Game's World that's installed, for Manage to upgrade it to.
+    pub newer: Option<Newer>,
+}
+
+/// A newer version of a Game's World: the version, and the Game's folder.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Newer {
+    pub version: String,
+    pub game: PathBuf,
 }
 
 /// What a world offers new characters, and what its classes and specializations are called.
@@ -331,6 +340,7 @@ impl ZipWorlds {
                     id,
                     cover: None,
                     problem: Some(err.to_string()),
+                    newer: None,
                 };
             }
         };
@@ -360,6 +370,7 @@ impl ZipWorlds {
             id,
             cover,
             problem,
+            newer: None,
         }
     }
 }
@@ -517,16 +528,20 @@ fn game_entry(id: String, folder: &Path, packages: Option<&Path>) -> WorldEntry 
     let read = wanderdelve_game::Game::read(folder).and_then(|game| {
         let packages = packages.map_or_else(|| game.default_packages(), Path::to_path_buf);
         let releases = game.releases(&packages)?;
+        let newer = game.newer_world(&packages).map(|newer| Newer {
+            version: newer.manifest.version.to_string(),
+            game: folder.to_path_buf(),
+        });
         let world = game
             .file
             .packages
             .iter()
             .position(|p| p.slug == game.file.world)
             .and_then(|i| releases.get(i).cloned());
-        Ok((game, world))
+        Ok((game, world, newer))
     });
     match read {
-        Ok((game, world)) => {
+        Ok((game, world, newer)) => {
             let cover = world
                 .and_then(|path| wanderdelve_source::files::Folder::open(&path).ok())
                 .and_then(|folder| folder.read("cover.png").ok().flatten())
@@ -537,6 +552,7 @@ fn game_entry(id: String, folder: &Path, packages: Option<&Path>) -> WorldEntry 
                 id,
                 cover,
                 problem: None,
+                newer,
             }
         }
         Err(e) => WorldEntry {
@@ -547,6 +563,7 @@ fn game_entry(id: String, folder: &Path, packages: Option<&Path>) -> WorldEntry 
             id,
             cover: None,
             problem: Some(e.to_string()),
+            newer: None,
         },
     }
 }
@@ -582,6 +599,7 @@ fn package_entry(id: String, path: &Path) -> WorldEntry {
         id,
         cover: None,
         problem,
+        newer: None,
     }
 }
 

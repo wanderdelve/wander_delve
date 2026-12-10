@@ -176,3 +176,20 @@ fn a_new_games_folder_is_named_for_it_and_never_taken() {
     );
     assert_eq!(wanderdelve_game::free_folder(games, "../.."), games.join("game"));
 }
+
+#[test]
+fn a_newer_version_of_a_games_world_is_found_to_upgrade_to() {
+    let dir = tempfile::tempdir().unwrap();
+    let world = released(dir.path());
+    let packages = dir.path().join("packages");
+    let game = Game::of_world(&dir.path().join("games/mine"), "Mine", &world, &packages).unwrap();
+    assert!(game.newer_world(&packages).is_none());
+
+    for version in ["0.2.0", "0.3.0"] {
+        let mut m = Manifest::new("small", Kind::World, "Small");
+        m.version = version.parse().unwrap();
+        release(dir.path(), Package::new(m));
+    }
+    let newer = game.newer_world(&packages).unwrap();
+    assert_eq!(newer.manifest.version.to_string(), "0.3.0");
+}

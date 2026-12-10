@@ -251,6 +251,38 @@ pub fn game_in(root: &Path, folder: &str, name: &str) -> PathBuf {
     wanderdelve_game::testing::small_game(root, folder, name, Some(&tiny_png()))
 }
 
+/// Installs version 0.2.0 of the small World `game_in` makes Games of, in `root/packages/`.
+pub fn newer_small(root: &Path) {
+    use wanderdelve_source::{Kind, Manifest, Package};
+    let mut manifest = Manifest::new("small", Kind::World, "Small");
+    manifest.version = "0.2.0".parse().unwrap();
+    let src = root.join("src/small-newer");
+    Package::new(manifest).write(&src).unwrap();
+    let release = wanderdelve_source::release::build(&src).unwrap();
+    wanderdelve_game::installed::Packages::new(root.join("packages"))
+        .install(&release.bytes, None)
+        .unwrap();
+}
+
+#[test]
+fn a_games_entry_says_when_a_newer_version_of_its_world_is_installed() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let worlds = ZipWorlds::new(root.join("worlds"))
+        .with_packages(root.join("packages"))
+        .with_games(root.join("games"));
+    game_in(root, "mine", "My game");
+    assert_eq!(worlds.list()[0].newer, None);
+    newer_small(root);
+    assert_eq!(
+        worlds.list()[0].newer,
+        Some(crate::worlds::Newer {
+            version: "0.2.0".into(),
+            game: root.join("games/mine"),
+        })
+    );
+}
+
 #[test]
 fn play_lists_the_games_in_place_of_the_world_zips() {
     let dir = tempfile::tempdir().unwrap();

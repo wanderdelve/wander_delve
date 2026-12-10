@@ -3,7 +3,7 @@ use egui_kittest::kittest::Queryable;
 use crate::App;
 use crate::screens::manage::ManageScreen;
 use crate::testing::{self, click, fresh};
-use crate::worlds_tests::game_in;
+use crate::worlds_tests::{game_in, newer_small};
 
 /// What the screens share, with the files in `dir`.
 fn fresh_at(dir: &std::path::Path) -> crate::Shared {
@@ -91,4 +91,20 @@ fn the_users_tab_bans_a_player_and_deletes_a_character() {
     assert!(harness.query_by_label_contains("Open, newcomers").is_some());
     let users = crate::manage::users(&folder).unwrap();
     assert!(users.players[0].banned_at.is_some());
+}
+
+#[test]
+fn a_newer_world_shows_in_play_and_manage_offers_the_upgrade() {
+    let (data, shared) = fresh();
+    game_in(data.path(), "mine", "Mine");
+    newer_small(data.path());
+    let mut harness = testing::harness(App::new(crate::screens::play::PlayScreen::default(), shared));
+    testing::wait_for(&mut harness, "Mine");
+    harness.get_by_label("Mine").click();
+    testing::wait_for(&mut harness, "A newer version, 0.2.0, is installed.");
+
+    click(&mut harness, "Manage…");
+    assert_eq!(harness.state().titles().last(), Some(&"Manage"));
+    assert!(harness.query_by_label("0.2.0 is installed").is_some());
+    assert!(testing::disabled(&harness, "Upgrade to 0.2.0"));
 }

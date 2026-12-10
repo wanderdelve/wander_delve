@@ -218,6 +218,20 @@ impl PlayScreen {
                     ui.label(theme::muted(format!("It can't be played: {problem}.")));
                     return;
                 }
+                if let Some(newer) = &world.newer {
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new(format!("A newer version, {}, is installed.", newer.version))
+                                .color(theme::ACCENT),
+                        );
+                        if ui.button("Manage…").clicked() {
+                            nav = Nav::open(crate::screens::manage::ManageScreen::with_game(
+                                newer.game.clone(),
+                            ));
+                        }
+                    });
+                    ui.add_space(4.0);
+                }
                 let label = ui.label(theme::muted("Your name in this world"));
                 let field = ui
                     .add(
@@ -248,7 +262,10 @@ impl PlayScreen {
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Max), |ui| {
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    nav = self.enter(ui, world);
+                    let entered = self.enter(ui, world);
+                    if !matches!(entered, Nav::Stay) {
+                        nav = entered;
+                    }
                     match &self.details {
                         Some(Ok(details)) => {
                             if ui

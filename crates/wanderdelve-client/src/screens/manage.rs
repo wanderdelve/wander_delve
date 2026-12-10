@@ -96,6 +96,14 @@ impl Screen for ManageScreen {
 }
 
 impl ManageScreen {
+    /// Manage, open on the Game in `folder`.
+    pub fn with_game(folder: std::path::PathBuf) -> ManageScreen {
+        ManageScreen {
+            pane: Pane::Game(folder),
+            ..ManageScreen::default()
+        }
+    }
+
     fn list(&mut self, ui: &mut egui::Ui, shared: &Shared) {
         ui.label(theme::section("On this machine"));
         let games = self.games.clone().unwrap_or_default();
@@ -176,6 +184,13 @@ impl ManageScreen {
                     format!("{} {}", pin.slug, pin.version)
                 };
                 ui.label(what);
+                if Some(&pin.slug) == world.as_ref()
+                    && let Some(newer) = &row.newer_world
+                {
+                    ui.label(RichText::new(format!("{newer} is installed")).color(theme::ACCENT));
+                    ui.add_enabled(false, egui::Button::new(format!("Upgrade to {newer}")))
+                        .on_disabled_hover_text("Upgrading a Game isn't built yet.");
+                }
                 if *have {
                     ui.label(theme::muted("installed"));
                 } else {

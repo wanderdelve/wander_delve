@@ -163,6 +163,16 @@ impl Game {
         self.file.packages.iter().find(|p| p.slug == self.file.world)
     }
 
+    /// The newest release of its World installed in folder `packages`, if it's a newer version
+    /// than the one it's made from, for it to be upgraded to.
+    pub fn newer_world(&self, packages: &Path) -> Option<installed::Installed> {
+        let pin = self.world_pin()?;
+        installed::Packages::new(packages)
+            .list()
+            .into_iter()
+            .rfind(|p| p.manifest.slug == pin.slug && p.manifest.version > pin.version)
+    }
+
     /// Its packages' release zips in folder `packages`, each checked against its hash.
     pub fn releases(&self, packages: &Path) -> Result<Vec<PathBuf>> {
         let mut out = Vec::new();

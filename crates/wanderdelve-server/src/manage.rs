@@ -20,6 +20,8 @@ pub struct GameRow {
     pub running: bool,
     /// Each package it pins, and whether it's installed.
     pub packages: Vec<(Pin, bool)>,
+    /// A newer version of its World that's installed, for it to be upgraded to.
+    pub newer_world: Option<wanderdelve_source::manifest::Version>,
 }
 
 impl GameRow {
@@ -73,6 +75,9 @@ pub fn row(root: &Path, folder: &Path) -> GameRow {
             name: game.file.name.clone(),
             running: game.is_running(),
             packages: game.pins_installed(&packages_dir(root)),
+            newer_world: game
+                .newer_world(&packages_dir(root))
+                .map(|newer| newer.manifest.version),
             game: Ok(game),
         },
         Err(e) => GameRow {
@@ -81,6 +86,7 @@ pub fn row(root: &Path, folder: &Path) -> GameRow {
             game: Err(e.to_string()),
             running: false,
             packages: Vec::new(),
+            newer_world: None,
         },
     }
 }

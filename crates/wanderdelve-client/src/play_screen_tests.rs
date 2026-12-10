@@ -69,6 +69,7 @@ pub fn world(id: &str, name: &str) -> WorldEntry {
         name: name.into(),
         cover: None,
         problem: None,
+        newer: None,
     }
 }
 
