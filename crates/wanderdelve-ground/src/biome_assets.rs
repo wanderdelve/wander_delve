@@ -275,35 +275,21 @@ fn table(chosen: &[(usize, &BiomeAsset)]) -> Biomes {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use wanderdelve_source::files::Folder;
-
-    /// The stock-biomes package, as checked in for tests.
-    fn stock_package() -> Biomes {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/stock-biomes");
-        let folder = Folder::open(std::path::Path::new(path)).unwrap();
-        let assets = Assets::read_kinds(&folder, &[KIND]).unwrap();
-        numbered_biomes(&package_biomes("stock-biomes", &assets).unwrap())
-    }
 
     #[test]
-    fn the_stock_biomes_package_reads_as_the_built_in_table() {
-        let (package, built_in) = (stock_package(), Biomes::stock());
-        assert_eq!(package.biomes.len(), built_in.biomes.len());
-        assert_eq!(package.first, built_in.first);
-        for (ours, theirs) in package.biomes.iter().zip(&built_in.biomes) {
-            assert_eq!(
-                (ours.number, &ours.name, &ours.tags),
-                (theirs.number, &theirs.name, &theirs.tags)
-            );
-            assert_eq!(ours.water, theirs.water);
-            let (mut a, mut b) = (ours.definition.clone(), theirs.definition.clone());
-            // Scatters name objects by package now, and the built-in table's biomes have ids.
-            for d in [&mut a, &mut b] {
-                let fields = d.as_object_mut().unwrap();
-                fields.remove("scatters");
-                fields.remove("id");
-            }
-            assert_eq!(a, b, "{}", ours.name);
-        }
+    fn the_stock_biomes_borrow_by_number_and_scatter_by_package() {
+        let stock = Biomes::stock();
+        let numbers: Vec<usize> = stock.biomes.iter().map(|b| b.number).collect();
+        assert_eq!(numbers, (0..31).collect::<Vec<_>>());
+        let rocky = stock.biomes.iter().find(|b| b.name == "rocky").unwrap().number;
+        let borrows = stock
+            .biomes
+            .iter()
+            .flat_map(|b| b.definition["subBiomes"].as_array().cloned().unwrap_or_default());
+        assert!(borrows.into_iter().any(|s| s["groundAs"] == rocky));
+        assert_eq!(
+            stock.biomes[1].definition["scatters"][0]["objects"][0],
+            "stock-trees:trees/great broadleaf"
+        );
     }
 }

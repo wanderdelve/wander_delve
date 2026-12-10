@@ -13,6 +13,7 @@ license.md
 attributions.md
 records/<kind>/<id>.json
 lands/<land>/land.json
+lands/<land>/biomes.json
 lands/<land>/records/<kind>/<id>.json
 lands/<land>/ground/<cx>_<cz>.<layer>
 lands/<land>/placements/<cx>_<cz>.jsonl
@@ -25,6 +26,7 @@ assets/...
 - `license.md` gives the terms the package is under, and `attributions.md` the credits its sources ask for. Releases carry both as they are. Each stock package is CC0, and says so in its `license.md` with the CC0 1.0 legal code; a source under other terms, such as stock-soundfonts' font, has them there too.
 - `records/` holds the package's own records: creatures, NPCs, dialogues, items, classes, professions, lore, structures, templates, notes and the rest.
 - A Land is a continent. `land.json` holds its own settings. Its `records/` hold what's placed in it or drawn on it: quests, spawns, regions, roads, worn areas, zones, gathering, slabs, structures placed, cave networks.
+- `biomes.json` lists the biomes its cells keep, by name: `{"biomes": ["stock-biomes:plains", "stock-biomes:forest", null, ...]}`. A cell keeps a biome as its place in the list, so a name never moves once cells keep it; `null` marks a place no biome is at. A name is `<package>:<id>`, or a bare id for the World's own. A Land without one has no biomes.
 - `ground/` holds its grids, a file a chunk and layer. `placements/` holds its trees and objects. `caves/` holds each cave network's air.
 - `assets/` holds files read as they are, such as object definitions, baked meshes, music and icons, each with a JSON metadata file beside it. See Assets below.
 
@@ -73,7 +75,7 @@ An asset is a file read as it is, and its metadata. Under `assets/<kind>/`, `<id
 }
 ```
 
-An `assets` package holds assets and nothing else of its own. The stock objects and stock trees are such packages, each a definition per object kind under `assets/objects/`. A definition keeps the kind's footprint, height, `blocksSight` and solid recipe, which the server walks against. The stock structures are one too: themes under `assets/themes/`, opening styles under `assets/openings/`, hull shapes under `assets/hulls/` and structure templates under `assets/templates/`, each file a theme, style, hull or template as `themes.json`, `hulls.json` and `templates.json` in `data/stock/` have them. A package World's structures name them as `stock-structures:<id>`; world files' structures wear the built-in ones. The stock sounds are one too: each recording is an asset under `assets/sounds/`, its metadata's `sound` naming the sound it's one of, as abilities name it. The stock music has each score's `score.json` as an asset under `assets/scores/` and each of its MIDI files as one under `assets/scores/<score>/`, where the score's `file`s find them, boss tracks the same under `assets/bosses/`. It depends on stock-soundfonts, whose `assets/soundfonts/orchestral` is the font scores ask for by name. A World package keeps its own scores the same way, and its lore and icons under `assets/lore/` and `assets/icons/`.
+An `assets` package holds assets and nothing else of its own. The stock objects and stock trees are such packages, each a definition per object kind under `assets/objects/`. A definition keeps the kind's footprint, height, `blocksSight` and solid recipe, which the server walks against. The stock structures are one too: themes under `assets/themes/`, opening styles under `assets/openings/`, hull shapes under `assets/hulls/` and structure templates under `assets/templates/`, each file a theme, style, hull or template as `themes.json`, `hulls.json` and `templates.json` in `data/stock/` have them. A package World's structures name them as `stock-structures:<id>`; world files' structures wear the built-in ones. The stock biomes are one too, depending on stock objects and stock trees: each biome is an asset under `assets/biomes/`, its file `<id>.biome.json` a definition as `schema/biomes.schema.json` has it and its metadata its name and the `number` old-format world files keep it by. A sub-biome's `groundAs` and `clutterAs` name another biome, and a scatter's objects name sets as `stock-trees:trees/<set>` or objects as `<package>:<id>`. The compactor reports a biome naming what no package has, and a Land listing a biome no package has. World files find the biomes they keep by number among the installed packages. The stock sounds are one too: each recording is an asset under `assets/sounds/`, its metadata's `sound` naming the sound it's one of, as abilities name it. The stock music has each score's `score.json` as an asset under `assets/scores/` and each of its MIDI files as one under `assets/scores/<score>/`, where the score's `file`s find them, boss tracks the same under `assets/bosses/`. It depends on stock-soundfonts, whose `assets/soundfonts/orchestral` is the font scores ask for by name. A World package keeps its own scores the same way, and its lore and icons under `assets/lore/` and `assets/icons/`.
 
 ## Ground
 
@@ -98,7 +100,7 @@ A reader refuses a file whose header doesn't match its name, or whose body isn't
 
 ### Terrain
 
-`.terrain`: each cell's terrain, 512 rows of 512, each a `u16`: the biome's id (0-4095) times 16, plus its sub-biome (0 for the biome's own ground, 1-15 for the sub-biome in the biome's list). Painting the seeds works the cells out again; tools may write a sub-biome into single cells.
+`.terrain`: each cell's terrain, 512 rows of 512, each a `u16`: the biome's place in the Land's `biomes.json` (0-4095) times 16, plus its sub-biome (0 for the biome's own ground, 1-15 for the sub-biome in the biome's list). Painting the seeds works the cells out again; tools may write a sub-biome into single cells.
 
 ### Paint
 

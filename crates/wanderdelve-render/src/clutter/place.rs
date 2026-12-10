@@ -1,6 +1,6 @@
 //! Where clutter grows, as the old client's `v2/clutter.js` places it: by the water (reeds,
 //! pebbles, stones, lilies and water weed) and on dry ground by biome, from each biome's
-//! definition (`data/stock/biomes.json`). Each rule puts `per` of a kind in each 4 ft square of a
+//! definition (`schema/biomes.schema.json`). Each rule puts `per` of a kind in each 4 ft square of a
 //! kind of place, gathered into patches covering about `patches` of it where it says.
 
 use std::collections::HashSet;
