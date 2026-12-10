@@ -50,6 +50,7 @@ fn load(source: &Path, packages: &Path, package: &Package, problems: &mut Vec<St
         Ok(set) => Arc::new(set),
         Err(e) => return problems.push(e),
     };
+    problems.extend(wanderdelve_ground::biome_assets::biome_problems(&set, slug));
     if package.manifest.kind == Kind::World {
         match wanderdelve_world::World::read_package(set.clone(), slug) {
             Ok(world) => problems.extend(references(&world, package)),
@@ -59,11 +60,12 @@ fn load(source: &Path, packages: &Path, package: &Package, problems: &mut Vec<St
     if package.lands.is_empty() {
         return;
     }
-    let source = match wanderdelve_world::source::Source::package(set, slug) {
+    let source = match wanderdelve_world::source::Source::package(set.clone(), slug) {
         Ok(source) => Arc::new(source),
         Err(e) => return problems.push(e.to_string()),
     };
     for (key, land) in &package.lands {
+        problems.extend(unknown_biomes(&set, slug, key));
         let ground = wanderdelve_ground::Ground::of(source.clone(), key);
         problems.extend(unknown_objects(&ground, key, land));
         if let Err(e) = ground.platters() {
@@ -110,6 +112,22 @@ fn unknown_objects(
         .filter(|(kind, _)| ground.object_key(kind).is_none())
         .map(|(kind, (count, first))| format!("{first}: {kind} names no object here ({count} placed)"))
         .collect()
+}
+
+/// The biomes Land `key` of package `slug` lists in its biomes.json that no package in the set
+/// has, or why the list can't be read.
+fn unknown_biomes(set: &PackageSet, slug: &str, key: &str) -> Vec<String> {
+    let Some(member) = set.get(slug) else {
+        return Vec::new();
+    };
+    let file = format!("lands/{key}/biomes.json");
+    match wanderdelve_ground::biome_assets::land_biomes(&member.folder, set, slug, key) {
+        Ok((_, missing)) => missing
+            .into_iter()
+            .map(|name| format!("{file}: {name} names no biome here"))
+            .collect(),
+        Err(e) => vec![format!("{file}: {e}")],
+    }
 }
 
 /// What the package's records name that the World hasn't got, each saying which record and field.

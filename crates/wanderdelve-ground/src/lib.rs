@@ -218,13 +218,6 @@ pub struct Ground {
     warmer: warm::Warmer,
 }
 
-/// A Land's `biomes.json`: the biomes its cells store, by name, each at the place cells store it
-/// by; null for a place no biome is at.
-#[derive(serde::Deserialize)]
-struct LandBiomes {
-    biomes: Vec<Option<String>>,
-}
-
 /// What a package Land places across its plates: its slabs, each by the plate it's at, and its
 /// placed structures, each with the tiles it reaches.
 #[derive(Default)]
@@ -825,13 +818,8 @@ impl Ground {
         &self,
         world: &wanderdelve_world::source::PackageWorld,
     ) -> std::result::Result<Biomes, String> {
-        let path = format!("lands/{}/biomes.json", self.continent);
-        let Some(bytes) = world.folder.read(&path).map_err(|e| e.to_string())? else {
-            return Ok(Biomes::default());
-        };
-        let palette: LandBiomes = serde_json::from_slice(&bytes).map_err(|e| format!("{path}: {e}"))?;
-        let all = biome_assets::biome_assets(&world.set)?;
-        let (biomes, missing) = biome_assets::palette_biomes(&palette.biomes, &world.slug, &all);
+        let (biomes, missing) =
+            biome_assets::land_biomes(&world.folder, &world.set, &world.slug, &self.continent)?;
         if !missing.is_empty() {
             eprintln!(
                 "land {} lists biomes no package has: {}",

@@ -9,6 +9,7 @@ use std::sync::{Arc, RwLock};
 use serde_json::{Map, Value};
 use wanderdelve_source::PackageSet;
 use wanderdelve_source::assets::Assets;
+use wanderdelve_source::files::Folder;
 
 use crate::biomes::Biomes;
 
@@ -140,6 +141,83 @@ pub fn palette_biomes(palette: &[Option<String>], from: &str, all: &[BiomeAsset]
         k += 1;
     }
     (table(&chosen), missing)
+}
+
+/// A Land's `biomes.json`: the biomes its cells store, by name, each at the place cells store it
+/// by; null for a place no biome is at.
+#[derive(serde::Deserialize)]
+struct LandBiomes {
+    biomes: Vec<Option<String>>,
+}
+
+/// The table of Land `land`'s biomes, in World package `slug` in `folder`, found among `set`'s
+/// packages, and the names it lists that none has. A Land without a `biomes.json` has none.
+pub fn land_biomes(
+    folder: &Folder,
+    set: &PackageSet,
+    slug: &str,
+    land: &str,
+) -> Result<(Biomes, Vec<String>), String> {
+    let path = format!("lands/{land}/biomes.json");
+    let Some(bytes) = folder.read(&path).map_err(|e| e.to_string())? else {
+        return Ok((Biomes::default(), Vec::new()));
+    };
+    let palette: LandBiomes = serde_json::from_slice(&bytes).map_err(|e| format!("{path}: {e}"))?;
+    let all = biome_assets(set)?;
+    Ok(palette_biomes(&palette.biomes, slug, &all))
+}
+
+/// What package `slug`'s biomes name that `set` hasn't: biomes its sub-biomes borrow from, and
+/// objects its scatters place, `<package>:<id>` or `<package>:<collection>/<set>`, a bare name
+/// being its own. Each says which biome.
+pub fn biome_problems(set: &PackageSet, slug: &str) -> Vec<String> {
+    let all = match biome_assets(set) {
+        Ok(all) => all,
+        Err(e) => return vec![e],
+    };
+    let mut out = Vec::new();
+    let mut objects: HashMap<String, Vec<(String, Option<String>)>> = HashMap::new();
+    let mut has_object = |package: &str, name: &str| -> bool {
+        let listed = objects.entry(package.to_string()).or_insert_with(|| {
+            let Some(m) = set.get(package) else {
+                return Vec::new();
+            };
+            let listed = wanderdelve_source::assets::list(&m.folder, "objects").unwrap_or_default();
+            listed
+                .into_iter()
+                .map(|l| {
+                    let field = |f: &str| l.meta.get(f).and_then(Value::as_str).map(str::to_string);
+                    let grouped = field("collection")
+                        .zip(field("set"))
+                        .map(|(c, s)| format!("{c}/{s}"));
+                    (l.id, grouped)
+                })
+                .collect()
+        });
+        listed
+            .iter()
+            .any(|(id, grouped)| id == name || grouped.as_deref() == Some(name))
+    };
+    let prefix = format!("{slug}:");
+    for b in all.iter().filter(|b| b.name.starts_with(&prefix)) {
+        let file = format!("assets/{KIND}/{}", &b.name[prefix.len()..]);
+        for other in borrowed(&b.definition) {
+            if !all.iter().any(|a| a.name == other) {
+                out.push(format!(
+                    "{file}: a sub-biome borrows from {other}, which no package has"
+                ));
+            }
+        }
+        let scatters = b.definition["scatters"].as_array().into_iter().flatten();
+        for object in scatters.flat_map(|s| s["objects"].as_array().into_iter().flatten()) {
+            let Some(object) = object.as_str() else { continue };
+            let (package, name) = object.split_once(':').unwrap_or((slug, object));
+            if !has_object(package, name) {
+                out.push(format!("{file}: a scatter places {object}, which no package has"));
+            }
+        }
+    }
+    out
 }
 
 /// The table of every biome among `all` with a number, as world files store them; for a number

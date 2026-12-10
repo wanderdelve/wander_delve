@@ -172,3 +172,31 @@ fn a_structure_wearing_a_theme_or_hull_that_isnt_there_is_reported() {
         assert!(done.problems.contains(&want), "{want} in {:#?}", done.problems);
     }
 }
+
+#[test]
+fn biomes_naming_what_isnt_there_and_lands_listing_biomes_that_arent_are_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    let package = copy(dir.path());
+    let biomes = package.join("assets/biomes");
+    std::fs::create_dir_all(&biomes).unwrap();
+    std::fs::write(
+        biomes.join("meadow.json"),
+        r#"{"name": "meadow", "file": "meadow.biome.json"}"#,
+    )
+    .unwrap();
+    let meadow = r#"{"subBiomes": [{"id": 1, "name": "stones", "groundAs": "crag"}],
+        "scatters": [{"objects": ["stock-trees:trees/oak"], "spacing": 60}]}"#;
+    std::fs::write(biomes.join("meadow.biome.json"), meadow).unwrap();
+    let listed = r#"{"biomes": ["meadow", "fixture:nowhere", null]}"#;
+    std::fs::write(package.join("lands/verdant/biomes.json"), listed).unwrap();
+
+    let done = compact(&package, &dir.path().join("packages"));
+    assert_eq!(
+        done.problems,
+        [
+            "assets/biomes/meadow: a sub-biome borrows from fixture:crag, which no package has",
+            "assets/biomes/meadow: a scatter places stock-trees:trees/oak, which no package has",
+            "lands/verdant/biomes.json: fixture:nowhere names no biome here",
+        ]
+    );
+}
