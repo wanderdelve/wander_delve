@@ -63,6 +63,8 @@ pub(crate) mod testing {
         static N: AtomicUsize = AtomicUsize::new(0);
         let n = N.fetch_add(1, Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!("wanderdelve-tools-{}-{n}", std::process::id()));
+        // A run long gone with the same process id may have left it behind.
+        let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("a folder");
         dir
     }
