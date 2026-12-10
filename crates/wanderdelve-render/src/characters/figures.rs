@@ -8,6 +8,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Quat, Vec3};
 
 use super::body::BodyMesh;
+use super::weapons::Item;
 
 /// One corner of a body: where it rests, its color (linear), the bones it follows and how much
 /// each carries, whether it's chain mail, and its normal smoothed across the faces meeting there,
@@ -54,6 +55,40 @@ impl FigureMesh {
             vertices,
             bones: body.bones.len(),
         }
+    }
+}
+
+impl FigureMesh {
+    /// The mesh of a body holding `items`, in its hands or put away, each riding its bone as
+    /// characterMesh.js hangs it. Items aren't chain mail, and their normals are their own.
+    pub fn holding(body: &BodyMesh, items: &[Item], in_hand: bool) -> FigureMesh {
+        let mut mesh = FigureMesh::of(body);
+        for item in items {
+            let place = if in_hand { &item.in_hand } else { &item.away };
+            let Some(bone) = body.bones.iter().position(|b| b.name == place.bone) else {
+                continue;
+            };
+            let rest = Vec3::from_array(body.bones[bone].at.map(|v| v as f32));
+            let [x, y, z, w] = place.turn.map(|v| v as f32);
+            let turn = Quat::from_xyzw(x, y, z, w);
+            let at = rest + Vec3::from_array(place.at.map(|v| v as f32));
+            let positions: Vec<f32> = item
+                .positions
+                .chunks(3)
+                .flat_map(|p| (at + turn * Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32)).to_array())
+                .collect();
+            let normals = smooth_normals(&positions);
+            mesh.vertices
+                .extend((0..positions.len() / 3).map(|i| FigureVertex {
+                    at: [0, 1, 2].map(|k| positions[i * 3 + k]),
+                    color: [0, 1, 2].map(|k| linear(item.colors[i * 3 + k] as f32)),
+                    bones: [bone as u16, 0, 0, 0],
+                    weights: [1.0, 0.0, 0.0, 0.0],
+                    mail: 0.0,
+                    normal: normals[i],
+                }));
+        }
+        mesh
     }
 }
 

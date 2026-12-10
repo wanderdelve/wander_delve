@@ -1394,7 +1394,9 @@ fn figures_picture(
                 seed / 2147483647.0
             };
             let look: Look = resolve_recipe(look, &Bodies::new(), &mut random);
-            let mesh = std::sync::Arc::new(FigureMesh::of(&body_mesh(&look, &Bodies::new())));
+            let items = crate::characters::weapons::items(&look);
+            let body = body_mesh(&look, &Bodies::new());
+            let mesh = std::sync::Arc::new(FigureMesh::holding(&body, &items, !look.sheathed));
             let rig = Rig::new(&skeleton(&look), &look);
             let clip = rig.clip(&baked, clip);
             let at = [
@@ -1425,6 +1427,29 @@ fn figures_picture(
         image.save(format!("{dir}/{name}.png")).unwrap();
     }
     image
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn characters_hold_their_weapons_or_carry_them_put_away() {
+    use serde_json::json;
+    let gpu = Gpu::headless().unwrap();
+    let armed = |sheathed: bool| {
+        [
+            json!({"weapon": "sword", "offhand": "shield", "sheathed": sheathed}),
+            json!({"weapon": "greatsword", "sheathed": sheathed}),
+            json!({"weapon": "bow", "sheathed": sheathed}),
+        ]
+    };
+    let bare = [json!({}), json!({}), json!({})];
+    let unarmed = figures_picture(&gpu, &bare, "Idle_Loop", 0.5, "figures-unarmed");
+    let held = figures_picture(&gpu, &armed(false), "Idle_Loop", 0.5, "figures-armed");
+    let away = figures_picture(&gpu, &armed(true), "Idle_Loop", 0.5, "figures-sheathed");
+    let changed = |a: &image::RgbaImage, b: &image::RgbaImage| {
+        a.pixels().zip(b.pixels()).filter(|(p, q)| p.0 != q.0).count()
+    };
+    assert!(changed(&unarmed, &held) > 1000, "weapons in hand show");
+    assert!(changed(&held, &away) > 500, "put away, they're elsewhere");
 }
 
 #[test]

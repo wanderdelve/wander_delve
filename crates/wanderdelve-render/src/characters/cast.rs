@@ -169,7 +169,12 @@ fn made(kit: &Kit, unit: &Unit<'_>) -> Option<Drawn> {
     }
     let mut random = seeded(look_seed(unit.id, unit.npc, unit.variants));
     let look = resolve_recipe(unit.look, &kit.bodies, &mut random);
-    let mesh = Arc::new(FigureMesh::of(&body_mesh(&look, &kit.bodies)));
+    let items = super::weapons::items(&look);
+    let mesh = Arc::new(FigureMesh::holding(
+        &body_mesh(&look, &kit.bodies),
+        &items,
+        !look.sheathed,
+    ));
     let rig = Rig::new(&skeleton(&look), &look);
     Some(Drawn {
         from: unit.look.clone(),

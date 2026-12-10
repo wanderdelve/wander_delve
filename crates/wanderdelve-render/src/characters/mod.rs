@@ -18,6 +18,7 @@ pub mod mesh;
 pub mod paint;
 pub mod posed;
 pub mod recipe;
+pub mod weapons;
 
 pub use bodies::{Bodies, BodyDef};
 pub use body::{BodyMesh, Bone, body_mesh, skeleton};
@@ -34,3 +35,5 @@ mod clips_tests;
 mod figures_tests;
 #[cfg(test)]
 mod recipe_tests;
+#[cfg(test)]
+mod weapons_tests;
