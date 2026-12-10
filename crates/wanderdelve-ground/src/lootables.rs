@@ -10,7 +10,7 @@ use wanderdelve_world::loot::{DEFAULT_REFILL, FixedLoot, Lootable};
 use crate::Ground;
 use crate::caves::read_cave_objects;
 use crate::placements::Placement;
-use crate::plate::{PLATE_VERSION, read_plate};
+use crate::plate::{PLATE_TILES, PLATE_VERSION, read_plate};
 use wanderdelve_world::source::Source;
 
 /// A placed object's settings, as far as loot reads them.
@@ -357,9 +357,6 @@ impl Ground {
     /// A package's tile objects (tile_objects): its cave networks' in order of slug, then chunk by
     /// chunk in order.
     fn package_tile_objects(&self) -> Vec<Placement> {
-        let Source::Package(_) = &**self.source() else {
-            return Vec::new();
-        };
         let chunks = self.package_chunks();
         let mut out = Vec::new();
         match self.cave_boxes() {
@@ -373,24 +370,36 @@ impl Ground {
             }
             Err(e) => tracing::warn!("worlds: skipping {}'s caves: {e}", self.continent),
         }
-        for (px, pz) in chunks {
-            match self.plate(px, pz) {
-                Ok(Some(plate)) => {
-                    let mut indexes: Vec<&usize> = plate.tiles.keys().collect();
-                    indexes.sort();
-                    for i in indexes {
-                        out.extend(
-                            plate.tiles[i]
-                                .placed
-                                .iter()
-                                .filter(|p| p.hand || !p.id.is_empty())
-                                .cloned(),
-                        );
-                    }
+        // Each chunk's placements file alone: building its plates would keep the whole Land's
+        // ground for a list of objects.
+        let Source::Package(package) = &**self.source() else {
+            return out;
+        };
+        for (cx, cz) in chunks {
+            let read = wanderdelve_source::placements::Placements::read_chunk(
+                &package.folder,
+                &self.continent,
+                cx as i32,
+                cz as i32,
+            );
+            let placed = match read {
+                Ok(placed) => placed,
+                Err(e) => {
+                    tracing::warn!("worlds: skipping chunk {cx}_{cz}: {e}");
+                    continue;
                 }
-                Ok(None) => {}
-                Err(e) => tracing::warn!("worlds: skipping chunk {px}_{pz}: {e}"),
-            }
+            };
+            // Tile by tile, as the chunk's plate holds them.
+            let tile = |p: &wanderdelve_source::Placement| {
+                let (i, j) = ((p.x() / 512.0).floor() as i64, (p.z() / 512.0).floor() as i64);
+                (j - cz * PLATE_TILES) * PLATE_TILES + i - cx * PLATE_TILES
+            };
+            let mut placed: Vec<_> = placed
+                .iter()
+                .filter(|p| p.by_hand || p.id.as_deref().is_some_and(|id| !id.is_empty()))
+                .collect();
+            placed.sort_by_key(|p| tile(p));
+            out.extend(placed.into_iter().map(crate::grid_tiles::placement_of));
         }
         out
     }

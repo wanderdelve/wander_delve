@@ -359,3 +359,46 @@ fn real_worlds_stand_the_same_on_their_packages() {
         }
     }
 }
+
+#[test]
+#[ignore = "needs WORLDS and PACKAGES"]
+fn real_worlds_list_the_same_objects_from_their_packages() {
+    use std::sync::Arc;
+    use wanderdelve_ground::Ground;
+    use wanderdelve_world::World;
+    let worlds = std::env::var("WORLDS").expect("WORLDS names the world folders");
+    let packages = std::env::var("PACKAGES").expect("PACKAGES names their packages");
+    for (w, p) in worlds.split(':').zip(packages.split(':')) {
+        let files = World::open(Path::new(w)).unwrap();
+        let set = Arc::new(wanderdelve_source::PackageSet::open(&[p.into()]).unwrap());
+        let slug = set.members()[0].slug().to_string();
+        let package = World::read_package(set, &slug).unwrap();
+        for c in &files.continents {
+            // Each object by its kind, id and where it stands to the foot: the two list them in
+            // their own order.
+            let listed = |g: Ground| {
+                let mut v: Vec<(String, String, i64, i64, bool)> = g
+                    .tile_objects()
+                    .into_iter()
+                    .map(|p| (p.kind, p.id, p.x.round() as i64, p.z.round() as i64, p.hand))
+                    .collect();
+                v.sort();
+                v
+            };
+            let old = listed(Ground::of(files.source.clone(), &c.key));
+            let new = listed(Ground::of(package.source.clone(), &c.key));
+            eprintln!(
+                "{w} {}: {} objects, {} from the package",
+                c.key,
+                old.len(),
+                new.len()
+            );
+            let missing: Vec<_> = old.iter().filter(|o| !new.contains(o)).take(5).collect();
+            let extra: Vec<_> = new.iter().filter(|o| !old.contains(o)).take(5).collect();
+            assert!(
+                missing.is_empty() && extra.is_empty(),
+                "missing {missing:?}, extra {extra:?}"
+            );
+        }
+    }
+}
