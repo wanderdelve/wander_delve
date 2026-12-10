@@ -6,10 +6,20 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use wanderdelve_render::objects::Catalogue;
+use wanderdelve_source::PackageSet;
 
 /// Where the packages are: `DELVE_PACKAGES`, or else `installed`.
 pub fn folder(installed: &Path) -> PathBuf {
     std::env::var_os("DELVE_PACKAGES").map_or_else(|| installed.to_path_buf(), PathBuf::from)
+}
+
+/// The packages in folder `dir` as a set, their manifests read and checked; none, with a warning,
+/// where they don't read or go together.
+pub fn set(dir: &Path) -> PackageSet {
+    PackageSet::in_folder(dir).unwrap_or_else(|e| {
+        tracing::warn!("the packages in {} don't go together: {e}", dir.display());
+        PackageSet::default()
+    })
 }
 
 /// The object definitions in the packages in folder `dir`, read once and kept; none, with a
@@ -22,7 +32,7 @@ pub fn catalogue(dir: &Path) -> Arc<Catalogue> {
     {
         return catalogue.clone();
     }
-    let catalogue = Catalogue::read(&Catalogue::in_folder(dir)).unwrap_or_else(|e| {
+    let catalogue = Catalogue::read(&set(dir)).unwrap_or_else(|e| {
         eprintln!("couldn't read the packages in {}: {e}", dir.display());
         Catalogue::default()
     });

@@ -92,7 +92,7 @@ fn main() -> anyhow::Result<()> {
             renderer.fogged = !no_fog;
             renderer.ground = Some(match &packages {
                 Some(dir) => {
-                    let catalogue = Catalogue::read(&Catalogue::in_folder(dir))?;
+                    let catalogue = Catalogue::read(&wanderdelve_source::PackageSet::in_folder(dir)?)?;
                     println!(
                         "{} kinds of object from {}",
                         catalogue.recipes.len(),

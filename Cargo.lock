@@ -5410,6 +5410,7 @@ dependencies = [
  "wanderdelve-rules",
  "wanderdelve-saves",
  "wanderdelve-server",
+ "wanderdelve-source",
  "wanderdelve-world",
  "windows-native-keyring-store",
  "zbus-secret-service-keyring-store",

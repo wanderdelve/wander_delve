@@ -23,6 +23,7 @@ use recipe::Recipe;
 use wanderdelve_ground::platter::Platters;
 use wanderdelve_ground::{DrawnTile, Placement, Slab, Structure};
 use wanderdelve_source::package::Package;
+use wanderdelve_source::set::PackageSet;
 
 use crate::ground::caves::CaveVertex;
 use crate::ground::loader::Shared;
@@ -53,11 +54,18 @@ pub struct Catalogue {
 }
 
 impl Catalogue {
-    /// The object definitions in the packages in folders `packages`, in order.
-    pub fn read(packages: &[std::path::PathBuf]) -> anyhow::Result<Catalogue> {
+    /// The kinds of asset it reads.
+    pub const KINDS: [&str; 4] = ["objects", "images", "barks", "sheets"];
+
+    /// The object definitions, pictures and images in set `set`'s packages, reading only those
+    /// kinds of asset.
+    pub fn read(set: &PackageSet) -> anyhow::Result<Catalogue> {
         let mut out = Catalogue::default();
-        for path in packages {
-            let package = Package::read(path).map_err(|e| anyhow::anyhow!("{}: {e}", path.display()))?;
+        for member in set.members() {
+            let package = Package {
+                assets: set.assets(member.slug(), &Self::KINDS)?,
+                ..Package::new(member.manifest.clone())
+            };
             for (id, recipe) in recipes(&package)? {
                 out.recipes.insert(format!("built:{id}"), Arc::new(recipe));
             }
@@ -69,19 +77,6 @@ impl Catalogue {
             }
         }
         Ok(out)
-    }
-
-    /// The packages in folder `dir`: each folder in it with a package.json, by name.
-    pub fn in_folder(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
-        let mut found: Vec<_> = std::fs::read_dir(dir)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| p.join("package.json").is_file())
-            .collect();
-        found.sort();
-        found
     }
 }
 
