@@ -158,3 +158,31 @@ fn everyone_is_drawn_once_made_and_moves_as_they_go() {
     let shown = cast.frame(&kit, &[unit(1, &bald, standing.clone())], 0.1);
     assert_eq!(shown[0].mesh.id, first[0].mesh.id);
 }
+
+#[test]
+fn a_person_is_put_together_from_the_kits_model_where_it_has_one() {
+    let (_dir, mut kit) = kit();
+    let person = json!({"hair": "bald", "weapon": "sword", "build": 0.8});
+    let units = [unit(1, &person, Stance::default())];
+    let built = Cast::default().frame(&kit, &units, 0.1);
+    let model = super::export::export("humanoid", &kit.bodies, &[], None);
+    kit.models.insert(
+        "humanoid".into(),
+        super::gltf::read(&super::gltf::write(&model)).unwrap(),
+    );
+    let made = Cast::default().frame(&kit, &units, 0.1);
+    // The same bones posed the same way, and as many corners, the sword's among them: the
+    // built body's brow has its corners only on a body built for a file.
+    assert_eq!(made[0].matrices, built[0].matrices);
+    let (made, built) = (&made[0].mesh, &built[0].mesh);
+    assert_eq!(made.bones, built.bones);
+    assert!(made.vertices.len() >= built.vertices.len());
+    assert!(
+        made.vertices.len() - built.vertices.len() <= 60,
+        "{} {}",
+        made.vertices.len(),
+        built.vertices.len()
+    );
+    let lowest = |m: &super::figures::FigureMesh| m.vertices.iter().map(|v| v.at[1]).fold(f32::MAX, f32::min);
+    assert!((lowest(made) - lowest(built)).abs() < 0.02);
+}
