@@ -224,7 +224,7 @@ pub struct Invite {
 
 #[derive(Debug, clap::Args)]
 pub struct LoadTestArgs {
-    /// The world: its folder, or a world.zip.
+    /// The world: its folder, or a world.zip, or a World package's folder or release.
     #[arg(long)]
     pub world: PathBuf,
     /// How many bots play.
@@ -239,6 +239,9 @@ pub struct LoadTestArgs {
     /// Where to write the server's log, as RUST_LOG asks for it.
     #[arg(long)]
     pub server_log: Option<PathBuf>,
+    /// A folder of the packages a World package depends on, such as a data folder's `packages/`.
+    #[arg(long)]
+    pub packages: Option<PathBuf>,
     /// The port the server it runs listens on.
     #[arg(long, env = "DELVE_GAME_PORT", default_value_t = 8090)]
     pub port: u16,

@@ -134,6 +134,7 @@ async fn load_test(args: LoadTestArgs) -> anyhow::Result<()> {
         level: args.level,
         server: std::env::current_exe()?,
         server_log: args.server_log,
+        packages: args.packages,
     };
     let report = wanderdelve_server::load_test::run(&test).await?;
     print!("{report}");
@@ -221,8 +222,11 @@ fn world_of(serve: &Serve) -> anyhow::Result<Serving> {
             .with_context(|| format!("can't read the packages in {}", dir.display()))?;
         wanderdelve_ground::biome_assets::use_for_world_files(&set);
     }
-    let world = wanderdelve_world::World::open(path)
-        .with_context(|| format!("can't read the world at {}", path.display()))?;
+    let world = match &serve.packages {
+        Some(dir) => wanderdelve_world::World::open_among(path, dir),
+        None => wanderdelve_world::World::open(path),
+    }
+    .with_context(|| format!("can't read the world at {}", path.display()))?;
     let name = saves
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())

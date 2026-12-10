@@ -40,6 +40,8 @@ pub struct LoadTest {
     pub server: PathBuf,
     /// Where the server's log goes, or nowhere.
     pub server_log: Option<PathBuf>,
+    /// Where the packages a World package depends on are, handed to the server too.
+    pub packages: Option<PathBuf>,
 }
 
 /// What the server took while the bots played.
@@ -133,9 +135,11 @@ impl std::fmt::Display for Report {
 
 /// Runs the load test and reports what the server took.
 pub async fn run(t: &LoadTest) -> anyhow::Result<Report> {
-    let world = Arc::new(
-        World::open(&t.world).with_context(|| format!("can't read the world at {}", t.world.display()))?,
-    );
+    let world = match &t.packages {
+        Some(dir) => World::open_among(&t.world, dir),
+        None => World::open(&t.world),
+    };
+    let world = Arc::new(world.with_context(|| format!("can't read the world at {}", t.world.display()))?);
     let class = world.classes.first().map(|c| c.id.clone());
     let dir = std::env::temp_dir().join(format!("wanderdelve-load-{}", std::process::id()));
     std::fs::create_dir_all(&dir)?;
@@ -143,9 +147,12 @@ pub async fn run(t: &LoadTest) -> anyhow::Result<Report> {
     let _ = std::fs::remove_file(&saves_path);
     let names = make_bots(&saves_path, t.bots, class, t.level)?;
 
-    let mut server = tokio::process::Command::new(&t.server)
-        .args(["serve", "--world"])
-        .arg(&t.world)
+    let mut command = tokio::process::Command::new(&t.server);
+    command.args(["serve", "--world"]).arg(&t.world);
+    if let Some(dir) = &t.packages {
+        command.arg("--packages").arg(dir);
+    }
+    let mut server = command
         .arg("--saves")
         .arg(&saves_path)
         .args(["--port", &t.port.to_string()])
