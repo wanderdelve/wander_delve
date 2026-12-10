@@ -7,13 +7,13 @@
   "dependencies": [
     {
       "slug": "stock-objects",
-      "version": "0.2.0",
-      "hash": "214dad0d5fa6cd60605ab6806147a1910f5fc9b9425e48ef3f3c039931a0bf77"
+      "version": "0.2.1",
+      "hash": "1e306dbd40bd2a43c6b9ba02e999c4514e4e2505f2636fd981bb54d9cf06db98"
     },
     {
       "slug": "stock-trees",
-      "version": "0.2.0",
-      "hash": "dc9b47262c589d200527254aa2cbb3c492b8839aef6220d7c070bf91d29bb8e1"
+      "version": "0.2.1",
+      "hash": "bfe133c754a9245c035dcf6156adae7914a650ed94119e2964b8c0acad6a6bea"
     }
   ]
 }
