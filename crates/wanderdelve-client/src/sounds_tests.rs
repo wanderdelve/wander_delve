@@ -42,14 +42,27 @@ pub fn packages() -> tempfile::TempDir {
         std::fs::write(sounds.join(format!("whoosh-{n}.wav")), wav()).unwrap();
     }
     std::fs::write(sounds.join("broken-1.wav"), b"not sound").unwrap();
+    for n in [1, 2] {
+        std::fs::write(
+            sounds.join(format!("whoosh-{n}.json")),
+            format!(r#"{{"sound": "whoosh", "kind": "ability", "file": "whoosh-{n}.wav"}}"#),
+        )
+        .unwrap();
+    }
     std::fs::write(
-        sounds.join("whoosh.json"),
-        r#"{"name": "whoosh", "kind": "ability", "files": ["whoosh-1.wav", "whoosh-2.wav"]}"#,
+        sounds.join("broken-1.json"),
+        r#"{"sound": "broken", "file": "broken-1.wav"}"#,
     )
     .unwrap();
+    // A sound of one recording can go by the recording's id; another package's of the same
+    // sound adds nothing to the first's.
+    std::fs::write(sounds.join("lone.json"), r#"{"file": "whoosh-1.wav"}"#).unwrap();
+    let later = dir.path().join("zz-more/assets/sounds");
+    std::fs::create_dir_all(&later).unwrap();
+    std::fs::write(later.join("whoosh-9.wav"), wav()).unwrap();
     std::fs::write(
-        sounds.join("broken.json"),
-        r#"{"name": "broken", "files": ["broken-1.wav"]}"#,
+        later.join("whoosh-9.json"),
+        r#"{"sound": "whoosh", "file": "whoosh-9.wav"}"#,
     )
     .unwrap();
     std::fs::write(sounds.join("garbled.json"), "{").unwrap();
@@ -60,8 +73,9 @@ pub fn packages() -> tempfile::TempDir {
 fn the_library_holds_each_packages_sounds_and_reads_them_as_theyre_wanted() {
     let dir = packages();
     let mut library = Library::of(dir.path());
-    assert_eq!(library.len(), 2);
+    assert_eq!(library.len(), 3);
     assert_eq!(library.recordings("whoosh").len(), 2);
+    assert_eq!(library.recordings("lone").len(), 1);
     assert!(library.recordings("broken").is_empty());
     assert!(library.recordings("nothing").is_empty());
     assert!(Library::of(&dir.path().join("none")).is_empty());

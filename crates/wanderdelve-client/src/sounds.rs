@@ -1,6 +1,6 @@
-//! The stock sounds, by name, from the asset packages that hold them: each package's
-//! `assets/sounds/<name>.json` names the sound's recordings beside it, a variant each. A sound's
-//! recordings are read the first time it plays. A sound plays as an ability's JSON says it, at a
+//! The stock sounds, by name, from the asset packages that hold them: each of a sound's
+//! recordings is an asset under `assets/sounds/`, its metadata naming its `file` and the `sound`
+//! it's a recording of. A sound's recordings are read the first time it plays. A sound plays as an ability's JSON says it, at a
 //! volume and pitch, the pitch varied a little each time.
 
 use std::collections::HashMap;
@@ -9,12 +9,13 @@ use std::path::{Path, PathBuf};
 use kira::sound::static_sound::StaticSoundData;
 use serde::Deserialize;
 
-/// A sound's metadata, as its package keeps it.
+/// A recording's metadata, as its package keeps it: its file, and the sound it's one of, or one
+/// of its own named by its id.
 #[derive(Debug, Clone, Deserialize)]
 struct Meta {
-    name: String,
+    file: String,
     #[serde(default)]
-    files: Vec<String>,
+    sound: Option<String>,
 }
 
 /// A stock sound to play: its name, how loud as a share of its bus, its pitch as a rate, and
@@ -90,10 +91,25 @@ impl Library {
                         continue;
                     }
                 };
-                let list = meta.files.iter().map(|f| dir.join(f)).collect();
-                files.entry(meta.name).or_insert(list);
+                let id = path
+                    .file_stem()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                let sound = meta.sound.unwrap_or(id);
+                // The first package with a sound has it all.
+                let (owner, list) = files.entry(sound).or_insert_with(|| (dir.clone(), Vec::new()));
+                if *owner == dir {
+                    list.push(dir.join(&meta.file));
+                }
             }
         }
+        let files = files
+            .into_iter()
+            .map(|(sound, (_, mut list))| {
+                list.sort();
+                (sound, list)
+            })
+            .collect();
         Library {
             files,
             read: HashMap::new(),

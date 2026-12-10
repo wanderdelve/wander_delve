@@ -1,6 +1,7 @@
 // Builds the stock-sounds asset package from the old repo's stock sounds, till #131 publishes
-// it: each sound's recordings as assets/sounds/<name>-<n>.mp3, beside assets/sounds/<name>.json
-// naming them, with the credits of what they're made from.
+// it: each of a sound's recordings an asset of its own, assets/sounds/<name>-<n>.mp3 with its
+// metadata beside it in <name>-<n>.json, saying which sound it's a recording of, with the credits
+// of what they're made from.
 //
 //   node tools/stock-sounds/build.mjs <old repo> <package folder>
 //
@@ -44,16 +45,22 @@ fs.writeFileSync(
   path.join(to, "package.json"),
   JSON.stringify({ slug: "stock-sounds", kind: "assets", name: "Stock sounds", version: "0.1.0", format: 1, dependencies: [] }, null, 2) + "\n",
 );
+const ids = new Map();
 for (const [name, list] of [...sounds].sort(([a], [b]) => a.localeCompare(b))) {
   list.sort(([a], [b]) => a - b);
-  const kept = list.map(([n, file]) => {
-    const own = `${name}-${n}.mp3`;
-    fs.copyFileSync(path.join(from, "public/sounds", file), path.join(out, own));
-    return own;
-  });
+  // An asset's id is lowercase, so a name like channelLoop goes as channel-loop; the metadata
+  // keeps the name abilities play it by.
+  const word = name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+  if (!/^[a-z0-9][a-z0-9_-]*$/.test(word)) throw new Error(`${name} can't be an asset's id`);
+  if (ids.has(word)) throw new Error(`${name} and ${ids.get(word)} would share an id`);
+  ids.set(word, name);
   const about = stock[name] ?? recorded[name] ?? {};
-  const meta = { name, kind: about.kind ?? "other", from: about.from ?? "unknown", files: kept };
-  fs.writeFileSync(path.join(out, `${name}.json`), JSON.stringify(meta, null, 2) + "\n");
+  for (const [n, file] of list) {
+    const id = `${word}-${n}`;
+    fs.copyFileSync(path.join(from, "public/sounds", file), path.join(out, `${id}.mp3`));
+    const meta = { sound: name, kind: about.kind ?? "other", from: about.from ?? "unknown", file: `${id}.mp3` };
+    fs.writeFileSync(path.join(out, `${id}.json`), JSON.stringify(meta, null, 2) + "\n");
+  }
 }
 
 // The credits for the sounds: the old repo's ATTRIBUTIONS.md sections whose files are sounds.

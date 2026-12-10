@@ -62,7 +62,7 @@ An asset is a file read as it is, and its metadata. Under `assets/<kind>/`, `<id
 }
 ```
 
-An `assets` package holds assets and nothing else of its own. The stock objects and stock trees are such packages, each a definition per object kind under `assets/objects/`.
+An `assets` package holds assets and nothing else of its own. The stock objects and stock trees are such packages, each a definition per object kind under `assets/objects/`. The stock sounds are one too: each recording is an asset under `assets/sounds/`, its metadata's `sound` naming the sound it's one of, as abilities name it.
 
 ## Ground
 
