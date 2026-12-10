@@ -514,20 +514,91 @@ pub struct Place {
 /// The items a humanoid look holds, its weapon's and its off hand's, each in hand and put away,
 /// as characterMesh.js's hold and sheathe place them.
 pub fn items(look: &Look) -> Vec<Item> {
+    items_from(look, &HashMap::new())
+}
+
+/// The items a humanoid look holds, as `items` gives them, each made from its model in `models`
+/// (by `<kind>-<style>`) where there's one.
+pub fn items_from(look: &Look, models: &HashMap<String, super::gltf::Model>) -> Vec<Item> {
     [(look.weapon.as_str(), false), (look.offhand.as_str(), true)]
         .into_iter()
-        .filter_map(|(kind, offhand)| hold(look, kind, offhand))
+        .filter_map(|(kind, offhand)| hold(look, kind, offhand, models))
         .collect()
 }
 
-fn hold(look: &Look, kind: &str, offhand: bool) -> Option<Item> {
+/// An item's corners and colors from its model, its steel, wood, metal and paint painted with
+/// `colors`, and worn as its model says.
+pub fn from_model(model: &super::gltf::Model, colors: [V3; 4]) -> (Vec<f64>, Vec<f64>) {
+    let paints: Vec<Paint> = model.extras["paints"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(super::assemble::paint_of)
+        .collect();
+    let wears: Vec<Wear> = model.extras["wears"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(super::assemble::wear_of)
+        .collect();
+    let color_of = |area: &str| match area {
+        "steel" => colors[0],
+        "wood" => colors[1],
+        "metal" => colors[2],
+        _ => colors[3],
+    };
+    let (mut positions, mut rgb) = (Vec::new(), Vec::new());
+    for part in &model.parts {
+        for face in 0..part.positions.len() / 9 {
+            let c0 = face * 3;
+            // Snapped to a millionth of a foot, the builder's round numbers come back as it had them,
+            // so dents hash as they did.
+            let mut corners: [V3; 3] =
+                [0, 1, 2].map(|k| [0, 1, 2].map(|j| super::mesh::unfloat(part.positions[(c0 + k) * 3 + j])));
+            let mut color = match paints.get(part.paints[c0] as usize) {
+                Some(Paint::Rgb(c)) => *c,
+                Some(Paint::Area(a, tone)) => color_of(a).map(|v| v * tone),
+                Some(Paint::Tinted(a, shares)) => {
+                    let c = color_of(a);
+                    [0, 1, 2].map(|i| c[i] * shares[i])
+                }
+                None => [0.5; 3],
+            };
+            if let Some(wear) = part
+                .wears
+                .get(c0)
+                .and_then(|&w| wears.get((w as usize).checked_sub(1)?))
+            {
+                let mid = super::math::middle(&corners);
+                color = super::mesh::worn(color, &wear.style, super::math::hash_at(&mid, wear.seed + 1));
+                corners = super::mesh::dent(corners, wear);
+            }
+            for q in corners {
+                positions.extend(q);
+                rgb.extend(color);
+            }
+        }
+    }
+    (positions, rgb)
+}
+
+fn hold(
+    look: &Look,
+    kind: &str,
+    offhand: bool,
+    models: &HashMap<String, super::gltf::Model>,
+) -> Option<Item> {
     let held = held_by(kind, offhand)?;
     let style = if offhand {
         &look.offhand_style
     } else {
         &look.weapon_style
     };
-    let (positions, colors) = weapon_mesh(kind, held_colors(look, offhand), style)?;
+    let colors = held_colors(look, offhand);
+    let (positions, colors) = match models.get(&format!("{kind}-{style}")) {
+        Some(model) => from_model(model, colors),
+        None => weapon_mesh(kind, colors, style)?,
+    };
     let s = look.height / 6.0;
     let in_hand = Place {
         bone: held.bone,

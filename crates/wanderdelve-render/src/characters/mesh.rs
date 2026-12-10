@@ -122,6 +122,28 @@ pub struct Wear {
     pub only: Option<Vec<String>>,
 }
 
+/// A coordinate a file kept as a float, back as the builder's number: snapped to a millionth.
+pub fn unfloat(v: f32) -> f64 {
+    (f64::from(v) * 1e6).round() / 1e6
+}
+
+/// A face's corners dented by `wear` as it's put on a mesh read from a file, each moved by up to
+/// its jitter (the same wherever a corner's shared), its corners swapped back where the dent
+/// turned it round.
+pub fn dent(corners: [V3; 3], wear: &Wear) -> [V3; 3] {
+    if wear.jitter == 0.0 {
+        return corners;
+    }
+    let moved = corners
+        .map(|q| [0, 1, 2].map(|i| q[i] + (hash_at(&q, wear.seed + 2 + i as i64) - 0.5) * 2.0 * wear.jitter));
+    let facing = |c: &[V3; 3]| cross(sub(c[1], c[0]), sub(c[2], c[0]));
+    if dot(facing(&corners), facing(&moved)) < 0.0 {
+        [moved[0], moved[2], moved[1]]
+    } else {
+        moved
+    }
+}
+
 /// A color as wear leaves it: faded and patched, grimy, or rusted, or as a flesh marks it, by
 /// `h` (0 to 1).
 pub fn worn(color: V3, style: &str, h: f64) -> V3 {

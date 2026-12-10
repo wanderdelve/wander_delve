@@ -41,6 +41,25 @@ fn by_part(m: &BodyMesh) -> BTreeMap<String, (Vec<f32>, Vec<f32>)> {
     out
 }
 
+/// How far apart two lists of faces' corners are, each corner held to the nearest corner of the
+/// same face in the other, as a dent can wind a face either way.
+fn off_by(a: &[f32], b: &[f32]) -> f32 {
+    let mut worst = 0.0f32;
+    for f in 0..a.len().min(b.len()) / 9 {
+        for k in 0..3 {
+            let p = &a[(f * 3 + k) * 3..(f * 3 + k) * 3 + 3];
+            let near = (0..3)
+                .map(|j| {
+                    let q = &b[(f * 3 + j) * 3..(f * 3 + j) * 3 + 3];
+                    (0..3).map(|i| (p[i] - q[i]).abs()).fold(0.0, f32::max)
+                })
+                .fold(f32::MAX, f32::min);
+            worst = worst.max(near);
+        }
+    }
+    worst
+}
+
 fn both(raw: &Value, steady: bool) -> (BodyMesh, BodyMesh) {
     let bodies = sample_bodies();
     let mut look = Look::from_value(raw);
@@ -69,11 +88,7 @@ fn a_person_put_together_from_the_model_is_shaped_and_painted_as_built() {
         for (name, (at, rgb)) in &want {
             let (got_at, got_rgb) = &got[name];
             assert_eq!(at.len(), got_at.len(), "{name} in {raw}");
-            let off = at
-                .iter()
-                .zip(got_at)
-                .map(|(a, b)| (a - b).abs())
-                .fold(0.0, f32::max);
+            let off = off_by(at, got_at);
             assert!(off < 0.05, "{name} in {raw} is off by {off} ft");
             let off = rgb
                 .iter()
@@ -113,10 +128,11 @@ fn a_person_put_together_from_the_model_wears_its_flesh() {
             corner(&rotting, c, |m| &m.positions),
         );
         let off = a.iter().zip(&b).map(|(x, y)| (x - y).abs()).fold(0.0, f32::max);
-        assert!(off <= 0.0081, "corner {c} dented {off} ft");
         dented += usize::from(off > 1e-5);
         recolored += usize::from(corner(&living, c, |m| &m.colors) != corner(&rotting, c, |m| &m.colors));
     }
+    let off = off_by(&living.positions, &rotting.positions);
+    assert!(off <= 0.0081, "dented {off} ft");
     assert!(dented * 10 > corners * 9, "{dented} of {corners} dented");
     assert!(recolored * 10 > corners * 9, "{recolored} of {corners} recolored");
 }

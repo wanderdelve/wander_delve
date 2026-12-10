@@ -12,7 +12,7 @@ use super::export::slider;
 use super::gltf::Model;
 use super::look::Look;
 use super::math::{V3, hash_at, js_min, middle};
-use super::mesh::{Paint, Wear, worn};
+use super::mesh::{Paint, Wear, dent, worn};
 use super::paint::Painter;
 
 /// Whether `look` picks option `key` `value`.
@@ -248,12 +248,7 @@ pub fn person(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
                 let h = hash_at(&mid, wear.seed + 1);
                 rgb = worn(rgb, &wear.style, h);
                 uncolored &= worn([f64::NAN; 3], &wear.style, h).iter().any(|v| v.is_nan());
-                if wear.jitter != 0.0 {
-                    corners = corners.map(|q| {
-                        [0, 1, 2]
-                            .map(|i| q[i] + (hash_at(&q, wear.seed + 2 + i as i64) - 0.5) * 2.0 * wear.jitter)
-                    });
-                }
+                corners = dent(corners, wear);
             }
             for (k, q) in corners.iter().enumerate() {
                 let c = c0 + k;
