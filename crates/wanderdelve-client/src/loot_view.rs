@@ -4,20 +4,11 @@
 //! yet; a body opens with a click on it.
 
 use egui::RichText;
-use wanderdelve_protocol::messages::{ClientMessage, LootFromServer, LootRollFromClient, TakeLootFromClient};
+use wanderdelve_protocol::messages::{ClientMessage, LootRollFromClient};
 
 use crate::items_view::{SLOT, slot_cell};
 use crate::loot::Loot;
 use crate::theme;
-
-fn take(open: &LootFromServer, slot: &str) -> ClientMessage {
-    ClientMessage::TakeLoot(TakeLootFromClient {
-        id: open.id,
-        key: open.key.clone(),
-        slot: slot.into(),
-        ..Default::default()
-    })
-}
 
 /// Draws the Loot window while something's open, the rolls waiting, and the Loot button by an
 /// object in reach of `at`, giving what to send. `now` is the scene's time in seconds, and
@@ -30,31 +21,43 @@ pub fn show(
     level: i64,
     auto: bool,
 ) -> Vec<ClientMessage> {
-    let mut send = Vec::new();
-    if loot.take_all
-        && let Some(open) = &loot.open
-    {
-        loot.take_all = false;
-        send.push(take(open, "all"));
+    let mut send: Vec<ClientMessage> = loot.auto_step(now).into_iter().collect();
+    if loot.emptying() {
+        ctx.request_repaint();
     }
-    if let Some(open) = loot.open.clone().filter(|_| !loot.hidden) {
+    if let Some(open) = loot.shown() {
+        let leaving = loot.leaving(now).map(|(slot, out)| (slot.to_owned(), out));
+        // A row auto-loot is taking slides right and fades as it goes.
+        let row = |ui: &mut egui::Ui, slot: &str, add: &mut dyn FnMut(&mut egui::Ui)| {
+            ui.horizontal(|ui| {
+                if let Some((_, out)) = leaving.as_ref().filter(|(s, _)| s == slot) {
+                    ui.multiply_opacity(1.0 - out);
+                    ui.add_space(60.0 * out);
+                }
+                add(ui);
+            });
+        };
+        let mut taken = None;
         let mut shown = true;
         egui::Window::new("Loot")
             .open(&mut shown)
             .resizable(false)
             .default_pos([360.0, 200.0])
             .show(ctx, |ui| {
-                if open.gold > 0
-                    && ui
-                        .button(format!("Take {}", crate::mail::coin_words(open.gold)))
-                        .clicked()
-                {
-                    send.push(take(&open, "gold"));
+                if open.gold > 0 {
+                    row(ui, "gold", &mut |ui| {
+                        if ui
+                            .button(format!("Take {}", crate::mail::coin_words(open.gold)))
+                            .clicked()
+                        {
+                            taken = Some("gold".to_owned());
+                        }
+                    });
                 }
                 for item in &open.items {
-                    ui.horizontal(|ui| {
+                    row(ui, &item.at, &mut |ui| {
                         if slot_cell(ui, &item.at, Some(item), false, level).clicked() {
-                            send.push(take(&open, &item.at));
+                            taken = Some(item.at.clone());
                         }
                         let mut name =
                             RichText::new(&item.name).color(crate::items::quality_color(&item.quality));
@@ -66,11 +69,13 @@ pub fn show(
                     });
                 }
                 if ui.button("Take all").clicked() {
-                    send.push(take(&open, "all"));
+                    taken = Some("all".to_owned());
                 }
             });
         if !shown {
-            loot.open = None;
+            loot.close();
+        } else if let Some(slot) = taken {
+            send.extend(loot.take(&slot));
         }
     }
     let level_now = level;
