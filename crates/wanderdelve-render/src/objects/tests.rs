@@ -86,7 +86,40 @@ fn each_primitive_fills_its_unit_box() {
     assert_eq!(primitive("cylinder", 1.0, false).unwrap().len(), 32);
     assert_eq!(primitive("cylinder", 1.0, true).unwrap().len(), 24);
     assert_eq!(primitive("icosahedron", 1.0, false).unwrap().len(), 20);
+    assert_eq!(primitive("dome", 1.0, false).unwrap().len(), 48);
     assert!(primitive("tubes", 1.0, false).is_none());
+}
+
+#[test]
+fn a_domes_curve_is_smooth_and_its_floor_flat_all_facing_out() {
+    let recipe: super::recipe::Recipe = serde_json::from_value(serde_json::json!({
+        "palette": [{"color": "#c04040"}],
+        "pieces": [{"type": "dome", "size": [2.0, 2.0, 2.0], "at": [0.0, 1.0, 0.0], "turn": [0, 0, 0], "color": 0}]
+    }))
+    .unwrap();
+    let mesh = object_mesh(&recipe, &[]).unwrap();
+    assert_eq!(mesh.triangles(), 48);
+    let (mut floor, mut curve) = (0, 0);
+    for (p, n) in mesh.positions.iter().zip(&mesh.normals) {
+        let (p, n) = (glam::Vec3::from(*p), glam::Vec3::from(*n));
+        if n.y < -0.99 {
+            floor += 1;
+            assert!(p.y.abs() < 1e-6, "the floor's on the ground");
+        } else {
+            curve += 1;
+            // Square to the curve: out from the floor's middle, in the dome's own proportions.
+            let radii = glam::Vec3::new(1.0, 2.0, 1.0);
+            let want = (p / (radii * radii)).normalize();
+            assert!(n.dot(want) > 0.999, "{p} faces {n}, not {want}");
+        }
+    }
+    assert_eq!((floor, curve), (24, 120));
+    // Each triangle winds outward, as its corners' normals face.
+    for t in mesh.positions.chunks(3) {
+        let [a, b, c] = [t[0], t[1], t[2]].map(glam::Vec3::from);
+        let face = (b - a).cross(c - a);
+        assert!(face.dot((a + b + c) / 3.0 - glam::Vec3::new(0.0, 1.0, 0.0)) > 0.0);
+    }
 }
 
 #[test]

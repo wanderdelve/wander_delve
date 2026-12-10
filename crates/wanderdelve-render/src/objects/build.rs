@@ -2,12 +2,12 @@
 //! objectGeometry, with the play look's `facet` and `shade`): each piece's primitive sized, turned
 //! and moved into place, coloured by its palette colour, each piece's colour straying a little
 //! from the next and darker toward its foot, and the whole darker toward the ground. Faces are
-//! flat, their normals each triangle's. Colours are linear, as the old client's are.
+//! flat, their normals each triangle's, but for a dome's curve, drawn smooth. Colours are linear, as the old client's are.
 
 use glam::{DQuat, DVec3};
 
 use super::csg::{Corner, subtract};
-use super::primitives::{TYPES, primitive};
+use super::primitives::{TYPES, dome_normal, primitive};
 use super::recipe::{Piece, Recipe};
 use super::tubes::{Section, tubes_geometry};
 
@@ -153,7 +153,16 @@ fn piece_corners(piece: &Piece) -> Option<(Vec<DVec3>, Vec<DVec3>, (Vec<[f32; 4]
     let tris = piece_triangles(piece, piece.crude)?;
     let points: Vec<DVec3> = tris.into_iter().flatten().collect();
     let edged = edges(piece, points.len());
-    Some((points.clone(), vec![DVec3::ZERO; points.len()], edged))
+    let normals = if piece.kind == "dome" {
+        let (size, q) = (DVec3::from_array(piece.size), turn_of(piece.turn));
+        let unit = primitive("dome", 1.0, piece.crude)?;
+        unit.iter()
+            .flat_map(|t| t.map(|p| dome_normal(p, t, size).map_or(DVec3::ZERO, |n| q * n)))
+            .collect()
+    } else {
+        vec![DVec3::ZERO; points.len()]
+    };
+    Some((points, normals, edged))
 }
 
 /// A face: its key, whether it's flat, and its corners: across it, up it, and which corner.

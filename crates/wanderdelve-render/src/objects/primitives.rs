@@ -2,7 +2,8 @@
 //! every axis, as triangles: the old client's (`render/builtMeshes.js` PRIMITIVES), made as
 //! three.js makes them, corner for corner, so the two draw the same mesh. Round ones have 8 sides,
 //! the play look's `facet`; `crude` ones, for far off, 6 and a sphere of 20 faces. An icosahedron
-//! is always 20 faces, faceted, for pebbles, crags and flower heads.
+//! is always 20 faces, faceted, for pebbles, crags and flower heads. A dome is the top half of a
+//! sphere on a flat floor, drawn smooth (`dome_normal`), for mushroom caps.
 
 use glam::DVec3;
 
@@ -15,7 +16,7 @@ const SIDES: usize = 8;
 const CRUDE_SIDES: usize = 6;
 
 /// The kinds of piece that are primitives.
-pub const TYPES: [&str; 9] = [
+pub const TYPES: [&str; 10] = [
     "box",
     "wedge",
     "cylinder",
@@ -25,7 +26,12 @@ pub const TYPES: [&str; 9] = [
     "tetrahedron",
     "dodecahedron",
     "icosahedron",
+    "dome",
 ];
+
+/// How many sides a dome has round, and rows up.
+const DOME_SIDES: usize = 8;
+const DOME_ROWS: usize = 3;
 
 /// A type's primitive filling a unit box, a cylinder's top `taper` times its bottom, or None for
 /// a type that isn't one. `crude` builds a round one with fewer faces.
@@ -50,6 +56,7 @@ pub fn primitive(kind: &str, taper: f64, crude: bool) -> Option<Triangles> {
         }
         ("dodecahedron", _) => fitted(polyhedron(&dodecahedron(), 0.5, 0)),
         ("icosahedron", _) => fitted(polyhedron(&icosahedron(), 0.5, 0)),
+        ("dome", _) => dome(),
         _ => return None,
     })
 }
@@ -120,6 +127,44 @@ fn wedge() -> Triangles {
         [v(l, f), v(r, f), v(r, t)],
         [v(l, f), v(r, t), v(l, t)],
     ]
+}
+
+/// The top half of a sphere filling the unit box, its rim on the floor: DOME_ROWS rows of
+/// DOME_SIDES up to a point at the top, and a flat floor under it.
+fn dome() -> Triangles {
+    let point = |side: usize, row: usize| {
+        let (a, up) = (
+            side as f64 / DOME_SIDES as f64 * std::f64::consts::TAU,
+            row as f64 / DOME_ROWS as f64 * std::f64::consts::FRAC_PI_2,
+        );
+        DVec3::new(0.5 * up.cos() * a.sin(), up.sin() - 0.5, 0.5 * up.cos() * a.cos())
+    };
+    let mut out = Vec::new();
+    for side in 0..DOME_SIDES {
+        let next = side + 1;
+        for row in 0..DOME_ROWS {
+            let (a, b) = (point(side, row), point(next, row));
+            let (c, d) = (point(side, row + 1), point(next, row + 1));
+            out.push([a, b, d]);
+            if row + 1 < DOME_ROWS {
+                out.push([a, d, c]);
+            }
+        }
+        out.push([point(next, 0), point(side, 0), DVec3::new(0.0, -0.5, 0.0)]);
+    }
+    out
+}
+
+/// A dome's corner's own normal, with the dome sized to `size`: square to its curve, or None on
+/// its flat floor, whose triangles have all three corners on it.
+pub fn dome_normal(corner: DVec3, triangle: &[DVec3; 3], size: DVec3) -> Option<DVec3> {
+    if triangle.iter().all(|p| (p.y + 0.5).abs() < 1e-9) {
+        return None;
+    }
+    // Out from the floor's middle, an ellipsoid's radii 0.5, 1 and 0.5 times the size.
+    let radii = DVec3::new(0.5, 1.0, 0.5) * size;
+    let from = (corner + DVec3::new(0.0, 0.5, 0.0)) * size;
+    Some((from / (radii * radii)).normalize_or_zero())
 }
 
 /// three.js's CylinderGeometry(top, bottom, 1, sides), closed: its side, then its top, then its

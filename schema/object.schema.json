@@ -222,7 +222,7 @@
         "properties": {
           "type": {
             "type": "string",
-            "description": "a primitive (box, wedge, cylinder, cone, sphere, pyramid, tetrahedron, dodecahedron or icosahedron, a faceted 20-sided one); tubes, a tube set; cards, a card set; flowingSurface, a flowing surface; or cloud, a cloud of moving puffs"
+            "description": "a primitive (box, wedge, cylinder, cone, sphere, pyramid, tetrahedron, dodecahedron; icosahedron, a faceted 20-sided one; or dome, the top half of a sphere on a flat floor, drawn smooth); tubes, a tube set; cards, a card set; flowingSurface, a flowing surface; or cloud, a cloud of moving puffs"
           },
           "size": {
             "type": "array",

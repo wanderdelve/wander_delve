@@ -292,6 +292,29 @@ fn icosahedron_shape() -> Convex {
     from_faces(vertices, &faces)
 }
 
+/// A dome as the client draws it: the top half of a sphere filling the unit box, rings of 8 corners
+/// on its floor and at 30° and 60° up, and a point on top.
+fn dome_shape() -> Convex {
+    let mut vertices = Vec::new();
+    for row in 0..3 {
+        let up = f64::from(row) * PI / 6.0;
+        vertices.extend(ring(8, 0.5 * up.cos(), up.sin() - 0.5));
+    }
+    vertices.push([0.0, 0.5, 0.0]);
+    let mut faces = vec![[0, 1, 2]];
+    for row in 0..3 {
+        for i in 0..8 {
+            let (a, b) = (row * 8 + i, row * 8 + (i + 1) % 8);
+            if row == 2 {
+                faces.push([a, b, 24]);
+            } else {
+                faces.extend([[a, b, b + 8], [a, b + 8, a + 8]]);
+            }
+        }
+    }
+    from_faces(vertices, &faces)
+}
+
 /// The least and most of points along each axis.
 fn extents(points: &[Vec3]) -> (Vec3, Vec3) {
     let mut lo = [f64::INFINITY; 3];
@@ -403,6 +426,7 @@ fn unit_shape(kind: &str, taper: Option<f64>) -> Option<Convex> {
         }
         "dodecahedron" => dodecahedron_shape(),
         "icosahedron" => icosahedron_shape(),
+        "dome" => dome_shape(),
         _ => return None,
     })
 }
@@ -1233,6 +1257,21 @@ mod tests {
         let (lo, hi) = extents(&shape.vertices);
         assert!((0..3).all(|a| (lo[a] + 0.5).abs() < 1e-9 && (hi[a] - 0.5).abs() < 1e-9));
         assert!(shape.planes.iter().all(|p| p[3] > 0.0), "every face faces out");
+    }
+
+    /// A dome fills its unit box, flat underneath.
+    #[test]
+    fn a_dome_fills_its_unit_box_flat_underneath() {
+        let shape = unit_shape("dome", None).unwrap();
+        let (lo, hi) = extents(&shape.vertices);
+        assert!((0..3).all(|a| (lo[a] + 0.5).abs() < 1e-9 && (hi[a] - 0.5).abs() < 1e-9));
+        assert!(shape.planes.iter().any(|p| p[1] < -0.99), "a floor facing down");
+        assert!(
+            shape
+                .planes
+                .iter()
+                .all(|p| p[1] > -0.99 || (p[3] - 0.5).abs() < 1e-9)
+        );
     }
 
     /// A body slides along what stops it, as the client's does.
