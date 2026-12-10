@@ -37,6 +37,9 @@ pub struct Prepare<'a> {
     pub shapes: Option<&'a crate::shapes::SharedShapes>,
     /// The frame's time for making what's drawn.
     pub budget: &'a mut Budget,
+    /// When it's drawn, in seconds on the frame's clock; or None while settling for a picture,
+    /// when what's new is drawn as if it had been there all along.
+    pub seconds: Option<f32>,
 }
 
 /// One pass of a frame. It builds its pipelines when it's made, so drawing never waits on a

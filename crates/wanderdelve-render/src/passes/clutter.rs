@@ -41,7 +41,8 @@ pub struct ClutterVertex {
 }
 
 /// One piece: where it stands, its size, its turn (a quaternion, x, y, z, w), its colour,
-/// linear, and its own number, 0 to 1, which picks where it goes in the fade.
+/// linear, its own number, 0 to 1, which picks where it goes in the fade, and when its tile was
+/// first drawn, in seconds on the frame's clock, from which it fades in.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Pod, Zeroable, PartialEq)]
 pub struct Piece {
@@ -50,6 +51,7 @@ pub struct Piece {
     pub turn: [f32; 4],
     pub color: [f32; 3],
     pub own: f32,
+    pub born: f32,
 }
 
 /// A shape's variant, as pieces are sorted into them: the shape and which variant.
@@ -104,6 +106,7 @@ pub fn pieces(instances: &[Clutter]) -> BTreeMap<Slot, Vec<Piece>> {
                 turn: turn.as_quat().to_array(),
                 color: rgb.map(linear),
                 own: own_number(item.x, item.z),
+                born: 0.0,
             });
         }
     }
@@ -208,6 +211,21 @@ impl Worker {
         Worker { source, ask, done }
     }
 }
+
+/// Stamps a tile's pieces with when the tile was first drawn: `seconds`, now, or long ago while
+/// settling for a picture, so they show at once; or, for a tile drawn already, `was`, when it was
+/// first drawn, so it doesn't fade in again.
+pub fn stamp(was: Option<&Slots>, pieces: &mut Slots, seconds: Option<f32>) {
+    let kept = was.and_then(|t| t.values().flatten().next()).map(|p| p.born);
+    let born = kept.unwrap_or(seconds.unwrap_or(LONG_AGO));
+    for piece in pieces.values_mut().flatten() {
+        piece.born = born;
+    }
+}
+
+/// When pieces drawn as if they'd been there all along were first drawn, seconds on the frame's
+/// clock.
+const LONG_AGO: f32 = -1e9;
 
 /// Whether a piece with its own number `own` still shows `d` from the camera: everything nearer
 /// than FADE_FROM of the radius, and past it each until its own distance across the fade.
@@ -318,7 +336,8 @@ impl ClutterPass {
                         array_stride: std::mem::size_of::<Piece>() as u64,
                         step_mode: wgpu::VertexStepMode::Instance,
                         attributes: &wgpu::vertex_attr_array![
-                            3 => Float32x3, 4 => Float32, 5 => Float32x4, 6 => Float32x3, 7 => Float32
+                            3 => Float32x3, 4 => Float32, 5 => Float32x4, 6 => Float32x3, 7 => Float32,
+                            8 => Float32
                         ],
                     }),
                 ],
@@ -429,7 +448,8 @@ impl Pass for ClutterPass {
         }
         let worker = self.worker.as_ref().expect("just made");
         let mut changed = false;
-        for (tile, pieces) in worker.done.try_iter() {
+        for (tile, mut pieces) in worker.done.try_iter() {
+            stamp(self.tiles.get(&tile), &mut pieces, prepare.seconds);
             self.tiles.insert(tile, pieces);
             changed = true;
         }

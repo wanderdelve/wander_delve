@@ -2,7 +2,8 @@
 // turned and stood where it grows, in its colour, lit as the ground is and fogged. From FADE_FROM
 // of the radius out each piece goes at its own distance, fading in over FADE_IN_FT nearer than
 // that; those left get fainter and a little smaller further off, fainter drawn as fewer of a
-// piece's pixels by a fixed noise over the screen. Fronds wear the leaflets picture, cut out
+// piece's pixels by a fixed noise over the screen. Each tile's pieces fade in the same way over
+// APPEAR_S where the tile's first drawn. Fronds wear the leaflets picture, cut out
 // where it's clear.
 
 const RADIUS_FT: f32 = 240.0;
@@ -11,6 +12,7 @@ const FADE_IN_FT: f32 = 20.0;
 // How much smaller a piece is at the radius, and how much fainter.
 const SHRINK: f32 = 0.3;
 const FAINTER: f32 = 0.5;
+const APPEAR_S: f32 = 0.6;
 
 @group(1) @binding(0) var frond: texture_2d<f32>;
 @group(1) @binding(1) var frond_sampler: sampler;
@@ -26,6 +28,8 @@ struct ClutterIn {
     @location(5) turn: vec4<f32>,
     @location(6) color: vec3<f32>,
     @location(7) own: f32,
+    // When its tile was first drawn, seconds on the frame's clock.
+    @location(8) born: f32,
 }
 
 struct ClutterOut {
@@ -58,7 +62,8 @@ fn vs(in: ClutterIn) -> ClutterOut {
     out.color = in.color;
     out.normal = turned(in.turn, in.normal);
     out.uv = in.uv;
-    out.shown = fade_in * (1.0 - FAINTER * out_by);
+    let appeared = clamp((frame.drift.z - in.born) / APPEAR_S, 0.0, 1.0);
+    out.shown = appeared * fade_in * (1.0 - FAINTER * out_by);
     return out;
 }
 

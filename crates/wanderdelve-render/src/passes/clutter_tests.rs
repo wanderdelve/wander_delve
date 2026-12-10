@@ -147,3 +147,24 @@ fn nothing_grows_where_a_structure_stands() {
     assert_eq!(grown.iter().filter(inside).count(), 0);
     assert!(grown.len() > 1000, "it grows round the house");
 }
+
+#[test]
+fn a_tiles_pieces_fade_in_from_when_its_first_drawn_and_not_again() {
+    let piece = Piece::default();
+    let slots = |n: usize| -> Slots { [(("pebble", 0), vec![piece; n])].into_iter().collect() };
+    let mut first = slots(3);
+    stamp(None, &mut first, Some(12.5));
+    assert!(first.values().flatten().all(|p| p.born == 12.5));
+    let mut again = slots(2);
+    stamp(Some(&first), &mut again, Some(40.0));
+    assert!(
+        again.values().flatten().all(|p| p.born == 12.5),
+        "it keeps when it was first drawn"
+    );
+    let mut settled = slots(1);
+    stamp(None, &mut settled, None);
+    assert!(
+        settled.values().flatten().all(|p| p.born < -1e8),
+        "settling for a picture, it shows at once"
+    );
+}

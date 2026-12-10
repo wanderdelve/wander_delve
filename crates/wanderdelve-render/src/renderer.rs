@@ -153,8 +153,10 @@ impl Renderer {
     }
 
     /// Makes ready what `camera` sees, as a frame does.
-    fn prepare(&mut self, gpu: &Gpu, camera: &Camera) {
+    fn prepare(&mut self, gpu: &Gpu, camera: &Camera, settling: bool) {
+        let seconds = (!settling).then(|| self.started.elapsed().as_secs_f32());
         let mut prepare = Prepare {
+            seconds,
             gpu,
             camera,
             settings: &self.settings,
@@ -175,18 +177,18 @@ impl Renderer {
 
     /// Waits till everything `camera` sees is ready to draw, as tools do before a picture.
     pub fn settle(&mut self, gpu: &Gpu, camera: &Camera) {
-        self.prepare(gpu, camera);
+        self.prepare(gpu, camera, true);
         while self.busy() {
             std::thread::sleep(std::time::Duration::from_millis(1));
-            self.prepare(gpu, camera);
+            self.prepare(gpu, camera, true);
         }
         // What finished as the last look was taken.
-        self.prepare(gpu, camera);
+        self.prepare(gpu, camera, true);
     }
 
     /// Draws what `camera` sees into `target`, `size` pixels, of `COLOR_FORMAT`.
     pub fn draw(&mut self, gpu: &Gpu, camera: &Camera, target: &wgpu::TextureView, size: (u32, u32)) {
-        self.prepare(gpu, camera);
+        self.prepare(gpu, camera, false);
         let seconds = self.started.elapsed().as_secs_f32();
         let uniforms = FrameUniforms::new(camera, self.fog(), &self.sky, seconds);
         gpu.queue
