@@ -192,3 +192,58 @@ fn a_body_painted_again_from_its_corners_paints_is_painted_as_it_was_built() {
         assert_eq!(differ, 0, "{look:?}");
     }
 }
+
+#[test]
+fn built_steady_every_slider_keeps_the_same_corners() {
+    let bodies = sample_bodies();
+    let base = serde_json::json!({"body": "humanoid", "hair": "long", "beard": "goatee", "horns": "ram",
+        "armor": {"head": {"type": "chain", "colors": ["#888888", "#444444"]}}});
+    let steady = |look: &serde_json::Value| {
+        let mut look = Look::from_value(look);
+        look.steady = true;
+        body_mesh(&look, &bodies)
+    };
+    let neutral = steady(&base);
+    let sliders = [
+        "build",
+        "limbs",
+        "shoulders",
+        "waist",
+        "hips",
+        "jaw",
+        "arms",
+        "legs",
+        "head",
+        "faceLength",
+        "chin",
+        "eyeSize",
+        "feet",
+        "hornThickness",
+        "snout",
+        "brow",
+        "bust",
+        "rear",
+    ];
+    for slider in sliders {
+        for v in [0.0, 0.25, 1.0] {
+            let mut look = base.clone();
+            look[slider] = v.into();
+            let mesh = steady(&look);
+            assert_eq!(mesh.positions.len(), neutral.positions.len(), "{slider} at {v}");
+            assert_eq!(mesh.parts, neutral.parts, "{slider} at {v}");
+        }
+    }
+    // The brow's extra ring changes nothing about the face but its corners: the eyes are where
+    // they were.
+    let plain = body_mesh(&Look::from_value(&base), &bodies);
+    let eyes = |m: &super::BodyMesh| -> Vec<f32> {
+        let i = m.part_names.iter().position(|p| p == "eyes").unwrap() as u16;
+        (0..m.parts.len())
+            .filter(|&c| m.parts[c] == i)
+            .flat_map(|c| m.positions[c * 3..c * 3 + 3].to_vec())
+            .collect()
+    };
+    let (a, b) = (eyes(&plain), eyes(&neutral));
+    assert_eq!(a.len(), b.len());
+    assert!(a.iter().zip(&b).all(|(x, y)| (x - y).abs() < 1e-5));
+}

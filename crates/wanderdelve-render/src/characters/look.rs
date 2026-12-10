@@ -222,6 +222,9 @@ pub struct Look {
     pub scale: Option<f64>,
     /// A creature's reach, in feet.
     pub reach: Option<f64>,
+    /// Built to be written to a file: every slider keeps the same corners at every setting, so
+    /// it can be a morph target. Never read from a look's JSON.
+    pub steady: bool,
 }
 
 impl Default for Look {
@@ -351,6 +354,7 @@ impl Look {
             paints: pairs(value.get("paints")),
             scale: value.get("scale").and_then(Value::as_f64),
             reach: value.get("reach").and_then(Value::as_f64),
+            steady: false,
         }
     }
 

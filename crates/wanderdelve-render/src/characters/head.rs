@@ -376,12 +376,27 @@ pub(super) fn head(
     ];
     // A heavy brow stands on a ring of its own, a flat one between it and the eyes, so the face
     // the eyes lie on stays flat.
+    // The ring the face's facet reaches up to from the cheek's, where the eyes lie.
+    let mut brow_ring = 3;
     if brow != 0.0 {
         rings.push(ring(0.41, 0.385 * wide.sqrt(), 0.418, 0.005));
         let mut r = ring(0.47, 0.39 * wide.sqrt(), 0.42, 0.0);
         r.push = Some(Rc::new(move |angle: f64| brow * s * (angle * 1.4).cos().max(0.0)));
         rings.push(r);
     } else {
+        // Built steady, a flat face keeps the heavy brow's two rings: the first lies on the
+        // face between the cheek's ring and the brow's, so the face looks the same.
+        if look.steady {
+            let k = 0.8;
+            let lerp = |a: f64, b: f64| a + (b - a) * k;
+            rings.push(ring(
+                lerp(0.25, 0.45),
+                lerp(0.37 * wide * (1.0 + 0.05 * point), 0.39 * wide.sqrt()),
+                lerp(0.4, 0.42),
+                lerp(0.03, 0.0),
+            ));
+            brow_ring = 4;
+        }
         rings.push(ring(0.45, 0.39 * wide.sqrt(), 0.42, 0.0));
     }
     // The crown rounds over, closed by a shallow dome that carries the curve on, rather than
@@ -586,7 +601,7 @@ pub(super) fn head(
     // The face's facet at x across and dy up, between the cheek and brow rings: the point on it,
     // and the directions across it, up it and out of it.
     let facet = |x: f64, dy: f64| -> (V3, V3, V3, V3) {
-        let (a, b) = (&rings[2], &rings[3]);
+        let (a, b) = (&rings[2], &rings[brow_ring]);
         let w = (dy - 0.25) / ((b.center[1] - a.center[1]) / s);
         let k = if x >= 0.0 { 0 } else { -1 };
         let (a0, a1) = (corner(a, k), corner(a, k + 1));
