@@ -41,7 +41,7 @@ cargo run -p wanderdelve-server -- import-characters characters.jsonl --saves tm
 cargo run -p wanderdelve-server -- serve --world <folder|zip> --saves tmp/saves.sqlite --port <port>
 ```
 
-A World package plays the same way, from its source folder or its release zip. Build the release with `cargo run --release -p wanderdelve-server -- release <source folder> <out folder>`.
+A World package plays the same way, from its source folder or its release zip. A Game plays with `serve --game games/<name> [--packages <folder>]`, its save in its folder and its packages by default in the `packages/` beside `games/`. Build the release with `cargo run --release -p wanderdelve-server -- release <source folder> <out folder>`.
 
 The export comes from Rails, in the old repo: `bin/rails 'native:export_characters[owner/repo,tmp/characters.jsonl]'`.
 

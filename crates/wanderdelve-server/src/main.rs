@@ -118,13 +118,39 @@ fn import_characters(import: &ImportCharacters) -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn run(serve: Serve) -> anyhow::Result<()> {
-    if !serve.world.exists() {
-        bail!("there's no world at {}", serve.world.display());
+/// The world to serve, its save file, what its Game's called, and what to log it as.
+fn world_of(serve: &Serve) -> anyhow::Result<(wanderdelve_world::World, std::path::PathBuf, String, String)> {
+    if let Some(folder) = &serve.game {
+        let game = wanderdelve_game::Game::read(folder)?;
+        let packages = serve.packages.clone().unwrap_or_else(|| game.default_packages());
+        let world = game
+            .load(&packages)
+            .with_context(|| format!("can't load the Game at {}", folder.display()))?;
+        return Ok((
+            world,
+            game.save(),
+            game.file.name.clone(),
+            folder.display().to_string(),
+        ));
     }
-    let world = wanderdelve_world::World::open(&serve.world)
-        .with_context(|| format!("can't read the world at {}", serve.world.display()))?;
-    let saves = open_saves(&serve.saves)?;
+    let (Some(path), Some(saves)) = (&serve.world, &serve.saves) else {
+        bail!("serve a Game with --game, or a world with --world and --saves");
+    };
+    if !path.exists() {
+        bail!("there's no world at {}", path.display());
+    }
+    let world = wanderdelve_world::World::open(path)
+        .with_context(|| format!("can't read the world at {}", path.display()))?;
+    let name = saves
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    Ok((world, saves.clone(), name, path.display().to_string()))
+}
+
+async fn run(serve: Serve) -> anyhow::Result<()> {
+    let (world, saves_path, game, shown) = world_of(&serve)?;
+    let saves = open_saves(&saves_path)?;
     let tls = if serve.no_tls {
         None
     } else {
@@ -139,11 +165,6 @@ async fn run(serve: Serve) -> anyhow::Result<()> {
         dir: serve.combat_log_dir.clone(),
         meter: serve.combat_meter.as_deref().is_some_and(|m| !m.is_empty()),
     };
-    let game = serve
-        .saves
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_default();
     let mut about = wanderdelve_server::status::About::of(&world, &game);
     if !serve.name.is_empty() {
         about.name = serve.name.clone();
@@ -157,7 +178,7 @@ async fn run(serve: Serve) -> anyhow::Result<()> {
     let listener = TcpListener::bind((serve.host, serve.port))
         .await
         .with_context(|| format!("can't listen on {}:{}", serve.host, serve.port))?;
-    tracing::info!(addr = %listener.local_addr()?, world = %serve.world.display(), "starting game server");
+    tracing::info!(addr = %listener.local_addr()?, world = %shown, "starting game server");
     let port = listener.local_addr()?.port();
     let _announcer = announce.map(|(name, hash)| {
         let ips = wanderdelve_server::lan::interfaces();

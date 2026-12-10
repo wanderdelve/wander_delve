@@ -116,12 +116,19 @@ pub struct ImportCharacters {
 
 #[derive(Debug, clap::Args)]
 pub struct Serve {
-    /// The world: its folder, or a world.zip.
-    #[arg(long)]
-    pub world: PathBuf,
-    /// The SQLite save file, made if there's none.
-    #[arg(long)]
-    pub saves: PathBuf,
+    /// The Game to run: its folder, with its game.toml and its save.sqlite.
+    #[arg(long, conflicts_with_all = ["world", "saves"])]
+    pub game: Option<PathBuf>,
+    /// Where the Game's packages are; by default the `packages/` beside the `games/` it's in.
+    #[arg(long, requires = "game", conflicts_with = "world")]
+    pub packages: Option<PathBuf>,
+    /// Instead of a Game, the world: its folder or zip, or a World package's folder or release.
+    /// For trying out a world as it's made.
+    #[arg(long, required_unless_present = "game", requires = "saves")]
+    pub world: Option<PathBuf>,
+    /// With `--world`, the SQLite save file, made if there's none.
+    #[arg(long, requires = "world")]
+    pub saves: Option<PathBuf>,
     /// The port players connect to.
     #[arg(long, env = "DELVE_GAME_PORT", default_value_t = 8090)]
     pub port: u16,
@@ -171,10 +178,27 @@ mod tests {
         let Command::Serve(serve) = cli.command else {
             panic!("not serve")
         };
-        assert_eq!(serve.world, PathBuf::from("w"));
-        assert_eq!(serve.saves, PathBuf::from("s.sqlite"));
+        assert_eq!(serve.world, Some(PathBuf::from("w")));
+        assert_eq!(serve.saves, Some(PathBuf::from("s.sqlite")));
         assert_eq!(serve.port, 5001);
         assert_eq!(serve.host, "127.0.0.1".parse::<IpAddr>().unwrap());
+    }
+
+    #[test]
+    fn serve_takes_a_game_or_a_world_and_saves() {
+        let cli = parse(&["serve", "--game", "games/mine"]).unwrap();
+        let Command::Serve(serve) = cli.command else {
+            panic!("not serve")
+        };
+        assert_eq!(
+            (serve.game, serve.packages),
+            (Some(PathBuf::from("games/mine")), None)
+        );
+        assert!(parse(&["serve", "--game", "g", "--packages", "p"]).is_ok());
+        assert!(parse(&["serve"]).is_err(), "a Game or a world");
+        assert!(parse(&["serve", "--world", "w"]).is_err(), "a world needs saves");
+        assert!(parse(&["serve", "--game", "g", "--world", "w", "--saves", "s"]).is_err());
+        assert!(parse(&["serve", "--world", "w", "--saves", "s", "--packages", "p"]).is_err());
     }
 
     #[test]

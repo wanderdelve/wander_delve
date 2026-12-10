@@ -5580,6 +5580,7 @@ dependencies = [
  "tracing-subscriber",
  "wanderdelve-bots",
  "wanderdelve-combat",
+ "wanderdelve-game",
  "wanderdelve-ground",
  "wanderdelve-nav",
  "wanderdelve-protocol",
