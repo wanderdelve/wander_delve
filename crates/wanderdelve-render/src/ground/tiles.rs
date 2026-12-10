@@ -64,12 +64,22 @@ pub trait TileSource {
         None
     }
 
-    /// The trees and objects placed in tile (tx, tz), each where it stands.
     /// The trees and objects placed in tile (tx, tz), as they stand in the way.
     fn tile_things(&self, _tx: i64, _tz: i64) -> Vec<wanderdelve_ground::Thing> {
         Vec::new()
     }
 
+    /// The cave air over (x, z), each span's floor and ceiling.
+    fn cave_air(&self, _x: f64, _z: f64) -> Vec<[f64; 2]> {
+        Vec::new()
+    }
+
+    /// Whether there are caves in the tile at (x, z) or one beside it.
+    fn near_caves(&self, _x: f64, _z: f64) -> bool {
+        false
+    }
+
+    /// The trees and objects placed in tile (tx, tz), each where it stands.
     fn placed_objects(&self, _tx: i64, _tz: i64) -> Vec<PlacedObject> {
         Vec::new()
     }
@@ -208,6 +218,16 @@ impl TileSource for Ground {
 
     fn water_level(&self, x: f64, z: f64) -> Option<f64> {
         self.water_at(x, z).ok().flatten().map(|(level, _)| level)
+    }
+
+    fn cave_air(&self, x: f64, z: f64) -> Vec<[f64; 2]> {
+        self.baked_air(x, z)
+            .map(|spans| spans.iter().map(|s| [s.span.floor, s.span.ceiling]).collect())
+            .unwrap_or_default()
+    }
+
+    fn near_caves(&self, x: f64, z: f64) -> bool {
+        Ground::near_caves(self, x, z).unwrap_or(false)
     }
 
     fn tile_things(&self, tx: i64, tz: i64) -> Vec<wanderdelve_ground::Thing> {

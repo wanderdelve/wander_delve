@@ -980,3 +980,83 @@ fn a_lights_seeds_are_the_grid_cube_round_it() {
     let exactly = light_seeds([50.0, 8.0, 2.0]);
     assert!(exactly.iter().any(|s| s.d == 0.0 && s.dir == [0.0, 1.0, 0.0]));
 }
+
+/// Flat ground 40 ft up, over a tunnel 8 to 16 ft up along z = 0 to 4 from x = 0 to 52, with a shaft
+/// at its west end up through the ground, 2 ft across, and a sealed room under x = 200.
+struct Tunnel;
+
+impl crate::ground::tiles::TileSource for Tunnel {
+    fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        None
+    }
+
+    fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
+        Some(40.0)
+    }
+
+    fn near_caves(&self, x: f64, z: f64) -> bool {
+        x.abs() < 600.0 && z.abs() < 600.0
+    }
+
+    fn cave_air(&self, x: f64, z: f64) -> Vec<[f64; 2]> {
+        if (0.0..4.0).contains(&z) && (0.0..4.0).contains(&x) {
+            return vec![[8.0, 44.0]];
+        }
+        if (0.0..4.0).contains(&z) && (0.0..52.0).contains(&x) {
+            return vec![[8.0, 16.0]];
+        }
+        if (200.0..220.0).contains(&x) && (0.0..20.0).contains(&z) {
+            return vec![[4.0, 20.0]];
+        }
+        Vec::new()
+    }
+}
+
+#[test]
+fn caves_air_opens_where_it_reaches_the_ground_and_the_day_shines_in_there() {
+    use super::cave_field::Air;
+    use super::caves::CaveAir;
+    let mut air = CaveAir::default();
+    assert!(air.in_cave(&Tunnel, [30.0, 12.0, 2.0]));
+    assert!(!air.in_cave(&Tunnel, [30.0, 20.0, 2.0]), "in the rock over it");
+    assert!(
+        !air.in_cave(&Tunnel, [2.0, 42.0, 2.0]),
+        "over the ground, up the shaft"
+    );
+    assert!(!air.in_cave(&Tunnel, [900.0, 12.0, 2.0]), "far from caves");
+    assert_eq!(air.air(&Tunnel, 7, 0, 3), Air::Cave);
+    assert_eq!(air.air(&Tunnel, 7, 0, 5), Air::Rock);
+    // The shaft's air under the ground, and at it.
+    assert_eq!(air.air(&Tunnel, 0, 0, 8), Air::Cave);
+    assert_eq!(air.air(&Tunnel, 0, 0, 9), Air::Open);
+    assert_eq!(air.air(&Tunnel, 0, 0, 10), Air::Open);
+    assert_eq!(air.air(&Tunnel, 0, 0, 11), Air::Open, "a step over the ground");
+    assert_eq!(air.air(&Tunnel, 0, 0, 12), Air::Rock);
+    let mouths = air.mouths(&Tunnel, 100.0, 0.0, 1100.0);
+    assert_eq!(mouths.len(), 1, "the sealed room has none");
+    let m = &mouths[0];
+    assert_eq!((m.first, m.columns), ((0, 0), 1));
+    assert_eq!(m.at, [2.0, 40.0, 2.0]);
+    assert_eq!((m.radius, m.reach), (15.0, 15.0), "a small mouth's least reach");
+    assert_eq!(
+        m.seeds.iter().map(|s| s.at).collect::<Vec<_>>(),
+        vec![[0, 0, 10], [0, 0, 9]]
+    );
+    assert!(air.mouths(&Tunnel, 2000.0, 0.0, 1100.0).is_empty(), "too far off");
+}
+
+#[test]
+fn the_ground_gives_the_lights_its_caves_air() {
+    use crate::ground::tiles::TileSource;
+    let world = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/world");
+    let files =
+        std::sync::Arc::new(wanderdelve_world::files::Files::open(std::path::Path::new(world)).unwrap());
+    let ground = wanderdelve_ground::Ground::new(files, "main");
+    // The fixture's cave opens at (530, 300), its floor 9.5 ft up and its ground 17.6.
+    assert!(TileSource::near_caves(&ground, 530.0, 300.0));
+    let air = TileSource::cave_air(&ground, 530.0, 300.0);
+    assert!(air.iter().any(|s| s[0] <= 10.0 && 10.0 <= s[1]), "{air:?}");
+    let mut caves = super::caves::CaveAir::default();
+    assert!(caves.in_cave(&ground, [530.0, 12.0, 300.0]));
+    assert!(!caves.mouths(&ground, 530.0, 300.0, 1100.0).is_empty());
+}

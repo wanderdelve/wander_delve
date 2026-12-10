@@ -163,6 +163,12 @@ impl TileSource for WithObjects {
     fn tile_things(&self, tx: i64, tz: i64) -> Vec<wanderdelve_ground::Thing> {
         self.inner.tile_things(tx, tz)
     }
+    fn cave_air(&self, x: f64, z: f64) -> Vec<[f64; 2]> {
+        self.inner.cave_air(x, z)
+    }
+    fn near_caves(&self, x: f64, z: f64) -> bool {
+        self.inner.near_caves(x, z)
+    }
     fn object_recipe(&self, kind: &str) -> Option<Arc<Recipe>> {
         self.catalogue
             .recipes

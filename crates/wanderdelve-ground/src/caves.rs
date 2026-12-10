@@ -1014,7 +1014,7 @@ impl Ground {
     }
 
     /// Whether the tile at (x, z), or one beside it, has caves, as /create has it.
-    pub(crate) fn near_caves(&self, x: f64, z: f64) -> Result<bool> {
+    pub fn near_caves(&self, x: f64, z: f64) -> Result<bool> {
         let (tx, tz) = ((x / TILE_FT).floor() as i64, (z / TILE_FT).floor() as i64);
         self.caves_beside.get(&(tx, tz), || self.tile_near_caves(tx, tz))
     }
