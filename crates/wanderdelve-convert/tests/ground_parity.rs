@@ -53,6 +53,7 @@ fn differs(old: &Tile, new: &Tile) -> Option<String> {
         p.scale = 0.0;
         format!("{p:?} {scale}")
     };
+    // Road cells are counted across the world (stale_road_cells), not tile by tile.
     let mut a: Vec<String> = old.placed.iter().map(line).collect();
     let mut b: Vec<String> = new.placed.iter().map(line).collect();
     a.sort();
@@ -64,13 +65,62 @@ fn differs(old: &Tile, new: &Tile) -> Option<String> {
     None
 }
 
+/// The road cells the package marks that the plate didn't, beside none of the plate's of that kind,
+/// and every cell the package marks. A plate's road cells only ever grew as roads were drawn, and
+/// were regridded, the most of the old cells, when cells went from 4 ft to 8 ft, so a plate keeps
+/// cells of roads since moved or narrowed, steps differently at their edges, and misses some by
+/// today's rule; the package's are worked out afresh.
+fn stale_road_cells(old: &Tile, new: &Tile) -> (usize, usize) {
+    let (a, b) = (
+        old.road.clone().unwrap_or_default(),
+        new.road.clone().unwrap_or_default(),
+    );
+    let cell = |r: &[u8], i: i64, j: i64| {
+        if (0..64).contains(&i) && (0..64).contains(&j) {
+            r.get((j * 64 + i) as usize).copied().unwrap_or(0)
+        } else {
+            0
+        }
+    };
+    let (mut odd, mut marked) = (0, 0);
+    for j in 0..64 {
+        for i in 0..64 {
+            let kind = cell(&b, i, j);
+            if kind == 0 {
+                continue;
+            }
+            marked += 1;
+            if cell(&a, i, j) >= kind {
+                continue;
+            }
+            let beside = (-1..=1).any(|dj| (-1..=1).any(|di| cell(&a, i + di, j + dj) == kind));
+            if !beside {
+                odd += 1;
+            }
+        }
+    }
+    (odd, marked)
+}
+
+/// A Land's road cells, from the package's records.
+fn road_cells_of(package: &Path, land: &str) -> wanderdelve_ground::road_cells::RoadCells {
+    let set = std::sync::Arc::new(wanderdelve_source::PackageSet::open(&[package.into()]).unwrap());
+    let slug = set.members()[0].slug().to_string();
+    let source = wanderdelve_world::source::Source::package(set, &slug).unwrap();
+    wanderdelve_ground::road_cells::RoadCells::read(
+        source.land_records(land, "roads"),
+        source.land_records(land, "worn"),
+    )
+}
+
 fn same_tiles(world: &Path, package: &Path) {
     let folder = Folder::open(package).unwrap();
     let mut wrong = Vec::new();
-    let mut count = 0;
+    let (mut count, mut odd, mut marked) = (0, 0, 0);
     for land in std::fs::read_dir(world.join("places/continents")).unwrap() {
         let land = land.unwrap().file_name().to_string_lossy().to_string();
         let plates = world.join("places/continents").join(&land).join("plates");
+        let roads = road_cells_of(package, &land);
         let Ok(entries) = std::fs::read_dir(&plates) else {
             continue;
         };
@@ -83,7 +133,13 @@ fn same_tiles(world: &Path, package: &Path) {
             let old = read_plate(&std::fs::read(plates.join(&name)).unwrap(), cx.into(), cz.into()).unwrap();
             let chunk = Ground::read_chunk(&folder, &land, cx, cz).unwrap().unwrap();
             let placed = Placements::read_chunk(&folder, &land, cx, cz).unwrap();
-            let new = tiles_of(&chunk, &placed, cx.into(), cz.into());
+            let mut new = tiles_of(&chunk, &placed, cx.into(), cz.into());
+            let lands = folder.read(&format!("lands/{land}/land.json")).unwrap().is_some();
+            assert!(lands);
+            for (&k, tile) in new.iter_mut() {
+                let (tx, tz) = (i64::from(cx) * 8 + k as i64 % 8, i64::from(cz) * 8 + k as i64 / 8);
+                tile.road = roads.tile(tx, tz);
+            }
             let mut keys: Vec<usize> = old.keys().chain(new.keys()).copied().collect();
             keys.sort_unstable();
             keys.dedup();
@@ -91,7 +147,11 @@ fn same_tiles(world: &Path, package: &Path) {
                 count += 1;
                 // Where a plate had no tile, the package has open sea.
                 let what = match (old.get(&k), new.get(&k)) {
-                    (Some(a), Some(b)) => differs(a, b),
+                    (Some(a), Some(b)) => {
+                        let (o, m) = stale_road_cells(a, b);
+                        (odd, marked) = (odd + o, marked + m);
+                        differs(a, b)
+                    }
                     (None, Some(_)) => None,
                     (_, None) => Some("only in the plate".to_string()),
                 };
@@ -102,6 +162,14 @@ fn same_tiles(world: &Path, package: &Path) {
         }
     }
     assert!(count > 0, "no tiles in {}", world.display());
+    eprintln!(
+        "{}: {odd} of {marked} road cells unlike the plates'",
+        world.display()
+    );
+    assert!(
+        odd * 1000 <= marked,
+        "{odd} of {marked} road cells unlike the plates'"
+    );
     assert!(
         wrong.is_empty(),
         "{} of {count} tiles differ, first: {:#?}",

@@ -43,6 +43,8 @@ fn package(dir: &Path) -> Ground {
     let slab = json!({"id": "slab0001", "at": [200, 14, 200], "turn": [0, 0, 0],
         "outline": [[0, 0], [10, 0], [10, 10], [0, 10]], "thickness": 1});
     land.records.insert("slabs", "slab0001", map(slab)).unwrap();
+    let road = json!({"id": "road0001", "kind": "trail", "points": [[0, 40, 6], [900, 40, 6]], "bed": [10]});
+    land.records.insert("roads", "road0001", map(road)).unwrap();
     let mut crate_ = Placement::new("crate", 300.0, 300.0);
     crate_.id = Some("objx0001".into());
     crate_.settings = Some(map(json!({"id": "objx0001", "label": "Crate"})));
@@ -78,7 +80,15 @@ fn a_package_land_is_walked_as_plates_were() {
     let objects = g.tile_objects();
     assert_eq!(objects.len(), 1);
     assert_eq!(objects[0].id, "objx0001");
-    assert!(g.drawn_tile(0, 0).unwrap().is_some());
+    let tile = g.drawn_tile(0, 0).unwrap().unwrap();
+    let road = tile.road.expect("road cells");
+    assert_eq!(
+        (road[5 * 64 + 30], road[20 * 64 + 30]),
+        (2, 0),
+        "the trail's cells"
+    );
+    assert!(g.drawn_tile(1, 0).unwrap().unwrap().road.is_some());
+    assert!(g.drawn_tile(3, 3).unwrap().unwrap().road.is_none());
     assert!(g.platter(0, 0).unwrap().is_none() && g.platters().unwrap().is_empty());
     assert!(g.source().files().is_none());
 }

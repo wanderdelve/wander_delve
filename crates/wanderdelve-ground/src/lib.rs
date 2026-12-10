@@ -34,6 +34,9 @@ pub mod platter;
 #[cfg(test)]
 mod platter_tests;
 pub mod questobjects;
+pub mod road_cells;
+#[cfg(test)]
+mod road_cells_tests;
 mod sample;
 mod sight;
 mod slabmesh;
@@ -194,6 +197,8 @@ pub struct Ground {
 struct LandPlaced {
     slabs: HashMap<(i64, i64), Vec<Slab>>,
     structures: Vec<Placement>,
+    /// Its roads and worn areas, which mark the cells they cover.
+    roads: road_cells::RoadCells,
 }
 
 impl Ground {
@@ -477,6 +482,13 @@ impl Ground {
             )
             .map_err(err)?;
             p.tiles = grid_tiles::tiles_of(&chunk, &placed, px, pz);
+            for (&index, tile) in p.tiles.iter_mut() {
+                let (tx, tz) = (
+                    px * PLATE_TILES + index as i64 % PLATE_TILES,
+                    pz * PLATE_TILES + index as i64 / PLATE_TILES,
+                );
+                tile.road = land.roads.tile(tx, tz);
+            }
         }
         let mut objects = Vec::new();
         for pl in &structures {
@@ -491,7 +503,13 @@ impl Ground {
     /// A package Land's slabs and placed structures, read once.
     fn land_placed(&self) -> Result<Arc<LandPlaced>> {
         self.land.get(&(), || {
-            let mut out = LandPlaced::default();
+            let mut out = LandPlaced {
+                roads: road_cells::RoadCells::read(
+                    self.source.land_records(&self.continent, "roads"),
+                    self.source.land_records(&self.continent, "worn"),
+                ),
+                ..LandPlaced::default()
+            };
             for (id, v) in self.source.land_records(&self.continent, "slabs") {
                 let slab = Slab::read(v).map_err(|e| Error::new(format!("slab {id}: {e}")))?;
                 let home = (
