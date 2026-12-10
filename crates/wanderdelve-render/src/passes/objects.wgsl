@@ -73,15 +73,9 @@ fn vs(in: ObjectIn) -> ObjectOut {
     out.edge_dist = in.edge_dist;
     out.edge_on = in.edge_on;
     out.uv = in.uv;
-    if in.cave_way.w > 0.0 {
-        // In a cave the day never dims the lights.
-        out.placed = placed_light(in.cave_a, in.cave_b, at, 1.0);
-        out.way = in.cave_way.xyz;
-    } else {
-        let air = air_placed_light(at, in.foot);
-        out.placed = air.light;
-        out.way = air.way;
-    }
+    let light = thing_light(in.cave_a, in.cave_b, in.cave_way, at, in.foot);
+    out.placed = light.light;
+    out.way = light.way;
     return out;
 }
 

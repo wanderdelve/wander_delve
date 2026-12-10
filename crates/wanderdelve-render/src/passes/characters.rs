@@ -14,7 +14,7 @@ use wgpu::util::DeviceExt;
 
 use crate::characters::figures::{Figure, FigureVertex};
 use crate::ground::loader::Shared;
-use crate::lighting::caves::{CaveAir, point_light};
+use crate::lighting::caves::{CaveAir, CaveLit};
 use crate::lighting::window::CaveShine;
 use crate::passes::{Context, Pass, Prepare, shader};
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
@@ -39,9 +39,7 @@ struct Instance {
     day: f32,
     middle: [f32; 3],
     foot: [f32; 3],
-    cave_a: [f32; 4],
-    cave_b: [f32; 4],
-    cave_way: [f32; 4],
+    cave: CaveLit,
 }
 
 /// How far a figure moves before the light reaching it is looked again, in feet.
@@ -128,10 +126,7 @@ fn lit(
             let middle = figure.middle.map(f64::from);
             lit.day = day_at(source, plans, middle);
             if air.in_cave(source.as_ref(), middle) {
-                let (value, way) = point_light(middle, caves.0);
-                lit.cave_a.copy_from_slice(&value[..4]);
-                lit.cave_b.copy_from_slice(&value[4..]);
-                lit.cave_way = [way[0], way[1], way[2], 1.0];
+                lit.cave = CaveLit::at(middle, caves.0, 1.0);
             }
         } else {
             lit.day = 1.0;

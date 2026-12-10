@@ -63,15 +63,9 @@ fn vs(in: FigureIn) -> FigureOut {
     out.rest = in.at;
     out.smooth_normal = (skin * vec4<f32>(in.normal, 0.0)).xyz;
     out.day = in.day;
-    if in.cave_way.w > 0.0 {
-        // In a cave the day never dims the lights.
-        out.placed = placed_light(in.cave_a, in.cave_b, in.middle, 1.0);
-        out.way = in.cave_way.xyz;
-    } else {
-        let air = air_placed_light(in.middle, in.foot);
-        out.placed = air.light;
-        out.way = air.way;
-    }
+    let light = thing_light(in.cave_a, in.cave_b, in.cave_way, in.middle, in.foot);
+    out.placed = light.light;
+    out.way = light.way;
     return out;
 }
 

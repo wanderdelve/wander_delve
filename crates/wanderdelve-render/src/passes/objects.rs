@@ -20,7 +20,7 @@ use wgpu::util::DeviceExt;
 
 use crate::ground::loader::Shared;
 use crate::ground::tiles::within;
-use crate::lighting::caves::{CaveAir, point_light};
+use crate::lighting::caves::{CaveAir, CaveLit};
 use crate::lighting::window::CaveShine;
 use crate::objects::build::{ObjectMesh, copy_tint, object_mesh};
 use crate::objects::decals::{DecalSet, decal_sets, sign_sets};
@@ -78,9 +78,7 @@ pub struct Copy {
     /// For one in a cave, the light through the cave's air where it is, by channel, and the way it
     /// comes from, with how far over its foot that's taken; that's 0 for one out of caves, which
     /// takes the air's light over the ground.
-    pub cave_a: [f32; 4],
-    pub cave_b: [f32; 4],
-    pub cave_way: [f32; 4],
+    pub cave: CaveLit,
 }
 
 /// What a part of a kind wears, by its picture's key.
@@ -352,7 +350,10 @@ pub fn make(source: &Shared, tile: (i64, i64), kept: &mut Kept) -> Made {
             yaw: placed.yaw as f32,
             tint: copy_tint(x, z, recipe.color_vary).as_vec3().to_array(),
             scale: placed.scale as f32,
-            cave_way: [0.0, 0.0, 0.0, if in_cave { up as f32 } else { 0.0 }],
+            cave: CaveLit {
+                way: [0.0, 0.0, 0.0, if in_cave { up as f32 } else { 0.0 }],
+                ..CaveLit::default()
+            },
             ..Default::default()
         };
         let reach = if large { LARGE_FT } else { SMALL_FT };
@@ -656,13 +657,10 @@ impl ObjectPass {
 
 /// `copy`, lit by `caves` if it's in one.
 fn cave_lit(mut copy: Copy, caves: &[CaveShine]) -> Copy {
-    let up = copy.cave_way[3];
+    let up = copy.cave.way[3];
     if up > 0.0 {
         let [x, y, z] = copy.foot.map(f64::from);
-        let (value, way) = point_light([x, y + f64::from(up), z], caves);
-        copy.cave_a.copy_from_slice(&value[..4]);
-        copy.cave_b.copy_from_slice(&value[4..]);
-        copy.cave_way = [way[0], way[1], way[2], up];
+        copy.cave = CaveLit::at([x, y + f64::from(up), z], caves, up);
     }
     copy
 }
@@ -747,7 +745,7 @@ impl Pass for ObjectPass {
                     .get(t)
                     .into_iter()
                     .flatten()
-                    .any(|(_, copies)| copies.iter().any(|c| c.cave_way[3] > 0.0))
+                    .any(|(_, copies)| copies.iter().any(|c| c.cave.way[3] > 0.0))
             });
         }
         if changed {

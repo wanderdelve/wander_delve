@@ -219,6 +219,30 @@ pub fn rock_light(
     out
 }
 
+/// What a thing in a cave is lit by, as an instance carries it to the shaders: the light through
+/// the cave's air by channel, and the way it comes from with `w` (a thing out of caves has w 0).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, bytemuck::Pod, bytemuck::Zeroable, PartialEq)]
+pub struct CaveLit {
+    pub a: [f32; 4],
+    pub b: [f32; 4],
+    pub way: [f32; 4],
+}
+
+impl CaveLit {
+    /// The light through the caves' air at `at` from `shine`, its way's w `w`.
+    pub fn at(at: [f64; 3], shine: &[super::window::CaveShine], w: f32) -> CaveLit {
+        let (value, way) = point_light(at, shine);
+        let mut lit = CaveLit {
+            way: [way[0], way[1], way[2], w],
+            ..CaveLit::default()
+        };
+        lit.a.copy_from_slice(&value[..4]);
+        lit.b.copy_from_slice(&value[4..]);
+        lit
+    }
+}
+
 /// The light in a cave's air at `at` from `shine`, by channel, as the shaders take it, and the
 /// way it comes from, each light's way by as much of it as reaches there: what the old client gave
 /// an object in a cave.

@@ -148,6 +148,18 @@ fn air_placed_light(at: vec3<f32>, foot: vec3<f32>) -> AirLight {
     return out;
 }
 
+// The light on a thing at `at` standing at `foot`: in a cave (cave_way.w over 0), the light
+// through the cave's air its instance carries, never dimmed by the day; else the air's light.
+fn thing_light(cave_a: vec4<f32>, cave_b: vec4<f32>, cave_way: vec4<f32>, at: vec3<f32>, foot: vec3<f32>) -> AirLight {
+    if cave_way.w > 0.0 {
+        var out: AirLight;
+        out.light = placed_light(cave_a, cave_b, at, 1.0);
+        out.way = cave_way.xyz;
+        return out;
+    }
+    return air_placed_light(at, foot);
+}
+
 // How much of the air's light a face turned to `normal` takes: less turned from the lights, so a
 // lit thing keeps its shape.
 fn air_facing(way: vec3<f32>, normal: vec3<f32>) -> f32 {
