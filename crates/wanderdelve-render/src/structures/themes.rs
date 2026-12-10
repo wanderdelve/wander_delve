@@ -205,7 +205,8 @@ pub fn opening_style(o: &wanderdelve_ground::StructureOpening, theme: &Theme) ->
 }
 
 /// Looks `looks`' theme `id`, a package World's, or else the stock theme; plain for one there
-/// isn't. Each is read once and kept for as long as the program runs, as the stock ones are.
+/// isn't. A door or window style it names bare is its own package's. Each is read once and kept
+/// for as long as the program runs, as the stock ones are.
 pub fn theme_in(looks: Option<&'static StructureLooks>, id: &str) -> &'static Theme {
     let Some(looks) = looks else {
         return theme_of(id);
@@ -222,6 +223,13 @@ pub fn theme_in(looks: Option<&'static StructureLooks>, id: &str) -> &'static Th
             theme_of(PLAIN).clone()
         });
         theme.looks = Some(looks);
+        if let Some((slug, _)) = id.split_once(':') {
+            for style in [&mut theme.door, &mut theme.window] {
+                if !style.is_empty() && !style.contains(':') {
+                    *style = format!("{slug}:{style}");
+                }
+            }
+        }
         Box::leak(Box::new(theme))
     })
 }

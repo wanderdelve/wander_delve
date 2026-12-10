@@ -632,6 +632,10 @@ fn a_package_worlds_themes_and_their_opening_styles_come_from_its_looks() {
         "stock-structures:keep".into(),
         json!({"id": "keep", "door": "stock-structures:arch", "window": "slit"}),
     );
+    looks.themes.insert(
+        "stock-structures:hall".into(),
+        json!({"id": "hall", "door": "arch", "window": "slit"}),
+    );
     looks.openings.insert(
         "stock-structures:arch".into(),
         json!({"id": "arch", "frame": "columns"}),
@@ -666,4 +670,8 @@ fn a_package_worlds_themes_and_their_opening_styles_come_from_its_looks() {
         "a style its looks haven't got"
     );
     assert_eq!(style_in(None, "frame").frame, "square");
+    // A style a stock theme names bare is its own package's.
+    let hall = theme_in(Some(looks), "stock-structures:hall");
+    assert_eq!(hall.door, "stock-structures:arch");
+    assert_eq!(opening_style(&door, hall).frame, "columns");
 }
