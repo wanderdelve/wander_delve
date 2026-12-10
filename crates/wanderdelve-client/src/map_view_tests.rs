@@ -54,7 +54,11 @@ fn harness(maps: Maps) -> Harness<'static, Shown> {
         .build_ui_state(
             |ui, (maps, nodes, professions): &mut Shown| {
                 crate::theme::install(ui.ctx());
-                let marks = Marks::default();
+                let marks = Marks {
+                    pins: vec![("Your body".into(), [5.0, 5.0])],
+                    givers: vec![("!", egui::Color32::YELLOW, [3.0, 3.0])],
+                    ..Default::default()
+                };
                 let screen = ui.ctx().content_rect();
                 maps.minimap(ui.ctx(), screen, &marks, nodes, professions);
                 maps.show(ui.ctx(), &marks);
@@ -104,7 +108,12 @@ fn pictures_are_made_on_a_thread_of_their_own() {
     let dir = tempfile::tempdir().unwrap();
     let platters = dir.path().join("places/continents/main/platters");
     std::fs::create_dir_all(&platters).unwrap();
-    std::fs::write(dir.path().join("world.json"), r#"{"name": "Map test"}"#).unwrap();
+    std::fs::write(
+        dir.path().join("world.json"),
+        r#"{"name": "Map test", "origins": [{"origin": "stock/human", "spawns": [
+            {"continent": "main", "at": [10, 20]}, {"continent": "isle", "at": [1, 2]}]}]}"#,
+    )
+    .unwrap();
     std::fs::copy(
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/platter/-1_0.platter"),
         platters.join("-1_0.platter"),
@@ -121,6 +130,29 @@ fn pictures_are_made_on_a_thread_of_their_own() {
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     assert_eq!(maps.pictured(), 1);
+    // With them come the pins: where new characters start, and your home on this continent.
+    let home = |continent: &str| {
+        ServerMessage::Home(wanderdelve_protocol::messages::HomeFromServer {
+            home: "inn1".into(),
+            continent: continent.into(),
+            at: [5.0, 1.0, 6.0],
+        })
+    };
+    maps.hear(&home("isle"));
+    let body = ("Your body".to_string(), [7.0, 8.0]);
+    assert_eq!(
+        maps.pins(std::slice::from_ref(&body)),
+        [("Spawn".to_string(), [10.0, 20.0]), body.clone()]
+    );
+    maps.hear(&home("main"));
+    assert_eq!(maps.pins(&[])[1], ("Home".to_string(), [5.0, 6.0]));
+}
+
+#[test]
+fn the_map_marks_npcs_with_a_quest_to_offer_or_hand_in() {
+    assert_eq!(crate::map_view::map_mark("offer").unwrap().0, "!");
+    assert_eq!(crate::map_view::map_mark("repeatReady").unwrap().0, "?");
+    assert!(crate::map_view::map_mark("active").is_none());
 }
 
 #[test]

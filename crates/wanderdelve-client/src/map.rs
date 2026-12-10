@@ -354,3 +354,18 @@ pub fn roads_of(files: &wanderdelve_world::files::Files, continent: &str) -> Vec
         .filter(|r| r.points.len() >= 2)
         .collect()
 }
+
+/// Where new characters start on `continent`, from the world's origins, [x, z] in feet.
+pub fn spawns_of(files: &wanderdelve_world::files::Files, continent: &str) -> Vec<[f64; 2]> {
+    let info: Option<serde_json::Value> = files.json("world.json").ok().flatten();
+    let Some(origins) = info.as_ref().and_then(|i| i["origins"].as_array()) else {
+        return Vec::new();
+    };
+    origins
+        .iter()
+        .filter_map(|o| o["spawns"].as_array())
+        .flatten()
+        .filter(|s| s["continent"].as_str() == Some(continent))
+        .filter_map(|s| Some([s["at"][0].as_f64()?, s["at"][1].as_f64()?]))
+        .collect()
+}

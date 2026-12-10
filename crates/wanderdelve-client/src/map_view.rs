@@ -27,12 +27,14 @@ const WHEEL_ZOOM: f32 = 1.0015;
 const BACKDROP: Color32 = Color32::from_rgb(0x2a, 0x2e, 0x33);
 const YOU: Color32 = Color32::from_rgb(0xff, 0xd3, 0x4d);
 const PARTY: Color32 = Color32::from_rgb(0x50, 0xb0, 0xff);
+const PIN: Color32 = Color32::from_rgb(0xb8, 0x32, 0x2a);
 const ROAD: Color32 = Color32::from_rgb(0x9a, 0x6a, 0x3a);
 
 /// What a thread made of a continent: its zones and pictures.
 struct Made {
     zones: Vec<Zone>,
     roads: Vec<Road>,
+    spawns: Vec<[f64; 2]>,
     pictures: Vec<((i64, i64), ColorImage)>,
 }
 
@@ -55,6 +57,10 @@ pub struct Maps {
     zones: Vec<Zone>,
     /// The continent's footpaths, trails and roads.
     pub roads: Vec<Road>,
+    /// Where new characters start on the continent, and your home, by continent, as the server
+    /// says it.
+    pub spawns: Vec<[f64; 2]>,
+    pub home: Option<(String, [f64; 2])>,
     pictures: Vec<((i64, i64), TextureHandle)>,
     making: Option<Receiver<Made>>,
     /// The zone name shown large as you come into it, and since when.
@@ -92,8 +98,24 @@ impl Maps {
                 self.zone = m.zone.clone();
                 self.zone_name = m.name.clone();
             }
+            ServerMessage::Home(m) => {
+                self.home = (!m.home.is_empty()).then(|| (m.continent.clone(), [m.at[0], m.at[2]]));
+            }
             _ => {}
         }
+    }
+
+    /// The pins the map shows on the continent it's made for: where new characters start, your
+    /// home, and `more`.
+    pub(crate) fn pins(&self, more: &[(String, [f64; 2])]) -> Vec<(String, [f64; 2])> {
+        let continent = self.made_for.as_ref().map(|(c, _)| c.as_str());
+        let spawns = self.spawns.iter().map(|at| ("Spawn".to_string(), *at));
+        let home = self
+            .home
+            .iter()
+            .filter(|(c, _)| Some(c.as_str()) == continent)
+            .map(|(_, at)| ("Home".to_string(), *at));
+        spawns.chain(home).chain(more.iter().cloned()).collect()
     }
 
     /// Keeps the pictures in step with `continent` and what you've found: starts making them
@@ -109,6 +131,7 @@ impl Maps {
             self.making = None;
             self.zones = made.zones;
             self.roads = made.roads;
+            self.spawns = made.spawns;
             self.pictures = made
                 .pictures
                 .into_iter()
@@ -138,9 +161,11 @@ impl Maps {
             let (zones, locations) = wanderdelve_world::World::zones_in(&files, &continent);
             let pictures = pictures(&ground, &zones, &locations, &found);
             let roads = map::roads_of(&files, &continent);
+            let spawns = map::spawns_of(&files, &continent);
             let _ = send.send(Made {
                 zones,
                 roads,
+                spawns,
                 pictures,
             });
             ctx.request_repaint();
@@ -228,6 +253,23 @@ impl Maps {
             } else {
                 painter.add(Shape::line(points, stroke));
             }
+        }
+        for (glyph, color, at) in &you.givers {
+            let p = view.to_screen(rect, at[0], at[1]);
+            let font = egui::FontId::proportional(15.0);
+            for d in [vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, -1.0), vec2(0.0, 1.0)] {
+                painter.text(
+                    p + d,
+                    egui::Align2::CENTER_CENTER,
+                    *glyph,
+                    font.clone(),
+                    Color32::BLACK,
+                );
+            }
+            painter.text(p, egui::Align2::CENTER_CENTER, *glyph, font, *color);
+        }
+        for (label, at) in self.pins(&you.pins) {
+            pin(painter, view.to_screen(rect, at[0], at[1]), &label);
         }
         for (_, at) in &you.party {
             painter.circle(
@@ -414,6 +456,21 @@ pub struct Marks {
     pub at: [f64; 2],
     pub yaw: f64,
     pub party: Vec<(String, [f64; 2])>,
+    /// Pins of your own, as for your body while you're a ghost.
+    pub pins: Vec<(String, [f64; 2])>,
+    /// The NPCs near you with a quest to offer or hand in: their mark, its colour, and where.
+    pub givers: Vec<(&'static str, Color32, [f64; 2])>,
+}
+
+/// How near an NPC with a quest for you has to be for the map to mark it, in feet.
+pub const GIVERS_FT: f64 = 300.0;
+
+/// The marks over NPCs' heads the map shows too: those with a quest to offer or hand in.
+pub fn map_mark(mark: &str) -> Option<(&'static str, Color32)> {
+    match mark {
+        "offer" | "ready" | "repeat" | "repeatReady" => crate::quests::mark_of(mark),
+        _ => None,
+    }
 }
 
 /// The pictures of a continent's platters, with its fog.
@@ -434,6 +491,35 @@ fn pictures(
             Vec::new()
         }
     }
+}
+
+/// A pin standing on `at`, with its label over it.
+fn pin(painter: &egui::Painter, at: Pos2, label: &str) {
+    let head = at - vec2(0.0, 14.0);
+    painter.add(Shape::convex_polygon(
+        vec![at - vec2(4.0, 10.0), at, at + vec2(4.0, -10.0)],
+        PIN,
+        Stroke::new(1.0, Color32::WHITE),
+    ));
+    painter.circle(head, 6.0, PIN, Stroke::new(2.0, Color32::WHITE));
+    let font = egui::FontId::proportional(13.0);
+    let over = at - vec2(0.0, 24.0);
+    for d in [vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, -1.0), vec2(0.0, 1.0)] {
+        painter.text(
+            over + d,
+            egui::Align2::CENTER_BOTTOM,
+            label,
+            font.clone(),
+            Color32::WHITE,
+        );
+    }
+    painter.text(
+        over,
+        egui::Align2::CENTER_BOTTOM,
+        label,
+        font,
+        Color32::from_gray(0x22),
+    );
 }
 
 /// An arrow at `at`, pointing the way `yaw` faces on the map.
