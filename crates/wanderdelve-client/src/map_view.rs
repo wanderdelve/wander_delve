@@ -14,7 +14,7 @@ use egui::{Color32, ColorImage, Pos2, Rect, Shape, Stroke, TextureHandle, vec2};
 use wanderdelve_ground::Ground;
 use wanderdelve_protocol::messages::{GatherNode, ServerMessage, ShownProfession};
 use wanderdelve_world::files::Files;
-use wanderdelve_world::zones::{Location, Zone};
+use wanderdelve_world::zones::Zone;
 
 use crate::map::{self, FOG_FT, PLATTER_FT, Road, View};
 
@@ -24,7 +24,10 @@ pub const MINIMAP_SCALE: f32 = 0.25;
 /// How much a wheel's notch zooms the map.
 const WHEEL_ZOOM: f32 = 1.0015;
 
-const BACKDROP: Color32 = Color32::from_rgb(0x2a, 0x2e, 0x33);
+const WATER: Color32 = Color32::from_rgb(0x8c, 0xb2, 0xce);
+const SHORE: Color32 = Color32::from_rgb(0x6f, 0x93, 0xae);
+const LAND: Color32 = Color32::from_rgb(0xe9, 0xe2, 0xce);
+const SOLID: Color32 = Color32::from_rgb(0xa8, 0x99, 0x8a);
 const YOU: Color32 = Color32::from_rgb(0xff, 0xd3, 0x4d);
 const PARTY: Color32 = Color32::from_rgb(0x50, 0xb0, 0xff);
 const PIN: Color32 = Color32::from_rgb(0xb8, 0x32, 0x2a);
@@ -35,6 +38,8 @@ struct Made {
     zones: Vec<Zone>,
     roads: Vec<Road>,
     spawns: Vec<[f64; 2]>,
+    shapes: crate::map_shapes::Shapes,
+    bounds: Option<([f64; 2], [f64; 2])>,
     pictures: Vec<((i64, i64), ColorImage)>,
 }
 
@@ -61,6 +66,9 @@ pub struct Maps {
     /// says it.
     pub spawns: Vec<[f64; 2]>,
     pub home: Option<(String, [f64; 2])>,
+    /// The ground's shapes, and the feet the continent's platters cover.
+    shapes: crate::map_shapes::Shapes,
+    bounds: Option<([f64; 2], [f64; 2])>,
     pictures: Vec<((i64, i64), TextureHandle)>,
     making: Option<Receiver<Made>>,
     /// The zone name shown large as you come into it, and since when.
@@ -126,12 +134,15 @@ impl Maps {
         files: Option<&Arc<Files>>,
         continent: &str,
         ground: &Arc<Ground>,
+        at: [f64; 2],
     ) {
         if let Some(made) = self.making.as_ref().and_then(|r| r.try_recv().ok()) {
             self.making = None;
             self.zones = made.zones;
             self.roads = made.roads;
             self.spawns = made.spawns;
+            self.shapes = made.shapes;
+            self.bounds = made.bounds;
             self.pictures = made
                 .pictures
                 .into_iter()
@@ -157,15 +168,42 @@ impl Maps {
             ground.clone(),
             ctx.clone(),
         );
+        let home = self.home.clone();
         std::thread::spawn(move || {
             let (zones, locations) = wanderdelve_world::World::zones_in(&files, &continent);
-            let pictures = pictures(&ground, &zones, &locations, &found);
             let roads = map::roads_of(&files, &continent);
             let spawns = map::spawns_of(&files, &continent);
+            let platters = ground.platters().unwrap_or_else(|e| {
+                tracing::warn!("map: the continent's platters don't read: {e}");
+                Vec::new()
+            });
+            let fog = map::fog(&zones, &locations, &found, FOG_FT);
+            let pictures = fog.as_ref().map_or_else(Vec::new, |fog| {
+                platters
+                    .iter()
+                    .map(|(at, p)| (*at, map::platter_picture(*at, p, fog)))
+                    .collect()
+            });
+            // The ground's reached from where you are, where characters start and your home.
+            let mut seeds = vec![at];
+            seeds.extend(&spawns);
+            seeds.extend(home.iter().filter(|(c, _)| *c == continent).map(|(_, at)| *at));
+            let borrowed: Vec<((i64, i64), &wanderdelve_ground::platter::Platter)> =
+                platters.iter().map(|(at, p)| (*at, p.as_ref())).collect();
+            let shapes = crate::map_shapes::shapes(&borrowed, &seeds);
+            let corners: Vec<[f64; 2]> = platters
+                .iter()
+                .flat_map(|((px, pz), _)| {
+                    let (x, z) = (*px as f64 * PLATTER_FT, *pz as f64 * PLATTER_FT);
+                    [[x, z], [x + PLATTER_FT, z + PLATTER_FT]]
+                })
+                .collect();
             let _ = send.send(Made {
                 zones,
                 roads,
                 spawns,
+                shapes,
+                bounds: map::bounds(&corners),
                 pictures,
             });
             ctx.request_repaint();
@@ -197,9 +235,13 @@ impl Maps {
         ctx.request_repaint();
     }
 
-    /// How many platters' pictures it has.
+    /// How many platters' fog pictures it has, and whether it's drawn the ground's shapes.
     pub fn pictured(&self) -> usize {
         self.pictures.len()
+    }
+
+    pub fn shaped(&self) -> bool {
+        self.bounds.is_some()
     }
 
     /// The zone you're in, of the continent's.
@@ -209,20 +251,20 @@ impl Maps {
 
     /// The feet the continent's pictures cover, [lo, hi].
     fn continent_bounds(&self) -> Option<([f64; 2], [f64; 2])> {
-        let corners: Vec<[f64; 2]> = self
-            .pictures
-            .iter()
-            .flat_map(|((px, pz), _)| {
-                let (x, z) = (*px as f64 * PLATTER_FT, *pz as f64 * PLATTER_FT);
-                [[x, z], [x + PLATTER_FT, z + PLATTER_FT]]
-            })
-            .collect();
-        map::bounds(&corners)
+        self.bounds
     }
 
     /// Draws the pictures, you and your party in `rect`, seen through `view`.
     fn paint(&self, painter: &egui::Painter, rect: Rect, view: &View, you: &Marks) {
-        painter.rect_filled(rect, 0.0, BACKDROP);
+        painter.rect_filled(rect, 0.0, WATER);
+        let s = &self.shapes;
+        painter.add(fill_shape(&s.land, LAND, rect, view));
+        for shore in &s.shore {
+            let points = shore.iter().map(|p| view.to_screen(rect, p[0], p[1])).collect();
+            painter.add(Shape::closed_line(points, Stroke::new(1.0, SHORE)));
+        }
+        painter.add(fill_shape(&s.solid, SOLID, rect, view));
+        painter.add(fill_shape(&s.thin, SOLID, rect, view));
         for ((px, pz), texture) in &self.pictures {
             let (x, z) = (*px as f64 * PLATTER_FT, *pz as f64 * PLATTER_FT);
             let at = Rect::from_two_pos(
@@ -535,6 +577,16 @@ fn quest_marks(painter: &egui::Painter, rect: Rect, view: &View, quests: &[crate
     }
 }
 
+/// A fill of the ground's shapes, in `color`, on the map in `rect` seen through `view`.
+fn fill_shape(fill: &crate::map_shapes::Fill, color: Color32, rect: Rect, view: &View) -> Shape {
+    let mut mesh = egui::Mesh::default();
+    for [x, z] in &fill.corners {
+        mesh.colored_vertex(view.to_screen(rect, f64::from(*x), f64::from(*z)), color);
+    }
+    mesh.indices.clone_from(&fill.triangles);
+    Shape::mesh(mesh)
+}
+
 /// A closed loop filled, any shape, as triangles.
 fn fill(points: &[Pos2], color: Color32) -> Shape {
     let flat: Vec<f64> = points.iter().flat_map(|p| [p.x as f64, p.y as f64]).collect();
@@ -583,26 +635,6 @@ pub fn map_mark(mark: &str) -> Option<(&'static str, Color32)> {
     match mark {
         "offer" | "ready" | "repeat" | "repeatReady" => crate::quests::mark_of(mark),
         _ => None,
-    }
-}
-
-/// The pictures of a continent's platters, with its fog.
-fn pictures(
-    ground: &Ground,
-    zones: &[Zone],
-    locations: &[Location],
-    found: &BTreeSet<String>,
-) -> Vec<((i64, i64), ColorImage)> {
-    let fog = map::fog(zones, locations, found, FOG_FT);
-    match ground.platters() {
-        Ok(platters) => platters
-            .iter()
-            .map(|(at, p)| (*at, map::platter_picture(*at, p, fog.as_ref())))
-            .collect(),
-        Err(e) => {
-            tracing::warn!("map: the continent's platters don't read: {e}");
-            Vec::new()
-        }
     }
 }
 

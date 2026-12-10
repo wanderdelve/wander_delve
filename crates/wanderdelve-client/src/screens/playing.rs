@@ -767,7 +767,13 @@ impl PlayingScreen {
         crate::records_view::toast(ui.ctx(), ui.ctx().content_rect(), records, scene.now());
         crate::records_view::restart_notice(ui.ctx(), ui.ctx().content_rect(), records, scene.now());
         if let Some(walking) = walking.as_ref() {
-            maps.keep(ui.ctx(), files.as_ref(), &walking.continent, &walking.ground);
+            maps.keep(
+                ui.ctx(),
+                files.as_ref(),
+                &walking.continent,
+                &walking.ground,
+                [walking.walker.at[0], walking.walker.at[2]],
+            );
             let party = scene.party.as_ref().map_or_else(Vec::new, |p| {
                 p.members
                     .iter()

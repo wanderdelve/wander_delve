@@ -1,17 +1,16 @@
-//! The map's picture and fog, ports of the old client's `map.js` and `mapFog.js`.
+//! The map's fog, roads and pins, ports of the old client's `map.js` and `mapFog.js`; the ground
+//! itself is drawn from its shapes (map_shapes.rs).
 //!
-//! The picture is each platter's tiles' parts, 64 ft a pixel: blue where wet, else land darkened
-//! by how much of it is too steep to climb. Walking into a location discovers it, and the map
-//! then shows its region. In a zone everything else is fogged: land in no region takes the fog of
+//! Walking into a location discovers it, and the map then shows its region. In a zone everything else is fogged: land in no region takes the fog of
 //! the nearest region in its zone, and a zone with no regions is fogged whole. Outside every zone
 //! there's no fog. The fog is worked out on a grid, then blurred so its edges are soft, and painted
-//! into the picture as parchment that lets only the water show through.
+//! a platter's picture at a time as parchment that lets only the water show through.
 
 use std::collections::BTreeSet;
 
 use egui::{Color32, ColorImage, Pos2, Rect, Vec2};
 use wanderdelve_ground::plate::TILE_FT;
-use wanderdelve_ground::platter::{PLATTER_TILES, Platter, STEEP_STEPS};
+use wanderdelve_ground::platter::{PLATTER_TILES, Platter};
 use wanderdelve_world::zones::{Location, Zone};
 
 /// A tile's parts a side, and the feet a part, a pixel of the picture.
@@ -28,9 +27,6 @@ const MOST_CELLS: f64 = 2_000_000.0;
 const FEATHER_FT: f64 = 160.0;
 const BLUR_PASSES: usize = 3;
 
-const LAND: [u8; 3] = [233, 226, 206];
-const STEEP: [u8; 3] = [96, 86, 76];
-const WATER: [u8; 3] = [140, 178, 206];
 const PARCHMENT: [u8; 3] = [228, 214, 181];
 /// Water under the fog, faintly inked in.
 const WATER_INK: [u8; 3] = [178, 182, 168];
@@ -210,13 +206,9 @@ fn box_blur(src: &[f32], w: usize, h: usize, radius: usize) -> Vec<f32> {
     out
 }
 
-fn mix(a: [u8; 3], b: [u8; 3], t: f32) -> [u8; 3] {
-    std::array::from_fn(|c| (a[c] as f32 + (b[c] as f32 - a[c] as f32) * t).round() as u8)
-}
-
-/// Platter (px, pz)'s picture, a pixel a part, see-through where it has no tile, with `fog`
-/// painted over it.
-pub fn platter_picture(at: (i64, i64), platter: &Platter, fog: Option<&Fog>) -> ColorImage {
+/// The fog over platter (px, pz), a pixel a part: parchment over its land and water faintly
+/// inked in, as fogged as each part is, and see-through where it's clear or has no tile.
+pub fn platter_picture(at: (i64, i64), platter: &Platter, fog: &Fog) -> ColorImage {
     let mut image = ColorImage::filled([PLATTER_PX, PLATTER_PX], Color32::TRANSPARENT);
     let (ox, oz) = (at.0 as f64 * PLATTER_FT, at.1 as f64 * PLATTER_FT);
     for (&index, tile) in &platter.tiles {
@@ -226,21 +218,15 @@ pub fn platter_picture(at: (i64, i64), platter: &Platter, fog: Option<&Fog>) -> 
                 ti * TILE_PARTS + part % TILE_PARTS,
                 tj * TILE_PARTS + part / TILE_PARTS,
             );
-            let wet = tile.water.as_ref().is_some_and(|w| w[part].is_some());
-            let share = tile
-                .steep
-                .as_ref()
-                .map_or(0.0, |s| s[part] as f32 / STEEP_STEPS as f32);
-            let mut rgb = if wet { WATER } else { mix(LAND, STEEP, share) };
-            if let Some(fog) = fog {
-                let x = ox + (pi as f64 + 0.5) * PART_FT;
-                let z = oz + (pj as f64 + 0.5) * PART_FT;
-                let f = fog.at(x, z);
-                if f > 0.0 {
-                    rgb = mix(rgb, if wet { WATER_INK } else { PARCHMENT }, f);
-                }
+            let x = ox + (pi as f64 + 0.5) * PART_FT;
+            let z = oz + (pj as f64 + 0.5) * PART_FT;
+            let f = fog.at(x, z);
+            if f <= 0.0 {
+                continue;
             }
-            image[(pi, pj)] = Color32::from_rgb(rgb[0], rgb[1], rgb[2]);
+            let wet = tile.water.as_ref().is_some_and(|w| w[part].is_some());
+            let [r, g, b] = if wet { WATER_INK } else { PARCHMENT };
+            image[(pi, pj)] = Color32::from_rgba_unmultiplied(r, g, b, (f * 255.0).round() as u8);
         }
     }
     image

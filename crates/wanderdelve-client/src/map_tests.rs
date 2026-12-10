@@ -64,7 +64,7 @@ fn no_zones_no_fog() {
 }
 
 #[test]
-fn the_picture_is_wet_steep_land_and_fog() {
+fn the_fogs_picture_is_parchment_over_land_and_inks_water_in() {
     let corners = vec![0.0; RENDITION_CORNERS * RENDITION_CORNERS];
     let mut water = vec![None; PARTS];
     water[0] = Some(0.0);
@@ -80,17 +80,22 @@ fn the_picture_is_wet_steep_land_and_fog() {
         tiles: [(0, tile)].into(),
         ..Default::default()
     };
-    let image = platter_picture((0, 0), &platter, None);
-    assert_eq!(image[(0, 0)], Color32::from_rgb(140, 178, 206), "wet");
-    assert_eq!(image[(1, 0)], Color32::from_rgb(96, 86, 76), "steep");
-    assert_eq!(image[(2, 0)], Color32::from_rgb(233, 226, 206), "land");
-    assert_eq!(image[(8, 0)], Color32::TRANSPARENT, "no tile");
-
     let zones = [zone("all", square(-1000.0, -1000.0, 4000.0))];
     let fogged = fog(&zones, &[], &BTreeSet::new(), FOG_FT).unwrap();
-    let image = platter_picture((0, 0), &platter, Some(&fogged));
-    assert_eq!(image[(2, 0)], Color32::from_rgb(228, 214, 181), "parchment");
-    assert_ne!(image[(0, 0)], Color32::from_rgb(140, 178, 206), "inked water");
+    let image = platter_picture((0, 0), &platter, &fogged);
+    assert_eq!(
+        image[(2, 0)],
+        Color32::from_rgb(228, 214, 181),
+        "parchment over land"
+    );
+    assert_eq!(image[(0, 0)], Color32::from_rgb(178, 182, 168), "water inked in");
+    assert_eq!(image[(8, 0)], Color32::TRANSPARENT, "no tile");
+    let clear = fog(&zones, &[], &BTreeSet::new(), FOG_FT).map(|mut f| {
+        f.alpha.fill(0);
+        f
+    });
+    let image = platter_picture((0, 0), &platter, &clear.unwrap());
+    assert_eq!(image[(2, 0)], Color32::TRANSPARENT, "clear");
 }
 
 #[test]

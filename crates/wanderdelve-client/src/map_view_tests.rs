@@ -112,7 +112,7 @@ fn the_map_opens_with_its_fits() {
 }
 
 #[test]
-fn pictures_are_made_on_a_thread_of_their_own() {
+fn the_ground_is_shaped_on_a_thread_of_its_own() {
     let dir = tempfile::tempdir().unwrap();
     let platters = dir.path().join("places/continents/main/platters");
     std::fs::create_dir_all(&platters).unwrap();
@@ -132,12 +132,12 @@ fn pictures_are_made_on_a_thread_of_their_own() {
     let ctx = egui::Context::default();
     let mut maps = Maps::default();
     let deadline = std::time::Instant::now() + crate::testing::WAIT;
-    while maps.pictured() == 0 {
-        assert!(std::time::Instant::now() < deadline, "no pictures came");
-        maps.keep(&ctx, Some(&files), "main", &ground);
+    while !maps.shaped() {
+        assert!(std::time::Instant::now() < deadline, "no shapes came");
+        maps.keep(&ctx, Some(&files), "main", &ground, [0.0, 0.0]);
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
-    assert_eq!(maps.pictured(), 1);
+    assert_eq!(maps.pictured(), 0, "no zones, no fog to picture");
     // With them come the pins: where new characters start, and your home on this continent.
     let home = |continent: &str| {
         ServerMessage::Home(wanderdelve_protocol::messages::HomeFromServer {
