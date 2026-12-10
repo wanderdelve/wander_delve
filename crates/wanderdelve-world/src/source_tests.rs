@@ -162,3 +162,19 @@ fn a_package_that_isnt_in_the_set_is_refused() {
     let set = Arc::new(PackageSet::default());
     assert!(Source::package(set, "small").is_err());
 }
+
+#[test]
+fn a_world_opens_from_a_package_folder() {
+    let (dir, _) = package();
+    let world = crate::World::open(&dir.path().join("small")).unwrap();
+    assert_eq!((world.name.as_str(), world.level_cap), ("Small", 20));
+    assert!(world.source.files().is_none(), "read from the package");
+    assert_eq!(
+        world
+            .continents
+            .iter()
+            .map(|c| c.key.as_str())
+            .collect::<Vec<_>>(),
+        ["main"]
+    );
+}

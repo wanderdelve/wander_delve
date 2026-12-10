@@ -240,8 +240,15 @@ struct WorldJson {
 }
 
 impl World {
-    /// Reads the world in a folder or zip.
+    /// Reads the world in a folder or zip, or the World package in a folder (one with a
+    /// `package.json`).
     pub fn open(path: &Path) -> Result<Self, Error> {
+        if path.join("package.json").is_file() {
+            let set = wanderdelve_source::PackageSet::open(&[path.to_path_buf()])
+                .map_err(|e| Error::Package(e.to_string()))?;
+            let slug = set.members()[0].slug().to_string();
+            return Self::read_package(Arc::new(set), &slug);
+        }
         Self::read(Files::open(path)?)
     }
 
@@ -343,8 +350,8 @@ impl World {
         Self::read_from(Source::from(files.clone()), files)
     }
 
-    /// Reads World package `slug` of `set`. Its ground isn't read from a package yet (#263), so
-    /// `files` is the package's folder, which has no continents' files.
+    /// Reads World package `slug` of `set`. Its `files` are the package's folder, which has no
+    /// world's files: what reads the world reads its `source`.
     pub fn read_package(set: Arc<wanderdelve_source::PackageSet>, slug: &str) -> Result<Self, Error> {
         let source = Source::package(set, slug).map_err(|e| Error::Package(e.to_string()))?;
         let root = match &source {
