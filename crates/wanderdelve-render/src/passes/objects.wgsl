@@ -1,14 +1,19 @@
 // Placed objects (objects/, passes/objects.rs): each kind's mesh drawn once for each copy, turned
-// about up, scaled and stood where it's placed, its colours times its tint, lit as the ground is
-// and fogged. A copy shrinks away over the last FADE_FT of its reach from the camera, so it doesn't
+// about up, scaled and stood where it's placed, its colours times its tint, each flat face painted
+// as a board or block would be, a dark line round its edge and a lighter band inside it, lit as
+// the ground is and fogged. A copy shrinks away over the last FADE_FT of its reach from the camera, so it doesn't
 // pop.
 
 const FADE_FT: f32 = 40.0;
+// How far in from a face's edge its paint reaches, at most.
+const EDGE_FT: f32 = 0.22;
 
 struct ObjectIn {
     @location(0) at: vec3<f32>,
     @location(1) color: vec3<f32>,
     @location(2) normal: vec3<f32>,
+    @location(8) edge_dist: vec4<f32>,
+    @location(9) edge_on: f32,
     // Each copy's: where its foot stands, its turn about up, its tint, its scale, and how far
     // from the camera it's drawn.
     @location(3) foot: vec3<f32>,
@@ -23,6 +28,8 @@ struct ObjectOut {
     @location(0) at: vec3<f32>,
     @location(1) color: vec3<f32>,
     @location(2) normal: vec3<f32>,
+    @location(3) edge_dist: vec4<f32>,
+    @location(4) edge_on: f32,
 }
 
 // `p` turned by `yaw` about up, as three.js turns it.
@@ -42,11 +49,27 @@ fn vs(in: ObjectIn) -> ObjectOut {
     out.at = at;
     out.color = in.color * in.tint;
     out.normal = turned(in.normal, in.yaw);
+    out.edge_dist = in.edge_dist;
+    out.edge_on = in.edge_on;
     return out;
 }
 
 @fragment
 fn fs(in: ObjectOut) -> @location(0) vec4<f32> {
-    let shaded = to_srgb(lit(in.color, normalize(in.normal)));
+    var color = in.color;
+    if in.edge_on > 0.0 {
+        let e = in.edge_dist;
+        let d = min(min(e.x, e.y), min(e.z, e.w));
+        let rim = min(EDGE_FT, 0.3 * min(e.x + e.y, e.z + e.w));
+        let line = 1.0 - smoothstep(0.0, rim * 0.35, d);
+        let band = smoothstep(rim * 0.25, rim * 0.5, d) * (1.0 - smoothstep(rim * 0.6, rim, d));
+        var k = mix(1.0, 0.5, line) * (1.0 + 0.14 * band);
+        // Sides lighter up toward their head, as if lit from above.
+        if in.edge_on > 0.75 {
+            k *= mix(0.8, 1.06, clamp(e.z / max(e.z + e.w, 0.001), 0.0, 1.0));
+        }
+        color *= k;
+    }
+    let shaded = to_srgb(lit(color, normalize(in.normal)));
     return vec4<f32>(fogged(shaded, in.at), 1.0);
 }

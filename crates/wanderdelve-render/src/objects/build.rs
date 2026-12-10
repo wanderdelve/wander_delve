@@ -20,6 +20,11 @@ pub struct ObjectMesh {
     pub positions: Vec<[f32; 3]>,
     pub colors: Vec<[f32; 3]>,
     pub normals: Vec<[f32; 3]>,
+    /// The play look's `edges`: how far each corner is from its face's edges, left, right, foot and
+    /// head, in feet across the face, and whether its face is edged: 1 a side, 0.5 a top or
+    /// bottom, 0 not.
+    pub edge_dist: Vec<[f32; 4]>,
+    pub edge_on: Vec<f32>,
 }
 
 impl ObjectMesh {
@@ -118,6 +123,79 @@ pub fn piece_triangles(piece: &Piece, crude: bool) -> Option<Vec<[DVec3; 3]>> {
     Some(unit.into_iter().map(|t| t.map(|p| q * (p * size) + at)).collect())
 }
 
+/// A face: its key, whether it's flat, and its corners: across it, up it, and which corner.
+type Face = (String, bool, Vec<(f64, f64, usize)>);
+
+/// The pieces whose flat faces are edged.
+const EDGED: [&str; 6] = ["box", "wedge", "cylinder", "cone", "pyramid", "tetrahedron"];
+
+/// A number with two decimals and no negative zero, for grouping faces.
+fn fixed(v: f64) -> String {
+    let s = format!("{v:.2}");
+    if s.trim_start_matches('-').chars().all(|c| c == '0' || c == '.') {
+        "0.00".into()
+    } else {
+        s
+    }
+}
+
+/// A piece's `count` corners' edge distances and edging, as the old client's edgeAttributes
+/// works them out from its primitive sized but not turned: each face found by its normal and
+/// how far it is from the middle, and each corner's distance from the face's extent.
+fn edges(piece: &Piece, count: usize) -> (Vec<[f32; 4]>, Vec<f32>) {
+    let mut dist = vec![[0.0; 4]; count];
+    let mut on = vec![0.0; count];
+    if !EDGED.contains(&piece.kind.as_str()) {
+        return (dist, on);
+    }
+    let Some(unit) = primitive(&piece.kind, piece.taper.unwrap_or(1.0), false) else {
+        return (dist, on);
+    };
+    let size = DVec3::from_array(piece.size);
+    let p: Vec<DVec3> = unit.into_iter().flatten().map(|q| q * size).collect();
+    if p.len() != count {
+        return (dist, on);
+    }
+    let mut faces: Vec<Face> = Vec::new();
+    for i in (0..count).step_by(3) {
+        let (a, b, c) = (p[i], p[i + 1], p[i + 2]);
+        let n = (b - a).cross(c - a);
+        if n.length_squared() < 1e-12 {
+            continue;
+        }
+        let n = n.normalize();
+        let flat = n.y.abs() > 0.99;
+        let (u, v) = if flat {
+            (DVec3::X, DVec3::NEG_Z)
+        } else {
+            let u = DVec3::Y.cross(n).normalize();
+            (u, n.cross(u))
+        };
+        let key = format!("{},{},{}|{}", fixed(n.x), fixed(n.y), fixed(n.z), fixed(n.dot(a)));
+        let at = match faces.iter().position(|f| f.0 == key) {
+            Some(at) => at,
+            None => {
+                faces.push((key, flat, Vec::new()));
+                faces.len() - 1
+            }
+        };
+        for k in 0..3 {
+            faces[at].2.push((p[i + k].dot(u), p[i + k].dot(v), i + k));
+        }
+    }
+    for (_, flat, corners) in faces {
+        let lo_u = corners.iter().map(|c| c.0).fold(f64::INFINITY, f64::min);
+        let hi_u = corners.iter().map(|c| c.0).fold(f64::NEG_INFINITY, f64::max);
+        let lo_v = corners.iter().map(|c| c.1).fold(f64::INFINITY, f64::min);
+        let hi_v = corners.iter().map(|c| c.1).fold(f64::NEG_INFINITY, f64::max);
+        for (x, y, i) in corners {
+            dist[i] = [x - lo_u, hi_u - x, y - lo_v, hi_v - y].map(|d| d as f32);
+            on[i] = if flat { 0.5 } else { 1.0 };
+        }
+    }
+    (dist, on)
+}
+
 /// Scales each corner's colour by `shade` of its height, the lowest and the highest.
 fn shade_by(points: &[DVec3], colors: &mut [DVec3], shade: impl Fn(f64, f64, f64) -> f64) {
     let low = points.iter().map(|p| p.y).fold(f64::INFINITY, f64::min);
@@ -137,6 +215,7 @@ pub fn object_mesh(recipe: &Recipe, params: &[String]) -> Option<ObjectMesh> {
     let palette: Vec<DVec3> = recipe.colors(params).into_iter().map(linear).collect();
     let mut points = Vec::new();
     let mut colors = Vec::new();
+    let (mut dists, mut ons) = (Vec::new(), Vec::new());
     for (n, piece) in recipe.pieces.iter().enumerate() {
         if piece.cut || piece.pictured() || !TYPES.contains(&piece.kind.as_str()) {
             continue;
@@ -158,6 +237,9 @@ pub fn object_mesh(recipe: &Recipe, params: &[String]) -> Option<ObjectMesh> {
         shade_by(&these, &mut tint, |y, low, high| {
             0.84 + 0.2 * up_share(y, low, high)
         });
+        let (d, on) = edges(piece, these.len());
+        dists.extend(d);
+        ons.extend(on);
         points.extend(these);
         colors.extend(tint);
     }
@@ -167,7 +249,11 @@ pub fn object_mesh(recipe: &Recipe, params: &[String]) -> Option<ObjectMesh> {
     shade_by(&points, &mut colors, |y, low, high| {
         (0.8 + 0.3 * up_share(y, low, high)) * (0.55 + 0.45 * (y / GROUND_SHADE_FT).clamp(0.0, 1.0))
     });
-    let mut mesh = ObjectMesh::default();
+    let mut mesh = ObjectMesh {
+        edge_dist: dists,
+        edge_on: ons,
+        ..Default::default()
+    };
     for (t, c) in points.chunks(3).zip(colors.chunks(3)) {
         let normal = (t[1] - t[0])
             .cross(t[2] - t[0])

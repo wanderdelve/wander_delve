@@ -37,6 +37,13 @@ fn objects_are_built_as_the_old_client_builds_them_corner_for_corner() {
             mesh["color"].as_array().unwrap(),
         );
         assert!(color < 1e-4, "{id}: colours off by {color}");
+        let edge = worst(
+            ours.edge_dist.iter().flatten().copied(),
+            mesh["edgeDist"].as_array().unwrap(),
+        );
+        assert!(edge < 1e-4, "{id}: edge distances off by {edge}");
+        let on = worst(ours.edge_on.iter().copied(), mesh["edgeOn"].as_array().unwrap());
+        assert!(on < 1e-9, "{id}: edging off by {on}");
     }
 }
 

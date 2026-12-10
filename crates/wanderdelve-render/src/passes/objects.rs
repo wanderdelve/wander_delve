@@ -30,6 +30,8 @@ pub struct ObjectVertex {
     pub at: [f32; 3],
     pub color: [f32; 3],
     pub normal: [f32; 3],
+    pub edge_dist: [f32; 4],
+    pub edge_on: f32,
 }
 
 /// One placed copy of a kind.
@@ -72,6 +74,8 @@ pub fn make(source: &Shared, tile: (i64, i64), built: &mut HashMap<String, bool>
                     at: mesh.positions[i],
                     color: mesh.colors[i],
                     normal: mesh.normals[i],
+                    edge_dist: mesh.edge_dist[i],
+                    edge_on: mesh.edge_on[i],
                 })
                 .collect();
             made.meshes.push((placed.kind.clone(), corners));
@@ -158,7 +162,7 @@ impl ObjectPass {
                         array_stride: std::mem::size_of::<ObjectVertex>() as u64,
                         step_mode: wgpu::VertexStepMode::Vertex,
                         attributes: &wgpu::vertex_attr_array![
-                            0 => Float32x3, 1 => Float32x3, 2 => Float32x3
+                            0 => Float32x3, 1 => Float32x3, 2 => Float32x3, 8 => Float32x4, 9 => Float32
                         ],
                     }),
                     Some(wgpu::VertexBufferLayout {
