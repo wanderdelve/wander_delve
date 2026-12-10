@@ -44,6 +44,7 @@ wanderdelve-saves = { version = "0.1.0", path = "../wanderdelve-saves" }
 wanderdelve-source = { version = "0.1.0", path = "../wanderdelve-source" }
 wanderdelve-server = { version = "0.1.0", path = "../wanderdelve-server" }
 wanderdelve-world = { version = "0.1.0", path = "../wanderdelve-world" }
+rfd = "0.18.0"
 
 [dev-dependencies]
 egui_kittest = { version = "0.38.0", features = ["wgpu", "snapshot"] }

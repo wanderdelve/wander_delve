@@ -276,3 +276,25 @@ fn installed(packages: &Path) -> Result<Vec<(Manifest, PathBuf)>> {
     out.sort_by(|a, b| a.1.cmp(&b.1));
     Ok(out)
 }
+
+/// A folder in `games` for a new Game called `name`: its name in lowercase letters, digits and
+/// `-`, with `-2`, `-3` and so on after it where that's taken.
+pub fn free_folder(games: &Path, name: &str) -> PathBuf {
+    let mut base: String = name
+        .to_lowercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    while base.contains("--") {
+        base = base.replace("--", "-");
+    }
+    let base = base.trim_matches('-');
+    let base = if base.is_empty() { "game" } else { base };
+    let mut folder = games.join(base);
+    let mut n = 2;
+    while folder.exists() {
+        folder = games.join(format!("{base}-{n}"));
+        n += 1;
+    }
+    folder
+}

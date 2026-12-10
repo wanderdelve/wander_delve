@@ -160,3 +160,19 @@ fn a_missing_package_is_supplied_only_by_its_own_release() {
     );
     assert!(game.load(&packages).is_ok());
 }
+
+#[test]
+fn a_new_games_folder_is_named_for_it_and_never_taken() {
+    let dir = tempfile::tempdir().unwrap();
+    let games = dir.path();
+    assert_eq!(
+        wanderdelve_game::free_folder(games, "My  Game!"),
+        games.join("my-game")
+    );
+    std::fs::create_dir(games.join("my-game")).unwrap();
+    assert_eq!(
+        wanderdelve_game::free_folder(games, "My game"),
+        games.join("my-game-2")
+    );
+    assert_eq!(wanderdelve_game::free_folder(games, "../.."), games.join("game"));
+}

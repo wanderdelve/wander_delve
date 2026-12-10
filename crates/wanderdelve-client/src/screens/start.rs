@@ -4,6 +4,7 @@ use egui::{Color32, Pos2, Rect, Vec2};
 
 use crate::screen::{Nav, Screen};
 use crate::screens::join::JoinScreen;
+use crate::screens::manage::ManageScreen;
 use crate::screens::options::OptionsScreen;
 use crate::screens::play::PlayScreen;
 use crate::{Shared, theme};
@@ -77,15 +78,19 @@ impl Screen for Start {
             } else if play.clicked() {
                 nav = Nav::open(PlayScreen::default());
             }
-            if item(ui, "Join", true, false).clicked() {
+            if item(ui, "Join", true, false)
+                .on_hover_text("Play on a server, downloading the packages it runs that you haven't got.")
+                .clicked()
+            {
                 nav = Nav::open(JoinScreen::default());
             }
-            for (name, coming) in [
-                ("Manage", "Managing Games comes with Packages."),
-                ("Build", "Building comes with the editors."),
-            ] {
-                item(ui, name, false, false).on_disabled_hover_text(coming);
+            if item(ui, "Manage", true, false)
+                .on_hover_text("Your Games: make one, and see what each is made of.")
+                .clicked()
+            {
+                nav = Nav::open(ManageScreen::default());
             }
+            item(ui, "Build", false, false).on_disabled_hover_text("Building comes with the editors.");
             if item(ui, "Options", true, false).clicked() {
                 nav = Nav::open(OptionsScreen::default());
             }

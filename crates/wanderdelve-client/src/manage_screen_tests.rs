@@ -1,0 +1,59 @@
+use egui_kittest::kittest::Queryable;
+
+use crate::App;
+use crate::screens::manage::ManageScreen;
+use crate::testing::{self, click, fresh};
+use crate::worlds_tests::game_in;
+
+/// What the screens share, with the files in `dir`.
+fn fresh_at(dir: &std::path::Path) -> crate::Shared {
+    let mut shared = crate::Shared::new(crate::Folders::at(dir), crate::Options::default());
+    shared.find_lan = false;
+    shared.lan_port = 0;
+    shared
+}
+
+#[test]
+fn manage_lists_games_and_makes_a_new_one_of_an_installed_world() {
+    let (data, shared) = fresh();
+    game_in(data.path(), "first", "First");
+    let mut harness = testing::harness(App::new(ManageScreen::default(), shared));
+    assert!(harness.query_by_label_contains("First").is_some());
+
+    click(&mut harness, "+ New Game");
+    assert!(harness.query_by_label_contains("Small 0.1.0").is_some());
+    assert!(testing::disabled(&harness, "Make it"), "it needs a name");
+    let field = harness.get_by_label("Its name");
+    field.focus();
+    field.type_text("Second");
+    harness.run_steps(2);
+    click(&mut harness, "Make it");
+    assert!(data.path().join("games/second/game.toml").is_file());
+    assert!(harness.query_by_label_contains("World small 0.1.0").is_some());
+    assert!(harness.query_by_label("installed").is_some());
+}
+
+#[test]
+fn a_running_game_is_shown_but_not_changed_and_a_missing_package_asks_for_its_zip() {
+    let (data, shared) = fresh();
+    let world = game_in(data.path(), "mine", "Mine");
+    let game = wanderdelve_game::Game::read(&data.path().join("games/mine")).unwrap();
+    let running = game.lock().unwrap();
+    let mut harness = testing::harness(App::new(ManageScreen::default(), shared));
+    harness.get_by_label_contains("Mine ").click();
+    harness.run();
+    assert!(harness.query_by_label_contains("It's running").is_some());
+    drop(running);
+
+    let mut writable = std::fs::metadata(&world).unwrap().permissions();
+    #[allow(clippy::permissions_set_readonly_false)]
+    writable.set_readonly(false);
+    std::fs::set_permissions(&world, writable).unwrap();
+    std::fs::remove_file(&world).unwrap();
+    // Coming back to Manage reads the Games again.
+    let mut harness = testing::harness(App::new(ManageScreen::default(), fresh_at(data.path())));
+    harness.get_by_label_contains("Mine ").click();
+    harness.run();
+    assert!(harness.query_by_label("missing").is_some());
+    assert!(harness.query_by_label("Supply zip…").is_some());
+}

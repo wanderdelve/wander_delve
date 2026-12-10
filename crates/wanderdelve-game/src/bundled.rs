@@ -53,13 +53,7 @@ fn copy_one(zip: &Path, packages: &Packages, games: &Path) -> Result<(PathBuf, O
     if manifest.kind != Kind::World {
         return Ok((path, None));
     }
-    // Its own folder, by its slug, unless that's taken.
-    let mut folder = games.join(&manifest.slug);
-    let mut n = 2;
-    while folder.exists() {
-        folder = games.join(format!("{}-{n}", manifest.slug));
-        n += 1;
-    }
+    let folder = crate::free_folder(games, &manifest.slug);
     let game = Game::of_world(&folder, &manifest.name, &path, packages.dir())?;
     game.write()?;
     Ok((path, Some(game)))

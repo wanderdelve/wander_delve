@@ -22,9 +22,8 @@ fn play_waits_for_a_game_join_is_ready_and_the_rest_are_coming() {
     assert!(harness.query_by_label("WanderDelve").is_some());
     assert!(disabled(&harness, "Play"));
     assert!(!disabled(&harness, "Join"));
-    for coming in ["Manage", "Build"] {
-        assert!(disabled(&harness, coming), "{coming}");
-    }
+    assert!(!disabled(&harness, "Manage"));
+    assert!(disabled(&harness, "Build"));
     assert!(!disabled(&harness, "Options"));
     assert!(!disabled(&harness, "Quit"));
 

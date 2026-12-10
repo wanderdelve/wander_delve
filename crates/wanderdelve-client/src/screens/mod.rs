@@ -2,6 +2,7 @@
 
 pub mod characters;
 pub mod join;
+pub mod manage;
 pub mod new_character;
 pub mod options;
 pub mod play;
