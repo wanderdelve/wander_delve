@@ -628,11 +628,12 @@ pub fn export_weapon(kind: &str, style: &str) -> Option<Model> {
     })
 }
 
-/// Writes every model into folder `out`, giving back the files written:
-/// - `humanoid.glb`, the person every body on the humanoid skeleton is a look of, with variants
-///   for `choices`;
-/// - `<body>.glb` for each other body, a creature on a frame of its own;
-/// - `weapons/<kind>-<style>.glb` for each weapon and off-hand item in each style.
+/// Writes every model into folder `out`, a package's `assets` folder, giving back the model
+/// files written. Each is a `.glb` with a `.json` beside it naming it, as package assets are:
+/// - `models/humanoid`, the person every body on the humanoid skeleton is a look of, with
+///   variants for `choices`;
+/// - `models/<body>` for each other body, a creature on a frame of its own;
+/// - `weapons/<kind>-<style>` for each weapon and off-hand item in each style.
 pub fn write_all(
     bodies: &Bodies,
     baked: Option<&Baked>,
@@ -640,21 +641,28 @@ pub fn write_all(
     out: &std::path::Path,
 ) -> anyhow::Result<Vec<std::path::PathBuf>> {
     use anyhow::Context;
-    std::fs::create_dir_all(out.join("weapons"))?;
+    for kind in ["models", "weapons"] {
+        std::fs::create_dir_all(out.join(kind))?;
+    }
     let mut written = Vec::new();
-    let mut put = |path: std::path::PathBuf, model: &Model| -> anyhow::Result<()> {
+    let mut put = |kind: &str, id: &str, name: &str, model: &Model| -> anyhow::Result<()> {
+        let path = out.join(kind).join(format!("{id}.glb"));
         std::fs::write(&path, super::gltf::write(model))
             .with_context(|| format!("writing {}", path.display()))?;
+        let meta = serde_json::to_string_pretty(&json!({"name": name, "file": format!("{id}.glb")}))?;
+        std::fs::write(out.join(kind).join(format!("{id}.json")), meta + "\n")?;
         written.push(path);
         Ok(())
     };
     put(
-        out.join("humanoid.glb"),
+        "models",
+        "humanoid",
+        "Person",
         &export("humanoid", bodies, choices, baked),
     )?;
     for (name, body) in bodies.iter() {
         if body.skeleton != "humanoid" {
-            put(out.join(format!("{name}.glb")), &export(name, bodies, &[], baked))?;
+            put("models", name, name, &export(name, bodies, &[], baked))?;
         }
     }
     let mut kinds: Vec<&str> = look::WEAPONS.iter().chain(&look::OFFHANDS).copied().collect();
@@ -663,7 +671,8 @@ pub fn write_all(
     for kind in kinds {
         for style in look::WEAPON_STYLES {
             if let Some(model) = export_weapon(kind, style) {
-                put(out.join(format!("weapons/{kind}-{style}.glb")), &model)?;
+                let id = format!("{kind}-{style}");
+                put("weapons", &id, &format!("{style} {kind}"), &model)?;
             }
         }
     }

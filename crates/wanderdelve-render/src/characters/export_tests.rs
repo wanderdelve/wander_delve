@@ -220,15 +220,32 @@ fn every_model_is_written_into_its_folder() {
     bodies.insert("goblin", sample_bodies().get("goblin").unwrap().clone());
     let creatures = super::frames::tests::creature_bodies();
     bodies.insert("wolf", creatures.get("wolf").unwrap().clone());
-    let dir = tempfile::tempdir().unwrap();
-    let written = super::export::write_all(&bodies, None, &[], dir.path()).unwrap();
-    let name = |p: &std::path::PathBuf| p.strip_prefix(dir.path()).unwrap().display().to_string();
+    let root = tempfile::tempdir().unwrap();
+    let package = root.path().join("stock-characters");
+    std::fs::create_dir_all(&package).unwrap();
+    std::fs::write(
+        package.join("package.json"),
+        r#"{"slug": "stock-characters", "kind": "assets", "name": "Stock characters", "version": "0.1.0", "format": 1, "dependencies": []}"#,
+    )
+    .unwrap();
+    let assets = package.join("assets");
+    let written = super::export::write_all(&bodies, None, &[], &assets).unwrap();
+    let name = |p: &std::path::PathBuf| p.strip_prefix(&assets).unwrap().display().to_string();
     let names: Vec<String> = written.iter().map(name).collect();
     // The goblin is a look of the person; the wolf is a creature of its own.
-    assert_eq!(names[..2], ["humanoid.glb", "wolf.glb"]);
+    assert_eq!(names[..2], ["models/humanoid.glb", "models/wolf.glb"]);
     assert!(names.contains(&"weapons/sword-savage.glb".to_string()));
     assert!(names.contains(&"weapons/shield-fine.glb".to_string()));
+    // Each beside the asset file naming it, as a package's assets are.
+    let meta: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(assets.join("weapons/shield-fine.json")).unwrap())
+            .unwrap();
+    assert_eq!(meta, json!({"name": "fine shield", "file": "shield-fine.glb"}));
     assert_eq!(names.len(), 2 + 17 * 3);
+    // The game's kit reads them from the package.
+    let set = wanderdelve_source::PackageSet::in_folder(root.path()).unwrap();
+    let kit = super::cast::Kit::read(&set).unwrap();
+    assert!(kit.models.contains_key("humanoid") && kit.weapons.contains_key("sword-savage"));
     let wolf = read(&std::fs::read(&written[1]).unwrap()).unwrap();
     assert_eq!(wolf.extras["body"], "wolf");
     assert!(wolf.clips.len() > 3);

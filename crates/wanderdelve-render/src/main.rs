@@ -55,7 +55,7 @@ enum Command {
     Models {
         /// The package, a folder.
         package: PathBuf,
-        /// Where the models go.
+        /// Where the models go: a package's `assets` folder.
         #[arg(long)]
         out: PathBuf,
     },
