@@ -73,7 +73,9 @@ fn a_tile_with_no_ground_grows_nothing() {
 fn the_test_worlds_ground_grows_clutter_but_not_in_cave_mouths_on_roads_or_under_slabs() {
     let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
     let files = std::sync::Arc::new(wanderdelve_world::files::Files::open(&world).unwrap());
-    let source: Shared = std::sync::Arc::new(wanderdelve_ground::Ground::new(files, "main"));
+    let source: Shared = std::sync::Arc::new(
+        wanderdelve_ground::Ground::new(files, "main").with_biomes(wanderdelve_ground::Biomes::stock()),
+    );
     let grown = make(&source, (0, 0));
     assert!(grown.len() > 1000, "{} pieces", grown.len());
     assert!(
@@ -97,7 +99,9 @@ fn the_test_worlds_ground_grows_clutter_but_not_in_cave_mouths_on_roads_or_under
         .expect("the test world's tunnel mouth reaches tile (0, 0)");
     let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
     let files = std::sync::Arc::new(wanderdelve_world::files::Files::open(&world).unwrap());
-    let plain: Shared = std::sync::Arc::new(NoMouths(wanderdelve_ground::Ground::new(files, "main")));
+    let plain: Shared = std::sync::Arc::new(NoMouths(
+        wanderdelve_ground::Ground::new(files, "main").with_biomes(wanderdelve_ground::Biomes::stock()),
+    ));
     let general = make(&plain, (0, 0));
     assert!(general.iter().all(|c| !mouth.cells.contains(&cell(c))));
     assert!(grown.len() > general.len(), "and some grows round the mouth");
@@ -156,12 +160,17 @@ fn nothing_grows_where_a_structure_stands() {
     let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
     let files = std::sync::Arc::new(wanderdelve_world::files::Files::open(&world).unwrap());
     let inside = |c: &&Clutter| (300.0..360.0).contains(&c.x) && (300.0..360.0).contains(&c.z);
-    let bare: Shared = std::sync::Arc::new(wanderdelve_ground::Ground::new(files.clone(), "main"));
+    let bare: Shared = std::sync::Arc::new(
+        wanderdelve_ground::Ground::new(files.clone(), "main")
+            .with_biomes(wanderdelve_ground::Biomes::stock()),
+    );
     assert!(
         make(&bare, (0, 0)).iter().filter(inside).count() > 20,
         "it grows there with no house"
     );
-    let housed: Shared = std::sync::Arc::new(WithHouse(wanderdelve_ground::Ground::new(files, "main")));
+    let housed: Shared = std::sync::Arc::new(WithHouse(
+        wanderdelve_ground::Ground::new(files, "main").with_biomes(wanderdelve_ground::Biomes::stock()),
+    ));
     let grown = make(&housed, (0, 0));
     assert_eq!(grown.iter().filter(inside).count(), 0);
     assert!(grown.len() > 1000, "it grows round the house");
@@ -192,7 +201,8 @@ fn a_tiles_pieces_fade_in_from_when_its_first_drawn_and_not_again() {
 fn clutter_grows_round_the_test_worlds_cave_mouth() {
     let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
     let files = std::sync::Arc::new(wanderdelve_world::files::Files::open(&world).unwrap());
-    let ground = wanderdelve_ground::Ground::new(files, "main");
+    let ground =
+        wanderdelve_ground::Ground::new(files, "main").with_biomes(wanderdelve_ground::Biomes::stock());
     let tiles: Vec<(i64, i64)> = (-1..=1)
         .flat_map(|tz| (-1..=2).map(move |tx| (tx, tz)))
         .filter(|&(tx, tz)| ground.mouth_rock(tx, tz).unwrap().is_some())

@@ -28,7 +28,8 @@ pub fn set(dir: &Path) -> PackageSet {
 }
 
 /// The packages in folder `dir` as one set, the newest of each, read once and kept: what's drawn
-/// from where play has no set of its own, as a world in world files hasn't.
+/// from where play has no set of its own, as a world in world files hasn't. Its biomes are those
+/// world files store.
 pub fn pool(dir: &Path) -> Arc<PackageSet> {
     static KEPT: Mutex<Option<(PathBuf, Arc<PackageSet>)>> = Mutex::new(None);
     let mut kept = KEPT.lock().expect("the pool's lock");
@@ -38,6 +39,7 @@ pub fn pool(dir: &Path) -> Arc<PackageSet> {
         return set.clone();
     }
     let made = Arc::new(set(dir));
+    wanderdelve_ground::biome_assets::use_for_world_files(&made);
     *kept = Some((dir.to_path_buf(), made.clone()));
     made
 }

@@ -114,6 +114,10 @@ fn main() -> anyhow::Result<()> {
                     None => bail!("the world has no continents"),
                 },
             };
+            if let Some(dir) = &packages {
+                let set = wanderdelve_source::PackageSet::in_folder(dir)?;
+                wanderdelve_ground::biome_assets::use_for_world_files(&set);
+            }
             let ground = Arc::new(Ground::of(world.source.clone(), &continent));
             let height = |x: f64, z: f64| ground.height_at(x, z).ok().flatten().unwrap_or(views::EMPTY_FT);
             std::fs::create_dir_all(&out)?;

@@ -801,10 +801,11 @@ impl Ground {
     }
 
     /// The biomes its cells' terrains are among: a package Land's, those it lists from its
-    /// set's packages; world files', the stock biomes, unless `with_biomes` gave others.
+    /// set's packages; world files', those `biome_assets::use_for_world_files` gave, unless
+    /// `with_biomes` gave others.
     pub fn biomes(&self) -> &Arc<Biomes> {
         self.biomes.get_or_init(|| match &*self.source {
-            Source::Files(_) => Biomes::stock(),
+            Source::Files(_) => biome_assets::world_files(),
             Source::Package(world) => Arc::new(self.land_biomes(world).unwrap_or_else(|e| {
                 eprintln!("couldn't read land {}'s biomes: {e}", self.continent);
                 Biomes::default()

@@ -216,6 +216,11 @@ fn world_of(serve: &Serve) -> anyhow::Result<Serving> {
     if !path.exists() {
         bail!("there's no world at {}", path.display());
     }
+    if let Some(dir) = &serve.packages {
+        let set = wanderdelve_source::PackageSet::in_folder(dir)
+            .with_context(|| format!("can't read the packages in {}", dir.display()))?;
+        wanderdelve_ground::biome_assets::use_for_world_files(&set);
+    }
     let world = wanderdelve_world::World::open(path)
         .with_context(|| format!("can't read the world at {}", path.display()))?;
     let name = saves

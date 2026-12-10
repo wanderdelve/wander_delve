@@ -21,6 +21,7 @@ pub(crate) fn testdata(name: &str) -> PathBuf {
 /// The fixture world's ground, read where it is.
 pub(crate) fn fixture_ground() -> Ground {
     Ground::new(Arc::new(Files::open(&testdata("world")).unwrap()), "main")
+        .with_biomes(crate::Biomes::stock())
 }
 
 /// The files of a world folder under testdata, by their names in it.
@@ -55,7 +56,8 @@ pub(crate) fn ground_of(files: &BTreeMap<String, Vec<u8>>) -> (TempDir, Ground) 
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, body).unwrap();
     }
-    let ground = Ground::new(Arc::new(Files::open(dir.path()).unwrap()), "main");
+    let ground =
+        Ground::new(Arc::new(Files::open(dir.path()).unwrap()), "main").with_biomes(crate::Biomes::stock());
     (dir, ground)
 }
 

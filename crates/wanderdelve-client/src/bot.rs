@@ -88,6 +88,8 @@ pub fn run(args: &Args, folders: &Folders, log: Log) -> Result<[f64; 3], String>
             worlds.files(&id).ok_or("that world can't be read")?.0
         }
     };
+    // A world in world files finds its biomes among the installed packages.
+    crate::packages::pool(&crate::packages::folder(&folders.packages()));
     let world = Arc::new(World::open(&world).map_err(|e| format!("can't read the world: {e}"))?);
     let character = match args.character {
         Some(id) => id,

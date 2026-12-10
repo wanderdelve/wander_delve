@@ -258,8 +258,9 @@ pub struct Serve {
     /// The Game to run: its folder, with its game.toml and its save.sqlite.
     #[arg(long, conflicts_with_all = ["world", "saves"])]
     pub game: Option<PathBuf>,
-    /// Where the Game's packages are; by default the `packages/` beside the `games/` it's in.
-    #[arg(long, requires = "game", conflicts_with = "world")]
+    /// Where the Game's packages are; by default the `packages/` beside the `games/` it's in. With
+    /// a world in world files, where the biomes it stores are; without, it has none.
+    #[arg(long)]
     pub packages: Option<PathBuf>,
     /// Instead of a Game, the world: its folder or zip, or a World package's folder or release.
     /// For trying out a world as it's made.
@@ -337,7 +338,10 @@ mod tests {
         assert!(parse(&["serve"]).is_err(), "a Game or a world");
         assert!(parse(&["serve", "--world", "w"]).is_err(), "a world needs saves");
         assert!(parse(&["serve", "--game", "g", "--world", "w", "--saves", "s"]).is_err());
-        assert!(parse(&["serve", "--world", "w", "--saves", "s", "--packages", "p"]).is_err());
+        assert!(
+            parse(&["serve", "--world", "w", "--saves", "s", "--packages", "p"]).is_ok(),
+            "a world in world files finds its biomes among packages"
+        );
     }
 
     #[test]
