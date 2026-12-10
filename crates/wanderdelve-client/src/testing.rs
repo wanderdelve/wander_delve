@@ -48,10 +48,14 @@ pub fn fileless() -> Shared {
     shared
 }
 
-/// Clicks what's labelled `label`.
+/// Clicks what's labelled `label`, and runs till the screen's still. A repaint asked for from
+/// another thread, as a screen's loading finishes, can keep it moving a few frames longer than
+/// one run allows, so it gets a second.
 pub fn click(harness: &mut Harness<'_, App>, label: &str) {
     harness.get_by_label(label).click();
-    harness.run();
+    if harness.try_run().is_err() {
+        harness.run();
+    }
 }
 
 /// Whether what's labelled `label` is greyed out.
