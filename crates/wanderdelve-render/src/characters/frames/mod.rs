@@ -330,6 +330,9 @@ pub fn scaled(out: MeshOut, canonical: &[Bone], s: f64, glow: bool) -> BodyMesh 
         tinted: out.tinted,
         parts: out.parts,
         part_names: out.part_names,
+        paints: out.paints,
+        paint_list: out.paint_list,
+        wearable: out.wearable,
     }
 }
 

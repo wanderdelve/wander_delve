@@ -337,6 +337,11 @@ pub struct MeshOut {
     pub parts: Vec<u16>,
     /// The parts' names, in the order their first faces were made.
     pub part_names: Vec<String>,
+    /// Each corner's paint before any wear, as its place in `paint_list`, and whether a wear was
+    /// on as it was made.
+    pub paints: Vec<u16>,
+    pub paint_list: Vec<Paint>,
+    pub wearable: Vec<bool>,
     /// Turns an area and its tone, at a face's middle, into its color.
     pub paint: PaintFn,
 }
@@ -364,6 +369,9 @@ impl MeshOut {
             part: "body".into(),
             parts: Vec::new(),
             part_names: Vec::new(),
+            paints: Vec::new(),
+            paint_list: Vec::new(),
+            wearable: Vec::new(),
             paint: Box::new(|_, _, _| [0.5, 0.5, 0.5]),
         }
     }
@@ -440,6 +448,15 @@ impl MeshOut {
                 }
             };
             self.parts.push(part as u16);
+            let paint = match self.paint_list.iter().position(|p| p == color) {
+                Some(i) => i,
+                None => {
+                    self.paint_list.push(color.clone());
+                    self.paint_list.len() - 1
+                }
+            };
+            self.paints.push(paint as u16);
+            self.wearable.push(self.wear.is_some());
             self.positions.extend(corners[k]);
             self.colors.extend(rgb);
             self.marks.push(if self.mail { 1.0 } else { 0.0 });

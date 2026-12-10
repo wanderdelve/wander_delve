@@ -173,3 +173,22 @@ fn every_corner_says_which_part_of_the_body_it_is() {
     let plate = serde_json::json!({"chest": {"type": "plate", "colors": ["#888888", "#444444"]}});
     assert_eq!(changes("armor", plate), "+armor:chest");
 }
+
+#[test]
+fn a_body_painted_again_from_its_corners_paints_is_painted_as_it_was_built() {
+    let bodies = sample_bodies();
+    for look in [
+        serde_json::json!({"body": "humanoid", "hair": "long", "beard": "goatee", "tail": "whip", "horns": "ram"}),
+        serde_json::json!({"body": "humanoid", "lips": "full", "face": ["scar", "warpaint"], "jewelry": ["necklace"]}),
+        serde_json::json!({"body": "humanoid", "armor": {"chest": {"type": "chain", "colors": ["#888888", "#444444"]}}}),
+    ] {
+        let look = Look::from_value(&look);
+        let mesh = body_mesh(&look, &bodies);
+        let again = mesh.painted_by(&super::paint::Painter::for_look(&look, &bodies));
+        let differ = (0..mesh.colors.len() / 3)
+            .filter(|&c| !mesh.tinted.contains(&c))
+            .filter(|&c| (0..3).any(|k| (mesh.colors[c * 3 + k] - again[c * 3 + k]).abs() > 1e-6))
+            .count();
+        assert_eq!(differ, 0, "{look:?}");
+    }
+}

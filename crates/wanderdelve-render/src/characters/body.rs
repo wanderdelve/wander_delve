@@ -135,6 +135,39 @@ pub struct BodyMesh {
     /// Each corner's part (hair, ears, armor:chest, a limb's tube), as its place in `part_names`.
     pub parts: Vec<u16>,
     pub part_names: Vec<String>,
+    /// Each corner's paint before any wear, as its place in `paint_list`, and whether a wear was
+    /// on as it was made: what painting it again needs.
+    pub paints: Vec<u16>,
+    pub paint_list: Vec<super::mesh::Paint>,
+    pub wearable: Vec<bool>,
+}
+
+impl BodyMesh {
+    /// Its corners' colors painted again by `painter` from each corner's paint, at its face's
+    /// middle as it stands now, as the builder painted them: what a mesh read from a file is
+    /// painted by. Wear isn't put on.
+    pub fn painted_by(&self, painter: &Painter) -> Vec<f32> {
+        let mut out = Vec::with_capacity(self.colors.len());
+        for face in 0..self.positions.len() / 9 {
+            let corner = |k: usize| {
+                let i = (face * 3 + k) * 3;
+                [0, 1, 2].map(|j| f64::from(self.positions[i + j]))
+            };
+            let mid = super::math::middle(&[corner(0), corner(1), corner(2)]);
+            for k in 0..3 {
+                let rgb = match &self.paint_list[self.paints[face * 3 + k] as usize] {
+                    Paint::Rgb(c) => *c,
+                    Paint::Area(area, tone) => painter.paint(area, *tone, mid),
+                    Paint::Tinted(area, shares) => {
+                        let c = painter.paint(area, 1.0, mid);
+                        [0, 1, 2].map(|i| super::math::js_min(c[i] * shares[i], 1.0))
+                    }
+                };
+                out.extend(rgb.map(|v| v as f32));
+            }
+        }
+        out
+    }
 }
 
 /// A name with its left side's ending, `_l`, swapped for `side`'s.
@@ -1038,6 +1071,9 @@ pub fn body_mesh(look: &Look, bodies: &Bodies) -> BodyMesh {
         tinted: out.tinted,
         parts: out.parts,
         part_names: out.part_names,
+        paints: out.paints,
+        paint_list: out.paint_list,
+        wearable: out.wearable,
     }
 }
 
