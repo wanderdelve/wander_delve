@@ -24,6 +24,7 @@ use wanderdelve_ground::platter::Platters;
 use wanderdelve_ground::{DrawnTile, Placement, Slab, Structure};
 use wanderdelve_source::package::Package;
 use wanderdelve_source::set::PackageSet;
+use wanderdelve_world::files::Files;
 
 use crate::ground::caves::CaveVertex;
 use crate::ground::loader::Shared;
@@ -43,8 +44,9 @@ pub fn recipes(package: &Package) -> anyhow::Result<HashMap<String, Recipe>> {
 }
 
 /// The kinds of built object there are to draw, by kind, `built:<id>`, and the pictures they
-/// wear: from the packages read, a later one's in place of an earlier one's.
-#[derive(Debug, Default)]
+/// wear: from the packages read, a later one's in place of an earlier one's, and from the world,
+/// its own in place of a package's.
+#[derive(Debug, Default, Clone)]
 pub struct Catalogue {
     pub recipes: HashMap<String, Arc<Recipe>>,
     /// The barks and sheets they wear, by key, `bark:<name>` or `sheet:<name>`.
@@ -78,6 +80,44 @@ impl Catalogue {
         }
         Ok(out)
     }
+
+    /// This catalogue with world `files`' own kinds added, each in place of a package's of the
+    /// same id: its built objects (`objects/<id>.json`) and the images they wear
+    /// (`textures/<id>.json`).
+    pub fn with_world(&self, files: &Files) -> anyhow::Result<Catalogue> {
+        let mut out = self.clone();
+        for (id, bytes) in world_files(files, "objects")? {
+            // The game server's sizes of the world's kinds, not a kind.
+            if id == "kinds" {
+                continue;
+            }
+            let recipe = Recipe::parse(&bytes).map_err(|e| anyhow::anyhow!("objects/{id}.json: {e}"))?;
+            out.recipes.insert(format!("built:{id}"), Arc::new(recipe));
+        }
+        for (id, bytes) in world_files(files, "textures")? {
+            let image: Image =
+                serde_json::from_slice(&bytes).map_err(|e| anyhow::anyhow!("textures/{id}.json: {e}"))?;
+            out.images.insert(id, Arc::new(image));
+        }
+        Ok(out)
+    }
+}
+
+/// The JSON files right in folder `dir` of a world, each by its name less `.json`, with its bytes.
+fn world_files(files: &Files, dir: &str) -> anyhow::Result<Vec<(String, Vec<u8>)>> {
+    let mut out = Vec::new();
+    for path in files.list(dir)? {
+        let Some(id) = path
+            .strip_prefix(&format!("{dir}/"))
+            .and_then(|name| name.strip_suffix(".json"))
+        else {
+            continue;
+        };
+        if let Some(bytes) = files.read(&path)? {
+            out.push((id.to_string(), bytes));
+        }
+    }
+    Ok(out)
 }
 
 /// A source of tiles with the object definitions in a catalogue.
