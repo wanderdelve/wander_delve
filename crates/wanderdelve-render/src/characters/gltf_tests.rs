@@ -55,8 +55,65 @@ fn a_model_reads_back_as_it_was_written() {
         assert_eq!((&a.name, &a.parent), (&b.name, &b.parent));
         assert!((0..3).all(|k| (a.at[k] - b.at[k]).abs() < 1e-6), "{a:?} {b:?}");
     }
-    assert_eq!(back.parts, model.parts);
+    // Colors come back to a byte, weights to a short; the rest as written.
+    let close = |a: &[f32], b: &[f32], by: f32| {
+        a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() <= by)
+    };
+    for (a, b) in back.parts.iter().zip(&model.parts) {
+        assert!(close(&a.colors, &b.colors, 1.0 / 255.0), "{:?}", a.colors);
+        assert!(close(&a.weights, &b.weights, 1e-4), "{:?}", a.weights);
+        let plain = |p: &Part| Part {
+            colors: Vec::new(),
+            weights: Vec::new(),
+            ..p.clone()
+        };
+        assert_eq!(plain(a), plain(b));
+    }
     assert_eq!(back.targets, model.targets);
     assert_eq!(back.clips, model.clips);
     assert_eq!(back.extras, model.extras);
+}
+
+#[test]
+fn a_morph_target_comes_back_within_a_ten_thousandth_of_a_foot() {
+    let moves: Vec<f32> = (0..300).map(|i| ((i as f32) * 0.37).sin() * 1.7).collect();
+    // A target moving only a few corners is written sparse.
+    let sparse: Vec<f32> = (0..300)
+        .map(|i| {
+            if i / 3 % 25 == 4 {
+                0.3 + i as f32 * 0.001
+            } else {
+                0.0
+            }
+        })
+        .collect();
+    let model = Model {
+        bones: vec![bone("root", None, [0.0; 3])],
+        targets: vec!["build_lo".into(), "jaw_lo".into()],
+        parts: vec![Part {
+            name: "trunk".into(),
+            shown: true,
+            positions: vec![0.0; 300],
+            colors: vec![0.5; 300],
+            joints: vec![0; 400],
+            weights: vec![1.0; 400],
+            paints: vec![0; 100],
+            targets: vec![moves.clone(), sparse.clone()],
+            ..Part::default()
+        }],
+        ..Model::default()
+    };
+    let back = read(&write(&model)).unwrap();
+    let worst = back.parts[0].targets[0]
+        .iter()
+        .zip(&moves)
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0, f32::max);
+    assert!(worst < 1e-4, "{worst}");
+    let worst = back.parts[0].targets[1]
+        .iter()
+        .zip(&sparse)
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0, f32::max);
+    assert!(worst < 1e-4, "{worst}");
 }

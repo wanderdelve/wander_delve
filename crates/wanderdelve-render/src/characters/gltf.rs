@@ -9,6 +9,9 @@
 //!   (`_WEAR`, one more than a place in the model's wear list, 0 for none) and whether it's chain
 //!   mail (`_MAIL`) besides its position, color, bones and weights.
 //! - Colors are linear, as glTF has them.
+//! - Morph targets are 16-bit: normalized shorts, each target's own scale (its largest move) in its
+//!   mesh's extras under `targetScales`, so a mesh's moves are the shorts times its scale. Viewers
+//!   other than ours show them shrunk by that scale.
 
 use std::collections::HashMap;
 
@@ -62,6 +65,8 @@ pub struct Sampled {
 
 const FLOAT: u32 = 5126;
 const UNSIGNED_SHORT: u32 = 5123;
+const SHORT: u32 = 5122;
+const UNSIGNED_BYTE: u32 = 5121;
 
 /// What a file's binary chunk holds as it's written: its bytes, views and accessors.
 #[derive(Default)]
@@ -109,6 +114,112 @@ impl Binary {
         }
         self.accessors.push(accessor);
         self.accessors.len() - 1
+    }
+
+    /// Three-number moves as normalized shorts, giving the accessor and the scale to multiply
+    /// them by. Only the corners that move are written, as a sparse accessor, where that's
+    /// smaller; otherwise each is padded to eight bytes, as glTF wants vertex data.
+    fn moves(&mut self, values: &[f32]) -> (usize, f32) {
+        let scale = values.iter().fold(0.0f32, |m, v| m.max(v.abs())).max(1e-9);
+        let q = |v: f32| ((v / scale) * 32767.0).round() as i16;
+        let shorts: Vec<[i16; 3]> = values.chunks(3).map(|e| [q(e[0]), q(e[1]), q(e[2])]).collect();
+        let (mut lo, mut hi) = ([0.0f32; 3], [0.0f32; 3]);
+        for e in &shorts {
+            for i in 0..3 {
+                lo[i] = lo[i].min(f32::from(e[i]) / 32767.0);
+                hi[i] = hi[i].max(f32::from(e[i]) / 32767.0);
+            }
+        }
+        let moving: Vec<usize> = (0..shorts.len()).filter(|&c| shorts[c] != [0; 3]).collect();
+        let wide = shorts.len() > usize::from(u16::MAX);
+        let mut accessor = json!({
+            "componentType": SHORT,
+            "normalized": true,
+            "count": shorts.len(),
+            "type": "VEC3",
+            "min": lo,
+            "max": hi,
+        });
+        if moving.len() * (if wide { 10 } else { 8 }) < shorts.len() * 8 {
+            let indices: Vec<u8> = if wide {
+                moving.iter().flat_map(|&c| (c as u32).to_le_bytes()).collect()
+            } else {
+                moving.iter().flat_map(|&c| (c as u16).to_le_bytes()).collect()
+            };
+            let indices = self.view(&indices);
+            let values: Vec<u8> = moving
+                .iter()
+                .flat_map(|&c| shorts[c])
+                .flat_map(i16::to_le_bytes)
+                .collect();
+            let values = self.view(&values);
+            accessor["sparse"] = json!({
+                "count": moving.len(),
+                "indices": {"bufferView": indices, "componentType": if wide { 5125 } else { UNSIGNED_SHORT }},
+                "values": {"bufferView": values},
+            });
+        } else {
+            let bytes: Vec<u8> = shorts
+                .iter()
+                .flat_map(|e| [e[0], e[1], e[2], 0])
+                .flat_map(i16::to_le_bytes)
+                .collect();
+            let view = self.view(&bytes);
+            self.views[view]["byteStride"] = json!(8);
+            accessor["bufferView"] = json!(view);
+        }
+        self.accessors.push(accessor);
+        (self.accessors.len() - 1, scale)
+    }
+
+    /// Colors, 0 to 1, as bytes with an opaque alpha.
+    fn colors(&mut self, values: &[f32]) -> usize {
+        let bytes: Vec<u8> = values
+            .chunks(3)
+            .flat_map(|c| [c[0], c[1], c[2], 1.0].map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8))
+            .collect();
+        let view = self.view(&bytes);
+        self.accessors.push(json!({
+            "bufferView": view,
+            "componentType": UNSIGNED_BYTE,
+            "normalized": true,
+            "count": values.len() / 3,
+            "type": "VEC4",
+        }));
+        self.accessors.len() - 1
+    }
+
+    /// Bones by place, four to a corner: bytes where every place fits in one.
+    fn joints(&mut self, values: &[u16]) -> usize {
+        if values.iter().any(|&j| j > 255) {
+            return self.shorts(values, 4);
+        }
+        let bytes: Vec<u8> = values.iter().map(|&j| j as u8).collect();
+        let view = self.view(&bytes);
+        self.accessors.push(json!({
+            "bufferView": view,
+            "componentType": UNSIGNED_BYTE,
+            "count": values.len() / 4,
+            "type": "VEC4",
+        }));
+        self.accessors.len() - 1
+    }
+
+    /// Weights, four to a corner, as normalized shorts each corner's adding up to one exactly.
+    fn weights(&mut self, values: &[f32]) -> usize {
+        let shorts: Vec<u16> = values
+            .chunks(4)
+            .flat_map(|w| {
+                let total: f32 = w.iter().sum::<f32>().max(1e-9);
+                let mut q = [0, 1, 2, 3].map(|i| (w[i] / total * 65535.0).round() as i32);
+                let heaviest = (0..4).max_by_key(|&i| q[i]).unwrap_or(0);
+                q[heaviest] += 65535 - q.iter().sum::<i32>();
+                q.map(|v| v as u16)
+            })
+            .collect();
+        let accessor = self.shorts(&shorts, 4);
+        self.accessors[accessor]["normalized"] = json!(true);
+        accessor
     }
 
     fn shorts(&mut self, values: &[u16], width: usize) -> usize {
@@ -187,9 +298,9 @@ pub fn write(m: &Model) -> Vec<u8> {
     for part in &m.parts {
         let mut attributes = json!({
             "POSITION": bin.floats(&part.positions, 3, true),
-            "COLOR_0": bin.floats(&part.colors, 3, false),
-            "JOINTS_0": bin.shorts(&part.joints, 4),
-            "WEIGHTS_0": bin.floats(&part.weights, 4, false),
+            "COLOR_0": bin.colors(&part.colors),
+            "JOINTS_0": bin.joints(&part.joints),
+            "WEIGHTS_0": bin.weights(&part.weights),
             "_PAINT": bin.shorts(&part.paints, 1),
         });
         if !part.wears.is_empty() {
@@ -202,9 +313,14 @@ pub fn write(m: &Model) -> Vec<u8> {
         let moving: Vec<usize> = (0..part.targets.len())
             .filter(|&t| part.targets[t].iter().any(|v| v.abs() > 1e-6))
             .collect();
+        let mut scales = Vec::new();
         let targets: Vec<Value> = moving
             .iter()
-            .map(|&t| json!({"POSITION": bin.floats(&part.targets[t], 3, true)}))
+            .map(|&t| {
+                let (accessor, scale) = bin.moves(&part.targets[t]);
+                scales.push(scale);
+                json!({"POSITION": accessor})
+            })
             .collect();
         let mut mesh = json!({
             "name": part.name,
@@ -214,6 +330,7 @@ pub fn write(m: &Model) -> Vec<u8> {
         if !moving.is_empty() {
             mesh["weights"] = json!(vec![0.0; moving.len()]);
             mesh["extras"]["targetNames"] = json!(moving.iter().map(|&t| &m.targets[t]).collect::<Vec<_>>());
+            mesh["extras"]["targetScales"] = json!(scales);
         }
         meshes.push(mesh);
         nodes.push(json!({"name": part.name, "mesh": meshes.len() - 1, "skin": 0}));
@@ -363,6 +480,10 @@ pub fn read(bytes: &[u8]) -> anyhow::Result<Model> {
             Some(names) => serde_json::from_value(names)?,
             None => Vec::new(),
         };
+        let scales: Vec<f32> = match extras.as_object_mut().and_then(|e| e.remove("targetScales")) {
+            Some(s) => serde_json::from_value(s)?,
+            None => Vec::new(),
+        };
         if extras.as_object().is_some_and(Map::is_empty) {
             extras = Value::Null;
         }
@@ -410,10 +531,15 @@ pub fn read(bytes: &[u8]) -> anyhow::Result<Model> {
             targets: Vec::new(),
         });
         let part = parts.last_mut().expect("just pushed");
-        let read: Vec<Vec<f32>> = reader
-            .read_morph_targets()
-            .map(|(p, _, _)| p.into_iter().flatten().flatten().collect())
-            .collect();
+        let mut read: Vec<Vec<f32>> = Vec::new();
+        for (target, scale) in prim.morph_targets().zip(&scales) {
+            let a = target
+                .positions()
+                .ok_or_else(|| anyhow!("a target with no moves"))?;
+            let moves =
+                gltf::accessor::Iter::<[i16; 3]>::new(a, data).ok_or_else(|| anyhow!("unreadable target"))?;
+            read.push(moves.flatten().map(|v| f32::from(v) / 32767.0 * scale).collect());
+        }
         part.targets = vec![vec![0.0; part.positions.len()]; targets.len()];
         for (name, moves) in own.iter().zip(read) {
             let t = targets
