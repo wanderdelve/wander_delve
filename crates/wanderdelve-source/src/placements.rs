@@ -216,6 +216,23 @@ impl Placements {
         !self.dirty.is_empty()
     }
 
+    /// Chunk (cx, cz)'s placements of Land `land` in `folder`, read alone; none where it has no
+    /// file.
+    pub fn read_chunk(folder: &Folder, land: &str, cx: i32, cz: i32) -> Result<Vec<Placement>, Error> {
+        let path = format!("lands/{land}/placements/{cx}_{cz}.jsonl");
+        let Some(bytes) = folder.read(&path)? else {
+            return Ok(Vec::new());
+        };
+        let placements = read_lines(&bytes, &path)?;
+        if let Some(p) = placements.iter().find(|p| p.chunk() != (cx, cz)) {
+            return Err(Error::Invalid(
+                path,
+                format!("holds a {} at {:?}, outside its chunk", p.kind, p.at),
+            ));
+        }
+        Ok(placements)
+    }
+
     pub(crate) fn read(folder: &Folder, dir: &str) -> Result<Self, Error> {
         let mut out = Placements::default();
         for file in folder.files(dir)? {

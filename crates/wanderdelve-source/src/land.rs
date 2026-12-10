@@ -212,6 +212,30 @@ impl Ground {
         !self.dirty.is_empty() || !self.gone.is_empty()
     }
 
+    /// Chunk (cx, cz) of Land `land`'s ground in `folder`, read alone, or None where it has none.
+    /// Its edges aren't checked against its neighbours'.
+    pub fn read_chunk(folder: &Folder, land: &str, cx: i32, cz: i32) -> Result<Option<Chunk>, Error> {
+        let dir = format!("lands/{land}/ground");
+        let Some(bytes) = folder.read(&format!("{dir}/{cx}_{cz}.{}", Layer::Heights.ext()))? else {
+            return Ok(None);
+        };
+        let mut chunk = Chunk::flat(0);
+        read_layer(
+            &mut chunk,
+            Layer::Heights,
+            &bytes,
+            &format!("{dir}/{cx}_{cz}.heights"),
+            (cx, cz),
+        )?;
+        for layer in LAYERS.into_iter().filter(|l| *l != Layer::Heights) {
+            let path = format!("{dir}/{cx}_{cz}.{}", layer.ext());
+            if let Some(bytes) = folder.read(&path)? {
+                read_layer(&mut chunk, layer, &bytes, &path, (cx, cz))?;
+            }
+        }
+        Ok(Some(chunk))
+    }
+
     fn read(folder: &Folder, dir: &str) -> Result<Self, Error> {
         let mut ground = Ground::default();
         let mut found: BTreeMap<(i32, i32), BTreeSet<String>> = BTreeMap::new();
@@ -524,6 +548,43 @@ mod tests {
         assert_eq!(g.terrain(3, 4), Some(17));
         assert_eq!(g.terrain(4, 4), Some(0));
         assert!(!g.set_terrain(9999, 0, 1));
+    }
+
+    #[test]
+    fn reads_one_chunk_and_its_placements_alone() {
+        let (_dir, f) = folder();
+        let mut land = Land::new("isle").unwrap();
+        land.ground = two_chunks();
+        land.ground.change(0, 0, Layer::Water, |c| {
+            c.water.set(
+                3,
+                Water {
+                    kind: 2,
+                    level: 50,
+                    wet: 1,
+                },
+            );
+        });
+        land.placements
+            .add(crate::Placement::new("oak", 100.0, 200.0))
+            .unwrap();
+        land.write(&f).unwrap();
+        let chunk = Ground::read_chunk(&f, "isle", 0, 0).unwrap().unwrap();
+        assert_eq!(&chunk, land.ground.chunk(0, 0).unwrap());
+        assert_eq!(Ground::read_chunk(&f, "isle", 5, 5).unwrap(), None);
+        let placed = crate::placements::Placements::read_chunk(&f, "isle", 0, 0).unwrap();
+        assert_eq!(placed.len(), 1);
+        assert!(
+            crate::placements::Placements::read_chunk(&f, "isle", -1, 0)
+                .unwrap()
+                .is_empty()
+        );
+        f.write(
+            "lands/isle/placements/1_0.jsonl",
+            br#"{"kind":"oak","at":[1,0,1]}"#,
+        )
+        .unwrap();
+        assert!(crate::placements::Placements::read_chunk(&f, "isle", 1, 0).is_err());
     }
 
     #[test]
