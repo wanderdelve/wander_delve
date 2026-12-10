@@ -5,6 +5,7 @@
 //! it (`window`), and on the GPU (`gpu`).
 
 pub mod channels;
+pub mod faces;
 pub mod gpu;
 pub mod ground;
 pub mod palette;

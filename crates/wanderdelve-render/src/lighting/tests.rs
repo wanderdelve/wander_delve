@@ -61,7 +61,7 @@ fn a_placements_own_night_setting_wins_over_its_kinds() {
 }
 
 #[test]
-fn lights_see_the_ground_spots_the_old_client_says_past_hills_and_slabs() {
+fn lights_see_the_spots_the_old_client_says_on_the_ground_and_slabs_past_hills_and_slabs() {
     use super::records::{Blocker, Reach, Spot, ground_record};
     let theirs = fixture("light-records.json");
     let slabs: Vec<wanderdelve_ground::Slab> = theirs["slabs"]
@@ -72,7 +72,7 @@ fn lights_see_the_ground_spots_the_old_client_says_past_hills_and_slabs() {
         .collect();
     let blockers: Vec<&dyn Blocker> = slabs.iter().map(|s| s as &dyn Blocker).collect();
     let height_at = |x: f64, z: f64| Some(10.0 * (x / 40.0).sin() + 6.0 * (z / 33.0).cos() + 0.02 * x);
-    let (mut blocked, mut hidden_by_hills) = (0, 0);
+    let (mut blocked, mut hidden_by_hills, mut faces_seen) = (0, 0, 0);
     for case in theirs["lights"].as_array().unwrap() {
         let light: Reach = Reach {
             at: std::array::from_fn(|k| case["light"]["at"][k].as_f64().unwrap()),
@@ -99,11 +99,35 @@ fn lights_see_the_ground_spots_the_old_client_says_past_hills_and_slabs() {
             .collect();
         let differ = ours.spots.iter().zip(&want).filter(|(a, b)| a != b).count();
         assert_eq!(differ, 0, "{light:?}: {differ} spots differ");
+        let faces = super::records::record(light, &blockers, &height_at).faces;
+        let want_faces = case["faces"].as_array().unwrap();
+        assert_eq!(faces.len(), want_faces.len(), "{light:?}");
+        for (f, w) in faces.iter().zip(want_faces) {
+            assert_eq!(f.blocker as u64, w["slab"].as_u64().unwrap());
+            assert_eq!(i64::from(f.face.id), w["id"].as_i64().unwrap());
+            assert_eq!(
+                (f.face.nu as u64, f.face.nv as u64),
+                (w["nu"].as_u64().unwrap(), w["nv"].as_u64().unwrap())
+            );
+            let bits: Vec<u8> = f.spots.iter().map(|s| *s as u8).collect();
+            let want: Vec<u8> = w["bits"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|b| b.as_u64().unwrap() as u8)
+                .collect();
+            assert_eq!(bits, want, "{light:?}: slab {} face {}", f.blocker, f.face.id);
+            faces_seen += 1;
+        }
         let open = ground_record(light, &[], &height_at);
         blocked += open.spots.iter().zip(&ours.spots).filter(|(a, b)| a != b).count();
         hidden_by_hills += ours.spots.iter().filter(|s| **s == Spot::Hidden).count();
     }
     assert!(blocked > 0, "the slabs are in the way of some");
+    assert!(
+        faces_seen >= 9,
+        "lit faces: tops, undersides, sides, a hole's and a flight's"
+    );
     assert!(hidden_by_hills > 0);
 }
 

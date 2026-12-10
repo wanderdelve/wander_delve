@@ -1,12 +1,13 @@
 //! What each placed light sees, as the old client's `lighting/records.js` has it: the corners of
-//! an 8 ft grid on the ground (CELL_FT, the ground's cells) within its reach that a line from it
-//! reaches, past slabs and placed structures, and the ground itself. Brightness isn't kept: it's
-//! worked out from where the light is and how far it reaches.
+//! an 8 ft grid on the ground (CELL_FT, the ground's cells) and on each face of each slab near it,
+//! within its reach, that a line from it reaches, past slabs and placed structures, and the ground
+//! itself. Brightness isn't kept: it's worked out from where the light is and how far it reaches.
 
 use wanderdelve_ground::{CELL_FT, Slab};
 
-/// A spot sits this far off its face, and the line to it stops this far short, so a meeting slab
-/// doesn't catch it.
+use super::faces::{Face, dot, slab_faces, sub};
+
+/// The line to a spot stops this far short, so a meeting slab doesn't catch it.
 const SHORT_FT: f64 = 0.35;
 /// How often a line looks at the ground.
 const STEP_FT: f64 = 4.0;
@@ -34,6 +35,8 @@ pub trait Blocker {
     fn enters(&self, a: [f64; 3], b: [f64; 3]) -> bool;
     /// Whether p is inside it.
     fn holds(&self, p: [f64; 3]) -> bool;
+    /// Its faces that take light.
+    fn faces(&self) -> Vec<Face>;
 }
 
 impl Blocker for Slab {
@@ -59,6 +62,9 @@ impl Blocker for Slab {
         // A line goes into it toward p both from far over and from far under.
         Slab::enters(self, [p[0], p[1] + 300.0, p[2]], p) && Slab::enters(self, [p[0], p[1] - 300.0, p[2]], p)
     }
+    fn faces(&self) -> Vec<Face> {
+        slab_faces(self)
+    }
 }
 
 pub(crate) fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
@@ -72,8 +78,9 @@ pub struct Reach {
     pub radius: f64,
 }
 
-/// A blocker near enough to matter to a light, with its sphere.
+/// A blocker near enough to matter to a light, with its place in the list given and its sphere.
 struct Near<'a> {
+    index: usize,
     blocker: &'a dyn Blocker,
     c: [f64; 3],
     r: f64,
@@ -83,9 +90,10 @@ struct Near<'a> {
 fn blockers_for<'a>(light: Reach, blockers: &[&'a dyn Blocker]) -> Vec<Near<'a>> {
     blockers
         .iter()
-        .map(|&blocker| {
+        .enumerate()
+        .map(|(index, &blocker)| {
             let (c, r) = blocker.sphere();
-            Near { blocker, c, r }
+            Near { index, blocker, c, r }
         })
         .filter(|n| distance(n.c, light.at) < light.radius + n.r)
         .collect()
@@ -160,14 +168,76 @@ pub struct GroundRecord {
     pub spots: Vec<Spot>,
 }
 
-/// What `light` sees on the ground, past `blockers` and the ground, whose height at (x, z)
-/// `height_at` gives, None where there's none.
+/// The spots on one face a light sees: which blocker it's of, by its place in the list given,
+/// and the face, nu by nv spots, row by row.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FaceRecord {
+    pub blocker: usize,
+    pub face: Face,
+    pub spots: Vec<Spot>,
+}
+
+/// What a light sees: on the ground, and on the faces of what's near it that it sees any of.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Record {
+    pub ground: GroundRecord,
+    pub faces: Vec<FaceRecord>,
+}
+
+/// What `light` sees on the ground and on the faces of `blockers`, past them and the ground,
+/// whose height at (x, z) `height_at` gives, None where there's none.
+pub fn record(
+    light: Reach,
+    blockers: &[&dyn Blocker],
+    height_at: &dyn Fn(f64, f64) -> Option<f64>,
+) -> Record {
+    let near = blockers_for(light, blockers);
+    let ground = ground_of(light, &near, height_at);
+    let mut faces = Vec::new();
+    for n in &near {
+        for face in n.blocker.faces() {
+            let mut spots = vec![Spot::Hidden; face.nu * face.nv];
+            let mut any = false;
+            for j in 0..face.nv {
+                for i in 0..face.nu {
+                    let p = face.at(i, j);
+                    if distance(light.at, p) >= light.radius || dot(sub(light.at, p), face.normal(i)) <= 0.0 {
+                        continue;
+                    }
+                    let spot = if inside(p, &near) {
+                        Spot::Inside
+                    } else if seen(light, p, &near, height_at) {
+                        Spot::Seen
+                    } else {
+                        Spot::Hidden
+                    };
+                    spots[j * face.nu + i] = spot;
+                    any |= spot == Spot::Seen;
+                }
+            }
+            if any {
+                let spots = settle(&spots, face.nu, face.nv);
+                faces.push(FaceRecord {
+                    blocker: n.index,
+                    face,
+                    spots,
+                });
+            }
+        }
+    }
+    Record { ground, faces }
+}
+
+/// What `light` sees on the ground, past `blockers` and the ground.
 pub fn ground_record(
     light: Reach,
     blockers: &[&dyn Blocker],
     height_at: &dyn Fn(f64, f64) -> Option<f64>,
 ) -> GroundRecord {
-    let near = blockers_for(light, blockers);
+    ground_of(light, &blockers_for(light, blockers), height_at)
+}
+
+fn ground_of(light: Reach, near: &[Near<'_>], height_at: &dyn Fn(f64, f64) -> Option<f64>) -> GroundRecord {
     let [lx, _, lz] = light.at;
     let r = light.radius;
     let i0 = ((lx - r) / CELL_FT).floor() as i64;
@@ -186,9 +256,9 @@ pub fn ground_record(
             if distance(p, light.at) >= r {
                 continue;
             }
-            spots[j * w + i] = if inside(p, &near) {
+            spots[j * w + i] = if inside(p, near) {
                 Spot::Inside
-            } else if seen(light, p, &near, height_at) {
+            } else if seen(light, p, near, height_at) {
                 Spot::Seen
             } else {
                 Spot::Hidden
