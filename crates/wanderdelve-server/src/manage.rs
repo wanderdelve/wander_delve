@@ -150,6 +150,9 @@ pub enum Change {
     Trusted,
     /// Newcomers join with this shared password, then their own.
     Open(String),
+    /// Marks a problem report done, or not done again.
+    ReportDone(i64),
+    ReportOpen(i64),
 }
 
 /// The Game at `folder`'s save file, opened while the Game's locked, so it isn't running.
@@ -180,6 +183,20 @@ pub fn characters(folder: &Path, player: i64) -> Result<Vec<wanderdelve_saves::M
     })
 }
 
+/// The problem reports filed in the Game at `folder`, those not done first. Refused while it's
+/// running.
+pub fn reports(folder: &Path) -> Result<Vec<wanderdelve_saves::Report>, String> {
+    with_saves(folder, |saves| saves.reports().map_err(|e| e.to_string()))
+}
+
+/// Report `id`'s screenshot in the Game at `folder`, a JPEG, if it has one. Refused while it's
+/// running.
+pub fn report_screenshot(folder: &Path, id: i64) -> Result<Option<Vec<u8>>, String> {
+    with_saves(folder, |saves| {
+        saves.report_screenshot(id).map_err(|e| e.to_string())
+    })
+}
+
 /// Makes `change` to the Game at `folder`. Refused while it's running.
 pub fn change(folder: &Path, change: &Change) -> Result<(), String> {
     let now = crate::stamps::now();
@@ -192,6 +209,8 @@ pub fn change(folder: &Path, change: &Change) -> Result<(), String> {
             Change::ResetPassword(id) => saves.clear_password(*id),
             Change::DeleteCharacter(id) => saves.set_character_deleted(*id, Some(&now)),
             Change::RestoreCharacter(id) => saves.set_character_deleted(*id, None),
+            Change::ReportDone(id) => saves.set_report_done(*id, Some(&now)),
+            Change::ReportOpen(id) => saves.set_report_done(*id, None),
             Change::Trusted => {
                 return crate::auth::set_mode(saves, wanderdelve_protocol::login::Mode::Trusted, None);
             }

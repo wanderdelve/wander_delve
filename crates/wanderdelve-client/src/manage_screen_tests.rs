@@ -108,3 +108,52 @@ fn a_newer_world_shows_in_play_and_manage_offers_the_upgrade() {
     assert!(harness.query_by_label("0.2.0 is installed").is_some());
     assert!(testing::disabled(&harness, "Upgrade to 0.2.0"));
 }
+
+#[test]
+fn a_games_problem_reports_show_with_their_screenshots_and_are_marked_done() {
+    let (data, shared) = fresh();
+    game_in(data.path(), "mine", "Mine");
+    let folder = data.path().join("games/mine");
+    {
+        let game = wanderdelve_game::Game::read(&folder).unwrap();
+        let saves = wanderdelve_saves::Saves::open(game.save()).unwrap();
+        let report = |kind: &str, note: &str| wanderdelve_saves::Report {
+            filed_at: "2026-12-10T10:00:00Z".into(),
+            player: "Ada".into(),
+            kind: kind.into(),
+            note: note.into(),
+            place: "main 1.0 2.0 3.0".into(),
+            log: "WARN something odd".into(),
+            ..Default::default()
+        };
+        let jpeg =
+            crate::screenshot::jpeg(&image::RgbaImage::from_pixel(32, 16, image::Rgba([9, 9, 9, 255])));
+        saves
+            .file_report(&report("world", "a tree floats"), Some(&jpeg))
+            .unwrap();
+        saves
+            .file_report(&report("bug", "the door is stuck"), None)
+            .unwrap();
+    }
+    let mut harness = testing::harness(App::new(ManageScreen::with_game(folder), shared));
+    click(&mut harness, "Problem reports");
+    assert!(harness.query_by_label("PROBLEM REPORTS, 2 OPEN").is_some());
+    assert!(harness.query_by_label("Pick a report.").is_some());
+
+    harness
+        .get_by_label_contains("The world looks wrong: a tree floats")
+        .click();
+    harness.run_steps(2);
+    assert!(harness.query_by_label("main 1.0 2.0 3.0").is_some());
+    assert!(harness.query_by_label("No screenshot.").is_none());
+    assert!(harness.query_by_label("Its screenshot doesn't read.").is_none());
+    click(&mut harness, "Mark done");
+    assert!(harness.query_by_label("PROBLEM REPORTS, 1 OPEN").is_some());
+    assert!(harness.query_by_label("Reopen").is_some());
+
+    harness
+        .get_by_label_contains("Something broke: the door is stuck")
+        .click();
+    harness.run_steps(2);
+    assert!(harness.query_by_label("No screenshot.").is_some());
+}

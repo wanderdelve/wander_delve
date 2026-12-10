@@ -1,4 +1,5 @@
-//! Manage: the Games on this machine, each with its World and packages, and making a new one.
+//! Manage: the Games on this machine, each with its World and packages, its players and their
+//! problem reports, and making a new one.
 //! A running Game is shown, never changed.
 
 use egui::{RichText, Vec2};
@@ -24,6 +25,7 @@ enum Pane {
 enum Tab {
     Packages,
     Users,
+    Reports,
 }
 
 /// The Manage screen.
@@ -35,6 +37,7 @@ pub struct ManageScreen {
     characters: Option<Result<Vec<wanderdelve_saves::ManagedCharacter>, String>>,
     /// A shared password being set to open the Game, while it's being set.
     opening: Option<String>,
+    reports: super::manage_reports::ReportsTab,
     games: Option<Vec<GameRow>>,
     pane: Pane,
     /// The new Game's name and the World picked for it, by its release's path.
@@ -53,6 +56,7 @@ impl Default for ManageScreen {
             player: None,
             characters: None,
             opening: None,
+            reports: Default::default(),
             games: None,
             pane: Pane::Nothing,
             name: String::new(),
@@ -168,10 +172,15 @@ impl ManageScreen {
         ui.horizontal(|ui| {
             ui.selectable_value(&mut self.tab, Tab::Packages, "Packages");
             ui.selectable_value(&mut self.tab, Tab::Users, "Users and characters");
+            ui.selectable_value(&mut self.tab, Tab::Reports, "Problem reports");
         });
         ui.add_space(8.0);
         if self.tab == Tab::Users {
             self.users_tab(ui, folder);
+            return;
+        }
+        if self.tab == Tab::Reports {
+            self.reports.ui(ui, folder);
             return;
         }
         ui.label(theme::section("Packages"));
@@ -267,6 +276,7 @@ impl ManageScreen {
         self.player = None;
         self.characters = None;
         self.opening = None;
+        self.reports.forget();
     }
 
     /// Makes `change`, then reads the players again.

@@ -138,6 +138,50 @@ fn a_stopped_games_players_are_deleted_banned_and_restored() {
 }
 
 #[test]
+fn a_stopped_games_problem_reports_are_read_and_marked_done() {
+    use manage::Change;
+    let dir = tempfile::tempdir().unwrap();
+    let folder = game_with_players(dir.path());
+    let game = wanderdelve_game::Game::read(&folder).unwrap();
+    {
+        let saves = wanderdelve_saves::Saves::open(game.save()).unwrap();
+        let report = |note: &str| wanderdelve_saves::Report {
+            filed_at: "2026-12-10T10:00:00Z".into(),
+            player: "Ada".into(),
+            kind: "bug".into(),
+            note: note.into(),
+            ..Default::default()
+        };
+        saves
+            .file_report(&report("first"), Some(b"\xFF\xD8\xFF"))
+            .unwrap();
+        saves.file_report(&report("second"), None).unwrap();
+    }
+    let notes = |folder| -> Vec<String> {
+        manage::reports(folder)
+            .unwrap()
+            .into_iter()
+            .map(|r| r.note)
+            .collect()
+    };
+    assert_eq!(notes(&folder), ["second", "first"]);
+    let second = manage::reports(&folder).unwrap()[0].id;
+    manage::change(&folder, &Change::ReportDone(second)).unwrap();
+    assert_eq!(notes(&folder), ["first", "second"]);
+    manage::change(&folder, &Change::ReportOpen(second)).unwrap();
+    assert_eq!(notes(&folder), ["second", "first"]);
+    let first = manage::reports(&folder).unwrap()[1].id;
+    assert_eq!(
+        manage::report_screenshot(&folder, first).unwrap().as_deref(),
+        Some(&b"\xFF\xD8\xFF"[..])
+    );
+    assert_eq!(manage::report_screenshot(&folder, second).unwrap(), None);
+
+    let _running = game.lock().unwrap();
+    assert!(manage::reports(&folder).is_err());
+}
+
+#[test]
 fn warming_a_game_keeps_every_plates_mesh_in_its_cache() {
     let dir = tempfile::tempdir().unwrap();
     let fixture =
