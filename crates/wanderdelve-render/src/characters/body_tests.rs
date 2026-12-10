@@ -29,6 +29,7 @@ fn bodies_are_built_as_the_old_client_builds_them() {
     let looks = fixture("character-looks.json");
     let meshes = fixture("character-bodies.json");
     let mut failures = Vec::new();
+    let mut wrong_tint = Vec::new();
     for (case, want) in looks["looks"]
         .as_array()
         .unwrap()
@@ -37,7 +38,19 @@ fn bodies_are_built_as_the_old_client_builds_them() {
     {
         let name = case["name"].as_str().unwrap();
         assert_eq!(name, want["name"].as_str().unwrap());
-        let mesh = body_mesh(&Look::from_value(&case["look"]), &bodies);
+        let mut mesh = body_mesh(&Look::from_value(&case["look"]), &bodies);
+        if mesh.colors.iter().any(|v| v.is_nan()) {
+            wrong_tint.push(format!("{name}: a corner has no color"));
+        }
+        // Lips and scars take the skin's color, darkened, where the old client left them with
+        // none: they're colors, and left out of the sums as the old client's were.
+        for &i in &mesh.tinted {
+            let rgb = &mut mesh.colors[i * 3..i * 3 + 3];
+            if !rgb.iter().all(|v| (0.0..=1.0).contains(v)) {
+                wrong_tint.push(format!("{name}: tinted corner {i} is {rgb:?}"));
+            }
+            rgb.fill(f32::NAN);
+        }
         let mut wrong = Vec::new();
         let n = mesh.positions.len() / 3;
         if n as u64 != want["vertices"].as_u64().unwrap() {
@@ -116,6 +129,7 @@ fn bodies_are_built_as_the_old_client_builds_them() {
             ));
         }
     }
+    assert!(wrong_tint.is_empty(), "{}", wrong_tint.join("\n"));
     assert!(
         failures.is_empty(),
         "{} of the bodies differ:\n{}",

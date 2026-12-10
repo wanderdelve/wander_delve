@@ -1127,18 +1127,14 @@ pub(super) fn head(
             })
             .collect()
     };
-    // The lips' colors, worked out from the skin's: as the old client has it, the skin is an
-    // area's name, so these aren't numbers.
-    let line = Paint::Rgb([
-        c.skin.channel(0) * 0.45,
-        c.skin.channel(1) * 0.28,
-        c.skin.channel(2) * 0.28,
-    ]);
-    let lip = Paint::Rgb([
-        js_min(c.skin.channel(0) * 0.95, 1.0),
-        c.skin.channel(1) * 0.68,
-        c.skin.channel(2) * 0.66,
-    ]);
+    // The lips' colors: the skin's, darkened. The old client meant these but read the skin's
+    // area name for its color, so it drew them with no color at all.
+    let skin_area = |shares: V3| match &c.skin {
+        Paint::Area(a, _) | Paint::Tinted(a, _) => Paint::Tinted(a.clone(), shares),
+        Paint::Rgb(rgb) => Paint::Rgb([0, 1, 2].map(|i| js_min(rgb[i] * shares[i], 1.0))),
+    };
+    let line = skin_area([0.45, 0.28, 0.28]);
+    let lip = skin_area([0.95, 0.68, 0.66]);
     // The mouth: its expression's line on its lips' shape. Each expression is how wide its line
     // is and how it curves; a grin shows teeth. Thin lips are a narrower, finer line; full ones
     // add a lip above and below that follow the curve.
@@ -1586,11 +1582,7 @@ pub(super) fn head(
     if marked("scar") {
         // A pale welt down the left cheek, from under the eye toward the jaw. As the old client
         // has it, the skin is an area's name, so its color isn't a number.
-        let scar = Paint::Rgb([
-            js_min(c.skin.channel(0) * 1.1, 1.0),
-            c.skin.channel(1) * 0.8,
-            c.skin.channel(2) * 0.8,
-        ]);
+        let scar = skin_area([1.1, 0.8, 0.8]);
         out.path(
             &[on(0.31, 0.2, 0.02), on(0.24, 0.24, 0.02), on(0.16, 0.27, 0.01)],
             &[0.014, 0.016, 0.01].map(|r| r * s),

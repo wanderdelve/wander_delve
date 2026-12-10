@@ -129,6 +129,9 @@ pub struct BodyMesh {
     pub mail: Vec<f32>,
     pub scale: f64,
     pub glow: bool,
+    /// The corners colored from the skin, darkened, for lips and scars, that the old client left
+    /// with no color, by their place.
+    pub tinted: Vec<usize>,
 }
 
 /// A name with its left side's ending, `_l`, swapped for `side`'s.
@@ -1028,6 +1031,7 @@ pub fn body_mesh(look: &Look, bodies: &Bodies) -> BodyMesh {
         mail: out.marks.iter().map(|&v| v as f32).collect(),
         scale,
         glow: false,
+        tinted: out.tinted,
     }
 }
 

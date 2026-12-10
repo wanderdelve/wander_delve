@@ -22,6 +22,9 @@ pub fn bone(name: &str) -> Bones {
 pub enum Paint {
     Rgb(V3),
     Area(String, f64),
+    /// An area's color times each channel's own share, none past 1: the skin's, darkened for
+    /// lips or a scar.
+    Tinted(String, V3),
 }
 
 impl Paint {
@@ -35,6 +38,7 @@ impl Paint {
         match self {
             Self::Rgb(c) => Self::Rgb(c.map(|v| v * f)),
             Self::Area(a, tone) => Self::Area(a.clone(), to_fixed3(tone * f)),
+            Self::Tinted(a, shares) => Self::Tinted(a.clone(), shares.map(|v| v * f)),
         }
     }
 
@@ -43,15 +47,6 @@ impl Paint {
         match self {
             Self::Rgb(c) => Self::Rgb(c.map(|v| js_min(v * f, 1.0))),
             other => other.shade(f),
-        }
-    }
-
-    /// A channel of the color, as the old client reads one: an area, a word to it, has none, so
-    /// a color worked out from one is not a number.
-    pub fn channel(&self, i: usize) -> f64 {
-        match self {
-            Self::Rgb(c) => c[i],
-            Self::Area(..) => f64::NAN,
         }
     }
 }
@@ -330,6 +325,10 @@ pub struct MeshOut {
     pub skin_index: Vec<u16>,
     pub skin_weight: Vec<f64>,
     pub marks: Vec<f64>,
+    /// The corners painted a tinted area that the old client left with no color, by their place:
+    /// it read the area's name for its color, so only a wear that sets a color of its own gave
+    /// one.
+    pub tinted: Vec<usize>,
     pub mail: bool,
     pub wear: Option<Wear>,
     /// Turns an area and its tone, at a face's middle, into its color.
@@ -346,6 +345,7 @@ impl MeshOut {
             skin_index: Vec::new(),
             skin_weight: Vec::new(),
             marks: Vec::new(),
+            tinted: Vec::new(),
             mail: false,
             wear: None,
             paint: Box::new(|_, _, _| [0.5, 0.5, 0.5]),
@@ -367,13 +367,18 @@ impl MeshOut {
         // they are.
         let area = match color {
             Paint::Area(a, _) => Some(a.as_str()),
-            Paint::Rgb(_) => None,
+            Paint::Rgb(_) | Paint::Tinted(..) => None,
         };
         let mut rgb = match color {
             Paint::Area(a, tone) => (self.paint)(a, *tone, middle(&corners)),
             Paint::Rgb(c) => *c,
+            Paint::Tinted(a, shares) => {
+                let c = (self.paint)(a, 1.0, middle(&corners));
+                [0, 1, 2].map(|i| js_min(c[i] * shares[i], 1.0))
+            }
         };
         let mut corners = corners;
+        let mut uncolored = matches!(color, Paint::Tinted(..));
         if let Some(wear) = &self.wear
             && wear
                 .only
@@ -384,7 +389,9 @@ impl MeshOut {
             if wear.holes != 0.0 && hash_at(&mid, wear.seed) < wear.holes {
                 return;
             }
-            rgb = worn(rgb, &wear.style, hash_at(&mid, wear.seed + 1));
+            let h = hash_at(&mid, wear.seed + 1);
+            rgb = worn(rgb, &wear.style, h);
+            uncolored &= worn([f64::NAN; 3], &wear.style, h).iter().any(|v| v.is_nan());
             if wear.jitter != 0.0 {
                 corners = corners.map(|q| {
                     [0, 1, 2]
@@ -400,6 +407,9 @@ impl MeshOut {
             [0, 1, 2]
         };
         for k in order {
+            if uncolored {
+                self.tinted.push(self.positions.len() / 3);
+            }
             self.positions.extend(corners[k]);
             self.colors.extend(rgb);
             self.marks.push(if self.mail { 1.0 } else { 0.0 });
