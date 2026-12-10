@@ -1431,6 +1431,79 @@ fn figures_picture(
 
 #[test]
 #[ignore = "needs a GPU"]
+fn creatures_stand_and_walk_on_their_own_frames() {
+    use crate::characters::cast::{Cast, Kit, Stance, Unit};
+    use crate::characters::clips::Baked;
+    use crate::day_night::{MIDDAY, sky_at};
+    use crate::sky::Sky;
+    let gpu = Gpu::headless().unwrap();
+    let testdata = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/characters");
+    let mut kit = Kit::default();
+    let names = [
+        "wolf", "bear", "spider", "dragon", "snake", "eagle", "slime", "raptor",
+    ];
+    for name in names {
+        let text = std::fs::read_to_string(testdata.join(format!("creatures/{name}.body.json"))).unwrap();
+        kit.bodies
+            .insert(name, crate::characters::bodies::BodyDef::parse(&text).unwrap());
+    }
+    kit.baked = Some(Baked::parse(&std::fs::read_to_string(testdata.join("clips.json")).unwrap()).unwrap());
+    let looks: Vec<serde_json::Value> = names.iter().map(|n| serde_json::json!({"body": n})).collect();
+    let draw = |walking: bool, name: &str| {
+        let stance = Stance {
+            speed: if walking { 7.5 } else { 0.0 },
+            walking,
+            ..Stance::default()
+        };
+        let units: Vec<Unit<'_>> = looks
+            .iter()
+            .enumerate()
+            .map(|(i, look)| Unit {
+                id: i as i64 + 1,
+                look,
+                npc: true,
+                variants: 0,
+                at: [76.0 + 16.0 * (i % 4) as f64, 0.0, 100.0 + 18.0 * (i / 4) as f64],
+                yaw: std::f64::consts::PI,
+                stance: stance.clone(),
+            })
+            .collect();
+        let mut cast = Cast::default();
+        let figures = cast.frame(&kit, &units, 0.4);
+        let count = figures.len();
+        let camera = Camera {
+            at: Vec3::new(100.0, 22.0, 52.0),
+            heading: 0.0,
+            tilt: -15.0,
+            fov: 50.0,
+            aspect: 1.0,
+        };
+        let mut renderer = Renderer::new(&gpu);
+        renderer.ground = Some(std::sync::Arc::new(Lawn));
+        renderer.sky = Sky::at(&sky_at(MIDDAY));
+        renderer.figures = Some(std::sync::Arc::new(std::sync::Mutex::new(figures)));
+        renderer.settle(&gpu, &camera);
+        let picture = Offscreen::new(&gpu, 480, 480);
+        renderer.draw(&gpu, &camera, &picture.view(), (480, 480));
+        let image = picture.read(&gpu);
+        if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+            image.save(format!("{dir}/{name}.png")).unwrap();
+        }
+        (count, image)
+    };
+    let (count, standing) = draw(false, "creatures-idle");
+    assert_eq!(count, names.len(), "every creature is drawn");
+    let (_, walking) = draw(true, "creatures-walk");
+    let moved = standing
+        .pixels()
+        .zip(walking.pixels())
+        .filter(|(p, q)| p.0 != q.0)
+        .count();
+    assert!(moved > 500, "{moved} pixels moved");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
 fn characters_hold_their_weapons_or_carry_them_put_away() {
     use serde_json::json;
     let gpu = Gpu::headless().unwrap();
