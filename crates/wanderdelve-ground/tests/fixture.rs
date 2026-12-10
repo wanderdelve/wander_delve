@@ -265,8 +265,17 @@ fn placements_stand_as_in_create() {
                 want.x,
                 want.z
             );
+            // Where its footprint reaches past the world's edge, create counts the ground there as
+            // 0, and we leave it out, so it stands higher.
+            let off_edge = (0..8).any(|k| {
+                let a = f64::from(k) * std::f64::consts::PI / 4.0;
+                let r = th.footprint.seat_reach();
+                g.height_at(th.x + a.cos() * r, th.z + a.sin() * r)
+                    .unwrap()
+                    .is_none()
+            });
             assert!(
-                near(th.bottom, want.y),
+                near(th.bottom, want.y) || (off_edge && th.bottom > want.y),
                 "tile {:?}: {} stands at {}, want {}",
                 f.tile,
                 want.kind,
@@ -568,4 +577,23 @@ fn draws_the_cells_a_mouth_reaches_in_pieces_round_its_hole() {
         );
     }
     assert!(g.drawn_tile(0, 1).unwrap().unwrap().mouth.is_none());
+}
+
+/// A tree whose footprint reaches past the world's edge stands on the ground there is, not on the
+/// nothing past it.
+#[test]
+fn trees_on_the_worlds_edge_stand_on_its_ground() {
+    let g = ground();
+    let tree = g
+        .things_in_tile(0, 0)
+        .unwrap()
+        .into_iter()
+        .find(|t| (t.x - 312.5).abs() < 0.1 && (t.z - 4.5).abs() < 0.1)
+        .expect("the fixture's tree by the edge");
+    let under = g.height_at(tree.x, tree.z).unwrap().unwrap();
+    assert!(
+        (tree.bottom - under).abs() < 1.0,
+        "stands at {} on ground at {under}",
+        tree.bottom
+    );
 }

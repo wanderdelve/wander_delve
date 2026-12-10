@@ -102,8 +102,8 @@ impl Ground {
 
     /// The height a tree or object placed in a tile stands at: its own when it's absolute, or else
     /// the lowest ground round its trunk or footprint, each lifted by its lift
-    /// (client/src/create/scatter.js fill). Off the tiles the ground counts as 0 there, as
-    /// scatter.js has it.
+    /// (client/src/create/scatter.js fill). Ground off the tiles, past the world's edge, isn't
+    /// counted, so one on the edge stands on the ground there is.
     pub(crate) fn placed_bottom(&self, t: &Thing) -> Result<f64> {
         if t.seated {
             return Ok(t.bottom);
@@ -114,7 +114,8 @@ impl Ground {
         Ok(self.ground_bottom(t)? + t.lift)
     }
 
-    /// Where placed_bottom stands a thing on the ground, before its lift.
+    /// Where placed_bottom stands a thing on the ground, before its lift: the lowest ground there
+    /// is round it, or 0 with none.
     fn ground_bottom(&self, t: &Thing) -> Result<f64> {
         let reach = t.footprint.seat_reach();
         let mut low = f64::INFINITY;
@@ -125,9 +126,11 @@ impl Ground {
                 px += a.cos() * reach;
                 pz += a.sin() * reach;
             }
-            low = low.min(self.height_at(px, pz)?.unwrap_or(0.0));
+            if let Some(h) = self.height_at(px, pz)? {
+                low = low.min(h);
+            }
         }
-        Ok(low)
+        Ok(if low.is_finite() { low } else { 0.0 })
     }
 
     /// The height an object placed by hand stands at: its own, or on the slab under it, or on the

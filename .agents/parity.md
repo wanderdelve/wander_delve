@@ -20,6 +20,7 @@ Messages the native client uses that the Go server doesn't have:
 
 ## Ported differently
 
+- A tree or object placed in a tile stands on the lowest ground round its footprint that's there. Go counted ground past the world's edge as 0, which sank one on the edge to 0.
 - The achievements version is a hash of the achievements as this server reads them, not Go's. Characters brought over catch up once, on first entering.
 - Readables, secrets and achievements are kept in memory and saved as rows, as are a character's kept statuses.
 - Ground near players is made ahead of them on a thread of its own, and mobs wait for it rather than holding up the game. Go made it when it was first asked for, which held up the game for seconds.
