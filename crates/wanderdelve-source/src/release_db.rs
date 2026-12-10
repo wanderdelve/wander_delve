@@ -7,6 +7,9 @@
 //! nothing else in it (no triggers or views), and only our known queries ever run on it.
 //!
 //! The same contents always write the same bytes: rows go in in order, then the file's vacuumed.
+//!
+//! Each record and asset keeps its stamp (`$written`, see `written`) in a `written` column beside
+//! it, empty where it has none.
 
 use std::collections::BTreeMap;
 
@@ -28,10 +31,10 @@ const APPLICATION_ID: i32 = 0x5744_5243;
 const MAX_RECORD: i32 = 16 << 20;
 
 const SCHEMA: [&str; 4] = [
-    "CREATE TABLE records (kind TEXT NOT NULL, id TEXT NOT NULL, record TEXT NOT NULL, PRIMARY KEY (kind, id)) WITHOUT ROWID",
+    "CREATE TABLE records (kind TEXT NOT NULL, id TEXT NOT NULL, record TEXT NOT NULL, written TEXT, PRIMARY KEY (kind, id)) WITHOUT ROWID",
     "CREATE TABLE lands (land TEXT NOT NULL PRIMARY KEY, settings TEXT NOT NULL) WITHOUT ROWID",
-    "CREATE TABLE land_records (land TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, record TEXT NOT NULL, PRIMARY KEY (land, kind, id)) WITHOUT ROWID",
-    "CREATE TABLE assets (kind TEXT NOT NULL, id TEXT NOT NULL, meta TEXT NOT NULL, PRIMARY KEY (kind, id)) WITHOUT ROWID",
+    "CREATE TABLE land_records (land TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, record TEXT NOT NULL, written TEXT, PRIMARY KEY (land, kind, id)) WITHOUT ROWID",
+    "CREATE TABLE assets (kind TEXT NOT NULL, id TEXT NOT NULL, meta TEXT NOT NULL, written TEXT, PRIMARY KEY (kind, id)) WITHOUT ROWID",
 ];
 
 /// What a release's records file holds.
@@ -58,6 +61,7 @@ pub fn write(contents: &Contents) -> Result<Vec<u8>, Error> {
         .map_err(sql)?;
     db.pragma_update(None, "user_version", FORMAT).map_err(sql)?;
     let text = |m: &Map<String, Value>| Value::Object(m.clone()).to_string();
+    let stamp = |m: Option<&Map<String, Value>>| m.map(text);
     {
         let tx = db.transaction().map_err(sql)?;
         for create in SCHEMA {
@@ -65,8 +69,12 @@ pub fn write(contents: &Contents) -> Result<Vec<u8>, Error> {
         }
         for kind in contents.records.kinds() {
             for (id, r) in contents.records.of(kind) {
-                tx.execute("INSERT INTO records VALUES (?1, ?2, ?3)", (kind, id, text(r)))
-                    .map_err(sql)?;
+                let written = stamp(contents.records.written(kind, id));
+                tx.execute(
+                    "INSERT INTO records VALUES (?1, ?2, ?3, ?4)",
+                    (kind, id, text(r), written),
+                )
+                .map_err(sql)?;
             }
         }
         for (land, (settings, records)) in &contents.lands {
@@ -75,16 +83,20 @@ pub fn write(contents: &Contents) -> Result<Vec<u8>, Error> {
             for kind in records.kinds() {
                 for (id, r) in records.of(kind) {
                     tx.execute(
-                        "INSERT INTO land_records VALUES (?1, ?2, ?3, ?4)",
-                        (land, kind, id, text(r)),
+                        "INSERT INTO land_records VALUES (?1, ?2, ?3, ?4, ?5)",
+                        (land, kind, id, text(r), stamp(records.written(kind, id))),
                     )
                     .map_err(sql)?;
                 }
             }
         }
         for ((kind, id), meta) in &contents.assets {
-            tx.execute("INSERT INTO assets VALUES (?1, ?2, ?3)", (kind, id, text(meta)))
-                .map_err(sql)?;
+            let written = stamp(contents.asset_written.get(&(kind.clone(), id.clone())));
+            tx.execute(
+                "INSERT INTO assets VALUES (?1, ?2, ?3, ?4)",
+                (kind, id, text(meta), written),
+            )
+            .map_err(sql)?;
         }
         tx.commit().map_err(sql)?;
     }
@@ -168,10 +180,23 @@ pub fn read(bytes: &[u8]) -> Result<Contents, Error> {
         Ok(out)
     };
     let mut out = Contents::default();
-    for row in rows("SELECT kind, id, record FROM records ORDER BY kind, id", 3)? {
-        let [kind, id, json] = <[String; 3]>::try_from(row).map_err(|_| bad("a row is short"))?;
+    // A stamp, from its cell: none where it's empty.
+    let stamp = |at: String, cell: String| -> Result<Option<Map<String, Value>>, Error> {
+        if cell.is_empty() {
+            return Ok(None);
+        }
+        object(format!("{at}'s {}", crate::written::FIELD), cell).map(Some)
+    };
+    for row in rows(
+        "SELECT kind, id, record, COALESCE(written, '') FROM records ORDER BY kind, id",
+        4,
+    )? {
+        let [kind, id, json, written] = <[String; 4]>::try_from(row).map_err(|_| bad("a row is short"))?;
         let record = object(format!("{kind}/{id}"), json)?;
         out.records.insert(&kind, &id, record)?;
+        if let Some(written) = stamp(format!("{kind}/{id}"), written)? {
+            out.records.set_written(&kind, &id, written);
+        }
     }
     for row in rows("SELECT land, settings FROM lands ORDER BY land", 2)? {
         let [land, json] = <[String; 2]>::try_from(row).map_err(|_| bad("a row is short"))?;
@@ -182,18 +207,26 @@ pub fn read(bytes: &[u8]) -> Result<Contents, Error> {
         out.lands.insert(land, (settings, Records::default()));
     }
     for row in rows(
-        "SELECT land, kind, id, record FROM land_records ORDER BY land, kind, id",
-        4,
+        "SELECT land, kind, id, record, COALESCE(written, '') FROM land_records ORDER BY land, kind, id",
+        5,
     )? {
-        let [land, kind, id, json] = <[String; 4]>::try_from(row).map_err(|_| bad("a row is short"))?;
+        let [land, kind, id, json, written] =
+            <[String; 5]>::try_from(row).map_err(|_| bad("a row is short"))?;
         let record = object(format!("lands/{land}/{kind}/{id}"), json)?;
+        let written = stamp(format!("lands/{land}/{kind}/{id}"), written)?;
         let Some((_, records)) = out.lands.get_mut(&land) else {
             return Err(Error::Invalid(land, "has records but isn't a Land".into()));
         };
         records.insert(&kind, &id, record)?;
+        if let Some(written) = written {
+            records.set_written(&kind, &id, written);
+        }
     }
-    for row in rows("SELECT kind, id, meta FROM assets ORDER BY kind, id", 3)? {
-        let [kind, id, json] = <[String; 3]>::try_from(row).map_err(|_| bad("a row is short"))?;
+    for row in rows(
+        "SELECT kind, id, meta, COALESCE(written, '') FROM assets ORDER BY kind, id",
+        4,
+    )? {
+        let [kind, id, json, written] = <[String; 4]>::try_from(row).map_err(|_| bad("a row is short"))?;
         if !crate::records::is_word(&kind) || !crate::records::is_id(&id) {
             return Err(Error::Name(format!("{kind}/{id}")));
         }
@@ -207,6 +240,9 @@ pub fn read(bytes: &[u8]) -> Result<Contents, Error> {
                 format!("assets/{kind}/{id}"),
                 "names no file".into(),
             ));
+        }
+        if let Some(written) = stamp(format!("assets/{kind}/{id}"), written)? {
+            out.asset_written.insert((kind.clone(), id.clone()), written);
         }
         out.assets.insert((kind, id), meta);
     }
@@ -243,6 +279,16 @@ mod tests {
         c.lands.insert("isle".into(), (Map::new(), Default::default()));
         c.assets
             .insert(("scores".into(), "vale/a".into()), map(json!({"file": "a.mid"})));
+        let stamp = |build: &str| map(json!({"build": build, "at": "2026-12-10T07:30:00Z"}));
+        c.records
+            .set_written("items", "mine/ring", stamp("0.1.0+aaaaaaa"));
+        c.lands
+            .get_mut("main")
+            .unwrap()
+            .1
+            .set_written("quests", "q1", stamp("0.1.0+bbbbbbb"));
+        c.asset_written
+            .insert(("scores".into(), "vale/a".into()), stamp("0.1.0+ccccccc"));
         c
     }
 
@@ -267,6 +313,29 @@ mod tests {
             ["name", "a"],
             "fields in their order"
         );
+        assert!(
+            !ring.contains_key(crate::written::FIELD),
+            "the stamp's kept apart"
+        );
+        let build = |w: Option<&Map<String, Value>>| w.unwrap()["build"].clone();
+        assert_eq!(build(back.records.written("items", "mine/ring")), "0.1.0+aaaaaaa");
+        assert!(back.records.written("world", "settings").is_none());
+        assert_eq!(
+            build(back.lands["main"].1.written("quests", "q1")),
+            "0.1.0+bbbbbbb"
+        );
+        let key = ("scores".to_string(), "vale/a".to_string());
+        assert_eq!(build(back.asset_written.get(&key)), "0.1.0+ccccccc");
+    }
+
+    #[test]
+    fn a_stamp_that_isnt_an_object_is_refused() {
+        let bytes = write(&contents()).unwrap();
+        let bad = altered(
+            &bytes,
+            "UPDATE records SET written = '[1]' WHERE id = 'mine/ring'",
+        );
+        assert!(read(&bad).is_err());
     }
 
     #[test]
@@ -307,7 +376,7 @@ mod tests {
         refused(
             &altered(
                 &bytes,
-                "INSERT INTO land_records VALUES ('nowhere', 'quests', 'q', '{}')",
+                "INSERT INTO land_records VALUES ('nowhere', 'quests', 'q', '{}', NULL)",
             ),
             "isn't a Land",
         );

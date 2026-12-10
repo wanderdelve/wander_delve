@@ -88,6 +88,11 @@ pub fn build(path: &Path) -> Result<Release, Error> {
     for kind in folder.folders(DIR)? {
         for asset in list(&folder, &kind)? {
             files.push(asset.path);
+            if let Some(written) = asset.written {
+                contents
+                    .asset_written
+                    .insert((kind.clone(), asset.id.clone()), written);
+            }
             contents.assets.insert((kind.clone(), asset.id), asset.meta);
         }
     }
@@ -243,6 +248,18 @@ mod tests {
             contents.assets[&("scores".to_string(), "vale/a".to_string())],
             json!({"file": "a.mid"}).as_object().unwrap().clone()
         );
+        // Each record's and asset's stamp comes along from the source, beside it.
+        let on_disk = crate::records::Records::read(&Folder::open(dir.path()).unwrap(), "records").unwrap();
+        assert!(on_disk.written("lore", "a").is_some());
+        assert_eq!(
+            contents.records.written("lore", "a"),
+            on_disk.written("lore", "a")
+        );
+        assert!(records.written("quests", "q1").is_some());
+        let key = ("scores".to_string(), "vale/a".to_string());
+        assert!(contents.asset_written[&key]["build"].is_string());
+        let read_back = crate::records::Records::read(&zip, "records").unwrap();
+        assert_eq!(read_back.written("lore", "a"), on_disk.written("lore", "a"));
 
         let mut archive = zip::ZipArchive::new(std::fs::File::open(&path).unwrap()).unwrap();
         for i in 0..archive.len() {
