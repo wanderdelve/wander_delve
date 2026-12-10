@@ -128,6 +128,18 @@ pub fn mask_round(source: &Shared, centre: [f64; 2]) -> Mask {
     Mask::of(&rings, &holes, centre)
 }
 
+/// The mask round tile `tile`'s middle, which covers the tile.
+pub fn mask_over_tile(source: &Shared, tile: (i64, i64)) -> Mask {
+    let half = wanderdelve_ground::TILE_FT / 2.0;
+    mask_round(
+        source,
+        [
+            tile.0 as f64 * wanderdelve_ground::TILE_FT + half,
+            tile.1 as f64 * wanderdelve_ground::TILE_FT + half,
+        ],
+    )
+}
+
 /// The thread making masks, for one source.
 pub struct HolesWorker {
     source: Shared,

@@ -122,8 +122,8 @@ fn slabs_near(source: &Shared, tile: (i64, i64)) -> Vec<wanderdelve_ground::Slab
         .collect()
 }
 
-/// Tile `tile`'s clutter, from `source`, less what grows on roads, under level slabs or where cave
-/// mouths reach.
+/// Tile `tile`'s clutter, from `source`, less what grows on roads, under level slabs, where
+/// structures stand or where cave mouths reach.
 pub fn make(source: &Shared, tile: (i64, i64)) -> Vec<Clutter> {
     let Some(own) = source.tile(tile.0, tile.1) else {
         return Vec::new();
@@ -162,6 +162,7 @@ pub fn make(source: &Shared, tile: (i64, i64)) -> Vec<Clutter> {
         tile.0,
         tile.1,
     );
+    let standing = crate::ground::holes::mask_over_tile(source, tile);
     let road = |k: usize| {
         own.road
             .as_ref()
@@ -173,7 +174,7 @@ pub fn make(source: &Shared, tile: (i64, i64)) -> Vec<Clutter> {
             let i = (((c.x - x0) / CELL_FT).floor() as usize).min(TILE_CELLS - 1);
             let j = (((c.z - z0) / CELL_FT).floor() as usize).min(TILE_CELLS - 1);
             let k = j * TILE_CELLS + i;
-            !mouths.contains(&k) && !covered.contains(&k) && !road(k)
+            !mouths.contains(&k) && !covered.contains(&k) && !road(k) && !standing.at(c.x, c.z)
         })
         .collect()
 }

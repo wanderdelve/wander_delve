@@ -98,3 +98,52 @@ fn the_test_worlds_ground_grows_clutter_but_not_in_cave_mouths_on_roads_or_under
         }
     }
 }
+
+/// The test world's ground, with a 60 ft square house standing on it at (300, 300).
+struct WithHouse(wanderdelve_ground::Ground);
+
+impl crate::ground::tiles::TileSource for WithHouse {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        self.0.tile(tx, tz)
+    }
+    fn ground_height(&self, x: f64, z: f64) -> Option<f64> {
+        crate::ground::tiles::TileSource::ground_height(&self.0, x, z)
+    }
+    fn plate_structures(
+        &self,
+        px: i64,
+        pz: i64,
+    ) -> Vec<(
+        wanderdelve_ground::Placement,
+        std::sync::Arc<wanderdelve_ground::Structure>,
+    )> {
+        if (px, pz) != (0, 0) {
+            return Vec::new();
+        }
+        let plan: wanderdelve_ground::Structure = serde_json::from_value(serde_json::json!({
+            "floors": [{"id": "g", "y": 0, "height": 10, "areas": [[[0, 0], [60, 0], [60, 60], [0, 60]]]}]
+        }))
+        .unwrap();
+        let placement = wanderdelve_ground::Placement {
+            at: [300.0, 0.0, 300.0],
+            ..Default::default()
+        };
+        vec![(placement, std::sync::Arc::new(plan))]
+    }
+}
+
+#[test]
+fn nothing_grows_where_a_structure_stands() {
+    let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
+    let files = std::sync::Arc::new(wanderdelve_world::files::Files::open(&world).unwrap());
+    let inside = |c: &&Clutter| (300.0..360.0).contains(&c.x) && (300.0..360.0).contains(&c.z);
+    let bare: Shared = std::sync::Arc::new(wanderdelve_ground::Ground::new(files.clone(), "main"));
+    assert!(
+        make(&bare, (0, 0)).iter().filter(inside).count() > 20,
+        "it grows there with no house"
+    );
+    let housed: Shared = std::sync::Arc::new(WithHouse(wanderdelve_ground::Ground::new(files, "main")));
+    let grown = make(&housed, (0, 0));
+    assert_eq!(grown.iter().filter(inside).count(), 0);
+    assert!(grown.len() > 1000, "it grows round the house");
+}
