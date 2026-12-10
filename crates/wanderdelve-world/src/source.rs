@@ -1,8 +1,7 @@
-//! Where a world's content comes from: today's world files (`Files`), or a World package
+//! Where a world's content comes from: old-format world files (`Files`), or a World package
 //! (`.agents/package-source.md`). Either way it answers in records, a JSON object each with an id:
 //! the world's settings, the game's records of a kind, a Land's records of a kind, and its assets'
-//! bytes. Today's files are mapped to kinds as the #54 converter maps them the other way, and go
-//! once both worlds are packages (#267).
+//! bytes. World files are mapped to kinds as a package would keep them.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -14,7 +13,7 @@ use wanderdelve_source::{PackageSet, Records};
 
 use crate::files::Files;
 
-/// Folders of today's files whose files are a record each: the kind is the folder and the id the
+/// Folders of world files whose files are a record each: the kind is the folder and the id the
 /// path under it, without `.json`.
 const FOLDER_KINDS: [&str; 10] = [
     "classes",
@@ -29,7 +28,7 @@ const FOLDER_KINDS: [&str; 10] = [
     "statuses",
 ];
 
-/// Today's files that are one list of records, the kind they're records of, and the field each
+/// World files that are one list of records, the kind they're records of, and the field each
 /// record's id is in.
 const LIST_FILES: [(&str, &str); 3] = [
     ("structure-collections.json", "structure-collections"),
@@ -122,7 +121,7 @@ impl Source {
         })))
     }
 
-    /// Today's files, when it's them.
+    /// World files, when it's them.
     pub fn files(&self) -> Option<&Arc<Files>> {
         match self {
             Source::Files(files) => Some(files),
@@ -216,7 +215,7 @@ impl Source {
     }
 
     /// The bytes of a file the world keeps as it is, such as `lore/<id>.md` or
-    /// `music/<score>/score.json`: in today's files at that path, in a package under `assets/`.
+    /// `music/<score>/score.json`: in world files at that path, in a package under `assets/`.
     pub fn asset(&self, path: &str) -> Option<Vec<u8>> {
         match self {
             Source::Files(files) => files.read(path).ok().flatten(),
@@ -227,7 +226,7 @@ impl Source {
 
 impl Source {
     /// The world's own score `name`: its `score.json`, and the folder its pieces are in, for
-    /// `asset`. In today's files it's `music/<name>/`; a package keeps it as the stock music does,
+    /// `asset`. In world files it's `music/<name>/`; a package keeps it as the stock music does,
     /// asset `<name>` of kind `scores` naming its score, its pieces in `assets/scores/<name>/`.
     pub fn score(&self, name: &str) -> Option<(Vec<u8>, String)> {
         match self {
@@ -244,7 +243,7 @@ impl Source {
     }
 }
 
-/// Reads a JSON file of today's, warning where it doesn't read.
+/// Reads a world file of JSON, warning where it doesn't read.
 fn json(files: &Files, path: &str) -> Option<Value> {
     match files.json::<Value>(path) {
         Ok(v) => v,

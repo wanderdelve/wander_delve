@@ -1,6 +1,5 @@
-//! The worlds the app can play, behind one interface, [`Worlds`]. Today they're world zips in the
-//! data folder's `worlds/`; when Packages come, another [`Worlds`] reads Games instead and the
-//! screens stay as they are.
+//! The worlds the app can play, behind one interface, [`Worlds`]: the Games in the data folder's
+//! `games/`, and world zips and folders in its `worlds/`.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -14,7 +13,7 @@ use wanderdelve_world::files::Files;
 /// A world the app found, as the list shows it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WorldEntry {
-    /// What the app knows it by: today the zip's name without `.zip`.
+    /// What the app knows it by: `games/<folder>` for a Game, or a world zip's name without `.zip`.
     pub id: String,
     /// Its name, as it gives it.
     pub name: String,

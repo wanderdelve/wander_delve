@@ -665,7 +665,7 @@ pub(crate) struct LandCaves {
 }
 
 impl Ground {
-    /// A package Land's cave networks, worked out once; none for a world in today's files.
+    /// A package Land's cave networks, worked out once; none for a world in world files.
     pub(crate) fn land_caves(&self) -> Result<Arc<LandCaves>> {
         self.land_caves.get(&(), || {
             let Source::Package(package) = &**self.source() else {

@@ -108,7 +108,7 @@ pub struct World {
     pub profession_drops: BTreeMap<String, Vec<ProfessionDrop>>,
     /// Shared with each continent's ground, which reads its plates as they're wanted.
     pub files: Arc<Files>,
-    /// Where its content comes from, today's files or a package, shared with each continent's
+    /// Where its content comes from, world files or a package, shared with each continent's
     /// ground.
     pub source: Arc<Source>,
     /// Each continent's areas, from its regions.json.

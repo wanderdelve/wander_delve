@@ -214,13 +214,12 @@ struct LandPlaced {
 }
 
 impl Ground {
-    /// Continent `continent` of a world in today's files.
+    /// Continent `continent` of a world in old-format world files.
     pub fn new(files: Arc<Files>, continent: &str) -> Ground {
         Ground::of(Arc::new(Source::Files(files)), continent)
     }
 
-    /// Continent `continent` of a world, from its files or a package. A package's has no roads,
-    /// caves or platters yet.
+    /// Continent `continent` of a world, from its world files or a package.
     pub fn of(source: Arc<Source>, continent: &str) -> Ground {
         Ground {
             source,
@@ -522,13 +521,12 @@ impl Ground {
         chunks
     }
 
-    /// Today's files, where the world is in them.
+    /// Its world files, where the world is in them.
     pub(crate) fn files(&self) -> Option<&Arc<Files>> {
         self.source.files()
     }
 
-    /// A file of today's, or None where the world isn't in them: for caves and platters, which a
-    /// package doesn't have yet.
+    /// One of its world files, or None for a package, which keeps caves and platters its own way.
     pub(crate) fn file(&self, name: &str) -> Result<Option<Vec<u8>>> {
         match self.files() {
             Some(files) => Ok(files.read(name)?),

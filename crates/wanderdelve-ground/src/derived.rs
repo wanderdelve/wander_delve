@@ -1,5 +1,6 @@
 //! What's derived from a release and kept on disk, so it's worked out once a machine: the cache of
-//! derived data. An entry is keyed by the release's hash, which never changes, and by its kind and
+//! derived data. An entry is keyed by its release set's key (`set_key`, a hash of every release's
+//! hash it's derived from, which never change), and by its kind and
 //! that kind's version, which goes up whenever how it's derived changes, so an entry is never stale.
 //!
 //! Nothing in it is the only copy of anything: an entry that's gone, damaged or unreadable is a
@@ -7,8 +8,8 @@
 //! renamed into place, so a crash never leaves half of one, and two programs writing the same entry
 //! write the same bytes. Each starts with a mark, its length and a SHA-256 of what follows.
 //!
-//! Its layout: `<release hash>/<kind>-v<version>/<key>.bin`, and `<release hash>/used`, touched as
-//! the release's entries are read, so the least recently used go first when it's over its cap.
+//! Its layout: `<set key>/<kind>-v<version>/<key>.bin`, and `<set key>/used`, touched as
+//! the set's entries are read, so the least recently used go first when it's over its cap.
 
 use std::collections::HashSet;
 use std::io;

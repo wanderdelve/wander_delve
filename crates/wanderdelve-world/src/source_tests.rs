@@ -1,4 +1,4 @@
-//! A world's content read the same from today's files and from a World package.
+//! A world's content read the same from world files and from a World package.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -23,7 +23,7 @@ fn map(v: Value) -> Map<String, Value> {
     }
 }
 
-/// A small world in today's files.
+/// A small world in world files.
 fn files() -> (tempfile::TempDir, Source) {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
