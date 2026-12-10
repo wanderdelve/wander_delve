@@ -171,6 +171,11 @@ pub struct Ground {
     platters: Cache<(i64, i64), Option<Arc<platter::Platter>>>,
     /// The world's own objects' sizes (kinds.rs).
     kinds: Cache<(), Arc<Kinds>>,
+    /// A package World's object kinds, as placements and records name them, by the key each is
+    /// known by (`object_key`).
+    object_keys: Cache<String, Option<String>>,
+    /// A package World's objects by key: their sizes and solids, and their tags.
+    objects: Cache<String, Option<fill::PackageObject>>,
     /// What stands in each tile (fill.rs), by tile.
     filled: Cache<(i64, i64), Arc<ThingBins>>,
     /// The cave layout's networks with files (caves.rs).
@@ -228,6 +233,8 @@ impl Ground {
             plates: Cache::default(),
             platters: Cache::default(),
             kinds: Cache::default(),
+            object_keys: Cache::default(),
+            objects: Cache::default(),
             filled: Cache::default(),
             cave_index: Cache::default(),
             cave_entrances: Cache::default(),

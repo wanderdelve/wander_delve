@@ -117,14 +117,36 @@ fn main() {
                 .insert(6, std::array::from_fn(|i| (16 * 64 + 8 + i % 2) as u16));
         });
 
-    let mut oak = Placement::new("built:b0mt8cr7", 1200.0, 1210.5);
+    // Its own objects, each definition keeping its size, as a package's objects do.
+    for (id, name, rect, height) in [
+        ("oak", "Oak", [9.0, 9.0], 32.0),
+        ("pine", "Pine", [6.0, 6.0], 40.0),
+        ("chair", "Chair", [2.0, 2.0], 3.0),
+        ("lamp", "Lamp", [1.0, 1.0], 2.0),
+    ] {
+        let definition = json!({
+            "palette": [{"color": "#8a6a44", "param": true, "name": "wood"}],
+            "pieces": [{"type": "box", "size": [rect[0], height, rect[1]], "at": [0, height / 2.0, 0], "turn": [0, 0, 0], "color": 0}],
+            "footprint": {"rect": rect},
+            "height": height,
+        });
+        let asset = wanderdelve_source::assets::Asset {
+            meta: object(json!({"name": name, "tags": []})),
+            file: format!("{id}.object.json"),
+            bytes: (serde_json::to_string_pretty(&definition).unwrap() + "\n").into_bytes(),
+            written: None,
+        };
+        p.assets.insert("objects", id, asset).unwrap();
+    }
+
+    let mut oak = Placement::new("oak", 1200.0, 1210.5);
     oak.turn = 45.0;
     oak.scale = 1.2311444133449163;
     land.placements.add(oak).unwrap();
-    let mut pine = Placement::new("built:b1ra297v", 5000.25, 5000.0);
+    let mut pine = Placement::new("pine", 5000.25, 5000.0);
     pine.lift = -0.5;
     land.placements.add(pine).unwrap();
-    let mut chair = Placement::new("built:bfur0035", 4100.0, 300.0);
+    let mut chair = Placement::new("chair", 4100.0, 300.0);
     chair.at = vec![4100.0, 41.5, 300.0];
     chair.by_hand = true;
     chair.blocking = Some(Blocking::None);
@@ -140,7 +162,7 @@ fn main() {
             open: i == 2,
         }];
     }
-    let mut lamp = Placement::new("built:bcave019", 404.0, 404.0);
+    let mut lamp = Placement::new("lamp", 404.0, 404.0);
     lamp.at = vec![404.0, 104.0, 404.0];
     land.caves
         .insert(

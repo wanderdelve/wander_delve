@@ -11,9 +11,13 @@ use crate::slabs::SLAB_REACH_FT;
 use crate::solids::{GroundAt, PlacedSolid, SolidPlacement, low_ceiling};
 use crate::things::{Blocking, Thing, ThingBins};
 use crate::{EMPTY_FT, Ground, Result, STEP_FT, TILE_FT, max_climb};
+use wanderdelve_world::source::Source;
 
 /// How tall a walker is, for what's in their way.
 pub const HEAD_FT: f64 = 6.0;
+
+/// A package World's object: its size and solid, as its definition keeps them, and its tags.
+pub(crate) type PackageObject = (Arc<KindEntry>, Arc<Vec<String>>);
 
 impl Ground {
     /// The world's own objects' sizes, by type, from its objects/kinds.json, none where it hasn't
@@ -25,8 +29,86 @@ impl Ground {
         })
     }
 
-    /// Built object type `kind`'s size: a built-in one's, or the world's own, if either has it.
+    /// The key an object kind is known by in this world. In a package World it's `<slug>:<id>`,
+    /// the package that has the object and its id there: from `<slug>:<id>` itself, a bare id
+    /// (the World's own), or `built:<id>`, as world files and the built-in data name an object,
+    /// in whichever of its packages has it. In world files it's the kind as it is. None where a
+    /// package World has no such object.
+    pub fn object_key(&self, kind: &str) -> Option<String> {
+        let Source::Package(world) = &*self.source else {
+            return Some(kind.to_string());
+        };
+        let found = self.object_keys.get(&kind.to_string(), || {
+            let has = |slug: &str, id: &str| {
+                world.set.get(slug).is_some_and(|m| {
+                    matches!(
+                        wanderdelve_source::assets::meta(&m.folder, "objects", id),
+                        Ok(Some(_))
+                    )
+                })
+            };
+            let found = match kind.strip_prefix("built:") {
+                Some(id) => world
+                    .set
+                    .members()
+                    .iter()
+                    .find(|m| has(m.slug(), id))
+                    .map(|m| (m.slug(), id)),
+                None => world
+                    .set
+                    .resolve(&world.slug, kind)
+                    .ok()
+                    .filter(|(slug, id)| has(slug, id)),
+            };
+            Ok(found.map(|(slug, id)| format!("{slug}:{id}")))
+        });
+        found.ok().flatten()
+    }
+
+    /// A package World's object of kind `kind`: its size and solid, as its definition keeps them,
+    /// and its tags, as its metadata has them. None in world files, or for an object it hasn't.
+    pub(crate) fn package_object(&self, kind: &str) -> Result<Option<PackageObject>> {
+        let Source::Package(world) = &*self.source else {
+            return Ok(None);
+        };
+        let Some(key) = self.object_key(kind) else {
+            return Ok(None);
+        };
+        self.objects.get(&key, || {
+            let Some((slug, id)) = key.split_once(':') else {
+                return Ok(None);
+            };
+            let Some(member) = world.set.get(slug) else {
+                return Ok(None);
+            };
+            let Some(asset) = wanderdelve_source::assets::read_one(&member.folder, "objects", id)? else {
+                return Ok(None);
+            };
+            let entry: KindEntry = serde_json::from_slice(&asset.bytes)
+                .map_err(|e| crate::Error::new(format!("object {key}: {e}")))?;
+            let tags = asset
+                .meta
+                .get("tags")
+                .and_then(|t| t.as_array())
+                .map(|t| t.iter().filter_map(|t| t.as_str().map(str::to_string)).collect())
+                .unwrap_or_default();
+            Ok(Some((Arc::new(entry), Arc::new(tags))))
+        })
+    }
+
+    /// A package World's object of kind `kind`'s tags, as its metadata has them; None in world
+    /// files, where the stock objects' tags are built in, or for an object it hasn't.
+    pub fn package_object_tags(&self, kind: &str) -> Option<Vec<String>> {
+        let (_, tags) = self.package_object(kind).ok()??;
+        Some(tags.to_vec())
+    }
+
+    /// Object kind `kind`'s size: a package's object's, in a package World; else a built-in one's,
+    /// or the world's own, if either has it.
     pub(crate) fn built_kind(&self, kind: &str) -> Result<Option<Arc<KindEntry>>> {
+        if matches!(&*self.source, Source::Package(_)) {
+            return Ok(self.package_object(kind)?.map(|(entry, _)| entry));
+        }
         if let Some(k) = STOCK_KINDS.get(kind) {
             return Ok(Some(k.clone()));
         }

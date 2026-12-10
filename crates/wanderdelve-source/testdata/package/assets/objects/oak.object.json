@@ -1,0 +1,37 @@
+{
+  "palette": [
+    {
+      "color": "#8a6a44",
+      "param": true,
+      "name": "wood"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "box",
+      "size": [
+        9.0,
+        32.0,
+        9.0
+      ],
+      "at": [
+        0,
+        16.0,
+        0
+      ],
+      "turn": [
+        0,
+        0,
+        0
+      ],
+      "color": 0
+    }
+  ],
+  "footprint": {
+    "rect": [
+      9.0,
+      9.0
+    ]
+  },
+  "height": 32.0
+}

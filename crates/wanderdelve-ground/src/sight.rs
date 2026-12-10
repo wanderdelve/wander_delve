@@ -157,12 +157,12 @@ impl Ground {
     /// Whether you can see through objects of a type: a built object that says so
     /// (objects/<id>.json, or the stock ones' stock-kinds.json).
     pub fn seen_through(&self, kind: &str) -> Result<bool> {
-        let Some(id) = kind.strip_prefix("built:") else {
-            return Ok(false);
-        };
         if let Some(k) = self.built_kind(kind)? {
             return Ok(k.seen());
         }
+        let Some(id) = kind.strip_prefix("built:") else {
+            return Ok(false);
+        };
         self.through.get(&id.to_string(), || {
             #[derive(Deserialize)]
             #[serde(rename_all = "camelCase")]

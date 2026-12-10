@@ -187,3 +187,64 @@ fn a_package_land_bakes_its_caves_and_opens_their_mouths() {
     assert_eq!(objects.len(), 1);
     assert_eq!((objects[0].id.as_str(), objects[0].x), ("objx0002", 1030.0));
 }
+
+/// An object asset whose definition keeps its size, as package objects do.
+fn object(rect: [f64; 2], height: f64, see_through: bool) -> wanderdelve_source::assets::Asset {
+    let def =
+        json!({"pieces": [], "footprint": {"rect": rect}, "height": height, "blocksSight": !see_through});
+    wanderdelve_source::assets::Asset {
+        meta: map(json!({"name": "thing", "tags": ["anvil"]})),
+        file: "thing.object.json".into(),
+        bytes: serde_json::to_vec(&def).unwrap(),
+        written: None,
+    }
+}
+
+#[test]
+fn a_package_worlds_object_kinds_are_found_where_their_ids_say() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut stock = Package::new(Manifest::new("stock-objects", Kind::Assets, "Stock"));
+    stock
+        .assets
+        .insert("objects", "b001", object([4.0, 2.0], 5.0, true))
+        .unwrap();
+    stock.write(&dir.path().join("stock-objects")).unwrap();
+    let mut p = Package::new(Manifest::new("small", Kind::World, "Small"));
+    p.records
+        .insert("world", "settings", map(json!({"name": "Small"})))
+        .unwrap();
+    p.assets
+        .insert("objects", "stool", object([2.0, 2.0], 2.0, false))
+        .unwrap();
+    p.lands.insert("main".into(), Land::new("main").unwrap());
+    p.write(&dir.path().join("small")).unwrap();
+    let set = PackageSet::open(&[dir.path().join("small"), dir.path().join("stock-objects")]).unwrap();
+    let ground = Ground::of(Arc::new(Source::package(Arc::new(set), "small").unwrap()), "main");
+
+    let key = |kind: &str| ground.object_key(kind);
+    assert_eq!(key("stock-objects:b001").as_deref(), Some("stock-objects:b001"));
+    assert_eq!(
+        key("stool").as_deref(),
+        Some("small:stool"),
+        "a bare id is the World's own"
+    );
+    assert_eq!(key("b001"), None, "not the World's own");
+    assert_eq!(
+        key("built:b001").as_deref(),
+        Some("stock-objects:b001"),
+        "the old form, anywhere"
+    );
+    assert_eq!(key("stock-objects:nope"), None);
+    assert_eq!(key("stock-trees:b001"), None);
+
+    assert!(ground.kind_edge("stock-objects:b001", 1.0) > ground.kind_edge("stool", 1.0));
+    assert!(ground.kind_edge("stool", 1.0) > 0.0);
+    assert_eq!(ground.kind_edge("b001", 1.0), 0.0);
+    assert!(ground.seen_through("built:b001").unwrap());
+    assert!(!ground.seen_through("stool").unwrap());
+    assert_eq!(
+        ground.package_object_tags("stock-objects:b001"),
+        Some(vec!["anvil".to_string()])
+    );
+    assert_eq!(ground.package_object_tags("b001"), None);
+}

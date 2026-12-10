@@ -18,6 +18,9 @@ pub fn read_stations(world: &World, ground: &Ground) -> Vec<Station> {
     wanted.extend(world.station_tags.iter().map(String::as_str));
     let mut own: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut tags_of = |kind: &str| -> Vec<String> {
+        if let Some(tags) = ground.package_object_tags(kind) {
+            return tags;
+        }
         let Some(id) = kind.strip_prefix("built:") else {
             return Vec::new();
         };
@@ -68,11 +71,15 @@ pub fn read_stations(world: &World, ground: &Ground) -> Vec<Station> {
 /// The pools on a ground's continent: the placed objects of the nodes of professions that gather
 /// from water.
 pub fn read_pools(world: &World, ground: &Ground) -> Vec<Pool> {
-    let mut kinds: BTreeMap<&str, (&str, &str)> = BTreeMap::new();
+    // By the key each kind's known by, so a node and a placement naming one object differently
+    // still meet.
+    let mut kinds: BTreeMap<String, (&str, &str)> = BTreeMap::new();
     for (id, p) in &world.professions {
         if p.gathers_from("water") {
             for n in &p.nodes {
-                kinds.insert(&n.object, (id, &n.id));
+                if let Some(key) = ground.object_key(&n.object) {
+                    kinds.insert(key, (id, &n.id));
+                }
             }
         }
     }
@@ -83,7 +90,7 @@ pub fn read_pools(world: &World, ground: &Ground) -> Vec<Pool> {
         .tile_objects()
         .into_iter()
         .filter_map(|p| {
-            let (profession, node) = kinds.get(p.kind.as_str())?;
+            let (profession, node) = kinds.get(&ground.object_key(&p.kind)?)?;
             Some(Pool {
                 profession: profession.to_string(),
                 node: node.to_string(),

@@ -5,8 +5,15 @@ use std::sync::Arc;
 fn the_packages_object_definitions_are_read_once_and_kept() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../wanderdelve-render/testdata/objects");
     let first = crate::packages::catalogue(&crate::packages::set(&dir));
-    assert_eq!(first.recipes.len(), 41);
+    assert_eq!(first.recipes.len(), 82, "each by its package and as built:");
     assert!(first.recipes.contains_key("built:bfarm001"));
+    assert!(first.recipes.contains_key("stock-objects:bfarm001"));
+    let owned = first.owned_by("stock-objects");
+    assert!(
+        owned.recipes.contains_key("bfarm001"),
+        "a package's own by bare id"
+    );
+    assert!(!first.recipes.contains_key("bfarm001"));
     assert!(
         Arc::ptr_eq(&first, &crate::packages::catalogue(&crate::packages::set(&dir))),
         "kept"
@@ -29,7 +36,7 @@ fn a_worlds_own_objects_are_laid_over_the_packages() {
         &crate::packages::catalogue(&crate::packages::set(&dir))
     ));
     let both = crate::packages::catalogue_with(&crate::packages::set(&dir), Some(&files));
-    assert_eq!(both.recipes.len(), 42);
+    assert_eq!(both.recipes.len(), 83);
     assert!(both.recipes.contains_key("built:mine0001"));
     std::fs::write(world.path().join("objects/broken01.json"), "{").unwrap();
     let files = wanderdelve_world::files::Files::open(world.path()).unwrap();
@@ -37,7 +44,7 @@ fn a_worlds_own_objects_are_laid_over_the_packages() {
         crate::packages::catalogue_with(&crate::packages::set(&dir), Some(&files))
             .recipes
             .len(),
-        41,
+        82,
         "the packages' alone"
     );
 }
@@ -58,8 +65,13 @@ fn a_package_worlds_play_draws_from_its_own_set_and_a_world_in_files_from_the_po
         Arc::ptr_eq(&theirs, &set),
         "exactly the World's set, not the pool"
     );
+    let catalogue = crate::packages::catalogue(&theirs);
     assert!(
-        crate::packages::catalogue(&theirs).recipes.is_empty(),
+        catalogue.recipes.contains_key(&format!("{slug}:oak")),
+        "its own objects"
+    );
+    assert!(
+        !catalogue.recipes.contains_key("built:bfarm001"),
         "nothing of the pool's"
     );
 }

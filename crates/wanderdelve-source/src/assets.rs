@@ -129,6 +129,29 @@ pub fn meta(folder: &Folder, kind: &str, id: &str) -> Result<Option<Map<String, 
     }
 }
 
+/// Asset `id` of kind `kind` in a package, its file read, or None where it hasn't one.
+pub fn read_one(folder: &Folder, kind: &str, id: &str) -> Result<Option<Asset>, Error> {
+    let Some(meta) = meta(folder, kind, id)? else {
+        return Ok(None);
+    };
+    let Some(file) = meta.get("file").and_then(Value::as_str).map(str::to_string) else {
+        return Err(Error::Invalid(
+            format!("{DIR}/{kind}/{id}{EXT}"),
+            "it names no file".into(),
+        ));
+    };
+    let path = format!("{}/{file}", folder_of(kind, id));
+    match folder.read(&path)? {
+        Some(bytes) => Ok(Some(Asset {
+            meta,
+            file,
+            bytes,
+            written: None,
+        })),
+        None => Err(Error::Invalid(path, "its asset's file isn't there".into())),
+    }
+}
+
 /// A release's assets of kind `kind`, from its records file, all or only those whose ids have no
 /// folders in them; each has to name a file the release has.
 fn released(

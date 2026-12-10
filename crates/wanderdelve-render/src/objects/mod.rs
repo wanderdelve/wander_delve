@@ -43,7 +43,8 @@ pub fn recipes(package: &Package) -> anyhow::Result<HashMap<String, Recipe>> {
         .collect()
 }
 
-/// The kinds of built object there are to draw, by kind, `built:<id>`, and the pictures they
+/// The kinds of built object there are to draw, by kind, `<slug>:<id>` and `built:<id>` (as world
+/// files and the built-in data name them), and the pictures they
 /// wear: from the packages read, a later one's in place of an earlier one's, and from the world,
 /// its own in place of a package's.
 #[derive(Debug, Default, Clone)]
@@ -69,7 +70,10 @@ impl Catalogue {
                 ..Package::new(member.manifest.clone())
             };
             for (id, recipe) in recipes(&package)? {
-                out.recipes.insert(format!("built:{id}"), Arc::new(recipe));
+                let recipe = Arc::new(recipe);
+                out.recipes
+                    .insert(format!("{}:{id}", member.slug()), recipe.clone());
+                out.recipes.insert(format!("built:{id}"), recipe);
             }
             for (key, picture) in pictures::pictures(&package)? {
                 out.pictures.insert(key, Arc::new(picture));
@@ -79,6 +83,19 @@ impl Catalogue {
             }
         }
         Ok(out)
+    }
+
+    /// This catalogue with package `slug`'s objects known by bare id too, as that package names
+    /// its own: a package World's catalogue.
+    pub fn owned_by(&self, slug: &str) -> Catalogue {
+        let mut out = self.clone();
+        let prefix = format!("{slug}:");
+        for (key, recipe) in &self.recipes {
+            if let Some(id) = key.strip_prefix(&prefix) {
+                out.recipes.insert(id.to_string(), recipe.clone());
+            }
+        }
+        out
     }
 
     /// This catalogue with world `files`' own kinds added, each in place of a package's of the
