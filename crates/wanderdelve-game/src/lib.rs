@@ -121,7 +121,6 @@ impl Game {
         std::fs::write(self.folder.join(GAME_FILE), text).map_err(|e| Error::Io(shown, e))
     }
 
-    /// Its save file.
     /// Locks the Game as running, for as long as the lock's kept: refused if it's running
     /// already, here or in another process.
     pub fn lock(&self) -> Result<Running> {
@@ -144,6 +143,7 @@ impl Game {
         matches!(self.lock(), Err(Error::Running(_)))
     }
 
+    /// Its save file.
     pub fn save(&self) -> PathBuf {
         self.folder.join(SAVE_FILE)
     }
