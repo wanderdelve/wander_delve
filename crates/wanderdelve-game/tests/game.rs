@@ -1,0 +1,113 @@
+//! A Game made from a World's release and what it needs, written, read and loaded.
+
+use std::path::{Path, PathBuf};
+
+use serde_json::json;
+use wanderdelve_game::{Error, GAME_FILE, Game};
+use wanderdelve_source::land::Land;
+use wanderdelve_source::manifest::{Dependency, Kind, Manifest};
+use wanderdelve_source::package::Package;
+
+/// Package `p`'s source written under `dir`, and its release in `dir/packages`.
+fn release(dir: &Path, mut p: Package) -> PathBuf {
+    let src = dir.join("src").join(&p.manifest.slug);
+    p.write(&src).unwrap();
+    wanderdelve_source::release::build(&src)
+        .unwrap()
+        .write_to(&dir.join("packages"))
+        .unwrap()
+}
+
+/// A small World needing `stock-bits` 0.1 or newer, released with two versions of it.
+fn released(dir: &Path) -> PathBuf {
+    for version in ["0.1.0", "0.2.0"] {
+        let mut m = Manifest::new("stock-bits", Kind::Assets, "Bits");
+        m.version = version.parse().unwrap();
+        release(dir, Package::new(m));
+    }
+    let mut m = Manifest::new("small", Kind::World, "Small");
+    m.dependencies.push(Dependency {
+        slug: "stock-bits".into(),
+        version: Some("0.1.0".parse().unwrap()),
+        hash: None,
+    });
+    let mut p = Package::new(m);
+    let settings = json!({"name": "Small", "levelCap": 20})
+        .as_object()
+        .unwrap()
+        .clone();
+    p.records.insert("world", "settings", settings).unwrap();
+    let mut land = Land::new("main").unwrap();
+    land.settings = json!({"name": "Main"}).as_object().unwrap().clone();
+    p.lands.insert("main".into(), land);
+    release(dir, p)
+}
+
+#[test]
+fn a_game_of_a_world_pins_it_and_the_newest_of_what_it_needs() {
+    let dir = tempfile::tempdir().unwrap();
+    let world = released(dir.path());
+    let packages = dir.path().join("packages");
+    let folder = dir.path().join("games/mine");
+    let game = Game::of_world(&folder, "Mine", &world, &packages).unwrap();
+    let pinned: Vec<String> = game
+        .file
+        .packages
+        .iter()
+        .map(|p| format!("{} {}", p.slug, p.version))
+        .collect();
+    assert_eq!(pinned, ["small 0.1.0", "stock-bits 0.2.0"]);
+    assert_eq!(game.file.world, "small");
+    assert!(game.file.packages.iter().all(|p| p.hash.len() == 64));
+
+    game.write().unwrap();
+    let text = std::fs::read_to_string(folder.join(GAME_FILE)).unwrap();
+    assert!(
+        text.contains("world = \"small\"") && text.contains("[[packages]]"),
+        "{text}"
+    );
+    let back = Game::read(&folder).unwrap();
+    assert_eq!(back, game);
+    assert_eq!(back.save(), folder.join("save.sqlite"));
+    assert_eq!(
+        back.default_packages().canonicalize().unwrap(),
+        packages.canonicalize().unwrap()
+    );
+
+    let world = back.load(&back.default_packages()).unwrap();
+    assert_eq!((world.name.as_str(), world.level_cap), ("Small", 20));
+}
+
+#[test]
+fn a_game_refuses_packages_that_arent_the_ones_it_was_made_with() {
+    let dir = tempfile::tempdir().unwrap();
+    let world = released(dir.path());
+    let packages = dir.path().join("packages");
+    let game = Game::of_world(&dir.path().join("games/mine"), "Mine", &world, &packages).unwrap();
+
+    // Another build of the same version, under the old name.
+    let bits = packages.join(game.file.packages[1].file_name());
+    let mut bytes = std::fs::read(&bits).unwrap();
+    bytes.extend_from_slice(b"\0");
+    std::fs::write(&bits, bytes).unwrap();
+    assert!(matches!(game.load(&packages), Err(Error::Changed(..))));
+
+    std::fs::remove_file(&bits).unwrap();
+    assert!(matches!(game.load(&packages), Err(Error::Missing(..))));
+
+    let none = dir.path().join("empty");
+    assert!(matches!(
+        Game::of_world(&dir.path().join("games/b"), "B", &world, &none),
+        Err(Error::Missing(..))
+    ));
+}
+
+#[test]
+fn a_game_file_must_name_its_world_among_its_packages() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join(GAME_FILE), "name = \"X\"\nworld = \"nowhere\"\n").unwrap();
+    assert!(matches!(Game::read(dir.path()), Err(Error::Invalid(_))));
+    std::fs::write(dir.path().join(GAME_FILE), "name = \"X\"\nworld = 3\n").unwrap();
+    assert!(matches!(Game::read(dir.path()), Err(Error::Toml(..))));
+    assert!(matches!(Game::read(&dir.path().join("none")), Err(Error::Io(..))));
+}

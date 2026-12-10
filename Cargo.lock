@@ -5462,6 +5462,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "wanderdelve-game"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "toml",
+ "wanderdelve-source",
+ "wanderdelve-world",
+]
+
+[[package]]
 name = "wanderdelve-ground"
 version = "0.1.0"
 dependencies = [

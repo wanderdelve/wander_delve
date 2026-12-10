@@ -114,6 +114,22 @@ pub fn build(path: &Path) -> Result<Release, Error> {
     })
 }
 
+/// The SHA-256 of the file at `path`, in hex, as a release's hash is.
+pub fn hash_of(path: &Path) -> Result<String, Error> {
+    let shown = path.display().to_string();
+    let mut file = std::fs::File::open(path).map_err(|e| Error::Io(shown.clone(), e))?;
+    let mut h = Sha256::new();
+    let mut buf = vec![0u8; 1 << 20];
+    loop {
+        let n = std::io::Read::read(&mut file, &mut buf).map_err(|e| Error::Io(shown.clone(), e))?;
+        if n == 0 {
+            break;
+        }
+        h.update(&buf[..n]);
+    }
+    Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
+}
+
 /// `files` zipped, in their order, each alike but for its name and bytes.
 fn zip_of(files: &[(String, Vec<u8>)]) -> zip::result::ZipResult<Vec<u8>> {
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
@@ -174,6 +190,8 @@ mod tests {
         let again = build(dir.path()).unwrap();
         assert_eq!((&release.bytes, &release.hash), (&again.bytes, &again.hash));
         assert_eq!(release.hash.len(), 64);
+        let written = release.write_to(&dir.path().join("out")).unwrap();
+        assert_eq!(super::hash_of(&written).unwrap(), release.hash);
         assert_eq!(
             release.file_name(),
             format!("small-0.1.0-{}.zip", &release.hash[..8])
