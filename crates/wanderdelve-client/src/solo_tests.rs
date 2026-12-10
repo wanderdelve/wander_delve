@@ -102,3 +102,12 @@ fn opening_to_lan_lets_friends_in_with_its_password_but_not_as_you() {
         .is_ok()
     );
 }
+
+#[test]
+fn the_app_runs_a_game_from_its_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    crate::worlds_tests::game_in(dir.path(), "mine", "My game");
+    let game = dir.path().join("games/mine");
+    let host = Host::start(&game, &game.join("save.sqlite")).unwrap();
+    assert_eq!(host.world().name, "Small world");
+}

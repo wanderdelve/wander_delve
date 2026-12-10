@@ -158,6 +158,8 @@ pub struct ZipWorlds {
     dir: PathBuf,
     /// The installed packages, whose World releases are found by hash to join a Game's server.
     packages: Option<wanderdelve_game::installed::Packages>,
+    /// The Games' folder: where there is one, Play lists its Games in place of the world zips.
+    games: Option<PathBuf>,
     /// Each zip's hash, as it was when last changed and how long it was then.
     hashes: Arc<Mutex<HashMap<PathBuf, Hashed>>>,
 }
@@ -182,8 +184,53 @@ impl ZipWorlds {
         ZipWorlds {
             dir: dir.into(),
             packages: None,
+            games: None,
             hashes: Arc::default(),
         }
+    }
+
+    /// The same, listing the Games in folder `games` in place of the world zips, each with the
+    /// id `games/<its folder's name>`. A Game's save and what you've set for it are in its folder.
+    pub fn with_games(mut self, games: impl Into<PathBuf>) -> ZipWorlds {
+        self.games = Some(games.into());
+        self
+    }
+
+    /// Game `id`'s folder, if it's a Game's id.
+    fn game(&self, id: &str) -> Option<PathBuf> {
+        let name = id.strip_prefix(GAMES)?;
+        if name.is_empty() || name.contains(['/', '\\']) || name.starts_with('.') {
+            return None;
+        }
+        Some(self.games.as_ref()?.join(name))
+    }
+
+    /// The Games, by name.
+    fn games(&self) -> Vec<WorldEntry> {
+        let Some(dir) = &self.games else {
+            return Vec::new();
+        };
+        let Ok(read) = std::fs::read_dir(dir) else {
+            return Vec::new();
+        };
+        let packages = self.packages.as_ref().map(|p| p.dir().to_path_buf());
+        read.flatten()
+            .filter(|e| e.path().join(wanderdelve_game::GAME_FILE).is_file())
+            .filter_map(|e| {
+                let id = format!("{GAMES}{}", e.file_name().to_str()?);
+                Some(game_entry(id, &e.path(), packages.as_deref()))
+            })
+            .collect()
+    }
+
+    /// The Game at `folder`'s World, loaded from exactly the releases it pins.
+    fn load_game(&self, folder: &Path) -> Result<World, String> {
+        let game = wanderdelve_game::Game::read(folder).map_err(|e| e.to_string())?;
+        let packages = self
+            .packages
+            .as_ref()
+            .map_or_else(|| game.default_packages(), |p| p.dir().to_path_buf());
+        game.load(&packages).map_err(|e| e.to_string())
     }
 
     /// The same, finding installed World releases in `packages` too, by their release's hash.
@@ -232,8 +279,12 @@ impl ZipWorlds {
             .collect()
     }
 
-    /// World `id`'s package folder, if it has one, or its zip, or else its installed release.
+    /// World `id`'s package folder, if it has one, or its zip, or else its installed release; a
+    /// Game's folder for a Game.
     fn zip(&self, id: &str) -> PathBuf {
+        if let Some(folder) = self.game(id) {
+            return folder;
+        }
         let folder = self.dir.join(id);
         if is_package(&folder) {
             return folder;
@@ -251,11 +302,17 @@ impl ZipWorlds {
     }
 
     fn settings_path(&self, id: &str) -> PathBuf {
+        if let Some(folder) = self.game(id) {
+            return folder.join("you.toml");
+        }
         self.dir.join(format!("{id}.toml"))
     }
 
     /// A world's save file, which the server it plays on keeps.
     pub fn saves(&self, id: &str) -> PathBuf {
+        if let Some(folder) = self.game(id) {
+            return folder.join(wanderdelve_game::SAVE_FILE);
+        }
         self.dir.join(format!("{id}.sqlite"))
     }
 
@@ -313,15 +370,21 @@ impl ZipWorlds {
 
 impl Worlds for ZipWorlds {
     fn where_they_go(&self) -> String {
+        if self.games.is_some() {
+            return "Make a Game in Manage".into();
+        }
         format!("Put world zips in {}", self.dir.display())
     }
 
     fn list(&self) -> Vec<WorldEntry> {
-        let mut worlds: Vec<WorldEntry> = self
-            .zips()
-            .into_iter()
-            .map(|(id, path)| self.entry(id, &path))
-            .collect();
+        let mut worlds: Vec<WorldEntry> = if self.games.is_some() {
+            self.games()
+        } else {
+            self.zips()
+                .into_iter()
+                .map(|(id, path)| self.entry(id, &path))
+                .collect()
+        };
         worlds.sort_by(|a, b| {
             a.name
                 .to_lowercase()
@@ -332,12 +395,20 @@ impl Worlds for ZipWorlds {
     }
 
     fn has_any(&self) -> bool {
+        if let Some(games) = &self.games {
+            return std::fs::read_dir(games).is_ok_and(|mut dir| {
+                dir.any(|e| e.is_ok_and(|e| e.path().join(wanderdelve_game::GAME_FILE).is_file()))
+            });
+        }
         std::fs::read_dir(&self.dir).is_ok_and(|mut dir| {
             dir.any(|entry| entry.is_ok_and(|entry| is_zip(&entry.path()) || is_package(&entry.path())))
         })
     }
 
     fn details(&self, id: &str) -> Result<WorldDetails, String> {
+        if let Some(folder) = self.game(id) {
+            return Ok(details_of(&self.load_game(&folder)?));
+        }
         let world = World::open(&self.zip(id)).map_err(|err| err.to_string())?;
         Ok(details_of(&world))
     }
@@ -440,6 +511,49 @@ impl Worlds for ZipWorlds {
             .install(zip, Some(hash))
             .map(|_| ())
             .map_err(|e| format!("the download isn't a package this app takes: {e}"))
+    }
+}
+
+/// The start of a Game's id.
+const GAMES: &str = "games/";
+
+/// A Game's entry: its name, and its World's cover from the World's release, or what's wrong
+/// with it, such as a release it pins that isn't installed.
+fn game_entry(id: String, folder: &Path, packages: Option<&Path>) -> WorldEntry {
+    let read = wanderdelve_game::Game::read(folder).and_then(|game| {
+        let packages = packages.map_or_else(|| game.default_packages(), Path::to_path_buf);
+        let releases = game.releases(&packages)?;
+        let world = game
+            .file
+            .packages
+            .iter()
+            .position(|p| p.slug == game.file.world)
+            .and_then(|i| releases.get(i).cloned());
+        Ok((game, world))
+    });
+    match read {
+        Ok((game, world)) => {
+            let cover = world
+                .and_then(|path| wanderdelve_source::files::Folder::open(&path).ok())
+                .and_then(|folder| folder.read("cover.png").ok().flatten())
+                .filter(|bytes| bytes.len() <= MAX_COVER)
+                .map(Arc::from);
+            WorldEntry {
+                name: game.file.name.clone(),
+                id,
+                cover,
+                problem: None,
+            }
+        }
+        Err(e) => WorldEntry {
+            name: folder
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| id.clone()),
+            id,
+            cover: None,
+            problem: Some(e.to_string()),
+        },
     }
 }
 

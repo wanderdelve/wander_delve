@@ -291,7 +291,7 @@ impl PlayScreen {
             name: self.name.trim().to_string(),
             character,
         };
-        Nav::open(PlayingScreen::solo(&world.id, login))
+        Nav::open(PlayingScreen::solo(&world.id, login).with_splash(world.cover.clone()))
     }
 
     fn character_list(&mut self, ui: &mut egui::Ui) {
@@ -352,7 +352,7 @@ impl PlayScreen {
 }
 
 /// A PNG's pixels, or `None` if it isn't one.
-fn decode_png(bytes: &[u8]) -> Option<egui::ColorImage> {
+pub fn decode_png(bytes: &[u8]) -> Option<egui::ColorImage> {
     let image = image::load_from_memory_with_format(bytes, image::ImageFormat::Png).ok()?;
     let rgba = image.to_rgba8();
     let size = [rgba.width() as usize, rgba.height() as usize];

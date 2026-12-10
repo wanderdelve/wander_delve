@@ -306,7 +306,11 @@ impl Shared {
     /// What the screens share, with the app's files in `folders`.
     pub fn new(folders: Folders, options: Options) -> Shared {
         Shared {
-            worlds: Arc::new(ZipWorlds::new(folders.worlds()).with_packages(folders.packages())),
+            worlds: Arc::new(
+                ZipWorlds::new(folders.worlds())
+                    .with_packages(folders.packages())
+                    .with_games(folders.games()),
+            ),
             pins: Arc::new(pins::Pins::at(folders.known_servers())),
             folders,
             options,

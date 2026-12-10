@@ -244,3 +244,74 @@ fn installed_world_releases_are_found_by_their_release_hash() {
             .is_err()
     );
 }
+
+/// A Game called `name` in `root/games/<folder>`, of a World release installed in
+/// `root/packages` with a cover.
+pub fn game_in(root: &Path, folder: &str, name: &str) -> PathBuf {
+    use wanderdelve_source::{Kind, Manifest, Package};
+    let mut package = Package::new(Manifest::new("small", Kind::World, "Small"));
+    let serde_json::Value::Object(settings) = serde_json::json!({"name": "Small world"}) else {
+        unreachable!()
+    };
+    package.records.insert("world", "settings", settings).unwrap();
+    let src = root.join("src/small");
+    package.write(&src).unwrap();
+    std::fs::write(src.join("cover.png"), tiny_png()).unwrap();
+    let release = wanderdelve_source::release::build(&src).unwrap();
+    let packages = wanderdelve_game::installed::Packages::new(root.join("packages"));
+    let world = packages.install(&release.bytes, None).unwrap();
+    let game = root.join("games").join(folder);
+    wanderdelve_game::Game::of_world(&game, name, &world, packages.dir())
+        .unwrap()
+        .write()
+        .unwrap();
+    world
+}
+
+#[test]
+fn play_lists_the_games_in_place_of_the_world_zips() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::create_dir_all(root.join("worlds")).unwrap();
+    zip_world(&root.join("worlds"), "fixture", &[]);
+    let worlds = ZipWorlds::new(root.join("worlds"))
+        .with_packages(root.join("packages"))
+        .with_games(root.join("games"));
+    assert!(!worlds.has_any(), "a world zip isn't a Game");
+    assert_eq!(worlds.where_they_go(), "Make a Game in Manage");
+
+    let world = game_in(root, "mine", "My game");
+    std::fs::create_dir_all(root.join("games/not-a-game")).unwrap();
+    assert!(worlds.has_any());
+    let list = worlds.list();
+    assert_eq!(list.len(), 1);
+    let entry = &list[0];
+    assert_eq!(
+        (entry.id.as_str(), entry.name.as_str()),
+        ("games/mine", "My game")
+    );
+    assert_eq!(entry.cover.as_deref(), Some(tiny_png().as_slice()));
+    assert_eq!(entry.problem, None);
+    assert!(worlds.details("games/mine").is_ok());
+    assert_eq!(
+        worlds.files("games/mine").unwrap(),
+        (root.join("games/mine"), root.join("games/mine/save.sqlite"))
+    );
+    worlds.set_player_name("games/mine", "Nev").unwrap();
+    assert_eq!(worlds.player_name("games/mine").as_deref(), Some("Nev"));
+    assert!(root.join("games/mine/you.toml").is_file());
+    assert_eq!(
+        worlds.files("games/../worlds/fixture").unwrap().0,
+        root.join("worlds/games/../worlds/fixture.zip")
+    );
+
+    // A Game whose World isn't installed says so.
+    let mut writable = std::fs::metadata(&world).unwrap().permissions();
+    #[allow(clippy::permissions_set_readonly_false)]
+    writable.set_readonly(false);
+    std::fs::set_permissions(&world, writable).unwrap();
+    std::fs::remove_file(&world).unwrap();
+    let list = worlds.list();
+    assert!(list[0].problem.is_some());
+    assert!(worlds.details("games/mine").is_err());
+}

@@ -102,7 +102,7 @@ impl Folders {
             }
         }
     }
-    /// The world zips Play lists, with their save files, until Games replace them.
+    /// The world zips downloaded from servers that run a world without a Game.
     pub fn worlds(&self) -> PathBuf {
         self.root.join("worlds")
     }

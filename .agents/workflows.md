@@ -14,7 +14,7 @@ It runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `ca
 cargo run -p wanderdelve
 ```
 
-It opens a window on the start screen. `RUST_LOG` sets how much it logs (`info` by default). It keeps its files in the standard folder for the OS, such as `~/Library/Application Support/WanderDelve`; `--data-dir <folder>` or `WANDERDELVE_DATA_DIR` moves them, as for a portable install or a test. Play lists the world zips in its `worlds/` folder; a world's save file goes beside its zip as `<name>.sqlite`. Enter plays the character picked alone, running the world in the app on that save file.
+It opens a window on the start screen. `RUST_LOG` sets how much it logs (`info` by default). It keeps its files in the standard folder for the OS, such as `~/Library/Application Support/WanderDelve`; `--data-dir <folder>` or `WANDERDELVE_DATA_DIR` moves them, as for a portable install or a test. Play lists the Games in its `games/` folder, each with its World's cover; a Game's save file is in its folder. Enter plays the character picked alone, running the Game's World in the app, loaded from the releases it pins, on that save file. With no Games, Play is off.
 
 The game's sounds come from the stock-sounds asset package till #131 publishes it. `node tools/stock-sounds/build.mjs <old repo> <folder>` builds it from the old repo's sounds, with their credits; the cluster keeps it in its `packages/stock-sounds`. Music comes the same way from stock-music, its scores and boss tracks, and stock-soundfonts, the font they play through: `node tools/stock-music/build.mjs <compositions> <soundfonts> <folder>` builds both.
 

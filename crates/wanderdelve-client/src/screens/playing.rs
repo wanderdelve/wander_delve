@@ -41,6 +41,9 @@ pub struct PlayingScreen {
     stage: Stage,
     /// The tries to enter again since the connection dropped, while it's getting back in.
     reconnecting: Option<u32>,
+    /// The World's cover, shown while it starts, and its texture once made.
+    splash: Option<Arc<[u8]>>,
+    splash_texture: Option<Option<egui::TextureHandle>>,
 }
 
 enum Stage {
@@ -378,7 +381,15 @@ impl PlayingScreen {
             logs_in,
             stage: Stage::Waiting,
             reconnecting: None,
+            splash: None,
+            splash_texture: None,
         }
+    }
+
+    /// The same, showing `cover`, a PNG, while the world starts.
+    pub fn with_splash(mut self, cover: Option<Arc<[u8]>>) -> PlayingScreen {
+        self.splash = cover;
+        self
     }
 
     /// Plays as `login` in your world `world`, alone.
@@ -390,6 +401,8 @@ impl PlayingScreen {
             logs_in: None,
             stage: Stage::Waiting,
             reconnecting: None,
+            splash: None,
+            splash_texture: None,
         }
     }
 
@@ -585,6 +598,29 @@ impl Screen for PlayingScreen {
                     Some(addr) => format!("Reaching {addr}…"),
                     None => "Starting the world…".into(),
                 };
+                let splash = self
+                    .splash_texture
+                    .get_or_insert_with(|| {
+                        let image = crate::screens::play::decode_png(self.splash.as_ref()?)?;
+                        Some(
+                            ui.ctx()
+                                .load_texture("splash", image, egui::TextureOptions::LINEAR),
+                        )
+                    })
+                    .clone();
+                if let Some(texture) = splash {
+                    let room = ui.available_size() - egui::Vec2::new(0.0, 48.0);
+                    let size = texture.resolution_vec2();
+                    let scale = (room.x / size.x).min(room.y / size.y).min(1.0);
+                    ui.vertical_centered(|ui| {
+                        ui.add(
+                            egui::Image::new(&texture)
+                                .fit_to_exact_size(size * scale)
+                                .corner_radius(8),
+                        );
+                    });
+                    ui.add_space(12.0);
+                }
                 ui.horizontal(|ui| {
                     ui.spinner();
                     ui.label(theme::muted(doing));

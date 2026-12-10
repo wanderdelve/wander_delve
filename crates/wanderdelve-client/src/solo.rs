@@ -46,10 +46,20 @@ impl Drop for Lan {
 }
 
 impl Host {
-    /// Runs the world at `world`, a zip or folder, on the save file at `saves`, which it makes if
-    /// there's none. This reads the whole world, so it's slow: call it off the UI thread.
+    /// Runs the world at `world`, a zip or folder, or a Game's folder, on the save file at
+    /// `saves`, which it makes if there's none. A Game's World is loaded from exactly the
+    /// releases it pins, in the `packages/` beside its `games/`. This reads the whole world, so
+    /// it's slow: call it off the UI thread.
     pub fn start(world: &Path, saves: &Path) -> Result<Host, String> {
-        let world = Arc::new(World::open(world).map_err(|e| format!("couldn't read the world: {e}"))?);
+        let world = if world.join(wanderdelve_game::GAME_FILE).is_file() {
+            let game =
+                wanderdelve_game::Game::read(world).map_err(|e| format!("couldn't read the Game: {e}"))?;
+            game.load(&game.default_packages())
+                .map_err(|e| format!("couldn't load the Game: {e}"))?
+        } else {
+            World::open(world).map_err(|e| format!("couldn't read the world: {e}"))?
+        };
+        let world = Arc::new(world);
         let path = saves.to_path_buf();
         let saves =
             wanderdelve_saves::Saves::open(saves).map_err(|e| format!("couldn't open the save file: {e}"))?;
