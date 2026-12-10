@@ -24,42 +24,40 @@ pub fn set(dir: &Path) -> PackageSet {
     })
 }
 
+/// What `slot` keeps for folder `dir`, read from its packages by `read` the first time it's
+/// asked for there; `T`'s default, with a warning naming `what`, where it can't be read.
+fn kept<T: Default, E: std::fmt::Display>(
+    slot: &Mutex<Option<(PathBuf, Arc<T>)>>,
+    dir: &Path,
+    what: &str,
+    read: impl FnOnce(&PackageSet) -> Result<T, E>,
+) -> Arc<T> {
+    let mut kept = slot.lock().expect("the packages' lock");
+    if let Some((at, value)) = kept.as_ref()
+        && at == dir
+    {
+        return value.clone();
+    }
+    let value = Arc::new(read(&set(dir)).unwrap_or_else(|e| {
+        tracing::warn!("couldn't read the {what} in {}: {e}", dir.display());
+        T::default()
+    }));
+    *kept = Some((dir.to_path_buf(), value.clone()));
+    value
+}
+
 /// The object definitions in the packages in folder `dir`, read once and kept; none, with a
 /// warning, where they can't be read.
 pub fn catalogue(dir: &Path) -> Arc<Catalogue> {
     static KEPT: Mutex<Option<(PathBuf, Arc<Catalogue>)>> = Mutex::new(None);
-    let mut kept = KEPT.lock().expect("the catalogue's lock");
-    if let Some((at, catalogue)) = kept.as_ref()
-        && at == dir
-    {
-        return catalogue.clone();
-    }
-    let catalogue = Catalogue::read(&set(dir)).unwrap_or_else(|e| {
-        eprintln!("couldn't read the packages in {}: {e}", dir.display());
-        Catalogue::default()
-    });
-    let catalogue = Arc::new(catalogue);
-    *kept = Some((dir.to_path_buf(), catalogue.clone()));
-    catalogue
+    kept(&KEPT, dir, "packages", Catalogue::read)
 }
 
 /// What characters are made from in the packages in folder `dir`, read once and kept; nothing,
 /// with a warning, where they can't be read.
 pub fn kit(dir: &Path) -> Arc<Kit> {
     static KEPT: Mutex<Option<(PathBuf, Arc<Kit>)>> = Mutex::new(None);
-    let mut kept = KEPT.lock().expect("the kit's lock");
-    if let Some((at, kit)) = kept.as_ref()
-        && at == dir
-    {
-        return kit.clone();
-    }
-    let kit = Kit::read(&set(dir)).unwrap_or_else(|e| {
-        tracing::warn!("couldn't read the characters in {}: {e}", dir.display());
-        Kit::default()
-    });
-    let kit = Arc::new(kit);
-    *kept = Some((dir.to_path_buf(), kit.clone()));
-    kit
+    kept(&KEPT, dir, "characters", Kit::read)
 }
 
 /// The object definitions in the packages in folder `dir`, with world `files`' own in place of
