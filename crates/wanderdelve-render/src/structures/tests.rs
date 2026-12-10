@@ -623,3 +623,47 @@ fn a_cottages_floor_inside_is_out_of_the_day_and_its_roof_and_walls_outside_in_i
     let days: Vec<f32> = outside.iter().map(|c| c.day[0]).collect();
     assert!(!outside.is_empty() && days.iter().all(|&d| d > 0.5), "{days:?}");
 }
+
+#[test]
+fn a_package_worlds_themes_and_their_opening_styles_come_from_its_looks() {
+    use crate::structures::themes::{opening_style, style_in, theme_in, theme_of};
+    let mut looks = wanderdelve_ground::StructureLooks::default();
+    looks.themes.insert(
+        "stock-structures:keep".into(),
+        json!({"id": "keep", "door": "stock-structures:arch", "window": "slit"}),
+    );
+    looks.openings.insert(
+        "stock-structures:arch".into(),
+        json!({"id": "arch", "frame": "columns"}),
+    );
+    let looks: &'static _ = Box::leak(Box::new(looks));
+
+    let keep = theme_in(Some(looks), "stock-structures:keep");
+    assert_eq!(keep.id, "keep");
+    assert!(
+        std::ptr::eq(keep, theme_in(Some(looks), "stock-structures:keep")),
+        "read once"
+    );
+    assert_eq!(
+        theme_in(Some(looks), "keep").id,
+        "plain",
+        "not by bare id: it isn't the World's own"
+    );
+    assert_eq!(theme_in(None, "stone").id, theme_of("stone").id);
+
+    let door = wanderdelve_ground::StructureOpening {
+        kind: "doorway".into(),
+        ..Default::default()
+    };
+    assert_eq!(opening_style(&door, keep).frame, "columns");
+    let window = wanderdelve_ground::StructureOpening {
+        kind: "window".into(),
+        ..Default::default()
+    };
+    assert_eq!(
+        opening_style(&window, keep).id,
+        "plain",
+        "a style its looks haven't got"
+    );
+    assert_eq!(style_in(None, "frame").frame, "square");
+}

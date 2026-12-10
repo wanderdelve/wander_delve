@@ -146,3 +146,29 @@ fn placements_naming_objects_that_arent_there_are_reported_with_where_the_first_
         done.problems
     );
 }
+
+#[test]
+fn a_structure_wearing_a_theme_or_hull_that_isnt_there_is_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    let package = copy(dir.path());
+    std::fs::create_dir_all(package.join("records/structures")).unwrap();
+    let ship = serde_json::json!({"id": "ship0001", "theme": "stone", "kind": "ship",
+        "hull": {"shape": "stock-structures:punt", "scale": 1},
+        "floors": [{"id": "deck", "y": 0, "height": 8, "theme": "stock-structures:deck",
+            "walls": [{"openings": [{"kind": "window", "style": "roundArch"}]}]}]});
+    std::fs::write(package.join("records/structures/ship0001.json"), ship.to_string()).unwrap();
+
+    let done = compact(&package, &dir.path().join("packages"));
+    assert!(done.release.is_none());
+    let at = "records/structures/ship0001.json";
+    for want in [
+        format!("{at}: theme names asset:themes stone, which isn't there"),
+        format!("{at}: hull.shape names asset:hulls stock-structures:punt, which isn't there"),
+        format!("{at}: floors[0].theme names asset:themes stock-structures:deck, which isn't there"),
+        format!(
+            "{at}: floors[0].walls[0].openings[0].style names asset:openings roundArch, which isn't there"
+        ),
+    ] {
+        assert!(done.problems.contains(&want), "{want} in {:#?}", done.problems);
+    }
+}

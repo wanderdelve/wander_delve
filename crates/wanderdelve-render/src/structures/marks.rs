@@ -619,7 +619,7 @@ pub fn slab_scatter(
                 .fold(f64::INFINITY, f64::min)
         };
         let inside = theme_of_floor(&floor.id);
-        let rooms = rooms_of(floor);
+        let rooms = rooms_of(floor, structure.looks);
         let themes: Vec<&Theme> = std::iter::once(inside)
             .chain(rooms.iter().filter_map(|r| r.theme))
             .collect();
@@ -760,7 +760,7 @@ mod tests {
         let floor = &s.floors[0];
         let theme = theme_of(&s.theme);
         let areas: Vec<Vec<[f64; 2]>> = floor.areas.iter().map(|a| outline_points(a)).collect();
-        let rooms = rooms_of(floor);
+        let rooms = rooms_of(floor, s.looks);
         let cx = WallContext {
             structure: s,
             floor,

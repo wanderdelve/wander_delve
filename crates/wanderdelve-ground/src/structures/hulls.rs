@@ -3,13 +3,13 @@
 //! against as thick plates its planking's thickness deep.
 
 use std::collections::HashMap;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 use serde::Deserialize;
 
 use crate::geom::{Vec3, cross3, dot3, sub3};
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
 #[serde(default)]
 struct HullStation {
     x: f64,
@@ -18,9 +18,9 @@ struct HullStation {
     points: Vec<[f64; 2]>,
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
 #[serde(default)]
-pub(super) struct HullShape {
+pub(crate) struct HullShape {
     id: String,
     scale: [f64; 2],
     pub(super) thickness: f64,
@@ -38,23 +38,35 @@ pub(super) static HULL_SHAPES: LazyLock<HashMap<String, HullShape>> = LazyLock::
     file.hulls.into_iter().map(|h| (h.id.clone(), h)).collect()
 });
 
-/// A ship's hull: a stock shape at a scale.
+/// A ship's hull: a shape at a scale. A package World's names a shape in its set, which it's
+/// given as it's read; world files' name a stock one.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct StructureHull {
     pub shape: String,
     pub scale: Option<f64>,
+    #[serde(skip)]
+    pub(crate) found: Option<Arc<HullShape>>,
+}
+
+impl StructureHull {
+    fn shape(&self) -> Option<&HullShape> {
+        match &self.found {
+            Some(h) => Some(h),
+            None => HULL_SHAPES.get(&self.shape),
+        }
+    }
 }
 
 /// How thick a hull's planking is: its shape's, or none for a shape this game hasn't got.
 pub fn hull_thickness(h: &StructureHull) -> f64 {
-    HULL_SHAPES.get(&h.shape).map_or(0.0, |s| s.thickness)
+    h.shape().map_or(0.0, |s| s.thickness)
 }
 
 /// A hull's stations at its scale, held to its shape's bounds, each point [x, y, half-width] leaning
 /// with its station's rake.
 fn hull_stations(h: &StructureHull) -> Option<Vec<Vec<Vec3>>> {
-    let shape = HULL_SHAPES.get(&h.shape)?;
+    let shape = h.shape()?;
     let k = shape.scale[1].min(shape.scale[0].max(h.scale.unwrap_or(1.0)));
     Some(
         shape
@@ -263,6 +275,7 @@ mod tests {
         let hull = StructureHull {
             shape: "carrack".into(),
             scale: Some(1.0),
+            found: None,
         };
         assert_eq!(hull_facets(&hull).len(), CARRACK_FACETS);
     }

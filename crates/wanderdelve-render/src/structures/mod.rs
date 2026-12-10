@@ -48,19 +48,22 @@ use crate::structures::openings::{InWall, frame_faces, leaf_faces, portcullis_fa
 use crate::structures::roofs::sloped_roof_faces;
 use crate::structures::shapes::{difference, intersection, prism, prism_fine, rings};
 use crate::structures::slopes::{flight_faces, step_faces};
-use crate::structures::themes::{opening_style, theme_of};
+use crate::structures::themes::{opening_style, theme_in};
 use crate::structures::trim::trim_faces;
 use crate::structures::walls::{WallContext, rooms_of, wall_faces, wall_joins};
 
 /// A structure's triangles, by surface, in its own feet.
 pub fn build(structure: &Structure) -> Faces {
     let mut faces = Faces::default();
-    let outside = theme_of(&structure.theme);
+    let outside = theme_in(structure.looks, &structure.theme);
     let floor_theme = |id: &str| {
-        theme_of(match structure.floors.iter().find(|f| f.id == id) {
-            Some(f) if !f.theme.is_empty() => &f.theme,
-            _ => &structure.theme,
-        })
+        theme_in(
+            structure.looks,
+            match structure.floors.iter().find(|f| f.id == id) {
+                Some(f) if !f.theme.is_empty() => &f.theme,
+                _ => &structure.theme,
+            },
+        )
     };
     // Each floor's holes: its own, a courtyard's or a stairwell's, and those its stairs, ramps
     // and drops cut.
@@ -110,7 +113,7 @@ pub fn build(structure: &Structure) -> Faces {
     for floor in &structure.floors {
         let inside = floor_theme(&floor.id);
         let areas: Vec<Vec<[f64; 2]>> = floor.areas.iter().map(|a| outline_points(a)).collect();
-        let rooms = rooms_of(floor);
+        let rooms = rooms_of(floor, structure.looks);
         let polygons = difference(&areas, &holes[floor.id.as_str()]);
         // Each room with a theme of its own in that theme's floor, holding only what no later one
         // does, and the rest in the floor's.

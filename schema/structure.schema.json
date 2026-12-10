@@ -131,13 +131,9 @@
       "type": "object",
       "properties": {
         "shape": {
-          "enum": [
-            "rowboat",
-            "barge",
-            "carrack",
-            "galleon"
-          ],
-          "description": "the stock hull shape it's built in (client/src/world/structures/hulls.json)"
+          "$ref": "#/$defs/look",
+          "x-refers": "asset:hulls",
+          "description": "the hull shape it's built in: in world files a stock one (rowboat, barge, carrack or galleon), in a package an asset of kind hulls"
         },
         "scale": {
           "type": "number",
@@ -196,8 +192,13 @@
   },
   "$defs": {
     "theme": {
+      "$ref": "#/$defs/look",
+      "x-refers": "asset:themes"
+    },
+    "look": {
       "type": "string",
-      "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+      "pattern": "^([a-z0-9][a-z0-9-]{0,63}:)?[A-Za-z0-9][A-Za-z0-9-]{0,31}$",
+      "description": "a theme, opening style or hull shape: in world files a stock one's id, in a package an asset's, `<slug>:<id>` for another package's"
     },
     "point": {
       "type": "array",
@@ -658,8 +659,9 @@
           "description": "the floor it opens onto, whose top its sill is from, when it isn't its wall's: a door from an office into a nave on the nave's wall"
         },
         "style": {
-          "type": "string",
-          "description": "its look, one of the stock styles (client/src/world/structures/themes.json), in place of its wall's theme's"
+          "$ref": "#/$defs/look",
+          "x-refers": "asset:openings",
+          "description": "its look, an opening style, in place of its wall's theme's"
         },
         "door": {
           "type": "object",

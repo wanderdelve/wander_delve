@@ -13,7 +13,7 @@ use wanderdelve_ground::{
 use crate::structures::edges::rail_surface;
 use crate::structures::faces::Faces;
 use crate::structures::shapes::{difference, prism};
-use crate::structures::themes::theme_of;
+use crate::structures::themes::theme_in;
 
 /// How far either side of its floor's edge a foundation reaches.
 const FOUNDATION_HALF_FT: f64 = 0.5;
@@ -63,7 +63,7 @@ fn touches(ring: &[[f64; 2]], outline: &[[f64; 2]]) -> bool {
 /// What structure `s` stands on, in its own feet, `height_at(x, z)` the ground's height under a
 /// point of it over its anchor, or None for none.
 pub fn footing_faces(faces: &mut Faces, s: &Structure, height_at: &dyn Fn(f64, f64) -> Option<f64>) {
-    let outside = theme_of(&s.theme);
+    let outside = theme_in(s.looks, &s.theme);
     if let Some(stilts) = stilt_posts(s) {
         let surface = rail_surface(outside);
         let h = stilts.half;

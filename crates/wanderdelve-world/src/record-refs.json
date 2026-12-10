@@ -579,5 +579,71 @@
         }
       }
     }
+  },
+  "structures": {
+    "root": {
+      "props": {
+        "floors": {
+          "items": {
+            "ref": "structure.schema.json#/$defs/floor"
+          }
+        },
+        "hull": {
+          "props": {
+            "shape": {
+              "refers": "asset:hulls"
+            }
+          },
+          "needs": [
+            "shape"
+          ]
+        },
+        "theme": {
+          "ref": "structure.schema.json#/$defs/theme"
+        }
+      }
+    },
+    "defs": {
+      "structure.schema.json#/$defs/floor": {
+        "props": {
+          "rooms": {
+            "items": {
+              "props": {
+                "theme": {
+                  "ref": "structure.schema.json#/$defs/theme"
+                }
+              }
+            }
+          },
+          "theme": {
+            "ref": "structure.schema.json#/$defs/theme"
+          },
+          "walls": {
+            "items": {
+              "ref": "structure.schema.json#/$defs/wall"
+            }
+          }
+        }
+      },
+      "structure.schema.json#/$defs/opening": {
+        "props": {
+          "style": {
+            "refers": "asset:openings"
+          }
+        }
+      },
+      "structure.schema.json#/$defs/theme": {
+        "refers": "asset:themes"
+      },
+      "structure.schema.json#/$defs/wall": {
+        "props": {
+          "openings": {
+            "items": {
+              "ref": "structure.schema.json#/$defs/opening"
+            }
+          }
+        }
+      }
+    }
   }
 }

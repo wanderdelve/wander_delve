@@ -4,6 +4,7 @@
 use serde::Deserialize;
 
 use super::hulls::StructureHull;
+use super::looks::StructureLooks;
 use super::roofs::RAIL_FT;
 
 pub(crate) use crate::things::null_default;
@@ -29,6 +30,10 @@ pub struct Structure {
     pub connections: Vec<StructureConnection>,
     #[serde(deserialize_with = "null_default")]
     pub roofs: Vec<StructureRoof>,
+    /// A package World's structure looks, which its themes and opening styles name; None in world
+    /// files, whose structures wear the stock ones.
+    #[serde(skip)]
+    pub looks: Option<&'static StructureLooks>,
 }
 
 /// How wide a structure's stilts are and how far apart, when it gives them.
@@ -267,6 +272,17 @@ pub(super) fn theme_of(id: &str) -> ThemeThickness {
 }
 
 impl Structure {
+    /// Theme `id`'s thicknesses: one of its looks' in a package World, else a stock one's; a theme
+    /// it hasn't got is plain.
+    fn theme_of(&self, id: &str) -> ThemeThickness {
+        let Some(looks) = self.looks else {
+            return theme_of(id);
+        };
+        let t = &looks.themes.get(id).unwrap_or(&serde_json::Value::Null)["thickness"];
+        let ft = |k: &str| t[k].as_f64().unwrap_or(1.0);
+        theme(ft("wall"), ft("floor"), ft("roof"))
+    }
+
     pub fn wall_thickness(&self, w: &StructureWall) -> f64 {
         if let Some(t) = w.thickness {
             return t;
@@ -274,7 +290,7 @@ impl Structure {
         if w.rail {
             return RAIL_FT;
         }
-        theme_of(&self.theme).wall
+        self.theme_of(&self.theme).wall
     }
 
     pub fn floor_thickness(&self, f: &StructureFloor) -> f64 {
@@ -282,14 +298,14 @@ impl Structure {
             return t;
         }
         let theme = if f.theme.is_empty() { &self.theme } else { &f.theme };
-        theme_of(theme).floor
+        self.theme_of(theme).floor
     }
 
     pub fn roof_thickness(&self, r: &StructureRoof) -> f64 {
         if let Some(t) = r.thickness {
             return t;
         }
-        theme_of(&self.theme).roof
+        self.theme_of(&self.theme).roof
     }
 }
 

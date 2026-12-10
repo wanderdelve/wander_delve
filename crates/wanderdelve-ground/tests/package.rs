@@ -317,3 +317,79 @@ fn a_package_worlds_quests_find_the_objects_they_name_however_each_names_them() 
         "the pool's and both placed"
     );
 }
+
+/// An asset whose file keeps `body` as JSON.
+fn json_asset(id: &str, ext: &str, body: Value) -> wanderdelve_source::assets::Asset {
+    wanderdelve_source::assets::Asset {
+        meta: map(json!({"name": id})),
+        file: format!("{id}{ext}"),
+        bytes: serde_json::to_vec(&body).unwrap(),
+        written: None,
+    }
+}
+
+#[test]
+fn a_package_worlds_structures_wear_the_themes_and_hulls_in_its_set() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut looks = Package::new(Manifest::new("stock-structures", Kind::Assets, "Stock"));
+    let keep = json!({"id": "keep", "door": "arch", "thickness": {"wall": 3, "floor": 1.5, "roof": 2}});
+    looks
+        .assets
+        .insert("themes", "keep", json_asset("keep", ".theme.json", keep))
+        .unwrap();
+    let arch = json!({"id": "arch", "frame": "square", "head": "round"});
+    looks
+        .assets
+        .insert("openings", "arch", json_asset("arch", ".opening.json", arch))
+        .unwrap();
+    let hull = json!({"id": "punt", "scale": [1, 1], "thickness": 0.7,
+        "stations": [{"x": -4, "points": [[0, 1], [2, 2]]}, {"x": 4, "points": [[0, 1], [2, 2]]}]});
+    looks
+        .assets
+        .insert("hulls", "punt", json_asset("punt", ".hull.json", hull))
+        .unwrap();
+    looks.write(&dir.path().join("stock-structures")).unwrap();
+
+    let mut p = Package::new(Manifest::new("small", Kind::World, "Small"));
+    p.records
+        .insert("world", "settings", map(json!({"name": "Small"})))
+        .unwrap();
+    let mut keep_house = cottage();
+    keep_house["theme"] = json!("stock-structures:keep");
+    keep_house["kind"] = json!("ship");
+    keep_house["hull"] = json!({"shape": "stock-structures:punt"});
+    p.records
+        .insert("structures", "stru0001", map(keep_house))
+        .unwrap();
+    let mut land = Land::new("main").unwrap();
+    land.ground.insert(0, 0, Chunk::flat(40));
+    let placed = json!({"id": "strc0001", "structure": "stru0001", "at": [100, 10, 100], "turn": 0});
+    land.records
+        .insert("placed-structures", "strc0001", map(placed))
+        .unwrap();
+    p.lands.insert("main".into(), land);
+    p.write(&dir.path().join("small")).unwrap();
+    let set = PackageSet::open(&[dir.path().join("small"), dir.path().join("stock-structures")]).unwrap();
+    let ground = Ground::of(Arc::new(Source::package(Arc::new(set), "small").unwrap()), "main");
+
+    let placed = ground.plate_structures(0, 0).unwrap();
+    let s = &placed[0].1;
+    let looks = s.looks.expect("a package World's structure has its looks");
+    assert!(looks.themes.contains_key("stock-structures:keep"));
+    assert!(looks.openings.contains_key("stock-structures:arch"));
+    assert_eq!(s.floor_thickness(&Default::default()), 1.5);
+    let bare = wanderdelve_ground::StructureWall::default();
+    assert_eq!(s.wall_thickness(&bare), 3.0);
+    assert_eq!(s.roof_thickness(&Default::default()), 2.0);
+    let hull = s.hull.as_ref().unwrap();
+    assert_eq!(wanderdelve_ground::hull_thickness(hull), 0.7);
+    assert!(!wanderdelve_ground::hull_facets(hull).is_empty());
+
+    let mut stock = s.as_ref().clone();
+    stock.looks = None;
+    assert_eq!(
+        stock.roof_thickness(&Default::default()),
+        1.0,
+        "plain, the stock themes having no such theme"
+    );
+}

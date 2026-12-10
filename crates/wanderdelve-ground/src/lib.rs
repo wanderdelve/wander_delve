@@ -105,9 +105,10 @@ pub use slabs::{SLAB_REACH_FT, Slab};
 pub use solids::{ObjectSolid, PlacedSolid, SightCut, SolidBody, SolidPlacement, SolidRecipe};
 pub use structures::{
     BalconyEdge, PLINTH_EDGE_FT, PlanEdge, PlinthStep, RoofEnd, RoofFace, RoofShape, STAIR_STEP_FT,
-    STRUCTURE_THICKNESS_FT, SlopeFlight, SlopeShape, SlopeStep, StiltPosts, balcony_edges, footprint_areas,
-    footprint_holes, ground_top, grown_points, height_on, hull_facets, hull_thickness, outline_points,
-    plinth_parts, roof_shape, slope_parts, slope_rails, stands_on_ground, stilt_posts, wall_height,
+    STRUCTURE_THICKNESS_FT, SlopeFlight, SlopeShape, SlopeStep, StiltPosts, StructureLooks, balcony_edges,
+    footprint_areas, footprint_holes, ground_top, grown_points, height_on, hull_facets, hull_thickness,
+    outline_points, plinth_parts, roof_shape, slope_parts, slope_rails, stands_on_ground, stilt_posts,
+    wall_height,
 };
 pub use structures::{
     Footprint, OpeningDoor, PlacedStructure, Placement, Plinth, PreparedStructure, Stilts, Structure,
@@ -176,6 +177,8 @@ pub struct Ground {
     object_keys: Cache<String, Option<String>>,
     /// A package World's objects by key: their sizes and solids, and their tags.
     objects: Cache<String, Option<fill::PackageObject>>,
+    /// A package World's structure looks, read the first time a structure is.
+    looks: std::sync::OnceLock<&'static StructureLooks>,
     /// What stands in each tile (fill.rs), by tile.
     filled: Cache<(i64, i64), Arc<ThingBins>>,
     /// The cave layout's networks with files (caves.rs).
@@ -235,6 +238,7 @@ impl Ground {
             kinds: Cache::default(),
             object_keys: Cache::default(),
             objects: Cache::default(),
+            looks: std::sync::OnceLock::new(),
             filled: Cache::default(),
             cave_index: Cache::default(),
             cave_entrances: Cache::default(),

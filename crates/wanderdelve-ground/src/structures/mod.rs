@@ -7,6 +7,7 @@ mod edges;
 mod foundations;
 mod ground;
 mod hulls;
+mod looks;
 mod navmesh;
 mod placed;
 mod plan;
@@ -19,6 +20,7 @@ pub use foundations::{
     plinth_parts, stands_on_ground, stilt_posts,
 };
 pub use hulls::{StructureHull, hull_facets, hull_thickness};
+pub use looks::StructureLooks;
 pub use placed::{PlacedStructure, Placement, place, read_placed_structures};
 pub use plan::{
     Footprint, OpeningDoor, Plinth, Stilts, Structure, StructureConnection, StructureFloor, StructureLight,
@@ -37,7 +39,7 @@ use std::sync::OnceLock;
 
 use edges::PlanRing;
 use foundations::{plinth_slabs, stilt_walls};
-use hulls::{HULL_SHAPES, PlanFacet};
+use hulls::PlanFacet;
 use roofs::{EDGE_FT, holds, nearest_on, shape_of};
 
 pub(crate) use navmesh::NAV_OUT_FT;
@@ -488,7 +490,7 @@ pub fn prepare(s: &Structure) -> PreparedStructure {
     if let Some(hull) = &s.hull
         && s.kind == "ship"
     {
-        let thickness = HULL_SHAPES.get(&hull.shape).map_or(0.0, |h| h.thickness);
+        let thickness = hull_thickness(hull);
         for tri in hull_facets(hull) {
             p.hulls.push(PlanFacet::new(tri, thickness));
         }

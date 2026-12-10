@@ -14,7 +14,8 @@ use crate::structures::daylight::{Daylight, day_at};
 use crate::structures::faces::Faces;
 use crate::structures::openings::{curve_of, head_fill, opening_low};
 use crate::structures::shapes::{EVEN_DAY, FINE_FT};
-use crate::structures::themes::{Theme, opening_style, theme_of};
+use crate::structures::themes::{Theme, opening_style, theme_in};
+use wanderdelve_ground::StructureLooks;
 
 const EPS: f64 = 1e-9;
 /// How far a wall stops under its floor's top under an opening with no sill, so the floor's drawn
@@ -179,14 +180,14 @@ pub struct Room {
 }
 
 /// A floor's rooms that have outlines, the latest first, as it holds where they overlap.
-pub fn rooms_of(floor: &StructureFloor) -> Vec<Room> {
+pub fn rooms_of(floor: &StructureFloor, looks: Option<&'static StructureLooks>) -> Vec<Room> {
     floor
         .rooms
         .iter()
         .rev()
         .filter(|r| !r.outline.is_empty())
         .map(|r| Room {
-            theme: (!r.theme.is_empty()).then(|| theme_of(&r.theme)),
+            theme: (!r.theme.is_empty()).then(|| theme_in(looks, &r.theme)),
             points: outline_points(&r.outline),
         })
         .collect()
