@@ -116,3 +116,33 @@ fn a_package_that_wont_read_says_where() {
         done.problems
     );
 }
+
+#[test]
+fn placements_naming_objects_that_arent_there_are_reported_with_where_the_first_is() {
+    let dir = tempfile::tempdir().unwrap();
+    let package = copy(dir.path());
+    let chunk = package.join("lands/verdant/placements/0_0.jsonl");
+    let text = std::fs::read_to_string(&chunk).unwrap();
+    std::fs::write(&chunk, text.replacen("\"oak\"", "\"stock-objects:b0mt8cr7\"", 1)).unwrap();
+    let lamp = package.join("lands/verdant/caves/old-mine.objects.jsonl");
+    let text = std::fs::read_to_string(&lamp).unwrap();
+    std::fs::write(&lamp, text.replace("\"lamp\"", "\"built:bcave019\"")).unwrap();
+
+    let done = compact(&package, &dir.path().join("packages"));
+    assert!(done.release.is_none());
+    assert_eq!(done.problems.len(), 2, "{:#?}", done.problems);
+    assert!(
+        done.problems
+            .iter()
+            .any(|p| p.starts_with("lands/verdant/placements, at ")
+                && p.ends_with(": stock-objects:b0mt8cr7 names no object here (1 placed)")),
+        "{:#?}",
+        done.problems
+    );
+    assert!(
+        done.problems.iter().any(|p| p
+            == "lands/verdant/caves/old-mine.objects.jsonl: built:bcave019 names no object here (1 placed)"),
+        "{:#?}",
+        done.problems
+    );
+}

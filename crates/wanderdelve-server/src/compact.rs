@@ -65,6 +65,7 @@ fn load(source: &Path, packages: &Path, package: &Package, problems: &mut Vec<St
     };
     for (key, land) in &package.lands {
         let ground = wanderdelve_ground::Ground::of(source.clone(), key);
+        problems.extend(unknown_objects(&ground, key, land));
         if let Err(e) = ground.platters() {
             problems.push(format!("lands/{key}: {e}"));
         }
@@ -78,6 +79,37 @@ fn load(source: &Path, packages: &Path, package: &Package, problems: &mut Vec<St
             }
         }
     }
+}
+
+/// The objects Land `key`'s placements and caves name that aren't in the set, each saying how
+/// many name it and where the first is.
+fn unknown_objects(
+    ground: &wanderdelve_ground::Ground,
+    key: &str,
+    land: &wanderdelve_source::land::Land,
+) -> Vec<String> {
+    let mut named: std::collections::BTreeMap<String, (usize, String)> = Default::default();
+    let mut name = |kind: &str, at: String| {
+        named.entry(kind.to_string()).or_insert((0, at)).0 += 1;
+    };
+    for p in land.placements.all() {
+        name(&p.kind, format!("lands/{key}/placements, at {:?}", p.at));
+    }
+    for net in land.caves.nets() {
+        for p in land
+            .caves
+            .get(net)
+            .map(|c| c.objects.as_slice())
+            .unwrap_or_default()
+        {
+            name(&p.kind, format!("lands/{key}/caves/{net}.objects.jsonl"));
+        }
+    }
+    named
+        .into_iter()
+        .filter(|(kind, _)| ground.object_key(kind).is_none())
+        .map(|(kind, (count, first))| format!("{first}: {kind} names no object here ({count} placed)"))
+        .collect()
 }
 
 /// What the package's records name that the World hasn't got, each saying which record and field.
