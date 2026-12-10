@@ -102,19 +102,20 @@ impl Ground {
 
     /// The object, trees among them, a placement is (client/src/v2/standing.js placedThing), or
     /// None for a kind this server doesn't know: its footprint and height at its scale, from its
-    /// kind's (kinds.rs).
+    /// kind's (kinds.rs), its scale its placement's times its kind's size where it stands.
     pub(crate) fn placed_thing(&self, p: &Placement) -> Result<Option<Thing>> {
         let Some(kind) = self.built_kind(&p.kind)? else {
             return Ok(None);
         };
+        let scale = p.scale * kind.size_at(p.x, p.z);
         Ok(Some(Thing {
             kind: p.kind.clone(),
             x: p.x,
             z: p.z,
             yaw: p.yaw,
-            scale: p.scale,
-            footprint: kind.footprint.scaled(p.scale),
-            height: kind.height * p.scale,
+            scale,
+            footprint: kind.footprint.scaled(scale),
+            height: kind.height * scale,
             y: if p.absolute { p.y } else { 0.0 },
             lift: if p.absolute { 0.0 } else { p.y },
             absolute: p.absolute,

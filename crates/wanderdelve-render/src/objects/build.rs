@@ -364,16 +364,7 @@ pub fn copy_tint(x: f64, z: f64, vary: f64) -> DVec3 {
     if vary == 0.0 {
         return DVec3::ONE;
     }
-    // JavaScript's Math.round(v * 4) | 0.
-    let quarter = |v: f64| (v * 4.0 + 0.5).floor() as i64 as i32;
-    let roll = |salt: u32| {
-        let mut h = (quarter(x).wrapping_mul(0x2f6b4a83) ^ quarter(z).wrapping_mul(0x5bd1e995u32 as i32))
-            as u32
-            ^ salt;
-        h = (h ^ (h >> 16)).wrapping_mul(0x45d9f3b);
-        h = (h ^ (h >> 13)).wrapping_mul(0x45d9f3b);
-        f64::from(h ^ (h >> 16)) / 4294967296.0
-    };
+    let roll = |salt: u32| wanderdelve_ground::own::own_roll(x, z, salt);
     // setHSL(roll, 1, 0.5): a pure hue.
     let lean = offset_hue(DVec3::new(1.0, 0.0, 0.0), roll(0x1b873593));
     let color = DVec3::ONE.lerp(lean, vary / 2.0 * roll(0x68e31da4));

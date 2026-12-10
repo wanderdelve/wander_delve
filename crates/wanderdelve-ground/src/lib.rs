@@ -31,6 +31,7 @@ mod navfurniture;
 mod navmesh;
 mod navsearch;
 mod objectmesh;
+pub mod own;
 pub mod paint;
 #[cfg(test)]
 mod paint_tests;

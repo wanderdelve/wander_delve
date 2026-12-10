@@ -49,11 +49,15 @@
       "const": true,
       "description": "true for an object drawn cruder far off, past 500 ft, with its small pieces left out; it's drawn the same near and far when absent"
     },
-    "sizeVary": {
-      "type": "number",
-      "exclusiveMinimum": 0,
-      "maximum": 0.5,
-      "description": "how far its size varies from one placing to the next, as a share either side: 0.1 is 10% bigger or smaller. It doesn't vary when absent"
+    "size": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "the least and most each placed copy's size is times its placement's, [min, max], picked by where it stands so it's the same every time; drawing, walking and sight all take it. Copies are as placed when absent"
     },
     "colorVary": {
       "type": "number",

@@ -8,9 +8,13 @@ use std::sync::{Arc, LazyLock, OnceLock};
 
 use serde::Deserialize;
 
+use crate::own::own_roll;
 use crate::solids::{ObjectSolid, SolidRecipe};
 use crate::things::Footprint;
 use crate::{Error, Result};
+
+/// What a copy's size is picked with, apart from what else is picked by where it stands.
+const SIZE_SALT: u32 = 0x3c6ef372;
 
 /// Where a world keeps its own objects' sizes.
 pub const KINDS_PATH: &str = "objects/kinds.json";
@@ -26,6 +30,8 @@ pub struct KindEntry {
     pub height: f64,
     pub blocks_sight: Option<bool>,
     pub solid: Option<SolidRecipe>,
+    /// The least and most each copy's size is times its placement's, picked by where it stands.
+    pub size: Option<[f64; 2]>,
     /// The solid its recipe gives, worked out the first time it's asked for.
     #[serde(skip)]
     worked: OnceLock<Option<Arc<ObjectSolid>>>,
@@ -35,6 +41,14 @@ impl KindEntry {
     /// Whether you see through it: blocks_sight is false.
     pub fn seen(&self) -> bool {
         self.blocks_sight == Some(false)
+    }
+
+    /// How much bigger a copy standing at (x, z) is than its placement says: somewhere in its
+    /// size range, picked by where it stands, or 1 for a kind without one.
+    pub fn size_at(&self, x: f64, z: f64) -> f64 {
+        self.size.map_or(1.0, |[least, most]| {
+            least + (most - least) * own_roll(x, z, SIZE_SALT)
+        })
     }
 
     /// The solid its recipe gives, None for one without.
@@ -76,5 +90,59 @@ mod tests {
             parts += solid.part_count();
         }
         assert!(parts >= 10000, "only {parts} parts");
+    }
+
+    /// A kind's size range scales each copy by where it stands: its footprint, height and solid.
+    #[test]
+    fn a_kinds_size_range_scales_each_copy_by_where_it_stands() {
+        use crate::testworld::{Object, ground_of, height_at_fixture, place_into, world_files};
+        const PLATE: &str = "places/continents/main/plates/0_0.plate";
+        let mut files = world_files("world");
+        let mut kinds: serde_json::Value = serde_json::from_slice(&files[KINDS_PATH]).unwrap();
+        for (kind, size) in [("built:ranged", Some([2.0, 3.0])), ("built:steady", None)] {
+            kinds["kinds"][kind] =
+                serde_json::json!({"footprint": {"rect": [1.0, 1.0]}, "height": 2.0, "size": size});
+        }
+        files.insert(KINDS_PATH.into(), kinds.to_string().into_bytes());
+        let spots: Vec<(f64, f64)> = (0..6).map(|i| (400.0 + 7.3 * f64::from(i), 420.0)).collect();
+        let objects: Vec<Object> = ["built:ranged", "built:steady"]
+            .iter()
+            .flat_map(|kind| {
+                spots.iter().map(move |&(x, z)| Object {
+                    kind: kind.to_string(),
+                    x,
+                    z: if *kind == "built:steady" { z + 20.0 } else { z },
+                    y: Some(height_at_fixture(x, z)),
+                    scale: 0.5,
+                    ..Default::default()
+                })
+            })
+            .collect();
+        let plate = place_into(std::str::from_utf8(&files[PLATE]).unwrap(), &objects);
+        files.insert(PLATE.into(), plate.into_bytes());
+        let (_dir, ground) = ground_of(&files);
+        let things = |kind: &str| -> Vec<(f64, f64)> {
+            let mut out: Vec<(f64, f64)> = ground
+                .things_between(420.0, 430.0, 60.0, -1000.0, 1000.0)
+                .unwrap()
+                .iter()
+                .filter(|t| t.kind == kind)
+                .map(|t| (t.scale, t.height))
+                .collect();
+            out.sort_by(|a, b| a.0.total_cmp(&b.0));
+            out
+        };
+        let ranged = things("built:ranged");
+        assert_eq!(ranged.len(), spots.len());
+        for (scale, height) in &ranged {
+            assert!((1.0..=1.5).contains(scale), "{scale}: 0.5 times 2 to 3");
+            assert!((height - 2.0 * scale).abs() < 1e-9);
+        }
+        assert!(ranged.first() != ranged.last(), "copies differ");
+        assert_eq!(things("built:ranged"), ranged, "steady from one read to the next");
+        assert!(
+            things("built:steady").iter().all(|(s, _)| *s == 0.5),
+            "as placed without one"
+        );
     }
 }
