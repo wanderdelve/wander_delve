@@ -75,3 +75,48 @@ fn sounds_and_music_are_read_again_only_for_another_set() {
     crate::packages::hear_from(&mut audio, &wanderdelve_source::PackageSet::default());
     assert!(audio.heard_from.is_empty(), "another set, read again");
 }
+
+#[test]
+fn a_served_games_world_is_read_from_exactly_the_releases_it_runs() {
+    use wanderdelve_protocol::status::{Package, Status};
+    let dir = tempfile::tempdir().unwrap();
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../wanderdelve-source/testdata/package");
+    let release = wanderdelve_source::release::build(&fixture).unwrap();
+    let served = Package {
+        name: release.manifest.name.clone(),
+        hash: release.hash.clone(),
+        release: true,
+        ..Default::default()
+    };
+    let status = Status {
+        world: served.clone(),
+        packages: vec![served],
+        ..Default::default()
+    };
+    assert!(
+        crate::packages::served(&status, dir.path()).is_none(),
+        "not installed here"
+    );
+
+    wanderdelve_game::installed::Packages::new(dir.path())
+        .install(&release.bytes, None)
+        .unwrap();
+    let source = crate::packages::served(&status, dir.path()).expect("installed");
+    let wanderdelve_world::source::Source::Package(world) = &source else {
+        panic!("a package World");
+    };
+    assert_eq!(world.slug, release.manifest.slug);
+    assert_eq!(world.set.len(), 1);
+
+    let zipped = Status {
+        world: Package {
+            release: false,
+            ..status.world.clone()
+        },
+        ..status
+    };
+    assert!(
+        crate::packages::served(&zipped, dir.path()).is_none(),
+        "a world zip isn't a Game's"
+    );
+}

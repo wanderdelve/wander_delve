@@ -58,14 +58,16 @@ impl PlayingScreen {
         };
         let worlds = shared.worlds.clone();
         let pins = shared.pins.clone();
+        let installed = shared.folders.packages();
         self.stage = Stage::Checking(Loading::start(ctx, move || {
             let (status, _ping) = net::status(&addr, &pins)?;
             let world = worlds.by_hash(&status.world.hash);
-            let source = world
-                .as_ref()
-                .and_then(|id| worlds.files(id))
-                .and_then(|(path, _)| Files::open(&path).ok())
-                .map(|files| Arc::new(Source::from(files)));
+            let source = crate::packages::served(&status, &installed)
+                .or_else(|| {
+                    let (path, _) = worlds.files(world.as_ref()?)?;
+                    Some(Source::from(Files::open(&path).ok()?))
+                })
+                .map(Arc::new);
             Ok(Checked {
                 status,
                 world,

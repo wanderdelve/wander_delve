@@ -136,3 +136,22 @@ pub fn hear_from(audio: &mut crate::audio::Audio, set: &PackageSet) {
     );
     audio.heard_from = key;
 }
+
+/// The World a server runs as a Game, read from its releases installed in `installed`: exactly
+/// the packages the server says it runs, as a set. None where it isn't a Game's, or isn't
+/// installed whole here.
+pub fn served(status: &wanderdelve_protocol::status::Status, installed: &Path) -> Option<Source> {
+    if !status.world.release {
+        return None;
+    }
+    let installed = wanderdelve_game::installed::Packages::new(installed);
+    let paths: Option<Vec<PathBuf>> = status
+        .packages
+        .iter()
+        .map(|p| installed.by_hash(&p.hash).map(|i| i.path))
+        .collect();
+    let world = installed.by_hash(&status.world.hash)?.manifest.slug;
+    let read = PackageSet::open(&paths?).and_then(|set| Source::package(Arc::new(set), &world));
+    read.inspect_err(|e| tracing::warn!("couldn't read the packages {} runs: {e}", status.name))
+        .ok()
+}
