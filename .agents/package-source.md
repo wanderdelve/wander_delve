@@ -8,6 +8,7 @@ Coordinates are feet in the Land, x east and z south, y up. Heights are quarter 
 
 ```
 package.json
+cover.png
 records/<kind>/<id>.json
 lands/<land>/land.json
 lands/<land>/records/<kind>/<id>.json
@@ -18,6 +19,7 @@ lands/<land>/caves/<network>.objects.jsonl
 assets/...
 ```
 
+- `cover.png`, if there is one, is a World's picture, shown beside its Games in Play and while one starts.
 - `records/` holds the package's own records: creatures, NPCs, dialogues, items, classes, professions, lore, structures, templates, notes and the rest.
 - A Land is a continent. `land.json` holds its own settings. Its `records/` hold what's placed in it or drawn on it: quests, spawns, regions, roads, worn areas, zones, gathering, slabs, structures placed, cave networks.
 - `ground/` holds its grids, a file a chunk and layer. `placements/` holds its trees and objects. `caves/` holds each cave network's air.
@@ -152,7 +154,7 @@ A release is one zip, what the client and server install and read in place: `wan
 
 - `package.json`, the manifest, with `holds` added: the kinds of its own records, its Lands' keys and the kinds of its assets, each in order.
 - `records.sqlite`: the package's records, each Land's settings and records, and every asset's metadata, in tables `records`, `lands`, `land_records` and `assets`, each record as its JSON. Its `application_id` marks it, and its `user_version` is the format.
-- Every other file at its path in the source: each Land's ground, placements and caves, and each asset's file. No `land.json`, records or metadata files.
+- Every other file at its path in the source: the cover, each Land's ground, placements and caves, and each asset's file. No `land.json`, records or metadata files.
 
 The same source always builds the same bytes: files in order of path, each with the same date (1980-01-01) and permissions, deflated alike, and the records file's rows put in in order and vacuumed. A release's hash is the zip's SHA-256, and it's installed as `<slug>-<version>-<hash8>.zip`.
 

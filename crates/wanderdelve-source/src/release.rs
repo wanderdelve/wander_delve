@@ -21,6 +21,9 @@ use crate::manifest::{Holds, MANIFEST, Manifest};
 use crate::records::{Records, is_word};
 use crate::release_db::{self, Contents};
 
+/// A World's picture, kept in its release as it is.
+pub const COVER: &str = "cover.png";
+
 /// A package's release.
 pub struct Release {
     pub manifest: Manifest,
@@ -66,6 +69,9 @@ pub fn build(path: &Path) -> Result<Release, Error> {
     };
     // Each file kept as it is, by its path in the zip.
     let mut files: Vec<String> = Vec::new();
+    if folder.read(COVER)?.is_some() {
+        files.push(COVER.to_string());
+    }
     for key in folder.folders("lands")? {
         if !is_word(&key) {
             return Err(Error::Name(format!("lands/{key}")));
@@ -186,6 +192,7 @@ mod tests {
     fn a_release_holds_the_package_and_is_the_same_every_time() {
         let dir = tempfile::tempdir().unwrap();
         let package = source(dir.path());
+        std::fs::write(dir.path().join(super::COVER), b"a picture").unwrap();
         let release = build(dir.path()).unwrap();
         let again = build(dir.path()).unwrap();
         assert_eq!((&release.bytes, &release.hash), (&again.bytes, &again.hash));
@@ -206,6 +213,7 @@ mod tests {
             walked,
             [
                 "assets/scores/vale/a.mid",
+                "cover.png",
                 "lands/main/placements/0_0.jsonl",
                 "package.json",
                 "records.sqlite",
