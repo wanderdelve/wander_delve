@@ -503,6 +503,56 @@ pub struct Marks {
     pub quests: Vec<crate::quest_map::Shown>,
 }
 
+impl Marks {
+    /// The marks for you standing at `at` on `continent`, facing `yaw`: your party near you, your
+    /// body while you're a ghost on this continent, the NPCs near you with quests for you, and the
+    /// quests tracked or `picked`.
+    pub fn of(
+        scene: &crate::scene::Scene,
+        continent: &str,
+        at: [f64; 2],
+        yaw: f64,
+        quests: &crate::quests::Quests,
+        picked: Option<&str>,
+    ) -> Marks {
+        let party = scene.party.as_ref().map_or_else(Vec::new, |p| {
+            p.members
+                .iter()
+                .filter_map(|m| {
+                    scene
+                        .near
+                        .get(&m.id)
+                        .map(|c| (m.name.clone(), [c.at[0], c.at[2]]))
+                })
+                .collect()
+        });
+        let body = scene
+            .death
+            .as_ref()
+            .filter(|(d, _)| d.state == "ghost")
+            .and_then(|(d, _)| d.corpse.as_ref())
+            .filter(|c| c.continent == continent)
+            .map(|c| ("Your body".to_string(), [c.at[0], c.at[2]]));
+        let givers = scene
+            .near
+            .values()
+            .filter(|c| !c.dead && (c.at[0] - at[0]).hypot(c.at[2] - at[1]) <= GIVERS_FT)
+            .filter_map(|c| {
+                let (glyph, color) = map_mark(&quests.marks.get(&c.id)?.mark)?;
+                Some((glyph, color, [c.at[0], c.at[2]]))
+            })
+            .collect();
+        Marks {
+            at,
+            yaw,
+            party,
+            pins: body.into_iter().collect(),
+            givers,
+            quests: crate::quest_map::on_map(&quests.log, crate::quest_view::TRACKED, picked, continent),
+        }
+    }
+}
+
 const AREA_FILL: Color32 = Color32::from_rgba_unmultiplied_const(232, 178, 32, 72);
 const AREA_EDGE: Color32 = Color32::from_rgb(0xb0, 0x7d, 0x0c);
 const MARK: Color32 = Color32::from_rgb(0xf2, 0xc4, 0x18);

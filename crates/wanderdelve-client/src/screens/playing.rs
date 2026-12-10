@@ -833,49 +833,14 @@ impl PlayingScreen {
                 &walking.ground,
                 [walking.walker.at[0], walking.walker.at[2]],
             );
-            let party = scene.party.as_ref().map_or_else(Vec::new, |p| {
-                p.members
-                    .iter()
-                    .filter_map(|m| {
-                        scene
-                            .near
-                            .get(&m.id)
-                            .map(|c| (m.name.clone(), [c.at[0], c.at[2]]))
-                    })
-                    .collect()
-            });
-            let here = [walking.walker.at[0], walking.walker.at[2]];
-            let body = scene
-                .death
-                .as_ref()
-                .filter(|(d, _)| d.state == "ghost")
-                .and_then(|(d, _)| d.corpse.as_ref())
-                .filter(|c| c.continent == walking.continent)
-                .map(|c| ("Your body".to_string(), [c.at[0], c.at[2]]));
-            let givers = scene
-                .near
-                .values()
-                .filter(|c| {
-                    !c.dead && (c.at[0] - here[0]).hypot(c.at[2] - here[1]) <= crate::map_view::GIVERS_FT
-                })
-                .filter_map(|c| {
-                    let (glyph, color) = crate::map_view::map_mark(&quests.marks.get(&c.id)?.mark)?;
-                    Some((glyph, color, [c.at[0], c.at[2]]))
-                })
-                .collect();
-            let marks = crate::map_view::Marks {
-                at: here,
-                yaw: walking.walker.yaw,
-                party,
-                pins: body.into_iter().collect(),
-                givers,
-                quests: crate::quest_map::on_map(
-                    &quests.log,
-                    crate::quest_view::TRACKED,
-                    quest_windows.picked(),
-                    &walking.continent,
-                ),
-            };
+            let marks = crate::map_view::Marks::of(
+                scene,
+                &walking.continent,
+                [walking.walker.at[0], walking.walker.at[2]],
+                walking.walker.yaw,
+                quests,
+                quest_windows.picked(),
+            );
             maps.minimap(
                 ui.ctx(),
                 ui.ctx().content_rect(),
