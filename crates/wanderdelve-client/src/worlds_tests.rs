@@ -151,3 +151,30 @@ fn a_world_is_found_by_its_hash_as_a_server_gives_it() {
     zip_world(dir.path(), "fixture", &[("extra.txt", b"changed")]);
     assert_eq!(worlds.by_hash(&hash), None);
 }
+
+#[test]
+fn world_package_folders_list_beside_the_zips() {
+    use wanderdelve_source::{Kind, Manifest, Package};
+    let dir = tempfile::tempdir().unwrap();
+    zip_world(dir.path(), "fixture", &[]);
+    let mut package = Package::new(Manifest::new("small", Kind::World, "Small"));
+    let serde_json::Value::Object(settings) = serde_json::json!({"name": "Small world"}) else {
+        unreachable!()
+    };
+    package.records.insert("world", "settings", settings).unwrap();
+    package.write(&dir.path().join("small")).unwrap();
+    std::fs::create_dir(dir.path().join("empty")).unwrap();
+
+    let worlds = ZipWorlds::new(dir.path());
+    assert!(worlds.has_any());
+    let list = worlds.list();
+    let names: Vec<(&str, &str)> = list.iter().map(|w| (w.id.as_str(), w.name.as_str())).collect();
+    assert_eq!(
+        names,
+        [("fixture", "Fixture"), ("small", "Small world")],
+        "a folder without a package isn't one"
+    );
+    assert_eq!(list[1].problem, None);
+    let (path, saves) = worlds.files("small").unwrap();
+    assert_eq!((path, saves), (dir.path().join("small"), worlds.saves("small")));
+}

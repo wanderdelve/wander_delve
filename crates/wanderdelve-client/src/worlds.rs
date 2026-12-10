@@ -140,8 +140,8 @@ pub trait Worlds: Send + Sync {
     fn install(&self, name: &str, zip: &[u8], hash: &str) -> Result<String, String>;
 }
 
-/// The worlds as zips in a folder. Beside each `<id>.zip` are its save file, `<id>.sqlite`, and
-/// what you've set for it, `<id>.toml`.
+/// The worlds as zips in a folder, and World packages as folders there. Beside each `<id>.zip`
+/// or `<id>/` are its save file, `<id>.sqlite`, and what you've set for it, `<id>.toml`.
 #[derive(Debug, Clone)]
 pub struct ZipWorlds {
     dir: PathBuf,
@@ -191,19 +191,32 @@ impl ZipWorlds {
         Some(hash)
     }
 
-    /// The world zips in the folder, by id.
+    /// The world zips and package folders in the folder, by id.
     fn zips(&self) -> Vec<(String, PathBuf)> {
         let Ok(dir) = std::fs::read_dir(&self.dir) else {
             return Vec::new();
         };
         dir.filter_map(Result::ok)
             .map(|entry| entry.path())
-            .filter(|path| is_zip(path))
-            .filter_map(|path| Some((path.file_stem()?.to_str()?.to_owned(), path)))
+            .filter_map(|path| {
+                let id = if is_package(&path) {
+                    path.file_name()?
+                } else if is_zip(&path) {
+                    path.file_stem()?
+                } else {
+                    return None;
+                };
+                Some((id.to_str()?.to_owned(), path))
+            })
             .collect()
     }
 
+    /// World `id`'s package folder, if it has one, or its zip.
     fn zip(&self, id: &str) -> PathBuf {
+        let folder = self.dir.join(id);
+        if is_package(&folder) {
+            return folder;
+        }
         self.dir.join(format!("{id}.zip"))
     }
 
@@ -224,6 +237,9 @@ impl ZipWorlds {
     }
 
     fn entry(&self, id: String, path: &Path) -> WorldEntry {
+        if is_package(path) {
+            return package_entry(id, path);
+        }
         let files = match Files::open(path) {
             Ok(files) => files,
             Err(err) => {
@@ -286,8 +302,9 @@ impl Worlds for ZipWorlds {
     }
 
     fn has_any(&self) -> bool {
-        std::fs::read_dir(&self.dir)
-            .is_ok_and(|mut dir| dir.any(|entry| entry.is_ok_and(|entry| is_zip(&entry.path()))))
+        std::fs::read_dir(&self.dir).is_ok_and(|mut dir| {
+            dir.any(|entry| entry.is_ok_and(|entry| is_zip(&entry.path()) || is_package(&entry.path())))
+        })
     }
 
     fn details(&self, id: &str) -> Result<WorldDetails, String> {
@@ -373,6 +390,40 @@ impl Worlds for ZipWorlds {
         zips.into_iter()
             .find(|(_, path)| self.hash(path).as_deref() == Some(hash))
             .map(|(id, _)| id)
+    }
+}
+
+/// Whether `path` is a package's folder.
+fn is_package(path: &Path) -> bool {
+    path.join("package.json").is_file()
+}
+
+/// A World package's entry: its name from its settings.
+fn package_entry(id: String, path: &Path) -> WorldEntry {
+    let read = wanderdelve_source::PackageSet::open(&[path.to_path_buf()])
+        .map_err(|e| e.to_string())
+        .and_then(|set| {
+            let slug = set.members()[0].slug().to_string();
+            wanderdelve_world::source::Source::package(Arc::new(set), &slug).map_err(|e| e.to_string())
+        })
+        .and_then(|source| source.settings().map_err(|e| e.to_string()));
+    let (name, problem) = match read {
+        Ok(settings) => (
+            settings
+                .as_ref()
+                .and_then(|s| s["name"].as_str())
+                .unwrap_or_default()
+                .trim()
+                .to_owned(),
+            None,
+        ),
+        Err(e) => (String::new(), Some(e)),
+    };
+    WorldEntry {
+        name: if name.is_empty() { id.clone() } else { name },
+        id,
+        cover: None,
+        problem,
     }
 }
 

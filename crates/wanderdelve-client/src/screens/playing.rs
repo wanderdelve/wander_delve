@@ -68,9 +68,7 @@ struct Session {
     message: String,
     conn: Connection,
     scene: Scene,
-    /// The world's files, to walk and draw its ground.
-    files: Option<Arc<Files>>,
-    /// The world's content, from its files.
+    /// The world's content and ground, from its files or its package.
     source: Option<Arc<Source>>,
     /// You in the world, once the server's welcomed you, and when the last frame was.
     walking: Option<Walking>,
@@ -170,10 +168,9 @@ impl Session {
         server: String,
         message: String,
         conn: Connection,
-        files: Option<Arc<Files>>,
+        source: Option<Arc<Source>>,
         host: Option<Host>,
     ) -> Session {
-        let source = files.as_ref().map(|f| Arc::new(Source::from(f.clone())));
         let dialogues = source
             .as_ref()
             .map(|s| wanderdelve_world::World::dialogues_in(s))
@@ -196,7 +193,6 @@ impl Session {
             message,
             conn,
             scene: Scene::default(),
-            files,
             source,
             walking: None,
             last_frame: None,
@@ -365,8 +361,8 @@ struct Checked {
     status: Status,
     ping: Duration,
     world: Option<String>,
-    /// That world's files, here.
-    files: Option<Arc<Files>>,
+    /// That world's content, here.
+    source: Option<Arc<Source>>,
     /// The servers the app knows, to connect with.
     pins: Arc<Pins>,
 }
@@ -411,16 +407,16 @@ impl PlayingScreen {
         self.stage = Stage::Checking(Loading::start(ctx, move || {
             let (status, ping) = net::status(&addr, &pins)?;
             let world = worlds.by_hash(&status.world.hash);
-            let files = world
+            let source = world
                 .as_ref()
                 .and_then(|id| worlds.files(id))
                 .and_then(|(path, _)| Files::open(&path).ok())
-                .map(Arc::new);
+                .map(|files| Arc::new(Source::from(files)));
             Ok(Checked {
                 status,
                 ping,
                 world,
-                files,
+                source,
                 pins,
             })
         }));
@@ -454,8 +450,8 @@ impl PlayingScreen {
         };
         let repaint = ctx.clone();
         let conn = host.connect(&self.login, move || repaint.request_repaint());
-        let files = Some(host.world().files.clone());
-        let mut session = Session::new("Alone".into(), String::new(), conn, files, Some(host));
+        let source = Some(host.world().source.clone());
+        let mut session = Session::new("Alone".into(), String::new(), conn, source, Some(host));
         session.keys = crate::character_keys::Keys::new(crate::character_keys::Store::Alone, &self.login);
         session.keys.read(ctx, session.host.as_ref());
         Stage::Playing(Box::new(session))
@@ -470,7 +466,7 @@ impl PlayingScreen {
             status,
             ping,
             world,
-            files,
+            source,
             pins,
         } = match checked {
             Ok(checked) => checked,
@@ -496,7 +492,7 @@ impl PlayingScreen {
                     format!("{server} · {} ms", ping.as_millis()),
                     status.message,
                     conn,
-                    files,
+                    source,
                     None,
                 );
                 let store = crate::character_keys::Store::Server {
@@ -686,7 +682,6 @@ impl PlayingScreen {
             crafts,
             profession_windows,
             maps,
-            files,
             source,
             records,
             record_windows,
@@ -1364,7 +1359,10 @@ impl PlayingScreen {
                 let dir = crate::packages::folder(&shared.folders.packages());
                 Arc::new(wanderdelve_render::objects::WithObjects {
                     inner: walking.ground.clone(),
-                    catalogue: crate::packages::catalogue_with(&dir, files.as_deref()),
+                    catalogue: crate::packages::catalogue_with(
+                        &dir,
+                        source.as_ref().and_then(|s| s.files()).map(|f| &**f),
+                    ),
                 })
             });
             shared.view = Some(WorldView {
