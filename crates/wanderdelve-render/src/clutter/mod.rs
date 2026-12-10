@@ -5,6 +5,7 @@
 //! those ranges. Where each grows is `place.rs`.
 
 pub mod place;
+pub mod shapes;
 
 use std::collections::HashMap;
 use std::sync::LazyLock;

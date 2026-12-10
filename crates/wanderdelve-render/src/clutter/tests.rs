@@ -76,3 +76,52 @@ fn clutter_grows_where_the_old_client_grows_it() {
         }
     }
 }
+
+#[test]
+fn every_kinds_shapes_are_made_about_a_foot_big() {
+    use super::shapes::variants;
+    for (name, kind) in super::KINDS.iter() {
+        for part in &kind.parts {
+            let shapes = variants(&part.shape);
+            if part.shape.starts_with("vine") {
+                assert!(shapes.is_empty(), "vines wait for cave mouths");
+                continue;
+            }
+            assert!(!shapes.is_empty(), "{name}'s {}", part.shape);
+            for shape in shapes {
+                assert_eq!(shape.positions.len() % 3, 0);
+                assert_eq!(shape.normals.len(), shape.positions.len());
+                for (p, n) in shape.positions.iter().zip(&shape.normals) {
+                    assert!(p.iter().all(|v| v.abs() <= 1.2), "{}: {p:?}", part.shape);
+                    assert!(p[1] >= -0.6, "{} stands about on the ground: {p:?}", part.shape);
+                    let length = n.iter().map(|v| v * v).sum::<f32>().sqrt();
+                    // A blade's tip has no area, and no normal.
+                    assert!(
+                        (length - 1.0).abs() < 1e-4 || length == 0.0,
+                        "{}: normal {n:?}",
+                        part.shape
+                    );
+                }
+            }
+        }
+    }
+    // Nine blades of two segments, two triangles each.
+    assert_eq!(variants("tuft")[0].positions.len(), 9 * 2 * 2 * 3);
+    assert_eq!(variants("fern").len(), 4);
+    let lily = &variants("lily")[0];
+    assert!(lily.normals.iter().all(|n| n[1] > 0.99), "a lily pad faces up");
+    let patch = &variants("patch")[0];
+    assert!(patch.normals.iter().all(|n| n[1] > 0.99), "a patch faces up");
+}
+
+#[test]
+fn the_frond_picture_has_a_stem_and_leaflets_on_clear() {
+    use super::shapes::{FROND_H, FROND_W, frond_picture};
+    let pixels = frond_picture();
+    let alpha = |x: u32, y: u32| pixels[((y * FROND_W + x) * 4 + 3) as usize];
+    assert_eq!(alpha(FROND_W / 2, FROND_H - 1), 255, "the stem's foot");
+    assert_eq!(alpha(0, 0), 0, "clear in the corner");
+    let covered = pixels.chunks(4).filter(|p| p[3] == 255).count() as f64;
+    let share = covered / f64::from(FROND_W * FROND_H);
+    assert!((0.2..0.8).contains(&share), "leaflets cover {share}");
+}

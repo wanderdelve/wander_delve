@@ -121,7 +121,7 @@ fn wedge() -> Triangles {
 
 /// three.js's CylinderGeometry(top, bottom, 1, sides), closed: its side, then its top, then its
 /// bottom, each cap only where its radius is over nothing.
-fn cylinder(top: f64, bottom: f64, sides: usize) -> Triangles {
+pub(crate) fn cylinder(top: f64, bottom: f64, sides: usize) -> Triangles {
     let ring = |radius: f64, y: f64| -> Vec<DVec3> {
         (0..=sides)
             .map(|x| {
@@ -165,7 +165,11 @@ fn cylinder(top: f64, bottom: f64, sides: usize) -> Triangles {
 
 /// three.js's PolyhedronGeometry: each face cut into `detail + 1` rows of triangles, every corner
 /// pushed out to `radius`.
-fn polyhedron((corners, index): &(Vec<DVec3>, Vec<usize>), radius: f64, detail: usize) -> Triangles {
+pub(crate) fn polyhedron(
+    (corners, index): &(Vec<DVec3>, Vec<usize>),
+    radius: f64,
+    detail: usize,
+) -> Triangles {
     let cols = detail + 1;
     let mut out = Vec::new();
     for t in index.chunks(3) {
@@ -201,7 +205,7 @@ fn polyhedron((corners, index): &(Vec<DVec3>, Vec<usize>), radius: f64, detail: 
     map(out, |p| p.normalize() * radius)
 }
 
-fn icosahedron() -> (Vec<DVec3>, Vec<usize>) {
+pub(crate) fn icosahedron() -> (Vec<DVec3>, Vec<usize>) {
     let t = (1.0 + 5f64.sqrt()) / 2.0;
     let c = [
         [-1.0, t, 0.0],
@@ -224,7 +228,7 @@ fn icosahedron() -> (Vec<DVec3>, Vec<usize>) {
     (c.iter().map(|p| DVec3::from_array(*p)).collect(), index)
 }
 
-fn dodecahedron() -> (Vec<DVec3>, Vec<usize>) {
+pub(crate) fn dodecahedron() -> (Vec<DVec3>, Vec<usize>) {
     let t = (1.0 + 5f64.sqrt()) / 2.0;
     let r = 1.0 / t;
     let c = [
