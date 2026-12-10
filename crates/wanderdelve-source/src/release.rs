@@ -1,0 +1,222 @@
+//! A package's release: one zip the client and server install and read in place.
+//!
+//! It holds the package's manifest (`package.json`) with what it holds added, its records and
+//! every asset's metadata in `records.sqlite` (release_db.rs), and the rest of its files at their
+//! paths in the source: each Land's ground, placements and caves, and each asset's file. The same
+//! source always makes the same bytes: files in order of path, each with the same date and
+//! permissions, deflated alike. Its hash is the zip's SHA-256, and it's named for it.
+
+use std::io::{Cursor, Write};
+use std::path::Path;
+
+use sha2::{Digest, Sha256};
+use zip::write::{SimpleFileOptions, ZipWriter};
+use zip::{CompressionMethod, DateTime};
+
+use crate::Error;
+use crate::assets::{DIR, list};
+use crate::files::Folder;
+use crate::land::Land;
+use crate::manifest::{Holds, MANIFEST, Manifest};
+use crate::records::{Records, is_word};
+use crate::release_db::{self, Contents};
+
+/// A package's release.
+pub struct Release {
+    pub manifest: Manifest,
+    /// The zip.
+    pub bytes: Vec<u8>,
+    /// The zip's SHA-256, in hex.
+    pub hash: String,
+}
+
+impl Release {
+    /// The name it's installed by: `<slug>-<version>-<hash8>.zip`.
+    pub fn file_name(&self) -> String {
+        format!(
+            "{}-{}-{}.zip",
+            self.manifest.slug,
+            self.manifest.version,
+            &self.hash[..8]
+        )
+    }
+}
+
+/// The release of the package in source folder `path`.
+pub fn build(path: &Path) -> Result<Release, Error> {
+    let folder = Folder::open(path)?;
+    if folder.is_release() {
+        return Err(Error::Invalid(
+            path.display().to_string(),
+            "is a release already".into(),
+        ));
+    }
+    let mut manifest = Manifest::read(&folder)?;
+    let mut contents = Contents {
+        records: Records::read(&folder, "records")?,
+        ..Contents::default()
+    };
+    // Each file kept as it is, by its path in the zip.
+    let mut files: Vec<String> = Vec::new();
+    for key in folder.folders("lands")? {
+        if !is_word(&key) {
+            return Err(Error::Name(format!("lands/{key}")));
+        }
+        let land = Land::read_records(&folder, &key)?;
+        contents.lands.insert(key.clone(), (land.settings, land.records));
+        let dir = format!("lands/{key}");
+        for file in folder.walk(&dir)? {
+            if file != "land.json" && !file.starts_with("records/") {
+                files.push(format!("{dir}/{file}"));
+            }
+        }
+    }
+    for kind in folder.folders(DIR)? {
+        for asset in list(&folder, &kind)? {
+            files.push(asset.path);
+            contents.assets.insert((kind.clone(), asset.id), asset.meta);
+        }
+    }
+    manifest.holds = Some(Holds {
+        records: contents.records.kinds().map(str::to_string).collect(),
+        lands: contents.lands.keys().cloned().collect(),
+        assets: folder.folders(DIR)?,
+    });
+    let mut zipped: Vec<(String, Vec<u8>)> = vec![
+        (
+            MANIFEST.to_string(),
+            crate::pretty(&serde_json::to_value(&manifest).expect("a manifest is JSON")),
+        ),
+        (release_db::NAME.to_string(), release_db::write(&contents)?),
+    ];
+    for file in files {
+        let bytes = folder.read(&file)?.expect("a file just listed is there");
+        zipped.push((file, bytes));
+    }
+    zipped.sort_by(|a, b| a.0.cmp(&b.0));
+    let bytes = zip_of(&zipped).map_err(|e| Error::Invalid(path.display().to_string(), e.to_string()))?;
+    let hash = Sha256::digest(&bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    Ok(Release {
+        manifest,
+        bytes,
+        hash,
+    })
+}
+
+/// `files` zipped, in their order, each alike but for its name and bytes.
+fn zip_of(files: &[(String, Vec<u8>)]) -> zip::result::ZipResult<Vec<u8>> {
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default()
+        .compression_method(CompressionMethod::Deflated)
+        .compression_level(Some(6))
+        .last_modified_time(DateTime::default())
+        .unix_permissions(0o644)
+        .large_file(false);
+    for (name, bytes) in files {
+        zip.start_file(name.as_str(), options)?;
+        zip.write_all(bytes)?;
+    }
+    Ok(zip.finish()?.into_inner())
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Map, json};
+
+    use super::build;
+    use crate::assets::Asset;
+    use crate::files::Folder;
+    use crate::land::{Chunk, Land};
+    use crate::manifest::{Holds, Kind, Manifest};
+    use crate::package::Package;
+    use crate::{Error, release_db};
+
+    /// A small World package's source in `dir`.
+    fn source(dir: &std::path::Path) -> Package {
+        let mut p = Package::new(Manifest::new("small", Kind::World, "Small"));
+        let record = json!({"id": "a", "title": "Lore"}).as_object().unwrap().clone();
+        p.records.insert("lore", "a", record.clone()).unwrap();
+        let mut land = Land::new("main").unwrap();
+        land.settings = json!({"name": "Main"}).as_object().unwrap().clone();
+        land.records.insert("quests", "q1", record).unwrap();
+        land.ground.insert(0, 0, Chunk::flat(4));
+        land.placements
+            .add(crate::placements::Placement::new("built:tree", 10.0, 10.0))
+            .unwrap();
+        p.lands.insert("main".to_string(), land);
+        p.assets
+            .insert(
+                "scores",
+                "vale/a",
+                Asset::new(Map::new(), "a.mid", b"midi".to_vec()),
+            )
+            .unwrap();
+        p.write(dir).unwrap();
+        p
+    }
+
+    #[test]
+    fn a_release_holds_the_package_and_is_the_same_every_time() {
+        let dir = tempfile::tempdir().unwrap();
+        let package = source(dir.path());
+        let release = build(dir.path()).unwrap();
+        let again = build(dir.path()).unwrap();
+        assert_eq!((&release.bytes, &release.hash), (&again.bytes, &again.hash));
+        assert_eq!(release.hash.len(), 64);
+        assert_eq!(
+            release.file_name(),
+            format!("small-0.1.0-{}.zip", &release.hash[..8])
+        );
+
+        let path = dir.path().join(release.file_name());
+        std::fs::write(&path, &release.bytes).unwrap();
+        let zip = Folder::open(&path).unwrap();
+        let mut walked = zip.walk("").unwrap();
+        walked.retain(|f| !f.starts_with("lands/main/ground/"));
+        assert_eq!(
+            walked,
+            [
+                "assets/scores/vale/a.mid",
+                "lands/main/placements/0_0.jsonl",
+                "package.json",
+                "records.sqlite",
+            ]
+        );
+        assert!(!zip.files("lands/main/ground").unwrap().is_empty());
+        assert_eq!(zip.read("assets/scores/vale/a.mid").unwrap().unwrap(), b"midi");
+        let manifest = Manifest::read(&zip).unwrap();
+        assert_eq!(
+            manifest.holds,
+            Some(Holds {
+                records: vec!["lore".into()],
+                lands: vec!["main".into()],
+                assets: vec!["scores".into()],
+            })
+        );
+        let contents = release_db::read(&zip.read("records.sqlite").unwrap().unwrap()).unwrap();
+        assert_eq!(contents.records, package.records);
+        let (settings, records) = &contents.lands["main"];
+        assert_eq!(
+            (settings, records),
+            (&package.lands["main"].settings, &package.lands["main"].records)
+        );
+        assert_eq!(
+            contents.assets[&("scores".to_string(), "vale/a".to_string())],
+            json!({"file": "a.mid"}).as_object().unwrap().clone()
+        );
+
+        let mut archive = zip::ZipArchive::new(std::fs::File::open(&path).unwrap()).unwrap();
+        for i in 0..archive.len() {
+            let entry = archive.by_index_raw(i).unwrap();
+            assert_eq!(
+                entry.last_modified(),
+                Some(zip::DateTime::default()),
+                "no build's own time"
+            );
+        }
+        assert!(matches!(build(&path), Err(Error::Invalid(_, why)) if why.contains("a release already")));
+    }
+}

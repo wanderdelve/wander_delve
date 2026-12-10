@@ -12,6 +12,7 @@ pub mod manifest;
 pub mod package;
 pub mod placements;
 pub mod records;
+pub mod release;
 pub mod release_db;
 pub mod set;
 pub mod zipped;

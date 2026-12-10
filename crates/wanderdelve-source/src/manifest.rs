@@ -19,6 +19,22 @@ pub struct Manifest {
     pub format: u32,
     #[serde(default)]
     pub dependencies: Vec<Dependency>,
+    /// What a release holds, so it can be sorted and asked of without opening its records. A
+    /// package's source hasn't got it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub holds: Option<Holds>,
+}
+
+/// The kinds of content a release holds, each list in order.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Holds {
+    /// The kinds of its own records.
+    pub records: Vec<String>,
+    /// Its Lands' keys.
+    pub lands: Vec<String>,
+    /// The kinds of its assets.
+    pub assets: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -66,6 +82,7 @@ impl Manifest {
             },
             format: FORMAT,
             dependencies: Vec::new(),
+            holds: None,
         }
     }
 
