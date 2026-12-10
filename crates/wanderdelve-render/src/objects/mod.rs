@@ -6,6 +6,7 @@ pub mod cards;
 pub mod csg;
 pub mod decals;
 pub mod images;
+pub mod leafsets;
 pub mod lettering;
 pub mod lofi;
 pub mod pictures;

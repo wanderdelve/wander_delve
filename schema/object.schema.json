@@ -173,6 +173,23 @@
             "maxItems": 3,
             "description": "swept out from this point of view as a cone, feet from the object's centre"
           },
+          "strips": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 256,
+            "description": "a leafset's strips, each its points in order, [x, y, z, width, twist]: feet from the piece's middle, its width there in feet, and its twist in degrees about the way it runs. Twist is counted from a frame carried smoothly along the strip, as tube sets carry their rings, so 0 is no roll of its own: a strip starting level lies flat facing up, and one starting straight up faces east. Strips are seen from both sides",
+            "items": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 64,
+              "items": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 5,
+                "maxItems": 5
+              }
+            }
+          },
           "outline": {
             "type": "array",
             "minItems": 3,
@@ -241,7 +258,7 @@
         "properties": {
           "type": {
             "type": "string",
-            "description": "a primitive (box, wedge, cylinder, cone, sphere, pyramid, tetrahedron, dodecahedron; icosahedron, a faceted 20-sided one; or dome, the top half of a sphere on a flat floor, drawn smooth); polygon, a flat outline lying across its box's middle, facing up; tubes, a tube set; cards, a card set; flowingSurface, a flowing surface; or cloud, a cloud of moving puffs"
+            "description": "a primitive (box, wedge, cylinder, cone, sphere, pyramid, tetrahedron, dodecahedron; icosahedron, a faceted 20-sided one; or dome, the top half of a sphere on a flat floor, drawn smooth); polygon, a flat outline lying across its box's middle, facing up; leafset, flat strips such as blades, stems and fronds; tubes, a tube set; cards, a card set; flowingSurface, a flowing surface; or cloud, a cloud of moving puffs"
           },
           "size": {
             "type": "array",

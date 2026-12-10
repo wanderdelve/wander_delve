@@ -7,6 +7,7 @@
 use glam::{DQuat, DVec3};
 
 use super::csg::{Corner, subtract};
+use super::leafsets::leafset_geometry;
 use super::primitives::{TYPES, dome_normal, polygon, primitive};
 use super::recipe::{Piece, Recipe};
 use super::tubes::{Section, tubes_geometry};
@@ -135,7 +136,7 @@ pub fn piece_triangles(piece: &Piece, crude: bool) -> Option<Vec<[DVec3; 3]>> {
 }
 
 /// A piece's corners in place in its object, their own normals (zero for their faces'), and their
-/// edge distances and edging; or None for a piece that isn't a primitive or tube set.
+/// edge distances and edging; or None for a piece that isn't a primitive, tube set or leafset.
 #[allow(clippy::type_complexity)]
 fn piece_corners(piece: &Piece) -> Option<(Vec<DVec3>, Vec<DVec3>, (Vec<[f32; 4]>, Vec<f32>))> {
     if piece.kind == "tubes" {
@@ -158,6 +159,14 @@ fn piece_corners(piece: &Piece) -> Option<(Vec<DVec3>, Vec<DVec3>, (Vec<[f32; 4]
             .map(|c| if c.edge.is_some() { 0.5 } else { 0.0 })
             .collect();
         return Some((points, normals, (dist, on)));
+    }
+    if piece.kind == "leafset" {
+        let corners = leafset_geometry(piece.strips.as_deref().unwrap_or_default());
+        let (at, q) = (DVec3::from_array(piece.at), turn_of(piece.turn));
+        let points = corners.iter().map(|c| q * c.at + at).collect();
+        let normals = corners.iter().map(|c| q * c.out).collect();
+        let none = (vec![[0.0; 4]; corners.len()], vec![0.0; corners.len()]);
+        return Some((points, normals, none));
     }
     let tris = piece_triangles(piece, piece.crude)?;
     let points: Vec<DVec3> = tris.into_iter().flatten().collect();
@@ -314,7 +323,8 @@ pub fn object_mesh(recipe: &Recipe, params: &[String]) -> Option<ObjectMesh> {
         Some(all.chunks(3).map(|t| [t[0], t[1], t[2]]).collect())
     };
     let drawn = |p: &Piece| {
-        (TYPES.contains(&p.kind.as_str()) || matches!(p.kind.as_str(), "tubes" | "polygon")) && !p.pictured()
+        (TYPES.contains(&p.kind.as_str()) || matches!(p.kind.as_str(), "tubes" | "polygon" | "leafset"))
+            && !p.pictured()
     };
     let holes: Vec<Vec<[Corner; 3]>> = recipe
         .pieces

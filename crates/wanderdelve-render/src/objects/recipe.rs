@@ -59,6 +59,9 @@ pub struct Piece {
     pub kinds: Option<Vec<CardKind>>,
     pub crown: Option<[f64; 3]>,
     pub cards: Option<Vec<String>>,
+    /// A leafset's strips, each its points [x, y, z, width, twist], as `objects/leafsets.rs` reads
+    /// them.
+    pub strips: Option<Vec<Vec<[f64; 5]>>>,
     /// A repeating image laid over it.
     pub tile: Option<Tile>,
     /// Images laid on its faces.

@@ -166,6 +166,32 @@ fn a_polygon_lies_flat_facing_up_filling_its_outline_whichever_way_round() {
 }
 
 #[test]
+fn a_leafsets_strips_are_drawn_in_its_colour_turned_and_moved_as_its_piece_is() {
+    let recipe: super::recipe::Recipe = serde_json::from_value(serde_json::json!({
+        "palette": [{"color": "#30a030"}],
+        "pieces": [{"type": "leafset", "size": [0.2, 1, 0.2], "at": [3, 0, 0], "turn": [90, 0, 0], "color": 0,
+            "strips": [[[0, 0, 0, 0.2, 0], [0, 0.5, 0, 0.1, 0], [0, 1, 0, 0, 0]], [[1, 0, 0, 0.2, 0]]]}]
+    }))
+    .unwrap();
+    let mesh = object_mesh(&recipe, &[]).unwrap();
+    assert_eq!(mesh.triangles(), 8, "one blade's two spans, both ways round");
+    assert!(
+        mesh.positions.iter().all(|p| p[2].abs() < 1e-6),
+        "wide east to west, once turned"
+    );
+    assert!(
+        mesh.positions.iter().any(|p| (p[0] - 3.1).abs() < 1e-6),
+        "about its middle"
+    );
+    let front = glam::Vec3::from(mesh.normals[0]);
+    assert!(
+        front.z.abs() > 0.999,
+        "turned a quarter from facing east: {front}"
+    );
+    assert!(mesh.colors.iter().all(|c| c[1] > c[0] && c[1] > c[2]));
+}
+
+#[test]
 fn a_placements_params_take_the_palettes_param_colours_in_turn() {
     let recipe: super::recipe::Recipe = serde_json::from_value(serde_json::json!({
         "palette": [{"color": "#ff0000", "param": true}, {"color": "#00ff00"}, {"color": "#0000ff", "param": true}],

@@ -100,6 +100,19 @@ fn normalized(v: DVec3) -> DVec3 {
     if l == 0.0 { v } else { v / l }
 }
 
+/// The way across a swept path at a point heading `along`, carried on from the way across at the
+/// point before, `across`, so it doesn't roll of its own: that way with its part along the path
+/// taken out. A path's first point starts it straight up, or east where the path heads nearly
+/// straight up or down.
+pub(crate) fn carried(across: Option<DVec3>, along: DVec3) -> DVec3 {
+    let mut a = across.unwrap_or(if along.y.abs() < 0.9 { DVec3::Y } else { DVec3::X });
+    a -= along * a.dot(along);
+    if a.length_squared() < 1e-8 {
+        a = DVec3::Z.cross(along);
+    }
+    normalized(a)
+}
+
 /// What a tube left behind for those growing from it.
 struct Done {
     points: Vec<[f64; 4]>,
@@ -201,12 +214,7 @@ pub fn tubes_geometry(texts: &[String], section: Section) -> Vec<TubeCorner> {
             if along.length_squared() == 0.0 {
                 along = DVec3::Y;
             }
-            let mut a = across.unwrap_or(if along.y.abs() < 0.9 { DVec3::Y } else { DVec3::X });
-            a -= along * a.dot(along);
-            if a.length_squared() < 1e-8 {
-                a = DVec3::Z.cross(along);
-            }
-            let a = normalized(a);
+            let a = carried(across, along);
             across = Some(a);
             let side = along.cross(a);
             if i > 0 {
