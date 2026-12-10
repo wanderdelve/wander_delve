@@ -1567,7 +1567,6 @@ pub(super) fn head(
         }
     }
 
-    out.label("face");
     // Face markings and wear, laid a little proud of the face.
     let on = |dy: f64, x: f64, proud: f64| add(front(dy, x), [0.0, 0.0, proud * s]);
     let marked = |name: &str| look.face.iter().any(|f| f == name);
@@ -1597,6 +1596,7 @@ pub(super) fn head(
         }
     };
     if marked("warpaint") {
+        out.label("face:warpaint");
         // Two slashes down each cheek, under the eyes.
         let paint = Paint::area("paint");
         for side in [-1.0, 1.0] {
@@ -1607,6 +1607,7 @@ pub(super) fn head(
         }
     }
     if marked("scar") {
+        out.label("face:scar");
         // A pale welt down the left cheek, from under the eye toward the jaw. As the old client
         // has it, the skin is an area's name, so its color isn't a number.
         let scar = skin_area([1.1, 0.8, 0.8]);
@@ -1620,6 +1621,7 @@ pub(super) fn head(
         );
     }
     if marked("sideburns") {
+        out.label("face:sideburns");
         // Strips of hair down in front of each ear, from the temples to the jaw.
         for side in [-1.0, 1.0] {
             let burn = [
@@ -1638,6 +1640,7 @@ pub(super) fn head(
         }
     }
     if marked("eyepatch") {
+        out.label("face:eyepatch");
         // A patch over the right eye, its strap running up across the forehead and round the head.
         let patch = Paint::Rgb([0.08, 0.07, 0.06]);
         let [cx, cy, cz] = front(0.34, -0.14);
@@ -1676,6 +1679,7 @@ pub(super) fn head(
         );
     }
     if marked("glasses") {
+        out.label("face:glasses");
         // Round wire rims before the eyes, a bridge over the nose and arms back to the ears.
         let metal = c.metal.clone();
         let rim = |x: f64| -> Vec<V3> {
@@ -1733,13 +1737,14 @@ pub(super) fn head(
     }
 
     let worn_jewelry = |name: &str| look.jewelry.iter().any(|j| j == name);
-    out.label("jewelry");
     if worn_jewelry("earrings") {
+        out.label("jewelry:earrings");
         for x in [-0.385, 0.385] {
             out.gem(p(x, 0.14, 0.0), 0.045 * s, &c.metal, &bones);
         }
     }
     if worn_jewelry("crown") {
+        out.label("jewelry:crown");
         // A band round the brow with points standing up from it.
         let band = |dy: f64, r: f64| {
             Ring::new(
@@ -1774,6 +1779,7 @@ pub(super) fn head(
         out.gem(p(0.0, 0.65, 0.4), 0.04 * s, &Paint::area("paint"), &bones);
     }
     if worn_jewelry("necklace") {
+        out.label("jewelry:necklace");
         let ring_at =
             |dy: f64, r: f64| Ring::new(p(0.0, dy, 0.02), [0.0, 1.0, 0.0], r * s, r * s, neck.clone());
         out.tube(

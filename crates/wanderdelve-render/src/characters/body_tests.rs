@@ -164,6 +164,11 @@ fn every_corner_says_which_part_of_the_body_it_is() {
     assert_eq!(changes("hair", "long".into()), "+hair");
     assert_eq!(changes("horns", "ram".into()), "+horns");
     assert_eq!(changes("tail", "whip".into()), "+tail");
+    assert_eq!(
+        changes("face", serde_json::json!(["scar", "glasses"])),
+        "+face:glasses +face:scar"
+    );
+    assert_eq!(changes("jewelry", serde_json::json!(["crown"])), "+jewelry:crown");
     assert_eq!(changes("ears", "pointed".into()), "~ears");
     assert_eq!(changes("muzzle", "canine".into()), "-ears -mouth +muzzle -nose");
     assert_eq!(
