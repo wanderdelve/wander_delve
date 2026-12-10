@@ -87,6 +87,23 @@ fn a_key_is_rebound_by_pressing_it() {
 }
 
 #[test]
+fn a_modifier_waits_for_the_key_held_with_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut harness = harness(&dir);
+    harness.get_by_label("Keybindings").click();
+    harness.run();
+    harness.get_by_label("Space").click();
+    harness.run();
+
+    harness.key_down_modifiers(egui::Modifiers::SHIFT, egui::Key::ShiftLeft);
+    harness.run();
+    assert!(harness.query_by_label("Press a key…").is_some());
+    harness.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::Num1);
+    harness.run();
+    assert_eq!(saved(&dir).keys.key_of("jump"), "Shift+Digit1");
+}
+
+#[test]
 fn escape_while_waiting_for_a_key_stops_waiting_and_stays() {
     let dir = tempfile::tempdir().unwrap();
     let mut harness = harness(&dir);

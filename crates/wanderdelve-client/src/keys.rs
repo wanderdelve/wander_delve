@@ -118,6 +118,23 @@ pub fn combo_of(key: egui::Key, modifiers: egui::Modifiers) -> Option<String> {
     Some(parts.join("+"))
 }
 
+/// Whether `key` is a modifier on its own, which waits for the key it's held with.
+pub fn is_modifier(key: egui::Key) -> bool {
+    use egui::Key;
+    matches!(
+        key,
+        Key::ShiftLeft
+            | Key::ShiftRight
+            | Key::ControlLeft
+            | Key::ControlRight
+            | Key::AltLeft
+            | Key::AltRight
+            | Key::SuperLeft
+            | Key::SuperRight
+            | Key::Fn
+    )
+}
+
 /// A key's code, named by where it sits, as browsers name it: `KeyW`, `Digit1`, `Space`.
 pub fn code_of(key: egui::Key) -> Option<String> {
     use egui::Key;

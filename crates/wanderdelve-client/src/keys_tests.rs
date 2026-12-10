@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use egui::{Key, Modifiers};
 
-use crate::keys::{ACTIONS, BAR_COUNT, BAR_SLOTS, Bound, KeyBindings, combo_of, label_of};
+use crate::keys::{ACTIONS, BAR_COUNT, BAR_SLOTS, Bound, KeyBindings, combo_of, is_modifier, label_of};
 
 #[test]
 fn combos_name_the_modifiers_then_the_key_where_it_sits() {
@@ -16,6 +16,15 @@ fn combos_name_the_modifiers_then_the_key_where_it_sits() {
     assert_eq!(combo_of(Key::Equals, held).unwrap(), "Ctrl+Alt+Equal");
     assert_eq!(combo_of(Key::F5, Modifiers::NONE).unwrap(), "F5");
     assert_eq!(combo_of(Key::Escape, Modifiers::NONE), None);
+}
+
+#[test]
+fn modifiers_on_their_own_wait_for_a_key() {
+    for key in [Key::ShiftLeft, Key::ControlRight, Key::AltLeft, Key::SuperLeft] {
+        assert!(is_modifier(key), "{key:?}");
+    }
+    assert!(!is_modifier(Key::Num1));
+    assert!(!is_modifier(Key::Escape));
 }
 
 #[test]

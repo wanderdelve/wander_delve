@@ -3,7 +3,7 @@
 
 use egui::RichText;
 
-use crate::keys::{ACTIONS, Bound, KeyBindings, combo_of, label_of};
+use crate::keys::{ACTIONS, Bound, KeyBindings, combo_of, is_modifier, label_of};
 use crate::theme;
 
 /// The key settings' state between frames.
@@ -33,7 +33,8 @@ impl KeysEditor {
                         pressed: true,
                         modifiers,
                         ..
-                    } if found.is_none() => {
+                    } if found.is_none() && !is_modifier(physical_key.unwrap_or(*key)) => {
+                        // A modifier on its own waits for the key it's held with.
                         found = Some(match physical_key.unwrap_or(*key) {
                             egui::Key::Escape => None,
                             key => combo_of(key, *modifiers),
