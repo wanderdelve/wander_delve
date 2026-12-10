@@ -1,6 +1,6 @@
 //! A package's source, as authors keep it in git (`.agents/package-source.md`), read and written whole
 //! (`package`): its manifest
-//! (`manifest`), its records (`records`), its assets (`assets`), its Lands (`land`), their ground's grid files (`grid`) their placements (`placements`) and their cave networks (`caves`), and the files they're kept in (`files`), read only inside
+//! (`manifest`), its records (`records`), its assets (`assets`), its Lands (`land`), their ground's grid files (`grid`) their placements (`placements`) and their cave networks (`caves`), sets of packages played together (`set`), and the files they're kept in (`files`), read only inside
 //! the package's folder.
 
 pub mod assets;
@@ -12,6 +12,7 @@ pub mod manifest;
 pub mod package;
 pub mod placements;
 pub mod records;
+pub mod set;
 
 pub use caves::{Cave, Caves, Span, Voxels};
 pub use land::{Chunk, Ground, Land};
@@ -19,6 +20,7 @@ pub use manifest::{Dependency, Kind, Manifest, Version};
 pub use package::Package;
 pub use placements::{Placement, Placements};
 pub use records::Records;
+pub use set::{Member, PackageSet};
 
 /// The version of the source format this crate reads and writes.
 pub const FORMAT: u32 = 1;

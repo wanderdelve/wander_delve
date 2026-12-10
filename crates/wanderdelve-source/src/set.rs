@@ -1,0 +1,288 @@
+//! A set of packages played together, such as the packages folder's: each package's manifest read
+//! and checked, and the set refused when two share a slug or one's dependency isn't there in a
+//! version new enough. Nothing more is read till it's asked for. Ids reach across the set: a bare
+//! id is the same package's thing, and `<slug>:<id>` the package `<slug>`'s.
+
+use std::path::{Path, PathBuf};
+
+use crate::Error;
+use crate::assets::{self, Assets, Listed};
+use crate::files::Folder;
+use crate::manifest::{MANIFEST, Manifest};
+
+/// A package in a set: its manifest and its folder.
+#[derive(Debug, Clone)]
+pub struct Member {
+    pub manifest: Manifest,
+    pub folder: Folder,
+}
+
+impl Member {
+    pub fn slug(&self) -> &str {
+        &self.manifest.slug
+    }
+}
+
+/// Packages played together, in order of slug.
+#[derive(Debug, Clone, Default)]
+pub struct PackageSet {
+    members: Vec<Member>,
+}
+
+impl PackageSet {
+    /// The packages in folder `dir`: each folder in it with a package.json. None when it isn't
+    /// there.
+    pub fn in_folder(dir: &Path) -> Result<PackageSet, Error> {
+        let mut found: Vec<PathBuf> = std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.join(MANIFEST).is_file())
+            .collect();
+        found.sort();
+        PackageSet::open(&found)
+    }
+
+    /// The packages in folders `paths`, checked together.
+    pub fn open(paths: &[PathBuf]) -> Result<PackageSet, Error> {
+        let mut members = Vec::new();
+        for path in paths {
+            let folder = Folder::open(path)?;
+            let manifest = Manifest::read(&folder)
+                .map_err(|e| Error::Invalid(path.display().to_string(), e.to_string()))?;
+            members.push(Member { manifest, folder });
+        }
+        members.sort_by(|a, b| a.slug().cmp(b.slug()));
+        let set = PackageSet { members };
+        set.check()?;
+        Ok(set)
+    }
+
+    /// What's wrong with the set as a whole: two packages of one slug, or a dependency missing or
+    /// too old. An asset package pinned by hash is checked by slug alone, since a source folder
+    /// has no zip to hash.
+    fn check(&self) -> Result<(), Error> {
+        let mut problems = Vec::new();
+        for pair in self.members.windows(2) {
+            if pair[0].slug() == pair[1].slug() {
+                problems.push(format!(
+                    "{} and {} are both package {}",
+                    pair[0].folder.root().display(),
+                    pair[1].folder.root().display(),
+                    pair[0].slug()
+                ));
+            }
+        }
+        for m in &self.members {
+            for d in &m.manifest.dependencies {
+                match (self.get(&d.slug), d.version) {
+                    (None, _) => problems.push(format!("{} needs {}, which isn't here", m.slug(), d.slug)),
+                    (Some(there), Some(least)) if there.manifest.version < least => problems.push(format!(
+                        "{} needs {} {least} or newer, and {} is here",
+                        m.slug(),
+                        d.slug,
+                        there.manifest.version
+                    )),
+                    _ => {}
+                }
+            }
+        }
+        if problems.is_empty() {
+            Ok(())
+        } else {
+            Err(Error::Invalid("the packages".into(), problems.join("; ")))
+        }
+    }
+
+    /// Its packages, in order of slug.
+    pub fn members(&self) -> &[Member] {
+        &self.members
+    }
+
+    /// The package `slug`.
+    pub fn get(&self, slug: &str) -> Option<&Member> {
+        self.members.iter().find(|m| m.slug() == slug)
+    }
+
+    pub fn len(&self) -> usize {
+        self.members.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.members.is_empty()
+    }
+
+    /// Which package's thing `id` is, as package `from` names it, and its id there: `<slug>:<id>`
+    /// is package `<slug>`'s, which has to be in the set, and a bare id `from`'s own.
+    pub fn resolve<'a>(&self, from: &'a str, id: &'a str) -> Result<(&'a str, &'a str), Error> {
+        match id.split_once(':') {
+            Some((slug, rest)) if self.get(slug).is_some() => Ok((slug, rest)),
+            Some((slug, _)) => Err(Error::Invalid(
+                format!("{from}: {id}"),
+                format!("there's no package {slug} here"),
+            )),
+            None => Ok((from, id)),
+        }
+    }
+
+    /// Every package's assets of kind `kind`, their files unread, by package in order of slug.
+    pub fn list(&self, kind: &str) -> Result<Vec<(&Member, Listed)>, Error> {
+        let mut out = Vec::new();
+        for m in &self.members {
+            let listed = assets::list(&m.folder, kind)
+                .map_err(|e| Error::Invalid(m.slug().to_string(), e.to_string()))?;
+            out.extend(listed.into_iter().map(|l| (m, l)));
+        }
+        Ok(out)
+    }
+
+    /// Package `slug`'s assets of kinds `kinds`, files and all; none for a package not here.
+    pub fn assets(&self, slug: &str, kinds: &[&str]) -> Result<Assets, Error> {
+        match self.get(slug) {
+            Some(m) => Assets::read_kinds(&m.folder, kinds)
+                .map_err(|e| Error::Invalid(slug.to_string(), e.to_string())),
+            None => Ok(Assets::default()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::manifest::{Dependency, Kind, Version};
+
+    fn package(root: &Path, slug: &str, version: u32, dependencies: Vec<Dependency>) -> PathBuf {
+        let path = root.join(slug);
+        let folder = Folder::create(&path).unwrap();
+        let mut manifest = Manifest::new(slug, Kind::Assets, slug);
+        manifest.version.minor = version;
+        manifest.dependencies = dependencies;
+        manifest.write(&folder).unwrap();
+        path
+    }
+
+    fn needs(slug: &str, minor: u32) -> Dependency {
+        Dependency {
+            slug: slug.into(),
+            version: Some(Version {
+                major: 0,
+                minor,
+                patch: 0,
+            }),
+            hash: None,
+        }
+    }
+
+    #[test]
+    fn a_set_reads_its_packages_manifests_in_order_of_slug() {
+        let dir = tempfile::tempdir().unwrap();
+        package(dir.path(), "stock-music", 1, vec![needs("stock-fonts", 1)]);
+        package(dir.path(), "stock-fonts", 2, vec![]);
+        std::fs::create_dir(dir.path().join("not-a-package")).unwrap();
+        let set = PackageSet::in_folder(dir.path()).unwrap();
+        let slugs: Vec<_> = set.members().iter().map(Member::slug).collect();
+        assert_eq!(slugs, ["stock-fonts", "stock-music"]);
+        assert_eq!(set.get("stock-fonts").unwrap().manifest.version.minor, 2);
+        assert!(
+            PackageSet::in_folder(&dir.path().join("none"))
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn a_set_with_a_missing_or_old_dependency_or_two_of_a_slug_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let music = package(dir.path(), "stock-music", 1, vec![needs("stock-fonts", 3)]);
+        let old = package(dir.path(), "stock-fonts", 2, vec![]);
+        let err = PackageSet::open(std::slice::from_ref(&music))
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("stock-music needs stock-fonts, which isn't here"),
+            "{err}"
+        );
+        let err = PackageSet::open(&[music.clone(), old.clone()])
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("needs stock-fonts 0.3.0 or newer, and 0.2.0 is here"),
+            "{err}"
+        );
+        let other = tempfile::tempdir().unwrap();
+        let twin = package(other.path(), "stock-fonts", 4, vec![]);
+        let err = PackageSet::open(&[old, twin]).unwrap_err().to_string();
+        assert!(err.contains("are both package stock-fonts"), "{err}");
+        let broken = dir.path().join("broken");
+        std::fs::create_dir(&broken).unwrap();
+        std::fs::write(broken.join(MANIFEST), "{}").unwrap();
+        assert!(PackageSet::in_folder(dir.path()).is_err());
+    }
+
+    #[test]
+    fn ids_reach_across_the_set_by_slug() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = package(dir.path(), "emberwake", 1, vec![]);
+        let b = package(dir.path(), "stock-music", 1, vec![]);
+        let set = PackageSet::open(&[a, b]).unwrap();
+        assert_eq!(set.resolve("emberwake", "glade").unwrap(), ("emberwake", "glade"));
+        assert_eq!(
+            set.resolve("emberwake", "stock-music:glade").unwrap(),
+            ("stock-music", "glade")
+        );
+        let err = set.resolve("emberwake", "lost:glade").unwrap_err().to_string();
+        assert!(err.contains("there's no package lost here"), "{err}");
+    }
+
+    #[test]
+    fn a_set_lists_a_kind_of_asset_and_reads_only_the_kinds_asked_for() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = package(dir.path(), "alpha", 1, vec![]);
+        let b = package(dir.path(), "beta", 1, vec![]);
+        let put = |p: &Path, path: &str, bytes: &[u8]| {
+            let at = p.join(path);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(at, bytes).unwrap();
+        };
+        put(
+            &a,
+            "assets/sounds/whoosh-1.json",
+            br#"{"sound": "whoosh", "file": "whoosh-1.ogg"}"#,
+        );
+        put(&a, "assets/sounds/whoosh-1.ogg", b"ogg");
+        put(&b, "assets/sounds/deep/thud.json", br#"{"file": "thud.ogg"}"#);
+        put(&b, "assets/sounds/deep/thud.ogg", b"thud");
+        put(&b, "assets/fonts/big.json", br#"{"file": "big.sf2"}"#);
+        put(&b, "assets/fonts/big.sf2", b"font");
+        let set = PackageSet::open(&[a, b]).unwrap();
+        let sounds: Vec<_> = set
+            .list("sounds")
+            .unwrap()
+            .into_iter()
+            .map(|(m, l)| (m.slug().to_string(), l.id, l.path))
+            .collect();
+        assert_eq!(
+            sounds,
+            [
+                (
+                    "alpha".into(),
+                    "whoosh-1".into(),
+                    "assets/sounds/whoosh-1.ogg".into()
+                ),
+                (
+                    "beta".into(),
+                    "deep/thud".into(),
+                    "assets/sounds/deep/thud.ogg".into()
+                ),
+            ]
+        );
+        let (m, l) = &set.list("sounds").unwrap()[1];
+        assert_eq!(m.folder.read(&l.path).unwrap().unwrap(), b"thud");
+        let beta = set.assets("beta", &["sounds"]).unwrap();
+        assert_eq!(beta.len(), 1, "fonts not read");
+        assert!(set.assets("gamma", &["sounds"]).unwrap().is_empty());
+        put(&dir.path().join("beta"), "assets/sounds/stray.ogg", b"?");
+        assert!(set.list("sounds").is_err(), "a file no metadata names");
+    }
+}

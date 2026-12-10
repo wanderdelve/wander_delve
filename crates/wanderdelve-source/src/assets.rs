@@ -56,52 +56,86 @@ fn folder_of(kind: &str, id: &str) -> String {
     }
 }
 
+/// An asset found, without its file read: its id, metadata, its file's name, and the file's path
+/// in the package.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Listed {
+    pub id: String,
+    pub meta: Map<String, Value>,
+    pub file: String,
+    pub path: String,
+}
+
+/// The package's assets of kind `kind`, their metadata read and checked but not their files; none
+/// when it hasn't got the kind.
+pub fn list(folder: &Folder, kind: &str) -> Result<Vec<Listed>, Error> {
+    if !is_word(kind) {
+        return Err(Error::Name(format!("{DIR}/{kind}")));
+    }
+    let files = folder.walk(&format!("{DIR}/{kind}"))?;
+    let all: BTreeSet<&str> = files.iter().map(String::as_str).collect();
+    let mut out = Vec::new();
+    let mut named = BTreeSet::new();
+    for file in &files {
+        let Some(id) = file.strip_suffix(EXT).filter(|id| is_id(id)) else {
+            continue;
+        };
+        let path = format!("{DIR}/{kind}/{file}");
+        let bytes = folder.read(&path)?.expect("a file just listed is there");
+        let value: Value = serde_json::from_slice(&bytes).map_err(|e| Error::Json(path.clone(), e))?;
+        let Value::Object(meta) = value else {
+            return Err(Error::Invalid(path, "metadata is a JSON object".into()));
+        };
+        let name = meta
+            .get("file")
+            .and_then(Value::as_str)
+            .filter(|f| crate::files::is_name(f) && !is_meta(f))
+            .ok_or_else(|| Error::Invalid(path.clone(), "names no file of its own in `file`".into()))?
+            .to_string();
+        let at = format!("{}/{name}", folder_of(kind, id));
+        let within = at.strip_prefix(&format!("{DIR}/{kind}/")).unwrap_or(&at);
+        if !all.contains(within) {
+            return Err(Error::Invalid(path, format!("names {name}, which isn't there")));
+        }
+        named.insert(at.clone());
+        out.push(Listed {
+            id: id.to_string(),
+            meta,
+            file: name,
+            path: at,
+        });
+    }
+    for file in &files {
+        let path = format!("{DIR}/{kind}/{file}");
+        if !is_meta(file) && !named.contains(&path) {
+            return Err(Error::Invalid(path, "no asset's metadata names it".into()));
+        }
+    }
+    Ok(out)
+}
+
 impl Assets {
     /// The package's assets; none when it hasn't got the folder.
     pub fn read(folder: &Folder) -> Result<Self, Error> {
+        let kinds = folder.folders(DIR)?;
+        Self::read_kinds(folder, &kinds.iter().map(String::as_str).collect::<Vec<_>>())
+    }
+
+    /// The package's assets of kinds `kinds` alone, files and all.
+    pub fn read_kinds(folder: &Folder, kinds: &[&str]) -> Result<Self, Error> {
         let mut out = Assets::default();
-        for kind in folder.folders(DIR)? {
-            if !is_word(&kind) {
-                return Err(Error::Name(format!("{DIR}/{kind}")));
-            }
-            let files = folder.walk(&format!("{DIR}/{kind}"))?;
-            let mut named = BTreeSet::new();
-            for file in &files {
-                let Some(id) = file.strip_suffix(EXT).filter(|id| is_id(id)) else {
-                    continue;
-                };
-                let path = format!("{DIR}/{kind}/{file}");
-                let bytes = folder.read(&path)?.expect("a file just listed is there");
-                let value: Value =
-                    serde_json::from_slice(&bytes).map_err(|e| Error::Json(path.clone(), e))?;
-                let Value::Object(meta) = value else {
-                    return Err(Error::Invalid(path, "metadata is a JSON object".into()));
-                };
-                let name = meta
-                    .get("file")
-                    .and_then(Value::as_str)
-                    .filter(|f| crate::files::is_name(f) && !is_meta(f))
-                    .ok_or_else(|| Error::Invalid(path.clone(), "names no file of its own in `file`".into()))?
-                    .to_string();
-                let at = format!("{}/{name}", folder_of(&kind, id));
-                let bytes = folder.read(&at)?.ok_or_else(|| {
-                    Error::Invalid(path.clone(), format!("names {name}, which isn't there"))
-                })?;
-                named.insert(at.clone());
-                out.kinds.entry(kind.clone()).or_default().insert(
-                    id.to_string(),
+        for kind in kinds {
+            let listed = list(folder, kind)?;
+            for l in listed {
+                let bytes = folder.read(&l.path)?.expect("a file just listed is there");
+                out.kinds.entry(kind.to_string()).or_default().insert(
+                    l.id,
                     Asset {
-                        meta,
-                        file: name,
+                        meta: l.meta,
+                        file: l.file,
                         bytes,
                     },
                 );
-            }
-            for file in &files {
-                let path = format!("{DIR}/{kind}/{file}");
-                if !is_meta(file) && !named.contains(&path) {
-                    return Err(Error::Invalid(path, "no asset's metadata names it".into()));
-                }
             }
         }
         Ok(out)

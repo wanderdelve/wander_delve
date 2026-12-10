@@ -44,6 +44,10 @@ Folder and file names are lowercase letters, digits, `-`, `_` and `.`, and don't
 - `format` is the source format's version, `1`. A reader refuses one newer than it knows.
 - Each dependency is `{ "slug", "version" }` for a package it builds on, the lowest version it works with, or `{ "slug", "hash" }` for an asset package pinned by its zip's SHA-256, 64 lowercase hex digits.
 
+## Sets
+
+Packages are played together as a set, such as every package in the packages folder (`PackageSet`). A set reads each package's manifest and nothing more till it's asked for, and it's refused when two packages share a slug or a dependency isn't there in a version new enough. An asset package pinned by hash is checked by slug alone till release zips have hashes (#51). Ids reach across a set: a bare id is the same package's thing, and `<slug>:<id>` is package `<slug>`'s.
+
 ## Records
 
 A record is a JSON object in a file of its own, `<kind>/<id>.json`. The kind is its folder. The id is its path under that, without `.json`, so an id can have folders in it (`items/custom_items/iron-ring.json` is item `custom_items/iron-ring`).
