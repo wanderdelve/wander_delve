@@ -1054,6 +1054,7 @@ impl PlayingScreen {
                     || mail.open
                     || spellbook.open
                     || spots_window.open
+                    || *picking_pet_spot
                     || keys.open;
                 let taken = ui.ctx().egui_wants_keyboard_input();
                 match crate::menu::escape(taken, menu.logging_off.is_some(), open, target != 0) {
@@ -1095,6 +1096,7 @@ impl PlayingScreen {
                         mail.open = false;
                         spellbook.open = false;
                         spots_window.open = false;
+                        *picking_pet_spot = false;
                         keys.open = false;
                     }
                     crate::menu::Escape::Untarget => pick = Some(0),
