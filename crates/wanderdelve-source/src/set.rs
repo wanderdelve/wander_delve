@@ -8,7 +8,8 @@ use std::path::{Path, PathBuf};
 use crate::Error;
 use crate::assets::{self, Assets, Listed};
 use crate::files::Folder;
-use crate::manifest::{MANIFEST, Manifest};
+use crate::manifest::{MANIFEST, Manifest, Version};
+use std::collections::BTreeMap;
 
 /// A package in a set: its manifest and its folder.
 #[derive(Debug, Clone)]
@@ -30,8 +31,8 @@ pub struct PackageSet {
 }
 
 impl PackageSet {
-    /// The packages in folder `dir`: each folder in it with a package.json, and each release zip.
-    /// None when it isn't there.
+    /// The packages in folder `dir`: each folder in it with a package.json, and each release zip,
+    /// the newest version of each package where it has several. None when it isn't there.
     pub fn in_folder(dir: &Path) -> Result<PackageSet, Error> {
         let mut found: Vec<PathBuf> = std::fs::read_dir(dir)
             .into_iter()
@@ -44,7 +45,19 @@ impl PackageSet {
             })
             .collect();
         found.sort();
-        PackageSet::open(&found)
+        let mut newest: BTreeMap<String, (Version, PathBuf)> = BTreeMap::new();
+        for path in found {
+            let manifest = Manifest::read(&Folder::open(&path)?)
+                .map_err(|e| Error::Invalid(path.display().to_string(), e.to_string()))?;
+            match newest.get(&manifest.slug) {
+                Some((have, _)) if *have >= manifest.version => {}
+                _ => {
+                    newest.insert(manifest.slug, (manifest.version, path));
+                }
+            }
+        }
+        let chosen: Vec<PathBuf> = newest.into_values().map(|(_, path)| path).collect();
+        PackageSet::open(&chosen)
     }
 
     /// The packages in folders `paths`, checked together.

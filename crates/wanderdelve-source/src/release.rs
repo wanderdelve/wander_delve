@@ -281,5 +281,14 @@ mod tests {
         );
         assert!(crate::files::is_package(&path) && crate::files::is_package(&src));
         assert!(!crate::files::is_package(&installed));
+        // A newer release beside it: the set takes the newest of each package.
+        let mut newer = package.clone();
+        newer.manifest.version = "0.2.0".parse().unwrap();
+        let newer_src = dir.path().join("newer");
+        newer.write(&newer_src).unwrap();
+        let newer_path = build(&newer_src).unwrap().write_to(&installed).unwrap();
+        let set = crate::PackageSet::in_folder(&installed).unwrap();
+        assert_eq!(set.members().len(), 1);
+        assert_eq!(set.members()[0].folder.root(), newer_path.canonicalize().unwrap());
     }
 }
