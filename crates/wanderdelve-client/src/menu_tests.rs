@@ -1,0 +1,99 @@
+//! The play menu, logging off and Escape.
+
+use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
+use wanderdelve_protocol::messages::{
+    CancelLogOffFromClient, ClientMessage, LogOffFromClient, LogOffStoppedFromServer, LoggedOffFromServer,
+    LoggingOffFromServer, ServerMessage,
+};
+
+use crate::menu::{Escape, Menu, escape, seconds_left};
+
+#[test]
+fn escape_does_the_first_thing_that_applies() {
+    assert_eq!(escape(true, true, true, true), Escape::Nothing);
+    assert_eq!(escape(false, true, true, true), Escape::Stay);
+    assert_eq!(escape(false, false, true, true), Escape::Close);
+    assert_eq!(escape(false, false, false, true), Escape::Untarget);
+    assert_eq!(escape(false, false, false, false), Escape::Menu);
+}
+
+#[test]
+fn logging_off_counts_down_till_its_stopped_or_done() {
+    let mut m = Menu::default();
+    m.hear(
+        &ServerMessage::LoggingOff(LoggingOffFromServer { seconds: 20.0 }),
+        100.0,
+    );
+    assert_eq!(m.logging_off, Some(120.0));
+    assert_eq!(seconds_left(120.0 - 100.5), 20);
+    assert_eq!(seconds_left(-1.0), 0);
+    m.hear(
+        &ServerMessage::LogOffStopped(LogOffStoppedFromServer::default()),
+        101.0,
+    );
+    assert_eq!(m.logging_off, None);
+    assert!(!m.leave);
+    m.hear(&ServerMessage::LoggedOff(LoggedOffFromServer {}), 102.0);
+    assert!(m.leave);
+}
+
+type Shown = (Menu, Vec<ClientMessage>);
+
+fn harness(menu: Menu) -> Harness<'static, Shown> {
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1000.0, 800.0))
+        .build_ui_state(
+            |ui, (menu, sent): &mut Shown| {
+                crate::theme::install(ui.ctx());
+                let screen = ui.ctx().content_rect();
+                sent.extend(menu.show(ui.ctx(), screen, 100.0, |action| {
+                    if action == "quests" {
+                        "L".into()
+                    } else {
+                        String::new()
+                    }
+                }));
+            },
+            (menu, Vec::new()),
+        );
+    h.run();
+    h
+}
+
+#[test]
+fn the_menu_runs_an_entry_as_its_key_and_logs_off() {
+    let mut h = harness(Menu::default());
+    h.get_by_label("Menu").click();
+    h.run();
+    h.get_by_label("L");
+    h.get_by_label("Quest log").click();
+    h.run();
+    assert_eq!(h.state_mut().0.take_picked(), vec!["quests"]);
+    assert!(!h.state().0.open, "it closes as one's picked");
+    h.get_by_label("Menu").click();
+    h.run();
+    h.get_by_label("Log off").click();
+    h.run();
+    assert_eq!(h.state().1, vec![ClientMessage::LogOff(LogOffFromClient {})]);
+}
+
+#[test]
+fn the_countdown_stays_or_leaves_now() {
+    let mut menu = Menu::default();
+    menu.hear(
+        &ServerMessage::LoggingOff(LoggingOffFromServer { seconds: 20.0 }),
+        90.0,
+    );
+    let mut h = harness(menu);
+    h.get_by_label("Logging off in 10");
+    h.get_by_label("Stay").click();
+    h.run();
+    assert_eq!(
+        h.state().1,
+        vec![ClientMessage::CancelLogOff(CancelLogOffFromClient {})]
+    );
+    h.get_by_label("Leave now").click();
+    h.run();
+    assert!(h.state().0.leave);
+}

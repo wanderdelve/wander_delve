@@ -33,6 +33,7 @@ pub mod mail;
 pub mod mail_view;
 pub mod map;
 pub mod map_view;
+pub mod menu;
 pub mod meter;
 pub mod net;
 pub mod objects;
@@ -119,6 +120,8 @@ mod mail_tests;
 mod map_tests;
 #[cfg(test)]
 mod map_view_tests;
+#[cfg(test)]
+mod menu_tests;
 #[cfg(test)]
 mod meter_tests;
 #[cfg(test)]

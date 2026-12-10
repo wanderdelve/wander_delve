@@ -517,14 +517,22 @@ fn drag(harness: &mut Harness<'static, App>, from: egui::Pos2, to: egui::Pos2) {
 /// Plays alone as a new knight, Nev's, in the fixture world, with the app's files in `dir`:
 /// the harness once you're in, the worlds, and the character's id.
 fn enter_alone_as_a_knight() -> (tempfile::TempDir, Harness<'static, App>, ZipWorlds, i64) {
+    enter_alone_as_a_knight_in(knights_world())
+}
+
+/// The fixture world for knights, with humans arriving away from the goblins.
+fn quiet_knights_world() -> Vec<u8> {
+    let mut info: serde_json::Value = serde_json::from_slice(&knights_world()).unwrap();
+    info["origins"][0]["spawns"][0]["at"] = serde_json::json!([150, 150]);
+    serde_json::to_vec(&info).unwrap()
+}
+
+/// Enters `world` alone as a human knight, as `enter_alone_as_a_knight` does.
+fn enter_alone_as_a_knight_in(world: Vec<u8>) -> (tempfile::TempDir, Harness<'static, App>, ZipWorlds, i64) {
     let (dir, mut shared) = fresh();
     let worlds = ZipWorlds::new(dir.path().join("worlds"));
     std::fs::create_dir_all(dir.path().join("worlds")).unwrap();
-    zip_world(
-        &dir.path().join("worlds"),
-        "fixture",
-        &[("world.json", &knights_world())],
-    );
+    zip_world(&dir.path().join("worlds"), "fixture", &[("world.json", &world)]);
     let id = Saves::open(worlds.saves("fixture"))
         .unwrap()
         .create_character(&NewCharacter {
@@ -787,6 +795,36 @@ fn j_opens_your_library() {
     run_until(&mut harness, "opened the library", |h| {
         h.query_by_label("You haven't read anything worth keeping yet.")
             .is_some()
+    });
+    leave(&mut harness);
+}
+
+#[test]
+fn escape_opens_the_menu_closes_windows_and_logging_off_can_be_called_off() {
+    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_knight_in(quiet_knights_world());
+    harness.key_press(egui::Key::Escape);
+    run_until(&mut harness, "opened the menu", |h| {
+        h.query_by_label("Log off").is_some()
+    });
+    tap(&mut harness, "Quest log");
+    run_until(&mut harness, "opened the quest log", |h| {
+        h.query_by_label("You aren't on any quests.").is_some()
+    });
+    harness.key_press(egui::Key::Escape);
+    run_until(&mut harness, "closed the quest log", |h| {
+        h.query_by_label("You aren't on any quests.").is_none()
+    });
+    harness.key_press(egui::Key::Escape);
+    run_until(&mut harness, "opened the menu again", |h| {
+        h.query_by_label("Log off").is_some()
+    });
+    tap(&mut harness, "Log off");
+    run_until(&mut harness, "started logging off", |h| {
+        h.query_by_label_contains("Logging off in").is_some()
+    });
+    harness.key_press(egui::Key::Escape);
+    run_until(&mut harness, "stayed", |h| {
+        h.query_by_label_contains("Logging off in").is_none()
     });
     leave(&mut harness);
 }

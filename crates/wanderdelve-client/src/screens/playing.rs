@@ -135,6 +135,8 @@ struct Session {
     /// Your Library, the player you inspected, and their windows.
     library: crate::library::Library,
     library_windows: crate::library_view::LibraryWindows,
+    /// The play menu, and logging off.
+    menu: crate::menu::Menu,
     record_windows: crate::records_view::RecordWindows,
 }
 
@@ -207,6 +209,7 @@ impl Session {
             objects: crate::objects::Objects::default(),
             library: crate::library::Library::default(),
             library_windows: crate::library_view::LibraryWindows::default(),
+            menu: crate::menu::Menu::default(),
             record_windows: crate::records_view::RecordWindows::default(),
             book,
         }
@@ -230,6 +233,7 @@ impl Session {
         self.records.hear(message, self.scene.now());
         self.objects.hear(message);
         self.library.hear(message);
+        self.menu.hear(message, self.scene.now());
         if let ServerMessage::DialogueEnd(m) = message
             && self.talking.as_ref().is_some_and(|t| t.npc == m.npc)
         {
@@ -548,6 +552,7 @@ impl PlayingScreen {
             objects,
             library,
             library_windows,
+            menu,
             numbers,
             ..
         } = session.as_mut();
@@ -631,6 +636,12 @@ impl PlayingScreen {
             conn.send(message);
         }
         crate::professions_view::using_bar(ui.ctx(), crafts, scene.now());
+        let bindings = keys.bindings(&shared.options.keys);
+        for message in menu.show(ui.ctx(), ui.ctx().content_rect(), scene.now(), |action| {
+            crate::keys::label_of(bindings.key_of(action))
+        }) {
+            conn.send(message);
+        }
         let asked = library_windows.show(ui.ctx(), library, objects, wearer.level);
         for message in asked.send {
             conn.send(message);
@@ -777,7 +788,8 @@ impl PlayingScreen {
                     open_to_lan(ui, host, who, lan, lan_password, lan_problem, shared.lan_port);
                 }
                 ui.add_space(16.0);
-                if ui.button("Leave").clicked() {
+                // Leave goes at once, as the menu's Leave now does, and so does being logged off.
+                if ui.button("Leave").clicked() || menu.leave {
                     nav = Nav::Back;
                 }
             });
@@ -809,13 +821,15 @@ impl PlayingScreen {
                     from: Some(from),
                 });
             }
-            let pressed = steer(
+            let mut pressed = steer(
                 ui,
                 &response,
                 walking,
                 keys.bindings(&shared.options.keys),
                 carry.is_some(),
             );
+            // What's picked from the menu runs as its key does.
+            pressed.extend(menu.take_picked());
             if pressed.contains(&"keySettings") {
                 keys.open = !keys.open;
             }
@@ -891,6 +905,87 @@ impl PlayingScreen {
             for action in &pressed {
                 if let Some(id) = slot_of(action).and_then(|(b, s)| slot_at(scene, book, b, s)) {
                     uses.push(id);
+                }
+            }
+            if pressed.contains(&"secretsFound") {
+                record_windows.secrets_open = true;
+                conn.send(ClientMessage::FoundSecrets(
+                    wanderdelve_protocol::messages::FoundSecretsFromClient {},
+                ));
+            }
+            // Escape calls off logging off, closes the windows, lets go of your target, or opens
+            // the menu, unless a text field has the keys.
+            // Play takes Escape, so it never goes back a screen as it does elsewhere.
+            let escaped = ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+            if escaped {
+                let open = shop.open.is_some()
+                    || loot.open.is_some()
+                    || talking.is_some()
+                    || quests.open.is_some()
+                    || crafts.crafting.is_some()
+                    || crafts.trainer.is_some()
+                    || objects.open.is_some()
+                    || objects.reading.is_some()
+                    || library.inspected.is_some()
+                    || menu.open
+                    || quest_windows.log_open
+                    || profession_windows.open
+                    || maps.open
+                    || record_windows.achievements_open
+                    || record_windows.reputation_open
+                    || record_windows.secrets_open
+                    || library_windows.library_open
+                    || items_windows.bags_open
+                    || items_windows.character_open
+                    || social_window.open
+                    || mail.open
+                    || spellbook.open
+                    || spots_window.open
+                    || keys.open;
+                let taken = ui.ctx().egui_wants_keyboard_input();
+                match crate::menu::escape(taken, menu.logging_off.is_some(), open, target != 0) {
+                    crate::menu::Escape::Nothing => {}
+                    crate::menu::Escape::Stay => conn.send(crate::menu::stay()),
+                    crate::menu::Escape::Close => {
+                        // Each is taken, so none is left open by another's being so.
+                        let talks = [
+                            shop.open.take().is_some(),
+                            talking.take().is_some(),
+                            crafts.trainer.take().is_some(),
+                            objects.open.take().is_some(),
+                        ];
+                        if talks.contains(&true) {
+                            conn.send(crate::talk::leave());
+                        }
+                        if crafts.crafting.take().is_some() {
+                            conn.send(ClientMessage::CraftOpen(
+                                wanderdelve_protocol::messages::CraftOpenFromClient {
+                                    profession: String::new(),
+                                },
+                            ));
+                        }
+                        loot.open = None;
+                        quests.open = None;
+                        objects.reading = None;
+                        library.inspected = None;
+                        menu.open = false;
+                        quest_windows.log_open = false;
+                        profession_windows.open = false;
+                        maps.open = false;
+                        record_windows.achievements_open = false;
+                        record_windows.reputation_open = false;
+                        record_windows.secrets_open = false;
+                        library_windows.library_open = false;
+                        items_windows.bags_open = false;
+                        items_windows.character_open = false;
+                        social_window.open = false;
+                        mail.open = false;
+                        spellbook.open = false;
+                        spots_window.open = false;
+                        keys.open = false;
+                    }
+                    crate::menu::Escape::Untarget => pick = Some(0),
+                    crate::menu::Escape::Menu => menu.open = true,
                 }
             }
             if pressed.contains(&"target") {
