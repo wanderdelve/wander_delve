@@ -51,7 +51,7 @@ enum Command {
         packages: Option<PathBuf>,
     },
     /// Writes every character body and weapon as a glTF model, from the bodies and clips in a
-    /// package such as stock-characters.
+    /// package such as stock-models.
     Models {
         /// The package, a folder.
         package: PathBuf,

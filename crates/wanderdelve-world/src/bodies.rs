@@ -1,6 +1,8 @@
 //! The height and reach of each body the game ships, at its default size, as the client's recipes
 //! work them out (client/src/character/bodySizes.test.js writes the table), and a creature's reach
 //! from them (the Go server's worlds/bodies.go).
+//! The stock-models package keeps the same table as its `sizes` asset `bodies`; this copy is built
+//! in until the server reads packages.
 
 use std::collections::BTreeMap;
 use std::sync::LazyLock;

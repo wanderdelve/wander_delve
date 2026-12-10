@@ -1,5 +1,5 @@
 //! Characters' animation clips, a port of the old client's `character/animations.js` as three.js
-//! plays it: the clips baked onto the humanoid skeleton (a stock-characters package's `clips`
+//! plays it: the clips baked onto the humanoid skeleton (a stock-models package's `clips`
 //! asset), each frame a turn per bone and how far the pelvis moves from rest, in feet for a 6ft
 //! body; made into each character's own clips, its pelvis moving in proportion to its height and
 //! its tail and wings swaying; and played to pose its bones, as skinning matrices.

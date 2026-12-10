@@ -6,13 +6,13 @@ use super::cast::{Cast, Kit, Stance, Unit, Way, look_seed};
 /// sample clips, read as a kit.
 fn kit() -> (tempfile::TempDir, Kit) {
     let dir = tempfile::tempdir().unwrap();
-    let package = dir.path().join("stock-characters");
+    let package = dir.path().join("stock-models");
     let testdata = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/characters");
     std::fs::create_dir_all(package.join("assets/bodies")).unwrap();
     std::fs::create_dir_all(package.join("assets/clips")).unwrap();
     std::fs::write(
         package.join("package.json"),
-        r#"{"slug": "stock-characters", "kind": "assets", "name": "Stock characters", "version": "0.1.0", "format": 1, "dependencies": []}"#,
+        r#"{"slug": "stock-models", "kind": "assets", "name": "Stock models", "version": "0.1.0", "format": 1, "dependencies": []}"#,
     )
     .unwrap();
     let asset = |kind: &str, id: &str, bytes: Vec<u8>, ext: &str| {

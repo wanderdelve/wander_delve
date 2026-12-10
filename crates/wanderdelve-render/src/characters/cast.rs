@@ -18,7 +18,7 @@ use super::look::Look;
 use super::recipe::resolve_recipe;
 
 /// What characters are made from: the bodies, baked clips and models the packages hold, the
-/// stock-characters package's `bodies`, `clips`, `models` and `weapons` assets.
+/// stock-models package's `bodies`, `clips`, `models` and `weapons` assets.
 #[derive(Debug, Default)]
 pub struct Kit {
     pub bodies: Bodies,
