@@ -17,6 +17,40 @@ fn worst(ours: impl Iterator<Item = f32>, theirs: &[serde_json::Value]) -> f64 {
         .fold(0.0, f64::max)
 }
 
+/// Panics unless `ours` is the old client's `mesh` for `id`, corner for corner.
+fn same_as_theirs(id: &str, ours: &super::build::ObjectMesh, mesh: &serde_json::Value) {
+    let at = worst(
+        ours.positions.iter().flatten().copied(),
+        mesh["position"].as_array().unwrap(),
+    );
+    assert!(at < 1e-4, "{id}: corners off by {at}");
+    let color = worst(
+        ours.colors.iter().flatten().copied(),
+        mesh["color"].as_array().unwrap(),
+    );
+    assert!(color < 1e-4, "{id}: colours off by {color}");
+    let edge = worst(
+        ours.edge_dist.iter().flatten().copied(),
+        mesh["edgeDist"].as_array().unwrap(),
+    );
+    assert!(edge < 1e-4, "{id}: edge distances off by {edge}");
+    let on = worst(ours.edge_on.iter().copied(), mesh["edgeOn"].as_array().unwrap());
+    assert!(on < 1e-9, "{id}: edging off by {on}");
+}
+
+#[test]
+fn lofi_renditions_are_built_as_the_old_client_builds_them() {
+    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
+    let recipes = super::recipes(&package).unwrap();
+    let theirs: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(fixture().join("lofi.json")).unwrap()).unwrap();
+    for (id, mesh) in theirs.as_object().unwrap() {
+        let lofi = super::lofi::lofi_recipe(&recipes[id]).unwrap();
+        assert!(lofi.pieces.len() <= recipes[id].pieces.len());
+        same_as_theirs(id, &object_mesh(&lofi, &[]).unwrap(), mesh);
+    }
+}
+
 #[test]
 fn objects_are_built_as_the_old_client_builds_them_corner_for_corner() {
     let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
@@ -31,24 +65,7 @@ fn objects_are_built_as_the_old_client_builds_them_corner_for_corner() {
         .count();
     assert_eq!(whole, theirs.len());
     for (id, mesh) in theirs {
-        let ours = object_mesh(&recipes[id], &[]).unwrap();
-        let at = worst(
-            ours.positions.iter().flatten().copied(),
-            mesh["position"].as_array().unwrap(),
-        );
-        assert!(at < 1e-4, "{id}: corners off by {at}");
-        let color = worst(
-            ours.colors.iter().flatten().copied(),
-            mesh["color"].as_array().unwrap(),
-        );
-        assert!(color < 1e-4, "{id}: colours off by {color}");
-        let edge = worst(
-            ours.edge_dist.iter().flatten().copied(),
-            mesh["edgeDist"].as_array().unwrap(),
-        );
-        assert!(edge < 1e-4, "{id}: edge distances off by {edge}");
-        let on = worst(ours.edge_on.iter().copied(), mesh["edgeOn"].as_array().unwrap());
-        assert!(on < 1e-9, "{id}: edging off by {on}");
+        same_as_theirs(id, &object_mesh(&recipes[id], &[]).unwrap(), mesh);
     }
 }
 
@@ -189,7 +206,7 @@ fn a_tiles_copies_go_with_each_kinds_mesh_made_once() {
     let bales = &made.copies[1].1;
     assert_eq!(bales.len(), 2);
     assert_eq!((bales[0].foot, bales[0].yaw), ([1.0, 2.0, 10.0], 0.5));
-    let reach = |c: &crate::passes::objects::Copy| c.reach;
+    let reach = |c: &crate::passes::objects::Copy| c.out_to;
     assert_eq!(
         (reach(&bales[0]), reach(&bales[1])),
         (crate::passes::objects::SMALL_FT, crate::passes::objects::LARGE_FT),
@@ -235,4 +252,33 @@ fn holes_take_out_what_the_old_client_takes_out() {
         );
         assert!((a - area).abs() < 1e-3 * area, "{id}: area {a}, theirs {area}");
     }
+}
+
+#[test]
+fn a_large_lofi_copy_is_drawn_whole_near_and_lofi_far() {
+    use crate::passes::objects::{FADE_FT, LARGE_FT, LOFI_FT, SMALL_FT, make};
+    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
+    let mut bale = super::recipes(&package).unwrap().remove("bfarm001").unwrap();
+    bale.lofi = true;
+    let recipes = [("built:bfarm001".to_string(), std::sync::Arc::new(bale))].into();
+    let source: crate::ground::loader::Shared = std::sync::Arc::new(Placed(recipes));
+    let made = make(&source, (0, 0), &mut std::collections::HashMap::new());
+    let kinds: Vec<&str> = made.meshes.iter().map(|(k, _)| k.as_str()).collect();
+    assert_eq!(kinds, ["built:bfarm001", "built:bfarm001#lofi"]);
+    let reaches = |kind: &str| -> Vec<[f32; 3]> {
+        let copies = &made.copies.iter().find(|(k, _)| k == kind).unwrap().1;
+        copies.iter().map(|c| [c.from, c.out_from, c.out_to]).collect()
+    };
+    assert_eq!(
+        reaches("built:bfarm001"),
+        [
+            [0.0, SMALL_FT - FADE_FT, SMALL_FT],
+            [0.0, LOFI_FT, LOFI_FT + FADE_FT]
+        ],
+        "the small one isn't lo-fi; the large one shrinks away past LOFI_FT"
+    );
+    assert_eq!(
+        reaches("built:bfarm001#lofi"),
+        [[LOFI_FT, LARGE_FT - FADE_FT, LARGE_FT]]
+    );
 }

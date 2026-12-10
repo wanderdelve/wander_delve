@@ -1,8 +1,8 @@
 // Placed objects (objects/, passes/objects.rs): each kind's mesh drawn once for each copy, turned
 // about up, scaled and stood where it's placed, its colours times its tint, each flat face painted
 // as a board or block would be, a dark line round its edge and a lighter band inside it, lit as
-// the ground is and fogged. A copy shrinks away over the last FADE_FT of its reach from the camera, so it doesn't
-// pop.
+// the ground is and fogged. A copy shrinks away over the end of its reach from the camera, so it
+// doesn't pop, and a lo-fi rendition grows in over the FADE_FT before its start.
 
 const FADE_FT: f32 = 40.0;
 // How far in from a face's edge its paint reaches, at most.
@@ -15,12 +15,12 @@ struct ObjectIn {
     @location(8) edge_dist: vec4<f32>,
     @location(9) edge_on: f32,
     // Each copy's: where its foot stands, its turn about up, its tint, its scale, and how far
-    // from the camera it's drawn.
+    // from the camera it's drawn: from where (if more than 0), and where it shrinks away.
     @location(3) foot: vec3<f32>,
     @location(4) yaw: f32,
     @location(5) tint: vec3<f32>,
     @location(6) scale: f32,
-    @location(7) reach: f32,
+    @location(7) reach: vec3<f32>,
 }
 
 struct ObjectOut {
@@ -42,7 +42,10 @@ fn turned(p: vec3<f32>, yaw: f32) -> vec3<f32> {
 @vertex
 fn vs(in: ObjectIn) -> ObjectOut {
     let gone = distance(in.foot.xz, frame.camera.xz);
-    let shrink = 1.0 - smoothstep(in.reach - FADE_FT, in.reach, gone);
+    var shrink = 1.0 - smoothstep(in.reach.y, in.reach.z, gone);
+    if in.reach.x > 0.0 {
+        shrink *= smoothstep(in.reach.x - FADE_FT, in.reach.x, gone);
+    }
     let at = in.foot + turned(in.at * in.scale * shrink, in.yaw);
     var out: ObjectOut;
     out.clip = frame.view_projection * vec4<f32>(at, 1.0);

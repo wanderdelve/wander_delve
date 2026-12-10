@@ -32,6 +32,9 @@ pub struct Piece {
     pub cut: bool,
     /// A tube set's bark picture.
     pub bark: Option<String>,
+    /// Built crude, with fewer sides round, as in a lo-fi rendition.
+    #[serde(skip)]
+    pub crude: bool,
 }
 
 /// A built object's definition.

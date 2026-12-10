@@ -1,7 +1,10 @@
 //! Placed objects (`objects/`, `objects.wgsl`): the tiles within reach read on a thread of their
 //! own, each kind's mesh built the first time a tile has one, and drawn once for each of its copies
 //! in the tile. Small objects are drawn to SMALL_FT from the camera and those 10 ft or taller, as
-//! placed, to LARGE_FT, as the old client draws them (`render/sight.js`).
+//! placed, to LARGE_FT, as the old client draws them (`render/sight.js`). A large one marked lofi
+//! is drawn whole to LOFI_FT and as its lo-fi rendition past it: the rendition grows in over the
+//! FADE_FT before it and the whole one shrinks away over the FADE_FT after, so one or the other is
+//! always whole.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -11,13 +14,20 @@ use wgpu::util::DeviceExt;
 
 use crate::ground::loader::Shared;
 use crate::ground::tiles::within;
-use crate::objects::build::{copy_tint, object_mesh};
+use crate::objects::build::{ObjectMesh, copy_tint, object_mesh};
+use crate::objects::lofi::lofi_recipe;
 use crate::passes::{Context, Pass, Prepare, shader};
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
 
 /// How far from the camera small objects are drawn, and large ones.
 pub const SMALL_FT: f32 = 500.0;
 pub const LARGE_FT: f32 = 1600.0;
+/// Where lo-fi renditions take over.
+pub const LOFI_FT: f32 = 500.0;
+/// How far a copy takes to shrink away or grow in, as the shader has it.
+pub const FADE_FT: f32 = 40.0;
+/// What's added to a kind for its lo-fi rendition's mesh.
+const LOFI: &str = "#lofi";
 /// An object this tall or taller, as placed, is large.
 pub const LARGE_HEIGHT_FT: f64 = 10.0;
 /// How much further than they're drawn tiles' objects are kept once made.
@@ -42,7 +52,11 @@ pub struct Copy {
     pub yaw: f32,
     pub tint: [f32; 3],
     pub scale: f32,
-    pub reach: f32,
+    /// How far from the camera it's drawn: it grows in over the FADE_FT before `from`, where
+    /// that's more than 0, and shrinks away from `out_from` to `out_to`.
+    pub from: f32,
+    pub out_from: f32,
+    pub out_to: f32,
 }
 
 /// A tile's objects, made: the meshes of the kinds first met in it, and its copies by kind.
@@ -52,8 +66,22 @@ pub struct Made {
     pub copies: Vec<(String, Vec<Copy>)>,
 }
 
+/// A mesh's corners, as the pass draws them.
+fn corners(mesh: &ObjectMesh) -> Vec<ObjectVertex> {
+    (0..mesh.positions.len())
+        .map(|i| ObjectVertex {
+            at: mesh.positions[i],
+            color: mesh.colors[i],
+            normal: mesh.normals[i],
+            edge_dist: mesh.edge_dist[i],
+            edge_on: mesh.edge_on[i],
+        })
+        .collect()
+}
+
 /// What a tile's objects are: its copies of each kind there's a mesh for, and the meshes of those
-/// not in `built`, which it adds them to.
+/// not in `built`, which it adds them to. A kind's lo-fi rendition is a kind of its own, the kind
+/// with LOFI after it.
 pub fn make(source: &Shared, tile: (i64, i64), built: &mut HashMap<String, bool>) -> Made {
     let mut made = Made {
         tile,
@@ -62,37 +90,56 @@ pub fn make(source: &Shared, tile: (i64, i64), built: &mut HashMap<String, bool>
     };
     let mut by_kind: HashMap<String, Vec<Copy>> = HashMap::new();
     for placed in source.placed_objects(tile.0, tile.1) {
-        let drawn = *built.entry(placed.kind.clone()).or_insert_with(|| {
-            let mesh = source
-                .object_recipe(&placed.kind)
-                .and_then(|recipe| object_mesh(&recipe, &[]));
-            let Some(mesh) = mesh else {
-                return false;
-            };
-            let corners = (0..mesh.positions.len())
-                .map(|i| ObjectVertex {
-                    at: mesh.positions[i],
-                    color: mesh.colors[i],
-                    normal: mesh.normals[i],
-                    edge_dist: mesh.edge_dist[i],
-                    edge_on: mesh.edge_on[i],
-                })
-                .collect();
-            made.meshes.push((placed.kind.clone(), corners));
-            true
-        });
-        if !drawn {
+        let Some(recipe) = source.object_recipe(&placed.kind) else {
+            continue;
+        };
+        let mut drawn = |kind: String, mesh: &dyn Fn() -> Option<ObjectMesh>| {
+            *built.entry(kind.clone()).or_insert_with(|| match mesh() {
+                Some(mesh) => {
+                    made.meshes.push((kind, corners(&mesh)));
+                    true
+                }
+                None => false,
+            })
+        };
+        if !drawn(placed.kind.clone(), &|| object_mesh(&recipe, &[])) {
             continue;
         }
-        let vary = source.object_recipe(&placed.kind).map_or(0.0, |r| r.color_vary);
-        let [x, y, z] = placed.at;
         let large = placed.height * placed.scale >= LARGE_HEIGHT_FT;
-        by_kind.entry(placed.kind).or_default().push(Copy {
+        let lofi = large
+            && recipe.lofi
+            && drawn(format!("{}{LOFI}", placed.kind), &|| {
+                lofi_recipe(&recipe).and_then(|r| object_mesh(&r, &[]))
+            });
+        let [x, y, z] = placed.at;
+        let copy = Copy {
             foot: [x as f32, y as f32, z as f32],
             yaw: placed.yaw as f32,
-            tint: copy_tint(x, z, vary).as_vec3().to_array(),
+            tint: copy_tint(x, z, recipe.color_vary).as_vec3().to_array(),
             scale: placed.scale as f32,
-            reach: if large { LARGE_FT } else { SMALL_FT },
+            ..Default::default()
+        };
+        let reach = if large { LARGE_FT } else { SMALL_FT };
+        if lofi {
+            by_kind
+                .entry(format!("{}{LOFI}", placed.kind))
+                .or_default()
+                .push(Copy {
+                    from: LOFI_FT,
+                    out_from: LARGE_FT - FADE_FT,
+                    out_to: LARGE_FT,
+                    ..copy
+                });
+        }
+        let (out_from, out_to) = if lofi {
+            (LOFI_FT, LOFI_FT + FADE_FT)
+        } else {
+            (reach - FADE_FT, reach)
+        };
+        by_kind.entry(placed.kind).or_default().push(Copy {
+            out_from,
+            out_to,
+            ..copy
         });
     }
     made.copies = by_kind.into_iter().collect();
@@ -169,7 +216,7 @@ impl ObjectPass {
                         array_stride: std::mem::size_of::<Copy>() as u64,
                         step_mode: wgpu::VertexStepMode::Instance,
                         attributes: &wgpu::vertex_attr_array![
-                            3 => Float32x3, 4 => Float32, 5 => Float32x3, 6 => Float32, 7 => Float32
+                            3 => Float32x3, 4 => Float32, 5 => Float32x3, 6 => Float32, 7 => Float32x3
                         ],
                     }),
                 ],

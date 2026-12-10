@@ -3,6 +3,7 @@
 
 pub mod build;
 pub mod csg;
+pub mod lofi;
 pub mod primitives;
 pub mod recipe;
 

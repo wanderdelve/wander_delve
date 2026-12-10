@@ -222,7 +222,7 @@ pub fn object_mesh(recipe: &Recipe, params: &[String]) -> Option<ObjectMesh> {
     };
     // Each piece's corners, coloured and edged; the holes plain, in their palette colour.
     let corners = |piece: &Piece, shade: Option<f64>| -> Option<Vec<[Corner; 3]>> {
-        let tris = piece_triangles(piece, false)?;
+        let tris = piece_triangles(piece, piece.crude)?;
         let points: Vec<DVec3> = tris.into_iter().flatten().collect();
         let mut tint = vec![color_of(piece); points.len()];
         if let Some(n) = shade {
