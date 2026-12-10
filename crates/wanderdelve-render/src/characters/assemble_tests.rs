@@ -3,7 +3,7 @@ use std::sync::OnceLock;
 
 use serde_json::{Value, json};
 
-use super::assemble::person;
+use super::assemble::put_together as person;
 use super::body::{BodyMesh, body_mesh};
 use super::export::{choices, export};
 use super::gltf::{Model, read, write};
@@ -169,4 +169,44 @@ fn at_the_plain_sliders_a_worn_person_is_worn_as_built() {
             .count();
     }
     assert!(apart * 25 < faces, "{apart} of {faces} faces dented apart");
+}
+
+#[test]
+fn a_creature_put_together_from_its_model_is_shaped_and_painted_as_built() {
+    let bodies = super::frames::tests::creature_bodies();
+    for body in ["wolf", "coalhound"] {
+        let model = read(&write(&export(body, &bodies, &[], None))).unwrap();
+        assert!(model.extras["painter"]["unit"].as_f64().is_some(), "{body}");
+        for raw in [
+            json!({"body": body}),
+            json!({"body": body, "height": 2.5, "build": 0.8, "coloration": "black"}),
+            json!({"body": body, "height": 4.0, "coloration": "soot", "legs": 0.2}),
+        ] {
+            let mut look = Look::from_value(&raw);
+            look.steady = true;
+            let want = super::frames::mesh(&look, &bodies).unwrap();
+            look.steady = false;
+            let got = person(&model, &look, &bodies);
+            assert!((got.scale - want.scale).abs() < 1e-6, "{raw}");
+            assert_eq!(got.bones.len(), want.bones.len(), "{raw}");
+            // Coalhounds' molten flesh wears every face as it's put together; the builder held to
+            // it leaves it off.
+            if body == "wolf" {
+                let (got, want) = (by_part(&got), by_part(&want));
+                for (name, (at, rgb)) in &want {
+                    let (got_at, got_rgb) = &got[name];
+                    assert_eq!(at.len(), got_at.len(), "{name} in {raw}");
+                    let off = off_by(at, got_at);
+                    assert!(off < 0.02, "{name} in {raw} is off by {off} ft");
+                    let off = off_by(rgb, got_rgb);
+                    assert!(off < 2e-3, "{name} in {raw} is colored off by {off}");
+                }
+            } else {
+                assert!(
+                    got.positions.len().abs_diff(want.positions.len()) * 20 < want.positions.len(),
+                    "{raw}"
+                );
+            }
+        }
+    }
 }

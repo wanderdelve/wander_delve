@@ -367,6 +367,8 @@ pub struct MeshOut {
     pub wear_list: Vec<Wear>,
     /// Built to be written to a file: wear is noted on each corner, not put on.
     pub steady: bool,
+    /// What a creature frame's painter was made from besides the look.
+    pub frame_painting: Option<super::paint::FramePainting>,
     /// Turns an area and its tone, at a face's middle, into its color.
     pub paint: PaintFn,
 }
@@ -376,6 +378,7 @@ impl MeshOut {
     pub fn painted(index: HashMap<String, usize>, painter: super::paint::Painter) -> Self {
         let mut out = Self::new(index);
         out.steady = painter.steady;
+        out.frame_painting = painter.frame.clone();
         out.paint = Box::new(move |area, tone, at| painter.paint(area, tone, at));
         out
     }
@@ -400,6 +403,7 @@ impl MeshOut {
             wears: Vec::new(),
             wear_list: Vec::new(),
             steady: false,
+            frame_painting: None,
             paint: Box::new(|_, _, _| [0.5, 0.5, 0.5]),
         }
     }

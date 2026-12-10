@@ -186,3 +186,27 @@ fn a_person_is_put_together_from_the_kits_model_where_it_has_one() {
     let lowest = |m: &super::figures::FigureMesh| m.vertices.iter().map(|v| v.at[1]).fold(f32::MAX, f32::min);
     assert!((lowest(made) - lowest(built)).abs() < 0.02);
 }
+
+#[test]
+fn a_creature_is_put_together_from_its_model_where_the_kit_has_one() {
+    let (_dir, mut kit) = kit();
+    let slime = json!({"body": "slime", "build": 0.7});
+    let units = [unit(-9, &slime, Stance::default())];
+    let built = Cast::default().frame(&kit, &units, 0.1);
+    let model = super::export::export("slime", &kit.bodies, &[], None);
+    kit.models.insert(
+        "slime".into(),
+        super::gltf::read(&super::gltf::write(&model)).unwrap(),
+    );
+    let made = Cast::default().frame(&kit, &units, 0.1);
+    assert_eq!(made[0].mesh.bones, built[0].mesh.bones);
+    assert_eq!(made[0].mesh.vertices.len(), built[0].mesh.vertices.len());
+    let off = made[0]
+        .matrices
+        .iter()
+        .flatten()
+        .zip(built[0].matrices.iter().flatten())
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0, f32::max);
+    assert!(off < 1e-3, "posed {off} apart");
+}

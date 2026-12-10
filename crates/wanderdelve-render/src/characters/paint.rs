@@ -74,7 +74,14 @@ pub struct Painter {
     seed: i64,
     /// Painting a look built to be written to a file, which leaves wear off.
     pub steady: bool,
+    /// A creature frame's groups of areas and unit, which a painter for another look of it is
+    /// made from.
+    pub frame: Option<FramePainting>,
 }
+
+/// What a creature frame's painter is made from besides its look: its groups of areas, by name,
+/// and how big the frame is in its own feet.
+pub type FramePainting = (Vec<(String, Vec<String>)>, f64);
 
 /// Every area a group holds, through the groups it holds.
 fn expand(groups: &Map<String, Value>, name: &str, seen: &mut BTreeSet<String>) -> Vec<String> {
@@ -141,6 +148,7 @@ impl Painter {
             unit,
             seed,
             steady: false,
+            frame: None,
         }
     }
 
@@ -159,7 +167,27 @@ impl Painter {
         for (name, areas) in groups {
             map.insert((*name).into(), Value::from(areas.to_vec()));
         }
-        Self::of_look(look, bodies, false, map, unit)
+        let mut painter = Self::of_look(look, bodies, false, map, unit);
+        painter.frame = Some((
+            groups
+                .iter()
+                .map(|(n, a)| (n.to_string(), a.iter().map(|s| s.to_string()).collect()))
+                .collect(),
+            unit,
+        ));
+        painter
+    }
+
+    /// The painter for a creature frame's look, from what another look's painter on the frame
+    /// was made from.
+    pub fn for_frame_painting(look: &Look, bodies: &Bodies, frame: &FramePainting) -> Self {
+        let names: Vec<(&str, Vec<&str>)> = frame
+            .0
+            .iter()
+            .map(|(n, a)| (n.as_str(), a.iter().map(String::as_str).collect()))
+            .collect();
+        let groups: Vec<(&str, &[&str])> = names.iter().map(|(n, a)| (*n, a.as_slice())).collect();
+        Self::for_frame(look, bodies, &groups, frame.1)
     }
 
     fn of_look(

@@ -522,6 +522,7 @@ pub fn export(body: &str, bodies: &Bodies, choices: &[Choice], baked: Option<&Ba
                 .collect::<Map<String, Value>>(),
             "scale": plain.scale,
             "glow": plain.glow,
+            "painter": plain.frame_painting.as_ref().map(|(groups, unit)| json!({"groups": groups, "unit": unit})),
             "paints": g.paints.iter().map(paint_value).collect::<Vec<_>>(),
             "wears": g.wears.iter().map(wear_value).collect::<Vec<_>>(),
             "options": options,

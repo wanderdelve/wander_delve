@@ -142,6 +142,8 @@ pub struct BodyMesh {
     pub paint_list: Vec<super::mesh::Paint>,
     pub wears: Vec<u16>,
     pub wear_list: Vec<super::mesh::Wear>,
+    /// For a creature on a frame, what its painter was made from besides the look.
+    pub frame_painting: Option<super::paint::FramePainting>,
 }
 
 impl BodyMesh {
@@ -1077,6 +1079,7 @@ pub fn body_mesh(look: &Look, bodies: &Bodies) -> BodyMesh {
         paint_list: out.paint_list,
         wears: out.wears,
         wear_list: out.wear_list,
+        frame_painting: None,
     }
 }
 

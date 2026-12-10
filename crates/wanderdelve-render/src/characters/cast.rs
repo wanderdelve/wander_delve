@@ -176,13 +176,17 @@ impl Cast {
     }
 }
 
-/// A unit's figure made from its look: a person's body, from the kit's models where it has them,
-/// or a creature's on its frame. None for a creature whose frame can't build it.
+/// A unit's figure made from its look: a person's body, or a creature's on its frame, each from
+/// the kit's models where it has them. None for a creature whose frame can't build it.
 fn made(kit: &Kit, unit: &Unit<'_>) -> Option<Drawn> {
     let mut random = seeded(look_seed(unit.id, unit.npc, unit.variants));
     let look = resolve_recipe(unit.look, &kit.bodies, &mut random);
     let (body, rig, roles, items) = if frames::frame_of_look(&look, &kit.bodies).is_some() {
-        let body = frames::mesh(&look, &kit.bodies)?;
+        let name = look.body.strip_prefix("core:").unwrap_or(&look.body);
+        let body = match kit.models.get(name) {
+            Some(model) => super::assemble::put_together(model, &look, &kit.bodies),
+            None => frames::mesh(&look, &kit.bodies)?,
+        };
         let rig = frames::rig_of(&body);
         (body, rig, Some(frames::roles(&look, &kit.bodies)), Vec::new())
     } else {
@@ -190,7 +194,7 @@ fn made(kit: &Kit, unit: &Unit<'_>) -> Option<Drawn> {
         // packages have one, else built.
         let items = super::weapons::items_from(&look, &kit.weapons);
         let body = match kit.models.get("humanoid") {
-            Some(model) => super::assemble::person(model, &look, &kit.bodies),
+            Some(model) => super::assemble::put_together(model, &look, &kit.bodies),
             None => body_mesh(&look, &kit.bodies),
         };
         (body, Rig::new(&skeleton(&look), &look), None, items)

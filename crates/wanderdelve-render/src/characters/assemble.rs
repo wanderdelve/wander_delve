@@ -1,6 +1,6 @@
-//! A person put together from the glTF model `export` writes, for a look: the plain parts with
-//! the variants of the options it picks, moved by its sliders, sized to its height, then painted
-//! and worn as the builder paints and wears them.
+//! A person or creature put together from the glTF model `export` writes, for a look: the plain
+//! parts with the variants of the options it picks, moved by its sliders, sized to its height,
+//! then painted and worn as the builder paints and wears them.
 
 use std::collections::BTreeMap;
 
@@ -80,9 +80,27 @@ pub fn wear_of(v: &Value) -> Wear {
     }
 }
 
-/// Person `look` from `model`, painted from `bodies`.
-pub fn person(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
+/// `look` put together from `model`, painted from `bodies`: a person from the person model, or a
+/// creature from its body's. A creature's frame is painted and worn at its own size, before it's
+/// scaled to the look's height, as the frame builds it.
+pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
     let x = &model.extras;
+    let frame: Option<super::paint::FramePainting> = x.get("painter").and_then(|p| {
+        let groups = p["groups"]
+            .as_array()?
+            .iter()
+            .filter_map(|g| {
+                let areas = g[1]
+                    .as_array()?
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .map(str::to_string)
+                    .collect();
+                Some((g[0].as_str()?.to_string(), areas))
+            })
+            .collect();
+        Some((groups, p["unit"].as_f64()?))
+    });
     // The parts shown, by the plain part each stands for; each option the look picks, in the
     // model's order, puts its variants over what it hides.
     let mut on: BTreeMap<String, usize> = model
@@ -170,9 +188,12 @@ pub fn person(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
         .map(paint_of)
         .collect();
     let wears: Vec<Wear> = x["wears"].as_array().into_iter().flatten().map(wear_of).collect();
-    // The look's own skeleton's bones, in its order, where the model has them moved: the order
-    // its rig poses them in.
-    let skeleton = super::body::skeleton(look);
+    // A person's bones are its look's own skeleton's, in its order, where the model has them
+    // moved: the order its rig poses them in. A creature's rig is made from its mesh's.
+    let skeleton = match frame {
+        Some(_) => moved.clone(),
+        None => super::body::skeleton(look),
+    };
     let bones: Vec<Bone> = skeleton
         .iter()
         .map(|b| {
@@ -187,7 +208,13 @@ pub fn person(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
         .iter()
         .map(|m| bones.iter().position(|b| b.name == m.name).unwrap_or(0) as u16)
         .collect();
-    let painter = Painter::for_look(look, bodies);
+    let painter = match &frame {
+        Some(f) => Painter::for_frame_painting(look, bodies, f),
+        None => Painter::for_look(look, bodies),
+    };
+    // How big what's painted is against what's drawn: a frame's own size against its height.
+    let scale = x["scale"].as_f64().unwrap_or(1.0) * s;
+    let painted_at = if frame.is_some() { scale } else { 1.0 };
     let mut out = BodyMesh {
         bones,
         positions: Vec::new(),
@@ -204,6 +231,7 @@ pub fn person(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
         paint_list: Vec::new(),
         wears: Vec::new(),
         wear_list: Vec::new(),
+        frame_painting: None,
     };
     for (name, &i) in &on {
         let part = &model.parts[i];
@@ -221,7 +249,9 @@ pub fn person(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
         let label = (out.part_names.len() - 1) as u16;
         for face in 0..at.len() / 9 {
             // Snapped back to the builder's numbers, so wear hashes as it did.
-            let corner = |k: usize| [0, 1, 2].map(|j| super::mesh::unfloat(at[(face * 3 + k) * 3 + j]) * s);
+            let corner = |k: usize| {
+                [0, 1, 2].map(|j| super::mesh::unfloat(at[(face * 3 + k) * 3 + j]) * s / painted_at)
+            };
             let mut corners = [corner(0), corner(1), corner(2)];
             let c0 = face * 3;
             let mut paint = paints
@@ -273,7 +303,7 @@ pub fn person(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
                 if uncolored {
                     out.tinted.push(out.positions.len() / 3);
                 }
-                out.positions.extend(q.map(|v| v as f32));
+                out.positions.extend(q.map(|v| (v * painted_at) as f32));
                 out.colors.extend(rgb.map(|v| v as f32));
                 out.skin_index
                     .extend(part.joints[c * 4..c * 4 + 4].iter().map(|&j| place[j as usize]));
@@ -283,10 +313,14 @@ pub fn person(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
             }
         }
     }
-    out.scale = out
-        .bones
-        .iter()
-        .find(|b| b.name == "pelvis")
-        .map_or(1.0, |b| b.at[1] / 3.15);
+    out.scale = match frame {
+        Some(_) => scale,
+        None => out
+            .bones
+            .iter()
+            .find(|b| b.name == "pelvis")
+            .map_or(1.0, |b| b.at[1] / 3.15),
+    };
+    out.frame_painting = frame;
     out
 }
