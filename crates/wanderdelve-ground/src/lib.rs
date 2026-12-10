@@ -13,6 +13,9 @@ mod error;
 mod faces;
 mod fill;
 mod geom;
+pub mod grid_tiles;
+#[cfg(test)]
+mod grid_tiles_tests;
 mod kinds;
 pub mod lootables;
 mod meshopt;
@@ -399,7 +402,12 @@ impl Ground {
             let paint = tile
                 .paint
                 .as_ref()
-                .map(|lines| paint::Paint::read(&lines.palette, &lines.chunks, &lines.maps))
+                .map(|p| match p {
+                    plate::TilePaint::Lines(lines) => {
+                        paint::Paint::read(&lines.palette, &lines.chunks, &lines.maps)
+                    }
+                    plate::TilePaint::Read(paint) => Ok(paint.clone()),
+                })
                 .transpose()
                 .map_err(|e| e.context(format!("tile {tx}, {tz}'s paint")))?;
             Ok(DrawnTile {

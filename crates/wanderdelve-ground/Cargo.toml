@@ -11,6 +11,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+wanderdelve-source = { path = "../wanderdelve-source" }
 wanderdelve-world = { path = "../wanderdelve-world" }
 poly2tri-rs = "0.1"
 ruzstd = "0.8"
