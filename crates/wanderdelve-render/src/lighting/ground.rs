@@ -1,14 +1,15 @@
 //! Placed lights on the ground, as the old client's `lighting/lighting.js` adds them (addGround):
 //! each tile keeps, at each of its 65 by 65 corners, how much light reaches it in each channel,
 //! from each light that sees the corner, by how far off it is and how squarely the ground there
-//! faces it. A corner on a tile's edge belongs to both tiles.
+//! faces it. A corner on a tile's edge belongs to both tiles. Faces take light the same way
+//! (faceAdds), but for how they face.
 
 use std::collections::HashMap;
 
 use wanderdelve_ground::{CELL_FT, TILE_FT};
 
 use super::channels::CHANNELS;
-use super::records::{GroundRecord, Spot, falloff};
+use super::records::{FaceRecord, GroundRecord, Spot, falloff};
 
 /// A tile's spots a side, less its last corner, and its corners a side.
 pub const TILE_SPOTS: i64 = (TILE_FT / CELL_FT) as i64;
@@ -93,4 +94,28 @@ pub fn add_ground(
 /// A stored amount as the byte the shaders read.
 pub fn byte(v: f32) -> u8 {
     (f64::from(v) * 255.0 + 0.5).floor().min(255.0) as u8
+}
+
+/// What a light at `at`, reaching `radius` with `strength`, adds to each spot of a face it sees,
+/// before its channel: each spot's index and how much, by how far off it is and how squarely the
+/// face there faces it.
+pub fn face_adds(at: [f64; 3], radius: f64, strength: f64, face: &FaceRecord) -> Vec<(usize, f32)> {
+    let f = &face.face;
+    let mut out = Vec::new();
+    for j in 0..f.nv {
+        for i in 0..f.nu {
+            if face.spots[j * f.nu + i] != Spot::Seen {
+                continue;
+            }
+            let p = f.at(i, j);
+            let to: [f64; 3] = std::array::from_fn(|k| at[k] - p[k]);
+            let d = (to[0] * to[0] + to[1] * to[1] + to[2] * to[2]).sqrt();
+            let d = if d == 0.0 { 1.0 } else { d };
+            let n = f.normal(i);
+            let facing = ((n[0] * to[0] + n[1] * to[1] + n[2] * to[2]) / d).max(0.0);
+            let value = falloff(d, radius) * strength * (0.3 + 0.7 * facing) / STORED_SCALE;
+            out.push((j * f.nu + i, value as f32));
+        }
+    }
+    out
 }

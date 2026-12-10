@@ -397,3 +397,57 @@ impl crate::ground::tiles::TileSource for Lamps {
         })
     }
 }
+
+#[test]
+fn lights_shed_on_slab_faces_what_the_old_client_sheds() {
+    use super::ground::face_adds;
+    use super::records::{Reach, record};
+    let records = fixture("light-records.json");
+    let slabs: Vec<wanderdelve_ground::Slab> = records["slabs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| wanderdelve_ground::Slab::read(s.clone()).unwrap())
+        .collect();
+    let blockers: Vec<&dyn super::records::Blocker> = slabs.iter().map(|s| s as _).collect();
+    let height_at = |x: f64, z: f64| Some(10.0 * (x / 40.0).sin() + 6.0 * (z / 33.0).cos() + 0.02 * x);
+    let mut ours = Vec::new();
+    for (n, case) in records["lights"].as_array().unwrap().iter().enumerate() {
+        let at: [f64; 3] = std::array::from_fn(|k| case["light"]["at"][k].as_f64().unwrap());
+        let radius = case["light"]["radius"].as_f64().unwrap();
+        let strength = 0.5 + n as f64 * 0.4;
+        for face in record(Reach { at, radius }, &blockers, &height_at).faces {
+            ours.push((
+                n,
+                face.blocker,
+                face.face.id,
+                face_adds(at, radius, strength, &face),
+            ));
+        }
+    }
+    let theirs = fixture("light-faces.json");
+    let theirs = theirs.as_array().unwrap();
+    assert_eq!(ours.len(), theirs.len());
+    for ((n, slab, id, adds), want) in ours.iter().zip(theirs) {
+        assert_eq!(
+            (*n as u64, *slab as u64, i64::from(*id)),
+            (
+                want["light"].as_u64().unwrap(),
+                want["slab"].as_u64().unwrap(),
+                want["id"].as_i64().unwrap()
+            )
+        );
+        let spots: Vec<u64> = adds.iter().map(|(s, _)| *s as u64).collect();
+        let want_spots: Vec<u64> = want["spots"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s.as_u64().unwrap())
+            .collect();
+        assert_eq!(spots, want_spots);
+        for ((_, v), w) in adds.iter().zip(want["values"].as_array().unwrap()) {
+            let w = w.as_f64().unwrap() as f32;
+            assert!((v - w).abs() < 1e-6, "{v} vs {w}");
+        }
+    }
+}
