@@ -118,6 +118,11 @@ pub fn talk_prompt<'a>(
 }
 
 impl QuestWindows {
+    /// The quest picked in the quest log, while it's open.
+    pub fn picked(&self) -> Option<&str> {
+        self.picked.as_deref().filter(|_| self.log_open)
+    }
+
     /// Draws the Quest window while you look at a quest, and the Quest log while it's open,
     /// giving what to send. `level` is yours, for tooltips.
     pub fn show(&mut self, ctx: &egui::Context, quests: &mut Quests, level: i64) -> Vec<ClientMessage> {

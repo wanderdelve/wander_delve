@@ -254,6 +254,7 @@ impl Maps {
                 painter.add(Shape::line(points, stroke));
             }
         }
+        quest_marks(painter, rect, view, &you.quests);
         for (glyph, color, at) in &you.givers {
             let p = view.to_screen(rect, at[0], at[1]);
             let font = egui::FontId::proportional(15.0);
@@ -338,6 +339,7 @@ impl Maps {
                 }
                 self.view = Some(view);
                 self.paint(&painter, rect, &view, you);
+                name_quests(response, rect, &view, &you.quests);
             });
         if !open {
             self.open = false;
@@ -415,6 +417,8 @@ impl Maps {
                         None => n.name.clone(),
                     };
                     response.on_hover_text(words);
+                } else {
+                    name_quests(response, rect, &view, &you.quests);
                 }
                 ui.horizontal(|ui| {
                     if ui
@@ -460,6 +464,115 @@ pub struct Marks {
     pub pins: Vec<(String, [f64; 2])>,
     /// The NPCs near you with a quest to offer or hand in: their mark, its colour, and where.
     pub givers: Vec<(&'static str, Color32, [f64; 2])>,
+    /// The quests the map shows.
+    pub quests: Vec<crate::quest_map::Shown>,
+}
+
+const AREA_FILL: Color32 = Color32::from_rgba_unmultiplied_const(232, 178, 32, 72);
+const AREA_EDGE: Color32 = Color32::from_rgb(0xb0, 0x7d, 0x0c);
+const MARK: Color32 = Color32::from_rgb(0xf2, 0xc4, 0x18);
+const MARK_EDGE: Color32 = Color32::from_rgb(0x3a, 0x2a, 0x00);
+const ACTIVE_MARK: Color32 = Color32::from_rgb(0xa8, 0xa8, 0xa8);
+const ACTIVE_EDGE: Color32 = Color32::from_rgb(0x20, 0x20, 0x20);
+const ARROW_PX: f32 = 9.0;
+
+/// Draws quests on the map in `rect`: every quest's areas first, so none hides another's marks,
+/// then the marks, then arrows at the edge for what's off it.
+fn quest_marks(painter: &egui::Painter, rect: Rect, view: &View, quests: &[crate::quest_map::Shown]) {
+    let mut arrows = Vec::new();
+    for area in quests.iter().flat_map(|q| &q.areas) {
+        let points: Vec<Pos2> = area.iter().map(|p| view.to_screen(rect, p[0], p[1])).collect();
+        painter.add(fill(&points, AREA_FILL));
+        painter.add(Shape::closed_line(points.clone(), Stroke::new(2.0, AREA_EDGE)));
+        let shown = map::bounds(
+            &points
+                .iter()
+                .map(|p| [p.x as f64, p.y as f64])
+                .collect::<Vec<_>>(),
+        )
+        .is_some_and(|(lo, hi)| {
+            Rect::from_min_max(
+                egui::pos2(lo[0] as f32, lo[1] as f32),
+                egui::pos2(hi[0] as f32, hi[1] as f32),
+            )
+            .intersects(rect)
+        });
+        if !shown {
+            let middle = points.iter().fold(Pos2::ZERO, |a, p| a + p.to_vec2()) / points.len().max(1) as f32;
+            arrows.extend(crate::quest_map::edge_arrow(rect, middle).map(|a| (a, None)));
+        }
+    }
+    for (at, ready) in quests.iter().flat_map(|q| &q.spots) {
+        let p = view.to_screen(rect, at[0], at[1]);
+        match crate::quest_map::edge_arrow(rect, p) {
+            Some(arrow) => arrows.push((arrow, Some(*ready))),
+            None => hand_in(painter, p, *ready),
+        }
+    }
+    for ((at, angle), kind) in arrows {
+        let (f, s) = (vec2(angle.cos(), angle.sin()), vec2(-angle.sin(), angle.cos()));
+        painter.add(Shape::convex_polygon(
+            vec![
+                at + f * (ARROW_PX + 8.0),
+                at + f * 8.0 + s * ARROW_PX * 0.8,
+                at + f * 8.0 - s * ARROW_PX * 0.8,
+            ],
+            MARK,
+            Stroke::new(2.0, MARK_EDGE),
+        ));
+        let icon = at - f * 6.0;
+        match kind {
+            Some(ready) => hand_in(painter, icon + vec2(0.0, 8.0), ready),
+            None => {
+                painter.circle(
+                    icon,
+                    7.0,
+                    AREA_FILL.gamma_multiply(2.8),
+                    Stroke::new(2.0, AREA_EDGE),
+                );
+            }
+        }
+    }
+}
+
+/// A closed loop filled, any shape, as triangles.
+fn fill(points: &[Pos2], color: Color32) -> Shape {
+    let flat: Vec<f64> = points.iter().flat_map(|p| [p.x as f64, p.y as f64]).collect();
+    let mut mesh = egui::Mesh::default();
+    for p in points {
+        mesh.colored_vertex(*p, color);
+    }
+    mesh.indices = earcutr::earcut(&flat, &[], 2)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|k| k as u32)
+        .collect();
+    Shape::mesh(mesh)
+}
+
+/// A hand-in's ?, standing on `at`: yellow once the quest's ready, grey till then.
+fn hand_in(painter: &egui::Painter, at: Pos2, ready: bool) {
+    let (ink, edge) = if ready {
+        (MARK, MARK_EDGE)
+    } else {
+        (ACTIVE_MARK, ACTIVE_EDGE)
+    };
+    let font = egui::FontId::proportional(22.0);
+    for d in [vec2(-2.0, 0.0), vec2(2.0, 0.0), vec2(0.0, -2.0), vec2(0.0, 2.0)] {
+        painter.text(at + d, egui::Align2::CENTER_BOTTOM, "?", font.clone(), edge);
+    }
+    painter.text(at, egui::Align2::CENTER_BOTTOM, "?", font, ink);
+}
+
+/// Names the quests under the pointer on the map in `rect`, seen through `view`.
+fn name_quests(response: egui::Response, rect: Rect, view: &View, quests: &[crate::quest_map::Shown]) {
+    let Some(p) = response.hover_pos() else {
+        return;
+    };
+    let names = crate::quest_map::under(quests, p, |at| view.to_screen(rect, at[0], at[1]));
+    if !names.is_empty() {
+        response.on_hover_text(names.join("\n"));
+    }
 }
 
 /// How near an NPC with a quest for you has to be for the map to mark it, in feet.

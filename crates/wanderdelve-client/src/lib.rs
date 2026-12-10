@@ -46,6 +46,7 @@ pub mod pets;
 pub mod pins;
 pub mod professions;
 pub mod professions_view;
+pub mod quest_map;
 pub mod quest_view;
 pub mod quests;
 pub mod reconnect;
@@ -156,6 +157,8 @@ mod playing_screen_tests;
 mod professions_tests;
 #[cfg(test)]
 mod professions_view_tests;
+#[cfg(test)]
+mod quest_map_tests;
 #[cfg(test)]
 mod quest_view_tests;
 #[cfg(test)]

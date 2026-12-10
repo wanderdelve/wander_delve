@@ -57,6 +57,14 @@ fn harness(maps: Maps) -> Harness<'static, Shown> {
                 let marks = Marks {
                     pins: vec![("Your body".into(), [5.0, 5.0])],
                     givers: vec![("!", egui::Color32::YELLOW, [3.0, 3.0])],
+                    quests: vec![crate::quest_map::Shown {
+                        name: "Herbs".into(),
+                        areas: vec![
+                            vec![[0.0, 0.0], [40.0, 0.0], [20.0, 30.0]],
+                            vec![[9e5, 0.0], [9e5, 9.0], [9e5 + 9.0, 0.0]],
+                        ],
+                        spots: vec![([10.0, 10.0], false), ([-9e5, 0.0], true)],
+                    }],
                     ..Default::default()
                 };
                 let screen = ui.ctx().content_rect();

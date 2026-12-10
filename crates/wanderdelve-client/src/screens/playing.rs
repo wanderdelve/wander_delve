@@ -804,6 +804,12 @@ impl PlayingScreen {
                 party,
                 pins: body.into_iter().collect(),
                 givers,
+                quests: crate::quest_map::on_map(
+                    &quests.log,
+                    crate::quest_view::TRACKED,
+                    quest_windows.picked(),
+                    &walking.continent,
+                ),
             };
             maps.minimap(
                 ui.ctx(),

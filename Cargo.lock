@@ -4973,6 +4973,7 @@ dependencies = [
  "base64 0.22.1",
  "clap",
  "directories",
+ "earcutr",
  "egui",
  "egui_kittest",
  "fastrand",
