@@ -5,6 +5,7 @@
 //! those ranges. Where each grows is `place.rs`.
 
 pub mod cells;
+pub mod covers;
 pub mod place;
 pub mod shapes;
 

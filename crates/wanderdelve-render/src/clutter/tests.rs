@@ -137,6 +137,7 @@ fn dry_tile() -> wanderdelve_ground::DrawnTile {
         flow: None,
         paint: None,
         mouth: None,
+        road: None,
     }
 }
 
@@ -166,4 +167,33 @@ fn a_dry_cell_knows_the_highest_water_within_two_cells() {
 fn slopes_are_in_degrees() {
     let s = super::cells::slope_of(0.0, 8.0, 0.0, 8.0, 8.0);
     assert!((s - 45.0).abs() < 1e-9);
+}
+
+#[test]
+fn level_slabs_cover_the_cells_they_lie_over_as_the_old_client_has_them() {
+    let theirs: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/covers.json"))
+            .unwrap(),
+    )
+    .unwrap();
+    let slabs: Vec<wanderdelve_ground::Slab> = theirs["slabs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| wanderdelve_ground::Slab::read(s.clone()).unwrap())
+        .collect();
+    for tz in -1..=2 {
+        for tx in -1..=4 {
+            let covers = super::covers::covers_over(&slabs, tx, tz);
+            let mut ours: Vec<usize> = super::covers::covered_cells(&covers, tx, tz)
+                .into_iter()
+                .collect();
+            ours.sort();
+            let want: Vec<usize> = theirs["tiles"]
+                .get(format!("{tx},{tz}"))
+                .map(|v| serde_json::from_value(v.clone()).unwrap())
+                .unwrap_or_default();
+            assert_eq!(ours, want, "tile {tx}, {tz}");
+        }
+    }
 }

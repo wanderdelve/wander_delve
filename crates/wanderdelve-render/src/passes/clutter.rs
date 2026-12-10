@@ -20,7 +20,9 @@ use crate::ground::loader::Shared;
 use crate::ground::tiles::within;
 use crate::passes::{Context, Pass, Prepare, halved, shader};
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
-use wanderdelve_ground::{CELL_FT, TILE_CELLS, TILE_FT};
+use wanderdelve_ground::{CELL_FT, PLATE_FT, SLAB_REACH_FT, TILE_CELLS, TILE_FT};
+
+use crate::clutter::covers::{covered_cells, covers_over};
 
 /// How far from the camera clutter's drawn.
 pub const RADIUS_FT: f32 = 240.0;
@@ -108,7 +110,20 @@ pub fn pieces(instances: &[Clutter]) -> BTreeMap<Slot, Vec<Piece>> {
     out
 }
 
-/// Tile `tile`'s clutter, from `source`, less what grows where cave mouths reach.
+/// The slabs that may lie over tile `tile`: those of the plates it's in or near.
+fn slabs_near(source: &Shared, tile: (i64, i64)) -> Vec<wanderdelve_ground::Slab> {
+    let (x0, z0) = (tile.0 as f64 * TILE_FT, tile.1 as f64 * TILE_FT);
+    let plate = |v: f64| (v / PLATE_FT).floor() as i64;
+    let (px0, px1) = (plate(x0 - SLAB_REACH_FT), plate(x0 + TILE_FT + SLAB_REACH_FT));
+    let (pz0, pz1) = (plate(z0 - SLAB_REACH_FT), plate(z0 + TILE_FT + SLAB_REACH_FT));
+    (pz0..=pz1)
+        .flat_map(|pz| (px0..=px1).map(move |px| (px, pz)))
+        .flat_map(|(px, pz)| source.plate_slabs(px, pz))
+        .collect()
+}
+
+/// Tile `tile`'s clutter, from `source`, less what grows on roads, under level slabs or where cave
+/// mouths reach.
 pub fn make(source: &Shared, tile: (i64, i64)) -> Vec<Clutter> {
     let Some(own) = source.tile(tile.0, tile.1) else {
         return Vec::new();
@@ -142,12 +157,23 @@ pub fn make(source: &Shared, tile: (i64, i64)) -> Vec<Clutter> {
         |i, j| cell(&own, &near, i, j),
         |x, z| source.ground_height(x, z).unwrap_or(0.0),
     );
+    let covered = covered_cells(
+        &covers_over(&slabs_near(source, tile), tile.0, tile.1),
+        tile.0,
+        tile.1,
+    );
+    let road = |k: usize| {
+        own.road
+            .as_ref()
+            .is_some_and(|r| r.get(k).is_some_and(|&v| v != 0))
+    };
     let (x0, z0) = (tile.0 as f64 * TILE_FT, tile.1 as f64 * TILE_FT);
     all.into_iter()
         .filter(|c| {
             let i = (((c.x - x0) / CELL_FT).floor() as usize).min(TILE_CELLS - 1);
             let j = (((c.z - z0) / CELL_FT).floor() as usize).min(TILE_CELLS - 1);
-            !mouths.contains(&(j * TILE_CELLS + i))
+            let k = j * TILE_CELLS + i;
+            !mouths.contains(&k) && !covered.contains(&k) && !road(k)
         })
         .collect()
 }

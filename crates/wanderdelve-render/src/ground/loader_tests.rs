@@ -23,6 +23,7 @@ impl TileSource for East {
             flow: None,
             paint: None,
             mouth: None,
+            road: None,
         })
     }
 }

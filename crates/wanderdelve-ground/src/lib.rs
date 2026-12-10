@@ -60,6 +60,8 @@ pub struct DrawnTile {
     pub paint: Option<paint::Paint>,
     /// The cells cave mouths reach, drawn in pieces, or None where none do.
     pub mouth: Option<MouthPieces>,
+    /// Each cell's road kind, 0 for none; None for no roads.
+    pub road: Option<Vec<u8>>,
 }
 
 /// The cells of a tile that cave mouths reach, which are drawn in pieces in their place, leaving
@@ -403,6 +405,7 @@ impl Ground {
                 flow: tile.flow.clone(),
                 paint,
                 mouth: Self::mouth_pieces(tile, tx, tz),
+                road: tile.road.clone(),
             })
         })?;
         tile.transpose()

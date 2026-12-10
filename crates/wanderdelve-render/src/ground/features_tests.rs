@@ -46,6 +46,7 @@ fn tile() -> DrawnTile {
         flow: None,
         paint: None,
         mouth: None,
+        road: None,
     }
 }
 
@@ -140,6 +141,7 @@ fn flat_dry_ground_of_one_biome_is_one_look_a_chunk() {
         flow: None,
         paint: None,
         mouth: None,
+        road: None,
     };
     let dry = vec![f32::NAN; n * n];
     let cells = cell_looks(&tile, &dry, &dry);

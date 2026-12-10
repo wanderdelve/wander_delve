@@ -70,7 +70,7 @@ fn a_tile_with_no_ground_grows_nothing() {
 }
 
 #[test]
-fn the_test_worlds_ground_grows_clutter_but_not_in_cave_mouths() {
+fn the_test_worlds_ground_grows_clutter_but_not_in_cave_mouths_on_roads_or_under_slabs() {
     let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
     let files = std::sync::Arc::new(wanderdelve_world::files::Files::open(&world).unwrap());
     let source: Shared = std::sync::Arc::new(wanderdelve_ground::Ground::new(files, "main"));
@@ -82,6 +82,15 @@ fn the_test_worlds_ground_grows_clutter_but_not_in_cave_mouths() {
             .all(|c| (0.0..512.0).contains(&c.x) && (0.0..512.0).contains(&c.z))
     );
     let tile = source.tile(0, 0).unwrap();
+    let cell = |c: &Clutter| (c.z / 8.0).floor() as usize * 64 + (c.x / 8.0).floor() as usize;
+    let roads: Vec<usize> = (0..64 * 64)
+        .filter(|&k| tile.road.as_ref().is_some_and(|r| r[k] != 0))
+        .collect();
+    assert!(!roads.is_empty(), "the test world has roads");
+    assert!(grown.iter().all(|c| !roads.contains(&cell(c))), "none on roads");
+    // The floor at (100, 500) reaches over the tile's south edge.
+    let floored = |c: &&Clutter| (100.0..130.0).contains(&c.x) && (500.0..512.0).contains(&c.z);
+    assert_eq!(grown.iter().filter(floored).count(), 0, "none under the floor");
     if let Some(mouth) = tile.mouth {
         for c in &grown {
             let k = (c.z / 8.0).floor() as usize * 64 + (c.x / 8.0).floor() as usize;

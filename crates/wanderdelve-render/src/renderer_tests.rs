@@ -93,6 +93,7 @@ impl crate::ground::TileSource for Lawn {
             flow: None,
             paint: None,
             mouth: None,
+            road: None,
         })
     }
 }
@@ -262,6 +263,7 @@ impl crate::ground::TileSource for Lake {
             flow: None,
             paint: None,
             mouth: None,
+            road: None,
         })
     }
 }
