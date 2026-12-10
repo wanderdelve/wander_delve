@@ -6,7 +6,7 @@ use wanderdelve_protocol::messages::{
     DiscoveredFromServer, GatherNode, ServerMessage, ShownProfession, ZoneFromServer,
 };
 
-use crate::map_view::{Maps, Marks};
+use crate::map_view::{BANNER_S, Maps, Marks, banner_opacity};
 
 #[test]
 fn it_keeps_what_youve_found_and_the_zone_youre_in() {
@@ -58,6 +58,7 @@ fn harness(maps: Maps) -> Harness<'static, Shown> {
                 let screen = ui.ctx().content_rect();
                 maps.minimap(ui.ctx(), screen, &marks, nodes, professions);
                 maps.show(ui.ctx(), &marks);
+                maps.banner(ui.ctx(), screen);
             },
             (maps, nodes, professions),
         );
@@ -114,4 +115,40 @@ fn pictures_are_made_on_a_thread_of_their_own() {
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     assert_eq!(maps.pictured(), 1);
+}
+
+#[test]
+fn a_zones_name_shows_large_as_you_come_into_it_then_fades() {
+    assert_eq!(banner_opacity(0.0), 0.0);
+    assert_eq!(banner_opacity(1.0), 1.0);
+    assert!((banner_opacity(BANNER_S + 0.6) - 0.5).abs() < 1e-5);
+    assert_eq!(banner_opacity(BANNER_S + 2.0), 0.0);
+    let mut maps = Maps::default();
+    let zone = |id: &str, name: &str| {
+        ServerMessage::Zone(ZoneFromServer {
+            zone: id.into(),
+            name: name.into(),
+            ..Default::default()
+        })
+    };
+    maps.hear(&zone("west0001", "Westfold"));
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1000.0, 800.0))
+        .build_ui_state(
+            |ui, maps: &mut Maps| {
+                crate::theme::install(ui.ctx());
+                maps.banner(ui.ctx(), ui.ctx().content_rect());
+            },
+            maps,
+        );
+    h.run_steps(2);
+    h.get_by_label("Westfold");
+    h.state_mut().hear(&zone("west0001", "Westfold"));
+    h.state_mut().hear(&zone("east0001", "Eastmarch"));
+    h.run_steps(2);
+    assert!(
+        h.query_by_label("Westfold").is_none(),
+        "the new one takes its place"
+    );
+    h.get_by_label("Eastmarch");
 }

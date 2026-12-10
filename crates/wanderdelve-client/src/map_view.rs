@@ -53,6 +53,21 @@ pub struct Maps {
     zones: Vec<Zone>,
     pictures: Vec<((i64, i64), TextureHandle)>,
     making: Option<Receiver<Made>>,
+    /// The zone name shown large as you come into it, and since when.
+    banner: Option<(String, std::time::Instant)>,
+}
+
+/// How long a zone's name stays up as you come into it, and how long it fades in and out over,
+/// in seconds.
+pub const BANNER_S: f32 = 3.5;
+const BANNER_IN_S: f32 = 0.3;
+const BANNER_OUT_S: f32 = 1.2;
+
+/// The zone banner's opacity `age` seconds after it went up: fading in, whole, then fading away.
+pub fn banner_opacity(age: f32) -> f32 {
+    (age / BANNER_IN_S)
+        .min((BANNER_S + BANNER_OUT_S - age) / BANNER_OUT_S)
+        .clamp(0.0, 1.0)
 }
 
 impl Maps {
@@ -66,6 +81,10 @@ impl Maps {
                 }
             }
             ServerMessage::Zone(m) => {
+                // A zone come to while another's name is up takes its place at once.
+                if m.zone != self.zone && !m.name.is_empty() {
+                    self.banner = Some((m.name.clone(), std::time::Instant::now()));
+                }
                 self.zone = m.zone.clone();
                 self.zone_name = m.name.clone();
             }
@@ -116,6 +135,31 @@ impl Maps {
             let _ = send.send(Made { zones, pictures });
             ctx.request_repaint();
         });
+    }
+
+    /// Draws the zone's name large across the upper middle of `screen` as you come into it.
+    pub fn banner(&mut self, ctx: &egui::Context, screen: Rect) {
+        let Some((name, from)) = &self.banner else {
+            return;
+        };
+        let age = from.elapsed().as_secs_f32();
+        if age > BANNER_S + BANNER_OUT_S {
+            self.banner = None;
+            return;
+        }
+        let alpha = banner_opacity(age);
+        egui::Area::new(egui::Id::unique("zone banner"))
+            .anchor(egui::Align2::CENTER_TOP, [0.0, screen.height() * 0.16])
+            .interactable(false)
+            .order(egui::Order::Background)
+            .show(ctx, |ui| {
+                ui.label(
+                    egui::RichText::new(name)
+                        .size(40.0)
+                        .color(crate::theme::ACCENT.gamma_multiply(alpha)),
+                );
+            });
+        ctx.request_repaint();
     }
 
     /// How many platters' pictures it has.

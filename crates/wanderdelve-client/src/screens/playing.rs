@@ -792,6 +792,7 @@ impl PlayingScreen {
                 &crafts.professions,
             );
             maps.show(ui.ctx(), &marks);
+            maps.banner(ui.ctx(), ui.ctx().content_rect());
         }
         if talking.is_none()
             && shop.npc().is_none()
