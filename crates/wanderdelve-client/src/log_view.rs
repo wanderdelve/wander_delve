@@ -67,6 +67,7 @@ pub fn place(view: egui::Rect, bars_left: f32, bars_top: f32) -> (f32, f32, f32)
 /// What the menu on a line someone said does with them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LineAsk {
+    Inspect,
     Whisper,
     Invite,
     Ally,
@@ -74,10 +75,17 @@ pub enum LineAsk {
 }
 
 impl LineAsk {
-    pub const ALL: [LineAsk; 4] = [LineAsk::Whisper, LineAsk::Invite, LineAsk::Ally, LineAsk::Ignore];
+    pub const ALL: [LineAsk; 5] = [
+        LineAsk::Inspect,
+        LineAsk::Whisper,
+        LineAsk::Invite,
+        LineAsk::Ally,
+        LineAsk::Ignore,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
+            LineAsk::Inspect => "Inspect",
             LineAsk::Whisper => "Whisper",
             LineAsk::Invite => "Invite to party",
             LineAsk::Ally => "Add as ally",
@@ -96,6 +104,7 @@ pub fn line_ask(log: &mut Log, ask: LineAsk, who: &str, now: f64) -> Option<Clie
             log.typing.get_or_insert_with(String::new);
             return None;
         }
+        LineAsk::Inspect => "inspect",
         LineAsk::Invite => "invite",
         LineAsk::Ally => "ally",
         LineAsk::Ignore => "ignore",

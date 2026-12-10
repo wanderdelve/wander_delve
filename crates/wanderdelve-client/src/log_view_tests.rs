@@ -115,6 +115,16 @@ fn a_right_click_on_a_line_someone_said_asks_what_to_do_with_them() {
     );
     harness.get_by_label("Bob says: hi").click_secondary();
     harness.run();
+    harness.get_by_label("Inspect").click();
+    harness.run();
+    assert_eq!(
+        harness.state().1[1],
+        ClientMessage::Command(CommandFromClient {
+            line: "/inspect Bob".into()
+        })
+    );
+    harness.get_by_label("Bob says: hi").click_secondary();
+    harness.run();
     harness.get_by_label("Whisper").click();
     harness.run();
     let log = &harness.state().0;
