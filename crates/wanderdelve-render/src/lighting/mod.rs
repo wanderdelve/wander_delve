@@ -6,6 +6,7 @@
 
 pub mod air;
 pub mod atlas;
+pub mod cave_field;
 pub mod channels;
 pub mod faces;
 pub mod gpu;

@@ -872,3 +872,111 @@ fn the_skys_light_spills_into_a_structures_darker_rooms_shining_with_the_day() {
         "out at night"
     );
 }
+
+/// The made-up cave of cavefield.mjs: a tunnel bending into a room with a pillar, and a shaft up
+/// to the ground's mouth.
+fn made_up_cave(ci: i64, cj: i64, c: i64) -> super::cave_field::Air {
+    use super::cave_field::Air;
+    let tunnel = cj == 0 && (0..=12).contains(&ci) && (2..=3).contains(&c);
+    let bend = ci == 12 && (0..=8).contains(&cj) && (2..=3).contains(&c);
+    let room =
+        (8..=16).contains(&ci) && (8..=14).contains(&cj) && (1..=5).contains(&c) && !(ci == 12 && cj == 11);
+    let shaft = ci == 0 && cj == 0 && (2..=10).contains(&c);
+    if shaft && c >= 9 {
+        return Air::Open;
+    }
+    if tunnel || bend || room || shaft {
+        Air::Cave
+    } else {
+        Air::Rock
+    }
+}
+
+#[test]
+fn light_spreads_through_cave_air_as_the_old_client_spreads_it() {
+    use super::cave_field::{CaveField, Seed};
+    let floats = |v: &serde_json::Value| -> Vec<f64> {
+        v.as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_f64().unwrap())
+            .collect()
+    };
+    for (k, light) in fixture("light-cave-field.json")
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+    {
+        let seeds: Vec<Seed> = light["seeds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| {
+                let at = floats(&s["at"]);
+                let dir = floats(&s["dir"]);
+                Seed {
+                    at: [at[0] as i64, at[1] as i64, at[2] as i64],
+                    d: s["d"].as_f64().unwrap(),
+                    dir: [dir[0], dir[1], dir[2]],
+                }
+            })
+            .collect();
+        let radius = light["radius"].as_f64().unwrap();
+        let field = CaveField::new(&seeds, radius, &mut made_up_cave);
+        assert_eq!(
+            field.reaches_open,
+            light["reachesOpen"].as_bool().unwrap(),
+            "light {k}"
+        );
+        assert_eq!(field.bounds.to_vec(), floats(&light["box"]), "light {k}");
+        let reached = field.d.iter().filter(|&&d| f64::from(d) < radius).count();
+        let points = light["points"].as_array().unwrap();
+        assert_eq!(reached, points.len(), "light {k}");
+        for p in points {
+            let at = floats(&p["at"]);
+            let n = field.index[&[at[0] as i64, at[1] as i64, at[2] as i64]];
+            // As near as reading the numbers back allows.
+            let near = |a: f64, b: f64| (a - b).abs() < 1e-12;
+            assert!(
+                near(f64::from(field.d[n]), p["d"].as_f64().unwrap()),
+                "light {k} at {at:?}"
+            );
+            let dir = floats(&p["dir"]);
+            assert!(
+                (0..3).all(|i| near(f64::from(field.dir[n][i]), dir[i])),
+                "light {k} at {at:?}"
+            );
+        }
+        for s in light["samples"].as_array().unwrap() {
+            let at = floats(&s["at"]);
+            let got = field.at([at[0], at[1], at[2]]);
+            match &s["found"] {
+                serde_json::Value::Null => assert!(got.is_none(), "light {k} at {at:?}: {got:?}"),
+                found => {
+                    let (d, dir) = got.unwrap_or_else(|| panic!("light {k} at {at:?}"));
+                    assert!(
+                        (d - found["d"].as_f64().unwrap()).abs() < 1e-9,
+                        "light {k} at {at:?}"
+                    );
+                    let want = floats(&found["dir"]);
+                    assert!(
+                        (0..3).all(|i| (dir[i] - want[i]).abs() < 1e-12),
+                        "light {k} at {at:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_lights_seeds_are_the_grid_cube_round_it() {
+    use super::cave_field::light_seeds;
+    let seeds = light_seeds([50.0, 10.0, 2.0]);
+    assert_eq!(seeds.len(), 8);
+    assert_eq!(seeds[0].at, [12, 0, 2]);
+    assert_eq!(seeds[7].at, [13, 1, 3]);
+    let exactly = light_seeds([50.0, 8.0, 2.0]);
+    assert!(exactly.iter().any(|s| s.d == 0.0 && s.dir == [0.0, 1.0, 0.0]));
+}
