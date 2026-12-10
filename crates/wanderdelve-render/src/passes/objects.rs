@@ -1,6 +1,6 @@
 //! Placed objects (`objects/`, `objects.wgsl`): the tiles within reach read on a thread of their
 //! own, each kind's mesh built the first time a tile has one, and drawn once for each of its copies
-//! in the tile. Small objects are drawn to SMALL_FT from the camera and those 10 ft or taller, as
+//! in every tile drawn, gathered into one list a kind as tiles come and go. Small objects are drawn to SMALL_FT from the camera and those 10 ft or taller, as
 //! placed, to LARGE_FT, as the old client draws them (`render/sight.js`). A large one marked lofi
 //! is drawn whole to LOFI_FT and as its lo-fi rendition past it: the rendition grows in over the
 //! FADE_FT before it and the whole one shrinks away over the FADE_FT after, so one or the other is
@@ -174,8 +174,11 @@ impl Worker {
     }
 }
 
-/// A tile's copies of one kind: the kind, their buffer, and how many.
-type TileCopies = (String, wgpu::Buffer, u32);
+/// A tile's copies of one kind.
+type KindCopies = (String, Vec<Copy>);
+
+/// A kind's copies in every tile drawn: the kind, their buffer, and how many.
+type Batch = (String, wgpu::Buffer, u32);
 
 pub struct ObjectPass {
     pipeline: wgpu::RenderPipeline,
@@ -183,9 +186,10 @@ pub struct ObjectPass {
     /// Each kind's mesh and how many corners it has.
     kinds: HashMap<String, (wgpu::Buffer, u32)>,
     asked: HashSet<(i64, i64)>,
-    /// Each tile made: its copies of each kind, and how many.
-    tiles: HashMap<(i64, i64), Vec<TileCopies>>,
+    /// Each tile made: its copies of each kind.
+    tiles: HashMap<(i64, i64), Vec<KindCopies>>,
     drawn: Vec<(i64, i64)>,
+    batches: Vec<Batch>,
 }
 
 impl ObjectPass {
@@ -254,7 +258,31 @@ impl ObjectPass {
             asked: HashSet::new(),
             tiles: HashMap::new(),
             drawn: Vec::new(),
+            batches: Vec::new(),
         }
+    }
+}
+
+impl ObjectPass {
+    /// Each kind's copies in every tile drawn, on the GPU.
+    fn batch(&mut self, device: &wgpu::Device) {
+        let mut all: std::collections::BTreeMap<&str, Vec<Copy>> = Default::default();
+        for tile in &self.drawn {
+            for (kind, copies) in self.tiles.get(tile).into_iter().flatten() {
+                all.entry(kind).or_default().extend(copies);
+            }
+        }
+        self.batches = all
+            .into_iter()
+            .map(|(kind, copies)| {
+                let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("object copies"),
+                    contents: bytemuck::cast_slice(&copies),
+                    usage: wgpu::BufferUsages::VERTEX,
+                });
+                (kind.to_string(), buffer, copies.len() as u32)
+            })
+            .collect();
     }
 }
 
@@ -276,6 +304,7 @@ impl Pass for ObjectPass {
         let Some(source) = prepare.ground else {
             self.worker = None;
             self.drawn.clear();
+            self.batches.clear();
             return;
         };
         if !self
@@ -287,9 +316,11 @@ impl Pass for ObjectPass {
             self.kinds.clear();
             self.asked.clear();
             self.tiles.clear();
+            self.batches.clear();
         }
         let worker = self.worker.as_ref().expect("just made");
         let device = &prepare.gpu.device;
+        let mut changed = false;
         for made in worker.done.try_iter() {
             for (kind, corners) in made.meshes {
                 let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -299,29 +330,23 @@ impl Pass for ObjectPass {
                 });
                 self.kinds.insert(kind, (buffer, corners.len() as u32));
             }
-            let copies = made
-                .copies
-                .into_iter()
-                .map(|(kind, copies)| {
-                    let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                        label: Some("object copies"),
-                        contents: bytemuck::cast_slice(&copies),
-                        usage: wgpu::BufferUsages::VERTEX,
-                    });
-                    (kind, buffer, copies.len() as u32)
-                })
-                .collect();
-            self.tiles.insert(made.tile, copies);
+            changed |= self.drawn.contains(&made.tile);
+            self.tiles.insert(made.tile, made.copies);
         }
         let at = prepare.camera.at;
         self.tiles
             .retain(|&t, _| gap(t, at.x, at.z) <= LARGE_FT + KEEP_FT);
         self.asked.retain(|&t| gap(t, at.x, at.z) <= LARGE_FT + KEEP_FT);
-        self.drawn = within(at.x, at.z, LARGE_FT);
+        let drawn = within(at.x, at.z, LARGE_FT);
+        changed |= drawn != self.drawn;
+        self.drawn = drawn;
         for &tile in &self.drawn {
             if self.asked.insert(tile) {
                 let _ = worker.ask.send(tile);
             }
+        }
+        if changed {
+            self.batch(device);
         }
     }
 
@@ -331,18 +356,13 @@ impl Pass for ObjectPass {
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
         pass.set_pipeline(&self.pipeline);
-        for tile in &self.drawn {
-            let Some(copies) = self.tiles.get(tile) else {
+        for (kind, buffer, count) in &self.batches {
+            let Some((mesh, corners)) = self.kinds.get(kind) else {
                 continue;
             };
-            for (kind, buffer, count) in copies {
-                let Some((mesh, corners)) = self.kinds.get(kind) else {
-                    continue;
-                };
-                pass.set_vertex_buffer(0, mesh.slice(..));
-                pass.set_vertex_buffer(1, buffer.slice(..));
-                pass.draw(0..*corners, 0..*count);
-            }
+            pass.set_vertex_buffer(0, mesh.slice(..));
+            pass.set_vertex_buffer(1, buffer.slice(..));
+            pass.draw(0..*corners, 0..*count);
         }
     }
 }
