@@ -53,6 +53,31 @@ pub const SLIDERS: [&str; 18] = [
     "rear",
 ];
 
+/// A look's setting of slider `name`, one of SLIDERS.
+pub fn slider(look: &Look, name: &str) -> f64 {
+    match name {
+        "build" => look.build,
+        "limbs" => look.limbs,
+        "shoulders" => look.shoulders,
+        "waist" => look.waist,
+        "hips" => look.hips,
+        "jaw" => look.jaw,
+        "arms" => look.arms,
+        "legs" => look.legs,
+        "head" => look.head,
+        "faceLength" => look.face_length,
+        "chin" => look.chin,
+        "eyeSize" => look.eye_size,
+        "feet" => look.feet,
+        "hornThickness" => look.horn_thickness,
+        "snout" => look.snout,
+        "brow" => look.brow,
+        "bust" => look.bust,
+        "rear" => look.rear,
+        _ => 0.5,
+    }
+}
+
 /// An option: its key, its value, and what it sets in a look.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Choice {
@@ -491,6 +516,12 @@ pub fn export(body: &str, bodies: &Bodies, choices: &[Choice], baked: Option<&Ba
         extras: json!({
             "body": body,
             "height": Look::from_value(&plain_raw).height,
+            "sliders": SLIDERS
+                .iter()
+                .map(|s| (s.to_string(), json!(slider(&Look::from_value(&plain_raw), s))))
+                .collect::<Map<String, Value>>(),
+            "scale": plain.scale,
+            "glow": plain.glow,
             "paints": g.paints.iter().map(paint_value).collect::<Vec<_>>(),
             "wears": g.wears.iter().map(wear_value).collect::<Vec<_>>(),
             "options": options,

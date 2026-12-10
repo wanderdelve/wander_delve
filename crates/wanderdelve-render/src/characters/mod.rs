@@ -5,6 +5,7 @@
 //! frame (`frames`) instead.
 
 pub mod armor;
+pub mod assemble;
 pub mod bodies;
 pub mod body;
 pub mod cast;
@@ -29,6 +30,8 @@ pub use body::{BodyMesh, Bone, body_mesh, skeleton};
 pub use look::Look;
 pub use recipe::{resolve_recipe, resolve_recipe_value};
 
+#[cfg(test)]
+mod assemble_tests;
 #[cfg(test)]
 mod body_tests;
 #[cfg(test)]

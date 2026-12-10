@@ -1,0 +1,278 @@
+//! A person put together from the glTF model `export` writes, for a look: the plain parts with
+//! the variants of the options it picks, moved by its sliders, sized to its height, then painted
+//! and worn as the builder paints and wears them.
+
+use std::collections::BTreeMap;
+
+use serde_json::Value;
+
+use super::bodies::Bodies;
+use super::body::{BodyMesh, Bone};
+use super::export::slider;
+use super::gltf::Model;
+use super::look::Look;
+use super::math::{V3, hash_at, js_min, middle};
+use super::mesh::{Paint, Wear, worn};
+use super::paint::Painter;
+
+/// Whether `look` picks option `key` `value`.
+pub fn picks(look: &Look, key: &str, value: &str) -> bool {
+    let is = |v: &str| v == value;
+    match key {
+        "hair" => is(&look.hair),
+        "beard" => is(&look.beard),
+        "expression" => is(&look.expression),
+        "lips" => is(&look.lips),
+        "ears" => is(&look.ears),
+        "nose" => is(&look.nose),
+        "tusks" => is(&look.tusks),
+        "muzzle" => is(&look.muzzle),
+        "horns" => is(&look.horns),
+        "crest" => is(&look.crest),
+        "tail" => is(&look.tail),
+        "wings" => is(&look.wings),
+        "flesh" => is(&look.flesh),
+        "hands" => is(&look.hands),
+        "lowerArms" => is(&look.lower_arms),
+        "lower" => is(&look.lower),
+        "face" => look.face.iter().any(|f| is(f)),
+        "jewelry" => look.jewelry.iter().any(|j| is(j)),
+        _ => match key.strip_prefix("armor:") {
+            Some(slot) => look.armor_in(slot).is_some_and(|p| is(&p.kind)),
+            None => false,
+        },
+    }
+}
+
+/// A paint as a model's extras hold it.
+pub fn paint_of(v: &Value) -> Paint {
+    let three = |v: &Value| -> V3 {
+        let n = |i: usize| v.get(i).and_then(Value::as_f64).unwrap_or(0.0);
+        [n(0), n(1), n(2)]
+    };
+    let area = v
+        .get("area")
+        .and_then(Value::as_str)
+        .unwrap_or("skin")
+        .to_string();
+    if let Some(rgb) = v.get("rgb") {
+        Paint::Rgb(three(rgb))
+    } else if let Some(tint) = v.get("tint") {
+        Paint::Tinted(area, three(tint))
+    } else {
+        Paint::Area(area, v.get("tone").and_then(Value::as_f64).unwrap_or(1.0))
+    }
+}
+
+/// A wear as a model's extras hold it.
+pub fn wear_of(v: &Value) -> Wear {
+    let num = |k: &str| v.get(k).and_then(Value::as_f64).unwrap_or(0.0);
+    Wear {
+        style: v.get("style").and_then(Value::as_str).unwrap_or("").to_string(),
+        seed: v.get("seed").and_then(Value::as_i64).unwrap_or(0),
+        jitter: num("jitter"),
+        holes: num("holes"),
+        spikes: num("spikes"),
+        only: v
+            .get("only")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect()),
+    }
+}
+
+/// Person `look` from `model`, painted from `bodies`.
+pub fn person(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
+    let x = &model.extras;
+    // The parts shown, by the plain part each stands for; each option the look picks, in the
+    // model's order, puts its variants over what it hides.
+    let mut on: BTreeMap<String, usize> = model
+        .parts
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.shown)
+        .map(|(i, p)| (p.name.clone(), i))
+        .collect();
+    let mut bare = false;
+    let mut flesh_wear = None;
+    for o in x["options"].as_array().into_iter().flatten() {
+        let (Some(key), Some(value)) = (o["key"].as_str(), o["value"].as_str()) else {
+            continue;
+        };
+        if !picks(look, key, value) {
+            continue;
+        }
+        for h in o["hides"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
+            on.remove(h);
+        }
+        for name in o["parts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
+            if let Some(i) = model.parts.iter().position(|p| p.name == name) {
+                on.insert(name.split('|').next().unwrap_or(name).to_string(), i);
+            }
+        }
+        if key == "flesh" {
+            bare = o["bare"].as_bool().unwrap_or(false);
+            flesh_wear = o.get("wear").filter(|w| !w.is_null()).map(wear_of);
+        }
+    }
+    // Each target's weight: how far the look's slider is from the plain look's, toward that end.
+    let weights: Vec<f32> = model
+        .targets
+        .iter()
+        .map(|t| {
+            let (name, end) = t.rsplit_once('_').unwrap_or((t, ""));
+            let plain = x["sliders"][name].as_f64().unwrap_or(0.5);
+            let v = slider(look, name);
+            let w = match end {
+                "lo" if v < plain && plain > 0.0 => (plain - v) / plain,
+                "hi" if v > plain && plain < 1.0 => (v - plain) / (1.0 - plain),
+                _ => 0.0,
+            };
+            w as f32
+        })
+        .collect();
+    let s = look.height / x["height"].as_f64().unwrap_or(6.0);
+    let bones: Vec<Bone> = model
+        .bones
+        .iter()
+        .enumerate()
+        .map(|(i, b)| {
+            let mut at = b.at;
+            for (t, name) in model.targets.iter().enumerate() {
+                if weights[t] == 0.0 {
+                    continue;
+                }
+                if let Some(m) = x["joints"][name].get(i) {
+                    for k in 0..3 {
+                        at[k] += f64::from(weights[t]) * m[k].as_f64().unwrap_or(0.0);
+                    }
+                }
+            }
+            Bone {
+                at: at.map(|v| v * s),
+                ..b.clone()
+            }
+        })
+        .collect();
+    let paints: Vec<Paint> = x["paints"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(paint_of)
+        .collect();
+    let wears: Vec<Wear> = x["wears"].as_array().into_iter().flatten().map(wear_of).collect();
+    let painter = Painter::for_look(look, bodies);
+    let mut out = BodyMesh {
+        bones,
+        positions: Vec::new(),
+        colors: Vec::new(),
+        skin_index: Vec::new(),
+        skin_weight: Vec::new(),
+        mail: Vec::new(),
+        scale: 1.0,
+        glow: x["glow"].as_bool().unwrap_or(false),
+        tinted: Vec::new(),
+        parts: Vec::new(),
+        part_names: Vec::new(),
+        paints: Vec::new(),
+        paint_list: Vec::new(),
+        wears: Vec::new(),
+        wear_list: Vec::new(),
+    };
+    for (name, &i) in &on {
+        let part = &model.parts[i];
+        let mut at = part.positions.clone();
+        for (t, w) in weights.iter().enumerate() {
+            if *w != 0.0
+                && let Some(moves) = part.targets.get(t)
+            {
+                for (a, d) in at.iter_mut().zip(moves) {
+                    *a += w * d;
+                }
+            }
+        }
+        out.part_names.push(name.clone());
+        let label = (out.part_names.len() - 1) as u16;
+        for face in 0..at.len() / 9 {
+            let corner = |k: usize| [0, 1, 2].map(|j| f64::from(at[(face * 3 + k) * 3 + j]) * s);
+            let mut corners = [corner(0), corner(1), corner(2)];
+            let c0 = face * 3;
+            let mut paint = paints
+                .get(part.paints[c0] as usize)
+                .cloned()
+                .unwrap_or(Paint::Rgb([0.5; 3]));
+            // Bare flesh wears no clothes: they're its skin, as shaded.
+            if bare
+                && let Paint::Area(a, tone) = &paint
+                && (a == "primary" || a == "secondary")
+            {
+                paint = Paint::Area("skin".into(), *tone);
+            }
+            let mid = middle(&corners);
+            let mut rgb = match &paint {
+                Paint::Rgb(c) => *c,
+                Paint::Area(a, tone) => painter.paint(a, *tone, mid),
+                Paint::Tinted(a, shares) => {
+                    let c = painter.paint(a, 1.0, mid);
+                    [0, 1, 2].map(|k| js_min(c[k] * shares[k], 1.0))
+                }
+            };
+            // A corner's own wear, or its flesh's, where it reaches the face's area.
+            let own = match part.wears.get(c0).copied().unwrap_or(0) {
+                0 => None,
+                w => wears.get(w as usize - 1),
+            };
+            let area = match &paint {
+                Paint::Area(a, _) => Some(a.as_str()),
+                _ => None,
+            };
+            let wear = own.or(flesh_wear.as_ref()).filter(|w| {
+                w.only
+                    .as_ref()
+                    .is_none_or(|only| area.is_some_and(|a| only.iter().any(|o| o == a)))
+            });
+            let mut uncolored = matches!(paint, Paint::Tinted(..));
+            if let Some(wear) = wear {
+                if wear.holes != 0.0 && hash_at(&mid, wear.seed) < wear.holes {
+                    continue;
+                }
+                let h = hash_at(&mid, wear.seed + 1);
+                rgb = worn(rgb, &wear.style, h);
+                uncolored &= worn([f64::NAN; 3], &wear.style, h).iter().any(|v| v.is_nan());
+                if wear.jitter != 0.0 {
+                    corners = corners.map(|q| {
+                        [0, 1, 2]
+                            .map(|i| q[i] + (hash_at(&q, wear.seed + 2 + i as i64) - 0.5) * 2.0 * wear.jitter)
+                    });
+                }
+            }
+            for (k, q) in corners.iter().enumerate() {
+                let c = c0 + k;
+                if uncolored {
+                    out.tinted.push(out.positions.len() / 3);
+                }
+                out.positions.extend(q.map(|v| v as f32));
+                out.colors.extend(rgb.map(|v| v as f32));
+                out.skin_index.extend_from_slice(&part.joints[c * 4..c * 4 + 4]);
+                out.skin_weight.extend_from_slice(&part.weights[c * 4..c * 4 + 4]);
+                out.mail.push(part.mail.get(c).copied().unwrap_or(0.0));
+                out.parts.push(label);
+            }
+        }
+    }
+    out.scale = out
+        .bones
+        .iter()
+        .find(|b| b.name == "pelvis")
+        .map_or(1.0, |b| b.at[1] / 3.15);
+    out
+}

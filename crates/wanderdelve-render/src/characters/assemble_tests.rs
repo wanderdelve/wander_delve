@@ -1,0 +1,122 @@
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+use serde_json::{Value, json};
+
+use super::assemble::person;
+use super::body::{BodyMesh, body_mesh};
+use super::export::{choices, export};
+use super::gltf::{Model, read, write};
+use super::look::Look;
+use super::recipe_tests::sample_bodies;
+
+/// A person exported with a few options, read back from its file.
+fn model() -> &'static Model {
+    static MODEL: OnceLock<Model> = OnceLock::new();
+    MODEL.get_or_init(|| {
+        let wanted = [
+            ("hair", "long"),
+            ("ears", "pointed"),
+            ("flesh", "rotting"),
+            ("flesh", "fur"),
+            ("armor:chest", "plate"),
+            ("face", "scar"),
+        ];
+        let some: Vec<_> = choices()
+            .into_iter()
+            .filter(|c| wanted.contains(&(c.key.as_str(), c.value.as_str())))
+            .collect();
+        read(&write(&export("humanoid", &sample_bodies(), &some, None))).unwrap()
+    })
+}
+
+/// A mesh's corners by part: positions, then colors.
+fn by_part(m: &BodyMesh) -> BTreeMap<String, (Vec<f32>, Vec<f32>)> {
+    let mut out: BTreeMap<String, (Vec<f32>, Vec<f32>)> = BTreeMap::new();
+    for c in 0..m.parts.len() {
+        let e = out.entry(m.part_names[m.parts[c] as usize].clone()).or_default();
+        e.0.extend_from_slice(&m.positions[c * 3..c * 3 + 3]);
+        e.1.extend_from_slice(&m.colors[c * 3..c * 3 + 3]);
+    }
+    out
+}
+
+fn both(raw: &Value, steady: bool) -> (BodyMesh, BodyMesh) {
+    let bodies = sample_bodies();
+    let mut look = Look::from_value(raw);
+    let assembled = person(model(), &look, &bodies);
+    look.steady = steady;
+    (assembled, body_mesh(&look, &bodies))
+}
+
+#[test]
+fn a_person_put_together_from_the_model_is_shaped_and_painted_as_built() {
+    let armor = json!({"chest": {"type": "plate", "colors": ["#a05020", "#3060c0"]}});
+    // Plate's trim bands go by height in feet, so armor is held to it at the plain height only.
+    for raw in [
+        json!({"body": "humanoid", "hair": "long", "ears": "pointed", "colors": {"skin": "#c08060", "hair": "#203040"}}),
+        json!({"body": "humanoid", "hair": "bald", "build": 0.9, "legs": 0.2, "chin": 0.7, "rear": 0.6, "height": 7.0}),
+        json!({"body": "humanoid", "hair": "bald", "face": ["scar"], "armor": armor, "shoulders": 0.1}),
+        json!({"body": "humanoid", "hair": "bald", "flesh": "fur", "jaw": 0.8}),
+    ] {
+        let (got, want) = both(&raw, true);
+        let (got, want) = (by_part(&got), by_part(&want));
+        assert_eq!(
+            got.keys().collect::<Vec<_>>(),
+            want.keys().collect::<Vec<_>>(),
+            "{raw}"
+        );
+        for (name, (at, rgb)) in &want {
+            let (got_at, got_rgb) = &got[name];
+            assert_eq!(at.len(), got_at.len(), "{name} in {raw}");
+            let off = at
+                .iter()
+                .zip(got_at)
+                .map(|(a, b)| (a - b).abs())
+                .fold(0.0, f32::max);
+            assert!(off < 0.05, "{name} in {raw} is off by {off} ft");
+            let off = rgb
+                .iter()
+                .zip(got_rgb)
+                .map(|(a, b)| (a - b).abs())
+                .fold(0.0, f32::max);
+            // A flesh's wear goes on as it's put together; the builder held to it leaves it off.
+            assert!(
+                off < 1e-3 || raw.get("flesh").is_some(),
+                "{name} in {raw} is colored off by {off}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_person_put_together_from_the_model_wears_its_flesh() {
+    // The builder dents corners before it proportions the body, so a file's corners hash to
+    // other dents and shades than the builder's: the same wear, falling elsewhere.
+    let bodies = sample_bodies();
+    let living = person(
+        model(),
+        &Look::from_value(&json!({"body": "humanoid", "hair": "bald"})),
+        &bodies,
+    );
+    let raw = json!({"body": "humanoid", "hair": "bald", "flesh": "rotting"});
+    let rotting = person(model(), &Look::from_value(&raw), &bodies);
+    assert_eq!(rotting.positions.len(), living.positions.len());
+    let corners = living.positions.len() / 3;
+    let corner = |m: &BodyMesh, c: usize, of: fn(&BodyMesh) -> &Vec<f32>| -> Vec<f32> {
+        of(m)[c * 3..c * 3 + 3].to_vec()
+    };
+    let (mut dented, mut recolored) = (0, 0);
+    for c in 0..corners {
+        let (a, b) = (
+            corner(&living, c, |m| &m.positions),
+            corner(&rotting, c, |m| &m.positions),
+        );
+        let off = a.iter().zip(&b).map(|(x, y)| (x - y).abs()).fold(0.0, f32::max);
+        assert!(off <= 0.0081, "corner {c} dented {off} ft");
+        dented += usize::from(off > 1e-5);
+        recolored += usize::from(corner(&living, c, |m| &m.colors) != corner(&rotting, c, |m| &m.colors));
+    }
+    assert!(dented * 10 > corners * 9, "{dented} of {corners} dented");
+    assert!(recolored * 10 > corners * 9, "{recolored} of {corners} recolored");
+}
