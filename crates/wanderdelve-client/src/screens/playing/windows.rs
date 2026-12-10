@@ -253,35 +253,7 @@ impl Session {
     /// the menu, unless a text field has the keys. Gives the target to pick, if it lets go.
     /// Play takes Escape, so it never goes back a screen as it does elsewhere.
     pub(super) fn escape(&mut self, ui: &mut egui::Ui, target: i64) -> Option<i64> {
-        let windows = [
-            self.shop.open.is_some(),
-            self.loot.open.is_some(),
-            self.talking.is_some(),
-            self.quests.open.is_some(),
-            self.crafts.crafting.is_some(),
-            self.crafts.trainer.is_some(),
-            self.objects.open.is_some(),
-            self.objects.reading.is_some(),
-            self.library.inspected.is_some(),
-            self.menu.open,
-            self.quest_windows.log_open,
-            self.profession_windows.open,
-            self.maps.open,
-            self.record_windows.achievements_open,
-            self.record_windows.reputation_open,
-            self.record_windows.secrets_open,
-            self.library_windows.library_open,
-            self.items_windows.bags_open,
-            self.items_windows.character_open,
-            self.social_window.open,
-            self.mail.open,
-            self.spellbook.open,
-            self.spots_window.open,
-            self.keys.open,
-        ]
-        .into_iter()
-        .filter(|open| *open)
-        .count();
+        let windows = self.windows(false);
         // A window opening turns a page, one closing shuts a book, and an error says no.
         if let Some(cue) = crate::interface_sounds::Cue::windows(self.windows_open, windows) {
             crate::interface_sounds::ask(ui.ctx(), cue);
@@ -300,48 +272,86 @@ impl Session {
             crate::menu::Escape::Nothing => {}
             crate::menu::Escape::Stay => self.conn.send(crate::menu::stay()),
             crate::menu::Escape::Close => {
-                // Each is taken, so none is left open by another's being so.
-                let talks = [
-                    self.shop.open.take().is_some(),
-                    self.talking.take().is_some(),
-                    self.crafts.trainer.take().is_some(),
-                    self.objects.open.take().is_some(),
-                ];
-                if talks.contains(&true) {
-                    self.conn.send(crate::talk::leave());
-                }
-                if self.crafts.crafting.take().is_some() {
-                    self.conn.send(ClientMessage::CraftOpen(
-                        wanderdelve_protocol::messages::CraftOpenFromClient {
-                            profession: String::new(),
-                        },
-                    ));
-                }
-                self.loot.open = None;
-                self.quests.open = None;
-                self.objects.reading = None;
-                self.library.inspected = None;
-                self.menu.open = false;
-                self.quest_windows.log_open = false;
-                self.profession_windows.open = false;
-                self.maps.open = false;
-                self.record_windows.achievements_open = false;
-                self.record_windows.reputation_open = false;
-                self.record_windows.secrets_open = false;
-                self.library_windows.library_open = false;
-                self.items_windows.bags_open = false;
-                self.items_windows.character_open = false;
-                self.social_window.open = false;
-                self.mail.open = false;
-                self.spellbook.open = false;
-                self.spots_window.open = false;
+                self.windows(true);
                 self.picking_pet_spot = false;
-                self.keys.open = false;
             }
             crate::menu::Escape::Untarget => return Some(0),
             crate::menu::Escape::Menu => self.menu.open = true,
         }
         None
+    }
+
+    /// How many of the windows are open, closing them all if `close`. Closing a talk's window or
+    /// the crafting window tells the server. Every window is here once, so it's counted and
+    /// closed alike.
+    fn windows(&mut self, close: bool) -> usize {
+        // Each is taken, so none is left open by another's being so.
+        let talks = [
+            self.shop.open.shut(close),
+            self.talking.shut(close),
+            self.crafts.trainer.shut(close),
+            self.objects.open.shut(close),
+        ];
+        if close && talks.contains(&true) {
+            self.conn.send(crate::talk::leave());
+        }
+        let crafting = self.crafts.crafting.shut(close);
+        if close && crafting {
+            self.conn.send(ClientMessage::CraftOpen(
+                wanderdelve_protocol::messages::CraftOpenFromClient {
+                    profession: String::new(),
+                },
+            ));
+        }
+        let others = [
+            self.loot.open.shut(close),
+            self.quests.open.shut(close),
+            self.objects.reading.shut(close),
+            self.library.inspected.shut(close),
+            self.menu.open.shut(close),
+            self.quest_windows.log_open.shut(close),
+            self.profession_windows.open.shut(close),
+            self.maps.open.shut(close),
+            self.record_windows.achievements_open.shut(close),
+            self.record_windows.reputation_open.shut(close),
+            self.record_windows.secrets_open.shut(close),
+            self.library_windows.library_open.shut(close),
+            self.items_windows.bags_open.shut(close),
+            self.items_windows.character_open.shut(close),
+            self.social_window.open.shut(close),
+            self.mail.open.shut(close),
+            self.spellbook.open.shut(close),
+            self.spots_window.open.shut(close),
+            self.keys.open.shut(close),
+        ];
+        talks
+            .into_iter()
+            .chain([crafting])
+            .chain(others)
+            .filter(|open| *open)
+            .count()
+    }
+}
+
+/// Whether a window is open, as an `Option` holding something or a `bool` that's true.
+trait Window {
+    /// Whether it's open, closing it if `close`.
+    fn shut(&mut self, close: bool) -> bool;
+}
+
+impl<T> Window for Option<T> {
+    fn shut(&mut self, close: bool) -> bool {
+        if close {
+            self.take().is_some()
+        } else {
+            self.is_some()
+        }
+    }
+}
+
+impl Window for bool {
+    fn shut(&mut self, close: bool) -> bool {
+        if close { std::mem::take(self) } else { *self }
     }
 }
 
