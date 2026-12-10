@@ -1331,7 +1331,7 @@ impl PlayingScreen {
             shared
                 .audio
                 .hear_from(crate::audio::Ears::of(walking.walker.at, &camera));
-            for step in footsteps.frame(dt, &bodies(scene, walking)) {
+            for step in footsteps.frame(dt, &crate::cast::bodies(scene, walking)) {
                 let how = crate::audio::How {
                     at: Some(step.at),
                     mine: step.mine,
@@ -1799,22 +1799,4 @@ fn death_panel(ui: &mut egui::Ui, view: egui::Rect, panel: &death::Panel) -> Vec
             });
         });
     asks
-}
-
-/// You and everyone near you, as drawn, for their footsteps.
-fn bodies(scene: &Scene, walking: &crate::walking::Walking) -> Vec<crate::footsteps::Body> {
-    let w = &walking.walker;
-    let you = scene.you.as_ref().map(|you| crate::footsteps::Body {
-        id: you.id,
-        at: w.at,
-        grounded: w.air_time == 0.0 && !w.motion.swimming && w.trip.is_none() && !w.dead,
-        mine: true,
-    });
-    let others = walking.others.drawn.iter().map(|(id, d)| crate::footsteps::Body {
-        id: *id,
-        at: d.shown,
-        grounded: d.vy == 0.0 && !d.mv.swim && d.trip.is_none(),
-        mine: false,
-    });
-    you.into_iter().chain(others).collect()
 }

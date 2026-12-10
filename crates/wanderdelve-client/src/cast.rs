@@ -1,9 +1,11 @@
 //! You and everyone near you as the renderer draws them (wanderdelve-render's characters/cast.rs):
-//! each one where they're drawn, facing as drawn, playing the clip for how they move.
+//! each one where they're drawn, facing as drawn, playing the clip for how they move. Their
+//! footsteps go by the same bodies.
 
 use wanderdelve_protocol::messages::Move;
 use wanderdelve_render::characters::cast::{Stance, Unit, Way};
 
+use crate::footsteps::Body;
 use crate::scene::Scene;
 use crate::walker::{Gait, Walker};
 use crate::walking::Walking;
@@ -73,6 +75,24 @@ pub fn units<'a>(scene: &'a Scene, walking: &Walking) -> Vec<Unit<'a>> {
             yaw: d.shown_yaw,
             stance: their_stance(&d.mv, d.vy != 0.0 || d.trip.is_some(), c.dead),
         })
+    });
+    you.into_iter().chain(others).collect()
+}
+
+/// You and everyone near you, as drawn now, for their footsteps.
+pub fn bodies(scene: &Scene, walking: &Walking) -> Vec<Body> {
+    let w = &walking.walker;
+    let you = scene.you.as_ref().map(|you| Body {
+        id: you.id,
+        at: w.at,
+        grounded: w.air_time == 0.0 && !w.motion.swimming && w.trip.is_none() && !w.dead,
+        mine: true,
+    });
+    let others = walking.others.drawn.iter().map(|(id, d)| Body {
+        id: *id,
+        at: d.shown,
+        grounded: d.vy == 0.0 && !d.mv.swim && d.trip.is_none(),
+        mine: false,
     });
     you.into_iter().chain(others).collect()
 }
