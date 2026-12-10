@@ -5,13 +5,11 @@
 
 use std::collections::HashMap;
 use std::f64::consts::TAU;
-use std::sync::LazyLock;
 
 use wanderdelve_source::Chunk;
 use wanderdelve_source::grid::{CELLS, CORNERS, POINTS, SMALL};
 use wanderdelve_source::placements::{Blocking as SourceBlocking, TURN_STEP};
 
-use crate::biomes::BIOMES;
 use crate::paint::{self, Paint};
 use crate::placements::Placement;
 use crate::plate::{CELL_CORNERS, CHUNK_CELLS, PLATE_TILES, TILE_CELLS, Tile, code_flow};
@@ -19,18 +17,6 @@ use crate::things::Blocking;
 
 /// A tile's 64 ft chunks a side.
 const TILE_CHUNKS: usize = TILE_CELLS / CHUNK_CELLS;
-
-/// Each terrain's place in the biome table, by its id in the grid: biome times 16 plus sub-biome.
-static TERRAINS: LazyLock<HashMap<u16, u8>> = LazyLock::new(|| {
-    let mut out = HashMap::new();
-    for (b, terrains) in BIOMES.terrains.iter().enumerate() {
-        for t in 0..terrains.len() {
-            let id = u16::try_from(b * 16 + t).expect("a terrain id");
-            out.insert(id, u8::try_from(BIOMES.first[b] + t).expect("a terrain's place"));
-        }
-    }
-    out
-});
 
 /// The tiles of chunk (cx, cz), by their index in it, with `placed`, the chunk's trees and objects.
 pub fn tiles_of(
@@ -74,8 +60,7 @@ fn tile_of(chunk: &Chunk, ti: usize, tj: usize) -> Tile {
     let mut biome = Vec::with_capacity(TILE_CELLS * TILE_CELLS);
     for j in 0..TILE_CELLS {
         for i in 0..TILE_CELLS {
-            let t = *chunk.terrain.get((gj + j) * CELLS + gi + i);
-            biome.push(TERRAINS.get(&t).copied().unwrap_or(0));
+            biome.push(*chunk.terrain.get((gj + j) * CELLS + gi + i));
         }
     }
     let mut tile = Tile {

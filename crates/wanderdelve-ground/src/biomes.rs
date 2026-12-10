@@ -1,27 +1,32 @@
-//! The stock biomes' names and tags, read from the client's own list
-//! (client/src/world/builtin/biomes.json), and water types (client/src/v2/water.js). Each biome's
-//! first terrain is its own ground, named as the biome, then one per sub-biome,
-//! "<biome>/<sub-biome>".
+//! Biomes, as a table the ground hands out: each biome's definition (`schema/biomes.schema.json`),
+//! and its terrains, its own ground named as the biome and one per sub-biome,
+//! "<biome>/<sub-biome>". Cells store a terrain as a code, the biome's number times
+//! BIOME_TERRAINS plus its sub-biome; the ground gives drawing each cell's place among the table's
+//! terrains instead. And water types (client/src/v2/water.js).
+
+use std::collections::HashMap;
+use std::sync::{Arc, LazyLock};
 
 use serde::Deserialize;
-use std::sync::LazyLock;
 
-/// The most terrains a biome has, as plates keep them.
+/// The most terrains a biome has, as cells keep them.
 pub const BIOME_TERRAINS: usize = 16;
 
 pub const WATER_TYPES: [&str; 5] = ["sea", "lake", "pond", "swamp", "river"];
 pub const SEA_TYPE: u8 = 0;
 
-#[derive(Deserialize)]
-pub struct StockBiome {
-    pub id: usize,
+/// A biome: its name and tags, its sub-biomes, how its water looks, and its whole definition, which
+/// drawing reads its looks and clutter from.
+#[derive(Debug, Clone)]
+pub struct Biome {
     pub name: String,
+    /// What cells store it by.
+    pub number: usize,
     pub tags: Vec<String>,
-    #[serde(rename = "subBiomes", default)]
     pub sub_biomes: Vec<SubBiome>,
     /// How its water looks over its water type's, or None where it's the type's own.
-    #[serde(default)]
     pub water: Option<BiomeWater>,
+    pub definition: serde_json::Value,
 }
 
 /// How a biome's water looks, over how its type does: only its look, so a character wades
@@ -40,94 +45,152 @@ pub struct BiomeWater {
     pub lava: bool,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug, Clone)]
 pub struct SubBiome {
     pub id: usize,
     pub name: String,
 }
 
-pub struct Biomes {
-    pub stock: Vec<StockBiome>,
-    /// Each biome's terrains' names.
-    pub terrains: Vec<Vec<String>>,
-    /// Every terrain, each biome's in turn: what a tile's cells hold.
-    pub names: Vec<String>,
-    /// Each biome's first terrain's place in names.
-    pub first: Vec<usize>,
+/// The parts of a definition the ground reads.
+#[derive(Deserialize)]
+struct Definition {
+    name: String,
+    #[serde(default)]
+    tags: Vec<String>,
+    #[serde(rename = "subBiomes", default)]
+    sub_biomes: Vec<SubBiome>,
+    #[serde(default)]
+    water: Option<BiomeWater>,
 }
 
-pub static BIOMES: LazyLock<Biomes> = LazyLock::new(|| {
+/// One terrain: the biome it's part of, by its place in the table, and its place in the biome's,
+/// 0 for the biome's own ground.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Terrain {
+    pub biome: usize,
+    pub sub: usize,
+}
+
+/// A table of biomes and their terrains.
+#[derive(Debug, Clone, Default)]
+pub struct Biomes {
+    pub biomes: Vec<Biome>,
+    /// Every terrain, each biome's in turn.
+    pub terrains: Vec<Terrain>,
+    /// Each biome's first terrain's place in terrains.
+    pub first: Vec<usize>,
+    /// Each terrain's place, by its code.
+    by_code: HashMap<u16, u16>,
+}
+
+impl Biomes {
+    /// The table of `definitions`, each with the number cells store it by.
+    pub fn of(definitions: Vec<(usize, serde_json::Value)>) -> Result<Biomes, String> {
+        let mut out = Biomes::default();
+        for (number, definition) in definitions {
+            let d: Definition =
+                serde_json::from_value(definition.clone()).map_err(|e| format!("a biome: {e}"))?;
+            let b = out.biomes.len();
+            out.first.push(out.terrains.len());
+            for sub in 0..=d.sub_biomes.len() {
+                let code = u16::try_from(number * BIOME_TERRAINS + sub).ok();
+                if let Some(code) = code {
+                    out.by_code.insert(code, out.terrains.len() as u16);
+                }
+                out.terrains.push(Terrain { biome: b, sub });
+            }
+            out.biomes.push(Biome {
+                name: d.name,
+                number,
+                tags: d.tags,
+                sub_biomes: d.sub_biomes,
+                water: d.water,
+                definition,
+            });
+        }
+        Ok(out)
+    }
+
+    /// The stock biomes, numbered by their ids.
+    pub fn stock() -> Arc<Biomes> {
+        STOCK.clone()
+    }
+
+    /// The place among the terrains of the terrain cells store as `code`: plains, the first, for
+    /// one the table hasn't, or its biome's own ground for a sub-biome it hasn't.
+    pub fn place(&self, code: u16) -> u16 {
+        if let Some(&t) = self.by_code.get(&code) {
+            return t;
+        }
+        let own = code - code % BIOME_TERRAINS as u16;
+        self.by_code.get(&own).copied().unwrap_or(0)
+    }
+
+    /// The biome a terrain is part of, by its place.
+    pub fn biome(&self, terrain: u16) -> Option<&Biome> {
+        let t = self.terrains.get(usize::from(terrain))?;
+        self.biomes.get(t.biome)
+    }
+
+    /// A terrain's name, or "" for one that isn't.
+    pub fn name(&self, terrain: u16) -> String {
+        let Some(t) = self.terrains.get(usize::from(terrain)) else {
+            return String::new();
+        };
+        let biome = &self.biomes[t.biome];
+        match t.sub.checked_sub(1).and_then(|s| biome.sub_biomes.get(s)) {
+            Some(sub) => format!("{}/{}", biome.name, sub.name),
+            None => biome.name.clone(),
+        }
+    }
+
+    /// The tags of the biome a terrain is part of; a sub-biome has its biome's.
+    pub fn tags(&self, terrain: u16) -> &[String] {
+        self.biome(terrain).map_or(&[], |b| &b.tags)
+    }
+
+    /// How water looks in the biome a terrain is part of, where it's not its type's own look.
+    pub fn water(&self, terrain: u16) -> Option<&BiomeWater> {
+        self.biome(terrain)?.water.as_ref()
+    }
+}
+
+static STOCK: LazyLock<Arc<Biomes>> = LazyLock::new(|| {
     #[derive(Deserialize)]
     struct File {
-        biomes: Vec<StockBiome>,
+        biomes: Vec<serde_json::Value>,
     }
     let file: File =
         serde_json::from_str(include_str!("../../../data/stock/biomes.json")).expect("the stock biomes");
-    let mut terrains = Vec::new();
-    let mut names = Vec::new();
-    let mut first = Vec::new();
-    for (k, b) in file.biomes.iter().enumerate() {
-        assert_eq!(b.id, k, "stock biome {} is out of place", b.name);
-        let mut own = vec![b.name.clone()];
-        for (s, sub) in b.sub_biomes.iter().enumerate() {
-            assert_eq!(
-                sub.id,
-                s + 1,
-                "stock biome {}/{} is out of place",
-                b.name,
-                sub.name
-            );
-            own.push(format!("{}/{}", b.name, sub.name));
-        }
-        first.push(names.len());
-        names.extend(own.iter().cloned());
-        terrains.push(own);
-    }
-    Biomes {
-        stock: file.biomes,
-        terrains,
-        names,
-        first,
-    }
+    let numbered = file
+        .biomes
+        .into_iter()
+        .map(|b| (b["id"].as_u64().expect("a stock biome's id") as usize, b))
+        .collect();
+    Arc::new(Biomes::of(numbered).expect("the stock biomes read"))
 });
-
-/// A terrain's name, or "" for one that isn't.
-pub fn biome_name(b: u8) -> &'static str {
-    BIOMES.names.get(b as usize).map(String::as_str).unwrap_or("")
-}
-
-/// The biome a terrain is part of; a sub-biome's is its biome.
-fn biome_of(b: u8) -> Option<&'static StockBiome> {
-    let b = b as usize;
-    if b >= BIOMES.names.len() {
-        return None;
-    }
-    (0..BIOMES.first.len())
-        .rev()
-        .find(|&k| b >= BIOMES.first[k])
-        .map(|k| &BIOMES.stock[k])
-}
-
-/// The tags of the biome a terrain is part of; a sub-biome has its biome's.
-pub fn biome_tags(b: u8) -> &'static [String] {
-    biome_of(b).map_or(&[], |biome| &biome.tags)
-}
-
-/// How water looks in the biome a terrain is part of, where it's not its type's own look.
-pub fn biome_water(b: u8) -> Option<&'static BiomeWater> {
-    biome_of(b)?.water.as_ref()
-}
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn names_and_tags_come_from_the_list() {
-        assert_eq!(biome_name(BIOMES.first[30] as u8 + 1), "dunes/rock");
-        assert_eq!(biome_tags(BIOMES.first[1] as u8 + 1), ["forest"]);
-        assert_eq!(biome_water(BIOMES.first[0] as u8), None);
-        let lava = biome_water(BIOMES.first[26] as u8 + 1).unwrap();
+    fn names_tags_and_water_come_from_the_table() {
+        let b = Biomes::stock();
+        let (dunes, forest, volcanic) = (b.first[30] as u16, b.first[1] as u16, b.first[26] as u16);
+        assert_eq!(b.name(dunes + 1), "dunes/rock");
+        assert_eq!(b.tags(forest + 1), ["forest"]);
+        assert_eq!(b.water(0), None);
+        let lava = b.water(volcanic + 1).unwrap();
         assert!(lava.lava && lava.color.as_deref() == Some("#c8440c"));
+        assert_eq!(b.name(9999), "");
+    }
+
+    #[test]
+    fn a_code_finds_its_terrain_or_falls_back_to_its_biome_then_plains() {
+        let b = Biomes::stock();
+        assert_eq!(b.place(30 * 16 + 1), b.first[30] as u16 + 1);
+        assert_eq!(b.place(30 * 16 + 15), b.first[30] as u16, "a sub-biome it hasn't");
+        assert_eq!(b.place(2000 * 16), 0, "a biome it hasn't");
     }
 }

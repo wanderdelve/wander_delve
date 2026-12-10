@@ -278,7 +278,7 @@ pub struct Mouths<'a> {
     pub rock: Faces<'a>,
     pub lips: &'a [[f64; 3]],
     pub entrances: &'a [CaveEntrance],
-    pub tags_at: &'a dyn Fn(f64, f64) -> Vec<&'static str>,
+    pub tags_at: &'a dyn Fn(f64, f64) -> Vec<String>,
     pub rock_at: &'a dyn Fn(f64, f64) -> bool,
 }
 
@@ -344,7 +344,8 @@ pub fn mouth_clutter(tx: i64, tz: i64, mouths: &Mouths<'_>) -> Vec<Clutter> {
             );
             for (r, rule) in RULES.iter().enumerate() {
                 let r = r as i32;
-                if near > rule.reach || (!rule.tags.is_empty() && !rule.tags.iter().any(|t| tags.contains(t)))
+                if near > rule.reach
+                    || (!rule.tags.is_empty() && !rule.tags.iter().any(|t| tags.iter().any(|o| o == t)))
                 {
                     continue;
                 }
@@ -414,7 +415,7 @@ pub fn mouth_clutter(tx: i64, tz: i64, mouths: &Mouths<'_>) -> Vec<Clutter> {
                     };
                     if roll(m, 20) >= feet.share
                         || normal[1] < feet.flat
-                        || !feet.tags.iter().any(|t| tags.contains(t))
+                        || !feet.tags.iter().any(|t| tags.iter().any(|o| o == t))
                         || (mouths.rock_at)(at[0], at[2])
                     {
                         continue;

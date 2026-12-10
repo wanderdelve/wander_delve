@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
 
-use crate::biomes::{BIOME_TERRAINS, BIOMES};
+use crate::biomes::BIOME_TERRAINS;
 use crate::digits::{DIGIT_CHARS, digits_to_bytes, read_digits};
 use crate::mouths::{Mouth, cut, holes, read_mouth_line};
 pub use crate::placements::Placement;
@@ -31,8 +31,9 @@ const WET_DIGITS: usize = 11; // a water line's wet cells, 6 a digit
 pub struct Tile {
     /// CELL_CORNERS × CELL_CORNERS corners, row by row, feet.
     pub heights: Vec<f32>,
-    /// TILE_CELLS × TILE_CELLS cells, indexes into the biomes' names.
-    pub biome: Vec<u8>,
+    /// TILE_CELLS × TILE_CELLS cells' terrains, as their codes: the biome's number times
+    /// BIOME_TERRAINS plus its sub-biome.
+    pub biome: Vec<u16>,
     /// The water's surface over each cell, NaN where it's dry; None for no water.
     pub level: Option<Vec<f32>>,
     /// Each cell's water type, an index into WATER_TYPES.
@@ -288,8 +289,9 @@ fn tile_parts() -> Vec<Vec<usize>> {
 
 /// Reads a tile's `b` line into its cells' terrains (client/src/v2/plate.js): a digit of how many
 /// biomes the tile has, 2 digits each of their places in the biomes, then runs of each cell's
-/// biome's place among the tile's times BIOME_TERRAINS plus its terrain's place in its biome's.
-fn read_biome(lines: &[&str]) -> Result<Vec<u8>> {
+/// biome's place among the tile's times BIOME_TERRAINS plus its terrain's place in its biome's;
+/// each as its terrain's code.
+fn read_biome(lines: &[&str]) -> Result<Vec<u16>> {
     let Some(line) = lines.first() else {
         return Ok(vec![0; TILE_CELLS * TILE_CELLS]);
     };
@@ -298,18 +300,15 @@ fn read_biome(lines: &[&str]) -> Result<Vec<u8>> {
     let own = (0..n)
         .map(|k| read_digits(line, 3 + 2 * k, 2).map(|v| v as usize))
         .collect::<Result<Vec<_>>>()?;
-    let mut cells = read_runs(line, 3 + 2 * n)?;
-    // A biome or terrain this server doesn't know is plains, or its biome's own ground.
-    for c in &mut cells {
-        let (slot, t) = (*c as usize / BIOME_TERRAINS, *c as usize % BIOME_TERRAINS);
-        *c = 0;
-        if slot < n && own[slot] < BIOMES.terrains.len() {
-            let b = own[slot];
-            let t = if t >= BIOMES.terrains[b].len() { 0 } else { t };
-            *c = (BIOMES.first[b] + t) as u8;
-        }
-    }
-    Ok(cells)
+    let cells = read_runs(line, 3 + 2 * n)?;
+    // A slot the tile hasn't is plains.
+    Ok(cells
+        .into_iter()
+        .map(|c| {
+            let (slot, t) = (c as usize / BIOME_TERRAINS, c as usize % BIOME_TERRAINS);
+            own.get(slot).map_or(0, |b| (b * BIOME_TERRAINS + t) as u16)
+        })
+        .collect())
 }
 
 /// Reads a tile's cells' values from `p` in `line`: runs of 2 digits of their length less one and a
@@ -446,9 +445,11 @@ mod tests {
 
     #[test]
     fn reads_biomes() {
-        let (dunes, rock, glacier) = (BIOMES.first[30], BIOMES.first[30] + 1, BIOMES.first[21]);
-        assert_eq!(BIOMES.names[rock], "dunes/rock");
-        assert_eq!(BIOMES.names[glacier], "glacier");
+        // Each cell as its terrain's code: its biome's number times 16 plus its sub-biome.
+        let (dunes, rock, glacier) = (30 * 16, 30 * 16 + 1, 21 * 16);
+        let stock = crate::Biomes::stock();
+        assert_eq!(stock.name(stock.place(rock)), "dunes/rock");
+        assert_eq!(stock.name(stock.place(glacier)), "glacier");
         // Glacier and dunes: 1000 cells of glacier, 96 of dunes' rock, the rest dunes.
         let mut line: String = [
             'b',
@@ -473,10 +474,9 @@ mod tests {
             left -= 64;
         }
         let cells = read_biome(&[&line]).unwrap();
-        let g = glacier as u8;
-        assert_eq!([cells[0], cells[999]], [g, g]);
-        assert_eq!([cells[1000], cells[1095]], [rock as u8; 2]);
-        assert_eq!([cells[1096], cells[4095]], [dunes as u8; 2]);
+        assert_eq!([cells[0], cells[999]], [glacier; 2]);
+        assert_eq!([cells[1000], cells[1095]], [rock; 2]);
+        assert_eq!([cells[1096], cells[4095]], [dunes; 2]);
     }
 
     #[test]

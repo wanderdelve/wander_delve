@@ -62,8 +62,9 @@ mod warm;
 pub struct DrawnTile {
     /// `CELL_CORNERS` × `CELL_CORNERS` corner heights, row by row, feet.
     pub heights: Vec<f32>,
-    /// Each cell's terrain, as `biome_name` names it, row by row.
-    pub terrain: Vec<u8>,
+    /// Each cell's terrain, its place among the ground's biomes' terrains (`Ground::biomes`), row
+    /// by row.
+    pub terrain: Vec<u16>,
     /// The water's surface over each cell, NaN where it's dry; None for no water.
     pub level: Option<Vec<f32>>,
     /// Each cell's water type, an index into `WATER_TYPES`, and how it runs, (x, z) ft/s two to a
@@ -89,7 +90,7 @@ pub struct MouthPieces {
     pub corners: Vec<[f32; 3]>,
 }
 
-pub use biomes::{BIOMES, BiomeWater, WATER_TYPES, biome_name, biome_tags, biome_water};
+pub use biomes::{BIOME_TERRAINS, Biome, BiomeWater, Biomes, Terrain, WATER_TYPES};
 pub use caves::{
     BakeCrossing, BakeSpan, CAVE_ROCK, CaveBake, CaveBox, CaveEntrance, MOUTH_ROCK_FT, MouthRock, NetSpan,
     read_cave_bake,
@@ -166,6 +167,7 @@ struct Plate {
 pub struct Ground {
     source: Arc<Source>,
     continent: String,
+    biomes: Arc<Biomes>,
     /// A package Land's slabs by plate, and its placed structures with the tiles they reach.
     land: Cache<(), Arc<LandPlaced>>,
     plates: Cache<(i64, i64), Option<Arc<Plate>>>,
@@ -233,6 +235,7 @@ impl Ground {
         Ground {
             source,
             continent: continent.to_string(),
+            biomes: Biomes::stock(),
             land: Cache::default(),
             plates: Cache::default(),
             platters: Cache::default(),
@@ -657,7 +660,7 @@ impl Ground {
                 .map_err(|e| e.context(format!("tile {tx}, {tz}'s paint")))?;
             Ok(DrawnTile {
                 heights: tile.heights.clone(),
-                terrain: tile.biome.clone(),
+                terrain: tile.biome.iter().map(|&c| self.biomes.place(c)).collect(),
                 level: tile.level.clone(),
                 kind: tile.kind.clone(),
                 flow: tile.flow.clone(),
@@ -774,15 +777,20 @@ impl Ground {
     }
 
     /// The biome of the cell at (x, z) and its tags, or None off the tiles.
-    pub fn biome_at(&self, x: f64, z: f64) -> Result<Option<(String, &'static [String])>> {
+    pub fn biome_at(&self, x: f64, z: f64) -> Result<Option<(String, Vec<String>)>> {
         let (tx, tz, k) = Self::cell(x, z);
         Ok(self
             .with_tile(tx, tz, |t| {
-                let b = *t.biome.get(k)?;
-                let name = biome_name(b).split('/').next().unwrap_or("").to_string();
-                Some((name, biome_tags(b)))
+                let b = self.biomes.place(*t.biome.get(k)?);
+                let biome = self.biomes.biome(b)?;
+                Some((biome.name.clone(), biome.tags.clone()))
             })?
             .flatten())
+    }
+
+    /// The biomes its cells' terrains are among.
+    pub fn biomes(&self) -> &Arc<Biomes> {
+        &self.biomes
     }
 
     /// The water at (x, z): its level and type, or None where it's dry. Off the tiles it's the

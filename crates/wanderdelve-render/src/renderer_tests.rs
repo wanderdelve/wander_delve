@@ -251,7 +251,7 @@ fn clouds_drift_across_the_sky_overhead() {
 }
 
 /// Lake everywhere: ground 6 ft under still water, on terrain `.0`.
-struct Lake(u8);
+struct Lake(u16);
 
 impl crate::ground::TileSource for Lake {
     fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
@@ -302,7 +302,7 @@ fn draws_water_over_the_ground_under_it() {
 fn where_a_biome_has_lava_it_glows_through_a_crust() {
     let gpu = Gpu::headless().unwrap();
     let mut renderer = Renderer::new(&gpu);
-    let volcanic = wanderdelve_ground::BIOMES.first[26] as u8;
+    let volcanic = wanderdelve_ground::Biomes::stock().first[26] as u16;
     renderer.ground = Some(std::sync::Arc::new(Lake(volcanic)));
     let camera = Camera {
         at: Vec3::new(100.0, 12.0, 100.0),

@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use std::sync::LazyLock;
 
 use serde::Deserialize;
-use wanderdelve_ground::{BIOMES, CELL_FT, TILE_FT};
+use wanderdelve_ground::{Biomes, CELL_FT, TILE_FT};
 
 use super::{ColorRange, KINDS};
 use crate::ground::cliffs::{hash2, value_noise};
@@ -153,7 +153,7 @@ static TABLE: LazyLock<Table> = LazyLock::new(|| {
     let file: BiomeFile =
         serde_json::from_str(include_str!("../../../../data/stock/biomes.json")).expect("the stock biomes");
     let defs = &file.biomes;
-    let count = BIOMES.stock.len() as i32;
+    let count = Biomes::stock().biomes.len() as i32;
     // A rule's `r` stays as others come and go: from its biome's place, and its terrain's in
     // its biome, which never change.
     let stable = |b: usize, t: usize| {

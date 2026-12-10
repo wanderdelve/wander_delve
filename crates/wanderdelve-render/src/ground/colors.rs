@@ -2,12 +2,10 @@
 //! (`client/src/v2/paintColors.js`): each chunk's looks' colours stacked by the cell's weights, its
 //! blend map's or its corners', a patchy look by its share, mixed as light is.
 
-use std::collections::HashMap;
 use std::sync::LazyLock;
 
-use serde::Deserialize;
 use wanderdelve_ground::paint::{PATCH_STEPS, POINTS, Paint, WEIGHT_STEPS};
-use wanderdelve_ground::{CHUNK_CELLS, TILE_CELLS, biome_name};
+use wanderdelve_ground::{Biomes, CHUNK_CELLS, TILE_CELLS};
 
 use crate::looks::LOOKS;
 
@@ -78,47 +76,18 @@ pub fn painted(paint: &Paint) -> Vec<[u8; 3]> {
     out
 }
 
-#[derive(Deserialize)]
-struct Biomes {
-    biomes: Vec<Biome>,
-}
-
-#[derive(Deserialize)]
-struct Biome {
-    name: String,
-    ground: Ground,
-}
-
-#[derive(Deserialize)]
-struct Ground {
-    flat: Class,
-}
-
-#[derive(Deserialize)]
-struct Class {
-    look: String,
-}
-
-/// Each stock biome's look for flat ground, by its name.
-static FLAT_LOOKS: LazyLock<HashMap<String, u16>> = LazyLock::new(|| {
-    let biomes: Biomes = serde_json::from_str(include_str!("../../../../data/stock/biomes.json"))
-        .expect("the stock biomes read");
-    biomes
-        .biomes
-        .into_iter()
-        .map(|b| (b.name, LOOKS.id(&b.ground.flat.look).unwrap_or(0)))
-        .collect()
-});
-
 /// An unpainted tile's cells' colours: each its biome's look for flat ground. Plates from before
 /// paint, as the fixture world's are, draw this way.
-pub fn unpainted(terrain: &[u8]) -> Vec<[u8; 3]> {
+pub fn unpainted(terrain: &[u16]) -> Vec<[u8; 3]> {
+    let biomes = Biomes::stock();
     terrain
         .iter()
         .map(|&t| {
-            let name = biome_name(t);
-            let biome = name.split('/').next().unwrap_or(name);
-            LOOKS.rgb(FLAT_LOOKS.get(biome).copied().unwrap_or(0))
+            let look = biomes
+                .biome(t)
+                .and_then(|b| b.definition["ground"]["flat"]["look"].as_str())
+                .and_then(|look| LOOKS.id(look));
+            LOOKS.rgb(look.unwrap_or(0))
         })
         .collect()
 }

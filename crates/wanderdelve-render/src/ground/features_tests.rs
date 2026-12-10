@@ -1,4 +1,4 @@
-use wanderdelve_ground::{BIOMES, CELL_CORNERS, DrawnTile, TILE_CELLS};
+use wanderdelve_ground::{Biomes, CELL_CORNERS, DrawnTile, TILE_CELLS};
 
 use super::features::{cell_looks, feature_paint};
 use crate::clutter::cells::near_water;
@@ -26,12 +26,12 @@ fn tile() -> DrawnTile {
             heights[j * CELL_CORNERS + i] = h as f32;
         }
     }
-    let terrains = BIOMES.names.len();
-    let (mut terrain, mut level, mut kind) = (vec![0u8; n * n], vec![f32::NAN; n * n], vec![0u8; n * n]);
+    let terrains = Biomes::stock().terrains.len();
+    let (mut terrain, mut level, mut kind) = (vec![0u16; n * n], vec![f32::NAN; n * n], vec![0u8; n * n]);
     for j in 0..n {
         for i in 0..n {
             let k = j * n + i;
-            terrain[k] = ((i / 5 + (j / 7) * 3) % terrains) as u8;
+            terrain[k] = ((i / 5 + (j / 7) * 3) % terrains) as u16;
             if ((8..20).contains(&i) && (8..18).contains(&j)) || (i * 3 + j) % 37 == 0 {
                 level[k] = 14.0 + (j % 3) as f32;
                 kind[k] = ((i / 4) % 5) as u8;

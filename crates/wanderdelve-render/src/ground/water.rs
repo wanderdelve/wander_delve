@@ -6,7 +6,7 @@
 //! the old client's `create/waterSurface.js`.
 
 use bytemuck::{Pod, Zeroable};
-use wanderdelve_ground::{CELL_CORNERS, CELL_FT, DrawnTile, TILE_CELLS, TILE_FT, WATER_TYPES, biome_water};
+use wanderdelve_ground::{CELL_CORNERS, CELL_FT, DrawnTile, TILE_CELLS, TILE_FT, WATER_TYPES};
 
 use crate::sky::rgb;
 
@@ -57,7 +57,7 @@ fn hex(color: &str) -> Option<[f32; 3]> {
 }
 
 /// How water of type `kind` (into `WATER_TYPES`) looks on terrain `terrain`.
-pub fn look_of(kind: u8, terrain: u8) -> WaterLook {
+pub fn look_of(kind: u8, terrain: u16) -> WaterLook {
     let (color, opacity) = TYPE_LOOKS[(kind as usize).min(WATER_TYPES.len() - 1)];
     let mut look = WaterLook {
         color: rgb(color).to_array(),
@@ -66,7 +66,7 @@ pub fn look_of(kind: u8, terrain: u8) -> WaterLook {
         emissive: [0.0; 3],
         lava: false,
     };
-    if let Some(water) = biome_water(terrain) {
+    if let Some(water) = wanderdelve_ground::Biomes::stock().water(terrain) {
         if let Some(c) = water.color.as_deref().and_then(hex) {
             look.color = c;
         }

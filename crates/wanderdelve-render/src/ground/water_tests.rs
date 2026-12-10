@@ -1,4 +1,4 @@
-use wanderdelve_ground::{BIOMES, CELL_CORNERS, CELL_FT, DrawnTile, TILE_CELLS, TILE_FT};
+use wanderdelve_ground::{CELL_CORNERS, CELL_FT, DrawnTile, TILE_CELLS, TILE_FT};
 
 use crate::ground::water::{look_of, water_surface};
 
@@ -105,8 +105,8 @@ fn the_sea_reaches_a_cell_onto_ground_rising_out_of_it() {
 fn biomes_change_how_water_looks() {
     let lake = look_of(1, 0);
     assert!(!lake.lava && lake.opacity == 0.85);
-    let volcanic = look_of(1, BIOMES.first[26] as u8);
+    let volcanic = look_of(1, wanderdelve_ground::Biomes::stock().first[26] as u16);
     assert!(volcanic.lava && volcanic.opacity == 1.0);
-    let snowy = look_of(1, BIOMES.first[9] as u8);
+    let snowy = look_of(1, wanderdelve_ground::Biomes::stock().first[9] as u16);
     assert_eq!(snowy.still, 1.0);
 }

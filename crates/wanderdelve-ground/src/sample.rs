@@ -30,7 +30,7 @@ pub struct Sample {
     pub water_type: &'static str,
     /// The cell's biome, or "" off the tiles, and its tags.
     pub biome: String,
-    pub biome_tags: &'static [String],
+    pub biome_tags: Vec<String>,
     /// The heights of hull slabs' top faces there: over them it's dry.
     pub hulls: Vec<f64>,
     /// The heights of slabs', structures' and objects' faces there gentle enough for a character to

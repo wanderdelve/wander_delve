@@ -6,7 +6,7 @@ use super::place::{Cell, Water, tile_clutter};
 fn cell_at(i: usize, j: usize) -> Cell {
     let (fi, fj) = (i as f64, j as f64);
     let height = 10.0 + 6.0 * (fi * 0.3).sin() + 4.0 * (fj * 0.21).cos();
-    let terrains = wanderdelve_ground::BIOMES.names.len();
+    let terrains = wanderdelve_ground::Biomes::stock().terrains.len();
     let water = match (i * 3 + j) % 9 {
         0 => Some(Water {
             wet: true,
@@ -276,13 +276,13 @@ fn clutter_grows_round_cave_mouths_as_the_old_client_grows_it() {
             None => Vec::new(),
         };
         let split = case["tags"] == "split";
-        let tags_at = |x: f64, _z: f64| -> Vec<&'static str> {
+        let tags_at = |x: f64, _z: f64| -> Vec<String> {
             if !split {
-                named.clone()
+                named.iter().map(|t| t.to_string()).collect()
             } else if x - ox < 100.0 {
-                vec!["forest"]
+                vec!["forest".to_string()]
             } else {
-                vec!["plains", "rocky"]
+                vec!["plains".to_string(), "rocky".to_string()]
             }
         };
         let mouths = super::mouths::Mouths {

@@ -1,7 +1,6 @@
 use wanderdelve_source::Chunk;
 use wanderdelve_source::grid::{CELLS, CORNERS, Paint, SMALL, Water};
 
-use crate::biomes::BIOMES;
 use crate::grid_tiles::tiles_of;
 use crate::plate::{TILE_CELLS, TilePaint, code_flow};
 use crate::things::Blocking;
@@ -44,8 +43,12 @@ fn a_chunks_cells_make_its_tiles() {
     let t = &tiles[&9];
     assert_eq!(t.corner(1, 2), 10.25);
     assert_eq!(t.corner(0, 0), 10.0);
-    assert_eq!(BIOMES.names[t.biome[3 * TILE_CELLS + 5] as usize], "dunes/rock");
-    assert_eq!(BIOMES.names[t.biome[0] as usize], BIOMES.names[0]);
+    assert_eq!(
+        t.biome[3 * TILE_CELLS + 5],
+        30 * 16 + 1,
+        "dunes/rock, as the grid has it"
+    );
+    assert_eq!(t.biome[0], 0);
     let level = t.level.as_ref().unwrap();
     assert!(level[0].is_nan());
     assert_eq!((level[1], t.kind[1]), (2.5, 2));

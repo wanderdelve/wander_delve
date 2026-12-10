@@ -20,7 +20,7 @@ use crate::ground::loader::Shared;
 use crate::ground::tiles::within;
 use crate::passes::{Context, Pass, Prepare, halved, shader};
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
-use wanderdelve_ground::{CELL_FT, PLATE_FT, SLAB_REACH_FT, TILE_CELLS, TILE_FT, biome_tags};
+use wanderdelve_ground::{CELL_FT, PLATE_FT, SLAB_REACH_FT, TILE_CELLS, TILE_FT};
 
 use crate::clutter::covers::{covered_cells, covers_over};
 use crate::clutter::mouths::{Faces, Mouths, mouth_clutter};
@@ -184,11 +184,10 @@ pub fn make(source: &Shared, tile: (i64, i64)) -> Vec<Clutter> {
                 let j = (((z - z0) / CELL_FT).floor().max(0.0) as usize).min(TILE_CELLS - 1);
                 cell(&own, &near, i, j)
             };
-            let tags_at = |x: f64, z: f64| -> Vec<&'static str> {
-                biome_tags(cell_of(x, z).biome as u8)
-                    .iter()
-                    .map(String::as_str)
-                    .collect()
+            let tags_at = |x: f64, z: f64| -> Vec<String> {
+                wanderdelve_ground::Biomes::stock()
+                    .tags(cell_of(x, z).biome as u16)
+                    .to_vec()
             };
             // Bare rock: ground too steep to stand on, which the ground draws as rock.
             let rock_at = |x: f64, z: f64| cell_of(x, z).slope >= STEEP_DEG;
