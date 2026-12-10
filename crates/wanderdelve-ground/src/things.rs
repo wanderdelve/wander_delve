@@ -166,6 +166,8 @@ pub struct Thing {
     pub lift: f64,
     /// One placed in a tile stands at y, not on the ground.
     pub absolute: bool,
+    /// How its placement says it looks beyond its kind, or None for as its kind does.
+    pub looks: Option<Arc<crate::placements::Looks>>,
 }
 
 /// How far into something a move can go before it's in the way.

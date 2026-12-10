@@ -164,6 +164,7 @@ impl crate::ground::tiles::TileSource for Placed {
             yaw: 0.5,
             scale,
             height,
+            looks: None,
         };
         if (tx, tz) == (2, 0) {
             return vec![

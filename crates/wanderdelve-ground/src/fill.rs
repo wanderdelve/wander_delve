@@ -53,6 +53,7 @@ impl Ground {
             absolute: p.absolute,
             solid: kind.solid(),
             blocking: placement_blocking(p, kind.solid.as_ref()),
+            looks: p.looks().map(Arc::new),
             ..Default::default()
         }))
     }

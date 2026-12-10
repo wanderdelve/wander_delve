@@ -3,7 +3,7 @@
 //! own with an id, their settings in the tile's `d` lines (client/src/v2/placements.js has the
 //! format and writes it).
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::f64::consts::PI;
 
 use crate::digits::read_digits;
@@ -72,6 +72,35 @@ pub fn read_kinds(line: &str) -> Vec<String> {
         .split_whitespace()
         .map(String::from)
         .collect()
+}
+
+/// How a placement's settings say it looks beyond its kind: its palette parameters' colours,
+/// "#rrggbb" each in order, and its signs' wording, by each sign's name.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
+pub struct Looks {
+    pub colors: Vec<String>,
+    pub texts: BTreeMap<String, String>,
+}
+
+impl Placement {
+    /// How its settings say it looks, or None where they say nothing of it. What isn't a string
+    /// is left out.
+    pub fn looks(&self) -> Option<Looks> {
+        let settings: serde_json::Value = serde_json::from_str(self.settings.as_deref()?).ok()?;
+        let colors: Vec<String> = settings["colors"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|c| c.as_str().map(String::from))
+            .collect();
+        let texts: BTreeMap<String, String> = settings["texts"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter_map(|(name, text)| Some((name.clone(), text.as_str()?.to_string())))
+            .collect();
+        (!colors.is_empty() || !texts.is_empty()).then_some(Looks { colors, texts })
+    }
 }
 
 /// Reads a tile's `o` line, the tile's corner at (x0, z0), with the settings its `d` lines,
@@ -174,6 +203,31 @@ mod tests {
         .unwrap();
         assert_eq!(got[0].id, "objx0001");
         assert_eq!(got[0].settings.as_deref(), Some(r#"{"label":"x"}"#));
+        assert_eq!(got[0].looks(), None, "a label says nothing of how it looks");
+    }
+
+    #[test]
+    fn a_placements_colours_and_wording_come_from_its_settings() {
+        let rock = vec!["rock".to_string()];
+        let got = read_placements(
+            "o AAAAAAAYEgobjx0001AAAAAAAYAg",
+            0.0,
+            0.0,
+            &rock,
+            &[r##"d objx0001 {"colors":["#aa0000",7,"#00bb00"],"texts":{"east":"Oakby","west":3}}"##],
+        )
+        .unwrap();
+        let looks = got[0].looks().unwrap();
+        assert_eq!(looks.colors, ["#aa0000", "#00bb00"]);
+        assert_eq!(
+            looks.texts.into_iter().collect::<Vec<_>>(),
+            [("east".to_string(), "Oakby".to_string())]
+        );
+        assert_eq!(
+            got[1].looks(),
+            None,
+            "one with no settings looks as its kind does"
+        );
     }
 
     #[test]

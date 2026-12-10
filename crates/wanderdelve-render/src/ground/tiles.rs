@@ -84,6 +84,9 @@ pub struct PlacedObject {
     pub yaw: f64,
     pub scale: f64,
     pub height: f64,
+    /// How its placement says it looks beyond its kind: its colours and its signs' wording; None
+    /// for as its kind does.
+    pub looks: Option<Arc<wanderdelve_ground::Looks>>,
 }
 
 /// A cave network: its slug, and the box its rock's in, continent feet, low corner then high.
@@ -187,6 +190,7 @@ impl TileSource for Ground {
                 scale: t.scale,
                 height: t.height,
                 kind: t.kind,
+                looks: t.looks,
             })
             .collect()
     }
