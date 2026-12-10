@@ -45,7 +45,7 @@ pub fn game(args: &GameArgs) -> Result<String, String> {
 fn list(root: &Path) -> String {
     let rows = manage::games(root);
     if rows.is_empty() {
-        return format!("No Games in {}.", manage::games_in(root).display());
+        return format!("No Games in {}.", manage::games_dir(root).display());
     }
     let mut out = String::new();
     for row in rows {
@@ -85,7 +85,7 @@ fn show(root: &Path, folder: &Path) -> String {
 
 /// The folder of Game `game`, a folder in `games/`.
 pub fn game_folder(root: &Path, game: &str) -> Result<PathBuf, String> {
-    let folder = manage::games_in(root).join(game);
+    let folder = manage::games_dir(root).join(game);
     let is_name = !game.is_empty() && !game.contains(['/', '\\']) && game != "." && game != "..";
     if is_name && folder.join(wanderdelve_game::GAME_FILE).is_file() {
         return Ok(folder);
@@ -97,7 +97,7 @@ pub fn game_folder(root: &Path, game: &str) -> Result<PathBuf, String> {
     Err(if known.is_empty() {
         format!(
             "There's no Game {game}, nor any in {}.",
-            manage::games_in(root).display()
+            manage::games_dir(root).display()
         )
     } else {
         format!("There's no Game {game}. The Games are: {}.", known.join(", "))
@@ -118,7 +118,7 @@ fn world_release(root: &Path, world: &str) -> Result<PathBuf, String> {
         .ok_or_else(|| {
             format!(
                 "There's no World {world} installed in {}.",
-                manage::packages_in(root).display()
+                manage::packages_dir(root).display()
             )
         })
 }

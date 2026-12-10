@@ -33,15 +33,15 @@ pub struct Release {
     pub hash: String,
 }
 
+/// The name a release is installed by: `<slug>-<version>-<hash8>.zip`.
+pub fn file_name(slug: &str, version: crate::manifest::Version, hash: &str) -> String {
+    format!("{slug}-{version}-{}.zip", hash.get(..8).unwrap_or(hash))
+}
+
 impl Release {
     /// The name it's installed by: `<slug>-<version>-<hash8>.zip`.
     pub fn file_name(&self) -> String {
-        format!(
-            "{}-{}-{}.zip",
-            self.manifest.slug,
-            self.manifest.version,
-            &self.hash[..8]
-        )
+        file_name(&self.manifest.slug, self.manifest.version, &self.hash)
     }
 
     /// Writes it into folder `dir`, making the folder, under its file name: where it went.

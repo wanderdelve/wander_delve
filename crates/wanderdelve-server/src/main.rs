@@ -172,8 +172,7 @@ fn world_of(serve: &Serve) -> anyhow::Result<Serving> {
     if let Some(folder) = &serve.game {
         let game = wanderdelve_game::Game::read(folder)?;
         let running = game.lock()?;
-        let root = game.folder.join("..").join("..");
-        match wanderdelve_server::manage::clean_cache(&root) {
+        match wanderdelve_server::manage::clean_cache(&game.data_folder()) {
             Ok(cleaned) if cleaned.bytes > 0 => {
                 tracing::info!(bytes = cleaned.bytes, "cleaned the derived-data cache")
             }
@@ -199,12 +198,7 @@ fn world_of(serve: &Serve) -> anyhow::Result<Serving> {
                 }
             })
             .collect();
-        let world_hash = game
-            .file
-            .packages
-            .iter()
-            .find(|p| p.slug == game.file.world)
-            .map(|p| p.hash.clone());
+        let world_hash = game.world_pin().map(|p| p.hash.clone());
         return Ok(Serving {
             world,
             saves: game.save(),

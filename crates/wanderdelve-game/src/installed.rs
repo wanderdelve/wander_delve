@@ -103,11 +103,10 @@ impl Packages {
                 return Err(e);
             }
         };
-        let path = self.dir.join(format!(
-            "{}-{}-{}.zip",
-            manifest.slug,
+        let path = self.dir.join(wanderdelve_source::release::file_name(
+            &manifest.slug,
             manifest.version,
-            &have[..8]
+            &have,
         ));
         if path.is_file() {
             let _ = std::fs::remove_file(&part);
@@ -178,12 +177,29 @@ impl Packages {
         out
     }
 
+    /// The newest installed release that meets dependency `need`, with its hash: of its package,
+    /// its version or newer, and of its hash where it names one.
+    pub fn newest_fitting(
+        &self,
+        need: &wanderdelve_source::manifest::Dependency,
+    ) -> Result<Option<(Installed, String)>> {
+        let fits = self.list().into_iter().rev().filter(|p| {
+            p.manifest.slug == need.slug && need.version.is_none_or(|least| p.manifest.version >= least)
+        });
+        for p in fits {
+            let hash = hash_of(&p.path)?;
+            if need.hash.as_ref().is_none_or(|h| *h == hash) {
+                return Ok(Some((p, hash)));
+            }
+        }
+        Ok(None)
+    }
+
     /// Deletes an installed release, unless it's a World a Game in folder `games` is made from.
     pub fn delete(&self, path: &Path, games: &Path) -> Result<()> {
         let hash = hash_of(path)?;
-        for game in games_in(games) {
-            let world = game.file.packages.iter().find(|p| p.slug == game.file.world);
-            if world.is_some_and(|p| p.hash == hash) {
+        for game in read_games(games) {
+            if game.world_pin().is_some_and(|p| p.hash == hash) {
                 return Err(Error::Invalid(format!(
                     "{} is the World of the Game {}",
                     path.display(),
@@ -203,7 +219,7 @@ impl Packages {
 
 /// The Games in folder `games`, each a folder with a game.toml; those that don't read are left
 /// out.
-pub fn games_in(games: &Path) -> Vec<Game> {
+pub fn read_games(games: &Path) -> Vec<Game> {
     let Ok(dir) = std::fs::read_dir(games) else {
         return Vec::new();
     };

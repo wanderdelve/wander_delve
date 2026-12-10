@@ -79,12 +79,7 @@ pub struct Pin {
 impl Pin {
     /// The name its release is installed by.
     pub fn file_name(&self) -> String {
-        format!(
-            "{}-{}-{}.zip",
-            self.slug,
-            self.version,
-            self.hash.get(..8).unwrap_or(&self.hash)
-        )
+        wanderdelve_source::release::file_name(&self.slug, self.version, &self.hash)
     }
 }
 
@@ -151,9 +146,19 @@ impl Game {
         self.folder.join(SAVE_FILE)
     }
 
-    /// Where its packages are when nobody says: the `packages/` beside `games/`, two folders up.
+    /// The data folder its `games/` is in, two folders up.
+    pub fn data_folder(&self) -> PathBuf {
+        self.folder.join("..").join("..")
+    }
+
+    /// Where its packages are when nobody says: the data folder's `packages/`.
     pub fn default_packages(&self) -> PathBuf {
-        self.folder.join("..").join("..").join("packages")
+        packages_dir(&self.data_folder())
+    }
+
+    /// Its World's pin, which every Game that reads has.
+    pub fn world_pin(&self) -> Option<&Pin> {
+        self.file.packages.iter().find(|p| p.slug == self.file.world)
     }
 
     /// Its packages' release zips in folder `packages`, each checked against its hash.
@@ -175,7 +180,7 @@ impl Game {
 
     /// Each package it pins, and whether its release is in folder `packages`, by name: its
     /// hash is checked as it loads.
-    pub fn installed(&self, packages: &Path) -> Vec<(Pin, bool)> {
+    pub fn pins_installed(&self, packages: &Path) -> Vec<(Pin, bool)> {
         self.file
             .packages
             .iter()
@@ -212,30 +217,21 @@ impl Game {
             return Err(Error::Invalid(format!("{} isn't a World", world.display())));
         }
         let mut pins = vec![pin_of(&manifest, world)?];
-        let installed = installed(packages)?;
+        let installed = installed::Packages::new(packages);
         let mut todo = manifest.dependencies.clone();
         while let Some(need) = todo.pop() {
             if pins.iter().any(|p| p.slug == need.slug) {
                 continue;
             }
-            let mut fits: Vec<&(Manifest, PathBuf)> = installed
-                .iter()
-                .filter(|(m, _)| m.slug == need.slug && need.version.is_none_or(|least| m.version >= least))
-                .collect();
-            fits.sort_by_key(|f| f.0.version);
-            let mut found = None;
-            for (m, path) in fits.into_iter().rev() {
-                let pin = pin_of(m, path)?;
-                if need.hash.as_ref().is_none_or(|h| *h == pin.hash) {
-                    found = Some((m, pin));
-                    break;
-                }
-            }
-            let Some((m, pin)) = found else {
+            let Some((found, hash)) = installed.newest_fitting(&need)? else {
                 return Err(Error::Missing(need.slug.clone(), packages.display().to_string()));
             };
-            todo.extend(m.dependencies.iter().cloned());
-            pins.push(pin);
+            todo.extend(found.manifest.dependencies.iter().cloned());
+            pins.push(Pin {
+                slug: found.manifest.slug,
+                version: found.manifest.version,
+                hash,
+            });
         }
         pins.sort_by(|a, b| a.slug.cmp(&b.slug));
         Ok(Game {
@@ -257,24 +253,14 @@ fn pin_of(manifest: &Manifest, path: &Path) -> Result<Pin> {
     })
 }
 
-/// The release zips in folder `packages`, with their manifests; those that don't read are left
-/// out.
-fn installed(packages: &Path) -> Result<Vec<(Manifest, PathBuf)>> {
-    let Ok(dir) = std::fs::read_dir(packages) else {
-        return Ok(Vec::new());
-    };
-    let mut out = Vec::new();
-    for entry in dir.flatten() {
-        let path = entry.path();
-        if path.extension().is_none_or(|e| e != "zip") {
-            continue;
-        }
-        if let Ok(m) = Folder::open(&path).and_then(|f| Manifest::read(&f)) {
-            out.push((m, path));
-        }
-    }
-    out.sort_by(|a, b| a.1.cmp(&b.1));
-    Ok(out)
+/// The `games/` in data folder `root`.
+pub fn games_dir(root: &Path) -> PathBuf {
+    root.join("games")
+}
+
+/// The `packages/` in data folder `root`.
+pub fn packages_dir(root: &Path) -> PathBuf {
+    root.join("packages")
 }
 
 /// A folder in `games` for a new Game called `name`: its name in lowercase letters, digits and

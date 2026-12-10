@@ -141,7 +141,7 @@ fn a_missing_package_is_supplied_only_by_its_own_release() {
     let bytes = std::fs::read(&bits).unwrap();
     std::fs::remove_file(&bits).unwrap();
     let installed: Vec<bool> = game
-        .installed(&packages)
+        .pins_installed(&packages)
         .into_iter()
         .map(|(_, have)| have)
         .collect();
@@ -153,7 +153,7 @@ fn a_missing_package_is_supplied_only_by_its_own_release() {
     other.push(0);
     assert!(matches!(game.supply(&store, &other), Err(Error::Invalid(_))));
     assert_eq!(game.supply(&store, &bytes).unwrap(), bits);
-    assert!(game.installed(&packages).iter().all(|(_, have)| *have));
+    assert!(game.pins_installed(&packages).iter().all(|(_, have)| *have));
     assert!(
         game.supply(&store, &world_bytes).is_ok(),
         "one it has already is fine"

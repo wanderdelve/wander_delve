@@ -59,12 +59,12 @@ impl Folders {
 
     /// The packages installed: release zips, and package folders such as stock-objects.
     pub fn packages(&self) -> PathBuf {
-        self.root.join("packages")
+        wanderdelve_game::packages_dir(&self.root)
     }
 
     /// The Games, a folder each.
     pub fn games(&self) -> PathBuf {
-        self.root.join("games")
+        wanderdelve_game::games_dir(&self.root)
     }
 
     /// Copies in the packages bundled with the app that aren't installed yet, each World with a

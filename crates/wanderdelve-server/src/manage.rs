@@ -25,8 +25,7 @@ pub struct GameRow {
 impl GameRow {
     /// Its World's pin, if it reads.
     pub fn world(&self) -> Option<&Pin> {
-        let game = self.game.as_ref().ok()?;
-        game.file.packages.iter().find(|p| p.slug == game.file.world)
+        self.game.as_ref().ok()?.world_pin()
     }
 
     /// A line on how it stands: running or stopped, with its World and version.
@@ -45,19 +44,11 @@ impl GameRow {
     }
 }
 
-/// The `games/` in data folder `root`.
-pub fn games_in(root: &Path) -> PathBuf {
-    root.join("games")
-}
-
-/// The `packages/` in data folder `root`.
-pub fn packages_in(root: &Path) -> PathBuf {
-    root.join("packages")
-}
+pub use wanderdelve_game::{games_dir, packages_dir};
 
 /// The Games in data folder `root`, by name.
 pub fn games(root: &Path) -> Vec<GameRow> {
-    let Ok(read) = std::fs::read_dir(games_in(root)) else {
+    let Ok(read) = std::fs::read_dir(games_dir(root)) else {
         return Vec::new();
     };
     let mut rows: Vec<GameRow> = read
@@ -86,7 +77,7 @@ pub fn row(root: &Path, folder: &Path) -> GameRow {
             folder: folder.to_path_buf(),
             name: game.file.name.clone(),
             running: game.is_running(),
-            packages: game.installed(&packages_in(root)),
+            packages: game.pins_installed(&packages_dir(root)),
             game: Ok(game),
         },
         Err(e) => GameRow {
@@ -101,7 +92,7 @@ pub fn row(root: &Path, folder: &Path) -> GameRow {
 
 /// The installed Worlds a Game can be made of, by name, newest version first.
 pub fn worlds(root: &Path) -> Vec<Installed> {
-    let mut worlds = Packages::new(packages_in(root)).of_kind(wanderdelve_source::Kind::World);
+    let mut worlds = Packages::new(packages_dir(root)).of_kind(wanderdelve_source::Kind::World);
     worlds.sort_by(|a, b| {
         a.manifest
             .name
@@ -119,8 +110,8 @@ pub fn make(root: &Path, name: &str, world: &Path) -> Result<Game, String> {
     if name.is_empty() {
         return Err("Give it a name.".into());
     }
-    let folder = wanderdelve_game::free_folder(&games_in(root), name);
-    let game = Game::of_world(&folder, name, world, &packages_in(root)).map_err(|e| e.to_string())?;
+    let folder = wanderdelve_game::free_folder(&games_dir(root), name);
+    let game = Game::of_world(&folder, name, world, &packages_dir(root)).map_err(|e| e.to_string())?;
     game.write().map_err(|e| e.to_string())?;
     Ok(game)
 }
@@ -131,7 +122,7 @@ pub fn supply(root: &Path, folder: &Path, zip: &Path) -> Result<(), String> {
     let game = Game::read(folder).map_err(|e| e.to_string())?;
     let _running = game.lock().map_err(|e| e.to_string())?;
     let bytes = std::fs::read(zip).map_err(|e| format!("couldn't read {}: {e}", zip.display()))?;
-    game.supply(&Packages::new(packages_in(root)), &bytes)
+    game.supply(&Packages::new(packages_dir(root)), &bytes)
         .map(|_| ())
         .map_err(|e| e.to_string())
 }
@@ -267,7 +258,7 @@ pub fn cache_in(root: &Path) -> wanderdelve_ground::derived::Cache {
 /// Where the Game `game` keeps what's derived from its packages, and the key it's under: the data
 /// folder its `games/` is in, and its pins.
 pub fn derived_of(game: &Game) -> (wanderdelve_ground::derived::Cache, String) {
-    let root = game.folder.join("..").join("..");
+    let root = game.data_folder();
     let key = wanderdelve_ground::derived::set_key(game.file.packages.iter().map(|p| p.hash.as_str()));
     (cache_in(&root), key)
 }
