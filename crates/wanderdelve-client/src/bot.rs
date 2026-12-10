@@ -134,12 +134,12 @@ fn config(text: &str) -> Result<Config, String> {
 /// Each continent's ground, read the first time the bot's there.
 fn grounds(world: &World) -> wanderdelve_bots::GroundOf {
     let read: Mutex<HashMap<String, Arc<dyn NavGround>>> = Mutex::new(HashMap::new());
-    let files = world.files.clone();
+    let source = world.source.clone();
     Box::new(move |continent| {
         let mut read = read.lock().unwrap_or_else(|e| e.into_inner());
         let ground = read
             .entry(continent.to_string())
-            .or_insert_with(|| Arc::new(Ground::new(files.clone(), continent)));
+            .or_insert_with(|| Arc::new(Ground::of(source.clone(), continent)));
         Some(ground.clone())
     })
 }

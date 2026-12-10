@@ -272,7 +272,7 @@ impl Game {
         let grounds = world
             .continents
             .iter()
-            .map(|c| (c.key.clone(), Arc::new(Ground::new(world.files.clone(), &c.key))))
+            .map(|c| (c.key.clone(), Arc::new(Ground::of(world.source.clone(), &c.key))))
             .collect();
         let mut combat = Combat::new(
             Layer::new(world.clone(), grounds, saver),

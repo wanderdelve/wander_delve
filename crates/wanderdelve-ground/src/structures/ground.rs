@@ -22,10 +22,10 @@ impl Ground {
     /// asked for, or None for one the world hasn't got or can't read.
     pub(crate) fn plan(&self, id: &str) -> Result<Option<Arc<Structure>>> {
         self.plans.get(&id.to_string(), || {
-            let Some(data) = self.files.read(&format!("structures/{id}.json"))? else {
+            let Ok(Some(data)) = self.source.named(&format!("structures/{id}.json")) else {
                 return Ok(None);
             };
-            Ok(serde_json::from_slice::<Structure>(&data).ok().map(Arc::new))
+            Ok(serde_json::from_value::<Structure>(data).ok().map(Arc::new))
         })
     }
 

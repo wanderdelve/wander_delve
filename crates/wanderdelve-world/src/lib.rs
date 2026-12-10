@@ -107,6 +107,9 @@ pub struct World {
     pub profession_drops: BTreeMap<String, Vec<ProfessionDrop>>,
     /// Shared with each continent's ground, which reads its plates as they're wanted.
     pub files: Arc<Files>,
+    /// Where its content comes from, today's files or a package, shared with each continent's
+    /// ground.
+    pub source: Arc<Source>,
     /// Each continent's areas, from its regions.json.
     pub areas: BTreeMap<String, Vec<areas::Area>>,
     /// Reputation factions, from factions.json, in order.
@@ -352,6 +355,7 @@ impl World {
     }
 
     fn read_from(source: Source, files: Arc<Files>) -> Result<Self, Error> {
+        let source = Arc::new(source);
         let info: WorldJson =
             world_json(&source)?.ok_or_else(|| files::FilesError::NoWorld("the world".into()))?;
         if info.version != 2 {
@@ -468,6 +472,7 @@ impl World {
                 .filter(|h| (0..24).contains(h))
                 .map_or(DEFAULT_DAILY_RESET, |h| h as u32),
             files,
+            source: source.clone(),
             achievements: achievements::Achievements::default(),
         };
         w.achievements = achievements::read_achievements(&w, &source);

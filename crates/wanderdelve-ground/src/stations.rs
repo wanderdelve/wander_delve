@@ -32,7 +32,12 @@ pub fn read_stations(world: &World, ground: &Ground) -> Vec<Station> {
                     tags: Vec<String>,
                 }
                 let path = format!("objects/{id}.json");
-                match world.files.json::<Object>(&path) {
+                let read = world
+                    .source
+                    .asset(&path)
+                    .map(|b| serde_json::from_slice::<Object>(&b))
+                    .transpose();
+                match read {
                     Ok(o) => o.unwrap_or_default().tags,
                     Err(e) => {
                         tracing::warn!("worlds: reading {path} for its tags: {e}");

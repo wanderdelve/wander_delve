@@ -148,7 +148,7 @@ impl Ground {
             struct Object {
                 blocks_sight: Option<bool>,
             }
-            let Some(body) = self.files.read(&format!("objects/{id}.json"))? else {
+            let Some(body) = self.source.asset(&format!("objects/{id}.json")) else {
                 return Ok(false);
             };
             let object: Object =

@@ -110,6 +110,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use wanderdelve_world::files::Files;
+use wanderdelve_world::source::Source;
 
 use cache::Cache;
 use faces::{face_height, face_slope, splits_down};
@@ -150,8 +151,10 @@ struct Plate {
 
 /// One continent's ground, read a plate at a time as it's needed and kept. Many can ask at once.
 pub struct Ground {
-    files: Arc<Files>,
+    source: Arc<Source>,
     continent: String,
+    /// A package Land's slabs by plate, and its placed structures with the tiles they reach.
+    land: Cache<(), Arc<LandPlaced>>,
     plates: Cache<(i64, i64), Option<Arc<Plate>>>,
     /// The platters read, None where there's no file.
     platters: Cache<(i64, i64), Option<Arc<platter::Platter>>>,
@@ -185,11 +188,27 @@ pub struct Ground {
     warmer: warm::Warmer,
 }
 
+/// What a package Land places across its plates: its slabs, each by the plate it's at, and its
+/// placed structures, each with the tiles it reaches.
+#[derive(Default)]
+struct LandPlaced {
+    slabs: HashMap<(i64, i64), Vec<Slab>>,
+    structures: Vec<Placement>,
+}
+
 impl Ground {
+    /// Continent `continent` of a world in today's files.
     pub fn new(files: Arc<Files>, continent: &str) -> Ground {
+        Ground::of(Arc::new(Source::Files(files)), continent)
+    }
+
+    /// Continent `continent` of a world, from its files or a package. A package's has no roads,
+    /// caves or platters yet.
+    pub fn of(source: Arc<Source>, continent: &str) -> Ground {
         Ground {
-            files,
+            source,
             continent: continent.to_string(),
+            land: Cache::default(),
             plates: Cache::default(),
             platters: Cache::default(),
             kinds: Cache::default(),
@@ -336,10 +355,14 @@ impl Ground {
     /// where it has neither.
     fn plate(&self, px: i64, pz: i64) -> Result<Option<Arc<Plate>>> {
         self.plates.get(&(px, pz), || {
+            let files = match &*self.source {
+                Source::Files(files) => files,
+                Source::Package(package) => return self.package_plate(package, px, pz),
+            };
             let name = format!("places/continents/{}/plates/{px}_{pz}.plate", self.continent);
             let placed_name = format!("places/continents/{}/placed/{px}_{pz}.json", self.continent);
-            let ground = self.files.read(&name)?;
-            let placed = self.files.read(&placed_name)?;
+            let ground = files.read(&name)?;
+            let placed = files.read(&placed_name)?;
             if ground.is_none() && placed.is_none() {
                 return Ok(None);
             }
@@ -366,7 +389,10 @@ impl Ground {
     pub fn platter(&self, px: i64, pz: i64) -> Result<Option<Arc<platter::Platter>>> {
         self.platters.get(&(px, pz), || {
             let name = format!("places/continents/{}/platters/{px}_{pz}.platter", self.continent);
-            match self.files.read(&name)? {
+            let Some(files) = self.files() else {
+                return Ok(None);
+            };
+            match files.read(&name)? {
                 Some(data) => Ok(Some(Arc::new(
                     platter::read_platter(&data).map_err(|e| e.context(&name))?,
                 ))),
@@ -379,7 +405,10 @@ impl Ground {
     pub fn platters(&self) -> Result<platter::Platters> {
         let dir = format!("places/continents/{}/platters", self.continent);
         let mut out = Vec::new();
-        for name in self.files.list(&dir)? {
+        let Some(files) = self.files() else {
+            return Ok(Vec::new());
+        };
+        for name in files.list(&dir)? {
             let Some(at) = name
                 .rsplit('/')
                 .next()
@@ -394,6 +423,93 @@ impl Ground {
             }
         }
         Ok(out)
+    }
+
+    /// Today's files, where the world is in them.
+    pub(crate) fn files(&self) -> Option<&Arc<Files>> {
+        self.source.files()
+    }
+
+    /// A file of today's, or None where the world isn't in them: for caves and platters, which a
+    /// package doesn't have yet.
+    pub(crate) fn file(&self, name: &str) -> Result<Option<Vec<u8>>> {
+        match self.files() {
+            Some(files) => Ok(files.read(name)?),
+            None => Ok(None),
+        }
+    }
+
+    /// The world's source.
+    pub fn source(&self) -> &Arc<Source> {
+        &self.source
+    }
+
+    /// Plate (px, pz) of a package: its chunk's tiles, and the slabs and structures there.
+    fn package_plate(
+        &self,
+        package: &wanderdelve_world::source::PackageWorld,
+        px: i64,
+        pz: i64,
+    ) -> Result<Option<Arc<Plate>>> {
+        let err = |e: wanderdelve_source::Error| Error::new(e.to_string());
+        let (cx, cz) = (px as i32, pz as i32);
+        let chunk = wanderdelve_source::land::Ground::read_chunk(&package.folder, &self.continent, cx, cz)
+            .map_err(err)?;
+        let land = self.land_placed()?;
+        let slabs = land.slabs.get(&(px, pz)).cloned().unwrap_or_default();
+        let home = |t: &[i64; 2]| (t[0].div_euclid(PLATE_TILES), t[1].div_euclid(PLATE_TILES)) == (px, pz);
+        let structures: Vec<Placement> = land
+            .structures
+            .iter()
+            .filter(|pl| pl.tiles.iter().any(home))
+            .cloned()
+            .collect();
+        if chunk.is_none() && slabs.is_empty() && structures.is_empty() {
+            return Ok(None);
+        }
+        let mut p = Plate::default();
+        if let Some(chunk) = chunk {
+            let placed = wanderdelve_source::placements::Placements::read_chunk(
+                &package.folder,
+                &self.continent,
+                cx,
+                cz,
+            )
+            .map_err(err)?;
+            p.tiles = grid_tiles::tiles_of(&chunk, &placed, px, pz);
+        }
+        let mut objects = Vec::new();
+        for pl in &structures {
+            objects.extend(self.placed_objects(pl, px, pz)?);
+        }
+        p.objects = ThingBins::new(objects);
+        p.slabs = slabs;
+        p.structures = structures;
+        Ok(Some(Arc::new(p)))
+    }
+
+    /// A package Land's slabs and placed structures, read once.
+    fn land_placed(&self) -> Result<Arc<LandPlaced>> {
+        self.land.get(&(), || {
+            let mut out = LandPlaced::default();
+            for (id, v) in self.source.land_records(&self.continent, "slabs") {
+                let slab = Slab::read(v).map_err(|e| Error::new(format!("slab {id}: {e}")))?;
+                let home = (
+                    (slab.at[0] / PLATE_FT).floor() as i64,
+                    (slab.at[2] / PLATE_FT).floor() as i64,
+                );
+                out.slabs.entry(home).or_default().push(slab);
+            }
+            for (id, v) in self.source.land_records(&self.continent, "placed-structures") {
+                let mut pl: Placement = serde_json::from_value(v)
+                    .map_err(|e| Error::new(format!("placed structure {id}: {e}")))?;
+                if let Some(prepared) = self.structure(&pl.structure)? {
+                    pl.tiles = place(prepared, pl.at, pl.turn).tiles();
+                }
+                out.structures.push(pl);
+            }
+            Ok(Arc::new(out))
+        })
     }
 
     /// What drawing needs of tile (tx, tz), or None where there's no tile.

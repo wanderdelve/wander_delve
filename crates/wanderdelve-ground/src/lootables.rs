@@ -11,6 +11,7 @@ use crate::Ground;
 use crate::caves::read_cave_objects;
 use crate::placements::Placement;
 use crate::plate::{PLATE_VERSION, read_plate};
+use wanderdelve_world::source::Source;
 
 /// A placed object's settings, as far as loot reads them.
 #[derive(Debug, Default, Deserialize)]
@@ -162,19 +163,21 @@ impl Ground {
     /// networks, plates and networks in order of file name. A file it can't read is logged and
     /// left out, and a plate of another version has none.
     pub fn tile_objects(&self) -> Vec<Placement> {
+        let Some(files) = self.files() else {
+            return self.package_tile_objects();
+        };
         let base = format!("places/continents/{}", self.continent);
         let mut out = Vec::new();
-        let caves = self.files.list(&format!("{base}/caves")).unwrap_or_default();
+        let caves = files.list(&format!("{base}/caves")).unwrap_or_default();
         for name in caves.iter().filter(|n| n.ends_with(".objects")) {
             let slug = name.rsplit('/').next().unwrap_or("").trim_end_matches(".objects");
-            let baked = self
-                .files
+            let baked = files
                 .read(&format!("{base}/caves/{slug}.bake"))
                 .is_ok_and(|b| b.is_some());
             if !baked {
                 continue; // not baked: not in the game
             }
-            let read = self.files.read(name).map_err(|e| e.to_string()).and_then(|data| {
+            let read = files.read(name).map_err(|e| e.to_string()).and_then(|data| {
                 let origin = self.cave_origin(slug).map_err(|e| e.to_string())?;
                 read_cave_objects(&data.unwrap_or_default(), origin).map_err(|e| e.to_string())
             });
@@ -183,9 +186,9 @@ impl Ground {
                 Err(e) => tracing::warn!("worlds: skipping {name}: {e}"),
             }
         }
-        let plates = self.files.list(&format!("{base}/plates")).unwrap_or_default();
+        let plates = files.list(&format!("{base}/plates")).unwrap_or_default();
         for name in plates.iter().filter(|n| n.ends_with(".plate")) {
-            let Ok(Some(data)) = self.files.read(name) else {
+            let Ok(Some(data)) = files.read(name) else {
                 continue;
             };
             let head: Vec<&str> = std::str::from_utf8(&data[..data.len().min(64)])
@@ -347,6 +350,50 @@ fn secret_of(object: &str, raw: &serde_json::Value) -> bool {
             tracing::warn!("worlds: object {object}'s secret isn't true or \"uncounted\"");
             false
         }
+    }
+}
+
+impl Ground {
+    /// A package's tile objects (tile_objects), chunk by chunk in order. Its caves have none yet.
+    fn package_tile_objects(&self) -> Vec<Placement> {
+        let Source::Package(package) = &**self.source() else {
+            return Vec::new();
+        };
+        let dir = format!("lands/{}/ground", self.continent);
+        let mut chunks: Vec<(i64, i64)> = package
+            .folder
+            .files(&dir)
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|f| {
+                f.strip_suffix(".heights")?
+                    .split_once('_')
+                    .map(|(x, z)| (x.parse().ok(), z.parse().ok()))
+            })
+            .filter_map(|(x, z)| Some((x?, z?)))
+            .collect();
+        chunks.sort_unstable();
+        let mut out = Vec::new();
+        for (px, pz) in chunks {
+            match self.plate(px, pz) {
+                Ok(Some(plate)) => {
+                    let mut indexes: Vec<&usize> = plate.tiles.keys().collect();
+                    indexes.sort();
+                    for i in indexes {
+                        out.extend(
+                            plate.tiles[i]
+                                .placed
+                                .iter()
+                                .filter(|p| p.hand || !p.id.is_empty())
+                                .cloned(),
+                        );
+                    }
+                }
+                Ok(None) => {}
+                Err(e) => tracing::warn!("worlds: skipping chunk {px}_{pz}: {e}"),
+            }
+        }
+        out
     }
 }
 

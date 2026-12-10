@@ -616,7 +616,7 @@ impl Ground {
     pub fn cave_boxes(&self) -> Result<Arc<Vec<CaveBox>>> {
         self.cave_index.get(&(), || {
             let name = format!("places/continents/{}/caves/layout.json", self.continent);
-            let Some(data) = self.files.read(&name)? else {
+            let Some(data) = self.file(&name)? else {
                 return Ok(Arc::default());
             };
             #[derive(Deserialize)]
@@ -690,7 +690,7 @@ impl Ground {
     pub fn cave_entrances(&self) -> Result<Arc<Vec<CaveEntrance>>> {
         self.cave_entrances.get(&(), || {
             let name = format!("places/continents/{}/caves/layout.json", self.continent);
-            let Some(data) = self.files.read(&name)? else {
+            let Some(data) = self.file(&name)? else {
                 return Ok(Arc::default());
             };
             Ok(Arc::new(read_entrances(&data).map_err(|e| e.context(&name))?))
@@ -711,7 +711,7 @@ impl Ground {
     pub fn cave_bake_of(&self, slug: &str) -> Result<Option<Arc<CaveBake>>> {
         self.bakes.get(&slug.to_string(), || {
             let name = format!("places/continents/{}/caves/{slug}.bake", self.continent);
-            let Some(data) = self.files.read(&name)? else {
+            let Some(data) = self.file(&name)? else {
                 return Ok(None);
             };
             let origin = self.cave_origin(slug)?;
@@ -725,7 +725,7 @@ impl Ground {
     pub(crate) fn cave_objects_of(&self, slug: &str) -> Result<Arc<Vec<Placement>>> {
         self.cave_objects.get(&slug.to_string(), || {
             let name = format!("places/continents/{}/caves/{slug}.objects", self.continent);
-            let Some(data) = self.files.read(&name)? else {
+            let Some(data) = self.file(&name)? else {
                 return Ok(Ok(Arc::default()));
             };
             let origin = self.cave_origin(slug)?;

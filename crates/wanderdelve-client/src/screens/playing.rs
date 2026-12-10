@@ -71,7 +71,7 @@ struct Session {
     /// The world's files, to walk and draw its ground.
     files: Option<Arc<Files>>,
     /// The world's content, from its files.
-    source: Option<Source>,
+    source: Option<Arc<Source>>,
     /// You in the world, once the server's welcomed you, and when the last frame was.
     walking: Option<Walking>,
     last_frame: Option<Instant>,
@@ -173,10 +173,10 @@ impl Session {
         files: Option<Arc<Files>>,
         host: Option<Host>,
     ) -> Session {
-        let source = files.as_ref().map(|f| Source::from(f.clone()));
+        let source = files.as_ref().map(|f| Arc::new(Source::from(f.clone())));
         let dialogues = source
             .as_ref()
-            .map(wanderdelve_world::World::dialogues_in)
+            .map(|s| wanderdelve_world::World::dialogues_in(s))
             .unwrap_or_default();
         let book = source
             .as_ref()
@@ -334,10 +334,10 @@ impl Session {
             _ => None,
         };
         let here = self.walking.as_ref().map(|w| w.continent.clone());
-        if let (Some(continent), Some(files), Some(you)) = (continent, &self.files, &self.scene.you)
+        if let (Some(continent), Some(source), Some(you)) = (continent, &self.source, &self.scene.you)
             && here.as_ref() != Some(continent)
         {
-            let ground = Arc::new(Ground::new(files.clone(), continent));
+            let ground = Arc::new(Ground::of(source.clone(), continent));
             let mut you = you.clone();
             if let ServerMessage::Teleport(m) = message {
                 (you.at, you.yaw) = (m.at, m.yaw);

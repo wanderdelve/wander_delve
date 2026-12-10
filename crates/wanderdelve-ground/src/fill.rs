@@ -19,7 +19,7 @@ impl Ground {
     /// The world's own objects' sizes, by type, from its objects/kinds.json, none where it hasn't
     /// one.
     fn world_kinds(&self) -> Result<Arc<Kinds>> {
-        self.kinds.get(&(), || match self.files.read(KINDS_PATH)? {
+        self.kinds.get(&(), || match self.source.asset(KINDS_PATH) {
             Some(data) => Ok(Arc::new(read_kinds_file(&data)?)),
             None => Ok(Arc::default()),
         })

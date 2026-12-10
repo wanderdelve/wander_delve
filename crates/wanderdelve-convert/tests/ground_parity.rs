@@ -120,3 +120,114 @@ fn real_worlds_make_the_same_tiles_from_their_packages() {
         same_tiles(Path::new(w), Path::new(p));
     }
 }
+
+/// Each world's ground, from its files and from its package, sampled across its plates: the same
+/// but for caves, their mouths and the seams the converter settled, which come later or differ on
+/// purpose.
+#[test]
+#[ignore]
+fn real_worlds_stand_the_same_on_their_packages() {
+    use std::sync::Arc;
+    use wanderdelve_ground::Ground;
+    use wanderdelve_world::World;
+    let worlds = std::env::var("WORLDS").expect("WORLDS names the world folders");
+    let packages = std::env::var("PACKAGES").expect("PACKAGES names their packages");
+    for (w, p) in worlds.split(':').zip(packages.split(':')) {
+        let files = World::open(Path::new(w)).unwrap();
+        let set = Arc::new(wanderdelve_source::PackageSet::open(&[p.into()]).unwrap());
+        let slug = set.members()[0].slug().to_string();
+        let package = World::read_package(set, &slug).unwrap();
+        for c in &files.continents {
+            let (old, new) = (
+                Ground::of(files.source.clone(), &c.key),
+                Ground::of(package.source.clone(), &c.key),
+            );
+            let dir = Path::new(w).join("places/continents").join(&c.key).join("plates");
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            let (mut seed, mut wrong, mut count, mut slabs) = (12345u64, Vec::new(), 0, (0, 0));
+            let mut next = || {
+                seed = seed
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                (seed >> 11) as f64 / (1u64 << 53) as f64
+            };
+            for e in entries {
+                let name = e.unwrap().file_name().to_string_lossy().to_string();
+                let Some((x, z)) = name.strip_suffix(".plate").and_then(|n| n.split_once('_')) else {
+                    continue;
+                };
+                let (px, pz): (i64, i64) = (x.parse().unwrap(), z.parse().unwrap());
+                // A plate's placed file kept a slab where it was made; a package files it by where
+                // it's at, so only the totals have to match.
+                slabs.0 += old.plate_slabs(px, pz).unwrap().len();
+                slabs.1 += new.plate_slabs(px, pz).unwrap().len();
+                let ids = |g: &Ground| {
+                    let mut v: Vec<String> = g
+                        .plate_structures(px, pz)
+                        .unwrap()
+                        .into_iter()
+                        .map(|(p, _)| p.id)
+                        .collect();
+                    // A placed file kept a structure once for each tile it reaches.
+                    v.sort();
+                    v.dedup();
+                    v
+                };
+                if ids(&old) != ids(&new) {
+                    wrong.push(format!(
+                        "{} plate {px}_{pz}: structures {:?} vs {:?}",
+                        c.key,
+                        ids(&old),
+                        ids(&new)
+                    ));
+                }
+                for _ in 0..400 {
+                    let (x, z) = ((px as f64 + next()) * 4096.0, (pz as f64 + next()) * 4096.0);
+                    // Off the cell corners, where settled seams don't show.
+                    let (x, z) = (x.floor() + 0.37, z.floor() + 0.61);
+                    // Where a plate had no tile, the package has sea floor of its own.
+                    let tile = |v: f64| (v / 512.0).floor() as i64;
+                    if old.drawn_tile(tile(x), tile(z)).unwrap().is_none() {
+                        continue;
+                    }
+                    let s = old.at(x, z).unwrap();
+                    if !s.floors.is_empty()
+                        || old.in_mouth(x, z).unwrap()
+                        || !(8.0..504.0).contains(&x.rem_euclid(512.0))
+                        || !(8.0..504.0).contains(&z.rem_euclid(512.0))
+                    {
+                        continue;
+                    }
+                    count += 1;
+                    let t = new.at(x, z).unwrap();
+                    let same = |a: f64, b: f64| (a.is_nan() && b.is_nan()) || (a - b).abs() < 1e-6;
+                    let all = |a: &[f64], b: &[f64]| {
+                        let (mut a, mut b) = (a.to_vec(), b.to_vec());
+                        a.sort_by(f64::total_cmp);
+                        b.sort_by(f64::total_cmp);
+                        a.len() == b.len() && a.iter().zip(&b).all(|(a, b)| same(*a, *b))
+                    };
+                    if !(same(s.ground, t.ground)
+                        && same(s.water, t.water)
+                        && s.biome == t.biome
+                        && all(&s.footholds, &t.footholds)
+                        && all(&s.steep_footholds, &t.steep_footholds)
+                        && all(&s.hulls, &t.hulls))
+                    {
+                        wrong.push(format!("{} at {x}, {z}: {s:?}\n  vs {t:?}", c.key));
+                    }
+                }
+            }
+            assert!(count > 0);
+            assert_eq!(slabs.0, slabs.1, "{w} {}: slabs", c.key);
+            assert!(
+                wrong.is_empty(),
+                "{w}: {} differ of {count} samples, first: {:#?}",
+                wrong.len(),
+                &wrong[..wrong.len().min(4)]
+            );
+        }
+    }
+}

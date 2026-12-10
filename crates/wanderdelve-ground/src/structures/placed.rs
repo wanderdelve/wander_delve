@@ -55,6 +55,29 @@ pub fn place(p: Arc<PreparedStructure>, at: [f64; 3], turn_deg: f64) -> PlacedSt
 }
 
 impl PlacedStructure {
+    /// The tiles it reaches, [tx, tz], by its box and a foot past it: what a placed file kept as
+    /// its tiles. None for a structure with nothing in it.
+    pub fn tiles(&self) -> Vec<[i64; 2]> {
+        let b = self.prepared.box_;
+        if !(b[0].is_finite() && b[3].is_finite()) {
+            return Vec::new();
+        }
+        let (mut x0, mut z0, mut x1, mut z1) =
+            (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+        for (x, z) in [(b[0], b[2]), (b[3], b[2]), (b[0], b[5]), (b[3], b[5])] {
+            let (wx, wz) = self.world(x, z);
+            (x0, z0, x1, z1) = (x0.min(wx), z0.min(wz), x1.max(wx), z1.max(wz));
+        }
+        let tile = |v: f64| (v / crate::plate::TILE_FT).floor() as i64;
+        let mut out = Vec::new();
+        for tz in tile(z0 - 1.0)..=tile(z1 + 1.0) {
+            for tx in tile(x0 - 1.0)..=tile(x1 + 1.0) {
+                out.push([tx, tz]);
+            }
+        }
+        out
+    }
+
     /// The structure it stands, in its own feet.
     pub fn prepared(&self) -> &Arc<PreparedStructure> {
         &self.prepared

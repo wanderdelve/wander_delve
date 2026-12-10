@@ -83,7 +83,7 @@ fn main() -> anyhow::Result<()> {
                     None => bail!("the world has no continents"),
                 },
             };
-            let ground = Arc::new(Ground::new(world.files.clone(), &continent));
+            let ground = Arc::new(Ground::of(world.source.clone(), &continent));
             let height = |x: f64, z: f64| ground.height_at(x, z).ok().flatten().unwrap_or(views::EMPTY_FT);
             std::fs::create_dir_all(&out)?;
             let gpu = Gpu::headless()?;
