@@ -173,6 +173,30 @@ impl Game {
         Ok(out)
     }
 
+    /// Each package it pins, and whether its release is in folder `packages`, by name: its
+    /// hash is checked as it loads.
+    pub fn installed(&self, packages: &Path) -> Vec<(Pin, bool)> {
+        self.file
+            .packages
+            .iter()
+            .map(|pin| (pin.clone(), packages.join(pin.file_name()).is_file()))
+            .collect()
+    }
+
+    /// Installs into `packages` a release supplied for one of its packages that's missing,
+    /// refusing one it doesn't pin: where it went.
+    pub fn supply(&self, packages: &installed::Packages, bytes: &[u8]) -> Result<PathBuf> {
+        let hash = wanderdelve_source::release::hash_of_bytes(bytes);
+        let Some(pin) = self.file.packages.iter().find(|p| p.hash == hash) else {
+            return Err(Error::Invalid(format!(
+                "that zip isn't one of the packages {} is made from",
+                self.file.name
+            )));
+        };
+        let path = packages.install(bytes, Some(&pin.hash))?;
+        Ok(path)
+    }
+
     /// Its World, made from its packages in folder `packages`. It reads the whole world, so it's
     /// slow.
     pub fn load(&self, packages: &Path) -> Result<World> {

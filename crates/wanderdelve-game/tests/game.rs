@@ -130,3 +130,33 @@ fn a_running_game_is_locked_till_it_stops() {
     drop(running);
     assert!(!game.is_running());
 }
+
+#[test]
+fn a_missing_package_is_supplied_only_by_its_own_release() {
+    let dir = tempfile::tempdir().unwrap();
+    let world = released(dir.path());
+    let packages = dir.path().join("packages");
+    let game = Game::of_world(&dir.path().join("games/mine"), "Mine", &world, &packages).unwrap();
+    let bits = packages.join(game.file.packages[1].file_name());
+    let bytes = std::fs::read(&bits).unwrap();
+    std::fs::remove_file(&bits).unwrap();
+    let installed: Vec<bool> = game
+        .installed(&packages)
+        .into_iter()
+        .map(|(_, have)| have)
+        .collect();
+    assert_eq!(installed, [true, false]);
+
+    let store = wanderdelve_game::installed::Packages::new(&packages);
+    let world_bytes = std::fs::read(&world).unwrap();
+    let mut other = bytes.clone();
+    other.push(0);
+    assert!(matches!(game.supply(&store, &other), Err(Error::Invalid(_))));
+    assert_eq!(game.supply(&store, &bytes).unwrap(), bits);
+    assert!(game.installed(&packages).iter().all(|(_, have)| *have));
+    assert!(
+        game.supply(&store, &world_bytes).is_ok(),
+        "one it has already is fine"
+    );
+    assert!(game.load(&packages).is_ok());
+}

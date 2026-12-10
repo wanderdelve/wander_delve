@@ -7,7 +7,6 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use sha2::{Digest, Sha256};
 use wanderdelve_source::files::Folder;
 use wanderdelve_source::manifest::{Kind, Manifest, Version};
 use wanderdelve_source::release::hash_of;
@@ -86,7 +85,7 @@ impl Packages {
     /// Installs release `bytes`, which must hash to `hash` when it's given: where it went. One
     /// already installed is left as it is.
     pub fn install(&self, bytes: &[u8], hash: Option<&str>) -> Result<PathBuf> {
-        let have: String = Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect();
+        let have = wanderdelve_source::release::hash_of_bytes(bytes);
         if let Some(want) = hash
             && want != have
         {

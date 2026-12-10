@@ -109,15 +109,17 @@ pub fn build(path: &Path) -> Result<Release, Error> {
     }
     zipped.sort_by(|a, b| a.0.cmp(&b.0));
     let bytes = zip_of(&zipped).map_err(|e| Error::Invalid(path.display().to_string(), e.to_string()))?;
-    let hash = Sha256::digest(&bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
+    let hash = hash_of_bytes(&bytes);
     Ok(Release {
         manifest,
         bytes,
         hash,
     })
+}
+
+/// The SHA-256 of `bytes`, in hex, as a release's hash is.
+pub fn hash_of_bytes(bytes: &[u8]) -> String {
+    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// The SHA-256 of the file at `path`, in hex, as a release's hash is.
