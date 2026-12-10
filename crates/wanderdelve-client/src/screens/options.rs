@@ -190,17 +190,9 @@ fn graphics(ui: &mut egui::Ui, shared: &mut Shared) {
 }
 
 fn audio(ui: &mut egui::Ui, shared: &mut Shared) {
-    let audio = &mut shared.options.audio;
-    for (label, volume) in [
-        ("Master", &mut audio.master),
-        ("Music", &mut audio.music),
-        ("Effects", &mut audio.effects),
-        ("Ambience", &mut audio.ambience),
-    ] {
+    for (label, volume, muted) in shared.options.audio.each() {
         row(ui, label, |ui, label| {
-            ui.style_mut().spacing.slider_width = 360.0;
-            ui.add(egui::Slider::new(volume, 0..=100).suffix("%"))
-                .labelled_by(label);
+            crate::volume_view::volume(ui, label, volume, muted, 360.0);
         });
     }
 }

@@ -232,7 +232,8 @@ pub struct LogLook {
     pub text_px: Option<f32>,
 }
 
-/// How loud each kind of sound is, in percent.
+/// How loud each kind of sound is, in percent, and which are muted. A muted one keeps its level
+/// for when it's heard again.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Audio {
@@ -241,6 +242,10 @@ pub struct Audio {
     pub music: u8,
     pub effects: u8,
     pub ambience: u8,
+    pub master_muted: bool,
+    pub music_muted: bool,
+    pub effects_muted: bool,
+    pub ambience_muted: bool,
 }
 
 impl Default for Audio {
@@ -250,11 +255,36 @@ impl Default for Audio {
             music: 60,
             effects: 100,
             ambience: 80,
+            master_muted: false,
+            music_muted: false,
+            effects_muted: false,
+            ambience_muted: false,
         }
     }
 }
 
 impl Audio {
+    /// Each volume as it's heard, 0 while it's muted: master, music, effects and ambience.
+    pub fn heard(&self) -> [u8; 4] {
+        [
+            (self.master, self.master_muted),
+            (self.music, self.music_muted),
+            (self.effects, self.effects_muted),
+            (self.ambience, self.ambience_muted),
+        ]
+        .map(|(level, muted)| if muted { 0 } else { level })
+    }
+
+    /// Each volume's name, level and mute, to change.
+    pub fn each(&mut self) -> [(&'static str, &mut u8, &mut bool); 4] {
+        [
+            ("Master", &mut self.master, &mut self.master_muted),
+            ("Music", &mut self.music, &mut self.music_muted),
+            ("Effects", &mut self.effects, &mut self.effects_muted),
+            ("Ambience", &mut self.ambience, &mut self.ambience_muted),
+        ]
+    }
+
     /// Keeps every volume within 0 to 100.
     fn clamp(&mut self) {
         for volume in [

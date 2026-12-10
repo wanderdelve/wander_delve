@@ -84,6 +84,7 @@ pub mod tips;
 pub mod ui_scale;
 pub mod usable;
 pub mod vendor;
+pub mod volume_view;
 pub mod walk_to;
 pub mod walker;
 pub mod walking;

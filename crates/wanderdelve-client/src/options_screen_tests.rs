@@ -163,3 +163,16 @@ fn storage_shows_the_derived_data_cache_and_clears_it() {
     assert!(harness.query_by_label("0.0 MB").is_some());
     assert!(cache.get::<Vec<u8>>("abc", kind, "main_0_0").is_none());
 }
+
+#[test]
+fn a_volume_mutes_and_keeps_its_level() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut harness = harness(&dir);
+    harness.get_by_label("Audio").click();
+    harness.run();
+    harness.get_all_by_label("Mute").nth(1).unwrap().click();
+    harness.run();
+    let audio = saved(&dir).audio;
+    assert!(audio.music_muted && !audio.master_muted);
+    assert_eq!(audio.music, 60, "it keeps its level");
+}

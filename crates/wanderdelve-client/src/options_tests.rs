@@ -80,3 +80,13 @@ fn resolutions_read_only_as_width_x_height() {
     assert!("1920 by 1080".parse::<Resolution>().is_err());
     assert!("x1080".parse::<Resolution>().is_err());
 }
+
+#[test]
+fn a_muted_volume_is_heard_as_silence_and_keeps_its_level() {
+    let mut audio = crate::options::Audio::default();
+    assert_eq!(audio.heard(), [100, 60, 100, 80]);
+    audio.music_muted = true;
+    audio.master = 40;
+    assert_eq!(audio.heard(), [40, 0, 100, 80]);
+    assert_eq!(audio.music, 60);
+}

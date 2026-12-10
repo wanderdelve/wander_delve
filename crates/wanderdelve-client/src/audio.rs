@@ -218,10 +218,11 @@ impl<B: Backend> Audio<B> {
             return;
         };
         let now = Tween::default();
-        out.manager.main_track().set_volume(decibels(volumes.master), now);
-        out.effects.set_volume(decibels(volumes.effects), now);
-        out.ambience.set_volume(decibels(volumes.ambience), now);
-        out.music.set_volume(decibels(volumes.music), now);
+        let [master, music, effects, ambience] = volumes.heard();
+        out.manager.main_track().set_volume(decibels(master), now);
+        out.effects.set_volume(decibels(effects), now);
+        out.ambience.set_volume(decibels(ambience), now);
+        out.music.set_volume(decibels(music), now);
     }
 
     /// The volumes last set.
