@@ -61,6 +61,15 @@ pub enum Event {
     },
     /// The camera of whoever used it shaking, by `strength` feet.
     Shake { strength: f64 },
+    /// A stock sound from someone or the ground, `delay` seconds on. One that loops plays over
+    /// and over, and one held by the cast or channel fades as it ends.
+    Sound {
+        sound: crate::sounds::Sound,
+        on: On,
+        delay: f64,
+        looped: bool,
+        held: bool,
+    },
 }
 
 /// An event and when it happens, in seconds from when the ability's used.
@@ -221,6 +230,35 @@ pub fn timeline(a: &AbilityLook, distance: f64) -> Timeline {
                     .collect(),
             },
         });
+    }
+    // A cast's sounds, and one that loops, last only as long as the cast or channel: a windup gives
+    // way to the release however long the cast turns out. An instant's play out. A sound with a
+    // condition waits for the client to judge it.
+    let casts = a.cast_time > 0.0 || channel.is_some();
+    for s in a.sounds.iter().filter(|s| !s.conditional()) {
+        // One that loops starts once, a channel's as it begins.
+        let at = match (s.looped, s.when.as_str()) {
+            (true, "channel") if channel.is_some() => vec![launch],
+            (true, "channel") => vec![],
+            (true, when) => times(when).into_iter().take(1).collect(),
+            (false, when) => times(when),
+        };
+        for at in at {
+            events.push(Timed {
+                at,
+                event: Event::Sound {
+                    sound: s.sound.clone(),
+                    on: s
+                        .on
+                        .as_deref()
+                        .and_then(On::of)
+                        .unwrap_or_else(|| default_on(&s.when, a)),
+                    delay: s.delay.max(0.0),
+                    looped: s.looped,
+                    held: casts && (s.when == "cast" || s.looped),
+                },
+            });
+        }
     }
     for effect in &a.effects {
         if !matches!(effect.affects.as_str(), "enemies" | "allies") || effect.radius <= 0.0 {

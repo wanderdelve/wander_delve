@@ -49,6 +49,25 @@ struct Fired {
     began: f64,
     at: f64,
     id: u64,
+    /// When the run's cast or channel ends, for what it holds.
+    cast_ends: f64,
+}
+
+/// An ability's own sounds play at this share of their volume.
+pub const ABILITY_GAIN: f64 = 0.5;
+
+/// A sound to start, as the stage hears an event's due.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Heard {
+    pub sound: crate::sounds::Sound,
+    /// Where it's from, in feet.
+    pub at: [f64; 3],
+    /// Your own, which is the last to be dropped when too many play.
+    pub mine: bool,
+    pub delay: f64,
+    pub looped: bool,
+    /// The run whose cast or channel holds it, which fades it as it ends.
+    pub held_by: Option<u64>,
 }
 
 /// Where an emitter lets particles go from.
@@ -140,6 +159,12 @@ pub struct Stage {
     pub particles: SharedParticles,
     pub shapes: SharedShapes,
     next_id: u64,
+    /// The sounds to start, since play last took them.
+    pub heard: Vec<Heard>,
+    /// The runs whose held sounds are to fade, since play last took them.
+    pub hushed: Vec<u64>,
+    /// The runs holding sounds, and when their casts end.
+    holding: Vec<(u64, f64)>,
 }
 
 impl Default for Stage {
@@ -153,6 +178,9 @@ impl Default for Stage {
             particles: Arc::new(Mutex::new(Particles::default())),
             shapes: Arc::new(Mutex::new(Vec::new())),
             next_id: 0,
+            heard: Vec::new(),
+            hushed: Vec::new(),
+            holding: Vec::new(),
         }
     }
 }
@@ -223,6 +251,13 @@ impl Stage {
             .map(|r| r.id)
             .collect();
         self.runs.retain(|r| !cut.contains(&r.id));
+        self.holding.retain(|(id, _)| {
+            let held = cut.contains(id);
+            if held {
+                self.hushed.push(*id);
+            }
+            !held
+        });
         self.showing
             .retain(|s| !s.held_by.is_some_and(|id| cut.contains(&id)));
         let mut particles = self.particles.lock().expect("particles");
@@ -254,12 +289,22 @@ impl Stage {
                     began: run.began,
                     at: run.began + e.at,
                     id: run.id,
+                    cast_ends: run.began + run.line.cast_ends,
                 };
                 fired.push((fired_by, e.event.clone()));
                 run.next += 1;
             }
         }
         self.runs.retain(|r| now - r.began < r.line.duration);
+        // What a cast or channel holds fades as it ends.
+        let hushed = &mut self.hushed;
+        self.holding.retain(|(id, ends)| {
+            let over = *ends <= now;
+            if over {
+                hushed.push(*id);
+            }
+            !over
+        });
         drop(particles);
         for (by, event) in fired {
             self.fire(scene, by, event);
@@ -418,6 +463,7 @@ impl Stage {
             began: scene.now(),
             at: scene.now(),
             id: 0,
+            cast_ends: scene.now(),
         };
         let on = aura
             .on
@@ -454,6 +500,7 @@ impl Stage {
             began,
             at,
             id,
+            cast_ends,
         } = by;
         let unit_of = |on: On| {
             if on == On::Caster {
@@ -600,6 +647,40 @@ impl Stage {
                 });
             }
             Event::Shake { .. } => {}
+            Event::Sound {
+                sound,
+                on,
+                delay,
+                looped,
+                held,
+            } => {
+                let from = match on {
+                    On::Ground => spot.or_else(|| feet(scene, unit_of(on))),
+                    _ => feet(scene, unit_of(on)),
+                };
+                let Some(from) = from else {
+                    return;
+                };
+                // A held sound whose cast is already over doesn't start.
+                if held && cast_ends <= scene.now() && cast_ends > began {
+                    return;
+                }
+                let held_by = held.then_some(id);
+                if held && !self.holding.iter().any(|(h, _)| *h == id) {
+                    self.holding.push((id, cast_ends));
+                }
+                self.heard.push(Heard {
+                    sound: crate::sounds::Sound {
+                        volume: sound.volume * ABILITY_GAIN,
+                        ..sound
+                    },
+                    at: [f64::from(from.x), f64::from(from.y), f64::from(from.z)],
+                    mine: scene.you.as_ref().is_some_and(|you| you.id == caster),
+                    delay,
+                    looped,
+                    held_by,
+                });
+            }
         }
     }
 

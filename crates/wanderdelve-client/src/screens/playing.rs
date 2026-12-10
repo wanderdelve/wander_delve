@@ -1294,12 +1294,29 @@ impl PlayingScreen {
                 .audio
                 .hear_from(crate::audio::Ears::of(walking.walker.at, &camera));
             for step in footsteps.frame(dt, &bodies(scene, walking)) {
-                shared
-                    .audio
-                    .play_at(crate::audio::Bus::Effects, &step.sound(), step.at);
+                let how = crate::audio::How {
+                    at: Some(step.at),
+                    mine: step.mine,
+                    ..Default::default()
+                };
+                shared.audio.start(crate::audio::Bus::Effects, &step.sound(), how);
             }
             stage.auras(scene, looks);
             stage.frame(scene);
+            // What abilities sound like, and what their casts held fading as they end.
+            for heard in std::mem::take(&mut stage.heard) {
+                let how = crate::audio::How {
+                    at: Some(heard.at),
+                    mine: heard.mine,
+                    looped: heard.looped,
+                    delay: heard.delay,
+                    held_by: heard.held_by,
+                };
+                shared.audio.start(crate::audio::Bus::Effects, &heard.sound, how);
+            }
+            for run in std::mem::take(&mut stage.hushed) {
+                shared.audio.hush(run);
+            }
             // Everyone sees the same sky: the server's time of day, run on by this clock.
             let sky = day.as_ref().map_or_else(Sky::day, |(clock, said)| {
                 Sky::at(&sky_at(clock.cycles(now.duration_since(*said).as_secs_f64())))

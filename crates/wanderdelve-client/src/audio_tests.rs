@@ -84,3 +84,45 @@ fn a_sound_too_far_off_to_hear_isnt_played() {
     assert!(!audio.play_at(Bus::Effects, &sound, [1000.0, 0.0, 0.0]));
     assert_eq!(audio.asked(), ["whoosh"]);
 }
+
+#[test]
+fn no_more_than_two_dozen_play_and_yours_go_last() {
+    use crate::audio::{How, MOST_VOICES};
+    use crate::sounds::{Library, Sound};
+    let dir = crate::sounds_tests::packages();
+    let mut audio = Audio::<MockBackend>::on(AudioManagerSettings {
+        backend_settings: MockBackendSettings::default(),
+        ..Default::default()
+    })
+    .unwrap();
+    audio.library = Library::of(dir.path());
+    let theirs = How {
+        at: Some([0.0; 3]),
+        ..How::default()
+    };
+    let quiet = Sound {
+        volume: 0.1,
+        ..Sound::named("whoosh")
+    };
+    for _ in 0..MOST_VOICES {
+        assert!(audio.start(Bus::Effects, &quiet, theirs));
+    }
+    assert_eq!(audio.voices(), MOST_VOICES);
+    // Another as quiet doesn't push in; a louder one, or yours, does.
+    assert!(!audio.start(Bus::Effects, &quiet, theirs));
+    assert!(audio.start(Bus::Effects, &Sound::named("whoosh"), theirs));
+    let mine = How { mine: true, ..theirs };
+    assert!(audio.start(Bus::Effects, &quiet, mine));
+    assert_eq!(audio.voices(), MOST_VOICES);
+    // A cast's held ones go as it ends, looped and delayed alike.
+    let held = How {
+        mine: true,
+        looped: true,
+        delay: 0.5,
+        held_by: Some(7),
+        ..theirs
+    };
+    assert!(audio.start(Bus::Effects, &Sound::named("whoosh"), held));
+    audio.hush(7);
+    assert_eq!(audio.voices(), MOST_VOICES - 1);
+}

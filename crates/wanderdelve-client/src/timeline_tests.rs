@@ -150,3 +150,87 @@ fn every_stock_ability_reads_its_look() {
         }
     }
 }
+
+/// The sounds in `line`, as (when, name, on, looped, held).
+fn sounds(line: &crate::timeline::Timeline) -> Vec<(f64, String, On, bool, bool)> {
+    line.events
+        .iter()
+        .filter_map(|e| match &e.event {
+            Event::Sound {
+                sound,
+                on,
+                looped,
+                held,
+                ..
+            } => Some((e.at, sound.sound.clone(), *on, *looped, *held)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_cast_sounds_as_it_starts_and_its_hit_as_it_lands() {
+    let bolt = look(json!({
+        "name": "Bolt", "target": "enemy", "range": 120, "castTime": 2, "speed": 60,
+        "sounds": [
+            {"sound": "hum", "when": "cast", "volume": 0.3},
+            {"sound": "whoosh", "when": "launch", "volume": 0.1, "pitch": 1.1, "pitchVariation": 0.1},
+            {"sound": "boom", "when": "impact", "on": "ground", "delay": 0.2},
+            {"sound": "secret", "when": "impact", "ifMine": []}
+        ]
+    }));
+    let line = timeline(&bolt, 30.0);
+    assert_eq!(
+        sounds(&line),
+        [
+            (0.0, "hum".into(), On::Caster, false, true),
+            (2.0, "whoosh".into(), On::Caster, false, false),
+            (2.5, "boom".into(), On::Ground, false, false),
+        ]
+    );
+    let whoosh = line.events.iter().find_map(|e| match &e.event {
+        Event::Sound { sound, .. } if sound.sound == "whoosh" => Some(sound.clone()),
+        _ => None,
+    });
+    let whoosh = whoosh.unwrap();
+    assert_eq!(
+        (whoosh.volume, whoosh.pitch, whoosh.pitch_variation),
+        (0.1, 1.1, 0.1)
+    );
+    let delay = line.events.iter().find_map(|e| match &e.event {
+        Event::Sound { sound, delay, .. } if sound.sound == "boom" => Some(*delay),
+        _ => None,
+    });
+    assert_eq!(delay, Some(0.2));
+}
+
+#[test]
+fn a_channel_sounds_each_tick_and_its_loop_once_held_till_it_ends() {
+    let drain = look(json!({
+        "name": "Drain", "target": "enemy", "range": 60,
+        "channel": {"duration": 3, "ticks": 3},
+        "sounds": [
+            {"sound": "drone", "when": "channel", "loop": true},
+            {"sound": "sip", "when": "channel"},
+            {"sound": "hit", "when": "impact"}
+        ]
+    }));
+    let seen = sounds(&timeline(&drain, 20.0));
+    assert_eq!(seen[0], (0.0, "drone".into(), On::Caster, true, true));
+    let sips: Vec<f64> = seen.iter().filter(|s| s.1 == "sip").map(|s| s.0).collect();
+    assert_eq!(sips, [1.0, 2.0, 3.0]);
+    assert!(seen.iter().filter(|s| s.1 == "sip").all(|s| !s.4));
+    assert_eq!(seen.iter().filter(|s| s.1 == "hit").count(), 3);
+}
+
+#[test]
+fn an_instants_sounds_play_out() {
+    let jab = look(json!({
+        "name": "Jab", "target": "enemy", "range": "melee",
+        "sounds": [{"sound": "whoosh", "when": "cast"}, {"sound": "thud", "when": "impact"}]
+    }));
+    let seen = sounds(&timeline(&jab, 5.0));
+    assert_eq!(seen.len(), 2);
+    assert!(seen.iter().all(|s| !s.4));
+    assert_eq!(seen[1].2, On::Target);
+}

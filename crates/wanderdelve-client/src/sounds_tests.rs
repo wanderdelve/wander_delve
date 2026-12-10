@@ -33,7 +33,7 @@ fn wav() -> Vec<u8> {
 
 /// A packages folder with a package holding "whoosh", two recordings, and "broken", whose
 /// recording isn't sound, and one with no sounds.
-fn packages() -> tempfile::TempDir {
+pub fn packages() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let sounds = dir.path().join("stock-sounds/assets/sounds");
     std::fs::create_dir_all(&sounds).unwrap();

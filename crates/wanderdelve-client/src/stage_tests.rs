@@ -337,3 +337,56 @@ fn an_aura_that_is_not_status_long_plays_once_as_the_status_lands() {
     stage.frame(&scene);
     assert!(!stage.busy());
 }
+
+fn sounding() -> Looks {
+    Looks::of(&[json!({
+        "id": "mage",
+        "abilities": [
+            {"id": "bolt", "target": "enemy", "range": 90, "castTime": 2,
+             "sounds": [
+                {"sound": "hum", "when": "cast", "loop": true, "volume": 0.4},
+                {"sound": "boom", "when": "impact", "volume": 0.6}
+             ]}
+        ]
+    })])
+}
+
+#[test]
+fn an_abilitys_sounds_come_from_who_and_where_at_half_their_volume() {
+    let mut scene = scene();
+    let mut stage = Stage::default();
+    scene.advance(10.0);
+    stage.used(&used("bolt", 2.0), &sounding(), &scene);
+    stage.frame(&scene);
+    let hum = stage.heard.remove(0);
+    assert!(stage.heard.is_empty());
+    assert_eq!(hum.sound.sound, "hum");
+    assert!((hum.sound.volume - 0.4 * crate::stage::ABILITY_GAIN).abs() < 1e-9);
+    assert_eq!(hum.at, [0.0, 0.0, 0.0]);
+    assert!(hum.mine && hum.looped && hum.held_by.is_some());
+    // The cast ends: what it held fades, and the hit sounds from the foe.
+    scene.advance(12.0);
+    stage.frame(&scene);
+    assert_eq!(stage.hushed, [hum.held_by.unwrap()]);
+    let boom = &stage.heard[0];
+    assert_eq!(boom.sound.sound, "boom");
+    assert_eq!(boom.at, [30.0, 0.0, 0.0]);
+    assert!(boom.held_by.is_none());
+}
+
+#[test]
+fn a_cast_cut_short_hushes_what_it_held() {
+    let mut scene = scene();
+    let mut stage = Stage::default();
+    scene.advance(10.0);
+    stage.used(&used("bolt", 2.0), &sounding(), &scene);
+    stage.frame(&scene);
+    let held = stage.heard[0].held_by.unwrap();
+    stage.stopped(1, 10.5);
+    assert_eq!(stage.hushed, [held]);
+    stage.hushed.clear();
+    stage.heard.clear();
+    scene.advance(13.0);
+    stage.frame(&scene);
+    assert!(stage.hushed.is_empty() && stage.heard.is_empty());
+}

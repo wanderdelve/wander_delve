@@ -48,10 +48,46 @@ pub struct Audio<B: Backend = DefaultBackend> {
     volumes: Option<options::Audio>,
     /// The stock sounds there are to play.
     pub library: Library,
-    /// The sounds asked for lately, the last last, played or not: for tests to hear.
+    /// The sounds asked for lately and near enough to hear, the last last, played or not: for
+    /// tests to hear.
     asked: std::collections::VecDeque<String>,
     /// Where you hear from, once play's placed them.
     ears: Option<Ears>,
+    /// What's playing, for how many play at once and what a cast holds.
+    voices: Vec<Voice>,
+}
+
+/// A sound playing.
+struct Voice {
+    handle: kira::sound::static_sound::StaticSoundHandle,
+    /// How much it matters, for what's dropped when too many play.
+    worth: f64,
+    held_by: Option<u64>,
+}
+
+/// How a sound plays: from where, whose, over and over, how long after now, and the run whose
+/// cast holds it.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct How {
+    pub at: Option<[f64; 3]>,
+    pub mine: bool,
+    pub looped: bool,
+    pub delay: f64,
+    pub held_by: Option<u64>,
+}
+
+/// The most sounds that play at once.
+pub const MOST_VOICES: usize = 24;
+/// What your own sounds, and those from nowhere, add to how much they matter, which puts them
+/// over anyone else's.
+const MINE: f64 = 10.0;
+
+/// How long a sound cut short takes to fade, so it doesn't click.
+fn fade() -> Tween {
+    Tween {
+        duration: std::time::Duration::from_millis(120),
+        ..Tween::default()
+    }
 }
 
 /// Nearer than this, a sound is as loud as it gets.
@@ -126,6 +162,7 @@ impl<B: Backend> Audio<B> {
             library: Library::default(),
             asked: Default::default(),
             ears: None,
+            voices: Vec::new(),
         }
     }
 
@@ -152,6 +189,7 @@ impl<B: Backend> Audio<B> {
             library: Library::default(),
             asked: Default::default(),
             ears: None,
+            voices: Vec::new(),
         })
     }
 
@@ -184,18 +222,19 @@ impl<B: Backend> Audio<B> {
     /// Plays one of `sound`'s recordings, picked at random, on `bus`, from nowhere. Says whether
     /// it played: not without sound, or a sound the library doesn't hold.
     pub fn play(&mut self, bus: Bus, sound: &Sound) -> bool {
-        self.play_heard(bus, sound, 1.0, 0.0)
+        self.start(bus, sound, How::default())
     }
 
-    /// Plays `sound` on `bus` from `from`, in feet in the world, as loud and to the side as the
-    /// ears last placed hear it: from nowhere before they're placed. Says whether it played: not
-    /// too far off to hear either.
+    /// Plays `sound` on `bus` from `from`, in feet in the world, as `play` does.
     pub fn play_at(&mut self, bus: Bus, sound: &Sound, from: [f64; 3]) -> bool {
-        let (share, pan) = self.ears.map_or((1.0, 0.0), |ears| ears.hear(from));
-        if share < HEARD_UNTIL {
-            return false;
-        }
-        self.play_heard(bus, sound, share, pan)
+        self.start(
+            bus,
+            sound,
+            How {
+                at: Some(from),
+                ..How::default()
+            },
+        )
     }
 
     /// Puts your ears where `ears` says, for the sounds played from places.
@@ -203,7 +242,18 @@ impl<B: Backend> Audio<B> {
         self.ears = Some(ears);
     }
 
-    fn play_heard(&mut self, bus: Bus, sound: &Sound, share: f64, pan: f32) -> bool {
+    /// Plays `sound` on `bus` as `how` says: from a place, as loud and to the side as the ears
+    /// last placed hear it, or from nowhere. Too far off to hear, it doesn't play. With too many
+    /// playing, the one that matters least is dropped, or this one if it matters less. Says
+    /// whether it played.
+    pub fn start(&mut self, bus: Bus, sound: &Sound, how: How) -> bool {
+        let (share, pan) = match (how.at, self.ears) {
+            (Some(from), Some(ears)) => ears.hear(from),
+            _ => (1.0, 0.0),
+        };
+        if share < HEARD_UNTIL {
+            return false;
+        }
         if self.asked.len() == ASKED_KEPT {
             self.asked.pop_front();
         }
@@ -211,21 +261,49 @@ impl<B: Backend> Audio<B> {
         let Some(out) = self.out.as_mut() else {
             return false;
         };
+        let worth = sound.volume * share + if how.mine || how.at.is_none() { MINE } else { 0.0 };
+        self.voices
+            .retain(|v| v.handle.state() != kira::sound::PlaybackState::Stopped);
+        if self.voices.len() >= MOST_VOICES {
+            let least = (0..self.voices.len())
+                .min_by(|a, b| self.voices[*a].worth.total_cmp(&self.voices[*b].worth))
+                .expect("voices");
+            if self.voices[least].worth >= worth {
+                return false;
+            }
+            let mut dropped = self.voices.swap_remove(least);
+            dropped.handle.stop(fade());
+        }
         let recordings = self.library.recordings(&sound.sound);
         if recordings.is_empty() {
             return false;
         }
-        let data = recordings[fastrand::usize(..recordings.len())]
+        let mut data = recordings[fastrand::usize(..recordings.len())]
             .volume(amplitude_decibels(sound.volume * share))
             .panning(kira::Panning(pan))
             .playback_rate(sound.pitch_at(fastrand::f64() * 2.0 - 1.0));
+        if how.looped {
+            data = data.loop_region(..);
+        }
+        if how.delay > 0.0 {
+            data = data.start_time(kira::StartTime::Delayed(std::time::Duration::from_secs_f64(
+                how.delay,
+            )));
+        }
         let track = match bus {
             Bus::Effects => &mut out.effects,
             Bus::Ambience => &mut out.ambience,
             Bus::Music => &mut out.music,
         };
         match track.play(data) {
-            Ok(_) => true,
+            Ok(handle) => {
+                self.voices.push(Voice {
+                    handle,
+                    worth,
+                    held_by: how.held_by,
+                });
+                true
+            }
             Err(e) => {
                 tracing::warn!("sound {} didn't play: {e}", sound.sound);
                 false
@@ -233,7 +311,23 @@ impl<B: Backend> Audio<B> {
         }
     }
 
-    /// The sounds asked for lately, the last last, played or not.
+    /// Fades out the sounds run `run` held, as its cast or channel ends.
+    pub fn hush(&mut self, run: u64) {
+        for v in self.voices.iter_mut().filter(|v| v.held_by == Some(run)) {
+            v.handle.stop(fade());
+        }
+        self.voices.retain(|v| v.held_by != Some(run));
+    }
+
+    /// How many sounds are playing, or waiting to.
+    pub fn voices(&self) -> usize {
+        self.voices
+            .iter()
+            .filter(|v| v.handle.state() != kira::sound::PlaybackState::Stopped)
+            .count()
+    }
+
+    /// The sounds asked for lately and near enough to hear, the last last, played or not.
     pub fn asked(&self) -> Vec<&str> {
         self.asked.iter().map(String::as_str).collect()
     }

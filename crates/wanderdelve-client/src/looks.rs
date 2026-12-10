@@ -78,6 +78,40 @@ pub struct AbilityLook {
     pub shake: Option<f64>,
     pub visuals: Vec<Visual>,
     pub effects: Vec<EffectLook>,
+    pub sounds: Vec<SoundLook>,
+}
+
+/// A stock sound as an ability sets it: when it plays and from whom, how, and on what conditions.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SoundLook {
+    #[serde(flatten)]
+    pub sound: crate::sounds::Sound,
+    pub when: String,
+    #[serde(default)]
+    pub on: Option<String>,
+    /// Seconds after its `when` that it starts.
+    #[serde(default)]
+    pub delay: f64,
+    /// It plays over and over from its `when` till the cast or channel ends.
+    #[serde(default, rename = "loop")]
+    pub looped: bool,
+    /// It plays only if these hold for its caster as the ability's used, on every client.
+    #[serde(default, rename = "if")]
+    pub if_all: Option<Vec<Value>>,
+    /// Only the caster's own client plays it, if these hold.
+    #[serde(default)]
+    pub if_mine: Option<Vec<Value>>,
+    /// Only others' clients play it, if these hold.
+    #[serde(default)]
+    pub if_not_mine: Option<Vec<Value>>,
+}
+
+impl SoundLook {
+    /// Whether it plays only on some condition.
+    pub fn conditional(&self) -> bool {
+        self.if_all.is_some() || self.if_mine.is_some() || self.if_not_mine.is_some()
+    }
 }
 
 impl AbilityLook {
