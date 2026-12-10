@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use super::look::{Look, held_by};
 use super::math::{V3, hex};
 use super::mesh::{MeshOut, Paint, PathOpts, Ring, TubeOpts, Wear};
+use super::quat::{Quat, frame, unit, unit_vectors};
 
 /// Where a fist grips a weapon on its hand bone, in feet for a 6 ft body, in the bone's frame.
 const IN_HAND: V3 = [0.0, -0.3, 0.02];
@@ -485,7 +486,7 @@ pub struct Item {
 pub struct Place {
     pub bone: &'static str,
     pub at: V3,
-    pub turn: [f64; 4],
+    pub turn: Quat,
 }
 
 /// The items a humanoid look holds, its weapon's and its off hand's, each in hand and put away,
@@ -509,7 +510,7 @@ fn hold(look: &Look, kind: &str, offhand: bool) -> Option<Item> {
     let in_hand = Place {
         bone: held.bone,
         at: grip_at(kind).map(|v| v * s),
-        turn: from_unit_vectors([0.0, 1.0, 0.0], normalized(held.toward)),
+        turn: unit_vectors([0.0, 1.0, 0.0], unit(held.toward)),
     };
     let away = sheathe(look, &sheath_of(kind, offhand)?, &positions);
     Some(Item {
@@ -525,17 +526,8 @@ fn hold(look: &Look, kind: &str, offhand: bool) -> Option<Item> {
 fn sheathe(look: &Look, sheath: &Sheath, positions: &[f64]) -> Place {
     let s = look.height / 6.0;
     let thick = 0.85 + 0.4 * look.build;
-    let y = normalized(sheath.toward);
-    // The front, made square to y.
-    let f = sheath.front;
-    let along = f[0] * y[0] + f[1] * y[1] + f[2] * y[2];
-    let z = normalized([f[0] - y[0] * along, f[1] - y[1] * along, f[2] - y[2] * along]);
-    let x = [
-        y[1] * z[2] - y[2] * z[1],
-        y[2] * z[0] - y[0] * z[2],
-        y[0] * z[1] - y[1] * z[0],
-    ];
-    let turn = from_basis(x, y, z);
+    let y = unit(sheath.toward);
+    let turn = frame(sheath.toward, sheath.front);
     if !sheath.back {
         let out = (0.64 * (1.0 + 0.4 * (look.hips - 0.5)) * thick + 0.05)
             * if sheath.side == "l" { 1.0 } else { -1.0 };
@@ -555,51 +547,5 @@ fn sheathe(look: &Look, sheath: &Sheath, positions: &[f64]) -> Place {
         bone: "spine_03",
         at: [back[0] + y[0] * k, back[1] + y[1] * k, back[2] + y[2] * k],
         turn,
-    }
-}
-
-fn normalized(v: V3) -> V3 {
-    let l = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-    if l == 0.0 { v } else { v.map(|c| c / l) }
-}
-
-/// The turn taking unit vector `from` to unit vector `to`, as three.js's setFromUnitVectors.
-fn from_unit_vectors(from: V3, to: V3) -> [f64; 4] {
-    let mut r = from[0] * to[0] + from[1] * to[1] + from[2] * to[2] + 1.0;
-    let (x, y, z);
-    if r < f64::EPSILON {
-        r = 0.0;
-        if from[0].abs() > from[2].abs() {
-            (x, y, z) = (-from[1], from[0], 0.0);
-        } else {
-            (x, y, z) = (0.0, -from[2], from[1]);
-        }
-    } else {
-        x = from[1] * to[2] - from[2] * to[1];
-        y = from[2] * to[0] - from[0] * to[2];
-        z = from[0] * to[1] - from[1] * to[0];
-    }
-    let l = (x * x + y * y + z * z + r * r).sqrt();
-    [x / l, y / l, z / l, r / l]
-}
-
-/// The turn whose axes are x, y and z, as three.js's makeBasis then setFromRotationMatrix.
-fn from_basis(x: V3, y: V3, z: V3) -> [f64; 4] {
-    let (m11, m12, m13) = (x[0], y[0], z[0]);
-    let (m21, m22, m23) = (x[1], y[1], z[1]);
-    let (m31, m32, m33) = (x[2], y[2], z[2]);
-    let trace = m11 + m22 + m33;
-    if trace > 0.0 {
-        let s = 0.5 / (trace + 1.0).sqrt();
-        [(m32 - m23) * s, (m13 - m31) * s, (m21 - m12) * s, 0.25 / s]
-    } else if m11 > m22 && m11 > m33 {
-        let s = 2.0 * (1.0 + m11 - m22 - m33).sqrt();
-        [0.25 * s, (m12 + m21) / s, (m13 + m31) / s, (m32 - m23) / s]
-    } else if m22 > m33 {
-        let s = 2.0 * (1.0 + m22 - m11 - m33).sqrt();
-        [(m12 + m21) / s, 0.25 * s, (m23 + m32) / s, (m13 - m31) / s]
-    } else {
-        let s = 2.0 * (1.0 + m33 - m11 - m22).sqrt();
-        [(m13 + m31) / s, (m23 + m32) / s, 0.25 * s, (m21 - m12) / s]
     }
 }

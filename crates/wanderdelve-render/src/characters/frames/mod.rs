@@ -28,10 +28,11 @@ use serde_json::{Map, Value};
 
 use super::bodies::Bodies;
 use super::body::{BodyMesh, Bone};
-use super::clips::{Clip, Rig, Track, euler_xyz};
+use super::clips::{Clip, Rig, Track};
 use super::look::Look;
 use super::math::{V3, js_round, mul};
 use super::mesh::{MeshOut, Paint};
+use super::quat::euler_xyz;
 
 /// A full turn.
 pub const TAU: f64 = std::f64::consts::PI * 2.0;

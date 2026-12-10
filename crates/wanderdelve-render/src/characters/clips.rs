@@ -7,6 +7,8 @@
 use std::collections::HashMap;
 
 use glam::{DMat4, DQuat, DVec3};
+
+use super::quat::{euler_xyz, slerp};
 use serde::Deserialize;
 
 use super::body::Bone;
@@ -142,35 +144,6 @@ fn straighten(clip: &mut Decoded, toward: &Decoded, bones: &[(&str, f64)]) {
         let to = toward.rotations[bone][0].map(f64::from);
         for q in clip.rotations.get_mut(bone).into_iter().flatten() {
             *q = slerp(q.map(f64::from), to, share).map(|v| v as f32);
-        }
-    }
-}
-
-/// Spherical interpolation from `a` to `b` by `t`, as three.js's Quaternion.slerp does it.
-pub(super) fn slerp(a: [f64; 4], b: [f64; 4], t: f64) -> [f64; 4] {
-    if a == b {
-        return a;
-    }
-    let mut b = b;
-    let mut dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
-    if dot < 0.0 {
-        b = b.map(|v| -v);
-        dot = -dot;
-    }
-    let (mut s, mut t) = (1.0 - t, t);
-    if dot < 0.9995 {
-        let theta = dot.acos();
-        let sin = theta.sin();
-        s = (s * theta).sin() / sin;
-        t = (t * theta).sin() / sin;
-        [0, 1, 2, 3].map(|k| a[k] * s + b[k] * t)
-    } else {
-        let q = [0, 1, 2, 3].map(|k| a[k] * s + b[k] * t);
-        let length = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).sqrt();
-        if length == 0.0 {
-            [0.0, 0.0, 0.0, 1.0]
-        } else {
-            q.map(|v| v / length)
         }
     }
 }
@@ -447,18 +420,6 @@ fn interval(times: &[f32], t: f64) -> (usize, f64) {
     let k = times.partition_point(|&v| f64::from(v) <= t) - 1;
     let (a, b) = (f64::from(times[k]), f64::from(times[k + 1]));
     (k, (t - a) / (b - a))
-}
-
-/// A turn by Euler angles about x, then y, then z, as three.js's Quaternion.setFromEuler makes it.
-pub(super) fn euler_xyz([x, y, z]: [f64; 3]) -> [f64; 4] {
-    let (c1, c2, c3) = ((x / 2.0).cos(), (y / 2.0).cos(), (z / 2.0).cos());
-    let (s1, s2, s3) = ((x / 2.0).sin(), (y / 2.0).sin(), (z / 2.0).sin());
-    [
-        s1 * c2 * c3 + c1 * s2 * s3,
-        c1 * s2 * c3 - s1 * c2 * s3,
-        c1 * c2 * s3 + s1 * s2 * c3,
-        c1 * c2 * c3 - s1 * s2 * s3,
-    ]
 }
 
 /// A sway: a bone's Euler angles at a time.

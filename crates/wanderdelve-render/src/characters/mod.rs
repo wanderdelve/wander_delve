@@ -18,6 +18,7 @@ pub mod math;
 pub mod mesh;
 pub mod paint;
 pub mod posed;
+mod quat;
 pub mod recipe;
 pub mod weapons;
 

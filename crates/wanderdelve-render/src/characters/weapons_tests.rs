@@ -2,22 +2,8 @@ use serde_json::Value;
 
 use super::look::Look;
 use super::math::hex;
+use super::quat::rotate;
 use super::weapons::{items, sheath_of, weapon_mesh};
-
-/// Turns `v` by quaternion `q` (x, y, z, w).
-fn turned(q: [f64; 4], v: [f64; 3]) -> [f64; 3] {
-    let [x, y, z, w] = q;
-    let t = [
-        2.0 * (y * v[2] - z * v[1]),
-        2.0 * (z * v[0] - x * v[2]),
-        2.0 * (x * v[1] - y * v[0]),
-    ];
-    [
-        v[0] + w * t[0] + (y * t[2] - z * t[1]),
-        v[1] + w * t[1] + (z * t[0] - x * t[2]),
-        v[2] + w * t[2] + (x * t[1] - y * t[0]),
-    ]
-}
 
 fn near(a: &[f64], b: &[f64], tolerance: f64) -> bool {
     a.iter()
@@ -86,14 +72,14 @@ fn items_ride_in_the_hand_and_are_put_away_at_the_hip_or_on_the_back() {
     let (sword, shield) = (&held[0], &held[1]);
     // The sword's grip, +y, points down ahead from the right hand.
     assert_eq!(sword.in_hand.bone, "hand_r");
-    let along = turned(sword.in_hand.turn, [0.0, 1.0, 0.0]);
+    let along = rotate([0.0, 1.0, 0.0], sword.in_hand.turn);
     let l = (0.38f64 * 0.38 + 0.92 * 0.92).sqrt();
     assert!(near(&along, &[0.0, -0.38 / l, 0.92 / l], 1e-9), "{along:?}");
     // Put away, at the left hip for a cross draw; the shield on the back.
     assert_eq!(sword.away.bone, "pelvis");
     assert!(sword.away.at[0] > 0.0);
     let sheath = sheath_of("sword", false).unwrap();
-    let hangs = turned(sword.away.turn, [0.0, 1.0, 0.0]);
+    let hangs = rotate([0.0, 1.0, 0.0], sword.away.turn);
     let l = sheath.toward.iter().map(|v| v * v).sum::<f64>().sqrt();
     assert!(near(&hangs, &sheath.toward.map(|v| v / l), 1e-9), "{hangs:?}");
     assert_eq!(

@@ -19,15 +19,13 @@ use std::collections::HashMap;
 use std::f64::consts::PI;
 
 use super::body::Bone;
-use super::clips::{Decoded, euler_xyz, slerp};
+use super::clips::Decoded;
 use super::look::held;
-use super::math::{V3, add, cross, dot, mul, sub};
-
-/// A turn, as x, y, z and w.
-type Quat = [f64; 4];
-
-/// No turn.
-const IDENTITY: Quat = [0.0, 0.0, 0.0, 1.0];
+use super::math::{V3, add, dot, mul, sub};
+use super::quat::{
+    IDENTITY, Quat, add_scaled, axis_angle, euler_xyz, frame, invert, length, qmul, rotate, slerp, unit,
+    unit_vectors,
+};
 
 /// Straight up.
 const UP: V3 = [0.0, 1.0, 0.0];
@@ -126,125 +124,9 @@ fn names<A, B>(a: &[(&'static str, A)], b: &[(&'static str, B)]) -> Vec<&'static
     out
 }
 
-// Three.js's vector and quaternion math, as posed.js uses it.
-
-/// `v`'s length, as Vector3.length works it out.
-fn length(v: V3) -> f64 {
-    (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()
-}
-
-/// `v` made a unit long, as Vector3.normalize does it.
-fn unit(v: V3) -> V3 {
-    let l = length(v);
-    mul(v, 1.0 / if l == 0.0 { 1.0 } else { l })
-}
-
-/// `a + b * k`, as Vector3.addScaledVector does it.
-fn add_scaled(a: V3, b: V3, k: f64) -> V3 {
-    [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
-}
-
-/// `v` turned by `q`, as Vector3.applyQuaternion does it.
-fn rotate(v: V3, q: Quat) -> V3 {
-    let [qx, qy, qz, qw] = q;
-    let tx = 2.0 * (qy * v[2] - qz * v[1]);
-    let ty = 2.0 * (qz * v[0] - qx * v[2]);
-    let tz = 2.0 * (qx * v[1] - qy * v[0]);
-    [
-        v[0] + qw * tx + qy * tz - qz * ty,
-        v[1] + qw * ty + qz * tx - qx * tz,
-        v[2] + qw * tz + qx * ty - qy * tx,
-    ]
-}
-
-/// `a` then `b`, as Quaternion.multiplyQuaternions does it.
-fn qmul(a: Quat, b: Quat) -> Quat {
-    let [ax, ay, az, aw] = a;
-    let [bx, by, bz, bw] = b;
-    [
-        ax * bw + aw * bx + ay * bz - az * by,
-        ay * bw + aw * by + az * bx - ax * bz,
-        az * bw + aw * bz + ax * by - ay * bx,
-        aw * bw - ax * bx - ay * by - az * bz,
-    ]
-}
-
-/// The turn undone, as Quaternion.invert does it.
-fn invert(q: Quat) -> Quat {
-    [-q[0], -q[1], -q[2], q[3]]
-}
-
-/// `q` made a unit long, as Quaternion.normalize does it.
-fn qnormalize(q: Quat) -> Quat {
-    let l = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).sqrt();
-    if l == 0.0 {
-        IDENTITY
-    } else {
-        let l = 1.0 / l;
-        q.map(|v| v * l)
-    }
-}
-
-/// A turn of `angle` about `axis`, as Quaternion.setFromAxisAngle makes it.
-fn axis_angle(axis: V3, angle: f64) -> Quat {
-    let s = (angle / 2.0).sin();
-    [axis[0] * s, axis[1] * s, axis[2] * s, (angle / 2.0).cos()]
-}
-
-/// The turn from unit vector `from` to unit vector `to`, as Quaternion.setFromUnitVectors makes
-/// it.
-fn unit_vectors(from: V3, to: V3) -> Quat {
-    let r = dot(from, to) + 1.0;
-    let q = if r < 1e-8 {
-        if from[0].abs() > from[2].abs() {
-            [-from[1], from[0], 0.0, 0.0]
-        } else {
-            [0.0, -from[2], from[1], 0.0]
-        }
-    } else {
-        [
-            from[1] * to[2] - from[2] * to[1],
-            from[2] * to[0] - from[0] * to[2],
-            from[0] * to[1] - from[1] * to[0],
-            r,
-        ]
-    };
-    qnormalize(q)
-}
-
-/// The turn taking the axes to `x`, `y` and `z`, as Quaternion.setFromRotationMatrix makes it
-/// from Matrix4.makeBasis.
-fn basis(x: V3, y: V3, z: V3) -> Quat {
-    let (m11, m12, m13) = (x[0], y[0], z[0]);
-    let (m21, m22, m23) = (x[1], y[1], z[1]);
-    let (m31, m32, m33) = (x[2], y[2], z[2]);
-    let trace = m11 + m22 + m33;
-    if trace > 0.0 {
-        let s = 0.5 / (trace + 1.0).sqrt();
-        [(m32 - m23) * s, (m13 - m31) * s, (m21 - m12) * s, 0.25 / s]
-    } else if m11 > m22 && m11 > m33 {
-        let s = 2.0 * (1.0 + m11 - m22 - m33).sqrt();
-        [0.25 * s, (m12 + m21) / s, (m13 + m31) / s, (m32 - m23) / s]
-    } else if m22 > m33 {
-        let s = 2.0 * (1.0 + m22 - m11 - m33).sqrt();
-        [(m12 + m21) / s, 0.25 * s, (m23 + m32) / s, (m13 - m31) / s]
-    } else {
-        let s = 2.0 * (1.0 + m33 - m11 - m22).sqrt();
-        [(m13 + m31) / s, (m23 + m32) / s, 0.25 * s, (m21 - m12) / s]
-    }
-}
-
 /// `v` clamped between `min` and `max`, as MathUtils.clamp does it.
 fn clamp(v: f64, min: f64, max: f64) -> f64 {
     min.max(max.min(v))
-}
-
-/// A turn whose +y points along `dir` and +z toward `front`.
-fn frame(dir: V3, front: V3) -> Quat {
-    let y = unit(dir);
-    let z = unit(add_scaled(front, y, -dot(front, y)));
-    let x = cross(y, z);
-    basis(x, y, z)
 }
 
 /// The way a knee points unless a pose says: ahead and a little out, turned with its foot.
