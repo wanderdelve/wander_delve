@@ -30,10 +30,14 @@ fn untinted() -> [f32; 3] {
     [1.0; 3]
 }
 
-/// The stock looks: each one's name and colour from afar, sRGB bytes, by id.
+/// The stock looks: each one's name, colour from afar, sRGB bytes, texture, by its place in
+/// `textures`, and tint, by id; and the textures they name.
 pub struct Looks {
     pub names: Vec<String>,
     pub rgb: Vec<[u8; 3]>,
+    pub texture: Vec<u16>,
+    pub tint: Vec<[f32; 3]>,
+    pub textures: Vec<String>,
     by_name: HashMap<String, u16>,
 }
 
@@ -47,6 +51,9 @@ pub static LOOKS: LazyLock<Looks> = LazyLock::new(|| {
     let mut looks = Looks {
         names: Vec::new(),
         rgb: Vec::new(),
+        texture: Vec::new(),
+        tint: Vec::new(),
+        textures: grounds.textures.iter().map(|t| t.name.clone()).collect(),
         by_name: HashMap::new(),
     };
     for (id, look) in grounds.looks.iter().enumerate() {
@@ -60,6 +67,9 @@ pub static LOOKS: LazyLock<Looks> = LazyLock::new(|| {
         looks.by_name.insert(look.name.clone(), id as u16);
         looks.names.push(look.name.clone());
         looks.rgb.push(rgb);
+        let texture = textures.iter().position(|t| *t == look.texture).expect("checked");
+        looks.texture.push(texture as u16);
+        looks.tint.push(look.tint);
     }
     looks
 });

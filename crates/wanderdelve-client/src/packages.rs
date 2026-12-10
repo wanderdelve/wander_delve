@@ -96,6 +96,23 @@ pub fn catalogue(set: &PackageSet) -> Arc<Catalogue> {
     kept(&KEPT, set, "objects", Catalogue::read)
 }
 
+/// Ground paint's textures in set `set`, read once and kept; none, with a warning, where they
+/// can't be read.
+pub fn ground_textures(set: &PackageSet) -> Arc<wanderdelve_render::ground::textures::GroundTextures> {
+    static KEPT: Mutex<
+        Vec<(
+            Vec<PathBuf>,
+            Arc<wanderdelve_render::ground::textures::GroundTextures>,
+        )>,
+    > = Mutex::new(Vec::new());
+    kept(
+        &KEPT,
+        set,
+        "ground textures",
+        wanderdelve_render::ground::textures::GroundTextures::read,
+    )
+}
+
 /// What characters are made from in set `set`, read once and kept; nothing, with a warning,
 /// where they can't be read.
 pub fn kit(set: &PackageSet) -> Arc<Kit> {

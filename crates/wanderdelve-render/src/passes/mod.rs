@@ -8,6 +8,7 @@ pub mod caves;
 pub mod characters;
 pub mod clutter;
 pub mod ground;
+pub mod ground_paint;
 pub mod objects;
 pub mod particles;
 pub mod sea;

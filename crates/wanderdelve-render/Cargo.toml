@@ -1,5 +1,6 @@
 [package]
 name = "wanderdelve-render"
+default-run = "wanderdelve-render"
 version = "0.1.0"
 description = "The game's renderer: draws a world on the GPU with wgpu"
 edition.workspace = true
@@ -25,6 +26,7 @@ bytemuck = { version = "1.25.2", features = ["derive"] }
 clap = { version = "4.6.10", features = ["derive", "env"] }
 earcutr = "0.5"
 solidmesh-clipper = "0.2"
+tracing = "0.1.44"
 glam = { version = "0.30.10", features = ["bytemuck"] }
 image = { version = "0.25.10", default-features = false, features = ["png", "webp", "jpeg"] }
 pollster = "1.0.3"

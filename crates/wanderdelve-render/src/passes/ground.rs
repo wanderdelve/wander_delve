@@ -85,6 +85,8 @@ pub struct GroundPass {
     weights: wgpu::Texture,
     uniforms: wgpu::Buffer,
     group: wgpu::BindGroup,
+    /// Paint's textures, group 2.
+    paint: super::ground_paint::PaintTextures,
     indices: wgpu::Buffer,
     index_count: u32,
     instances: wgpu::Buffer,
@@ -329,10 +331,11 @@ impl GroundPass {
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        let paint = super::ground_paint::PaintTextures::new(device, context.queue);
         let module = shader(context, "ground", include_str!("ground.wgsl"));
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("ground"),
-            bind_group_layouts: &[Some(context.frame_layout), Some(&layout)],
+            bind_group_layouts: &[Some(context.frame_layout), Some(&layout), Some(&paint.layout)],
             immediate_size: 0,
         });
         let make = |label, entry_point, buffer: wgpu::VertexBufferLayout<'_>| {
@@ -456,6 +459,7 @@ impl GroundPass {
             weights,
             uniforms,
             group,
+            paint,
             holes: None,
             holes_mask,
             holes_at: [0.0; 4],
@@ -568,6 +572,7 @@ impl Pass for GroundPass {
             self.bounds = vec![None; capacity as usize];
             self.held = None;
         }
+        self.paint.take(prepare.gpu, source.ground_textures());
         let loader = self.loader.as_ref().expect("just made");
         let at = prepare.camera.at;
         let wanted = within(at.x, at.z, prepare.settings.sight_ft);
@@ -726,6 +731,7 @@ impl Pass for GroundPass {
         }
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(1, &self.group, &[]);
+        pass.set_bind_group(2, &self.paint.group, &[]);
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint16);
         pass.set_vertex_buffer(0, self.instances.slice(..));
         pass.draw_indexed(0..self.index_count, 0, 0..self.drawn);

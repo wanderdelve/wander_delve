@@ -1,9 +1,11 @@
 // The ground: CDLOD nodes, each drawn from one grid of 8 × 8 quads, a node at level L spanning
 // 2^L cells a quad. Each corner is raised to its height from its tile's layer of the heights
 // array. Over the last part of its level's range, a corner slides onto the next level's grid, so
-// where a node meets a coarser one their edges agree. Flat-shaded. Near, ground shows its paint
-// every 2 ft and a grain, as the old client's ground material draws it (render/groundMaterial.js),
-// but in each look's colour rather than its texture; further off, each cell shows its colour.
+// where a node meets a coarser one their edges agree. Flat-shaded. Near, ground is smooth-shaded
+// and shows its paint every 2 ft and a grain, as the old client's ground material draws it
+// (render/groundMaterial.js): each look's texture times its tint, laid from the side too on steep
+// faces, blended by the textures' heights; or a look's colour where its texture isn't there.
+// Further off, each cell shows its colour.
 
 @group(1) @binding(0) var heights: texture_2d_array<f32>;
 @group(1) @binding(1) var colors: texture_2d_array<f32>;
@@ -34,6 +36,10 @@ struct Ground {
 @group(1) @binding(9) var cliff_cells: texture_2d_array<f32>;
 // Where structures stand, the ground's left out: over 0.5 there.
 @group(1) @binding(10) var holes_mask: texture_2d<f32>;
+// Paint's textures, a layer each, colour in RGB and height in alpha (passes/ground_paint.rs).
+@group(2) @binding(0) var paint_textures: texture_2d_array<f32>;
+// Each look's texture: its layer, repeats a foot and whether it has one; then its tint.
+@group(2) @binding(1) var paint_looks: texture_2d<f32>;
 
 const CHUNK_FT: f32 = 64.0;
 const CHUNKS: f32 = 8.0;
@@ -43,8 +49,8 @@ const SPOTS_SIDE: f32 = 256.0;
 const GRAIN_FT = vec3<f32>(9.0, 48.0, 210.0);
 // The patch noise's tile, so its patches are about 90 ft across.
 const PATCH_NOISE_FT: f32 = 720.0;
-// How much a look's height counts against its weight in a blend, and how soft the blend is. Every
-// look's height is a half, till the looks have textures.
+// How much a look's height counts against its weight in a blend, and how soft the blend is. A look
+// with no texture is a half high.
 const HEIGHT_REACH: f32 = 0.6;
 const HEIGHT_SOFT: f32 = 0.2;
 // How much of the ground's grain shows over paint.
@@ -261,6 +267,27 @@ fn look(id: f32) -> vec3<f32> {
     return to_linear(textureLoad(looks, vec2<u32>(u32(id + 0.5), 0u), 0).rgb);
 }
 
+// Look id's colour, linear, tinted, and its texture's height in w, at p laid from the planes `at`
+// weighs; its colour and a half where its texture isn't there.
+fn look_at(id: f32, p: vec3<f32>, at: Laid) -> vec4<f32> {
+    let i = u32(id + 0.5);
+    let place = textureLoad(paint_looks, vec2<u32>(i, 0u), 0);
+    if place.z < 0.5 {
+        return vec4<f32>(look(id), 0.5);
+    }
+    let layer = i32(place.x + 0.5);
+    let s = place.y;
+    var sum = textureSampleGrad(paint_textures, repeat, p.xz * s, layer, at.dx.xz * s, at.dy.xz * s) * at.w.y;
+    if at.w.x > 0.01 {
+        sum += textureSampleGrad(paint_textures, repeat, p.zy * s, layer, at.dx.zy * s, at.dy.zy * s) * at.w.x;
+    }
+    if at.w.z > 0.01 {
+        sum += textureSampleGrad(paint_textures, repeat, p.xy * s, layer, at.dx.xy * s, at.dy.xy * s) * at.w.z;
+    }
+    let tint = textureLoad(paint_looks, vec2<u32>(i, 1u), 0).rgb;
+    return vec4<f32>(sum.rgb * tint, sum.a);
+}
+
 fn cut(share: f32) -> f32 {
     let n = u32(share * 63.0 + 0.5);
     return ground.cuts[n / 4u][n % 4u];
@@ -300,7 +327,7 @@ fn painted(p: vec3<f32>, local: vec2<f32>, layer: u32, at: Laid) -> vec4<f32> {
     let within = chunks - vec2<f32>(chunk);
     let spots = clamp(within * CHUNK_SPOTS, vec2<f32>(0.5), vec2<f32>(CHUNK_SPOTS - 0.5)) + vec2<f32>(chunk) * CHUNK_SPOTS;
     let weights = textureSampleLevel(paint_weights, clamped, spots / SPOTS_SIDE, layer, 0.0).rgb;
-    var under = look(ids.x);
+    var under = look_at(ids.x, p, at);
     for (var l = 1u; l < 4u; l++) {
         if ids[l] > 254.0 {
             break;
@@ -314,9 +341,10 @@ fn painted(p: vec3<f32>, local: vec2<f32>, layer: u32, at: Laid) -> vec4<f32> {
             let wander = flat_noise(p.xz, at, 0.025, 0.11 * f32(l)).g - 0.5;
             t = clamp(t + wander * 4.0 * t * (1.0 - t), 0.0, 1.0);
         }
-        under = mix(under, look(ids[l]), height_blend(0.5, 0.5, t));
+        let over = look_at(ids[l], p, at);
+        under = mix(under, over, height_blend(under.a, over.a, t));
     }
-    return vec4<f32>(under, 1.0);
+    return vec4<f32>(under.rgb, 1.0);
 }
 
 @fragment

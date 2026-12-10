@@ -437,6 +437,7 @@ impl Session {
                         source.and_then(|s| s.files()).map(|f| &**f),
                     ),
                 },
+                grounds: crate::packages::ground_textures(&packages),
             })
         });
         shared.view = Some(WorldView {

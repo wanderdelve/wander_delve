@@ -54,6 +54,11 @@ pub trait TileSource {
         Vec::new()
     }
 
+    /// Paint's textures, where there are any.
+    fn ground_textures(&self) -> Option<Arc<super::textures::GroundTextures>> {
+        None
+    }
+
     /// The ground's height at (x, z), or None off the tiles.
     fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
         None

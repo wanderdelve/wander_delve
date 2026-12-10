@@ -1,0 +1,89 @@
+//! Ground paint's textures, from whichever packages in a set have them: each a `grounds` asset
+//! named as a texture the looks name (`looks.rs`), a picture with its colour in RGB and its height
+//! in alpha, stretching `ft` feet before it repeats, its colour multiplied by its `tint`. A look
+//! whose texture no package has is drawn in its colour. Where two packages have one, the first in
+//! the set's order is used.
+
+use wanderdelve_source::{Package, PackageSet};
+
+use crate::looks::LOOKS;
+
+/// The kind of asset a ground texture is.
+pub const KIND: &str = "grounds";
+/// How many pixels across each is drawn, and so how many mip levels it has.
+pub const PX: u32 = 512;
+pub const LEVELS: u32 = PX.ilog2() + 1;
+
+/// A ground texture, ready to draw.
+pub struct Texture {
+    pub ft: f32,
+    pub tint: [f32; 3],
+    /// Its mip levels, largest first, each RGBA bytes.
+    pub levels: Vec<Vec<u8>>,
+}
+
+/// The textures the looks name, by their place in `LOOKS.textures`.
+#[derive(Default)]
+pub struct GroundTextures {
+    pub textures: Vec<Option<Texture>>,
+}
+
+impl GroundTextures {
+    /// The ground textures in set `set`'s packages. One that doesn't read is left out, with a
+    /// warning.
+    pub fn read(set: &PackageSet) -> anyhow::Result<GroundTextures> {
+        let mut textures: Vec<Option<Texture>> = LOOKS.textures.iter().map(|_| None).collect();
+        for member in set.members() {
+            let package = Package {
+                assets: set.assets(member.slug(), &[KIND])?,
+                ..Package::new(member.manifest.clone())
+            };
+            for (id, asset) in package.assets.of(KIND) {
+                let Some(at) = LOOKS.textures.iter().position(|t| t == id) else {
+                    continue;
+                };
+                if textures[at].is_some() {
+                    continue;
+                }
+                match texture(&asset.meta, &asset.bytes) {
+                    Ok(texture) => textures[at] = Some(texture),
+                    Err(e) => tracing::warn!("{}: ground texture {id}: {e}", member.slug()),
+                }
+            }
+        }
+        Ok(GroundTextures { textures })
+    }
+
+    /// Whether it has any texture at all.
+    pub fn any(&self) -> bool {
+        self.textures.iter().any(Option::is_some)
+    }
+}
+
+/// A texture from its metadata and its picture's bytes.
+fn texture(meta: &serde_json::Map<String, serde_json::Value>, bytes: &[u8]) -> anyhow::Result<Texture> {
+    let ft = meta
+        .get("ft")
+        .and_then(serde_json::Value::as_f64)
+        .filter(|ft| *ft > 0.0)
+        .ok_or_else(|| anyhow::anyhow!("it says no ft"))? as f32;
+    let tint = match meta.get("tint") {
+        None => [1.0; 3],
+        Some(tint) => {
+            let t: Vec<f32> = serde_json::from_value(tint.clone())?;
+            <[f32; 3]>::try_from(t).map_err(|_| anyhow::anyhow!("its tint isn't three numbers"))?
+        }
+    };
+    let mut picture = image::load_from_memory(bytes)?.into_rgba8();
+    if picture.dimensions() != (PX, PX) {
+        picture = image::imageops::resize(&picture, PX, PX, image::imageops::FilterType::Triangle);
+    }
+    let mut levels = vec![picture.as_raw().clone()];
+    let mut size = PX;
+    while size > 1 {
+        size /= 2;
+        picture = image::imageops::resize(&picture, size, size, image::imageops::FilterType::Triangle);
+        levels.push(picture.as_raw().clone());
+    }
+    Ok(Texture { ft, tint, levels })
+}

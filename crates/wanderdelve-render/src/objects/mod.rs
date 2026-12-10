@@ -141,6 +141,8 @@ fn world_files(files: &Files, dir: &str) -> anyhow::Result<Vec<(String, Vec<u8>)
 pub struct WithObjects {
     pub inner: Shared,
     pub catalogue: Arc<Catalogue>,
+    /// Paint's textures, from the same packages.
+    pub grounds: Arc<crate::ground::textures::GroundTextures>,
 }
 
 impl TileSource for WithObjects {
@@ -167,6 +169,9 @@ impl TileSource for WithObjects {
     }
     fn plate_structures(&self, px: i64, pz: i64) -> Vec<(Placement, Arc<Structure>)> {
         self.inner.plate_structures(px, pz)
+    }
+    fn ground_textures(&self) -> Option<Arc<crate::ground::textures::GroundTextures>> {
+        Some(self.grounds.clone())
     }
     fn ground_height(&self, x: f64, z: f64) -> Option<f64> {
         self.inner.ground_height(x, z)

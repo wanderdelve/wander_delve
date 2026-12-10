@@ -10,6 +10,7 @@ pub mod loader;
 pub mod noise;
 pub mod paint_maps;
 pub mod skyline;
+pub mod textures;
 pub mod tiles;
 pub mod water;
 
@@ -33,6 +34,8 @@ mod noise_tests;
 mod paint_maps_tests;
 #[cfg(test)]
 mod skyline_tests;
+#[cfg(test)]
+mod textures_tests;
 #[cfg(test)]
 mod tiles_tests;
 #[cfg(test)]

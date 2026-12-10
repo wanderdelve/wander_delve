@@ -100,8 +100,9 @@ fn main() -> anyhow::Result<()> {
             }
             renderer.ground = Some(match &packages {
                 Some(dir) => {
-                    let catalogue = Catalogue::read(&wanderdelve_source::PackageSet::in_folder(dir)?)?
-                        .with_world(&world.files)?;
+                    let set = wanderdelve_source::PackageSet::in_folder(dir)?;
+                    let catalogue = Catalogue::read(&set)?.with_world(&world.files)?;
+                    let grounds = wanderdelve_render::ground::textures::GroundTextures::read(&set)?;
                     println!(
                         "{} kinds of object from {}",
                         catalogue.recipes.len(),
@@ -110,6 +111,7 @@ fn main() -> anyhow::Result<()> {
                     Arc::new(WithObjects {
                         inner: ground.clone(),
                         catalogue: Arc::new(catalogue),
+                        grounds: Arc::new(grounds),
                     })
                 }
                 None => ground.clone(),
