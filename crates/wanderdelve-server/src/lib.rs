@@ -77,7 +77,19 @@ impl AppState {
         world: Arc<World>,
         saves: Saves,
         logging: &game::meter::Logging,
+        about: status::About,
+    ) -> AppState {
+        AppState::start_derived(world, saves, logging, about, None)
+    }
+
+    /// Starts them as `start_about` does, keeping what's derived from the ground in a cache on disk,
+    /// under a key (`manage::derived_of`), where there is one.
+    pub fn start_derived(
+        world: Arc<World>,
+        saves: Saves,
+        logging: &game::meter::Logging,
         mut about: status::About,
+        derived: Option<(wanderdelve_ground::derived::Cache, String)>,
     ) -> AppState {
         about.login = auth::mode(&saves).unwrap_or_else(|e| {
             tracing::warn!("couldn't read how players log in, so they log in by name: {e}");
@@ -104,6 +116,7 @@ impl AppState {
             .with_letters(letters)
             .with_achievements(achievements)
             .with_logging(logging)
+            .with_derived(derived)
             .with_warming()
             .start();
         AppState {

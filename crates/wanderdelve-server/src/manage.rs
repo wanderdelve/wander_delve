@@ -254,3 +254,31 @@ fn money(copper: i64) -> String {
         _ => format!("{g}g {s}s {c}c"),
     }
 }
+
+/// The most the derived-data cache in a data folder keeps, in bytes, before its least recently
+/// used go.
+pub const CACHE_CAP: u64 = 2 << 30;
+
+/// The derived-data cache in data folder `root`: `cache/derived`.
+pub fn cache_in(root: &Path) -> wanderdelve_ground::derived::Cache {
+    wanderdelve_ground::derived::Cache::new(root.join("cache").join("derived"))
+}
+
+/// Where the Game `game` keeps what's derived from its packages, and the key it's under: the data
+/// folder its `games/` is in, and its pins.
+pub fn derived_of(game: &Game) -> (wanderdelve_ground::derived::Cache, String) {
+    let root = game.folder.join("..").join("..");
+    let key = wanderdelve_ground::derived::set_key(game.file.packages.iter().map(|p| p.hash.as_str()));
+    (cache_in(&root), key)
+}
+
+/// Cleans the derived-data cache in data folder `root`: it keeps only what its Games' packages
+/// need, at the versions derived now, up to `CACHE_CAP`.
+pub fn clean_cache(root: &Path) -> std::io::Result<wanderdelve_ground::derived::Cleaned> {
+    let keep = games(root)
+        .iter()
+        .filter_map(|row| row.game.as_ref().ok())
+        .map(|game| derived_of(game).1)
+        .collect();
+    cache_in(root).clean(&keep, &wanderdelve_ground::derived::KINDS, CACHE_CAP)
+}

@@ -15,6 +15,7 @@ fn run(root: &std::path::Path, args: &[&str]) -> Result<String, String> {
     match Cli::try_parse_from(words).map_err(|e| e.to_string())?.command {
         Command::Game(game) => manage_cli::game(&game),
         Command::Players(players) => manage_cli::players(&players),
+        Command::Cache(cache) => manage_cli::cache(&cache),
         other => panic!("not a manage command: {other:?}"),
     }
 }
@@ -210,4 +211,31 @@ fn players_joining_opens_a_game_with_a_shared_password_and_trusts_it_again() {
         "Anyone joins by name alone now."
     );
     assert!(run(root, &["players", "joining", "mine", "invite"]).is_err());
+}
+
+#[test]
+fn cache_cleans_to_what_the_games_need_and_clears() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    game_in(root, "mine", "Mine");
+    let game = wanderdelve_game::Game::read(&root.join("games/mine")).unwrap();
+    let (cache, key) = wanderdelve_server::manage::derived_of(&game);
+    assert_eq!(cache.dir(), root.join("games/mine/../../cache/derived"));
+    let pins = game.file.packages.iter().map(|p| p.hash.as_str());
+    assert_eq!(key, wanderdelve_ground::derived::set_key(pins));
+    let kind = wanderdelve_ground::derived::PLATE_MESH;
+    cache.put(&key, kind, "main_0_0", &vec![1u8; 1000]).unwrap();
+    let stray = wanderdelve_ground::derived::set_key(["gone"]);
+    cache.put(&stray, kind, "main_0_0", &vec![1u8; 1000]).unwrap();
+
+    assert!(run(root, &["cache", "size"]).unwrap().ends_with(" holds 0.0 MB."));
+    let cleaned = run(root, &["cache", "clean"]).unwrap();
+    assert!(cleaned.contains(" and 1 release sets;"), "{cleaned}");
+    assert!(
+        cache.get::<Vec<u8>>(&key, kind, "main_0_0").is_some(),
+        "the Game's stays"
+    );
+    assert!(cache.get::<Vec<u8>>(&stray, kind, "main_0_0").is_none());
+    assert!(run(root, &["cache", "clear"]).unwrap().starts_with("Cleared "));
+    assert!(cache.get::<Vec<u8>>(&key, kind, "main_0_0").is_none());
 }

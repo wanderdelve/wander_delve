@@ -18,6 +18,8 @@ pub struct OptionsScreen {
     unsaved: bool,
     /// Why saving failed, if it did.
     save_failed: Option<String>,
+    /// How much the derived-data cache holds, read as Storage opens, or why it couldn't be cleared.
+    cache: Option<Result<u64, String>>,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -27,14 +29,16 @@ enum Section {
     Audio,
     Interface,
     Keys,
+    Storage,
 }
 
 impl Section {
-    const ALL: [Section; 4] = [
+    const ALL: [Section; 5] = [
         Section::Graphics,
         Section::Audio,
         Section::Interface,
         Section::Keys,
+        Section::Storage,
     ];
 
     fn label(self) -> &'static str {
@@ -43,6 +47,7 @@ impl Section {
             Section::Audio => "Audio",
             Section::Interface => "Interface",
             Section::Keys => "Keybindings",
+            Section::Storage => "Storage",
         }
     }
 }
@@ -66,6 +71,7 @@ impl Screen for OptionsScreen {
                     {
                         self.section = section;
                         self.keys_editor.stop();
+                        self.cache = None;
                     }
                 }
             });
@@ -81,6 +87,7 @@ impl Screen for OptionsScreen {
                     Section::Audio => audio(ui, shared),
                     Section::Interface => interface(ui, shared),
                     Section::Keys => self.keys(ui, shared),
+                    Section::Storage => self.storage(ui, shared),
                 }
                 if let Some(problem) = &self.save_failed {
                     ui.colored_label(Color32::from_rgb(0xe0, 0x6c, 0x5a), problem);
@@ -253,6 +260,30 @@ fn interface(ui: &mut egui::Ui, shared: &mut Shared) {
 }
 
 impl OptionsScreen {
+    fn storage(&mut self, ui: &mut egui::Ui, shared: &mut Shared) {
+        let cache = crate::manage::cache_in(shared.folders.root());
+        let size = self.cache.get_or_insert_with(|| Ok(cache.size())).clone();
+        row(ui, "Derived data", |ui, label| {
+            let shown = match &size {
+                Ok(bytes) => format!("{:.1} MB", *bytes as f64 / (1 << 20) as f64),
+                Err(why) => why.clone(),
+            };
+            ui.label(shown).labelled_by(label);
+            if ui.button("Clear cache").clicked() {
+                self.cache = Some(
+                    cache
+                        .clear()
+                        .map(|()| 0)
+                        .map_err(|e| format!("Couldn't clear it: {e}")),
+                );
+            }
+        });
+        ui.label(theme::muted(
+            "What's worked out from each Game's ground as you play, kept so it's quick the next time. \
+             Clearing it is always safe: it's worked out again as it's needed.",
+        ));
+    }
+
     fn keys(&mut self, ui: &mut egui::Ui, shared: &mut Shared) {
         self.keys_editor.ui(ui, &mut shared.options.keys);
     }

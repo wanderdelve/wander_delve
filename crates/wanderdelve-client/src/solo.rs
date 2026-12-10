@@ -53,17 +53,19 @@ impl Host {
     /// releases it pins, in the `packages/` beside its `games/`. This reads the whole world, so
     /// it's slow: call it off the UI thread.
     pub fn start(world: &Path, saves: &Path) -> Result<Host, String> {
-        let (world, running) = if world.join(wanderdelve_game::GAME_FILE).is_file() {
+        let (world, running, derived) = if world.join(wanderdelve_game::GAME_FILE).is_file() {
             let game =
                 wanderdelve_game::Game::read(world).map_err(|e| format!("couldn't read the Game: {e}"))?;
             let running = game.lock().map_err(|e| e.to_string())?;
             let world = game
                 .load(&game.default_packages())
                 .map_err(|e| format!("couldn't load the Game: {e}"))?;
-            (world, Some(running))
+            let derived = wanderdelve_server::manage::derived_of(&game);
+            (world, Some(running), Some(derived))
         } else {
             (
                 World::open(world).map_err(|e| format!("couldn't read the world: {e}"))?,
+                None,
                 None,
             )
         };
@@ -80,7 +82,7 @@ impl Host {
         let mut about = About::of(&world, "");
         // Alone, there's no one to hand it out to till it's open to the network.
         about.downloads = false;
-        let state = AppState::start_about(world, saves, &Default::default(), about);
+        let state = AppState::start_derived(world, saves, &Default::default(), about, derived);
         Ok(Host {
             runtime: Some(runtime),
             state,

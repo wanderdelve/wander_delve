@@ -132,3 +132,17 @@ fn the_frames_and_party_grid_are_interface_options() {
     assert!(interface.grid_vertical && interface.hide_party_frames);
     assert!(interface.lock_bars);
 }
+
+#[test]
+fn storage_shows_the_derived_data_cache_and_clears_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = crate::manage::cache_in(dir.path());
+    let kind = wanderdelve_ground::derived::PLATE_MESH;
+    cache.put("abc", kind, "main_0_0", &vec![7u8; 3 << 20]).unwrap();
+    let mut harness = harness(&dir);
+    click(&mut harness, "Storage");
+    assert!(harness.query_by_label("3.0 MB").is_some());
+    click(&mut harness, "Clear cache");
+    assert!(harness.query_by_label("0.0 MB").is_some());
+    assert!(cache.get::<Vec<u8>>("abc", kind, "main_0_0").is_none());
+}

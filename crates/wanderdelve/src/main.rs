@@ -62,6 +62,15 @@ fn main() -> anyhow::Result<()> {
     {
         folders.copy_in_bundled(&bundled);
     }
+    {
+        // Off the start of the window: it reads each Game, and may take away a lot.
+        let root = folders.root().to_path_buf();
+        std::thread::spawn(move || {
+            if let Err(e) = wanderdelve_client::manage::clean_cache(&root) {
+                tracing::warn!("couldn't clean the derived-data cache: {e}");
+            }
+        });
+    }
     let loaded = Options::load(&folders.options());
     if let Some(problem) = loaded.problem {
         tracing::warn!("{problem}");

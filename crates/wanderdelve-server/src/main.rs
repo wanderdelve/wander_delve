@@ -30,6 +30,13 @@ async fn main() -> anyhow::Result<()> {
             );
             Ok(())
         }
+        Command::Cache(cache) => {
+            println!(
+                "{}",
+                wanderdelve_server::manage_cli::cache(&cache).map_err(anyhow::Error::msg)?
+            );
+            Ok(())
+        }
         Command::Players(players) => {
             println!(
                 "{}",
@@ -156,6 +163,8 @@ struct Serving {
     world_hash: Option<String>,
     /// A Game's lock, held while it runs.
     running: Option<wanderdelve_game::Running>,
+    /// Where a Game keeps what's derived from its ground, and its key.
+    derived: Option<(wanderdelve_ground::derived::Cache, String)>,
 }
 
 /// The world to serve and its save file, from a Game's folder or a world and save file.
@@ -163,6 +172,14 @@ fn world_of(serve: &Serve) -> anyhow::Result<Serving> {
     if let Some(folder) = &serve.game {
         let game = wanderdelve_game::Game::read(folder)?;
         let running = game.lock()?;
+        let root = game.folder.join("..").join("..");
+        match wanderdelve_server::manage::clean_cache(&root) {
+            Ok(cleaned) if cleaned.bytes > 0 => {
+                tracing::info!(bytes = cleaned.bytes, "cleaned the derived-data cache")
+            }
+            Ok(_) => {}
+            Err(e) => tracing::warn!("couldn't clean the derived-data cache: {e}"),
+        }
         let dir = serve.packages.clone().unwrap_or_else(|| game.default_packages());
         let world = game
             .load(&dir)
@@ -196,6 +213,7 @@ fn world_of(serve: &Serve) -> anyhow::Result<Serving> {
             packages,
             world_hash,
             running: Some(running),
+            derived: Some(wanderdelve_server::manage::derived_of(&game)),
         });
     }
     let (Some(path), Some(saves)) = (&serve.world, &serve.saves) else {
@@ -218,6 +236,7 @@ fn world_of(serve: &Serve) -> anyhow::Result<Serving> {
         packages: Vec::new(),
         world_hash: None,
         running: None,
+        derived: None,
     })
 }
 
@@ -230,6 +249,7 @@ async fn run(serve: Serve) -> anyhow::Result<()> {
         packages,
         world_hash,
         running: _running,
+        derived,
     } = world_of(&serve)?;
     let saves = open_saves(&saves_path)?;
     let tls = if serve.no_tls {
@@ -259,7 +279,13 @@ async fn run(serve: Serve) -> anyhow::Result<()> {
     about.downloads = !serve.no_downloads;
     let announce = (!serve.host.is_loopback() && !serve.no_announce)
         .then(|| (about.name.clone(), about.world_hash.clone()));
-    let state = wanderdelve_server::AppState::start_about(std::sync::Arc::new(world), saves, &logging, about);
+    let state = wanderdelve_server::AppState::start_derived(
+        std::sync::Arc::new(world),
+        saves,
+        &logging,
+        about,
+        derived,
+    );
     let listener = TcpListener::bind((serve.host, serve.port))
         .await
         .with_context(|| format!("can't listen on {}:{}", serve.host, serve.port))?;

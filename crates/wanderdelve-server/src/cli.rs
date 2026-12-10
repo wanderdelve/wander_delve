@@ -42,6 +42,28 @@ pub enum Command {
     /// Lists and changes a stopped Game's players and characters, and how players join it, as
     /// the app's Manage does.
     Players(PlayersArgs),
+    /// Shows, cleans or clears the cache of what's derived from the Games' ground, kept in the data
+    /// folder's `cache/derived`.
+    Cache(CacheArgs),
+}
+
+#[derive(Debug, clap::Args)]
+pub struct CacheArgs {
+    #[command(flatten)]
+    pub root: Root,
+    #[command(subcommand)]
+    pub action: CacheAction,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum CacheAction {
+    /// How much it holds.
+    Size,
+    /// Takes away what no Game needs, what's derived the old way, and the least recently used
+    /// past its cap. Each Game's server does this as it starts.
+    Clean,
+    /// Takes away everything in it. It's always safe: it's derived again as it's needed.
+    Clear,
 }
 
 #[derive(Debug, clap::Args)]

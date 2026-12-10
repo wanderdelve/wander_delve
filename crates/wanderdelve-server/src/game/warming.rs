@@ -10,6 +10,17 @@ pub const WARM_FT: f64 = 600.0;
 
 impl Game {
     /// Starts each continent's ground warmer, and has it make the ground at the spawns.
+    /// Keeps what's derived from each continent's ground in `cache`, under `key`, and reads it from
+    /// there where it's been derived before. Before warming, so the warmer keeps what it makes.
+    pub fn with_derived(self, derived: Option<(wanderdelve_ground::derived::Cache, String)>) -> Game {
+        if let Some((cache, key)) = derived {
+            for g in self.grounds().values() {
+                g.keep_derived(cache.clone(), key.clone());
+            }
+        }
+        self
+    }
+
     pub fn with_warming(mut self) -> Game {
         for g in self.grounds().values() {
             g.start_warming();

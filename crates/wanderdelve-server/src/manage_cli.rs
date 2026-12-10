@@ -2,7 +2,9 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::cli::{GameAction, GameArgs, GameCharacter, GamePlayer, PlayersAction, PlayersArgs};
+use crate::cli::{
+    CacheAction, CacheArgs, GameAction, GameArgs, GameCharacter, GamePlayer, PlayersAction, PlayersArgs,
+};
 use crate::manage::{self, Change};
 
 /// Does a `game` command.
@@ -219,5 +221,28 @@ fn player(folder: &Path, name: &str) -> Result<wanderdelve_saves::PlayerRow, Str
             })
         }
         _ => Err(format!("There's no player {name} in this Game.")),
+    }
+}
+
+/// Does a `cache` command.
+pub fn cache(args: &CacheArgs) -> Result<String, String> {
+    let root = &args.root.root;
+    let cache = manage::cache_in(root);
+    let mb = |bytes: u64| format!("{:.1} MB", bytes as f64 / (1 << 20) as f64);
+    match args.action {
+        CacheAction::Size => Ok(format!("{} holds {}.", cache.dir().display(), mb(cache.size()))),
+        CacheAction::Clean => {
+            let cleaned = manage::clean_cache(root).map_err(|e| e.to_string())?;
+            Ok(format!(
+                "Took away {} and {} release sets; {} left.",
+                mb(cleaned.bytes),
+                cleaned.releases,
+                mb(cache.size())
+            ))
+        }
+        CacheAction::Clear => {
+            cache.clear().map_err(|e| e.to_string())?;
+            Ok(format!("Cleared {}.", cache.dir().display()))
+        }
     }
 }

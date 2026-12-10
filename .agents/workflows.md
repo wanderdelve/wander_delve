@@ -63,6 +63,8 @@ wanderdelve-server players joining <game> trusted
 wanderdelve-server players joining <game> open                 # makes up a shared password and prints it, or takes --shared-password
 ```
 
+What's slow to derive from a Game's ground, each plate's navmesh, is kept in the data folder's `cache/derived`, keyed by the hashes of the releases the Game pins and by the version of how it's derived (`wanderdelve_ground::derived`). The app and `serve --game` read it and add to it as they play, and clean it as they start: they take away what no Game in `games/` needs, what's derived at an old version, and past 2 GB the least recently used. Options' Storage clears it in the app; `wanderdelve-server cache size|clean|clear` on a server. Clearing it is always safe. When how plate meshes are made changes, `a_change_to_plate_meshes_bumps_their_version` fails until `derived::PLATE_MESH`'s version goes up.
+
 `logins`, `password` and `invite` work on a save file (`--saves`), for a server run with `--world`.
 
 The export comes from Rails, in the old repo: `bin/rails 'native:export_characters[owner/repo,tmp/characters.jsonl]'`.
