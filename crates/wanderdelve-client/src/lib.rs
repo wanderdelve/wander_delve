@@ -33,6 +33,8 @@ pub mod map;
 pub mod map_view;
 pub mod meter;
 pub mod net;
+pub mod objects;
+pub mod objects_view;
 pub mod options;
 pub mod others;
 pub mod pins;
@@ -118,6 +120,10 @@ mod meter_tests;
 mod net_tests;
 #[cfg(test)]
 mod new_character_tests;
+#[cfg(test)]
+mod objects_tests;
+#[cfg(test)]
+mod objects_view_tests;
 #[cfg(test)]
 mod options_screen_tests;
 #[cfg(test)]

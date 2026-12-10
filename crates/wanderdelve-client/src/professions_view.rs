@@ -1,16 +1,16 @@
 //! What shows of professions: the Professions window (N), each with your skill, Craft and
 //! Unlearn; the Craft window, the recipes you know and the one picked to make; the Trainer window
-//! a trainer's talk opens; Gather, Skin and Reel in buttons by what's in reach, since objects
-//! aren't drawn yet; and a bar while you gather or make something.
+//! a trainer's talk opens; and a bar while you gather or make something. The Gather, Skin and
+//! Reel in buttons are with the other buttons by what's in reach (objects_view.rs).
 
 use egui::{Color32, RichText};
 use wanderdelve_protocol::messages::{
-    Character, ClientMessage, CraftFromClient, CraftOpenFromClient, CraftRecipe, ReelFromClient,
-    TrainFromClient, TrainerFromServer, UnlearnFromClient, UseObjectFromClient,
+    ClientMessage, CraftFromClient, CraftOpenFromClient, CraftRecipe, TrainFromClient, TrainerFromServer,
+    UnlearnFromClient,
 };
 
 use crate::mail::coin_words;
-use crate::professions::{self, Crafts, SKIN_PREFIX, SKIN_REACH_FT};
+use crate::professions::{self, Crafts};
 use crate::theme;
 
 const SHORT: Color32 = Color32::from_rgb(0xe0, 0x50, 0x50);
@@ -351,55 +351,6 @@ fn craft_open(profession: &str) -> ClientMessage {
     ClientMessage::CraftOpen(CraftOpenFromClient {
         profession: profession.into(),
     })
-}
-
-/// Buttons for what's in reach of `at`: Gather the nearest node, Skin `target` when it's a body
-/// you can skin, and Reel in while you fish, over the view's middle. Gives what to send.
-pub fn reach_prompts(
-    ctx: &egui::Context,
-    crafts: &Crafts,
-    target: Option<&Character>,
-    at: Option<[f64; 3]>,
-) -> Vec<ClientMessage> {
-    let mut send = Vec::new();
-    let Some(at) = at else {
-        return send;
-    };
-    let node = crafts.node_in_reach(at);
-    let skin = target.filter(|t| {
-        t.dead
-            && crafts.skinnable.contains(&t.id)
-            && (t.at[0] - at[0]).hypot(t.at[2] - at[2]) <= SKIN_REACH_FT
-    });
-    if node.is_none() && skin.is_none() && crafts.fishing.is_none() {
-        return send;
-    }
-    let use_object = |key: String| ClientMessage::UseObject(UseObjectFromClient { key });
-    egui::Area::new(egui::Id::unique("reach prompts"))
-        .anchor(egui::Align2::CENTER_TOP, [0.0, 300.0])
-        .show(ctx, |ui| {
-            egui::Frame::popup(ui.style()).show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    if let Some(n) = node
-                        && ui.button(format!("Gather {}", n.name)).clicked()
-                    {
-                        send.push(use_object(n.key.clone()));
-                    }
-                    if let Some(t) = skin
-                        && ui.button(format!("Skin {}", t.name)).clicked()
-                    {
-                        send.push(use_object(format!("{SKIN_PREFIX}{}", t.id)));
-                    }
-                    if let Some(f) = &crafts.fishing {
-                        let words = if f.bite { "Reel in: a bite!" } else { "Reel in" };
-                        if ui.button(words).clicked() {
-                            send.push(ClientMessage::Reel(ReelFromClient::default()));
-                        }
-                    }
-                });
-            });
-        });
-    send
 }
 
 /// The bar while you gather or make something, under the view's middle.

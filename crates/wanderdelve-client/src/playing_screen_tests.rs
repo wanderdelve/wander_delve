@@ -616,8 +616,9 @@ fn what_you_type_in_the_log_is_kept_for_next_time() {
     assert_eq!(kept, "hello there\n");
 }
 
-#[test]
-fn alone_you_talk_to_an_npc_take_its_quest_and_see_it_in_your_log() {
+/// Enters the fixture world alone as Nev, a knight, with Captain Hollis by the spawn giving
+/// `quests`, a quests.json.
+fn enter_by_the_captain(quests: &'static [u8]) -> (tempfile::TempDir, Harness<'static, App>) {
     let (dir, mut shared) = fresh();
     let worlds = ZipWorlds::new(dir.path().join("worlds"));
     std::fs::create_dir_all(dir.path().join("worlds")).unwrap();
@@ -625,10 +626,6 @@ fn alone_you_talk_to_an_npc_take_its_quest_and_see_it_in_your_log() {
     let spawns =
         br#"{"version": 1, "placed": [{"id": "hols", "npc": "capt0001", "at": [260, 0, 55], "levels": 5,
         "vendor": {"sells": ["stock/small-health-potion"]}}]}"#;
-    let quests = br#"{"quests": [{"id": "potn0001", "name": "A Potion for the Captain", "giver": "hols",
-        "text": {"offer": "Bring me a potion.", "done": "Thanks."},
-        "objectives": [{"id": "a", "bring": "stock/small-health-potion", "count": 1}],
-        "rewards": {"money": 500}}]}"#;
     zip_world(
         &dir.path().join("worlds"),
         "fixture",
@@ -660,6 +657,16 @@ fn alone_you_talk_to_an_npc_take_its_quest_and_see_it_in_your_log() {
     harness.get_by_label("Enter").click();
     harness.step();
     run_until(&mut harness, "entered", |h| h.query_by_label("Nev").is_some());
+    (dir, harness)
+}
+
+#[test]
+fn alone_you_talk_to_an_npc_take_its_quest_and_see_it_in_your_log() {
+    let quests = br#"{"quests": [{"id": "potn0001", "name": "A Potion for the Captain", "giver": "hols",
+        "text": {"offer": "Bring me a potion.", "done": "Thanks."},
+        "objectives": [{"id": "a", "bring": "stock/small-health-potion", "count": 1}],
+        "rewards": {"money": 500}}]}"#;
+    let (_dir, mut harness) = enter_by_the_captain(quests);
 
     // Tab targets the captain, standing by, who has a quest for you.
     run_until(&mut harness, "targeted the captain", |h| {
@@ -728,6 +735,47 @@ fn y_opens_your_achievements_and_u_your_reputation() {
     harness.key_press(egui::Key::U);
     run_until(&mut harness, "opened the reputation", |h| {
         h.query_by_label("You haven't met any factions yet.").is_some()
+    });
+    leave(&mut harness);
+}
+
+#[test]
+fn alone_you_use_a_quests_object_in_reach() {
+    let quests = br#"{"quests": [{"id": "herb0001", "name": "Herbs", "giver": "hols",
+        "text": {"offer": "Pick me a herb.", "done": "Thanks."},
+        "objectPools": [{"id": "herbs", "type": "herb", "show": 1, "spots": [{"at": [258, 53]}]}],
+        "objectives": [{"id": "a", "use": "pool:herbs", "count": 1, "text": "Pick a herb"}]}]}"#;
+    let (_dir, mut harness) = enter_by_the_captain(quests);
+    run_until(&mut harness, "targeted the captain", |h| {
+        if h.query_by_label("Talk to Captain Hollis").is_some() {
+            return true;
+        }
+        h.event(egui::Event::Key {
+            key: egui::Key::Tab,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        });
+        false
+    });
+    tap(&mut harness, "Talk to Captain Hollis");
+    run_until(&mut harness, "saw the quest", |h| {
+        h.query_by_label("Herbs (new)").is_some()
+    });
+    tap(&mut harness, "Herbs (new)");
+    run_until(&mut harness, "read the quest", |h| {
+        h.query_by_label("Accept").is_some()
+    });
+    tap(&mut harness, "Accept");
+
+    // The herb by the spawn shows for you once you're on the quest, and using it does it.
+    run_until(&mut harness, "saw the herb", |h| {
+        h.query_by_label("Pick a herb").is_some()
+    });
+    tap(&mut harness, "Pick a herb");
+    run_until(&mut harness, "picked the herb", |h| {
+        h.query_by_label("Herbs is ready to hand in.").is_some()
     });
     leave(&mut harness);
 }

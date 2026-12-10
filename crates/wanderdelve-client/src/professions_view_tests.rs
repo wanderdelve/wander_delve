@@ -8,8 +8,10 @@ use wanderdelve_protocol::messages::{
     TrainerFromServer, TrainerRank, TrainerRecipe, UnlearnFromClient, UseObjectFromClient,
 };
 
+use crate::objects::Objects;
+use crate::objects_view::reach_prompts;
 use crate::professions::Crafts;
-use crate::professions_view::{ProfessionWindows, reach_prompts};
+use crate::professions_view::ProfessionWindows;
 
 type Shown = (ProfessionWindows, Crafts, Option<Character>, Vec<ClientMessage>);
 
@@ -23,6 +25,7 @@ fn harness(crafts: Crafts, target: Option<Character>) -> Harness<'static, Shown>
                 sent.extend(reach_prompts(
                     ui.ctx(),
                     crafts,
+                    &Objects::default(),
                     target.as_ref(),
                     Some([0.0, 0.0, 0.0]),
                 ));

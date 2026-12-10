@@ -128,6 +128,8 @@ struct Session {
     maps: crate::map_view::Maps,
     /// Your achievements, standings and secrets, and their windows.
     records: crate::records::Records,
+    /// The placed objects you can use and read.
+    objects: crate::objects::Objects,
     record_windows: crate::records_view::RecordWindows,
 }
 
@@ -196,6 +198,7 @@ impl Session {
             profession_windows: crate::professions_view::ProfessionWindows::default(),
             maps: crate::map_view::Maps::default(),
             records: crate::records::Records::default(),
+            objects: crate::objects::Objects::default(),
             record_windows: crate::records_view::RecordWindows::default(),
             book,
         }
@@ -217,6 +220,7 @@ impl Session {
         self.crafts.hear(message, self.scene.now());
         self.maps.hear(message);
         self.records.hear(message, self.scene.now());
+        self.objects.hear(message);
         if let ServerMessage::DialogueEnd(m) = message
             && self.talking.as_ref().is_some_and(|t| t.npc == m.npc)
         {
@@ -531,6 +535,7 @@ impl PlayingScreen {
             files,
             records,
             record_windows,
+            objects,
             numbers,
             ..
         } = session.as_mut();
@@ -609,10 +614,14 @@ impl PlayingScreen {
             }
             conn.send(message);
         }
-        for message in crate::professions_view::reach_prompts(ui.ctx(), crafts, scene.unit(target), here) {
+        for message in crate::objects_view::reach_prompts(ui.ctx(), crafts, objects, scene.unit(target), here)
+        {
             conn.send(message);
         }
         crate::professions_view::using_bar(ui.ctx(), crafts, scene.now());
+        for message in crate::objects_view::windows(ui.ctx(), objects) {
+            conn.send(message);
+        }
         for message in record_windows.show(ui.ctx(), records) {
             conn.send(message);
         }
