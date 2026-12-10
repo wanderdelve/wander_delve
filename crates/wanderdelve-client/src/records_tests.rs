@@ -67,6 +67,9 @@ fn the_restart_counts_down_from_when_it_was_said() {
     assert_eq!(r.restarts_in(200.0), Some(0));
     assert_eq!(restart_words(1), "The server restarts in 1 second.");
     assert_eq!(restart_words(20), "The server restarts in 20 seconds.");
+    assert_eq!(restart_words(60), "The server restarts in 1 minute.");
+    assert_eq!(restart_words(120), "The server restarts in 2 minutes.");
+    assert_eq!(restart_words(90), "The server restarts in 90 seconds.");
 }
 
 #[test]

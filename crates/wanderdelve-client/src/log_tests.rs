@@ -236,3 +236,37 @@ fn what_was_typed_reads_back_from_its_file() {
     assert_eq!(read.up(""), "hello");
     assert_eq!(read.up(""), "/invite Bob");
 }
+
+#[test]
+fn refusals_and_restart_warnings_are_logged() {
+    use wanderdelve_protocol::messages::{RefusedFromServer, RestartingFromServer, ServerMessage};
+    let mut log = Log::default();
+    let refused = |why: &str| {
+        ServerMessage::Refused(RefusedFromServer {
+            ability: "smite".into(),
+            why: why.into(),
+        })
+    };
+    log.hear(&refused("you need an enemy targeted"), 1, 0.0);
+    log.hear(&refused("you need an enemy targeted"), 1, 0.5);
+    log.hear(&refused(""), 1, 0.6);
+    let restarting = |seconds| ServerMessage::Restarting(RestartingFromServer { r#in: seconds });
+    log.hear(&restarting(60), 1, 1.0);
+    log.hear(&restarting(30), 1, 31.0);
+    log.hear(&restarting(5), 1, 56.0);
+    let lines: Vec<(&str, &str)> = log.tabs[0]
+        .lines
+        .iter()
+        .map(|l| (l.text.as_str(), l.kind))
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            ("You need an enemy targeted.", "error"),
+            ("The server restarts in 1 minute.", "status"),
+            ("The server restarts in 30 seconds.", "status"),
+        ],
+        "a refusal pressed again isn't said twice, and the last seconds count down elsewhere"
+    );
+    assert_eq!(crate::log::refused_line("where to?"), "Where to?");
+}

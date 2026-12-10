@@ -72,6 +72,8 @@ pub fn restart_words(seconds: i64) -> String {
     match seconds {
         0 => "The server is restarting now.".into(),
         1 => "The server restarts in 1 second.".into(),
+        60 => "The server restarts in 1 minute.".into(),
+        n if n > 60 && n % 60 == 0 => format!("The server restarts in {} minutes.", n / 60),
         n => format!("The server restarts in {n} seconds."),
     }
 }

@@ -122,6 +122,19 @@ impl Log {
     pub fn hear(&mut self, message: &ServerMessage, you: i64, now: f64) {
         match message {
             ServerMessage::Log(m) => self.add(m.text.clone(), &m.kind, ""),
+            ServerMessage::Refused(m) if !m.why.is_empty() => {
+                let said = refused_line(&m.why);
+                // Pressing again only says it again.
+                let last = self.tabs[0].lines.back().map(|l| l.text.as_str());
+                if last != Some(said.as_str()) {
+                    self.add(said, "error", "");
+                }
+            }
+            // The restart warnings are kept in the log; the last few seconds count down at the
+            // top of the screen.
+            ServerMessage::Restarting(m) if m.r#in >= 10 => {
+                self.add(crate::records::restart_words(m.r#in), "status", "")
+            }
             ServerMessage::Chat(m) if m.kind == "whisper" => {
                 self.whisper(&m.name, &m.to, &m.text, m.id == you, now)
             }
@@ -353,6 +366,20 @@ pub fn emote_line(name: &str, expression: &str) -> String {
         .find(|(e, _)| *e == expression)
         .map_or("makes a face", |(_, d)| *d);
     format!("{name} {did}.")
+}
+
+/// What the log shows for why an ability was refused, which the server says in lower case, as
+/// "you need an enemy targeted".
+pub fn refused_line(why: &str) -> String {
+    let mut chars = why.trim().chars();
+    let Some(first) = chars.next() else {
+        return String::new();
+    };
+    let mut line: String = first.to_uppercase().chain(chars).collect();
+    if !line.ends_with(['.', '!', '?']) {
+        line.push('.');
+    }
+    line
 }
 
 /// What the log shows for a line someone said.
