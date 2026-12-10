@@ -169,3 +169,46 @@ fn an_exported_bodys_clips_pose_it_as_its_rig_does() {
         }
     }
 }
+
+#[test]
+fn an_exported_weapon_is_the_weapon_built_painted_by_area() {
+    let sword = read(&write(&super::export::export_weapon("sword", "fine").unwrap())).unwrap();
+    let plain = Look::default();
+    let colors = super::weapons::weapon_mesh_colors(&plain);
+    let (positions, rgb) = super::weapons::weapon_mesh("sword", colors, "fine").unwrap();
+    let part = &sword.parts[0];
+    assert_eq!(
+        part.positions,
+        positions.iter().map(|&v| v as f32).collect::<Vec<_>>()
+    );
+    let srgb = |v: f32| {
+        if v <= 0.0031308 {
+            v * 12.92
+        } else {
+            1.055 * v.powf(1.0 / 2.4) - 0.055
+        }
+    };
+    let worst = part
+        .colors
+        .iter()
+        .zip(&rgb)
+        .map(|(a, b)| (srgb(*a) - *b as f32).abs())
+        .fold(0.0, f32::max);
+    assert!(worst < 2e-3, "colors off by {worst}");
+    let areas: Vec<&str> = sword.extras["paints"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|p| p["area"].as_str())
+        .collect();
+    assert_eq!(areas, ["wood", "metal", "steel"]);
+    assert_eq!(sword.extras["places"]["main"]["inHand"]["bone"], "hand_r");
+    assert_eq!(sword.extras["places"]["off"]["inHand"]["bone"], "hand_l");
+    assert!(sword.extras["places"]["main"]["away"]["bone"].is_string());
+    // A crude one notes its wear on its corners; a bow is never held in the off hand.
+    let crude = super::export::export_weapon("axe", "crude").unwrap();
+    assert!(crude.parts[0].wears.iter().all(|&w| w == 1));
+    let bow = super::export::export_weapon("bow", "fine").unwrap();
+    assert!(bow.extras["places"].get("off").is_none());
+    assert!(super::export::export_weapon("none", "fine").is_none());
+}

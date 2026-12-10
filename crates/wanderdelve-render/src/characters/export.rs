@@ -487,3 +487,96 @@ pub fn export(body: &str, bodies: &Bodies, choices: &[Choice], baked: Option<&Ba
         }),
     }
 }
+
+/// Where an item rides, as the model's extras hold it.
+fn place_value(p: &super::weapons::Place) -> Value {
+    json!({"bone": p.bone, "at": p.at, "turn": p.turn})
+}
+
+/// Item `kind` in `style` as a model: one part on one bone, `weapon`, at its grip, its steel,
+/// wood, metal and paint painted by area. Its extras hold where a plain look carries it, in hand
+/// and put away, in the main hand and, for an off-hand item, in the off hand.
+pub fn export_weapon(kind: &str, style: &str) -> Option<Model> {
+    let areas = ["steel", "wood", "metal", "paint"].map(Paint::area);
+    let mesh = super::weapons::painted_weapon(kind, areas, style, true)?;
+    let plain = Look::default();
+    let defaults: HashMap<&str, [f64; 3]> = ["steel", "wood", "metal", "paint"]
+        .into_iter()
+        .zip(super::weapons::weapon_mesh_colors(&plain))
+        .collect();
+    let mut g = Gathered {
+        bones: vec![Bone {
+            name: "weapon".into(),
+            parent: None,
+            at: [0.0; 3],
+        }],
+        bone_at: HashMap::from([("weapon".to_string(), 0)]),
+        joints: Vec::new(),
+        paints: Vec::new(),
+        wears: Vec::new(),
+    };
+    let corners = mesh.positions.len() / 3;
+    let colors: Vec<f32> = (0..corners)
+        .flat_map(|c| {
+            let rgb = match &mesh.paint_list[mesh.paints[c] as usize] {
+                Paint::Rgb(rgb) => *rgb,
+                Paint::Area(a, tone) => defaults.get(a.as_str()).map_or([0.5; 3], |d| d.map(|v| v * tone)),
+                Paint::Tinted(a, shares) => {
+                    let d = defaults.get(a.as_str()).copied().unwrap_or([0.5; 3]);
+                    [0, 1, 2].map(|i| d[i] * shares[i])
+                }
+            };
+            rgb.map(|v| linear(v.min(1.0) as f32))
+        })
+        .collect();
+    let paints: Vec<u16> = (0..corners)
+        .map(|c| g.paint(&mesh.paint_list[mesh.paints[c] as usize].clone()))
+        .collect();
+    let wears: Vec<u16> = (0..corners)
+        .map(|c| match mesh.wears[c] {
+            0 => 0,
+            w => g.wear(&Some(mesh.wear_list[w as usize - 1].clone())),
+        })
+        .collect();
+    let part = Part {
+        name: kind.into(),
+        shown: true,
+        extras: Value::Null,
+        positions: mesh.positions.iter().map(|&v| v as f32).collect(),
+        colors,
+        joints: (0..corners).flat_map(|_| [0, 0, 0, 0]).collect(),
+        weights: (0..corners).flat_map(|_| [1.0, 0.0, 0.0, 0.0]).collect(),
+        paints,
+        wears,
+        mail: mesh.marks.iter().map(|&v| v as f32).collect(),
+        targets: Vec::new(),
+    };
+    let mut places = Map::new();
+    for (hand, raw) in [
+        ("main", json!({"weapon": kind, "offhand": "none"})),
+        ("off", json!({"weapon": "none", "offhand": kind})),
+    ] {
+        if hand == "off" && !look::OFFHANDS.contains(&kind) {
+            continue;
+        }
+        if let Some(item) = super::weapons::items(&Look::from_value(&raw)).first() {
+            places.insert(
+                hand.into(),
+                json!({"inHand": place_value(&item.in_hand), "away": place_value(&item.away)}),
+            );
+        }
+    }
+    Some(Model {
+        bones: g.bones,
+        targets: Vec::new(),
+        parts: vec![part],
+        clips: Vec::new(),
+        extras: json!({
+            "kind": kind,
+            "style": style,
+            "paints": g.paints.iter().map(paint_value).collect::<Vec<_>>(),
+            "wears": g.wears.iter().map(wear_value).collect::<Vec<_>>(),
+            "places": places,
+        }),
+    })
+}
