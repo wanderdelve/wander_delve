@@ -220,12 +220,10 @@ impl Packages {
 /// The Games in folder `games`, each a folder with a game.toml; those that don't read are left
 /// out.
 pub fn read_games(games: &Path) -> Vec<Game> {
-    let Ok(dir) = std::fs::read_dir(games) else {
-        return Vec::new();
-    };
-    let mut out: Vec<Game> = dir.flatten().filter_map(|e| Game::read(&e.path()).ok()).collect();
-    out.sort_by(|a, b| a.folder.cmp(&b.folder));
-    out
+    crate::game_folders(games)
+        .iter()
+        .filter_map(|folder| Game::read(folder).ok())
+        .collect()
 }
 
 /// A release's manifest, once the zip, its manifest and its records file are checked.

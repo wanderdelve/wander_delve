@@ -48,14 +48,9 @@ pub use wanderdelve_game::{games_dir, packages_dir};
 
 /// The Games in data folder `root`, by name.
 pub fn games(root: &Path) -> Vec<GameRow> {
-    let Ok(read) = std::fs::read_dir(games_dir(root)) else {
-        return Vec::new();
-    };
-    let mut rows: Vec<GameRow> = read
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.join(wanderdelve_game::GAME_FILE).is_file())
-        .map(|folder| row(root, &folder))
+    let mut rows: Vec<GameRow> = wanderdelve_game::game_folders(&games_dir(root))
+        .iter()
+        .map(|folder| row(root, folder))
         .collect();
     rows.sort_by(|a, b| {
         a.name
@@ -244,6 +239,11 @@ fn money(copper: i64) -> String {
         (0, _) => format!("{s}s {c}c"),
         _ => format!("{g}g {s}s {c}c"),
     }
+}
+
+/// A size in bytes, as megabytes of 2^20 bytes, as it's shown everywhere.
+pub fn megabytes(bytes: u64) -> String {
+    format!("{:.1} MB", bytes as f64 / (1 << 20) as f64)
 }
 
 /// The most the derived-data cache in a data folder keeps, in bytes, before its least recently

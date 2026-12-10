@@ -28,10 +28,10 @@ pub fn game(args: &GameArgs) -> Result<String, String> {
                 }
             })?;
             Ok(format!(
-                "Made {plates} plates' meshes in {:.0}s; {} holds {:.1} MB.",
+                "Made {plates} plates' meshes in {:.0}s; {} holds {}.",
                 started.elapsed().as_secs_f64(),
                 manage::cache_in(root).dir().display(),
-                manage::cache_in(root).size() as f64 / (1 << 20) as f64
+                manage::megabytes(manage::cache_in(root).size())
             ))
         }
         GameAction::Supply { game, zip } => {
@@ -244,7 +244,7 @@ fn player(folder: &Path, name: &str) -> Result<wanderdelve_saves::PlayerRow, Str
 pub fn cache(args: &CacheArgs) -> Result<String, String> {
     let root = &args.root.root;
     let cache = manage::cache_in(root);
-    let mb = |bytes: u64| format!("{:.1} MB", bytes as f64 / (1 << 20) as f64);
+    let mb = manage::megabytes;
     match args.action {
         CacheAction::Size => Ok(format!("{} holds {}.", cache.dir().display(), mb(cache.size()))),
         CacheAction::Clean => {

@@ -209,15 +209,12 @@ impl ZipWorlds {
         let Some(dir) = &self.games else {
             return Vec::new();
         };
-        let Ok(read) = std::fs::read_dir(dir) else {
-            return Vec::new();
-        };
         let packages = self.packages.as_ref().map(|p| p.dir().to_path_buf());
-        read.flatten()
-            .filter(|e| e.path().join(wanderdelve_game::GAME_FILE).is_file())
-            .filter_map(|e| {
-                let id = format!("{GAMES}{}", e.file_name().to_str()?);
-                Some(game_entry(id, &e.path(), packages.as_deref()))
+        wanderdelve_game::game_folders(dir)
+            .iter()
+            .filter_map(|folder| {
+                let id = format!("{GAMES}{}", folder.file_name()?.to_str()?);
+                Some(game_entry(id, folder, packages.as_deref()))
             })
             .collect()
     }
@@ -395,9 +392,7 @@ impl Worlds for ZipWorlds {
 
     fn has_any(&self) -> bool {
         if let Some(games) = &self.games {
-            return std::fs::read_dir(games).is_ok_and(|mut dir| {
-                dir.any(|e| e.is_ok_and(|e| e.path().join(wanderdelve_game::GAME_FILE).is_file()))
-            });
+            return !wanderdelve_game::game_folders(games).is_empty();
         }
         std::fs::read_dir(&self.dir).is_ok_and(|mut dir| {
             dir.any(|entry| entry.is_ok_and(|entry| is_zip(&entry.path()) || is_package(&entry.path())))

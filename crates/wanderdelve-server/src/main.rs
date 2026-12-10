@@ -62,9 +62,9 @@ fn build_release(args: &Compact) -> anyhow::Result<()> {
     };
     let path = release.write_to(&args.out)?;
     println!(
-        "{}: {:.1} MB, SHA-256 {}",
+        "{}: {}, SHA-256 {}",
         path.display(),
-        release.bytes.len() as f64 / (1 << 20) as f64,
+        wanderdelve_server::manage::megabytes(release.bytes.len() as u64),
         release.hash
     );
     Ok(())

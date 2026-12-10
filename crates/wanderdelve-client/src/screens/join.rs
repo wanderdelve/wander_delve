@@ -390,7 +390,7 @@ impl JoinScreen {
                     ui.add(
                         egui::ProgressBar::new(fraction.min(1.0))
                             .desired_width(280.0)
-                            .text(format!("Downloading… {}", megabytes(got))),
+                            .text(format!("Downloading… {}", crate::manage::megabytes(got))),
                     );
                     ui.ctx().request_repaint_after(Duration::from_millis(100));
                     return;
@@ -409,7 +409,7 @@ impl JoinScreen {
         }
         let size = probed.status.world.size;
         let label = if size > 0 {
-            format!("Download its world ({})", megabytes(size))
+            format!("Download its world ({})", crate::manage::megabytes(size))
         } else {
             "Download its world".to_string()
         };
@@ -445,7 +445,7 @@ impl JoinScreen {
             format!("Download the {} packages it runs", missing.len())
         };
         let label = if size > 0 {
-            format!("{what} ({})", megabytes(size))
+            format!("{what} ({})", crate::manage::megabytes(size))
         } else {
             what
         };
@@ -726,9 +726,4 @@ impl JoinScreen {
             player,
         }))
     }
-}
-
-/// A size in bytes, as megabytes.
-fn megabytes(bytes: u64) -> String {
-    format!("{:.1} MB", bytes as f64 / 1_000_000.0)
 }

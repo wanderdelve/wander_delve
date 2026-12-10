@@ -265,7 +265,7 @@ impl OptionsScreen {
         let size = self.cache.get_or_insert_with(|| Ok(cache.size())).clone();
         row(ui, "Derived data", |ui, label| {
             let shown = match &size {
-                Ok(bytes) => format!("{:.1} MB", *bytes as f64 / (1 << 20) as f64),
+                Ok(bytes) => crate::manage::megabytes(*bytes),
                 Err(why) => why.clone(),
             };
             ui.label(shown).labelled_by(label);

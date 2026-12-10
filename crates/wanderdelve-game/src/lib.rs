@@ -263,6 +263,21 @@ pub fn packages_dir(root: &Path) -> PathBuf {
     root.join("packages")
 }
 
+/// The Game folders in folder `games`, those with a game.toml, in order: whether each reads is
+/// for the caller to find out.
+pub fn game_folders(games: &Path) -> Vec<PathBuf> {
+    let Ok(dir) = std::fs::read_dir(games) else {
+        return Vec::new();
+    };
+    let mut out: Vec<PathBuf> = dir
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.join(GAME_FILE).is_file())
+        .collect();
+    out.sort();
+    out
+}
+
 /// A folder in `games` for a new Game called `name`: its name in lowercase letters, digits and
 /// `-`, with `-2`, `-3` and so on after it where that's taken.
 pub fn free_folder(games: &Path, name: &str) -> PathBuf {
