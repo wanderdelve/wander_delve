@@ -79,9 +79,14 @@ fn placed_light(a: vec4<f32>, b: vec4<f32>, at: vec3<f32>, dim: f32) -> vec3<f32
     return near * STORED_SCALE * sum;
 }
 
+// Where `xz` is on the ground window, 0 to 1 across it.
+fn window_uv(xz: vec2<f32>) -> vec2<f32> {
+    return ((xz - lights.window.xy) / lights.window.z + 0.5) / lights.window.w;
+}
+
 // The placed lights' light on the ground at `at`, on the surface. Linear.
 fn ground_placed_light(at: vec3<f32>) -> vec3<f32> {
-    let uv = ((at.xz - lights.window.xy) / lights.window.z + 0.5) / lights.window.w;
+    let uv = window_uv(at.xz);
     if any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0)) {
         return vec3<f32>(0.0);
     }
@@ -131,7 +136,7 @@ fn air_level(uv: vec2<f32>, k: i32) -> array<vec4<f32>, 3> {
 // ground either side of its height over its foot. Linear.
 fn air_placed_light(at: vec3<f32>, foot: vec3<f32>) -> AirLight {
     var out: AirLight;
-    let uv = ((foot.xz - lights.window.xy) / lights.window.z + 0.5) / lights.window.w;
+    let uv = window_uv(foot.xz);
     if any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0)) {
         return out;
     }
@@ -204,10 +209,7 @@ fn fogged(color: vec3<f32>, place: vec3<f32>) -> vec3<f32> {
 // three.js's Lambert material lights it: the sun by how squarely it faces it, the sky from below to
 // above by which way it faces, over pi. Linear.
 fn lit(albedo: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
-    let sun = frame.sun.rgb * max(dot(normal, frame.sun_dir.xyz), 0.0)
-        + frame.moon.rgb * max(dot(normal, frame.moon_dir.xyz), 0.0);
-    let sky = mix(frame.sky_below.rgb, frame.sky_above.rgb, 0.5 * normal.y + 0.5);
-    return albedo * (sun + sky) / 3.14159265;
+    return lit_inside(albedo, normal, 1.0, 1.0);
 }
 
 // lit, inside a structure: the sun and moon as much as `day` of the day reaches it, and the sky

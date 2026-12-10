@@ -79,9 +79,9 @@ fn vs(in: ObjectIn) -> ObjectOut {
     return out;
 }
 
-// What the placed lights add to `color` on a face turned to `normal`.
-fn placed_on(in: ObjectOut, color: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
-    return color * in.placed * air_facing(in.way, normal);
+// `color` on a face turned to `normal`, lit by the sun and sky and the placed lights, as sRGB.
+fn lit_object(in: ObjectOut, color: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
+    return to_srgb(lit(color, normal) + color * in.placed * air_facing(in.way, normal));
 }
 
 @fragment
@@ -101,7 +101,7 @@ fn fs(in: ObjectOut) -> @location(0) vec4<f32> {
         color *= k;
     }
     let normal = normalize(in.normal);
-    let shaded = to_srgb(lit(color, normal) + placed_on(in, color, normal));
+    let shaded = lit_object(in, color, normal);
     return vec4<f32>(fogged(shaded, in.at), 1.0);
 }
 
@@ -112,7 +112,7 @@ fn fs_pictured(in: ObjectOut) -> @location(0) vec4<f32> {
         discard;
     }
     let normal = normalize(in.normal);
-    let shaded = to_srgb(lit(seen.rgb * in.color, normal) + placed_on(in, seen.rgb * in.color, normal));
+    let shaded = lit_object(in, seen.rgb * in.color, normal);
     return vec4<f32>(fogged(shaded, in.at), 1.0);
 }
 
@@ -131,6 +131,6 @@ fn fs_overlay(in: ObjectOut) -> @location(0) vec4<f32> {
     }
     rgb = (rgb * seen.a + step(0.0, shade) * film) / alpha;
     let normal = normalize(in.normal);
-    let shaded = to_srgb(lit(rgb * in.color, normal) + placed_on(in, rgb * in.color, normal));
+    let shaded = lit_object(in, rgb * in.color, normal);
     return vec4<f32>(fogged(shaded, in.at), alpha);
 }
