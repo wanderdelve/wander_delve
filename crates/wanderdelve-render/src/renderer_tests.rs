@@ -1649,3 +1649,52 @@ fn characters_stand_on_the_ground_posed_by_their_clips() {
     // Walking moves their limbs.
     assert!(changed(&idle, &walking) > 800, "the walk poses them otherwise");
 }
+
+#[test]
+#[ignore = "needs a GPU"]
+fn timing_the_passes_draws_the_same_picture_and_gives_each_its_time() {
+    let gpu = Gpu::headless().unwrap();
+    let camera = Camera {
+        at: Vec3::new(0.0, 6.0, 0.0),
+        heading: 0.0,
+        tilt: 10.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    let draw = |renderer: &mut Renderer| {
+        let picture = Offscreen::new(&gpu, 320, 180);
+        renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
+        picture.read(&gpu)
+    };
+    let mut plain = Renderer::new(&gpu);
+    let mut timed = Renderer::new(&gpu);
+    if !timed.time_passes(&gpu) {
+        eprintln!("this GPU takes no timestamps");
+        return;
+    }
+    assert_eq!(plain.pass_times(), None, "only while timing");
+    // Made a moment apart, their clouds have drifted a hair apart.
+    let (a, b) = (draw(&mut plain), draw(&mut timed));
+    let off = a
+        .pixels()
+        .zip(b.pixels())
+        .map(|(p, q)| p.0.iter().zip(q.0).map(|(x, y)| x.abs_diff(y)).max().unwrap())
+        .max()
+        .unwrap();
+    assert!(off <= 4, "the same picture, within {off}");
+    // Its times come back a frame or two later.
+    let mut times = None;
+    for _ in 0..10 {
+        draw(&mut timed);
+        times = times.or(timed.pass_times());
+    }
+    let times = times.expect("the passes' times");
+    let names: Vec<_> = times.iter().map(|(name, _)| *name).collect();
+    let mut want = timed.passes();
+    want.push("halos");
+    assert_eq!(names, want);
+    assert!(
+        times.iter().all(|(_, ms)| *ms >= 0.0 && *ms < 1000.0),
+        "{times:?}"
+    );
+}

@@ -58,6 +58,8 @@ pub struct Renderer {
     targets: Option<Targets>,
     /// When it started, for the clouds' drift.
     started: std::time::Instant,
+    /// Each pass's time on the GPU, while it's timing them.
+    times: Option<crate::gpu_times::GpuTimes>,
 }
 
 /// The frame's own targets, many samples a pixel, resolved into what it's drawn for, or into a
@@ -157,7 +159,22 @@ impl Renderer {
             stretch: Stretch::new(&gpu.device),
             targets: None,
             started: std::time::Instant::now(),
+            times: None,
         }
+    }
+
+    /// Times each pass on the GPU from now on, drawing each as a render pass of its own. Gives
+    /// whether it can: not where the GPU takes no timestamps.
+    pub fn time_passes(&mut self, gpu: &Gpu) -> bool {
+        let mut names = self.passes();
+        names.push("halos");
+        self.times = crate::gpu_times::GpuTimes::new(gpu, names);
+        self.times.is_some()
+    }
+
+    /// The last passes' times on the GPU to come back, in milliseconds, while it's timing them.
+    pub fn pass_times(&mut self) -> Option<Vec<(&'static str, f64)>> {
+        self.times.as_mut().and_then(|times| times.take())
     }
 
     /// The passes' names, in the order they draw.
@@ -244,39 +261,78 @@ impl Renderer {
         }
         let targets = self.targets.as_ref().expect("just made");
         let mut encoder = gpu.device.create_command_encoder(&Default::default());
-        {
+        let resolve = targets.smaller.as_ref().unwrap_or(target);
+        // One render pass for them all, or while timing, one each, the first clearing and the
+        // last resolving the samples into the picture.
+        let parts = if self.times.is_some() {
+            self.passes.len() + 1
+        } else {
+            1
+        };
+        for part in 0..parts {
+            let first = part == 0;
+            let last = part + 1 == parts;
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("main"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &targets.color,
                     depth_slice: None,
-                    resolve_target: Some(targets.smaller.as_ref().unwrap_or(target)),
+                    resolve_target: last.then_some(resolve),
                     ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Discard,
+                        load: if first {
+                            wgpu::LoadOp::Clear(wgpu::Color::BLACK)
+                        } else {
+                            wgpu::LoadOp::Load
+                        },
+                        store: if last {
+                            wgpu::StoreOp::Discard
+                        } else {
+                            wgpu::StoreOp::Store
+                        },
                     },
                 })],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &targets.depth,
                     depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(0.0),
-                        store: wgpu::StoreOp::Discard,
+                        load: if first {
+                            wgpu::LoadOp::Clear(0.0)
+                        } else {
+                            wgpu::LoadOp::Load
+                        },
+                        store: if last {
+                            wgpu::StoreOp::Discard
+                        } else {
+                            wgpu::StoreOp::Store
+                        },
                     }),
                     stencil_ops: None,
                 }),
+                timestamp_writes: self.times.as_ref().map(|times| times.writes(part)),
                 ..Default::default()
             });
             pass.set_bind_group(0, &self.frame, &[]);
-            for each in &self.passes {
+            if parts == 1 {
+                for each in &self.passes {
+                    each.draw(&mut pass);
+                }
+            } else if let Some(each) = self.passes.get(part) {
                 each.draw(&mut pass);
             }
-            // Last, added over everything.
-            self.halos.draw(&mut pass);
+            if last {
+                // Last, added over everything.
+                self.halos.draw(&mut pass);
+            }
+        }
+        if let Some(times) = self.times.as_mut() {
+            times.resolve(&mut encoder);
         }
         if let Some(smaller) = &targets.smaller {
             self.stretch.draw(&gpu.device, &mut encoder, smaller, target);
         }
         gpu.queue.submit([encoder.finish()]);
+        if let Some(times) = self.times.as_mut() {
+            times.submitted(gpu);
+        }
     }
 }
 

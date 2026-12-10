@@ -12,6 +12,7 @@ pub mod clutter;
 pub mod day_night;
 pub mod frame;
 pub mod gpu;
+pub mod gpu_times;
 pub mod ground;
 pub mod lighting;
 pub mod looks;

@@ -25,6 +25,7 @@ impl Gpu {
     pub fn on(adapter: wgpu::Adapter) -> anyhow::Result<Gpu> {
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("wanderdelve"),
+            required_features: timestamps(&adapter),
             ..Default::default()
         }))
         .context("the GPU wouldn't give us a device")?;
@@ -40,4 +41,9 @@ impl Gpu {
         let info = self.adapter.get_info();
         format!("{} ({:?})", info.name, info.backend)
     }
+}
+
+/// Timestamps where the GPU takes them, for timing the passes.
+pub fn timestamps(adapter: &wgpu::Adapter) -> wgpu::Features {
+    adapter.features() & wgpu::Features::TIMESTAMP_QUERY
 }

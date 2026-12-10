@@ -10,7 +10,7 @@ use wanderdelve_client::{App, WorldView, theme};
 use wanderdelve_render::Renderer;
 
 use crate::display;
-use crate::frame_times::{self, FrameTimes, Parts};
+use crate::frame_times::{self, FrameTimes, Parts, PassTimes};
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{StartCause, WindowEvent};
@@ -49,6 +49,8 @@ struct Open {
     repaint_at: Option<Instant>,
     /// How long frames take, for the log.
     times: FrameTimes,
+    /// How long the world's passes take on the GPU, while `WANDERDELVE_GPU_TIMES` asks.
+    pass_times: PassTimes,
     /// The graphics options the window was last put in place for.
     placed_for: Graphics,
     /// What draws the world's view, once a screen's asked for it.
@@ -157,6 +159,7 @@ impl Open {
             painter,
             repaint_at: None,
             times: FrameTimes::new(Instant::now()),
+            pass_times: PassTimes::default(),
             placed_for: graphics,
             world: None,
         })
@@ -202,7 +205,11 @@ impl Open {
         parts.present = drawing.elapsed().saturating_sub(parts.acquire);
         let end = Instant::now();
         let summary = self.times.record(start, parts, end);
+        let passes = summary.as_ref().and_then(|_| self.pass_times.take_line());
         frame_times::log(&parts, summary);
+        if let Some(passes) = passes {
+            tracing::info!(gpu_ms = passes, "passes");
+        }
     }
 
     /// Draws the world's view a screen asked for into its picture, and gives what egui knows the
@@ -210,7 +217,14 @@ impl Open {
     fn draw_world(&mut self, view: WorldView, graphics: &Graphics) -> egui::TextureId {
         let gpu = &self.gpu;
         let world = self.world.get_or_insert_with(|| {
-            let renderer = Renderer::new(&gpu.render);
+            let mut renderer = Renderer::new(&gpu.render);
+            if std::env::var_os("WANDERDELVE_GPU_TIMES").is_some() {
+                let timing = renderer.time_passes(&gpu.render);
+                tracing::info!(
+                    timing,
+                    "timing the world's passes on the GPU, each its own render pass"
+                );
+            }
             WorldPicture {
                 renderer,
                 picture: None,
@@ -270,6 +284,9 @@ impl Open {
             &texture.create_view(&Default::default()),
             *size,
         );
+        if let Some(times) = world.renderer.pass_times() {
+            self.pass_times.add(&times);
+        }
         world.id.expect("registered")
     }
 
@@ -384,6 +401,7 @@ impl Gpu {
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("wanderdelve"),
+                required_features: wanderdelve_render::gpu::timestamps(&adapter),
                 ..Default::default()
             })
             .await

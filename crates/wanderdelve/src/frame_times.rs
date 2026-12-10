@@ -135,6 +135,45 @@ pub fn log(parts: &Parts, summary: Option<Summary>) {
     }
 }
 
+/// The GPU's time in each pass, summed since the last summary, for its average.
+#[derive(Debug, Default)]
+pub struct PassTimes {
+    sums: Vec<(&'static str, f64)>,
+    frames: u32,
+}
+
+impl PassTimes {
+    /// Counts a frame's passes' times, in milliseconds.
+    pub fn add(&mut self, times: &[(&'static str, f64)]) {
+        if self.sums.len() != times.len() {
+            self.sums = times.iter().map(|(name, _)| (*name, 0.0)).collect();
+            self.frames = 0;
+        }
+        for (sum, (_, ms)) in self.sums.iter_mut().zip(times) {
+            sum.1 += ms;
+        }
+        self.frames += 1;
+    }
+
+    /// Each pass's average and their total, as the log shows them, and starts again; None with no
+    /// frames timed.
+    pub fn take_line(&mut self) -> Option<String> {
+        if self.frames == 0 {
+            return None;
+        }
+        let n = f64::from(self.frames);
+        let total: f64 = self.sums.iter().map(|(_, sum)| sum / n).sum();
+        let mut line: Vec<String> = self
+            .sums
+            .iter()
+            .map(|(name, sum)| format!("{name} {:.2}", sum / n))
+            .collect();
+        line.push(format!("total {total:.2}"));
+        *self = PassTimes::default();
+        Some(line.join(", "))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -182,6 +221,19 @@ mod tests {
         assert!(times.record(next, p, next + p.total()).is_none());
         assert_eq!(times.frames, 1);
         assert_eq!(times.longest_gap, Duration::from_millis(10));
+    }
+
+    #[test]
+    fn passes_times_average_over_the_frames_timed() {
+        let mut times = PassTimes::default();
+        assert_eq!(times.take_line(), None);
+        times.add(&[("sky", 1.0), ("ground", 4.0)]);
+        times.add(&[("sky", 2.0), ("ground", 6.0)]);
+        assert_eq!(
+            times.take_line().as_deref(),
+            Some("sky 1.50, ground 5.00, total 6.50")
+        );
+        assert_eq!(times.take_line(), None, "it starts again");
     }
 
     #[test]
