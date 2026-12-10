@@ -16,6 +16,7 @@ pub mod look;
 pub mod math;
 pub mod mesh;
 pub mod paint;
+pub mod posed;
 pub mod recipe;
 
 pub use bodies::{Bodies, BodyDef};

@@ -27,9 +27,6 @@ fn clips_pose_bodies_as_the_old_client_plays_them() {
             .collect();
         assert_eq!(names, want, "{name}");
         for (clip_name, speed) in case["speeds"].as_object().unwrap() {
-            if !baked.clips.contains_key(clip_name) {
-                continue; // posed by hand (posed.js), not ported yet
-            }
             let clip = rig
                 .clip(&baked, clip_name)
                 .unwrap_or_else(|| panic!("{name}: no {clip_name}"));
@@ -43,9 +40,6 @@ fn clips_pose_bodies_as_the_old_client_plays_them() {
         }
         for pose in case["poses"].as_array().unwrap() {
             let clip_name = pose["clip"].as_str().unwrap();
-            if !baked.clips.contains_key(clip_name) {
-                continue;
-            }
             let t = pose["t"].as_f64().unwrap();
             let clip = rig.clip(&baked, clip_name).unwrap();
             let got = rig.pose(Some(&clip), t);

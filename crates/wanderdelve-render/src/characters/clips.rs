@@ -11,6 +11,7 @@ use serde::Deserialize;
 
 use super::body::Bone;
 use super::look::Look;
+use super::posed::{is_posed, posed_clip, posed_speed};
 
 /// The baked clips, as the package keeps them.
 #[derive(Debug, Clone, Deserialize)]
@@ -146,7 +147,7 @@ fn straighten(clip: &mut Decoded, toward: &Decoded, bones: &[(&str, f64)]) {
 }
 
 /// Spherical interpolation from `a` to `b` by `t`, as three.js's Quaternion.slerp does it.
-fn slerp(a: [f64; 4], b: [f64; 4], t: f64) -> [f64; 4] {
+pub(super) fn slerp(a: [f64; 4], b: [f64; 4], t: f64) -> [f64; 4] {
     if a == b {
         return a;
     }
@@ -256,9 +257,15 @@ impl Rig {
         self.bones.iter().position(|b| b.name == name)
     }
 
-    /// Baked clip `name` made for this rig, or None where there's no such clip.
+    /// Clip `name` made for this rig, posed by hand (`posed`) or baked, or None where there's no
+    /// such clip.
     pub fn clip(&self, baked: &Baked, name: &str) -> Option<Clip> {
-        let decoded = baked.decode(name)?;
+        let posed = is_posed(name);
+        let decoded = if posed {
+            posed_clip(name, &self.bones, self.scale, baked.fps)?
+        } else {
+            baked.decode(name)?
+        };
         let times: Vec<f32> = match slow_swing(name) {
             Some((strikes, after)) => decoded
                 .times
@@ -274,26 +281,25 @@ impl Rig {
                 .collect(),
             None => decoded.times.clone(),
         };
+        // Tracks go in the skeleton's order, then the second pair of arms, then the pelvis's place
+        // and what sways, since two tracks on one bone mix in the order they come.
         let mut tracks = Vec::new();
-        for (bone, values) in &decoded.rotations {
-            if let Some(i) = self.index(bone) {
+        for (i, bone) in self.bones.iter().enumerate() {
+            if let Some(values) = decoded.rotations.get(&bone.name) {
                 tracks.push((i, Track::Turn(values.clone())));
             }
-            // A second pair of arms moves as the first.
-            let second = match bone.strip_suffix("_l") {
-                Some(base) => format!("{base}2_l"),
-                None => bone
-                    .strip_suffix("_r")
-                    .map_or(String::new(), |base| format!("{base}2_r")),
-            };
-            let arm = ["clavicle", "upperarm", "lowerarm", "hand"]
-                .iter()
-                .any(|a| bone.starts_with(&format!("{a}_")));
-            if arm
-                && self.index("upperarm2_l").is_some()
-                && let Some(i) = self.index(&second)
-            {
-                tracks.push((i, Track::Turn(values.clone())));
+        }
+        // A second pair of arms moves as the first.
+        if self.index("upperarm2_l").is_some() {
+            for arm in ["clavicle", "upperarm", "lowerarm", "hand"] {
+                for side in ["l", "r"] {
+                    if let (Some(values), Some(i)) = (
+                        decoded.rotations.get(&format!("{arm}_{side}")),
+                        self.index(&format!("{arm}2_{side}")),
+                    ) {
+                        tracks.push((i, Track::Turn(values.clone())));
+                    }
+                }
             }
         }
         if let Some(pelvis) = self.index("pelvis") {
@@ -314,7 +320,11 @@ impl Rig {
         }
         let last = times.last().copied().map_or(0.0, f64::from);
         let duration = if last != 0.0 { last } else { 1.0 / baked.fps };
-        let speed = baked.clips[name].speed.unwrap_or(0.0);
+        let speed = if posed {
+            posed_speed(name)
+        } else {
+            baked.clips[name].speed.unwrap_or(0.0)
+        };
         // A tail and wings sway through every clip, since the baked clips don't move them.
         let extras: Vec<&str> = self
             .bones
@@ -353,12 +363,21 @@ impl Rig {
         if let Some(clip) = clip {
             let t = t - (t / clip.duration).floor() * clip.duration;
             let (k, alpha) = interval(&clip.times, t);
+            // How many tracks have turned each bone so far: a bone two tracks turn is mixed
+            // evenly between them, as three.js's mixer weighs them.
+            let mut weights = vec![0.0; self.bones.len()];
             for (i, track) in &clip.tracks {
                 match track {
                     Track::Turn(q) => {
                         let a = q[k].map(f64::from);
                         let b = q[(k + 1).min(q.len() - 1)].map(f64::from);
-                        let [x, y, z, w] = slerp(a, b, alpha);
+                        let mut turn = slerp(a, b, alpha);
+                        weights[*i] += 1.0;
+                        if weights[*i] > 1.0 {
+                            let t = turns[*i];
+                            turn = slerp([t.x, t.y, t.z, t.w], turn, 1.0 / weights[*i]);
+                        }
+                        let [x, y, z, w] = turn;
                         turns[*i] = DQuat::from_xyzw(x, y, z, w);
                     }
                     Track::Place(p) => {
@@ -408,7 +427,7 @@ fn interval(times: &[f32], t: f64) -> (usize, f64) {
 }
 
 /// A turn by Euler angles about x, then y, then z, as three.js's Quaternion.setFromEuler makes it.
-fn euler_xyz([x, y, z]: [f64; 3]) -> [f64; 4] {
+pub(super) fn euler_xyz([x, y, z]: [f64; 3]) -> [f64; 4] {
     let (c1, c2, c3) = ((x / 2.0).cos(), (y / 2.0).cos(), (z / 2.0).cos());
     let (s1, s2, s3) = ((x / 2.0).sin(), (y / 2.0).sin(), (z / 2.0).sin());
     [

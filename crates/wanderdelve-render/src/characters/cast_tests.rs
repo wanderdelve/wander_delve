@@ -97,9 +97,8 @@ fn everyone_is_drawn_once_made_and_moves_as_they_go() {
     let wolf = json!({"body": "wolf"});
     let standing = Stance::default();
     let running = Stance {
-        speed: 7.5,
+        speed: 21.0,
         way: Way::Ahead,
-        walking: true,
         ..Stance::default()
     };
     let units = [
@@ -112,7 +111,7 @@ fn everyone_is_drawn_once_made_and_moves_as_they_go() {
     assert_eq!(figures.len(), 2);
     let again = cast.frame(&kit, &units, 0.1);
     assert_eq!(again[0].mesh.id, figures[0].mesh.id, "made once");
-    assert_ne!(again[1].matrices, figures[1].matrices, "the orc walks on");
+    assert_ne!(again[1].matrices, figures[1].matrices, "the orc runs on");
     // Placed where it stands: its root bone's matrix carries it there.
     let root = glam::Mat4::from_cols_array(&figures[0].matrices[0]);
     assert!((root.w_axis.truncate() - glam::Vec3::new(10.0, 0.0, 20.0)).length() < 1e-4);
