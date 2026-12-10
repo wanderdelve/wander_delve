@@ -213,7 +213,13 @@ pub fn put_together(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
         None => Painter::for_look(look, bodies),
     };
     // How big what's painted is against what's drawn: a frame's own size against its height.
-    let scale = x["scale"].as_f64().unwrap_or(1.0) * s;
+    // A frame's own size moves with its sliders, as it's scaled to stand the look's height.
+    let moves = x["scaleMoves"].as_array();
+    let plain_scale = x["scale"].as_f64().unwrap_or(1.0)
+        + (0..weights.len())
+            .map(|t| f64::from(weights[t]) * moves.and_then(|m| m.get(t)?.as_f64()).unwrap_or(0.0))
+            .sum::<f64>();
+    let scale = plain_scale * s;
     let painted_at = if frame.is_some() { scale } else { 1.0 };
     let mut out = BodyMesh {
         bones,

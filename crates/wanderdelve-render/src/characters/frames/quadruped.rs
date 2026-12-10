@@ -35,7 +35,7 @@ use super::super::bodies::Bodies;
 use super::super::body::{BodyMesh, Bone, flesh_wear_of};
 use super::super::look::Look;
 use super::super::math::{V3, add, js_round, lerp, mul, sub};
-use super::super::mesh::{Bones, MeshOut, PathOpts, Ring, TubeOpts, bone};
+use super::super::mesh::{Bones, MeshOut, Paint, PathOpts, Ring, TubeOpts, bone};
 use super::super::paint::Painter;
 use super::{
     Joint, Pose, Posed, Roles, Shape, TAU, ease, hump, index_of, joint, mirrored, scaled, shape_of, tag,
@@ -1328,12 +1328,13 @@ fn antlers(out: &mut MeshOut, side: f64, hp: &dyn Fn(f64, f64, f64, Option<f64>)
 /// carried only by the source's bones in `map` and partly by one in `core`, each corner moved by
 /// `mv`, and carried by the bones `map` names in its place. A bone `map` names that the target
 /// hasn't is added, at its source bone's place moved, under the bone `map` names for its source's
-/// parent.
+/// parent. A `baked` source is another body, and its faces keep the colors it painted them.
 fn graft(
     target: BodyMesh,
     source: &BodyMesh,
     map: &[(&str, String)],
     core: &[&str],
+    baked: bool,
     mv: &dyn Fn(V3) -> V3,
 ) -> BodyMesh {
     let mapped = |name: &str| map.iter().find(|(k, _)| *k == name).map(|(_, v)| v.clone());
@@ -1403,7 +1404,13 @@ fn graft(
             }
         };
         out.parts.push(part as u16);
-        let paint = &source.paint_list[source.paints[v] as usize];
+        // Parts from another body keep the colors it painted them, as its painter isn't this one's.
+        let rgb = Paint::Rgb([0, 1, 2].map(|k| f64::from(source.colors[v * 3 + k])));
+        let paint = if baked {
+            &rgb
+        } else {
+            &source.paint_list[source.paints[v] as usize]
+        };
         let paint = match out.paint_list.iter().position(|p| p == paint) {
             Some(i) => i,
             None => {
@@ -1464,9 +1471,14 @@ fn hydra_heads(sp: &Species, mesh: BodyMesh) -> BodyMesh {
         .into_iter()
         .enumerate()
         .fold(mesh, |out, (i, angle)| {
-            graft(out, &source, &head_map(i + 2, "spine_03"), HEAD_PARTS, &|p| {
-                turned_y(p, base, angle)
-            })
+            graft(
+                out,
+                &source,
+                &head_map(i + 2, "spine_03"),
+                HEAD_PARTS,
+                false,
+                &|p| turned_y(p, base, angle),
+            )
         })
 }
 
@@ -1488,7 +1500,7 @@ fn chimera_parts(look: &Look, bodies: &Bodies, mesh: BodyMesh) -> BodyMesh {
         [0.0, 0.12 * look.height, -0.05 * look.height],
     );
     let goat_spine = bone_at(&goat, "spine_03");
-    let with_goat = graft(mesh, &goat, &head_map(2, "spine_02"), HEAD_PARTS, &|p| {
+    let with_goat = graft(mesh, &goat, &head_map(2, "spine_02"), HEAD_PARTS, true, &|p| {
         add(sub(p, goat_spine), back)
     });
     let snake_look = Look {
@@ -1512,7 +1524,7 @@ fn chimera_parts(look: &Look, bodies: &Bodies, mesh: BodyMesh) -> BodyMesh {
         ("head", "snake_head".to_string()),
         ("jaw", "snake_jaw".to_string()),
     ];
-    graft(with_goat, &snake, &map, &["head", "jaw"], &mv)
+    graft(with_goat, &snake, &map, &["head", "jaw"], true, &mv)
 }
 
 /// A pose made in code.
