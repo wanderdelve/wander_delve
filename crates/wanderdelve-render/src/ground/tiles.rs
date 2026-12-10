@@ -99,6 +99,8 @@ pub struct PlacedObject {
     /// How its placement says it looks beyond its kind: its colours and its signs' wording; None
     /// for as its kind does.
     pub looks: Option<Arc<wanderdelve_ground::Looks>>,
+    /// Whether its placement says its light shines only at night, or None for as its kind says.
+    pub night: Option<bool>,
 }
 
 /// A cave network: its slug, and the box its rock's in, continent feet, low corner then high.
@@ -217,6 +219,7 @@ impl TileSource for Ground {
                 height: t.height,
                 kind: t.kind,
                 looks: t.looks,
+                night: t.night,
             })
             .collect()
     }

@@ -165,6 +165,7 @@ impl crate::ground::tiles::TileSource for Placed {
             scale,
             height,
             looks: None,
+            night: None,
         };
         if (tx, tz) == (2, 0) {
             return vec![
@@ -197,10 +198,12 @@ impl crate::ground::tiles::TileSource for Placed {
                 at("built:bvill014", 1.0, 1.0, 6.0),
                 crate::ground::tiles::PlacedObject {
                     looks: red.clone(),
+                    night: None,
                     ..at("built:bvill014", 2.0, 1.0, 6.0)
                 },
                 crate::ground::tiles::PlacedObject {
                     looks: red,
+                    night: None,
                     ..at("built:bvill014", 3.0, 1.0, 6.0)
                 },
                 crate::ground::tiles::PlacedObject {

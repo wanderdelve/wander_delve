@@ -54,6 +54,7 @@ impl Ground {
             solid: kind.solid(),
             blocking: placement_blocking(p, kind.solid.as_ref()),
             looks: p.looks().map(Arc::new),
+            night: p.night_light(),
             ..Default::default()
         }))
     }

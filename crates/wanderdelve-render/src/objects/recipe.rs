@@ -80,6 +80,9 @@ pub struct Recipe {
     /// Rebuilt crude for far off.
     #[serde(default)]
     pub lofi: bool,
+    /// How it shines, or None for an object that doesn't.
+    #[serde(default)]
+    pub light: Option<crate::lighting::sources::Light>,
 }
 
 impl Recipe {

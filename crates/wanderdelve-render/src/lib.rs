@@ -12,6 +12,7 @@ pub mod day_night;
 pub mod frame;
 pub mod gpu;
 pub mod ground;
+pub mod lighting;
 pub mod looks;
 pub mod objects;
 pub mod offscreen;

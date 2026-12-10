@@ -83,6 +83,13 @@ pub struct Looks {
 }
 
 impl Placement {
+    /// Whether its settings say its light shines only at night, in place of what its kind says;
+    /// None where they say nothing of it.
+    pub fn night_light(&self) -> Option<bool> {
+        let settings: serde_json::Value = serde_json::from_str(self.settings.as_deref()?).ok()?;
+        settings["light"]["night"].as_bool()
+    }
+
     /// How its settings say it looks, or None where they say nothing of it. What isn't a string
     /// is left out.
     pub fn looks(&self) -> Option<Looks> {
@@ -228,6 +235,25 @@ mod tests {
             None,
             "one with no settings looks as its kind does"
         );
+    }
+
+    #[test]
+    fn a_placements_own_night_setting_comes_from_its_settings() {
+        let rock = vec!["rock".to_string()];
+        let got = read_placements(
+            "o AAAAAAAYEgobjx0001AAAAAAAYEgobjx0002AAAAAAAYAg",
+            0.0,
+            0.0,
+            &rock,
+            &[
+                r#"d objx0001 {"light":{"night":false}}"#,
+                r#"d objx0002 {"label":"x"}"#,
+            ],
+        )
+        .unwrap();
+        assert_eq!(got[0].night_light(), Some(false));
+        assert_eq!(got[1].night_light(), None);
+        assert_eq!(got[2].night_light(), None, "one with no settings");
     }
 
     #[test]
