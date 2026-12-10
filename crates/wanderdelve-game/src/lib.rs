@@ -10,6 +10,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+pub mod installed;
+
 use serde::{Deserialize, Serialize};
 use wanderdelve_source::manifest::{Kind, Manifest, Version};
 use wanderdelve_source::release::hash_of;

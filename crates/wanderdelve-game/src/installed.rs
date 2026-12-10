@@ -1,0 +1,182 @@
+//! The installed packages: release zips in one folder, `packages/`, each named
+//! `<slug>-<version>-<hash8>.zip` and never changed once there. A package from anywhere (bundled
+//! with the app, or downloaded from a server) gets in only through `install`, which checks it
+//! first: its hash, the zip's safety checks, its manifest and its records file.
+
+use std::path::{Path, PathBuf};
+
+use sha2::{Digest, Sha256};
+use wanderdelve_source::files::Folder;
+use wanderdelve_source::manifest::{Kind, Manifest, Version};
+use wanderdelve_source::release::hash_of;
+
+use crate::{Error, Game, Result};
+
+/// An installed package: its manifest, and where its release is.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Installed {
+    pub manifest: Manifest,
+    pub path: PathBuf,
+}
+
+/// The installed packages' folder.
+#[derive(Debug, Clone)]
+pub struct Packages {
+    dir: PathBuf,
+}
+
+impl Packages {
+    pub fn new(dir: impl Into<PathBuf>) -> Packages {
+        Packages { dir: dir.into() }
+    }
+
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    /// Installs release `bytes`, which must hash to `hash` when it's given: where it went. One
+    /// already installed is left as it is.
+    pub fn install(&self, bytes: &[u8], hash: Option<&str>) -> Result<PathBuf> {
+        let have: String = Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect();
+        if let Some(want) = hash
+            && want != have
+        {
+            return Err(Error::Changed("the package".into(), have));
+        }
+        let shown = self.dir.display().to_string();
+        std::fs::create_dir_all(&self.dir).map_err(|e| Error::Io(shown.clone(), e))?;
+        let part = self.dir.join(format!("{}.part", &have[..8]));
+        std::fs::write(&part, bytes).map_err(|e| Error::Io(part.display().to_string(), e))?;
+        let checked = check(&part);
+        let manifest = match checked {
+            Ok(m) => m,
+            Err(e) => {
+                let _ = std::fs::remove_file(&part);
+                return Err(e);
+            }
+        };
+        let path = self.dir.join(format!(
+            "{}-{}-{}.zip",
+            manifest.slug,
+            manifest.version,
+            &have[..8]
+        ));
+        if path.is_file() {
+            let _ = std::fs::remove_file(&part);
+            return Ok(path);
+        }
+        let mut read_only = std::fs::metadata(&part)
+            .map_err(|e| Error::Io(shown.clone(), e))?
+            .permissions();
+        read_only.set_readonly(true);
+        std::fs::set_permissions(&part, read_only).map_err(|e| Error::Io(shown.clone(), e))?;
+        std::fs::rename(&part, &path).map_err(|e| Error::Io(shown, e))?;
+        Ok(path)
+    }
+
+    /// Installs the release at `path`, as `install` does.
+    pub fn install_file(&self, path: &Path) -> Result<PathBuf> {
+        let bytes = std::fs::read(path).map_err(|e| Error::Io(path.display().to_string(), e))?;
+        self.install(&bytes, None)
+    }
+
+    /// Whether a release with this hash is installed, by its name.
+    pub fn has(&self, slug: &str, version: Version, hash: &str) -> bool {
+        self.dir
+            .join(format!("{slug}-{version}-{}.zip", hash.get(..8).unwrap_or(hash)))
+            .is_file()
+    }
+
+    /// The installed packages, in order of slug then version; those that don't read are left
+    /// out, with a warning.
+    pub fn list(&self) -> Vec<Installed> {
+        let Ok(dir) = std::fs::read_dir(&self.dir) else {
+            return Vec::new();
+        };
+        let mut out: Vec<Installed> = dir
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|e| e == "zip"))
+            .filter_map(
+                |path| match Folder::open(&path).and_then(|f| Manifest::read(&f)) {
+                    Ok(manifest) => Some(Installed { manifest, path }),
+                    Err(e) => {
+                        tracing::warn!("packages: skipping {}: {e}", path.display());
+                        None
+                    }
+                },
+            )
+            .collect();
+        out.sort_by(|a, b| {
+            (&a.manifest.slug, a.manifest.version, &a.path).cmp(&(
+                &b.manifest.slug,
+                b.manifest.version,
+                &b.path,
+            ))
+        });
+        out
+    }
+
+    /// The installed packages of kind `kind`.
+    pub fn of_kind(&self, kind: Kind) -> Vec<Installed> {
+        self.list()
+            .into_iter()
+            .filter(|p| p.manifest.kind == kind)
+            .collect()
+    }
+
+    /// The newest installed release of each package, in order of slug.
+    pub fn newest(&self) -> Vec<Installed> {
+        let mut out: Vec<Installed> = Vec::new();
+        for p in self.list() {
+            match out.last_mut() {
+                Some(last) if last.manifest.slug == p.manifest.slug => *last = p,
+                _ => out.push(p),
+            }
+        }
+        out
+    }
+
+    /// Deletes an installed release, unless it's a World a Game in folder `games` is made from.
+    pub fn delete(&self, path: &Path, games: &Path) -> Result<()> {
+        let hash = hash_of(path)?;
+        for game in games_in(games) {
+            let world = game.file.packages.iter().find(|p| p.slug == game.file.world);
+            if world.is_some_and(|p| p.hash == hash) {
+                return Err(Error::Invalid(format!(
+                    "{} is the World of the Game {}",
+                    path.display(),
+                    game.file.name
+                )));
+            }
+        }
+        let mut writable = std::fs::metadata(path)
+            .map_err(|e| Error::Io(path.display().to_string(), e))?
+            .permissions();
+        #[allow(clippy::permissions_set_readonly_false)]
+        writable.set_readonly(false);
+        let _ = std::fs::set_permissions(path, writable);
+        std::fs::remove_file(path).map_err(|e| Error::Io(path.display().to_string(), e))
+    }
+}
+
+/// The Games in folder `games`, each a folder with a game.toml; those that don't read are left
+/// out.
+pub fn games_in(games: &Path) -> Vec<Game> {
+    let Ok(dir) = std::fs::read_dir(games) else {
+        return Vec::new();
+    };
+    let mut out: Vec<Game> = dir.flatten().filter_map(|e| Game::read(&e.path()).ok()).collect();
+    out.sort_by(|a, b| a.folder.cmp(&b.folder));
+    out
+}
+
+/// A release's manifest, once the zip, its manifest and its records file are checked.
+fn check(path: &Path) -> Result<Manifest> {
+    let folder = Folder::open(path)?;
+    let manifest = Manifest::read(&folder)?;
+    if let Some(contents) = folder.release_contents() {
+        contents?;
+    }
+    Ok(manifest)
+}
