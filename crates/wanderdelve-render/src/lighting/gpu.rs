@@ -1,0 +1,308 @@
+//! The placed lights on the GPU, in every pass's group 0 beside the frame's uniforms: the
+//! palette as it is this moment, where the area grid and the ground window are, the camera they
+//! fade from, and the day's dimming (binding 1); the area grid's channels (2); the ground's light
+//! round the camera (3); and how it's sampled between corners (4). A thread works out the lights
+//! (window.rs) as the camera moves LOOK_EVERY_FT.
+
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
+
+use bytemuck::{Pod, Zeroable};
+use wanderdelve_ground::CELL_FT;
+
+use super::channels::AREA_FT;
+use super::palette::{Entry, PALETTE, dim, value};
+use super::window::{GRID_AREAS, LOOK_EVERY_FT, LightWork, Shown, WINDOW_TEXELS};
+use crate::Gpu;
+use crate::ground::loader::Shared;
+
+/// The lights' uniforms, as `frame.wgsl` reads them.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Pod, Zeroable)]
+struct LightUniforms {
+    palette: [[f32; 4]; PALETTE],
+    /// The area grid's corner in feet, how wide an area is, and its areas a side.
+    grid: [f32; 4],
+    /// The ground window's corner in feet, how far apart its texels are, and its texels a side.
+    window: [f32; 4],
+    /// The camera, which lights fade out from, and how much of a light the day leaves showing.
+    focus: [f32; 4],
+}
+
+/// The bind group layout entries the lights add to the frame's.
+pub fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 4] {
+    let fragment = wgpu::ShaderStages::VERTEX_FRAGMENT;
+    let texture = |binding, sample_type| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: fragment,
+        ty: wgpu::BindingType::Texture {
+            sample_type,
+            view_dimension: wgpu::TextureViewDimension::D2Array,
+            multisampled: false,
+        },
+        count: None,
+    };
+    [
+        wgpu::BindGroupLayoutEntry {
+            binding: 1,
+            visibility: fragment,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        },
+        texture(2, wgpu::TextureSampleType::Uint),
+        texture(3, wgpu::TextureSampleType::Float { filterable: true }),
+        wgpu::BindGroupLayoutEntry {
+            binding: 4,
+            visibility: fragment,
+            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+            count: None,
+        },
+    ]
+}
+
+/// The thread working out the lights, for one source.
+struct Worker {
+    source: Shared,
+    ask: Sender<(f64, f64)>,
+    done: Receiver<Shown>,
+}
+
+impl Worker {
+    fn new(source: Shared) -> Worker {
+        let (ask, asked) = channel::<(f64, f64)>();
+        let (send, done) = channel();
+        let theirs = source.clone();
+        std::thread::Builder::new()
+            .name("lights".into())
+            .spawn(move || {
+                let mut work = LightWork::default();
+                while let Ok(mut at) = asked.recv() {
+                    // Only the latest place matters.
+                    while let Ok(later) = asked.try_recv() {
+                        at = later;
+                    }
+                    if send.send(work.work(theirs.as_ref(), at.0, at.1)).is_err() {
+                        return;
+                    }
+                }
+            })
+            .expect("the lights' thread starts");
+        Worker { source, ask, done }
+    }
+}
+
+/// The placed lights' GPU side.
+pub struct Lights {
+    uniforms: wgpu::Buffer,
+    grid: wgpu::Texture,
+    window: wgpu::Texture,
+    views: [wgpu::TextureView; 2],
+    sampler: wgpu::Sampler,
+    worker: Option<Worker>,
+    /// Where the lights were last asked for, by LOOK_EVERY_FT square, and how many answers are
+    /// still to come.
+    asked: Option<(i64, i64)>,
+    waiting: usize,
+    entries: Vec<Entry>,
+    grid_at: (i64, i64),
+    window_at: (i64, i64),
+    /// How many lights shine, as last worked out.
+    pub lights: usize,
+}
+
+impl Lights {
+    pub fn new(gpu: &Gpu) -> Lights {
+        let texture = |label, side: usize, format| {
+            gpu.device.create_texture(&wgpu::TextureDescriptor {
+                label: Some(label),
+                size: wgpu::Extent3d {
+                    width: side as u32,
+                    height: side as u32,
+                    depth_or_array_layers: 2,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+            })
+        };
+        let grid = texture("light grid", GRID_AREAS, wgpu::TextureFormat::Rgba8Uint);
+        let window = texture("ground light", WINDOW_TEXELS, wgpu::TextureFormat::Rgba8Unorm);
+        let array = wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::D2Array),
+            ..Default::default()
+        };
+        let views = [grid.create_view(&array), window.create_view(&array)];
+        Lights {
+            uniforms: gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("lights"),
+                size: std::mem::size_of::<LightUniforms>() as u64,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            }),
+            grid,
+            window,
+            views,
+            sampler: gpu.device.create_sampler(&wgpu::SamplerDescriptor {
+                label: Some("ground light"),
+                mag_filter: wgpu::FilterMode::Linear,
+                min_filter: wgpu::FilterMode::Linear,
+                ..Default::default()
+            }),
+            worker: None,
+            asked: None,
+            waiting: 0,
+            entries: Vec::new(),
+            grid_at: (0, 0),
+            window_at: (0, 0),
+            lights: 0,
+        }
+    }
+
+    /// The bind group entries the lights add to the frame's.
+    pub fn bind_entries(&self) -> [wgpu::BindGroupEntry<'_>; 4] {
+        [
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: self.uniforms.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::TextureView(&self.views[0]),
+            },
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: wgpu::BindingResource::TextureView(&self.views[1]),
+            },
+            wgpu::BindGroupEntry {
+                binding: 4,
+                resource: wgpu::BindingResource::Sampler(&self.sampler),
+            },
+        ]
+    }
+
+    /// Asks for the lights round (x, z) from `source` when the camera's moved on, and takes up
+    /// what's been worked out.
+    pub fn prepare(&mut self, gpu: &Gpu, source: Option<&Shared>, x: f32, z: f32) {
+        let Some(source) = source else {
+            self.worker = None;
+            self.asked = None;
+            self.entries.clear();
+            self.lights = 0;
+            return;
+        };
+        if !self
+            .worker
+            .as_ref()
+            .is_some_and(|w| Arc::ptr_eq(&w.source, source))
+        {
+            self.worker = Some(Worker::new(source.clone()));
+            self.asked = None;
+            self.waiting = 0;
+        }
+        let worker = self.worker.as_ref().expect("just made");
+        let look = (
+            (f64::from(x) / LOOK_EVERY_FT).floor() as i64,
+            (f64::from(z) / LOOK_EVERY_FT).floor() as i64,
+        );
+        if self.asked != Some(look) {
+            self.asked = Some(look);
+            self.waiting += 1;
+            // A worker gone is a source gone; the next frame makes another.
+            let _ = worker.ask.send((f64::from(x), f64::from(z)));
+        }
+        let mut latest = None;
+        loop {
+            match worker.done.try_recv() {
+                Ok(shown) => {
+                    self.waiting = self.waiting.saturating_sub(1);
+                    latest = Some(shown);
+                }
+                Err(TryRecvError::Empty) => break,
+                // Its thread's gone: nothing more is coming.
+                Err(TryRecvError::Disconnected) => {
+                    self.waiting = 0;
+                    break;
+                }
+            }
+        }
+        if let Some(shown) = latest {
+            self.show(gpu, shown);
+        }
+    }
+
+    /// Whether lights asked for are still being worked out.
+    pub fn busy(&self) -> bool {
+        self.worker.is_some() && self.waiting > 0
+    }
+
+    fn show(&mut self, gpu: &Gpu, shown: Shown) {
+        let write = |texture: &wgpu::Texture, side: usize, layers: &[Vec<u8>; 2]| {
+            for (layer, bytes) in layers.iter().enumerate() {
+                gpu.queue.write_texture(
+                    wgpu::TexelCopyTextureInfo {
+                        texture,
+                        mip_level: 0,
+                        origin: wgpu::Origin3d {
+                            x: 0,
+                            y: 0,
+                            z: layer as u32,
+                        },
+                        aspect: wgpu::TextureAspect::All,
+                    },
+                    bytes,
+                    wgpu::TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(side as u32 * 4),
+                        rows_per_image: Some(side as u32),
+                    },
+                    wgpu::Extent3d {
+                        width: side as u32,
+                        height: side as u32,
+                        depth_or_array_layers: 1,
+                    },
+                );
+            }
+        };
+        write(&self.grid, GRID_AREAS, &shown.grid);
+        write(&self.window, WINDOW_TEXELS, &shown.window);
+        self.entries = shown.entries;
+        self.grid_at = shown.grid_at;
+        self.window_at = shown.window_at;
+        self.lights = shown.lights;
+    }
+
+    /// Sets the palette as it is `seconds` into the frame's clock, `darkness` 0 by day to 1 at
+    /// night, with the camera at `focus`.
+    pub fn write(&self, gpu: &Gpu, seconds: f32, darkness: f32, focus: glam::Vec3) {
+        let (now, dark) = (f64::from(seconds) * 1000.0, f64::from(darkness));
+        let mut palette = [[0.0; 4]; PALETTE];
+        for e in &self.entries {
+            palette[e.index as usize] = value(e, now, dark, true, 1.0);
+        }
+        let uniforms = LightUniforms {
+            palette,
+            grid: [
+                (self.grid_at.0 as f64 * AREA_FT) as f32,
+                (self.grid_at.1 as f64 * AREA_FT) as f32,
+                AREA_FT as f32,
+                GRID_AREAS as f32,
+            ],
+            window: [
+                (self.window_at.0 as f64 * CELL_FT) as f32,
+                (self.window_at.1 as f64 * CELL_FT) as f32,
+                CELL_FT as f32,
+                WINDOW_TEXELS as f32,
+            ],
+            focus: [focus.x, focus.y, focus.z, dim(dark) as f32],
+        };
+        gpu.queue
+            .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
+    }
+}

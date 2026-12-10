@@ -832,3 +832,86 @@ fn ability_shapes_show_over_the_sea() {
     let changed = plain.pixels().zip(lit.pixels()).filter(|(a, b)| a != b).count();
     assert!(changed > 2000, "{changed} pixels changed");
 }
+
+/// A flat lawn at height 0, with a lamp or not standing at (100, 100), shining 15 ft at night.
+struct LampLawn(bool);
+
+impl crate::ground::TileSource for LampLawn {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        crate::ground::TileSource::tile(&Lawn, tx, tz)
+    }
+    fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
+        Some(0.0)
+    }
+    fn placed_objects(&self, tx: i64, tz: i64) -> Vec<crate::ground::tiles::PlacedObject> {
+        if !self.0 || (tx, tz) != (0, 0) {
+            return Vec::new();
+        }
+        vec![crate::ground::tiles::PlacedObject {
+            kind: "built:lamp".into(),
+            at: [100.0, 0.0, 100.0],
+            yaw: 0.0,
+            scale: 1.0,
+            height: 1.0,
+            looks: None,
+            night: None,
+        }]
+    }
+    fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
+        let lamp = br##"{"palette": [{"color": "#555555"}], "pieces": [{"type": "box", "size": [0.3, 0.3, 0.3], "at": [0, 0.15, 0]}],
+            "light": {"color": "#ffb060", "night": true, "radius": 15, "strength": 1.5, "at": [0, 6, 0]}}"##;
+        (kind == "built:lamp")
+            .then(|| std::sync::Arc::new(crate::objects::recipe::Recipe::parse(lamp).unwrap()))
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_lamp_lights_the_ground_round_it_warm_at_night_and_hardly_by_day() {
+    use crate::day_night::{MIDDAY, MIDNIGHT, sky_at};
+    use crate::sky::Sky;
+    let gpu = Gpu::headless().unwrap();
+    let camera = Camera {
+        at: Vec3::new(100.0, 40.0, 100.0),
+        heading: 0.0,
+        tilt: -89.0,
+        fov: 60.0,
+        aspect: 1.0,
+    };
+    let draw = |lamp: bool, cycles: f64, name: &str| {
+        let mut renderer = Renderer::new(&gpu);
+        renderer.ground = Some(std::sync::Arc::new(LampLawn(lamp)));
+        renderer.sky = Sky::at(&sky_at(cycles));
+        renderer.settle(&gpu, &camera);
+        let picture = Offscreen::new(&gpu, 128, 128);
+        renderer.draw(&gpu, &camera, &picture.view(), (128, 128));
+        let image = picture.read(&gpu);
+        if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+            image.save(format!("{dir}/{name}.png")).unwrap();
+        }
+        let at = |x: u32, y: u32| image.get_pixel(x, y).0.map(i32::from);
+        (at(64, 54), at(2, 2), renderer.lights.lights)
+    };
+    let (dark_middle, dark_corner, none) = draw(false, MIDNIGHT, "lamp-none");
+    let (lit_middle, lit_corner, one) = draw(true, MIDNIGHT, "lamp-night");
+    assert_eq!((none, one), (0, 1));
+    // Brighter under the lamp, and warm: more red than blue, though the night's grading greys
+    // dim light.
+    assert!(
+        lit_middle[0] > dark_middle[0] + 20,
+        "{lit_middle:?} vs {dark_middle:?}"
+    );
+    assert!(lit_middle[0] > lit_middle[2] + 5, "{lit_middle:?}");
+    // Past its reach, as dark as without it.
+    assert!(
+        (lit_corner[0] - dark_corner[0]).abs() <= 2,
+        "{lit_corner:?} vs {dark_corner:?}"
+    );
+    // A night light doesn't shine by day.
+    let (day_lamp, _, _) = draw(true, MIDDAY, "lamp-day");
+    let (day_none, _, _) = draw(false, MIDDAY, "lamp-day-none");
+    assert!(
+        (day_lamp[0] - day_none[0]).abs() <= 2,
+        "{day_lamp:?} vs {day_none:?}"
+    );
+}

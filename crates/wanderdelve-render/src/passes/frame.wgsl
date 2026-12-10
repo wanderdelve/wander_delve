@@ -22,6 +22,62 @@ struct Frame {
 
 @group(0) @binding(0) var<uniform> frame: Frame;
 
+// The placed lights (lighting/gpu.rs): the palette as it is now, each entry's w 1 for lights the
+// day outshines on the surface; where the area grid and the ground window are; and the camera,
+// which they fade out from, with how much of a light the day leaves showing.
+struct Lights {
+    palette: array<vec4<f32>, 64>,
+    grid: vec4<f32>,
+    window: vec4<f32>,
+    focus: vec4<f32>,
+}
+
+@group(0) @binding(1) var<uniform> lights: Lights;
+// Each area's palette entry in each of 8 channels, four a layer.
+@group(0) @binding(2) var light_grid: texture_2d_array<u32>;
+// The ground's light round the camera, a texel a ground corner, four channels a layer.
+@group(0) @binding(3) var ground_light: texture_2d_array<f32>;
+@group(0) @binding(4) var light_sampler: sampler;
+
+// A stored 1 means this much light, so lights can overlap; and lights fade out between these
+// distances from the camera.
+const STORED_SCALE: f32 = 2.0;
+const LIGHT_FADE_FROM_FT: f32 = 500.0;
+const LIGHT_FADE_TO_FT: f32 = 800.0;
+
+fn light_entry(k: u32, dim: f32) -> vec3<f32> {
+    let p = lights.palette[k];
+    return p.rgb * mix(1.0, dim, p.w);
+}
+
+// The light at `at` from its eight channels' amounts, by its area's channels and the palette,
+// with the day's dimming `dim` (1 for none). Linear.
+fn placed_light(a: vec4<f32>, b: vec4<f32>, at: vec3<f32>, dim: f32) -> vec3<f32> {
+    let area = vec2<i32>(floor((at.xz - lights.grid.xy) / lights.grid.z));
+    let side = i32(lights.grid.w);
+    if any(area < vec2<i32>(0)) || any(area >= vec2<i32>(side)) {
+        return vec3<f32>(0.0);
+    }
+    let ka = textureLoad(light_grid, area, 0, 0);
+    let kb = textureLoad(light_grid, area, 1, 0);
+    let sum = a.x * light_entry(ka.x, dim) + a.y * light_entry(ka.y, dim) + a.z * light_entry(ka.z, dim)
+        + a.w * light_entry(ka.w, dim) + b.x * light_entry(kb.x, dim) + b.y * light_entry(kb.y, dim)
+        + b.z * light_entry(kb.z, dim) + b.w * light_entry(kb.w, dim);
+    let near = 1.0 - smoothstep(LIGHT_FADE_FROM_FT, LIGHT_FADE_TO_FT, distance(at, lights.focus.xyz));
+    return near * STORED_SCALE * sum;
+}
+
+// The placed lights' light on the ground at `at`, on the surface. Linear.
+fn ground_placed_light(at: vec3<f32>) -> vec3<f32> {
+    let uv = ((at.xz - lights.window.xy) / lights.window.z + 0.5) / lights.window.w;
+    if any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0)) {
+        return vec3<f32>(0.0);
+    }
+    let a = textureSampleLevel(ground_light, light_sampler, uv, 0, 0.0);
+    let b = textureSampleLevel(ground_light, light_sampler, uv, 1, 0.0);
+    return placed_light(a, b, at, lights.focus.w);
+}
+
 // The sky's color looking along `dir`, a unit vector, in sRGB (sky.rs's Sky::color).
 fn sky_color(dir: vec3<f32>) -> vec3<f32> {
     let up = max(dir.y, 0.0);

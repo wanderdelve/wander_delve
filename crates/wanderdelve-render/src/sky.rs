@@ -42,6 +42,8 @@ pub struct Sky {
     pub grade: f32,
     /// How far the stars have wheeled round the pole, radians.
     pub turn: f32,
+    /// How dark it is, 0 by day to 1 at night, as placed lights take it.
+    pub darkness: f32,
 }
 
 impl Sky {
@@ -98,6 +100,7 @@ impl Sky {
             ground_light: rgb(0x2a3448).lerp(rgb(0x445533), daylight),
             grade: (0.65 - 0.12 * near_full) * (1.0 - daylight),
             turn: at.turn as f32,
+            darkness: at.darkness as f32,
         }
     }
 

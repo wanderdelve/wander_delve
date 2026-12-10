@@ -1,10 +1,11 @@
 //! Placed lights, as the old client's `lighting/` has them: what shines and from where
 //! (`sources`), what each sees (`records`), the channels
 //! they're kept in (`channels`), their colours as they are each moment (`palette`), the
-//! light they shed on the ground (`ground`), and all of it round the camera as the shaders
-//! take it (`window`).
+//! light they shed on the ground (`ground`), all of it round the camera as the shaders take
+//! it (`window`), and on the GPU (`gpu`).
 
 pub mod channels;
+pub mod gpu;
 pub mod ground;
 pub mod palette;
 pub mod records;

@@ -5,6 +5,7 @@ use wgpu::util::DeviceExt;
 use crate::budget::Budget;
 use crate::frame::FrameUniforms;
 use crate::ground::loader::Shared;
+use crate::lighting::gpu::Lights;
 use crate::passes::caves::CavePass;
 use crate::passes::clutter::ClutterPass;
 use crate::passes::ground::GroundPass;
@@ -46,6 +47,8 @@ pub struct Renderer {
     uniforms: wgpu::Buffer,
     frame: wgpu::BindGroup,
     passes: Vec<Box<dyn Pass>>,
+    /// The placed lights, which every pass may take.
+    pub lights: Lights,
     stretch: Stretch,
     targets: Option<Targets>,
     /// When it started, for the clouds' drift.
@@ -83,24 +86,33 @@ impl Renderer {
             .device
             .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("frame"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                }],
+                entries: &[
+                    &[wgpu::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    }][..],
+                    &crate::lighting::gpu::layout_entries(),
+                ]
+                .concat(),
             });
+        let lights = Lights::new(gpu);
         let frame = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("frame"),
             layout: &frame_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: uniforms.as_entire_binding(),
-            }],
+            entries: &[
+                &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: uniforms.as_entire_binding(),
+                }][..],
+                &lights.bind_entries(),
+            ]
+            .concat(),
         });
         let context = Context {
             device: &gpu.device,
@@ -132,6 +144,7 @@ impl Renderer {
             uniforms,
             frame,
             passes,
+            lights,
             stretch: Stretch::new(&gpu.device),
             targets: None,
             started: std::time::Instant::now(),
@@ -155,6 +168,8 @@ impl Renderer {
     /// Makes ready what `camera` sees, as a frame does.
     fn prepare(&mut self, gpu: &Gpu, camera: &Camera, settling: bool) {
         let seconds = (!settling).then(|| self.started.elapsed().as_secs_f32());
+        self.lights
+            .prepare(gpu, self.ground.as_ref(), camera.at.x, camera.at.z);
         let mut prepare = Prepare {
             seconds,
             gpu,
@@ -172,7 +187,7 @@ impl Renderer {
 
     /// Whether any pass is still making ready what it would draw.
     pub fn busy(&self) -> bool {
-        self.passes.iter().any(|pass| pass.busy())
+        self.lights.busy() || self.passes.iter().any(|pass| pass.busy())
     }
 
     /// Waits till everything `camera` sees is ready to draw, as tools do before a picture.
@@ -193,6 +208,7 @@ impl Renderer {
         let uniforms = FrameUniforms::new(camera, self.fog(), &self.sky, seconds);
         gpu.queue
             .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
+        self.lights.write(gpu, seconds, self.sky.darkness, camera.at);
         let drawn = self.settings.drawn(size);
         let smaller = drawn != size;
         if self

@@ -377,6 +377,6 @@ fn fs(in: Out) -> @location(0) vec4<f32> {
         detail *= 0.6 + 0.3 * grain.x + 0.35 * grain.y + 0.25 * grain.z;
         albedo = mix(far, detail, near);
     }
-    let color = to_srgb(lit(albedo, normal));
+    let color = to_srgb(lit(albedo, normal) + albedo * ground_placed_light(p));
     return vec4<f32>(fogged(color, p), 1.0);
 }
