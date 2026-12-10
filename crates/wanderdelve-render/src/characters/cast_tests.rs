@@ -62,6 +62,7 @@ fn unit(id: i64, look: &Value, stance: Stance) -> Unit<'_> {
         at: [10.0, 0.0, 20.0],
         yaw: 0.0,
         stance,
+        hidden: false,
     }
 }
 
@@ -138,4 +139,12 @@ fn everyone_is_drawn_once_made_and_moves_as_they_go() {
     let first = cast.frame(&kit, &[unit(1, &bald, dead.clone())], 5.0);
     let later = cast.frame(&kit, &[unit(1, &bald, dead)], 5.0);
     assert_eq!(first[0].matrices, later[0].matrices);
+    // One hidden isn't drawn, but is kept: shown again, it's the same figure.
+    let hidden = Unit {
+        hidden: true,
+        ..unit(1, &bald, standing.clone())
+    };
+    assert!(cast.frame(&kit, &[hidden], 0.1).is_empty());
+    let shown = cast.frame(&kit, &[unit(1, &bald, standing.clone())], 0.1);
+    assert_eq!(shown[0].mesh.id, first[0].mesh.id);
 }

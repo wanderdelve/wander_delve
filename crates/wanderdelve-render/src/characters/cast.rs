@@ -106,6 +106,8 @@ pub struct Unit<'a> {
     pub at: [f64; 3],
     pub yaw: f64,
     pub stance: Stance,
+    /// Kept and posed, but not drawn, as your own body is while the camera sees from your eyes.
+    pub hidden: bool,
 }
 
 /// A unit as drawn: the look it was made from, its figure's mesh, its rig, a creature's roles'
@@ -148,6 +150,9 @@ impl Cast {
             }
             let drawn = self.drawn.get_mut(&unit.id).expect("just made");
             let pose = drawn.play(kit, &unit.stance, dt);
+            if unit.hidden {
+                continue;
+            }
             out.push(Figure::placed(
                 drawn.mesh.clone(),
                 &pose,

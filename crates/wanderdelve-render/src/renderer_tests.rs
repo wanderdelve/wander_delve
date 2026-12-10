@@ -1567,6 +1567,7 @@ fn creatures_stand_and_walk_on_their_own_frames() {
                 at: [76.0 + 16.0 * (i % 4) as f64, 0.0, 100.0 + 18.0 * (i / 4) as f64],
                 yaw: std::f64::consts::PI,
                 stance: stance.clone(),
+                hidden: false,
             })
             .collect();
         let mut cast = Cast::default();

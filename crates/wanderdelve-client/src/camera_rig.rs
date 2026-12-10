@@ -30,6 +30,8 @@ const HOLD_S: f64 = 0.3;
 /// Within this of where it's zoomed to, it's there, not pushed in.
 const REACHED_FT: f64 = 0.05;
 const EASE_S: f64 = 0.25;
+/// Pushed in nearer your eyes than this, the camera sees from them, and your body isn't drawn.
+pub const FIRST_PERSON_FT: f64 = 2.0;
 /// How far over the ground it keeps.
 const LIFT_FT: f64 = 1.5;
 /// How far the pitch has to be from where it rests before swimming forward goes up or down.
@@ -184,6 +186,11 @@ impl Rig {
         }
     }
 
+    /// Whether something behind you has pushed the camera in so near that it sees from your eyes.
+    pub fn first_person(&self) -> bool {
+        self.reach.is_some_and(|reach| reach < FIRST_PERSON_FT)
+    }
+
     /// The camera `dt` on, over `walker` with eyes `eye_ft` over its feet, kept clear of `ground`,
     /// for a view `aspect` wide over high.
     pub fn place(
@@ -211,7 +218,11 @@ impl Rig {
         self.clear_for = if clear > reach { self.clear_for + dt } else { 0.0 };
         let reach = reach_step(reach, clear, self.clear_for, dt);
         self.reach = Some(reach);
-        let mut at = ahead(head, away, reach);
+        let mut at = if self.first_person() {
+            head
+        } else {
+            ahead(head, away, reach)
+        };
         // Kept over the ground.
         if let Some(under) = ground
             .sample(at[0], at[2])

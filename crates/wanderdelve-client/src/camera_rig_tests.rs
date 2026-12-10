@@ -1,7 +1,8 @@
 use wanderdelve_ground::Sample;
 
 use crate::camera_rig::{
-    DISTANCE_FT, Drag, MAX_FT, MIN_FT, PITCH, Rig, eye_of, follow_step, reach_step, swim_pitch,
+    DISTANCE_FT, Drag, FIRST_PERSON_FT, MAX_FT, MIN_FT, PITCH, Rig, eye_of, follow_step, reach_step,
+    swim_pitch,
 };
 use crate::walker::{WalkGround, Walker};
 
@@ -143,4 +144,30 @@ fn a_swung_camera_drifts_back_as_soon_as_you_move() {
     }
     assert!(rig.swung.abs() < 0.05, "{}", rig.swung);
     let _ = walker;
+}
+
+#[test]
+fn pushed_in_to_your_head_it_sees_from_your_eyes_till_theres_room() {
+    let walker = Walker::new([0.0; 3], 0.0, &FLAT);
+    let flush = Land {
+        height: |_, _| 0.0,
+        wall: Some(-0.5),
+    };
+    let mut rig = Rig::default();
+    assert!(!rig.first_person());
+    let camera = rig.place(0.016, &walker, 5.5, &flush, 1.5);
+    assert!(rig.first_person());
+    assert_eq!([camera.at.x, camera.at.y, camera.at.z], [0.0, 5.5, 0.0]);
+
+    // Zoomed all the way in, with room, it stays behind you.
+    let mut zoomed = Rig::default();
+    zoomed.zoom(-100_000.0);
+    zoomed.place(0.016, &walker, 5.5, &FLAT, 1.5);
+    assert!(MIN_FT > FIRST_PERSON_FT && !zoomed.first_person());
+
+    // Once there's room, it eases back out behind you.
+    for _ in 0..120 {
+        rig.place(0.016, &walker, 5.5, &FLAT, 1.5);
+    }
+    assert!(!rig.first_person());
 }

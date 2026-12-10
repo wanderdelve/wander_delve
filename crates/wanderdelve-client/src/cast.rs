@@ -63,6 +63,8 @@ pub fn units<'a>(scene: &'a Scene, walking: &Walking) -> Vec<Unit<'a>> {
         at: w.at,
         yaw: w.yaw,
         stance: your_stance(w),
+        // Seeing from your eyes, you don't see your own body.
+        hidden: walking.rig.first_person(),
     });
     let others = walking.others.drawn.iter().filter_map(|(id, d)| {
         let c = scene.near.get(id)?;
@@ -74,6 +76,7 @@ pub fn units<'a>(scene: &'a Scene, walking: &Walking) -> Vec<Unit<'a>> {
             at: d.shown,
             yaw: d.shown_yaw,
             stance: their_stance(&d.mv, d.vy != 0.0 || d.trip.is_some(), c.dead),
+            hidden: false,
         })
     });
     you.into_iter().chain(others).collect()
