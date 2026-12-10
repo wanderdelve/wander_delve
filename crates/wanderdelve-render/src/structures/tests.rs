@@ -137,7 +137,15 @@ fn every_triangle_faces_out_of_a_closed_wall() {
 fn a_placement_turns_its_structure_about_its_anchor() {
     let faces = build(&plan("cottage"));
     let mut out = Vec::new();
-    place(&faces.parts[0], [100.0, 10.0, 200.0], 90.0, 3, 2.0, &mut out);
+    place(
+        &faces.parts[0],
+        [100.0, 10.0, 200.0],
+        90.0,
+        3,
+        2.0,
+        None,
+        &mut out,
+    );
     let (from, to) = (&faces.parts[0].corners[0], &out[0]);
     assert!((to.at[0] - (100.0 - from.at[2])).abs() < 1e-3);
     assert!((to.at[1] - (10.0 + from.at[1])).abs() < 1e-3);
@@ -524,4 +532,45 @@ fn a_floors_light_fixtures_are_drawn_where_its_lights_are() {
     assert!(hits(&faces, [10.6, 6.0, 3.9], [10.6, 6.0, 4.2]).contains(&iron));
     assert!(hits(&faces, [4.5, 1.0, 4.03], [5.5, 1.0, 4.03]).contains(&iron));
     assert!(hits(&faces, [4.3, 2.7, 3.0], [4.3, 2.7, 5.0]).contains(&iron));
+}
+
+#[test]
+fn a_structures_corners_each_sit_on_a_light_face_a_rooms_floor_one_face() {
+    let faces = build(&roomed());
+    let corners: Vec<&crate::slabs::mesh::SlabVertex> = faces.parts.iter().flat_map(|p| &p.corners).collect();
+    assert!(
+        corners
+            .iter()
+            .all(|c| c.light > 0 && c.light as usize <= faces.lights.len())
+    );
+    // A light face's corners all lie on it, and their spots on its grid.
+    for c in &corners {
+        let f = &faces.lights[c.light as usize - 1];
+        let d: [f64; 3] = std::array::from_fn(|k| f64::from(c.at[k]) - f.origin[k]);
+        let off = d[0] * f.normal[0] + d[1] * f.normal[1] + d[2] * f.normal[2];
+        assert!(off.abs() < 1e-3, "{c:?} is {off} off its face");
+        let grid = f.face(0, &|p| p, &|w| w);
+        assert!(
+            c.spot[0] >= 0.0
+                && c.spot[0] <= (grid.nu - 1) as f32
+                && c.spot[1] >= 0.0
+                && c.spot[1] <= (grid.nv - 1) as f32
+        );
+    }
+    // Each half of the floor's top, a room's 10 by 16 ft, is one face, its spots 8 ft apart or a
+    // little less: 3 by 3 of them.
+    let tops: std::collections::HashSet<u32> = corners
+        .iter()
+        .filter(|c| c.normal[1] > 0.9 && c.at[1].abs() < 1e-3)
+        .map(|c| c.light)
+        .collect();
+    assert!(!tops.is_empty());
+    let widest = tops
+        .iter()
+        .map(|&l| faces.lights[l as usize - 1].face(0, &|p| p, &|w| w))
+        .map(|f| (f.nu, f.nv))
+        .max()
+        .unwrap();
+    assert_eq!(widest, (3, 3));
+    assert!(tops.len() >= 2, "a face a room");
 }

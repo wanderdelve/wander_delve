@@ -35,8 +35,8 @@ pub trait Blocker {
     fn enters(&self, a: [f64; 3], b: [f64; 3]) -> bool;
     /// Whether p is inside it.
     fn holds(&self, p: [f64; 3]) -> bool;
-    /// Its faces that take light.
-    fn faces(&self) -> Vec<Face>;
+    /// Its faces that take light that may be within `r` of `at`.
+    fn faces_near(&self, at: [f64; 3], r: f64) -> Vec<Face>;
 }
 
 impl Blocker for Slab {
@@ -62,7 +62,7 @@ impl Blocker for Slab {
         // A line goes into it toward p both from far over and from far under.
         Slab::enters(self, [p[0], p[1] + 300.0, p[2]], p) && Slab::enters(self, [p[0], p[1] - 300.0, p[2]], p)
     }
-    fn faces(&self) -> Vec<Face> {
+    fn faces_near(&self, _at: [f64; 3], _r: f64) -> Vec<Face> {
         slab_faces(self)
     }
 }
@@ -168,8 +168,46 @@ pub struct GroundRecord {
     pub spots: Vec<Spot>,
 }
 
-/// A placed structure, by its solids, glass among them. It has no faces of its own that take
-/// light yet.
+/// A placed structure, by its solids, glass among them, and its flat faces as it's drawn
+/// (structures/faces.rs), in its own feet.
+pub struct LitStructure {
+    pub placed: wanderdelve_ground::PlacedStructure,
+    /// Where its placement stands it, and its turn in degrees.
+    pub at: [f64; 3],
+    pub turn: f64,
+    pub faces: std::sync::Arc<Vec<crate::structures::faces::LightFace>>,
+}
+
+impl Blocker for LitStructure {
+    fn sphere(&self) -> ([f64; 3], f64) {
+        Blocker::sphere(&self.placed)
+    }
+    fn enters(&self, a: [f64; 3], b: [f64; 3]) -> bool {
+        Blocker::enters(&self.placed, a, b)
+    }
+    fn holds(&self, p: [f64; 3]) -> bool {
+        Blocker::holds(&self.placed, p)
+    }
+    fn faces_near(&self, at: [f64; 3], r: f64) -> Vec<Face> {
+        let (s, c) = self.turn.to_radians().sin_cos();
+        let way = |d: [f64; 3]| [d[0] * c - d[2] * s, d[1], d[0] * s + d[2] * c];
+        let point = |p: [f64; 3]| {
+            let w = way(p);
+            std::array::from_fn(|k| w[k] + self.at[k])
+        };
+        self.faces
+            .iter()
+            .enumerate()
+            .map(|(id, f)| f.face(id as i32, &point, &way))
+            .filter(|f| {
+                let (m, fr) = f.sphere();
+                distance(m, at) < r + fr
+            })
+            .collect()
+    }
+}
+
+/// A placed structure, by its solids, glass among them, with no faces.
 impl Blocker for wanderdelve_ground::PlacedStructure {
     fn sphere(&self) -> ([f64; 3], f64) {
         wanderdelve_ground::PlacedStructure::sphere(self).map_or(([0.0; 3], 0.0), |(c, r)| (c, r + 2.0))
@@ -180,7 +218,7 @@ impl Blocker for wanderdelve_ground::PlacedStructure {
     fn holds(&self, p: [f64; 3]) -> bool {
         self.solid_at(p, false)
     }
-    fn faces(&self) -> Vec<Face> {
+    fn faces_near(&self, _at: [f64; 3], _r: f64) -> Vec<Face> {
         Vec::new()
     }
 }
@@ -212,7 +250,7 @@ pub fn record(
     let ground = ground_of(light, &near, height_at);
     let mut faces = Vec::new();
     for n in &near {
-        for face in n.blocker.faces() {
+        for face in n.blocker.faces_near(light.at, light.radius) {
             let mut spots = vec![Spot::Hidden; face.nu * face.nv];
             let mut any = false;
             for j in 0..face.nv {

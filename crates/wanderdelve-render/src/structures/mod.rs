@@ -24,6 +24,7 @@ pub mod walls;
 #[cfg(test)]
 mod tests;
 
+use crate::lighting::atlas::structure_face_key;
 use std::collections::HashMap;
 
 use wanderdelve_ground::{
@@ -227,6 +228,7 @@ pub fn build(structure: &Structure) -> Faces {
             );
         }
     }
+    faces.settle_spots();
     faces
 }
 
@@ -247,8 +249,17 @@ pub fn footings(
 }
 
 /// Adds part `part`'s triangles to `out`, stood at `at` turned `turn_deg` about it, x toward z,
-/// wearing picture `layer`, which spans `feet`.
-pub fn place(part: &Part, at: [f64; 3], turn_deg: f64, layer: u32, feet: f64, out: &mut Vec<SlabVertex>) {
+/// wearing picture `layer`, which spans `feet`, its corners pointed at their light faces' spots
+/// in the placed lights' atlas when `lit` gives its placement's id.
+pub fn place(
+    part: &Part,
+    at: [f64; 3],
+    turn_deg: f64,
+    layer: u32,
+    feet: f64,
+    lit: Option<&str>,
+    out: &mut Vec<SlabVertex>,
+) {
     let (s, c) = turn_deg.to_radians().sin_cos();
     let turn = |x: f64, z: f64| (x * c - z * s, x * s + z * c);
     for v in &part.corners {
@@ -263,7 +274,11 @@ pub fn place(part: &Part, at: [f64; 3], turn_deg: f64, layer: u32, feet: f64, ou
             layer,
             normal: [nx as f32, v.normal[1], nz as f32],
             uv: [(v.uv[0] as f64 / feet) as f32, (v.uv[1] as f64 / feet) as f32],
-            ..Default::default()
+            light: match lit {
+                Some(id) if v.light > 0 => structure_face_key(id, v.light as i32 - 1),
+                _ => 0,
+            },
+            spot: v.spot,
         });
     }
 }

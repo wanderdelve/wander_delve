@@ -112,6 +112,49 @@ impl Face {
     }
 }
 
+impl Face {
+    /// A flat face numbered `id`, through `o`, with unit axes `u` and `v` along it and `n` out of
+    /// it, from u0 to u1 along u and v0 to v1 along v: a placed structure's.
+    pub fn flat(
+        id: i32,
+        o: [f64; 3],
+        u: [f64; 3],
+        v: [f64; 3],
+        n: [f64; 3],
+        [u0, u1, v0, v1]: [f64; 4],
+    ) -> Face {
+        let (w, h) = ((u1 - u0).max(0.0), (v1 - v0).max(0.0));
+        let (nu, nv) = (cells_of(w), cells_of(h));
+        Face {
+            id,
+            nu,
+            nv,
+            shape: Shape::Flat {
+                o,
+                u,
+                v,
+                n,
+                u0,
+                du: w / (nu - 1) as f64,
+                v0,
+                dv: h / (nv - 1) as f64,
+                off: OFF_FT,
+                sign: 1.0,
+            },
+        }
+    }
+
+    /// A sphere round it, its middle and radius.
+    pub fn sphere(&self) -> ([f64; 3], f64) {
+        let (a, b) = (self.at(0, 0), self.at(self.nu - 1, self.nv - 1));
+        let (c, d) = (self.at(self.nu - 1, 0), self.at(0, self.nv - 1));
+        let points = [a, b, c, d];
+        let middle: [f64; 3] = std::array::from_fn(|k| points.iter().map(|p| p[k]).sum::<f64>() / 4.0);
+        let r = points.iter().map(|p| length(sub(*p, middle))).fold(0.0, f64::max);
+        (middle, r + 0.5)
+    }
+}
+
 /// Which edge of a ring `s` feet round it is on, and how far along it, 0 to 1.
 fn edge_at(lengths: &[f64], mut s: f64) -> (usize, f64) {
     let mut e = 0;

@@ -5,7 +5,7 @@
 use serde_json::Value;
 use wanderdelve_ground::{RoofEnd, RoofShape, height_on};
 
-use crate::slabs::mesh::V3;
+use crate::slabs::mesh::{V3, cross, dot, scale};
 use crate::structures::faces::Faces;
 use crate::structures::walls::left_of;
 
@@ -61,7 +61,18 @@ pub fn sloped_roof_faces(
         let uv = |[x, z]: [f64; 2]| [x * up[1] - z * up[0], (x * up[0] + z * up[1]) * stretch];
         let v3 = |p: [f64; 2], lift: f64| -> V3 { [p[0], height_on(plane, p[0], p[1]) + lift, p[1]] };
         let normal = [-plane[0], 1.0, -plane[1]];
+        // Its top and its underside are a light face each, along its slope.
+        let n = scale(normal, 1.0 / dot(normal, normal).sqrt());
+        let across = [up[1], 0.0, -up[0]];
         for (lift, sign) in [(t, 1.0), (0.0, -1.0)] {
+            if let Some(&first) = points.first() {
+                faces.face(
+                    v3(first, lift),
+                    across,
+                    scale(cross(n, across), sign),
+                    scale(n, sign),
+                );
+            }
             for k in 1..points.len().saturating_sub(1) {
                 let tri = [points[0], points[k], points[k + 1]];
                 faces.tri(
@@ -71,6 +82,7 @@ pub fn sloped_roof_faces(
                     normal.map(|v| v * sign),
                 );
             }
+            faces.end_face();
         }
         // Its rim, where its edge is on the grown outline.
         for (k, &p) in points.iter().enumerate() {
@@ -136,7 +148,10 @@ fn end_wall_faces(
         } else {
             inside
         };
+        // Each side is one light face.
         let n = [left[0] * side, 0.0, left[1] * side];
+        let u = [way[0], 0.0, way[1]];
+        faces.face(at(0.0, side, y), u, cross(n, u), n);
         for w in profile.windows(2) {
             let ([a, ha], [b, hb]) = (w[0], w[1]);
             if b - a < EPS {
@@ -146,6 +161,7 @@ fn end_wall_faces(
                 faces.tri(surface, p.map(|[a, h]| at(a, side, h)), p, n);
             }
         }
+        faces.end_face();
     }
     for w in profile.windows(2) {
         let ([a, h], [b, hb]) = (w[0], w[1]);

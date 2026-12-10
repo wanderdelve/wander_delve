@@ -26,6 +26,20 @@ pub fn face_key(plate: (i64, i64), index: usize, id: i32) -> u32 {
     key.max(1)
 }
 
+/// A placed structure's face's key: from its placement's id and the face's number in its
+/// structure. Never 0.
+pub fn structure_face_key(placement: &str, id: i32) -> u32 {
+    // FNV-1a over the id, then mixed with the face's number.
+    let mut h: u64 = 0xCBF2_9CE4_8422_2325;
+    for b in placement.bytes() {
+        h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01B3);
+    }
+    h = (h ^ id as i64 as u64).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    h ^= h >> 31;
+    // Kept apart from slabs' keys by their top bit.
+    (((h ^ (h >> 32)) as u32) | 0x8000_0000).max(1)
+}
+
 /// A lit face's light: its key, its spots nu by nv, and each spot's eight channels' amounts.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FaceLight {

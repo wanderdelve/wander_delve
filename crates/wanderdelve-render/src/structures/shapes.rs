@@ -93,11 +93,14 @@ pub fn prism(faces: &mut Faces, surface: &Value, polygons: &[Polygon], top: f64,
             start += hole.len();
         }
         let tris = earcutr::earcut(&coords, &holes, 2).unwrap_or_default();
-        for t in tris.as_chunks::<3>().0 {
-            let p = [flat[t[0]], flat[t[1]], flat[t[2]]];
-            for (y, up) in [(top, 1.0), (bottom, -1.0)] {
+        // Its top and its bottom are a light face each.
+        for (y, up) in [(top, 1.0), (bottom, -1.0)] {
+            faces.face([0.0, y, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, up, 0.0]);
+            for t in tris.as_chunks::<3>().0 {
+                let p = [flat[t[0]], flat[t[1]], flat[t[2]]];
                 faces.tri(surface, p.map(|[x, z]| [x, y, z]), p, [0.0, up, 0.0]);
             }
+            faces.end_face();
         }
         for (k, ring) in rings.iter().enumerate() {
             let sign = twice_area(ring).signum() * if k > 0 { -1.0 } else { 1.0 };

@@ -150,14 +150,37 @@ fn make(
             .or_insert_with(|| structures::build(&plan));
         let ground = |x: f64, z: f64| source.ground_height(x, z);
         let footings = structures::footings(&plan, placement.at, placement.turn, &ground);
-        for part in faces.parts.iter().chain(&footings.parts) {
+        // The structure's faces take placed lights' light, keyed by its placement; its footings'
+        // don't yet.
+        let lit = faces
+            .parts
+            .iter()
+            .map(|p| (p, Some(placement.id.as_str())))
+            .chain(footings.parts.iter().map(|p| (p, None)));
+        for (part, lit) in lit {
             if let Some(key) = mark_key(&part.surface) {
                 let layer = mark_layers.iter().position(|k| k == key).unwrap_or(0) as u32;
-                structures::place(part, placement.at, placement.turn, layer, 1.0, &mut made.marks);
+                structures::place(
+                    part,
+                    placement.at,
+                    placement.turn,
+                    layer,
+                    1.0,
+                    None,
+                    &mut made.marks,
+                );
                 continue;
             }
             let (layer, feet) = wearing(&Surface::read(&part.surface), &mut made);
-            structures::place(part, placement.at, placement.turn, layer, feet, &mut made.corners);
+            structures::place(
+                part,
+                placement.at,
+                placement.turn,
+                layer,
+                feet,
+                lit,
+                &mut made.corners,
+            );
         }
     }
     made

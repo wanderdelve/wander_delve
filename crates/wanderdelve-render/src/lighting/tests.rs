@@ -683,3 +683,23 @@ fn a_structures_walls_keep_its_lights_in() {
     assert_eq!(lit(true, 128.0, 120.0), 0, "past the wall");
     assert!(lit(false, 128.0, 120.0) > 0, "with no wall");
 }
+
+#[test]
+fn a_structures_fixture_lights_its_own_wall_in_the_atlas() {
+    use super::window::LightWork;
+    let shown = LightWork::default().work(&WalledBrazier(true), 110.0, 120.0, 64);
+    // The wall's faces are keyed by the placement, their keys' top bit set; one of them is lit.
+    let lit = shown
+        .atlas
+        .table
+        .iter()
+        .filter(|[key, _]| key & 0x8000_0000 != 0)
+        .count();
+    assert!(lit > 0, "the wall facing the brazier is lit");
+    let none = LightWork::default().work(&WalledBrazier(false), 110.0, 120.0, 64);
+    assert_eq!(
+        none.atlas.table.iter().filter(|[key, _]| *key != 0).count(),
+        0,
+        "no wall, no faces lit"
+    );
+}

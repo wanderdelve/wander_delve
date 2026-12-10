@@ -8,18 +8,18 @@ use std::collections::{HashMap, HashSet};
 
 use std::sync::Arc;
 
-use wanderdelve_ground::{
-    CELL_FT, PLATE_FT, PlacedStructure, PreparedStructure, SLAB_REACH_FT, Slab, place, prepare,
-};
+use wanderdelve_ground::{CELL_FT, PLATE_FT, PreparedStructure, SLAB_REACH_FT, Slab, place, prepare};
 
 use super::air::{AIR_FT, AirLight, add_air, air_window};
-use super::atlas::{Atlas, FaceLight, face_key};
+use super::atlas::{Atlas, FaceLight, face_key, structure_face_key};
 use super::channels::{AREA_FT, CHANNELS, Lit, assign_channels};
 use super::ground::{Shining, TILE_CORNERS, TILE_SPOTS, TileLight, add_ground, byte, face_adds};
 use super::palette::{Entry, Palette};
-use super::records::{AirRecord, Blocker, FaceRecord, GroundRecord, Reach, air_record, record};
+use super::records::{AirRecord, Blocker, FaceRecord, GroundRecord, LitStructure, Reach, air_record, record};
 use super::sources::{Source, fixture_sources, sources_of};
 use crate::ground::tiles::{TileSource, within};
+use crate::structures::build;
+use crate::structures::faces::LightFace;
 
 /// Lights this near the camera are worked out and drawn.
 pub const ACTIVE_FT: f64 = 1100.0;
@@ -52,7 +52,7 @@ pub struct LightWork {
     palette: Palette,
     records: HashMap<String, Kept>,
     /// Structures as they're walked, by their id, made the first time one's near a light.
-    prepared: HashMap<String, Arc<PreparedStructure>>,
+    prepared: HashMap<String, (Arc<PreparedStructure>, Arc<Vec<LightFace>>)>,
     channels: HashMap<String, usize>,
 }
 
@@ -108,8 +108,13 @@ impl LightWork {
                     .faces
                     .into_iter()
                     .map(|f| {
-                        let (plate, index, _) = &slabs[f.blocker];
-                        (face_key(*plate, *index, f.face.id), f)
+                        let key = match slabs.get(f.blocker) {
+                            Some((plate, index, _)) => face_key(*plate, *index, f.face.id),
+                            None => {
+                                structure_face_key(&structures[f.blocker - slabs.len()].placed.id, f.face.id)
+                            }
+                        };
+                        (key, f)
                     })
                     .collect();
                 Kept {
@@ -225,7 +230,7 @@ fn fixtures_round(source: &dyn TileSource, x: f64, z: f64) -> Vec<Source> {
 
 impl LightWork {
     /// The structures placed on `plates`, each once, as they stand.
-    fn structures_on(&mut self, source: &dyn TileSource, plates: &[(i64, i64)]) -> Vec<PlacedStructure> {
+    fn structures_on(&mut self, source: &dyn TileSource, plates: &[(i64, i64)]) -> Vec<LitStructure> {
         let mut seen = HashSet::new();
         let mut out = Vec::new();
         for &(px, pz) in plates {
@@ -233,12 +238,19 @@ impl LightWork {
                 if !seen.insert(placement.id.clone()) {
                     continue;
                 }
-                let prepared = self
+                let (prepared, faces) = self
                     .prepared
                     .entry(placement.structure.clone())
-                    .or_insert_with(|| Arc::new(prepare(&structure)))
+                    .or_insert_with(|| (Arc::new(prepare(&structure)), Arc::new(build(&structure).lights)))
                     .clone();
-                out.push(place(prepared, placement.at, placement.turn));
+                let mut placed = place(prepared, placement.at, placement.turn);
+                placed.id = placement.id.clone();
+                out.push(LitStructure {
+                    placed,
+                    at: placement.at,
+                    turn: placement.turn,
+                    faces,
+                });
             }
         }
         out
