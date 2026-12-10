@@ -472,14 +472,9 @@ impl Ground {
         let mut out = platter::Platter::default();
         for pz in qz * side..(qz + 1) * side {
             for px in qx * side..(qx + 1) * side {
-                let chunk = wanderdelve_source::land::Ground::read_chunk(
-                    &package.folder,
-                    &self.continent,
-                    px as i32,
-                    pz as i32,
-                )
-                .map_err(|e| Error::new(format!("{} chunk {px}_{pz}: {e}", self.continent)))?;
-                let Some(chunk) = chunk else { continue };
+                let Some(chunk) = self.package_chunk(&package.folder, px, pz)? else {
+                    continue;
+                };
                 let tiles = grid_tiles::tiles_of(&chunk, &[], px, pz);
                 let renditions: HashMap<usize, platter::Rendition> = tiles
                     .iter()
@@ -512,13 +507,24 @@ impl Ground {
             .files(&dir)
             .unwrap_or_default()
             .iter()
-            .filter_map(|f| {
-                let (x, z) = f.strip_suffix(".heights")?.split_once('_')?;
-                Some((x.parse().ok()?, z.parse().ok()?))
+            .filter_map(|f| match wanderdelve_source::land::chunk_name(f)? {
+                ((x, z), "heights") => Some((x as i64, z as i64)),
+                _ => None,
             })
             .collect();
         chunks.sort_unstable();
         chunks
+    }
+
+    /// A package Land's ground chunk (cx, cz), if it has one.
+    pub(crate) fn package_chunk(
+        &self,
+        folder: &wanderdelve_source::files::Folder,
+        cx: i64,
+        cz: i64,
+    ) -> Result<Option<wanderdelve_source::land::Chunk>> {
+        wanderdelve_source::land::Ground::read_chunk(folder, &self.continent, cx as i32, cz as i32)
+            .map_err(|e| Error::from(e).context(format!("{} chunk {cx}_{cz}", self.continent)))
     }
 
     /// Its world files, where the world is in them.
@@ -546,10 +552,8 @@ impl Ground {
         px: i64,
         pz: i64,
     ) -> Result<Option<Arc<Plate>>> {
-        let err = |e: wanderdelve_source::Error| Error::new(e.to_string());
         let (cx, cz) = (px as i32, pz as i32);
-        let chunk = wanderdelve_source::land::Ground::read_chunk(&package.folder, &self.continent, cx, cz)
-            .map_err(err)?;
+        let chunk = self.package_chunk(&package.folder, px, pz)?;
         let land = self.land_placed()?;
         let slabs = land.slabs.get(&(px, pz)).cloned().unwrap_or_default();
         let home = |t: &[i64; 2]| (t[0].div_euclid(PLATE_TILES), t[1].div_euclid(PLATE_TILES)) == (px, pz);
@@ -569,8 +573,7 @@ impl Ground {
                 &self.continent,
                 cx,
                 cz,
-            )
-            .map_err(err)?;
+            )?;
             let caves = self.land_caves()?;
             p.tiles = grid_tiles::tiles_of(&chunk, &placed, px, pz);
             for (&index, tile) in p.tiles.iter_mut() {

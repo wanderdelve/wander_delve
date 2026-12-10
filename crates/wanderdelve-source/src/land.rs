@@ -394,13 +394,13 @@ fn cell(i: i64, j: i64) -> usize {
 }
 
 /// A chunk file's coordinates and extension: `-1_2.heights` gives ((-1, 2), "heights").
-fn chunk_name(file: &str) -> Option<((i32, i32), &str)> {
+pub fn chunk_name(file: &str) -> Option<((i32, i32), &str)> {
     let (stem, ext) = file.split_once('.')?;
     Some((chunk_coords(stem)?, ext))
 }
 
 /// A chunk's coordinates from its name: `-1_2` gives (-1, 2).
-pub(crate) fn chunk_coords(stem: &str) -> Option<(i32, i32)> {
+pub fn chunk_coords(stem: &str) -> Option<(i32, i32)> {
     let (x, z) = stem.split_once('_')?;
     let number = |s: &str| {
         let digits = s.strip_prefix('-').unwrap_or(s);

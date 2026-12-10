@@ -672,7 +672,7 @@ impl Ground {
                 return Ok(Arc::default());
             };
             let caves = wanderdelve_source::land::Land::read_caves(&package.folder, &self.continent)
-                .map_err(|e| Error::new(format!("{}'s caves: {e}", self.continent)))?;
+                .map_err(|e| Error::from(e).context(format!("{}'s caves", self.continent)))?;
             let hewn: HashMap<String, bool> = self
                 .source()
                 .land_records(&self.continent, "cave-networks")
@@ -759,11 +759,9 @@ impl Ground {
         let side = GRID_CELLS as i64;
         let (cx, cz) = (gi.div_euclid(side), gj.div_euclid(side));
         let mut chunks = chunks.borrow_mut();
-        let chunk = chunks.entry((cx, cz)).or_insert_with(|| {
-            wanderdelve_source::land::Ground::read_chunk(folder, &self.continent, cx as i32, cz as i32)
-                .ok()
-                .flatten()
-        });
+        let chunk = chunks
+            .entry((cx, cz))
+            .or_insert_with(|| self.package_chunk(folder, cx, cz).ok().flatten());
         let Some(chunk) = chunk else { return 0.0 };
         let (i, j) = ((gi - cx * side) as usize, (gj - cz * side) as usize);
         let at = |i: usize, j: usize| *chunk.heights.get(j * GRID_CORNERS + i) as f64 / 4.0;
