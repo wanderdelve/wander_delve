@@ -1,5 +1,5 @@
-//! The placed lights' light in the air, for what stands on the ground: objects and trees, and
-//! later characters. The old client cast a line from each lit instance's bottom and top to each
+//! The placed lights' light in the air, for what stands on the ground: objects, trees and
+//! characters. The old client cast a line from each lit instance's bottom and top to each
 //! light near it; here the lights are worked out at AIR_FT over each ground corner near them, as
 //! the ground's are, and what stands there takes the light at its height between them. Each level
 //! keeps its eight channels' amounts and the way the light comes from, so a lit thing's faces
