@@ -35,6 +35,8 @@ pub struct Prepare<'a> {
     pub particles: Option<&'a crate::particles::SharedParticles>,
     /// Ability effects' shapes, or None for none.
     pub shapes: Option<&'a crate::shapes::SharedShapes>,
+    /// The light through caves' air, and a key that changes when it does.
+    pub caves_light: (&'a std::sync::Arc<Vec<crate::lighting::window::CaveShine>>, u64),
     /// The frame's time for making what's drawn.
     pub budget: &'a mut Budget,
     /// When it's drawn, in seconds on the frame's clock; or None while settling for a picture,

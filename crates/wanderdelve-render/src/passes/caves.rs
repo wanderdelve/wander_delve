@@ -1,7 +1,9 @@
 //! Caves' rock (`ground/caves.rs`, `caves.wgsl`): each network within sight, its mesh made on a
-//! thread of its own from its bake and kept on the GPU while it stays near.
+//! thread of its own from its bake and kept on the GPU while it stays near, and lit there by the
+//! light through the caves' air (lighting/caves.rs) as it changes.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::JoinHandle;
 
@@ -10,34 +12,61 @@ use wgpu::util::DeviceExt;
 use crate::ground::caves::CaveVertex;
 use crate::ground::loader::Shared;
 use crate::ground::tiles::CaveNetwork;
+use crate::lighting::caves::rock_light;
+use crate::lighting::channels::CHANNELS;
+use crate::lighting::window::CaveShine;
 use crate::passes::{Context, Pass, Prepare, shader};
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
 
 /// How much further than sight a network's kept once made.
 const KEEP_SHARE: f32 = 1.5;
 
-/// The thread making networks' meshes, for one source.
+/// Where each corner of a network's rock is and the way it faces.
+type Points = Arc<Vec<([f32; 3], [f32; 3])>>;
+
+/// What the thread's asked for: a network's mesh, or its corners' light from the light through
+/// the caves' air with its key.
+enum Job {
+    Mesh(String),
+    Light(String, u64, Points, Arc<Vec<CaveShine>>),
+}
+
+/// What it's made.
+enum Made {
+    Mesh(String, Option<Vec<CaveVertex>>),
+    Light(String, u64, Vec<[f32; CHANNELS]>),
+}
+
+/// The thread making networks' meshes and lighting them, for one source.
 struct Worker {
     source: Shared,
     networks: Vec<CaveNetwork>,
-    ask: Option<Sender<String>>,
-    done: Receiver<(String, Option<Vec<CaveVertex>>)>,
+    ask: Option<Sender<Job>>,
+    done: Receiver<Made>,
     thread: Option<JoinHandle<()>>,
 }
 
 impl Worker {
     fn new(source: Shared) -> Worker {
         let networks = source.caves();
-        let (ask, asked) = channel::<String>();
+        let (ask, asked) = channel::<Job>();
         let (send, done) = channel();
         let thread = {
             let source = source.clone();
             std::thread::Builder::new()
                 .name("caves".into())
                 .spawn(move || {
-                    for slug in asked {
-                        let mesh = source.cave_mesh(&slug);
-                        if send.send((slug, mesh)).is_err() {
+                    for job in asked {
+                        let made = match job {
+                            Job::Mesh(slug) => {
+                                let mesh = source.cave_mesh(&slug);
+                                Made::Mesh(slug, mesh)
+                            }
+                            Job::Light(slug, key, points, shine) => {
+                                Made::Light(slug, key, rock_light(&points, &shine))
+                            }
+                        };
+                        if send.send(made).is_err() {
                             return;
                         }
                     }
@@ -66,10 +95,23 @@ impl Drop for Worker {
 pub struct CavePass {
     pipeline: wgpu::RenderPipeline,
     worker: Option<Worker>,
-    /// The networks asked for, and those made: their meshes, and how many corners each has.
+    /// The networks asked for, and those made.
     asked: HashSet<String>,
-    meshes: HashMap<String, Option<(wgpu::Buffer, u32)>>,
+    meshes: HashMap<String, Option<Network>>,
     drawn: Vec<String>,
+    /// The key of the light through the caves now.
+    key: u64,
+}
+
+/// A network's rock on the GPU: its corners and how many, its corners' light, where they are for
+/// lighting them, and the key of the light they hold and of the light last asked for.
+struct Network {
+    buffer: wgpu::Buffer,
+    count: u32,
+    light: wgpu::Buffer,
+    points: Points,
+    lit: u64,
+    asked: Option<u64>,
 }
 
 /// How far (x, z) is from a network's box, across the ground.
@@ -96,14 +138,21 @@ impl CavePass {
                 module: &module,
                 entry_point: Some("vs"),
                 compilation_options: Default::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<CaveVertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![
-                        0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32,
-                        4 => Float32x3, 5 => Float32, 6 => Float32x3
-                    ],
-                })],
+                buffers: &[
+                    Some(wgpu::VertexBufferLayout {
+                        array_stride: std::mem::size_of::<CaveVertex>() as u64,
+                        step_mode: wgpu::VertexStepMode::Vertex,
+                        attributes: &wgpu::vertex_attr_array![
+                            0 => Float32x3, 1 => Float32, 2 => Float32x3, 3 => Float32,
+                            4 => Float32x3, 5 => Float32, 6 => Float32x3
+                        ],
+                    }),
+                    Some(wgpu::VertexBufferLayout {
+                        array_stride: std::mem::size_of::<[f32; CHANNELS]>() as u64,
+                        step_mode: wgpu::VertexStepMode::Vertex,
+                        attributes: &wgpu::vertex_attr_array![7 => Float32x4, 8 => Float32x4],
+                    }),
+                ],
             },
             fragment: Some(wgpu::FragmentState {
                 module: &module,
@@ -136,6 +185,7 @@ impl CavePass {
             asked: HashSet::new(),
             meshes: HashMap::new(),
             drawn: Vec::new(),
+            key: 0,
         }
     }
 }
@@ -161,19 +211,57 @@ impl Pass for CavePass {
             self.meshes.clear();
         }
         let worker = self.worker.as_ref().expect("just made");
-        while let Ok((slug, mesh)) = worker.done.try_recv() {
-            let made = mesh.filter(|m| !m.is_empty()).map(|corners| {
-                let buffer = prepare
-                    .gpu
-                    .device
-                    .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                        label: Some("cave"),
-                        contents: bytemuck::cast_slice(&corners),
-                        usage: wgpu::BufferUsages::VERTEX,
+        let device = &prepare.gpu.device;
+        while let Ok(made) = worker.done.try_recv() {
+            match made {
+                Made::Mesh(slug, mesh) => {
+                    let made = mesh.filter(|m| !m.is_empty()).map(|corners| Network {
+                        buffer: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                            label: Some("cave"),
+                            contents: bytemuck::cast_slice(&corners),
+                            usage: wgpu::BufferUsages::VERTEX,
+                        }),
+                        count: corners.len() as u32,
+                        light: device.create_buffer(&wgpu::BufferDescriptor {
+                            label: Some("cave light"),
+                            size: (corners.len() * std::mem::size_of::<[f32; CHANNELS]>()) as u64,
+                            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                            mapped_at_creation: false,
+                        }),
+                        points: Arc::new(corners.iter().map(|c| (c.at, c.normal)).collect()),
+                        lit: 0,
+                        asked: None,
                     });
-                (buffer, corners.len() as u32)
-            });
-            self.meshes.insert(slug, made);
+                    self.meshes.insert(slug, made);
+                }
+                Made::Light(slug, key, values) => {
+                    if let Some(Some(network)) = self.meshes.get_mut(&slug) {
+                        prepare
+                            .gpu
+                            .queue
+                            .write_buffer(&network.light, 0, bytemuck::cast_slice(&values));
+                        network.lit = key;
+                    }
+                }
+            }
+        }
+        // Each network made is lit again as the light through the caves changes.
+        let (shine, key) = prepare.caves_light;
+        self.key = key;
+        for (slug, network) in self.meshes.iter_mut() {
+            let Some(network) = network else { continue };
+            if network.lit != key
+                && network.asked != Some(key)
+                && let Some(ask) = &worker.ask
+            {
+                network.asked = Some(key);
+                let _ = ask.send(Job::Light(
+                    slug.clone(),
+                    key,
+                    network.points.clone(),
+                    shine.clone(),
+                ));
+            }
         }
         let at = prepare.camera.at;
         let sight = prepare.settings.sight_ft;
@@ -192,22 +280,26 @@ impl Pass for CavePass {
             if self.asked.insert(network.slug.clone())
                 && let Some(ask) = &worker.ask
             {
-                let _ = ask.send(network.slug.clone());
+                let _ = ask.send(Job::Mesh(network.slug.clone()));
             }
             self.drawn.push(network.slug.clone());
         }
     }
 
     fn busy(&self) -> bool {
-        self.drawn.iter().any(|slug| !self.meshes.contains_key(slug))
+        self.drawn.iter().any(|slug| match self.meshes.get(slug) {
+            None => true,
+            Some(network) => network.as_ref().is_some_and(|n| n.lit != self.key),
+        })
     }
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
         pass.set_pipeline(&self.pipeline);
         for slug in &self.drawn {
-            if let Some(Some((buffer, count))) = self.meshes.get(slug) {
-                pass.set_vertex_buffer(0, buffer.slice(..));
-                pass.draw(0..*count, 0..1);
+            if let Some(Some(network)) = self.meshes.get(slug) {
+                pass.set_vertex_buffer(0, network.buffer.slice(..));
+                pass.set_vertex_buffer(1, network.light.slice(..));
+                pass.draw(0..network.count, 0..1);
             }
         }
     }

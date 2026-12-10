@@ -8,6 +8,9 @@ use std::collections::{BTreeSet, HashMap};
 use wanderdelve_ground::TILE_FT;
 
 use super::cave_field::{Air, Seed, VOXEL_FT};
+use super::channels::CHANNELS;
+use super::ground::STORED_SCALE;
+use super::records::falloff;
 use crate::ground::TileSource;
 
 /// Columns across a tile.
@@ -185,4 +188,33 @@ impl CaveAir {
         }
         mouths
     }
+}
+
+/// The light on cave rock at each of `points` (where it is, and the way it faces), from `shine`,
+/// by channel, as the shaders take it: each light as much as reaches it through the air, more where
+/// the rock faces the way it came, as the old client's dressCave lights it.
+pub fn rock_light(
+    points: &[([f32; 3], [f32; 3])],
+    shine: &[super::window::CaveShine],
+) -> Vec<[f32; CHANNELS]> {
+    let mut out = vec![[0.0; CHANNELS]; points.len()];
+    if shine.is_empty() {
+        return out;
+    }
+    for (value, (at, normal)) in out.iter_mut().zip(points) {
+        let at = at.map(f64::from);
+        for s in shine {
+            let Some((d, dir)) = s.field.at(at) else {
+                continue;
+            };
+            let amount = falloff(d, s.radius);
+            if amount <= 0.0 {
+                continue;
+            }
+            let n = normal.map(f64::from);
+            let facing = 0.35 + 0.65 * (n[0] * dir[0] + n[1] * dir[1] + n[2] * dir[2]).max(0.0);
+            value[s.channel] += (amount * s.strength * facing / STORED_SCALE) as f32;
+        }
+    }
+    out
 }

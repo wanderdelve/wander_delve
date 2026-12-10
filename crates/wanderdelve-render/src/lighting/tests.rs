@@ -1130,3 +1130,22 @@ fn lights_in_caves_and_the_day_at_their_mouths_spread_through_the_caves_air() {
     assert_eq!(again.caves_key, shown.caves_key, "the same each time");
     assert!(TunnelLamps.near_caves(0.0, 0.0));
 }
+
+#[test]
+fn cave_rock_takes_more_light_where_it_faces_the_way_the_light_came() {
+    use super::caves::rock_light;
+    use super::window::{CaveShine, LightWork};
+    let shown = LightWork::default().work(&TunnelLamps, 100.0, 0.0, 64);
+    let tunnel: &CaveShine = &shown.caves[0];
+    // Rock down the tunnel from the lamp, facing back at it and away; and rock out of reach.
+    let points = [
+        ([20.0, 12.0, 2.0], [-1.0, 0.0, 0.0]),
+        ([20.0, 12.0, 2.0], [1.0, 0.0, 0.0]),
+        ([80.0, 12.0, 2.0], [-1.0, 0.0, 0.0]),
+    ];
+    let lit = rock_light(&points, std::slice::from_ref(tunnel));
+    let c = tunnel.channel;
+    assert!(lit[0][c] > lit[1][c] * 2.0 && lit[1][c] > 0.0, "{lit:?}");
+    assert!(lit[2].iter().all(|v| *v == 0.0), "{lit:?}");
+    assert!(rock_light(&points, &[]).iter().flatten().all(|v| *v == 0.0));
+}

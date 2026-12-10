@@ -16,7 +16,7 @@ use super::air::{AIR_FT, LAYERS_PER_LEVEL};
 use super::atlas::{ATLAS_TEXELS, TABLE};
 use super::channels::AREA_FT;
 use super::palette::{Entry, PALETTE, dim, value};
-use super::window::{GRID_AREAS, Halo, LOOK_EVERY_FT, LightWork, Shown, WINDOW_TEXELS};
+use super::window::{CaveShine, GRID_AREAS, Halo, LOOK_EVERY_FT, LightWork, Shown, WINDOW_TEXELS};
 use crate::Gpu;
 use crate::ground::loader::Shared;
 
@@ -145,6 +145,9 @@ pub struct Lights {
     pub lights: usize,
     /// Their glows, as last worked out.
     pub halos: Vec<Halo>,
+    /// The light through caves' air, as last worked out, and a key that changes when it does.
+    pub caves: Arc<Vec<CaveShine>>,
+    pub caves_key: u64,
 }
 
 impl Lights {
@@ -216,6 +219,8 @@ impl Lights {
             window_at: (0, 0),
             lights: 0,
             halos: Vec::new(),
+            caves: Arc::default(),
+            caves_key: 0,
         }
     }
 
@@ -262,6 +267,8 @@ impl Lights {
             self.entries.clear();
             self.lights = 0;
             self.halos.clear();
+            self.caves = Arc::default();
+            self.caves_key = 0;
             return;
         };
         if !self
@@ -349,6 +356,8 @@ impl Lights {
         self.grid_at = shown.grid_at;
         self.window_at = shown.window_at;
         self.lights = shown.lights;
+        self.caves = shown.caves;
+        self.caves_key = shown.caves_key;
         self.halos = shown.halos;
     }
 

@@ -1190,3 +1190,115 @@ fn a_lamps_glow_shows_at_night_round_its_light() {
         "{lit_above:?} vs {dark_above:?}"
     );
 }
+
+/// The test world, with a lamp standing on the floor of its domed cave, or not.
+struct CaveLamp(crate::ground::loader::Shared, bool);
+
+impl crate::ground::tiles::TileSource for CaveLamp {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        self.0.tile(tx, tz)
+    }
+    fn platters(&self) -> wanderdelve_ground::platter::Platters {
+        self.0.platters()
+    }
+    fn caves(&self) -> Vec<crate::ground::tiles::CaveNetwork> {
+        self.0.caves()
+    }
+    fn cave_mesh(&self, slug: &str) -> Option<Vec<crate::ground::caves::CaveVertex>> {
+        self.0.cave_mesh(slug)
+    }
+    fn mouth_rock(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::MouthRock> {
+        self.0.mouth_rock(tx, tz)
+    }
+    fn cave_entrances(&self) -> std::sync::Arc<Vec<wanderdelve_ground::CaveEntrance>> {
+        self.0.cave_entrances()
+    }
+    fn plate_slabs(&self, px: i64, pz: i64) -> Vec<wanderdelve_ground::Slab> {
+        self.0.plate_slabs(px, pz)
+    }
+    fn ground_height(&self, x: f64, z: f64) -> Option<f64> {
+        self.0.ground_height(x, z)
+    }
+    fn water_level(&self, x: f64, z: f64) -> Option<f64> {
+        self.0.water_level(x, z)
+    }
+    fn cave_air(&self, x: f64, z: f64) -> Vec<[f64; 2]> {
+        self.0.cave_air(x, z)
+    }
+    fn near_caves(&self, x: f64, z: f64) -> bool {
+        self.0.near_caves(x, z)
+    }
+    fn placed_objects(&self, tx: i64, tz: i64) -> Vec<crate::ground::tiles::PlacedObject> {
+        let at: [f64; 3] = [550.0, -20.0, 450.0];
+        let here = (at[0] / 512.0).floor() as i64 == tx && (at[2] / 512.0).floor() as i64 == tz;
+        let mut objects = self.0.placed_objects(tx, tz);
+        if self.1 && here {
+            objects.push(crate::ground::tiles::PlacedObject {
+                kind: "built:lamp".into(),
+                at,
+                yaw: 0.0,
+                scale: 1.0,
+                height: 8.0,
+                looks: None,
+                night: None,
+            });
+        }
+        objects
+    }
+    fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
+        (kind == "built:lamp").then(|| {
+            std::sync::Arc::new(
+                crate::objects::recipe::Recipe::parse(
+                    br##"{"palette": [], "pieces": [], "light": {"color": "#ffb86b", "motion": "steady", "radius": 40, "strength": 1, "at": [0, 8, 0]}}"##,
+                )
+                .unwrap(),
+            )
+        })
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_lamp_in_a_cave_lights_the_rock_round_it() {
+    use wanderdelve_world::files::Files;
+    let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
+    let gpu = Gpu::headless().unwrap();
+    // In the fixture's domed cave, under the ground, looking at the lamp.
+    let camera = Camera {
+        at: Vec3::new(550.0, -16.0, 430.0),
+        heading: 0.0,
+        tilt: -15.0,
+        fov: 60.0,
+        aspect: 320.0 / 180.0,
+    };
+    let draw = |lamp: bool, name: &str| {
+        let ground =
+            wanderdelve_ground::Ground::new(std::sync::Arc::new(Files::open(&world).unwrap()), "main");
+        let mut renderer = Renderer::new(&gpu);
+        renderer.ground = Some(std::sync::Arc::new(CaveLamp(std::sync::Arc::new(ground), lamp)));
+        renderer.settle(&gpu, &camera);
+        assert!(!renderer.busy());
+        let picture = Offscreen::new(&gpu, 320, 180);
+        renderer.draw(&gpu, &camera, &picture.view(), (320, 180));
+        let image = picture.read(&gpu);
+        if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+            image.save(format!("{dir}/{name}.png")).unwrap();
+        }
+        image
+    };
+    let dark = draw(false, "cave-dark");
+    let lit = draw(true, "cave-lamp");
+    // The rock all over the lower half is lit warm, more than the dark rock is.
+    let sum = |image: &image::RgbaImage, c: usize| -> u64 {
+        (100..180)
+            .flat_map(|y| (0..320).map(move |x| (x, y)))
+            .map(|(x, y)| u64::from(image.get_pixel(x, y).0[c]))
+            .sum()
+    };
+    let (red, blue) = (
+        sum(&lit, 0) - sum(&dark, 0),
+        sum(&lit, 2).saturating_sub(sum(&dark, 2)),
+    );
+    assert!(red > 80 * 320 * 10, "red up {red}");
+    assert!(red > blue * 2, "warm: red up {red}, blue {blue}");
+}

@@ -30,6 +30,9 @@ struct CaveIn {
     @location(4) color: vec3<f32>,
     @location(5) ground: f32,
     @location(6) ground_color: vec3<f32>,
+    // The placed lights' amounts by channel (lighting/caves.rs).
+    @location(7) light_a: vec4<f32>,
+    @location(8) light_b: vec4<f32>,
 }
 
 struct CaveOut {
@@ -41,6 +44,8 @@ struct CaveOut {
     @location(4) color: vec3<f32>,
     @location(5) ground: f32,
     @location(6) ground_color: vec3<f32>,
+    // The placed lights' light on it, linear, never dimmed by the day.
+    @location(7) lamp: vec3<f32>,
 }
 
 @vertex
@@ -54,6 +59,7 @@ fn vs(in: CaveIn) -> CaveOut {
     out.color = in.color;
     out.ground = in.ground;
     out.ground_color = in.ground_color;
+    out.lamp = placed_light(in.light_a, in.light_b, in.at, 1.0);
     return out;
 }
 
@@ -155,6 +161,8 @@ fn fs(in: CaveOut) -> @location(0) vec4<f32> {
     let sun = frame.sky_misc.x;
     let day_lit = pow(own, vec3<f32>(2.2)) * DAY_LIGHT * grain * mix(DAY_SHADE.x, DAY_SHADE.y, n.y * 0.5 + 0.5);
     color = mix(color, day_lit, in.day * sun);
+    // The lip's lit by the day already, so the lights fade there.
+    color += in.lamp * pow(own, vec3<f32>(2.2)) * grain * (1.0 - in.day * sun);
     if abs(in.theme - 1.0) < 0.5 {
         let to_eye = normalize(frame.camera.xyz - in.at);
         let glance = pow(1.0 - max(dot(n, to_eye), 0.0), 4.0);

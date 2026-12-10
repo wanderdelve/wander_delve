@@ -187,6 +187,7 @@ impl Renderer {
             ground: self.ground.as_ref(),
             particles: self.particles.as_ref(),
             shapes: self.shapes.as_ref(),
+            caves_light: (&self.lights.caves, self.lights.caves_key),
             budget: &mut self.budget,
         };
         for each in &mut self.passes {
