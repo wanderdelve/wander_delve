@@ -9,6 +9,7 @@ pub mod bodies;
 pub mod body;
 pub mod clips;
 pub mod extras;
+pub mod figures;
 pub mod head;
 pub mod look;
 pub mod math;
@@ -25,5 +26,7 @@ pub use recipe::{resolve_recipe, resolve_recipe_value};
 mod body_tests;
 #[cfg(test)]
 mod clips_tests;
+#[cfg(test)]
+mod figures_tests;
 #[cfg(test)]
 mod recipe_tests;

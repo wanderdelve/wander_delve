@@ -5,6 +5,7 @@ use crate::ground::loader::Shared;
 use crate::{Camera, Gpu, Settings};
 
 pub mod caves;
+pub mod characters;
 pub mod clutter;
 pub mod ground;
 pub mod objects;
@@ -35,6 +36,8 @@ pub struct Prepare<'a> {
     pub particles: Option<&'a crate::particles::SharedParticles>,
     /// Ability effects' shapes, or None for none.
     pub shapes: Option<&'a crate::shapes::SharedShapes>,
+    /// Characters to draw, or None for none.
+    pub figures: Option<&'a crate::characters::figures::SharedFigures>,
     /// The light through caves' air, and a key that changes when it does.
     pub caves_light: (&'a std::sync::Arc<Vec<crate::lighting::window::CaveShine>>, u64),
     /// The frame's time for making what's drawn.
@@ -70,6 +73,7 @@ pub fn sources() -> Vec<(&'static str, String)> {
         ("sea", source(include_str!("sea.wgsl"))),
         ("ground", source(include_str!("ground.wgsl"))),
         ("caves", source(include_str!("caves.wgsl"))),
+        ("characters", source(include_str!("characters.wgsl"))),
         ("slabs", source(include_str!("slabs.wgsl"))),
         ("objects", source(include_str!("objects.wgsl"))),
         ("clutter", source(include_str!("clutter.wgsl"))),

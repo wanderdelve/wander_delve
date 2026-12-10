@@ -8,6 +8,7 @@ use crate::ground::loader::Shared;
 use crate::lighting::gpu::Lights;
 use crate::lighting::halos::Halos;
 use crate::passes::caves::CavePass;
+use crate::passes::characters::CharacterPass;
 use crate::passes::clutter::ClutterPass;
 use crate::passes::ground::GroundPass;
 use crate::passes::objects::ObjectPass;
@@ -42,6 +43,8 @@ pub struct Renderer {
     pub particles: Option<crate::particles::SharedParticles>,
     /// Ability effects' shapes, or None for none.
     pub shapes: Option<crate::shapes::SharedShapes>,
+    /// Characters, each frame's figures, or None for none.
+    pub figures: Option<crate::characters::figures::SharedFigures>,
     /// The frame's time for making what's drawn. The frame loop begins each frame in it; outside
     /// one, as in tools and tests, there's no limit.
     pub budget: Budget,
@@ -127,6 +130,7 @@ impl Renderer {
             Box::new(CavePass::new(&context)),
             Box::new(SlabPass::new(&context)),
             Box::new(ObjectPass::new(&context)),
+            Box::new(CharacterPass::new(&context)),
             Box::new(ClutterPass::new(&context)),
             // After the slabs' lids, which hide it inside boats.
             Box::new(SeaPass::new(&context)),
@@ -143,6 +147,7 @@ impl Renderer {
             ground: None,
             particles: None,
             shapes: None,
+            figures: None,
             budget: Budget::default(),
             uniforms,
             frame,
@@ -187,6 +192,7 @@ impl Renderer {
             ground: self.ground.as_ref(),
             particles: self.particles.as_ref(),
             shapes: self.shapes.as_ref(),
+            figures: self.figures.as_ref(),
             caves_light: (&self.lights.caves, self.lights.caves_key),
             budget: &mut self.budget,
         };

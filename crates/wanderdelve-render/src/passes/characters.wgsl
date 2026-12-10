@@ -1,0 +1,106 @@
+// Characters (characters/, passes/characters.rs), as the old client's character/characterMesh.js
+// draws them: each corner moved by the bones it follows, each face flat-shaded in its color as a
+// matte surface in the sun and sky's light, chain mail patterned with rows of rings, an edge turned
+// from the camera catching a soft rim light that the dark dims, and fogged.
+
+@group(1) @binding(0) var<storage, read> bones: array<mat4x4<f32>>;
+
+// The rim's color, strength and falloff, and how much of it the dark takes away.
+const RIM_COLOR = vec3<f32>(1.0, 0.95, 0.85);
+const RIM_STRENGTH: f32 = 0.3;
+const RIM_POWER: f32 = 3.0;
+const RIM_DARK_CUT: f32 = 0.8;
+// How wide a row of mail's rings is, in feet.
+const MAIL_TILE_FT: f32 = 0.35;
+
+struct FigureIn {
+    @location(0) at: vec3<f32>,
+    @location(1) color: vec3<f32>,
+    @location(2) bone_ids: vec4<u32>,
+    @location(3) weights: vec4<f32>,
+    @location(4) mail: f32,
+    @location(5) normal: vec3<f32>,
+    // The figure's first bone among all this frame's.
+    @location(6) first: u32,
+}
+
+struct FigureOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) at: vec3<f32>,
+    @location(1) color: vec3<f32>,
+    @location(2) mail: f32,
+    @location(3) rest: vec3<f32>,
+    @location(4) smooth_normal: vec3<f32>,
+}
+
+@vertex
+fn vs(in: FigureIn) -> FigureOut {
+    let w = in.weights;
+    let skin = bones[in.first + in.bone_ids.x] * w.x + bones[in.first + in.bone_ids.y] * w.y
+        + bones[in.first + in.bone_ids.z] * w.z + bones[in.first + in.bone_ids.w] * w.w;
+    let at = (skin * vec4<f32>(in.at, 1.0)).xyz;
+    var out: FigureOut;
+    out.clip = frame.view_projection * vec4<f32>(at, 1.0);
+    out.at = at;
+    out.color = in.color;
+    out.mail = in.mail;
+    out.rest = in.at;
+    out.smooth_normal = (skin * vec4<f32>(in.normal, 0.0)).xyz;
+    return out;
+}
+
+// Mail's rings at `uv`, in a tile's 64 texels: rows of overlapping rings of wire, each row half a
+// ring along from the last, lit from above and shaded below, as the old client's mail texture
+// paints them.
+fn mail_rings(uv: vec2<f32>) -> f32 {
+    let size = 64.0;
+    let across = 16.0;
+    let down = 8.0;
+    let radius = 6.5;
+    let wire = 1.6;
+    let x = fract(uv.x / MAIL_TILE_FT) * size;
+    let y = fract(uv.y / MAIL_TILE_FT) * size;
+    var v = 0.15;
+    for (var row = -1; row <= 8; row++) {
+        for (var col = -1; col <= 4; col++) {
+            var cx = f32(col) * across;
+            if row % 2 != 0 {
+                cx += across / 2.0;
+            }
+            let cy = f32(row) * down;
+            let dx = (x - cx + size * 1.5) % size - size / 2.0;
+            let dy = (y - cy + size * 1.5) % size - size / 2.0;
+            let off = abs(length(vec2<f32>(dx, dy)) - radius);
+            if off < wire {
+                v = max(v, (1.0 - off / wire) * select(0.7, 1.0, dy < 0.0));
+            }
+        }
+    }
+    return v;
+}
+
+@fragment
+fn fs(in: FigureOut) -> @location(0) vec4<f32> {
+    var color = in.color;
+    if in.mail > 0.5 {
+        let facing = abs(normalize(cross(dpdx(in.rest), dpdy(in.rest))));
+        var uv = in.rest.xy;
+        if facing.x > facing.y && facing.x > facing.z {
+            uv = in.rest.zy;
+        } else if facing.y > facing.z {
+            uv = in.rest.xz;
+        }
+        color *= 0.4 + 1.1 * mail_rings(uv);
+    }
+    var normal = normalize(cross(dpdx(in.at), dpdy(in.at)));
+    let to_eye = normalize(frame.camera.xyz - in.at);
+    if dot(normal, to_eye) < 0.0 {
+        normal = -normal;
+    }
+    var shaded = lit(color, normal);
+    let dark = frame.sky_misc.w;
+    let rim = RIM_STRENGTH * (1.0 - RIM_DARK_CUT * dark)
+        * pow(1.0 - max(dot(normalize(in.smooth_normal), to_eye), 0.0), RIM_POWER);
+    shaded += RIM_COLOR * rim;
+    return vec4<f32>(fogged(to_srgb(shaded), in.at), 1.0);
+}

@@ -1,0 +1,39 @@
+use super::body::body_mesh;
+use super::figures::{Figure, FigureMesh};
+use super::{Bodies, Look};
+
+#[test]
+fn a_figures_mesh_is_its_body_with_smooth_normals_and_linear_colors() {
+    let body = body_mesh(&Look::from_value(&serde_json::json!({})), &Bodies::new());
+    let mesh = FigureMesh::of(&body);
+    assert_eq!(mesh.vertices.len(), body.positions.len() / 3);
+    assert_eq!(mesh.bones, body.bones.len());
+    for v in &mesh.vertices {
+        let length = (v.normal[0].powi(2) + v.normal[1].powi(2) + v.normal[2].powi(2)).sqrt();
+        assert!((length - 1.0).abs() < 1e-3 || length == 0.0, "{v:?}");
+    }
+    // Linear light is darker than the sRGB it's from.
+    let (srgb, linear) = (body.colors[0], mesh.vertices[0].color[0]);
+    assert!(linear <= srgb, "{linear} from {srgb}");
+    // Corners where faces meet share one normal.
+    let top = mesh
+        .vertices
+        .iter()
+        .max_by(|a, b| a.at[1].total_cmp(&b.at[1]))
+        .unwrap();
+    assert!(top.normal[1] > 0.5, "the top of the head faces up: {top:?}");
+    assert_ne!(FigureMesh::of(&body).id, mesh.id, "each mesh its own id");
+}
+
+#[test]
+fn a_figure_is_placed_and_turned_in_the_world() {
+    let identity = glam::Mat4::IDENTITY.to_cols_array();
+    let mesh = std::sync::Arc::new(FigureMesh::of(&body_mesh(
+        &Look::from_value(&serde_json::json!({})),
+        &Bodies::new(),
+    )));
+    let figure = Figure::placed(mesh, &[identity], [10.0, 2.0, -5.0], std::f32::consts::PI);
+    let m = glam::Mat4::from_cols_array(&figure.matrices[0]);
+    let p = m.transform_point3(glam::Vec3::new(0.0, 0.0, 1.0));
+    assert!((p - glam::Vec3::new(10.0, 2.0, -6.0)).length() < 1e-5, "{p}");
+}

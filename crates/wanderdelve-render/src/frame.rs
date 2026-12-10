@@ -96,7 +96,7 @@ impl FrameUniforms {
             moon: (linear(sky.moon.0) * sky.moon.1).extend(0.0),
             glow: sky.glow.extend(0.0),
             glow_amount: sky.glow_amount.extend(0.0),
-            sky_misc: Vec4::new(sky.sun_up, sky.stars, sky.grade, 0.0),
+            sky_misc: Vec4::new(sky.sun_up, sky.stars, sky.grade, sky.darkness),
             star_turn: star_turn(sky.turn),
             clouds: sky.clouds.extend(CLOUD_COVER),
             drift: Vec4::new(CLOUD_WIND[0] * seconds, CLOUD_WIND[1] * seconds, seconds, 0.0),

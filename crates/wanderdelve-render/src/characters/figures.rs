@@ -1,0 +1,136 @@
+//! Characters as the renderer draws them (`passes/characters.rs`): each look's body as a mesh
+//! made once, and each frame's figures, a mesh with its bones posed and placed in the world.
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+
+use bytemuck::{Pod, Zeroable};
+use glam::{Mat4, Quat, Vec3};
+
+use super::body::BodyMesh;
+
+/// One corner of a body: where it rests, its color (linear), the bones it follows and how much
+/// each carries, whether it's chain mail, and its normal smoothed across the faces meeting there,
+/// which the rim light follows.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Pod, Zeroable, PartialEq)]
+pub struct FigureVertex {
+    pub at: [f32; 3],
+    pub color: [f32; 3],
+    pub bones: [u16; 4],
+    pub weights: [f32; 4],
+    pub mail: f32,
+    pub normal: [f32; 3],
+}
+
+/// A body's mesh, made once for every figure of its look, and an id the renderer keeps it by.
+#[derive(Debug)]
+pub struct FigureMesh {
+    pub id: u64,
+    pub vertices: Vec<FigureVertex>,
+    /// How many bones it has.
+    pub bones: usize,
+}
+
+static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+
+impl FigureMesh {
+    /// The mesh of a body, its colors made linear, as lighting works.
+    pub fn of(body: &BodyMesh) -> FigureMesh {
+        let n = body.positions.len() / 3;
+        let normals = smooth_normals(&body.positions);
+        let vertices = (0..n)
+            .map(|i| FigureVertex {
+                at: [0, 1, 2].map(|k| body.positions[i * 3 + k]),
+                color: [0, 1, 2].map(|k| linear(body.colors[i * 3 + k])),
+                bones: [0, 1, 2, 3].map(|k| body.skin_index[i * 4 + k]),
+                weights: [0, 1, 2, 3].map(|k| body.skin_weight[i * 4 + k]),
+                mail: body.mail[i],
+                normal: normals[i],
+            })
+            .collect();
+        FigureMesh {
+            id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
+            vertices,
+            bones: body.bones.len(),
+        }
+    }
+}
+
+/// Each corner's normal, as the average of the faces meeting where it is, weighted by their areas,
+/// corners nearer than a thousandth of a foot being one (characterMesh.js's smoothNormals).
+fn smooth_normals(positions: &[f32]) -> Vec<[f32; 3]> {
+    let corners = positions.len() / 3;
+    let mut places: std::collections::HashMap<[i64; 3], usize> = std::collections::HashMap::new();
+    let which: Vec<usize> = (0..corners)
+        .map(|c| {
+            let key = [0, 1, 2].map(|k| (f64::from(positions[c * 3 + k]) * 1000.0).round() as i64);
+            let next = places.len();
+            *places.entry(key).or_insert(next)
+        })
+        .collect();
+    let mut sums = vec![[0.0f64; 3]; places.len()];
+    let mut faces = vec![[0.0f64; 3]; corners];
+    for f in 0..corners / 3 {
+        let p = |c: usize, k: usize| f64::from(positions[(f * 3 + c) * 3 + k]);
+        let a = [0, 1, 2].map(|k| p(1, k) - p(0, k));
+        let b = [0, 1, 2].map(|k| p(2, k) - p(0, k));
+        let n = [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ];
+        for c in 0..3 {
+            faces[f * 3 + c] = n;
+            let sum = &mut sums[which[f * 3 + c]];
+            for k in 0..3 {
+                sum[k] += n[k];
+            }
+        }
+    }
+    (0..corners)
+        .map(|c| {
+            let s = sums[which[c]];
+            let length = (s[0] * s[0] + s[1] * s[1] + s[2] * s[2]).sqrt();
+            let n = if length > 1e-12 {
+                s.map(|v| v / length)
+            } else {
+                faces[c]
+            };
+            n.map(|v| v as f32)
+        })
+        .collect()
+}
+
+/// An sRGB channel as linear light.
+fn linear(v: f32) -> f32 {
+    if v < 0.04045 {
+        v / 12.92
+    } else {
+        ((v + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+/// A figure to draw: its mesh, and each of its bones' skinning matrix, column by column, in the
+/// world.
+#[derive(Debug, Clone)]
+pub struct Figure {
+    pub mesh: Arc<FigureMesh>,
+    pub matrices: Vec<[f32; 16]>,
+}
+
+impl Figure {
+    /// A figure of `mesh` posed by `pose` (clips.rs's Rig::pose), standing at `at` turned `yaw`
+    /// radians about up, as three.js turns an object.
+    pub fn placed(mesh: Arc<FigureMesh>, pose: &[[f32; 16]], at: [f32; 3], yaw: f32) -> Figure {
+        let place = Mat4::from_rotation_translation(Quat::from_rotation_y(yaw), Vec3::from(at));
+        let matrices = pose
+            .iter()
+            .map(|m| (place * Mat4::from_cols_array(m)).to_cols_array())
+            .collect();
+        Figure { mesh, matrices }
+    }
+}
+
+/// What the characters pass draws this frame.
+pub type SharedFigures = Arc<Mutex<Vec<Figure>>>;

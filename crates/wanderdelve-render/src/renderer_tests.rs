@@ -15,6 +15,7 @@ fn draws_the_sky_pale_at_the_horizon_and_bluer_up_high() {
             "caves",
             "slabs",
             "objects",
+            "characters",
             "clutter",
             "sea",
             "ground",
@@ -1365,4 +1366,87 @@ fn a_lamp_in_a_cave_lights_a_crate_by_it_even_by_day() {
     let night_dark = draw(false, MIDNIGHT, "cave-crate-night-dark");
     let (by_day, by_night) = (lit[0] - dark[0], night[0] - night_dark[0]);
     assert!(by_day * 10 > by_night * 8, "{by_day} by day, {by_night} by night");
+}
+
+/// Figures of `looks` on the lawn at midday, each posed by `clip` at `t`, side by side along x
+/// from (100, 0, 100), facing the camera 14 ft south, drawn 320 by 320.
+fn figures_picture(
+    gpu: &Gpu,
+    looks: &[serde_json::Value],
+    clip: &str,
+    t: f64,
+    name: &str,
+) -> image::RgbaImage {
+    use crate::characters::clips::{Baked, Rig};
+    use crate::characters::figures::{Figure, FigureMesh};
+    use crate::characters::{Bodies, Look, body_mesh, resolve_recipe, skeleton};
+    use crate::day_night::{MIDDAY, sky_at};
+    use crate::sky::Sky;
+    let clips = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/characters/clips.json");
+    let baked = Baked::parse(&std::fs::read_to_string(clips).unwrap()).unwrap();
+    let figures = looks
+        .iter()
+        .enumerate()
+        .map(|(i, look)| {
+            let mut seed = 7.0_f64;
+            let mut random = || {
+                seed = (seed * 16807.0) % 2147483647.0;
+                seed / 2147483647.0
+            };
+            let look: Look = resolve_recipe(look, &Bodies::new(), &mut random);
+            let mesh = std::sync::Arc::new(FigureMesh::of(&body_mesh(&look, &Bodies::new())));
+            let rig = Rig::new(&skeleton(&look), &look);
+            let clip = rig.clip(&baked, clip);
+            let at = [
+                100.0 + 3.0 * (i as f32 - (looks.len() - 1) as f32 / 2.0),
+                0.0,
+                100.0,
+            ];
+            // Facing -z, toward the camera.
+            Figure::placed(mesh, &rig.pose(clip.as_ref(), t), at, std::f32::consts::PI)
+        })
+        .collect();
+    let camera = Camera {
+        at: Vec3::new(100.0, 3.5, 86.0),
+        heading: 0.0,
+        tilt: -5.0,
+        fov: 40.0,
+        aspect: 1.0,
+    };
+    let mut renderer = Renderer::new(gpu);
+    renderer.ground = Some(std::sync::Arc::new(Lawn));
+    renderer.sky = Sky::at(&sky_at(MIDDAY));
+    renderer.figures = Some(std::sync::Arc::new(std::sync::Mutex::new(figures)));
+    renderer.settle(gpu, &camera);
+    let picture = Offscreen::new(gpu, 320, 320);
+    renderer.draw(gpu, &camera, &picture.view(), (320, 320));
+    let image = picture.read(gpu);
+    if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+        image.save(format!("{dir}/{name}.png")).unwrap();
+    }
+    image
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn characters_stand_on_the_ground_posed_by_their_clips() {
+    use serde_json::json;
+    let gpu = Gpu::headless().unwrap();
+    let looks = [
+        json!({}),
+        json!({"hair": "long", "bust": 0.7, "armor": {"chest": {"type": "chain", "style": "fine"}}}),
+    ];
+    let empty = figures_picture(&gpu, &[], "Idle_Loop", 0.0, "figures-none");
+    let idle = figures_picture(&gpu, &looks, "Idle_Loop", 0.5, "figures-idle");
+    let walking = figures_picture(&gpu, &looks, "Walk_Loop", 0.3, "figures-walk");
+    let changed = |a: &image::RgbaImage, b: &image::RgbaImage| {
+        a.pixels().zip(b.pixels()).filter(|(p, q)| p.0 != q.0).count()
+    };
+    // Each stands about 6 ft tall, so covers much of the middle of the picture.
+    let covered = changed(&empty, &idle);
+    assert!(covered > 320 * 320 / 20, "{covered} pixels show figures");
+    let head = |x: u32| (40..120).any(|y| empty.get_pixel(x, y).0 != idle.get_pixel(x, y).0);
+    assert!(head(120) || head(200), "their heads show near the top");
+    // Walking moves their limbs.
+    assert!(changed(&idle, &walking) > 800, "the walk poses them otherwise");
 }
