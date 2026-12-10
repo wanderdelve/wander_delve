@@ -5,6 +5,7 @@
 //! as triangles in the surfaces its themes give them, made once in its own feet, then stood where
 //! each placement puts it, turned about its anchor.
 
+pub mod ambient;
 pub mod daylight;
 pub mod edges;
 pub mod faces;

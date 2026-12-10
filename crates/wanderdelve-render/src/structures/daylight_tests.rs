@@ -75,3 +75,55 @@ fn the_day_in_each_structure_is_the_old_clients() {
         }
     }
 }
+
+#[test]
+fn each_structures_spaces_indoor_light_and_spills_are_the_old_clients() {
+    use super::ambient::{Ambient, Open, SPILL_COLOR, spaces, spills};
+    let expected = expected();
+    for (name, plan) in plans(&expected) {
+        let want = &expected[&name];
+        let got: Vec<Value> = spaces(&plan)
+            .into_iter()
+            .map(|s| {
+                serde_json::json!({
+                    "floor": s.floor,
+                    "room": s.room,
+                    "level": s.level,
+                    "share": s.share,
+                    "open": s.open.map(|o| if o == Open::Outdoors { "outdoors" } else { "aperture" }),
+                })
+            })
+            .collect();
+        let spaces_want = want["spaces"].as_array().unwrap();
+        assert_eq!(got.len(), spaces_want.len(), "{name}");
+        for (g, w) in got.iter().zip(spaces_want) {
+            for key in ["floor", "room", "level", "open"] {
+                assert_eq!(g[key], w[key], "{name}: {key} of {w}");
+            }
+            assert_eq!(g["share"].as_f64(), w["share"].as_f64(), "{name}: {w}");
+        }
+        let ambient = Ambient::of(&plan);
+        for s in want["samples"].as_array().unwrap() {
+            let (at, way) = (floats(&s["at"]), floats(&s["way"]));
+            let got = ambient.at([at[0], at[1], at[2]], [way[0], way[1], way[2]]);
+            assert_eq!(
+                got,
+                s["indoor"].as_f64().unwrap(),
+                "{name}: indoor at {at:?} facing {way:?}"
+            );
+        }
+        let got = spills(&plan);
+        let want = want["spills"].as_array().unwrap();
+        assert_eq!(got.len(), want.len(), "{name}: {got:?}");
+        for (g, w) in got.iter().zip(want) {
+            assert_eq!(g.point.to_vec(), floats(&w["point"]), "{name}");
+            assert!(
+                (g.radius - w["light"]["radius"].as_f64().unwrap()).abs() < 1e-9,
+                "{name}"
+            );
+            assert_eq!(g.strength, w["light"]["strength"].as_f64().unwrap(), "{name}");
+            assert_eq!(w["light"]["color"], SPILL_COLOR);
+            assert_eq!(w["light"]["motion"], "day");
+        }
+    }
+}
