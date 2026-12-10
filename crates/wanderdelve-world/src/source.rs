@@ -225,6 +225,26 @@ impl Source {
     }
 }
 
+impl Source {
+    /// The world's own score `name`: its `score.json`, and the folder its pieces are in, for
+    /// `asset`. In today's files it's `music/<name>/`; a package keeps it as the stock music does,
+    /// asset `<name>` of kind `scores` naming its score, its pieces in `assets/scores/<name>/`.
+    pub fn score(&self, name: &str) -> Option<(Vec<u8>, String)> {
+        match self {
+            Source::Files(_) => Some((
+                self.asset(&format!("music/{name}/score.json"))?,
+                format!("music/{name}"),
+            )),
+            Source::Package(_) => {
+                let meta: Value =
+                    serde_json::from_slice(&self.asset(&format!("scores/{name}.json"))?).ok()?;
+                let file = meta["file"].as_str()?;
+                Some((self.asset(&format!("scores/{file}"))?, format!("scores/{name}")))
+            }
+        }
+    }
+}
+
 /// Reads a JSON file of today's, warning where it doesn't read.
 fn json(files: &Files, path: &str) -> Option<Value> {
     match files.json::<Value>(path) {

@@ -50,6 +50,8 @@ fn files() -> (tempfile::TempDir, Source) {
         r#"[{"id": "fact0002", "name": "B"}, {"id": "fact0001", "name": "A"}]"#,
     );
     write(root, "lore/a.md", "lore");
+    write(root, "music/vale/score.json", "score");
+    write(root, "music/vale/a.mid", "piece");
     write(
         root,
         "places/continents/main/quests.json",
@@ -124,6 +126,9 @@ fn package() -> (tempfile::TempDir, Source) {
     p.lands.insert("main".into(), land);
     p.write(&path).unwrap();
     write(&path, "assets/lore/a.md", "lore");
+    write(&path, "assets/scores/vale.json", r#"{"file": "vale.score.json"}"#);
+    write(&path, "assets/scores/vale.score.json", "score");
+    write(&path, "assets/scores/vale/a.mid", "piece");
     let set = Arc::new(PackageSet::open(&[path]).unwrap());
     let source = Source::package(set, "small").unwrap();
     (dir, source)
@@ -177,4 +182,19 @@ fn a_world_opens_from_a_package_folder() {
             .collect::<Vec<_>>(),
         ["main"]
     );
+}
+
+#[test]
+fn a_worlds_own_score_reads_the_same_from_files_and_from_a_package() {
+    let ((_a, files), (_b, package)) = (files(), package());
+    for source in [&files, &package] {
+        let (score, dir) = source.score("vale").unwrap();
+        let piece = |f: &str| source.asset(&format!("{dir}/{f}"));
+        assert_eq!(
+            (score.as_slice(), piece("a.mid").unwrap().as_slice()),
+            (&b"score"[..], &b"piece"[..])
+        );
+        assert!(piece("b.mid").is_none());
+        assert!(source.score("elsewhere").is_none());
+    }
 }

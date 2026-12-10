@@ -289,14 +289,11 @@ impl Music {
         }
         let read = match name.strip_prefix("stock/") {
             Some(stock) => audio.scores.score(stock),
-            None => {
-                let dir = format!("music/{name}");
-                source.asset(&format!("{dir}/score.json")).and_then(|json| {
-                    Score::read(name, &json, |f| source.asset(&format!("{dir}/{f}")))
-                        .map_err(|e| tracing::warn!("score {name} doesn't read: {e}"))
-                        .ok()
-                })
-            }
+            None => source.score(name).and_then(|(json, dir)| {
+                Score::read(name, &json, |f| source.asset(&format!("{dir}/{f}")))
+                    .map_err(|e| tracing::warn!("score {name} doesn't read: {e}"))
+                    .ok()
+            }),
         };
         if read.is_none() {
             tracing::warn!("no score {name}");
