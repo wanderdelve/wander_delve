@@ -83,13 +83,13 @@ pub fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 7] {
 /// The thread working out the lights, for one source.
 struct Worker {
     source: Shared,
-    ask: Sender<(f64, f64)>,
+    ask: Sender<(f64, f64, usize)>,
     done: Receiver<Shown>,
 }
 
 impl Worker {
     fn new(source: Shared) -> Worker {
-        let (ask, asked) = channel::<(f64, f64)>();
+        let (ask, asked) = channel::<(f64, f64, usize)>();
         let (send, done) = channel();
         let theirs = source.clone();
         std::thread::Builder::new()
@@ -101,7 +101,7 @@ impl Worker {
                     while let Ok(later) = asked.try_recv() {
                         at = later;
                     }
-                    if send.send(work.work(theirs.as_ref(), at.0, at.1)).is_err() {
+                    if send.send(work.work(theirs.as_ref(), at.0, at.1, at.2)).is_err() {
                         return;
                     }
                 }
@@ -122,9 +122,9 @@ pub struct Lights {
     views: [wgpu::TextureView; 4],
     sampler: wgpu::Sampler,
     worker: Option<Worker>,
-    /// Where the lights were last asked for, by LOOK_EVERY_FT square, and how many answers are
-    /// still to come.
-    asked: Option<(i64, i64)>,
+    /// Where the lights were last asked for, by LOOK_EVERY_FT square, and how many at most, and
+    /// how many answers are still to come.
+    asked: Option<(i64, i64, usize)>,
     waiting: usize,
     entries: Vec<Entry>,
     grid_at: (i64, i64),
@@ -238,9 +238,9 @@ impl Lights {
         ]
     }
 
-    /// Asks for the lights round (x, z) from `source` when the camera's moved on, and takes up
-    /// what's been worked out.
-    pub fn prepare(&mut self, gpu: &Gpu, source: Option<&Shared>, x: f32, z: f32) {
+    /// Asks for the `most` nearest lights round (x, z) from `source` when the camera's moved on,
+    /// and takes up what's been worked out.
+    pub fn prepare(&mut self, gpu: &Gpu, source: Option<&Shared>, x: f32, z: f32, most: usize) {
         let Some(source) = source else {
             self.worker = None;
             self.asked = None;
@@ -261,12 +261,13 @@ impl Lights {
         let look = (
             (f64::from(x) / LOOK_EVERY_FT).floor() as i64,
             (f64::from(z) / LOOK_EVERY_FT).floor() as i64,
+            most,
         );
         if self.asked != Some(look) {
             self.asked = Some(look);
             self.waiting += 1;
             // A worker gone is a source gone; the next frame makes another.
-            let _ = worker.ask.send((f64::from(x), f64::from(z)));
+            let _ = worker.ask.send((f64::from(x), f64::from(z), most));
         }
         let mut latest = None;
         loop {

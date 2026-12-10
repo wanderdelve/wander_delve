@@ -329,8 +329,13 @@ fn a_lamp_lights_the_ground_round_it_in_the_window_and_its_area_says_which_light
     use super::window::{GRID_AREAS, LightWork, WINDOW_TEXELS};
     let mut work = LightWork::default();
     let source = Lamps(vec![[100.0, 0.0, 60.0], [130.0, 0.0, 60.0]]);
-    let shown = work.work(&source, 100.0, 100.0);
+    let shown = work.work(&source, 100.0, 100.0, 64);
     assert_eq!(shown.lights, 2);
+    assert_eq!(
+        LightWork::default().work(&source, 100.0, 100.0, 1).lights,
+        1,
+        "the nearest, at most"
+    );
     assert_eq!(shown.entries.len(), 1, "alike, they share a palette entry");
     let entry = shown.entries[0].index;
     // The texel under the first lamp, and one past its reach.
@@ -357,7 +362,7 @@ fn a_lamp_lights_the_ground_round_it_in_the_window_and_its_area_says_which_light
     assert_eq!(area(96.0, 56.0)[channel], entry);
     assert!(area(900.0, 900.0).iter().all(|v| *v == 0));
     // Looked at again from near by, nothing's changed.
-    let again = work.work(&source, 120.0, 90.0);
+    let again = work.work(&source, 120.0, 90.0, 64);
     assert_eq!(again.entries, shown.entries);
 }
 
@@ -524,7 +529,7 @@ impl crate::ground::tiles::TileSource for LampsAndSlab {
 fn a_lamp_over_a_slab_lights_its_top_in_the_atlas_and_not_its_underside() {
     use super::atlas::{ATLAS_TEXELS, face_key};
     let source = LampsAndSlab(Lamps(vec![[112.0, 6.0, 112.0]]));
-    let shown = super::window::LightWork::default().work(&source, 112.0, 112.0);
+    let shown = super::window::LightWork::default().work(&source, 112.0, 112.0, 64);
     let atlas = &shown.atlas;
     let (x, y) = atlas.find(face_key((0, 0), 0, 0)).expect("the top's lit");
     // The top's spots are 8 ft apart, 4 by 4; its middle's under the lamp.
@@ -555,6 +560,7 @@ fn a_lamp_lights_the_air_round_it_but_not_under_a_slab_and_says_where_it_shines_
         &LampsAndSlab(Lamps(vec![[112.0, 6.0, 112.0]])),
         112.0,
         112.0,
+        64,
     );
     let texel = |x: f64, z: f64| {
         let (i, j) = (

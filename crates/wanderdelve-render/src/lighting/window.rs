@@ -63,8 +63,8 @@ fn id_of(s: &Source) -> String {
 }
 
 impl LightWork {
-    /// The placed lights near (x, z) from `source`, as the shaders take them.
-    pub fn work(&mut self, source: &dyn TileSource, x: f64, z: f64) -> Shown {
+    /// The placed lights near (x, z) from `source`, the `most` nearest, as the shaders take them.
+    pub fn work(&mut self, source: &dyn TileSource, x: f64, z: f64, most: usize) -> Shown {
         let mut sources = Vec::new();
         for (tx, tz) in within(x as f32, z as f32, ACTIVE_FT as f32) {
             for object in source.placed_objects(tx, tz) {
@@ -74,7 +74,10 @@ impl LightWork {
                 sources.extend(sources_of(&object, &light, 1.0));
             }
         }
-        sources.retain(|s| (s.at[0] - x).hypot(s.at[2] - z) < ACTIVE_FT);
+        let away = |s: &Source| (s.at[0] - x).hypot(s.at[2] - z);
+        sources.retain(|s| away(s) < ACTIVE_FT);
+        sources.sort_by(|a, b| away(a).total_cmp(&away(b)));
+        sources.truncate(most);
         let slabs = slabs_round(source, &sources);
         let blockers: Vec<&dyn Blocker> = slabs.iter().map(|(_, _, s)| s as &dyn Blocker).collect();
         let height_at = |x: f64, z: f64| source.ground_height(x, z);

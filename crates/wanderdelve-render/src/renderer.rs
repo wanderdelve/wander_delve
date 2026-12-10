@@ -168,8 +168,13 @@ impl Renderer {
     /// Makes ready what `camera` sees, as a frame does.
     fn prepare(&mut self, gpu: &Gpu, camera: &Camera, settling: bool) {
         let seconds = (!settling).then(|| self.started.elapsed().as_secs_f32());
-        self.lights
-            .prepare(gpu, self.ground.as_ref(), camera.at.x, camera.at.z);
+        self.lights.prepare(
+            gpu,
+            self.ground.as_ref(),
+            camera.at.x,
+            camera.at.z,
+            self.settings.lights as usize,
+        );
         let mut prepare = Prepare {
             seconds,
             gpu,
