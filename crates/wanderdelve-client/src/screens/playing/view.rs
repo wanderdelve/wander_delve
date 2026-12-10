@@ -85,6 +85,21 @@ impl Session {
         {
             pick = Some(picked);
         }
+        // A right-click, or a two-finger tap, on someone deals with them as a click does, and
+        // on a mob you can fight, attacks it.
+        let mut attack = None;
+        if response.secondary_clicked()
+            && let Some(pos) = response.interact_pointer_pos()
+            && let Some(picked) = self.unit_at(pos, &shown)
+        {
+            self.interact(shared, picked, walking);
+            pick = Some(picked);
+            attack = self
+                .scene
+                .unit(picked)
+                .filter(|c| targeting::right_click_attacks(c) && self.scene.attacking != picked)
+                .map(|c| c.id);
+        }
         if let Some(picked) = pick
             && picked != target
             && let Some(you) = self.scene.you.as_mut()
@@ -92,6 +107,9 @@ impl Session {
             you.target = picked;
             self.conn
                 .send(ClientMessage::Target(TargetFromClient { target: picked }));
+        }
+        if let Some(target) = attack {
+            self.conn.send(ClientMessage::Attack(AttackFromClient { target }));
         }
         self.use_abilities(uses);
         if let Some(report) = walking.step(dt) {
@@ -219,37 +237,19 @@ impl Session {
             }
             return None;
         }
-        let on_frame = self
-            .party_frames
-            .targets
-            .iter()
-            .find(|(r, _)| r.contains(pos))
-            .map(|(_, id)| *id);
         let on_slot = self
             .slots
             .iter()
             .find(|(r, _)| r.contains(pos))
             .map(|(_, id)| id.clone());
-        let picked = on_frame.or_else(|| targeting::pick_nearest(shown, pos.x, pos.y));
+        let picked = self.unit_at(pos, shown);
         let mut pick = None;
         if let Some(id) = on_slot {
             uses.push(id);
         } else {
             pick = Some(picked.unwrap_or(0));
-            // A click on a body that holds something for you opens it, and one on an NPC in
-            // reach that talks, talks to it.
-            if let Some(body) = picked.filter(|id| self.loot.bodies.contains(id)) {
-                self.conn.send(
-                    self.loot
-                        .opening(body, String::new(), shared.options.interface.auto_loot),
-                );
-            }
-            if let Some(npc) = picked
-                .and_then(|id| self.scene.unit(id))
-                .filter(|c| crate::talk::can_talk(c, walking.walker.at))
-                .cloned()
-            {
-                start_talk(&npc, &self.dialogues, &self.quests, &mut self.talking, &self.conn);
+            if let Some(picked) = picked {
+                self.interact(shared, picked, walking);
             }
         }
         if picked.is_none() && uses.is_empty() {
@@ -259,6 +259,35 @@ impl Session {
             }
         }
         pick
+    }
+
+    /// The unit under `pos`: a party frame's member, or the one in reach nearest it.
+    fn unit_at(&self, pos: egui::Pos2, shown: &[targeting::Seen]) -> Option<i64> {
+        self.party_frames
+            .targets
+            .iter()
+            .find(|(r, _)| r.contains(pos))
+            .map(|(_, id)| *id)
+            .or_else(|| targeting::pick_nearest(shown, pos.x, pos.y))
+    }
+
+    /// Deals with `id`, clicked on: a body that holds something for you opens, and an NPC in
+    /// reach that talks, talks to you.
+    fn interact(&mut self, shared: &Shared, id: i64, walking: &Walking) {
+        if self.loot.bodies.contains(&id) {
+            self.conn.send(
+                self.loot
+                    .opening(id, String::new(), shared.options.interface.auto_loot),
+            );
+        }
+        if let Some(npc) = self
+            .scene
+            .unit(id)
+            .filter(|c| crate::talk::can_talk(c, walking.walker.at))
+            .cloned()
+        {
+            start_talk(&npc, &self.dialogues, &self.quests, &mut self.talking, &self.conn);
+        }
     }
 
     /// Uses the abilities `uses` on your target: attacking, an item from your bags, or an

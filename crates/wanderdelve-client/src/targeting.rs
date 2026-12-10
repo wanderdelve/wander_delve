@@ -55,6 +55,12 @@ pub fn seen<'a>(
         .collect()
 }
 
+/// Whether a right-click on `unit` starts you attacking it: a living mob that isn't friendly.
+/// NPCs and players never are.
+pub fn right_click_attacks(unit: &Character) -> bool {
+    unit.id < 0 && !unit.npc && !unit.dead && unit.reaction != "friendly"
+}
+
 /// The unit within reach nearest a click at (x, y), within PICK_PX of its chest; or None.
 pub fn pick_nearest(units: &[Seen], x: f32, y: f32) -> Option<i64> {
     units
