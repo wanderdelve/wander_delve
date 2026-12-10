@@ -20,6 +20,26 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use sha2::{Digest, Sha256};
 
+/// A plate's navmesh: its caves and slabs. Bump its version whenever how it's made changes; the
+/// fingerprint test says when.
+pub const PLATE_MESH: Kind = Kind {
+    name: "plate-mesh",
+    version: 1,
+};
+
+/// Every kind kept now, at its version: cleaning takes away the rest.
+pub const KINDS: [Kind; 1] = [PLATE_MESH];
+
+/// The key derived data is kept under for a set of packages: a SHA-256 of their releases' hashes,
+/// in order. What's derived can depend on any of them.
+pub fn set_key<'a>(hashes: impl IntoIterator<Item = &'a str>) -> String {
+    let mut hashes: Vec<&str> = hashes.into_iter().collect();
+    hashes.sort_unstable();
+    hashes.dedup();
+    let digest = Sha256::digest(hashes.join("\n"));
+    digest.iter().map(|b| format!("{b:02x}")).collect()
+}
+
 /// What starts every entry.
 const MARK: &[u8; 4] = b"WDDC";
 const HEAD: usize = 4 + 8 + 32;

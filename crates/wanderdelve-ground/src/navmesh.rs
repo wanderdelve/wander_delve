@@ -30,7 +30,7 @@ pub(crate) const NAV_DROP_FT: f64 = 0.5;
 const NAV_EPS: f64 = 1e-9;
 
 /// A navmesh, in its own feet: a structure's, or a plate's in continent feet.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct NavMesh {
     pub(crate) pieces: Vec<NavPiece>,
     pub(crate) cells: HashMap<(i64, i64), Vec<i32>>,
@@ -49,7 +49,7 @@ pub(crate) struct NavMesh {
 }
 
 /// A triangle of somewhere to stand.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct NavPiece {
     /// Counter-clockwise in x-z.
     pub(crate) corners: [[f64; 2]; 3],
@@ -66,7 +66,7 @@ pub(crate) struct NavPiece {
 
 /// A structure's flight of stairs or ramp, as a floor: rising from low at its foot by rise over run
 /// along way.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct NavSlope {
     pub(crate) foot: [f64; 2],
     pub(crate) way: [f64; 2],
@@ -88,7 +88,7 @@ impl NavSlope {
 
 /// What a piece stands on: a flat top, a structure's slope, or a plane, y = a x + b z + c, as a
 /// slab's face or a cave's floor is.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct NavFloor {
     pub(crate) top: f64,
     pub(crate) slope: Option<NavSlope>,
@@ -111,7 +111,7 @@ impl NavFloor {
 
 /// A way from one piece into another, across the stretch of edge from right to left, as someone
 /// crossing it out of the piece has them.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct NavLink {
     pub(crate) to: i32,
     pub(crate) right: [f64; 2],
@@ -123,7 +123,7 @@ pub(crate) struct NavLink {
 
 /// An edge of a piece on the edge of a structure's footprint, where a walker steps in off the
 /// ground: from right to left as one going out has them, and the way out.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(crate) struct NavDoor {
     pub(crate) piece: i32,
     pub(crate) right: [f64; 2],

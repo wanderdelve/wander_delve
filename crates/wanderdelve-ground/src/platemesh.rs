@@ -46,8 +46,20 @@ pub struct MeshStep {
 impl Ground {
     /// Plate (px, pz)'s mesh, or None for a plate with no caves or walkable slabs.
     pub(crate) fn plate_mesh(&self, px: i64, pz: i64) -> Result<Option<Arc<NavMesh>>> {
-        self.meshes
-            .get(&(px, pz), || Ok(self.build_plate_mesh(px, pz)?.map(Arc::new)))
+        self.meshes.get(&(px, pz), || {
+            let Some((cache, key)) = self.derived.get() else {
+                return Ok(self.build_plate_mesh(px, pz)?.map(Arc::new));
+            };
+            let name = format!("{}_{px}_{pz}", self.continent);
+            if let Some(mesh) = cache.get::<Option<NavMesh>>(key, crate::derived::PLATE_MESH, &name) {
+                return Ok(mesh.map(Arc::new));
+            }
+            let mesh = self.build_plate_mesh(px, pz)?;
+            if let Err(e) = cache.put(key, crate::derived::PLATE_MESH, &name, &mesh) {
+                tracing::warn!("couldn't keep plate {name}'s mesh: {e}");
+            }
+            Ok(mesh.map(Arc::new))
+        })
     }
 
     /// Builds the mesh plate_mesh keeps: its caves, and its slabs, cut by any slab over them, from

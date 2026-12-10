@@ -193,6 +193,8 @@ pub struct Ground {
     through: Cache<String, bool>,
     /// By plate: its caves' and slabs' navmesh (platemesh.rs), None for none.
     meshes: Cache<(i64, i64), Option<Arc<NavMesh>>>,
+    /// Where derived data is kept on disk, and the key of the packages it's derived from.
+    derived: std::sync::OnceLock<(derived::Cache, String)>,
     /// The doorways furniture closes (navfurniture.rs).
     shut: NavShut,
     /// What callers keep with the ground, by name (Ground::keep).
@@ -238,10 +240,18 @@ impl Ground {
             structures: Cache::default(),
             through: Cache::default(),
             meshes: Cache::default(),
+            derived: std::sync::OnceLock::new(),
             shut: NavShut::default(),
             kept: Cache::default(),
             warmer: warm::Warmer::default(),
         }
+    }
+
+    /// Keeps what's derived from the ground in `cache`, under `key`, the packages it's made from
+    /// (`derived::set_key`): read from there where it's been derived before. Only the first call
+    /// counts.
+    pub fn keep_derived(&self, cache: derived::Cache, key: String) {
+        let _ = self.derived.set((cache, key));
     }
 
     /// What a caller keeps with the ground under `name`, made by `start` the first time it's asked

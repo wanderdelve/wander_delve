@@ -306,3 +306,69 @@ fn pieces() {
         .unwrap();
     assert_eq!(mid, [0.0; 3], "a middle on a plate with nothing");
 }
+
+#[test]
+fn plate_meshes_are_kept_on_disk_and_read_back() {
+    use crate::derived::{Cache, PLATE_MESH};
+    let dir = tempfile::tempdir().unwrap();
+    let key = crate::derived::set_key(["a", "b"]);
+    let g = fixture_ground();
+    g.keep_derived(Cache::new(dir.path()), key.clone());
+    let made = g.plate_mesh(0, 0).unwrap().unwrap();
+    assert!(g.plate_mesh(40, 40).unwrap().is_none());
+    let cache = Cache::new(dir.path());
+    let kept: Option<NavMesh> = cache.get(&key, PLATE_MESH, "main_0_0").unwrap();
+    assert_eq!(kept.unwrap().pieces.len(), made.pieces.len());
+    assert!(matches!(
+        cache.get::<Option<NavMesh>>(&key, PLATE_MESH, "main_40_40"),
+        Some(None)
+    ));
+
+    // Another ground with the same key reads it rather than building it: what's kept is what it gets.
+    cache
+        .put(&key, PLATE_MESH, "main_0_0", &Some(NavMesh::plate()))
+        .unwrap();
+    let again = fixture_ground();
+    again.keep_derived(Cache::new(dir.path()), key);
+    assert!(again.plate_mesh(0, 0).unwrap().unwrap().pieces.is_empty());
+}
+
+/// The fixture's plate mesh, hashed with its cells in order, and the PLATE_MESH version it was made
+/// at. When how plate meshes are made changes, this changes: bump PLATE_MESH's version, so meshes
+/// kept on disk by the old way aren't read, and record the new hash here.
+const PLATE_MESH_MADE: (u32, &str) = (
+    1,
+    "be41619bf1795f784e025a04aadc360f16b03f22f093dccdbe313fd6eeda4dcb",
+);
+
+#[test]
+fn a_change_to_plate_meshes_bumps_their_version() {
+    use sha2::{Digest, Sha256};
+    let mesh = fixture_ground().plate_mesh(0, 0).unwrap().unwrap();
+    let mut cells: Vec<_> = mesh.cells.iter().collect();
+    cells.sort();
+    let canonical = postcard::to_stdvec(&(
+        &mesh.pieces,
+        &cells,
+        &mesh.doors,
+        mesh.rooms,
+        mesh.climb,
+        mesh.fall,
+    ))
+    .unwrap();
+    let hash: String = Sha256::digest(&canonical)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    let (version, recorded) = PLATE_MESH_MADE;
+    assert!(
+        version != crate::derived::PLATE_MESH.version || hash == recorded,
+        "plate meshes are made differently now ({hash}): bump derived::PLATE_MESH's version, and \
+         set PLATE_MESH_MADE to it and this hash"
+    );
+    assert_eq!(
+        version,
+        crate::derived::PLATE_MESH.version,
+        "PLATE_MESH_MADE records an old version"
+    );
+}
