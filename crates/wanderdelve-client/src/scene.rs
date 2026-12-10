@@ -37,6 +37,8 @@ pub struct Scene {
     pub party_status: BTreeMap<i64, PartyStatusFromServer>,
     /// The statuses you picked for the spots round each party grid cell.
     pub grid_spots: Vec<wanderdelve_protocol::messages::GridSpot>,
+    /// The summons that obey you, the first on the pet frame and bar.
+    pub pets: Vec<wanderdelve_protocol::messages::ShownPet>,
     /// Your build, the quest-taught abilities you know when the server's said, and your bars
     /// once it's said you've set them.
     pub build: wanderdelve_rules::combat::Build,
@@ -272,6 +274,7 @@ impl Scene {
             ServerMessage::Learned(m) => self.learned = Some(m.abilities.iter().cloned().collect()),
             ServerMessage::Bars(m) => self.bars = Some(m.bars.clone()),
             ServerMessage::GridSpots(m) => self.grid_spots = m.spots.clone(),
+            ServerMessage::Pets(m) => self.pets = m.pets.clone(),
             ServerMessage::Queued(m) => self.queued = m.ability.clone(),
             ServerMessage::Attacking(m) => self.attacking = m.target,
             ServerMessage::Cooldown(m) => {

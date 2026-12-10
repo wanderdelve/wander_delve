@@ -1066,6 +1066,18 @@ impl PlayingScreen {
                 crate::tips::draw(&tips_painter, rect, at, &tip);
             }
             let (bars_left, bars_top) = hud::bottom_bars(rect, &shown_slots);
+            // The pet bar, over the cast bar at the bottom bars' left.
+            if !scene.pets.is_empty() {
+                let target = scene.you.as_ref().map_or(0, |y| y.target);
+                egui::Area::new(egui::Id::unique("pet bar"))
+                    .pivot(egui::Align2::LEFT_BOTTOM)
+                    .fixed_pos(egui::pos2(bars_left, hud::pet_bar_bottom(rect, &shown_slots)))
+                    .show(ui.ctx(), |ui| {
+                        for ask in crate::pets::bar(ui, &mut scene.pets, target) {
+                            conn.send(ask);
+                        }
+                    });
+            }
             let (left, bottom, width) = crate::log_view::place(rect, bars_left, bars_top);
             log.drop_quiet_whispers(scene.now());
             egui::Area::new(egui::Id::unique("log"))

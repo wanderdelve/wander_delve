@@ -462,6 +462,12 @@ pub struct PartyView {
     pub place: String,
 }
 
+/// Where the pet bar's bottom goes: over the cast bar, which sits over the bottom bars.
+pub fn pet_bar_bottom(view: Rect, slots: &[SlotView]) -> f32 {
+    let top = bottom_bars(view, slots).1.min(view.bottom() - 12.0);
+    top - 16.0 - CAST_H - 8.0
+}
+
 /// The colour of a resource's bar, by its kind.
 fn resource_color(kind: &str) -> Color32 {
     match kind {
@@ -474,6 +480,32 @@ fn resource_color(kind: &str) -> Color32 {
 }
 
 /// Member `member`'s frame, from their last status if any, `near` whether they're near you.
+/// Your pet's frame: its name and its health as it's drawn near you.
+pub fn pet_view(scene: &Scene, pet: &wanderdelve_protocol::messages::ShownPet) -> PartyView {
+    let unit = scene.near.get(&pet.id);
+    let (health, most) = unit.map_or((0.0, 0.0), |u| (u.health, u.max_health));
+    let dead = unit.is_some_and(|u| u.dead);
+    PartyView {
+        id: pet.id,
+        name: pet.name.clone(),
+        state: if dead { "dead".into() } else { String::new() },
+        health: if most > 0.0 && !dead {
+            (health / most).clamp(0.0, 1.0) as f32
+        } else {
+            0.0
+        },
+        text: if dead {
+            "Dead".into()
+        } else if most > 0.0 {
+            format!("{} / {}", health.round(), most.round())
+        } else {
+            String::new()
+        },
+        resource: None,
+        place: String::new(),
+    }
+}
+
 pub fn party_view(member: &PartyMember, status: Option<&PartyStatusFromServer>, near: bool) -> PartyView {
     let most = status.map_or(0.0, |s| s.max_health);
     let health = status.map_or(0.0, |s| s.health);
@@ -642,6 +674,12 @@ pub fn frames(
         at.x = rect.right() + GAP;
     }
     let mut at = pos2(view.left() + GAP, below);
+    // Your pet, under you, a click targeting it.
+    if let Some(pet) = scene.pets.first() {
+        let rect = draw_party(painter, at, &pet_view(scene, pet), look);
+        out.targets.push((rect, pet.id));
+        at.y = rect.bottom() + if look.boxed { 4.0 } else { 8.0 };
+    }
     for member in scene
         .party
         .iter()
