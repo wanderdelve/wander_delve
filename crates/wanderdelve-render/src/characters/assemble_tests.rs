@@ -79,6 +79,14 @@ fn a_person_put_together_from_the_model_is_shaped_and_painted_as_built() {
         json!({"body": "humanoid", "hair": "bald", "flesh": "fur", "jaw": 0.8}),
     ] {
         let (got, want) = both(&raw, true);
+        // The bones, in the order the rig poses them, where the builder puts them.
+        assert_eq!(got.bones.len(), want.bones.len(), "{raw}");
+        for (a, b) in got.bones.iter().zip(&want.bones) {
+            assert_eq!(a.name, b.name, "{raw}");
+            let off = (0..3).map(|k| (a.at[k] - b.at[k]).abs()).fold(0.0, f64::max);
+            assert!(off < 0.05, "{} in {raw} is off by {off} ft", a.name);
+        }
+        assert!((got.scale - want.scale).abs() < 0.01, "{raw}");
         let (got, want) = (by_part(&got), by_part(&want));
         assert_eq!(
             got.keys().collect::<Vec<_>>(),
@@ -135,4 +143,30 @@ fn a_person_put_together_from_the_model_wears_its_flesh() {
     assert!(off <= 0.0081, "dented {off} ft");
     assert!(dented * 10 > corners * 9, "{dented} of {corners} dented");
     assert!(recolored * 10 > corners * 9, "{recolored} of {corners} recolored");
+}
+
+#[test]
+fn at_the_plain_sliders_a_worn_person_is_worn_as_built() {
+    // The builder dents corners before it proportions the body; at the plain sliders that moves
+    // nothing, so corners hash to the builder's shades, and nearly all to its dents: a few faces,
+    // mostly at tips, are dented apart. The head's brow is built a little apart.
+    let (got, want) = both(
+        &json!({"body": "humanoid", "hair": "bald", "flesh": "rotting"}),
+        false,
+    );
+    let (got, want) = (by_part(&got), by_part(&want));
+    let (mut faces, mut apart) = (0, 0);
+    for (name, (at, rgb)) in want.iter().filter(|(n, _)| *n != "head") {
+        let (got_at, got_rgb) = &got[name];
+        assert_eq!(at.len(), got_at.len(), "{name}");
+        let off = off_by(rgb, got_rgb);
+        assert!(off < 1e-4, "{name} is colored off by {off}");
+        let off = off_by(at, got_at);
+        assert!(off < 2.0 * 0.0081, "{name} is off by {off} ft");
+        faces += at.len() / 9;
+        apart += (0..at.len() / 9)
+            .filter(|&f| off_by(&at[f * 9..f * 9 + 9], &got_at[f * 9..f * 9 + 9]) > 1e-4)
+            .count();
+    }
+    assert!(apart * 25 < faces, "{apart} of {faces} faces dented apart");
 }

@@ -141,7 +141,7 @@ pub fn person(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
         })
         .collect();
     let s = look.height / x["height"].as_f64().unwrap_or(6.0);
-    let bones: Vec<Bone> = model
+    let moved: Vec<Bone> = model
         .bones
         .iter()
         .enumerate()
@@ -170,6 +170,23 @@ pub fn person(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
         .map(paint_of)
         .collect();
     let wears: Vec<Wear> = x["wears"].as_array().into_iter().flatten().map(wear_of).collect();
+    // The look's own skeleton's bones, in its order, where the model has them moved: the order
+    // its rig poses them in.
+    let skeleton = super::body::skeleton(look);
+    let bones: Vec<Bone> = skeleton
+        .iter()
+        .map(|b| {
+            moved
+                .iter()
+                .find(|m| m.name == b.name)
+                .cloned()
+                .unwrap_or_else(|| b.clone())
+        })
+        .collect();
+    let place: Vec<u16> = moved
+        .iter()
+        .map(|m| bones.iter().position(|b| b.name == m.name).unwrap_or(0) as u16)
+        .collect();
     let painter = Painter::for_look(look, bodies);
     let mut out = BodyMesh {
         bones,
@@ -203,7 +220,8 @@ pub fn person(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
         out.part_names.push(name.clone());
         let label = (out.part_names.len() - 1) as u16;
         for face in 0..at.len() / 9 {
-            let corner = |k: usize| [0, 1, 2].map(|j| f64::from(at[(face * 3 + k) * 3 + j]) * s);
+            // Snapped back to the builder's numbers, so wear hashes as it did.
+            let corner = |k: usize| [0, 1, 2].map(|j| super::mesh::unfloat(at[(face * 3 + k) * 3 + j]) * s);
             let mut corners = [corner(0), corner(1), corner(2)];
             let c0 = face * 3;
             let mut paint = paints
@@ -257,7 +275,8 @@ pub fn person(model: &Model, look: &Look, bodies: &Bodies) -> BodyMesh {
                 }
                 out.positions.extend(q.map(|v| v as f32));
                 out.colors.extend(rgb.map(|v| v as f32));
-                out.skin_index.extend_from_slice(&part.joints[c * 4..c * 4 + 4]);
+                out.skin_index
+                    .extend(part.joints[c * 4..c * 4 + 4].iter().map(|&j| place[j as usize]));
                 out.skin_weight.extend_from_slice(&part.weights[c * 4..c * 4 + 4]);
                 out.mail.push(part.mail.get(c).copied().unwrap_or(0.0));
                 out.parts.push(label);
