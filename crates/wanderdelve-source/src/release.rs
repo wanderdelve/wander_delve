@@ -219,4 +219,41 @@ mod tests {
         }
         assert!(matches!(build(&path), Err(Error::Invalid(_, why)) if why.contains("a release already")));
     }
+
+    #[test]
+    fn a_release_reads_as_its_source_does() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("small");
+        let package = source(&src);
+        let release = build(&src).unwrap();
+        let installed = dir.path().join("installed");
+        std::fs::create_dir(&installed).unwrap();
+        let path = installed.join(release.file_name());
+        std::fs::write(&path, &release.bytes).unwrap();
+
+        let back = Package::read(&path).unwrap();
+        assert_eq!(back.records, package.records);
+        assert_eq!(back.assets, package.assets);
+        let land = &back.lands["main"];
+        assert_eq!(
+            (&land.settings, &land.records),
+            (&package.lands["main"].settings, &package.lands["main"].records)
+        );
+        assert_eq!(land.ground.chunk(0, 0), Some(&Chunk::flat(4)));
+        assert_eq!(land.placements.len(), 1);
+        assert_eq!(
+            crate::assets::list_top(&Folder::open(&path).unwrap(), "scores")
+                .unwrap()
+                .len(),
+            0
+        );
+
+        let set = crate::PackageSet::in_folder(&installed).unwrap();
+        assert_eq!(
+            set.members().iter().map(|m| m.slug()).collect::<Vec<_>>(),
+            ["small"]
+        );
+        assert!(crate::files::is_package(&path) && crate::files::is_package(&src));
+        assert!(!crate::files::is_package(&installed));
+    }
 }

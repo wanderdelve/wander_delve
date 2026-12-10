@@ -164,6 +164,8 @@ fn world_package_folders_list_beside_the_zips() {
     package.records.insert("world", "settings", settings).unwrap();
     package.write(&dir.path().join("small")).unwrap();
     std::fs::create_dir(dir.path().join("empty")).unwrap();
+    let release = wanderdelve_source::release::build(&dir.path().join("small")).unwrap();
+    std::fs::write(dir.path().join("released.zip"), &release.bytes).unwrap();
 
     let worlds = ZipWorlds::new(dir.path());
     assert!(worlds.has_any());
@@ -171,10 +173,22 @@ fn world_package_folders_list_beside_the_zips() {
     let names: Vec<(&str, &str)> = list.iter().map(|w| (w.id.as_str(), w.name.as_str())).collect();
     assert_eq!(
         names,
-        [("fixture", "Fixture"), ("small", "Small world")],
+        [
+            ("fixture", "Fixture"),
+            ("released", "Small world"),
+            ("small", "Small world")
+        ],
         "a folder without a package isn't one"
     );
-    assert_eq!(list[1].problem, None);
+    assert!(list.iter().all(|w| w.problem.is_none()));
     let (path, saves) = worlds.files("small").unwrap();
     assert_eq!((path, saves), (dir.path().join("small"), worlds.saves("small")));
+    assert_eq!(
+        worlds.files("released").unwrap().0,
+        dir.path().join("released.zip")
+    );
+    assert_eq!(
+        worlds.details("released").unwrap(),
+        worlds.details("small").unwrap()
+    );
 }

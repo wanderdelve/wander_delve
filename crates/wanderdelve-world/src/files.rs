@@ -46,7 +46,7 @@ pub enum Files {
 
 impl Files {
     /// Opens a world's folder, or a zip of it: with world.json at the top or in one folder at the top,
-    /// as GitHub's zips have it.
+    /// as GitHub's zips have it. A package's release zip opens too, its package.json at the top.
     pub fn open(path: &Path) -> Result<Self, FilesError> {
         let shown = path.display().to_string();
         if path.is_dir() {
@@ -75,7 +75,10 @@ impl Files {
                 names.push((clean, i));
             }
         }
-        let prefix = if names.iter().any(|(n, _)| n == "world.json") {
+        let prefix = if names
+            .iter()
+            .any(|(n, _)| n == "world.json" || n == "package.json")
+        {
             String::new()
         } else {
             let top = names

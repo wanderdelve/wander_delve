@@ -199,10 +199,10 @@ impl ZipWorlds {
         dir.filter_map(Result::ok)
             .map(|entry| entry.path())
             .filter_map(|path| {
-                let id = if is_package(&path) {
-                    path.file_name()?
-                } else if is_zip(&path) {
+                let id = if is_zip(&path) {
                     path.file_stem()?
+                } else if is_package(&path) {
+                    path.file_name()?
                 } else {
                     return None;
                 };
@@ -393,9 +393,9 @@ impl Worlds for ZipWorlds {
     }
 }
 
-/// Whether `path` is a package's folder.
+/// Whether `path` is a package's folder or release zip.
 fn is_package(path: &Path) -> bool {
-    path.join("package.json").is_file()
+    wanderdelve_source::files::is_package(path)
 }
 
 /// A World package's entry: its name from its settings.

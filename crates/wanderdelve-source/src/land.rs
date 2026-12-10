@@ -460,7 +460,11 @@ impl Land {
     pub fn read_records(folder: &Folder, key: &str) -> Result<Self, Error> {
         let mut land = Land::new(key)?;
         let dir = format!("lands/{key}");
-        if let Some(bytes) = folder.read(&format!("{dir}/land.json"))? {
+        if let Some(contents) = folder.release_contents() {
+            if let Some((settings, _)) = contents?.lands.get(key) {
+                land.settings = settings.clone();
+            }
+        } else if let Some(bytes) = folder.read(&format!("{dir}/land.json"))? {
             match serde_json::from_slice(&bytes).map_err(|e| Error::Json(format!("{dir}/land.json"), e))? {
                 Value::Object(settings) => land.settings = settings,
                 _ => {

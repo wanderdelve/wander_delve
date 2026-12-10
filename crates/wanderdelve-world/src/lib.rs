@@ -240,10 +240,10 @@ struct WorldJson {
 }
 
 impl World {
-    /// Reads the world in a folder or zip, or the World package in a folder (one with a
-    /// `package.json`).
+    /// Reads the world in a folder or zip, or the World package in a folder or release zip (one
+    /// with a `package.json`).
     pub fn open(path: &Path) -> Result<Self, Error> {
-        if path.join("package.json").is_file() {
+        if wanderdelve_source::files::is_package(path) {
             let set = wanderdelve_source::PackageSet::open(&[path.to_path_buf()])
                 .map_err(|e| Error::Package(e.to_string()))?;
             let slug = set.members()[0].slug().to_string();
@@ -354,11 +354,16 @@ impl World {
     /// world's files: what reads the world reads its `source`.
     pub fn read_package(set: Arc<wanderdelve_source::PackageSet>, slug: &str) -> Result<Self, Error> {
         let source = Source::package(set, slug).map_err(|e| Error::Package(e.to_string()))?;
-        let root = match &source {
-            Source::Package(p) => p.folder.root().to_path_buf(),
+        let (root, release) = match &source {
+            Source::Package(p) => (p.folder.root().to_path_buf(), p.folder.is_release()),
             Source::Files(_) => unreachable!("Source::package gives a package"),
         };
-        Self::read_from(source, Arc::new(Files::Folder(root)))
+        let files = if release {
+            Files::open(&root)?
+        } else {
+            Files::Folder(root)
+        };
+        Self::read_from(source, Arc::new(files))
     }
 
     fn read_from(source: Source, files: Arc<Files>) -> Result<Self, Error> {

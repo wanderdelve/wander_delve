@@ -41,6 +41,11 @@ impl Folder {
         Ok(Folder { root, zip: None })
     }
 
+    /// What a release zip's records file holds; None for a package's source folder.
+    pub fn release_contents(&self) -> Option<Result<std::sync::Arc<crate::release_db::Contents>, Error>> {
+        self.zip.as_ref().map(|zip| zip.contents())
+    }
+
     /// Whether it's a release zip, which can't be changed.
     pub fn is_release(&self) -> bool {
         self.zip.is_some()
@@ -236,6 +241,11 @@ impl Folder {
         }
         Ok(Some(real))
     }
+}
+
+/// Whether `path` is a package: a folder, or a release zip, with a manifest that's there to read.
+pub fn is_package(path: &Path) -> bool {
+    Folder::open(path).is_ok_and(|f| f.read(crate::manifest::MANIFEST).is_ok_and(|m| m.is_some()))
 }
 
 /// Whether `name` is one a package's file or folder may have: lowercase letters, digits, `-`, `_`

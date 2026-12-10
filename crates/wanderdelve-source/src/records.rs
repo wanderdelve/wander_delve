@@ -21,6 +21,20 @@ pub struct Records {
 impl Records {
     /// The records under folder `dir` of the package; none when it hasn't got the folder.
     pub fn read(folder: &Folder, dir: &str) -> Result<Self, Error> {
+        // A release keeps its records in its records file instead.
+        if let Some(contents) = folder.release_contents() {
+            let contents = contents?;
+            if dir == "records" {
+                return Ok(contents.records.clone());
+            }
+            let land = dir
+                .strip_prefix("lands/")
+                .and_then(|d| d.strip_suffix("/records"));
+            return Ok(land
+                .and_then(|key| contents.lands.get(key))
+                .map(|(_, records)| records.clone())
+                .unwrap_or_default());
+        }
         let mut out = Records::default();
         for kind in folder.folders(dir)? {
             if !is_word(&kind) {

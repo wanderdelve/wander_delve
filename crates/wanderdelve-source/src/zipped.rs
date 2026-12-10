@@ -10,12 +10,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use zip::{CompressionMethod, ZipArchive};
 
 use crate::Error;
 use crate::files::{MAX_FILE, MAX_FILES, is_path};
+use crate::release_db::{self, Contents};
 
 /// The most a release's files may hold, all together.
 pub const MAX_RELEASE: u64 = 8 << 30;
@@ -26,6 +27,8 @@ pub struct Zipped {
     /// Each file's index in the zip, by its path.
     names: BTreeMap<String, usize>,
     archive: Mutex<ZipArchive<File>>,
+    /// Its records file's contents, once read.
+    contents: OnceLock<Arc<Contents>>,
 }
 
 impl std::fmt::Debug for Zipped {
@@ -83,11 +86,30 @@ impl Zipped {
                 return Err(Error::Invalid(name, "is in the zip twice".into()));
             }
         }
+        if !names.contains_key(release_db::NAME) {
+            return Err(bad(format!("isn't a release: it has no {}", release_db::NAME)));
+        }
         Ok(Zipped {
             path: path.to_path_buf(),
             names,
             archive: Mutex::new(archive),
+            contents: OnceLock::new(),
         })
+    }
+
+    /// What its records file holds, read and checked the first time it's asked for.
+    pub(crate) fn contents(&self) -> Result<Arc<Contents>, Error> {
+        if let Some(c) = self.contents.get() {
+            return Ok(c.clone());
+        }
+        let bytes = self.read(release_db::NAME)?.ok_or_else(|| {
+            Error::Invalid(
+                self.path.display().to_string(),
+                format!("has no {}", release_db::NAME),
+            )
+        })?;
+        let read = Arc::new(release_db::read(&bytes)?);
+        Ok(self.contents.get_or_init(|| read).clone())
     }
 
     pub(crate) fn path(&self) -> &Path {
@@ -129,6 +151,10 @@ impl Zipped {
             format!("{dir}/")
         };
         let mut out = BTreeSet::new();
+        // Its Lands are in its records file, whether or not they have files of their own.
+        if folders && dir == "lands" {
+            out.extend(self.contents()?.lands.keys().cloned());
+        }
         for name in self
             .names
             .range(prefix.clone()..)
@@ -164,6 +190,9 @@ mod tests {
         let path = dir.join("r.zip");
         let mut zip = ZipWriter::new(std::fs::File::create(&path).unwrap());
         let options = SimpleFileOptions::default();
+        let records = crate::release_db::write(&Default::default()).unwrap();
+        zip.start_file(crate::release_db::NAME, options).unwrap();
+        zip.write_all(&records).unwrap();
         for (name, bytes) in files {
             zip.start_file(*name, options).unwrap();
             zip.write_all(bytes).unwrap();
@@ -192,7 +221,7 @@ mod tests {
         assert!(f.is_release());
         assert_eq!(f.read("lands/main/ground/0_0.heights").unwrap().unwrap(), b"h");
         assert!(f.read("lands/main/none").unwrap().is_none());
-        assert_eq!(f.files("").unwrap(), ["manifest.json"]);
+        assert_eq!(f.files("").unwrap(), ["manifest.json", "records.sqlite"]);
         assert_eq!(f.folders("lands").unwrap(), ["isle", "main"]);
         assert_eq!(f.files("lands/main").unwrap(), ["land.json"]);
         assert_eq!(f.walk("lands/main").unwrap(), ["ground/0_0.heights", "land.json"]);
@@ -232,5 +261,12 @@ mod tests {
             Folder::open(&dir.path().join("r.zip")),
             Err(Error::Invalid(_, _))
         ));
+        let path = dir.path().join("world.zip");
+        let mut zip = ZipWriter::new(std::fs::File::create(&path).unwrap());
+        zip.start_file("world.json", SimpleFileOptions::default())
+            .unwrap();
+        zip.finish().unwrap();
+        let refused = Folder::open(&path).unwrap_err().to_string();
+        assert!(refused.contains("isn't a release"), "{refused}");
     }
 }

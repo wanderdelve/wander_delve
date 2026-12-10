@@ -235,10 +235,9 @@ impl Source {
                 self.asset(&format!("music/{name}/score.json"))?,
                 format!("music/{name}"),
             )),
-            Source::Package(_) => {
-                let meta: Value =
-                    serde_json::from_slice(&self.asset(&format!("scores/{name}.json"))?).ok()?;
-                let file = meta["file"].as_str()?;
+            Source::Package(p) => {
+                let meta = wanderdelve_source::assets::meta(&p.folder, "scores", name).ok()??;
+                let file = meta.get("file")?.as_str()?;
                 Some((self.asset(&format!("scores/{file}"))?, format!("scores/{name}")))
             }
         }

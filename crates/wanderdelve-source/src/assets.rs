@@ -69,6 +69,9 @@ pub struct Listed {
 /// The package's assets of kind `kind`, their metadata read and checked but not their files; none
 /// when it hasn't got the kind.
 pub fn list(folder: &Folder, kind: &str) -> Result<Vec<Listed>, Error> {
+    if let Some(contents) = folder.release_contents() {
+        return released(folder, &*contents?, kind, true);
+    }
     let files = folder.walk(&format!("{DIR}/{kind}"))?;
     let out = listed(folder, kind, &files)?;
     let named: BTreeSet<&str> = out.iter().map(|l| l.path.as_str()).collect();
@@ -84,8 +87,70 @@ pub fn list(folder: &Folder, kind: &str) -> Result<Vec<Listed>, Error> {
 /// The package's assets of kind `kind` whose ids have no folders in them, as `list` gives them,
 /// leaving the rest of the kind's files unread and unchecked.
 pub fn list_top(folder: &Folder, kind: &str) -> Result<Vec<Listed>, Error> {
+    if let Some(contents) = folder.release_contents() {
+        return released(folder, &*contents?, kind, false);
+    }
     let files = folder.files(&format!("{DIR}/{kind}"))?;
     listed(folder, kind, &files)
+}
+
+/// Asset `id` of kind `kind`'s metadata, or None where the package hasn't got it: from beside its
+/// file in a package's source, from the records file in a release.
+pub fn meta(folder: &Folder, kind: &str, id: &str) -> Result<Option<Map<String, Value>>, Error> {
+    if !is_word(kind) || !is_id(id) {
+        return Err(Error::Name(format!("{DIR}/{kind}/{id}")));
+    }
+    if let Some(contents) = folder.release_contents() {
+        return Ok(contents?.assets.get(&(kind.to_string(), id.to_string())).cloned());
+    }
+    let path = format!("{DIR}/{kind}/{id}{EXT}");
+    let Some(bytes) = folder.read(&path)? else {
+        return Ok(None);
+    };
+    match serde_json::from_slice(&bytes).map_err(|e| Error::Json(path.clone(), e))? {
+        Value::Object(meta) => Ok(Some(meta)),
+        _ => Err(Error::Invalid(path, "metadata is a JSON object".into())),
+    }
+}
+
+/// A release's assets of kind `kind`, from its records file, all or only those whose ids have no
+/// folders in them; each has to name a file the release has.
+fn released(
+    folder: &Folder,
+    contents: &crate::release_db::Contents,
+    kind: &str,
+    all: bool,
+) -> Result<Vec<Listed>, Error> {
+    if !is_word(kind) {
+        return Err(Error::Name(format!("{DIR}/{kind}")));
+    }
+    let mut out = Vec::new();
+    let from = (kind.to_string(), String::new());
+    for ((k, id), meta) in contents.assets.range(from..).take_while(|((k, _), _)| k == kind) {
+        if !all && id.contains('/') {
+            continue;
+        }
+        let file = meta
+            .get("file")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
+        let path = format!("{}/{file}", folder_of(k, id));
+        let dir = path.rsplit_once('/').map_or("", |(d, _)| d);
+        if !folder.files(dir)?.contains(&file) {
+            return Err(Error::Invalid(
+                format!("{DIR}/{kind}/{id}"),
+                format!("names {file}, which isn't there"),
+            ));
+        }
+        out.push(Listed {
+            id: id.clone(),
+            meta: meta.clone(),
+            file,
+            path,
+        });
+    }
+    Ok(out)
 }
 
 /// The assets whose metadata is among `files`, each a path under the kind's folder, checking each

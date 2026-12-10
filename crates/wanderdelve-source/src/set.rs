@@ -30,15 +30,18 @@ pub struct PackageSet {
 }
 
 impl PackageSet {
-    /// The packages in folder `dir`: each folder in it with a package.json. None when it isn't
-    /// there.
+    /// The packages in folder `dir`: each folder in it with a package.json, and each release zip.
+    /// None when it isn't there.
     pub fn in_folder(dir: &Path) -> Result<PackageSet, Error> {
         let mut found: Vec<PathBuf> = std::fs::read_dir(dir)
             .into_iter()
             .flatten()
             .flatten()
             .map(|e| e.path())
-            .filter(|p| p.join(MANIFEST).is_file())
+            .filter(|p| {
+                p.join(MANIFEST).is_file()
+                    || p.extension().is_some_and(|e| e == "zip") && crate::files::is_package(p)
+            })
             .collect();
         found.sort();
         PackageSet::open(&found)

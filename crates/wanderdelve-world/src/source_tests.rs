@@ -129,6 +129,8 @@ fn package() -> (tempfile::TempDir, Source) {
     write(&path, "assets/scores/vale.json", r#"{"file": "vale.score.json"}"#);
     write(&path, "assets/scores/vale.score.json", "score");
     write(&path, "assets/scores/vale/a.mid", "piece");
+    write(&path, "assets/scores/vale/a.json", r#"{"file": "a.mid"}"#);
+    write(&path, "assets/lore/a.json", r#"{"file": "a.md"}"#);
     let set = Arc::new(PackageSet::open(&[path]).unwrap());
     let source = Source::package(set, "small").unwrap();
     (dir, source)
@@ -197,4 +199,36 @@ fn a_worlds_own_score_reads_the_same_from_files_and_from_a_package() {
         assert!(piece("b.mid").is_none());
         assert!(source.score("elsewhere").is_none());
     }
+}
+
+#[test]
+fn a_world_opens_from_a_release_zip_as_from_its_package() {
+    let (dir, folder) = package();
+    let release = wanderdelve_source::release::build(&dir.path().join("small")).unwrap();
+    let path = dir.path().join(release.file_name());
+    std::fs::write(&path, &release.bytes).unwrap();
+    let world = crate::World::open(&path).unwrap();
+    assert_eq!((world.name.as_str(), world.level_cap), ("Small", 20));
+    let zipped = &world.source;
+    for kind in ["creatures", "items", "bodies", "factions"] {
+        assert_eq!(zipped.records(kind), folder.records(kind), "{kind}");
+    }
+    assert_eq!(
+        zipped.land_records("main", "quests"),
+        folder.land_records("main", "quests")
+    );
+    assert_eq!(zipped.settings().unwrap(), folder.settings().unwrap());
+    assert_eq!(zipped.asset("lore/a.md").as_deref(), Some(&b"lore"[..]));
+    let (score, dir) = zipped.score("vale").unwrap();
+    assert_eq!(
+        (
+            score.as_slice(),
+            zipped.asset(&format!("{dir}/a.mid")).unwrap().as_slice()
+        ),
+        (&b"score"[..], &b"piece"[..])
+    );
+    assert!(
+        world.files.hash().is_ok(),
+        "the server hands it out and hashes it as it does a world's files"
+    );
 }
