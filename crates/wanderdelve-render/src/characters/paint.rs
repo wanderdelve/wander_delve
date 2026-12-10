@@ -1,0 +1,269 @@
+//! Colorations, as the old client's `character/paint.js` paints them: each face is tagged with an
+//! area of the body ("skin", "coat") and a tone, and a painter turns the tag and where the face
+//! sits into a color, by its pattern's rules and its coloration's colors.
+//!
+//! A pattern's `areas` holds a rule for areas and groups of them (the body's groups and the
+//! pattern's own, each a list of areas and other groups). An area takes its own rule, or else the
+//! rule of the smallest group holding it that has one, or else the color of its own name. A rule
+//! is a color's name, or `{ color, tone, shade, marks }`: tone lightens or darkens it, shade wobbles
+//! each face's lightness by up to that much, and marks paint over it where they fall.
+
+use std::collections::{BTreeSet, HashMap};
+
+use serde_json::{Map, Value};
+
+use super::bodies::Bodies;
+use super::look::Look;
+use super::math::{V3, hash_at, hex, is_hex, js_min, js_round};
+
+/// Areas' colors when nothing names them.
+const GREY: V3 = [0.5, 0.5, 0.5];
+
+/// The groups a humanoid's faces' areas fall in: its look's color slots.
+pub fn area_groups() -> Map<String, Value> {
+    let mut groups = Map::new();
+    let mut put = |name: &str, areas: &[&str]| {
+        groups.insert(name.into(), Value::from(areas.to_vec()));
+    };
+    put("flesh", &["skin", "hair", "eyes", "horn", "leaf"]);
+    put("clothes", &["primary", "secondary"]);
+    put("gear", &["metal", "steel", "wood", "paint"]);
+    put("everything", &["flesh", "clothes", "gear"]);
+    groups
+}
+
+/// A rule for an area: the color it's painted, toned, wobbled and marked.
+#[derive(Debug, Clone)]
+struct Rule {
+    color: Option<String>,
+    tone: f64,
+    shade: f64,
+    marks: Vec<Value>,
+}
+
+impl Rule {
+    fn of(value: &Value) -> Self {
+        match value {
+            Value::String(color) => Self {
+                color: Some(color.clone()),
+                tone: 1.0,
+                shade: 0.0,
+                marks: Vec::new(),
+            },
+            other => Self {
+                color: other.get("color").and_then(Value::as_str).map(str::to_string),
+                tone: other.get("tone").and_then(Value::as_f64).unwrap_or(1.0),
+                shade: other.get("shade").and_then(Value::as_f64).unwrap_or(0.0),
+                marks: other
+                    .get("marks")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default(),
+            },
+        }
+    }
+}
+
+/// Turns an area and its tone, at a face's middle, into a color.
+pub struct Painter {
+    rules: Map<String, Value>,
+    /// The groups with rules, smallest first, with every area each holds.
+    holding: Vec<(String, BTreeSet<String>)>,
+    named: HashMap<String, V3>,
+    unit: f64,
+    seed: i64,
+}
+
+/// Every area a group holds, through the groups it holds.
+fn expand(groups: &Map<String, Value>, name: &str, seen: &mut BTreeSet<String>) -> Vec<String> {
+    if !seen.insert(name.to_string()) {
+        return Vec::new();
+    }
+    let parts = groups
+        .get(name)
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let mut out = Vec::new();
+    for part in parts.iter().filter_map(Value::as_str) {
+        if groups.contains_key(part) {
+            out.extend(expand(groups, part, seen));
+        } else {
+            out.push(part.to_string());
+        }
+    }
+    out
+}
+
+impl Painter {
+    /// A painter for a pattern (`{ areas, groups }`, or none), its colors by name, the body's
+    /// groups, `unit` (how big the body is, so mark sizes go with it) and `seed` (which way marks
+    /// fall).
+    pub fn new(
+        pattern: Option<&Value>,
+        colors: &Map<String, Value>,
+        groups: &Map<String, Value>,
+        unit: f64,
+        seed: i64,
+    ) -> Self {
+        let named = colors
+            .iter()
+            .filter_map(|(k, v)| Some((k.clone(), hex(v.as_str().filter(|v| is_hex(v))?))))
+            .collect();
+        let rules = pattern
+            .and_then(|p| p.get("areas"))
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        let mut all = groups.clone();
+        if let Some(own) = pattern.and_then(|p| p.get("groups")).and_then(Value::as_object) {
+            for (k, v) in own {
+                all.insert(k.clone(), v.clone());
+            }
+        }
+        let mut holding: Vec<(String, BTreeSet<String>)> = all
+            .keys()
+            .filter(|name| rules.get(*name).is_some_and(|r| !r.is_null()))
+            .map(|name| {
+                (
+                    name.clone(),
+                    expand(&all, name, &mut BTreeSet::new()).into_iter().collect(),
+                )
+            })
+            .collect();
+        holding.sort_by_key(|(_, areas)| areas.len());
+        Self {
+            rules,
+            holding,
+            named,
+            unit,
+            seed,
+        }
+    }
+
+    /// The painter for a look: its body's coloration (the look's, or the body's first), its
+    /// pattern's default colors under the coloration's, and the look's own `paints` over both, all
+    /// over the look's own colors.
+    pub fn for_look(look: &Look, bodies: &Bodies) -> Self {
+        let body = bodies.get(&look.body);
+        let colorations = body.map(|b| b.colorations.as_slice()).unwrap_or_default();
+        let coloration = colorations
+            .iter()
+            .find(|c| {
+                c.get("name").and_then(Value::as_str) == look.coloration.as_deref()
+                    && look.coloration.is_some()
+            })
+            .or(colorations.first());
+        let pattern = coloration
+            .and_then(|c| c.get("pattern"))
+            .and_then(Value::as_str)
+            .and_then(|p| body?.patterns.get(p));
+        let mut colors = Map::new();
+        for (k, v) in &look.colors {
+            colors.insert(k.clone(), Value::from(v.as_str()));
+        }
+        for layer in [
+            pattern.and_then(|p| p.get("colors")),
+            coloration.and_then(|c| c.get("colors")),
+        ] {
+            for (k, v) in layer.and_then(Value::as_object).into_iter().flatten() {
+                colors.insert(k.clone(), v.clone());
+            }
+        }
+        for (k, v) in &look.paints {
+            colors.insert(k.clone(), Value::from(v.as_str()));
+        }
+        let mut groups = area_groups();
+        for (k, v) in body.map(|b| b.groups.clone()).unwrap_or_default() {
+            groups.insert(k, v);
+        }
+        Self::new(
+            pattern,
+            &colors,
+            &groups,
+            6.0,
+            js_round(look.height * 1000.0) as i64,
+        )
+    }
+
+    fn color_of(&self, name: Option<&str>) -> V3 {
+        match name {
+            Some(n) if is_hex(n) => hex(n),
+            Some(n) => self.named.get(n).copied().unwrap_or(GREY),
+            None => GREY,
+        }
+    }
+
+    fn rule(&self, area: &str) -> Rule {
+        let found = self.rules.get(area).filter(|r| !r.is_null()).or_else(|| {
+            let group = self.holding.iter().find(|(_, areas)| areas.contains(area))?;
+            self.rules.get(&group.0).filter(|r| !r.is_null())
+        });
+        match found {
+            Some(r) => Rule::of(r),
+            None => Rule::of(&Value::from(area)),
+        }
+    }
+
+    /// The color for an area at `tone`, on a face whose middle is `at`.
+    pub fn paint(&self, area: &str, given: f64, at: V3) -> V3 {
+        let r = self.rule(area);
+        let mut color = self.color_of(r.color.as_deref());
+        let mut tone = r.tone * given;
+        for mark in &r.marks {
+            if !marked(mark, at, self.unit, self.seed) {
+                continue;
+            }
+            color = self.color_of(mark.get("color").and_then(Value::as_str));
+            tone *= mark.get("tone").and_then(Value::as_f64).unwrap_or(1.0);
+        }
+        if r.shade != 0.0 {
+            tone *= 1.0 + r.shade * (2.0 * hash_at(&at, self.seed + 5) - 1.0);
+        }
+        color.map(|v| js_min(v * tone, 1.0))
+    }
+}
+
+/// Whether a mark falls on a face at `at`. Sizes are shares of the body's size.
+/// - speckled: single faces, `amount` of them (0-1).
+/// - spots and patches: blobs `size` across, `amount` of the body covered.
+/// - stripes: `width` wide with `gap` between, `across` the body ("vertical", up and down it;
+///   "horizontal", along it, which rings the legs; or "diagonal"), wavering by `wave` and with
+///   `break` of each broken off.
+pub fn marked(mark: &Value, at: V3, unit: f64, seed: i64) -> bool {
+    let [x, y, z] = at;
+    let num = |key: &str| mark.get(key).and_then(Value::as_f64);
+    let kind = mark.get("kind").and_then(Value::as_str).unwrap_or("");
+    match kind {
+        "speckled" => hash_at(&at, seed + 7) < num("amount").unwrap_or(0.2),
+        "spots" | "patches" => {
+            let spots = kind == "spots";
+            let size = num("size").unwrap_or(if spots { 0.08 } else { 0.3 }) * unit;
+            // Cells offset by the seed, so the blobs don't line up between creatures.
+            let cell: Vec<f64> = [x, y, z]
+                .iter()
+                .enumerate()
+                .map(|(i, v)| (v / size + hash_at(&[seed as f64, i as f64], 3)).floor())
+                .collect();
+            hash_at(&cell, seed + 11) < num("amount").unwrap_or(if spots { 0.3 } else { 0.45 })
+        }
+        "stripes" => {
+            let width = num("width").unwrap_or(0.05) * unit;
+            let period = width + num("gap").or(num("width")).unwrap_or(0.05) * unit;
+            let across = mark.get("across").and_then(Value::as_str).unwrap_or("vertical");
+            let (along, other) = match across {
+                "horizontal" => (y, z),
+                "diagonal" => (z + y, x),
+                _ => (z, y),
+            };
+            let wave = num("wave").unwrap_or(0.3) * period * ((other / period) * 1.7 + seed as f64).sin();
+            let phase = (along + wave) / period;
+            let band = phase.floor();
+            if phase - band >= width / period {
+                return false;
+            }
+            hash_at(&[band, js_round(other / period)], seed + 13) >= num("break").unwrap_or(0.0)
+        }
+        _ => false,
+    }
+}

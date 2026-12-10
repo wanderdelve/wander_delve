@@ -1,14 +1,26 @@
 //! Characters, as the old browser client's `character/` builds them: a look resolved from a
-//! recipe (`recipe`), on a body from a characters package (`bodies`).
+//! recipe (`recipe`), on a body from a characters package (`bodies`), built into a skinned mesh
+//! (`body`) with its head (`head`), what it has besides arms and legs (`extras`) and its armor
+//! (`armor`), painted by its coloration (`paint`). Creature frames, clips and held weapons are
+//! still the old client's alone.
 
+pub mod armor;
 pub mod bodies;
+pub mod body;
+pub mod extras;
+pub mod head;
 pub mod look;
 pub mod math;
+pub mod mesh;
+pub mod paint;
 pub mod recipe;
 
 pub use bodies::{Bodies, BodyDef};
+pub use body::{BodyMesh, Bone, body_mesh, skeleton};
 pub use look::Look;
 pub use recipe::{resolve_recipe, resolve_recipe_value};
 
+#[cfg(test)]
+mod body_tests;
 #[cfg(test)]
 mod recipe_tests;

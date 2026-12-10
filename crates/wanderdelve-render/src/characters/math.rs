@@ -138,3 +138,26 @@ pub fn hex(h: &str) -> V3 {
 pub fn is_hex(v: &str) -> bool {
     v.len() == 7 && v.starts_with('#') && v[1..].chars().all(|c| c.is_ascii_hexdigit())
 }
+
+/// `Math.max`: the largest, or not a number where any isn't.
+pub fn js_max(values: &[f64]) -> f64 {
+    let mut out = f64::NEG_INFINITY;
+    for &v in values {
+        if v.is_nan() {
+            return f64::NAN;
+        }
+        if v > out {
+            out = v;
+        }
+    }
+    out
+}
+
+/// `Math.min(a, b)`: the smaller, or not a number where either isn't.
+pub fn js_min(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else {
+        a.min(b)
+    }
+}
