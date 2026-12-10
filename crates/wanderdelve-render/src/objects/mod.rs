@@ -2,8 +2,10 @@
 //! (`recipe.rs`), the primitives they're made of (`primitives.rs`) and their meshes (`build.rs`).
 
 pub mod build;
+pub mod cards;
 pub mod csg;
 pub mod lofi;
+pub mod pictures;
 pub mod primitives;
 pub mod recipe;
 pub mod tubes;

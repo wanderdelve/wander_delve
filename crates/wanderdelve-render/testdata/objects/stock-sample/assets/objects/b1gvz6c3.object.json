@@ -1,0 +1,111 @@
+{
+  "palette": [
+    {
+      "color": "#e6f4d4",
+      "param": true,
+      "name": "leaves"
+    },
+    {
+      "color": "#d8344e",
+      "param": true,
+      "name": "roses"
+    },
+    {
+      "color": "#e6e2dc",
+      "param": true,
+      "name": "bark"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "cards",
+      "size": [7.12, 4.96, 6.03],
+      "at": [0, 1.8, -0.2],
+      "turn": [0, 0, 0],
+      "color": 0,
+      "sheet": "broadleaf",
+      "kinds": [
+        {
+          "cell": 0,
+          "size": [2.4, 2.4],
+          "pivot": "middle"
+        },
+        {
+          "cell": 1,
+          "size": [2.4, 2.4],
+          "pivot": "middle"
+        },
+        {
+          "cell": 2,
+          "size": [2.4, 2.4],
+          "pivot": "middle"
+        },
+        {
+          "cell": 3,
+          "size": [2.4, 2.4],
+          "pivot": "middle"
+        }
+      ],
+      "crown": [0, -0.5, 0.3],
+      "cards": ["UC3-P-K-7xbcBYDv8u-8IiUCoAwBNxX7jEDICQFMQD6ZD8H_P_hQ7vcL73-QEehgEmcBYBv8gwoHlT_X_v1uAv0lUC3_P_7P70aUAYCv7d-z-aUAIAv5qfUAlb_X_Pz4wn6eMEH9QLYRkPlUEH8wHrA_6iUEX-wOsxf_bMEH9QNlw0AhUCH-v_GAbwgb739P_tAgOkL9n9wDbgr_iL9IAwDQesQkb_IAwEOO0QiL-H_P2PPD1dT-3_wBfQD7j"]
+    },
+    {
+      "type": "sphere",
+      "size": [0.55, 0.45, 0.55],
+      "at": [1.6, 2, 1.1],
+      "turn": [0, 0, 0],
+      "color": 1
+    },
+    {
+      "type": "sphere",
+      "size": [0.55, 0.45, 0.55],
+      "at": [-1.4, 2.2, 1.2],
+      "turn": [0, 0, 0],
+      "color": 1
+    },
+    {
+      "type": "sphere",
+      "size": [0.55, 0.45, 0.55],
+      "at": [0.2, 3, 0.6],
+      "turn": [0, 0, 0],
+      "color": 1
+    },
+    {
+      "type": "sphere",
+      "size": [0.55, 0.45, 0.55],
+      "at": [1, 1.3, 1.7],
+      "turn": [0, 0, 0],
+      "color": 1
+    },
+    {
+      "type": "sphere",
+      "size": [0.55, 0.45, 0.55],
+      "at": [-0.8, 1.2, 1.7],
+      "turn": [0, 0, 0],
+      "color": 1
+    },
+    {
+      "type": "sphere",
+      "size": [0.55, 0.45, 0.55],
+      "at": [-1.8, 1.4, 0.4],
+      "turn": [0, 0, 0],
+      "color": 1
+    },
+    {
+      "type": "sphere",
+      "size": [0.55, 0.45, 0.55],
+      "at": [1.9, 1.4, -0.3],
+      "turn": [0, 0, 0],
+      "color": 1
+    },
+    {
+      "type": "sphere",
+      "size": [0.55, 0.45, 0.55],
+      "at": [0, 2.5, -1.4],
+      "turn": [0, 0, 0],
+      "color": 1
+    }
+  ],
+  "sizeVary": 0.1,
+  "colorVary": 0.1
+}

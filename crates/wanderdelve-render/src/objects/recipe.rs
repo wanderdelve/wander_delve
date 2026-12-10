@@ -4,6 +4,8 @@
 
 use serde::Deserialize;
 
+use super::cards::CardKind;
+
 /// One colour of an object's palette; a placement may set the `param` ones.
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 pub struct Swatch {
@@ -37,6 +39,12 @@ pub struct Piece {
     /// A tube set's flat sides, or None for round, and how wide its section is for its height.
     pub sides: Option<usize>,
     pub aspect: Option<f64>,
+    /// A card set's sheet picture, its kinds of card, the point its cards face out from, and its
+    /// cards, packed, as `objects/cards.rs` reads them.
+    pub sheet: Option<String>,
+    pub kinds: Option<Vec<CardKind>>,
+    pub crown: Option<[f64; 3]>,
+    pub cards: Option<Vec<String>>,
     /// Built crude, with fewer sides round, as in a lo-fi rendition.
     #[serde(skip)]
     pub crude: bool,

@@ -299,3 +299,59 @@ fn tubes_are_built_as_the_old_client_builds_them_normals_and_all() {
         assert!(normal < 1e-4, "{id}: normals off by {normal}");
     }
 }
+
+/// The fixture's barks and sheets, as stock-trees has them.
+fn fixture_uses(key: &str) -> Option<super::pictures::Use> {
+    use super::pictures::Use;
+    match key {
+        "bark:palm" | "bark:ridged" => Some(Use::Bark { size: [4.0, 8.0] }),
+        "bark:charred" => Some(Use::Bark { size: [3.0, 6.0] }),
+        "sheet:palm" | "sheet:broadleaf" | "sheet:charred" => Some(Use::Sheet { columns: 2, rows: 2 }),
+        _ => None,
+    }
+}
+
+#[test]
+fn barked_tubes_and_cards_are_built_as_the_old_client_builds_them() {
+    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
+    let recipes = super::recipes(&package).unwrap();
+    let theirs: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(fixture().join("pictures.json")).unwrap()).unwrap();
+    for (id, both) in theirs.as_object().unwrap() {
+        let ours = super::pictures::picture_sets(&recipes[id], &[], &fixture_uses);
+        let sets = both["pictures"].as_array().unwrap();
+        assert_eq!(ours.len(), sets.len(), "{id}: sets");
+        for (set, their) in ours.iter().zip(sets) {
+            let (kind, name) = their["picture"].as_object().unwrap().iter().next().unwrap();
+            assert_eq!(set.picture, format!("{kind}:{}", name.as_str().unwrap()), "{id}");
+            let at = |n: &str| their[n].as_array().unwrap().clone();
+            let flipped: Vec<serde_json::Value> = at("uv")
+                .chunks(2)
+                .flat_map(|uv| [uv[0].clone(), (1.0 - uv[1].as_f64().unwrap()).into()])
+                .collect();
+            for (what, off) in [
+                (
+                    "positions",
+                    worst(set.positions.iter().flatten().copied(), &at("position")),
+                ),
+                (
+                    "normals",
+                    worst(set.normals.iter().flatten().copied(), &at("normal")),
+                ),
+                ("uvs", worst(set.uvs.iter().flatten().copied(), &flipped)),
+                (
+                    "colors",
+                    worst(set.colors.iter().flatten().copied(), &at("color")),
+                ),
+            ] {
+                assert!(off < 1e-3, "{id} {}: {what} off by {off}", set.picture);
+            }
+        }
+        // Their plain pieces are in the object's mesh as before.
+        let mesh = object_mesh(&recipes[id], &[]);
+        assert_eq!(mesh.is_some(), !both["mesh"].is_null(), "{id}: mesh");
+        if let Some(mesh) = mesh {
+            same_as_theirs(id, &mesh, &both["mesh"]);
+        }
+    }
+}

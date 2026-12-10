@@ -1,0 +1,24 @@
+{
+  "palette": [
+    {
+      "color": "#e6e2dc",
+      "param": true,
+      "name": "bark"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "tubes",
+      "size": [2.27, 0.89, 5.91],
+      "at": [0.2, 0.4, 0],
+      "turn": [0, 0, 0],
+      "color": 0,
+      "tubes": ["AAf3f-fjAXf-f-f2ATgCf_gLAPgFf-gdAL", "AAf7f-f0AJgAgCf0AHgFgEfyAE", "AAf_f-gDAJgFgBgKAHgLgDgQAE", "AAgCf-gSAJgBf_gWAHf-gBgdAE"],
+      "bark": "ridged",
+      "sides": 8
+    }
+  ],
+  "blocksSight": false,
+  "sizeVary": 0.1,
+  "colorVary": 0.1
+}

@@ -109,7 +109,7 @@ fn offset_hue(c: DVec3, dh: f64) -> DVec3 {
 }
 
 /// A piece's turn, yaw, pitch and roll in degrees, as three.js's Euler in "YXZ" order.
-fn turn_of(turn: [f64; 3]) -> DQuat {
+pub(crate) fn turn_of(turn: [f64; 3]) -> DQuat {
     let r = |d: f64| d.to_radians();
     DQuat::from_euler(glam::EulerRot::YXZ, r(turn[0]), r(turn[1]), r(turn[2]))
 }
