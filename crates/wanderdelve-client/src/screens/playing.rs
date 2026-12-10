@@ -1354,6 +1354,16 @@ impl PlayingScreen {
             for kind in std::mem::take(stingers) {
                 music.sting(kind, &mut shared.audio);
             }
+            // You and everyone near, posed as you move.
+            let kit = crate::packages::kit(&crate::packages::folder(&shared.folders.packages()));
+            let figures = {
+                let units = crate::cast::units(scene, walking);
+                let mut cast = std::mem::take(&mut walking.cast);
+                let figures = cast.frame(&kit, &units, dt);
+                walking.cast = cast;
+                figures
+            };
+            *walking.figures.lock().expect("the figures' lock") = figures;
             // The ground's drawn with the packages' objects and the world's own on it.
             let drawn = walking.drawn.get_or_insert_with(|| {
                 let dir = crate::packages::folder(&shared.folders.packages());
@@ -1372,6 +1382,7 @@ impl PlayingScreen {
                 ground: drawn.clone(),
                 particles: Some(stage.particles.clone()),
                 shapes: Some(stage.shapes.clone()),
+                figures: Some(walking.figures.clone()),
             });
             match shared.view_texture {
                 Some(texture) => {

@@ -371,6 +371,10 @@ fn alone_you_walk_with_the_keys_and_the_world_is_drawn_round_you() {
     let mut renderer = wanderdelve_render::Renderer::new(&gpu);
     renderer.ground = Some(view.ground.clone());
     renderer.sky = view.sky;
+    // You're among the figures drawn.
+    let figures = view.figures.clone().expect("figures");
+    assert!(!figures.lock().unwrap().is_empty());
+    renderer.figures = Some(figures);
     renderer.settle(&gpu, &view.camera);
     let picture = wanderdelve_render::Offscreen::new(&gpu, view.size.0, view.size.1);
     renderer.draw(&gpu, &view.camera, &picture.view(), view.size);

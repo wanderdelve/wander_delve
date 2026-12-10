@@ -8,6 +8,7 @@ pub mod bars;
 pub mod bot;
 pub mod bubbles;
 pub mod camera_rig;
+pub mod cast;
 pub mod character_keys;
 pub mod chat_filter;
 pub mod combat_text;
@@ -100,6 +101,8 @@ mod bot_tests;
 mod bubbles_tests;
 #[cfg(test)]
 mod camera_rig_tests;
+#[cfg(test)]
+mod cast_tests;
 #[cfg(test)]
 mod combat_text_tests;
 #[cfg(test)]
@@ -292,6 +295,8 @@ pub struct WorldView {
     pub particles: Option<wanderdelve_render::particles::SharedParticles>,
     /// Ability effects' shapes, if any.
     pub shapes: Option<wanderdelve_render::shapes::SharedShapes>,
+    /// You and everyone near, if any.
+    pub figures: Option<wanderdelve_render::characters::figures::SharedFigures>,
 }
 
 /// The usual port for a game opened to the network: the server's own default.

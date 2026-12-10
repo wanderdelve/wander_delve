@@ -65,6 +65,9 @@ pub struct Walking {
     pub walker: Walker,
     pub rig: Rig,
     pub others: Others,
+    /// You and everyone near as drawn, and this frame's figures of them.
+    pub cast: wanderdelve_render::characters::cast::Cast,
+    pub figures: wanderdelve_render::characters::figures::SharedFigures,
     pub reporter: Reporter,
     pub held: Held,
     pub walk_to: WalkTo,
@@ -92,6 +95,8 @@ impl Walking {
             walker,
             rig: Rig::default(),
             others: Others::default(),
+            cast: Default::default(),
+            figures: Default::default(),
             reporter: Reporter::default(),
             held: Held::new(),
             walk_to: WalkTo::default(),

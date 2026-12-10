@@ -302,3 +302,21 @@ fn the_server_takes_every_step_the_walker_makes_on_real_ground() {
     assert!(reports > 250);
     assert!(walker.at[0] > 500.0, "it got east: {:?}", walker.at);
 }
+
+#[test]
+fn you_are_drawn_moving_as_your_walker_goes() {
+    use wanderdelve_render::characters::cast::Way;
+    let land = Land::flat();
+    let mut w = Walker::new([0.0; 3], 0.0, &land);
+    assert_eq!(crate::cast::your_stance(&w).speed, 0.0);
+    run(&mut w, 0.5, held(|c| c.forward = true), &land);
+    let stance = crate::cast::your_stance(&w);
+    assert_eq!(
+        (stance.way, stance.speed, stance.walking),
+        (Way::Ahead, RUN_FT, false)
+    );
+    w.gait = Gait::Walk;
+    w.dead = true;
+    let stance = crate::cast::your_stance(&w);
+    assert!(stance.walking && stance.dead);
+}

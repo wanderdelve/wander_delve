@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use wanderdelve_render::characters::cast::Kit;
 use wanderdelve_render::objects::Catalogue;
 use wanderdelve_source::PackageSet;
 use wanderdelve_world::files::Files;
@@ -40,6 +41,25 @@ pub fn catalogue(dir: &Path) -> Arc<Catalogue> {
     let catalogue = Arc::new(catalogue);
     *kept = Some((dir.to_path_buf(), catalogue.clone()));
     catalogue
+}
+
+/// What characters are made from in the packages in folder `dir`, read once and kept; nothing,
+/// with a warning, where they can't be read.
+pub fn kit(dir: &Path) -> Arc<Kit> {
+    static KEPT: Mutex<Option<(PathBuf, Arc<Kit>)>> = Mutex::new(None);
+    let mut kept = KEPT.lock().expect("the kit's lock");
+    if let Some((at, kit)) = kept.as_ref()
+        && at == dir
+    {
+        return kit.clone();
+    }
+    let kit = Kit::read(&set(dir)).unwrap_or_else(|e| {
+        tracing::warn!("couldn't read the characters in {}: {e}", dir.display());
+        Kit::default()
+    });
+    let kit = Arc::new(kit);
+    *kept = Some((dir.to_path_buf(), kit.clone()));
+    kit
 }
 
 /// The object definitions in the packages in folder `dir`, with world `files`' own in place of
