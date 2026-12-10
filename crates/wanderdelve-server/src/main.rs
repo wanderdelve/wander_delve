@@ -23,6 +23,13 @@ async fn main() -> anyhow::Result<()> {
         Command::Invite(invite) => make_invite(&invite),
         Command::Password(password) => set_password(&password),
         Command::Release(release) => build_release(&release),
+        Command::Game(game) => {
+            println!(
+                "{}",
+                wanderdelve_server::manage_cli::game(&game).map_err(anyhow::Error::msg)?
+            );
+            Ok(())
+        }
     }
 }
 

@@ -1,4 +1,6 @@
 //! Games in a data folder, for the tests of Manage and its commands.
+// Each test file uses only some of it.
+#![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
 

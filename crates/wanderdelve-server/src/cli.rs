@@ -36,6 +36,51 @@ pub enum Command {
     /// Builds a package's source into its release zip, named for its hash, and prints where it
     /// went.
     Release(Release),
+    /// Lists, makes and fixes the Games in a data folder, as the app's Manage does. A Game's
+    /// changed only while it's stopped.
+    Game(GameArgs),
+}
+
+/// A data folder: one that holds `games/` and `packages/`, as the app's does.
+#[derive(Debug, clap::Args)]
+pub struct Root {
+    /// The data folder, holding `games/` and `packages/`.
+    #[arg(long, default_value = ".")]
+    pub root: PathBuf,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct GameArgs {
+    #[command(flatten)]
+    pub root: Root,
+    #[command(subcommand)]
+    pub action: GameAction,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum GameAction {
+    /// Lists the Games, each with whether it's running, its World, and any packages it's missing.
+    List,
+    /// Makes a Game of an installed World.
+    New {
+        /// The Game's name; its folder in `games/` is named from it.
+        name: String,
+        /// The World: an installed one's slug, its newest version, or a release zip's path.
+        #[arg(long)]
+        world: String,
+    },
+    /// Shows a Game and each package it pins, installed or missing.
+    Show {
+        /// The Game's folder in `games/`.
+        game: String,
+    },
+    /// Installs a release zip for one of a Game's missing packages.
+    Supply {
+        /// The Game's folder in `games/`.
+        game: String,
+        /// The release zip.
+        zip: PathBuf,
+    },
 }
 
 #[derive(Debug, clap::Args)]

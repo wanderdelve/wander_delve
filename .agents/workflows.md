@@ -43,6 +43,15 @@ cargo run -p wanderdelve-server -- serve --world <folder|zip> --saves tmp/saves.
 
 A World package plays the same way, from its source folder or its release zip. A Game plays with `serve --game games/<name> [--packages <folder>]`, its save in its folder and its packages by default in the `packages/` beside `games/`. Build the release with `cargo run --release -p wanderdelve-server -- release <source folder> <out folder>`.
 
+On a server without the app, such as a VPS reached over SSH, the `game` command does what Manage does, in the data folder `--root` names (by default the current one), holding `games/` and `packages/`. It changes a Game only while it's stopped:
+
+```sh
+wanderdelve-server game list                              # each Game, running or stopped, its World, missing packages
+wanderdelve-server game new "Our world" --world <slug or release zip>
+wanderdelve-server game show <game>                       # a Game's pinned packages, installed or missing
+wanderdelve-server game supply <game> <release zip>       # installs one of its missing packages
+```
+
 The export comes from Rails, in the old repo: `bin/rails 'native:export_characters[owner/repo,tmp/characters.jsonl]'`.
 
 `serve` listens on `127.0.0.1` unless `--host` says otherwise, since while logins are trusted, anyone who can reach it can play as anyone. Set how players log in while it's stopped:
