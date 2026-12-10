@@ -188,3 +188,68 @@ fn lights_get_the_channels_the_old_client_gives_them() {
     }
     assert!(borrowed_any, "some lights borrow");
 }
+
+#[test]
+fn the_palette_flickers_pulses_and_waits_for_night_as_the_old_clients() {
+    use super::palette::{Entry, dim, value};
+    use super::sources::Motion;
+    let theirs = fixture("light-palette.json");
+    let entries: Vec<Entry> = theirs["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| Entry {
+            index: e["index"].as_u64().unwrap() as u8,
+            color: crate::objects::build::linear(e["hex"].as_str().unwrap()).to_array(),
+            motion: serde_json::from_value::<Motion>(e["motion"].clone()).unwrap(),
+            night: e["night"].as_bool().unwrap(),
+            variant: e["variant"].as_i64().unwrap(),
+        })
+        .collect();
+    for case in theirs["cases"].as_array().unwrap() {
+        let f = |k: &str| case[k].as_f64().unwrap();
+        assert!((dim(f("dark")) - f("dim")).abs() < 1e-9);
+        for (e, want) in entries.iter().zip(case["values"].as_array().unwrap()) {
+            let got = value(
+                e,
+                f("now"),
+                f("dark"),
+                case["on"].as_bool().unwrap(),
+                f("strength"),
+            );
+            for k in 0..4 {
+                assert!(
+                    (f64::from(got[k]) - want[k].as_f64().unwrap()).abs() < 1e-5,
+                    "{e:?} at {case}: {got:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn like_lights_share_a_palette_entry_and_the_last_is_shared_when_full() {
+    use super::palette::{PALETTE, Palette};
+    use super::sources::{Motion, Source};
+    let source = |color: String| Source {
+        at: [0.0; 3],
+        radius: 10.0,
+        strength: 1.0,
+        color,
+        motion: Motion::Steady,
+        night: false,
+        variant: 0,
+    };
+    let mut palette = Palette::default();
+    assert_eq!(palette.entry_of(&source("#ff0000".into())).index, 1);
+    assert_eq!(palette.entry_of(&source("#00ff00".into())).index, 2);
+    assert_eq!(palette.entry_of(&source("#ff0000".into())).index, 1);
+    for n in 0..100 {
+        palette.entry_of(&source(format!("#0000{n:02x}")));
+    }
+    assert_eq!(
+        palette.entry_of(&source("#123456".into())).index as usize,
+        PALETTE - 1
+    );
+    assert_eq!(palette.entries().count(), PALETTE - 1);
+}
