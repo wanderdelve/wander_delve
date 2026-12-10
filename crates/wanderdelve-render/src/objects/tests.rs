@@ -179,6 +179,63 @@ fn a_placements_params_take_the_palettes_param_colours_in_turn() {
     assert!(object_mesh(&recipe, &[]).is_none(), "nothing to draw");
 }
 
+/// Boxes in a ranged colour a placement may set, a plain one, and a ranged one, a box each.
+fn ranged_recipe() -> super::recipe::Recipe {
+    let range = |hue: [f64; 2]| serde_json::json!({"hue": hue, "sat": [40, 60], "light": [30, 50]});
+    let piece = |color: usize| serde_json::json!({"type": "box", "size": [1, 1, 1], "at": [color as f64 * 2.0, 0.5, 0], "turn": [0, 0, 0], "color": color});
+    serde_json::from_value(serde_json::json!({
+        "palette": [
+            {"color": "#ff0000", "param": true, "ranges": [range([80.0, 120.0])]},
+            {"color": "#00ff00"},
+            {"color": "#0000ff", "ranges": [range([350.0, 10.0]), range([200.0, 220.0])]}
+        ],
+        "pieces": [piece(0), piece(1), piece(2)]
+    }))
+    .unwrap()
+}
+
+#[test]
+fn a_ranged_colours_corners_carry_their_palette_colour_and_only_their_shade() {
+    use super::build::NO_RANGE;
+    let recipe = ranged_recipe();
+    let mesh = object_mesh(&recipe, &[]).unwrap();
+    let per_box = mesh.positions.len() / 3;
+    for (n, want) in [0, NO_RANGE, 2].into_iter().enumerate() {
+        let corners = n * per_box..(n + 1) * per_box;
+        assert!(
+            mesh.swatches[corners.clone()].iter().all(|s| *s == want),
+            "box {n}"
+        );
+        for c in &mesh.colors[corners] {
+            let grey = (c[0] - c[1]).abs() < 1e-6 && (c[1] - c[2]).abs() < 1e-6;
+            assert_eq!(grey, want != NO_RANGE, "box {n}: {c:?}");
+        }
+    }
+    // A placement's own colour is kept as it is, its ranges left out.
+    assert_eq!(recipe.ranges(&["#123456".into()])[0].len(), 0);
+    let placed = object_mesh(&recipe, &["#123456".into()]).unwrap();
+    assert!(placed.swatches[..per_box].iter().all(|s| *s == NO_RANGE));
+}
+
+#[test]
+fn a_ranged_kinds_part_carries_its_ranges_and_each_copy_its_own_number() {
+    let recipes = [("built:ranged".to_string(), std::sync::Arc::new(ranged_recipe()))]
+        .into_iter()
+        .collect();
+    let source: crate::ground::loader::Shared = std::sync::Arc::new(Placed(recipes));
+    let made = crate::passes::objects::make(&source, (7, 0), &mut Default::default());
+    let part = &made.meshes[0].1[0];
+    assert_eq!(part.ranges.len(), 3);
+    assert_eq!(
+        (part.ranges[1].hue, part.ranges[1].sat),
+        ([350.0, 10.0], [0.4, 0.6])
+    );
+    let swatches: std::collections::BTreeSet<[u32; 3]> = part.corners.iter().map(|c| c.swatch).collect();
+    assert_eq!(swatches, [[0, 0, 0], [0, 0, 1], [2, 1, 2]].into_iter().collect());
+    let copies = &made.copies[0].1;
+    assert_ne!(copies[0].own, copies[1].own);
+}
+
 #[test]
 fn each_copy_is_tinted_by_where_it_stands_as_the_old_client_tints_it() {
     use super::build::copy_tint;
@@ -287,6 +344,12 @@ impl crate::ground::tiles::TileSource for Placed {
                     looks: looks(&[], "ASHFORD"),
                     ..at("built:bvill014", 4.0, 1.0, 6.0)
                 },
+            ];
+        }
+        if (tx, tz) == (7, 0) {
+            return vec![
+                at("built:ranged", 1.0, 1.0, 1.0),
+                at("built:ranged", 7.0, 1.0, 1.0),
             ];
         }
         if (tx, tz) != (0, 0) {

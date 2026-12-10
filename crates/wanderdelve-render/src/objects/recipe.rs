@@ -6,12 +6,24 @@ use serde::Deserialize;
 
 use super::cards::CardKind;
 
-/// One colour of an object's palette; a placement may set the `param` ones.
+/// One colour of an object's palette; a placement may set the `param` ones. Each copy's is picked
+/// from one of its `ranges`, where it has them, by the copy's own number.
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 pub struct Swatch {
     pub color: String,
     #[serde(default)]
     pub param: bool,
+    #[serde(default)]
+    pub ranges: Vec<HslRange>,
+}
+
+/// A range of colours: hue in degrees, wrapping round, so [350, 10] is reds; saturation and
+/// lightness in percent, as CSS's hsl() has them.
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq)]
+pub struct HslRange {
+    pub hue: [f64; 2],
+    pub sat: [f64; 2],
+    pub light: [f64; 2],
 }
 
 /// One piece of an object, in its own feet.
@@ -107,6 +119,26 @@ impl Recipe {
                 } else {
                     s.color.as_str()
                 }
+            })
+            .collect()
+    }
+}
+
+impl Recipe {
+    /// Each palette colour's ranges, none for a `param` one `params` sets, as a placement's own
+    /// colour is kept as it is.
+    pub fn ranges(&self, params: &[String]) -> Vec<&[HslRange]> {
+        let mut n = 0;
+        self.palette
+            .iter()
+            .map(|s| {
+                if s.param {
+                    n += 1;
+                    if params.len() >= n {
+                        return &[][..];
+                    }
+                }
+                &s.ranges[..]
             })
             .collect()
     }

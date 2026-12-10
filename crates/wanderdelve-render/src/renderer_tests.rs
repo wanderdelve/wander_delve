@@ -1699,3 +1699,89 @@ fn timing_the_passes_draws_the_same_picture_and_gives_each_its_time() {
         "{times:?}"
     );
 }
+
+/// A lawn with a row of boxes whose colour each picks from a blue range, and a red box beside them
+/// that keeps its own.
+struct RangedBoxes;
+
+impl crate::ground::TileSource for RangedBoxes {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        crate::ground::TileSource::tile(&Lawn, tx, tz)
+    }
+    fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
+        Some(0.0)
+    }
+    fn placed_objects(&self, tx: i64, tz: i64) -> Vec<crate::ground::tiles::PlacedObject> {
+        if (tx, tz) != (0, 0) {
+            return Vec::new();
+        }
+        let placed = |kind: &str, x: f64, z: f64| crate::ground::tiles::PlacedObject {
+            kind: kind.into(),
+            at: [x, 0.0, z],
+            yaw: 0.0,
+            scale: 1.0,
+            height: 1.0,
+            looks: None,
+            night: None,
+        };
+        let mut out: Vec<_> = (0..6)
+            .map(|i| placed("built:ranged", 100.0 + 8.0 * f64::from(i), 100.0))
+            .collect();
+        out.push(placed("built:red", 120.0, 112.0));
+        out
+    }
+    fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
+        let ranged = br##"{"palette": [{"color": "#ff0000", "ranges": [{"hue": [200, 240], "sat": [50, 90], "light": [30, 70]}]}],
+            "pieces": [{"type": "box", "size": [5, 1, 5], "at": [0, 0.5, 0]}]}"##;
+        let red = br##"{"palette": [{"color": "#ff0000"}], "pieces": [{"type": "box", "size": [5, 1, 5], "at": [0, 0.5, 0]}]}"##;
+        let bytes: &[u8] = match kind {
+            "built:ranged" => ranged,
+            "built:red" => red,
+            _ => return None,
+        };
+        Some(std::sync::Arc::new(
+            crate::objects::recipe::Recipe::parse(bytes).unwrap(),
+        ))
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn each_copy_picks_its_colour_from_its_ranges_and_a_plain_one_keeps_its_own() {
+    let gpu = Gpu::headless().unwrap();
+    let camera = Camera {
+        at: Vec3::new(120.0, 60.0, 104.0),
+        heading: 0.0,
+        tilt: -89.0,
+        fov: 60.0,
+        aspect: 1.0,
+    };
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(RangedBoxes));
+    renderer.settle(&gpu, &camera);
+    let picture = Offscreen::new(&gpu, 256, 256);
+    renderer.draw(&gpu, &camera, &picture.view(), (256, 256));
+    let image = picture.read(&gpu);
+    if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+        image.save(format!("{dir}/ranged-boxes.png")).unwrap();
+    }
+    let at = |x: f32, z: f32| {
+        let spot = camera.to_screen(Vec3::new(x, 1.0, z)).unwrap();
+        let (px, py) = ((spot.x + 1.0) * 128.0, (1.0 - spot.y) * 128.0);
+        image.get_pixel(px as u32, py as u32).0.map(i32::from)
+    };
+    let ranged: Vec<[i32; 4]> = (0..6).map(|i| at(100.0 + 8.0 * i as f32, 100.0)).collect();
+    for c in &ranged {
+        assert!(c[2] > c[0] + 20, "blue from its range, not its red: {c:?}");
+    }
+    assert!(
+        ranged.iter().any(|c| c != &ranged[0]),
+        "copies differ: {ranged:?}"
+    );
+    let red = at(120.0, 112.0);
+    assert!(red[0] > red[2] + 40, "red as it is: {red:?}");
+    // The same every time it's drawn.
+    renderer.draw(&gpu, &camera, &picture.view(), (256, 256));
+    let again = picture.read(&gpu);
+    assert!(image.pixels().zip(again.pixels()).all(|(a, b)| a == b));
+}

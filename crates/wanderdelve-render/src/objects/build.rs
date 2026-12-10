@@ -27,7 +27,13 @@ pub struct ObjectMesh {
     /// bottom, 0 not.
     pub edge_dist: Vec<[f32; 4]>,
     pub edge_on: Vec<f32>,
+    /// Each corner's palette colour, where each copy picks it from a range (its colour then only
+    /// its shade), or NO_RANGE.
+    pub swatches: Vec<u32>,
 }
+
+/// A corner whose colour is its own, not picked from a range.
+pub const NO_RANGE: u32 = u32::MAX;
 
 impl ObjectMesh {
     pub fn triangles(&self) -> usize {
@@ -263,7 +269,19 @@ fn up_share(y: f64, low: f64, high: f64) -> f64 {
 /// when it has nothing drawn this way. Holes and pictured pieces aren't drawn yet.
 pub fn object_mesh(recipe: &Recipe, params: &[String]) -> Option<ObjectMesh> {
     let palette: Vec<DVec3> = recipe.colors(params).into_iter().map(linear).collect();
+    let ranged = recipe.ranges(params);
+    let swatch_of = |piece: &Piece| {
+        if ranged.get(piece.color).is_some_and(|r| !r.is_empty()) {
+            piece.color as u32
+        } else {
+            NO_RANGE
+        }
+    };
+    // A ranged colour's corners carry only their shade.
     let color_of = |piece: &Piece| {
+        if swatch_of(piece) != NO_RANGE {
+            return DVec3::ONE;
+        }
         palette
             .get(piece.color)
             .copied()
@@ -305,6 +323,7 @@ pub fn object_mesh(recipe: &Recipe, params: &[String]) -> Option<ObjectMesh> {
         .filter_map(|p| corners(p, None))
         .collect();
     let mut all: Vec<Corner> = Vec::new();
+    let mut swatches: Vec<u32> = Vec::new();
     for (n, piece) in recipe.pieces.iter().enumerate() {
         if piece.cut || !drawn(piece) {
             continue;
@@ -317,6 +336,7 @@ pub fn object_mesh(recipe: &Recipe, params: &[String]) -> Option<ObjectMesh> {
                 tris = subtract(&tris, hole);
             }
         }
+        swatches.extend(std::iter::repeat_n(swatch_of(piece), tris.len() * 3));
         all.extend(tris.into_iter().flatten());
     }
     if all.is_empty() {
@@ -327,7 +347,10 @@ pub fn object_mesh(recipe: &Recipe, params: &[String]) -> Option<ObjectMesh> {
     shade_by(&points, &mut colors, |y, low, high| {
         (0.8 + 0.3 * up_share(y, low, high)) * (0.55 + 0.45 * (y / GROUND_SHADE_FT).clamp(0.0, 1.0))
     });
-    let mut mesh = ObjectMesh::default();
+    let mut mesh = ObjectMesh {
+        swatches,
+        ..ObjectMesh::default()
+    };
     for (t, c) in all.chunks(3).zip(colors.chunks(3)) {
         let face = (t[1].at - t[0].at).cross(t[2].at - t[0].at).normalize_or_zero();
         for k in 0..3 {

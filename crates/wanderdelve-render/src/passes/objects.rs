@@ -22,7 +22,7 @@ use crate::ground::loader::Shared;
 use crate::ground::tiles::within;
 use crate::lighting::caves::{CaveAir, CaveLit};
 use crate::lighting::window::CaveShine;
-use crate::objects::build::{ObjectMesh, copy_tint, object_mesh};
+use crate::objects::build::{NO_RANGE, ObjectMesh, copy_tint, object_mesh};
 use crate::objects::decals::{DecalSet, decal_sets, sign_sets};
 use crate::objects::lofi::lofi_recipe;
 use crate::objects::pictures::{Picture, PictureSet, picture_sets};
@@ -30,6 +30,7 @@ use crate::objects::recipe::Recipe;
 use crate::objects::tiled::{TiledSet, tiled_sets};
 use crate::passes::{Context, Pass, Prepare, halved, shader};
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
+use wanderdelve_ground::own::own_roll;
 
 /// How far from the camera small objects are drawn, and large ones.
 pub const SMALL_FT: f32 = 500.0;
@@ -60,6 +61,42 @@ pub struct ObjectVertex {
     pub edge_on: f32,
     /// Where it is on its picture, for a pictured part or an overlay.
     pub uv: [f32; 2],
+    /// For a colour each copy picks from a range: its palette colour, and where its ranges start in
+    /// the pass's table and how many; how many is 0 for a colour of its own.
+    pub swatch: [u32; 3],
+}
+
+/// A colour range as the shader picks from it: hue in degrees, saturation and lightness 0 to 1.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Pod, Zeroable, PartialEq)]
+pub struct GpuRange {
+    pub hue: [f32; 2],
+    pub sat: [f32; 2],
+    pub light: [f32; 2],
+}
+
+/// A kind's colour ranges, each palette colour's in turn, and where each colour's start among them
+/// and how many it has.
+fn range_table(recipe: &Recipe, params: &[String]) -> (Vec<GpuRange>, Vec<[u32; 2]>) {
+    let mut table = Vec::new();
+    let mut slots = Vec::new();
+    for ranges in recipe.ranges(params) {
+        slots.push([table.len() as u32, ranges.len() as u32]);
+        table.extend(ranges.iter().map(|r| GpuRange {
+            hue: r.hue.map(|v| v as f32),
+            sat: r.sat.map(|v| (v / 100.0) as f32),
+            light: r.light.map(|v| (v / 100.0) as f32),
+        }));
+    }
+    (table, slots)
+}
+
+/// A corner's swatch: its palette colour and where its ranges are in `slots`, or none.
+fn swatch(palette: u32, slots: &[[u32; 2]]) -> [u32; 3] {
+    match slots.get(palette as usize) {
+        Some(&[first, count]) if palette != NO_RANGE => [palette, first, count],
+        _ => [0; 3],
+    }
 }
 
 /// One placed copy of a kind.
@@ -79,7 +116,12 @@ pub struct Copy {
     /// comes from, with how far over its foot that's taken; that's 0 for one out of caves, which
     /// takes the air's light over the ground.
     pub cave: CaveLit,
+    /// Its own number, which picks its colours from their ranges.
+    pub own: u32,
 }
+
+/// What a copy's own number is picked with, apart from its size and tint.
+const OWN_SALT: u32 = 0x1f83d9ab;
 
 /// What a part of a kind wears, by its picture's key.
 #[derive(Debug, Clone, PartialEq)]
@@ -103,10 +145,12 @@ impl Wears {
     }
 }
 
-/// One mesh of a kind, and what it wears.
+/// One mesh of a kind, and what it wears, and the colour ranges its corners pick from, which
+/// their swatches count from the start of.
 pub struct Part {
     pub wears: Wears,
     pub corners: Vec<ObjectVertex>,
+    pub ranges: Vec<GpuRange>,
 }
 
 /// A picture decoded: its key, its size, its levels, each half the last, and whether its pixels
@@ -136,8 +180,8 @@ pub struct Kept {
     caves: CaveAir,
 }
 
-/// A mesh's corners, as the pass draws them.
-fn corners(mesh: &ObjectMesh) -> Vec<ObjectVertex> {
+/// A mesh's corners, as the pass draws them, their ranges where `slots` says.
+fn corners(mesh: &ObjectMesh, slots: &[[u32; 2]]) -> Vec<ObjectVertex> {
     (0..mesh.positions.len())
         .map(|i| ObjectVertex {
             at: mesh.positions[i],
@@ -146,18 +190,20 @@ fn corners(mesh: &ObjectMesh) -> Vec<ObjectVertex> {
             edge_dist: mesh.edge_dist[i],
             edge_on: mesh.edge_on[i],
             uv: [0.0; 2],
+            swatch: swatch(mesh.swatches[i], slots),
         })
         .collect()
 }
 
-/// A pictured set's corners, as the pass draws them.
-fn set_corners(set: &PictureSet) -> Vec<ObjectVertex> {
+/// A pictured set's corners, as the pass draws them, their ranges where `slots` says.
+fn set_corners(set: &PictureSet, slots: &[[u32; 2]]) -> Vec<ObjectVertex> {
     (0..set.positions.len())
         .map(|i| ObjectVertex {
             at: set.positions[i],
             color: set.colors[i],
             normal: set.normals[i],
             uv: set.uvs[i],
+            swatch: swatch(set.swatches[i], slots),
             ..Default::default()
         })
         .collect()
@@ -198,13 +244,29 @@ fn parts(source: &Shared, kind: &str, recipe: &Recipe, looks: Option<&Looks>) ->
     let none = BTreeMap::new();
     let (params, placed) = looks.map_or((&[][..], &none), |l| (&l.colors[..], &l.texts));
     let uses = |key: &str| source.object_picture(key).map(|p| p.use_);
-    let plain = object_mesh(recipe, params).map(|mesh| Part {
-        wears: Wears::Plain,
-        corners: corners(&mesh),
+    let (table, slots) = range_table(recipe, params);
+    let ranges = |corners: &[ObjectVertex]| {
+        if corners.iter().any(|c| c.swatch[2] > 0) {
+            table.clone()
+        } else {
+            Vec::new()
+        }
+    };
+    let plain = object_mesh(recipe, params).map(|mesh| {
+        let corners = corners(&mesh, &slots);
+        Part {
+            wears: Wears::Plain,
+            ranges: ranges(&corners),
+            corners,
+        }
     });
-    let pictured = picture_sets(recipe, params, &uses).into_iter().map(|set| Part {
-        corners: set_corners(&set),
-        wears: Wears::Picture(set.picture),
+    let pictured = picture_sets(recipe, params, &uses).into_iter().map(|set| {
+        let corners = set_corners(&set, &slots);
+        Part {
+            ranges: ranges(&corners),
+            corners,
+            wears: Wears::Picture(set.picture),
+        }
     });
     let colors = recipe.colors(params);
     let has = |id: &str| source.object_image(id).is_some();
@@ -233,6 +295,7 @@ fn parts(source: &Shared, kind: &str, recipe: &Recipe, looks: Option<&Looks>) ->
         overlays.push(Part {
             corners,
             wears: Wears::Overlay(key),
+            ranges: Vec::new(),
         });
     }
     for (n, sign) in sign_sets(recipe, &colors, placed).into_iter().enumerate() {
@@ -252,6 +315,7 @@ fn parts(source: &Shared, kind: &str, recipe: &Recipe, looks: Option<&Looks>) ->
         overlays.push(Part {
             corners: decal_corners(&set),
             wears: Wears::Overlay(key),
+            ranges: Vec::new(),
         });
     }
     (
@@ -350,6 +414,7 @@ pub fn make(source: &Shared, tile: (i64, i64), kept: &mut Kept) -> Made {
             yaw: placed.yaw as f32,
             tint: copy_tint(x, z, recipe.color_vary).as_vec3().to_array(),
             scale: placed.scale as f32,
+            own: (own_roll(x, z, OWN_SALT) * 4294967296.0) as u32,
             cave: CaveLit {
                 way: [0.0, 0.0, 0.0, if in_cave { up as f32 } else { 0.0 }],
                 ..CaveLit::default()
@@ -422,6 +487,10 @@ pub struct ObjectPass {
     pictured: wgpu::RenderPipeline,
     overlaid: wgpu::RenderPipeline,
     picture_layout: wgpu::BindGroupLayout,
+    ranges_layout: wgpu::BindGroupLayout,
+    /// The colour ranges of every kind on the GPU, in one table, and the table bound.
+    ranges: Vec<GpuRange>,
+    ranges_group: wgpu::BindGroup,
     sampler: wgpu::Sampler,
     /// For overlays: their pixels crisp, as the old client draws them.
     crisp: wgpu::Sampler,
@@ -439,8 +508,8 @@ pub struct ObjectPass {
     caves_key: u64,
 }
 
-/// The objects' pipeline: plain with `layouts` the frame's alone, or wearing a picture with its
-/// layout after, drawn by the shader's fragment entry point `fs`.
+/// The objects' pipeline: with `layouts` the frame's, a picture's where it wears one, and the
+/// colour ranges', drawn by the shader's fragment entry point `fs`.
 fn pipeline(
     context: &Context<'_>,
     module: &wgpu::ShaderModule,
@@ -466,7 +535,8 @@ fn pipeline(
                     array_stride: std::mem::size_of::<ObjectVertex>() as u64,
                     step_mode: wgpu::VertexStepMode::Vertex,
                     attributes: &wgpu::vertex_attr_array![
-                        0 => Float32x3, 1 => Float32x3, 2 => Float32x3, 8 => Float32x4, 9 => Float32, 10 => Float32x2
+                        0 => Float32x3, 1 => Float32x3, 2 => Float32x3, 8 => Float32x4, 9 => Float32, 10 => Float32x2,
+                        14 => Uint32x3
                     ],
                 }),
                 Some(wgpu::VertexBufferLayout {
@@ -474,7 +544,7 @@ fn pipeline(
                     step_mode: wgpu::VertexStepMode::Instance,
                     attributes: &wgpu::vertex_attr_array![
                         3 => Float32x3, 4 => Float32, 5 => Float32x3, 6 => Float32, 7 => Float32x3,
-                        11 => Float32x4, 12 => Float32x4, 13 => Float32x4
+                        11 => Float32x4, 12 => Float32x4, 13 => Float32x4, 15 => Uint32
                     ],
                 }),
             ],
@@ -542,6 +612,19 @@ impl ObjectPass {
                 },
             ],
         });
+        let ranges_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("object colour ranges"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        });
         // Barks repeat round and along their tubes.
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("object picture"),
@@ -554,21 +637,38 @@ impl ObjectPass {
             ..Default::default()
         });
         ObjectPass {
-            pipeline: pipeline(context, &module, &[Some(context.frame_layout)], "fs", false),
+            pipeline: pipeline(
+                context,
+                &module,
+                &[Some(context.frame_layout), None, Some(&ranges_layout)],
+                "fs",
+                false,
+            ),
             pictured: pipeline(
                 context,
                 &module,
-                &[Some(context.frame_layout), Some(&picture_layout)],
+                &[
+                    Some(context.frame_layout),
+                    Some(&picture_layout),
+                    Some(&ranges_layout),
+                ],
                 "fs_pictured",
                 false,
             ),
             overlaid: pipeline(
                 context,
                 &module,
-                &[Some(context.frame_layout), Some(&picture_layout)],
+                &[
+                    Some(context.frame_layout),
+                    Some(&picture_layout),
+                    Some(&ranges_layout),
+                ],
                 "fs_overlay",
                 true,
             ),
+            ranges_group: ranges_group(device, &ranges_layout, &[]),
+            ranges: Vec::new(),
+            ranges_layout,
             crisp: device.create_sampler(&wgpu::SamplerDescriptor {
                 label: Some("object overlay"),
                 address_mode_u: wgpu::AddressMode::Repeat,
@@ -628,6 +728,28 @@ impl ObjectPass {
             ],
         })
     }
+}
+
+/// The colour ranges `ranges` on the GPU, bound as the shader reads them.
+fn ranges_group(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    ranges: &[GpuRange],
+) -> wgpu::BindGroup {
+    let one = [GpuRange::default()];
+    let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("object colour ranges"),
+        contents: bytemuck::cast_slice(if ranges.is_empty() { &one } else { ranges }),
+        usage: wgpu::BufferUsages::STORAGE,
+    });
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("object colour ranges"),
+        layout,
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: buffer.as_entire_binding(),
+        }],
+    })
 }
 
 impl ObjectPass {
@@ -693,6 +815,7 @@ impl Pass for ObjectPass {
         {
             self.worker = Some(Worker::new(source.clone()));
             self.kinds.clear();
+            self.ranges.clear();
             self.pictures.clear();
             self.asked.clear();
             self.tiles.clear();
@@ -702,6 +825,7 @@ impl Pass for ObjectPass {
         let device = &prepare.gpu.device;
         let mut changed = false;
         let made: Vec<Made> = worker.done.try_iter().collect();
+        let had_ranges = self.ranges.len();
         for made in made {
             for picture in &made.pictures {
                 let group = self.upload(prepare.gpu, picture);
@@ -710,7 +834,13 @@ impl Pass for ObjectPass {
             for (kind, parts) in made.meshes {
                 let parts = parts
                     .into_iter()
-                    .map(|part| {
+                    .map(|mut part| {
+                        // Its ranges join the table, its corners counting from where they start.
+                        let base = self.ranges.len() as u32;
+                        self.ranges.append(&mut part.ranges);
+                        for c in part.corners.iter_mut().filter(|c| c.swatch[2] > 0) {
+                            c.swatch[1] += base;
+                        }
                         let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                             label: Some("object"),
                             contents: bytemuck::cast_slice(&part.corners),
@@ -723,6 +853,9 @@ impl Pass for ObjectPass {
             }
             changed |= self.drawn.contains(&made.tile);
             self.tiles.insert(made.tile, made.copies);
+        }
+        if self.ranges.len() != had_ranges {
+            self.ranges_group = ranges_group(device, &self.ranges_layout, &self.ranges);
         }
         let at = prepare.camera.at;
         self.tiles
@@ -765,6 +898,7 @@ impl Pass for ObjectPass {
             .enumerate()
         {
             pass.set_pipeline(pipeline);
+            pass.set_bind_group(2, &self.ranges_group, &[]);
             for (kind, buffer, count) in &self.batches {
                 for (wears, mesh, corners) in self.kinds.get(kind).into_iter().flatten() {
                     if wears.layer() != layer {

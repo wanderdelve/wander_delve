@@ -5,7 +5,9 @@
 // doesn't pop, and a lo-fi rendition grows in over the FADE_FT before its start. Barked tubes and
 // leaf cards wear their picture, times their colours, its see-through parts cut away. The placed
 // lights' light in the air (frame.wgsl's air_placed_light) is taken at each corner; in a cave,
-// the light through its air, never dimmed by the day.
+// the light through its air, never dimmed by the day. A corner whose colour is picked from ranges
+// (`ranges`) gets it from its copy's own number and its palette colour, so a copy's pieces of one
+// colour agree and the copy's the same every time it's drawn.
 
 const FADE_FT: f32 = 40.0;
 // How far in from a face's edge its paint reaches, at most.
@@ -16,6 +18,15 @@ const CUTOFF: f32 = 0.5;
 @group(1) @binding(0) var picture: texture_2d<f32>;
 @group(1) @binding(1) var picture_sampler: sampler;
 
+// A range of colours: hue in degrees, wrapping, saturation and lightness 0 to 1.
+struct Range {
+    hue: vec2<f32>,
+    sat: vec2<f32>,
+    light: vec2<f32>,
+}
+
+@group(2) @binding(0) var<storage, read> ranges: array<Range>;
+
 struct ObjectIn {
     @location(0) at: vec3<f32>,
     @location(1) color: vec3<f32>,
@@ -23,6 +34,8 @@ struct ObjectIn {
     @location(8) edge_dist: vec4<f32>,
     @location(9) edge_on: f32,
     @location(10) uv: vec2<f32>,
+    // Its palette colour, and where its ranges start in `ranges` and how many, 0 for none.
+    @location(14) swatch: vec3<u32>,
     // Each copy's: where its foot stands, its turn about up, its tint, its scale, and how far
     // from the camera it's drawn: from where (if more than 0), and where it shrinks away.
     @location(3) foot: vec3<f32>,
@@ -35,6 +48,8 @@ struct ObjectIn {
     @location(11) cave_a: vec4<f32>,
     @location(12) cave_b: vec4<f32>,
     @location(13) cave_way: vec4<f32>,
+    // Its own number.
+    @location(15) own: u32,
 }
 
 struct ObjectOut {
@@ -57,6 +72,39 @@ fn turned(p: vec3<f32>, yaw: f32) -> vec3<f32> {
     return vec3<f32>(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
 }
 
+// A well-mixed hash of a number (PCG's).
+fn mixed(n: u32) -> u32 {
+    let state = n * 747796405u + 2891336453u;
+    let word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+
+fn share(n: u32) -> f32 {
+    return f32(n >> 8u) / 16777216.0;
+}
+
+// An sRGB colour from hue in turns, saturation and lightness, as CSS's hsl() makes it.
+fn from_hsl(h: f32, s: f32, l: f32) -> vec3<f32> {
+    let k = fract(vec3<f32>(0.0, 8.0, 4.0) / 12.0 + h) * 12.0;
+    let a = s * min(l, 1.0 - l);
+    return l - a * clamp(min(k - 3.0, 9.0 - k), vec3<f32>(-1.0), vec3<f32>(1.0));
+}
+
+// The linear colour copy `own` picks for palette colour `swatch.x` from its ranges: one of them,
+// then a hue, saturation and lightness inside it.
+fn picked(swatch: vec3<u32>, own: u32) -> vec3<f32> {
+    let roll = mixed(own ^ mixed(swatch.x + 1u));
+    let range = ranges[swatch.y + roll % swatch.z];
+    var hue = range.hue;
+    if hue.y < hue.x {
+        hue.y += 360.0;
+    }
+    let h = mix(hue.x, hue.y, share(mixed(roll + 1u))) / 360.0;
+    let s = mix(range.sat.x, range.sat.y, share(mixed(roll + 2u)));
+    let l = mix(range.light.x, range.light.y, share(mixed(roll + 3u)));
+    return to_linear(from_hsl(h, s, l));
+}
+
 @vertex
 fn vs(in: ObjectIn) -> ObjectOut {
     let gone = distance(in.foot.xz, frame.camera.xz);
@@ -68,7 +116,11 @@ fn vs(in: ObjectIn) -> ObjectOut {
     var out: ObjectOut;
     out.clip = frame.view_projection * vec4<f32>(at, 1.0);
     out.at = at;
-    out.color = in.color * in.tint;
+    var color = in.color;
+    if in.swatch.z > 0u {
+        color *= picked(in.swatch, in.own);
+    }
+    out.color = color * in.tint;
     out.normal = turned(in.normal, in.yaw);
     out.edge_dist = in.edge_dist;
     out.edge_on = in.edge_on;

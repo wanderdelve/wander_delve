@@ -206,6 +206,21 @@
             "type": "boolean",
             "description": "a placement can override it"
           },
+          "ranges": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "description": "ranges each placed copy picks its colour from in place of color: one range, then a hue, saturation and lightness inside it, by where the copy stands, so it's the same every time. A placement's own color for a param one is kept as it is",
+            "items": {
+              "type": "object",
+              "required": ["hue", "sat", "light"],
+              "properties": {
+                "hue": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 360 }, "minItems": 2, "maxItems": 2, "description": "degrees, from the first round to the second, wrapping past 360, so [350, 10] is reds" },
+                "sat": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 100 }, "minItems": 2, "maxItems": 2, "description": "saturation, percent" },
+                "light": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 100 }, "minItems": 2, "maxItems": 2, "description": "lightness, percent" }
+              }
+            }
+          },
           "name": {
             "type": "string"
           }

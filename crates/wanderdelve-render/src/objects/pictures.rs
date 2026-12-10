@@ -10,7 +10,7 @@ use glam::DVec3;
 use serde::Deserialize;
 use wanderdelve_source::package::Package;
 
-use super::build::{linear, turn_of};
+use super::build::{NO_RANGE, linear, turn_of};
 use super::cards::cards_geometry;
 use super::recipe::{Piece, Recipe};
 use super::tubes::{Section, tubes_geometry};
@@ -82,6 +82,9 @@ pub struct PictureSet {
     pub normals: Vec<[f32; 3]>,
     pub uvs: Vec<[f32; 2]>,
     pub colors: Vec<[f32; 3]>,
+    /// Each corner's palette colour where it's picked from a range, its colour then its shade
+    /// alone, or NO_RANGE.
+    pub swatches: Vec<u32>,
 }
 
 /// The picture a piece is drawn with, by key, if it's one of `uses`.
@@ -104,15 +107,25 @@ pub fn picture_sets(
     uses: &dyn Fn(&str) -> Option<Use>,
 ) -> Vec<PictureSet> {
     let palette: Vec<DVec3> = recipe.colors(params).into_iter().map(linear).collect();
+    let ranged = recipe.ranges(params);
     let mut sets: Vec<PictureSet> = Vec::new();
     for piece in &recipe.pieces {
         let Some((key, use_)) = picture_of(piece, uses) else {
             continue;
         };
-        let tint = palette
-            .get(piece.color)
-            .copied()
-            .unwrap_or(DVec3::new(1.0, 0.0, 1.0));
+        let swatch = if ranged.get(piece.color).is_some_and(|r| !r.is_empty()) {
+            piece.color as u32
+        } else {
+            NO_RANGE
+        };
+        let tint = if swatch == NO_RANGE {
+            palette
+                .get(piece.color)
+                .copied()
+                .unwrap_or(DVec3::new(1.0, 0.0, 1.0))
+        } else {
+            DVec3::ONE
+        };
         // Its corners in its own feet: where, facing, on the picture, shaded.
         let corners: Vec<(DVec3, DVec3, [f64; 2], DVec3)> = match use_ {
             Use::Bark { size } => {
@@ -153,6 +166,7 @@ pub fn picture_sets(
             set.normals.push((q * n).as_vec3().to_array());
             set.uvs.push([uv[0] as f32, 1.0 - uv[1] as f32]);
             set.colors.push((shade * tint).as_vec3().to_array());
+            set.swatches.push(swatch);
         }
     }
     sets
