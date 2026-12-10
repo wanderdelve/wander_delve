@@ -74,6 +74,7 @@ pub fn sources() -> Vec<(&'static str, String)> {
         ("water", source(include_str!("water.wgsl"))),
         ("particles", source(include_str!("particles.wgsl"))),
         ("shapes", source(include_str!("shapes.wgsl"))),
+        ("halos", source(include_str!("halos.wgsl"))),
         ("stretch", include_str!("stretch.wgsl").to_owned()),
     ]
 }

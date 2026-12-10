@@ -212,6 +212,21 @@ const SOLID_STEP_FT: f64 = 1.0;
 /// Trees and objects slimmer than this would only speckle the spots, so cast no shade.
 pub const MIN_SHADE_FT: f64 = 1.2;
 
+/// Whether the line from `a` to `b` is clear of `blockers` and the ground, as a light's line to a
+/// spot is.
+pub fn line_clear(
+    a: [f64; 3],
+    b: [f64; 3],
+    blockers: &[&dyn Blocker],
+    height_at: &dyn Fn(f64, f64) -> Option<f64>,
+) -> bool {
+    let reach = Reach {
+        at: a,
+        radius: distance(a, b) + 1.0,
+    };
+    seen(reach, b, &blockers_for(reach, blockers), height_at)
+}
+
 /// A tree or object that casts shade: by its kind's solid, or else its upright footprint.
 pub struct Shade(pub wanderdelve_ground::SightSolid);
 

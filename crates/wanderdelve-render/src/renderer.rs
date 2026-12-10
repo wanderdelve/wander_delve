@@ -6,6 +6,7 @@ use crate::budget::Budget;
 use crate::frame::FrameUniforms;
 use crate::ground::loader::Shared;
 use crate::lighting::gpu::Lights;
+use crate::lighting::halos::Halos;
 use crate::passes::caves::CavePass;
 use crate::passes::clutter::ClutterPass;
 use crate::passes::ground::GroundPass;
@@ -49,6 +50,7 @@ pub struct Renderer {
     passes: Vec<Box<dyn Pass>>,
     /// The placed lights, which every pass may take.
     pub lights: Lights,
+    halos: Halos,
     stretch: Stretch,
     targets: Option<Targets>,
     /// When it started, for the clouds' drift.
@@ -133,6 +135,7 @@ impl Renderer {
             Box::new(ShapePass::new(&context)),
             Box::new(ParticlePass::new(&context)),
         ];
+        let halos = Halos::new(&context);
         Renderer {
             settings,
             fogged: true,
@@ -145,6 +148,7 @@ impl Renderer {
             frame,
             passes,
             lights,
+            halos,
             stretch: Stretch::new(&gpu.device),
             targets: None,
             started: std::time::Instant::now(),
@@ -171,9 +175,9 @@ impl Renderer {
         self.lights.prepare(
             gpu,
             self.ground.as_ref(),
-            camera.at.x,
-            camera.at.z,
+            camera.at,
             self.settings.lights as usize,
+            self.settings.sight_ft,
         );
         let mut prepare = Prepare {
             seconds,
@@ -215,6 +219,14 @@ impl Renderer {
             .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
         self.lights.write(gpu, seconds, self.sky.darkness, camera.at);
         let drawn = self.settings.drawn(size);
+        self.halos.prepare(
+            &gpu.device,
+            &gpu.queue,
+            &self.lights.halos,
+            camera,
+            drawn.1,
+            seconds,
+        );
         let smaller = drawn != size;
         if self
             .targets
@@ -251,6 +263,8 @@ impl Renderer {
             for each in &self.passes {
                 each.draw(&mut pass);
             }
+            // Last, added over everything.
+            self.halos.draw(&mut pass);
         }
         if let Some(smaller) = &targets.smaller {
             self.stretch.draw(&gpu.device, &mut encoder, smaller, target);

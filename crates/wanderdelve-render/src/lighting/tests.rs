@@ -761,3 +761,64 @@ fn a_boulder_shades_the_ground_behind_it_from_a_lamp_but_a_slim_post_doesnt() {
     assert!(lit(3.0, 96.0) > 0, "on the lamp's other side");
     assert!(lit(0.5, 120.0) > 0, "a post too slim to cast shade");
 }
+
+#[test]
+fn near_glows_fade_toward_being_seen_and_far_ones_always_show() {
+    use super::halos::Fades;
+    use super::window::Halo;
+    let halo = |id: &str, near: bool, seen: bool| Halo {
+        id: id.into(),
+        at: [1.0, 2.0, 3.0],
+        palette: 4,
+        size: 7.0,
+        bright: 0.5,
+        near,
+        seen,
+    };
+    let mut fades = Fades::default();
+    let (near, far) = fades.step(
+        &[
+            halo("a", true, true),
+            halo("b", true, false),
+            halo("c", false, false),
+        ],
+        0.016,
+    );
+    assert_eq!(
+        near.iter().map(|h| h.light[2]).collect::<Vec<_>>(),
+        vec![1.0, 0.0],
+        "new ones show as they're seen"
+    );
+    assert_eq!(far.len(), 1);
+    assert_eq!(far[0].at, [1.0, 2.0, 3.0, 7.0]);
+    assert_eq!(far[0].light, [4.0, 0.5, 1.0, 0.0]);
+    // "a" goes out of sight: it fades over a sixth of a second.
+    let (near, _) = fades.step(&[halo("a", true, false)], 0.1);
+    assert!((near[0].light[2] - 0.4).abs() < 1e-6, "{:?}", near[0]);
+    let (near, _) = fades.step(&[halo("a", true, false)], 0.1);
+    assert_eq!(near[0].light[2], 0.0);
+}
+
+#[test]
+fn a_lights_glow_is_near_and_seen_but_not_through_a_wall_and_far_ones_arent_looked_at() {
+    use super::window::{LightWork, NEAR_HALO_FT};
+    let mut work = LightWork::default();
+    // The brazier's light is 3.2 ft over (110, 120); the wall runs along x = 120.
+    let inside = work.halos(&WalledBrazier(true), [100.0, 5.0, 120.0], 1000.0);
+    assert_eq!(inside.len(), 1);
+    assert!(inside[0].near && inside[0].seen, "{:?}", inside[0]);
+    assert_eq!(inside[0].size, 30.0 * 0.28);
+    let outside = work.halos(&WalledBrazier(true), [140.0, 5.0, 120.0], 1000.0);
+    assert!(outside[0].near && !outside[0].seen, "behind the wall");
+    let far = work.halos(
+        &WalledBrazier(true),
+        [110.0 + NEAR_HALO_FT + 50.0, 5.0, 120.0],
+        1000.0,
+    );
+    assert!(!far[0].near && !far[0].seen);
+    assert!(
+        work.halos(&WalledBrazier(true), [2000.0, 5.0, 120.0], 1000.0)
+            .is_empty(),
+        "out of sight"
+    );
+}

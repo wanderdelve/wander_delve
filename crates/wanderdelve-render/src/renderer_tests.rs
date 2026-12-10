@@ -1064,3 +1064,42 @@ fn a_lamp_lights_a_crate_beside_it_warm_at_night() {
         "warm: {lit:?} vs {dark:?}"
     );
 }
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_lamps_glow_shows_at_night_round_its_light() {
+    use crate::day_night::{MIDNIGHT, sky_at};
+    use crate::sky::Sky;
+    let gpu = Gpu::headless().unwrap();
+    // Looking north at the lamp's light, 6 ft over (100, 100), from 60 ft off.
+    let camera = Camera {
+        at: Vec3::new(100.0, 6.0, 40.0),
+        heading: 0.0,
+        tilt: 0.0,
+        fov: 60.0,
+        aspect: 1.0,
+    };
+    let draw = |lamp: bool, name: &str| {
+        let mut renderer = Renderer::new(&gpu);
+        renderer.ground = Some(std::sync::Arc::new(LampLawn(lamp)));
+        renderer.sky = Sky::at(&sky_at(MIDNIGHT));
+        renderer.settle(&gpu, &camera);
+        let picture = Offscreen::new(&gpu, 128, 128);
+        renderer.draw(&gpu, &camera, &picture.view(), (128, 128));
+        let image = picture.read(&gpu);
+        if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+            image.save(format!("{dir}/{name}.png")).unwrap();
+        }
+        let at = |x: u32, y: u32| image.get_pixel(x, y).0.map(i32::from);
+        (at(64, 64), at(64, 40))
+    };
+    let (dark, dark_above) = draw(false, "glow-none");
+    let (lit, lit_above) = draw(true, "glow-night");
+    assert!(lit[0] > dark[0] + 30, "{lit:?} vs {dark:?}");
+    assert!(lit[0] - dark[0] > lit[2] - dark[2], "warm: {lit:?} vs {dark:?}");
+    // Its glow is a few feet across, not the whole sky.
+    assert!(
+        (lit_above[0] - dark_above[0]).abs() <= 3,
+        "{lit_above:?} vs {dark_above:?}"
+    );
+}

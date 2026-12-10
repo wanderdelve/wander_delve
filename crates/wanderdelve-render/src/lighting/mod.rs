@@ -10,6 +10,7 @@ pub mod channels;
 pub mod faces;
 pub mod gpu;
 pub mod ground;
+pub mod halos;
 pub mod palette;
 pub mod records;
 pub mod sources;

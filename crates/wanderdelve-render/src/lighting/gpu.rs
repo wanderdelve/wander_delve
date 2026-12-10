@@ -16,7 +16,7 @@ use super::air::{AIR_FT, LAYERS_PER_LEVEL};
 use super::atlas::{ATLAS_TEXELS, TABLE};
 use super::channels::AREA_FT;
 use super::palette::{Entry, PALETTE, dim, value};
-use super::window::{GRID_AREAS, LOOK_EVERY_FT, LightWork, Shown, WINDOW_TEXELS};
+use super::window::{GRID_AREAS, Halo, LOOK_EVERY_FT, LightWork, Shown, WINDOW_TEXELS};
 use crate::Gpu;
 use crate::ground::loader::Shared;
 
@@ -80,16 +80,25 @@ pub fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 7] {
     ]
 }
 
+/// What the lights are asked for: round the camera at `eye`, the `most` nearest lit, and the
+/// glows of those within `sight`.
+#[derive(Debug, Clone, Copy)]
+struct Ask {
+    eye: [f64; 3],
+    most: usize,
+    sight: f64,
+}
+
 /// The thread working out the lights, for one source.
 struct Worker {
     source: Shared,
-    ask: Sender<(f64, f64, usize)>,
+    ask: Sender<Ask>,
     done: Receiver<Shown>,
 }
 
 impl Worker {
     fn new(source: Shared) -> Worker {
-        let (ask, asked) = channel::<(f64, f64, usize)>();
+        let (ask, asked) = channel::<Ask>();
         let (send, done) = channel();
         let theirs = source.clone();
         std::thread::Builder::new()
@@ -101,7 +110,10 @@ impl Worker {
                     while let Ok(later) = asked.try_recv() {
                         at = later;
                     }
-                    if send.send(work.work(theirs.as_ref(), at.0, at.1, at.2)).is_err() {
+                    let mut shown = work.work(theirs.as_ref(), at.eye[0], at.eye[2], at.most);
+                    shown.halos = work.halos(theirs.as_ref(), at.eye, at.sight);
+                    shown.entries = work.entries();
+                    if send.send(shown).is_err() {
                         return;
                     }
                 }
@@ -122,15 +134,17 @@ pub struct Lights {
     views: [wgpu::TextureView; 4],
     sampler: wgpu::Sampler,
     worker: Option<Worker>,
-    /// Where the lights were last asked for, by LOOK_EVERY_FT square, and how many at most, and
-    /// how many answers are still to come.
-    asked: Option<(i64, i64, usize)>,
+    /// Where the lights were last asked for, by LOOK_EVERY_FT cube, how many at most and how far
+    /// glows show, and how many answers are still to come.
+    asked: Option<(i64, i64, i64, usize, u32)>,
     waiting: usize,
     entries: Vec<Entry>,
     grid_at: (i64, i64),
     window_at: (i64, i64),
     /// How many lights shine, as last worked out.
     pub lights: usize,
+    /// Their glows, as last worked out.
+    pub halos: Vec<Halo>,
 }
 
 impl Lights {
@@ -201,6 +215,7 @@ impl Lights {
             grid_at: (0, 0),
             window_at: (0, 0),
             lights: 0,
+            halos: Vec::new(),
         }
     }
 
@@ -238,14 +253,15 @@ impl Lights {
         ]
     }
 
-    /// Asks for the `most` nearest lights round (x, z) from `source` when the camera's moved on,
-    /// and takes up what's been worked out.
-    pub fn prepare(&mut self, gpu: &Gpu, source: Option<&Shared>, x: f32, z: f32, most: usize) {
+    /// Asks for the `most` nearest lights round the camera at `eye` from `source`, and the glows
+    /// within `sight` of it, when the camera's moved on, and takes up what's been worked out.
+    pub fn prepare(&mut self, gpu: &Gpu, source: Option<&Shared>, eye: glam::Vec3, most: usize, sight: f32) {
         let Some(source) = source else {
             self.worker = None;
             self.asked = None;
             self.entries.clear();
             self.lights = 0;
+            self.halos.clear();
             return;
         };
         if !self
@@ -258,16 +274,17 @@ impl Lights {
             self.waiting = 0;
         }
         let worker = self.worker.as_ref().expect("just made");
-        let look = (
-            (f64::from(x) / LOOK_EVERY_FT).floor() as i64,
-            (f64::from(z) / LOOK_EVERY_FT).floor() as i64,
-            most,
-        );
+        let cube = |v: f32| (f64::from(v) / LOOK_EVERY_FT).floor() as i64;
+        let look = (cube(eye.x), cube(eye.y), cube(eye.z), most, sight as u32);
         if self.asked != Some(look) {
             self.asked = Some(look);
             self.waiting += 1;
             // A worker gone is a source gone; the next frame makes another.
-            let _ = worker.ask.send((f64::from(x), f64::from(z), most));
+            let _ = worker.ask.send(Ask {
+                eye: eye.as_dvec3().to_array(),
+                most,
+                sight: f64::from(sight),
+            });
         }
         let mut latest = None;
         loop {
@@ -332,18 +349,26 @@ impl Lights {
         self.grid_at = shown.grid_at;
         self.window_at = shown.window_at;
         self.lights = shown.lights;
+        self.halos = shown.halos;
     }
 
-    /// Sets the palette as it is `seconds` into the frame's clock, `darkness` 0 by day to 1 at
-    /// night, with the camera at `focus`.
-    pub fn write(&self, gpu: &Gpu, seconds: f32, darkness: f32, focus: glam::Vec3) {
+    /// The palette entries' values `seconds` into the frame's clock, `darkness` 0 by day to 1 at
+    /// night.
+    pub fn palette(&self, seconds: f32, darkness: f32) -> [[f32; 4]; PALETTE] {
         let (now, dark) = (f64::from(seconds) * 1000.0, f64::from(darkness));
         let mut palette = [[0.0; 4]; PALETTE];
         for e in &self.entries {
             palette[e.index as usize] = value(e, now, dark, true, 1.0);
         }
+        palette
+    }
+
+    /// Sets the palette as it is `seconds` into the frame's clock, `darkness` 0 by day to 1 at
+    /// night, with the camera at `focus`.
+    pub fn write(&self, gpu: &Gpu, seconds: f32, darkness: f32, focus: glam::Vec3) {
+        let dark = f64::from(darkness);
         let uniforms = LightUniforms {
-            palette,
+            palette: self.palette(seconds, darkness),
             grid: [
                 (self.grid_at.0 as f64 * AREA_FT) as f32,
                 (self.grid_at.1 as f64 * AREA_FT) as f32,

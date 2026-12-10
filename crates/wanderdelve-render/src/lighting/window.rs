@@ -16,7 +16,7 @@ use super::channels::{AREA_FT, CHANNELS, Lit, assign_channels};
 use super::ground::{Shining, TILE_CORNERS, TILE_SPOTS, TileLight, add_ground, byte, face_adds};
 use super::palette::{Entry, Palette};
 use super::records::{
-    AirRecord, Blocker, FaceRecord, GroundRecord, LitStructure, Reach, Shade, air_record, record,
+    AirRecord, Blocker, FaceRecord, GroundRecord, LitStructure, Reach, Shade, air_record, line_clear, record,
 };
 use super::sources::{Source, fixture_sources, sources_of};
 use crate::ground::tiles::{TileSource, within};
@@ -46,6 +46,24 @@ pub struct Shown {
     pub air: Vec<Vec<u8>>,
     /// How many lights shine.
     pub lights: usize,
+    /// The glows of the lights in sight.
+    pub halos: Vec<Halo>,
+}
+
+/// Glows this near the camera are drawn over everything, as much as their light's seen from it.
+pub const NEAR_HALO_FT: f64 = 240.0;
+
+/// A light's glow: where, its palette entry, how big across, as bright as its light up to a
+/// lamp's, and for one near the camera, whether its light's seen from there.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Halo {
+    pub id: String,
+    pub at: [f64; 3],
+    pub palette: u8,
+    pub size: f64,
+    pub bright: f64,
+    pub near: bool,
+    pub seen: bool,
 }
 
 /// Works out the lights near a place, keeping what it can from last time.
@@ -73,18 +91,8 @@ fn id_of(s: &Source) -> String {
 impl LightWork {
     /// The placed lights near (x, z) from `source`, the `most` nearest, as the shaders take them.
     pub fn work(&mut self, source: &dyn TileSource, x: f64, z: f64, most: usize) -> Shown {
-        let mut sources = Vec::new();
-        for (tx, tz) in within(x as f32, z as f32, ACTIVE_FT as f32) {
-            for object in source.placed_objects(tx, tz) {
-                let Some(light) = source.object_recipe(&object.kind).and_then(|r| r.light.clone()) else {
-                    continue;
-                };
-                sources.extend(sources_of(&object, &light, 1.0));
-            }
-        }
-        sources.extend(fixtures_round(source, x, z));
+        let mut sources = sources_within(source, x, z, ACTIVE_FT);
         let away = |s: &Source| (s.at[0] - x).hypot(s.at[2] - z);
-        sources.retain(|s| away(s) < ACTIVE_FT);
         sources.sort_by(|a, b| away(a).total_cmp(&away(b)));
         sources.truncate(most);
         let plates = plates_round(&sources);
@@ -210,18 +218,35 @@ impl LightWork {
             atlas: Atlas::pack(faces.into_values().collect()),
             air: air_window(&air, window_at, WINDOW_TEXELS),
             lights: sources.len(),
+            halos: Vec::new(),
         }
     }
 }
 
-/// The light fixtures of the structures placed on the plates within ACTIVE_FT of (x, z), each
+/// The placed lights within `reach` of (x, z): lit objects', and structures' light fixtures.
+fn sources_within(source: &dyn TileSource, x: f64, z: f64, reach: f64) -> Vec<Source> {
+    let mut sources = Vec::new();
+    for (tx, tz) in within(x as f32, z as f32, reach as f32) {
+        for object in source.placed_objects(tx, tz) {
+            let Some(light) = source.object_recipe(&object.kind).and_then(|r| r.light.clone()) else {
+                continue;
+            };
+            sources.extend(sources_of(&object, &light, 1.0));
+        }
+    }
+    sources.extend(fixtures_round(source, x, z, reach));
+    sources.retain(|s| (s.at[0] - x).hypot(s.at[2] - z) < reach);
+    sources
+}
+
+/// The light fixtures of the structures placed on the plates within `reach` of (x, z), each
 /// placement once.
-fn fixtures_round(source: &dyn TileSource, x: f64, z: f64) -> Vec<Source> {
+fn fixtures_round(source: &dyn TileSource, x: f64, z: f64, reach: f64) -> Vec<Source> {
     let plate = |v: f64| (v / PLATE_FT).floor() as i64;
     let mut seen = HashSet::new();
     let mut out = Vec::new();
-    for pz in plate(z - ACTIVE_FT)..=plate(z + ACTIVE_FT) {
-        for px in plate(x - ACTIVE_FT)..=plate(x + ACTIVE_FT) {
+    for pz in plate(z - reach)..=plate(z + reach) {
+        for px in plate(x - reach)..=plate(x + reach) {
             for (placement, structure) in source.plate_structures(px, pz) {
                 if seen.insert(placement.id.clone()) {
                     out.extend(fixture_sources(&placement, &structure, 1.0));
@@ -298,6 +323,61 @@ fn shades_round(source: &dyn TileSource, sources: &[Source]) -> Vec<Shade> {
         }
     }
     out
+}
+
+impl LightWork {
+    /// The glows of the lights within `sight` of the camera at `eye`, as the old client's
+    /// `lighting/lighting.js` has them (splitHalos): those within NEAR_HALO_FT seen or not by a
+    /// line from their light, past slabs, structures and the ground.
+    pub fn halos(&mut self, source: &dyn TileSource, eye: [f64; 3], sight: f64) -> Vec<Halo> {
+        let sources = sources_within(source, eye[0], eye[2], sight);
+        let near = |s: &Source| distance3(s.at, eye) < NEAR_HALO_FT;
+        let plates = if sources.iter().any(near) {
+            plates_round(&[Source {
+                at: eye,
+                radius: NEAR_HALO_FT,
+                strength: 0.0,
+                color: String::new(),
+                motion: Default::default(),
+                night: false,
+                variant: 0,
+            }])
+        } else {
+            Vec::new()
+        };
+        let slabs = slabs_on(source, &plates);
+        let structures = self.structures_on(source, &plates);
+        let blockers: Vec<&dyn Blocker> = slabs
+            .iter()
+            .map(|(_, _, s)| s as &dyn Blocker)
+            .chain(structures.iter().map(|s| s as &dyn Blocker))
+            .collect();
+        let height_at = |x: f64, z: f64| source.ground_height(x, z);
+        sources
+            .iter()
+            .map(|s| {
+                let near = near(s);
+                Halo {
+                    id: id_of(s),
+                    at: s.at,
+                    palette: self.palette.entry_of(s).index,
+                    size: (s.radius * 0.28).max(5.0),
+                    bright: s.strength.min(1.0),
+                    near,
+                    seen: near && line_clear(s.at, eye, &blockers, &height_at),
+                }
+            })
+            .collect()
+    }
+
+    /// The palette's entries as they are.
+    pub fn entries(&self) -> Vec<Entry> {
+        self.palette.entries().cloned().collect()
+    }
+}
+
+fn distance3(a: [f64; 3], b: [f64; 3]) -> f64 {
+    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
 }
 
 /// The plates the lights can reach, with slabs' own reach.
