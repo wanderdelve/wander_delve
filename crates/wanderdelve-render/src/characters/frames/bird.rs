@@ -20,7 +20,7 @@ use super::super::bodies::Bodies;
 use super::super::body::BodyMesh;
 use super::super::look::Look;
 use super::super::math::{V3, add, lerp, mul};
-use super::super::mesh::{Bones, MeshOut, Paint, PathOpts, Ring, TubeOpts};
+use super::super::mesh::{Bones, MeshOut, Paint, PathOpts, Ring, TubeOpts, bone};
 use super::super::paint::Painter;
 use super::{
     Joint, Pose, Posed, Roles, Shape, TAU, ease, hump, index_of, joint, mirrored, scaled, shape_of, tag,
@@ -111,10 +111,6 @@ fn top_of(sp: &Shape) -> f64 {
         + HEAD
 }
 
-fn b(name: &str) -> Bones {
-    vec![(name.to_string(), 1.0)]
-}
-
 /// The mesh of a look, scaled so the top of its head is at the look's height.
 pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let sp = shape(look, bodies)?;
@@ -168,12 +164,12 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
         |k: f64, r: f64, bones: Bones| Ring::new(add(p, mul(d, body * k)), d, w * r, w * r * 0.95, bones);
     let underside = |angle: f64| angle.abs() < 1.2;
     let rings = vec![
-        ring(-0.5, 0.12, b("pelvis")),
-        ring(-0.35, 0.6, b("pelvis")),
-        ring(-0.1, 0.95, b("pelvis")),
+        ring(-0.5, 0.12, bone("pelvis")),
+        ring(-0.35, 0.6, bone("pelvis")),
+        ring(-0.1, 0.95, bone("pelvis")),
         ring(0.25, 1.0, vec![("pelvis".into(), 0.5), ("spine_01".into(), 0.5)]),
-        ring(0.55, 0.92, b("spine_01")),
-        ring(0.78, 0.7, b("spine_01")),
+        ring(0.55, 0.92, bone("spine_01")),
+        ring(0.78, 0.7, bone("spine_01")),
         ring(0.9, 0.45, vec![("spine_01".into(), 0.5), ("neck".into(), 0.5)]),
     ];
     out.tube(
@@ -202,9 +198,9 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     };
     let nr = if bald { 0.13 } else { 0.22 };
     let neck_bones = [
-        b("neck"),
+        bone("neck"),
         vec![("neck".into(), 0.5), ("head".into(), 0.5)],
-        b("head"),
+        bone("head"),
     ];
     out.path(
         &[n, lerp(n, h, 0.5), h],
@@ -225,7 +221,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
                     [0.0, 1.0, 0.2],
                     r,
                     r,
-                    b("neck"),
+                    bone("neck"),
                 )
             })
             .collect();
@@ -241,7 +237,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
         plume.clone()
     };
     let r = HEAD * big;
-    let hb = b("head");
+    let hb = bone("head");
     let rings: Vec<Ring> = [-0.9, -0.5, 0.0, 0.5, 0.9]
         .iter()
         .map(|&k: &f64| {
@@ -299,7 +295,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
         &[0.07 * big, 0.01],
         5,
         &|_, _| lower.clone(),
-        &|_| b("jaw"),
+        &|_| bone("jaw"),
         &PathOpts::capped(),
     );
     // Eyes: on the sides, an owl's big and forward in a pale disk.
@@ -348,12 +344,17 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
                 &hb,
             );
         }
-        out.gem(add(h, [0.0, -0.2 * big, r * 0.75]), 0.08 * big, &red, &b("jaw"));
+        out.gem(
+            add(h, [0.0, -0.2 * big, r * 0.75]),
+            0.08 * big,
+            &red,
+            &bone("jaw"),
+        );
     }
 
     // The tail: a fan behind, or a chicken's plumes rising.
     let t = at("tail");
-    let tb = b("tail");
+    let tb = bone("tail");
     let back = [0.0, -(0.45f64.min(tilt.sin())), -1.0];
     let tail_end = add(t, mul(back, 0.5 + 0.2 * if span > 3.0 { 1.0 } else { 0.0 }));
     if sp.truthy("plume") {
@@ -391,7 +392,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let fingers = sp.n("fingers", 0.0);
     for side in ["l", "r"] {
         let x = if side == "l" { 1.0 } else { -1.0 };
-        let bn = |name: &str| b(&format!("{name}_{side}"));
+        let bn = |name: &str| bone(&format!("{name}_{side}"));
         let at_n = |name: &str| at(&format!("{name}_{side}"));
         // The wing: its leading edge along the bones, feathers back from it, the tip splayed into
         // fingers or swept to a point. A flipper is narrow.

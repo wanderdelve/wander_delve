@@ -8,6 +8,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Quat, Vec3};
 
 use super::body::BodyMesh;
+use super::math::cross;
 use super::weapons::Item;
 
 /// One corner of a body: where it rests, its color (linear), the bones it follows and how much
@@ -125,11 +126,7 @@ fn smooth_normals(positions: &[f32]) -> Vec<[f32; 3]> {
         let p = |c: usize, k: usize| f64::from(positions[(f * 3 + c) * 3 + k]);
         let a = [0, 1, 2].map(|k| p(1, k) - p(0, k));
         let b = [0, 1, 2].map(|k| p(2, k) - p(0, k));
-        let n = [
-            a[1] * b[2] - a[2] * b[1],
-            a[2] * b[0] - a[0] * b[2],
-            a[0] * b[1] - a[1] * b[0],
-        ];
+        let n = cross(a, b);
         for c in 0..3 {
             faces[f * 3 + c] = n;
             let sum = &mut sums[which[f * 3 + c]];

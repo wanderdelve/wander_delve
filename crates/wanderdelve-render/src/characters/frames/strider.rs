@@ -16,7 +16,7 @@ use super::super::bodies::Bodies;
 use super::super::body::BodyMesh;
 use super::super::look::Look;
 use super::super::math::{V3, add, js_round, lerp};
-use super::super::mesh::{Bones, MeshOut, Paint, PathOpts, Ring, TubeOpts};
+use super::super::mesh::{Bones, MeshOut, Paint, PathOpts, Ring, TubeOpts, bone};
 use super::super::paint::Painter;
 use super::{
     Joint, Pose, Posed, Roles, Shape, TAU, ease, hump, index_of, joint, mirrored, scaled, shape_of, tag,
@@ -128,10 +128,6 @@ fn joints(sp: &Sp) -> Vec<Joint> {
     out
 }
 
-fn b(name: &str) -> Bones {
-    vec![(name.to_string(), 1.0)]
-}
-
 /// The mesh of a look, scaled so its highest point is at the look's height.
 pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let shape = shape(look, bodies)?;
@@ -188,19 +184,19 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let deep = if feathered { 1.15 } else { 1.1 };
     let fe = |a: f64, z: f64| if feathered { a } else { z };
     let rings = vec![
-        ring_at(tip, 0.04, b("tail_04"), 1.0),
-        ring_at(tail_at[3], fe(0.2, 0.18), b("tail_04"), 1.0),
-        ring_at(tail_at[2], fe(0.4, 0.3), b("tail_03"), 1.0),
-        ring_at(tail_at[1], fe(0.65, 0.45), b("tail_02"), 1.0),
-        ring_at(tail_at[0], fe(0.9, 0.7), b("tail_01"), 1.0),
-        ring_at(add(p, [0.0, 0.0, -sp.body * 0.1]), 0.95, b("pelvis"), deep),
+        ring_at(tip, 0.04, bone("tail_04"), 1.0),
+        ring_at(tail_at[3], fe(0.2, 0.18), bone("tail_04"), 1.0),
+        ring_at(tail_at[2], fe(0.4, 0.3), bone("tail_03"), 1.0),
+        ring_at(tail_at[1], fe(0.65, 0.45), bone("tail_02"), 1.0),
+        ring_at(tail_at[0], fe(0.9, 0.7), bone("tail_01"), 1.0),
+        ring_at(add(p, [0.0, 0.0, -sp.body * 0.1]), 0.95, bone("pelvis"), deep),
         ring_at(
             lerp(p, c, 0.5),
             1.0,
             vec![("pelvis".into(), 0.5), ("spine_01".into(), 0.5)],
             deep,
         ),
-        ring_at(c, 0.92, b("spine_01"), deep),
+        ring_at(c, 0.92, bone("spine_01"), deep),
         ring_at(
             lerp(c, n, 0.6),
             0.65,
@@ -212,10 +208,10 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     // The neck, up and forward to the head.
     let nr = if beak { 0.18 } else { 0.42 };
     let neck_bones = [
-        b("spine_01"),
-        b("neck"),
+        bone("spine_01"),
+        bone("neck"),
         vec![("neck".into(), 0.5), ("head".into(), 0.5)],
-        b("head"),
+        bone("head"),
     ];
     out.path(
         &[
@@ -233,8 +229,8 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
 
     // The head: a long skull tapering to the snout, the lower jaw beneath it; or a bird's small
     // round head and beak.
-    let hb = b("head");
-    let jb = b("jaw");
+    let hb = bone("head");
+    let jb = bone("jaw");
     let l = sp.head * big;
     let k = sp.skull * big;
     if beak {
@@ -390,7 +386,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
     let arms = sp.arms != 0.0 && !sp.arms.is_nan();
     for side in ["l", "r"] {
         let x = if side == "l" { 1.0 } else { -1.0 };
-        let bn = |name: &str| b(&format!("{name}_{side}"));
+        let bn = |name: &str| bone(&format!("{name}_{side}"));
         let at_n = |name: &str| at(&format!("{name}_{side}"));
         // An arm, a small clawed hand.
         if arms {
@@ -419,7 +415,7 @@ pub fn mesh(look: &Look, bodies: &Bodies) -> Option<BodyMesh> {
         // to the toes.
         let (t, kn, a, f) = (at_n("thigh"), at_n("shin"), at_n("ankle"), at_n("foot"));
         let leg_r = if feathered { 0.4 } else { 1.0 };
-        let thigh_bones = [b("pelvis"), bn("thigh"), bn("shin")];
+        let thigh_bones = [bone("pelvis"), bn("thigh"), bn("shin")];
         out.path(
             &[add(t, [0.0, 0.15 * sp.hip, -0.1]), t, kn],
             &[0.55 * w * leg_r, 0.5 * w * leg_r, 0.26 * w * leg_r],

@@ -191,12 +191,7 @@ impl Shape {
 
     /// Whether a setting is truthy, as JavaScript reads it.
     pub fn truthy(&self, key: &str) -> bool {
-        match self.get(key) {
-            None | Some(Value::Bool(false)) => false,
-            Some(Value::Number(n)) => n.as_f64().is_some_and(|v| v != 0.0 && !v.is_nan()),
-            Some(Value::String(s)) => !s.is_empty(),
-            Some(_) => true,
-        }
+        self.get(key).is_some_and(super::recipe::is_truthy)
     }
 
     /// A list of numbers.

@@ -579,7 +579,7 @@ fn pick(value: &Value, key: Option<&str>, lean: Option<&str>, random: &mut dyn F
 }
 
 /// Whether a value counts as true in JavaScript.
-fn is_truthy(v: &Value) -> bool {
+pub(super) fn is_truthy(v: &Value) -> bool {
     match v {
         Value::Null => false,
         Value::Bool(b) => *b,
