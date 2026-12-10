@@ -288,14 +288,15 @@ pub struct Shared {
     pub audio: audio::Audio,
 }
 
-/// The world's view a screen wants drawn: what the camera sees of the ground, in a picture
-/// `size` pixels, which the window draws into `Shared::view_texture`.
+/// The world's view a screen wants drawn: what the camera sees, in a picture `size` pixels, which
+/// the window draws into `Shared::view_texture`.
 pub struct WorldView {
     pub size: (u32, u32),
     pub camera: wanderdelve_render::Camera,
     /// The sky at this moment.
     pub sky: wanderdelve_render::sky::Sky,
-    pub ground: wanderdelve_render::ground::loader::Shared,
+    /// The ground with what's on it, or None for none, as behind a character being made.
+    pub ground: Option<wanderdelve_render::ground::loader::Shared>,
     /// Ability effects' particles, if any.
     pub particles: Option<wanderdelve_render::particles::SharedParticles>,
     /// Ability effects' shapes, if any.

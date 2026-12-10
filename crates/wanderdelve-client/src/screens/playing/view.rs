@@ -386,7 +386,7 @@ impl Session {
             size,
             camera,
             sky,
-            ground: drawn.clone(),
+            ground: Some(drawn.clone()),
             particles: Some(self.stage.particles.clone()),
             shapes: Some(self.stage.shapes.clone()),
             figures: Some(walking.figures.clone()),

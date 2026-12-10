@@ -205,13 +205,12 @@ impl Open {
         });
         world.renderer.settings = graphics.detail;
         world.renderer.sky = view.sky;
-        if !world
-            .renderer
-            .ground
-            .as_ref()
-            .is_some_and(|ground| Arc::ptr_eq(ground, &view.ground))
-        {
-            world.renderer.ground = Some(view.ground.clone());
+        let same = match (&world.renderer.ground, &view.ground) {
+            (Some(drawn), Some(asked)) => Arc::ptr_eq(drawn, asked),
+            (drawn, asked) => drawn.is_none() && asked.is_none(),
+        };
+        if !same {
+            world.renderer.ground = view.ground;
         }
         world.renderer.particles = view.particles;
         world.renderer.shapes = view.shapes;

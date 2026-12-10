@@ -369,7 +369,7 @@ fn alone_you_walk_with_the_keys_and_the_world_is_drawn_round_you() {
         .expect("a view asked for");
     let gpu = wanderdelve_render::Gpu::headless().unwrap();
     let mut renderer = wanderdelve_render::Renderer::new(&gpu);
-    renderer.ground = Some(view.ground.clone());
+    renderer.ground = view.ground.clone();
     renderer.sky = view.sky;
     // You're among the figures drawn.
     let figures = view.figures.clone().expect("figures");
