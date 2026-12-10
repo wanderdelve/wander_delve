@@ -713,7 +713,14 @@ impl PlayingScreen {
         if let Some(place) = items_windows.attach.take() {
             mail_window.attach(&place);
         }
-        for message in crate::loot_view::show(ui.ctx(), loot, here, scene.now(), wearer.level) {
+        for message in crate::loot_view::show(
+            ui.ctx(),
+            loot,
+            here,
+            scene.now(),
+            wearer.level,
+            shared.options.interface.auto_loot,
+        ) {
             conn.send(message);
         }
         if let Some(at) = here
@@ -1036,7 +1043,7 @@ impl PlayingScreen {
                     // A click on a body that holds something for you opens it, and one on an NPC
                     // in reach that talks, talks to it.
                     if let Some(body) = picked.filter(|id| loot.bodies.contains(id)) {
-                        conn.send(crate::loot_view::open_body(body));
+                        conn.send(loot.opening(body, String::new(), shared.options.interface.auto_loot));
                     }
                     if let Some(npc) = picked
                         .and_then(|id| scene.unit(id))

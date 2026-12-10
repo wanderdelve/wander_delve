@@ -94,10 +94,14 @@ fn a_lootable_object_in_reach_is_offered_till_its_known_empty() {
 type Shown = (Loot, Vec<ClientMessage>);
 
 fn harness(loot: Loot) -> Harness<'static, Shown> {
+    harness_with(loot, false)
+}
+
+fn harness_with(loot: Loot, auto: bool) -> Harness<'static, Shown> {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1000.0, 800.0))
         .build_ui_state(
-            |ui, (loot, sent): &mut Shown| {
+            move |ui, (loot, sent): &mut Shown| {
                 let ctx = ui.ctx().clone();
                 crate::theme::install(&ctx);
                 sent.extend(crate::loot_view::show(
@@ -106,6 +110,7 @@ fn harness(loot: Loot) -> Harness<'static, Shown> {
                     Some([100.0, 0.0, 100.0]),
                     0.0,
                     1,
+                    auto,
                 ));
             },
             (loot, Vec::new()),
@@ -177,4 +182,32 @@ fn an_object_in_reach_is_looted_with_its_button() {
         sent(&mut harness),
         [serde_json::json!({"type": "openLoot", "key": "loot:9"})]
     );
+}
+
+#[test]
+fn auto_loot_takes_all_and_shows_only_whats_left() {
+    let mut loot = Loot::default();
+    let open = loot.opening(4, String::new(), true);
+    assert_eq!(
+        serde_json::to_value(&open).unwrap(),
+        serde_json::json!({"type": "openLoot", "id": 4})
+    );
+    loot.hear(&lootable(4, "", true), 0.0);
+    loot.hear(&opened(4), 0.0);
+    let mut harness = harness_with(loot, true);
+    assert!(
+        harness.query_by_label("Take all").is_none(),
+        "hidden while it's taken"
+    );
+    assert_eq!(
+        sent(&mut harness),
+        [serde_json::json!({"type": "takeLoot", "id": 4, "slot": "all"})]
+    );
+    harness.state_mut().0.hear(&opened(4), 0.0);
+    harness.run();
+    assert!(
+        harness.query_by_label("Take all").is_some(),
+        "what didn't fit shows"
+    );
+    assert!(sent(&mut harness).is_empty());
 }

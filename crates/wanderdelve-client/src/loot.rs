@@ -27,6 +27,12 @@ pub struct Loot {
     /// What you've opened, while it holds something.
     pub open: Option<LootFromServer>,
     pub rolls: Vec<Roll>,
+    /// What auto-loot opened, by body id and object key, till the server says what it holds.
+    auto: Option<(i64, String)>,
+    /// Auto-loot's take of all it holds, waiting to be sent, and the window hidden while it's
+    /// taken. What's left, as when your bags are full, shows.
+    pub take_all: bool,
+    pub hidden: bool,
 }
 
 impl Loot {
@@ -50,6 +56,9 @@ impl Loot {
             ServerMessage::Lootables(m) => self.spots = m.lootables.clone(),
             ServerMessage::Loot(m) => {
                 self.open = (!m.items.is_empty() || m.gold > 0).then(|| m.clone());
+                let auto = self.auto.take_if(|(id, key)| *id == m.id && *key == m.key);
+                self.take_all = auto.is_some() && self.open.is_some();
+                self.hidden = self.take_all;
             }
             ServerMessage::LootRoll(m) => {
                 self.rolls.retain(|r| r.roll.roll != m.roll);
@@ -73,6 +82,19 @@ impl Loot {
                 self.open = None;
             }
         }
+    }
+
+    /// Opens body `id`, or placed object `key`, and with `auto` on, takes all it holds at once.
+    pub fn opening(
+        &mut self,
+        id: i64,
+        key: String,
+        auto: bool,
+    ) -> wanderdelve_protocol::messages::ClientMessage {
+        self.auto = auto.then(|| (id, key.clone()));
+        wanderdelve_protocol::messages::ClientMessage::OpenLoot(
+            wanderdelve_protocol::messages::OpenLootFromClient { id, key },
+        )
     }
 
     /// The rolls still waiting at `now`, dropping those run out.

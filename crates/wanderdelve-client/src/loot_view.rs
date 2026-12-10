@@ -4,21 +4,11 @@
 //! yet; a body opens with a click on it.
 
 use egui::RichText;
-use wanderdelve_protocol::messages::{
-    ClientMessage, LootFromServer, LootRollFromClient, OpenLootFromClient, TakeLootFromClient,
-};
+use wanderdelve_protocol::messages::{ClientMessage, LootFromServer, LootRollFromClient, TakeLootFromClient};
 
 use crate::items_view::{SLOT, slot_cell};
 use crate::loot::Loot;
 use crate::theme;
-
-/// Opens body `id`.
-pub fn open_body(id: i64) -> ClientMessage {
-    ClientMessage::OpenLoot(OpenLootFromClient {
-        id,
-        key: String::new(),
-    })
-}
 
 fn take(open: &LootFromServer, slot: &str) -> ClientMessage {
     ClientMessage::TakeLoot(TakeLootFromClient {
@@ -38,9 +28,16 @@ pub fn show(
     at: Option<[f64; 3]>,
     now: f64,
     level: i64,
+    auto: bool,
 ) -> Vec<ClientMessage> {
     let mut send = Vec::new();
-    if let Some(open) = loot.open.clone() {
+    if loot.take_all
+        && let Some(open) = &loot.open
+    {
+        loot.take_all = false;
+        send.push(take(open, "all"));
+    }
+    if let Some(open) = loot.open.clone().filter(|_| !loot.hidden) {
         let mut shown = true;
         egui::Window::new("Loot")
             .open(&mut shown)
@@ -131,7 +128,7 @@ pub fn show(
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     if ui.button("Loot").clicked() {
-                        send.push(ClientMessage::OpenLoot(OpenLootFromClient { id: 0, key }));
+                        send.push(loot.opening(0, key.clone(), auto));
                     }
                 });
             });

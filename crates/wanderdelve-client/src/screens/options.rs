@@ -226,6 +226,11 @@ fn interface(ui: &mut egui::Ui, shared: &mut Shared) {
             &mut interface.lock_bars,
             "Move slots only with the spellbook open",
         ),
+        (
+            "Auto-loot",
+            &mut interface.auto_loot,
+            "Clicking a body takes all it holds",
+        ),
     ] {
         row(ui, label, |ui, label| {
             ui.checkbox(on, what).labelled_by(label);

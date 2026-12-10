@@ -179,7 +179,7 @@ impl FrameCap {
 }
 
 /// How the play screen's interface shows.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Interface {
     /// Unit frames with no box behind them, smaller text and thin bars, hiding less of the world.
@@ -196,6 +196,24 @@ pub struct Interface {
     pub log: LogLook,
     /// Whether the combat meter's list is open.
     pub meter_open: bool,
+    /// Clicking a body or object you can loot takes all it holds, opening the Loot window only
+    /// for what doesn't fit.
+    pub auto_loot: bool,
+}
+
+impl Default for Interface {
+    fn default() -> Interface {
+        Interface {
+            minimal_frames: false,
+            grid_frames: false,
+            hide_party_frames: false,
+            grid_vertical: false,
+            lock_bars: false,
+            log: LogLook::default(),
+            meter_open: false,
+            auto_loot: true,
+        }
+    }
 }
 
 /// The log's size and text, as you've set them in play.
