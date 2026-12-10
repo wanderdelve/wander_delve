@@ -106,7 +106,7 @@ impl ApplicationHandler for Shell {
                 open.window.request_redraw();
             }
             WindowEvent::RedrawRequested => {
-                open.frame(&mut self.app, &self.egui);
+                open.frame(event_loop, &mut self.app, &self.egui);
                 if self.app.wants_quit() {
                     event_loop.exit();
                 }
@@ -165,8 +165,8 @@ impl Open {
         })
     }
 
-    /// Runs the app for a frame and draws it.
-    fn frame(&mut self, app: &mut App, egui: &egui::Context) {
+    /// Runs the app for a frame and draws it. The event loop makes the cursors the app draws.
+    fn frame(&mut self, event_loop: &ActiveEventLoop, app: &mut App, egui: &egui::Context) {
         let start = Instant::now();
         let mut parts = Parts::default();
         let input = self.input.take_egui_input(&self.window);
@@ -174,7 +174,7 @@ impl Open {
         parts.ui = start.elapsed();
         self.place(&app.shared().options.graphics);
         self.input
-            .handle_platform_output(&self.window, output.platform_output);
+            .handle_platform_output_with_event_loop(&self.window, event_loop, output.platform_output);
 
         let delay = output
             .viewport_output
