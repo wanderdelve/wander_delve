@@ -192,3 +192,55 @@ fn world_package_folders_list_beside_the_zips() {
         worlds.details("small").unwrap()
     );
 }
+
+/// The release of a package `slug` of `kind`, built under `dir`: a small World, or an empty
+/// package of another kind.
+pub fn release_of(
+    dir: &Path,
+    slug: &str,
+    kind: wanderdelve_source::Kind,
+) -> wanderdelve_source::release::Release {
+    use wanderdelve_source::{Manifest, Package};
+    let mut package = Package::new(Manifest::new(slug, kind, slug));
+    if kind == wanderdelve_source::Kind::World {
+        let serde_json::Value::Object(settings) = serde_json::json!({"name": "Small world"}) else {
+            unreachable!()
+        };
+        package.records.insert("world", "settings", settings).unwrap();
+    }
+    let src = dir.join("src").join(slug);
+    package.write(&src).unwrap();
+    wanderdelve_source::release::build(&src).unwrap()
+}
+
+#[test]
+fn installed_world_releases_are_found_by_their_release_hash() {
+    use wanderdelve_source::Kind;
+    let dir = tempfile::tempdir().unwrap();
+    let world = release_of(dir.path(), "small", Kind::World);
+    let assets = release_of(dir.path(), "stock-bits", Kind::Assets);
+    let worlds = ZipWorlds::new(dir.path().join("worlds")).with_packages(dir.path().join("packages"));
+    assert!(!worlds.has_release(&world.hash));
+    assert!(
+        worlds.install_release(&world.bytes, &assets.hash).is_err(),
+        "not what it said"
+    );
+    worlds.install_release(&world.bytes, &world.hash).unwrap();
+    worlds.install_release(&assets.bytes, &assets.hash).unwrap();
+    assert!(worlds.has_release(&world.hash) && worlds.has_release(&assets.hash));
+
+    let id = worlds.by_hash(&world.hash).unwrap();
+    assert_eq!(format!("{id}.zip"), world.file_name());
+    assert_eq!(
+        worlds.files(&id).unwrap().0,
+        dir.path().join("packages").join(world.file_name())
+    );
+    assert!(worlds.details(&id).is_ok());
+    assert_eq!(worlds.by_hash(&assets.hash), None, "only Worlds are worlds");
+    assert!(worlds.list().is_empty(), "Play doesn't list them");
+    assert!(
+        ZipWorlds::new(dir.path().join("worlds"))
+            .install_release(&world.bytes, &world.hash)
+            .is_err()
+    );
+}

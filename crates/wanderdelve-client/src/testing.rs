@@ -149,7 +149,34 @@ impl Server {
         Server::running(world, dir)
     }
 
+    /// The server on a Game of the World release at `world`, handing out it and the other
+    /// releases `others` as its packages.
+    pub fn of_releases(world: &Path, others: &[&Path]) -> Server {
+        let served = |path: &Path| {
+            let manifest =
+                wanderdelve_source::Manifest::read(&wanderdelve_source::files::Folder::open(path).unwrap())
+                    .unwrap();
+            wanderdelve_server::status::Served {
+                name: manifest.slug,
+                hash: wanderdelve_source::release::hash_of(path).unwrap(),
+                size: std::fs::metadata(path).unwrap().len(),
+                path: path.to_owned(),
+            }
+        };
+        let mut packages = vec![served(world)];
+        packages.extend(others.iter().map(|p| served(p)));
+        Server::running_with(world, tempfile::tempdir().unwrap(), packages)
+    }
+
     fn running(world: &Path, dir: tempfile::TempDir) -> Server {
+        Server::running_with(world, dir, Vec::new())
+    }
+
+    fn running_with(
+        world: &Path,
+        dir: tempfile::TempDir,
+        packages: Vec<wanderdelve_server::status::Served>,
+    ) -> Server {
         let saves = wanderdelve_saves::Saves::open(dir.path().join("saves.sqlite")).unwrap();
         for (id, name) in [(1, "Ada"), (2, "Bob")] {
             saves
@@ -183,6 +210,10 @@ impl Server {
                 let listener = wanderdelve_server::tls::TlsListener::new(listener, config).unwrap();
                 let mut about = wanderdelve_server::status::About::of(&world, "saves");
                 about.name = "Test server".into();
+                if let Some(world) = packages.first() {
+                    about.world_hash = world.hash.clone();
+                }
+                about.packages = packages;
                 let state =
                     wanderdelve_server::AppState::start_about(world, saves, &Default::default(), about);
                 wanderdelve_server::serve(listener, state, async {

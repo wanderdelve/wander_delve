@@ -182,3 +182,31 @@ fn a_download_that_isnt_what_the_server_said_is_refused() {
     assert!(worlds.install("Fixture", b"not a zip", &wrong).is_err());
     assert_eq!(std::fs::read_dir(dir.path().join("worlds")).unwrap().count(), 0);
 }
+
+#[test]
+fn a_games_packages_you_lack_download_from_its_server_and_then_you_can_join() {
+    use crate::worlds::Worlds;
+    use wanderdelve_source::Kind;
+    let dir = tempfile::tempdir().unwrap();
+    let world = crate::worlds_tests::release_of(dir.path(), "small", Kind::World);
+    let assets = crate::worlds_tests::release_of(dir.path(), "stock-bits", Kind::Assets);
+    let world_path = world.write_to(&dir.path().join("served")).unwrap();
+    let assets_path = assets.write_to(&dir.path().join("served")).unwrap();
+    let server = Server::of_releases(&world_path, &[&assets_path]);
+    let (data, mut shared) = fresh();
+    let worlds =
+        crate::worlds::ZipWorlds::new(data.path().join("worlds")).with_packages(data.path().join("packages"));
+    shared.worlds = std::sync::Arc::new(worlds.clone());
+    shared.server = Some(server.addr.clone());
+    let mut harness = join(shared);
+    testing::wait_until_shows(&mut harness, "Download the 2 packages it runs (");
+    harness
+        .get_by_label_contains("Download the 2 packages it runs (")
+        .click();
+    harness.step();
+    testing::wait_until_shows(&mut harness, "Downloaded.");
+    type_into(&mut harness, "Name", "Nev");
+    testing::wait_for_enabled_button(&mut harness, "Join");
+    assert!(worlds.has_release(&world.hash) && worlds.has_release(&assets.hash));
+    assert!(worlds.by_hash(&world.hash).is_some());
+}

@@ -78,7 +78,7 @@ pub fn run(args: &Args, folders: &Folders, log: Log) -> Result<[f64; 3], String>
     let world = match &args.world {
         Some(path) => path.clone(),
         None => {
-            let worlds = ZipWorlds::new(folders.worlds());
+            let worlds = ZipWorlds::new(folders.worlds()).with_packages(folders.packages());
             let id = worlds.by_hash(&status.world.hash).ok_or_else(|| {
                 format!(
                     "you haven't got the world {} runs: join it in the app first, or give --world",

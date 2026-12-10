@@ -92,7 +92,9 @@ impl AppState {
             tracing::warn!("couldn't read the achievements: {e}");
             Vec::new()
         });
-        let content = about.downloads.then(|| content::Content::pack(world.clone()));
+        // A Game's packages go out as their releases are; a world alone is packed into one zip.
+        let content =
+            (about.downloads && about.packages.is_empty()).then(|| content::Content::pack(world.clone()));
         let saver = Saver::start(saves);
         let game = Game::new(world.clone(), Some(saver.clone()))
             .with_people(people)

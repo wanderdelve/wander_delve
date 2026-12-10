@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use egui::{RichText, Vec2};
 use wanderdelve_protocol::PROTOCOL_VERSION;
 use wanderdelve_protocol::login::{Credentials, Mode};
-use wanderdelve_protocol::status::Status;
+use wanderdelve_protocol::status::{Package, Status};
 
 use crate::lan::Finder;
 use crate::loading::Loading;
@@ -47,6 +47,27 @@ struct Probed {
     world: Option<String>,
     /// For each of its packages, whether you have it.
     have: Vec<bool>,
+}
+
+impl Probed {
+    /// Whether you have everything it runs.
+    fn complete(&self) -> bool {
+        self.world.is_some() && self.have.iter().all(|h| *h)
+    }
+
+    /// What it runs that you haven't got, and how big that is to download.
+    fn missing(&self) -> (Vec<Package>, u64) {
+        let missing: Vec<Package> = self
+            .status
+            .packages
+            .iter()
+            .zip(&self.have)
+            .filter(|(_, have)| !**have)
+            .map(|(p, _)| p.clone())
+            .collect();
+        let size = missing.iter().map(|p| p.size).sum();
+        (missing, size)
+    }
 }
 
 #[derive(Default)]
@@ -228,7 +249,13 @@ impl JoinScreen {
                     let have = status
                         .packages
                         .iter()
-                        .map(|p| worlds.by_hash(&p.hash).is_some())
+                        .map(|p| {
+                            if p.release {
+                                worlds.has_release(&p.hash)
+                            } else {
+                                worlds.by_hash(&p.hash).is_some()
+                            }
+                        })
                         .collect();
                     Ok(Probed {
                         status,
@@ -377,6 +404,9 @@ impl JoinScreen {
                 }
             }
         }
+        if probed.status.world.release {
+            return self.download_packages(ui, shared, address, probed);
+        }
         let size = probed.status.world.size;
         let label = if size > 0 {
             format!("Download its world ({})", megabytes(size))
@@ -394,6 +424,49 @@ impl JoinScreen {
             let done = Loading::start(ui.ctx(), move || {
                 let zip = net::download(&addr, &pins, &hash, &|n| counter.store(n, Ordering::Relaxed))?;
                 worlds.install(&name, &zip, &hash)
+            });
+            self.downloading = Some(Download {
+                address: address.to_string(),
+                size,
+                got,
+                done,
+                ended: None,
+            });
+        }
+    }
+
+    /// Offers the packages a Game's server runs that you haven't got, to download and install
+    /// one after another.
+    fn download_packages(&mut self, ui: &mut egui::Ui, shared: &Shared, address: &str, probed: &Probed) {
+        let (missing, size) = probed.missing();
+        let what = if missing.len() == 1 {
+            "Download what it runs".to_string()
+        } else {
+            format!("Download the {} packages it runs", missing.len())
+        };
+        let label = if size > 0 {
+            format!("{what} ({})", megabytes(size))
+        } else {
+            what
+        };
+        if ui.button(label).clicked() {
+            let got = Arc::new(AtomicU64::new(0));
+            let (addr, pins, worlds, counter) = (
+                address.to_string(),
+                shared.pins.clone(),
+                shared.worlds.clone(),
+                got.clone(),
+            );
+            let done = Loading::start(ui.ctx(), move || {
+                let mut before = 0;
+                for package in &missing {
+                    let zip = net::download(&addr, &pins, &package.hash, &|n| {
+                        counter.store(before + n, Ordering::Relaxed)
+                    })?;
+                    before += zip.len() as u64;
+                    worlds.install_release(&zip, &package.hash)?;
+                }
+                Ok(String::new())
             });
             self.downloading = Some(Download {
                 address: address.to_string(),
@@ -545,7 +618,7 @@ impl JoinScreen {
                 }
             }
         });
-        let downloads = matches!(&last, Some(Ok(p)) if p.world.is_none() && p.status.downloads);
+        let downloads = matches!(&last, Some(Ok(p)) if !p.complete() && p.status.downloads);
         let probed = match last {
             None => {
                 ui.horizontal(|ui| {
@@ -620,8 +693,8 @@ impl JoinScreen {
         ui.add_space(12.0);
         let why_not = if probed.status.protocol != PROTOCOL_VERSION {
             Some("It runs another version of the game.")
-        } else if probed.world.is_none() {
-            Some("You don't have the world it runs.")
+        } else if !probed.complete() {
+            Some("You don't have everything it runs.")
         } else if self.name.trim().is_empty() {
             Some("Say who you are.")
         } else if mode != Mode::Trusted && self.password.is_empty() {

@@ -35,6 +35,13 @@ fn a_release_installs_once_checked_and_named_for_its_hash() {
     assert!(std::fs::metadata(&path).unwrap().permissions().readonly());
     assert_eq!(packages.install(&r.bytes, None).unwrap(), path, "already there");
     assert!(packages.has("stock-bits", r.manifest.version, &r.hash));
+    assert_eq!(packages.by_hash(&r.hash).unwrap().path, path);
+    assert!(packages.by_hash(&"0".repeat(64)).is_none());
+    let same_start = format!("{}{}", &r.hash[..8], "0".repeat(56));
+    assert!(
+        packages.by_hash(&same_start).is_none(),
+        "the whole hash has to match"
+    );
 
     let wrong = "0".repeat(64);
     assert!(matches!(

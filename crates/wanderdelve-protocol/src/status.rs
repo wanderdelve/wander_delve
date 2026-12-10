@@ -20,7 +20,7 @@ pub struct Status {
     pub login: crate::login::Mode,
     /// Whether players may download what it runs from it.
     pub downloads: bool,
-    /// Everything it runs, for the info button. Just the world, until packages.
+    /// Everything it runs: a Game's packages, or just the world it runs without one.
     pub packages: Vec<Package>,
 }
 
@@ -32,4 +32,8 @@ pub struct Package {
     /// The size of its download, in bytes, once the server has it ready; 0 till then.
     #[serde(default)]
     pub size: u64,
+    /// Whether its download is a package's release, its hash the release's, to install among
+    /// the packages; else it's a world packed in one zip, its hash its files'.
+    #[serde(default)]
+    pub release: bool,
 }

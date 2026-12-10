@@ -118,20 +118,56 @@ fn import_characters(import: &ImportCharacters) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The world to serve, its save file, what its Game's called, and what to log it as.
-fn world_of(serve: &Serve) -> anyhow::Result<(wanderdelve_world::World, std::path::PathBuf, String, String)> {
+/// What `world_of` found to serve.
+struct Serving {
+    world: wanderdelve_world::World,
+    saves: std::path::PathBuf,
+    /// What its Game's called.
+    game: String,
+    /// What to log it as.
+    shown: String,
+    /// A Game's packages, and its World's hash among them.
+    packages: Vec<wanderdelve_server::status::Served>,
+    world_hash: Option<String>,
+}
+
+/// The world to serve and its save file, from a Game's folder or a world and save file.
+fn world_of(serve: &Serve) -> anyhow::Result<Serving> {
     if let Some(folder) = &serve.game {
         let game = wanderdelve_game::Game::read(folder)?;
-        let packages = serve.packages.clone().unwrap_or_else(|| game.default_packages());
+        let dir = serve.packages.clone().unwrap_or_else(|| game.default_packages());
         let world = game
-            .load(&packages)
+            .load(&dir)
             .with_context(|| format!("can't load the Game at {}", folder.display()))?;
-        return Ok((
+        let packages = game
+            .file
+            .packages
+            .iter()
+            .map(|pin| {
+                let path = dir.join(pin.file_name());
+                let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or_default();
+                wanderdelve_server::status::Served {
+                    name: pin.slug.clone(),
+                    hash: pin.hash.clone(),
+                    size,
+                    path,
+                }
+            })
+            .collect();
+        let world_hash = game
+            .file
+            .packages
+            .iter()
+            .find(|p| p.slug == game.file.world)
+            .map(|p| p.hash.clone());
+        return Ok(Serving {
             world,
-            game.save(),
-            game.file.name.clone(),
-            folder.display().to_string(),
-        ));
+            saves: game.save(),
+            game: game.file.name.clone(),
+            shown: folder.display().to_string(),
+            packages,
+            world_hash,
+        });
     }
     let (Some(path), Some(saves)) = (&serve.world, &serve.saves) else {
         bail!("serve a Game with --game, or a world with --world and --saves");
@@ -145,11 +181,25 @@ fn world_of(serve: &Serve) -> anyhow::Result<(wanderdelve_world::World, std::pat
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_default();
-    Ok((world, saves.clone(), name, path.display().to_string()))
+    Ok(Serving {
+        world,
+        saves: saves.clone(),
+        game: name,
+        shown: path.display().to_string(),
+        packages: Vec::new(),
+        world_hash: None,
+    })
 }
 
 async fn run(serve: Serve) -> anyhow::Result<()> {
-    let (world, saves_path, game, shown) = world_of(&serve)?;
+    let Serving {
+        world,
+        saves: saves_path,
+        game,
+        shown,
+        packages,
+        world_hash,
+    } = world_of(&serve)?;
     let saves = open_saves(&saves_path)?;
     let tls = if serve.no_tls {
         None
@@ -166,6 +216,10 @@ async fn run(serve: Serve) -> anyhow::Result<()> {
         meter: serve.combat_meter.as_deref().is_some_and(|m| !m.is_empty()),
     };
     let mut about = wanderdelve_server::status::About::of(&world, &game);
+    about.packages = packages;
+    if let Some(hash) = world_hash {
+        about.world_hash = hash;
+    }
     if !serve.name.is_empty() {
         about.name = serve.name.clone();
     }

@@ -3,7 +3,9 @@
 //! with the app, or downloaded from a server) gets in only through `install`, which checks it
 //! first: its hash, the zip's safety checks, its manifest and its records file.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use sha2::{Digest, Sha256};
 use wanderdelve_source::files::Folder;
@@ -23,11 +25,58 @@ pub struct Installed {
 #[derive(Debug, Clone)]
 pub struct Packages {
     dir: PathBuf,
+    /// Each release's full hash, read once: an installed release never changes.
+    hashes: Arc<Mutex<HashMap<PathBuf, String>>>,
 }
 
 impl Packages {
     pub fn new(dir: impl Into<PathBuf>) -> Packages {
-        Packages { dir: dir.into() }
+        Packages {
+            dir: dir.into(),
+            hashes: Arc::default(),
+        }
+    }
+
+    /// The installed release with this hash, if there is one. Only those whose names end in
+    /// the hash's first 8 digits are read, and each just once.
+    pub fn by_hash(&self, hash: &str) -> Option<Installed> {
+        let short = hash.get(..8)?;
+        let ending = format!("-{short}.zip");
+        let dir = std::fs::read_dir(&self.dir).ok()?;
+        let mut candidates: Vec<PathBuf> = dir
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| {
+                p.file_name()
+                    .is_some_and(|n| n.to_string_lossy().ends_with(&ending))
+            })
+            .collect();
+        candidates.sort();
+        for path in candidates {
+            let known = self
+                .hashes
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .get(&path)
+                .cloned();
+            let full = match known {
+                Some(full) => full,
+                None => {
+                    let Ok(full) = hash_of(&path) else { continue };
+                    self.hashes
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .insert(path.clone(), full.clone());
+                    full
+                }
+            };
+            if full == hash
+                && let Ok(manifest) = Folder::open(&path).and_then(|f| Manifest::read(&f))
+            {
+                return Some(Installed { manifest, path });
+            }
+        }
+        None
     }
 
     pub fn dir(&self) -> &Path {

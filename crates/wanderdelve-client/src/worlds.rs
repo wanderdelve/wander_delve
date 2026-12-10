@@ -138,6 +138,17 @@ pub trait Worlds: Send + Sync {
     /// giving its id. A zip with paths out of its folder, or too many or too big files, is
     /// refused as reading any world is.
     fn install(&self, name: &str, zip: &[u8], hash: &str) -> Result<String, String>;
+
+    /// Whether the package release with this hash is installed.
+    fn has_release(&self, _hash: &str) -> bool {
+        false
+    }
+
+    /// Installs a package's release downloaded from a server, if it hashes to `hash` and passes
+    /// the checks every release does.
+    fn install_release(&self, _zip: &[u8], _hash: &str) -> Result<(), String> {
+        Err("this app keeps no packages".into())
+    }
 }
 
 /// The worlds as zips in a folder, and World packages as folders there. Beside each `<id>.zip`
@@ -145,6 +156,8 @@ pub trait Worlds: Send + Sync {
 #[derive(Debug, Clone)]
 pub struct ZipWorlds {
     dir: PathBuf,
+    /// The installed packages, whose World releases are found by hash to join a Game's server.
+    packages: Option<wanderdelve_game::installed::Packages>,
     /// Each zip's hash, as it was when last changed and how long it was then.
     hashes: Arc<Mutex<HashMap<PathBuf, Hashed>>>,
 }
@@ -168,8 +181,16 @@ impl ZipWorlds {
     pub fn new(dir: impl Into<PathBuf>) -> ZipWorlds {
         ZipWorlds {
             dir: dir.into(),
+            packages: None,
             hashes: Arc::default(),
         }
+    }
+
+    /// The same, finding installed World releases in `packages` too, by their release's hash.
+    /// One's id is its file name without `.zip`.
+    pub fn with_packages(mut self, packages: impl Into<PathBuf>) -> ZipWorlds {
+        self.packages = Some(wanderdelve_game::installed::Packages::new(packages));
+        self
     }
 
     /// The hash of a zip's files, read once for as long as it stays the same.
@@ -211,13 +232,22 @@ impl ZipWorlds {
             .collect()
     }
 
-    /// World `id`'s package folder, if it has one, or its zip.
+    /// World `id`'s package folder, if it has one, or its zip, or else its installed release.
     fn zip(&self, id: &str) -> PathBuf {
         let folder = self.dir.join(id);
         if is_package(&folder) {
             return folder;
         }
-        self.dir.join(format!("{id}.zip"))
+        let zip = self.dir.join(format!("{id}.zip"));
+        if let Some(packages) = &self.packages
+            && !zip.exists()
+        {
+            let release = packages.dir().join(format!("{id}.zip"));
+            if release.is_file() {
+                return release;
+            }
+        }
+        zip
     }
 
     fn settings_path(&self, id: &str) -> PathBuf {
@@ -387,9 +417,29 @@ impl Worlds for ZipWorlds {
     fn by_hash(&self, hash: &str) -> Option<String> {
         let mut zips = self.zips();
         zips.sort();
-        zips.into_iter()
+        let zipped = zips
+            .into_iter()
             .find(|(_, path)| self.hash(path).as_deref() == Some(hash))
-            .map(|(id, _)| id)
+            .map(|(id, _)| id);
+        zipped.or_else(|| {
+            let release = self.packages.as_ref()?.by_hash(hash)?;
+            if release.manifest.kind != wanderdelve_source::manifest::Kind::World {
+                return None;
+            }
+            Some(release.path.file_stem()?.to_str()?.to_owned())
+        })
+    }
+
+    fn has_release(&self, hash: &str) -> bool {
+        self.packages.as_ref().is_some_and(|p| p.by_hash(hash).is_some())
+    }
+
+    fn install_release(&self, zip: &[u8], hash: &str) -> Result<(), String> {
+        let packages = self.packages.as_ref().ok_or("this app keeps no packages")?;
+        packages
+            .install(zip, Some(hash))
+            .map(|_| ())
+            .map_err(|e| format!("the download isn't a package this app takes: {e}"))
     }
 }
 

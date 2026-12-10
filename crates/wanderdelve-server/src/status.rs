@@ -32,6 +32,18 @@ pub struct About {
     pub login: Mode,
     /// Whether players may download its world from it.
     pub downloads: bool,
+    /// A Game's packages, its World among them, each a release it hands out as it is. None for
+    /// a world run without a Game, which it hands out packed in one zip.
+    pub packages: Vec<Served>,
+}
+
+/// A package a Game's server runs: named, with its release's hash and size, and where it is.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Served {
+    pub name: String,
+    pub hash: String,
+    pub size: u64,
+    pub path: std::path::PathBuf,
 }
 
 impl About {
@@ -50,6 +62,7 @@ impl About {
             world_hash,
             login: Mode::Trusted,
             downloads: true,
+            packages: Vec::new(),
         }
     }
 }
@@ -86,11 +99,26 @@ impl Drop for Seat {
 
 /// The status this server gives.
 pub fn status_of(about: &About, players: usize, content: Option<&crate::content::Content>) -> Status {
-    let world = Package {
-        name: about.world.clone(),
-        hash: about.world_hash.clone(),
-        size: content.and_then(|c| c.size()).unwrap_or_default(),
-    };
+    let served: Vec<Package> = about
+        .packages
+        .iter()
+        .map(|p| Package {
+            name: p.name.clone(),
+            hash: p.hash.clone(),
+            size: p.size,
+            release: true,
+        })
+        .collect();
+    let world = served
+        .iter()
+        .find(|p| p.hash == about.world_hash)
+        .cloned()
+        .unwrap_or_else(|| Package {
+            name: about.world.clone(),
+            hash: about.world_hash.clone(),
+            size: content.and_then(|c| c.size()).unwrap_or_default(),
+            release: false,
+        });
     Status {
         name: about.name.clone(),
         message: about.message.clone(),
@@ -99,10 +127,14 @@ pub fn status_of(about: &About, players: usize, content: Option<&crate::content:
         players,
         max_players: about.max_players,
         game: about.game.clone(),
-        packages: vec![world.clone()],
+        packages: if served.is_empty() {
+            vec![world.clone()]
+        } else {
+            served
+        },
         world,
         login: about.login,
-        downloads: content.is_some(),
+        downloads: content.is_some() || about.downloads && !about.packages.is_empty(),
     }
 }
 
@@ -130,5 +162,54 @@ mod tests {
         let _c = p.sit(2).expect("a freed seat");
         drop(b);
         assert_eq!(p.count(), 1);
+    }
+
+    fn about(packages: Vec<Served>) -> About {
+        About {
+            name: "A server".into(),
+            message: String::new(),
+            max_players: MAX_PLAYERS,
+            game: "Mine".into(),
+            world: "Small".into(),
+            world_hash: "w".repeat(64),
+            login: Mode::Trusted,
+            downloads: true,
+            packages,
+        }
+    }
+
+    fn served(name: &str, hash: &str, size: u64) -> Served {
+        Served {
+            name: name.into(),
+            hash: hash.into(),
+            size,
+            path: format!("/packages/{name}.zip").into(),
+        }
+    }
+
+    #[test]
+    fn a_games_server_lists_its_packages_with_their_release_sizes() {
+        let world = served("small", &"w".repeat(64), 300);
+        let stock = served("stock-bits", &"s".repeat(64), 20);
+        let status = status_of(&about(vec![stock.clone(), world.clone()]), 0, None);
+        assert_eq!(status.world.name, "small");
+        assert_eq!(status.world.size, 300);
+        assert!(status.world.release);
+        assert_eq!(status.packages.len(), 2);
+        assert_eq!(status.packages[0].hash, stock.hash);
+        assert!(status.downloads);
+
+        let mut closed = about(vec![world]);
+        closed.downloads = false;
+        assert!(!status_of(&closed, 0, None).downloads);
+    }
+
+    #[test]
+    fn a_world_alone_lists_just_itself() {
+        let status = status_of(&about(Vec::new()), 0, None);
+        assert_eq!(status.world.name, "Small");
+        assert!(!status.world.release);
+        assert_eq!(status.packages, std::slice::from_ref(&status.world));
+        assert!(!status.downloads, "nothing packed to hand out");
     }
 }
