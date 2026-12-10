@@ -6,6 +6,16 @@ use kira::track::{TrackBuilder, TrackHandle};
 use kira::{AudioManager, AudioManagerSettings, Decibels, DefaultBackend, Tween};
 
 use crate::options;
+use crate::sounds::{Library, Sound};
+
+/// A share of a sound's loudness as kira takes it: silent at 0.
+pub fn amplitude_decibels(share: f64) -> Decibels {
+    if share <= 0.0 {
+        Decibels::SILENCE
+    } else {
+        Decibels((20.0 * share.log10()) as f32)
+    }
+}
 
 /// Where a sound plays, for its volume.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,6 +46,8 @@ pub struct Audio<B: Backend = DefaultBackend> {
     out: Option<Out<B>>,
     /// The volumes last set.
     volumes: Option<options::Audio>,
+    /// The stock sounds there are to play.
+    pub library: Library,
 }
 
 impl Audio {
@@ -54,6 +66,7 @@ impl<B: Backend> Audio<B> {
         Audio {
             out: None,
             volumes: None,
+            library: Library::default(),
         }
     }
 
@@ -77,6 +90,7 @@ impl<B: Backend> Audio<B> {
                 music,
             }),
             volumes: None,
+            library: Library::default(),
         })
     }
 
@@ -104,6 +118,33 @@ impl<B: Backend> Audio<B> {
     /// The volumes last set.
     pub fn volumes(&self) -> Option<&options::Audio> {
         self.volumes.as_ref()
+    }
+
+    /// Plays one of `sound`'s recordings, picked at random, on `bus`. Says whether it played: not
+    /// without sound, or a sound the library doesn't hold.
+    pub fn play(&mut self, bus: Bus, sound: &Sound) -> bool {
+        let Some(out) = self.out.as_mut() else {
+            return false;
+        };
+        let recordings = self.library.recordings(&sound.sound);
+        if recordings.is_empty() {
+            return false;
+        }
+        let data = recordings[fastrand::usize(..recordings.len())]
+            .volume(amplitude_decibels(sound.volume))
+            .playback_rate(sound.pitch_at(fastrand::f64() * 2.0 - 1.0));
+        let track = match bus {
+            Bus::Effects => &mut out.effects,
+            Bus::Ambience => &mut out.ambience,
+            Bus::Music => &mut out.music,
+        };
+        match track.play(data) {
+            Ok(_) => true,
+            Err(e) => {
+                tracing::warn!("sound {} didn't play: {e}", sound.sound);
+                false
+            }
+        }
     }
 
     /// The bus `bus` plays on, with sound.

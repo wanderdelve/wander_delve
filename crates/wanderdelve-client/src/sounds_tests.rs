@@ -1,0 +1,98 @@
+//! The stock sounds: finding them in packages, reading them, and playing them.
+
+use kira::AudioManagerSettings;
+use kira::backend::mock::{MockBackend, MockBackendSettings};
+
+use crate::audio::{Audio, Bus, amplitude_decibels};
+use crate::sounds::{Library, Sound};
+
+/// A tenth of a second of a quiet tone, as a WAV file.
+fn wav() -> Vec<u8> {
+    let samples: Vec<i16> = (0..800)
+        .map(|i| ((i as f32 * 0.3).sin() * 1000.0) as i16)
+        .collect();
+    let data = samples.len() as u32 * 2;
+    let mut out = Vec::new();
+    out.extend(b"RIFF");
+    out.extend((36 + data).to_le_bytes());
+    out.extend(b"WAVEfmt ");
+    out.extend(16u32.to_le_bytes());
+    out.extend(1u16.to_le_bytes());
+    out.extend(1u16.to_le_bytes());
+    out.extend(8000u32.to_le_bytes());
+    out.extend(16000u32.to_le_bytes());
+    out.extend(2u16.to_le_bytes());
+    out.extend(16u16.to_le_bytes());
+    out.extend(b"data");
+    out.extend(data.to_le_bytes());
+    for s in samples {
+        out.extend(s.to_le_bytes());
+    }
+    out
+}
+
+/// A packages folder with a package holding "whoosh", two recordings, and "broken", whose
+/// recording isn't sound, and one with no sounds.
+fn packages() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let sounds = dir.path().join("stock-sounds/assets/sounds");
+    std::fs::create_dir_all(&sounds).unwrap();
+    std::fs::create_dir_all(dir.path().join("stock-trees/assets/trees")).unwrap();
+    for n in [1, 2] {
+        std::fs::write(sounds.join(format!("whoosh-{n}.wav")), wav()).unwrap();
+    }
+    std::fs::write(sounds.join("broken-1.wav"), b"not sound").unwrap();
+    std::fs::write(
+        sounds.join("whoosh.json"),
+        r#"{"name": "whoosh", "kind": "ability", "files": ["whoosh-1.wav", "whoosh-2.wav"]}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        sounds.join("broken.json"),
+        r#"{"name": "broken", "files": ["broken-1.wav"]}"#,
+    )
+    .unwrap();
+    std::fs::write(sounds.join("garbled.json"), "{").unwrap();
+    dir
+}
+
+#[test]
+fn the_library_holds_each_packages_sounds_and_reads_them_as_theyre_wanted() {
+    let dir = packages();
+    let mut library = Library::of(dir.path());
+    assert_eq!(library.len(), 2);
+    assert_eq!(library.recordings("whoosh").len(), 2);
+    assert!(library.recordings("broken").is_empty());
+    assert!(library.recordings("nothing").is_empty());
+    assert!(Library::of(&dir.path().join("none")).is_empty());
+}
+
+#[test]
+fn a_sound_plays_as_an_abilitys_json_says_its_pitch_varied() {
+    let sound: Sound = serde_json::from_str(
+        r#"{"sound": "whoosh", "when": "cast", "volume": 0.1, "pitchVariation": 0.1, "pitch": 1.1}"#,
+    )
+    .unwrap();
+    assert_eq!(sound.volume, 0.1);
+    assert!((sound.pitch_at(1.0) - 1.21).abs() < 1e-9);
+    assert!((sound.pitch_at(-5.0) - 0.99).abs() < 1e-9);
+    assert_eq!(Sound::named("whoosh").pitch_at(0.7), 1.0);
+    assert!((amplitude_decibels(0.5).0 + 6.0206).abs() < 1e-3);
+    assert_eq!(amplitude_decibels(0.0), kira::Decibels::SILENCE);
+}
+
+#[test]
+fn sounds_play_on_a_device_and_not_in_silence() {
+    let dir = packages();
+    let mut audio = Audio::<MockBackend>::on(AudioManagerSettings {
+        backend_settings: MockBackendSettings::default(),
+        ..Default::default()
+    })
+    .unwrap();
+    audio.library = Library::of(dir.path());
+    assert!(audio.play(Bus::Effects, &Sound::named("whoosh")));
+    assert!(!audio.play(Bus::Effects, &Sound::named("nothing")));
+    let mut silent = Audio::<MockBackend>::silent();
+    silent.library = Library::of(dir.path());
+    assert!(!silent.play(Bus::Effects, &Sound::named("whoosh")));
+}
