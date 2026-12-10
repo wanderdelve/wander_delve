@@ -11,12 +11,14 @@ mod keys;
 mod listing;
 mod mail;
 mod records;
+mod reports;
 mod social;
 mod spots;
 
 pub use admin::{Barred, ManagedCharacter, PlayerRow};
 pub use listing::{Listed, ReadOnly};
 pub use mail::KeptLetter;
+pub use reports::Report;
 pub use social::{PLAYER_PERSONAS, People, Person, Seen, persona_of};
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
@@ -360,6 +362,27 @@ const MIGRATIONS: &[&str] = &[
     "ALTER TABLE players ADD COLUMN deleted_at TEXT;
     ALTER TABLE players ADD COLUMN banned_at TEXT;
     ALTER TABLE characters ADD COLUMN deleted_at TEXT;",
+    // Problem reports players file from play, a row each, with its screenshot, a JPEG, if any.
+    // The player is kept by name, so a report outlives them.
+    "CREATE TABLE problem_reports (
+        id INTEGER PRIMARY KEY,
+        filed_at TEXT NOT NULL,
+        done_at TEXT,
+        player TEXT NOT NULL,
+        character_id INTEGER,
+        kind TEXT NOT NULL,
+        note TEXT NOT NULL,
+        build TEXT NOT NULL,
+        world TEXT NOT NULL,
+        release_hash TEXT NOT NULL,
+        place TEXT NOT NULL,
+        facing REAL NOT NULL,
+        camera TEXT NOT NULL,
+        target TEXT NOT NULL,
+        log TEXT NOT NULL,
+        screenshot BLOB
+    ) STRICT;
+    CREATE INDEX problem_reports_by_player ON problem_reports (player, filed_at);",
 ];
 
 /// A character's level and experience, as the game keeps them.
@@ -1322,7 +1345,8 @@ mod tests {
         saves
             .conn
             .execute_batch(
-                "ALTER TABLE characters DROP COLUMN deleted_at;
+                "DROP TABLE problem_reports;
+                 ALTER TABLE characters DROP COLUMN deleted_at;
                  DROP TABLE grid_spots; DROP TABLE character_keys; ALTER TABLE characters DROP COLUMN own_keys;",
             )
             .unwrap();
