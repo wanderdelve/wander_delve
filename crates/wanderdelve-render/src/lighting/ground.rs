@@ -90,17 +90,7 @@ pub fn add_ground(
     }
 }
 
-/// A tile's light as two images of four channels each, a byte a channel, as the shaders read it.
-pub fn halves(values: &[f32]) -> [Vec<u8>; 2] {
-    let n = values.len() / CHANNELS;
-    let mut out = [vec![0; n * 4], vec![0; n * 4]];
-    for i in 0..n {
-        for c in 0..CHANNELS {
-            let v = (f64::from(values[i * CHANNELS + c]) * 255.0 + 0.5)
-                .floor()
-                .min(255.0);
-            out[c >> 2][i * 4 + (c & 3)] = v as u8;
-        }
-    }
-    out
+/// A stored amount as the byte the shaders read.
+pub fn byte(v: f32) -> u8 {
+    (f64::from(v) * 255.0 + 0.5).floor().min(255.0) as u8
 }

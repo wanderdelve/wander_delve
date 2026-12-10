@@ -1,0 +1,194 @@
+//! The placed lights round the camera, as the shaders take them: the lights within ACTIVE_FT,
+//! worked out as the old client's `lighting/lighting.js` does (findSources, merge), each seen
+//! spot's light added in its channel, the areas' channels in a grid, and the ground's light in a
+//! window of texels CELL_FT apart, a texel a ground corner. Records are kept by light, so a light
+//! that stays is worked out once.
+
+use std::collections::{HashMap, HashSet};
+
+use wanderdelve_ground::{CELL_FT, PLATE_FT, SLAB_REACH_FT, Slab};
+
+use super::channels::{AREA_FT, CHANNELS, Lit, assign_channels};
+use super::ground::{Shining, TILE_CORNERS, TILE_SPOTS, TileLight, add_ground, byte};
+use super::palette::{Entry, Palette};
+use super::records::{Blocker, GroundRecord, Reach, ground_record};
+use super::sources::{Source, sources_of};
+use crate::ground::tiles::{TileSource, within};
+
+/// Lights this near the camera are worked out and drawn.
+pub const ACTIVE_FT: f64 = 1100.0;
+/// How far the camera goes before the lights are looked at again.
+pub const LOOK_EVERY_FT: f64 = 64.0;
+/// The area grid's areas a side, and the ground window's texels a side.
+pub const GRID_AREAS: usize = 96;
+pub const WINDOW_TEXELS: usize = 256;
+
+/// What the shaders take: the palette's entries, the area grid from area (ax0, az0), two images
+/// of four channels' palette entries each, and the ground's light from corner (i0, j0), two images
+/// of four channels' amounts each.
+#[derive(Debug, Clone, Default)]
+pub struct Shown {
+    pub entries: Vec<Entry>,
+    pub grid_at: (i64, i64),
+    pub grid: [Vec<u8>; 2],
+    pub window_at: (i64, i64),
+    pub window: [Vec<u8>; 2],
+    /// How many lights shine.
+    pub lights: usize,
+}
+
+/// Works out the lights near a place, keeping what it can from last time.
+#[derive(Default)]
+pub struct LightWork {
+    palette: Palette,
+    records: HashMap<String, GroundRecord>,
+    channels: HashMap<String, usize>,
+}
+
+/// A light's id: where it is, how far it reaches, its settings and its strength.
+fn id_of(s: &Source) -> String {
+    format!("{:?}:{}:{}:{}", s.at, s.radius, s.key(), s.strength)
+}
+
+impl LightWork {
+    /// The placed lights near (x, z) from `source`, as the shaders take them.
+    pub fn work(&mut self, source: &dyn TileSource, x: f64, z: f64) -> Shown {
+        let mut sources = Vec::new();
+        for (tx, tz) in within(x as f32, z as f32, ACTIVE_FT as f32) {
+            for object in source.placed_objects(tx, tz) {
+                let Some(light) = source.object_recipe(&object.kind).and_then(|r| r.light.clone()) else {
+                    continue;
+                };
+                sources.extend(sources_of(&object, &light, 1.0));
+            }
+        }
+        sources.retain(|s| (s.at[0] - x).hypot(s.at[2] - z) < ACTIVE_FT);
+        let slabs = slabs_round(source, &sources);
+        let blockers: Vec<&dyn Blocker> = slabs.iter().map(|s| s as &dyn Blocker).collect();
+        let height_at = |x: f64, z: f64| source.ground_height(x, z);
+        let ids: Vec<String> = sources.iter().map(id_of).collect();
+        let keep: HashSet<&String> = ids.iter().collect();
+        self.records.retain(|id, _| keep.contains(id));
+        for (s, id) in sources.iter().zip(&ids) {
+            self.records.entry(id.clone()).or_insert_with(|| {
+                ground_record(
+                    Reach {
+                        at: s.at,
+                        radius: s.radius,
+                    },
+                    &blockers,
+                    &height_at,
+                )
+            });
+        }
+        let lits: Vec<Lit> = sources
+            .iter()
+            .zip(&ids)
+            .map(|(s, id)| {
+                let entry = self.palette.entry_of(s);
+                Lit {
+                    id: id.clone(),
+                    at: s.at,
+                    radius: s.radius,
+                    reach: None,
+                    strength: s.strength,
+                    palette: entry.index,
+                    color: entry.color,
+                }
+            })
+            .collect();
+        let colors: HashMap<u8, [f64; 3]> = self.palette.entries().map(|e| (e.index, e.color)).collect();
+        let channels = assign_channels(&lits, &|p| colors.get(&p).copied(), &self.channels);
+        self.channels = ids
+            .iter()
+            .zip(channels.channel.iter().zip(&channels.borrowed))
+            .filter(|(_, (_, borrowed))| !**borrowed)
+            .map(|(id, (c, _))| (id.clone(), *c))
+            .collect();
+        let mut tiles = TileLight::new();
+        for ((s, id), &channel) in sources.iter().zip(&ids).zip(&channels.channel) {
+            let light = Shining {
+                at: s.at,
+                radius: s.radius,
+                strength: s.strength,
+                channel,
+            };
+            add_ground(light, &self.records[id], &height_at, &mut tiles);
+        }
+        let grid_at = (
+            ((x - GRID_AREAS as f64 * AREA_FT / 2.0) / AREA_FT).floor() as i64,
+            ((z - GRID_AREAS as f64 * AREA_FT / 2.0) / AREA_FT).floor() as i64,
+        );
+        let mut grid = [
+            vec![0; GRID_AREAS * GRID_AREAS * 4],
+            vec![0; GRID_AREAS * GRID_AREAS * 4],
+        ];
+        for (&(ax, az), entries) in &channels.areas {
+            let (gx, gz) = (ax - grid_at.0, az - grid_at.1);
+            if !(0..GRID_AREAS as i64).contains(&gx) || !(0..GRID_AREAS as i64).contains(&gz) {
+                continue;
+            }
+            let at = (gz as usize * GRID_AREAS + gx as usize) * 4;
+            grid[0][at..at + 4].copy_from_slice(&entries[..4]);
+            grid[1][at..at + 4].copy_from_slice(&entries[4..]);
+        }
+        let half = (WINDOW_TEXELS / 2) as f64 * CELL_FT;
+        let snap = LOOK_EVERY_FT / CELL_FT;
+        let window_at = (
+            (((x - half) / CELL_FT / snap).floor() * snap) as i64,
+            (((z - half) / CELL_FT / snap).floor() * snap) as i64,
+        );
+        Shown {
+            entries: self.palette.entries().cloned().collect(),
+            grid_at,
+            grid,
+            window_at,
+            window: window_of(&tiles, window_at),
+            lights: sources.len(),
+        }
+    }
+}
+
+/// The slabs on the plates the lights can reach, with the slabs' own reach.
+fn slabs_round(source: &dyn TileSource, sources: &[Source]) -> Vec<Slab> {
+    let mut plates = HashSet::new();
+    for s in sources {
+        let reach = s.radius + SLAB_REACH_FT;
+        let plate = |v: f64| (v / PLATE_FT).floor() as i64;
+        for pz in plate(s.at[2] - reach)..=plate(s.at[2] + reach) {
+            for px in plate(s.at[0] - reach)..=plate(s.at[0] + reach) {
+                plates.insert((px, pz));
+            }
+        }
+    }
+    let mut plates: Vec<_> = plates.into_iter().collect();
+    plates.sort_unstable();
+    plates
+        .into_iter()
+        .flat_map(|(px, pz)| source.plate_slabs(px, pz))
+        .collect()
+}
+
+/// The ground's light in the window from corner `at`, as two images of four channels each.
+fn window_of(tiles: &TileLight, at: (i64, i64)) -> [Vec<u8>; 2] {
+    let n = WINDOW_TEXELS;
+    let mut out = [vec![0u8; n * n * 4], vec![0u8; n * n * 4]];
+    for (&(tx, tz), values) in tiles {
+        for cj in 0..TILE_CORNERS {
+            for ci in 0..TILE_CORNERS {
+                let (gi, gj) = (tx * TILE_SPOTS + ci as i64, tz * TILE_SPOTS + cj as i64);
+                let (wi, wj) = (gi - at.0, gj - at.1);
+                if !(0..n as i64).contains(&wi) || !(0..n as i64).contains(&wj) {
+                    continue;
+                }
+                let from = (cj * TILE_CORNERS + ci) * CHANNELS;
+                let to = (wj as usize * n + wi as usize) * 4;
+                for c in 0..CHANNELS {
+                    // A corner on a tile's edge is in both tiles, the same.
+                    out[c >> 2][to + (c & 3)] = byte(values[from + c]);
+                }
+            }
+        }
+    }
+    out
+}

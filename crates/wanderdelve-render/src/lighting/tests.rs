@@ -301,13 +301,75 @@ fn lights_shed_on_the_ground_what_the_old_client_sheds() {
 }
 
 #[test]
-fn a_tiles_light_goes_to_the_shaders_as_two_images_of_bytes() {
-    use super::ground::halves;
-    let mut values = vec![0.0f32; 2 * 8];
-    values[1] = 0.5;
-    values[6] = 2.0;
-    values[8 + 3] = 1.0 / 255.0;
-    let [a, b] = halves(&values);
-    assert_eq!(a, [0, 128, 0, 0, 0, 0, 0, 1]);
-    assert_eq!(b, [0, 0, 255, 0, 0, 0, 0, 0]);
+fn a_lamp_lights_the_ground_round_it_in_the_window_and_its_area_says_which_light() {
+    use super::window::{GRID_AREAS, LightWork, WINDOW_TEXELS};
+    let mut work = LightWork::default();
+    let source = Lamps(vec![[100.0, 0.0, 60.0], [130.0, 0.0, 60.0]]);
+    let shown = work.work(&source, 100.0, 100.0);
+    assert_eq!(shown.lights, 2);
+    assert_eq!(shown.entries.len(), 1, "alike, they share a palette entry");
+    let entry = shown.entries[0].index;
+    // The texel under the first lamp, and one past its reach.
+    let texel = |x: f64, z: f64| {
+        let (i, j) = (
+            (x / 8.0) as i64 - shown.window_at.0,
+            (z / 8.0) as i64 - shown.window_at.1,
+        );
+        let at = (j as usize * WINDOW_TEXELS + i as usize) * 4;
+        [&shown.window[0][at..at + 4], &shown.window[1][at..at + 4]].concat()
+    };
+    let under = texel(96.0, 56.0);
+    let channel = under.iter().position(|v| *v > 0).expect("lit under the lamp");
+    assert!(under[channel] > 100, "{under:?}");
+    assert!(texel(200.0, 200.0).iter().all(|v| *v == 0), "dark past its reach");
+    let area = |x: f64, z: f64| {
+        let (ax, az) = (
+            (x / 32.0).floor() as i64 - shown.grid_at.0,
+            (z / 32.0).floor() as i64 - shown.grid_at.1,
+        );
+        let at = (az as usize * GRID_AREAS + ax as usize) * 4;
+        [&shown.grid[0][at..at + 4], &shown.grid[1][at..at + 4]].concat()
+    };
+    assert_eq!(area(96.0, 56.0)[channel], entry);
+    assert!(area(900.0, 900.0).iter().all(|v| *v == 0));
+    // Looked at again from near by, nothing's changed.
+    let again = work.work(&source, 120.0, 90.0);
+    assert_eq!(again.entries, shown.entries);
+}
+
+/// Flat ground, with lamps 8 ft tall standing on it at night, reaching 40 ft.
+struct Lamps(Vec<[f64; 3]>);
+
+impl crate::ground::tiles::TileSource for Lamps {
+    fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        None
+    }
+    fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
+        Some(0.0)
+    }
+    fn placed_objects(&self, tx: i64, tz: i64) -> Vec<PlacedObject> {
+        self.0
+            .iter()
+            .filter(|at| (at[0] / 512.0).floor() as i64 == tx && (at[2] / 512.0).floor() as i64 == tz)
+            .map(|&at| PlacedObject {
+                kind: "built:lamp".into(),
+                at,
+                yaw: 0.0,
+                scale: 1.0,
+                height: 8.0,
+                looks: None,
+                night: None,
+            })
+            .collect()
+    }
+    fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
+        (kind == "built:lamp").then(|| {
+            std::sync::Arc::new(
+                crate::objects::recipe::Recipe::parse(
+                    br##"{"palette": [], "pieces": [], "light": {"color": "#ffb86b", "motion": "flicker", "night": true, "radius": 40, "strength": 1, "at": [0, 8, 0]}}"##,
+                )
+                .unwrap(),
+            )
+        })
+    }
 }
