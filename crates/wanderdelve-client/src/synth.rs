@@ -116,6 +116,27 @@ impl PieceHandle {
     }
 }
 
+#[cfg(test)]
+impl PieceHandle {
+    /// A handle to no piece, for tests to end and watch.
+    pub(crate) fn detached() -> PieceHandle {
+        PieceHandle(Arc::new(Shared::default()))
+    }
+
+    /// Has it reached its last note, as for a test.
+    pub(crate) fn end(&self) {
+        self.0.ended.store(true, Ordering::Relaxed);
+    }
+
+    /// Whether it's been told to stop, and over how long.
+    pub(crate) fn stopping(&self) -> Option<f32> {
+        self.0
+            .stopping
+            .load(Ordering::Relaxed)
+            .then(|| f32::from_bits(self.0.over.load(Ordering::Relaxed)))
+    }
+}
+
 /// A piece rendering, as the sound does on the audio thread.
 pub(crate) struct Render {
     font: Font,

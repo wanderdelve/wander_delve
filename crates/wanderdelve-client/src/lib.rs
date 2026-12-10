@@ -41,6 +41,7 @@ pub mod map_shapes;
 pub mod map_view;
 pub mod menu;
 pub mod meter;
+pub mod music;
 pub mod net;
 pub mod objects;
 pub mod objects_view;
@@ -148,6 +149,8 @@ mod menu_tests;
 #[cfg(test)]
 mod meter_tests;
 #[cfg(test)]
+mod music_tests;
+#[cfg(test)]
 mod net_tests;
 #[cfg(test)]
 mod new_character_tests;
@@ -208,7 +211,7 @@ mod stage_tests;
 #[cfg(test)]
 mod start_screen_tests;
 #[cfg(test)]
-mod synth_tests;
+pub(crate) mod synth_tests;
 #[cfg(test)]
 mod talk_tests;
 #[cfg(test)]

@@ -82,6 +82,11 @@ pub(crate) fn tone_font() -> Font {
 
 /// A piece of one note, A 440, held `beats` beats at 120 a minute.
 pub(crate) fn note(beats: u16) -> Piece {
+    Piece::read(&note_midi(beats)).expect("the note")
+}
+
+/// The MIDI file of `note`.
+pub(crate) fn note_midi(beats: u16) -> Vec<u8> {
     let ticks = beats as u32 * 480;
     let var = [
         0x80 | (ticks >> 14) as u8 & 0x7f,
@@ -98,7 +103,7 @@ pub(crate) fn note(beats: u16) -> Piece {
     ]
     .concat();
     // Format 0, one track, 480 ticks a beat, big-endian as MIDI is.
-    let bytes = [
+    [
         &b"MThd"[..],
         &6u32.to_be_bytes(),
         &[0, 0, 0, 1, 0x01, 0xe0],
@@ -106,8 +111,7 @@ pub(crate) fn note(beats: u16) -> Piece {
         &(track.len() as u32).to_be_bytes(),
         &track,
     ]
-    .concat();
-    Piece::read(&bytes).expect("the note")
+    .concat()
 }
 
 /// Renders `seconds` of `render`, giving the loudest sample.
