@@ -104,6 +104,32 @@ fn drags_swing_it_or_turn_you_and_the_wheel_zooms() {
 }
 
 #[test]
+fn zoomed_out_in_the_open_it_goes_out_at_once() {
+    let walker = Walker::new([0.0; 3], 0.0, &FLAT);
+    let mut rig = Rig::default();
+    let away = |rig: &mut Rig| -rig.place(0.016, &walker, 5.5, &FLAT, 1.5).at.z as f64;
+    let near = away(&mut rig);
+    rig.zoom(500.0);
+    let far = away(&mut rig);
+    assert!((far / near - 0.5f64.exp()).abs() < 1e-3, "{near} then {far}");
+}
+
+#[test]
+fn zoomed_out_against_a_wall_it_waits_a_moment_clear() {
+    let walker = Walker::new([0.0; 3], 0.0, &FLAT);
+    let wall = Land {
+        height: |_, _| 0.0,
+        wall: Some(-6.0),
+    };
+    let mut rig = Rig::default();
+    let pushed = -rig.place(0.016, &walker, 5.5, &wall, 1.5).at.z as f64;
+    rig.zoom(500.0);
+    // The wall's gone, but it was pushed in, so it holds a moment.
+    let held = -rig.place(0.016, &walker, 5.5, &FLAT, 1.5).at.z as f64;
+    assert!((held - pushed).abs() < 1e-4, "{pushed} then {held}");
+}
+
+#[test]
 fn a_swung_camera_drifts_back_once_you_move() {
     let walker = Walker::new([0.0; 3], 0.0, &FLAT);
     let mut rig = Rig::default();

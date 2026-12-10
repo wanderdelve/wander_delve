@@ -29,6 +29,8 @@ const SMOOTH_S: f64 = 0.35;
 /// and eases out over about this long.
 const PAD_FT: f64 = 1.0;
 const HOLD_S: f64 = 0.3;
+/// Within this of where it's zoomed to, it's there, not pushed in.
+const REACHED_FT: f64 = 0.05;
 const EASE_S: f64 = 0.25;
 /// How far over the ground it keeps.
 const LIFT_FT: f64 = 1.5;
@@ -66,7 +68,7 @@ pub fn reach_step(reach: f64, clear: f64, clear_for: f64, dt: f64) -> f64 {
         return reach;
     }
     let out = reach + (clear - reach) * (1.0 - (-dt / EASE_S).exp());
-    if clear - out < 0.05 { clear } else { out }
+    if clear - out < REACHED_FT { clear } else { out }
 }
 
 /// The pitch to swim forward at, radians, down positive, for the camera's `pitch`: none within a
@@ -147,7 +149,13 @@ impl Rig {
 
     /// Zooms in or out by a wheel's turn, `delta` its points, positive out.
     pub fn zoom(&mut self, delta: f64) {
+        let before = self.distance;
         self.distance = (self.distance * (delta * 0.001).exp()).clamp(MIN_FT, MAX_FT);
+        // In the open, it goes where the wheel says at once. Only a camera that what's behind you
+        // has pushed in waits a moment clear before going back out.
+        if self.reach.is_some_and(|reach| reach >= before - REACHED_FT) {
+            self.reach = None;
+        }
     }
 
     /// The pitch to swim forward at, while you steer with the camera.
