@@ -8,6 +8,7 @@ use clap::{Parser, Subcommand};
 use std::sync::Arc;
 
 use wanderdelve_ground::Ground;
+use wanderdelve_render::objects::{Catalogue, WithObjects};
 use wanderdelve_render::{Gpu, Offscreen, Renderer, views};
 use wanderdelve_world::World;
 
@@ -42,6 +43,9 @@ enum Command {
         /// ours as `<name>.beside.png`: ours on the left.
         #[arg(long, env = "DELVE_RAILS_REPO", value_name = "OLD_REPO")]
         beside: Option<PathBuf>,
+        /// A folder of packages, such as stock-objects, whose objects the world places.
+        #[arg(long, env = "DELVE_PACKAGES")]
+        packages: Option<PathBuf>,
     },
 }
 
@@ -64,6 +68,7 @@ fn main() -> anyhow::Result<()> {
             continent,
             no_fog,
             beside,
+            packages,
         } => {
             let text = std::fs::read_to_string(&views)
                 .with_context(|| format!("couldn't read {}", views.display()))?;
@@ -85,7 +90,21 @@ fn main() -> anyhow::Result<()> {
             println!("drawing {}, continent {continent}, on {}", world.name, gpu.name());
             let mut renderer = Renderer::new(&gpu);
             renderer.fogged = !no_fog;
-            renderer.ground = Some(ground.clone());
+            renderer.ground = Some(match &packages {
+                Some(dir) => {
+                    let catalogue = Catalogue::read(&Catalogue::in_folder(dir))?;
+                    println!(
+                        "{} kinds of object from {}",
+                        catalogue.recipes.len(),
+                        dir.display()
+                    );
+                    Arc::new(WithObjects {
+                        inner: ground.clone(),
+                        catalogue: Arc::new(catalogue),
+                    })
+                }
+                None => ground.clone(),
+            });
             let picture = Offscreen::new(&gpu, size.0, size.1);
             for (n, view) in list.iter().enumerate() {
                 let camera = view.camera(size.0 as f32 / size.1 as f32, height);

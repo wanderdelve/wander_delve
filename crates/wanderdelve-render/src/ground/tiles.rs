@@ -51,6 +51,27 @@ pub trait TileSource {
     fn water_level(&self, _x: f64, _z: f64) -> Option<f64> {
         None
     }
+
+    /// The trees and objects placed in tile (tx, tz), each where it stands.
+    fn placed_objects(&self, _tx: i64, _tz: i64) -> Vec<PlacedObject> {
+        Vec::new()
+    }
+
+    /// A kind of built object's definition, `built:<id>`, or None for one it hasn't got.
+    fn object_recipe(&self, _kind: &str) -> Option<Arc<crate::objects::recipe::Recipe>> {
+        None
+    }
+}
+
+/// A tree or object placed in a tile: its kind, where its foot stands, its turn about up in
+/// radians, its scale, and its kind's height.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlacedObject {
+    pub kind: String,
+    pub at: [f64; 3],
+    pub yaw: f64,
+    pub scale: f64,
+    pub height: f64,
 }
 
 /// A cave network: its slug, and the box its rock's in, continent feet, low corner then high.
@@ -139,6 +160,23 @@ impl TileSource for Ground {
 
     fn water_level(&self, x: f64, z: f64) -> Option<f64> {
         self.water_at(x, z).ok().flatten().map(|(level, _)| level)
+    }
+
+    fn placed_objects(&self, tx: i64, tz: i64) -> Vec<PlacedObject> {
+        let things = self.things_in_tile(tx, tz).unwrap_or_else(|e| {
+            eprintln!("couldn't read tile {tx}, {tz}'s objects: {e}");
+            Vec::new()
+        });
+        things
+            .into_iter()
+            .map(|t| PlacedObject {
+                at: [t.x, t.bottom, t.z],
+                yaw: t.yaw,
+                scale: t.scale,
+                height: t.height,
+                kind: t.kind,
+            })
+            .collect()
     }
 
     fn plate_structures(&self, px: i64, pz: i64) -> Vec<(Placement, Arc<Structure>)> {

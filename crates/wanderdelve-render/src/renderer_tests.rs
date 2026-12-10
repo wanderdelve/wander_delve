@@ -14,6 +14,7 @@ fn draws_the_sky_pale_at_the_horizon_and_bluer_up_high() {
             "skyline",
             "caves",
             "slabs",
+            "objects",
             "sea",
             "ground",
             "shapes",

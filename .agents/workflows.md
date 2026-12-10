@@ -26,6 +26,8 @@ To see what the renderer draws, give it a views file, the same JSON list the old
 cargo run -p wanderdelve-render -- views testdata/world views.json --out target/views [--size 1280x720] [--no-fog]
 ```
 
+`--packages <folder>` (or `DELVE_PACKAGES`) draws the objects the world places from the packages in that folder, such as the cluster's `packages/`, which holds stock-objects and stock-trees. Play reads them from the same variable, or else the data folder's `packages/`.
+
 `--beside <old repo>` (or `DELVE_RAILS_REPO`) draws the same views with the old client's `bin/delvedit render` too, in a headless browser, and saves each pair as `<name>.beside.png`, ours on the left. That's how the renderer's look is checked against the old client's.
 
 ## Running the server

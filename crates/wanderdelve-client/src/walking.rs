@@ -60,6 +60,8 @@ pub struct Walking {
     /// The continent you're on, and its ground.
     pub continent: String,
     pub ground: Arc<Ground>,
+    /// The ground as drawn, with the packages' objects, where play has given it them.
+    pub drawn: Option<wanderdelve_render::ground::loader::Shared>,
     pub walker: Walker,
     pub rig: Rig,
     pub others: Others,
@@ -86,6 +88,7 @@ impl Walking {
         Walking {
             continent: continent.into(),
             ground,
+            drawn: None,
             walker,
             rig: Rig::default(),
             others: Others::default(),

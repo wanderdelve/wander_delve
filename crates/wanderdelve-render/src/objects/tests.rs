@@ -77,3 +77,117 @@ fn a_placements_params_take_the_palettes_param_colours_in_turn() {
     );
     assert!(object_mesh(&recipe, &[]).is_none(), "nothing to draw");
 }
+
+#[test]
+fn each_copy_is_tinted_by_where_it_stands_as_the_old_client_tints_it() {
+    use super::build::copy_tint;
+    // The old client's copyTint for these spots and colorVarys.
+    let theirs = [
+        [
+            100.3,
+            -42.7,
+            0.1,
+            1.0582122398074716,
+            1.0346147589774413,
+            1.0454903384637175,
+        ],
+        [
+            -3000.12,
+            777.5,
+            0.3,
+            1.2608480431139468,
+            1.1586822215881476,
+            1.1644108521095573,
+        ],
+        [
+            0.0,
+            0.0,
+            0.2,
+            1.0363313508243412,
+            1.0578460138291121,
+            0.9982440778247829,
+        ],
+        [
+            5.125,
+            9.875,
+            0.1,
+            0.9573854438960552,
+            0.9349177872819465,
+            0.9471462709035063,
+        ],
+    ];
+    for [x, z, vary, r, g, b] in theirs {
+        let ours = copy_tint(x, z, vary);
+        assert!(
+            (ours - glam::DVec3::new(r, g, b)).abs().max_element() < 1e-9,
+            "{x}, {z}: {ours}"
+        );
+    }
+    assert_eq!(copy_tint(1.0, 2.0, 0.0), glam::DVec3::ONE);
+}
+
+/// A source with one tile of placed objects, and the sample's definitions.
+struct Placed(std::collections::HashMap<String, std::sync::Arc<super::recipe::Recipe>>);
+
+impl crate::ground::tiles::TileSource for Placed {
+    fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        None
+    }
+    fn placed_objects(&self, tx: i64, tz: i64) -> Vec<crate::ground::tiles::PlacedObject> {
+        if (tx, tz) != (0, 0) {
+            return Vec::new();
+        }
+        let at = |kind: &str, x: f64, scale: f64, height: f64| crate::ground::tiles::PlacedObject {
+            kind: kind.into(),
+            at: [x, 2.0, 10.0],
+            yaw: 0.5,
+            scale,
+            height,
+        };
+        vec![
+            at("built:bfarm001", 1.0, 1.0, 2.0),
+            at("built:bfarm001", 5.0, 6.0, 2.0),
+            at("built:bband001", 9.0, 1.0, 3.0),
+            at("built:nowhere", 9.0, 1.0, 3.0),
+        ]
+    }
+    fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<super::recipe::Recipe>> {
+        self.0.get(kind).cloned()
+    }
+}
+
+#[test]
+fn a_tiles_copies_go_with_each_kinds_mesh_made_once() {
+    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
+    let recipes = super::recipes(&package)
+        .unwrap()
+        .into_iter()
+        .map(|(id, r)| (format!("built:{id}"), std::sync::Arc::new(r)))
+        .collect();
+    let source: crate::ground::loader::Shared = std::sync::Arc::new(Placed(recipes));
+    let mut built = std::collections::HashMap::new();
+    let made = crate::passes::objects::make(&source, (0, 0), &mut built);
+    let kinds: Vec<&str> = made.meshes.iter().map(|(k, _)| k.as_str()).collect();
+    assert_eq!(
+        kinds,
+        ["built:bfarm001", "built:bband001"],
+        "the unknown kind isn't drawn"
+    );
+    assert_eq!(made.copies[1].0, "built:bfarm001");
+    let bales = &made.copies[1].1;
+    assert_eq!(bales.len(), 2);
+    assert_eq!((bales[0].foot, bales[0].yaw), ([1.0, 2.0, 10.0], 0.5));
+    let reach = |c: &crate::passes::objects::Copy| c.reach;
+    assert_eq!(
+        (reach(&bales[0]), reach(&bales[1])),
+        (crate::passes::objects::SMALL_FT, crate::passes::objects::LARGE_FT),
+        "12 ft tall as placed is large"
+    );
+    let again = crate::passes::objects::make(&source, (0, 0), &mut built);
+    assert!(again.meshes.is_empty(), "each kind's mesh is made once");
+    assert!(
+        crate::passes::objects::make(&source, (1, 0), &mut built)
+            .copies
+            .is_empty()
+    );
+}

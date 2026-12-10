@@ -6,6 +6,7 @@ use crate::{Camera, Gpu, Settings};
 
 pub mod caves;
 pub mod ground;
+pub mod objects;
 pub mod particles;
 pub mod sea;
 pub mod shapes;
@@ -64,6 +65,7 @@ pub fn sources() -> Vec<(&'static str, String)> {
         ("ground", source(include_str!("ground.wgsl"))),
         ("caves", source(include_str!("caves.wgsl"))),
         ("slabs", source(include_str!("slabs.wgsl"))),
+        ("objects", source(include_str!("objects.wgsl"))),
         ("water", source(include_str!("water.wgsl"))),
         ("particles", source(include_str!("particles.wgsl"))),
         ("shapes", source(include_str!("shapes.wgsl"))),

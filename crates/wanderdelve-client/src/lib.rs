@@ -43,6 +43,7 @@ pub mod objects;
 pub mod objects_view;
 pub mod options;
 pub mod others;
+pub mod packages;
 pub mod pets;
 pub mod pins;
 pub mod professions;
@@ -148,6 +149,8 @@ mod options_screen_tests;
 mod options_tests;
 #[cfg(test)]
 mod others_tests;
+#[cfg(test)]
+mod packages_tests;
 #[cfg(test)]
 mod pets_tests;
 #[cfg(test)]

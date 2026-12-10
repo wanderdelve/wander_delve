@@ -1263,11 +1263,19 @@ impl PlayingScreen {
             let sky = day.as_ref().map_or_else(Sky::day, |(clock, said)| {
                 Sky::at(&sky_at(clock.cycles(now.duration_since(*said).as_secs_f64())))
             });
+            // The ground's drawn with the packages' objects on it.
+            let drawn = walking.drawn.get_or_insert_with(|| {
+                let dir = crate::packages::folder(&shared.folders.packages());
+                Arc::new(wanderdelve_render::objects::WithObjects {
+                    inner: walking.ground.clone(),
+                    catalogue: crate::packages::catalogue(&dir),
+                })
+            });
             shared.view = Some(WorldView {
                 size,
                 camera,
                 sky,
-                ground: walking.ground.clone(),
+                ground: drawn.clone(),
                 particles: Some(stage.particles.clone()),
                 shapes: Some(stage.shapes.clone()),
             });

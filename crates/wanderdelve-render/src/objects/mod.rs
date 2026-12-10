@@ -6,9 +6,16 @@ pub mod primitives;
 pub mod recipe;
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use recipe::Recipe;
+use wanderdelve_ground::platter::Platters;
+use wanderdelve_ground::{DrawnTile, Placement, Slab, Structure};
 use wanderdelve_source::package::Package;
+
+use crate::ground::caves::CaveVertex;
+use crate::ground::loader::Shared;
+use crate::ground::tiles::{CaveNetwork, PlacedObject, TileSource};
 
 /// The object definitions a package has, by id, placed as `built:<id>`.
 pub fn recipes(package: &Package) -> anyhow::Result<HashMap<String, Recipe>> {
@@ -21,6 +28,83 @@ pub fn recipes(package: &Package) -> anyhow::Result<HashMap<String, Recipe>> {
             Ok((id.to_string(), recipe))
         })
         .collect()
+}
+
+/// The kinds of built object there are to draw, by kind, `built:<id>`: from the packages read,
+/// a later one's in place of an earlier one's.
+#[derive(Debug, Default)]
+pub struct Catalogue {
+    pub recipes: HashMap<String, Arc<Recipe>>,
+}
+
+impl Catalogue {
+    /// The object definitions in the packages in folders `packages`, in order.
+    pub fn read(packages: &[std::path::PathBuf]) -> anyhow::Result<Catalogue> {
+        let mut out = Catalogue::default();
+        for path in packages {
+            let package = Package::read(path).map_err(|e| anyhow::anyhow!("{}: {e}", path.display()))?;
+            for (id, recipe) in recipes(&package)? {
+                out.recipes.insert(format!("built:{id}"), Arc::new(recipe));
+            }
+        }
+        Ok(out)
+    }
+
+    /// The packages in folder `dir`: each folder in it with a package.json, by name.
+    pub fn in_folder(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+        let mut found: Vec<_> = std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.join("package.json").is_file())
+            .collect();
+        found.sort();
+        found
+    }
+}
+
+/// A source of tiles with the object definitions in a catalogue.
+pub struct WithObjects {
+    pub inner: Shared,
+    pub catalogue: Arc<Catalogue>,
+}
+
+impl TileSource for WithObjects {
+    fn tile(&self, tx: i64, tz: i64) -> Option<DrawnTile> {
+        self.inner.tile(tx, tz)
+    }
+    fn platters(&self) -> Platters {
+        self.inner.platters()
+    }
+    fn caves(&self) -> Vec<CaveNetwork> {
+        self.inner.caves()
+    }
+    fn cave_mesh(&self, slug: &str) -> Option<Vec<CaveVertex>> {
+        self.inner.cave_mesh(slug)
+    }
+    fn plate_slabs(&self, px: i64, pz: i64) -> Vec<Slab> {
+        self.inner.plate_slabs(px, pz)
+    }
+    fn plate_structures(&self, px: i64, pz: i64) -> Vec<(Placement, Arc<Structure>)> {
+        self.inner.plate_structures(px, pz)
+    }
+    fn ground_height(&self, x: f64, z: f64) -> Option<f64> {
+        self.inner.ground_height(x, z)
+    }
+    fn water_level(&self, x: f64, z: f64) -> Option<f64> {
+        self.inner.water_level(x, z)
+    }
+    fn placed_objects(&self, tx: i64, tz: i64) -> Vec<PlacedObject> {
+        self.inner.placed_objects(tx, tz)
+    }
+    fn object_recipe(&self, kind: &str) -> Option<Arc<Recipe>> {
+        self.catalogue
+            .recipes
+            .get(kind)
+            .cloned()
+            .or_else(|| self.inner.object_recipe(kind))
+    }
 }
 
 #[cfg(test)]

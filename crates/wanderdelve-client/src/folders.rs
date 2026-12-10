@@ -68,6 +68,11 @@ impl Folders {
         self.root.join("options.toml")
     }
 
+    /// The packages installed, each a folder, such as stock-objects.
+    pub fn packages(&self) -> PathBuf {
+        self.root.join("packages")
+    }
+
     /// The world zips Play lists, with their save files, until Games replace them.
     pub fn worlds(&self) -> PathBuf {
         self.root.join("worlds")
