@@ -132,6 +132,9 @@ struct Session {
     records: crate::records::Records,
     /// The placed objects you can use and read.
     objects: crate::objects::Objects,
+    /// Your Library, the player you inspected, and their windows.
+    library: crate::library::Library,
+    library_windows: crate::library_view::LibraryWindows,
     record_windows: crate::records_view::RecordWindows,
 }
 
@@ -202,6 +205,8 @@ impl Session {
             maps: crate::map_view::Maps::default(),
             records: crate::records::Records::default(),
             objects: crate::objects::Objects::default(),
+            library: crate::library::Library::default(),
+            library_windows: crate::library_view::LibraryWindows::default(),
             record_windows: crate::records_view::RecordWindows::default(),
             book,
         }
@@ -224,6 +229,7 @@ impl Session {
         self.maps.hear(message);
         self.records.hear(message, self.scene.now());
         self.objects.hear(message);
+        self.library.hear(message);
         if let ServerMessage::DialogueEnd(m) = message
             && self.talking.as_ref().is_some_and(|t| t.npc == m.npc)
         {
@@ -540,6 +546,8 @@ impl PlayingScreen {
             records,
             record_windows,
             objects,
+            library,
+            library_windows,
             numbers,
             ..
         } = session.as_mut();
@@ -623,6 +631,16 @@ impl PlayingScreen {
             conn.send(message);
         }
         crate::professions_view::using_bar(ui.ctx(), crafts, scene.now());
+        let asked = library_windows.show(ui.ctx(), library, objects, wearer.level);
+        for message in asked.send {
+            conn.send(message);
+        }
+        if asked.secrets {
+            record_windows.secrets_open = true;
+            conn.send(ClientMessage::FoundSecrets(
+                wanderdelve_protocol::messages::FoundSecretsFromClient {},
+            ));
+        }
         for message in crate::objects_view::windows(ui.ctx(), objects) {
             conn.send(message);
         }
@@ -809,6 +827,11 @@ impl PlayingScreen {
             }
             if pressed.contains(&"achievements") {
                 for message in record_windows.toggle_achievements() {
+                    conn.send(message);
+                }
+            }
+            if pressed.contains(&"library") {
+                for message in library_windows.toggle() {
                     conn.send(message);
                 }
             }

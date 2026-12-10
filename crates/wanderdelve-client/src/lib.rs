@@ -20,6 +20,8 @@ pub mod keychain;
 pub mod keys;
 pub mod keys_editor;
 pub mod lan;
+pub mod library;
+pub mod library_view;
 pub mod loading;
 pub mod log;
 pub mod log_view;
@@ -101,6 +103,8 @@ mod join_screen_tests;
 mod keys_tests;
 #[cfg(test)]
 mod lan_tests;
+#[cfg(test)]
+mod library_tests;
 #[cfg(test)]
 mod log_tests;
 #[cfg(test)]

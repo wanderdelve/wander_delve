@@ -779,3 +779,14 @@ fn alone_you_use_a_quests_object_in_reach() {
     });
     leave(&mut harness);
 }
+
+#[test]
+fn j_opens_your_library() {
+    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_knight();
+    harness.key_press(egui::Key::J);
+    run_until(&mut harness, "opened the library", |h| {
+        h.query_by_label("You haven't read anything worth keeping yet.")
+            .is_some()
+    });
+    leave(&mut harness);
+}
