@@ -790,3 +790,28 @@ fn pictures_of_the_grid_spots_window() {
     std::fs::create_dir_all(&dir).unwrap();
     image.save(dir.join("grid-spots-window.png")).unwrap();
 }
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screens over"]
+fn pictures_of_manage() {
+    let (dir, shared) = fresh();
+    crate::worlds_tests::game_in(dir.path(), "first", "First");
+    picture(
+        "manage",
+        crate::screens::manage::ManageScreen::default(),
+        shared,
+        |h| {
+            h.get_by_label_contains("First ").click();
+        },
+    );
+    let (dir, shared) = fresh();
+    crate::worlds_tests::game_in(dir.path(), "first", "First");
+    picture(
+        "manage-new",
+        crate::screens::manage::ManageScreen::default(),
+        shared,
+        |h| {
+            click(h, "+ New Game");
+        },
+    );
+}
