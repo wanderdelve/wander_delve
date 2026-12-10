@@ -14,6 +14,7 @@ use wgpu::util::DeviceExt;
 
 use crate::ground::loader::Shared;
 use crate::ground::noise::mips;
+use crate::lighting::atlas::face_key;
 use crate::passes::{Context, Pass, Prepare, shader};
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
 use crate::slabs::lids::{ship_lid, slab_lid};
@@ -121,7 +122,7 @@ fn make(
         }
         (local as u32, feet)
     };
-    for slab in source.plate_slabs(plate.0, plate.1) {
+    for (index, slab) in source.plate_slabs(plate.0, plate.1).into_iter().enumerate() {
         slab_lid(&slab, &water_at, &mut made.lids);
         let surface = Surface::read(&slab.surface);
         let treads = wearing(&surface, &mut made);
@@ -131,9 +132,15 @@ fn make(
                 Some(serde_json::Value::Null) => None,
                 Some(risers) => Some(wearing(&Surface::read(risers), &mut made)),
             };
+            let start = made.corners.len();
             stairs_mesh(&slab, treads, risers, &mut made.corners);
+            // A flight takes its one spot's light.
+            let key = face_key(plate, index, -1);
+            for corner in &mut made.corners[start..] {
+                corner.light = key;
+            }
         } else {
-            slab_mesh(&slab, treads.0, treads.1, &mut made.corners);
+            slab_mesh(&slab, treads.0, treads.1, Some((plate, index)), &mut made.corners);
         }
     }
     for (placement, plan) in source.plate_structures(plate.0, plate.1) {
@@ -263,7 +270,8 @@ impl SlabPass {
                         array_stride: std::mem::size_of::<SlabVertex>() as u64,
                         step_mode: wgpu::VertexStepMode::Vertex,
                         attributes: &wgpu::vertex_attr_array![
-                            0 => Float32x3, 1 => Uint32, 2 => Float32x3, 3 => Float32x2
+                            0 => Float32x3, 1 => Uint32, 2 => Float32x3, 3 => Float32x2,
+                            4 => Uint32, 5 => Float32x2
                         ],
                     })],
                 },

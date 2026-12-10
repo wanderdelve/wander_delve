@@ -84,6 +84,22 @@ impl Face {
         }
     }
 
+    /// Where a corner at (u, v) across the face, as slab meshes have them (slabs/mesh.rs), is on
+    /// its grid of spots, from (0, 0) to (nu - 1, nv - 1): on a top or underside, its place across
+    /// the slab's outline; on a ring of sides, how far round the ring and how far down, negative.
+    pub fn spot_of(&self, u: f64, v: f64) -> [f64; 2] {
+        let (i, j) = match &self.shape {
+            Shape::Flat { u0, du, v0, dv, .. } => ((u - u0) / du, (v - v0) / dv),
+            Shape::Ring { du, dv, .. } => (u / du, -v / dv),
+            Shape::Spot(_) => (0.0, 0.0),
+        };
+        let fix = |x: f64| if x.is_finite() { x } else { 0.0 };
+        [
+            fix(i).clamp(0.0, (self.nu - 1) as f64),
+            fix(j).clamp(0.0, (self.nv - 1) as f64),
+        ]
+    }
+
     /// Which way spot (i, _) faces.
     pub fn normal(&self, i: usize) -> [f64; 3] {
         match &self.shape {

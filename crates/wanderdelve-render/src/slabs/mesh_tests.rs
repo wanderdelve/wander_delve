@@ -6,7 +6,7 @@ use super::mesh::{SlabVertex, slab_mesh};
 fn mesh(slab: serde_json::Value) -> Vec<SlabVertex> {
     let slab = Slab::read(slab).unwrap();
     let mut out = Vec::new();
-    slab_mesh(&slab, 3, 2.0, &mut out);
+    slab_mesh(&slab, 3, 2.0, None, &mut out);
     out
 }
 
@@ -98,4 +98,37 @@ fn its_corners_are_laid_out_as_the_pass_reads_them() {
     assert_eq!(offset_of!(SlabVertex, normal), 16);
     assert_eq!(offset_of!(SlabVertex, uv), 28);
     assert_eq!(size_of::<SlabVertex>() % 16, 0);
+}
+
+#[test]
+fn a_slabs_corners_point_at_their_spots_on_their_faces_in_the_light_atlas() {
+    use crate::lighting::atlas::face_key;
+    // 24 by 16 ft, 2 ft thick, with a hole: 4 by 3 spots on the top and underside.
+    let slab = Slab::read(json!({
+        "at": [0, 5, 0], "turn": [0, 0, 0], "thickness": 2,
+        "outline": [[0, 0], [24, 0], [24, 16], [0, 16]],
+        "holes": [[[4, 4], [8, 4], [8, 8], [4, 8]]]
+    }))
+    .unwrap();
+    let mut out = Vec::new();
+    slab_mesh(&slab, 3, 2.0, Some(((1, 2), 7)), &mut out);
+    let key = |id| face_key((1, 2), 7, id);
+    let top: Vec<&SlabVertex> = out.iter().filter(|v| v.normal[1] > 0.5).collect();
+    let bottom: Vec<&SlabVertex> = out.iter().filter(|v| v.normal[1] < -0.5).collect();
+    assert!(top.iter().all(|v| v.light == key(0)) && bottom.iter().all(|v| v.light == key(1)));
+    let corner = |at: [f32; 3]| top.iter().find(|v| v.at == at).unwrap().spot;
+    assert_eq!(corner([0.0, 5.0, 0.0]), [0.0, 0.0]);
+    assert_eq!(corner([24.0, 5.0, 16.0]), [3.0, 2.0]);
+    assert_eq!(corner([8.0, 5.0, 4.0]), [1.0, 0.5]);
+    // The outline's sides and the hole's, each a ring: how far round, and how far down.
+    let sides: Vec<&SlabVertex> = out.iter().filter(|v| v.normal[1].abs() < 0.5).collect();
+    assert!(sides.iter().all(|v| v.light == key(2) || v.light == key(3)));
+    assert!(sides.iter().any(|v| v.light == key(3)));
+    assert!(
+        sides.iter().any(|v| v.spot[1] == 1.0),
+        "2 ft thick: two rows of spots"
+    );
+    let mut plain = Vec::new();
+    slab_mesh(&slab, 3, 2.0, None, &mut plain);
+    assert!(plain.iter().all(|v| v.light == 0), "no key, no light");
 }

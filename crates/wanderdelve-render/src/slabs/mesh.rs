@@ -3,6 +3,8 @@
 //! facing out with its own flat normal. Across the top and bottom a picture lies by the outline's
 //! own [u, v]; round the sides, by the distance along the outline and down from the top.
 
+use crate::lighting::atlas::face_key;
+use crate::lighting::faces::slab_faces;
 use bytemuck::{Pod, Zeroable};
 use wanderdelve_ground::Slab;
 
@@ -17,7 +19,10 @@ pub struct SlabVertex {
     pub normal: [f32; 3],
     /// Where it is across its picture, in copies of it.
     pub uv: [f32; 2],
-    pub pad: [f32; 3],
+    /// Its face's key in the placed lights' atlas (lighting/atlas.rs), 0 for none, and where it
+    /// is on the face's grid of spots.
+    pub light: u32,
+    pub spot: [f32; 2],
 }
 
 pub(crate) type V3 = [f64; 3];
@@ -85,17 +90,45 @@ pub(crate) fn triangle(
     }
 }
 
-/// Adds slab `slab`'s triangles to `out`, wearing picture `layer`, which spans `feet`.
-pub fn slab_mesh(slab: &Slab, layer: u32, feet: f64, out: &mut Vec<SlabVertex>) {
+/// Adds slab `slab`'s triangles to `out`, wearing picture `layer`, which spans `feet`, each
+/// corner pointed at its spot on its face in the placed lights' atlas when `lit` gives the slab's
+/// plate and its place among the plate's slabs.
+pub fn slab_mesh(
+    slab: &Slab,
+    layer: u32,
+    feet: f64,
+    lit: Option<((i64, i64), usize)>,
+    out: &mut Vec<SlabVertex>,
+) {
+    let faces = slab_faces(slab);
+    let start = out.len();
+    let mut ids = Vec::new();
+    let mut add_triangle = |corners: [V3; 3], flat: [[f64; 2]; 3], facing: V3, face: usize| {
+        let before = out.len();
+        triangle(out, corners, flat, facing, layer, feet);
+        ids.extend(std::iter::repeat_n(face, out.len() - before));
+    };
+    triangles(slab, &mut add_triangle);
+    let Some((plate, index)) = lit else {
+        return;
+    };
+    for (corner, &face) in out[start..].iter_mut().zip(&ids) {
+        let face = &faces[face];
+        corner.light = face_key(plate, index, face.id);
+        let flat = corner.uv.map(|v| f64::from(v) * feet);
+        corner.spot = face.spot_of(flat[0], flat[1]).map(|v| v as f32);
+    }
+}
+
+/// Hands each of slab `slab`'s triangles to `add_triangle`: its corners, their places across the
+/// face, which way it faces, and its face's place in slab_faces's list.
+fn triangles(slab: &Slab, add_triangle: &mut dyn FnMut([V3; 3], [[f64; 2]; 3], V3, usize)) {
     let n = slab.up();
     let down = scale(n, -slab.thickness);
     let loops: Vec<&[[f64; 2]]> = std::iter::once(slab.outline.as_slice())
         .chain(slab.holes.iter().map(Vec::as_slice))
         .collect();
     let tops: Vec<Vec<V3>> = loops.iter().map(|l| slab.face(l)).collect();
-    let mut add_triangle = |corners: [V3; 3], flat: [[f64; 2]; 3], facing: V3| {
-        triangle(out, corners, flat, facing, layer, feet);
-    };
     // The faces, holes left out: the triangles' corners count on through the holes' corners.
     let flat: Vec<[f64; 2]> = loops.iter().flat_map(|l| l.iter().copied()).collect();
     let top: Vec<V3> = tops.iter().flatten().copied().collect();
@@ -110,8 +143,8 @@ pub fn slab_mesh(slab: &Slab, layer: u32, feet: f64, out: &mut Vec<SlabVertex>) 
     let triangles = earcutr::earcut(&coords, &holes, 2).unwrap_or_default();
     for t in triangles.as_chunks::<3>().0 {
         let uv = [flat[t[0]], flat[t[1]], flat[t[2]]];
-        add_triangle([top[t[0]], top[t[1]], top[t[2]]], uv, n);
-        add_triangle([bottom[t[0]], bottom[t[1]], bottom[t[2]]], uv, scale(n, -1.0));
+        add_triangle([top[t[0]], top[t[1]], top[t[2]]], uv, n, 0);
+        add_triangle([bottom[t[0]], bottom[t[1]], bottom[t[2]]], uv, scale(n, -1.0), 1);
     }
     // The sides round the outline face out, and round each hole, into it.
     for (k, ring) in tops.iter().enumerate() {
@@ -127,8 +160,8 @@ pub fn slab_mesh(slab: &Slab, layer: u32, feet: f64, out: &mut Vec<SlabVertex>) 
             let facing = scale(cross(sub(q, p), n), sign);
             let (pb, qb) = (add(p, down), add(q, down));
             let (s0, s1, t) = (along, along + length, slab.thickness);
-            add_triangle([p, q, qb], [[s0, 0.0], [s1, 0.0], [s1, -t]], facing);
-            add_triangle([p, qb, pb], [[s0, 0.0], [s1, -t], [s0, -t]], facing);
+            add_triangle([p, q, qb], [[s0, 0.0], [s1, 0.0], [s1, -t]], facing, 2 + k);
+            add_triangle([p, qb, pb], [[s0, 0.0], [s1, -t], [s0, -t]], facing, 2 + k);
             along += length;
         }
     }

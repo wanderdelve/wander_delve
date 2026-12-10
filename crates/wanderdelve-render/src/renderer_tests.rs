@@ -915,3 +915,79 @@ fn a_lamp_lights_the_ground_round_it_warm_at_night_and_hardly_by_day() {
         "{day_lamp:?} vs {day_none:?}"
     );
 }
+
+/// A lamp on a deck: a 30 ft square slab 2 ft up, the lamp in its middle.
+struct LampDeck(bool);
+
+impl crate::ground::TileSource for LampDeck {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        crate::ground::TileSource::tile(&Lawn, tx, tz)
+    }
+    fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
+        Some(0.0)
+    }
+    fn placed_objects(&self, tx: i64, tz: i64) -> Vec<crate::ground::tiles::PlacedObject> {
+        let mut objects = LampLawn(self.0).placed_objects(tx, tz);
+        for o in &mut objects {
+            o.at[1] = 2.0;
+        }
+        objects
+    }
+    fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
+        LampLawn(self.0).object_recipe(kind)
+    }
+    fn plate_slabs(&self, px: i64, pz: i64) -> Vec<wanderdelve_ground::Slab> {
+        if (px, pz) != (0, 0) {
+            return Vec::new();
+        }
+        vec![
+            wanderdelve_ground::Slab::read(serde_json::json!({
+                "at": [85, 2, 85], "turn": [0, 0, 0], "thickness": 1,
+                "outline": [[0, 0], [30, 0], [30, 30], [0, 30]]
+            }))
+            .unwrap(),
+        ]
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_lamp_on_a_deck_lights_the_deck_round_it_at_night() {
+    use crate::day_night::{MIDNIGHT, sky_at};
+    use crate::sky::Sky;
+    let gpu = Gpu::headless().unwrap();
+    let camera = Camera {
+        at: Vec3::new(100.0, 40.0, 100.0),
+        heading: 0.0,
+        tilt: -89.0,
+        fov: 60.0,
+        aspect: 1.0,
+    };
+    let draw = |lamp: bool, name: &str| {
+        let mut renderer = Renderer::new(&gpu);
+        renderer.ground = Some(std::sync::Arc::new(LampDeck(lamp)));
+        renderer.sky = Sky::at(&sky_at(MIDNIGHT));
+        renderer.settle(&gpu, &camera);
+        let picture = Offscreen::new(&gpu, 128, 128);
+        renderer.draw(&gpu, &camera, &picture.view(), (128, 128));
+        let image = picture.read(&gpu);
+        if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+            image.save(format!("{dir}/{name}.png")).unwrap();
+        }
+        let at = |x: u32, y: u32| image.get_pixel(x, y).0.map(i32::from);
+        // Near the lamp on the deck, and at the deck's edge, past the light's reach.
+        (at(64, 54), at(64, 18))
+    };
+    let (dark_near, dark_edge) = draw(false, "deck-none");
+    let (lit_near, lit_edge) = draw(true, "deck-night");
+    assert!(lit_near[0] > dark_near[0] + 20, "{lit_near:?} vs {dark_near:?}");
+    // Warm: it adds more red than blue.
+    assert!(
+        lit_near[0] - dark_near[0] > lit_near[2] - dark_near[2] + 5,
+        "{lit_near:?} vs {dark_near:?}"
+    );
+    assert!(
+        (lit_edge[0] - dark_edge[0]).abs() <= 2,
+        "{lit_edge:?} vs {dark_edge:?}"
+    );
+}

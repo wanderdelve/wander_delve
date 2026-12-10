@@ -38,12 +38,19 @@ struct Lights {
 // The ground's light round the camera, a texel a ground corner, four channels a layer.
 @group(0) @binding(3) var ground_light: texture_2d_array<f32>;
 @group(0) @binding(4) var light_sampler: sampler;
+// The light on slab faces, each lit face's spots a block of texels, four channels a layer
+// (lighting/atlas.rs); and the table from a face's key to its block, x in the low half and y in
+// the high.
+@group(0) @binding(5) var face_light: texture_2d_array<f32>;
+@group(0) @binding(6) var<storage, read> face_table: array<vec2<u32>>;
 
 // A stored 1 means this much light, so lights can overlap; and lights fade out between these
 // distances from the camera.
 const STORED_SCALE: f32 = 2.0;
 const LIGHT_FADE_FROM_FT: f32 = 500.0;
 const LIGHT_FADE_TO_FT: f32 = 800.0;
+// How far past its own place a face's key is looked for (lighting/atlas.rs's PROBES).
+const FACE_PROBES: u32 = 32u;
 
 fn light_entry(k: u32, dim: f32) -> vec3<f32> {
     let p = lights.palette[k];
@@ -76,6 +83,28 @@ fn ground_placed_light(at: vec3<f32>) -> vec3<f32> {
     let a = textureSampleLevel(ground_light, light_sampler, uv, 0, 0.0);
     let b = textureSampleLevel(ground_light, light_sampler, uv, 1, 0.0);
     return placed_light(a, b, at, lights.focus.w);
+}
+
+// The placed lights' light at `at` on slab face `key`, at `spot` on its grid of spots. Linear.
+fn face_placed_light(key: u32, spot: vec2<f32>, at: vec3<f32>) -> vec3<f32> {
+    if key == 0u {
+        return vec3<f32>(0.0);
+    }
+    let size = arrayLength(&face_table);
+    for (var k = 0u; k < FACE_PROBES; k++) {
+        let entry = face_table[(key + k) & (size - 1u)];
+        if entry.x == 0u {
+            return vec3<f32>(0.0);
+        }
+        if entry.x == key {
+            let block = vec2<f32>(f32(entry.y & 0xFFFFu), f32(entry.y >> 16u));
+            let uv = (block + 0.5 + spot) / vec2<f32>(textureDimensions(face_light));
+            let a = textureSampleLevel(face_light, light_sampler, uv, 0, 0.0);
+            let b = textureSampleLevel(face_light, light_sampler, uv, 1, 0.0);
+            return placed_light(a, b, at, lights.focus.w);
+        }
+    }
+    return vec3<f32>(0.0);
 }
 
 // The sky's color looking along `dir`, a unit vector, in sRGB (sky.rs's Sky::color).

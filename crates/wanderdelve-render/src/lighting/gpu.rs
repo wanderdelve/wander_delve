@@ -1,7 +1,8 @@
 //! The placed lights on the GPU, in every pass's group 0 beside the frame's uniforms: the
 //! palette as it is this moment, where the area grid and the ground window are, the camera they
 //! fade from, and the day's dimming (binding 1); the area grid's channels (2); the ground's light
-//! round the camera (3); and how it's sampled between corners (4). A thread works out the lights
+//! round the camera (3); how it's sampled between corners (4); the slab faces' light (5); and the
+//! table of where each face's is (6). A thread works out the lights
 //! (window.rs) as the camera moves LOOK_EVERY_FT.
 
 use std::sync::Arc;
@@ -10,6 +11,7 @@ use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use bytemuck::{Pod, Zeroable};
 use wanderdelve_ground::CELL_FT;
 
+use super::atlas::{ATLAS_TEXELS, TABLE};
 use super::channels::AREA_FT;
 use super::palette::{Entry, PALETTE, dim, value};
 use super::window::{GRID_AREAS, LOOK_EVERY_FT, LightWork, Shown, WINDOW_TEXELS};
@@ -30,7 +32,7 @@ struct LightUniforms {
 }
 
 /// The bind group layout entries the lights add to the frame's.
-pub fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 4] {
+pub fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 6] {
     let fragment = wgpu::ShaderStages::VERTEX_FRAGMENT;
     let texture = |binding, sample_type| wgpu::BindGroupLayoutEntry {
         binding,
@@ -59,6 +61,17 @@ pub fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 4] {
             binding: 4,
             visibility: fragment,
             ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+            count: None,
+        },
+        texture(5, wgpu::TextureSampleType::Float { filterable: true }),
+        wgpu::BindGroupLayoutEntry {
+            binding: 6,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Storage { read_only: true },
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
             count: None,
         },
     ]
@@ -100,7 +113,9 @@ pub struct Lights {
     uniforms: wgpu::Buffer,
     grid: wgpu::Texture,
     window: wgpu::Texture,
-    views: [wgpu::TextureView; 2],
+    atlas: wgpu::Texture,
+    table: wgpu::Buffer,
+    views: [wgpu::TextureView; 3],
     sampler: wgpu::Sampler,
     worker: Option<Worker>,
     /// Where the lights were last asked for, by LOOK_EVERY_FT square, and how many answers are
@@ -116,7 +131,7 @@ pub struct Lights {
 
 impl Lights {
     pub fn new(gpu: &Gpu) -> Lights {
-        let texture = |label, side: usize, format| {
+        let texture = |label, side: usize, format: wgpu::TextureFormat| {
             gpu.device.create_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
                 size: wgpu::Extent3d {
@@ -134,11 +149,16 @@ impl Lights {
         };
         let grid = texture("light grid", GRID_AREAS, wgpu::TextureFormat::Rgba8Uint);
         let window = texture("ground light", WINDOW_TEXELS, wgpu::TextureFormat::Rgba8Unorm);
+        let atlas = texture("face light", ATLAS_TEXELS, wgpu::TextureFormat::Rgba8Unorm);
         let array = wgpu::TextureViewDescriptor {
             dimension: Some(wgpu::TextureViewDimension::D2Array),
             ..Default::default()
         };
-        let views = [grid.create_view(&array), window.create_view(&array)];
+        let views = [
+            grid.create_view(&array),
+            window.create_view(&array),
+            atlas.create_view(&array),
+        ];
         Lights {
             uniforms: gpu.device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("lights"),
@@ -148,6 +168,13 @@ impl Lights {
             }),
             grid,
             window,
+            atlas,
+            table: gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("face table"),
+                size: (TABLE * 8) as u64,
+                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            }),
             views,
             sampler: gpu.device.create_sampler(&wgpu::SamplerDescriptor {
                 label: Some("ground light"),
@@ -166,7 +193,7 @@ impl Lights {
     }
 
     /// The bind group entries the lights add to the frame's.
-    pub fn bind_entries(&self) -> [wgpu::BindGroupEntry<'_>; 4] {
+    pub fn bind_entries(&self) -> [wgpu::BindGroupEntry<'_>; 6] {
         [
             wgpu::BindGroupEntry {
                 binding: 1,
@@ -183,6 +210,14 @@ impl Lights {
             wgpu::BindGroupEntry {
                 binding: 4,
                 resource: wgpu::BindingResource::Sampler(&self.sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: 5,
+                resource: wgpu::BindingResource::TextureView(&self.views[2]),
+            },
+            wgpu::BindGroupEntry {
+                binding: 6,
+                resource: self.table.as_entire_binding(),
             },
         ]
     }
@@ -243,7 +278,7 @@ impl Lights {
     }
 
     fn show(&mut self, gpu: &Gpu, shown: Shown) {
-        let write = |texture: &wgpu::Texture, side: usize, layers: &[Vec<u8>; 2]| {
+        let write = |texture: &wgpu::Texture, side: usize, rows: usize, layers: &[Vec<u8>; 2]| {
             for (layer, bytes) in layers.iter().enumerate() {
                 gpu.queue.write_texture(
                     wgpu::TexelCopyTextureInfo {
@@ -260,18 +295,21 @@ impl Lights {
                     wgpu::TexelCopyBufferLayout {
                         offset: 0,
                         bytes_per_row: Some(side as u32 * 4),
-                        rows_per_image: Some(side as u32),
+                        rows_per_image: Some(rows as u32),
                     },
                     wgpu::Extent3d {
                         width: side as u32,
-                        height: side as u32,
+                        height: rows as u32,
                         depth_or_array_layers: 1,
                     },
                 );
             }
         };
-        write(&self.grid, GRID_AREAS, &shown.grid);
-        write(&self.window, WINDOW_TEXELS, &shown.window);
+        write(&self.grid, GRID_AREAS, GRID_AREAS, &shown.grid);
+        write(&self.window, WINDOW_TEXELS, WINDOW_TEXELS, &shown.window);
+        write(&self.atlas, ATLAS_TEXELS, shown.atlas.rows, &shown.atlas.images);
+        gpu.queue
+            .write_buffer(&self.table, 0, bytemuck::cast_slice(&shown.atlas.table));
         self.entries = shown.entries;
         self.grid_at = shown.grid_at;
         self.window_at = shown.window_at;
