@@ -1,17 +1,18 @@
 //! The placed lights round the camera, as the shaders take them: the lights within ACTIVE_FT,
 //! worked out as the old client's `lighting/lighting.js` does (findSources, merge), each seen
 //! spot's light added in its channel, the areas' channels in a grid, and the ground's light in a
-//! window of texels CELL_FT apart, a texel a ground corner. Records are kept by light, so a light
-//! that stays is worked out once.
+//! window of texels CELL_FT apart, a texel a ground corner, and the slab faces' light in an atlas.
+//! Records are kept by light, so a light that stays is worked out once.
 
 use std::collections::{HashMap, HashSet};
 
 use wanderdelve_ground::{CELL_FT, PLATE_FT, SLAB_REACH_FT, Slab};
 
+use super::atlas::{Atlas, FaceLight, face_key};
 use super::channels::{AREA_FT, CHANNELS, Lit, assign_channels};
-use super::ground::{Shining, TILE_CORNERS, TILE_SPOTS, TileLight, add_ground, byte};
+use super::ground::{Shining, TILE_CORNERS, TILE_SPOTS, TileLight, add_ground, byte, face_adds};
 use super::palette::{Entry, Palette};
-use super::records::{Blocker, GroundRecord, Reach, ground_record};
+use super::records::{Blocker, FaceRecord, GroundRecord, Reach, record};
 use super::sources::{Source, sources_of};
 use crate::ground::tiles::{TileSource, within};
 
@@ -33,6 +34,7 @@ pub struct Shown {
     pub grid: [Vec<u8>; 2],
     pub window_at: (i64, i64),
     pub window: [Vec<u8>; 2],
+    pub atlas: Atlas,
     /// How many lights shine.
     pub lights: usize,
 }
@@ -41,8 +43,14 @@ pub struct Shown {
 #[derive(Default)]
 pub struct LightWork {
     palette: Palette,
-    records: HashMap<String, GroundRecord>,
+    records: HashMap<String, Kept>,
     channels: HashMap<String, usize>,
+}
+
+/// What a light sees: on the ground, and on slab faces, by the faces' keys.
+struct Kept {
+    ground: GroundRecord,
+    faces: Vec<(u32, FaceRecord)>,
 }
 
 /// A light's id: where it is, how far it reaches, its settings and its strength.
@@ -64,21 +72,33 @@ impl LightWork {
         }
         sources.retain(|s| (s.at[0] - x).hypot(s.at[2] - z) < ACTIVE_FT);
         let slabs = slabs_round(source, &sources);
-        let blockers: Vec<&dyn Blocker> = slabs.iter().map(|s| s as &dyn Blocker).collect();
+        let blockers: Vec<&dyn Blocker> = slabs.iter().map(|(_, _, s)| s as &dyn Blocker).collect();
         let height_at = |x: f64, z: f64| source.ground_height(x, z);
         let ids: Vec<String> = sources.iter().map(id_of).collect();
         let keep: HashSet<&String> = ids.iter().collect();
         self.records.retain(|id, _| keep.contains(id));
         for (s, id) in sources.iter().zip(&ids) {
             self.records.entry(id.clone()).or_insert_with(|| {
-                ground_record(
+                let seen = record(
                     Reach {
                         at: s.at,
                         radius: s.radius,
                     },
                     &blockers,
                     &height_at,
-                )
+                );
+                let faces = seen
+                    .faces
+                    .into_iter()
+                    .map(|f| {
+                        let (plate, index, _) = &slabs[f.blocker];
+                        (face_key(*plate, *index, f.face.id), f)
+                    })
+                    .collect();
+                Kept {
+                    ground: seen.ground,
+                    faces,
+                }
             });
         }
         let lits: Vec<Lit> = sources
@@ -106,6 +126,7 @@ impl LightWork {
             .map(|(id, (c, _))| (id.clone(), *c))
             .collect();
         let mut tiles = TileLight::new();
+        let mut faces: HashMap<u32, FaceLight> = HashMap::new();
         for ((s, id), &channel) in sources.iter().zip(&ids).zip(&channels.channel) {
             let light = Shining {
                 at: s.at,
@@ -113,7 +134,20 @@ impl LightWork {
                 strength: s.strength,
                 channel,
             };
-            add_ground(light, &self.records[id], &height_at, &mut tiles);
+            let kept = &self.records[id];
+            add_ground(light, &kept.ground, &height_at, &mut tiles);
+            for (key, face) in &kept.faces {
+                let (nu, nv) = (face.face.nu, face.face.nv);
+                let lit = faces.entry(*key).or_insert_with(|| FaceLight {
+                    key: *key,
+                    nu,
+                    nv,
+                    values: vec![[0.0; CHANNELS]; nu * nv],
+                });
+                for (spot, add) in face_adds(s.at, s.radius, s.strength, face) {
+                    lit.values[spot][channel] += add;
+                }
+            }
         }
         let grid_at = (
             ((x - GRID_AREAS as f64 * AREA_FT / 2.0) / AREA_FT).floor() as i64,
@@ -144,13 +178,15 @@ impl LightWork {
             grid,
             window_at,
             window: window_of(&tiles, window_at),
+            atlas: Atlas::pack(faces.into_values().collect()),
             lights: sources.len(),
         }
     }
 }
 
-/// The slabs on the plates the lights can reach, with the slabs' own reach.
-fn slabs_round(source: &dyn TileSource, sources: &[Source]) -> Vec<Slab> {
+/// The slabs on the plates the lights can reach, with the slabs' own reach, each with its plate
+/// and its place among the plate's.
+fn slabs_round(source: &dyn TileSource, sources: &[Source]) -> Vec<((i64, i64), usize, Slab)> {
     let mut plates = HashSet::new();
     for s in sources {
         let reach = s.radius + SLAB_REACH_FT;
@@ -165,7 +201,13 @@ fn slabs_round(source: &dyn TileSource, sources: &[Source]) -> Vec<Slab> {
     plates.sort_unstable();
     plates
         .into_iter()
-        .flat_map(|(px, pz)| source.plate_slabs(px, pz))
+        .flat_map(|(px, pz)| {
+            source
+                .plate_slabs(px, pz)
+                .into_iter()
+                .enumerate()
+                .map(move |(index, slab)| ((px, pz), index, slab))
+        })
         .collect()
 }
 

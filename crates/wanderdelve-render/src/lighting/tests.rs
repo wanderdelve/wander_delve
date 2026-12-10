@@ -451,3 +451,97 @@ fn lights_shed_on_slab_faces_what_the_old_client_sheds() {
         }
     }
 }
+
+#[test]
+fn faces_pack_into_the_atlas_where_the_table_finds_them() {
+    use super::atlas::{ATLAS_TEXELS, Atlas, FaceLight, face_key};
+    let face = |key, nu, nv, amount: f32| FaceLight {
+        key,
+        nu,
+        nv,
+        values: vec![[amount, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, amount]; nu * nv],
+    };
+    let keys: Vec<u32> = (0..200)
+        .map(|n| face_key((n % 7, n / 7), n as usize, 0))
+        .collect();
+    let mut faces: Vec<FaceLight> = keys.iter().map(|&k| face(k, 5, 3, 0.25)).collect();
+    faces.push(face(face_key((0, 0), 0, 2), 40, 2, 0.5));
+    faces.push(face(face_key((0, 0), 0, 1), ATLAS_TEXELS + 1, 1, 0.5));
+    let atlas = Atlas::pack(faces);
+    assert_eq!(atlas.left_out, 1, "one too wide to fit");
+    assert_eq!(atlas.find(face_key((0, 0), 0, 1)), None);
+    assert_eq!(atlas.find(face_key((9, 9), 9, 9)), None);
+    assert_eq!(atlas.images[0][..4], [0, 0, 0, 0], "texel (0, 0) stays black");
+    for (key, nu, nv, want) in
+        keys.iter()
+            .map(|&k| (k, 5, 3, 64u8))
+            .chain([(face_key((0, 0), 0, 2), 40, 2, 128)])
+    {
+        let (x, y) = atlas.find(key).expect("every face that fits is found");
+        assert!(x + nu <= ATLAS_TEXELS && y + nv <= atlas.rows);
+        let at = (y * ATLAS_TEXELS + x) * 4;
+        assert_eq!(
+            (atlas.images[0][at], atlas.images[1][at + 3]),
+            (want, want),
+            "channels 0 and 7"
+        );
+        let last = ((y + nv - 1) * ATLAS_TEXELS + x + nu - 1) * 4;
+        assert_eq!(atlas.images[0][last], want);
+    }
+}
+
+/// Lamps on a flat ground, a 24 ft square slab 4 ft up on plate (0, 0).
+struct LampsAndSlab(Lamps);
+
+impl crate::ground::tiles::TileSource for LampsAndSlab {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        self.0.tile(tx, tz)
+    }
+    fn ground_height(&self, x: f64, z: f64) -> Option<f64> {
+        self.0.ground_height(x, z)
+    }
+    fn placed_objects(&self, tx: i64, tz: i64) -> Vec<PlacedObject> {
+        self.0.placed_objects(tx, tz)
+    }
+    fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
+        self.0.object_recipe(kind)
+    }
+    fn plate_slabs(&self, px: i64, pz: i64) -> Vec<wanderdelve_ground::Slab> {
+        if (px, pz) != (0, 0) {
+            return Vec::new();
+        }
+        vec![
+            wanderdelve_ground::Slab::read(serde_json::json!({
+                "at": [100, 4, 100], "turn": [0, 0, 0], "thickness": 1,
+                "outline": [[0, 0], [24, 0], [24, 24], [0, 24]]
+            }))
+            .unwrap(),
+        ]
+    }
+}
+
+#[test]
+fn a_lamp_over_a_slab_lights_its_top_in_the_atlas_and_not_its_underside() {
+    use super::atlas::{ATLAS_TEXELS, face_key};
+    let source = LampsAndSlab(Lamps(vec![[112.0, 6.0, 112.0]]));
+    let shown = super::window::LightWork::default().work(&source, 112.0, 112.0);
+    let atlas = &shown.atlas;
+    let (x, y) = atlas.find(face_key((0, 0), 0, 0)).expect("the top's lit");
+    // The top's spots are 8 ft apart, 4 by 4; its middle's under the lamp.
+    let channel = (0..8)
+        .find(|&c| atlas.images[c >> 2][((y + 1) * ATLAS_TEXELS + x + 1) * 4 + (c & 3)] > 0)
+        .expect("some channel");
+    let at =
+        |i: usize, j: usize| atlas.images[channel >> 2][((y + j) * ATLAS_TEXELS + x + i) * 4 + (channel & 3)];
+    assert!(
+        at(1, 1) > at(0, 0),
+        "brighter under the lamp than at the corner: {} {}",
+        at(1, 1),
+        at(0, 0)
+    );
+    assert_eq!(
+        atlas.find(face_key((0, 0), 0, 1)),
+        None,
+        "the underside faces away"
+    );
+}
