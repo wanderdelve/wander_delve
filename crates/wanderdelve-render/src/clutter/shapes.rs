@@ -1,7 +1,7 @@
 //! Clutter's shapes, as the old client's `render/clutterMeshes.js` makes them: each about 1 ft
 //! tall, or 1 ft across for flat ones, standing on y = 0, which each instance scales, turns and
 //! colours. Some shapes have several variants. Ferns' fronds wear a picture of leaflets
-//! (`frond_picture`), cut out where it's clear. Vines, which only cave mouths grow, aren't made yet.
+//! (`frond_picture`), cut out where it's clear. Vines are drawn upward, as they're turned to hang.
 
 use std::f64::consts::{PI, TAU};
 
@@ -222,6 +222,102 @@ fn cylinder_between(a: DVec3, b: DVec3, radius: f64) -> Triangles {
     })
 }
 
+/// The point `t` (0 to 1) along a centripetal Catmull-Rom curve through `points`, its ends carried
+/// on straight, as three.js's CatmullRomCurve3 has it.
+fn catmull_rom(points: &[DVec3], t: f64) -> DVec3 {
+    let n = points.len();
+    let at = t * (n - 1) as f64;
+    let i = (at.floor() as usize).min(n - 2);
+    let w = at - i as f64;
+    let p1 = points[i];
+    let p2 = points[i + 1];
+    let p0 = if i > 0 { points[i - 1] } else { p1 * 2.0 - p2 };
+    let p3 = if i + 2 < n { points[i + 2] } else { p2 * 2.0 - p1 };
+    let gap = |a: DVec3, b: DVec3| {
+        let d = a.distance_squared(b).powf(0.25);
+        if d < 1e-4 { 1.0 } else { d }
+    };
+    let (mut d0, d1, mut d2) = (gap(p0, p1), gap(p1, p2), gap(p2, p3));
+    if d1 < 1e-4 {
+        d0 = 1.0;
+        d2 = 1.0;
+    }
+    // Hermite tangents scaled to the middle span.
+    let t1 = ((p1 - p0) / d0 - (p2 - p0) / (d0 + d1) + (p2 - p1) / d1) * d1;
+    let t2 = ((p2 - p1) / d1 - (p3 - p1) / (d1 + d2) + (p3 - p2) / d2) * d1;
+    let (w2, w3) = (w * w, w * w * w);
+    p1 * (2.0 * w3 - 3.0 * w2 + 1.0) + t1 * (w3 - 2.0 * w2 + w) + p2 * (-2.0 * w3 + 3.0 * w2) + t2 * (w3 - w2)
+}
+
+/// A vine along `points`, about 1 ft long: a thin stem with small leaves along it, turned every
+/// which way.
+fn vine_along(points: &[DVec3], seed: u32) -> Shape {
+    const SEGMENTS: usize = 16;
+    const SIDES: usize = 4;
+    const RADIUS: f64 = 0.012;
+    let along: Vec<DVec3> = (0..=SEGMENTS)
+        .map(|k| catmull_rom(points, k as f64 / SEGMENTS as f64))
+        .collect();
+    // A ring round each point, square to the stem, its sides' normals pointing out.
+    let rings: Vec<Vec<(DVec3, DVec3)>> = (0..=SEGMENTS)
+        .map(|k| {
+            let ahead = (along[(k + 1).min(SEGMENTS)] - along[k.saturating_sub(1)]).normalize_or(DVec3::Y);
+            let side = ahead.any_orthonormal_vector();
+            let other = ahead.cross(side);
+            (0..=SIDES)
+                .map(|s| {
+                    let a = s as f64 / SIDES as f64 * TAU;
+                    let n = side * a.cos() + other * a.sin();
+                    (along[k] + n * RADIUS, n)
+                })
+                .collect()
+        })
+        .collect();
+    let mut stem = Shape::default();
+    for k in 0..SEGMENTS {
+        for s in 0..SIDES {
+            let [a, b, c, d] = [rings[k][s], rings[k + 1][s], rings[k + 1][s + 1], rings[k][s + 1]];
+            for (p, n) in [a, b, d, b, c, d] {
+                stem.push(p, n, [-1.0, -1.0]);
+            }
+        }
+    }
+    let mut rand = random(seed);
+    let mut leaves: Triangles = Vec::new();
+    let mut t = 0.04;
+    while t < 1.0 {
+        let (x, y, z) = (rand() * PI, rand() * TAU, rand() * PI);
+        let turn = DQuat::from_rotation_z(z) * DQuat::from_rotation_y(y) * DQuat::from_rotation_x(x);
+        let middle = catmull_rom(points, t);
+        let (w, h) = (0.03, 0.02);
+        let corner = |cx: f64, cy: f64| turn * DVec3::new(cx, cy, 0.0) + middle;
+        let [a, b, c, d] = [corner(-w, -h), corner(w, -h), corner(w, h), corner(-w, h)];
+        leaves.push([a, b, c]);
+        leaves.push([a, c, d]);
+        t += 0.05 + rand() * 0.04;
+    }
+    Shape::join([stem, Shape::flat(&leaves)])
+}
+
+/// A vine hanging in a loop between two points 1 ft apart, drawn upward, as it's turned to hang.
+fn vine_loop(seed: u32) -> Shape {
+    let mut rand = random(seed);
+    let sag = 0.4 + rand() * 0.3;
+    let points: Vec<DVec3> = [-0.5, -0.25, 0.0, 0.25, 0.5]
+        .map(|x: f64| DVec3::new(x, sag * (1.0 - 4.0 * x * x), (rand() - 0.5) * 0.12))
+        .to_vec();
+    vine_along(&points, seed)
+}
+
+/// A strand of vine 1 ft long, swaying a little, drawn upward, as it's turned to hang.
+fn vine_strand(seed: u32) -> Shape {
+    let mut rand = random(seed);
+    let points: Vec<DVec3> = [0.0, 0.25, 0.5, 0.75, 1.0]
+        .map(|y: f64| DVec3::new((rand() - 0.5) * 0.12 * y, y, (rand() - 0.5) * 0.12 * y))
+        .to_vec();
+    vine_along(&points, seed)
+}
+
 /// Copies of `t` at each point, scaled by each's size.
 fn at(t: &Triangles, points: &[[f64; 4]]) -> Triangles {
     points
@@ -346,6 +442,8 @@ pub fn variants(name: &str) -> Vec<Shape> {
             DQuat::from_rotation_z(PI / 2.0) * p + DVec3::new(0.0, 0.1, 0.0)
         })),
         "weed" => flat(blades(5, 0.1, [0.6, 1.0], 0.25, 4, 0.2, 6)),
+        "vineLoop" => [7, 8, 9].map(vine_loop).to_vec(),
+        "vine" => [10, 11, 12].map(vine_strand).to_vec(),
         _ => Vec::new(),
     }
 }

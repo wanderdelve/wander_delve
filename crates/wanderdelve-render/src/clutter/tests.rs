@@ -83,10 +83,6 @@ fn every_kinds_shapes_are_made_about_a_foot_big() {
     for (name, kind) in super::KINDS.iter() {
         for part in &kind.parts {
             let shapes = variants(&part.shape);
-            if part.shape.starts_with("vine") {
-                assert!(shapes.is_empty(), "vines wait for cave mouths");
-                continue;
-            }
             assert!(!shapes.is_empty(), "{name}'s {}", part.shape);
             for shape in shapes {
                 assert_eq!(shape.positions.len() % 3, 0);
@@ -112,6 +108,32 @@ fn every_kinds_shapes_are_made_about_a_foot_big() {
     assert!(lily.normals.iter().all(|n| n[1] > 0.99), "a lily pad faces up");
     let patch = &variants("patch")[0];
     assert!(patch.normals.iter().all(|n| n[1] > 0.99), "a patch faces up");
+    // Vines are drawn upward, to hang as they're turned: a strand runs 1 ft up, and a loop hangs
+    // between two points 1 ft apart.
+    let extent = |shape: &super::shapes::Shape, k: usize| {
+        let v = shape.positions.iter().map(|p| p[k]);
+        (
+            v.clone().fold(f32::INFINITY, f32::min),
+            v.fold(f32::NEG_INFINITY, f32::max),
+        )
+    };
+    for strand in variants("vine") {
+        let (lo, hi) = extent(&strand, 1);
+        assert!(
+            lo > -0.1 && (0.95..1.1).contains(&hi),
+            "a strand runs from {lo} to {hi}"
+        );
+    }
+    let loops = variants("vineLoop");
+    assert_eq!(loops.len(), 3);
+    for (a, b) in loops.iter().zip(loops.iter().skip(1)) {
+        assert_ne!(a, b, "each variant is its own");
+    }
+    let (lo, hi) = extent(&loops[0], 0);
+    assert!(
+        (-0.6..-0.45).contains(&lo) && (0.45..0.6).contains(&hi),
+        "a loop spans {lo} to {hi}"
+    );
 }
 
 #[test]
