@@ -1,6 +1,6 @@
 use wanderdelve_ground::{BIOMES, CELL_CORNERS, DrawnTile, TILE_CELLS};
 
-use super::features::cell_looks;
+use super::features::{cell_looks, feature_paint};
 use crate::clutter::cells::near_water;
 
 /// The old client's paint for a made-up tile (`testdata/paint/features.json`, written by the
@@ -103,5 +103,50 @@ fn cells_take_the_looks_their_class_gives_them_as_the_old_client_has_it() {
             ours[wrong[0]],
             theirs[wrong[0]]
         );
+    }
+}
+
+#[test]
+fn chunks_keep_the_layers_most_of_their_cells_have_as_the_old_client_paints_them() {
+    let tile = tile();
+    let [near, runs, _] = near(&tile);
+    let ours = feature_paint(&tile, &near, &runs);
+    let theirs = theirs();
+    let chunks = theirs["chunks"].as_array().unwrap();
+    assert_eq!(ours.chunks.len(), chunks.len());
+    assert!(ours.maps.is_empty());
+    for (c, (ours, theirs)) in ours.chunks.iter().zip(chunks).enumerate() {
+        let looks: Vec<u64> = ours.looks.iter().map(|&v| u64::from(v)).collect();
+        assert_eq!(looks, numbers(&theirs["looks"]), "chunk {c}'s looks");
+        let patches: Vec<u64> = ours.patches.iter().map(|&v| u64::from(v)).collect();
+        assert_eq!(patches, numbers(&theirs["patches"]), "chunk {c}'s patches");
+        let weights = ours
+            .weights
+            .as_ref()
+            .map(|w| w.iter().map(|&v| u64::from(v)).collect::<Vec<_>>());
+        let want = (!theirs["weights"].is_null()).then(|| numbers(&theirs["weights"]));
+        assert_eq!(weights, want, "chunk {c}'s weights");
+    }
+}
+
+#[test]
+fn flat_dry_ground_of_one_biome_is_one_look_a_chunk() {
+    let n = TILE_CELLS;
+    let tile = DrawnTile {
+        heights: vec![5.0; CELL_CORNERS * CELL_CORNERS],
+        terrain: vec![0; n * n],
+        level: None,
+        kind: vec![0; n * n],
+        flow: None,
+        paint: None,
+        mouth: None,
+    };
+    let dry = vec![f32::NAN; n * n];
+    let cells = cell_looks(&tile, &dry, &dry);
+    let paint = feature_paint(&tile, &dry, &dry);
+    for chunk in &paint.chunks {
+        // Its patches only cover some of each cell, so the flat look is the base.
+        assert_eq!(chunk.looks[0], cells.looks[0]);
+        assert!(chunk.looks.len() <= 2, "{chunk:?}");
     }
 }

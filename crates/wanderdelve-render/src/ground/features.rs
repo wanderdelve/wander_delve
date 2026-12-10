@@ -13,7 +13,8 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use serde::Deserialize;
-use wanderdelve_ground::{CELL_CORNERS, CELL_FT, DrawnTile, TILE_CELLS, WATER_TYPES};
+use wanderdelve_ground::paint::{Chunk, LAYERS, POINTS, Paint, WEIGHT_STEPS};
+use wanderdelve_ground::{CELL_CORNERS, CELL_FT, CHUNK_CELLS, DrawnTile, TILE_CELLS, WATER_TYPES};
 
 use crate::clutter::cells::slope_of;
 use crate::looks::LOOKS;
@@ -186,4 +187,150 @@ pub fn cell_looks(tile: &DrawnTile, near: &[f32], runs: &[f32]) -> CellLooks {
         }
     }
     out
+}
+
+/// A chunk painted from its tile's cells' looks: each point weighs the layers of the cells round
+/// it, a layer being a look a cell's class gives it or the patches of one, and the chunk keeps its
+/// LAYERS commonest, the commonest look its base and patches over the rest.
+fn chunk_from_cells(cells: &CellLooks, c: usize) -> Chunk {
+    let n = TILE_CELLS;
+    let chunks = n / CHUNK_CELLS;
+    let (ci, cj) = ((c % chunks) * CHUNK_CELLS, (c / chunks) * CHUNK_CELLS);
+    // Each layer by its key, as the old client keys them: `s<look>` or `p<look>:<share>`.
+    let mut layers: HashMap<String, (u16, u8)> = HashMap::new();
+    let mut shares: Vec<Vec<(String, f64)>> = Vec::with_capacity(POINTS * POINTS);
+    let mut totals: Vec<(String, f64)> = Vec::new();
+    for j in 0..POINTS {
+        for i in 0..POINTS {
+            let mut counts: Vec<(String, f64)> = Vec::new();
+            let mut add = |key: String, layer: (u16, u8)| {
+                layers.insert(key.clone(), layer);
+                match counts.iter_mut().find(|(k, _)| *k == key) {
+                    Some((_, v)) => *v += 1.0,
+                    None => counts.push((key, 1.0)),
+                }
+            };
+            let mut seen = 0.0;
+            for b in (cj + j) as i64 - 1..=(cj + j) as i64 {
+                for a in (ci + i) as i64 - 1..=(ci + i) as i64 {
+                    if a < 0 || b < 0 || a >= n as i64 || b >= n as i64 {
+                        continue;
+                    }
+                    let k = b as usize * n + a as usize;
+                    add(format!("s{}", cells.looks[k]), (cells.looks[k], 0));
+                    if cells.shares[k] > 0 {
+                        add(
+                            format!("p{}:{}", cells.patches[k], cells.shares[k]),
+                            (cells.patches[k], cells.shares[k]),
+                        );
+                    }
+                    seen += 1.0;
+                }
+            }
+            for (key, v) in &mut counts {
+                *v /= seen;
+                match totals.iter_mut().find(|(k, _)| k == key) {
+                    Some((_, t)) => *t += *v,
+                    None => totals.push((key.clone(), *v)),
+                }
+            }
+            shares.push(counts);
+        }
+    }
+    totals.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let ranked: Vec<&String> = totals.iter().map(|(k, _)| k).collect();
+    let base = ranked
+        .iter()
+        .find(|k| k.starts_with('s'))
+        .copied()
+        .expect("a cell's own look");
+    let over: Vec<&String> = ranked
+        .iter()
+        .filter(|k| **k != base)
+        .take(LAYERS - 1)
+        .copied()
+        .collect();
+    let solids: Vec<&String> = std::iter::once(base)
+        .chain(over.iter().filter(|k| k.starts_with('s')).copied())
+        .collect();
+    let kept: Vec<&String> = solids
+        .iter()
+        .copied()
+        .chain(over.iter().filter(|k| k.starts_with('p')).copied())
+        .collect();
+    if kept.len() == 1 {
+        return Chunk {
+            looks: vec![layers[base].0],
+            weights: None,
+            patches: [0; 3],
+        };
+    }
+    let count =
+        |counts: &[(String, f64)], key: &str| counts.iter().find(|(k, _)| k == key).map_or(0.0, |(_, v)| *v);
+    let step = |v: f64| (v * f64::from(WEIGHT_STEPS) + 0.5).floor() as u8;
+    let mut weights = vec![0u8; POINTS * POINTS * 3];
+    for (p, counts) in shares.iter().enumerate() {
+        // Looks stacked from the top down: each shows its share of what's left under the ones
+        // over it.
+        let sum: f64 = solids.iter().map(|k| count(counts, k)).sum();
+        let mut left = 1.0;
+        for l in (1..solids.len()).rev() {
+            let f = count(counts, solids[l]) / if sum == 0.0 { 1.0 } else { sum };
+            let a = if left > 1e-6 { (f / left).min(1.0) } else { 0.0 };
+            weights[p * 3 + l - 1] = step(a);
+            left *= 1.0 - a;
+        }
+        // Patches over them, where the cells round have them.
+        for l in solids.len()..kept.len() {
+            weights[p * 3 + l - 1] = step(count(counts, kept[l]));
+        }
+    }
+    let looks: Vec<u16> = kept.iter().map(|k| layers[*k].0).collect();
+    let mut patches = [0u8; 3];
+    for (n, k) in kept.iter().skip(1).take(3).enumerate() {
+        patches[n] = layers[*k].1;
+    }
+    tidy(looks, &weights, patches)
+}
+
+/// A chunk with its looks that never show taken out: a look over the base whose weights are all
+/// 0.
+fn tidy(looks: Vec<u16>, weights: &[u8], patches: [u8; 3]) -> Chunk {
+    let keep: Vec<usize> = (1..looks.len().min(4))
+        .filter(|&l| weights.iter().skip(l - 1).step_by(3).any(|&w| w > 0))
+        .collect();
+    if keep.is_empty() {
+        return Chunk {
+            looks: vec![looks[0]],
+            weights: None,
+            patches: [0; 3],
+        };
+    }
+    let mut out = vec![0u8; POINTS * POINTS * 3];
+    for k in 0..POINTS * POINTS {
+        for (n, &l) in keep.iter().enumerate() {
+            out[k * 3 + n] = weights[k * 3 + l - 1];
+        }
+    }
+    let mut kept_patches = [0u8; 3];
+    for (n, &l) in keep.iter().enumerate() {
+        kept_patches[n] = patches[l - 1];
+    }
+    Chunk {
+        looks: std::iter::once(looks[0])
+            .chain(keep.iter().map(|&l| looks[l]))
+            .collect(),
+        weights: Some(out),
+        patches: kept_patches,
+    }
+}
+
+/// A tile's paint from its features, its cells' looks as `cell_looks` gives them.
+pub fn feature_paint(tile: &DrawnTile, near: &[f32], runs: &[f32]) -> Paint {
+    let cells = cell_looks(tile, near, runs);
+    let chunks = (TILE_CELLS / CHUNK_CELLS).pow(2);
+    Paint {
+        chunks: (0..chunks).map(|c| chunk_from_cells(&cells, c)).collect(),
+        maps: HashMap::new(),
+    }
 }
