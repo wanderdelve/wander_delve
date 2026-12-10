@@ -353,3 +353,19 @@ pub fn check_mail(ctx: &egui::Context, mail: &Mail, at: [f64; 3]) -> Option<Clie
         });
     asked
 }
+
+/// A note over the menu's button in the bottom right of `screen` while `unread` letters wait.
+pub fn unread_note(ctx: &egui::Context, screen: egui::Rect, unread: i64) {
+    let text = match unread {
+        ..=0 => return,
+        1 => "1 unread letter".to_string(),
+        n => format!("{n} unread letters"),
+    };
+    egui::Area::new(egui::Id::unique("unread mail"))
+        .pivot(egui::Align2::RIGHT_BOTTOM)
+        .fixed_pos(screen.right_bottom() + egui::vec2(-12.0, -48.0))
+        .interactable(false)
+        .show(ctx, |ui| {
+            ui.label(theme::muted(text));
+        });
+}

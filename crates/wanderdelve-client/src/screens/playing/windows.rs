@@ -92,13 +92,45 @@ impl Session {
         }
         crate::professions_view::using_bar(ctx, &self.crafts, self.scene.now());
         let bindings = self.keys.bindings(&shared.options.keys);
-        for message in self
-            .menu
-            .show(ctx, ctx.content_rect(), self.scene.now(), |action| {
-                crate::keys::label_of(bindings.key_of(action))
-            })
-        {
+        let screen = ctx.content_rect();
+        let walking = &mut self.walking;
+        let host = self.host.as_ref();
+        let who = self.scene.you.as_ref().map_or("Your", |you| you.name.as_str());
+        let (lan, lan_password, lan_problem) = (&mut self.lan, &mut self.lan_password, &mut self.lan_problem);
+        let more = |ui: &mut egui::Ui| {
+            if let Some(walking) = walking.as_mut() {
+                let label = if walking.walk_to.on {
+                    "Walk to a click: on"
+                } else {
+                    "Walk to a click: off"
+                };
+                if ui.button(label).clicked() {
+                    walking.walk_to.toggle(&mut walking.walker);
+                }
+                if let Some(why) = &walking.walk_to.why {
+                    ui.label(crate::theme::muted(why.as_str()));
+                }
+            }
+            if let Some(host) = host {
+                ui.add_space(4.0);
+                super::open_to_lan(ui, host, who, lan, lan_password, lan_problem, shared.lan_port);
+            }
+            ui.separator();
+        };
+        for message in self.menu.show(
+            ctx,
+            screen,
+            self.scene.now(),
+            |action| crate::keys::label_of(bindings.key_of(action)),
+            more,
+        ) {
             self.conn.send(message);
+        }
+        crate::mail_view::unread_note(ctx, screen, self.mail.unread);
+        if let Some(class) = crate::menu::pick_a_class(ctx, &self.scene.classes) {
+            self.conn.send(ClientMessage::Pick(
+                wanderdelve_protocol::messages::PickFromClient { class },
+            ));
         }
         let asked = self
             .library_windows

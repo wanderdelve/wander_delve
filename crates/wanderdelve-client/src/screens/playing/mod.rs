@@ -11,7 +11,6 @@ use std::sync::Arc;
 
 use egui::Vec2;
 use wanderdelve_protocol::login::Credentials;
-use wanderdelve_protocol::messages::{ClientMessage, PickFromClient};
 
 use crate::net::Login;
 use crate::screen::{Nav, Screen};
@@ -103,7 +102,7 @@ impl PlayingScreen {
 }
 
 impl Session {
-    /// A frame of play: the windows, the side panel, and the world view. Gives where to go, if
+    /// A frame of play: the windows and the world view. Gives where to go, if
     /// you leave.
     fn frame(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
         // What you typed lately and the meter's state carry on from your last session.
@@ -116,110 +115,29 @@ impl Session {
         self.keys
             .window(ui.ctx(), &shared.options.keys, self.host.as_ref());
         self.show_windows(ui.ctx(), shared);
-        let mut nav = Nav::Stay;
-        ui.horizontal_top(|ui| {
-            if self.side_panel(ui, shared) {
-                nav = Nav::Back;
-            }
-            ui.separator();
-            let (rect, response) = ui.allocate_exact_size(
-                ui.available_size().max(Vec2::splat(1.0)),
-                egui::Sense::click_and_drag(),
-            );
-            response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Canvas, true, "World view"));
-            // The view has you walking for the frame, and hands you back after it.
-            let Some(mut walking) = self.walking.take() else {
-                ui.painter().rect_filled(rect, 8.0, theme::PANEL);
-                return;
-            };
+        let (rect, response) = ui.allocate_exact_size(
+            ui.available_size().max(Vec2::splat(1.0)),
+            egui::Sense::click_and_drag(),
+        );
+        let here = match (&self.walking, &self.scene.you) {
+            (Some(walking), _) => Some(walking.walker.at),
+            (None, Some(you)) => Some(you.at),
+            (None, None) => None,
+        };
+        // Where you are, for those who hear the screen read.
+        response.widget_info(|| {
+            let mut info = egui::WidgetInfo::labeled(egui::Role::Canvas, true, "World view");
+            info.current_text_value = here.map(at);
+            info
+        });
+        if let Some(mut walking) = self.walking.take() {
             self.view(ui, shared, rect, &response, &mut walking);
             self.walking = Some(walking);
-        });
-        nav
-    }
-
-    /// The panel at the side: the server, a class to pick, you, your mail, who's near you,
-    /// walking to a click, opening to LAN, and Leave. Gives whether you leave.
-    fn side_panel(&mut self, ui: &mut egui::Ui, shared: &Shared) -> bool {
-        ui.vertical(|ui| {
-            ui.set_width(300.0);
-            ui.label(theme::section("Server"));
-            ui.label(self.server.as_str());
-            if !self.message.is_empty() {
-                ui.label(theme::muted(self.message.as_str()));
-            }
-            ui.add_space(12.0);
-            let scene = &self.scene;
-            if !scene.classes.is_empty() {
-                ui.label(theme::section("Pick a class"));
-                for class in &scene.classes {
-                    if ui.button(class).clicked() {
-                        self.conn
-                            .send(ClientMessage::Pick(PickFromClient { class: class.clone() }));
-                    }
-                }
-                ui.add_space(12.0);
-            }
-            ui.label(theme::section("You"));
-            match &scene.you {
-                Some(you) => {
-                    ui.label(&you.name);
-                    let here = self.walking.as_ref().map_or(you.at, |w| w.walker.at);
-                    ui.label(theme::muted(at(here)));
-                }
-                None => {
-                    ui.label(theme::muted("Entering…"));
-                }
-            }
-            match self.mail.unread {
-                0 => {}
-                1 => {
-                    ui.label(theme::muted("You have an unread letter."));
-                }
-                n => {
-                    ui.label(theme::muted(format!("You have {n} unread letters.")));
-                }
-            }
-            ui.add_space(12.0);
-            ui.label(theme::section("Near you"));
-            if scene.near.is_empty() {
-                ui.label(theme::muted("No one."));
-            }
-            for character in scene.near.values() {
-                ui.label(format!("{} · {}", character.name, at(character.at)));
-            }
-            if let Some(walking) = self.walking.as_mut() {
-                ui.add_space(12.0);
-                let label = if walking.walk_to.on {
-                    "Walk to: on"
-                } else {
-                    "Walk to: off"
-                };
-                if ui.button(label).clicked() {
-                    walking.walk_to.toggle(&mut walking.walker);
-                }
-                if let Some(why) = &walking.walk_to.why {
-                    ui.label(theme::muted(why.as_str()));
-                }
-            }
-            if let Some(host) = &self.host {
-                ui.add_space(12.0);
-                let who = scene.you.as_ref().map_or("Your", |you| you.name.as_str());
-                open_to_lan(
-                    ui,
-                    host,
-                    who,
-                    &mut self.lan,
-                    &mut self.lan_password,
-                    &mut self.lan_problem,
-                    shared.lan_port,
-                );
-            }
-            ui.add_space(16.0);
-            // Leave goes at once, as the menu's Leave now does, and so does being logged off.
-            ui.button("Leave").clicked() || self.menu.leave
-        })
-        .inner
+        } else {
+            ui.painter().rect_filled(rect, 8.0, theme::PANEL);
+        }
+        // Leave goes at once, as being logged off does.
+        if self.menu.leave { Nav::Back } else { Nav::Stay }
     }
 }
 

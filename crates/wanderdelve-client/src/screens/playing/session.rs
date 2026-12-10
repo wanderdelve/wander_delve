@@ -16,10 +16,6 @@ use crate::walking::Walking;
 
 /// Being in the game.
 pub(super) struct Session {
-    /// Where you play, as the screen says it.
-    pub(super) server: String,
-    /// What the server says of itself.
-    pub(super) message: String,
     pub(super) conn: Connection,
     pub(super) scene: Scene,
     /// The world's content and ground, from its files or its package.
@@ -118,8 +114,8 @@ pub(super) struct Session {
 }
 
 impl Session {
+    /// A session on `conn`, the server's own `message` the log's first line.
     pub(super) fn new(
-        server: String,
         message: String,
         conn: Connection,
         source: Option<Arc<Source>>,
@@ -142,9 +138,7 @@ impl Session {
                 crate::looks::Looks::of(&casters).with_origins(&wanderdelve_world::World::origin_jsons_in(f))
             })
             .unwrap_or_default();
-        Session {
-            server,
-            message,
+        let mut session = Session {
             conn,
             scene: Scene::default(),
             source,
@@ -201,7 +195,11 @@ impl Session {
             stingers: Vec::new(),
             record_windows: crate::records_view::RecordWindows::default(),
             book,
+        };
+        if !message.is_empty() {
+            session.log.add(message, "system", "");
         }
+        session
     }
 
     /// Takes in what the server said: you enter the world as it welcomes you, and go to another

@@ -48,15 +48,34 @@ fn run_until(harness: &mut Harness<'static, App>, what: &str, done: impl Fn(&Har
     }
 }
 
-/// Clicks Leave till Playing's gone. Messages may still be arriving, moving things about, so a
-/// click can land where Leave was a frame before: it clicks again each frame till one takes.
+/// Leaves from the menu, till Playing's gone. Messages may still be arriving, moving things
+/// about, so a click can land where a button was a frame before: it opens the menu and clicks
+/// Leave now each frame till one takes.
 fn leave(harness: &mut Harness<'static, App>) {
-    run_until(harness, "left", |h| match h.query_by_label("Leave") {
-        Some(leave) => {
-            leave.click();
-            false
+    run_until(harness, "left", |h| {
+        if h.query_by_label("World view").is_none() {
+            return true;
         }
-        None => true,
+        let menu = h.query_by_role_and_label(Role::Button, "Menu");
+        match (h.query_all_by_label("Leave now").next(), menu) {
+            (Some(leave), _) => leave.click(),
+            (None, Some(menu)) => menu.click(),
+            (None, None) => {}
+        }
+        false
+    });
+}
+
+/// Opens play's menu, if it isn't.
+fn open_the_menu(harness: &mut Harness<'static, App>) {
+    run_until(harness, "the menu opened", |h| {
+        if h.query_by_label("Leave now").is_some() {
+            return true;
+        }
+        if let Some(menu) = h.query_by_role_and_label(Role::Button, "Menu") {
+            menu.click();
+        }
+        false
     });
 }
 
@@ -84,7 +103,14 @@ fn join_as_nev(shared: crate::Shared, password: &str) -> Harness<'static, App> {
     harness
 }
 
-/// Picks Nev's character in Play and enters, till it's in the game going by Nev's name.
+/// Whether you're in the game: the world view knows where you are.
+fn entered(harness: &Harness<'static, App>) -> bool {
+    harness
+        .query_by_label("World view")
+        .is_some_and(|view| view.accesskit_node().value().is_some())
+}
+
+/// Picks Nev's character in Play and enters, till it's in the game.
 fn enter_as_nev(harness: &mut Harness<'static, App>) {
     wait_for(harness, "Fixture");
     harness.get_by_label("Fixture").click();
@@ -95,7 +121,7 @@ fn enter_as_nev(harness: &mut Harness<'static, App>) {
     // The next screen spins while it starts, so this runs a frame, not till still.
     harness.get_by_label("Enter").click();
     harness.step();
-    run_until(harness, "entered", |h| h.query_by_label("Nev").is_some());
+    run_until(harness, "entered", entered);
 }
 
 #[test]
@@ -111,8 +137,9 @@ fn enter_plays_your_character_on_the_server_and_leave_leaves() {
     wait_for_enabled(&mut harness, "Enter");
     harness.get_by_label("Enter").click();
     harness.step();
-    run_until(&mut harness, "entered", |h| h.query_by_label("Nev").is_some());
-    assert!(harness.query_by_label_contains("Test server · ").is_some());
+    run_until(&mut harness, "entered", entered);
+    // Only a game of your own opens to LAN.
+    open_the_menu(&mut harness);
     assert!(harness.query_by_label("FRIENDS").is_none());
     leave(&mut harness);
     assert_eq!(harness.state().titles(), ["Join", "Test server"]);
@@ -126,7 +153,6 @@ fn with_no_server_enter_plays_alone_and_leaving_saves() {
 
     let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
     enter_as_nev(&mut harness);
-    assert!(harness.query_by_label("Alone").is_some());
     leave(&mut harness);
     assert_eq!(harness.state().titles(), ["Play"]);
 
@@ -146,6 +172,7 @@ fn alone_you_can_open_the_game_to_lan_and_close_it() {
     shared.worlds = Arc::new(your_worlds(dir.path()));
     let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
     enter_as_nev(&mut harness);
+    open_the_menu(&mut harness);
     assert!(harness.query_by_label("FRIENDS").is_some());
     harness.get_by_label("Open to LAN").click();
     harness.step();
@@ -153,10 +180,29 @@ fn alone_you_can_open_the_game_to_lan_and_close_it() {
         h.query_by_label("Close to LAN").is_some()
     });
     assert!(harness.query_by_label_contains("Certificate ").is_some());
-    harness.get_by_label("Close to LAN").click();
-    harness.step();
+    // The menu centres itself again as what's in it changes, so a click can land where the
+    // button was a frame before: it clicks each frame till one takes.
     run_until(&mut harness, "closed", |h| {
+        if let Some(close) = h.query_by_label("Close to LAN") {
+            close.click();
+        }
         h.query_by_label("Open to LAN").is_some()
+    });
+    leave(&mut harness);
+}
+
+#[test]
+fn walking_to_a_click_is_turned_on_and_off_from_the_menu() {
+    let (dir, mut shared) = fresh();
+    shared.worlds = Arc::new(your_worlds(dir.path()));
+    let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
+    enter_as_nev(&mut harness);
+    open_the_menu(&mut harness);
+    run_until(&mut harness, "turned on", |h| {
+        if let Some(off) = h.query_by_label("Walk to a click: off") {
+            off.click();
+        }
+        h.query_by_label("Walk to a click: on").is_some()
     });
     leave(&mut harness);
 }
@@ -273,7 +319,7 @@ fn on_an_open_server_you_log_in_to_make_and_play_characters() {
     wait_for_enabled(&mut harness, "Enter");
     harness.get_by_label("Enter").click();
     harness.step();
-    run_until(&mut harness, "entered", |h| h.query_by_label("Nev").is_some());
+    run_until(&mut harness, "entered", entered);
     leave(&mut harness);
 
     // The login it took is remembered, and filled in next time.
@@ -320,11 +366,8 @@ fn a_server_that_isnt_there_says_so() {
 
 /// The place the You label shows.
 fn where_you_are(harness: &Harness<'static, App>) -> [f64; 3] {
-    let label = harness
-        .query_all_by_label_contains("x ")
-        .filter_map(|node| node.accesskit_node().value())
-        .find(|label| label.starts_with("x "))
-        .expect("where you are");
+    let view = harness.get_by_label("World view");
+    let label = view.accesskit_node().value().expect("where you are");
     let parts: Vec<f64> = label
         .split(", ")
         .map(|part| part.split(' ').nth(1).unwrap().parse().unwrap())
@@ -420,9 +463,7 @@ fn alone_a_character_keeps_its_own_keys_and_has_them_next_time() {
     wait_for_enabled(&mut harness, "Enter");
     harness.get_by_label("Enter").click();
     harness.step();
-    run_until(&mut harness, "entered again", |h| {
-        h.query_by_label("Nev").is_some()
-    });
+    run_until(&mut harness, "entered again", entered);
     harness.key_press(egui::Key::K);
     run_until(&mut harness, "had its keys", |h| h.query_by_label("F").is_some());
     tap(&mut harness, "This character keeps its own keys");
@@ -454,7 +495,7 @@ fn the_social_window_keeps_allies_and_a_party_invite_is_answered() {
     wait_for_enabled(&mut harness, "Enter");
     harness.get_by_label("Enter").click();
     harness.step();
-    run_until(&mut harness, "entered", |h| h.query_by_label("Nev").is_some());
+    run_until(&mut harness, "entered", entered);
     let pins = Arc::new(crate::pins::Pins::default());
     let ada = crate::net::connect(&server.addr, &pins, &Login::Named("Ada".into()), None, || {});
 
@@ -557,7 +598,7 @@ fn enter_alone_as_a_knight_in(world: Vec<u8>) -> (tempfile::TempDir, Harness<'st
     wait_for_enabled(&mut harness, "Enter");
     harness.get_by_label("Enter").click();
     harness.step();
-    run_until(&mut harness, "entered", |h| h.query_by_label("Nev").is_some());
+    run_until(&mut harness, "entered", entered);
     (dir, harness, worlds, id)
 }
 
@@ -668,7 +709,7 @@ fn enter_by_the_captain(quests: &'static [u8]) -> (tempfile::TempDir, Harness<'s
     wait_for_enabled(&mut harness, "Enter");
     harness.get_by_label("Enter").click();
     harness.step();
-    run_until(&mut harness, "entered", |h| h.query_by_label("Nev").is_some());
+    run_until(&mut harness, "entered", entered);
     (dir, harness)
 }
 
@@ -860,7 +901,7 @@ fn entering_somewhere_else_puts_you_out_here_with_try_again_not_a_retry() {
         shared.server = Some(server.addr.clone());
         let playing = PlayingScreen::new(&server.addr, "fixture", Login::Named("Ada".into()), None);
         let mut harness = testing::harness(App::new(playing, shared));
-        run_until(&mut harness, "entered", |h| h.query_by_label("Ada").is_some());
+        run_until(&mut harness, "entered", entered);
         (dir, harness)
     };
     let (_first_dir, mut first) = enter();
@@ -870,7 +911,7 @@ fn entering_somewhere_else_puts_you_out_here_with_try_again_not_a_retry() {
     });
     assert!(first.query_by_label("Try again").is_some());
     assert!(first.query_by_label("Reconnecting").is_none());
-    assert!(second.query_by_label("Ada").is_some(), "the second plays on");
+    assert!(entered(&second), "the second plays on");
 }
 
 #[test]
@@ -881,7 +922,7 @@ fn a_dropped_connection_tries_to_enter_again() {
     shared.server = Some(server.addr.clone());
     let playing = PlayingScreen::new(&server.addr, "fixture", Login::Named("Ada".into()), None);
     let mut harness = testing::harness(App::new(playing, shared));
-    run_until(&mut harness, "entered", |h| h.query_by_label("Ada").is_some());
+    run_until(&mut harness, "entered", entered);
     drop(server);
     run_until(&mut harness, "reconnecting", |h| {
         h.query_by_label("Reconnecting").is_some()

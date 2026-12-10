@@ -2,7 +2,6 @@
 //! entering again when the connection drops, and the pages shown meanwhile.
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use wanderdelve_protocol::status::Status;
 use wanderdelve_world::files::Files;
@@ -40,7 +39,6 @@ pub(super) enum Stage {
 /// What the server said, and which of your worlds it runs.
 pub(super) struct Checked {
     status: Status,
-    ping: Duration,
     world: Option<String>,
     /// That world's content, here.
     source: Option<Arc<Source>>,
@@ -61,7 +59,7 @@ impl PlayingScreen {
         let worlds = shared.worlds.clone();
         let pins = shared.pins.clone();
         self.stage = Stage::Checking(Loading::start(ctx, move || {
-            let (status, ping) = net::status(&addr, &pins)?;
+            let (status, _ping) = net::status(&addr, &pins)?;
             let world = worlds.by_hash(&status.world.hash);
             let source = world
                 .as_ref()
@@ -70,7 +68,6 @@ impl PlayingScreen {
                 .map(|files| Arc::new(Source::from(files)));
             Ok(Checked {
                 status,
-                ping,
                 world,
                 source,
                 pins,
@@ -107,7 +104,7 @@ impl PlayingScreen {
         let repaint = ctx.clone();
         let conn = host.connect(&self.login, move || repaint.request_repaint());
         let source = Some(host.world().source.clone());
-        let mut session = Session::new("Alone".into(), String::new(), conn, source, Some(host));
+        let mut session = Session::new(String::new(), conn, source, Some(host));
         session.keys = crate::character_keys::Keys::new(crate::character_keys::Store::Alone, &self.login);
         session.keys.read(ctx, session.host.as_ref());
         Stage::Playing(Box::new(session))
@@ -120,7 +117,6 @@ impl PlayingScreen {
         };
         let Checked {
             status,
-            ping,
             world,
             source,
             pins,
@@ -144,13 +140,7 @@ impl PlayingScreen {
                 let conn = net::connect(addr, &pins, &self.login, self.logs_in.as_ref(), move || {
                     repaint.request_repaint()
                 });
-                let mut session = Session::new(
-                    format!("{server} · {} ms", ping.as_millis()),
-                    status.message,
-                    conn,
-                    source,
-                    None,
-                );
+                let mut session = Session::new(status.message, conn, source, None);
                 let store = crate::character_keys::Store::Server {
                     addr: addr.clone(),
                     pins,

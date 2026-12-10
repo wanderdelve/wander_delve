@@ -47,13 +47,21 @@ fn harness(menu: Menu) -> Harness<'static, Shown> {
             |ui, (menu, sent): &mut Shown| {
                 crate::theme::install(ui.ctx());
                 let screen = ui.ctx().content_rect();
-                sent.extend(menu.show(ui.ctx(), screen, 100.0, |action| {
-                    if action == "quests" {
-                        "L".into()
-                    } else {
-                        String::new()
-                    }
-                }));
+                sent.extend(menu.show(
+                    ui.ctx(),
+                    screen,
+                    100.0,
+                    |action| {
+                        if action == "quests" {
+                            "L".into()
+                        } else {
+                            String::new()
+                        }
+                    },
+                    |ui| {
+                        ui.label("Play's own");
+                    },
+                ));
             },
             (menu, Vec::new()),
         );
@@ -73,6 +81,7 @@ fn the_menu_runs_an_entry_as_its_key_and_logs_off() {
     assert!(!h.state().0.open, "it closes as one's picked");
     h.get_by_label("Menu").click();
     h.run();
+    h.get_by_label("Play's own");
     h.get_by_label("Log off").click();
     h.run();
     assert_eq!(h.state().1, vec![ClientMessage::LogOff(LogOffFromClient {})]);
@@ -96,4 +105,28 @@ fn the_countdown_stays_or_leaves_now() {
     h.get_by_label("Leave now").click();
     h.run();
     assert!(h.state().0.leave);
+}
+
+#[test]
+fn a_character_with_no_class_picks_one_from_a_window() {
+    let classes = vec!["Knight".to_string(), "Cleric".to_string()];
+    let mut h = Harness::builder().build_ui_state(
+        |ui, (classes, picked): &mut (Vec<String>, Option<String>)| {
+            crate::theme::install(ui.ctx());
+            if let Some(class) = crate::menu::pick_a_class(ui.ctx(), classes) {
+                *picked = Some(class);
+            }
+        },
+        (classes, None),
+    );
+    h.run();
+    h.get_by_label("Pick a class");
+    h.get_by_label("Cleric").click();
+    h.run();
+    assert_eq!(h.state().1.as_deref(), Some("Cleric"));
+
+    // With a class, there's nothing to pick.
+    h.state_mut().0.clear();
+    h.run();
+    assert!(h.query_by_label("Pick a class").is_none());
 }

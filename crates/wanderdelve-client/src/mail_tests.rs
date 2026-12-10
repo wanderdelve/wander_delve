@@ -362,3 +362,25 @@ fn at_a_mailbox_check_mail_opens_it_and_closing_the_window_shuts_it() {
     harness.run();
     assert_eq!(sent(&mut harness), [serde_json::json!({"type": "closeMail"})]);
 }
+
+#[test]
+fn unread_letters_show_as_a_note_by_the_menu() {
+    use egui_kittest::Harness;
+    use egui_kittest::kittest::Queryable;
+    let mut h = Harness::builder().build_ui_state(
+        |ui, unread: &mut i64| {
+            crate::theme::install(ui.ctx());
+            let screen = ui.ctx().content_rect();
+            crate::mail_view::unread_note(ui.ctx(), screen, *unread);
+        },
+        0,
+    );
+    h.run();
+    assert!(h.query_by_label_contains("unread").is_none());
+    *h.state_mut() = 1;
+    h.run();
+    h.get_by_label("1 unread letter");
+    *h.state_mut() = 3;
+    h.run();
+    h.get_by_label("3 unread letters");
+}

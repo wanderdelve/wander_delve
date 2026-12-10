@@ -98,14 +98,15 @@ impl Menu {
     }
 
     /// Draws the menu's button in the bottom right of `screen`, the menu while it's open, and the
-    /// countdown while you log off, at `now`. `key_of(action)` is the label of its key. Gives what
-    /// to send.
+    /// countdown while you log off, at `now`. `key_of(action)` is the label of its key. `more`
+    /// draws what play adds to the menu, under its windows. Gives what to send.
     pub fn show(
         &mut self,
         ctx: &egui::Context,
         screen: egui::Rect,
         now: f64,
         key_of: impl Fn(&str) -> String,
+        more: impl FnOnce(&mut egui::Ui),
     ) -> Vec<ClientMessage> {
         let mut send = Vec::new();
         egui::Area::new(egui::Id::unique("menu button"))
@@ -137,6 +138,7 @@ impl Menu {
                         });
                     }
                     ui.separator();
+                    more(ui);
                     if ui.button("Log off").clicked() {
                         send.push(ClientMessage::LogOff(LogOffFromClient {}));
                         self.open = false;
@@ -169,6 +171,27 @@ impl Menu {
         }
         send
     }
+}
+
+/// While the character has no class, a window in the middle to pick one from `classes`. Gives
+/// the one picked.
+pub fn pick_a_class(ctx: &egui::Context, classes: &[String]) -> Option<String> {
+    if classes.is_empty() {
+        return None;
+    }
+    let mut picked = None;
+    egui::Window::new("Pick a class")
+        .resizable(false)
+        .collapsible(false)
+        .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+        .show(ctx, |ui| {
+            for class in classes {
+                if ui.button(class).clicked() {
+                    picked = Some(class.clone());
+                }
+            }
+        });
+    picked
 }
 
 /// Calls off logging off.
