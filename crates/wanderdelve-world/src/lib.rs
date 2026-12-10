@@ -25,6 +25,9 @@ pub mod quests;
 #[cfg(test)]
 mod quests_tests;
 mod recipesources;
+pub mod source;
+#[cfg(test)]
+mod source_tests;
 pub mod zones;
 mod shipped {
     include!(concat!(env!("OUT_DIR"), "/shipped.rs"));

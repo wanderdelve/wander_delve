@@ -1,0 +1,164 @@
+//! A world's content read the same from today's files and from a World package.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use serde_json::{Map, Value, json};
+use wanderdelve_source::land::Land;
+use wanderdelve_source::{Kind, Manifest, Package, PackageSet};
+
+use crate::files::Files;
+use crate::source::Source;
+
+fn write(root: &Path, path: &str, text: &str) {
+    let at = root.join(path);
+    std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+    std::fs::write(at, text).unwrap();
+}
+
+fn map(v: Value) -> Map<String, Value> {
+    match v {
+        Value::Object(m) => m,
+        _ => panic!("not an object"),
+    }
+}
+
+/// A small world in today's files.
+fn files() -> (tempfile::TempDir, Source) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    write(
+        root,
+        "world.json",
+        r#"{"version": 2, "name": "Small", "levelCap": 20, "continents": [{"key": "main", "name": "Main"}]}"#,
+    );
+    write(
+        root,
+        "creatures/gobl0001.json",
+        r#"{"id": "gobl0001", "name": "Goblin"}"#,
+    );
+    write(root, "creatures/stock/wolf.json", r#"{"name": "Wolf"}"#);
+    write(
+        root,
+        "items/mine.json",
+        r#"{"items": [{"id": "ring", "name": "Ring"}, {"name": "no id"}]}"#,
+    );
+    write(root, "models.json", r#"{"bodies": {"tyrant": {"reach": 6}}}"#);
+    write(
+        root,
+        "factions.json",
+        r#"[{"id": "fact0002", "name": "B"}, {"id": "fact0001", "name": "A"}]"#,
+    );
+    write(root, "lore/a.md", "lore");
+    write(
+        root,
+        "places/continents/main/quests.json",
+        r#"{"version": 1, "quests": [{"id": "q2"}, {"id": "q1"}]}"#,
+    );
+    write(
+        root,
+        "places/continents/main/layout.json",
+        r#"{"version": 2, "zones": [{"id": "z1"}], "locations": [{"id": "l1"}]}"#,
+    );
+    write(
+        root,
+        "places/continents/main/caves/layout.json",
+        r#"{"version": 3, "networks": [{"slug": "mine"}]}"#,
+    );
+    let source = Source::from(Files::open(root).unwrap());
+    (dir, source)
+}
+
+/// The same world as a package.
+fn package() -> (tempfile::TempDir, Source) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("small");
+    let mut p = Package::new(Manifest::new("small", Kind::World, "Small"));
+    let put = |r: &mut wanderdelve_source::Records, kind: &str, id: &str, v: Value| {
+        r.insert(kind, id, map(v)).unwrap()
+    };
+    put(
+        &mut p.records,
+        "world",
+        "settings",
+        json!({"name": "Small", "levelCap": 20}),
+    );
+    put(
+        &mut p.records,
+        "creatures",
+        "gobl0001",
+        json!({"id": "gobl0001", "name": "Goblin"}),
+    );
+    put(&mut p.records, "creatures", "stock/wolf", json!({"name": "Wolf"}));
+    put(
+        &mut p.records,
+        "items",
+        "mine/ring",
+        json!({"id": "ring", "name": "Ring"}),
+    );
+    put(&mut p.records, "bodies", "tyrant", json!({"reach": 6}));
+    put(
+        &mut p.records,
+        "factions",
+        "fact0001",
+        json!({"id": "fact0001", "name": "A"}),
+    );
+    put(
+        &mut p.records,
+        "factions",
+        "fact0002",
+        json!({"id": "fact0002", "name": "B"}),
+    );
+    let mut land = Land::new("main").unwrap();
+    land.settings = map(json!({"name": "Main"}));
+    put(&mut land.records, "quests", "q1", json!({"id": "q1"}));
+    put(&mut land.records, "quests", "q2", json!({"id": "q2"}));
+    put(&mut land.records, "zones", "z1", json!({"id": "z1"}));
+    put(&mut land.records, "locations", "l1", json!({"id": "l1"}));
+    put(
+        &mut land.records,
+        "cave-networks",
+        "mine",
+        json!({"slug": "mine"}),
+    );
+    p.lands.insert("main".into(), land);
+    p.write(&path).unwrap();
+    write(&path, "assets/lore/a.md", "lore");
+    let set = Arc::new(PackageSet::open(&[path]).unwrap());
+    let source = Source::package(set, "small").unwrap();
+    (dir, source)
+}
+
+#[test]
+fn a_world_reads_the_same_from_files_and_from_a_package() {
+    let ((_a, files), (_b, package)) = (files(), package());
+    for kind in ["creatures", "items", "bodies", "factions", "classes"] {
+        assert_eq!(files.records(kind), package.records(kind), "{kind}");
+    }
+    for kind in ["quests", "zones", "locations", "cave-networks", "roads"] {
+        assert_eq!(
+            files.land_records("main", kind),
+            package.land_records("main", kind),
+            "{kind}"
+        );
+    }
+    let ids: Vec<_> = files.records("creatures").into_iter().map(|(id, _)| id).collect();
+    assert_eq!(ids, ["gobl0001", "stock/wolf"]);
+    assert_eq!(
+        files.records("items").len(),
+        1,
+        "an item without an id is left out"
+    );
+    let settings = |s: &Source| s.settings().unwrap().unwrap();
+    assert_eq!(settings(&files), settings(&package));
+    assert_eq!(files.asset("lore/a.md"), package.asset("lore/a.md"));
+    assert!(files.files().is_some() && package.files().is_none());
+    assert!(package.land_records("elsewhere", "quests").is_empty());
+}
+
+#[test]
+fn a_package_that_isnt_in_the_set_is_refused() {
+    let (_dir, _) = package();
+    let set = Arc::new(PackageSet::default());
+    assert!(Source::package(set, "small").is_err());
+}

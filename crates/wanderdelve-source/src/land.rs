@@ -418,6 +418,17 @@ impl Land {
 
     /// Land `key` of the package in `folder`.
     pub fn read(folder: &Folder, key: &str) -> Result<Self, Error> {
+        let mut land = Land::read_records(folder, key)?;
+        let dir = format!("lands/{key}");
+        land.ground = Ground::read(folder, &format!("{dir}/ground"))?;
+        land.placements = Placements::read(folder, &format!("{dir}/placements"))?;
+        land.caves = Caves::read(folder, &format!("{dir}/caves"))?;
+        Ok(land)
+    }
+
+    /// Land `key` of the package in `folder`, its settings and records alone, leaving its ground,
+    /// placements and caves unread.
+    pub fn read_records(folder: &Folder, key: &str) -> Result<Self, Error> {
         let mut land = Land::new(key)?;
         let dir = format!("lands/{key}");
         if let Some(bytes) = folder.read(&format!("{dir}/land.json"))? {
@@ -432,9 +443,6 @@ impl Land {
             }
         }
         land.records = Records::read(folder, &format!("{dir}/records"))?;
-        land.ground = Ground::read(folder, &format!("{dir}/ground"))?;
-        land.placements = Placements::read(folder, &format!("{dir}/placements"))?;
-        land.caves = Caves::read(folder, &format!("{dir}/caves"))?;
         Ok(land)
     }
 
