@@ -218,6 +218,8 @@ struct Gathered {
     joints: Vec<Vec<[f64; 3]>>,
     paints: Vec<Paint>,
     wears: Vec<Wear>,
+    /// The parts some slider build gave other corners, with the slider: it doesn't move them.
+    uneven: Vec<String>,
 }
 
 impl Gathered {
@@ -274,18 +276,27 @@ impl Gathered {
         ends: &[BTreeMap<String, Piece>],
         part: &str,
     ) -> Part {
-        let targets = ends
-            .iter()
-            .map(|e| match e.get(part) {
-                Some(p) if p.positions.len() == piece.positions.len() => p
-                    .positions
-                    .iter()
-                    .zip(&piece.positions)
-                    .map(|(a, b)| a - b)
-                    .collect(),
-                _ => vec![0.0; piece.positions.len()],
-            })
-            .collect();
+        let mut targets = Vec::new();
+        for (t, e) in ends.iter().enumerate() {
+            match e.get(part) {
+                Some(p) if p.positions.len() == piece.positions.len() => {
+                    targets.push(
+                        p.positions
+                            .iter()
+                            .zip(&piece.positions)
+                            .map(|(a, b)| a - b)
+                            .collect(),
+                    );
+                }
+                _ => {
+                    let what = format!("{name} {}", SLIDERS[t / 2]);
+                    if !self.uneven.contains(&what) {
+                        self.uneven.push(what);
+                    }
+                    targets.push(vec![0.0; piece.positions.len()]);
+                }
+            }
+        }
         Part {
             name,
             shown,
@@ -397,6 +408,7 @@ pub fn export(body: &str, bodies: &Bodies, choices: &[Choice], baked: Option<&Ba
         joints: Vec::new(),
         paints: Vec::new(),
         wears: Vec::new(),
+        uneven: Vec::new(),
     };
     g.bones_of(&plain, &plain_ends);
     let plain_pieces = pieces(&plain);
@@ -484,6 +496,7 @@ pub fn export(body: &str, bodies: &Bodies, choices: &[Choice], baked: Option<&Ba
             "options": options,
             "joints": joints,
             "clips": clip_notes,
+            "uneven": g.uneven,
         }),
     }
 }
@@ -514,6 +527,7 @@ pub fn export_weapon(kind: &str, style: &str) -> Option<Model> {
         joints: Vec::new(),
         paints: Vec::new(),
         wears: Vec::new(),
+        uneven: Vec::new(),
     };
     let corners = mesh.positions.len() / 3;
     let colors: Vec<f32> = (0..corners)
@@ -579,4 +593,46 @@ pub fn export_weapon(kind: &str, style: &str) -> Option<Model> {
             "places": places,
         }),
     })
+}
+
+/// Writes every model into folder `out`, giving back the files written:
+/// - `humanoid.glb`, the person every body on the humanoid skeleton is a look of, with variants
+///   for `choices`;
+/// - `<body>.glb` for each other body, a creature on a frame of its own;
+/// - `weapons/<kind>-<style>.glb` for each weapon and off-hand item in each style.
+pub fn write_all(
+    bodies: &Bodies,
+    baked: Option<&Baked>,
+    choices: &[Choice],
+    out: &std::path::Path,
+) -> anyhow::Result<Vec<std::path::PathBuf>> {
+    use anyhow::Context;
+    std::fs::create_dir_all(out.join("weapons"))?;
+    let mut written = Vec::new();
+    let mut put = |path: std::path::PathBuf, model: &Model| -> anyhow::Result<()> {
+        std::fs::write(&path, super::gltf::write(model))
+            .with_context(|| format!("writing {}", path.display()))?;
+        written.push(path);
+        Ok(())
+    };
+    put(
+        out.join("humanoid.glb"),
+        &export("humanoid", bodies, choices, baked),
+    )?;
+    for (name, body) in bodies.iter() {
+        if body.skeleton != "humanoid" {
+            put(out.join(format!("{name}.glb")), &export(name, bodies, &[], baked))?;
+        }
+    }
+    let mut kinds: Vec<&str> = look::WEAPONS.iter().chain(&look::OFFHANDS).copied().collect();
+    kinds.sort();
+    kinds.dedup();
+    for kind in kinds {
+        for style in look::WEAPON_STYLES {
+            if let Some(model) = export_weapon(kind, style) {
+                put(out.join(format!("weapons/{kind}-{style}.glb")), &model)?;
+            }
+        }
+    }
+    Ok(written)
 }

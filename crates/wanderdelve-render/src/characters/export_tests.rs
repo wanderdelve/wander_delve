@@ -212,3 +212,23 @@ fn an_exported_weapon_is_the_weapon_built_painted_by_area() {
     assert!(bow.extras["places"].get("off").is_none());
     assert!(super::export::export_weapon("none", "fine").is_none());
 }
+
+#[test]
+fn every_model_is_written_into_its_folder() {
+    let mut bodies = super::bodies::Bodies::new();
+    bodies.insert("goblin", sample_bodies().get("goblin").unwrap().clone());
+    let creatures = super::frames::tests::creature_bodies();
+    bodies.insert("wolf", creatures.get("wolf").unwrap().clone());
+    let dir = tempfile::tempdir().unwrap();
+    let written = super::export::write_all(&bodies, None, &[], dir.path()).unwrap();
+    let name = |p: &std::path::PathBuf| p.strip_prefix(dir.path()).unwrap().display().to_string();
+    let names: Vec<String> = written.iter().map(name).collect();
+    // The goblin is a look of the person; the wolf is a creature of its own.
+    assert_eq!(names[..2], ["humanoid.glb", "wolf.glb"]);
+    assert!(names.contains(&"weapons/sword-savage.glb".to_string()));
+    assert!(names.contains(&"weapons/shield-fine.glb".to_string()));
+    assert_eq!(names.len(), 2 + 17 * 3);
+    let wolf = read(&std::fs::read(&written[1]).unwrap()).unwrap();
+    assert_eq!(wolf.extras["body"], "wolf");
+    assert!(wolf.clips.len() > 3);
+}

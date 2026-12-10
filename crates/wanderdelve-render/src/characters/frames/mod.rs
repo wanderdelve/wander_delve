@@ -20,7 +20,7 @@ pub mod slime;
 pub mod strider;
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 use std::collections::HashMap;
 

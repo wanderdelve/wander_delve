@@ -81,6 +81,11 @@ impl Bodies {
         self.by_name.insert(name.into(), body);
     }
 
+    /// Each body's name and body, by name.
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &BodyDef)> {
+        self.by_name.iter().map(|(k, v)| (k.as_str(), v))
+    }
+
     /// The body of a name, the shipped ones answering to `core:<name>` too.
     pub fn get(&self, name: &str) -> Option<&BodyDef> {
         self.by_name

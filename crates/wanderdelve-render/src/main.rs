@@ -50,6 +50,15 @@ enum Command {
         #[arg(long, env = "DELVE_PACKAGES")]
         packages: Option<PathBuf>,
     },
+    /// Writes every character body and weapon as a glTF model, from the bodies and clips in a
+    /// package such as stock-characters.
+    Models {
+        /// The package, a folder.
+        package: PathBuf,
+        /// Where the models go.
+        #[arg(long)]
+        out: PathBuf,
+    },
 }
 
 fn size(text: &str) -> Result<(u32, u32), String> {
@@ -63,6 +72,24 @@ fn size(text: &str) -> Result<(u32, u32), String> {
 
 fn main() -> anyhow::Result<()> {
     match Args::parse().command {
+        Command::Models { package, out } => {
+            use wanderdelve_render::characters::{cast::Kit, export};
+            let set = wanderdelve_source::PackageSet::open(&[package])?;
+            let kit = Kit::read(&set)?;
+            let written = export::write_all(&kit.bodies, kit.baked.as_ref(), &export::choices(), &out)?;
+            let bytes: u64 = written
+                .iter()
+                .filter_map(|p| std::fs::metadata(p).ok())
+                .map(|m| m.len())
+                .sum();
+            println!(
+                "{} models, {:.1} MB, in {}",
+                written.len(),
+                bytes as f64 / 1e6,
+                out.display()
+            );
+            Ok(())
+        }
         Command::Views {
             world,
             views,
