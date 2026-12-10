@@ -337,11 +337,14 @@ pub struct MeshOut {
     pub parts: Vec<u16>,
     /// The parts' names, in the order their first faces were made.
     pub part_names: Vec<String>,
-    /// Each corner's paint before any wear, as its place in `paint_list`, and whether a wear was
-    /// on as it was made.
+    /// Each corner's paint before any wear, as its place in `paint_list`, and the wear on it as
+    /// it was made, as one more than its place in `wear_list` (0 for none).
     pub paints: Vec<u16>,
     pub paint_list: Vec<Paint>,
-    pub wearable: Vec<bool>,
+    pub wears: Vec<u16>,
+    pub wear_list: Vec<Wear>,
+    /// Built to be written to a file: wear is noted on each corner, not put on.
+    pub steady: bool,
     /// Turns an area and its tone, at a face's middle, into its color.
     pub paint: PaintFn,
 }
@@ -350,6 +353,7 @@ impl MeshOut {
     /// A mesh on bones by name, `index` giving each bone's place, its areas painted by `painter`.
     pub fn painted(index: HashMap<String, usize>, painter: super::paint::Painter) -> Self {
         let mut out = Self::new(index);
+        out.steady = painter.steady;
         out.paint = Box::new(move |area, tone, at| painter.paint(area, tone, at));
         out
     }
@@ -371,7 +375,9 @@ impl MeshOut {
             part_names: Vec::new(),
             paints: Vec::new(),
             paint_list: Vec::new(),
-            wearable: Vec::new(),
+            wears: Vec::new(),
+            wear_list: Vec::new(),
+            steady: false,
             paint: Box::new(|_, _, _| [0.5, 0.5, 0.5]),
         }
     }
@@ -409,12 +415,22 @@ impl MeshOut {
         };
         let mut corners = corners;
         let mut uncolored = matches!(color, Paint::Tinted(..));
-        if let Some(wear) = &self.wear
-            && wear
-                .only
+        let wear = self.wear.as_ref().filter(|wear| {
+            wear.only
                 .as_ref()
                 .is_none_or(|only| area.is_some_and(|a| only.iter().any(|o| o == a)))
-        {
+        });
+        let worn_by = match wear {
+            None => 0,
+            Some(w) => match self.wear_list.iter().position(|x| x == w) {
+                Some(i) => i + 1,
+                None => {
+                    self.wear_list.push(w.clone());
+                    self.wear_list.len()
+                }
+            },
+        };
+        if let Some(wear) = wear.filter(|_| !self.steady) {
             let mid = middle(&corners);
             if wear.holes != 0.0 && hash_at(&mid, wear.seed) < wear.holes {
                 return;
@@ -456,7 +472,7 @@ impl MeshOut {
                 }
             };
             self.paints.push(paint as u16);
-            self.wearable.push(self.wear.is_some());
+            self.wears.push(worn_by as u16);
             self.positions.extend(corners[k]);
             self.colors.extend(rgb);
             self.marks.push(if self.mail { 1.0 } else { 0.0 });

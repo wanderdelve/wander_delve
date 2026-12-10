@@ -135,11 +135,13 @@ pub struct BodyMesh {
     /// Each corner's part (hair, ears, armor:chest, a limb's tube), as its place in `part_names`.
     pub parts: Vec<u16>,
     pub part_names: Vec<String>,
-    /// Each corner's paint before any wear, as its place in `paint_list`, and whether a wear was
-    /// on as it was made: what painting it again needs.
+    /// Each corner's paint before any wear, as its place in `paint_list`, and the wear on it as
+    /// it was made, one more than its place in `wear_list` (0 for none): what painting it again
+    /// needs.
     pub paints: Vec<u16>,
     pub paint_list: Vec<super::mesh::Paint>,
-    pub wearable: Vec<bool>,
+    pub wears: Vec<u16>,
+    pub wear_list: Vec<super::mesh::Wear>,
 }
 
 impl BodyMesh {
@@ -1073,7 +1075,8 @@ pub fn body_mesh(look: &Look, bodies: &Bodies) -> BodyMesh {
         part_names: out.part_names,
         paints: out.paints,
         paint_list: out.paint_list,
-        wearable: out.wearable,
+        wears: out.wears,
+        wear_list: out.wear_list,
     }
 }
 

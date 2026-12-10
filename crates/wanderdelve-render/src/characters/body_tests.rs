@@ -247,3 +247,23 @@ fn built_steady_every_slider_keeps_the_same_corners() {
     assert_eq!(a.len(), b.len());
     assert!(a.iter().zip(&b).all(|(x, y)| (x - y).abs() < 1e-5));
 }
+
+#[test]
+fn built_steady_wear_is_noted_on_each_corner_and_not_put_on() {
+    let bodies = sample_bodies();
+    let steady = |flesh: &str| {
+        let mut look = Look::from_value(&serde_json::json!({"body": "humanoid", "flesh": flesh}));
+        look.steady = true;
+        body_mesh(&look, &bodies)
+    };
+    let (living, rotting) = (steady("living"), steady("rotting"));
+    assert_eq!(rotting.positions, living.positions, "no holes, no dents");
+    assert!(living.wears.iter().all(|&w| w == 0));
+    let worn = rotting.wears.iter().filter(|&&w| w != 0).count();
+    assert!(
+        worn > rotting.wears.len() / 2,
+        "{worn} of {}",
+        rotting.wears.len()
+    );
+    assert_eq!(rotting.wear_list[0].style, "rot");
+}

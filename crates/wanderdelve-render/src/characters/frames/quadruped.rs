@@ -1412,7 +1412,20 @@ fn graft(
             }
         };
         out.paints.push(paint as u16);
-        out.wearable.push(source.wearable[v]);
+        let wear = match source.wears[v] {
+            0 => 0,
+            w => {
+                let wear = &source.wear_list[w as usize - 1];
+                match out.wear_list.iter().position(|x| x == wear) {
+                    Some(i) => i + 1,
+                    None => {
+                        out.wear_list.push(wear.clone());
+                        out.wear_list.len()
+                    }
+                }
+            }
+        };
+        out.wears.push(wear as u16);
     }
     out.bones = bones;
     out

@@ -72,6 +72,8 @@ pub struct Painter {
     named: HashMap<String, V3>,
     unit: f64,
     seed: i64,
+    /// Painting a look built to be written to a file, which leaves wear off.
+    pub steady: bool,
 }
 
 /// Every area a group holds, through the groups it holds.
@@ -138,6 +140,7 @@ impl Painter {
             named,
             unit,
             seed,
+            steady: false,
         }
     }
 
@@ -199,13 +202,15 @@ impl Painter {
         for (k, v) in body.map(|b| b.groups.clone()).unwrap_or_default() {
             groups.insert(k, v);
         }
-        Self::new(
+        let mut painter = Self::new(
             pattern,
             &colors,
             &groups,
             unit,
             js_round(look.height * 1000.0) as i64,
-        )
+        );
+        painter.steady = look.steady;
+        painter
     }
 
     fn color_of(&self, name: Option<&str>) -> V3 {
