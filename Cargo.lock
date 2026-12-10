@@ -5450,6 +5450,7 @@ dependencies = [
  "tempfile",
  "wanderdelve-ground",
  "wanderdelve-source",
+ "wanderdelve-world",
 ]
 
 [[package]]

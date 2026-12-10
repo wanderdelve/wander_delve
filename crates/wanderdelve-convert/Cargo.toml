@@ -18,4 +18,5 @@ serde_json = { version = "1.0.157", features = ["preserve_order"] }
 wanderdelve-source = { path = "../wanderdelve-source" }
 
 [dev-dependencies]
+wanderdelve-world = { path = "../wanderdelve-world" }
 tempfile = "3.27.0"

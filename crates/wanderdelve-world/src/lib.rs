@@ -55,6 +55,8 @@ use std::sync::Arc;
 pub enum Error {
     #[error(transparent)]
     Files(#[from] files::FilesError),
+    #[error("the package: {0}")]
+    Package(String),
     #[error("{0}: {1}")]
     Json(String, serde_json::Error),
     #[error("this is a version {0} world; the server reads version 2")]
@@ -336,6 +338,17 @@ impl World {
     pub fn read(files: Files) -> Result<Self, Error> {
         let files = Arc::new(files);
         Self::read_from(Source::from(files.clone()), files)
+    }
+
+    /// Reads World package `slug` of `set`. Its ground isn't read from a package yet (#263), so
+    /// `files` is the package's folder, which has no continents' files.
+    pub fn read_package(set: Arc<wanderdelve_source::PackageSet>, slug: &str) -> Result<Self, Error> {
+        let source = Source::package(set, slug).map_err(|e| Error::Package(e.to_string()))?;
+        let root = match &source {
+            Source::Package(p) => p.folder.root().to_path_buf(),
+            Source::Files(_) => unreachable!("Source::package gives a package"),
+        };
+        Self::read_from(source, Arc::new(Files::Folder(root)))
     }
 
     fn read_from(source: Source, files: Arc<Files>) -> Result<Self, Error> {
