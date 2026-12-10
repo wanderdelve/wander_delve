@@ -534,6 +534,9 @@ mod tests {
     /// Ada, a level 3 Frost, at the spawn facing it, a tick gone by.
     fn fighting() -> (Game, Arc<std::sync::Mutex<f64>>, u64, Conn) {
         let (mut game, clock) = clocked_on(world_with(r#"[{"continent": "main", "at": [100, 220]}]"#));
+        // Every roll comes out in the middle, so each attack lands, neither missed nor avoided,
+        // and none crits.
+        game.combat.set_roll(Box::new(|| 0.5));
         let (session, conn) = enter(&mut game, frost(1, "Ada"));
         game.tick();
         (game, clock, session.unwrap(), conn)

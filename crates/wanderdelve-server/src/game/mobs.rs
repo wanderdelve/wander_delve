@@ -251,6 +251,9 @@ mod tests {
         let mut game = Game::new(goblin_world(goblin), Some(saver.clone()))
             .without_ground()
             .with_clock(clock);
+        // Every roll comes out in the middle, so each attack lands, neither missed nor avoided,
+        // and none crits.
+        game.combat.set_roll(Box::new(|| 0.5));
         let (session, ada) = enter(&mut game, ada);
         game.tick();
         Fight {
