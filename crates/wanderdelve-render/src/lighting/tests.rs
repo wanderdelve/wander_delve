@@ -588,3 +588,37 @@ fn a_lamp_lights_the_air_round_it_but_not_under_a_slab_and_says_where_it_shines_
     assert_eq!(way[3], 255);
     assert!(way[0] < 40 && way[1] >= 128, "{way:?}");
 }
+
+#[test]
+fn a_structures_fixtures_shine_where_its_placement_turns_them_with_their_own_settings() {
+    use super::sources::{Motion, fixture_sources};
+    let structure: wanderdelve_ground::Structure = serde_json::from_value(serde_json::json!({
+        "floors": [{"id": "f", "y": 2, "height": 10, "lights": [
+            {"kind": "chandelier", "at": [10, 0], "up": 9},
+            {"kind": "sconce", "at": [4, 4], "up": 6, "yaw": 90},
+            {"kind": "lamp", "at": [0, 0], "up": 8, "light": {"color": "#00ff00", "radius": 10, "night": true}},
+            {"kind": "torch", "at": [0, 0], "up": 8}
+        ]}]
+    }))
+    .unwrap();
+    let placement: wanderdelve_ground::Placement = serde_json::from_value(serde_json::json!({
+        "id": "s1", "structure": "hall", "at": [100, 10, 50], "turn": 90
+    }))
+    .unwrap();
+    let sources = fixture_sources(&placement, &structure, 1.0);
+    assert_eq!(sources.len(), 3, "no such fixture as a torch");
+    let near = |a: [f64; 3], b: [f64; 3]| (0..3).all(|k| (a[k] - b[k]).abs() < 1e-9);
+    // Turned 90°, +x goes to +z. A chandelier hangs where it's put; a sconce's flame stands 0.7 ft
+    // out from its wall and 0.6 ft up.
+    assert!(near(sources[0].at, [100.0, 21.0, 60.0]), "{:?}", sources[0].at);
+    assert_eq!(
+        (sources[0].radius, sources[0].strength, sources[0].motion),
+        (38.0, 1.3, Motion::Flicker)
+    );
+    assert!(near(sources[1].at, [96.0, 18.6, 54.7]), "{:?}", sources[1].at);
+    assert_eq!(
+        (sources[2].color.as_str(), sources[2].radius, sources[2].night),
+        ("#00ff00", 10.0, true)
+    );
+    assert_eq!(sources[2].strength, 1.0);
+}

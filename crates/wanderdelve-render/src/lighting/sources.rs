@@ -113,3 +113,77 @@ pub fn sources_of(object: &PlacedObject, light: &Light, reach: f64) -> Vec<Sourc
         })
         .collect()
 }
+
+/// How each kind of structure light fixture shines, as the old client's
+/// `world/structures/fixtures.js` has it: color, motion, radius and strength.
+const FIXTURES: [(&str, &str, Motion, f64, f64); 5] = [
+    ("sconce", "#ffb46b", Motion::Flicker, 24.0, 1.0),
+    ("chandelier", "#ffc98a", Motion::Flicker, 38.0, 1.3),
+    ("brazier", "#ff9a4a", Motion::Flicker, 30.0, 1.4),
+    ("candle", "#ffcf8a", Motion::Flicker, 14.0, 0.7),
+    ("lamp", "#ffd9a0", Motion::Steady, 26.0, 1.0),
+];
+
+/// A fixture's light: its kind's, with what its own `light` sets over it; None for a kind
+/// there's no such fixture of.
+pub fn fixture_light(fixture: &wanderdelve_ground::StructureLight) -> Option<Light> {
+    let &(_, color, motion, radius, strength) = FIXTURES.iter().find(|f| f.0 == fixture.kind)?;
+    let mut light = Light {
+        color: color.into(),
+        motion,
+        night: false,
+        radius,
+        strength,
+        at: [0.0; 3],
+        also: Vec::new(),
+    };
+    if let Some(own) = fixture.light.as_ref().and_then(|v| v.as_object()) {
+        if let Some(c) = own.get("color").and_then(|v| v.as_str()) {
+            light.color = c.into();
+        }
+        if let Some(m) = own.get("motion").and_then(|v| Motion::deserialize(v).ok()) {
+            light.motion = m;
+        }
+        if let Some(n) = own.get("night").and_then(|v| v.as_bool()) {
+            light.night = n;
+        }
+        if let Some(r) = own.get("radius").and_then(|v| v.as_f64()) {
+            light.radius = r;
+        }
+        if let Some(s) = own.get("strength").and_then(|v| v.as_f64()) {
+            light.strength = s;
+        }
+    }
+    Some(light)
+}
+
+/// The light fixtures of `structure`, placed by `placement`, as lights, reaching `reach` times as
+/// far as they would.
+pub fn fixture_sources(
+    placement: &wanderdelve_ground::Placement,
+    structure: &wanderdelve_ground::Structure,
+    reach: f64,
+) -> Vec<Source> {
+    let (s, c) = placement.turn.to_radians().sin_cos();
+    let mut out = Vec::new();
+    for floor in &structure.floors {
+        for fixture in &floor.lights {
+            let Some(light) = fixture_light(fixture) else {
+                continue;
+            };
+            let [x, y, z] = crate::structures::fixtures::fixture_point(fixture, floor);
+            let p = placement.at;
+            let at = [p[0] + x * c - z * s, p[1] + y, p[2] + x * s + z * c];
+            out.push(Source {
+                at,
+                radius: light.radius * reach,
+                strength: light.strength,
+                color: light.color,
+                motion: light.motion,
+                night: light.night,
+                variant: variant_at(light.motion, at[0], at[2]),
+            });
+        }
+    }
+    out
+}

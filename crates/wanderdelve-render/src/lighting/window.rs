@@ -14,7 +14,7 @@ use super::channels::{AREA_FT, CHANNELS, Lit, assign_channels};
 use super::ground::{Shining, TILE_CORNERS, TILE_SPOTS, TileLight, add_ground, byte, face_adds};
 use super::palette::{Entry, Palette};
 use super::records::{AirRecord, Blocker, FaceRecord, GroundRecord, Reach, air_record, record};
-use super::sources::{Source, sources_of};
+use super::sources::{Source, fixture_sources, sources_of};
 use crate::ground::tiles::{TileSource, within};
 
 /// Lights this near the camera are worked out and drawn.
@@ -74,6 +74,7 @@ impl LightWork {
                 sources.extend(sources_of(&object, &light, 1.0));
             }
         }
+        sources.extend(fixtures_round(source, x, z));
         let away = |s: &Source| (s.at[0] - x).hypot(s.at[2] - z);
         sources.retain(|s| away(s) < ACTIVE_FT);
         sources.sort_by(|a, b| away(a).total_cmp(&away(b)));
@@ -190,6 +191,24 @@ impl LightWork {
             lights: sources.len(),
         }
     }
+}
+
+/// The light fixtures of the structures placed on the plates within ACTIVE_FT of (x, z), each
+/// placement once.
+fn fixtures_round(source: &dyn TileSource, x: f64, z: f64) -> Vec<Source> {
+    let plate = |v: f64| (v / PLATE_FT).floor() as i64;
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for pz in plate(z - ACTIVE_FT)..=plate(z + ACTIVE_FT) {
+        for px in plate(x - ACTIVE_FT)..=plate(x + ACTIVE_FT) {
+            for (placement, structure) in source.plate_structures(px, pz) {
+                if seen.insert(placement.id.clone()) {
+                    out.extend(fixture_sources(&placement, &structure, 1.0));
+                }
+            }
+        }
+    }
+    out
 }
 
 /// The slabs on the plates the lights can reach, with the slabs' own reach, each with its plate
