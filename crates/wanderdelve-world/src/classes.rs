@@ -9,7 +9,7 @@ use std::sync::Arc;
 use serde::Deserialize;
 use wanderdelve_rules::combat::{Ability, Class, Passive, Status, reference_problems};
 
-use crate::files::Files;
+use crate::source::Source;
 
 /// What stock ids start with.
 pub const STOCK_PREFIX: &str = "stock/";
@@ -71,18 +71,15 @@ fn class_from(raw: &[u8]) -> Result<Class, serde_json::Error> {
 /// Where each of the world's classes comes from, and its JSON: its own, `classes/<id>.json` in
 /// order of path, leaving out any it can't read, then the stock ones `stock` lists, in its order,
 /// once each.
-pub(crate) fn class_sources(files: &Files, stock: &[String]) -> Vec<(String, Vec<u8>)> {
+pub(crate) fn class_sources(source: &Source, stock: &[String]) -> Vec<(String, Vec<u8>)> {
     let mut out = Vec::new();
-    let paths = files.list("classes").unwrap_or_else(|e| {
-        tracing::warn!(err = %e, "worlds: listing the classes");
-        Vec::new()
-    });
-    for path in paths.iter().filter(|p| p.ends_with(".json")) {
-        // One bad class shouldn't keep everyone out of the world.
-        match files.read(path) {
-            Ok(Some(raw)) => out.push((path.clone(), raw)),
-            Ok(None) => {}
-            Err(e) => tracing::warn!(err = %e, "worlds: skipping a class"),
+    // One bad class shouldn't keep everyone out of the world.
+    for (id, v) in source.records("classes") {
+        if !id.contains('/') {
+            out.push((
+                format!("classes/{id}"),
+                serde_json::to_vec(&v).expect("JSON writes"),
+            ));
         }
     }
     let mut seen = Vec::new();
@@ -104,9 +101,9 @@ pub(crate) fn class_sources(files: &Files, stock: &[String]) -> Vec<(String, Vec
 }
 
 /// The world's classes, from `class_sources`, leaving out any that don't read.
-pub(crate) fn read_classes(files: &Files, stock: &[String]) -> Vec<Arc<Class>> {
+pub(crate) fn read_classes(source: &Source, stock: &[String]) -> Vec<Arc<Class>> {
     let mut out = Vec::new();
-    for (path, raw) in class_sources(files, stock) {
+    for (path, raw) in class_sources(source, stock) {
         match class_from(&raw) {
             Ok(c) => {
                 // What it names that it doesn't have does nothing in play, but whoever made it
@@ -128,16 +125,11 @@ pub(crate) fn read_classes(files: &Files, stock: &[String]) -> Vec<Arc<Class>> {
 
 /// The world's own origins, `origins/<id>.json`, by id, leaving out any it can't read or that lack
 /// an id matching the file, a name or a body.
-pub(crate) fn read_origins(files: &Files) -> BTreeMap<String, Origin> {
+pub(crate) fn read_origins(source: &Source) -> BTreeMap<String, Origin> {
     let mut out = BTreeMap::new();
-    for path in files.list("origins").unwrap_or_default() {
-        let Some(id) = path
-            .strip_prefix("origins/")
-            .and_then(|f| f.strip_suffix(".json"))
-        else {
-            continue;
-        };
-        match files.json::<Origin>(&path) {
+    for (id, v) in source.records("origins") {
+        let path = format!("origins/{id}");
+        match serde_json::from_value::<Origin>(v).map(Some) {
             Ok(Some(o)) if o.id == id && !o.name.is_empty() && !o.body.is_empty() => {
                 out.insert(o.id.clone(), o);
             }

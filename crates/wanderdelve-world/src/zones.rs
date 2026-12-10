@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 use crate::areas::in_polygon;
-use crate::files::Files;
+use crate::source::Source;
 
 /// A zone of a continent and the land it covers.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -37,7 +37,7 @@ pub fn zone_at(zones: &[Zone], x: f64, z: f64) -> Option<&Zone> {
 }
 
 /// Each continent's zones, from its layout.json: those with an id and an outline.
-pub(crate) fn read_zones(files: &Files, continents: &[String]) -> BTreeMap<String, Vec<Zone>> {
+pub(crate) fn read_zones(source: &Source, continents: &[String]) -> BTreeMap<String, Vec<Zone>> {
     #[derive(Deserialize, Default)]
     #[serde(default, rename_all = "camelCase")]
     struct OwnZone {
@@ -62,10 +62,10 @@ pub(crate) fn read_zones(files: &Files, continents: &[String]) -> BTreeMap<Strin
     }
     let mut out = BTreeMap::new();
     for c in continents {
-        let path = format!("places/continents/{c}/layout.json");
-        let layout = match files.json::<Layout>(&path) {
-            Ok(Some(l)) => l,
-            Ok(None) => continue,
+        let path = format!("{c}'s layout");
+        let lists = source.land_lists(c, &[("zones", "zones"), ("hubs", "hubs")]);
+        let layout = match serde_json::from_value::<Layout>(lists) {
+            Ok(l) => l,
             Err(e) => {
                 tracing::warn!("worlds: skipping {path}: {e}");
                 continue;
@@ -125,7 +125,7 @@ pub fn location_at(locations: &[Location], x: f64, z: f64) -> Option<&Location> 
 /// Each continent's named locations, from its layout.json, with their outlines and regions from
 /// its areas, leaving out any without a name or an outline.
 pub(crate) fn read_locations(
-    files: &Files,
+    source: &Source,
     continents: &[String],
     areas: &BTreeMap<String, Vec<crate::areas::Area>>,
 ) -> BTreeMap<String, Vec<Location>> {
@@ -144,8 +144,8 @@ pub(crate) fn read_locations(
     }
     let mut out = BTreeMap::new();
     for c in continents {
-        let path = format!("places/continents/{c}/layout.json");
-        let Ok(Some(layout)) = files.json::<Layout>(&path) else {
+        let lists = source.land_lists(c, &[("locations", "locations")]);
+        let Ok(layout) = serde_json::from_value::<Layout>(lists) else {
             continue;
         };
         let outline = |id: &str| -> Vec<[f64; 2]> {
@@ -178,6 +178,7 @@ pub(crate) fn read_locations(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::files::Files;
 
     #[test]
     fn zones_take_their_hubs_levels_when_they_have_none() {
@@ -190,11 +191,12 @@ mod tests {
                 {"id": "zone0001", "name": "Glen", "points": [[0,0],[100,0],[100,100],[0,100]], "groupSize": 2},
                 {"id": "zone0002", "points": [[100,0],[200,0],[200,100],[100,100]], "levels": [9, 12]},
                 {"id": "zone0003", "points": [[0,0],[1,1]]}],
-              "hubs": [{"at": [10, 10], "levels": [3, 5]}, {"at": [50, 50], "levels": [1, 4]}, {"at": [150, 50]}]}"#,
+              "hubs": [{"id": "hub1", "at": [10, 10], "levels": [3, 5]}, {"id": "hub2", "at": [50, 50], "levels": [1, 4]},
+                {"id": "hub3", "at": [150, 50]}]}"#,
         )
         .unwrap();
         std::fs::write(dir.path().join("world.json"), "{}").unwrap();
-        let files = Files::open(dir.path()).unwrap();
+        let files = Source::from(Files::open(dir.path()).unwrap());
         let zones = read_zones(&files, &["main".to_string()]);
         let main = &zones["main"];
         assert_eq!(main.len(), 2, "an outline needs three corners");

@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
-use crate::files::Files;
+use crate::source::Source;
 
 /// A polygon on a continent: [x, z] corners in continent feet. Areas can overlap.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -39,7 +39,7 @@ pub fn in_polygon(points: &[[f64; 2]], at: [f64; 2]) -> bool {
 
 /// Each continent's areas, from places/continents/<c>/regions.json, leaving out areas without an
 /// id or three corners. A continent without one has none.
-pub(crate) fn read_areas(files: &Files, continents: &[String]) -> BTreeMap<String, Vec<Area>> {
+pub(crate) fn read_areas(source: &Source, continents: &[String]) -> BTreeMap<String, Vec<Area>> {
     #[derive(Deserialize)]
     struct Regions {
         #[serde(default)]
@@ -47,10 +47,9 @@ pub(crate) fn read_areas(files: &Files, continents: &[String]) -> BTreeMap<Strin
     }
     let mut out = BTreeMap::new();
     for c in continents {
-        let path = format!("places/continents/{c}/regions.json");
-        match files.json::<Regions>(&path) {
-            Ok(None) => {}
-            Ok(Some(r)) => {
+        let path = format!("{c}'s regions");
+        match serde_json::from_value::<Regions>(source.land_lists(c, &[("areas", "regions")])) {
+            Ok(r) => {
                 let kept: Vec<Area> = r
                     .areas
                     .into_iter()
@@ -71,7 +70,7 @@ pub(crate) fn read_areas(files: &Files, continents: &[String]) -> BTreeMap<Strin
 }
 
 /// The names of a continent's zones, from its layout.json, by id.
-pub(crate) fn read_zone_names(files: &Files, continent: &str) -> BTreeMap<String, String> {
+pub(crate) fn read_zone_names(source: &Source, continent: &str) -> BTreeMap<String, String> {
     #[derive(Deserialize)]
     struct Zone {
         #[serde(default)]
@@ -84,10 +83,9 @@ pub(crate) fn read_zone_names(files: &Files, continent: &str) -> BTreeMap<String
         #[serde(default)]
         zones: Vec<Zone>,
     }
-    let path = format!("places/continents/{continent}/layout.json");
-    match files.json::<Layout>(&path) {
-        Ok(Some(l)) => l.zones.into_iter().map(|z| (z.id, z.name)).collect(),
-        Ok(None) => BTreeMap::new(),
+    let path = format!("{continent}'s zones");
+    match serde_json::from_value::<Layout>(source.land_lists(continent, &[("zones", "zones")])) {
+        Ok(l) => l.zones.into_iter().map(|z| (z.id, z.name)).collect(),
         Err(e) => {
             tracing::warn!("worlds: skipping {path}: {e}");
             BTreeMap::new()

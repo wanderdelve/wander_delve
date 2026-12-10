@@ -10,10 +10,10 @@ use serde::Deserialize;
 use wanderdelve_rules::items::{Item, ItemUsed, STOCK_COLLECTION, StandingNeed};
 
 use crate::Creature;
-use crate::files::Files;
 use crate::items::collection_id;
 use crate::loot::{DropFrom, ProfessionDrop};
 use crate::shipped::STOCK_PROFESSION_FILES;
+use crate::source::Source;
 
 /// What world.json says for a stock profession the world has as it is.
 pub const STOCK_PROFESSION: &str = "stock";
@@ -250,12 +250,12 @@ pub fn stock_profession(id: &str) -> Option<Profession> {
 /// The professions world.json lists, by id, leaving out those it can't read and those that need
 /// one the world hasn't got (readProfessions).
 pub(crate) fn read_professions(
-    files: &Files,
+    source: &Source,
     listed: &BTreeMap<String, String>,
 ) -> BTreeMap<String, Profession> {
     let mut out = BTreeMap::new();
     for (id, path) in listed {
-        match read_profession(files, id, path) {
+        match read_profession(source, id, path) {
             Ok(p) => {
                 out.insert(id.clone(), p);
             }
@@ -265,7 +265,7 @@ pub(crate) fn read_professions(
     with_needs(out)
 }
 
-fn read_profession(files: &Files, id: &str, path: &str) -> Result<Profession, String> {
+fn read_profession(source: &Source, id: &str, path: &str) -> Result<Profession, String> {
     if !collection_id(id) || id == STOCK_COLLECTION {
         return Err("it can't be called that".into());
     }
@@ -274,10 +274,7 @@ fn read_profession(files: &Files, id: &str, path: &str) -> Result<Profession, St
         return stock.ok_or_else(|| format!("the game has no profession {id}"));
     }
     let read = |path: &str| -> Result<serde_json::Value, String> {
-        files
-            .json::<serde_json::Value>(path)
-            .map_err(|e| e.to_string())?
-            .ok_or_else(|| format!("there's no {path}"))
+        source.named(path)?.ok_or_else(|| format!("there's no {path}"))
     };
     if let Some(mut stock) = stock {
         let change: Change = serde_json::from_value(read(path)?).map_err(|e| format!("{path}: {e}"))?;
@@ -413,6 +410,7 @@ pub(crate) fn profession_items(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::files::Files;
 
     #[test]
     fn reads_stock_professions_and_the_worlds_changes() {
@@ -424,7 +422,7 @@ mod tests {
                 "remove": {"drops": ["pattern-hedgewitch-robe"]}}"#,
         )
         .unwrap();
-        let files = Files::open(dir.path()).unwrap();
+        let files = Source::from(Files::open(dir.path()).unwrap());
         let listed: BTreeMap<String, String> = [
             ("tailoring", "tailoring.json"),
             ("cooking", "stock"),

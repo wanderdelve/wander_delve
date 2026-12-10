@@ -10,7 +10,7 @@ use wanderdelve_rules::items::ProfessionNeed;
 use crate::areas::read_zone_names;
 use crate::creatures::StandingChange;
 use crate::factions::standing_index;
-use crate::files::Files;
+use crate::source::Source;
 
 /// A quest from a continent's quests.json.
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -469,7 +469,7 @@ fn only_one(refs: &[&str]) -> bool {
 }
 
 /// Each continent's quests, leaving out any that aren't whole.
-pub(crate) fn read_quests(files: &Files, continents: &[String]) -> Quests {
+pub(crate) fn read_quests(source: &Source, continents: &[String]) -> Quests {
     #[derive(Deserialize)]
     struct File {
         #[serde(default)]
@@ -477,16 +477,15 @@ pub(crate) fn read_quests(files: &Files, continents: &[String]) -> Quests {
     }
     let mut by_id = BTreeMap::new();
     for c in continents {
-        let path = format!("places/continents/{c}/quests.json");
-        let file = match files.json::<File>(&path) {
-            Ok(Some(f)) => f,
-            Ok(None) => continue,
+        let path = format!("{c}'s quests");
+        let file = match serde_json::from_value::<File>(source.land_lists(c, &[("quests", "quests")])) {
+            Ok(f) => f,
             Err(e) => {
                 tracing::warn!("worlds: skipping {path}: {e}");
                 continue;
             }
         };
-        let zones = read_zone_names(files, c);
+        let zones = read_zone_names(source, c);
         for q in file.quests {
             let Some(mut q) = q.filter(|q| {
                 !q.id.is_empty()

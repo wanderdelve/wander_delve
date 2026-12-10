@@ -9,8 +9,8 @@ use serde::Deserialize;
 use wanderdelve_rules::combat::{Class, item_class};
 use wanderdelve_rules::items::{Item, Library, STOCK_COLLECTION, Template};
 
-use crate::files::Files;
 use crate::loot::LootTable;
+use crate::source::Source;
 
 const STOCK_ITEMS: &str = include_str!("../../../data/stock/items.json");
 const STOCK_TEMPLATES: &str = include_str!("../../../data/stock/item-templates.json");
@@ -61,7 +61,7 @@ fn named<T>(list: Vec<Option<T>>, id: fn(&T) -> &str) -> Vec<T> {
 /// whose id or file it can't read, one with a profession's id, and items and templates with no id
 /// (readItems).
 pub(crate) fn read_items(
-    files: &Files,
+    source: &Source,
     item_collections: &BTreeMap<String, String>,
     template_collections: &BTreeMap<String, String>,
     professions: BTreeMap<String, Vec<Item>>,
@@ -73,13 +73,29 @@ pub(crate) fn read_items(
             tracing::warn!("worlds: skipping item collection {id}: a profession has that id");
             continue;
         }
-        match files.json::<ItemsFile>(path) {
-            Ok(Some(f)) => {
-                collections.insert(id.to_string(), named(f.items, |it| &it.id));
-            }
-            Ok(None) => tracing::warn!("worlds: skipping item collection {id}: there's no {path}"),
-            Err(e) => tracing::warn!("worlds: skipping item collection {id}: {e}"),
+        // A collection's items are records items/<file>/<id>, its file items/<file>.json.
+        let Some(file) = path.strip_prefix("items/").and_then(|p| p.strip_suffix(".json")) else {
+            tracing::warn!("worlds: skipping item collection {id}: its file, {path}, isn't in items/");
+            continue;
+        };
+        let prefix = format!("{file}/");
+        let items: Vec<Option<Item>> = source
+            .records("items")
+            .into_iter()
+            .filter(|(i, _)| i.strip_prefix(&prefix).is_some_and(|rest| !rest.contains('/')))
+            .map(|(i, v)| match serde_json::from_value(v) {
+                Ok(item) => Some(item),
+                Err(e) => {
+                    tracing::warn!("worlds: skipping item {i}: {e}");
+                    None
+                }
+            })
+            .collect();
+        if items.is_empty() {
+            tracing::warn!("worlds: skipping item collection {id}: there's no {path}");
+            continue;
         }
+        collections.insert(id.to_string(), named(items, |it| &it.id));
     }
     collections.extend(professions);
     for (id, list) in collections {
@@ -87,7 +103,11 @@ pub(crate) fn read_items(
     }
     lib.add_items(STOCK_COLLECTION, stock_items());
     for (id, path) in each_collection(template_collections) {
-        match files.json::<TemplatesFile>(path) {
+        let read = source
+            .asset(path)
+            .map(|raw| serde_json::from_slice::<TemplatesFile>(&raw))
+            .transpose();
+        match read {
             Ok(Some(f)) => lib.add_templates(id, named(f.templates, |t| &t.id)),
             Ok(None) => tracing::warn!("worlds: skipping item template collection {id}: there's no {path}"),
             Err(e) => tracing::warn!("worlds: skipping item template collection {id}: {e}"),
@@ -131,15 +151,19 @@ fn sort_bands(t: &mut LootTable) {
 
 /// The stock loot tables and the world's loot-tables.json over them, by id. One that isn't whole
 /// is left out and logged (readLootTables).
-pub(crate) fn read_loot_tables(files: &Files) -> BTreeMap<String, LootTable> {
+pub(crate) fn read_loot_tables(source: &Source) -> BTreeMap<String, LootTable> {
     let stock: Vec<LootTable> = serde_json::from_str(STOCK_LOOT_TABLES).expect("stock-loot-tables.json");
-    let own: Vec<LootTable> = match files.json::<Vec<LootTable>>("loot-tables.json") {
-        Ok(v) => v.unwrap_or_default(),
-        Err(e) => {
-            tracing::warn!("worlds: skipping loot-tables.json: {e}");
-            Vec::new()
-        }
-    };
+    let own: Vec<LootTable> = source
+        .records("loot-tables")
+        .into_iter()
+        .filter_map(|(id, v)| match serde_json::from_value(v) {
+            Ok(t) => Some(t),
+            Err(e) => {
+                tracing::warn!("worlds: skipping loot table {id}: {e}");
+                None
+            }
+        })
+        .collect();
     let mut out = BTreeMap::new();
     for mut t in stock.into_iter().chain(own) {
         if let Some(p) = problem(&t) {
@@ -181,6 +205,7 @@ pub fn own_loot_table(object: &str, raw: &serde_json::Value, lib: &Library) -> O
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::files::Files;
 
     #[test]
     fn says_what_a_collection_can_be_called() {
@@ -201,7 +226,7 @@ mod tests {
             r#"{"items": [{"id": "oat-cake", "name": "Our Oat Cake"}, {"id": "Bad"}, null]}"#,
         )
         .unwrap();
-        let files = Files::open(dir.path()).unwrap();
+        let files = Source::from(Files::open(dir.path()).unwrap());
         let mut collections = BTreeMap::new();
         collections.insert("mine".to_string(), "items/mine.json".to_string());
         collections.insert("stock".to_string(), "items/mine.json".to_string());

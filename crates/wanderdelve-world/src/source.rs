@@ -167,6 +167,20 @@ impl Source {
         }
     }
 
+    /// The record a world.json field names by its file today, such as `professions/mine.json`,
+    /// record `mine` of kind `professions`; none where there isn't one.
+    pub fn named(&self, path: &str) -> Result<Option<Value>, String> {
+        match self {
+            Source::Files(files) => files.json(path).map_err(|e| e.to_string()),
+            Source::Package(p) => {
+                let Some((kind, id)) = path.strip_suffix(".json").and_then(|p| p.split_once('/')) else {
+                    return Ok(None);
+                };
+                Ok(p.records.get(kind, id).cloned().map(Value::Object))
+            }
+        }
+    }
+
     /// Land `land`'s records of kind `kind`, each with its id, in order of id.
     pub fn land_records(&self, land: &str, kind: &str) -> Vec<(String, Value)> {
         match self {
@@ -183,6 +197,22 @@ impl Source {
                 })
                 .unwrap_or_default(),
         }
+    }
+
+    /// Land `land`'s records of each kind, as a JSON object of lists the way its files have them
+    /// today: `lists` pairs each field with its kind, such as `("spawnAreas", "spawn-areas")`. Each
+    /// list is in order of id.
+    pub fn land_lists(&self, land: &str, lists: &[(&str, &str)]) -> Value {
+        let mut out = Map::new();
+        for (field, kind) in lists {
+            let list = self
+                .land_records(land, kind)
+                .into_iter()
+                .map(|(_, v)| v)
+                .collect();
+            out.insert(field.to_string(), Value::Array(list));
+        }
+        Value::Object(out)
     }
 
     /// The bytes of a file the world keeps as it is, such as `lore/<id>.md` or
@@ -206,11 +236,15 @@ fn json(files: &Files, path: &str) -> Option<Value> {
     }
 }
 
-/// The records in `list`, each by its `field`, in order of id; those without one are left out.
+/// The records in `list`, each by its `field`, in order of id; those without one, or with one an
+/// earlier record has, are left out.
 fn by_id(list: Vec<Value>, field: &str, at: &str) -> Vec<(String, Value)> {
     let mut out: BTreeMap<String, Value> = BTreeMap::new();
     for record in list {
         match record.get(field).and_then(Value::as_str) {
+            Some(id) if out.contains_key(id) => {
+                tracing::warn!("worlds: skipping a record in {at}: its {field}, {id}, is taken")
+            }
             Some(id) if !id.is_empty() => {
                 out.insert(id.to_string(), record);
             }

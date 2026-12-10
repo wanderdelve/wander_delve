@@ -258,7 +258,7 @@ fn mobs_and_items_abilities_look_as_the_world_says() {
         &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world"),
     )
     .unwrap();
-    let looks = Looks::of(&wanderdelve_world::World::caster_jsons_in(&files));
+    let looks = Looks::of(&wanderdelve_world::World::caster_jsons_in(&files.into()));
     let bite = looks.ability("creatures/stock/bear", "beast/bite").unwrap();
     assert!(!bite.sounds.is_empty());
     assert!(

@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Deserializer};
 
-use crate::files::Files;
+use crate::source::Source;
 
 /// The world's file of factions, a list.
 pub const FACTIONS_PATH: &str = "factions.json";
@@ -138,17 +138,10 @@ fn faction_id(id: &str) -> bool {
     id.len() == 8 && id.bytes().all(|b| b.is_ascii_digit() || b.is_ascii_lowercase())
 }
 
-/// factions.json's factions in order, leaving out what it can't read. A world with no file has
+/// The world's factions in order of id, leaving out what it can't read. A world with no file has
 /// none.
-pub(crate) fn read_factions(files: &Files) -> Vec<Faction> {
-    let raws = match files.json::<Vec<serde_json::Value>>(FACTIONS_PATH) {
-        Ok(Some(raws)) => raws,
-        Ok(None) => return Vec::new(),
-        Err(e) => {
-            tracing::warn!("worlds: skipping {FACTIONS_PATH}: {e}");
-            return Vec::new();
-        }
-    };
+pub(crate) fn read_factions(source: &Source) -> Vec<Faction> {
+    let raws = source.records("factions").into_iter().map(|(_, v)| v);
     let mut out: Vec<Faction> = Vec::new();
     for raw in raws {
         match serde_json::from_value::<Faction>(raw) {

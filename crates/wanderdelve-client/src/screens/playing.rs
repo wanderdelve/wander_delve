@@ -15,6 +15,7 @@ use wanderdelve_protocol::status::Status;
 use wanderdelve_render::day_night::{DayClock, sky_at};
 use wanderdelve_render::sky::Sky;
 use wanderdelve_world::files::Files;
+use wanderdelve_world::source::Source;
 
 use crate::camera_rig::Drag;
 use crate::keys::KeyBindings;
@@ -69,6 +70,8 @@ struct Session {
     scene: Scene,
     /// The world's files, to walk and draw its ground.
     files: Option<Arc<Files>>,
+    /// The world's content, from its files.
+    source: Option<Source>,
     /// You in the world, once the server's welcomed you, and when the last frame was.
     walking: Option<Walking>,
     last_frame: Option<Instant>,
@@ -170,15 +173,16 @@ impl Session {
         files: Option<Arc<Files>>,
         host: Option<Host>,
     ) -> Session {
-        let dialogues = files
+        let source = files.as_ref().map(|f| Source::from(f.clone()));
+        let dialogues = source
             .as_ref()
-            .map(|f| wanderdelve_world::World::dialogues_in(f))
+            .map(wanderdelve_world::World::dialogues_in)
             .unwrap_or_default();
-        let book = files
+        let book = source
             .as_ref()
             .map(|f| hud::Book::of(&wanderdelve_world::World::classes_in(f)))
             .unwrap_or_default();
-        let looks = files
+        let looks = source
             .as_ref()
             .map(|f| {
                 // The classes, and what creatures and items cast with, as the server names them.
@@ -193,6 +197,7 @@ impl Session {
             conn,
             scene: Scene::default(),
             files,
+            source,
             walking: None,
             last_frame: None,
             day: None,
@@ -311,8 +316,8 @@ impl Session {
         }
         if let ServerMessage::Welcome(m) = message {
             // Your class as you play it, with what your origin gives you.
-            if let Some(files) = &self.files {
-                let origins = wanderdelve_world::World::origins_in(files);
+            if let Some(source) = &self.source {
+                let origins = wanderdelve_world::World::origins_in(source);
                 self.book
                     .play_as(&m.you.class, origins.made_as(&m.you.origin).as_ref());
             }
@@ -682,6 +687,7 @@ impl PlayingScreen {
             profession_windows,
             maps,
             files,
+            source,
             records,
             record_windows,
             objects,
@@ -1341,8 +1347,8 @@ impl PlayingScreen {
             // The score for where you are, its night pieces once it's mostly dark.
             let [x, y, z] = walking.walker.at;
             let cave = walking.ground.cave_net(x, y, z).ok().flatten();
-            let here = files.as_deref().map(|files| crate::music_places::Here {
-                files,
+            let here = source.as_ref().map(|source| crate::music_places::Here {
+                source,
                 continent: &walking.continent,
                 zone: &maps.zone,
                 location: &maps.location,

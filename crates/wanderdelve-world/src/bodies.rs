@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::creatures::Creature;
-use crate::files::Files;
+use crate::source::Source;
 
 #[derive(Debug, Clone, Copy, Deserialize)]
 struct BodySize {
@@ -95,8 +95,12 @@ struct ModelBody {
 /// times their scale. The game server can't shape a body to find its height, so a creature of one
 /// that gives a height, not a scale, takes the body's reach as it is, and a body with no reach
 /// counts as a person's. A creature's own `reach` stays.
-pub(crate) fn own_reaches(files: &Files, creatures: &mut [&mut Creature]) {
-    let Ok(Some(models)) = files.json::<Models>("models.json") else {
+pub(crate) fn own_reaches(source: &Source, creatures: &mut [&mut Creature]) {
+    let bodies = source
+        .records("bodies")
+        .into_iter()
+        .collect::<serde_json::Map<String, Value>>();
+    let Ok(models) = serde_json::from_value::<Models>(serde_json::json!({ "bodies": bodies })) else {
         return;
     };
     for c in creatures.iter_mut() {
@@ -126,14 +130,15 @@ pub(crate) fn own_reaches(files: &Files, creatures: &mut [&mut Creature]) {
 
 /// Gives each creature its own reach from the world's models (own_reaches).
 #[cfg(test)]
-pub(crate) fn own_reaches_of(files: &Files, creatures: &mut [Creature]) {
+pub(crate) fn own_reaches_of(source: &Source, creatures: &mut [Creature]) {
     let mut all: Vec<&mut Creature> = creatures.iter_mut().collect();
-    own_reaches(files, &mut all);
+    own_reaches(source, &mut all);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::files::Files;
     use serde_json::json;
 
     fn looking(look: Value, reach: f64) -> Creature {
@@ -177,7 +182,7 @@ mod tests {
             r#"{"bodies": {"tyrant": {"skeleton": "theropod", "reach": 6}, "blob": {"skeleton": "slime"}}}"#,
         )
         .unwrap();
-        let files = Files::open(dir.path()).unwrap();
+        let files = Source::from(Files::open(dir.path()).unwrap());
         let mut cs = vec![
             looking(json!({"body": "tyrant"}), 0.0),
             looking(json!({"body": "tyrant", "scale": 2}), 0.0),

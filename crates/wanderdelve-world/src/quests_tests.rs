@@ -167,7 +167,7 @@ fn factions_read_from_their_file() {
         ),
     ]);
     let ids: Vec<&str> = w.factions.iter().map(|f| f.id.as_str()).collect();
-    assert_eq!(ids, ["facttimb", "factport", "factnone"]);
+    assert_eq!(ids, ["factnone", "factport", "facttimb"], "in order of id");
     let timb = w.faction("facttimb").unwrap();
     assert_eq!(
         (timb.name.as_str(), timb.group.as_str(), timb.start),

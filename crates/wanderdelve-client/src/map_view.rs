@@ -173,7 +173,10 @@ impl Maps {
         );
         let home = self.home.clone();
         std::thread::spawn(move || {
-            let (zones, locations) = wanderdelve_world::World::zones_in(&files, &continent);
+            let (zones, locations) = wanderdelve_world::World::zones_in(
+                &wanderdelve_world::source::Source::from(files.clone()),
+                &continent,
+            );
             let roads = map::roads_of(&files, &continent);
             let spawns = map::spawns_of(&files, &continent);
             let platters = ground.platters().unwrap_or_else(|e| {

@@ -10,7 +10,7 @@ use std::sync::Arc;
 use serde::Deserialize;
 use wanderdelve_protocol::messages::{Character, QuestEntry, ServerMessage};
 use wanderdelve_world::areas::in_polygon;
-use wanderdelve_world::files::Files;
+use wanderdelve_world::source::Source;
 
 use kira::backend::Backend;
 
@@ -88,19 +88,18 @@ struct Named {
 
 impl Places {
     /// The scores places name on `continent`, from the world's files.
-    pub fn read(files: &Files, continent: &str) -> Places {
-        let world: WorldJson = files.json("world.json").ok().flatten().unwrap_or_default();
-        let layout: LayoutJson = files
-            .json(&format!("places/continents/{continent}/layout.json"))
+    pub fn read(source: &Source, continent: &str) -> Places {
+        let world: WorldJson = source
+            .settings()
             .ok()
             .flatten()
+            .and_then(|v| serde_json::from_value(v).ok())
             .unwrap_or_default();
-        let (_, locations) = wanderdelve_world::World::zones_in(files, continent);
-        let caves: CaveLayoutJson = files
-            .json(&format!("places/continents/{continent}/caves/layout.json"))
-            .ok()
-            .flatten()
-            .unwrap_or_default();
+        let lists = source.land_lists(continent, &[("zones", "zones"), ("locations", "locations")]);
+        let layout: LayoutJson = serde_json::from_value(lists).unwrap_or_default();
+        let (_, locations) = wanderdelve_world::World::zones_in(source, continent);
+        let lists = source.land_lists(continent, &[("networks", "cave-networks")]);
+        let caves: CaveLayoutJson = serde_json::from_value(lists).unwrap_or_default();
         let spots = layout
             .locations
             .into_iter()
@@ -205,7 +204,7 @@ pub fn stinger(message: &ServerMessage, you: Option<&Character>, log: &[QuestEnt
 
 /// Where you are, for the music.
 pub struct Here<'a> {
-    pub files: &'a Files,
+    pub source: &'a Source,
     pub continent: &'a str,
     pub zone: &'a str,
     pub location: &'a str,
@@ -279,7 +278,12 @@ impl Music {
     }
 
     /// The score `name` names, read once: a stock one from the packages, or the world's own.
-    fn score_named<B: Backend>(&mut self, name: &str, files: &Files, audio: &Audio<B>) -> Option<Arc<Score>> {
+    fn score_named<B: Backend>(
+        &mut self,
+        name: &str,
+        source: &Source,
+        audio: &Audio<B>,
+    ) -> Option<Arc<Score>> {
         if let Some(kept) = self.kept.get(name) {
             return kept.clone();
         }
@@ -287,15 +291,11 @@ impl Music {
             Some(stock) => audio.scores.score(stock),
             None => {
                 let dir = format!("music/{name}");
-                files
-                    .read(&format!("{dir}/score.json"))
-                    .ok()
-                    .flatten()
-                    .and_then(|json| {
-                        Score::read(name, &json, |f| files.read(&format!("{dir}/{f}")).ok().flatten())
-                            .map_err(|e| tracing::warn!("score {name} doesn't read: {e}"))
-                            .ok()
-                    })
+                source.asset(&format!("{dir}/score.json")).and_then(|json| {
+                    Score::read(name, &json, |f| source.asset(&format!("{dir}/{f}")))
+                        .map_err(|e| tracing::warn!("score {name} doesn't read: {e}"))
+                        .ok()
+                })
             }
         };
         if read.is_none() {
@@ -333,14 +333,14 @@ impl Music {
             .as_ref()
             .is_none_or(|p| p.continent() != here.continent)
         {
-            self.places = Some(Places::read(here.files, here.continent));
+            self.places = Some(Places::read(here.source, here.continent));
         }
         let at = self
             .places
             .as_ref()
             .and_then(|p| p.at(here.cave, here.zone, here.location, here.at));
         let (place, score) = match at {
-            Some((place, Some(name))) => (Some(place), self.score_named(&name, here.files, audio)),
+            Some((place, Some(name))) => (Some(place), self.score_named(&name, here.source, audio)),
             Some((place, None)) => (Some(place), None),
             None => (None, None),
         };

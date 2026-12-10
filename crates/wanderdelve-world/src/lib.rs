@@ -47,6 +47,7 @@ use wanderdelve_rules::items::Library;
 
 use files::Files;
 use serde::Deserialize;
+use source::Source;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -241,19 +242,19 @@ impl World {
 
     /// Just the classes of the world in `files`, as `read` reads them, for what shows their
     /// abilities and statuses by name: none where its world.json doesn't read.
-    pub fn classes_in(files: &Files) -> Vec<Arc<Class>> {
-        match files.json::<WorldJson>("world.json") {
-            Ok(Some(info)) => classes::read_classes(files, &info.stock_classes.unwrap_or_default()),
+    pub fn classes_in(source: &Source) -> Vec<Arc<Class>> {
+        match world_json(source) {
+            Ok(Some(info)) => classes::read_classes(source, &info.stock_classes.unwrap_or_default()),
             _ => Vec::new(),
         }
     }
 
     /// One continent's zones and named locations, as `read` reads them, for a client's map.
-    pub fn zones_in(files: &Files, continent: &str) -> (Vec<zones::Zone>, Vec<zones::Location>) {
+    pub fn zones_in(source: &Source, continent: &str) -> (Vec<zones::Zone>, Vec<zones::Location>) {
         let keys = [continent.to_string()];
-        let areas = areas::read_areas(files, &keys);
-        let mut zones = zones::read_zones(files, &keys);
-        let mut locations = zones::read_locations(files, &keys, &areas);
+        let areas = areas::read_areas(source, &keys);
+        let mut zones = zones::read_zones(source, &keys);
+        let mut locations = zones::read_locations(source, &keys, &areas);
         (
             zones.remove(continent).unwrap_or_default(),
             locations.remove(continent).unwrap_or_default(),
@@ -262,38 +263,38 @@ impl World {
 
     /// The world's dialogues by id, as `read` reads them, for a client that walks an NPC's talk
     /// itself.
-    pub fn dialogues_in(files: &Files) -> BTreeMap<String, dialogues::Dialogue> {
-        dialogues::read_dialogues(files)
+    pub fn dialogues_in(source: &Source) -> BTreeMap<String, dialogues::Dialogue> {
+        dialogues::read_dialogues(source)
     }
 
     /// The origins a world offers and its own, read from its files alone, for a client that reads
     /// a character's class as the server does without opening the whole world.
-    pub fn origins_in(files: &Files) -> Origins {
-        let offered = match files.json::<WorldJson>("world.json") {
+    pub fn origins_in(source: &Source) -> Origins {
+        let offered = match world_json(source) {
             Ok(Some(info)) => info.origins.unwrap_or_default(),
             _ => Vec::new(),
         };
         Origins {
             offered,
-            own: classes::read_origins(files),
+            own: classes::read_origins(source),
         }
     }
 
     /// The class each creature, NPC and usable item casts with, as JSON, as the game plays them
     /// (`creatures/<id>` and `items/<id>`), for what reads more of them than the game plays, such
     /// as how their abilities and statuses look.
-    pub fn caster_jsons_in(files: &Files) -> Vec<serde_json::Value> {
-        let Ok(Some(info)) = files.json::<WorldJson>("world.json") else {
+    pub fn caster_jsons_in(source: &Source) -> Vec<serde_json::Value> {
+        let Ok(Some(info)) = world_json(source) else {
             return Vec::new();
         };
-        let mut professions = professions::read_professions(files, &info.professions.unwrap_or_default());
+        let mut professions = professions::read_professions(source, &info.professions.unwrap_or_default());
         let library = items::read_items(
-            files,
+            source,
             &info.item_collections.unwrap_or_default(),
             &info.item_template_collections.unwrap_or_default(),
             professions::profession_items(&mut professions),
         );
-        let mut out = creatures::class_jsons(files);
+        let mut out = creatures::class_jsons(source);
         out.extend(items::item_class_jsons(&library));
         out
     }
@@ -301,8 +302,8 @@ impl World {
     /// The JSON of each origin the world offers, its own or the stock one, for what reads more of
     /// them than the game plays, such as how their abilities look. Those that aren't JSON are left
     /// out.
-    pub fn origin_jsons_in(files: &Files) -> Vec<serde_json::Value> {
-        let Ok(Some(info)) = files.json::<WorldJson>("world.json") else {
+    pub fn origin_jsons_in(source: &Source) -> Vec<serde_json::Value> {
+        let Ok(Some(info)) = world_json(source) else {
             return Vec::new();
         };
         info.origins
@@ -310,8 +311,8 @@ impl World {
             .iter()
             .filter_map(|o| {
                 let own = format!("origins/{}.json", o.origin);
-                files
-                    .json::<serde_json::Value>(&own)
+                source
+                    .named(&own)
                     .ok()
                     .flatten()
                     .or_else(|| classes::stock_origin_json(&o.origin))
@@ -321,20 +322,25 @@ impl World {
 
     /// The JSON of each of the world's classes, as `classes_in` reads them, for what reads more
     /// of them than the game plays, such as how abilities look. Those that aren't JSON are left out.
-    pub fn class_jsons_in(files: &Files) -> Vec<serde_json::Value> {
-        let Ok(Some(info)) = files.json::<WorldJson>("world.json") else {
+    pub fn class_jsons_in(source: &Source) -> Vec<serde_json::Value> {
+        let Ok(Some(info)) = world_json(source) else {
             return Vec::new();
         };
-        classes::class_sources(files, &info.stock_classes.unwrap_or_default())
+        classes::class_sources(source, &info.stock_classes.unwrap_or_default())
             .into_iter()
             .filter_map(|(_, raw)| serde_json::from_slice(&raw).ok())
             .collect()
     }
 
+    /// Reads the world in `files`.
     pub fn read(files: Files) -> Result<Self, Error> {
-        let info: WorldJson = files
-            .json("world.json")?
-            .ok_or_else(|| files::FilesError::NoWorld("the world".into()))?;
+        let files = Arc::new(files);
+        Self::read_from(Source::from(files.clone()), files)
+    }
+
+    fn read_from(source: Source, files: Arc<Files>) -> Result<Self, Error> {
+        let info: WorldJson =
+            world_json(&source)?.ok_or_else(|| files::FilesError::NoWorld("the world".into()))?;
         if info.version != 2 {
             return Err(Error::Version(info.version));
         }
@@ -348,11 +354,11 @@ impl World {
         } else {
             MAX_LEVEL
         };
-        let classes = classes::read_classes(&files, &info.stock_classes.unwrap_or_default());
-        let own_origins = classes::read_origins(&files);
-        let mut professions = professions::read_professions(&files, &info.professions.unwrap_or_default());
+        let classes = classes::read_classes(&source, &info.stock_classes.unwrap_or_default());
+        let own_origins = classes::read_origins(&source);
+        let mut professions = professions::read_professions(&source, &info.professions.unwrap_or_default());
         let mut library = items::read_items(
-            &files,
+            &source,
             &info.item_collections.unwrap_or_default(),
             &info.item_template_collections.unwrap_or_default(),
             professions::profession_items(&mut professions),
@@ -372,24 +378,24 @@ impl World {
             .iter_mut()
             .map(|(id, p)| (id.clone(), full_drop_ids(std::mem::take(&mut p.drops), &library)))
             .collect();
-        let loot_tables = items::read_loot_tables(&files);
-        let abilities = creatures::read_game_data(&files, "abilities", |a: &Ability| a.id.as_str());
-        let statuses = creatures::read_game_data(&files, "statuses", |s: &Status| s.id.as_str());
-        let kits = kits::read_kits(&files);
-        let mut creatures = creatures::read_creatures(&files);
-        let mut npcs = creatures::read_npcs(&files);
+        let loot_tables = items::read_loot_tables(&source);
+        let abilities = creatures::read_game_data(&source, "abilities", |a: &Ability| a.id.as_str());
+        let statuses = creatures::read_game_data(&source, "statuses", |s: &Status| s.id.as_str());
+        let kits = kits::read_kits(&source);
+        let mut creatures = creatures::read_creatures(&source);
+        let mut npcs = creatures::read_npcs(&source);
         for c in creatures.iter_mut().chain(npcs.iter_mut()) {
             c.kit = creatures::kit_of(c, &abilities, &statuses, &kits);
         }
         {
             let mut all: Vec<&mut Creature> = creatures.iter_mut().chain(npcs.iter_mut()).collect();
-            bodies::own_reaches(&files, &mut all);
+            bodies::own_reaches(&source, &mut all);
         }
         let creatures: Vec<Arc<Creature>> = creatures.into_iter().map(Arc::new).collect();
         let npcs: Vec<Arc<Creature>> = npcs.into_iter().map(Arc::new).collect();
         let keys: Vec<String> = info.continents.iter().map(|c| c.key.clone()).collect();
         let placed =
-            creatures::read_placed_mobs(&files, &keys, &|id| find(&creatures, id).is_some(), &|id| {
+            creatures::read_placed_mobs(&source, &keys, &|id| find(&creatures, id).is_some(), &|id| {
                 find(&npcs, id).is_some()
             });
         let station_tags = professions
@@ -397,10 +403,10 @@ impl World {
             .flat_map(|p| p.recipes.iter().map(|r| r.station.clone()))
             .filter(|s| !s.is_empty())
             .collect();
-        let zones = zones::read_zones(&files, &keys);
-        let areas = areas::read_areas(&files, &keys);
-        let gathering = gathering::read_gathering(&files, &keys, &professions);
-        let quests = quests::read_quests(&files, &keys);
+        let zones = zones::read_zones(&source, &keys);
+        let areas = areas::read_areas(&source, &keys);
+        let gathering = gathering::read_gathering(&source, &keys, &professions);
+        let quests = quests::read_quests(&source, &keys);
         {
             let creature = |id: &str| find(&creatures, id).map(|c| c.as_ref());
             let givers = recipesources::Givers {
@@ -435,10 +441,10 @@ impl World {
             items: Arc::new(library),
             loot_tables,
             profession_drops,
-            locations: zones::read_locations(&files, &keys, &areas),
+            locations: zones::read_locations(&source, &keys, &areas),
             areas,
-            factions: factions::read_factions(&files),
-            dialogues: dialogues::read_dialogues(&files),
+            factions: factions::read_factions(&source),
+            dialogues: dialogues::read_dialogues(&source),
             quests,
             professions: professions.into_iter().map(|(k, p)| (k, Arc::new(p))).collect(),
             station_tags,
@@ -448,11 +454,10 @@ impl World {
                 .daily_reset
                 .filter(|h| (0..24).contains(h))
                 .map_or(DEFAULT_DAILY_RESET, |h| h as u32),
-            files: Arc::new(files),
+            files,
             achievements: achievements::Achievements::default(),
         };
-        let files = w.files.clone();
-        w.achievements = achievements::read_achievements(&w, &files);
+        w.achievements = achievements::read_achievements(&w, &source);
         for i in 0..w.placed.len() {
             let p = &w.placed[i];
             if !p.innkeeper || p.rest_area.is_empty() {
@@ -603,6 +608,16 @@ fn find<'a>(list: &'a [Arc<Creature>], id: &str) -> Option<&'a Arc<Creature>> {
 #[cfg(test)]
 mod creatures_tests;
 
+/// The world's world.json, as its source has it.
+fn world_json(source: &Source) -> Result<Option<WorldJson>, Error> {
+    match source.settings()? {
+        Some(v) => Ok(Some(
+            serde_json::from_value(v).map_err(|e| Error::Json("world.json".into(), e))?,
+        )),
+        None => Ok(None),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -629,7 +644,7 @@ mod tests {
             r#"{"version": 2, "name": "Test", "continents": [], "stockClasses": ["stock/knight"]}"#,
         )
         .unwrap();
-        let files = Files::open(dir.path()).unwrap();
+        let files = Source::from(Files::open(dir.path()).unwrap());
         let ids: Vec<String> = World::classes_in(&files).iter().map(|c| c.id.clone()).collect();
         let whole: Vec<String> = World::open(dir.path())
             .unwrap()
@@ -643,15 +658,16 @@ mod tests {
         assert_eq!(jsons.len(), ids.len());
         assert_eq!(jsons[0]["id"], ids[0].as_str());
         std::fs::write(dir.path().join("world.json"), "{nope").unwrap();
-        assert!(World::classes_in(&Files::open(dir.path()).unwrap()).is_empty());
-        assert!(World::class_jsons_in(&Files::open(dir.path()).unwrap()).is_empty());
+        assert!(World::classes_in(&Source::from(Files::open(dir.path()).unwrap())).is_empty());
+        assert!(World::class_jsons_in(&Source::from(Files::open(dir.path()).unwrap())).is_empty());
     }
 
     #[test]
     fn reads_what_creatures_and_items_cast_with_as_the_game_names_it() {
-        let files =
+        let files = Source::from(
             Files::open(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world"))
-                .unwrap();
+                .unwrap(),
+        );
         let casters = World::caster_jsons_in(&files);
         let find = |id: &str| {
             casters
@@ -689,7 +705,7 @@ mod tests {
         assert!(status.starts_with("item:stock/copper-bomb:"), "{status}");
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("world.json"), "{nope").unwrap();
-        assert!(World::caster_jsons_in(&Files::open(dir.path()).unwrap()).is_empty());
+        assert!(World::caster_jsons_in(&Source::from(Files::open(dir.path()).unwrap())).is_empty());
     }
 
     #[test]
@@ -730,7 +746,7 @@ mod tests {
             r#"{"id": "beast", "abilities": [], "statuses": []}"#,
         )
         .unwrap();
-        let casters = World::caster_jsons_in(&Files::open(p).unwrap());
+        let casters = World::caster_jsons_in(&Source::from(Files::open(p).unwrap()));
         let lurker = casters.iter().find(|c| c["id"] == "creatures/lurk0001").unwrap();
         let ids: Vec<&str> = lurker["abilities"]
             .as_array()
@@ -760,13 +776,13 @@ mod tests {
             r#"{"id": "stock/elf", "name": "Our elf"}"#,
         )
         .unwrap();
-        let files = Files::open(dir.path()).unwrap();
+        let files = Source::from(Files::open(dir.path()).unwrap());
         let jsons = World::origin_jsons_in(&files);
         assert_eq!(jsons.len(), 2);
         assert!(jsons[0]["abilities"].as_array().is_some_and(|a| !a.is_empty()));
         assert_eq!(jsons[1]["name"], "Our elf");
         std::fs::write(dir.path().join("world.json"), "{nope").unwrap();
-        assert!(World::origin_jsons_in(&Files::open(dir.path()).unwrap()).is_empty());
+        assert!(World::origin_jsons_in(&Source::from(Files::open(dir.path()).unwrap())).is_empty());
     }
 
     #[test]
@@ -799,7 +815,7 @@ mod tests {
     fn reads_just_a_worlds_origins_and_plays_them_as_the_world_does() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("world.json"), TWO_ORIGINS).unwrap();
-        let files = Files::open(dir.path()).unwrap();
+        let files = Source::from(Files::open(dir.path()).unwrap());
         let origins = World::origins_in(&files);
         let w = World::open(dir.path()).unwrap();
         for origin in ["stock/elf", "stock/human", "", "stock/orc"] {

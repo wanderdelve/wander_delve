@@ -9,8 +9,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::World;
-use crate::files::Files;
 use crate::quests::QuestItem;
+use crate::source::Source;
 
 /// One achievement as play has it, its criterion resolved against the world.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -272,8 +272,12 @@ pub fn stock_off(off: &[String], id: &str) -> bool {
 /// Reads the world's achievements.json, if it has one, and the stock achievements it doesn't
 /// turn off, and works out what each covers. One that can't be read, or with an id that's taken
 /// or isn't whole, is left out and logged.
-pub(crate) fn read_achievements(w: &World, files: &Files) -> Achievements {
-    let file: AchievementsFile = match files.json("achievements.json") {
+pub(crate) fn read_achievements(w: &World, source: &Source) -> Achievements {
+    let found = source
+        .records("world")
+        .into_iter()
+        .find(|(id, _)| id == "achievements");
+    let file: AchievementsFile = match found.map(|(_, v)| serde_json::from_value(v)).transpose() {
         Ok(f) => f.unwrap_or_default(),
         Err(e) => {
             tracing::warn!("skipping achievements.json: {e}");

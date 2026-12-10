@@ -11,9 +11,9 @@ use serde_json::{Map, Value};
 use wanderdelve_rules::combat::{Ability, Class, Distance, Resource, Status};
 
 use crate::classes::STOCK_PREFIX;
-use crate::files::Files;
 use crate::kits::{AbilityPick, Kits, from_kit, kit_ability};
 use crate::shipped::STOCK_CREATURE_FILES;
+use crate::source::Source;
 
 /// What a creature drops: `gold` multiplies the usual gold for its level (1 when left out), and
 /// `junk`, `gear` and each of `items` are chances from 0 to 1.
@@ -364,11 +364,10 @@ fn stock_fields(id: &str) -> Option<&'static Map<String, Value>> {
 /// The stock creature with that id as the world changes it, from its file at path: the change's
 /// fields over the stock creature's, a null taking one away. The change's id has to be the stock
 /// creature's.
-fn changed_stock(files: &Files, path: &str, id: &str) -> Result<Creature, String> {
-    let change: Map<String, Value> = files
-        .json(path)
-        .map_err(|e| e.to_string())?
-        .ok_or_else(|| format!("worlds: no {path}"))?;
+fn changed_stock(change: Value, id: &str) -> Result<Creature, String> {
+    let Value::Object(change) = change else {
+        return Err("it isn't a JSON object".into());
+    };
     if change.get("id").and_then(Value::as_str) != Some(id) {
         return Err(format!("its id has to be {id}"));
     }
@@ -383,13 +382,12 @@ fn changed_stock(files: &Files, path: &str, id: &str) -> Result<Creature, String
     serde_json::from_value(Value::Object(fields)).map_err(|e| e.to_string())
 }
 
-/// The JSON files right in a folder of the world, in order of path.
-fn json_files(files: &Files, dir: &str) -> Vec<String> {
-    files
-        .list(dir)
-        .unwrap_or_default()
+/// The world's records of kind `kind` whose ids have no folders in them, in order of id.
+fn top(source: &Source, kind: &str) -> Vec<(String, Value)> {
+    source
+        .records(kind)
         .into_iter()
-        .filter(|p| p.ends_with(".json"))
+        .filter(|(id, _)| !id.contains('/'))
         .collect()
 }
 
@@ -397,10 +395,10 @@ fn json_files(files: &Files, dir: &str) -> Vec<String> {
 /// with creatures/stock/<name>.json, in order of id, leaving out any it can't read. A world's
 /// creature can't have a stock creature's id. A change it can't read, or to a stock creature there
 /// isn't, is left out.
-pub(crate) fn read_creatures(files: &Files) -> Vec<Creature> {
+pub(crate) fn read_creatures(source: &Source) -> Vec<Creature> {
     let mut out = Vec::new();
-    for path in json_files(files, "creatures") {
-        match files.json::<Creature>(&path) {
+    for (path, v) in top(source, "creatures") {
+        match serde_json::from_value::<Creature>(v).map(Some) {
             Ok(Some(c)) if !c.id.is_empty() => {
                 if is_stock_creature(&c.id) {
                     tracing::warn!("worlds: skipping {path}: its id, {}, is a stock creature's", c.id);
@@ -412,23 +410,27 @@ pub(crate) fn read_creatures(files: &Files) -> Vec<Creature> {
             Err(e) => tracing::warn!("worlds: skipping a creature: {path}: {e}"),
         }
     }
+    // Changes to stock creatures are creatures stock/<name>.
+    let changes: BTreeMap<String, Value> = source
+        .records("creatures")
+        .into_iter()
+        .filter_map(|(id, v)| Some((id.strip_prefix("stock/")?.to_string(), v)))
+        .filter(|(name, _)| !name.contains('/'))
+        .collect();
     for (stock, _) in STOCK_CREATURES.iter() {
         let mut c = stock.clone(); // each world works out its own copy's kit
         let name = stock.id.strip_prefix(STOCK_PREFIX).unwrap_or(&stock.id);
-        let path = format!("creatures/stock/{name}.json");
-        if files.read(&path).ok().flatten().is_some() {
-            match changed_stock(files, &path, &stock.id) {
+        let path = format!("creatures/stock/{name}");
+        if let Some(change) = changes.get(name) {
+            match changed_stock(change.clone(), &stock.id) {
                 Ok(changed) => c = changed,
                 Err(e) => tracing::warn!("worlds: skipping the change to {}: {path}: {e}", stock.id),
             }
         }
         out.push(c);
     }
-    for path in json_files(files, "creatures/stock") {
-        let name = path
-            .strip_prefix("creatures/stock/")
-            .and_then(|f| f.strip_suffix(".json"))
-            .unwrap_or("");
+    for name in changes.keys() {
+        let path = format!("creatures/stock/{name}");
         if stock_fields(&format!("{STOCK_PREFIX}{name}")).is_none() {
             tracing::warn!("worlds: skipping {path}: there's no stock creature {STOCK_PREFIX}{name}");
         }
@@ -439,10 +441,10 @@ pub(crate) fn read_creatures(files: &Files) -> Vec<Creature> {
 
 /// The world's kinds of NPC, from npcs/<id>.json, in order of id, leaving out any it can't read.
 /// Each is friendly unless it says it's neutral: an NPC is never hostile.
-pub(crate) fn read_npcs(files: &Files) -> Vec<Creature> {
+pub(crate) fn read_npcs(source: &Source) -> Vec<Creature> {
     let mut out = Vec::new();
-    for path in json_files(files, "npcs") {
-        let mut c = match files.json::<Creature>(&path) {
+    for (path, v) in top(source, "npcs") {
+        let mut c = match serde_json::from_value::<Creature>(v).map(Some) {
             Ok(Some(c)) if !c.id.is_empty() => c,
             Ok(_) => {
                 tracing::warn!("worlds: skipping an NPC: {path}: it has no id");
@@ -469,13 +471,13 @@ pub(crate) fn read_npcs(files: &Files) -> Vec<Creature> {
 /// Every <dir>/<id>.json read into a T, in order of path, leaving out any it can't read or with
 /// no id (abilities.go's readGameData).
 pub(crate) fn read_game_data<T: serde::de::DeserializeOwned>(
-    files: &Files,
+    source: &Source,
     dir: &str,
     id: fn(&T) -> &str,
 ) -> Vec<T> {
     let mut out = Vec::new();
-    for path in json_files(files, dir) {
-        match files.json::<T>(&path) {
+    for (path, v) in top(source, dir) {
+        match serde_json::from_value::<T>(v).map(Some) {
             Ok(Some(v)) if !id(&v).is_empty() => out.push(v),
             Ok(_) => tracing::warn!("worlds: skipping {path}: it has no id"),
             Err(e) => tracing::warn!("worlds: skipping {path}: {e}"),
@@ -487,20 +489,20 @@ pub(crate) fn read_game_data<T: serde::de::DeserializeOwned>(
 /// The class each creature and NPC casts with, as `kit_of` builds it, as JSON, for what reads
 /// more of it than the game plays, such as how its abilities and statuses look: its abilities,
 /// kit ones with their params set, and the world's statuses and those of each kit it picks from.
-pub(crate) fn class_jsons(files: &Files) -> Vec<serde_json::Value> {
+pub(crate) fn class_jsons(source: &Source) -> Vec<serde_json::Value> {
     let by_id = |dir: &str| -> Vec<(String, serde_json::Value)> {
-        json_files(files, dir)
+        top(source, dir)
             .into_iter()
-            .filter_map(|p| files.json::<serde_json::Value>(&p).ok().flatten())
+            .map(|(_, v)| v)
             .filter_map(|v| Some((v["id"].as_str().filter(|id| !id.is_empty())?.to_string(), v)))
             .collect()
     };
     let abilities: BTreeMap<String, serde_json::Value> = by_id("abilities").into_iter().collect();
     let statuses: Vec<serde_json::Value> = by_id("statuses").into_iter().map(|(_, v)| v).collect();
-    let kits = crate::kits::read_kits(files);
-    let kit_statuses = crate::kits::kit_status_jsons(files);
+    let kits = crate::kits::read_kits(source);
+    let kit_statuses = crate::kits::kit_status_jsons(source);
     let mut out = Vec::new();
-    for c in read_creatures(files).into_iter().chain(read_npcs(files)) {
+    for c in read_creatures(source).into_iter().chain(read_npcs(source)) {
         let mut picks = c.abilities.clone();
         if !c.on_death.is_empty() {
             picks.push(AbilityPick {
@@ -636,28 +638,15 @@ pub fn kit_of(
 /// missing places none. Those it can't read, or whose creature or kind of NPC the world hasn't
 /// got, are left out and logged.
 pub(crate) fn read_placed_mobs(
-    files: &Files,
+    source: &Source,
     continents: &[String],
     creatures: &dyn Fn(&str) -> bool,
     npcs: &dyn Fn(&str) -> bool,
 ) -> Vec<Placed> {
-    #[derive(Deserialize)]
-    struct Spawns {
-        #[serde(default)]
-        placed: Vec<Value>,
-    }
     let mut out = Vec::new();
     for continent in continents {
-        let path = format!("places/continents/{continent}/spawns.json");
-        let spawns = match files.json::<Spawns>(&path) {
-            Ok(Some(s)) => s,
-            Ok(None) => continue,
-            Err(e) => {
-                tracing::warn!("worlds: skipping {path}: {e}");
-                continue;
-            }
-        };
-        for (i, raw) in spawns.placed.into_iter().enumerate() {
+        let path = format!("{continent}'s spawns");
+        for (i, raw) in source.land_records(continent, "spawns") {
             let mut p: Placed = match serde_json::from_value(raw) {
                 Ok(p) => p,
                 Err(e) => {

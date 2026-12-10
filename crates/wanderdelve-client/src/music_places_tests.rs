@@ -5,6 +5,7 @@ use std::path::Path;
 use kira::AudioManagerSettings;
 use kira::backend::mock::{MockBackend, MockBackendSettings};
 use wanderdelve_world::files::Files;
+use wanderdelve_world::source::Source;
 
 use crate::audio::Audio;
 use crate::music::State;
@@ -24,7 +25,7 @@ const SQUARE: &str = "[[0, 0], [100, 0], [100, 100], [0, 100]]";
 
 /// A world whose places name scores: the world, continent main, zone glen, the inn and its
 /// region, and the mill, which names silence.
-fn world() -> (tempfile::TempDir, Files) {
+fn world() -> (tempfile::TempDir, Source) {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     write(
@@ -64,7 +65,7 @@ fn world() -> (tempfile::TempDir, Files) {
         br#"{"timing": {"silence": [1, 2]}, "pieces": [{"file": "a.mid", "kind": "explore"}]}"#,
     );
     write(root, "music/hearth/a.mid", &note_midi(2));
-    let files = Files::open(root).unwrap();
+    let files = Source::from(Files::open(root).unwrap());
     (dir, files)
 }
 
@@ -112,7 +113,7 @@ fn the_most_specific_place_naming_a_score_wins() {
     );
     let bare = tempfile::tempdir().unwrap();
     write(bare.path(), "world.json", b"{}");
-    let bare = Files::open(bare.path()).unwrap();
+    let bare = Source::from(Files::open(bare.path()).unwrap());
     assert_eq!(Places::read(&bare, "main").at(None, "glen", "", [0.0, 0.0]), None);
 }
 
@@ -209,10 +210,10 @@ fn audio(packages: &Path) -> Audio<MockBackend> {
 }
 
 /// Runs play's music in `zone` for up to a few seconds, till the conductor plays.
-fn play_in(music: &mut Music, audio: &mut Audio<MockBackend>, files: &Files, zone: &str) {
+fn play_in(music: &mut Music, audio: &mut Audio<MockBackend>, files: &Source, zone: &str) {
     for _ in 0..500 {
         let here = Here {
-            files,
+            source: files,
             continent: "main",
             zone,
             location: "",
@@ -237,7 +238,7 @@ fn play_plays_the_score_for_where_you_are_once_its_font_is_read() {
         "places/continents/main/layout.json",
         format!(r#"{{"zones": [{{"id": "glen", "points": {SQUARE}, "score": "stock/glade"}}, {{"id": "moor", "points": {SQUARE}, "score": "hearth"}}]}}"#).as_bytes(),
     );
-    let files = Files::open(dir.path()).unwrap();
+    let files = Source::from(Files::open(dir.path()).unwrap());
     let mut audio = audio(packages.path());
     let mut music = Music::new(Box::new(|| 0.0));
     play_in(&mut music, &mut audio, &files, "glen");
@@ -263,7 +264,7 @@ fn without_sound_nothing_plays() {
     let mut audio = Audio::<MockBackend>::silent();
     let mut music = Music::default();
     let here = Here {
-        files: &files,
+        source: &files,
         continent: "main",
         zone: "glen",
         location: "",

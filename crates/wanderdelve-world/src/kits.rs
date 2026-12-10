@@ -9,8 +9,8 @@ use serde::Deserialize;
 use serde_json::Value;
 use wanderdelve_rules::combat::{Ability, Status};
 
-use crate::files::Files;
 use crate::shipped::KIT_FILES;
+use crate::source::Source;
 
 /// A set of abilities, and the statuses they put on.
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -101,13 +101,11 @@ pub static STOCK_KITS: LazyLock<Kits> = LazyLock::new(|| {
 
 /// The game's kits and the world's own, from kits/<id>.json. A world kit whose id isn't its file's
 /// name, or is one the game ships, is left out, so a shipped kit's abilities always mean the same.
-pub(crate) fn read_kits(files: &Files) -> Kits {
+pub(crate) fn read_kits(source: &Source) -> Kits {
     let mut out = STOCK_KITS.clone();
-    for p in files.list("kits").unwrap_or_default() {
-        let Some(id) = p.strip_prefix("kits/").and_then(|f| f.strip_suffix(".json")) else {
-            continue;
-        };
-        match files.json::<Kit>(&p) {
+    for (id, v) in source.records("kits") {
+        let (id, p) = (id.as_str(), format!("kits/{id}"));
+        match serde_json::from_value::<Kit>(v).map(Some) {
             Err(e) => tracing::warn!("worlds: skipping {p}: {e}"),
             Ok(None) => {}
             Ok(Some(k)) if k.id != id || !kit_id_ok(id) => {
@@ -137,23 +135,18 @@ pub fn kit_ability(kits: &Kits, pick: &AbilityPick) -> Result<Ability, String> {
 /// Each kit's statuses as JSON, the game's and the world's own, by kit, for what reads more of
 /// them than the game plays, such as how they look. A world kit `read_kits` leaves out is left
 /// out here too.
-pub(crate) fn kit_status_jsons(files: &Files) -> BTreeMap<String, Vec<Value>> {
+pub(crate) fn kit_status_jsons(source: &Source) -> BTreeMap<String, Vec<Value>> {
     let statuses = |v: &Value| v["statuses"].as_array().cloned().unwrap_or_default();
     let mut out: BTreeMap<String, Vec<Value>> = KIT_FILES
         .iter()
         .filter_map(|(name, raw)| Some((name.to_string(), statuses(&serde_json::from_str(raw).ok()?))))
         .collect();
-    let kits = read_kits(files);
-    for p in files.list("kits").unwrap_or_default() {
-        let Some(id) = p.strip_prefix("kits/").and_then(|f| f.strip_suffix(".json")) else {
-            continue;
-        };
-        if STOCK_KITS.contains_key(id) || !kits.contains_key(id) {
+    let kits = read_kits(source);
+    for (id, v) in source.records("kits") {
+        if STOCK_KITS.contains_key(&id) || !kits.contains_key(&id) {
             continue;
         }
-        if let Ok(Some(v)) = files.json::<Value>(&p) {
-            out.insert(id.to_string(), statuses(&v));
-        }
+        out.insert(id, statuses(&v));
     }
     out
 }

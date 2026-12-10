@@ -9,8 +9,8 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
-use crate::files::Files;
 use crate::professions::{Node, Profession};
+use crate::source::Source;
 
 /// How many points a zone has for each of its nodes up at once, by default: a node gathered
 /// comes back at another free point.
@@ -77,16 +77,19 @@ impl Gathering {
 /// Each continent's gathering.json, leaving out points that aren't whole or whose profession the
 /// world hasn't got or doesn't gather from nodes, and node kinds it hasn't got.
 pub(crate) fn read_gathering(
-    files: &Files,
+    source: &Source,
     continents: &[String],
     professions: &BTreeMap<String, Profession>,
 ) -> BTreeMap<String, Gathering> {
     let mut out = BTreeMap::new();
     for c in continents {
-        let path = format!("places/continents/{c}/gathering.json");
-        let file = match files.json::<Gathering>(&path) {
-            Ok(Some(g)) => g,
-            Ok(None) => continue,
+        let path = format!("{c}'s gathering");
+        let lists = source.land_lists(
+            c,
+            &[("points", "gathering-points"), ("targets", "gathering-targets")],
+        );
+        let file = match serde_json::from_value::<Gathering>(lists) {
+            Ok(g) => g,
             Err(e) => {
                 tracing::warn!("worlds: skipping {path}: {e}");
                 continue;
