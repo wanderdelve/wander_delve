@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use serde::Deserialize;
+use wanderdelve_protocol::messages::{Character, QuestEntry, ServerMessage};
 use wanderdelve_world::areas::in_polygon;
 use wanderdelve_world::files::Files;
 
@@ -148,6 +149,21 @@ impl Places {
             let score = score?;
             Some((place?, (score != NO_SCORE).then_some(score)))
         })
+    }
+}
+
+/// The stinger `message` calls for, judged before play takes it in, from `you` and the quests in
+/// your log: your death, your level going up, or a quest leaving your log as one you've finished.
+pub fn stinger(message: &ServerMessage, you: Option<&Character>, log: &[QuestEntry]) -> Option<Kind> {
+    let you = you?;
+    match message {
+        ServerMessage::Died(m) if m.id == you.id => Some(Kind::Death),
+        ServerMessage::Level(m) if m.id == you.id && m.level > you.level => Some(Kind::LevelUp),
+        ServerMessage::QuestLog(m) => log
+            .iter()
+            .any(|q| !m.quests.iter().any(|n| n.id == q.id) && m.finished.contains(&q.id))
+            .then_some(Kind::QuestDone),
+        _ => None,
     }
 }
 

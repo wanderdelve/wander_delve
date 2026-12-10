@@ -157,6 +157,8 @@ struct Session {
     footsteps: crate::footsteps::Footsteps,
     /// The score for where you are.
     music: crate::music_places::Music,
+    /// The stingers heard since the last frame.
+    stingers: Vec<crate::music::Kind>,
     record_windows: crate::records_view::RecordWindows,
 }
 
@@ -241,6 +243,7 @@ impl Session {
             windows_open: 0,
             footsteps: crate::footsteps::Footsteps::default(),
             music: crate::music_places::Music::default(),
+            stingers: Vec::new(),
             record_windows: crate::records_view::RecordWindows::default(),
             book,
         }
@@ -249,6 +252,8 @@ impl Session {
     /// Takes in what the server said: you enter the world as it welcomes you, and go to another
     /// continent as it takes you there.
     fn hear(&mut self, message: &ServerMessage) {
+        let stinger = crate::music_places::stinger(message, self.scene.you.as_ref(), &self.quests.log);
+        self.stingers.extend(stinger);
         self.scene.hear(message);
         let you = self.scene.you.as_ref().map_or(0, |you| you.id);
         self.log.hear(message, you, self.scene.now());
@@ -689,6 +694,7 @@ impl PlayingScreen {
             windows_open,
             footsteps,
             music,
+            stingers,
             ..
         } = session.as_mut();
         // What you typed lately and the meter's state carry on from your last session.
@@ -1342,6 +1348,9 @@ impl PlayingScreen {
                 night: cycles.is_some_and(|c| wanderdelve_render::day_night::darkness(c) > 0.5),
             });
             music.frame(dt, here, &mut shared.audio);
+            for kind in std::mem::take(stingers) {
+                music.sting(kind, &mut shared.audio);
+            }
             // The ground's drawn with the packages' objects on it.
             let drawn = walking.drawn.get_or_insert_with(|| {
                 let dir = crate::packages::folder(&shared.folders.packages());

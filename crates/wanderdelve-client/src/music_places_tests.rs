@@ -249,3 +249,45 @@ fn without_sound_nothing_plays() {
     music.frame(0.5, Some(here), &mut audio);
     assert_eq!(music.score(), None);
 }
+
+#[test]
+fn your_death_level_and_quests_handed_in_call_for_stingers() {
+    use crate::music::Kind;
+    use crate::music_places::stinger;
+    use wanderdelve_protocol::messages::{
+        Character, DiedFromServer, LevelFromServer, QuestEntry, QuestLogFromServer, ServerMessage,
+    };
+    let you = Character {
+        id: 7,
+        level: 3,
+        ..Default::default()
+    };
+    let quest = |id: &str| QuestEntry {
+        id: id.into(),
+        ..Default::default()
+    };
+    let log = [quest("a"), quest("b")];
+    let died = |id| {
+        ServerMessage::Died(DiedFromServer {
+            id,
+            ..Default::default()
+        })
+    };
+    let level = |id, level| ServerMessage::Level(LevelFromServer { id, level });
+    let quests = |on: &[&str], finished: &[&str]| {
+        ServerMessage::QuestLog(QuestLogFromServer {
+            quests: on.iter().map(|q| quest(q)).collect(),
+            finished: finished.iter().map(|q| q.to_string()).collect(),
+        })
+    };
+    let heard = |m: &ServerMessage| stinger(m, Some(&you), &log);
+    assert_eq!(heard(&died(7)), Some(Kind::Death));
+    assert_eq!(heard(&died(8)), None, "someone else's");
+    assert_eq!(heard(&level(7, 4)), Some(Kind::LevelUp));
+    assert_eq!(heard(&level(7, 3)), None, "no higher");
+    assert_eq!(heard(&level(8, 9)), None);
+    assert_eq!(heard(&quests(&["b"], &["a"])), Some(Kind::QuestDone));
+    assert_eq!(heard(&quests(&["b"], &[])), None, "abandoned");
+    assert_eq!(heard(&quests(&["a", "b", "c"], &["z"])), None, "one taken on");
+    assert_eq!(stinger(&died(7), None, &log), None, "before you're in");
+}
