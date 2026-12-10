@@ -259,7 +259,7 @@ pub fn fbm(x: f64, z: f64, seed: i32, wavelength: f64, octaves: u32) -> f64 {
 
 /// A colour picked from `choices` by `roll(0)`, then its hue, saturation and lightness by
 /// `roll(1)` to `roll(3)`.
-fn color_in(choices: &[ColorRange], roll: impl Fn(i32) -> f64) -> [f64; 3] {
+pub(crate) fn color_in(choices: &[ColorRange], roll: impl Fn(i32) -> f64) -> [f64; 3] {
     let pick = ((roll(0) * choices.len() as f64).floor() as usize).min(choices.len() - 1);
     let [hue, sat, light] = choices[pick];
     let lerp = |[a, b]: [f64; 2], t: f64| a + (b - a) * t;

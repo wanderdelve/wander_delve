@@ -6,6 +6,7 @@
 
 pub mod cells;
 pub mod covers;
+pub mod mouths;
 pub mod place;
 pub mod shapes;
 
