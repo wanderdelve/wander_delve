@@ -40,6 +40,21 @@ fn hex(color: &str) -> Option<[u8; 3]> {
     Some([(n >> 16) as u8, (n >> 8) as u8, n as u8])
 }
 
+/// An ink's colour, given the wearer's `colors`: a-z its palette colours, 0-7 greys from white to
+/// black, and grey for a palette place it hasn't got.
+pub fn ink_color(ink: u8, colors: &[&str]) -> [u8; 3] {
+    if let Some(g) = GRAY_INKS.iter().position(|&c| c == ink) {
+        let v = (255.0 * (1.0 - g as f64 / 7.0) + 0.5).floor() as u8;
+        return [v; 3];
+    }
+    PALETTE_INKS
+        .iter()
+        .position(|&c| c == ink)
+        .and_then(|i| colors.get(i))
+        .and_then(|c| hex(c))
+        .unwrap_or(MISSING_INK)
+}
+
 impl Image {
     /// How many pixels it is on a side.
     pub fn size(&self) -> usize {
@@ -55,17 +70,7 @@ impl Image {
                 if ink == b'.' {
                     continue;
                 }
-                let rgb = if let Some(g) = GRAY_INKS.iter().position(|&c| c == ink) {
-                    let v = (255.0 * (1.0 - g as f64 / 7.0) + 0.5).floor() as u8;
-                    [v; 3]
-                } else {
-                    PALETTE_INKS
-                        .iter()
-                        .position(|&c| c == ink)
-                        .and_then(|i| colors.get(i))
-                        .and_then(|c| hex(c))
-                        .unwrap_or(MISSING_INK)
-                };
+                let rgb = ink_color(ink, colors);
                 let quarters = f64::from(opacity.saturating_sub(b'0'));
                 let alpha = (255.0 * quarters / 4.0 + 0.5).floor() as u8;
                 out[(y * size + x) * 4..][..4].copy_from_slice(&[rgb[0], rgb[1], rgb[2], alpha]);

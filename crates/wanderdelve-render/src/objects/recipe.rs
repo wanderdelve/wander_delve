@@ -50,6 +50,9 @@ pub struct Piece {
     /// Images laid on its faces.
     #[serde(default)]
     pub decals: Vec<super::decals::Decal>,
+    /// Words written on its faces.
+    #[serde(default)]
+    pub texts: Vec<super::decals::Text>,
     /// Built crude, with fewer sides round, as in a lo-fi rendition.
     #[serde(skip)]
     pub crude: bool,

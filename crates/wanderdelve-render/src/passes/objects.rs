@@ -18,7 +18,7 @@ use wgpu::util::DeviceExt;
 use crate::ground::loader::Shared;
 use crate::ground::tiles::within;
 use crate::objects::build::{ObjectMesh, copy_tint, object_mesh};
-use crate::objects::decals::{DecalSet, decal_sets};
+use crate::objects::decals::{DecalSet, decal_sets, sign_sets};
 use crate::objects::lofi::lofi_recipe;
 use crate::objects::pictures::{Picture, PictureSet, picture_sets};
 use crate::objects::recipe::Recipe;
@@ -179,8 +179,8 @@ fn decal_corners(set: &DecalSet) -> Vec<ObjectVertex> {
 }
 
 /// Kind `kind`'s parts, from its recipe: its plain mesh, if it has one, a mesh for each picture it
-/// wears of the pictures `source` has, and one for each image tiled over it or laid on its faces;
-/// and those images, in its colours.
+/// wears of the pictures `source` has, and one for each image tiled over it or laid on its faces
+/// and each sign's words; and those images and its signs' lettering, in its colours.
 fn parts(source: &Shared, kind: &str, recipe: &Recipe) -> (Vec<Part>, Vec<Decoded>) {
     let uses = |key: &str| source.object_picture(key).map(|p| p.use_);
     let plain = object_mesh(recipe, &[]).map(|mesh| Part {
@@ -217,6 +217,25 @@ fn parts(source: &Shared, kind: &str, recipe: &Recipe) -> (Vec<Part>, Vec<Decode
         }
         overlays.push(Part {
             corners,
+            wears: Wears::Overlay(key),
+        });
+    }
+    for (n, sign) in sign_sets(recipe, &colors).into_iter().enumerate() {
+        let key = format!("{kind}#sign{n}");
+        let set = DecalSet {
+            image: key.clone(),
+            positions: sign.positions,
+            normals: sign.normals,
+            uvs: sign.uvs,
+        };
+        images.push(Decoded {
+            key: key.clone(),
+            size: sign.size,
+            levels: vec![sign.rgba],
+            crisp: true,
+        });
+        overlays.push(Part {
+            corners: decal_corners(&set),
             wears: Wears::Overlay(key),
         });
     }

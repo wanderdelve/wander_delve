@@ -181,6 +181,9 @@ impl crate::ground::tiles::TileSource for Placed {
         if (tx, tz) == (4, 0) {
             return vec![at("built:b0e0c5ed", 1.0, 1.0, 6.0)];
         }
+        if (tx, tz) == (5, 0) {
+            return vec![at("built:bvill014", 1.0, 1.0, 6.0)];
+        }
         if (tx, tz) != (0, 0) {
             return Vec::new();
         }
@@ -592,7 +595,7 @@ fn decals_are_laid_on_their_faces_as_the_old_client_lays_them() {
     let mut images = Vec::new();
     for piece in recipe.pieces.iter().filter(|p| !p.cut) {
         for decal in piece.decals.iter().filter(|d| d.image != "gone0000") {
-            let Some((corners, normal)) = super::decals::decal_corners(piece, decal) else {
+            let Some((corners, normal)) = super::decals::spot_corners(piece, &decal.spot) else {
                 continue;
             };
             images.push(decal.image.as_str());
@@ -643,4 +646,60 @@ fn decals_are_overlays_in_their_kinds_colours() {
     let sign = &super::images::images(&package).unwrap()["bihqgk08"];
     assert_eq!(made.pictures.len(), 1);
     assert_eq!(made.pictures[0].levels, [sign.rgba(&recipes[kind].colors(&[]))]);
+}
+
+#[test]
+fn signs_are_lettered_as_the_old_client_letters_them() {
+    let theirs: Vec<serde_json::Value> =
+        serde_json::from_slice(&std::fs::read(fixture().join("lettering.json")).unwrap()).unwrap();
+    for case in theirs {
+        let text = case["text"].as_str().unwrap();
+        let (w, h) = (case["width"].as_f64().unwrap(), case["height"].as_f64().unwrap());
+        assert_eq!(
+            super::lettering::sign_text(text),
+            case["says"].as_str().unwrap(),
+            "{text:?}"
+        );
+        let ours = super::lettering::layout_text(text, w, h);
+        let on: Vec<[i64; 2]> = serde_json::from_value(case["on"].clone()).unwrap();
+        let want = super::lettering::Layout {
+            cols: case["cols"].as_i64().unwrap(),
+            rows: case["rows"].as_i64().unwrap(),
+            on,
+        };
+        assert_eq!(ours, want, "{text:?} in {w} by {h}");
+    }
+}
+
+#[test]
+fn signs_show_their_words_in_their_ink() {
+    use crate::passes::objects::Wears;
+    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
+    let recipes: std::collections::HashMap<_, _> = super::recipes(&package)
+        .unwrap()
+        .into_iter()
+        .map(|(id, r)| (format!("built:{id}"), std::sync::Arc::new(r)))
+        .collect();
+    let source: crate::ground::loader::Shared = std::sync::Arc::new(Placed(recipes.clone()));
+    let made = crate::passes::objects::make(&source, (5, 0), &mut Default::default());
+    let signs: Vec<&Wears> = made.meshes[0]
+        .1
+        .iter()
+        .map(|p| &p.wears)
+        .filter(|w| **w != Wears::Plain)
+        .collect();
+    let overlay = |key: &str| Wears::Overlay(key.into());
+    assert_eq!(
+        signs,
+        [&overlay("built:bvill014#sign0"), &overlay("built:bvill014#sign1")]
+    );
+    let recipe = &recipes["built:bvill014"];
+    let texts: Vec<&super::decals::Text> = recipe.pieces.iter().flat_map(|p| &p.texts).collect();
+    for (sign, text) in made.pictures.iter().zip(texts) {
+        let layout = super::lettering::layout_text(&text.text, text.spot.size[0], text.spot.size[1]);
+        assert_eq!(sign.size, [layout.cols as u32, layout.rows as u32]);
+        // Ink 7 is black.
+        assert_eq!(sign.levels, [layout.rgba([0, 0, 0])], "{}", text.text);
+    }
+    assert_eq!(made.pictures.len(), 2);
 }

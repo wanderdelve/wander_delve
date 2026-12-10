@@ -10,6 +10,7 @@ use glam::{DQuat, DVec3};
 use serde::Deserialize;
 
 use super::build::turn_of;
+use super::lettering::layout_text;
 use super::primitives::primitive;
 use super::recipe::{Piece, Recipe};
 
@@ -19,16 +20,36 @@ const DECAL_LIFT_FT: f64 = 0.02;
 /// doesn't bleed in.
 const INSET: f32 = 0.0003;
 
-/// An image laid on a face: its id, the face, where its middle is on the face (0 to 1 each way),
-/// its size in feet and how far it's spun, in degrees.
+/// Where on a piece something laid on a face is: the face, where its middle is on the face (0 to 1
+/// each way), its size in feet and how far it's spun, in degrees.
 #[derive(Debug, Clone, Deserialize, PartialEq)]
-pub struct Decal {
-    pub image: String,
+pub struct Spot {
     pub face: String,
     pub at: [f64; 2],
     pub size: [f64; 2],
     #[serde(default)]
     pub turn: f64,
+}
+
+/// An image laid on a face, by id.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct Decal {
+    pub image: String,
+    #[serde(flatten)]
+    pub spot: Spot,
+}
+
+/// Words written on a face, in one ink, as a sign's: its name, which a placement may give other
+/// words by, and the words it has otherwise.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct Text {
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub text: String,
+    pub ink: String,
+    #[serde(flatten)]
+    pub spot: Spot,
 }
 
 /// A face of a primitive, in its unit box: its middle, and its half extents across and up it.
@@ -99,9 +120,9 @@ fn piece_faces(kind: &str, taper: f64) -> HashMap<String, Face> {
     faces
 }
 
-/// A decal's four corners in its object, bottom left, bottom right, top right, top left, and
+/// Something laid on a face's four corners in its object, bottom left, bottom right, top right, top left, and
 /// which way it faces; None when its piece hasn't got its face.
-pub fn decal_corners(piece: &Piece, decal: &Decal) -> Option<([DVec3; 4], DVec3)> {
+pub fn spot_corners(piece: &Piece, decal: &Spot) -> Option<([DVec3; 4], DVec3)> {
     let face = *piece_faces(&piece.kind, piece.taper.unwrap_or(1.0)).get(&decal.face)?;
     let size = DVec3::from_array(piece.size);
     let (center, u, v) = (face.center * size, face.u * size, face.v * size);
@@ -142,7 +163,7 @@ pub fn decal_sets(recipe: &Recipe, has_image: &dyn Fn(&str) -> bool) -> Vec<Deca
             if !has_image(&decal.image) {
                 continue;
             }
-            let Some((corners, normal)) = decal_corners(piece, decal) else {
+            let Some((corners, normal)) = spot_corners(piece, &decal.spot) else {
                 continue;
             };
             let set = match sets.iter().position(|s| s.image == decal.image) {
@@ -160,6 +181,51 @@ pub fn decal_sets(recipe: &Recipe, has_image: &dyn Fn(&str) -> bool) -> Vec<Deca
                 set.normals.push(normal.as_vec3().to_array());
                 set.uvs.push(uvs[k]);
             }
+        }
+    }
+    sets
+}
+
+/// A sign's words on an object, laid out: two triangles in place, where each corner is on its
+/// lettering (v up), which way they face, and the lettering as RGBA, `size` pixels, top row first.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SignSet {
+    pub positions: Vec<[f32; 3]>,
+    pub normals: Vec<[f32; 3]>,
+    pub uvs: Vec<[f32; 2]>,
+    pub size: [u32; 2],
+    pub rgba: Vec<u8>,
+}
+
+/// The object's signs, in its `colors`; a sign with nothing to say, or on a face its piece hasn't
+/// got or a cut piece, shows none.
+pub fn sign_sets(recipe: &Recipe, colors: &[&str]) -> Vec<SignSet> {
+    let mut sets = Vec::new();
+    for piece in recipe.pieces.iter().filter(|p| !p.cut) {
+        for text in &piece.texts {
+            let Some((corners, normal)) = spot_corners(piece, &text.spot) else {
+                continue;
+            };
+            let layout = layout_text(&text.text, text.spot.size[0], text.spot.size[1]);
+            if layout.on.is_empty() {
+                continue;
+            }
+            let ink = super::images::ink_color(text.ink.bytes().next().unwrap_or(b'0'), colors);
+            let (cols, rows) = (layout.cols as f32, layout.rows as f32);
+            let (u0, u1) = (0.01 / cols, 1.0 - 0.01 / cols);
+            let (v0, v1) = (0.01 / rows, 1.0 - 0.01 / rows);
+            let uvs = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+            let mut set = SignSet {
+                size: [layout.cols as u32, layout.rows as u32],
+                rgba: layout.rgba(ink),
+                ..Default::default()
+            };
+            for k in [0, 1, 2, 0, 2, 3] {
+                set.positions.push(corners[k].as_vec3().to_array());
+                set.normals.push(normal.as_vec3().to_array());
+                set.uvs.push(uvs[k]);
+            }
+            sets.push(set);
         }
     }
     sets

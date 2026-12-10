@@ -6,6 +6,7 @@ pub mod cards;
 pub mod csg;
 pub mod decals;
 pub mod images;
+pub mod lettering;
 pub mod lofi;
 pub mod pictures;
 pub mod primitives;
