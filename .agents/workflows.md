@@ -16,6 +16,8 @@ cargo run -p wanderdelve
 
 It opens a window on the start screen. `RUST_LOG` sets how much it logs (`info` by default). It keeps its files in the standard folder for the OS, such as `~/Library/Application Support/WanderDelve`; `--data-dir <folder>` or `WANDERDELVE_DATA_DIR` moves them, as for a portable install or a test. Play lists the world zips in its `worlds/` folder; a world's save file goes beside its zip as `<name>.sqlite`. Enter plays the character picked alone, running the world in the app on that save file.
 
+The game's sounds come from the stock-sounds asset package till #131 publishes it. `node tools/stock-sounds/build.mjs <old repo> <folder>` builds it from the old repo's sounds, with their credits; the cluster keeps it in its `packages/stock-sounds`.
+
 To look the screens over without a window, `cargo test -p wanderdelve-client -- --ignored pictures` draws each one on the GPU into `target/screens/`.
 
 Tests that draw on the GPU are ignored, since CI has none: run `cargo test -p wanderdelve-render -- --include-ignored` after changing the renderer. Tests that reach outside this machine, the real mDNS round trip and the OS keychain, are ignored too: run `cargo test -p wanderdelve-client -- --ignored lan_tests keychain` after changing them.
