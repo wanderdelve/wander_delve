@@ -10,7 +10,7 @@ use wanderdelve_ground::Slab;
 
 /// A corner of a slab's triangle, as the slab shader reads it.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
+#[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 pub struct SlabVertex {
     /// Continent feet.
     pub at: [f32; 3],
@@ -23,6 +23,24 @@ pub struct SlabVertex {
     /// is on the face's grid of spots.
     pub light: u32,
     pub spot: [f32; 2],
+    /// How much of the day reaches it, and the share of the sky's light it keeps where the day
+    /// doesn't: both 1 under the open sky, less inside a structure (structures/daylight.rs,
+    /// structures/ambient.rs).
+    pub day: [f32; 2],
+}
+
+impl Default for SlabVertex {
+    fn default() -> SlabVertex {
+        SlabVertex {
+            at: [0.0; 3],
+            layer: 0,
+            normal: [0.0; 3],
+            uv: [0.0; 2],
+            light: 0,
+            spot: [0.0; 2],
+            day: [1.0; 2],
+        }
+    }
 }
 
 pub(crate) type V3 = [f64; 3];

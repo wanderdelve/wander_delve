@@ -32,10 +32,13 @@ use crate::lighting::atlas::structure_face_key;
 use std::collections::HashMap;
 
 use wanderdelve_ground::{
-    Structure, balcony_edges, ground_top, grown_points, outline_points, roof_shape, slope_parts, slope_rails,
+    Structure, balcony_edges, ground_top, grown_points, outline_points, prepare, roof_shape, slope_parts,
+    slope_rails,
 };
 
 use crate::slabs::mesh::SlabVertex;
+use crate::structures::ambient::Ambient;
+use crate::structures::daylight::{Daylight, day_at};
 use crate::structures::edges::{edge_faces, rail_runs, rail_surface};
 use crate::structures::faces::{Faces, Part};
 use crate::structures::fixtures::fixture_faces;
@@ -43,7 +46,7 @@ use crate::structures::hulls::hull_faces;
 use crate::structures::marks::{glass_faces, slab_mark_faces, slab_scatter, wall_mark_faces, wall_scatter};
 use crate::structures::openings::{InWall, frame_faces, leaf_faces, portcullis_faces, window_faces};
 use crate::structures::roofs::sloped_roof_faces;
-use crate::structures::shapes::{difference, intersection, prism, rings};
+use crate::structures::shapes::{difference, intersection, prism, prism_fine, rings};
 use crate::structures::slopes::{flight_faces, step_faces};
 use crate::structures::themes::{opening_style, theme_of};
 use crate::structures::trim::trim_faces;
@@ -100,6 +103,8 @@ pub fn build(structure: &Structure) -> Faces {
             step_faces(&mut faces, &step.outline, step.top, step.bottom, surface);
         }
     }
+    // Its plan as it's walked, and the day in it, which its floors and walls are cut finer for.
+    let day = Daylight::of(&prepare(structure));
     // Its ground floors, the lowest at or over its anchor, take its base course.
     let ground_y = ground_top(structure);
     for floor in &structure.floors {
@@ -110,6 +115,8 @@ pub fn build(structure: &Structure) -> Faces {
         // Each room with a theme of its own in that theme's floor, holding only what no later one
         // does, and the rest in the floor's.
         let depth = structure.floor_thickness(floor);
+        // The day on its top, where it's cut finer.
+        let day_on = |x: f64, z: f64| day_at(day.as_ref(), [x, floor.y, z], [0.0, 1.0, 0.0]);
         let mut themed = Vec::new();
         for (k, room) in rooms.iter().enumerate() {
             let Some(theme) = room.theme else {
@@ -118,7 +125,7 @@ pub fn build(structure: &Structure) -> Faces {
             let later: Vec<Vec<[f64; 2]>> = rooms[..k].iter().map(|r| r.points.clone()).collect();
             let own = rings(&difference(std::slice::from_ref(&room.points), &later));
             let piece = intersection(&rings(&polygons), &own);
-            prism(&mut faces, &theme.floor, &piece, floor.y, depth);
+            prism_fine(&mut faces, &theme.floor, &piece, floor.y, depth, Some(&day_on));
             themed.extend(own);
         }
         let rest = if themed.is_empty() {
@@ -126,7 +133,7 @@ pub fn build(structure: &Structure) -> Faces {
         } else {
             difference(&rings(&polygons), &themed)
         };
-        prism(&mut faces, &inside.floor, &rest, floor.y, depth);
+        prism_fine(&mut faces, &inside.floor, &rest, floor.y, depth, Some(&day_on));
         // Rails along a floor's edges are drawn as balconies' are, and walls join without them.
         for rail in floor.walls.iter().filter(|w| w.rail) {
             for e in rail_runs(structure, floor, rail) {
@@ -142,6 +149,7 @@ pub fn build(structure: &Structure) -> Faces {
             inside,
             areas: &areas,
             rooms: &rooms,
+            day: day.as_ref(),
         };
         let trim = rail_surface(outside);
         trim_faces(&mut faces, &cx, &walls, &lines, floor.y == ground_y);
@@ -232,6 +240,7 @@ pub fn build(structure: &Structure) -> Faces {
             );
         }
     }
+    faces.settle_day(day.as_ref(), &Ambient::of(structure));
     faces.settle_spots();
     faces
 }
@@ -283,6 +292,7 @@ pub fn place(
                 _ => 0,
             },
             spot: v.spot,
+            day: v.day,
         });
     }
 }

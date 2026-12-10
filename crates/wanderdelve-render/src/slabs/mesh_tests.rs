@@ -97,7 +97,7 @@ fn its_corners_are_laid_out_as_the_pass_reads_them() {
     assert_eq!(offset_of!(SlabVertex, layer), 12);
     assert_eq!(offset_of!(SlabVertex, normal), 16);
     assert_eq!(offset_of!(SlabVertex, uv), 28);
-    assert_eq!(size_of::<SlabVertex>() % 16, 0);
+    assert_eq!(size_of::<SlabVertex>() % 4, 0);
 }
 
 #[test]

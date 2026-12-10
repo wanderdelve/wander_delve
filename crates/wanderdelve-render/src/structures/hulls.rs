@@ -66,12 +66,13 @@ pub fn hull_faces(faces: &mut Faces, hull: &StructureHull, outside: &Value, insi
             }
         };
         let normals = tri.map(|p| normal_at(p, k));
-        faces.smooth_tri(outside, *tri, tri.map(uv), normals);
+        faces.smooth_tri(outside, *tri, tri.map(uv), normals, true);
         faces.smooth_tri(
             inside,
             tri.map(inner),
             tri.map(uv),
             normals.map(|v| scale(v, -1.0)),
+            false,
         );
     }
     // The cap: along each edge only one facet has, its top along the sheer.

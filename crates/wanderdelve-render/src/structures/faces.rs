@@ -13,6 +13,8 @@ use serde_json::Value;
 
 use crate::lighting::faces::Face;
 use crate::slabs::mesh::{SlabVertex, V3, add, cross, dot, scale, sub, triangle};
+use crate::structures::ambient::Ambient;
+use crate::structures::daylight::{Daylight, day_at};
 
 /// The triangles wearing one surface.
 #[derive(Debug, Clone)]
@@ -33,6 +35,9 @@ pub struct LightFace {
     pub u1: f64,
     pub v0: f64,
     pub v1: f64,
+    /// Whether it's under the open sky wherever it is, as a hull's outside is, where the day's
+    /// cells are too coarse to tell.
+    pub sky: bool,
 }
 
 impl LightFace {
@@ -90,6 +95,7 @@ impl Faces {
             u1: f64::NEG_INFINITY,
             v0: f64::INFINITY,
             v1: f64::NEG_INFINITY,
+            sky: false,
         });
         self.current = Some(self.lights.len() - 1);
     }
@@ -142,7 +148,14 @@ impl Faces {
 
     /// A triangle lit smooth, each corner with its own unit normal, wound to face where they
     /// point. It's its own light face.
-    pub fn smooth_tri(&mut self, surface: &Value, corners: [V3; 3], flat: [[f64; 2]; 3], normals: [V3; 3]) {
+    pub fn smooth_tri(
+        &mut self,
+        surface: &Value,
+        corners: [V3; 3],
+        flat: [[f64; 2]; 3],
+        normals: [V3; 3],
+        sky: bool,
+    ) {
         let face = cross(sub(corners[1], corners[0]), sub(corners[2], corners[0]));
         if dot(face, face) < 1e-18 {
             return;
@@ -169,6 +182,9 @@ impl Faces {
         };
         let inside = self.current.take();
         self.face(corners[0], u, cross(n, u), n);
+        if let Some(face) = self.lights.last_mut() {
+            face.sky = sky;
+        }
         self.light_corners(k, from);
         self.end_face();
         self.current = inside;
@@ -199,6 +215,25 @@ impl Faces {
 
     /// Turns each corner's place along its light face's axes into its place on the face's grid
     /// of spots, as `Face::spot_of` has it.
+    /// Puts on each corner how much of `day` reaches it and the share of the sky's light
+    /// `ambient` says its space keeps, each looked for the way its light face faces. A face under
+    /// the open sky takes all the day.
+    pub fn settle_day(&mut self, day: Option<&Daylight>, ambient: &Ambient<'_>) {
+        for part in &mut self.parts {
+            for corner in &mut part.corners {
+                let face = (corner.light > 0).then(|| &self.lights[corner.light as usize - 1]);
+                let way = face.map_or(corner.normal.map(f64::from), |f| f.normal);
+                let at = corner.at.map(f64::from);
+                let sun = if face.is_some_and(|f| f.sky) {
+                    1.0
+                } else {
+                    day_at(day, at, way)
+                };
+                corner.day = [sun as f32, ambient.at(at, way) as f32];
+            }
+        }
+    }
+
     pub fn settle_spots(&mut self) {
         let grids: Vec<Face> = self.lights.iter().map(|f| f.face(0, &|p| p, &|w| w)).collect();
         for part in &mut self.parts {

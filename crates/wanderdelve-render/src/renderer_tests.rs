@@ -504,6 +504,36 @@ fn draws_a_flight_of_stairs_as_its_steps() {
 /// The lawn with a brick cottage standing on it, its anchor this high.
 struct Cottage(f64);
 
+/// The lawn with the brick cottage less its loft and roof, open to the sky.
+struct OpenCottage;
+
+impl crate::ground::TileSource for OpenCottage {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        Lawn.tile(tx, tz)
+    }
+
+    fn plate_structures(
+        &self,
+        px: i64,
+        pz: i64,
+    ) -> Vec<(
+        wanderdelve_ground::Placement,
+        std::sync::Arc<wanderdelve_ground::Structure>,
+    )> {
+        Cottage(0.0)
+            .plate_structures(px, pz)
+            .into_iter()
+            .map(|(p, s)| {
+                let mut open = (*s).clone();
+                open.roofs.clear();
+                open.floors.truncate(1);
+                open.connections.clear();
+                (p, std::sync::Arc::new(open))
+            })
+            .collect()
+    }
+}
+
 impl crate::ground::TileSource for Cottage {
     fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
         Lawn.tile(tx, tz)
@@ -562,7 +592,10 @@ fn draws_a_structures_walls_in_its_themes_surfaces() {
     // Brick outside, and through the window and the doorway beyond it, the lawn.
     let brick = pixels
         .iter()
-        .filter(|p| p[0] as i32 > p[1] as i32 + 30 && p[0] as i32 > p[2] as i32 + 30)
+        // By hue, as the wall's a little shaded under the eaves.
+        .filter(|p| {
+            p[0] > 30 && f32::from(p[0]) > f32::from(p[1]) * 1.4 && f32::from(p[0]) > f32::from(p[2]) * 1.4
+        })
         .count();
     let lawn = pixels
         .iter()
@@ -571,6 +604,49 @@ fn draws_a_structures_walls_in_its_themes_surfaces() {
     assert!(brick > 8000, "{brick} brick pixels");
     // The lawn wears its features' paint, grass with paler patches, so not every pixel is as green.
     assert!(lawn > 100, "{lawn} lawn pixels");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_structures_walls_are_darker_inside_where_the_day_doesnt_reach() {
+    let gpu = Gpu::headless().unwrap();
+    // Its wall along z = 100 from inside, roofed and open to the sky.
+    let look = |source: crate::ground::loader::Shared, name: &str| {
+        let mut renderer = Renderer::new(&gpu);
+        renderer.ground = Some(source);
+        let (at, heading) = (Vec3::new(108.0, 5.0, 112.0), 180.0);
+        let camera = Camera {
+            at,
+            heading,
+            tilt: 0.0,
+            fov: 60.0,
+            aspect: 1.0,
+        };
+        renderer.settle(&gpu, &camera);
+        let picture = Offscreen::new(&gpu, 128, 128);
+        renderer.draw(&gpu, &camera, &picture.view(), (128, 128));
+        let image = picture.read(&gpu);
+        if let Ok(dir) = std::env::var("WANDERDELVE_SHOTS") {
+            image.save(format!("{dir}/{name}.png")).unwrap();
+        }
+        image
+    };
+    let open = look(std::sync::Arc::new(OpenCottage), "day-open");
+    let roofed = look(std::sync::Arc::new(Cottage(0.0)), "day-roofed");
+    // A patch of wall low down, clear of its window.
+    let bright = |image: &image::RgbaImage| {
+        let mut sum = 0.0;
+        for y in 80..100 {
+            for x in 54..74 {
+                let p = image.get_pixel(x, y).0;
+                sum += f64::from(p[0]) + f64::from(p[1]) + f64::from(p[2]);
+            }
+        }
+        sum / 400.0
+    };
+    let (open, roofed) = (bright(&open), bright(&roofed));
+    // Near its window and door, some of the day still comes in.
+    assert!(roofed < open * 0.85, "roofed {roofed} vs open {open}");
 }
 
 #[test]
@@ -602,7 +678,10 @@ fn leaves_the_ground_out_where_a_structure_stands() {
         .count();
     let boards = pixels
         .iter()
-        .filter(|p| p[0] as i32 > p[1] as i32 + 15 && p[1] as i32 > p[2] as i32 + 5)
+        // By hue, as the room's out of the day.
+        .filter(|p| {
+            p[0] > 20 && f32::from(p[0]) > f32::from(p[1]) * 1.15 && f32::from(p[1]) > f32::from(p[2]) * 1.05
+        })
         .count();
     assert!(lawn < 500, "{lawn} lawn pixels");
     assert!(boards > 20000, "{boards} floorboard pixels");
@@ -723,10 +802,16 @@ fn draws_the_marks_a_structures_theme_scatters() {
         image.save(format!("{dir}/marks.png")).unwrap();
     }
     // Blood and straw on its grey stone.
-    let red = image.pixels().filter(|p| p[0] as i32 > p[1] as i32 + 60).count();
+    // By hue, as the room's out of the day.
+    let red = image
+        .pixels()
+        .filter(|p| p[0] > 40 && u16::from(p[0]) > u16::from(p[1]) * 2)
+        .count();
     let straw = image
         .pixels()
-        .filter(|p| p[0] > 150 && p[1] > 120 && (p[2] as i32) < p[1] as i32 - 50)
+        .filter(|p| {
+            p[0] > 60 && f32::from(p[1]) > f32::from(p[0]) * 0.7 && f32::from(p[2]) < f32::from(p[1]) * 0.6
+        })
         .count();
     assert!(red > 50, "{red} red pixels");
     assert!(straw > 50, "{straw} straw pixels");

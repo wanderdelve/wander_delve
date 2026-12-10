@@ -294,7 +294,7 @@ impl SlabPass {
                         step_mode: wgpu::VertexStepMode::Vertex,
                         attributes: &wgpu::vertex_attr_array![
                             0 => Float32x3, 1 => Uint32, 2 => Float32x3, 3 => Float32x2,
-                            4 => Uint32, 5 => Float32x2
+                            4 => Uint32, 5 => Float32x2, 6 => Float32x2
                         ],
                     })],
                 },

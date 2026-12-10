@@ -574,3 +574,52 @@ fn a_structures_corners_each_sit_on_a_light_face_a_rooms_floor_one_face() {
     assert_eq!(widest, (3, 3));
     assert!(tops.len() >= 2, "a face a room");
 }
+
+#[test]
+fn a_cottages_floor_inside_is_out_of_the_day_and_its_roof_and_walls_outside_in_it() {
+    let faces = build(&plan("cottage"));
+    let corners: Vec<&SlabVertex> = faces.parts.iter().flat_map(|p| &p.corners).collect();
+    // The ground floor's top, away from its doors and windows.
+    let floor: Vec<_> = corners
+        .iter()
+        .filter(|c| {
+            c.normal[1] > 0.9
+                && c.at[1].abs() < 0.01
+                && (8.0..24.0).contains(&c.at[0])
+                && (6.0..18.0).contains(&c.at[2])
+        })
+        .collect();
+    let all: Vec<_> = corners
+        .iter()
+        .filter(|c| c.normal[1] > 0.9 && c.at[1].abs() < 0.01)
+        .map(|c| (c.at, c.day))
+        .collect();
+    assert!(!floor.is_empty(), "{all:?}");
+    assert!(
+        floor.iter().all(|c| c.day[0] < 0.5),
+        "{:?}",
+        floor.iter().map(|c| c.day).collect::<Vec<_>>()
+    );
+    assert!(
+        floor.iter().all(|c| (c.day[1] - 0.15).abs() < 1e-6),
+        "a dim room's sky share"
+    );
+    // The highest corners facing up are the roof's top, under the open sky.
+    let top = corners.iter().map(|c| c.at[1]).fold(f32::MIN, f32::max);
+    let roof: Vec<_> = corners
+        .iter()
+        .filter(|c| c.at[1] > top - 0.5 && c.normal[1] > 0.3)
+        .collect();
+    assert!(
+        !roof.is_empty() && roof.iter().all(|c| c.day[0] == 1.0),
+        "{:?}",
+        roof.iter().map(|c| c.day).collect::<Vec<_>>()
+    );
+    // The wall along z = 0 faces out -z; its outside's in the day, a little shaded under the eaves.
+    let outside: Vec<_> = corners
+        .iter()
+        .filter(|c| c.normal[2] < -0.9 && c.at[2] < 0.0 && (1.0..8.0).contains(&c.at[1]))
+        .collect();
+    let days: Vec<f32> = outside.iter().map(|c| c.day[0]).collect();
+    assert!(!outside.is_empty() && days.iter().all(|&d| d > 0.5), "{days:?}");
+}

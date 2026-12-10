@@ -768,6 +768,7 @@ mod tests {
             inside: theme,
             areas: &areas,
             rooms: &rooms,
+            day: None,
         };
         let walls: Vec<_> = floor.walls.iter().collect();
         let (lines, _) = wall_joins(&walls, s);

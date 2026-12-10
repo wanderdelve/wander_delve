@@ -197,6 +197,16 @@ fn lit(albedo: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
     return albedo * (sun + sky) / 3.14159265;
 }
 
+// lit, inside a structure: the sun and moon as much as `day` of the day reaches it, and the sky
+// never under the share `indoor` of it its space keeps, as the old client's lighting/shader.js
+// has it.
+fn lit_inside(albedo: vec3<f32>, normal: vec3<f32>, day: f32, indoor: f32) -> vec3<f32> {
+    let sun = frame.sun.rgb * max(dot(normal, frame.sun_dir.xyz), 0.0)
+        + frame.moon.rgb * max(dot(normal, frame.moon_dir.xyz), 0.0);
+    let sky = mix(frame.sky_below.rgb, frame.sky_above.rgb, 0.5 * normal.y + 0.5);
+    return albedo * (sun * day + sky * mix(indoor, 1.0, day)) / 3.14159265;
+}
+
 // Linear light as sRGB, as the screen shows it.
 fn to_srgb(linear: vec3<f32>) -> vec3<f32> {
     let low = linear * 12.92;

@@ -10,8 +10,10 @@ use serde_json::Value;
 use wanderdelve_ground::{PlanEdge, Structure, StructureFloor, StructureWall, outline_points, wall_height};
 
 use crate::slabs::mesh::V3;
+use crate::structures::daylight::{Daylight, day_at};
 use crate::structures::faces::Faces;
 use crate::structures::openings::{curve_of, head_fill, opening_low};
+use crate::structures::shapes::{EVEN_DAY, FINE_FT};
 use crate::structures::themes::{Theme, opening_style, theme_of};
 
 const EPS: f64 = 1e-9;
@@ -215,6 +217,8 @@ pub struct WallContext<'a> {
     pub areas: &'a [Vec<[f64; 2]>],
     /// Its rooms, the latest first.
     pub rooms: &'a [Room],
+    /// The day in the structure, which a wall's sides are cut finer for.
+    pub day: Option<&'a Daylight>,
 }
 
 impl<'a> WallContext<'a> {
@@ -413,6 +417,26 @@ pub fn wall_faces(faces: &mut Faces, cx: &WallContext<'_>, wall: &StructureWall,
     let top = floor.y + wall_height(floor, wall);
     let top_hidden = cx.covered(top, line.point_at(line.length / 2.0));
     let v3 = |[x, z]: [f64; 2], y: f64| -> V3 { [x, y, z] };
+    // Whether the day differs along it, on either side, low or high: then its sides are cut finer.
+    let day_varies = wall.arc == 0.0 && {
+        let l = left_of(line.way_at(0.0));
+        let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+        for q in 0..=4 {
+            let [x, z] = line.point_at(line.length * q as f64 / 4.0);
+            for side in [1.0, -1.0] {
+                for y in [floor.y + 1.0, top - 1.0] {
+                    let out = side * (half + 0.1);
+                    let d = day_at(
+                        cx.day,
+                        [x + l[0] * out, y, z + l[1] * out],
+                        [l[0] * side, 0.0, l[1] * side],
+                    );
+                    (lo, hi) = (lo.min(d), hi.max(d));
+                }
+            }
+        }
+        hi - lo > EVEN_DAY
+    };
     for k in 0..stretches.len() {
         let (a, b) = (cuts[k], cuts[k + 1]);
         let steps = if wall.arc != 0.0 {
@@ -437,12 +461,39 @@ pub fn wall_faces(faces: &mut Faces, cx: &WallContext<'_>, wall: &StructureWall,
                         [-l[0], 0.0, -l[1]],
                     ),
                 ] {
-                    faces.quad(
-                        surface,
-                        [v3(p0, lo), v3(p1, lo), v3(p1, hi), v3(p0, hi)],
-                        [[s0, y0], [s1, y0], [s1, y1], [s0, y1]],
-                        facing,
-                    );
+                    // Cut finer only where the day differs along the wall, each side still one
+                    // light face.
+                    let pieces = if day_varies {
+                        ((s1 - s0) / FINE_FT).ceil().max(1.0) as usize
+                    } else {
+                        1
+                    };
+                    if pieces == 1 {
+                        faces.quad(
+                            surface,
+                            [v3(p0, lo), v3(p1, lo), v3(p1, hi), v3(p0, hi)],
+                            [[s0, y0], [s1, y0], [s1, y1], [s0, y1]],
+                            facing,
+                        );
+                        continue;
+                    }
+                    let u = [p1[0] - p0[0], 0.0, p1[1] - p0[1]];
+                    let ul = u[0].hypot(u[2]);
+                    let ul = if ul == 0.0 { 1.0 } else { ul };
+                    faces.face(v3(p0, lo), [u[0] / ul, 0.0, u[2] / ul], [0.0, 1.0, 0.0], facing);
+                    for c in 0..pieces {
+                        let (t0, t1) = (c as f64 / pieces as f64, (c + 1) as f64 / pieces as f64);
+                        let along = |t: f64| [p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t];
+                        let (q0, q1) = (along(t0), along(t1));
+                        let (u0, u1) = (s0 + (s1 - s0) * t0, s0 + (s1 - s0) * t1);
+                        faces.quad(
+                            surface,
+                            [v3(q0, lo), v3(q1, lo), v3(q1, hi), v3(q0, hi)],
+                            [[u0, y0], [u1, y0], [u1, y1], [u0, y1]],
+                            facing,
+                        );
+                    }
+                    faces.end_face();
                 }
                 let flat = |faces: &mut Faces, y: f64, up: f64| {
                     faces.quad(

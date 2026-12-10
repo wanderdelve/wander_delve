@@ -79,6 +79,72 @@ pub fn twice_area(ring: &[[f64; 2]]) -> f64 {
 /// [x, z], and sides round the outline facing out and round each hole facing into it, laid by the
 /// distance round and down from the top.
 pub fn prism(faces: &mut Faces, surface: &Value, polygons: &[Polygon], top: f64, depth: f64) {
+    prism_fine(faces, surface, polygons, top, depth, None);
+}
+
+/// A floor's top and a wall's sides are cut no longer than this, for their daylight,
+pub const FINE_FT: f64 = 8.0;
+/// where it differs this much or more across them.
+pub const EVEN_DAY: f64 = 0.04;
+
+/// Whether the day (`day_at(x, z)`) differs across the points, so a piece through them is cut
+/// finer.
+fn uneven(day_at: &dyn Fn(f64, f64) -> f64, points: &[[f64; 2]]) -> bool {
+    let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+    for &[x, z] in points {
+        let d = day_at(x, z);
+        (lo, hi) = (lo.min(d), hi.max(d));
+    }
+    hi - lo > EVEN_DAY
+}
+
+/// A triangle cut at its longest edge's middle till none is longer than FINE_FT, where the day
+/// (`day_at(x, z)`) differs across it, as the old client's `finer` cuts it.
+pub fn finer(tri: [[f64; 2]; 3], day_at: &dyn Fn(f64, f64) -> f64, out: &mut Vec<[[f64; 2]; 3]>) {
+    let lengths = [0, 1, 2].map(|k| {
+        let (a, b) = (tri[k], tri[(k + 1) % 3]);
+        (b[0] - a[0]).hypot(b[1] - a[1])
+    });
+    // The first longest, as indexOf finds it.
+    let longest = lengths.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let k = lengths.iter().position(|&l| l == longest).unwrap_or(0);
+    if lengths[k] <= FINE_FT {
+        out.push(tri);
+        return;
+    }
+    let centre = [
+        (tri[0][0] + tri[1][0] + tri[2][0]) / 3.0,
+        (tri[0][1] + tri[1][1] + tri[2][1]) / 3.0,
+    ];
+    let mid = |p: [f64; 2], q: [f64; 2]| [(p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0];
+    let looked = [
+        tri[0],
+        tri[1],
+        tri[2],
+        centre,
+        mid(tri[0], tri[1]),
+        mid(tri[1], tri[2]),
+        mid(tri[2], tri[0]),
+    ];
+    if !uneven(day_at, &looked) {
+        out.push(tri);
+        return;
+    }
+    let (a, b, c) = (tri[k], tri[(k + 1) % 3], tri[(k + 2) % 3]);
+    let m = mid(a, b);
+    finer([a, m, c], day_at, out);
+    finer([m, b, c], day_at, out);
+}
+
+/// prism, its top cut finer where the day (`fine(x, z)`) differs across it.
+pub fn prism_fine(
+    faces: &mut Faces,
+    surface: &Value,
+    polygons: &[Polygon],
+    top: f64,
+    depth: f64,
+    fine: Option<&dyn Fn(f64, f64) -> f64>,
+) {
     let bottom = top - depth;
     for rings in polygons {
         if rings.is_empty() || rings[0].len() < 3 {
@@ -96,8 +162,15 @@ pub fn prism(faces: &mut Faces, surface: &Value, polygons: &[Polygon], top: f64,
         // Its top and its bottom are a light face each.
         for (y, up) in [(top, 1.0), (bottom, -1.0)] {
             faces.face([0.0, y, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, up, 0.0]);
+            let mut cut = Vec::new();
             for t in tris.as_chunks::<3>().0 {
                 let p = [flat[t[0]], flat[t[1]], flat[t[2]]];
+                match fine {
+                    Some(day_at) if up > 0.0 => finer(p, day_at, &mut cut),
+                    _ => cut.push(p),
+                }
+            }
+            for p in cut {
                 faces.tri(surface, p.map(|[x, z]| [x, y, z]), p, [0.0, up, 0.0]);
             }
             faces.end_face();
