@@ -1,9 +1,9 @@
 //! The third-person camera over your character: it looks from behind and a little above, as the old
 //! client's walker places it (`play/walker.js`). Left-drag swings it round you, right-drag turns
-//! you with it, and the wheel zooms. Swung round, it drifts back behind you once you've moved for
-//! a moment. What's between your head and it stops it short, the ground and what the ground says is
-//! in the way, so it stays on your side of a hill and out of walls: it comes in at once, and goes
-//! back out only after a moment clear, easing out.
+//! you with it, and the wheel zooms. Swung round, it drifts back behind you as soon as you move.
+//! What's between your head and it stops it short, the ground and what the ground says is in the
+//! way, so it stays on your side of a hill and out of walls: it comes in at once, and goes back out
+//! only after a moment clear, easing out.
 
 use glam::Vec3;
 use wanderdelve_ground::STEP_FT;
@@ -21,9 +21,7 @@ pub const MIN_PITCH: f64 = -1.3;
 pub const MAX_PITCH: f64 = 1.3;
 /// Radians a pixel dragged.
 const DRAG: f64 = 0.006;
-/// Once you've moved this many seconds with it let go, a swung camera drifts back behind you,
-/// taking about `SMOOTH_S` to.
-const FOLLOW_WAIT_S: f64 = 0.5;
+/// Once you move with it let go, a swung camera drifts back behind you, taking about this long.
 const SMOOTH_S: f64 = 0.35;
 /// It stops this far short of what it meets, holds in for this long clear before going back out,
 /// and eases out over about this long.
@@ -103,7 +101,6 @@ pub struct Rig {
     /// Which button's dragging, if one is.
     pub dragging: Option<Drag>,
     swing_speed: f64,
-    moving_for: f64,
     reach: Option<f64>,
     clear_for: f64,
 }
@@ -117,7 +114,6 @@ impl Default for Rig {
             look_back: false,
             dragging: None,
             swing_speed: 0.0,
-            moving_for: 0.0,
             reach: None,
             clear_for: 0.0,
         }
@@ -167,21 +163,16 @@ impl Rig {
         }
     }
 
-    /// Swings a camera swung round back behind you, a step of `dt`: once you've been `moving` a
-    /// moment with it let go, and easing to a stop otherwise.
+    /// Swings a camera swung round back behind you, a step of `dt`: as soon as you're `moving`
+    /// with it let go, and easing to a stop otherwise.
     pub fn follow(&mut self, dt: f64, moving: bool) {
         let held = self.dragging == Some(Drag::Swing);
-        self.moving_for = if moving && !held {
-            self.moving_for + dt
-        } else {
-            0.0
-        };
         if held {
             self.swing_speed = 0.0;
             return;
         }
         let off = self.swung.sin().atan2(self.swung.cos());
-        if self.moving_for >= FOLLOW_WAIT_S {
+        if moving {
             (self.swung, self.swing_speed) = follow_step(off, self.swing_speed, dt);
         } else if self.swing_speed != 0.0 {
             // Let go of mid-swing, it slows to a stop rather than halting.

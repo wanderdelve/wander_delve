@@ -130,14 +130,14 @@ fn zoomed_out_against_a_wall_it_waits_a_moment_clear() {
 }
 
 #[test]
-fn a_swung_camera_drifts_back_once_you_move() {
+fn a_swung_camera_drifts_back_as_soon_as_you_move() {
     let walker = Walker::new([0.0; 3], 0.0, &FLAT);
     let mut rig = Rig::default();
     rig.swung = 1.0;
-    for _ in 0..20 {
-        rig.follow(1.0 / 60.0, true);
-    }
-    assert_eq!(rig.swung, 1.0, "not before half a second");
+    rig.follow(1.0 / 60.0, false);
+    assert_eq!(rig.swung, 1.0, "not while you stand");
+    rig.follow(1.0 / 60.0, true);
+    assert!(rig.swung < 1.0, "from the first step");
     for _ in 0..120 {
         rig.follow(1.0 / 60.0, true);
     }
