@@ -1,9 +1,8 @@
 name: CI
 
+# Off till the account's GitHub billing is sorted out: it runs only when started by hand.
 on:
-  push:
-    branches: [ main ]
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   check:
