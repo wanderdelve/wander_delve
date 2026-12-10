@@ -374,16 +374,7 @@ impl PlayingScreen {
     /// Plays as `login` in your world `world`, on the server at `addr`, logging in as `logs_in` if
     /// it asks.
     pub fn new(addr: &str, world: &str, login: Login, logs_in: Option<Credentials>) -> PlayingScreen {
-        PlayingScreen {
-            addr: Some(addr.into()),
-            world: world.into(),
-            login,
-            logs_in,
-            stage: Stage::Waiting,
-            reconnecting: None,
-            splash: None,
-            splash_texture: None,
-        }
+        PlayingScreen::on(Some(addr.into()), world, login, logs_in)
     }
 
     /// The same, showing `cover`, a PNG, while the world starts.
@@ -394,11 +385,16 @@ impl PlayingScreen {
 
     /// Plays as `login` in your world `world`, alone.
     pub fn solo(world: &str, login: Login) -> PlayingScreen {
+        PlayingScreen::on(None, world, login, None)
+    }
+
+    /// Plays as `login` in your world `world`, on the server at `addr` or alone, not started yet.
+    fn on(addr: Option<String>, world: &str, login: Login, logs_in: Option<Credentials>) -> PlayingScreen {
         PlayingScreen {
-            addr: None,
+            addr,
             world: world.into(),
             login,
-            logs_in: None,
+            logs_in,
             stage: Stage::Waiting,
             reconnecting: None,
             splash: None,
@@ -793,21 +789,13 @@ impl PlayingScreen {
             });
         let target = scene.you.as_ref().map_or(0, |y| y.target);
         for message in shop.show(ui.ctx(), inventory, scene.unit(target), wearer.level) {
-            // Closing the shop ends the talk that opened it.
-            if matches!(&message, ClientMessage::Talk(t) if t.id == 0) {
-                *talking = None;
-            }
-            conn.send(message);
+            send_ending_talk(message, talking, conn);
         }
         for message in crate::quest_view::talk_window(ui.ctx(), talking, quests) {
             conn.send(message);
         }
         for message in profession_windows.show(ui.ctx(), crafts) {
-            // Closing the training ends the talk that opened it.
-            if matches!(&message, ClientMessage::Talk(t) if t.id == 0) {
-                *talking = None;
-            }
-            conn.send(message);
+            send_ending_talk(message, talking, conn);
         }
         for message in crate::objects_view::reach_prompts(ui.ctx(), crafts, objects, scene.unit(target), here)
         {
@@ -1236,8 +1224,7 @@ impl PlayingScreen {
                 && let Some(pos) = response.interact_pointer_pos()
             {
                 *picking_pet_spot = false;
-                let x = (pos.x - rect.left()) / rect.width() * 2.0 - 1.0;
-                let y = 1.0 - (pos.y - rect.top()) / rect.height() * 2.0;
+                let [x, y] = view_point(rect, pos);
                 match walking.ground_at(x, y) {
                     Some(spot) => {
                         conn.send(crate::pets::move_to(spot));
@@ -1280,8 +1267,7 @@ impl PlayingScreen {
                     }
                 }
                 if picked.is_none() && uses.is_empty() {
-                    let x = (pos.x - rect.left()) / rect.width() * 2.0 - 1.0;
-                    let y = 1.0 - (pos.y - rect.top()) / rect.height() * 2.0;
+                    let [x, y] = view_point(rect, pos);
                     if let Some(ask) = walking.click(x, y) {
                         conn.send(ask);
                     }
@@ -1391,7 +1377,8 @@ impl PlayingScreen {
                 music.sting(kind, &mut shared.audio);
             }
             // You and everyone near, posed as you move.
-            let kit = crate::packages::kit(&crate::packages::folder(&shared.folders.packages()));
+            let packages = crate::packages::folder(&shared.folders.packages());
+            let kit = crate::packages::kit(&packages);
             let figures = {
                 let units = crate::cast::units(scene, walking);
                 let mut cast = std::mem::take(&mut walking.cast);
@@ -1402,11 +1389,10 @@ impl PlayingScreen {
             *walking.figures.lock().expect("the figures' lock") = figures;
             // The ground's drawn with the packages' objects and the world's own on it.
             let drawn = walking.drawn.get_or_insert_with(|| {
-                let dir = crate::packages::folder(&shared.folders.packages());
                 Arc::new(wanderdelve_render::objects::WithObjects {
                     inner: walking.ground.clone(),
                     catalogue: crate::packages::catalogue_with(
-                        &dir,
+                        &packages,
                         source.as_ref().and_then(|s| s.files()).map(|f| &**f),
                     ),
                 })
@@ -1595,10 +1581,9 @@ impl PlayingScreen {
 }
 
 /// Hands the keys and mouse to `walking`: moving keys held, toggles pressed, the view dragged
-/// with the left button to swing the camera or the right to turn, and the wheel over it to zoom.
-/// Keys go to a text field instead while one has them.
-/// Steers you by the keys held and the view dragged, unless it drags what you carry, and gives the actions whose keys were
-/// pressed this frame.
+/// with the left button to swing the camera, unless it drags what you carry, or the right to
+/// turn, and the wheel over it to zoom. Keys go to a text field instead while one has them.
+/// Gives the actions whose keys were pressed this frame.
 fn steer(
     ui: &egui::Ui,
     view: &egui::Response,
@@ -1663,6 +1648,15 @@ fn steer(
     actions
 }
 
+/// Sends `message`, ending the talk you're in if it closes what the talk opened, as the shop or
+/// the training.
+fn send_ending_talk(message: ClientMessage, talking: &mut Option<crate::talk::Talking>, conn: &Connection) {
+    if matches!(&message, ClientMessage::Talk(t) if t.id == 0) {
+        *talking = None;
+    }
+    conn.send(message);
+}
+
 /// Starts talking to `npc`, ending any talk you were in, and sends what that asks.
 fn start_talk(
     npc: &wanderdelve_protocol::messages::Character,
@@ -1685,6 +1679,15 @@ fn unix_now() -> f64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0.0, |d| d.as_secs_f64())
+}
+
+/// Where `pos` is in the view `rect`, from -1 at the left to 1 at the right, and from -1 at the
+/// bottom to 1 at the top.
+fn view_point(rect: egui::Rect, pos: egui::Pos2) -> [f32; 2] {
+    [
+        (pos.x - rect.left()) / rect.width() * 2.0 - 1.0,
+        1.0 - (pos.y - rect.top()) / rect.height() * 2.0,
+    ]
 }
 
 /// A place, as `x 10, y -4, z 20` in whole feet.
