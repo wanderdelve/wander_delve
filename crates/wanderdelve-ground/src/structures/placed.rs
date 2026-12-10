@@ -141,6 +141,18 @@ impl PlacedStructure {
         self.prepared.enters(self.local3(a), self.local3(b), sight)
     }
 
+    /// A sphere round all of it, its middle in continent feet and its radius; None for a structure
+    /// with nothing in it.
+    pub fn sphere(&self) -> Option<([f64; 3], f64)> {
+        let b = self.prepared.box_;
+        if !(b[0].is_finite() && b[3].is_finite()) {
+            return None;
+        }
+        let (x, z) = self.world((b[0] + b[3]) / 2.0, (b[2] + b[5]) / 2.0);
+        let middle = [x, self.at[1] + (b[1] + b[4]) / 2.0, z];
+        Some((middle, (b[3] - b[0]).hypot(b[4] - b[1]).hypot(b[5] - b[2]) / 2.0))
+    }
+
     /// Whether continent point pt is inside one of its solids. sight lets glass through.
     pub fn solid_at(&self, pt: [f64; 3], sight: bool) -> bool {
         self.prepared.solid_at(self.local3(pt), sight)
@@ -182,5 +194,32 @@ mod tests {
         assert!((x - 8.0).abs() < 1e-9 && z.abs() < 1e-9, "{x}, {z}");
         let (wx, wz) = p.world(x, z);
         assert!((wx - 100.0).abs() < 1e-9 && (wz - 58.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_sphere_holds_all_of_a_placed_structure() {
+        let empty = place(
+            Arc::new(super::super::prepare(&Default::default())),
+            [0.0; 3],
+            0.0,
+        );
+        assert_eq!(empty.sphere(), None);
+        let structure: super::super::Structure = serde_json::from_value(serde_json::json!({
+            "floors": [{"id": "f", "y": 0, "height": 10, "areas": [[[0, 0], [20, 0], [20, 16], [0, 16]]],
+                "walls": [{"from": [0, 0], "to": [20, 0]}]}]
+        }))
+        .unwrap();
+        let p = place(
+            Arc::new(super::super::prepare(&structure)),
+            [100.0, 10.0, 50.0],
+            90.0,
+        );
+        let (c, r) = p.sphere().unwrap();
+        // Turned 90°, its 20 by 16 ft runs 16 ft west and 20 ft south of where it's placed.
+        for corner in [[100.0, 10.0, 50.0], [84.0, 10.0, 70.0], [84.0, 19.9, 50.0]] {
+            let d = (0..3).map(|k| (corner[k] - c[k]).powi(2)).sum::<f64>().sqrt();
+            assert!(d <= r, "{corner:?} is {d} from {c:?}, past {r}");
+        }
+        assert!(r < 20.0, "{r}");
     }
 }

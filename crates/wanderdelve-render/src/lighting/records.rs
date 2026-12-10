@@ -168,6 +168,23 @@ pub struct GroundRecord {
     pub spots: Vec<Spot>,
 }
 
+/// A placed structure, by its solids, glass among them. It has no faces of its own that take
+/// light yet.
+impl Blocker for wanderdelve_ground::PlacedStructure {
+    fn sphere(&self) -> ([f64; 3], f64) {
+        wanderdelve_ground::PlacedStructure::sphere(self).map_or(([0.0; 3], 0.0), |(c, r)| (c, r + 2.0))
+    }
+    fn enters(&self, a: [f64; 3], b: [f64; 3]) -> bool {
+        wanderdelve_ground::PlacedStructure::enters(self, a, b, false)
+    }
+    fn holds(&self, p: [f64; 3]) -> bool {
+        self.solid_at(p, false)
+    }
+    fn faces(&self) -> Vec<Face> {
+        Vec::new()
+    }
+}
+
 /// The spots on one face a light sees: which blocker it's of, by its place in the list given,
 /// and the face, nu by nv spots, row by row.
 #[derive(Debug, Clone, PartialEq)]

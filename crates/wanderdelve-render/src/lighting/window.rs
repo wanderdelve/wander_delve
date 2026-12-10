@@ -6,7 +6,11 @@
 
 use std::collections::{HashMap, HashSet};
 
-use wanderdelve_ground::{CELL_FT, PLATE_FT, SLAB_REACH_FT, Slab};
+use std::sync::Arc;
+
+use wanderdelve_ground::{
+    CELL_FT, PLATE_FT, PlacedStructure, PreparedStructure, SLAB_REACH_FT, Slab, place, prepare,
+};
 
 use super::air::{AIR_FT, AirLight, add_air, air_window};
 use super::atlas::{Atlas, FaceLight, face_key};
@@ -47,6 +51,8 @@ pub struct Shown {
 pub struct LightWork {
     palette: Palette,
     records: HashMap<String, Kept>,
+    /// Structures as they're walked, by their id, made the first time one's near a light.
+    prepared: HashMap<String, Arc<PreparedStructure>>,
     channels: HashMap<String, usize>,
 }
 
@@ -79,8 +85,14 @@ impl LightWork {
         sources.retain(|s| away(s) < ACTIVE_FT);
         sources.sort_by(|a, b| away(a).total_cmp(&away(b)));
         sources.truncate(most);
-        let slabs = slabs_round(source, &sources);
-        let blockers: Vec<&dyn Blocker> = slabs.iter().map(|(_, _, s)| s as &dyn Blocker).collect();
+        let plates = plates_round(&sources);
+        let slabs = slabs_on(source, &plates);
+        let structures = self.structures_on(source, &plates);
+        let blockers: Vec<&dyn Blocker> = slabs
+            .iter()
+            .map(|(_, _, s)| s as &dyn Blocker)
+            .chain(structures.iter().map(|s| s as &dyn Blocker))
+            .collect();
         let height_at = |x: f64, z: f64| source.ground_height(x, z);
         let ids: Vec<String> = sources.iter().map(id_of).collect();
         let keep: HashSet<&String> = ids.iter().collect();
@@ -211,9 +223,30 @@ fn fixtures_round(source: &dyn TileSource, x: f64, z: f64) -> Vec<Source> {
     out
 }
 
-/// The slabs on the plates the lights can reach, with the slabs' own reach, each with its plate
-/// and its place among the plate's.
-fn slabs_round(source: &dyn TileSource, sources: &[Source]) -> Vec<((i64, i64), usize, Slab)> {
+impl LightWork {
+    /// The structures placed on `plates`, each once, as they stand.
+    fn structures_on(&mut self, source: &dyn TileSource, plates: &[(i64, i64)]) -> Vec<PlacedStructure> {
+        let mut seen = HashSet::new();
+        let mut out = Vec::new();
+        for &(px, pz) in plates {
+            for (placement, structure) in source.plate_structures(px, pz) {
+                if !seen.insert(placement.id.clone()) {
+                    continue;
+                }
+                let prepared = self
+                    .prepared
+                    .entry(placement.structure.clone())
+                    .or_insert_with(|| Arc::new(prepare(&structure)))
+                    .clone();
+                out.push(place(prepared, placement.at, placement.turn));
+            }
+        }
+        out
+    }
+}
+
+/// The plates the lights can reach, with slabs' own reach.
+fn plates_round(sources: &[Source]) -> Vec<(i64, i64)> {
     let mut plates = HashSet::new();
     for s in sources {
         let reach = s.radius + SLAB_REACH_FT;
@@ -227,7 +260,13 @@ fn slabs_round(source: &dyn TileSource, sources: &[Source]) -> Vec<((i64, i64), 
     let mut plates: Vec<_> = plates.into_iter().collect();
     plates.sort_unstable();
     plates
-        .into_iter()
+}
+
+/// The slabs on `plates`, each with its plate and its place among the plate's.
+fn slabs_on(source: &dyn TileSource, plates: &[(i64, i64)]) -> Vec<((i64, i64), usize, Slab)> {
+    plates
+        .iter()
+        .copied()
         .flat_map(|(px, pz)| {
             source
                 .plate_slabs(px, pz)

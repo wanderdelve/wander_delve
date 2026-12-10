@@ -622,3 +622,64 @@ fn a_structures_fixtures_shine_where_its_placement_turns_them_with_their_own_set
     );
     assert_eq!(sources[2].strength, 1.0);
 }
+
+/// A brazier by a long wall, in a structure placed at (100, 0, 100): its light 3.2 ft over
+/// (110, 120), the wall running north and south at x = 120, 10 ft high.
+struct WalledBrazier(bool);
+
+impl crate::ground::tiles::TileSource for WalledBrazier {
+    fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        None
+    }
+    fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
+        Some(0.0)
+    }
+    fn plate_structures(
+        &self,
+        px: i64,
+        pz: i64,
+    ) -> Vec<(
+        wanderdelve_ground::Placement,
+        std::sync::Arc<wanderdelve_ground::Structure>,
+    )> {
+        if (px, pz) != (0, 0) {
+            return Vec::new();
+        }
+        let walls = if self.0 {
+            serde_json::json!([{"from": [20, -20], "to": [20, 60]}])
+        } else {
+            serde_json::json!([])
+        };
+        let structure = serde_json::from_value(serde_json::json!({
+            "id": "hall", "floors": [{"id": "f", "y": 0, "height": 10, "walls": walls,
+                "lights": [{"kind": "brazier", "at": [10, 20], "up": 0}]}]
+        }))
+        .unwrap();
+        let placement = serde_json::from_value(serde_json::json!({
+            "id": "p1", "structure": "hall", "at": [100, 0, 100], "turn": 0
+        }))
+        .unwrap();
+        vec![(placement, std::sync::Arc::new(structure))]
+    }
+}
+
+#[test]
+fn a_structures_walls_keep_its_lights_in() {
+    use super::window::{LightWork, WINDOW_TEXELS};
+    let lit = |walled: bool, x: f64, z: f64| -> u32 {
+        let shown = LightWork::default().work(&WalledBrazier(walled), 110.0, 120.0, 64);
+        assert_eq!(shown.lights, 1);
+        let (i, j) = (
+            (x / 8.0) as i64 - shown.window_at.0,
+            (z / 8.0) as i64 - shown.window_at.1,
+        );
+        let at = (j as usize * WINDOW_TEXELS + i as usize) * 4;
+        (0..2)
+            .flat_map(|l| shown.window[l][at..at + 4].to_vec())
+            .map(u32::from)
+            .sum()
+    };
+    assert!(lit(true, 104.0, 120.0) > 0, "on its side of the wall");
+    assert_eq!(lit(true, 128.0, 120.0), 0, "past the wall");
+    assert!(lit(false, 128.0, 120.0) > 0, "with no wall");
+}
