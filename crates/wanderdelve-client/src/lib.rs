@@ -69,6 +69,7 @@ pub mod sound_conditions;
 pub mod sounds;
 pub mod spellbook;
 pub mod stage;
+pub mod synth;
 pub mod talk;
 pub mod targeting;
 pub mod theme;
@@ -206,6 +207,8 @@ mod spellbook_tests;
 mod stage_tests;
 #[cfg(test)]
 mod start_screen_tests;
+#[cfg(test)]
+mod synth_tests;
 #[cfg(test)]
 mod talk_tests;
 #[cfg(test)]

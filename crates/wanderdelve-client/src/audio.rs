@@ -39,6 +39,8 @@ struct Out<B: Backend> {
     effects: TrackHandle,
     ambience: TrackHandle,
     music: TrackHandle,
+    /// Under music, the scores' pieces, which dip under stingers.
+    scored: TrackHandle,
 }
 
 /// The game's sound: on a device, or silent without one.
@@ -177,13 +179,17 @@ impl<B: Backend> Audio<B> {
                 .add_sub_track(TrackBuilder::new())
                 .map_err(|e| e.to_string())
         };
-        let (effects, ambience, music) = (bus()?, bus()?, bus()?);
+        let (effects, ambience, mut music) = (bus()?, bus()?, bus()?);
+        let scored = music
+            .add_sub_track(TrackBuilder::new())
+            .map_err(|e| e.to_string())?;
         Ok(Audio {
             out: Some(Out {
                 manager,
                 effects,
                 ambience,
                 music,
+                scored,
             }),
             volumes: None,
             library: Library::default(),
@@ -308,6 +314,35 @@ impl<B: Backend> Audio<B> {
                 tracing::warn!("sound {} didn't play: {e}", sound.sound);
                 false
             }
+        }
+    }
+
+    /// Plays a piece of music, on music's bus: a score's piece, which dips under stingers, or
+    /// with `over` one that plays over them, a stinger or cue. None without sound.
+    pub fn play_piece(
+        &mut self,
+        playing: crate::synth::Playing,
+        over: bool,
+    ) -> Option<crate::synth::PieceHandle> {
+        let out = self.out.as_mut()?;
+        let track = if over { &mut out.music } else { &mut out.scored };
+        track
+            .play(playing)
+            .map_err(|e| tracing::warn!("music didn't play: {e}"))
+            .ok()
+    }
+
+    /// Brings scores' pieces to `share` of their loudness over `seconds`, as under a stinger, or
+    /// back with 1.
+    pub fn duck(&mut self, share: f64, seconds: f64) {
+        if let Some(out) = &mut self.out {
+            out.scored.set_volume(
+                amplitude_decibels(share),
+                Tween {
+                    duration: std::time::Duration::from_secs_f64(seconds.max(0.0)),
+                    ..Tween::default()
+                },
+            );
         }
     }
 
