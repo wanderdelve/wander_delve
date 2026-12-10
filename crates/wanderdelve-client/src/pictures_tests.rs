@@ -231,6 +231,13 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
     scene.hear(&ServerMessage::Snapshot(SnapshotFromServer {
         characters: vec![
             Character {
+                id: -9,
+                name: "Wolf".into(),
+                health: 70.0,
+                max_health: 90.0,
+                ..Default::default()
+            },
+            Character {
                 id: -5,
                 name: "Mire Lurker".into(),
                 npc: true,
@@ -342,6 +349,24 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
         cast_time: 1.5,
         ..Default::default()
     }));
+    // A wolf at your heel, and you under water.
+    scene.hear(&ServerMessage::Pets(
+        wanderdelve_protocol::messages::PetsFromServer {
+            pets: vec![wanderdelve_protocol::messages::ShownPet {
+                id: -9,
+                name: "Wolf".into(),
+                ..Default::default()
+            }],
+        },
+    ));
+    scene.hear(&ServerMessage::Breath(
+        wanderdelve_protocol::messages::BreathFromServer {
+            kind: "breath".into(),
+            left: 40.0,
+            most: 60.0,
+            rate: -1.0,
+        },
+    ));
     scene.advance(0.5);
     let book = crate::hud::Book::default();
     let mut log = crate::log::Log::default();
@@ -402,6 +427,7 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
             crate::hud::with_items(&mut slots, &inventory);
             let slot_rects = crate::hud::bars(ui.painter(), rect, &slots);
             crate::hud::cast_bar(ui.painter(), rect, &scene, &book, &slots);
+            crate::hud::breath_bars(ui.painter(), rect, &scene);
             // An ability's tooltip over its slot, with its numbers in.
             if let Some((tile, _)) = slot_rects.iter().find(|(_, id)| id == "holy fire") {
                 let ability: wanderdelve_rules::combat::Ability = serde_json::from_value(serde_json::json!({

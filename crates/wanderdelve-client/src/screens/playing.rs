@@ -1028,6 +1028,7 @@ impl PlayingScreen {
             hud::with_items(&mut shown_slots, inventory);
             *slots = hud::bars(&hud_painter, rect, &shown_slots);
             hud::cast_bar(&hud_painter, rect, scene, book, &shown_slots);
+            hud::breath_bars(&hud_painter, rect, scene);
             // What you carry follows the pointer, and goes where you let go of it.
             if let Some(c) = carry.as_ref() {
                 let pointer = ui.input(|i| i.pointer.latest_pos());

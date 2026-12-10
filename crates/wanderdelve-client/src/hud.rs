@@ -462,6 +462,38 @@ pub struct PartyView {
     pub place: String,
 }
 
+/// Draws your breath and fatigue bars near the top middle of the view, under the notices and
+/// the frames there,
+/// while either isn't full.
+pub fn breath_bars(painter: &Painter, view: Rect, scene: &Scene) {
+    for (k, (kind, full)) in scene.breath_bars().into_iter().enumerate() {
+        let rect = Rect::from_center_size(
+            pos2(view.center().x, view.top() + 176.0 + k as f32 * 24.0),
+            vec2(220.0, 16.0),
+        );
+        let (name, color) = match kind {
+            "fatigue" => ("Fatigue", Color32::from_rgb(0xd8, 0x9a, 0x3a)),
+            _ => ("Breath", Color32::from_rgb(0x4a, 0x9c, 0xe8)),
+        };
+        painter.rect_filled(rect, CornerRadius::same(3), Color32::from_black_alpha(170));
+        let fill = Rect::from_min_size(rect.min, vec2(rect.width() * full, rect.height()));
+        painter.rect_filled(fill, CornerRadius::same(3), color);
+        painter.rect_stroke(
+            rect,
+            CornerRadius::same(3),
+            Stroke::new(1.0, Color32::from_white_alpha(60)),
+            StrokeKind::Inside,
+        );
+        painter.text(
+            rect.center(),
+            Align2::CENTER_CENTER,
+            name,
+            FontId::proportional(11.0),
+            Color32::WHITE,
+        );
+    }
+}
+
 /// Where the pet bar's bottom goes: over the cast bar, which sits over the bottom bars.
 pub fn pet_bar_bottom(view: Rect, slots: &[SlotView]) -> f32 {
     let top = bottom_bars(view, slots).1.min(view.bottom() - 12.0);

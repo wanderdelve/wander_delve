@@ -39,6 +39,9 @@ pub struct Scene {
     pub grid_spots: Vec<wanderdelve_protocol::messages::GridSpot>,
     /// The summons that obey you, the first on the pet frame and bar.
     pub pets: Vec<wanderdelve_protocol::messages::ShownPet>,
+    /// Your breath under water and fatigue at sea while either isn't full, by kind: as the
+    /// server last said, and when.
+    pub breath: BTreeMap<String, (wanderdelve_protocol::messages::BreathFromServer, f64)>,
     /// Your build, the quest-taught abilities you know when the server's said, and your bars
     /// once it's said you've set them.
     pub build: wanderdelve_rules::combat::Build,
@@ -87,6 +90,22 @@ impl Scene {
     /// Moves the scene's clock on to `now`, in seconds.
     pub fn advance(&mut self, now: f64) {
         self.now = now;
+    }
+
+    /// The breath and fatigue bars to show, by kind, each how full, 0 to 1, run on from what the
+    /// server last said.
+    pub fn breath_bars(&self) -> Vec<(&str, f32)> {
+        self.breath
+            .iter()
+            .map(|(kind, (m, said))| {
+                let full = if m.most > 0.0 {
+                    ((m.left + m.rate * (self.now - said)) / m.most).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                (kind.as_str(), full as f32)
+            })
+            .collect()
     }
 
     /// How many seconds unit `id`'s status `s` has left, or None for one that doesn't run out.
@@ -275,6 +294,13 @@ impl Scene {
             ServerMessage::Bars(m) => self.bars = Some(m.bars.clone()),
             ServerMessage::GridSpots(m) => self.grid_spots = m.spots.clone(),
             ServerMessage::Pets(m) => self.pets = m.pets.clone(),
+            ServerMessage::Breath(m) => {
+                if m.rate == 0.0 && m.left >= m.most {
+                    self.breath.remove(&m.kind);
+                } else {
+                    self.breath.insert(m.kind.clone(), (m.clone(), self.now));
+                }
+            }
             ServerMessage::Queued(m) => self.queued = m.ability.clone(),
             ServerMessage::Attacking(m) => self.attacking = m.target,
             ServerMessage::Cooldown(m) => {

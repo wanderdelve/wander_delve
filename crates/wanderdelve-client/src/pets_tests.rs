@@ -152,3 +152,28 @@ fn the_pet_frame_shows_its_name_and_health_as_its_drawn() {
     let view = crate::hud::pet_view(&scene, &scene.pets[0]);
     assert_eq!((view.health, view.text.as_str()), (0.25, "30 / 120"));
 }
+
+#[test]
+fn breath_runs_out_and_fills_between_what_the_server_says_and_goes_once_full() {
+    use wanderdelve_protocol::messages::BreathFromServer;
+    let breath = |left, rate| {
+        ServerMessage::Breath(BreathFromServer {
+            kind: "breath".into(),
+            left,
+            most: 60.0,
+            rate,
+        })
+    };
+    let mut scene = crate::scene::Scene::default();
+    scene.advance(10.0);
+    scene.hear(&breath(60.0, -1.0));
+    scene.advance(25.0);
+    assert_eq!(scene.breath_bars(), [("breath", 0.75)]);
+    scene.advance(100.0);
+    assert_eq!(scene.breath_bars(), [("breath", 0.0)], "it runs out, no further");
+    scene.hear(&breath(0.0, 10.0));
+    scene.advance(103.0);
+    assert_eq!(scene.breath_bars(), [("breath", 0.5)]);
+    scene.hear(&breath(60.0, 0.0));
+    assert!(scene.breath_bars().is_empty());
+}
