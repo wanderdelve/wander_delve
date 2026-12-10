@@ -10,6 +10,15 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[[bin]]
+name = "wanderdelve-render"
+path = "src/main.rs"
+
+# Builds the stock-grounds package from the ground textures' sources.
+[[bin]]
+name = "stock-grounds"
+path = "../../tools/stock-grounds/main.rs"
+
 [dependencies]
 anyhow = "1.0.105"
 bytemuck = { version = "1.25.2", features = ["derive"] }
@@ -17,7 +26,7 @@ clap = { version = "4.6.10", features = ["derive", "env"] }
 earcutr = "0.5"
 solidmesh-clipper = "0.2"
 glam = { version = "0.30.10", features = ["bytemuck"] }
-image = { version = "0.25.10", default-features = false, features = ["png", "webp"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "webp", "jpeg"] }
 pollster = "1.0.3"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
