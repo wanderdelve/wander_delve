@@ -73,6 +73,36 @@ fn every_problem_loading_finds_is_reported_with_where_it_is() {
 }
 
 #[test]
+fn what_a_record_names_that_isnt_there_is_reported_with_its_field() {
+    let dir = tempfile::tempdir().unwrap();
+    let package = copy(dir.path());
+    let quest = package.join("lands/verdant/records/quests/tbfetch1.json");
+    let text = std::fs::read_to_string(&quest)
+        .unwrap()
+        .replace("elsa0001", "nobody01")
+        .replace("stock/oat-cake", "stock/no-such-thing");
+    std::fs::write(&quest, text).unwrap();
+    let spawn = package.join("lands/verdant/records/spawns/elsa0001.json");
+    let text = std::fs::read_to_string(&spawn)
+        .unwrap()
+        .replace("\"warden\"", "\"nobody\"");
+    std::fs::write(&spawn, text).unwrap();
+
+    let done = compact(&package, &dir.path().join("packages"));
+    assert!(done.release.is_none());
+    let at = "lands/verdant/records";
+    for want in [
+        format!("{at}/quests/tbfetch1.json: giver names placed-npc nobody01, which isn't there"),
+        format!(
+            "{at}/quests/tbfetch1.json: objectives[0].bring names item stock/no-such-thing, which isn't there"
+        ),
+        format!("{at}/spawns/elsa0001.json: npc names npc nobody, which isn't there"),
+    ] {
+        assert!(done.problems.contains(&want), "{want} in {:#?}", done.problems);
+    }
+}
+
+#[test]
 fn a_package_that_wont_read_says_where() {
     let dir = tempfile::tempdir().unwrap();
     let package = copy(dir.path());

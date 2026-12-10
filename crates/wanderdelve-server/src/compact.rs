@@ -4,7 +4,9 @@
 //! It reads the source strictly (`Package::read`), builds the release, then loads the package as
 //! the game would, among the newest installed packages it depends on: a World's every record kind,
 //! and every Land's ground, plate by plate. What the game's loaders skip as they read, they warn of
-//! (`tracing::warn!`), naming the file; the compactor gathers those warnings as its problems.
+//! (`tracing::warn!`), naming the file; the compactor gathers those warnings as its problems. Then
+//! it checks that what each record names is there, by the schemas' `x-refers` marks
+//! (`wanderdelve_world::references`): a quest's giver, a loot table's items, a spawn's creature.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -48,10 +50,11 @@ fn load(source: &Path, packages: &Path, package: &Package, problems: &mut Vec<St
         Ok(set) => Arc::new(set),
         Err(e) => return problems.push(e),
     };
-    if package.manifest.kind == Kind::World
-        && let Err(e) = wanderdelve_world::World::read_package(set.clone(), slug)
-    {
-        problems.push(e.to_string());
+    if package.manifest.kind == Kind::World {
+        match wanderdelve_world::World::read_package(set.clone(), slug) {
+            Ok(world) => problems.extend(references(&world, package)),
+            Err(e) => problems.push(e.to_string()),
+        }
     }
     if package.lands.is_empty() {
         return;
@@ -75,6 +78,41 @@ fn load(source: &Path, packages: &Path, package: &Package, problems: &mut Vec<St
             }
         }
     }
+}
+
+/// What the package's records name that the World hasn't got, each saying which record and field.
+fn references(world: &wanderdelve_world::World, package: &Package) -> Vec<String> {
+    use wanderdelve_world::references::missing;
+    let mut out = Vec::new();
+    let mut check = |dir: &str, records: &wanderdelve_source::Records, land: Option<&str>| {
+        let objects: std::collections::HashSet<&str> = land
+            .and_then(|key| package.lands.get(key))
+            .map(|l| l.placements.all().filter_map(|p| p.id.as_deref()).collect())
+            .unwrap_or_default();
+        let has = |kind: &str, id: &str| match kind {
+            "placed-object" => match id.split_once('/') {
+                None => Some(objects.contains(id)),
+                Some((other, id)) => package
+                    .lands
+                    .get(other)
+                    .map(|l| l.placements.all().any(|p| p.id.as_deref() == Some(id))),
+            },
+            _ => world.has(kind, id, land),
+        };
+        for kind in records.kinds() {
+            for (id, record) in records.of(kind) {
+                let record = serde_json::Value::Object(record.clone());
+                for problem in missing(kind, &record, &has) {
+                    out.push(format!("{dir}/{kind}/{id}.json: {problem}"));
+                }
+            }
+        }
+    };
+    check("records", &package.records, None);
+    for (key, land) in &package.lands {
+        check(&format!("lands/{key}/records"), &land.records, Some(key));
+    }
+    out
 }
 
 /// The package at `source` with the newest installed of every other slug in `packages`.

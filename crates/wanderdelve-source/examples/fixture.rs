@@ -33,13 +33,27 @@ fn main() {
         )
         .unwrap();
     p.records
+        .insert(
+            "npcs",
+            "warden",
+            object(json!({"id": "warden", "name": "Warden", "look": {}})),
+        )
+        .unwrap();
+    p.records
         .insert("lore", "the-sleeper", object(json!({"slug": "the-sleeper", "title": "The Sleeper", "status": "canon", "body": "It dreams below."})))
         .unwrap();
 
     let mut land = Land::new("verdant").unwrap();
     land.settings = object(json!({"name": "Verdant", "score": "stock/open-vale"}));
     land.records
-        .insert("quests", "tbfetch1", object(json!({"id": "tbfetch1", "name": "Fetch", "giver": "warden-elsa", "objectives": [{"kind": "collect", "item": "custom_items/iron-ring", "count": 1}]})))
+        .insert("quests", "tbfetch1", object(json!({"id": "tbfetch1", "name": "Fetch", "giver": "elsa0001", "objectives": [{"bring": "stock/oat-cake", "count": 1}]})))
+        .unwrap();
+    land.records
+        .insert(
+            "spawns",
+            "elsa0001",
+            object(json!({"id": "elsa0001", "npc": "warden", "name": "Elsa", "at": [120, 40, 140]})),
+        )
         .unwrap();
     land.records
         .insert(

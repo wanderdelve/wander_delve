@@ -1,0 +1,10 @@
+{
+  "id": "elsa0001",
+  "npc": "warden",
+  "name": "Elsa",
+  "at": [120, 40, 140],
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-10T17:17:29Z"
+  }
+}
