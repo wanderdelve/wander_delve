@@ -40,6 +40,11 @@ fn words(ws: &[u16]) -> Vec<u8> {
 
 /// A soundfont of one instrument, a looped sine at A 440, for any program.
 pub(crate) fn tone_font() -> Font {
+    Font::read(&tone_font_sf2()).expect("the tone font")
+}
+
+/// The SF2 file of `tone_font`.
+pub(crate) fn tone_font_sf2() -> Vec<u8> {
     const PERIOD: usize = 100;
     const LEN: u32 = 1000;
     let mut smpl: Vec<i16> = (0..LEN as usize)
@@ -77,7 +82,7 @@ pub(crate) fn tone_font() -> Font {
         ),
     ]
     .concat();
-    Font::read(&chunk(b"RIFF", &sf2)).expect("the tone font")
+    chunk(b"RIFF", &sf2)
 }
 
 /// A piece of one note, A 440, held `beats` beats at 120 a minute.

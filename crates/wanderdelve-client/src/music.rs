@@ -65,6 +65,9 @@ fn fade_out() -> f64 {
 fn enter_cooldown() -> f64 {
     900.0
 }
+fn orchestral() -> String {
+    "orchestral".into()
+}
 
 /// A piece of a score, as its JSON lists it.
 #[derive(Debug, Clone, Deserialize)]
@@ -77,6 +80,8 @@ struct Listed {
 
 #[derive(Debug, Deserialize)]
 struct ScoreJson {
+    #[serde(default = "orchestral")]
+    soundfont: String,
     timing: Timing,
     pieces: Vec<Listed>,
 }
@@ -94,6 +99,8 @@ pub struct ScorePiece {
 pub struct Score {
     /// What places call it, such as `stock/market-town`.
     pub name: String,
+    /// The soundfont it plays through, by name.
+    pub soundfont: String,
     pub timing: Timing,
     /// Those that read: a piece whose file is missing or broken is left out.
     pub pieces: Vec<ScorePiece>,
@@ -128,6 +135,7 @@ impl Score {
             .collect();
         Ok(Score {
             name: name.to_string(),
+            soundfont: read.soundfont,
             timing: read.timing,
             pieces,
         })

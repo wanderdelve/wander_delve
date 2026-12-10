@@ -42,6 +42,8 @@ pub mod map_view;
 pub mod menu;
 pub mod meter;
 pub mod music;
+pub mod music_places;
+pub mod music_shelf;
 pub mod net;
 pub mod objects;
 pub mod objects_view;
@@ -148,6 +150,8 @@ mod map_view_tests;
 mod menu_tests;
 #[cfg(test)]
 mod meter_tests;
+#[cfg(test)]
+mod music_places_tests;
 #[cfg(test)]
 mod music_tests;
 #[cfg(test)]

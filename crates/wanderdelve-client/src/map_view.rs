@@ -55,6 +55,8 @@ pub struct Maps {
     pub found: BTreeSet<String>,
     pub zone: String,
     pub zone_name: String,
+    /// The location you're in, inside its outline, or empty.
+    pub location: String,
     /// The professions whose nodes the minimap doesn't mark, by id.
     pub untracked: BTreeSet<String>,
     /// What the pictures were made for, the continent's zones, and the pictures.
@@ -105,6 +107,7 @@ impl Maps {
                 }
                 self.zone = m.zone.clone();
                 self.zone_name = m.name.clone();
+                self.location = m.location.clone();
             }
             ServerMessage::Home(m) => {
                 self.home = (!m.home.is_empty()).then(|| (m.continent.clone(), [m.at[0], m.at[2]]));

@@ -64,6 +64,8 @@ fn main() -> anyhow::Result<()> {
     let packages = wanderdelve_client::packages::folder(&shared.folders.packages());
     shared.audio.library = wanderdelve_client::sounds::Library::of(&packages);
     tracing::info!(sounds = shared.audio.library.len(), packages = %packages.display(), "sounds");
+    shared.audio.scores = wanderdelve_client::music_shelf::Shelf::of(&packages);
+    tracing::info!(scores = shared.audio.scores.len(), "music");
     shared.server = args.server;
     shared.password = args.password.unwrap_or_default();
     shared.shared_password = args.shared_password.unwrap_or_default();

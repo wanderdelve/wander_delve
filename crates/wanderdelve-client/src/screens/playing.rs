@@ -155,6 +155,8 @@ struct Session {
     windows_open: usize,
     /// Everyone's steps, for their sounds.
     footsteps: crate::footsteps::Footsteps,
+    /// The score for where you are.
+    music: crate::music_places::Music,
     record_windows: crate::records_view::RecordWindows,
 }
 
@@ -238,6 +240,7 @@ impl Session {
             erred: false,
             windows_open: 0,
             footsteps: crate::footsteps::Footsteps::default(),
+            music: crate::music_places::Music::default(),
             record_windows: crate::records_view::RecordWindows::default(),
             book,
         }
@@ -685,6 +688,7 @@ impl PlayingScreen {
             erred,
             windows_open,
             footsteps,
+            music,
             ..
         } = session.as_mut();
         // What you typed lately and the meter's state carry on from your last session.
@@ -1324,9 +1328,20 @@ impl PlayingScreen {
                 shared.audio.hush(run);
             }
             // Everyone sees the same sky: the server's time of day, run on by this clock.
-            let sky = day.as_ref().map_or_else(Sky::day, |(clock, said)| {
-                Sky::at(&sky_at(clock.cycles(now.duration_since(*said).as_secs_f64())))
+            let cycles = day
+                .as_ref()
+                .map(|(clock, said)| clock.cycles(now.duration_since(*said).as_secs_f64()));
+            let sky = cycles.map_or_else(Sky::day, |cycles| Sky::at(&sky_at(cycles)));
+            // The score for where you are, its night pieces once it's mostly dark.
+            let here = files.as_deref().map(|files| crate::music_places::Here {
+                files,
+                continent: &walking.continent,
+                zone: &maps.zone,
+                location: &maps.location,
+                at: [walking.walker.at[0], walking.walker.at[2]],
+                night: cycles.is_some_and(|c| wanderdelve_render::day_night::darkness(c) > 0.5),
             });
+            music.frame(dt, here, &mut shared.audio);
             // The ground's drawn with the packages' objects on it.
             let drawn = walking.drawn.get_or_insert_with(|| {
                 let dir = crate::packages::folder(&shared.folders.packages());
