@@ -15,7 +15,34 @@ use crate::screen::{Nav, Screen};
 use crate::screens::server::Joined;
 use crate::solo::Host;
 use crate::worlds::{ClassChoice, OriginChoice, WorldDetails};
-use crate::{Shared, theme};
+use crate::{Shared, WorldView, theme};
+use wanderdelve_render::Camera;
+use wanderdelve_render::characters::cast::{Cast, Stance, Unit};
+use wanderdelve_render::characters::figures::SharedFigures;
+use wanderdelve_render::sky::Sky;
+
+/// The character's picture, in points.
+const PREVIEW: Vec2 = Vec2::new(360.0, 380.0);
+/// How far a point dragged across the picture turns the character, in radians.
+const TURN_PER_POINT: f64 = 0.01;
+/// The way a character faces to look at the camera.
+const FACING_YOU: f64 = std::f64::consts::PI;
+/// The camera's field of view top to bottom, in degrees: narrow, as for a portrait.
+const PREVIEW_FOV: f32 = 30.0;
+
+/// A camera looking at a character `tall` feet tall standing at the middle of the world, from
+/// far enough that all of it shows with a little room, in a picture `aspect` wide over high.
+pub fn camera_on(tall: f32, aspect: f32) -> Camera {
+    let shown = tall * 1.2;
+    let away = shown / 2.0 / (PREVIEW_FOV / 2.0).to_radians().tan();
+    Camera {
+        at: glam::Vec3::new(0.0, tall / 2.0, -away),
+        heading: 0.0,
+        tilt: 0.0,
+        fov: PREVIEW_FOV,
+        aspect,
+    }
+}
 
 /// What's been picked so far, carried from screen to screen.
 #[derive(Debug, Clone)]
@@ -211,6 +238,13 @@ pub struct LookStep {
     creating: Option<Loading<Result<i64, String>>>,
     /// Why it wasn't made.
     problem: Option<String>,
+    /// The character as drawn, standing.
+    cast: Cast,
+    figures: SharedFigures,
+    /// Which way it faces, in radians, turned by dragging it.
+    yaw: f64,
+    /// Whether the picture of it has been asked for, so the window's picture is its own.
+    asked: bool,
 }
 
 impl LookStep {
@@ -231,6 +265,10 @@ impl LookStep {
             rng,
             creating: None,
             problem: None,
+            cast: Cast::default(),
+            figures: SharedFigures::default(),
+            yaw: FACING_YOU,
+            asked: false,
         }
     }
 
@@ -256,6 +294,52 @@ impl LookStep {
                 Host::start(&world, &saves)?.create(new)
             }
         }));
+    }
+
+    /// The character as the renderer draws it, standing on nothing under the sky, turned by
+    /// dragging it. The window draws it after this frame, so it shows from the next.
+    fn preview(&mut self, ui: &mut egui::Ui, shared: &mut Shared) {
+        let (rect, response) = ui.allocate_exact_size(PREVIEW, egui::Sense::drag());
+        let response = response.on_hover_cursor(egui::CursorIcon::Grab);
+        self.yaw += f64::from(response.drag_delta().x) * TURN_PER_POINT;
+        ui.painter().rect_filled(rect, 8.0, theme::PANEL);
+        if self.asked
+            && let Some(id) = shared.view_texture
+        {
+            let whole = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+            ui.painter().image(id, rect, whole, egui::Color32::WHITE);
+        }
+
+        let dt = f64::from(ui.input(|i| i.stable_dt)).min(0.1);
+        let kit = crate::packages::kit(&crate::packages::folder(&shared.folders.packages()));
+        let look = Value::Object(self.look.clone());
+        let unit = Unit {
+            id: 0,
+            look: &look,
+            npc: false,
+            variants: 0,
+            at: [0.0; 3],
+            yaw: self.yaw,
+            stance: Stance::default(),
+        };
+        *self.figures.lock().expect("the figures' lock") = self.cast.frame(&kit, &[unit], dt);
+
+        let scale = ui.ctx().pixels_per_point();
+        let size = ((rect.width() * scale) as u32, (rect.height() * scale) as u32);
+        let tall = self.look.get("height").and_then(Value::as_f64).unwrap_or(6.0) as f32;
+        shared.view = Some(WorldView {
+            size,
+            camera: camera_on(tall, rect.width() / rect.height()),
+            sky: Sky::day(),
+            ground: None,
+            figures: Some(self.figures.clone()),
+            particles: None,
+            shapes: None,
+        });
+        self.asked = true;
+        // Often enough for it to breathe as it stands.
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(33));
     }
 
     /// The look as it stands, inside its body's rules.
@@ -394,7 +478,7 @@ impl Screen for LookStep {
                 ui.set_width(360.0);
                 ui.label(theme::heading(&summary, 26.0));
                 ui.add_space(8.0);
-                figure(ui, &self.look);
+                self.preview(ui, shared);
                 ui.add_space(12.0);
                 ui.horizontal(|ui| {
                     if ui.button("Randomize").clicked() {
@@ -440,57 +524,6 @@ fn swatch_button(ui: &mut egui::Ui, hex: &str, picked: bool) -> egui::Response {
     painter.rect_stroke(rect, 4.0, stroke, egui::StrokeKind::Outside);
     response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, picked, hex));
     response
-}
-
-/// A stand-in for the character until the renderer can draw it: a flat figure in its colors,
-/// as tall and broad as its sliders make it.
-fn figure(ui: &mut egui::Ui, look: &Map<String, Value>) {
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(360.0, 380.0), egui::Sense::hover());
-    let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 8.0, theme::PANEL);
-    let number = |key: &str, or: f64| look.get(key).and_then(Value::as_f64).unwrap_or(or) as f32;
-    let color = |part: &str| color_of(look["colors"][part].as_str().unwrap_or_default());
-
-    // Seven feet fills the frame; a broader build is wider.
-    let tall = (number("height", 6.0) / 7.5).clamp(0.2, 1.0) * (rect.height() - 40.0);
-    let broad = 0.8 + 0.4 * number("build", 0.5);
-    let feet = rect.center_bottom() - Vec2::new(0.0, 20.0);
-    let unit = tall / 8.0;
-    let head = egui::Pos2::new(feet.x, feet.y - tall + unit * 0.5);
-    let shoulders = unit * 1.1 * broad;
-
-    // Legs, then body, then arms, then head and hair.
-    let legs = egui::Rect::from_min_max(
-        egui::Pos2::new(feet.x - shoulders * 0.6, feet.y - unit * 3.8),
-        egui::Pos2::new(feet.x + shoulders * 0.6, feet.y),
-    );
-    painter.rect_filled(legs, 4.0, color("secondary"));
-    let body = egui::Rect::from_min_max(
-        egui::Pos2::new(feet.x - shoulders, head.y + unit * 0.6),
-        egui::Pos2::new(feet.x + shoulders, feet.y - unit * 3.6),
-    );
-    painter.rect_filled(body, 6.0, color("primary"));
-    for side in [-1.0, 1.0] {
-        let arm = egui::Rect::from_center_size(
-            egui::Pos2::new(
-                feet.x + side * (shoulders + unit * 0.25),
-                body.center().y + unit * 0.3,
-            ),
-            Vec2::new(unit * 0.45, body.height() + unit * 0.4),
-        );
-        painter.rect_filled(arm, 4.0, color("skin"));
-    }
-    painter.circle_filled(head, unit * 0.5, color("skin"));
-    if look.get("hair").and_then(Value::as_str) != Some("bald") {
-        painter.circle_filled(head - Vec2::new(0.0, unit * 0.22), unit * 0.42, color("hair"));
-    }
-    painter.text(
-        rect.left_top() + Vec2::new(12.0, 10.0),
-        egui::Align2::LEFT_TOP,
-        "Stand-in until the renderer draws characters",
-        egui::FontId::proportional(12.0),
-        theme::MUTED,
-    );
 }
 
 /// An id or option as people read it: `faceLength` stays, `stock/human` reads `Human`, `topknot`
