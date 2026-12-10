@@ -97,8 +97,27 @@ impl Session {
             attack = self
                 .scene
                 .unit(picked)
-                .filter(|c| targeting::right_click_attacks(c) && self.scene.attacking != picked)
+                .filter(|c| targeting::can_fight(c) && self.scene.attacking != picked)
                 .map(|c| c.id);
+        }
+        // The cursor over someone says what a click on them does.
+        if self.carry.is_none()
+            && response.hovered()
+            && let Some(pos) = response.hover_pos()
+            && let Some(you) = self.scene.you.as_ref()
+            && let Some(unit) = targeting::pick_nearest(&shown, pos.x, pos.y)
+                .filter(|id| *id != you.id)
+                .and_then(|id| self.scene.unit(id))
+            && let Some(cursor) = crate::cursors::pointer(crate::cursors::Under {
+                unit,
+                gap: crate::usable::distance(you.at, unit.at),
+                lootable: self.loot.bodies.contains(&unit.id),
+                skinnable: self.crafts.skinnable.contains(&unit.id),
+                enemy: targeting::can_fight(unit),
+                melee_ft: crate::usable::melee_reach(you, unit),
+            })
+        {
+            ui.ctx().set_cursor_image(Some(crate::cursors::image(cursor)));
         }
         if let Some(picked) = pick
             && picked != target

@@ -55,9 +55,9 @@ pub fn seen<'a>(
         .collect()
 }
 
-/// Whether a right-click on `unit` starts you attacking it: a living mob that isn't friendly.
-/// NPCs and players never are.
-pub fn right_click_attacks(unit: &Character) -> bool {
+/// Whether you can fight `unit`, as a right-click on it starts you doing: a living mob that isn't
+/// friendly. NPCs and players never are.
+pub fn can_fight(unit: &Character) -> bool {
     unit.id < 0 && !unit.npc && !unit.dead && unit.reaction != "friendly"
 }
 

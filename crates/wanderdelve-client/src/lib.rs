@@ -12,6 +12,7 @@ pub mod cast;
 pub mod character_keys;
 pub mod chat_filter;
 pub mod combat_text;
+pub mod cursors;
 pub mod death;
 pub mod folders;
 pub mod footsteps;
@@ -106,6 +107,8 @@ mod camera_rig_tests;
 mod cast_tests;
 #[cfg(test)]
 mod combat_text_tests;
+#[cfg(test)]
+mod cursors_tests;
 #[cfg(test)]
 mod death_tests;
 #[cfg(test)]

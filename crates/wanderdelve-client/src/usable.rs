@@ -106,10 +106,15 @@ fn reach_from(c: &Character) -> f64 {
     own + 2.0 * (own - own_reach(c)).max(0.0)
 }
 
+/// How far `a`'s swing reaches `b`, center to center.
+pub fn melee_reach(a: &Character, b: &Character) -> f64 {
+    MELEE_FT.max(reach_from(a) + reach_of(b) + MELEE_GAP_FT)
+}
+
 /// How far `a` can use `ability` on `b`, center to center; 0 for no limit.
 pub fn reach(ability: &Ability, a: &Character, b: &Character) -> f64 {
     if ability.range.melee {
-        MELEE_FT.max(reach_from(a) + reach_of(b) + MELEE_GAP_FT)
+        melee_reach(a, b)
     } else if ability.range.feet > 0.0 {
         ability.range.feet + reach_from(a) + reach_of(b)
     } else {

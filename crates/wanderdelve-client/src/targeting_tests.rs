@@ -1,6 +1,6 @@
 use wanderdelve_protocol::messages::Character;
 
-use crate::targeting::{Seen, drops_target, next_target, pick_nearest, right_click_attacks};
+use crate::targeting::{Seen, can_fight, drops_target, next_target, pick_nearest};
 
 fn unit(id: i64, x: f32, gap: f64) -> Seen {
     Seen {
@@ -49,18 +49,18 @@ fn a_target_too_far_off_or_gone_is_let_go_but_your_party_is_kept() {
 }
 
 #[test]
-fn a_right_click_attacks_living_mobs_that_arent_friendly() {
+fn a_can_fight_living_mobs_that_arent_friendly() {
     let mob = Character {
         id: -4,
         reaction: "hostile".into(),
         ..Default::default()
     };
-    assert!(right_click_attacks(&mob));
+    assert!(can_fight(&mob));
     let neutral = Character {
         reaction: "neutral".into(),
         ..mob.clone()
     };
-    assert!(right_click_attacks(&neutral));
+    assert!(can_fight(&neutral));
     for not in [
         Character {
             reaction: "friendly".into(),
@@ -79,6 +79,6 @@ fn a_right_click_attacks_living_mobs_that_arent_friendly() {
             ..Default::default()
         },
     ] {
-        assert!(!right_click_attacks(&not), "{not:?}");
+        assert!(!can_fight(&not), "{not:?}");
     }
 }
