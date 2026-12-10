@@ -11,6 +11,7 @@ use wanderdelve_server::cli::{
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    wanderdelve_source::written::set_build(env!("WANDERDELVE_BUILD"));
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")))
         .init();

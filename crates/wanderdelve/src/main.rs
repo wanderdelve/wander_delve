@@ -47,6 +47,7 @@ impl Args {
 }
 
 fn main() -> anyhow::Result<()> {
+    wanderdelve_source::written::set_build(env!("WANDERDELVE_BUILD"));
     let args = Args::parse();
     let folders = args.folders()?;
     folders

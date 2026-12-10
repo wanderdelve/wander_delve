@@ -15,6 +15,7 @@ pub mod records;
 pub mod release;
 pub mod release_db;
 pub mod set;
+pub mod written;
 pub mod zipped;
 
 pub use caves::{Cave, Caves, Span, Voxels};
