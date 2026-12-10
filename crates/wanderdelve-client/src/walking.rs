@@ -185,14 +185,19 @@ impl Walking {
         if !self.walk_to.on {
             return None;
         }
+        let spot = self.ground_at(x, y)?;
+        self.walk_to.ask(spot)
+    }
+
+    /// The ground under (`x`, `y`) on the view, each -1 to 1 left to right and bottom to top.
+    pub fn ground_at(&self, x: f32, y: f32) -> Option<[f64; 3]> {
         let camera = self.camera?;
         let way = camera.ray(x, y);
         let from = camera.at;
-        let spot = ground_hit(
+        ground_hit(
             &*self.ground,
             [from.x.into(), from.y.into(), from.z.into()],
             [way.x.into(), way.y.into(), way.z.into()],
-        )?;
-        self.walk_to.ask(spot)
+        )
     }
 }

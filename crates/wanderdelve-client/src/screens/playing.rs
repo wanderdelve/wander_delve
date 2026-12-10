@@ -106,6 +106,8 @@ struct Session {
     spellbook: crate::spellbook::Spellbook,
     /// The Grid spots window, opened under the party grid.
     spots_window: crate::grid_spots_view::SpotsWindow,
+    /// Whether your next click on the ground sends your pet there.
+    picking_pet_spot: bool,
     /// Your mail, and the Mail window.
     mail: crate::mail::Mail,
     mail_window: crate::mail_view::MailWindow,
@@ -184,6 +186,7 @@ impl Session {
             social_window: crate::social_view::SocialWindow::default(),
             spellbook: crate::spellbook::Spellbook::default(),
             spots_window: crate::grid_spots_view::SpotsWindow::default(),
+            picking_pet_spot: false,
             mail: crate::mail::Mail::default(),
             mail_window: crate::mail_view::MailWindow::default(),
             inventory: crate::items::Inventory::default(),
@@ -519,6 +522,7 @@ impl PlayingScreen {
             social_window,
             spellbook,
             spots_window,
+            picking_pet_spot,
             mail,
             mail_window,
             inventory,
@@ -869,7 +873,24 @@ impl PlayingScreen {
             if pressed.contains(&"targetFocus") && scene.focus != 0 {
                 pick = Some(scene.focus);
             }
-            if response.clicked()
+            // Move To: a click on the ground sends your pet there.
+            if *picking_pet_spot
+                && response.clicked()
+                && let Some(pos) = response.interact_pointer_pos()
+            {
+                *picking_pet_spot = false;
+                let x = (pos.x - rect.left()) / rect.width() * 2.0 - 1.0;
+                let y = 1.0 - (pos.y - rect.top()) / rect.height() * 2.0;
+                match walking.ground_at(x, y) {
+                    Some(spot) => {
+                        conn.send(crate::pets::move_to(spot));
+                        if let Some(pet) = scene.pets.first_mut() {
+                            pet.order = "moveTo".into();
+                        }
+                    }
+                    None => log.add("Your pet can't go there.", "error", ""),
+                }
+            } else if response.clicked()
                 && let Some(pos) = response.interact_pointer_pos()
             {
                 // A click on someone targets them; elsewhere it lets go of your target, and walks
@@ -1068,13 +1089,22 @@ impl PlayingScreen {
             let (bars_left, bars_top) = hud::bottom_bars(rect, &shown_slots);
             // The pet bar, over the cast bar at the bottom bars' left.
             if !scene.pets.is_empty() {
-                let target = scene.you.as_ref().map_or(0, |y| y.target);
+                let (target, class) = scene
+                    .you
+                    .as_ref()
+                    .map_or((0, String::new()), |y| (y.target, y.class.clone()));
                 egui::Area::new(egui::Id::unique("pet bar"))
                     .pivot(egui::Align2::LEFT_BOTTOM)
                     .fixed_pos(egui::pos2(bars_left, hud::pet_bar_bottom(rect, &shown_slots)))
                     .show(ui.ctx(), |ui| {
-                        for ask in crate::pets::bar(ui, &mut scene.pets, target) {
-                            conn.send(ask);
+                        for asked in crate::pets::bar(ui, &mut scene.pets, book, &class, target) {
+                            match asked {
+                                crate::pets::Asked::Send(m) => conn.send(m),
+                                crate::pets::Asked::PickSpot => {
+                                    *picking_pet_spot = true;
+                                    log.add("Click the ground for your pet to go to.", "status", "");
+                                }
+                            }
                         }
                     });
             }
