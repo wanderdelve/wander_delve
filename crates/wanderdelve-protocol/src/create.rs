@@ -47,3 +47,38 @@ pub struct CharacterKeys {
     pub own: bool,
     pub keys: BTreeMap<String, String>,
 }
+
+/// The kinds of problem a player can report.
+pub const REPORT_KINDS: [&str; 6] = ["bug", "world", "quest", "balance", "player", "other"];
+
+/// A problem report a player files from play (`POST /reports`).
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct ProblemReport {
+    /// One of [`REPORT_KINDS`].
+    pub kind: String,
+    pub note: String,
+    /// The character they were playing, if they were.
+    pub character: Option<i64>,
+    /// The app's build, and the World and its release.
+    pub build: String,
+    pub world: String,
+    pub release: String,
+    /// Where they were, which way they faced, the camera and their target, as the app says them.
+    pub place: String,
+    pub facing: f64,
+    pub camera: String,
+    pub target: String,
+    /// The app's recent warnings and errors, a line each.
+    pub log: String,
+    /// A JPEG of the world as they saw it, in base64, or empty.
+    pub screenshot: String,
+}
+
+/// What a server answers a report: its id, or 0 and why it wasn't filed.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Filed {
+    pub id: i64,
+    pub error: String,
+}

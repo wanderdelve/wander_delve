@@ -595,3 +595,32 @@ async fn a_player_keeps_keys_for_their_character_till_it_goes_back_to_theirs() {
     let (code, _) = ask(server.addr, "GET", "/characters/1/keys?player=Nev", "").await;
     assert_eq!(code, 404, "Ada's isn't Nev's");
 }
+
+#[tokio::test]
+async fn a_player_files_problem_reports_up_to_a_limit_an_hour() {
+    let server = start_taking(KNIGHTS, 40).await;
+    let report =
+        r#"{"kind": "bug", "note": "fell through", "place": "main 1 2 3", "screenshot": "/9j/anBlZw=="}"#;
+    let json = |s: &str| serde_json::from_str::<serde_json::Value>(s).unwrap_or_else(|e| panic!("{e}: {s}"));
+    let (code, body) = ask(server.addr, "POST", "/reports?player=Nev", report).await;
+    assert_eq!(code, 200, "{body}");
+    assert!(json(&body)["id"].as_i64().unwrap() > 0);
+
+    let (code, body) = ask(server.addr, "POST", "/reports?player=Nev", r#"{"kind": "bug"}"#).await;
+    assert_eq!((code, body.as_str()), (422, "say what went wrong"));
+
+    for _ in 1..wanderdelve_server::reports::PER_HOUR {
+        assert_eq!(
+            ask(server.addr, "POST", "/reports?player=Nev", report).await.0,
+            200
+        );
+    }
+    let (code, body) = ask(server.addr, "POST", "/reports?player=Nev", report).await;
+    assert_eq!(code, 429);
+    assert!(body.contains("this hour"), "{body}");
+    // Another player isn't held up.
+    assert_eq!(
+        ask(server.addr, "POST", "/reports?player=Ada", report).await.0,
+        200
+    );
+}

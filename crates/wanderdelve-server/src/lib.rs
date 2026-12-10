@@ -14,6 +14,7 @@ pub mod load_test;
 pub mod manage;
 pub mod manage_cli;
 pub mod motion;
+pub mod reports;
 pub mod saver;
 pub mod stamps;
 pub mod status;
@@ -131,8 +132,8 @@ impl AppState {
     }
 }
 
-/// The server's routes: the health check, its status, making characters, and the WebSocket
-/// players play over.
+/// The server's routes: the health check, its status, making characters, filing problem reports,
+/// and the WebSocket players play over.
 pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/up", get(|| async { "ok" }))
@@ -141,6 +142,7 @@ pub fn router(state: AppState) -> Router {
         .route("/characters", get(create::list).post(create::route))
         .route("/characters/{id}/keys", get(keys::get).put(keys::put))
         .route("/content/{hash}", get(content::route))
+        .route("/reports", axum::routing::post(reports::post))
         .with_state(state)
 }
 

@@ -11,7 +11,7 @@ use wanderdelve_protocol::rails::{
     AchievementProgress, Ally, Character, Death, FoundSecret, Gear, Ignored, Kept, KnownProfession,
     LootedObject, Position, QuestProgress, ReadText, Standing, Summon,
 };
-use wanderdelve_saves::{KeptLetter, Progress, Saves, Seen};
+use wanderdelve_saves::{KeptLetter, Progress, Report, Saves, Seen};
 
 enum Ask {
     ByName(String, oneshot::Sender<Result<Option<Character>, String>>),
@@ -25,6 +25,12 @@ enum Ask {
         oneshot::Sender<Result<CharacterKeys, String>>,
     ),
     LogIn(Box<Credentials>, oneshot::Sender<Result<i64, String>>),
+    FileReport(
+        Box<Report>,
+        Option<Vec<u8>>,
+        i64,
+        oneshot::Sender<Result<i64, String>>,
+    ),
     SavePosition(i64, Position),
     SaveBuild(i64, String, BTreeMap<String, String>),
     SaveProgress(i64, Progress),
@@ -112,6 +118,21 @@ impl Saver {
         let (tx, rx) = oneshot::channel();
         self.tx
             .send(Ask::Keys(player.to_string(), id, set, tx))
+            .map_err(|_| "the saver has stopped".to_string())?;
+        rx.await.map_err(|_| "the saver has stopped".to_string())?
+    }
+
+    /// Files `report`, with its screenshot, giving its id, unless its player has filed `per_hour`
+    /// in the hour before it.
+    pub async fn file_report(
+        &self,
+        report: Report,
+        screenshot: Option<Vec<u8>>,
+        per_hour: i64,
+    ) -> Result<i64, String> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(Ask::FileReport(Box::new(report), screenshot, per_hour, tx))
             .map_err(|_| "the saver has stopped".to_string())?;
         rx.await.map_err(|_| "the saver has stopped".to_string())?
     }
@@ -301,6 +322,24 @@ fn keys(saves: &Saves, player: &str, id: i64, set: Option<CharacterKeys>) -> Res
     })
 }
 
+fn file_report(
+    saves: &Saves,
+    report: &Report,
+    screenshot: Option<&[u8]>,
+    per_hour: i64,
+) -> Result<i64, String> {
+    let since = crate::reports::hour_before(&report.filed_at);
+    let filed = saves
+        .reports_since(&report.player, &since)
+        .map_err(|e| e.to_string())?;
+    if filed >= per_hour {
+        return Err(format!(
+            "you've sent {per_hour} reports this hour: try again later"
+        ));
+    }
+    saves.file_report(report, screenshot).map_err(|e| e.to_string())
+}
+
 fn run(mut saves: Saves, rx: mpsc::Receiver<Ask>) {
     for ask in rx {
         match ask {
@@ -312,6 +351,9 @@ fn run(mut saves: Saves, rx: mpsc::Receiver<Ask>) {
             }
             Ask::Keys(player, id, set, reply) => {
                 let _ = reply.send(keys(&saves, &player, id, set));
+            }
+            Ask::FileReport(report, screenshot, per_hour, reply) => {
+                let _ = reply.send(file_report(&saves, &report, screenshot.as_deref(), per_hour));
             }
             Ask::LogIn(who, reply) => {
                 let _ = reply.send(crate::auth::log_in(&saves, &who));

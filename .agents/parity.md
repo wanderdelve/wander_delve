@@ -17,6 +17,7 @@ Nothing.
 Messages the native client uses that the Go server doesn't have:
 
 - `gridSpots`, to read and set the statuses in the spots round each party grid cell. The old client kept them through Rails.
+- `POST /reports`, an HTTP route for filing problem reports with a screenshot, which the save file keeps. The old client filed them through Rails.
 
 ## Ported differently
 
