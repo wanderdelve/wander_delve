@@ -253,7 +253,8 @@ impl TileSource for Ground {
                 at: [t.x, t.bottom, t.z],
                 yaw: t.yaw,
                 scale: t.scale,
-                height: t.height,
+                // The kind's own height: the ground's is already scaled.
+                height: t.height / t.scale_or_one(),
                 kind: t.kind,
                 looks: t.looks,
                 night: t.night,
