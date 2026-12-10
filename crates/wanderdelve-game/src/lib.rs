@@ -23,6 +23,8 @@ use wanderdelve_world::World;
 pub const GAME_FILE: &str = "game.toml";
 /// A Game's save file, in its folder.
 pub const SAVE_FILE: &str = "save.sqlite";
+/// The file a running Game holds locked, in its folder.
+pub const LOCK_FILE: &str = "game.lock";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -40,6 +42,14 @@ pub enum Error {
     Changed(String, String),
     #[error("{0}")]
     Invalid(String),
+    #[error("the Game {0} is running")]
+    Running(String),
+}
+
+/// A Game's lock, held while it runs; let go when dropped.
+#[derive(Debug)]
+pub struct Running {
+    _file: std::fs::File,
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -115,6 +125,28 @@ impl Game {
     }
 
     /// Its save file.
+    /// Locks the Game as running, for as long as the lock's kept: refused if it's running
+    /// already, here or in another process.
+    pub fn lock(&self) -> Result<Running> {
+        let path = self.folder.join(LOCK_FILE);
+        let file = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(&path)
+            .map_err(|e| Error::Io(path.display().to_string(), e))?;
+        match file.try_lock() {
+            Ok(()) => Ok(Running { _file: file }),
+            Err(std::fs::TryLockError::WouldBlock) => Err(Error::Running(self.file.name.clone())),
+            Err(std::fs::TryLockError::Error(e)) => Err(Error::Io(path.display().to_string(), e)),
+        }
+    }
+
+    /// Whether the Game's running, here or in another process.
+    pub fn is_running(&self) -> bool {
+        matches!(self.lock(), Err(Error::Running(_)))
+    }
+
     pub fn save(&self) -> PathBuf {
         self.folder.join(SAVE_FILE)
     }

@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::json;
-use wanderdelve_game::{Error, GAME_FILE, Game};
+use wanderdelve_game::{Error, GAME_FILE, Game, GameFile};
 use wanderdelve_source::land::Land;
 use wanderdelve_source::manifest::{Dependency, Kind, Manifest};
 use wanderdelve_source::package::Package;
@@ -110,4 +110,23 @@ fn a_game_file_must_name_its_world_among_its_packages() {
     std::fs::write(dir.path().join(GAME_FILE), "name = \"X\"\nworld = 3\n").unwrap();
     assert!(matches!(Game::read(dir.path()), Err(Error::Toml(..))));
     assert!(matches!(Game::read(&dir.path().join("none")), Err(Error::Io(..))));
+}
+
+#[test]
+fn a_running_game_is_locked_till_it_stops() {
+    let dir = tempfile::tempdir().unwrap();
+    let game = Game {
+        folder: dir.path().to_path_buf(),
+        file: GameFile {
+            name: "Mine".into(),
+            world: "small".into(),
+            packages: Vec::new(),
+        },
+    };
+    assert!(!game.is_running());
+    let running = game.lock().unwrap();
+    assert!(game.is_running());
+    assert!(matches!(game.lock(), Err(Error::Running(_))));
+    drop(running);
+    assert!(!game.is_running());
 }

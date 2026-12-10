@@ -129,12 +129,15 @@ struct Serving {
     /// A Game's packages, and its World's hash among them.
     packages: Vec<wanderdelve_server::status::Served>,
     world_hash: Option<String>,
+    /// A Game's lock, held while it runs.
+    running: Option<wanderdelve_game::Running>,
 }
 
 /// The world to serve and its save file, from a Game's folder or a world and save file.
 fn world_of(serve: &Serve) -> anyhow::Result<Serving> {
     if let Some(folder) = &serve.game {
         let game = wanderdelve_game::Game::read(folder)?;
+        let running = game.lock()?;
         let dir = serve.packages.clone().unwrap_or_else(|| game.default_packages());
         let world = game
             .load(&dir)
@@ -167,6 +170,7 @@ fn world_of(serve: &Serve) -> anyhow::Result<Serving> {
             shown: folder.display().to_string(),
             packages,
             world_hash,
+            running: Some(running),
         });
     }
     let (Some(path), Some(saves)) = (&serve.world, &serve.saves) else {
@@ -188,6 +192,7 @@ fn world_of(serve: &Serve) -> anyhow::Result<Serving> {
         shown: path.display().to_string(),
         packages: Vec::new(),
         world_hash: None,
+        running: None,
     })
 }
 
@@ -199,6 +204,7 @@ async fn run(serve: Serve) -> anyhow::Result<()> {
         shown,
         packages,
         world_hash,
+        running: _running,
     } = world_of(&serve)?;
     let saves = open_saves(&saves_path)?;
     let tls = if serve.no_tls {

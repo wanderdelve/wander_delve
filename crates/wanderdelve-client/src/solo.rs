@@ -23,6 +23,8 @@ pub struct Host {
     state: AppState,
     /// The save file, which opening to the network sets up for logins.
     saves: PathBuf,
+    /// A Game's lock, held while it runs.
+    _running: Option<wanderdelve_game::Running>,
 }
 
 /// The app's game open to the local network, till it's dropped.
@@ -51,13 +53,19 @@ impl Host {
     /// releases it pins, in the `packages/` beside its `games/`. This reads the whole world, so
     /// it's slow: call it off the UI thread.
     pub fn start(world: &Path, saves: &Path) -> Result<Host, String> {
-        let world = if world.join(wanderdelve_game::GAME_FILE).is_file() {
+        let (world, running) = if world.join(wanderdelve_game::GAME_FILE).is_file() {
             let game =
                 wanderdelve_game::Game::read(world).map_err(|e| format!("couldn't read the Game: {e}"))?;
-            game.load(&game.default_packages())
-                .map_err(|e| format!("couldn't load the Game: {e}"))?
+            let running = game.lock().map_err(|e| e.to_string())?;
+            let world = game
+                .load(&game.default_packages())
+                .map_err(|e| format!("couldn't load the Game: {e}"))?;
+            (world, Some(running))
         } else {
-            World::open(world).map_err(|e| format!("couldn't read the world: {e}"))?
+            (
+                World::open(world).map_err(|e| format!("couldn't read the world: {e}"))?,
+                None,
+            )
         };
         let world = Arc::new(world);
         let path = saves.to_path_buf();
@@ -77,6 +85,7 @@ impl Host {
             runtime: Some(runtime),
             state,
             saves: path,
+            _running: running,
         })
     }
 

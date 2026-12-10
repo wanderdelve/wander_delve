@@ -110,4 +110,12 @@ fn the_app_runs_a_game_from_its_folder() {
     let game = dir.path().join("games/mine");
     let host = Host::start(&game, &game.join("save.sqlite")).unwrap();
     assert_eq!(host.world().name, "Small world");
+    let read = wanderdelve_game::Game::read(&game).unwrap();
+    assert!(read.is_running());
+    assert!(
+        Host::start(&game, &game.join("save.sqlite")).is_err(),
+        "it runs once"
+    );
+    drop(host);
+    assert!(!read.is_running());
 }
