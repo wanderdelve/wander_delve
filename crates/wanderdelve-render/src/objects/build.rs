@@ -6,6 +6,7 @@
 
 use glam::{DQuat, DVec3};
 
+use super::csg::{Corner, subtract};
 use super::primitives::{TYPES, primitive};
 use super::recipe::{Piece, Recipe};
 
@@ -213,60 +214,97 @@ fn up_share(y: f64, low: f64, high: f64) -> f64 {
 /// when it has nothing drawn this way. Holes and pictured pieces aren't drawn yet.
 pub fn object_mesh(recipe: &Recipe, params: &[String]) -> Option<ObjectMesh> {
     let palette: Vec<DVec3> = recipe.colors(params).into_iter().map(linear).collect();
-    let mut points = Vec::new();
-    let mut colors = Vec::new();
-    let (mut dists, mut ons) = (Vec::new(), Vec::new());
-    for (n, piece) in recipe.pieces.iter().enumerate() {
-        if piece.cut || piece.pictured() || !TYPES.contains(&piece.kind.as_str()) {
-            continue;
-        }
-        let Some(tris) = piece_triangles(piece, false) else {
-            continue;
-        };
-        let n = n as f64;
-        let base = palette
+    let color_of = |piece: &Piece| {
+        palette
             .get(piece.color)
             .copied()
-            .unwrap_or(DVec3::new(1.0, 0.0, 1.0));
-        let c = offset_hue(
-            base * (1.0 + PIECE_TINT * (hash(n) - 0.5)),
-            (hash(n + 101.0) - 0.5) * 0.02,
-        );
-        let these: Vec<DVec3> = tris.into_iter().flatten().collect();
-        let mut tint = vec![c; these.len()];
-        shade_by(&these, &mut tint, |y, low, high| {
-            0.84 + 0.2 * up_share(y, low, high)
-        });
-        let (d, on) = edges(piece, these.len());
-        dists.extend(d);
-        ons.extend(on);
-        points.extend(these);
-        colors.extend(tint);
+            .unwrap_or(DVec3::new(1.0, 0.0, 1.0))
+    };
+    // Each piece's corners, coloured and edged; the holes plain, in their palette colour.
+    let corners = |piece: &Piece, shade: Option<f64>| -> Option<Vec<[Corner; 3]>> {
+        let tris = piece_triangles(piece, false)?;
+        let points: Vec<DVec3> = tris.into_iter().flatten().collect();
+        let mut tint = vec![color_of(piece); points.len()];
+        if let Some(n) = shade {
+            let c = offset_hue(
+                tint[0] * (1.0 + PIECE_TINT * (hash(n) - 0.5)),
+                (hash(n + 101.0) - 0.5) * 0.02,
+            );
+            tint = vec![c; points.len()];
+            shade_by(&points, &mut tint, |y, low, high| {
+                0.84 + 0.2 * up_share(y, low, high)
+            });
+        }
+        let (dist, on) = edges(piece, points.len());
+        let all: Vec<Corner> = (0..points.len())
+            .map(|i| Corner {
+                at: points[i],
+                color: tint[i],
+                edge_dist: dist[i].map(f64::from),
+                edge_on: f64::from(on[i]),
+            })
+            .collect();
+        Some(all.chunks(3).map(|t| [t[0], t[1], t[2]]).collect())
+    };
+    let drawn = |p: &Piece| TYPES.contains(&p.kind.as_str()) && !p.pictured();
+    let holes: Vec<Vec<[Corner; 3]>> = recipe
+        .pieces
+        .iter()
+        .filter(|p| p.cut && drawn(p))
+        .filter_map(|p| corners(p, None))
+        .collect();
+    let mut all: Vec<Corner> = Vec::new();
+    for (n, piece) in recipe.pieces.iter().enumerate() {
+        if piece.cut || !drawn(piece) {
+            continue;
+        }
+        let Some(mut tris) = corners(piece, Some(n as f64)) else {
+            continue;
+        };
+        for hole in &holes {
+            if overlaps(&tris, hole) {
+                tris = subtract(&tris, hole);
+            }
+        }
+        all.extend(tris.into_iter().flatten());
     }
-    if points.is_empty() {
+    if all.is_empty() {
         return None;
     }
+    let points: Vec<DVec3> = all.iter().map(|c| c.at).collect();
+    let mut colors: Vec<DVec3> = all.iter().map(|c| c.color).collect();
     shade_by(&points, &mut colors, |y, low, high| {
         (0.8 + 0.3 * up_share(y, low, high)) * (0.55 + 0.45 * (y / GROUND_SHADE_FT).clamp(0.0, 1.0))
     });
-    let mut mesh = ObjectMesh {
-        edge_dist: dists,
-        edge_on: ons,
-        ..Default::default()
-    };
-    for (t, c) in points.chunks(3).zip(colors.chunks(3)) {
-        let normal = (t[1] - t[0])
-            .cross(t[2] - t[0])
+    let mut mesh = ObjectMesh::default();
+    for (t, c) in all.chunks(3).zip(colors.chunks(3)) {
+        let normal = (t[1].at - t[0].at)
+            .cross(t[2].at - t[0].at)
             .normalize_or_zero()
             .as_vec3()
             .to_array();
         for k in 0..3 {
-            mesh.positions.push(t[k].as_vec3().to_array());
+            mesh.positions.push(t[k].at.as_vec3().to_array());
             mesh.colors.push(c[k].as_vec3().to_array());
             mesh.normals.push(normal);
+            mesh.edge_dist.push(t[k].edge_dist.map(|d| d as f32));
+            mesh.edge_on.push(t[k].edge_on as f32);
         }
     }
     Some(mesh)
+}
+
+/// Whether two sets of triangles' bounding boxes meet.
+fn overlaps(a: &[[Corner; 3]], b: &[[Corner; 3]]) -> bool {
+    let bounds = |t: &[[Corner; 3]]| {
+        t.iter()
+            .flatten()
+            .fold((DVec3::INFINITY, DVec3::NEG_INFINITY), |(lo, hi), c| {
+                (lo.min(c.at), hi.max(c.at))
+            })
+    };
+    let ((alo, ahi), (blo, bhi)) = (bounds(a), bounds(b));
+    alo.cmple(bhi).all() && blo.cmple(ahi).all()
 }
 
 /// The tint a placed copy of an object that varies by `vary` (its colorVary) is drawn with, which

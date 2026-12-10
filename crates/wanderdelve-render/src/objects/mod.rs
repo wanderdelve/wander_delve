@@ -2,6 +2,7 @@
 //! (`recipe.rs`), the primitives they're made of (`primitives.rs`) and their meshes (`build.rs`).
 
 pub mod build;
+pub mod csg;
 pub mod primitives;
 pub mod recipe;
 

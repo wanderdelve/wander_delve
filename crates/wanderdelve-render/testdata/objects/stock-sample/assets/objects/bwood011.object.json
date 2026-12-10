@@ -1,0 +1,33 @@
+{
+  "palette": [
+    {
+      "color": "#5a4430",
+      "param": true,
+      "name": "earth"
+    },
+    {
+      "color": "#1e1a14",
+      "param": true,
+      "name": "hole"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "sphere",
+      "size": [6, 2.4, 5],
+      "at": [0, 0.3, 0],
+      "turn": [0, 0, 0],
+      "color": 0
+    },
+    {
+      "type": "cylinder",
+      "size": [1.8, 4, 1.8],
+      "at": [0.6, 0.7, 1.6],
+      "turn": [90, 20, 90],
+      "color": 1,
+      "cut": true
+    }
+  ],
+  "sizeVary": 0.1,
+  "colorVary": 0.1
+}

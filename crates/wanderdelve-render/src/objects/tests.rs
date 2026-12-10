@@ -24,7 +24,12 @@ fn objects_are_built_as_the_old_client_builds_them_corner_for_corner() {
     let theirs: serde_json::Value =
         serde_json::from_slice(&std::fs::read(fixture().join("meshes.json")).unwrap()).unwrap();
     let theirs = theirs.as_object().unwrap();
-    assert_eq!(recipes.len(), theirs.len());
+    // All but those with holes, whose triangles are cut differently.
+    let whole = recipes
+        .values()
+        .filter(|r| !r.pieces.iter().any(|p| p.cut))
+        .count();
+    assert_eq!(whole, theirs.len());
     for (id, mesh) in theirs {
         let ours = object_mesh(&recipes[id], &[]).unwrap();
         let at = worst(
@@ -197,4 +202,37 @@ fn a_tiles_copies_go_with_each_kinds_mesh_made_once() {
             .copies
             .is_empty()
     );
+}
+
+#[test]
+fn holes_take_out_what_the_old_client_takes_out() {
+    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
+    let recipes = super::recipes(&package).unwrap();
+    // The old client's play meshes' enclosed volume and surface area, which don't hang on how
+    // each cuts the faces into triangles.
+    let theirs = [
+        ("bhome007", 9.078143868252928, 39.90702515086244),
+        ("bwood011", 27.74986156108692, 65.21466228719909),
+        ("bfort002", 3.827615755158426, 20.27388749266542),
+        ("bfort005", 21.53976839359584, 113.1689133510132),
+        ("b1b2tcrz", 23.760003161331113, 104.36000573873525),
+        ("bcoas008", 2.329209833082961, 23.79402712599943),
+        ("b0ciijyg", 5.093538737999917, 39.08738554328158),
+        ("b136ooz6", 0.7481956803389701, 8.656620598918686),
+    ];
+    for (id, volume, area) in theirs {
+        assert!(recipes[id].pieces.iter().any(|p| p.cut), "{id} has a hole");
+        let mesh = super::build::object_mesh(&recipes[id], &[]).unwrap();
+        let (mut v, mut a) = (0.0, 0.0);
+        for t in mesh.positions.chunks(3) {
+            let [p, q, r] = [t[0], t[1], t[2]].map(|c| glam::DVec3::from_array(c.map(f64::from)));
+            v += p.dot(q.cross(r)) / 6.0;
+            a += (q - p).cross(r - p).length() / 2.0;
+        }
+        assert!(
+            (v - volume).abs() < 1e-3 * volume,
+            "{id}: volume {v}, theirs {volume}"
+        );
+        assert!((a - area).abs() < 1e-3 * area, "{id}: area {a}, theirs {area}");
+    }
 }
