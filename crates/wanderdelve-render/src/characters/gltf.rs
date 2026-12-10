@@ -229,16 +229,23 @@ pub fn write(m: &Model) -> Vec<u8> {
             samplers.push(json!({"input": input, "output": output, "interpolation": "LINEAR"}));
             channels.push(json!({"sampler": samplers.len() - 1, "target": {"node": node, "path": path}}));
         };
+        // A bone with no samples for a channel rests through the clip.
         for bone in 0..m.bones.len() {
             let flat = |v: &[[f32; 3]]| v.iter().flatten().copied().collect::<Vec<_>>();
-            channel(
-                bin.floats(&flat(&clip.translations[bone]), 3, false),
-                bone,
-                "translation",
-            );
-            let turns: Vec<f32> = clip.rotations[bone].iter().flatten().copied().collect();
-            channel(bin.floats(&turns, 4, false), bone, "rotation");
-            channel(bin.floats(&flat(&clip.scales[bone]), 3, false), bone, "scale");
+            if !clip.translations[bone].is_empty() {
+                channel(
+                    bin.floats(&flat(&clip.translations[bone]), 3, false),
+                    bone,
+                    "translation",
+                );
+            }
+            if !clip.rotations[bone].is_empty() {
+                let turns: Vec<f32> = clip.rotations[bone].iter().flatten().copied().collect();
+                channel(bin.floats(&turns, 4, false), bone, "rotation");
+            }
+            if !clip.scales[bone].is_empty() {
+                channel(bin.floats(&flat(&clip.scales[bone]), 3, false), bone, "scale");
+            }
         }
         animations.push(json!({"name": clip.name, "samplers": samplers, "channels": channels}));
     }

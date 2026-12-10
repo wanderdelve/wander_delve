@@ -85,7 +85,7 @@ fn an_exported_body_put_back_together_is_the_body_built() {
         .into_iter()
         .filter(|c| picked.contains(&(c.key.as_str(), c.value.as_str())) || c.key == "tail")
         .collect();
-    let model = export("humanoid", &sample_bodies(), &some);
+    let model = export("humanoid", &sample_bodies(), &some, None);
     let back = read(&write(&model)).unwrap();
     assert_eq!(back.parts.len(), model.parts.len());
     let sliders = [("build", 0.2), ("legs", 0.9), ("jaw", 0.0)];
@@ -114,4 +114,58 @@ fn an_exported_body_put_back_together_is_the_body_built() {
     assert_eq!(long["hides"], json!(["head"]));
     let pointed = options.iter().find(|o| o["value"] == "pointed").unwrap();
     assert_eq!(pointed["hides"], json!(["ears"]));
+}
+
+#[test]
+fn an_exported_bodys_clips_pose_it_as_its_rig_does() {
+    use glam::{DMat4, DQuat, DVec3};
+    let baked = super::clips::Baked::parse(r#"{"fps": 30, "bones": [], "clips": {}}"#).unwrap();
+    let bodies = sample_bodies();
+    let model = read(&write(&export("humanoid", &bodies, &[], Some(&baked)))).unwrap();
+    assert_eq!(model.clips.len(), super::posed::POSED.len());
+    let mut look = Look::from_value(&json!({"body": "humanoid", "hair": "bald"}));
+    look.steady = true;
+    let mesh = body_mesh(&look, &bodies);
+    let rig = super::clips::Rig::new(&mesh.bones, &look);
+    let run = rig.clip(&baked, "Run_Fwd_Loop").unwrap();
+    let sampled = model.clips.iter().find(|c| c.name == "Run_Fwd_Loop").unwrap();
+    assert!(model.extras["clips"]["Run_Fwd_Loop"]["speed"].as_f64().unwrap() > 0.0);
+    let at = |i: usize| DVec3::from(model.bones[i].at);
+    let parent = |i: usize| {
+        let p = model.bones[i].parent.as_deref()?;
+        model.bones.iter().position(|b| b.name == p)
+    };
+    for k in [0, 7, 15] {
+        let t = f64::from(sampled.times[k]);
+        let want = rig.pose(Some(&run), t);
+        let mut world: Vec<DMat4> = Vec::new();
+        for i in 0..model.bones.len() {
+            let rest = parent(i).map_or(at(i), |p| at(i) - at(p));
+            let tr = sampled.translations[i]
+                .get(k)
+                .map_or(rest, |v| DVec3::from(v.map(f64::from)));
+            let ro = sampled.rotations[i]
+                .get(k)
+                .map_or(DQuat::IDENTITY, |q| DQuat::from_array(q.map(f64::from)));
+            let sc = sampled.scales[i]
+                .get(k)
+                .map_or(DVec3::ONE, |v| DVec3::from(v.map(f64::from)));
+            let local = DMat4::from_scale_rotation_translation(sc, ro, tr);
+            world.push(parent(i).map_or(local, |p| world[p] * local));
+        }
+        for (i, w) in want.iter().enumerate() {
+            let got = world[i] * DMat4::from_translation(-at(i));
+            let worst = got
+                .to_cols_array()
+                .iter()
+                .zip(w)
+                .map(|(a, b)| (a - f64::from(*b)).abs())
+                .fold(0.0, f64::max);
+            assert!(
+                worst < 1e-3,
+                "{} at frame {k} is off by {worst}",
+                model.bones[i].name
+            );
+        }
+    }
 }

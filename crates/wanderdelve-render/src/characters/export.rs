@@ -12,16 +12,22 @@
 //! - A flesh's wear and whether it wears clothes go on as the file is read, so a flesh's variants
 //!   are only the parts it reshapes. Its option has its `wear` and whether it's `bare`, its
 //!   clothes the skin's colors.
+//! - Clips are sampled from the plain look's rig 30 times a second. A bone a clip leaves where it
+//!   rests has no channel for it; a bone only an option adds rests through every clip. Each
+//!   clip's speed, and when it breathes, are in the model's extras under `clips`.
 //! - The model's extras also hold its paints and wears, that the corners point into.
 
 use std::collections::{BTreeMap, HashMap};
 
 use serde_json::{Map, Value, json};
 
+use glam::{DMat4, DVec3};
+
 use super::bodies::Bodies;
 use super::body::{BodyMesh, Bone, body_mesh};
+use super::clips::{Baked, Clip, Rig};
 use super::frames;
-use super::gltf::{Model, Part};
+use super::gltf::{Model, Part, Sampled};
 use super::look::{self, Look};
 use super::mesh::{Paint, Wear};
 
@@ -296,8 +302,92 @@ impl Gathered {
     }
 }
 
-/// Body `body` as a model, with variants for `choices`.
-pub fn export(body: &str, bodies: &Bodies, choices: &[Choice]) -> Model {
+/// How often clips are sampled, a second.
+pub const FPS: f64 = 30.0;
+
+/// `clip` sampled from `rig` at FPS, for `bones` (the rig's first, in its order): each bone's
+/// place, turn and size against its parent's, left out where it rests throughout.
+pub fn sample(rig: &Rig, clip: &Clip, bones: &[Bone]) -> Sampled {
+    let frames = (clip.duration * FPS).ceil().max(1.0) as usize;
+    let times: Vec<f32> = (0..=frames)
+        .map(|f| (f as f64 / FPS).min(clip.duration) as f32)
+        .collect();
+    let n = rig.bones.len();
+    let at = |i: usize| DVec3::from(rig.bones[i].at);
+    let parent = |i: usize| {
+        rig.bones[i]
+            .parent
+            .as_deref()
+            .and_then(|p| rig.bones.iter().position(|b| b.name == p))
+    };
+    let rest = |i: usize| parent(i).map_or(at(i), |p| at(i) - at(p));
+    let (mut tr, mut ro, mut sc) = (vec![Vec::new(); n], vec![Vec::new(); n], vec![Vec::new(); n]);
+    for &t in &times {
+        // Just short of the end, so a looping clip's last sample isn't its first again.
+        let skin = rig.pose(Some(clip), f64::from(t).min(clip.duration - 1e-6));
+        let world: Vec<DMat4> = (0..n)
+            .map(|i| DMat4::from_cols_array(&skin[i].map(f64::from)) * DMat4::from_translation(at(i)))
+            .collect();
+        for i in 0..n {
+            let local = parent(i).map_or(world[i], |p| world[p].inverse() * world[i]);
+            let (s, r, t) = local.to_scale_rotation_translation();
+            tr[i].push(t.as_vec3().to_array());
+            ro[i].push(r.as_quat().to_array());
+            sc[i].push(s.as_vec3().to_array());
+        }
+    }
+    let still = |v: &[[f32; 3]], to: [f32; 3]| v.iter().all(|x| (0..3).all(|k| (x[k] - to[k]).abs() < 1e-5));
+    for i in 0..n {
+        if still(&tr[i], rest(i).as_vec3().to_array()) {
+            tr[i].clear();
+        }
+        if ro[i].iter().all(|q| (q[3].abs() - 1.0).abs() < 1e-6) {
+            ro[i].clear();
+        }
+        if still(&sc[i], [1.0; 3]) {
+            sc[i].clear();
+        }
+    }
+    let extra = bones.len().saturating_sub(n);
+    tr.extend(vec![Vec::new(); extra]);
+    ro.extend(vec![Vec::new(); extra]);
+    sc.extend(vec![Vec::new(); extra]);
+    Sampled {
+        name: clip.name.clone(),
+        times,
+        translations: tr,
+        rotations: ro,
+        scales: sc,
+    }
+}
+
+/// The clips of a raw look's mesh: a creature frame's own, or every baked and hand-posed clip
+/// made for a person's rig.
+fn clips_of(raw: &Value, mesh: &BodyMesh, bodies: &Bodies, baked: Option<&Baked>) -> (Rig, Vec<Clip>) {
+    let look = Look::from_value(raw);
+    if frames::frame_of_look(&look, bodies).is_some() {
+        let rig = frames::rig_of(mesh);
+        let clips = frames::clip_names(&look, bodies)
+            .iter()
+            .filter_map(|n| frames::clip(&look, bodies, &rig, n))
+            .collect();
+        return (rig, clips);
+    }
+    let rig = Rig::new(&mesh.bones, &look);
+    let mut names: Vec<String> = super::posed::POSED.iter().map(|n| n.to_string()).collect();
+    names.extend(baked.into_iter().flat_map(|b| b.clips.keys().cloned()));
+    names.sort();
+    names.dedup();
+    let clips = match baked {
+        Some(b) => names.iter().filter_map(|n| rig.clip(b, n)).collect(),
+        None => Vec::new(),
+    };
+    (rig, clips)
+}
+
+/// Body `body` as a model, with variants for `choices` and the clips `baked` holds or its frame
+/// poses.
+pub fn export(body: &str, bodies: &Bodies, choices: &[Choice], baked: Option<&Baked>) -> Model {
     let plain_raw = json!({"body": body, "hair": "bald"});
     let plain = build(&plain_raw, bodies);
     let plain_ends = ends(&plain_raw, bodies);
@@ -375,11 +465,17 @@ pub fn export(body: &str, bodies: &Bodies, choices: &[Choice]) -> Model {
         let moves: Vec<[f64; 3]> = g.joints.iter().map(|m| m[t]).collect();
         joints.insert(name.clone(), json!(moves));
     }
+    let (rig, clips) = clips_of(&plain_raw, &plain, bodies, baked);
+    let sampled = clips.iter().map(|c| sample(&rig, c, &g.bones)).collect();
+    let mut clip_notes = Map::new();
+    for c in &clips {
+        clip_notes.insert(c.name.clone(), json!({"speed": c.speed, "breath": c.breath}));
+    }
     Model {
         bones: g.bones,
         targets,
         parts,
-        clips: Vec::new(),
+        clips: sampled,
         extras: json!({
             "body": body,
             "height": Look::from_value(&plain_raw).height,
@@ -387,6 +483,7 @@ pub fn export(body: &str, bodies: &Bodies, choices: &[Choice]) -> Model {
             "wears": g.wears.iter().map(wear_value).collect::<Vec<_>>(),
             "options": options,
             "joints": joints,
+            "clips": clip_notes,
         }),
     }
 }
