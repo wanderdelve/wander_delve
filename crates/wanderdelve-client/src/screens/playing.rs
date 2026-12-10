@@ -176,7 +176,10 @@ impl Session {
             .unwrap_or_default();
         let looks = files
             .as_ref()
-            .map(|f| crate::looks::Looks::of(&wanderdelve_world::World::class_jsons_in(f)))
+            .map(|f| {
+                crate::looks::Looks::of(&wanderdelve_world::World::class_jsons_in(f))
+                    .with_origins(&wanderdelve_world::World::origin_jsons_in(f))
+            })
             .unwrap_or_default();
         Session {
             server,

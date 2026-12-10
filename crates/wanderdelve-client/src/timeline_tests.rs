@@ -234,3 +234,20 @@ fn an_instants_sounds_play_out() {
     assert!(seen.iter().all(|s| !s.4));
     assert_eq!(seen[1].2, On::Target);
 }
+
+#[test]
+fn a_class_plays_its_origins_abilities_under_its_own_name() {
+    let looks = Looks::of(&[
+        json!({"id": "knight", "abilities": [{"id": "jab", "name": "Jab"}],
+        "statuses": [{"id": "guard", "name": "Guard"}]}),
+    ])
+    .with_origins(&[
+        json!({"id": "human", "abilities": [{"id": "sprint", "name": "Sprint"},
+        {"id": "jab", "name": "Not the knight's"}], "statuses": [{"id": "rested", "name": "Rested"}]}),
+    ]);
+    assert_eq!(looks.ability("knight", "sprint").unwrap().name, "Sprint");
+    assert_eq!(looks.ability("knight", "jab").unwrap().name, "Jab");
+    assert_eq!(looks.status("knight", "rested").unwrap().name, "Rested");
+    assert_eq!(looks.status("knight", "guard").unwrap().name, "Guard");
+    assert!(looks.ability("knight", "nothing").is_none());
+}

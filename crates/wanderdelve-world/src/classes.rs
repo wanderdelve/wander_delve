@@ -148,6 +148,13 @@ pub(crate) fn read_origins(files: &Files) -> BTreeMap<String, Origin> {
     out
 }
 
+/// A stock origin's JSON by id, or None if the game doesn't ship it.
+pub fn stock_origin_json(id: &str) -> Option<serde_json::Value> {
+    let name = id.strip_prefix(STOCK_PREFIX)?;
+    let (_, raw) = STOCK_ORIGINS.iter().find(|(n, _)| *n == name)?;
+    serde_json::from_str(raw).ok()
+}
+
 /// A stock origin by id, or None if the game doesn't ship it.
 pub fn stock_origin(id: &str) -> Option<Origin> {
     let name = id.strip_prefix(STOCK_PREFIX)?;

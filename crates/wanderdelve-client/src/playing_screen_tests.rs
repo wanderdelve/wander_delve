@@ -933,3 +933,25 @@ fn your_feet_step_as_you_walk() {
     harness.key_up(egui::Key::W);
     leave(&mut harness);
 }
+
+#[test]
+fn abilities_sound_as_theyre_used() {
+    let (_dir, mut harness, _worlds, _id) = enter_alone_as_a_knight_in(quiet_knights_world());
+    harness.key_press(egui::Key::P);
+    run_until(&mut harness, "opened the spellbook", |h| {
+        h.query_by_label("Sprint").is_some()
+    });
+    let name = harness.get_by_label("Sprint").rect();
+    let view = harness.get_by_label("World view").rect();
+    drag(
+        &mut harness,
+        name.min + egui::vec2(-28.0, 12.0),
+        crate::hud::slot_rect(view, 0, 0).center(),
+    );
+    harness.key_press(egui::Key::P);
+    harness.key_press(egui::Key::Num1);
+    run_until(&mut harness, "sprinted with a whoosh", |h| {
+        h.state().shared().audio.asked().contains(&"whoosh")
+    });
+    leave(&mut harness);
+}

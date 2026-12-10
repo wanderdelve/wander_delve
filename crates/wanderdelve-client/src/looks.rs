@@ -152,6 +152,9 @@ pub struct Looks {
     statuses: HashMap<(String, String), StatusLook>,
     /// Each class's own colour, by id.
     classes: HashMap<String, Color32>,
+    /// The origins' abilities and statuses by id, which characters of any class play under theirs.
+    origin_abilities: HashMap<String, AbilityLook>,
+    origin_statuses: HashMap<String, StatusLook>,
 }
 
 impl Looks {
@@ -175,12 +178,35 @@ impl Looks {
         looks
     }
 
-    pub fn ability(&self, class: &str, id: &str) -> Option<&AbilityLook> {
-        self.abilities.get(&(class.to_string(), id.to_string()))
+    /// With the abilities and statuses of each origin's JSON in `origins` too, which a class
+    /// plays after its own, as the server plays them.
+    pub fn with_origins(mut self, origins: &[Value]) -> Looks {
+        for raw in origins {
+            let Ok(origin) = ClassLook::deserialize(raw) else {
+                continue;
+            };
+            for a in origin.abilities {
+                self.origin_abilities.entry(a.id.clone()).or_insert(a);
+            }
+            for s in origin.statuses {
+                self.origin_statuses.entry(s.id.clone()).or_insert(s);
+            }
+        }
+        self
     }
 
+    /// How a class's ability looks: its own, or its origin's of that id.
+    pub fn ability(&self, class: &str, id: &str) -> Option<&AbilityLook> {
+        self.abilities
+            .get(&(class.to_string(), id.to_string()))
+            .or_else(|| self.origin_abilities.get(id))
+    }
+
+    /// How a class's status looks: its own, or its origin's of that id.
     pub fn status(&self, class: &str, id: &str) -> Option<&StatusLook> {
-        self.statuses.get(&(class.to_string(), id.to_string()))
+        self.statuses
+            .get(&(class.to_string(), id.to_string()))
+            .or_else(|| self.origin_statuses.get(id))
     }
 
     /// A class's own colour, if it has one.

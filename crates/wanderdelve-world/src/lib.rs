@@ -276,6 +276,27 @@ impl World {
         }
     }
 
+    /// The JSON of each origin the world offers, its own or the stock one, for what reads more of
+    /// them than the game plays, such as how their abilities look. Those that aren't JSON are left
+    /// out.
+    pub fn origin_jsons_in(files: &Files) -> Vec<serde_json::Value> {
+        let Ok(Some(info)) = files.json::<WorldJson>("world.json") else {
+            return Vec::new();
+        };
+        info.origins
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|o| {
+                let own = format!("origins/{}.json", o.origin);
+                files
+                    .json::<serde_json::Value>(&own)
+                    .ok()
+                    .flatten()
+                    .or_else(|| classes::stock_origin_json(&o.origin))
+            })
+            .collect()
+    }
+
     /// The JSON of each of the world's classes, as `classes_in` reads them, for what reads more
     /// of them than the game plays, such as how abilities look. Those that aren't JSON are left out.
     pub fn class_jsons_in(files: &Files) -> Vec<serde_json::Value> {
@@ -602,6 +623,26 @@ mod tests {
         std::fs::write(dir.path().join("world.json"), "{nope").unwrap();
         assert!(World::classes_in(&Files::open(dir.path()).unwrap()).is_empty());
         assert!(World::class_jsons_in(&Files::open(dir.path()).unwrap()).is_empty());
+    }
+
+    #[test]
+    fn reads_the_json_of_the_origins_offered_its_own_over_the_stock_ones() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("world.json"), TWO_ORIGINS).unwrap();
+        std::fs::create_dir(dir.path().join("origins")).unwrap();
+        std::fs::create_dir(dir.path().join("origins/stock")).unwrap();
+        std::fs::write(
+            dir.path().join("origins/stock/elf.json"),
+            r#"{"id": "stock/elf", "name": "Our elf"}"#,
+        )
+        .unwrap();
+        let files = Files::open(dir.path()).unwrap();
+        let jsons = World::origin_jsons_in(&files);
+        assert_eq!(jsons.len(), 2);
+        assert!(jsons[0]["abilities"].as_array().is_some_and(|a| !a.is_empty()));
+        assert_eq!(jsons[1]["name"], "Our elf");
+        std::fs::write(dir.path().join("world.json"), "{nope").unwrap();
+        assert!(World::origin_jsons_in(&Files::open(dir.path()).unwrap()).is_empty());
     }
 
     #[test]
