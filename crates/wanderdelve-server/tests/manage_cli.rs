@@ -3,7 +3,7 @@
 mod support;
 
 use clap::Parser;
-use support::game_in;
+use support::{game_in, players_in};
 use wanderdelve_server::cli::{Cli, Command};
 use wanderdelve_server::manage_cli;
 
@@ -14,6 +14,7 @@ fn run(root: &std::path::Path, args: &[&str]) -> Result<String, String> {
     words.extend(&args[1..]);
     match Cli::try_parse_from(words).map_err(|e| e.to_string())?.command {
         Command::Game(game) => manage_cli::game(&game),
+        Command::Players(players) => manage_cli::players(&players),
         other => panic!("not a manage command: {other:?}"),
     }
 }
@@ -91,4 +92,122 @@ fn game_supply_installs_a_missing_package_while_the_game_is_stopped() {
     drop(running);
     let supplied = run(root, &["game", "supply", "mine", kept.to_str().unwrap()]).unwrap();
     assert_eq!(supplied, "Supplied it. Stopped · small 0.1.0");
+}
+
+#[test]
+fn players_lists_bans_deletes_and_restores_a_games_players_and_characters() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    game_in(root, "mine", "Mine");
+    assert_eq!(
+        run(root, &["players", "list", "mine"]).unwrap(),
+        "Joining: trusted, by name alone\nNo one has played yet."
+    );
+    players_in(
+        &root.join("games/mine"),
+        &[
+            ("Ada", "stock/knight"),
+            ("Ada", "stock/cleric"),
+            ("Bob", "stock/mage"),
+        ],
+    );
+    assert_eq!(
+        run(root, &["players", "list", "mine"]).unwrap(),
+        "Joining: trusted, by name alone\nAda · 2 characters · no password\nBob · 1 character · no password"
+    );
+
+    assert_eq!(
+        run(root, &["players", "ban", "mine", "bob"]).unwrap(),
+        "Bob is banned."
+    );
+    assert_eq!(
+        run(root, &["players", "delete", "mine", "Ada"]).unwrap(),
+        "Ada is deleted."
+    );
+    let listed = run(root, &["players", "list", "mine"]).unwrap();
+    assert!(
+        listed.contains("Ada · 2 characters · deleted") && listed.contains("Bob · 1 character · banned"),
+        "{listed}"
+    );
+    run(root, &["players", "restore", "mine", "Ada"]).unwrap();
+    run(root, &["players", "unban", "mine", "Bob"]).unwrap();
+    assert!(!run(root, &["players", "list", "mine"]).unwrap().contains("ed ·"));
+    let nobody = run(root, &["players", "ban", "mine", "Cy"]).unwrap_err();
+    assert_eq!(nobody, "There's no player Cy in this Game.");
+
+    let characters = run(root, &["players", "characters", "mine", "Ada"]).unwrap();
+    let first = characters.lines().next().unwrap();
+    assert!(
+        first.ends_with(": Knight · level 1 · not entered yet · 0c · 0 items"),
+        "{characters}"
+    );
+    let id = first.split(':').next().unwrap();
+    assert_eq!(
+        run(root, &["players", "delete-character", "mine", id]).unwrap(),
+        format!("Character {id} is deleted.")
+    );
+    assert!(
+        run(root, &["players", "characters", "mine", "Ada"])
+            .unwrap()
+            .lines()
+            .next()
+            .unwrap()
+            .ends_with(" · deleted")
+    );
+    run(root, &["players", "restore-character", "mine", id]).unwrap();
+    run(root, &["players", "reset-password", "mine", "Ada"]).unwrap();
+
+    let game = wanderdelve_game::Game::read(&root.join("games/mine")).unwrap();
+    let running = game.lock().unwrap();
+    assert!(
+        run(root, &["players", "ban", "mine", "Bob"])
+            .unwrap_err()
+            .contains("running")
+    );
+    drop(running);
+}
+
+#[test]
+fn players_joining_opens_a_game_with_a_shared_password_and_trusts_it_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    game_in(root, "mine", "Mine");
+    let made = run(root, &["players", "joining", "mine", "open"]).unwrap();
+    assert!(
+        made.starts_with("Newcomers join with the shared password ")
+            && made.ends_with(" now, then their own."),
+        "{made}"
+    );
+    assert!(
+        run(root, &["players", "list", "mine"])
+            .unwrap()
+            .starts_with("Joining: open")
+    );
+    assert!(
+        run(
+            root,
+            &["players", "joining", "mine", "open", "--shared-password", "short"]
+        )
+        .is_err()
+    );
+    assert_eq!(
+        run(
+            root,
+            &[
+                "players",
+                "joining",
+                "mine",
+                "open",
+                "--shared-password",
+                "letmein1"
+            ]
+        )
+        .unwrap(),
+        "Newcomers join with the shared password now, then their own."
+    );
+    assert_eq!(
+        run(root, &["players", "joining", "mine", "trusted"]).unwrap(),
+        "Anyone joins by name alone now."
+    );
+    assert!(run(root, &["players", "joining", "mine", "invite"]).is_err());
 }

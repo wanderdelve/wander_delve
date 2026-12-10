@@ -39,6 +39,69 @@ pub enum Command {
     /// Lists, makes and fixes the Games in a data folder, as the app's Manage does. A Game's
     /// changed only while it's stopped.
     Game(GameArgs),
+    /// Lists and changes a stopped Game's players and characters, and how players join it, as
+    /// the app's Manage does.
+    Players(PlayersArgs),
+}
+
+#[derive(Debug, clap::Args)]
+pub struct PlayersArgs {
+    #[command(flatten)]
+    pub root: Root,
+    #[command(subcommand)]
+    pub action: PlayersAction,
+}
+
+/// A Game and one of its players.
+#[derive(Debug, clap::Args)]
+pub struct GamePlayer {
+    /// The Game's folder in `games/`.
+    pub game: String,
+    /// The player's name.
+    pub player: String,
+}
+
+/// A Game and one of its characters.
+#[derive(Debug, clap::Args)]
+pub struct GameCharacter {
+    /// The Game's folder in `games/`.
+    pub game: String,
+    /// The character's number, as `players characters` lists it.
+    pub character: i64,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PlayersAction {
+    /// Lists a Game's players and how they join it.
+    List {
+        /// The Game's folder in `games/`.
+        game: String,
+    },
+    /// Lists a player's characters, each with its number.
+    Characters(GamePlayer),
+    /// Bans a player: they can't log in till they're unbanned.
+    Ban(GamePlayer),
+    Unban(GamePlayer),
+    /// Deletes a player: they can't log in or play till they're restored. Their characters and
+    /// name are kept.
+    Delete(GamePlayer),
+    Restore(GamePlayer),
+    /// Clears a player's password, so they set a new one as they next log in.
+    ResetPassword(GamePlayer),
+    /// Deletes a character: it can't be played till it's restored.
+    DeleteCharacter(GameCharacter),
+    RestoreCharacter(GameCharacter),
+    /// Sets how players join: trusted, by name alone; or open, newcomers giving a shared
+    /// password, then their own.
+    Joining {
+        /// The Game's folder in `games/`.
+        game: String,
+        #[arg(value_parser = ["trusted", "open"])]
+        mode: String,
+        /// An open Game's shared password; one is made up and printed if it's not given.
+        #[arg(long, env = "WANDERDELVE_SHARED_PASSWORD", hide_env_values = true)]
+        shared_password: Option<String>,
+    },
 }
 
 /// A data folder: one that holds `games/` and `packages/`, as the app's does.

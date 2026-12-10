@@ -2,8 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::cli::{GameAction, GameArgs};
-use crate::manage;
+use crate::cli::{GameAction, GameArgs, GameCharacter, GamePlayer, PlayersAction, PlayersArgs};
+use crate::manage::{self, Change};
 
 /// Does a `game` command.
 pub fn game(args: &GameArgs) -> Result<String, String> {
@@ -103,4 +103,121 @@ fn world_release(root: &Path, world: &str) -> Result<PathBuf, String> {
                 manage::packages_in(root).display()
             )
         })
+}
+
+/// Does a `players` command.
+pub fn players(args: &PlayersArgs) -> Result<String, String> {
+    let root = &args.root.root;
+    let on_player = |p: &GamePlayer, change: fn(i64) -> Change, done: &str| {
+        let folder = game_folder(root, &p.game)?;
+        let player = player(&folder, &p.player)?;
+        manage::change(&folder, &change(player.id))?;
+        Ok(format!("{} {done}.", player.name))
+    };
+    let on_character = |c: &GameCharacter, change: fn(i64) -> Change, done: &str| {
+        let folder = game_folder(root, &c.game)?;
+        manage::change(&folder, &change(c.character))?;
+        Ok(format!("Character {} {done}.", c.character))
+    };
+    match &args.action {
+        PlayersAction::List { game } => list_players(&game_folder(root, game)?),
+        PlayersAction::Characters(p) => {
+            let folder = game_folder(root, &p.game)?;
+            let player = player(&folder, &p.player)?;
+            let characters = manage::characters(&folder, player.id)?;
+            if characters.is_empty() {
+                return Ok(format!("{} has no characters.", player.name));
+            }
+            Ok(characters
+                .iter()
+                .map(|c| {
+                    format!(
+                        "{}: {} · {}",
+                        c.id,
+                        manage::character_title(c),
+                        manage::character_line(c)
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("\n"))
+        }
+        PlayersAction::Ban(p) => on_player(p, Change::Ban, "is banned"),
+        PlayersAction::Unban(p) => on_player(p, Change::Unban, "isn't banned now"),
+        PlayersAction::Delete(p) => on_player(p, Change::DeletePlayer, "is deleted"),
+        PlayersAction::Restore(p) => on_player(p, Change::RestorePlayer, "is restored"),
+        PlayersAction::ResetPassword(p) => on_player(
+            p,
+            Change::ResetPassword,
+            "has no password now, and sets a new one as they next log in",
+        ),
+        PlayersAction::DeleteCharacter(c) => on_character(c, Change::DeleteCharacter, "is deleted"),
+        PlayersAction::RestoreCharacter(c) => on_character(c, Change::RestoreCharacter, "is restored"),
+        PlayersAction::Joining {
+            game,
+            mode,
+            shared_password,
+        } => {
+            let folder = game_folder(root, game)?;
+            if mode == "trusted" {
+                manage::change(&folder, &Change::Trusted)?;
+                return Ok("Anyone joins by name alone now.".into());
+            }
+            let (shared, made_up) = match shared_password {
+                Some(given) => (given.clone(), false),
+                None => (crate::auth::passphrase()?, true),
+            };
+            manage::change(&folder, &Change::Open(shared.clone()))?;
+            Ok(if made_up {
+                format!("Newcomers join with the shared password {shared} now, then their own.")
+            } else {
+                "Newcomers join with the shared password now, then their own.".into()
+            })
+        }
+    }
+}
+
+fn list_players(folder: &Path) -> Result<String, String> {
+    use wanderdelve_protocol::login::Mode;
+    let users = manage::users(folder)?;
+    let mut out = match users.mode {
+        Mode::Trusted => "Joining: trusted, by name alone".to_string(),
+        Mode::Open => "Joining: open, newcomers give the shared password".to_string(),
+        Mode::Invite => "Joining: by invite".to_string(),
+    };
+    if users.players.is_empty() {
+        out.push_str("\nNo one has played yet.");
+    }
+    for p in &users.players {
+        let characters = match p.characters {
+            1 => "1 character".to_string(),
+            n => format!("{n} characters"),
+        };
+        out.push_str(&format!("\n{} · {characters}", p.name));
+        if p.banned_at.is_some() {
+            out.push_str(" · banned");
+        }
+        if p.deleted_at.is_some() {
+            out.push_str(" · deleted");
+        }
+        if !p.has_password {
+            out.push_str(" · no password");
+        }
+    }
+    Ok(out)
+}
+
+/// The Game in `folder`'s player named `name`, its case aside.
+fn player(folder: &Path, name: &str) -> Result<wanderdelve_saves::PlayerRow, String> {
+    let name = name.trim();
+    let players = manage::users(folder)?.players;
+    let mut found = players.iter().filter(|p| p.name.eq_ignore_ascii_case(name));
+    match (found.next(), found.next()) {
+        (Some(one), None) => Ok(one.clone()),
+        (Some(_), Some(_)) => {
+            players.iter().find(|p| p.name == name).cloned().ok_or_else(|| {
+                format!("More than one player is called {name}; give their name's exact case.")
+            })
+        }
+        _ => Err(format!("There's no player {name} in this Game.")),
+    }
 }

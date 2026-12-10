@@ -30,6 +30,13 @@ async fn main() -> anyhow::Result<()> {
             );
             Ok(())
         }
+        Command::Players(players) => {
+            println!(
+                "{}",
+                wanderdelve_server::manage_cli::players(&players).map_err(anyhow::Error::msg)?
+            );
+            Ok(())
+        }
     }
 }
 

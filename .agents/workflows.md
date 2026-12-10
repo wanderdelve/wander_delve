@@ -52,6 +52,19 @@ wanderdelve-server game show <game>                       # a Game's pinned pack
 wanderdelve-server game supply <game> <release zip>       # installs one of its missing packages
 ```
 
+`players` does what Manage's Users and characters tab does, on a stopped Game in the same data folder:
+
+```sh
+wanderdelve-server players list <game>                         # how players join, and each player with their marks
+wanderdelve-server players characters <game> <player>          # each character with its number
+wanderdelve-server players ban|unban|delete|restore|reset-password <game> <player>
+wanderdelve-server players delete-character|restore-character <game> <number>
+wanderdelve-server players joining <game> trusted
+wanderdelve-server players joining <game> open                 # makes up a shared password and prints it, or takes --shared-password
+```
+
+`logins`, `password` and `invite` work on a save file (`--saves`), for a server run with `--world`.
+
 The export comes from Rails, in the old repo: `bin/rails 'native:export_characters[owner/repo,tmp/characters.jsonl]'`.
 
 `serve` listens on `127.0.0.1` unless `--host` says otherwise, since while logins are trusted, anyone who can reach it can play as anyone. Set how players log in while it's stopped:
