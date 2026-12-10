@@ -54,19 +54,16 @@ struct Open {
 
 /// The renderer, and the picture it draws the world's view into for egui to show.
 struct WorldPicture {
-    gpu: wanderdelve_render::Gpu,
     renderer: Renderer,
     /// The picture and its size, and what egui knows it as.
     picture: Option<(wgpu::Texture, (u32, u32))>,
     id: Option<egui::TextureId>,
 }
 
-/// The GPU and the window's surface on it.
+/// The GPU, as the renderer takes it, and the window's surface on it.
 struct Gpu {
-    adapter: wgpu::Adapter,
+    render: wanderdelve_render::Gpu,
     surface: wgpu::Surface<'static>,
-    device: wgpu::Device,
-    queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
 }
 
@@ -143,10 +140,10 @@ impl Open {
             event_loop,
             Some(window.scale_factor() as f32),
             None,
-            Some(gpu.device.limits().max_texture_dimension_2d as usize),
+            Some(gpu.render.device.limits().max_texture_dimension_2d as usize),
         );
         let painter = egui_wgpu::Renderer::new(
-            &gpu.device,
+            &gpu.render.device,
             gpu.config.format,
             egui_wgpu::RendererOptions::default(),
         );
@@ -199,14 +196,8 @@ impl Open {
     fn draw_world(&mut self, view: WorldView, graphics: &Graphics) -> egui::TextureId {
         let gpu = &self.gpu;
         let world = self.world.get_or_insert_with(|| {
-            let gpu = wanderdelve_render::Gpu {
-                adapter: gpu.adapter.clone(),
-                device: gpu.device.clone(),
-                queue: gpu.queue.clone(),
-            };
-            let renderer = Renderer::new(&gpu);
+            let renderer = Renderer::new(&gpu.render);
             WorldPicture {
-                gpu,
                 renderer,
                 picture: None,
                 id: None,
@@ -226,7 +217,7 @@ impl Open {
         world.renderer.shapes = view.shapes;
         world.renderer.figures = view.figures;
         if world.picture.as_ref().is_none_or(|(_, size)| *size != view.size) {
-            let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
+            let texture = gpu.render.device.create_texture(&wgpu::TextureDescriptor {
                 label: Some("world's view"),
                 size: wgpu::Extent3d {
                     width: view.size.0,
@@ -243,14 +234,14 @@ impl Open {
             let shown = texture.create_view(&Default::default());
             match world.id {
                 Some(id) => self.painter.update_egui_texture_from_wgpu_texture(
-                    &gpu.device,
+                    &gpu.render.device,
                     &shown,
                     wgpu::FilterMode::Linear,
                     id,
                 ),
                 None => {
                     world.id = Some(self.painter.register_native_texture(
-                        &gpu.device,
+                        &gpu.render.device,
                         &shown,
                         wgpu::FilterMode::Linear,
                     ));
@@ -261,7 +252,7 @@ impl Open {
         let (texture, size) = world.picture.as_ref().expect("just made");
         world.renderer.budget.begin_frame();
         world.renderer.draw(
-            &world.gpu,
+            &gpu.render,
             &view.camera,
             &texture.create_view(&Default::default()),
             *size,
@@ -287,11 +278,9 @@ impl Open {
         screen: &egui_wgpu::ScreenDescriptor,
     ) {
         let Gpu {
+            render: wanderdelve_render::Gpu { device, queue, .. },
             surface,
-            device,
-            queue,
             config,
-            ..
         } = &self.gpu;
         for (id, deltas) in &textures.set {
             for delta in deltas {
@@ -393,10 +382,12 @@ impl Gpu {
         }
         surface.configure(&device, &config);
         Ok(Gpu {
-            adapter,
+            render: wanderdelve_render::Gpu {
+                adapter,
+                device,
+                queue,
+            },
             surface,
-            device,
-            queue,
             config,
         })
     }
@@ -407,6 +398,6 @@ impl Gpu {
         }
         self.config.width = width;
         self.config.height = height;
-        self.surface.configure(&self.device, &self.config);
+        self.surface.configure(&self.render.device, &self.config);
     }
 }
