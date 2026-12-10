@@ -1049,3 +1049,13 @@ fn a_worlds_own_kinds_are_drawn_in_place_of_a_packages_of_the_same_id() {
     let error = packages.with_world(&files).unwrap_err().to_string();
     assert!(error.contains("objects/broken01.json"), "{error}");
 }
+
+#[test]
+fn a_flowing_surfaces_strips_of_four_numbers_a_point_read_beside_leafsets() {
+    let recipe = super::recipe::Recipe::parse(
+        br##"{"palette": [{"color": "#3060a0"}], "pieces": [{"type": "flowingSurface", "size": [1, 1, 1], "at": [0, 0, 0],
+            "strips": [[[-8.3, 40, -6, 0.6], [-8.1, 24, -3.6, 0.6]]]}]}"##,
+    )
+    .unwrap();
+    assert!(recipe.pieces[0].leafset_strips().iter().all(Vec::is_empty));
+}

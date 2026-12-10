@@ -145,7 +145,7 @@ pub fn picture_sets(
             Use::Sheet { columns, rows } if piece.kind == "leafset" => {
                 let [u0, v0, u1, v1] = cell_uvs(columns, rows, piece.cell.unwrap_or(0));
                 let (at, q) = (DVec3::from_array(piece.at), turn_of(piece.turn));
-                leafset_geometry(piece.strips.as_deref().unwrap_or_default())
+                leafset_geometry(&piece.leafset_strips())
                     .into_iter()
                     .map(|c| {
                         // Darker toward the ground, as the plain pieces are.

@@ -161,7 +161,7 @@ fn piece_corners(piece: &Piece) -> Option<(Vec<DVec3>, Vec<DVec3>, (Vec<[f32; 4]
         return Some((points, normals, (dist, on)));
     }
     if piece.kind == "leafset" {
-        let corners = leafset_geometry(piece.strips.as_deref().unwrap_or_default());
+        let corners = leafset_geometry(&piece.leafset_strips());
         let (at, q) = (DVec3::from_array(piece.at), turn_of(piece.turn));
         let points = corners.iter().map(|c| q * c.at + at).collect();
         let normals = corners.iter().map(|c| q * c.out).collect();

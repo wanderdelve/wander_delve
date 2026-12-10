@@ -59,9 +59,9 @@ pub struct Piece {
     pub kinds: Option<Vec<CardKind>>,
     pub crown: Option<[f64; 3]>,
     pub cards: Option<Vec<String>>,
-    /// A leafset's strips, each its points [x, y, z, width, twist], as `objects/leafsets.rs` reads
-    /// them.
-    pub strips: Option<Vec<Vec<[f64; 5]>>>,
+    /// Strips of points: a leafset's, each point [x, y, z, width, twist], as `objects/leafsets.rs`
+    /// reads them (`leafset_strips`), or a flowing surface's, of four numbers a point.
+    pub strips: Option<Vec<Vec<Vec<f64>>>>,
     /// The cell of its sheet a pictured leafset's strips each show, counted across then down.
     pub cell: Option<usize>,
     /// A repeating image laid over it.
@@ -150,6 +150,21 @@ impl Recipe {
 }
 
 impl Piece {
+    /// A leafset's strips, each point [x, y, z, width, twist]; a point short of five numbers is
+    /// left out.
+    pub fn leafset_strips(&self) -> Vec<Vec<[f64; 5]>> {
+        self.strips
+            .iter()
+            .flatten()
+            .map(|points| {
+                points
+                    .iter()
+                    .filter_map(|p| p.get(..5)?.try_into().ok())
+                    .collect()
+            })
+            .collect()
+    }
+
     /// Whether it's drawn with a picture, apart from the rest: leaf cards, a barked tube set, a
     /// leafset wearing a sheet, flowing water and clouds.
     pub fn pictured(&self) -> bool {
