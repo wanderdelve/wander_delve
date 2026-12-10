@@ -1,7 +1,8 @@
 // Characters (characters/, passes/characters.rs), as the old client's character/characterMesh.js
 // draws them: each corner moved by the bones it follows, each face flat-shaded in its color as a
 // matte surface in the sun and sky's light, chain mail patterned with rows of rings, an edge turned
-// from the camera catching a soft rim light that the dark dims, and fogged. Each is lit as a whole
+// from the camera catching a soft rim light that the dark dims and that fades out up close, and
+// fogged. Each is lit as a whole
 // by the placed lights at its middle, the side facing them brighter, and inside a structure the
 // sun and sky reach it only as far as the day does (lighting/characters.js).
 
@@ -12,6 +13,10 @@ const RIM_COLOR = vec3<f32>(1.0, 0.95, 0.85);
 const RIM_STRENGTH: f32 = 0.3;
 const RIM_POWER: f32 = 3.0;
 const RIM_DARK_CUT: f32 = 0.8;
+// The rim sets a figure off from what's behind it far away. Up close it washes over whole faces,
+// so it fades out from RIM_FULL_FT to nothing at RIM_GONE_FT.
+const RIM_FULL_FT: f32 = 30.0;
+const RIM_GONE_FT: f32 = 10.0;
 // How wide a row of mail's rings is, in feet.
 const MAIL_TILE_FT: f32 = 0.35;
 // The share of the sky's light a structure keeps where the day doesn't reach.
@@ -120,7 +125,8 @@ fn fs(in: FigureOut) -> @location(0) vec4<f32> {
     var shaded = lit_inside(color, normal, in.day, INDOOR_SKY)
         + color * in.placed * air_facing(in.way, normal);
     let dark = frame.sky_misc.w;
-    let rim = RIM_STRENGTH * (1.0 - RIM_DARK_CUT * dark)
+    let near = smoothstep(RIM_GONE_FT, RIM_FULL_FT, distance(frame.camera.xyz, in.at));
+    let rim = RIM_STRENGTH * near * (1.0 - RIM_DARK_CUT * dark)
         * pow(1.0 - max(dot(normalize(in.smooth_normal), to_eye), 0.0), RIM_POWER);
     shaded += RIM_COLOR * rim;
     return vec4<f32>(fogged(to_srgb(shaded), in.at), 1.0);
