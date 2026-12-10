@@ -73,14 +73,77 @@ impl World {
                     .iter()
                     .any(|p| p.continent == continent && p.id == id && !p.npc.is_empty())
             }
-            _ => return None,
+            _ => return self.has_asset(kind.strip_prefix("asset:")?, id),
         })
+    }
+
+    /// Whether a package World has an asset of kind `kind` by id `id`, as the World names it:
+    /// `<slug>:<id>` in package `<slug>` of its set, a bare id among its own. None for a world in
+    /// world files, which can't say.
+    pub fn has_asset(&self, kind: &str, id: &str) -> Option<bool> {
+        let crate::source::Source::Package(world) = &*self.source else {
+            return None;
+        };
+        let Ok((slug, id)) = world.set.resolve(&world.slug, id) else {
+            return Some(false);
+        };
+        let member = world.set.get(slug)?;
+        let listed = wanderdelve_source::assets::list(&member.folder, kind).ok()?;
+        Some(listed.iter().any(|l| l.id == id))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use std::path::Path;
+    use std::sync::Arc;
+
+    use wanderdelve_source::{Kind, Manifest, Package, PackageSet};
+
+    /// Writes package `slug` of kind `kind` in `root`, with a sound asset `id` of its own.
+    fn package_with_sound(root: &Path, slug: &str, kind: Kind, id: &str) -> std::path::PathBuf {
+        let mut package = Package::new(Manifest::new(slug, kind, slug));
+        if kind == Kind::World {
+            let serde_json::Value::Object(settings) = serde_json::json!({"name": slug}) else {
+                unreachable!()
+            };
+            package.records.insert("world", "settings", settings).unwrap();
+        }
+        let asset = wanderdelve_source::assets::Asset {
+            meta: Default::default(),
+            file: format!("{id}.ogg"),
+            bytes: b"sound".to_vec(),
+            written: None,
+        };
+        package.assets.insert("sounds", id, asset).unwrap();
+        let path = root.join(slug);
+        package.write(&path).unwrap();
+        path
+    }
+
+    #[test]
+    fn an_asset_named_with_its_package_is_found_there_and_a_bare_one_among_the_worlds_own() {
+        let dir = tempfile::tempdir().unwrap();
+        let world = package_with_sound(dir.path(), "small", Kind::World, "creak");
+        let stock = package_with_sound(dir.path(), "stock-sounds", Kind::Assets, "thud");
+        let set = Arc::new(PackageSet::open(&[world, stock]).unwrap());
+        let world = crate::World::read_package(set, "small").unwrap();
+
+        assert_eq!(world.has("asset:sounds", "stock-sounds:thud", None), Some(true));
+        assert_eq!(world.has("asset:sounds", "creak", None), Some(true));
+        assert_eq!(
+            world.has("asset:sounds", "thud", None),
+            Some(false),
+            "bare is the World's own"
+        );
+        assert_eq!(world.has("asset:sounds", "stock-sounds:creak", None), Some(false));
+        assert_eq!(
+            world.has("asset:sounds", "stock-music:thud", None),
+            Some(false),
+            "no such package"
+        );
+        assert_eq!(world.has("asset:scores", "stock-sounds:thud", None), Some(false));
+    }
 
     #[test]
     fn record_refs_json_is_the_schemas_compiled() {

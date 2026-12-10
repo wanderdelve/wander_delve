@@ -48,7 +48,7 @@ Folder and file names are lowercase letters, digits, `-`, `_` and `.`, and don't
 
 ## Sets
 
-Packages are played together as a set, such as every package in the packages folder (`PackageSet`). A set reads each package's manifest and nothing more till it's asked for, and it's refused when two packages share a slug or a dependency isn't there in a version new enough. An asset package pinned by hash is checked by slug alone till release zips have hashes (#51). Ids reach across a set: a bare id is the same package's thing, and `<slug>:<id>` is package `<slug>`'s.
+Packages are played together as a set, such as every package in the packages folder (`PackageSet`). A set reads each package's manifest and nothing more till it's asked for, and it's refused when two packages share a slug or a dependency isn't there in a version new enough. An asset package pinned by hash is checked by slug alone in a set of source folders, which have no zip to hash. Ids reach across a set: a bare id is always the same package's thing, and `<slug>:<id>` is package `<slug>`'s, so a World names a stock sound `stock-sounds:<id>`. A schema marks a field that names an asset `"x-refers": "asset:<kind>"`, and the compactor checks the asset's there (`World::has_asset`).
 
 ## Records
 
