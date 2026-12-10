@@ -1,5 +1,5 @@
 //! Which score plays where, and play's music: places name scores, and the most specific you're in
-//! that names one wins: a location, inside its outline; its region; a zone; a continent; the
+//! that names one wins: a cave network, in its air; a location, inside its outline; its region; a zone; a continent; the
 //! world. `none` names silence. A stock score is `stock/<name>`, from the packages; any other is
 //! the world's own, `music/<name>/score.json` in its files. Ports the old client's `places.js` and
 //! `play/music.js`.
@@ -40,6 +40,8 @@ pub struct Places {
     continent_score: Option<String>,
     zones: HashMap<String, String>,
     spots: Vec<Spot>,
+    /// Cave networks' scores, by network.
+    caves: HashMap<String, String>,
 }
 
 #[derive(Deserialize, Default)]
@@ -64,6 +66,19 @@ struct LayoutJson {
 }
 
 #[derive(Deserialize, Default)]
+#[serde(default)]
+struct CaveLayoutJson {
+    networks: Vec<NetworkJson>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct NetworkJson {
+    slug: String,
+    score: Option<String>,
+}
+
+#[derive(Deserialize, Default)]
 #[serde(default, rename_all = "camelCase")]
 struct Named {
     id: String,
@@ -81,6 +96,11 @@ impl Places {
             .flatten()
             .unwrap_or_default();
         let (_, locations) = wanderdelve_world::World::zones_in(files, continent);
+        let caves: CaveLayoutJson = files
+            .json(&format!("places/continents/{continent}/caves/layout.json"))
+            .ok()
+            .flatten()
+            .unwrap_or_default();
         let spots = layout
             .locations
             .into_iter()
@@ -109,6 +129,11 @@ impl Places {
                 .filter_map(|z| Some((z.id, z.score?)))
                 .collect(),
             spots,
+            caves: caves
+                .networks
+                .into_iter()
+                .filter_map(|n| Some((n.slug, n.score?)))
+                .collect(),
         }
     }
 
@@ -117,9 +142,16 @@ impl Places {
         &self.continent
     }
 
-    /// The place whose score plays, and the score, none for silence, in `zone` and `location`,
-    /// as the server says you're in them, at `at` ([x, z]); none where nothing names one.
-    pub fn at(&self, zone: &str, location: &str, at: [f64; 2]) -> Option<(String, Option<String>)> {
+    /// The place whose score plays, and the score, none for silence, in cave network `cave`, if
+    /// you're in one, and `zone` and `location`, as the server says you're in them, at `at`
+    /// ([x, z]); none where nothing names one.
+    pub fn at(
+        &self,
+        cave: Option<&str>,
+        zone: &str,
+        location: &str,
+        at: [f64; 2],
+    ) -> Option<(String, Option<String>)> {
         let inside = self
             .spots
             .iter()
@@ -130,6 +162,10 @@ impl Places {
                 .find(|s| s.region.len() >= 3 && in_polygon(&s.region, at))
         });
         let pairs = [
+            (
+                cave.map(|c| format!("cave:{c}")),
+                cave.and_then(|c| self.caves.get(c).cloned()),
+            ),
             (
                 inside.map(|s| format!("location:{}", s.id)),
                 inside.and_then(|s| s.score.clone()),
@@ -173,6 +209,8 @@ pub struct Here<'a> {
     pub continent: &'a str,
     pub zone: &'a str,
     pub location: &'a str,
+    /// The cave network you're in, if any.
+    pub cave: Option<&'a str>,
     pub at: [f64; 2],
     pub night: bool,
 }
@@ -300,7 +338,7 @@ impl Music {
         let at = self
             .places
             .as_ref()
-            .and_then(|p| p.at(here.zone, here.location, here.at));
+            .and_then(|p| p.at(here.cave, here.zone, here.location, here.at));
         let (place, score) = match at {
             Some((place, Some(name))) => (Some(place), self.score_named(&name, here.files, audio)),
             Some((place, None)) => (Some(place), None),

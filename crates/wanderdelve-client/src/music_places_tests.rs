@@ -54,6 +54,11 @@ fn world() -> (tempfile::TempDir, Files) {
     );
     write(
         root,
+        "places/continents/main/caves/layout.json",
+        br#"{"version": 2, "networks": [{"slug": "old-mine", "score": "stock/dripping-cave"}, {"slug": "bare-cave"}]}"#,
+    );
+    write(
+        root,
         "music/hearth/score.json",
         br#"{"timing": {"silence": [1, 2]}, "pieces": [{"file": "a.mid", "kind": "explore"}]}"#,
     );
@@ -66,7 +71,17 @@ fn world() -> (tempfile::TempDir, Files) {
 fn the_most_specific_place_naming_a_score_wins() {
     let (_dir, files) = world();
     let main = Places::read(&files, "main");
-    let at = |zone: &str, location: &str, at: [f64; 2]| main.at(zone, location, at);
+    let at = |zone: &str, location: &str, at: [f64; 2]| main.at(None, zone, location, at);
+    assert_eq!(
+        main.at(Some("old-mine"), "glen", "inn", [15.0, 15.0]),
+        Some(("cave:old-mine".into(), Some("stock/dripping-cave".into()))),
+        "a cave's score wins over the places above"
+    );
+    assert_eq!(
+        main.at(Some("bare-cave"), "glen", "", [80.0, 80.0]),
+        Some(("zone:glen".into(), Some("stock/ancient-forest".into()))),
+        "a cave naming none has the place's"
+    );
     assert_eq!(
         at("glen", "inn", [15.0, 15.0]),
         Some(("location:inn".into(), Some("hearth".into())))
@@ -91,13 +106,13 @@ fn the_most_specific_place_naming_a_score_wins() {
     );
     let isle = Places::read(&files, "isle");
     assert_eq!(
-        isle.at("", "", [0.0, 0.0]),
+        isle.at(None, "", "", [0.0, 0.0]),
         Some(("world".into(), Some("stock/dune-sea".into())))
     );
     let bare = tempfile::tempdir().unwrap();
     write(bare.path(), "world.json", b"{}");
     let bare = Files::open(bare.path()).unwrap();
-    assert_eq!(Places::read(&bare, "main").at("glen", "", [0.0, 0.0]), None);
+    assert_eq!(Places::read(&bare, "main").at(None, "glen", "", [0.0, 0.0]), None);
 }
 
 /// Packages holding the tone font as orchestral and score glade, its pieces two notes.
@@ -193,6 +208,7 @@ fn play_in(music: &mut Music, audio: &mut Audio<MockBackend>, files: &Files, zon
             continent: "main",
             zone,
             location: "",
+            cave: None,
             at: [80.0, 80.0],
             night: false,
         };
@@ -243,6 +259,7 @@ fn without_sound_nothing_plays() {
         continent: "main",
         zone: "glen",
         location: "",
+        cave: None,
         at: [80.0, 80.0],
         night: false,
     };

@@ -1339,12 +1339,15 @@ impl PlayingScreen {
                 .map(|(clock, said)| clock.cycles(now.duration_since(*said).as_secs_f64()));
             let sky = cycles.map_or_else(Sky::day, |cycles| Sky::at(&sky_at(cycles)));
             // The score for where you are, its night pieces once it's mostly dark.
+            let [x, y, z] = walking.walker.at;
+            let cave = walking.ground.cave_net(x, y, z).ok().flatten();
             let here = files.as_deref().map(|files| crate::music_places::Here {
                 files,
                 continent: &walking.continent,
                 zone: &maps.zone,
                 location: &maps.location,
-                at: [walking.walker.at[0], walking.walker.at[2]],
+                cave: cave.as_deref(),
+                at: [x, z],
                 night: cycles.is_some_and(|c| wanderdelve_render::day_night::darkness(c) > 0.5),
             });
             music.frame(dt, here, &mut shared.audio);
