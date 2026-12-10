@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod display;
+mod frame_times;
 mod shell;
 
 use std::path::PathBuf;

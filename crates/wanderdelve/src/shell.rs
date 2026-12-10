@@ -10,6 +10,7 @@ use wanderdelve_client::{App, WorldView, theme};
 use wanderdelve_render::Renderer;
 
 use crate::display;
+use crate::frame_times::{self, FrameTimes, Parts};
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{StartCause, WindowEvent};
@@ -46,6 +47,8 @@ struct Open {
     painter: egui_wgpu::Renderer,
     /// When egui asked to be drawn again, if it did.
     repaint_at: Option<Instant>,
+    /// How long frames take, for the log.
+    times: FrameTimes,
     /// The graphics options the window was last put in place for.
     placed_for: Graphics,
     /// What draws the world's view, once a screen's asked for it.
@@ -153,6 +156,7 @@ impl Open {
             input,
             painter,
             repaint_at: None,
+            times: FrameTimes::new(Instant::now()),
             placed_for: graphics,
             world: None,
         })
@@ -160,8 +164,11 @@ impl Open {
 
     /// Runs the app for a frame and draws it.
     fn frame(&mut self, app: &mut App, egui: &egui::Context) {
+        let start = Instant::now();
+        let mut parts = Parts::default();
         let input = self.input.take_egui_input(&self.window);
         let output = egui.run_ui(input, |ui| app.ui(ui));
+        parts.ui = start.elapsed();
         self.place(&app.shared().options.graphics);
         self.input
             .handle_platform_output(&self.window, output.platform_output);
@@ -177,18 +184,25 @@ impl Open {
             Instant::now().checked_add(delay)
         };
 
+        let world = Instant::now();
         if let Some(view) = app.shared_mut().view.take() {
             let graphics = app.shared().options.graphics.clone();
             let id = self.draw_world(view, &graphics);
             app.shared_mut().view_texture = Some(id);
         }
+        parts.world = world.elapsed();
 
         let shapes = egui.tessellate(output.shapes, output.pixels_per_point);
         let screen = egui_wgpu::ScreenDescriptor {
             size_in_pixels: [self.gpu.config.width, self.gpu.config.height],
             pixels_per_point: output.pixels_per_point,
         };
-        self.draw(&shapes, &output.textures_delta, &screen);
+        let drawing = Instant::now();
+        parts.acquire = self.draw(&shapes, &output.textures_delta, &screen);
+        parts.present = drawing.elapsed().saturating_sub(parts.acquire);
+        let end = Instant::now();
+        let summary = self.times.record(start, parts, end);
+        frame_times::log(&parts, summary);
     }
 
     /// Draws the world's view a screen asked for into its picture, and gives what egui knows the
@@ -275,7 +289,7 @@ impl Open {
         shapes: &[egui::ClippedPrimitive],
         textures: &egui::TexturesDelta,
         screen: &egui_wgpu::ScreenDescriptor,
-    ) {
+    ) -> Duration {
         let Gpu {
             render: wanderdelve_render::Gpu { device, queue, .. },
             surface,
@@ -287,7 +301,10 @@ impl Open {
             }
         }
 
-        let frame = match surface.get_current_texture() {
+        let acquiring = Instant::now();
+        let acquired = surface.get_current_texture();
+        let acquire = acquiring.elapsed();
+        let frame = match acquired {
             wgpu::CurrentSurfaceTexture::Success(frame) => frame,
             wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
                 surface.configure(device, config);
@@ -296,11 +313,11 @@ impl Open {
             wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
                 surface.configure(device, config);
                 self.window.request_redraw();
-                return;
+                return acquire;
             }
             other => {
                 tracing::debug!(?other, "skipped a frame");
-                return;
+                return acquire;
             }
         };
         let view = frame.texture.create_view(&wgpu::TextureViewDescriptor::default());
@@ -335,6 +352,7 @@ impl Open {
         for id in &textures.free {
             self.painter.free_texture(id);
         }
+        acquire
     }
 }
 
