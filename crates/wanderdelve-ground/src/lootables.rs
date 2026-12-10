@@ -357,23 +357,10 @@ impl Ground {
     /// A package's tile objects (tile_objects): its cave networks' in order of slug, then chunk by
     /// chunk in order.
     fn package_tile_objects(&self) -> Vec<Placement> {
-        let Source::Package(package) = &**self.source() else {
+        let Source::Package(_) = &**self.source() else {
             return Vec::new();
         };
-        let dir = format!("lands/{}/ground", self.continent);
-        let mut chunks: Vec<(i64, i64)> = package
-            .folder
-            .files(&dir)
-            .unwrap_or_default()
-            .iter()
-            .filter_map(|f| {
-                f.strip_suffix(".heights")?
-                    .split_once('_')
-                    .map(|(x, z)| (x.parse().ok(), z.parse().ok()))
-            })
-            .filter_map(|(x, z)| Some((x?, z?)))
-            .collect();
-        chunks.sort_unstable();
+        let chunks = self.package_chunks();
         let mut out = Vec::new();
         match self.cave_boxes() {
             Ok(boxes) => {

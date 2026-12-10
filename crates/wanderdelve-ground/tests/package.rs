@@ -89,7 +89,18 @@ fn a_package_land_is_walked_as_plates_were() {
     );
     assert!(g.drawn_tile(1, 0).unwrap().unwrap().road.is_some());
     assert!(g.drawn_tile(3, 3).unwrap().unwrap().road.is_none());
-    assert!(g.platter(0, 0).unwrap().is_none() && g.platters().unwrap().is_empty());
+    // Its far ground, made from its chunks: one platter, both plates and all their tiles.
+    let platters = g.platters().unwrap();
+    assert_eq!(platters.len(), 1);
+    let (at, platter) = &platters[0];
+    assert_eq!(*at, (0, 0));
+    assert_eq!((platter.tiles.len(), platter.plates.len()), (128, 2));
+    let tile = &platter.tiles[&0];
+    assert!(tile.heights.iter().all(|&h| h == 10.0));
+    assert_eq!(tile.peak.as_ref().unwrap()[0], 10.0);
+    assert!(tile.water.is_none() && tile.steep.is_none());
+    assert!(platter.plates[&1].heights.iter().all(|&h| h == 10.0));
+    assert!(g.platter(1, 0).unwrap().is_none());
     assert!(g.source().files().is_none());
 }
 

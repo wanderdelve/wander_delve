@@ -405,7 +405,7 @@ impl Ground {
         self.platters.get(&(px, pz), || {
             let name = format!("places/continents/{}/platters/{px}_{pz}.platter", self.continent);
             let Some(files) = self.files() else {
-                return Ok(None);
+                return self.package_platter(px, pz);
             };
             match files.read(&name)? {
                 Some(data) => Ok(Some(Arc::new(
@@ -421,7 +421,19 @@ impl Ground {
         let dir = format!("places/continents/{}/platters", self.continent);
         let mut out = Vec::new();
         let Some(files) = self.files() else {
-            return Ok(Vec::new());
+            let mut at: Vec<(i64, i64)> = self
+                .package_chunks()
+                .into_iter()
+                .map(|(cx, cz)| platter::platter_of_plate(cx, cz).0)
+                .collect();
+            at.sort_unstable();
+            at.dedup();
+            for (qx, qz) in at {
+                if let Some(platter) = self.platter(qx, qz)? {
+                    out.push(((qx, qz), platter));
+                }
+            }
+            return Ok(out);
         };
         for name in files.list(&dir)? {
             let Some(at) = name
@@ -438,6 +450,65 @@ impl Ground {
             }
         }
         Ok(out)
+    }
+
+    /// A package's platter (qx, qz), its renditions made from its chunks' tiles; None where it has
+    /// no chunks.
+    fn package_platter(&self, qx: i64, qz: i64) -> Result<Option<Arc<platter::Platter>>> {
+        let Source::Package(package) = &*self.source else {
+            return Ok(None);
+        };
+        let side = platter::PLATTER_PLATES;
+        let mut out = platter::Platter::default();
+        for pz in qz * side..(qz + 1) * side {
+            for px in qx * side..(qx + 1) * side {
+                let chunk = wanderdelve_source::land::Ground::read_chunk(
+                    &package.folder,
+                    &self.continent,
+                    px as i32,
+                    pz as i32,
+                )
+                .map_err(|e| Error::new(format!("{} chunk {px}_{pz}: {e}", self.continent)))?;
+                let Some(chunk) = chunk else { continue };
+                let tiles = grid_tiles::tiles_of(&chunk, &[], px, pz);
+                let renditions: HashMap<usize, platter::Rendition> = tiles
+                    .iter()
+                    .map(|(&k, tile)| (k, platter::tile_rendition(tile)))
+                    .collect();
+                let plate = platter::plate_rendition(|i, j| renditions.get(&(j * PLATE_TILES as usize + i)));
+                for (k, r) in renditions {
+                    let (tx, tz) = (
+                        px * PLATE_TILES + k as i64 % PLATE_TILES,
+                        pz * PLATE_TILES + k as i64 / PLATE_TILES,
+                    );
+                    out.tiles.insert(platter::platter_of(tx, tz).1, r);
+                }
+                if let Some(plate) = plate {
+                    out.plates.insert(platter::platter_of_plate(px, pz).1, plate);
+                }
+            }
+        }
+        Ok((!out.plates.is_empty()).then(|| Arc::new(out)))
+    }
+
+    /// A package Land's ground chunks, (cx, cz) in order.
+    pub(crate) fn package_chunks(&self) -> Vec<(i64, i64)> {
+        let Source::Package(package) = &*self.source else {
+            return Vec::new();
+        };
+        let dir = format!("lands/{}/ground", self.continent);
+        let mut chunks: Vec<(i64, i64)> = package
+            .folder
+            .files(&dir)
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|f| {
+                let (x, z) = f.strip_suffix(".heights")?.split_once('_')?;
+                Some((x.parse().ok()?, z.parse().ok()?))
+            })
+            .collect();
+        chunks.sort_unstable();
+        chunks
     }
 
     /// Today's files, where the world is in them.

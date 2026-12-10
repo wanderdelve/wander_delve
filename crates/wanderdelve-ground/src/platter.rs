@@ -7,6 +7,9 @@
 //! its 8 × 8 parts (a tile's chunks, a plate's tiles), and each part's highest point. A tile's
 //! rendition keeps its parts' water and steepness too, for the map. Its parts' looks are skipped
 //! till drawing needs them. A port of the old client's `v2/platter.js` reader.
+//!
+//! A World package keeps no platters: its renditions are made from its tiles as the ground loads
+//! (tile_rendition and plate_rendition), as the old builder made them.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -14,7 +17,8 @@ use std::sync::Arc;
 use crate::bail;
 use crate::digits::read_digits;
 use crate::error::{Error, Result};
-use crate::plate::{PLATE_TILES, heights_line};
+use crate::faces::{face_slope, splits_down};
+use crate::plate::{CELL_CORNERS, CELL_FT, PLATE_TILES, TILE_CELLS, Tile, heights_line};
 
 /// Plates and tiles a platter's side.
 pub const PLATTER_PLATES: i64 = 8;
@@ -155,3 +159,154 @@ pub fn read_platter(data: &[u8]) -> Result<Platter> {
     }
     Ok(platter)
 }
+
+/// A height in quarter feet, as a platter keeps it.
+fn quarters(feet: f64) -> f32 {
+    ((feet * 4.0 + 0.5).floor().clamp(-32768.0, 32767.0) / 4.0) as f32
+}
+
+/// How steep a cell's triangles are, rise over run, past which it can't be climbed.
+fn steep_slope() -> f64 {
+    50f64.to_radians().tan()
+}
+
+/// A tile's rendition, as the old builder made it (v2/regrid.js and v2/rendition.js): its corners
+/// every 8 cells, each of its 64 parts' highest point, water level and steep share.
+pub fn tile_rendition(tile: &Tile) -> Rendition {
+    let step = TILE_CELLS / (RENDITION_CORNERS - 1);
+    let side = CELL_CORNERS;
+    let mut heights = Vec::with_capacity(RENDITION_CORNERS * RENDITION_CORNERS);
+    for j in 0..RENDITION_CORNERS {
+        for i in 0..RENDITION_CORNERS {
+            heights.push(quarters(f64::from(tile.heights[j * step * side + i * step])));
+        }
+    }
+    // A corner on a part's edge is in the parts either side.
+    let mut peak = vec![f32::NEG_INFINITY; PARTS];
+    let parts = RENDITION_CORNERS - 1;
+    for j in 0..side {
+        for i in 0..side {
+            let h = tile.heights[j * side + i];
+            let rows = [(j / step).min(parts - 1), j.div_ceil(step).max(1) - 1];
+            let columns = [(i / step).min(parts - 1), i.div_ceil(step).max(1) - 1];
+            for b in rows {
+                for a in columns {
+                    let k = b * parts + a;
+                    peak[k] = peak[k].max(h);
+                }
+            }
+        }
+    }
+    let peak = peak.into_iter().map(|h| quarters(f64::from(h))).collect();
+    let water = tile.level.as_ref().and_then(|level| {
+        let mut out: Option<Vec<Option<f32>>> = None;
+        for k in 0..PARTS {
+            let (a, b) = (k % parts, k / parts);
+            let (mut sum, mut wet) = (0.0f64, 0usize);
+            for j in b * step..(b + 1) * step {
+                for i in a * step..(a + 1) * step {
+                    let l = level[j * TILE_CELLS + i];
+                    if !l.is_nan() {
+                        sum += f64::from(l);
+                        wet += 1;
+                    }
+                }
+            }
+            // A part is wet where a quarter of its cells are.
+            if wet * 4 < step * step {
+                continue;
+            }
+            let q = ((sum / wet as f64 * 4.0 + 0.5).floor()).clamp(-32768.0, 32767.0);
+            out.get_or_insert_with(|| vec![None; PARTS])[k] = Some((q / 4.0) as f32);
+        }
+        out
+    });
+    let (slope, mut counts, mut any) = (steep_slope(), vec![0u32; PARTS], false);
+    for j in 0..TILE_CELLS {
+        for i in 0..TILE_CELLS {
+            let c = j * side + i;
+            let [nw, ne, sw, se] = [
+                tile.heights[c],
+                tile.heights[c + 1],
+                tile.heights[c + side],
+                tile.heights[c + side + 1],
+            ]
+            .map(f64::from);
+            let down = splits_down(i as i64, j as i64);
+            let (f0, f1) = if down {
+                ((0.75, 0.25), (0.25, 0.75))
+            } else {
+                ((0.25, 0.25), (0.75, 0.75))
+            };
+            let steep = [f0, f1]
+                .iter()
+                .all(|&(u, v)| face_slope(nw, ne, sw, se, u, v, CELL_FT, down) >= slope);
+            if steep {
+                counts[(j / step) * parts + i / step] += 1;
+                any = true;
+            }
+        }
+    }
+    let cells = (step * step) as f64;
+    let steep = any.then(|| {
+        counts
+            .iter()
+            .map(|&n| ((n as f64 * f64::from(STEEP_STEPS) / cells) + 0.5).floor() as u8)
+            .collect()
+    });
+    Rendition {
+        heights,
+        peak: Some(peak),
+        water,
+        steep,
+    }
+}
+
+/// A plate's rendition from its tiles' (v2/rendition.js plateRendition): `tile_at(i, j)` gives
+/// that of its tile i east and j south, or None. A corner's height is the mean of the tiles' that
+/// meet there, or the sea floor where none do; a part's highest point is its tile's highest. None
+/// for a plate with no tiles.
+pub fn plate_rendition<'a>(tile_at: impl Fn(usize, usize) -> Option<&'a Rendition>) -> Option<Rendition> {
+    let side = PLATE_TILES as usize;
+    let tiles: Vec<Option<&Rendition>> = (0..side * side).map(|k| tile_at(k % side, k / side)).collect();
+    if tiles.iter().all(Option::is_none) {
+        return None;
+    }
+    let tile_parts = RENDITION_CORNERS - 1;
+    let mut heights = Vec::with_capacity(RENDITION_CORNERS * RENDITION_CORNERS);
+    for j in 0..RENDITION_CORNERS as i64 {
+        for i in 0..RENDITION_CORNERS as i64 {
+            let (mut sum, mut n) = (0.0f64, 0);
+            for (a, b) in [(i - 1, j - 1), (i, j - 1), (i - 1, j), (i, j)] {
+                if a < 0 || b < 0 || a >= side as i64 || b >= side as i64 {
+                    continue;
+                }
+                let Some(tile) = tiles[b as usize * side + a as usize] else {
+                    continue;
+                };
+                let (u, v) = ((i - a) as usize * tile_parts, (j - b) as usize * tile_parts);
+                sum += f64::from(tile.heights[v * RENDITION_CORNERS + u]);
+                n += 1;
+            }
+            heights.push(quarters(if n > 0 { sum / n as f64 } else { SEA_FLOOR_FT }));
+        }
+    }
+    let peak = tiles
+        .iter()
+        .map(|t| {
+            t.and_then(|t| t.peak.as_ref()).map_or(SEA_FLOOR_FT as f32, |p| {
+                p.iter().copied().fold(f32::NEG_INFINITY, f32::max)
+            })
+        })
+        .map(|h| quarters(f64::from(h)))
+        .collect();
+    Some(Rendition {
+        heights,
+        peak: Some(peak),
+        water: None,
+        steep: None,
+    })
+}
+
+/// The sea floor, where a plate has no tile.
+const SEA_FLOOR_FT: f64 = -100.0;
