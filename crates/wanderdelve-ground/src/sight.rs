@@ -155,7 +155,7 @@ impl Ground {
     }
 
     /// Whether you can see through objects of a type: a built object that says so
-    /// (objects/<id>.json, or the stock ones' stock-kinds.json).
+    /// (its definition in a package, or a world's own objects/kinds.json).
     pub fn seen_through(&self, kind: &str) -> Result<bool> {
         if let Some(k) = self.built_kind(kind)? {
             return Ok(k.seen());

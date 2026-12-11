@@ -130,7 +130,7 @@ fn sight_by_solids() {
     }
 }
 
-/// Built objects say whether they're seen through: stock ones in stock-kinds.json, a world's own in
+/// Built objects say whether they're seen through: stock ones as their kinds have them, a world's own in
 /// its objects/kinds.json.
 #[test]
 fn seen_through_by_kind() {
@@ -143,6 +143,7 @@ fn seen_through_by_kind() {
         r#"{"version":2,"continents":[{"key":"main"}]}"#,
     )
     .unwrap();
+    wanderdelve_ground::world_files::use_kinds(&wanderdelve_ground::STOCK_KINDS);
     let g = wanderdelve_ground::Ground::new(
         Arc::new(wanderdelve_world::files::Files::open(dir.path()).unwrap()),
         "main",

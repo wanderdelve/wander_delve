@@ -39,7 +39,7 @@ pub fn pool(dir: &Path) -> Arc<PackageSet> {
         return set.clone();
     }
     let made = Arc::new(set(dir));
-    wanderdelve_ground::biome_assets::use_for_world_files(&made);
+    wanderdelve_ground::world_files::use_packages(&made);
     *kept = Some((dir.to_path_buf(), made.clone()));
     made
 }

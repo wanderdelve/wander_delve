@@ -57,6 +57,7 @@ mod structures;
 mod testworld;
 mod things;
 mod warm;
+pub mod world_files;
 
 /// A tile as drawing needs it: its corner heights, its cells' terrains and water, and its paint.
 #[derive(Clone, Debug)]
@@ -794,7 +795,7 @@ impl Ground {
     }
 
     /// The biomes its cells' terrains are among: a package Land's, those it lists from its
-    /// set's packages; world files', those `biome_assets::use_for_world_files` gave, unless
+    /// set's packages; world files', those `world_files::use_packages` gave, unless
     /// `with_biomes` gave others.
     pub fn biomes(&self) -> &Arc<Biomes> {
         self.biomes.get_or_init(|| match &*self.source {

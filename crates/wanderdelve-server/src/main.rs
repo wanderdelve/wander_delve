@@ -220,7 +220,7 @@ fn world_of(serve: &Serve) -> anyhow::Result<Serving> {
     if let Some(dir) = &serve.packages {
         let set = wanderdelve_source::PackageSet::in_folder(dir)
             .with_context(|| format!("can't read the packages in {}", dir.display()))?;
-        wanderdelve_ground::biome_assets::use_for_world_files(&set);
+        wanderdelve_ground::world_files::use_packages(&set);
     }
     let world = match &serve.packages {
         Some(dir) => wanderdelve_world::World::open_among(path, dir),

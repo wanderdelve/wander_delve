@@ -35,7 +35,7 @@ The game's own data and the fixtures came from the client and the Go server in `
 | `data/stock/creatures/`, `kits/`, `professions/` | stock creatures, kits and professions | `game-server/internal/worlds/stock/`, `kits/`, `professions/` |
 | `data/stock/items.json`, `item-templates.json`, `loot-tables.json` | stock items, templates and loot tables | `game-server/internal/worlds/stock-*.json` |
 | `data/stock/person-base.json` | the rules a person's look is kept inside, under its origin's | `game-server/internal/worlds/person-base.json` (the client's `character/personBase.json` too) |
-| `data/stock/kinds.json`, `body-sizes.json` | object kinds, body sizes | `game-server/internal/worlds/stock-kinds.json`, `bodySizes.json` |
+| `data/stock/kinds.json`, `body-sizes.json` | object kinds, for fixture tests only (the game reads objects' sizes from packages); body sizes | `game-server/internal/worlds/stock-kinds.json`, `bodySizes.json` |
 | `data/stock/templates.json` | stock templates | `client/src/world/builtin/` |
 | `data/stock/grounds.json` | the looks paint names, by id, each a texture's name and a tint; the textures come from packages | `client/src/world/builtin/grounds.json` |
 | `data/stock/ground-colors.json` | each ground texture's average colour, for paint from afar and where a texture isn't there | `client/src/render/ground/colors.json` |

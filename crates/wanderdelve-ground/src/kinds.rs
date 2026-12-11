@@ -1,7 +1,7 @@
-//! Kinds: the sizes of built objects, which the game server can't work out from their pieces. The
-//! built-in ones are in the Go server's stock-kinds.json, which script/stock-kinds.mjs writes, and a
-//! world keeps its own in objects/kinds.json, which /create and delvedit write as its objects change
-//! (client/src/world/objects.js kindsText).
+//! Kinds: the sizes of built objects, which the game server can't work out from their pieces. A
+//! package's object definitions keep theirs, and a world in world files keeps its own in
+//! objects/kinds.json, which /create and delvedit write as its objects change (client/src/world/
+//! objects.js kindsText). The Go server's stock-kinds.json is kept for fixture tests.
 
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, OnceLock};
@@ -72,7 +72,8 @@ pub fn read_kinds_file(data: &[u8]) -> Result<Kinds> {
     Ok(file.kinds.into_iter().map(|(k, v)| (k, Arc::new(v))).collect())
 }
 
-/// The built-in objects' kinds, by type, such as "built:b001devo".
+/// The built-in objects' kinds, by type, such as "built:b001devo": the stock objects as fixture
+/// tests stand them in world files (`world_files::use_kinds`). The game finds them in packages.
 pub static STOCK_KINDS: LazyLock<Kinds> =
     LazyLock::new(|| read_kinds_file(include_bytes!("../../../data/stock/kinds.json")).expect("stock kinds"));
 

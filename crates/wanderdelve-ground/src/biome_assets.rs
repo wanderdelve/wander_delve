@@ -20,9 +20,8 @@ pub const KIND: &str = "biomes";
 static WORLD_FILES: RwLock<Option<Arc<Biomes>>> = RwLock::new(None);
 
 /// From here on, grounds of old-format world files store the biomes numbered among `set`'s
-/// packages. A program reading world files says this once, as it starts, with the packages it
-/// has installed.
-pub fn use_for_world_files(set: &PackageSet) {
+/// packages (`world_files::use_packages`).
+pub(crate) fn use_for_world_files(set: &PackageSet) {
     let biomes = biome_assets(set)
         .map(|all| numbered_biomes(&all))
         .unwrap_or_else(|e| {

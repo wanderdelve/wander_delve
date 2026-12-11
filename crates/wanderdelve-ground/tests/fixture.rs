@@ -13,6 +13,8 @@ fn testdata() -> PathBuf {
 }
 
 fn ground() -> Ground {
+    // The fixture world places the stock objects, standing as their built-in kinds have them.
+    wanderdelve_ground::world_files::use_kinds(&wanderdelve_ground::STOCK_KINDS);
     Ground::new(Arc::new(Files::open(&testdata().join("world")).unwrap()), "main")
 }
 

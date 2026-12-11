@@ -5,7 +5,7 @@
 use std::f64::consts::PI;
 use std::sync::Arc;
 
-use crate::kinds::{KINDS_PATH, KindEntry, Kinds, STOCK_KINDS, read_kinds_file};
+use crate::kinds::{KINDS_PATH, KindEntry, Kinds, read_kinds_file};
 use crate::placements::{Placement, placement_blocking};
 use crate::slabs::SLAB_REACH_FT;
 use crate::solids::{GroundAt, PlacedSolid, SolidPlacement, low_ceiling};
@@ -88,16 +88,22 @@ impl Ground {
         Some(tags.to_vec())
     }
 
-    /// Object kind `kind`'s size: a package's object's, in a package World; else a built-in one's,
-    /// or the world's own, if either has it.
+    /// Object kind `kind`'s size: a package's object's, in a package World; in world files, an
+    /// installed package's (`world_files`), or else the world's own, if either has it.
     pub(crate) fn built_kind(&self, kind: &str) -> Result<Option<Arc<KindEntry>>> {
         if matches!(&*self.source, Source::Package(_)) {
             return Ok(self.package_object(kind)?.map(|(entry, _)| entry));
         }
-        if let Some(k) = STOCK_KINDS.get(kind) {
-            return Ok(Some(k.clone()));
+        let found = self
+            .objects
+            .get(&kind.to_string(), || {
+                Ok(crate::world_files::object(kind)?.map(|entry| (entry, Arc::default())))
+            })?
+            .map(|(entry, _)| entry);
+        match found {
+            Some(entry) => Ok(Some(entry)),
+            None => Ok(self.world_kinds()?.get(kind).cloned()),
         }
-        Ok(self.world_kinds()?.get(kind).cloned())
     }
 
     /// The object, trees among them, a placement is (client/src/v2/standing.js placedThing), or
