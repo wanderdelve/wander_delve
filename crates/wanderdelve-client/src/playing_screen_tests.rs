@@ -1106,3 +1106,10 @@ fn alone_you_report_problems_from_chat_and_the_menu_and_the_save_file_keeps_them
     assert!(report.camera.starts_with("swung "), "{}", report.camera);
     drop(dir);
 }
+
+#[test]
+fn a_world_built_twice_a_second_apart_is_the_same_release() {
+    let first = testing::world_release(&mut knights_at_sea()).hash;
+    std::thread::sleep(Duration::from_millis(1100));
+    assert_eq!(testing::world_release(&mut knights_at_sea()).hash, first);
+}

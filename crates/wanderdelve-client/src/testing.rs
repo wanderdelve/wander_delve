@@ -329,6 +329,12 @@ fn released(package: &mut Package, releases: &[Release]) -> Release {
             need.hash = Some(release.hash.clone());
         }
     }
+    // Each record stamped the same, so the same World builds the same release whenever it's
+    // built, and the server's copy and yours match.
+    stamp(&mut package.records);
+    for land in package.lands.values_mut() {
+        stamp(&mut land.records);
+    }
     // Written over a copy of the test set's, as a package read writes only what's changed.
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join(&package.manifest.slug);
@@ -338,6 +344,25 @@ fn released(package: &mut Package, releases: &[Release]) -> Release {
     }
     package.write(&path).unwrap();
     wanderdelve_source::release::build(&path).unwrap()
+}
+
+/// Stamps every one of `records` as written by the tests at one moment.
+fn stamp(records: &mut wanderdelve_source::Records) {
+    let stamp = serde_json::json!({"build": "test", "at": "2026-01-01T00:00:00Z"});
+    let serde_json::Value::Object(stamp) = stamp else {
+        unreachable!()
+    };
+    let all: Vec<(String, String)> = records
+        .kinds()
+        .flat_map(|kind| {
+            records
+                .of(kind)
+                .map(move |(id, _)| (kind.to_string(), id.to_string()))
+        })
+        .collect();
+    for (kind, id) in all {
+        records.set_written(&kind, &id, stamp.clone());
+    }
 }
 
 /// Copies folder `from` and all in it to `to`.
