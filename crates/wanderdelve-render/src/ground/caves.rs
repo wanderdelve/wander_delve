@@ -1,10 +1,11 @@
 //! Caves' rock, from their networks' bakes, as players see it (the old client's
 //! `create/caveBakeMesh.js`). Inside a mouth, which the ground leaves out, the bake's triangles
 //! that lie along the ground, facing up near its height, are drawn as the ground. The rest is rock:
-//! its network's theme, the floors a character can walk on lighter, and near the ground the day's
+//! its network's cave theme's colours and grain, its floors' colour where a character can walk, and near the ground the day's
 //! light and the ground's colour on it, fading `DAY_FT` down.
 
 use bytemuck::{Pod, Zeroable};
+use wanderdelve_ground::cave_themes::CaveTheme;
 
 /// How far under the ground the day's light and the ground's colour reach the rock.
 const DAY_FT: f64 = 12.0;
@@ -15,26 +16,12 @@ const ALONG_UP: f64 = 0.5;
 /// The steepest a character walks up, degrees.
 const WALK_DEG: f64 = 50.0;
 
-/// The rock's looks, by theme: its colour and its floors', 0 to 255.
-pub const THEMES: [&str; 4] = ["jagged", "smooth", "carved", "mined"];
-const LOOKS: [([u8; 3], [u8; 3]); 4] = [
-    ([112, 104, 96], [142, 132, 118]),
-    ([118, 110, 100], [148, 138, 122]),
-    ([146, 134, 114], [176, 162, 136]),
-    ([104, 96, 88], [134, 124, 110]),
-];
-
-/// The theme a network's rock is drawn in: mined where it's hewn, else jagged.
-pub fn theme_of(hewn: bool) -> usize {
-    if hewn { 3 } else { 0 }
-}
-
 /// A corner of a cave's mesh, as the cave shader reads it.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub struct CaveVertex {
     pub at: [f32; 3],
-    /// Its theme, into `THEMES`.
+    /// Its stone's grain, its number among `cave_themes::GRAINS`.
     pub theme: f32,
     pub normal: [f32; 3],
     /// How much of the day reaches it, 0 to 1: 1 at the ground, 0 `DAY_FT` under.
@@ -60,14 +47,14 @@ pub trait CaveGround {
 }
 
 /// A network's mesh, its sections each given as positions (three numbers a corner, continent
-/// feet) and triangles' indices, drawn in theme `theme`: a triangle list.
+/// feet) and triangles' indices, drawn in cave theme `theme`: a triangle list.
 pub fn cave_mesh<'a>(
     sections: impl Iterator<Item = (&'a [f64], &'a [u32])>,
-    theme: usize,
+    theme: &CaveTheme,
     ground: &dyn CaveGround,
 ) -> Vec<CaveVertex> {
     let walk_up = WALK_DEG.to_radians().cos();
-    let (rock, floor) = LOOKS[theme.min(LOOKS.len() - 1)];
+    let (rock, floor, grain) = (theme.rock, theme.floor, theme.grain_number());
     let unit = |c: [u8; 3]| c.map(|v| f32::from(v) / 255.0);
     let linear = |c: [f32; 3]| {
         c.map(|v| {
@@ -115,7 +102,7 @@ pub fn cave_mesh<'a>(
                 };
                 out.push(CaveVertex {
                     at: [x as f32, y as f32, z as f32],
-                    theme: theme as f32,
+                    theme: grain as f32,
                     normal,
                     day,
                     color,

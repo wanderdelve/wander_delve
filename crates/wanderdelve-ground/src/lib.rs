@@ -10,6 +10,7 @@ mod baking_tests;
 pub mod biome_assets;
 mod biomes;
 mod cache;
+pub mod cave_themes;
 mod cavemesh;
 mod caves;
 pub mod derived;

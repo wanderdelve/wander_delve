@@ -33,7 +33,8 @@ fn hut_ground(dir: &std::path::Path) -> Ground {
     Ground::new(Arc::new(Files::open(dir).unwrap()), "main")
 }
 
-/// A package of structure looks: a stone theme whose walls are `wall` ft thick, and a skiff hull.
+/// A package of looks: a stone theme whose walls are `wall` ft thick, a skiff hull, and a cave
+/// theme, dun, whose rock is `wall` red.
 fn looks_package(slug: &str, wall: f64) -> Package {
     let mut p = Package::new(Manifest::new(slug, Kind::Assets, slug));
     let asset = |file: &str, v: Value| {
@@ -46,6 +47,10 @@ fn looks_package(slug: &str, wall: f64) -> Package {
     let hull = json!({"id": "skiff", "scale": [1, 1], "thickness": 0.5, "stations": []});
     p.assets
         .insert("hulls", "skiff", asset("skiff.hull.json", hull))
+        .unwrap();
+    let dun = json!({"rock": [wall as u8, 0, 0], "floor": [0, 0, 0], "grain": "mined"});
+    p.assets
+        .insert("cave-themes", "dun", asset("dun.cave-theme.json", dun))
         .unwrap();
     p
 }
@@ -121,4 +126,10 @@ fn world_files_store_the_biomes_numbered_among_the_packages_given() {
         wanderdelve_ground::hull_thickness(hut.hull.as_ref().unwrap()),
         0.5
     );
+    // So are a cave network's.
+    use wanderdelve_ground::cave_themes::find;
+    let set = PackageSet::in_folder(dir.path()).unwrap();
+    assert_eq!(find(&set, None, "dun").unwrap().unwrap().rock, [3, 0, 0]);
+    assert_eq!(find(&set, None, "b-looks:dun").unwrap().unwrap().rock, [5, 0, 0]);
+    assert_eq!(find(&set, None, "nosuch").unwrap(), None);
 }

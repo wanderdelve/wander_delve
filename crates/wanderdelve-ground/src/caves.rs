@@ -90,6 +90,9 @@ pub struct CaveBox {
     /// Dug by hand rather than natural, which changes how its rock looks.
     #[serde(default)]
     pub hewn: bool,
+    /// The cave theme it's drawn in (`cave_themes`), None for plain.
+    #[serde(default)]
+    pub theme: Option<String>,
 }
 
 /// A network's bake: its sections by [sx, sz], from its network's origin, in continent feet.
@@ -673,13 +676,15 @@ impl Ground {
             };
             let caves = wanderdelve_source::land::Land::read_caves(&package.folder, &self.continent)
                 .map_err(|e| Error::from(e).context(format!("{}'s caves", self.continent)))?;
-            let hewn: HashMap<String, bool> = self
+            let looks: HashMap<String, (bool, Option<String>)> = self
                 .source()
                 .land_records(&self.continent, "cave-networks")
                 .into_iter()
-                .filter_map(|(id, v)| {
+                .map(|(id, v)| {
                     let slug = v.get("slug").and_then(|s| s.as_str()).unwrap_or(&id).to_string();
-                    Some((slug, v.get("hewn")?.as_bool()?))
+                    let hewn = v.get("hewn").and_then(|h| h.as_bool()).unwrap_or(false);
+                    let theme = v.get("theme").and_then(|t| t.as_str()).map(str::to_string);
+                    (slug, (hewn, theme))
                 })
                 .collect();
             let mut out = LandCaves::default();
@@ -705,7 +710,8 @@ impl Ground {
                     slug: slug.to_string(),
                     bounds: Some(network.bounds),
                     origin,
-                    hewn: hewn.get(slug).copied().unwrap_or(false),
+                    hewn: looks.get(slug).is_some_and(|(hewn, _)| *hewn),
+                    theme: looks.get(slug).and_then(|(_, theme)| theme.clone()),
                 };
                 out.networks.push((b, Arc::new(network)));
             }

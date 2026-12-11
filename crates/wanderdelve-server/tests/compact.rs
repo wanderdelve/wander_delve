@@ -200,3 +200,21 @@ fn biomes_naming_what_isnt_there_and_lands_listing_biomes_that_arent_are_reporte
         ]
     );
 }
+
+#[test]
+fn a_cave_network_naming_a_cave_theme_that_isnt_there_is_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    let package = copy(dir.path());
+    let path = package.join("lands/verdant/records/cave-networks/old-mine.json");
+    let mut network: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    network["theme"] = "stock-grounds:mined".into();
+    std::fs::write(&path, network.to_string()).unwrap();
+
+    let done = compact(&package, &dir.path().join("packages"));
+    assert_eq!(
+        done.problems,
+        [
+            "lands/verdant/records/cave-networks/old-mine.json: theme names asset:cave-themes stock-grounds:mined, which isn't there"
+        ]
+    );
+}

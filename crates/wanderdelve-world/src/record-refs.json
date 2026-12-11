@@ -1,4 +1,13 @@
 {
+  "cave-networks": {
+    "root": {
+      "props": {
+        "theme": {
+          "refers": "asset:cave-themes"
+        }
+      }
+    }
+  },
   "creatures": {
     "root": {
       "props": {

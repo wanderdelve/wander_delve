@@ -26,7 +26,8 @@
         "score": { "$ref": "common.schema.json#/$defs/scoreRef", "description": "the score in the network's caves, over any place above them" },
         "box": { "type": "array", "items": { "type": "integer", "multipleOf": 4 }, "minItems": 6, "maxItems": 6, "description": "its network file's box, [x0, y0, z0, x1, y1, z1] in continent feet" },
         "origin": { "type": "array", "items": { "type": "integer", "multipleOf": 4 }, "minItems": 3, "maxItems": 3, "description": "the point its files are kept from, [x, y, z] in continent feet, a multiple of 8 across and 4 up; left out at the continent's origin" },
-        "hewn": { "type": "boolean", "description": "its rock cut by hands and tools, as a mine's, or natural: how its rock looks" },
+        "hewn": { "type": "boolean", "description": "its rock cut by hands and tools, as a mine's, or natural: its grain where it names no theme" },
+        "theme": { "type": "string", "x-refers": "asset:cave-themes", "description": "the cave theme its rock is drawn in, as <package>:<id> or a bare id its own package's; left out, it's plain grey" },
         "roughed": { "type": "boolean", "description": "true once it's been roughed out: its entrances' old tubes are never filled again, as its air may run through them" }
       }
     },

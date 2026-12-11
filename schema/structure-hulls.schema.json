@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "structure-hulls.schema.json",
   "title": "Structure hulls",
-  "description": "The stock hull shapes ships are built in (client/src/world/structures/hulls.json), each an offsets table; see .agents/formats.md#hulls.",
+  "description": "Hull shapes ships are built in, each an offsets table, as data/stock/hulls.json keeps the stock ones for fixture tests; the game reads each from a package's hulls assets. See .agents/formats.md#hulls.",
   "type": "object",
   "required": [
     "hulls"

@@ -11,7 +11,7 @@ use wanderdelve_ground::{
     CELL_FT, CaveEntrance, DrawnTile, Ground, MouthRock, Placement, Slab, Structure, TILE_CELLS, TILE_FT,
 };
 
-use crate::ground::caves::{CaveGround, CaveVertex, cave_mesh, theme_of};
+use crate::ground::caves::{CaveGround, CaveVertex, cave_mesh};
 use crate::ground::colors;
 
 /// Where the ground's tiles come from.
@@ -274,17 +274,11 @@ impl TileSource for Ground {
             eprintln!("couldn't read cave {slug}'s bake: {e}");
             None
         })?;
-        let hewn = self
-            .cave_boxes()
-            .ok()?
-            .iter()
-            .find(|b| b.slug == slug)
-            .is_some_and(|b| b.hewn);
         let round = GroundRound {
             ground: self,
             colors: RefCell::new(HashMap::new()),
         };
-        Some(cave_mesh(bake.meshes(), theme_of(hewn), &round))
+        Some(cave_mesh(bake.meshes(), &self.cave_theme(slug), &round))
     }
 }
 

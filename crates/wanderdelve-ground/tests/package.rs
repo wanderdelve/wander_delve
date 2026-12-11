@@ -108,6 +108,11 @@ fn a_package_land_is_walked_as_plates_were() {
 /// floor is at -20 ft, and a shaft 12 ft square up through its middle, open to the sky, with entrance
 /// `e1` at its top and a lantern in the room.
 fn caves(dir: &Path) -> Ground {
+    themed_caves(dir, None)
+}
+
+/// The pit, its network naming cave theme `theme`, and the package having a cave theme `ochre`.
+fn themed_caves(dir: &Path, theme: Option<&str>) -> Ground {
     use wanderdelve_source::caves::{Cave, Span, Voxels};
     let mut p = Package::new(Manifest::new("pit", Kind::World, "Pit"));
     p.records
@@ -143,7 +148,7 @@ fn caves(dir: &Path) -> Ground {
         .insert(
             "cave-networks",
             "pit",
-            map(json!({"slug": "pit", "hewn": true, "box": [1000, -20, 1000, 1100, 12, 1100]})),
+            map(json!({"slug": "pit", "hewn": true, "box": [1000, -20, 1000, 1100, 12, 1100], "theme": theme})),
         )
         .unwrap();
     let entrance = json!({"id": "e1", "net": "pit", "mouth": [1046, 10, 1046], "yaw": 0, "width": 12});
@@ -151,10 +156,40 @@ fn caves(dir: &Path) -> Ground {
     record["carved"] = entrance;
     land.records.insert("cave-entrances", "e1", map(record)).unwrap();
     p.lands.insert("main".into(), land);
+    let ochre = json!({"rock": [150, 110, 60], "floor": [180, 140, 90], "grain": "smooth"});
+    let ochre = wanderdelve_source::assets::Asset::new(
+        Map::new(),
+        "ochre.cave-theme.json",
+        ochre.to_string().into_bytes(),
+    );
+    p.assets.insert("cave-themes", "ochre", ochre).unwrap();
     let path = dir.join("pit");
     p.write(&path).unwrap();
     let set = Arc::new(PackageSet::open(&[path]).unwrap());
     Ground::of(Arc::new(Source::package(set, "pit").unwrap()), "main")
+}
+
+#[test]
+fn a_cave_network_is_drawn_in_the_theme_it_names_or_else_plain() {
+    use wanderdelve_ground::cave_themes::CaveTheme;
+    let dir = tempfile::tempdir().unwrap();
+    let theme = |name: Option<&str>| {
+        let dir = dir.path().join(name.unwrap_or("none").replace(':', "-"));
+        themed_caves(&dir, name).cave_theme("pit")
+    };
+    let ochre = theme(Some("ochre"));
+    assert_eq!((ochre.rock, ochre.grain_number()), ([150, 110, 60], 1));
+    assert_eq!(theme(Some("pit:ochre")), ochre, "its own, by full name");
+    assert_eq!(
+        theme(Some("nosuch")),
+        CaveTheme::plain(true),
+        "one that isn't there"
+    );
+    assert_eq!(
+        theme(None),
+        CaveTheme::plain(true),
+        "none named: plain, mined as it's hewn"
+    );
 }
 
 #[test]

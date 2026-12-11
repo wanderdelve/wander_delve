@@ -1,7 +1,7 @@
 //! What a world in old-format world files finds among the installed packages, since it has no set
 //! of its own: the biomes its grounds store (`biome_assets`), the objects its placements name
-//! `built:<id>`, and the themes, opening styles and hull shapes its structures name, each the first
-//! package's of that id. A program reading world files says where the packages are once, as it
+//! `built:<id>`, the themes, opening styles and hull shapes its structures name, and the cave
+//! themes its networks name, each the first package's of that id. A program reading world files says where the packages are once, as it
 //! starts.
 
 use std::sync::{Arc, RwLock};
@@ -27,6 +27,14 @@ pub fn use_packages(set: &PackageSet) {
     crate::biome_assets::use_for_world_files(set);
     *OBJECTS.write().unwrap_or_else(|e| e.into_inner()) = Some(Objects::Packages(Arc::new(set.clone())));
     use_looks(StructureLooks::installed(set));
+}
+
+/// The installed packages world files find what they name among, None before a program has said.
+pub(crate) fn packages() -> Option<Arc<PackageSet>> {
+    match OBJECTS.read().unwrap_or_else(|e| e.into_inner()).clone() {
+        Some(Objects::Packages(set)) => Some(set),
+        _ => None,
+    }
 }
 
 /// From here on, worlds in world files' structures wear `looks`, as fixture tests give the stock

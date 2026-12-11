@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cave-theme.schema.json",
+  "title": "Cave theme",
+  "description": "A cave theme, a package's cave-themes asset: the colours a cave network's rock and its walkable floors are drawn in, and its stone's grain. A network names it in its record's theme.",
+  "type": "object",
+  "required": [
+    "rock",
+    "floor",
+    "grain"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "rock": {
+      "$ref": "#/$defs/rgb",
+      "description": "its rock's colour, sRGB"
+    },
+    "floor": {
+      "$ref": "#/$defs/rgb",
+      "description": "the colour of rock a character can walk on, sRGB"
+    },
+    "grain": {
+      "enum": [
+        "jagged",
+        "smooth",
+        "carved",
+        "mined"
+      ],
+      "description": "its stone's grain: jagged facets, smooth swells, carved chisel strokes or mined pick gouges"
+    }
+  },
+  "$defs": {
+    "rgb": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 255
+      },
+      "minItems": 3,
+      "maxItems": 3
+    }
+  }
+}

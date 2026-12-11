@@ -1,4 +1,5 @@
-use super::caves::{CaveGround, cave_mesh, theme_of};
+use super::caves::{CaveGround, cave_mesh};
+use wanderdelve_ground::cave_themes::CaveTheme;
 
 /// Flat ground at height 0, a mouth west of x = 0, grass green.
 struct Flat;
@@ -47,7 +48,7 @@ fn walkable_floors_are_lighter_than_walls() {
     let (p, i) = floor_and_wall(10.0, -40.0);
     let mesh = cave_mesh(
         std::iter::once((p.as_slice(), i.as_slice())),
-        theme_of(false),
+        &CaveTheme::plain(false),
         &Flat,
     );
     assert_eq!(mesh.len(), 6);
@@ -71,7 +72,7 @@ fn deep_rock_gets_no_day_and_rock_near_the_ground_does() {
     let (near, _) = floor_and_wall(10.0, -3.0);
     let mesh = cave_mesh(
         [(deep.as_slice(), i.as_slice()), (near.as_slice(), i.as_slice())].into_iter(),
-        0,
+        &CaveTheme::plain(false),
         &Flat,
     );
     assert_eq!(mesh[0].day, 0.0);
@@ -82,7 +83,11 @@ fn deep_rock_gets_no_day_and_rock_near_the_ground_does() {
 #[test]
 fn in_a_mouth_what_lies_along_the_ground_is_drawn_as_the_ground() {
     let (p, i) = floor_and_wall(-10.0, -1.0);
-    let mesh = cave_mesh(std::iter::once((p.as_slice(), i.as_slice())), 0, &Flat);
+    let mesh = cave_mesh(
+        std::iter::once((p.as_slice(), i.as_slice())),
+        &CaveTheme::plain(false),
+        &Flat,
+    );
     assert!(
         mesh[..3].iter().all(|v| v.ground == 1.0),
         "the floor's the ground"
@@ -96,7 +101,30 @@ fn in_a_mouth_what_lies_along_the_ground_is_drawn_as_the_ground() {
 }
 
 #[test]
-fn hewn_networks_are_mined() {
-    assert_eq!(super::caves::THEMES[theme_of(true)], "mined");
-    assert_eq!(super::caves::THEMES[theme_of(false)], "jagged");
+fn a_plain_networks_grain_is_mined_where_its_hewn_else_jagged() {
+    let (p, i) = floor_and_wall(10.0, -40.0);
+    let grain = |hewn| {
+        cave_mesh(
+            std::iter::once((p.as_slice(), i.as_slice())),
+            &CaveTheme::plain(hewn),
+            &Flat,
+        )[0]
+        .theme
+    };
+    assert_eq!(grain(true), 3.0, "mined");
+    assert_eq!(grain(false), 0.0, "jagged");
+}
+
+#[test]
+fn a_themes_colours_and_grain_are_its_own() {
+    let (p, i) = floor_and_wall(10.0, -40.0);
+    let theme = CaveTheme {
+        rock: [255, 0, 0],
+        floor: [0, 0, 255],
+        grain: "carved".into(),
+    };
+    let mesh = cave_mesh(std::iter::once((p.as_slice(), i.as_slice())), &theme, &Flat);
+    assert_eq!(mesh[0].theme, 2.0);
+    assert_eq!(mesh[0].color, [0.0, 0.0, 1.0], "the floor");
+    assert_eq!(mesh[3].color, [1.0, 0.0, 0.0], "the wall");
 }
