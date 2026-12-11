@@ -36,7 +36,8 @@ fn reads_as_it_was_made() {
     let p = Package::read(&fixture()).unwrap();
     assert_eq!(p.manifest.slug, "fixture");
     assert!(p.is_world());
-    assert_eq!(p.records.len(), 5);
+    assert_eq!(p.records.len(), 6);
+    assert!(p.records.get("classes", "wanderer").is_some(), "its class");
     assert_eq!(
         p.records.get("items", "custom_items/iron-ring").unwrap()["itemLevel"],
         25

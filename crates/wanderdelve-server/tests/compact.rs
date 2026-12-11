@@ -194,6 +194,26 @@ fn a_land_package_s_records_are_checked_too_and_cant_change_another_package_s() 
 }
 
 #[test]
+fn a_world_no_one_can_play_for_want_of_a_land_or_a_class_is_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    let package = copy(dir.path());
+    std::fs::remove_dir_all(package.join("lands")).unwrap();
+    std::fs::remove_dir_all(package.join("records/classes")).unwrap();
+    let done = compact(&package, &packages(dir.path()));
+    assert!(done.release.is_none());
+    for want in [
+        "the World has no Land: it needs one of its own or from a package it needs",
+        "the World has no class for its characters to take",
+    ] {
+        assert!(
+            done.problems.iter().any(|p| p == want),
+            "{want} in {:#?}",
+            done.problems
+        );
+    }
+}
+
+#[test]
 fn a_package_that_wont_read_says_where() {
     let dir = tempfile::tempdir().unwrap();
     let package = copy(dir.path());

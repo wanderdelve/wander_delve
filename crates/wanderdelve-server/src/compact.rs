@@ -58,7 +58,10 @@ fn load(source: &Path, packages: &Path, package: &Package, problems: &mut Vec<St
     }
     if package.is_world() {
         match wanderdelve_world::World::read_package(set.clone(), slug) {
-            Ok(world) => problems.extend(references(&world, package, true)),
+            Ok(world) => {
+                problems.extend(playable(&world));
+                problems.extend(references(&world, package, true));
+            }
             Err(e) => problems.push(e.to_string()),
         }
     } else if !package.lands.is_empty() {
@@ -144,6 +147,18 @@ fn unknown_biomes(set: &PackageSet, all: &[BiomeAsset], slug: &str, key: &str) -
             .collect(),
         Err(e) => vec![format!("{file}: {e}")],
     }
+}
+
+/// What a World lacks for anyone to play it: a Land, its own or a package's it needs, and a class.
+fn playable(world: &wanderdelve_world::World) -> Vec<String> {
+    let mut out = Vec::new();
+    if world.continents.is_empty() {
+        out.push("the World has no Land: it needs one of its own or from a package it needs".to_string());
+    }
+    if world.classes.is_empty() {
+        out.push("the World has no class for its characters to take".to_string());
+    }
+    out
 }
 
 /// The records of a package that isn't a World that change another package's (`$overrides`):
