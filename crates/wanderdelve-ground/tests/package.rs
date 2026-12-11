@@ -263,18 +263,14 @@ fn a_package_worlds_object_kinds_are_found_where_their_ids_say() {
         "a bare id is the World's own"
     );
     assert_eq!(key("b001"), None, "not the World's own");
-    assert_eq!(
-        key("built:b001").as_deref(),
-        Some("stock-objects:b001"),
-        "the old form, anywhere"
-    );
+    assert_eq!(key("built:b001"), None, "no package is built");
     assert_eq!(key("stock-objects:nope"), None);
     assert_eq!(key("stock-trees:b001"), None);
 
     assert!(ground.kind_edge("stock-objects:b001", 1.0) > ground.kind_edge("stool", 1.0));
     assert!(ground.kind_edge("stool", 1.0) > 0.0);
     assert_eq!(ground.kind_edge("b001", 1.0), 0.0);
-    assert!(ground.seen_through("built:b001").unwrap());
+    assert!(ground.seen_through("stock-objects:b001").unwrap());
     assert!(!ground.seen_through("stool").unwrap());
     assert_eq!(
         ground.package_object_tags("stock-objects:b001"),
@@ -284,7 +280,7 @@ fn a_package_worlds_object_kinds_are_found_where_their_ids_say() {
 }
 
 #[test]
-fn a_package_worlds_quests_find_the_objects_they_name_however_each_names_them() {
+fn a_package_worlds_quests_find_the_objects_they_name() {
     let dir = tempfile::tempdir().unwrap();
     let mut stock = Package::new(Manifest::new("stock-objects", Kind::Assets, "Stock"));
     stock
@@ -307,14 +303,14 @@ fn a_package_worlds_quests_find_the_objects_they_name_however_each_names_them() 
         .insert("objects", "stool", object([2.0, 2.0], 2.0, false))
         .unwrap();
     let kit = json!({"id": "kit00001", "name": "Kit",
-        "makes": {"item": "kit00001", "uses": [], "near": "built:b001"}});
+        "makes": {"item": "kit00001", "uses": [], "near": "stock-objects:b001"}});
     p.records.insert("items", "mine/kit00001", map(kit)).unwrap();
     let mut land = Land::new("main").unwrap();
     land.ground.insert(0, 0, Chunk::flat(40));
     let quest = json!({"id": "sit00001", "name": "Sit", "giver": "hols",
     "objectPools": [{"id": "seats", "type": "stool", "show": 1, "spots": [{"at": [900, 900]}]}],
     "objectives": [
-        {"id": "a", "use": "kind:built:b001", "count": 1, "text": "Touch a crate"},
+        {"id": "a", "use": "kind:stock-objects:b001", "count": 1, "text": "Touch a crate"},
         {"id": "b", "bring": "pelt0001", "count": 1, "drops": [{"objectKind": "small:stool", "chance": 1}]}
     ]});
     land.records.insert("quests", "sit00001", map(quest)).unwrap();
@@ -324,7 +320,7 @@ fn a_package_worlds_quests_find_the_objects_they_name_however_each_names_them() 
     let mut placed = Placement::new("stool", 200.0, 100.0);
     placed.by_hand = true;
     land.placements.add(placed).unwrap();
-    let mut placed = Placement::new("built:zzzz", 300.0, 100.0);
+    let mut placed = Placement::new("zzzz", 300.0, 100.0);
     placed.by_hand = true;
     land.placements.add(placed).unwrap();
     p.lands.insert("main".into(), land);

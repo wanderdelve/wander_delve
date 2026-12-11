@@ -109,7 +109,7 @@ pub(crate) struct FixtureThing {
 /// Places `things` by hand in World `world`, with their kinds its own.
 fn place_things(world: &mut Package, things: &[FixtureThing]) {
     for th in things {
-        let id = th.object.kind.strip_prefix("built:").unwrap();
+        let id = th.object.kind.as_str();
         let footprint: Value = serde_json::from_str(&th.footprint).unwrap();
         own_kind(
             world,

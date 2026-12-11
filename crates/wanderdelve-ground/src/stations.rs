@@ -99,8 +99,8 @@ mod tests {
             ..Default::default()
         };
         let objects = [
-            object("obj00001", &format!("built:{anvil}"), 100.0, 10.0),
-            object("obj00002", "built:oven0001", 10.0, 500.0),
+            object("obj00001", &format!("stock-objects:{anvil}"), 100.0, 10.0),
+            object("obj00002", "oven0001", 10.0, 500.0),
             object("obj00003", "boulder", 10.0, 10.0),
         ];
         place(&mut world, &objects);

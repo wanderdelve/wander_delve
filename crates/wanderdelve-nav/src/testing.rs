@@ -406,11 +406,10 @@ pub fn stand_structure(world: &mut Package, structure: &str, placement: Value) {
         .unwrap();
 }
 
-/// Gives World `world` kinds of its own, `built:<id>`, each defined as `kinds` gives it.
+/// Gives World `world` kinds of its own, by bare id, each defined as `kinds` gives it.
 pub fn add_kinds(world: &mut Package, kinds: &[(&str, String)]) {
     for (kind, entry) in kinds {
-        let id = kind.strip_prefix("built:").unwrap_or(kind);
-        testing::own_kind(world, id, serde_json::from_str(entry).unwrap());
+        testing::own_kind(world, kind, serde_json::from_str(entry).unwrap());
     }
 }
 

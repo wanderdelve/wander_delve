@@ -932,7 +932,7 @@ impl crate::ground::TileSource for LampLawn {
             return Vec::new();
         }
         vec![crate::ground::tiles::PlacedObject {
-            kind: "built:lamp".into(),
+            kind: "lamp".into(),
             at: [100.0, 0.0, 100.0],
             yaw: 0.0,
             scale: 1.0,
@@ -944,8 +944,7 @@ impl crate::ground::TileSource for LampLawn {
     fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
         let lamp = br##"{"palette": [{"color": "#555555"}], "pieces": [{"type": "box", "size": [0.3, 0.3, 0.3], "at": [0, 0.15, 0]}],
             "light": {"color": "#ffb060", "night": true, "radius": 15, "strength": 1.5, "at": [0, 6, 0]}}"##;
-        (kind == "built:lamp")
-            .then(|| std::sync::Arc::new(crate::objects::recipe::Recipe::parse(lamp).unwrap()))
+        (kind == "lamp").then(|| std::sync::Arc::new(crate::objects::recipe::Recipe::parse(lamp).unwrap()))
     }
 }
 
@@ -1090,7 +1089,7 @@ impl crate::ground::TileSource for LampCrate {
         let mut objects = LampLawn(self.0).placed_objects(tx, tz);
         if (tx, tz) == (0, 0) {
             objects.push(crate::ground::tiles::PlacedObject {
-                kind: "built:crate".into(),
+                kind: "crate".into(),
                 at: [104.0, 0.0, 106.0],
                 yaw: 0.0,
                 scale: 1.0,
@@ -1104,7 +1103,7 @@ impl crate::ground::TileSource for LampCrate {
     fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
         let crate_box =
             br##"{"palette": [{"color": "#aaaaaa"}], "pieces": [{"type": "box", "size": [3, 3, 3], "at": [0, 1.5, 0]}]}"##;
-        if kind == "built:crate" {
+        if kind == "crate" {
             return Some(std::sync::Arc::new(
                 crate::objects::recipe::Recipe::parse(crate_box).unwrap(),
             ));
@@ -1232,7 +1231,7 @@ impl crate::ground::tiles::TileSource for CaveLamp {
         let mut objects = self.0.placed_objects(tx, tz);
         if here {
             objects.push(crate::ground::tiles::PlacedObject {
-                kind: "built:crate".into(),
+                kind: "crate".into(),
                 at: [550.0, -20.0, 455.0],
                 yaw: 0.0,
                 scale: 1.0,
@@ -1243,7 +1242,7 @@ impl crate::ground::tiles::TileSource for CaveLamp {
         }
         if self.1 && here {
             objects.push(crate::ground::tiles::PlacedObject {
-                kind: "built:lamp".into(),
+                kind: "lamp".into(),
                 at,
                 yaw: 0.0,
                 scale: 1.0,
@@ -1256,10 +1255,10 @@ impl crate::ground::tiles::TileSource for CaveLamp {
     }
     fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
         let recipe: &[u8] = match kind {
-            "built:lamp" => {
+            "lamp" => {
                 br##"{"palette": [], "pieces": [], "light": {"color": "#ffb86b", "motion": "steady", "night": true, "radius": 40, "strength": 1, "at": [0, 8, 0]}}"##
             }
-            "built:crate" => {
+            "crate" => {
                 br##"{"palette": [{"color": "#aaaaaa"}], "pieces": [{"type": "box", "size": [3, 3, 3], "at": [0, 1.5, 0]}]}"##
             }
             _ => return None,
@@ -1712,9 +1711,9 @@ impl crate::ground::TileSource for RangedBoxes {
             night: None,
         };
         let mut out: Vec<_> = (0..6)
-            .map(|i| placed("built:ranged", 100.0 + 8.0 * f64::from(i), 100.0))
+            .map(|i| placed("ranged", 100.0 + 8.0 * f64::from(i), 100.0))
             .collect();
-        out.push(placed("built:red", 120.0, 112.0));
+        out.push(placed("red", 120.0, 112.0));
         out
     }
     fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
@@ -1722,8 +1721,8 @@ impl crate::ground::TileSource for RangedBoxes {
             "pieces": [{"type": "box", "size": [5, 1, 5], "at": [0, 0.5, 0]}]}"##;
         let red = br##"{"palette": [{"color": "#ff0000"}], "pieces": [{"type": "box", "size": [5, 1, 5], "at": [0, 0.5, 0]}]}"##;
         let bytes: &[u8] = match kind {
-            "built:ranged" => ranged,
-            "built:red" => red,
+            "ranged" => ranged,
+            "red" => red,
             _ => return None,
         };
         Some(std::sync::Arc::new(
@@ -1791,7 +1790,7 @@ impl crate::ground::TileSource for Tufts {
         (0..5)
             .flat_map(|i| (0..3).map(move |j| (i, j)))
             .map(|(i, j)| crate::ground::tiles::PlacedObject {
-                kind: "built:tuft".into(),
+                kind: "tuft".into(),
                 at: [98.0 + f64::from(i), 0.0, 100.0 + f64::from(j)],
                 yaw: f64::from(i * 3 + j),
                 scale: 1.0,
@@ -1802,7 +1801,7 @@ impl crate::ground::TileSource for Tufts {
             .collect()
     }
     fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
-        if kind != "built:tuft" {
+        if kind != "tuft" {
             return None;
         }
         let strips: Vec<Vec<[f64; 5]>> = (0..9)

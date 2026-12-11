@@ -494,7 +494,7 @@
           ],
           "properties": {
             "use": {
-              "description": "a placed object, by its id; kind:<type> for any placed object of a kind, built:<id>, in the objective's area; or pool:<id> for any of one of the quest's object pools. Placed objects stay when used, and a pool's go",
+              "description": "a placed object, by its id; kind:<type> for any placed object of a kind, <package>:<id> or a bare id for the World's own, in the objective's area; or pool:<id> for any of one of the quest's object pools. Placed objects stay when used, and a pool's go",
               "anyOf": [
                 {
                   "$ref": "#/$defs/elsewhere"
@@ -609,7 +609,7 @@
             "objectKind": {
               "type": "string",
               "minLength": 1,
-              "description": "any placed object of this kind, built:<id>"
+              "description": "any placed object of this kind, <package>:<id> or a bare id for the World's own"
             },
             "area": {
               "$ref": "common.schema.json#/$defs/id",
@@ -821,7 +821,7 @@
         "type": {
           "type": "string",
           "minLength": 1,
-          "description": "an object from the object store, built:<id>: a stock one or the world's own"
+          "description": "an object, <package>:<id> or a bare id for the World's own"
         },
         "show": {
           "type": "integer",

@@ -320,7 +320,7 @@ fn a_ranged_colours_corners_carry_their_palette_colour_and_only_their_shade() {
 
 #[test]
 fn a_ranged_kinds_part_carries_its_ranges_and_each_copy_its_own_number() {
-    let recipes = [("built:ranged".to_string(), std::sync::Arc::new(ranged_recipe()))]
+    let recipes = [("ranged".to_string(), std::sync::Arc::new(ranged_recipe()))]
         .into_iter()
         .collect();
     let source: crate::ground::loader::Shared = std::sync::Arc::new(Placed(recipes));
@@ -403,23 +403,20 @@ impl crate::ground::tiles::TileSource for Placed {
             night: None,
         };
         if (tx, tz) == (2, 0) {
-            return vec![
-                at("built:b06ehn4o", 1.0, 1.0, 8.0),
-                at("built:b1gvz6c3", 3.0, 1.0, 4.0),
-            ];
+            return vec![at("b06ehn4o", 1.0, 1.0, 8.0), at("b1gvz6c3", 3.0, 1.0, 4.0)];
         }
         if (tx, tz) == (3, 0) {
             return vec![
-                at("built:bmill002", 1.0, 1.0, 4.0),
-                at("built:bmill010", 3.0, 1.0, 4.0),
-                at("built:bmill002", 5.0, 2.0, 4.0),
+                at("bmill002", 1.0, 1.0, 4.0),
+                at("bmill010", 3.0, 1.0, 4.0),
+                at("bmill002", 5.0, 2.0, 4.0),
             ];
         }
         if (tx, tz) == (4, 0) {
-            return vec![at("built:b0e0c5ed", 1.0, 1.0, 6.0)];
+            return vec![at("b0e0c5ed", 1.0, 1.0, 6.0)];
         }
         if (tx, tz) == (5, 0) {
-            return vec![at("built:bvill014", 1.0, 1.0, 6.0)];
+            return vec![at("bvill014", 1.0, 1.0, 6.0)];
         }
         if (tx, tz) == (6, 0) {
             let looks = |colors: &[&str], east: &str| {
@@ -430,37 +427,34 @@ impl crate::ground::tiles::TileSource for Placed {
             };
             let red = looks(&["#aa2020"], "OAKBY");
             return vec![
-                at("built:bvill014", 1.0, 1.0, 6.0),
+                at("bvill014", 1.0, 1.0, 6.0),
                 crate::ground::tiles::PlacedObject {
                     looks: red.clone(),
                     night: None,
-                    ..at("built:bvill014", 2.0, 1.0, 6.0)
+                    ..at("bvill014", 2.0, 1.0, 6.0)
                 },
                 crate::ground::tiles::PlacedObject {
                     looks: red,
                     night: None,
-                    ..at("built:bvill014", 3.0, 1.0, 6.0)
+                    ..at("bvill014", 3.0, 1.0, 6.0)
                 },
                 crate::ground::tiles::PlacedObject {
                     looks: looks(&[], "ASHFORD"),
-                    ..at("built:bvill014", 4.0, 1.0, 6.0)
+                    ..at("bvill014", 4.0, 1.0, 6.0)
                 },
             ];
         }
         if (tx, tz) == (7, 0) {
-            return vec![
-                at("built:ranged", 1.0, 1.0, 1.0),
-                at("built:ranged", 7.0, 1.0, 1.0),
-            ];
+            return vec![at("ranged", 1.0, 1.0, 1.0), at("ranged", 7.0, 1.0, 1.0)];
         }
         if (tx, tz) != (0, 0) {
             return Vec::new();
         }
         vec![
-            at("built:bfarm001", 1.0, 1.0, 2.0),
-            at("built:bfarm001", 5.0, 6.0, 2.0),
-            at("built:bband001", 9.0, 1.0, 3.0),
-            at("built:nowhere", 9.0, 1.0, 3.0),
+            at("bfarm001", 1.0, 1.0, 2.0),
+            at("bfarm001", 5.0, 6.0, 2.0),
+            at("bband001", 9.0, 1.0, 3.0),
+            at("nowhere", 9.0, 1.0, 3.0),
         ]
     }
     fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<super::recipe::Recipe>> {
@@ -491,18 +485,14 @@ fn a_tiles_copies_go_with_each_kinds_mesh_made_once() {
     let recipes = stock_recipes()
         .unwrap()
         .into_iter()
-        .map(|(id, r)| (format!("built:{id}"), std::sync::Arc::new(r)))
+        .map(|(id, r)| (id, std::sync::Arc::new(r)))
         .collect();
     let source: crate::ground::loader::Shared = std::sync::Arc::new(Placed(recipes));
     let mut built = crate::passes::objects::Kept::default();
     let made = crate::passes::objects::make(&source, (0, 0), &mut built);
     let kinds: Vec<&str> = made.meshes.iter().map(|(k, _)| k.as_str()).collect();
-    assert_eq!(
-        kinds,
-        ["built:bfarm001", "built:bband001"],
-        "the unknown kind isn't drawn"
-    );
-    assert_eq!(made.copies[1].0, "built:bfarm001");
+    assert_eq!(kinds, ["bfarm001", "bband001"], "the unknown kind isn't drawn");
+    assert_eq!(made.copies[1].0, "bfarm001");
     let bales = &made.copies[1].1;
     assert_eq!(bales.len(), 2);
     assert_eq!((bales[0].foot, bales[0].yaw), ([1.0, 2.0, 10.0], 0.5));
@@ -558,17 +548,17 @@ fn a_large_lofi_copy_is_drawn_whole_near_and_lofi_far() {
     use crate::passes::objects::{FADE_FT, LARGE_FT, LOFI_FT, SMALL_FT, make};
     let mut bale = stock_recipes().unwrap().remove("bfarm001").unwrap();
     bale.lofi = true;
-    let recipes = [("built:bfarm001".to_string(), std::sync::Arc::new(bale))].into();
+    let recipes = [("bfarm001".to_string(), std::sync::Arc::new(bale))].into();
     let source: crate::ground::loader::Shared = std::sync::Arc::new(Placed(recipes));
     let made = make(&source, (0, 0), &mut Default::default());
     let kinds: Vec<&str> = made.meshes.iter().map(|(k, _)| k.as_str()).collect();
-    assert_eq!(kinds, ["built:bfarm001", "built:bfarm001#lofi"]);
+    assert_eq!(kinds, ["bfarm001", "bfarm001#lofi"]);
     let reaches = |kind: &str| -> Vec<[f32; 3]> {
         let copies = &made.copies.iter().find(|(k, _)| k == kind).unwrap().1;
         copies.iter().map(|c| [c.from, c.out_from, c.out_to]).collect()
     };
     assert_eq!(
-        reaches("built:bfarm001"),
+        reaches("bfarm001"),
         [
             [0.0, SMALL_FT - FADE_FT, SMALL_FT],
             [0.0, LOFI_FT, LOFI_FT + FADE_FT]
@@ -576,7 +566,7 @@ fn a_large_lofi_copy_is_drawn_whole_near_and_lofi_far() {
         "the small one isn't lo-fi; the large one shrinks away past LOFI_FT"
     );
     assert_eq!(
-        reaches("built:bfarm001#lofi"),
+        reaches("bfarm001#lofi"),
         [[LOFI_FT, LARGE_FT - FADE_FT, LARGE_FT]]
     );
 }
@@ -683,7 +673,7 @@ fn a_tree_is_drawn_by_its_pictured_parts_each_picture_decoded_once() {
     let recipes = stock_recipes()
         .unwrap()
         .into_iter()
-        .map(|(id, r)| (format!("built:{id}"), std::sync::Arc::new(r)))
+        .map(|(id, r)| (id, std::sync::Arc::new(r)))
         .collect();
     let source: crate::ground::loader::Shared = std::sync::Arc::new(Placed(recipes));
     let mut kept = crate::passes::objects::Kept::default();
@@ -702,8 +692,8 @@ fn a_tree_is_drawn_by_its_pictured_parts_each_picture_decoded_once() {
     assert_eq!(
         parts,
         [
-            ("built:b06ehn4o", vec![Some("bark:palm"), Some("sheet:palm")]),
-            ("built:b1gvz6c3", vec![None, Some("sheet:broadleaf")]),
+            ("b06ehn4o", vec![Some("bark:palm"), Some("sheet:palm")]),
+            ("b1gvz6c3", vec![None, Some("sheet:broadleaf")]),
         ]
     );
     let decoded: Vec<(&str, [u32; 2], usize)> = made
@@ -810,7 +800,7 @@ fn tiled_kinds_wear_overlays_their_images_in_their_own_colours_made_once_a_kind(
     let recipes: std::collections::HashMap<_, _> = stock_recipes()
         .unwrap()
         .into_iter()
-        .map(|(id, r)| (format!("built:{id}"), std::sync::Arc::new(r)))
+        .map(|(id, r)| (id, std::sync::Arc::new(r)))
         .collect();
     let source: crate::ground::loader::Shared = std::sync::Arc::new(Placed(recipes.clone()));
     let mut kept = crate::passes::objects::Kept::default();
@@ -824,20 +814,14 @@ fn tiled_kinds_wear_overlays_their_images_in_their_own_colours_made_once_a_kind(
     assert_eq!(
         parts,
         [
-            (
-                "built:bmill002",
-                vec![&Wears::Plain, &overlay("built:bmill002@bithtch0")]
-            ),
-            (
-                "built:bmill010",
-                vec![&Wears::Plain, &overlay("built:bmill010@bithtch0")]
-            ),
+            ("bmill002", vec![&Wears::Plain, &overlay("bmill002@bithtch0")]),
+            ("bmill010", vec![&Wears::Plain, &overlay("bmill010@bithtch0")]),
         ]
     );
     let thatch =
         &super::images::images(&wanderdelve_source::package::Package::read(&stock_objects()).unwrap())
             .unwrap()["bithtch0"];
-    for (picture, kind) in made.pictures.iter().zip(["built:bmill002", "built:bmill010"]) {
+    for (picture, kind) in made.pictures.iter().zip(["bmill002", "bmill010"]) {
         assert_eq!(picture.key, format!("{kind}@bithtch0"));
         assert!(picture.crisp, "{kind}: drawn crisp");
         assert_eq!(picture.levels, [thatch.rgba(&recipes[kind].colors(&[]))]);
@@ -895,13 +879,13 @@ fn decals_are_overlays_in_their_kinds_colours() {
     let recipes: std::collections::HashMap<_, _> = stock_recipes()
         .unwrap()
         .into_iter()
-        .map(|(id, r)| (format!("built:{id}"), std::sync::Arc::new(r)))
+        .map(|(id, r)| (id, std::sync::Arc::new(r)))
         .collect();
     let source: crate::ground::loader::Shared = std::sync::Arc::new(Placed(recipes.clone()));
     let made = crate::passes::objects::make(&source, (4, 0), &mut Default::default());
     let (kind, parts) = &made.meshes[0];
     let overlay = parts.last().unwrap();
-    assert_eq!(overlay.wears, Wears::Overlay("built:b0e0c5ed@bihqgk08".into()));
+    assert_eq!(overlay.wears, Wears::Overlay("b0e0c5ed@bihqgk08".into()));
     assert_eq!(overlay.corners.len(), 6, "one decal, two triangles");
     assert!(
         overlay.corners.iter().all(|c| c.edge_on == 0.0),
@@ -942,7 +926,7 @@ fn signs_show_their_words_in_their_ink() {
     let recipes: std::collections::HashMap<_, _> = stock_recipes()
         .unwrap()
         .into_iter()
-        .map(|(id, r)| (format!("built:{id}"), std::sync::Arc::new(r)))
+        .map(|(id, r)| (id, std::sync::Arc::new(r)))
         .collect();
     let source: crate::ground::loader::Shared = std::sync::Arc::new(Placed(recipes.clone()));
     let made = crate::passes::objects::make(&source, (5, 0), &mut Default::default());
@@ -953,11 +937,8 @@ fn signs_show_their_words_in_their_ink() {
         .filter(|w| **w != Wears::Plain)
         .collect();
     let overlay = |key: &str| Wears::Overlay(key.into());
-    assert_eq!(
-        signs,
-        [&overlay("built:bvill014#sign0"), &overlay("built:bvill014#sign1")]
-    );
-    let recipe = &recipes["built:bvill014"];
+    assert_eq!(signs, [&overlay("bvill014#sign0"), &overlay("bvill014#sign1")]);
+    let recipe = &recipes["bvill014"];
     let texts: Vec<&super::decals::Text> = recipe.pieces.iter().flat_map(|p| &p.texts).collect();
     for (sign, text) in made.pictures.iter().zip(texts) {
         let layout = super::lettering::layout_text(&text.text, text.spot.size[0], text.spot.size[1]);
@@ -974,15 +955,15 @@ fn placed_objects_wear_their_own_colours_and_wording_sharing_a_mesh_where_they_l
     let recipes: std::collections::HashMap<_, _> = stock_recipes()
         .unwrap()
         .into_iter()
-        .map(|(id, r)| (format!("built:{id}"), std::sync::Arc::new(r)))
+        .map(|(id, r)| (id, std::sync::Arc::new(r)))
         .collect();
     let source: crate::ground::loader::Shared = std::sync::Arc::new(Placed(recipes.clone()));
     let made = crate::passes::objects::make(&source, (6, 0), &mut Default::default());
     let kinds: Vec<&str> = made.meshes.iter().map(|(k, _)| k.as_str()).collect();
     let (plain, red, ashford) = (
-        "built:bvill014",
-        "built:bvill014~#aa2020~east=OAKBY",
-        "built:bvill014~~east=ASHFORD",
+        "bvill014",
+        "bvill014~#aa2020~east=OAKBY",
+        "bvill014~~east=ASHFORD",
     );
     assert_eq!(kinds, [plain, red, ashford]);
     let copies: Vec<(&str, usize)> = made.copies.iter().map(|(k, c)| (k.as_str(), c.len())).collect();
@@ -998,7 +979,7 @@ fn placed_objects_wear_their_own_colours_and_wording_sharing_a_mesh_where_they_l
         let plain = parts.iter().find(|p| p.wears == Wears::Plain).unwrap();
         plain.corners.iter().map(|c| c.color).collect()
     };
-    let recipe = &recipes["built:bvill014"];
+    let recipe = &recipes["bvill014"];
     let built = |params: &[String]| super::build::object_mesh(recipe, params).unwrap().colors;
     assert_eq!(colors(red), built(&["#aa2020".to_string()]));
     assert_ne!(colors(red), colors(plain));

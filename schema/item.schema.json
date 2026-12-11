@@ -170,7 +170,7 @@
         "near": {
           "type": "string",
           "minLength": 1,
-          "description": "a placed object kind, built:<id>, it has to be used within 30 ft of"
+          "description": "a placed object kind, <package>:<id> or a bare id for the World's own, it has to be used within 30 ft of"
         }
       }
     },

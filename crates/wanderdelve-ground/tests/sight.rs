@@ -150,12 +150,12 @@ fn seen_through_by_kind() {
     let source = wanderdelve_world::source::Source::package(set, "bare").unwrap();
     let g = wanderdelve_ground::Ground::of(Arc::new(source), "main");
     for (id, want) in [
-        ("b0042di0", true),
-        ("b001devo", false),
+        ("stock-objects:b0042di0", true),
+        ("stock-objects:b001devo", false),
         ("obj00002", true),
         ("obj00001", false),
     ] {
-        assert_eq!(g.seen_through(&format!("built:{id}")).unwrap(), want, "{id}");
+        assert_eq!(g.seen_through(id).unwrap(), want, "{id}");
     }
     assert!(!g.seen_through("boulder").unwrap());
 }

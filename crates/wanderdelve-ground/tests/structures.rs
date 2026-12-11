@@ -97,7 +97,7 @@ fn cottage_with(key: &str, objects: Value, turn: f64) -> (TempDir, Ground) {
 /// with it, in the plate they stand in.
 #[test]
 fn stands_structures_objects() {
-    let altar = json!([{"type": "built:altar", "at": [8, 12], "yaw": 0, "scale": 1, "footprint": {"rect": [4, 4]}, "height": 4}]);
+    let altar = json!([{"type": "altar", "at": [8, 12], "yaw": 0, "scale": 1, "footprint": {"rect": [4, 4]}, "height": 4}]);
     // Turned a quarter, the cottage's x runs south: the altar 8 ft along it is 8 ft south.
     let (_dir, g) = cottage_with("objects", altar, 90.0);
     assert!(

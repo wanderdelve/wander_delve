@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "object.schema.json",
   "title": "objects/<id>.json",
-  "description": "A built object: a kind of object put together from primitive pieces. Placed as \"built:<id>\".",
+  "description": "A built object: a kind of object put together from primitive pieces. Placed as <package>:<id>, or by bare id in its own package.",
   "type": "object",
   "required": [
     "id",

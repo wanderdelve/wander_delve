@@ -89,7 +89,7 @@ pub trait TileSource {
         Vec::new()
     }
 
-    /// A kind of built object's definition, `built:<id>`, or None for one it hasn't got.
+    /// A kind of built object's definition, `<slug>:<id>`, or None for one it hasn't got.
     fn object_recipe(&self, _kind: &str) -> Option<Arc<crate::objects::recipe::Recipe>> {
         None
     }

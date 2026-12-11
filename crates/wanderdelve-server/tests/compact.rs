@@ -127,7 +127,7 @@ fn placements_naming_objects_that_arent_there_are_reported_with_where_the_first_
     std::fs::write(&chunk, text.replacen("\"oak\"", "\"stock-objects:b0mt8cr7\"", 1)).unwrap();
     let lamp = package.join("lands/verdant/caves/old-mine.objects.jsonl");
     let text = std::fs::read_to_string(&lamp).unwrap();
-    std::fs::write(&lamp, text.replace("\"lamp\"", "\"built:bcave019\"")).unwrap();
+    std::fs::write(&lamp, text.replace("\"lamp\"", "\"stock-objects:bcave019\"")).unwrap();
 
     let done = compact(&package, &dir.path().join("packages"));
     assert!(done.release.is_none());
@@ -142,7 +142,7 @@ fn placements_naming_objects_that_arent_there_are_reported_with_where_the_first_
     );
     assert!(
         done.problems.iter().any(|p| p
-            == "lands/verdant/caves/old-mine.objects.jsonl: built:bcave019 names no object here (1 placed)"),
+            == "lands/verdant/caves/old-mine.objects.jsonl: stock-objects:bcave019 names no object here (1 placed)"),
         "{:#?}",
         done.problems
     );

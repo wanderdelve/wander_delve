@@ -30,7 +30,7 @@ use crate::ground::caves::CaveVertex;
 use crate::ground::loader::Shared;
 use crate::ground::tiles::{CaveNetwork, PlacedObject, TileSource};
 
-/// The object definitions a package has, by id, placed as `built:<id>`. One that doesn't read is
+/// The object definitions a package has, by id. One that doesn't read is
 /// left out, and the rest are drawn.
 pub(crate) fn recipes(package: &Package) -> HashMap<String, Recipe> {
     package
@@ -46,10 +46,8 @@ pub(crate) fn recipes(package: &Package) -> HashMap<String, Recipe> {
         .collect()
 }
 
-/// The kinds of built object there are to draw, by kind, `<slug>:<id>` and `built:<id>` (as world
-/// files and the built-in data name them), and the pictures they
-/// wear: from the packages read, a later one's in place of an earlier one's, and from the world,
-/// its own in place of a package's.
+/// The kinds of built object there are to draw, by kind, `<slug>:<id>`, and the pictures they
+/// wear, from the packages read.
 #[derive(Debug, Default, Clone)]
 pub struct Catalogue {
     pub recipes: HashMap<String, Arc<Recipe>>,
@@ -86,9 +84,7 @@ impl Catalogue {
             }
             for (id, recipe) in recipes(&package) {
                 let recipe = Arc::new(recipe);
-                out.recipes
-                    .insert(format!("{}:{id}", member.slug()), recipe.clone());
-                out.recipes.insert(format!("built:{id}"), recipe);
+                out.recipes.insert(format!("{}:{id}", member.slug()), recipe);
             }
             for (key, picture) in pictures::pictures(&package)? {
                 out.pictures.insert(key, Arc::new(picture));

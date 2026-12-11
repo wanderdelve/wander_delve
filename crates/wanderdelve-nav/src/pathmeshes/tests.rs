@@ -416,18 +416,15 @@ fn mine_blocks_world() -> Option<(TestWorld, [f64; 3])> {
         ..Object::new(kind, x, at[2])
     };
     let objects = [
-        block("built:low00001", at[0] + 2.0),
-        block("built:high0001", at[0] + 6.0),
-        block("built:high0001", at[0] + 16.0),
+        block("low00001", at[0] + 2.0),
+        block("high0001", at[0] + 6.0),
+        block("high0001", at[0] + 16.0),
     ];
     let w = mine_world_with(|world| {
         place_in_cave(world, "cane", &objects);
         add_kinds(
             world,
-            &[
-                ("built:low00001", block_kind(3.0)),
-                ("built:high0001", block_kind(6.0)),
-            ],
+            &[("low00001", block_kind(3.0)), ("high0001", block_kind(6.0))],
         );
     });
     Some((w, at))

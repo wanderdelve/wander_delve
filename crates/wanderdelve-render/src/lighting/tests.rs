@@ -15,7 +15,7 @@ fn placed_lights_shine_from_where_the_old_client_puts_them() {
         let o = &case["object"];
         let f = |v: &serde_json::Value| v.as_f64().unwrap();
         let object = PlacedObject {
-            kind: "built:lamp".into(),
+            kind: "lamp".into(),
             at: [f(&o["at"][0]), f(&case["y"]), f(&o["at"][1])],
             yaw: f(&o["yaw"]),
             scale: f(&o["scale"]),
@@ -45,7 +45,7 @@ fn a_placements_own_night_setting_wins_over_its_kinds() {
     }))
     .unwrap();
     let mut object = PlacedObject {
-        kind: "built:lamp".into(),
+        kind: "lamp".into(),
         at: [0.0; 3],
         yaw: 0.0,
         scale: 2.0,
@@ -382,7 +382,7 @@ impl crate::ground::tiles::TileSource for Lamps {
             .iter()
             .filter(|at| (at[0] / 512.0).floor() as i64 == tx && (at[2] / 512.0).floor() as i64 == tz)
             .map(|&at| PlacedObject {
-                kind: "built:lamp".into(),
+                kind: "lamp".into(),
                 at,
                 yaw: 0.0,
                 scale: 1.0,
@@ -393,7 +393,7 @@ impl crate::ground::tiles::TileSource for Lamps {
             .collect()
     }
     fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
-        (kind == "built:lamp").then(|| {
+        (kind == "lamp").then(|| {
             std::sync::Arc::new(
                 crate::objects::recipe::Recipe::parse(
                     br##"{"palette": [], "pieces": [], "light": {"color": "#ffb86b", "motion": "flicker", "night": true, "radius": 40, "strength": 1, "at": [0, 8, 0]}}"##,

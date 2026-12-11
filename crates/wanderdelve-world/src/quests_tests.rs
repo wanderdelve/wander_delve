@@ -27,7 +27,7 @@ const GOOD_QUESTS: &str = r##"[{
 	],
 	"requiresStanding": {"faction": "facttimb", "min": "neutral", "max": "revered"},
 	"sourceItems": [{"item": "unts0001", "count": 20, "drops": [{"creature": "basl0001", "chance": 0.5}]}],
-	"objectPools": [{"id": "shrines", "type": "built:shrine01", "show": 2, "spots": [
+	"objectPools": [{"id": "shrines", "type": "shrine01", "show": 2, "spots": [
 		{"at": [10, 20], "yaw": 1.2, "scale": 1},
 		{"at": [30, 40], "y": 43, "yaw": 0, "scale": 1.1, "colors": ["#aa8844"]}
 	]}],

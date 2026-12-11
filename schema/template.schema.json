@@ -53,7 +53,7 @@
         "properties": {
           "type": {
             "type": "string",
-            "description": "built:<id>, a stock object or the world's own; not a template"
+            "description": "an object, <package>:<id> or a bare id for the World's own; not a template"
           },
           "at": {
             "type": "array",

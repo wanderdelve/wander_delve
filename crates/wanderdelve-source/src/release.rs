@@ -232,7 +232,7 @@ mod tests {
         land.records.insert("quests", "q1", record).unwrap();
         land.ground.insert(0, 0, Chunk::flat(4));
         land.placements
-            .add(crate::placements::Placement::new("built:tree", 10.0, 10.0))
+            .add(crate::placements::Placement::new("tree", 10.0, 10.0))
             .unwrap();
         p.lands.insert("main".to_string(), land);
         p.assets

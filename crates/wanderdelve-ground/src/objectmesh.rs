@@ -393,7 +393,7 @@ mod tests {
         };
         place(
             &mut world,
-            &[object("built:low00001", 445.0), object("built:tall0001", 449.0)],
+            &[object("low00001", 445.0), object("tall0001", 449.0)],
         );
         let (_dir, g) = ground_with(&mut world);
         let tall = g

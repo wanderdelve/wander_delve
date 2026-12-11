@@ -171,15 +171,10 @@ fn a_path_inside_a_structure_goes_through_it() {
 fn a_path_doesnt_go_through_a_filled_doorway() {
     let crate_ = Object {
         y: Some(18.25),
-        ..Object::new("built:crate001", 440.0, 448.0)
+        ..Object::new("crate001", 440.0, 448.0)
     };
     let kind = r#"{"footprint":{"rect":[2,5]},"height":3,"sink":0}"#.to_string();
-    let g = stride(
-        hall_world_with(&[("built:crate001", kind)], &[crate_]),
-        3.0,
-        1.5,
-        false,
-    );
+    let g = stride(hall_world_with(&[("crate001", kind)], &[crate_]), 3.0, 1.5, false);
     let outside = ground_at(&g, 500.0, 452.0);
     let (west, east) = ([450.0, 18.25, 450.0], [470.0, 18.25, 450.0]);
     let way = find_path(&g, outside, west, 0.0, PATH_FAR_FT);
@@ -271,8 +266,8 @@ fn mobs_climb_steps_and_slopes_characters_cant() {
 /// tall, higher than a character steps, and no higher than a mob does.
 #[test]
 fn a_mob_steps_onto_an_objects_top() {
-    let block = Object::new("built:block001", 500.0, 480.0);
-    let w = hall_world_with(&[("built:block001", block_kind(3.0))], &[block]);
+    let block = Object::new("block001", 500.0, 480.0);
+    let w = hall_world_with(&[("block001", block_kind(3.0))], &[block]);
     let from = ground_at(&w, 490.0, 480.0);
     let to = [500.0, from[1], 480.0];
     let s = NavGround::at(&w, 500.0, 480.0).unwrap().unwrap();
@@ -307,14 +302,11 @@ fn a_mob_walks_up_a_face_too_steep_for_a_character() {
 /// its east side, at (504, 480), and another 6 ft tall on its own at (530, 480).
 fn blocks_world() -> TestWorld {
     hall_world_with(
+        &[("low00001", block_kind(3.0)), ("high0001", block_kind(6.0))],
         &[
-            ("built:low00001", block_kind(3.0)),
-            ("built:high0001", block_kind(6.0)),
-        ],
-        &[
-            Object::new("built:low00001", 500.0, 480.0),
-            Object::new("built:high0001", 504.0, 480.0),
-            Object::new("built:high0001", 530.0, 480.0),
+            Object::new("low00001", 500.0, 480.0),
+            Object::new("high0001", 504.0, 480.0),
+            Object::new("high0001", 530.0, 480.0),
         ],
     )
 }
@@ -354,13 +346,10 @@ fn a_mob_climbs_blocks_by_the_mesh() {
 /// ft across.
 fn gap_world(gap: f64) -> TestWorld {
     hall_world_with(
+        &[("low00001", block_kind(3.0)), ("high0001", block_kind(6.0))],
         &[
-            ("built:low00001", block_kind(3.0)),
-            ("built:high0001", block_kind(6.0)),
-        ],
-        &[
-            Object::new("built:low00001", 500.0, 480.0),
-            Object::new("built:high0001", 504.0 + gap, 480.0),
+            Object::new("low00001", 500.0, 480.0),
+            Object::new("high0001", 504.0 + gap, 480.0),
         ],
     )
 }

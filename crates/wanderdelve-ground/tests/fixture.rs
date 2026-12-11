@@ -99,7 +99,10 @@ fn first_tree(g: &Ground) -> Thing {
                     (o.x != th.x || o.z != th.z) && (o.x - th.x).abs() < 14.0 && (o.z - th.z).abs() < 14.0
                 })
             };
-            if let Some(th) = things.iter().find(|th| th.kind == "built:b09i95cn" && alone(th)) {
+            if let Some(th) = things
+                .iter()
+                .find(|th| th.kind == "stock-trees:b09i95cn" && alone(th))
+            {
                 return th.clone();
             }
         }
@@ -139,7 +142,7 @@ fn stops_moves_into_things() {
             "through a shed",
             [196.0, shed, 600.0],
             [204.0, shed, 600.0],
-            Some("a built:shed0001".into()),
+            Some("a shed0001".into()),
         ),
         (
             "over a shed",

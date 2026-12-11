@@ -193,7 +193,7 @@
         "object": {
           "type": "string",
           "minLength": 1,
-          "description": "the object it looks like, built:<id>: a stock one or the world's own"
+          "description": "the object it looks like, <package>:<id> or a bare id for the World's own"
         },
         "themes": {
           "type": "array",

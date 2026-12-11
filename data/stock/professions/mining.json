@@ -40,7 +40,7 @@
       "name": "Copper Vein",
       "level": 1,
       "skill": 1,
-      "object": "built:bcave012",
+      "object": "stock-objects:bcave012",
       "themes": [
         "rocky",
         "highlands",
@@ -78,7 +78,7 @@
       "id": "tin-vein",
       "name": "Tin Vein",
       "level": 13,
-      "object": "built:bcave012",
+      "object": "stock-objects:bcave012",
       "themes": [
         "rocky",
         "highlands",
@@ -116,7 +116,7 @@
       "id": "silver-vein",
       "name": "Silver Vein",
       "level": 15,
-      "object": "built:bcave012",
+      "object": "stock-objects:bcave012",
       "themes": [
         "caves",
         "highlands",
@@ -141,7 +141,7 @@
       "id": "iron-vein",
       "name": "Iron Vein",
       "level": 25,
-      "object": "built:bcave012",
+      "object": "stock-objects:bcave012",
       "themes": [
         "rocky",
         "highlands",
@@ -179,7 +179,7 @@
       "id": "gold-vein",
       "name": "Gold Vein",
       "level": 31,
-      "object": "built:bcave012",
+      "object": "stock-objects:bcave012",
       "themes": [
         "caves",
         "highlands",
@@ -208,7 +208,7 @@
       "id": "cobalt-vein",
       "name": "Cobalt Vein",
       "level": 35,
-      "object": "built:bcave012",
+      "object": "stock-objects:bcave012",
       "themes": [
         "caves",
         "highlands",
@@ -245,7 +245,7 @@
       "id": "platinum-vein",
       "name": "Platinum Vein",
       "level": 46,
-      "object": "built:bcave012",
+      "object": "stock-objects:bcave012",
       "themes": [
         "caves",
         "glacier",
@@ -283,7 +283,7 @@
       "name": "Titanium Vein",
       "level": 49,
       "skill": 245,
-      "object": "built:bcave012",
+      "object": "stock-objects:bcave012",
       "themes": [
         "caves",
         "volcanic waste",
@@ -321,7 +321,7 @@
       "name": "Rich Titanium Vein",
       "level": 55,
       "skill": 275,
-      "object": "built:bcave012",
+      "object": "stock-objects:bcave012",
       "themes": [
         "caves",
         "volcanic waste",

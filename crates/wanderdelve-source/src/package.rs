@@ -91,7 +91,7 @@ mod tests {
         land.records.insert("spawns", "s1", record).unwrap();
         land.ground.insert(0, 0, Chunk::flat(4));
         land.placements
-            .add(crate::placements::Placement::new("built:tree", 10.0, 10.0))
+            .add(crate::placements::Placement::new("tree", 10.0, 10.0))
             .unwrap();
         p.lands.insert("verdant".to_string(), land);
         p.write(dir.path()).unwrap();

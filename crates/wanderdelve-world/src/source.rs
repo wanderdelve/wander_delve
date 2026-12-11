@@ -138,8 +138,7 @@ impl Source {
 
 impl Source {
     /// The key object kind `kind` is known by in this world, `<slug>:<id>`, or None for an object
-    /// it hasn't: a bare id is its own, `<slug>:<id>` another package's, and `built:<id>`, as older
-    /// records name objects, whichever package has it.
+    /// it hasn't: a bare id is its own, `<slug>:<id>` another package's.
     pub fn object_key(&self, kind: &str) -> Option<String> {
         let world = self;
         let has = |slug: &str, id: &str| {
@@ -150,19 +149,11 @@ impl Source {
                 )
             })
         };
-        let found = match kind.strip_prefix("built:") {
-            Some(id) => world
-                .set
-                .members()
-                .iter()
-                .find(|m| has(m.slug(), id))
-                .map(|m| (m.slug(), id)),
-            None => world
-                .set
-                .resolve(&world.slug, kind)
-                .ok()
-                .filter(|(slug, id)| has(slug, id)),
-        };
+        let found = world
+            .set
+            .resolve(&world.slug, kind)
+            .ok()
+            .filter(|(slug, id)| has(slug, id));
         found.map(|(slug, id)| format!("{slug}:{id}"))
     }
 

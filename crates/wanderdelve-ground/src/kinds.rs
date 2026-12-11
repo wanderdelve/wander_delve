@@ -90,13 +90,13 @@ mod tests {
             );
         }
         let spots: Vec<(f64, f64)> = (0..6).map(|i| (400.0 + 7.3 * f64::from(i), 420.0)).collect();
-        let objects: Vec<Object> = ["built:ranged", "built:steady"]
+        let objects: Vec<Object> = ["ranged", "steady"]
             .iter()
             .flat_map(|kind| {
                 spots.iter().map(move |&(x, z)| Object {
                     kind: kind.to_string(),
                     x,
-                    z: if *kind == "built:steady" { z + 20.0 } else { z },
+                    z: if *kind == "steady" { z + 20.0 } else { z },
                     y: Some(height_at_fixture(x, z)),
                     scale: 0.5,
                     ..Default::default()
@@ -116,16 +116,16 @@ mod tests {
             out.sort_by(|a, b| a.0.total_cmp(&b.0));
             out
         };
-        let ranged = things("built:ranged");
+        let ranged = things("ranged");
         assert_eq!(ranged.len(), spots.len());
         for (scale, height) in &ranged {
             assert!((1.0..=1.5).contains(scale), "{scale}: 0.5 times 2 to 3");
             assert!((height - 2.0 * scale).abs() < 1e-9);
         }
         assert!(ranged.first() != ranged.last(), "copies differ");
-        assert_eq!(things("built:ranged"), ranged, "steady from one read to the next");
+        assert_eq!(things("ranged"), ranged, "steady from one read to the next");
         assert!(
-            things("built:steady").iter().all(|(s, _)| *s == 0.5),
+            things("steady").iter().all(|(s, _)| *s == 0.5),
             "as placed without one"
         );
     }

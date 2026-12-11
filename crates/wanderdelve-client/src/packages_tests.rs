@@ -9,15 +9,13 @@ fn assets() -> PackageSet {
     PackageSet::open(&testing::others()).unwrap()
 }
 
-/// How many recipes the test package set's asset packages have: each object by its package and
-/// as built:.
-const RECIPES: usize = 372;
+/// How many recipes the test package set's asset packages have: each object by its package.
+const RECIPES: usize = 186;
 
 #[test]
 fn the_packages_object_definitions_are_read_once_and_kept() {
     let first = crate::packages::catalogue(&assets());
-    assert_eq!(first.recipes.len(), RECIPES, "each by its package and as built:");
-    assert!(first.recipes.contains_key("built:bfarm001"));
+    assert_eq!(first.recipes.len(), RECIPES, "each by its package");
     assert!(first.recipes.contains_key("stock-objects:bfarm001"));
     let owned = first.owned_by("stock-objects");
     assert!(
@@ -51,7 +49,7 @@ fn a_package_worlds_play_draws_from_exactly_its_own_set() {
         "its own objects"
     );
     assert!(
-        !catalogue.recipes.contains_key("built:bfarm001"),
+        !catalogue.recipes.contains_key("stock-objects:bfarm001"),
         "nothing of the folder's"
     );
 }

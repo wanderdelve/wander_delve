@@ -385,7 +385,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let f = Folder::open(dir.path()).unwrap();
         let mut caves = Caves::default();
-        let lamp = Placement::new("built:bcave019", 12.0, 4.0);
+        let lamp = Placement::new("stock-objects:bcave019", 12.0, 4.0);
         caves
             .insert(
                 "old-mine",

@@ -360,7 +360,7 @@ mod tests {
         let objects = [
             object(
                 "obj00001",
-                "built:b09i95cn",
+                "stock-trees:b09i95cn",
                 10.0,
                 r#"{"loot":{"table":"stock/crate"}}"#,
             ),
@@ -420,7 +420,7 @@ mod tests {
     fn reads_the_placed_objects_with_text_and_the_secrets() {
         let mut world = fixture();
         let object = |id: &str, x: f64, settings: &str| Object {
-            kind: "built:b09i95cn".into(),
+            kind: "stock-trees:b09i95cn".into(),
             x,
             z: 10.0,
             scale: 1.0,

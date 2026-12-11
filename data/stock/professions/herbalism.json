@@ -39,7 +39,7 @@
       "name": "Chamomile",
       "level": 1,
       "skill": 1,
-      "object": "built:b0lcwe0b",
+      "object": "stock-objects:b0lcwe0b",
       "themes": [
         "plains",
         "blossom valley",
@@ -61,7 +61,7 @@
       "name": "Sage",
       "level": 1,
       "skill": 1,
-      "object": "built:b0ilw9u9",
+      "object": "stock-objects:b0ilw9u9",
       "themes": [
         "plains",
         "highlands",
@@ -83,7 +83,7 @@
       "name": "Burdock",
       "level": 3,
       "skill": 15,
-      "object": "built:b09l1lyh",
+      "object": "stock-objects:b09l1lyh",
       "themes": [
         "plains",
         "forest",
@@ -105,7 +105,7 @@
       "name": "Yarrow",
       "level": 10,
       "skill": 50,
-      "object": "built:bwood004",
+      "object": "stock-objects:bwood004",
       "themes": [
         "plains",
         "savanna",
@@ -127,7 +127,7 @@
       "name": "Blackthorn",
       "level": 14,
       "skill": 70,
-      "object": "built:b1f0d7lo",
+      "object": "stock-objects:b1f0d7lo",
       "themes": [
         "forest",
         "autumn forest",
@@ -149,7 +149,7 @@
       "name": "Bladderwrack",
       "level": 17,
       "skill": 85,
-      "object": "built:b143b4oc",
+      "object": "stock-objects:b143b4oc",
       "themes": [
         "shore",
         "sandy beach",
@@ -171,7 +171,7 @@
       "name": "Comfrey",
       "level": 20,
       "skill": 100,
-      "object": "built:b17ucc9n",
+      "object": "stock-objects:b17ucc9n",
       "themes": [
         "riverbank",
         "forest",
@@ -193,7 +193,7 @@
       "name": "Ironwort",
       "level": 23,
       "skill": 115,
-      "object": "built:b0d5yxe7",
+      "object": "stock-objects:b0d5yxe7",
       "themes": [
         "rocky",
         "highlands",
@@ -215,7 +215,7 @@
       "name": "Mandrake",
       "level": 24,
       "skill": 120,
-      "object": "built:b0d5emdv",
+      "object": "stock-objects:b0d5emdv",
       "themes": [
         "graveyard",
         "haunted woods",
@@ -237,7 +237,7 @@
       "name": "Bloodroot",
       "level": 25,
       "skill": 125,
-      "object": "built:b062ry7x",
+      "object": "stock-objects:b062ry7x",
       "themes": [
         "forest",
         "giant woods",
@@ -260,7 +260,7 @@
       "name": "Valerian",
       "level": 30,
       "skill": 150,
-      "object": "built:bwood006",
+      "object": "stock-objects:bwood006",
       "themes": [
         "swamp",
         "riverbank",
@@ -282,7 +282,7 @@
       "name": "Nightshade",
       "level": 32,
       "skill": 160,
-      "object": "built:b0hrxgrc",
+      "object": "stock-objects:b0hrxgrc",
       "themes": [
         "haunted woods",
         "ruins",
@@ -304,7 +304,7 @@
       "name": "Goldenseal",
       "level": 34,
       "skill": 170,
-      "object": "built:b1wrq9ua",
+      "object": "stock-objects:b1wrq9ua",
       "themes": [
         "forest",
         "taiga",
@@ -327,7 +327,7 @@
       "name": "Mugwort",
       "level": 37,
       "skill": 185,
-      "object": "built:b15xfgug",
+      "object": "stock-objects:b15xfgug",
       "themes": [
         "plains",
         "ruins",
@@ -349,7 +349,7 @@
       "name": "Wintergreen",
       "level": 39,
       "skill": 195,
-      "object": "built:b0699bs3",
+      "object": "stock-objects:b0699bs3",
       "themes": [
         "taiga",
         "snowy forest",
@@ -372,7 +372,7 @@
       "name": "Fireweed",
       "level": 41,
       "skill": 205,
-      "object": "built:b02i7nni",
+      "object": "stock-objects:b02i7nni",
       "themes": [
         "volcanic waste",
         "red canyon",
@@ -394,7 +394,7 @@
       "name": "Blue Lotus",
       "level": 42,
       "skill": 210,
-      "object": "built:b14x9xr9",
+      "object": "stock-objects:b14x9xr9",
       "themes": [
         "jungle",
         "tropical coast",
@@ -416,7 +416,7 @@
       "name": "Wormwood",
       "level": 44,
       "skill": 220,
-      "object": "built:b0n1cs2q",
+      "object": "stock-objects:b0n1cs2q",
       "themes": [
         "sand desert",
         "dunes",
@@ -438,7 +438,7 @@
       "name": "St John's Wort",
       "level": 46,
       "skill": 230,
-      "object": "built:b1whqo5b",
+      "object": "stock-objects:b1whqo5b",
       "themes": [
         "plains",
         "blossom valley",
@@ -460,7 +460,7 @@
       "name": "Hemlock",
       "level": 47,
       "skill": 235,
-      "object": "built:b0lmvzpa",
+      "object": "stock-objects:b0lmvzpa",
       "themes": [
         "plague lands",
         "swamp",
@@ -482,7 +482,7 @@
       "name": "Deathcap",
       "level": 49,
       "skill": 245,
-      "object": "built:b01ktwlt",
+      "object": "stock-objects:b01ktwlt",
       "themes": [
         "fungal marsh",
         "haunted woods",
@@ -505,7 +505,7 @@
       "name": "Belladonna",
       "level": 50,
       "skill": 250,
-      "object": "built:b0i1x2gb",
+      "object": "stock-objects:b0i1x2gb",
       "themes": [
         "ruins",
         "haunted woods",
@@ -527,7 +527,7 @@
       "name": "Goldenrod",
       "level": 52,
       "skill": 260,
-      "object": "built:b1w7r2gc",
+      "object": "stock-objects:b1w7r2gc",
       "themes": [
         "savanna",
         "plains",
@@ -549,7 +549,7 @@
       "name": "Moonwort",
       "level": 54,
       "skill": 270,
-      "object": "built:b1jyvy60",
+      "object": "stock-objects:b1jyvy60",
       "themes": [
         "enchanted glade",
         "crystal forest",
@@ -571,7 +571,7 @@
       "name": "Edelweiss",
       "level": 56,
       "skill": 280,
-      "object": "built:b0lwvle9",
+      "object": "stock-objects:b0lwvle9",
       "themes": [
         "highlands",
         "glacier",
@@ -593,7 +593,7 @@
       "name": "Wolfsbane",
       "level": 57,
       "skill": 285,
-      "object": "built:b02881yj",
+      "object": "stock-objects:b02881yj",
       "themes": [
         "frozen tundra",
         "taiga",
@@ -615,7 +615,7 @@
       "name": "Snow Lotus",
       "level": 58,
       "skill": 290,
-      "object": "built:b0m6v738",
+      "object": "stock-objects:b0m6v738",
       "themes": [
         "glacier",
         "snowfield",
@@ -637,7 +637,7 @@
       "name": "Hellebore",
       "level": 60,
       "skill": 300,
-      "object": "built:b0dpy4s5",
+      "object": "stock-objects:b0dpy4s5",
       "themes": [
         "corrupted waste",
         "plague lands",

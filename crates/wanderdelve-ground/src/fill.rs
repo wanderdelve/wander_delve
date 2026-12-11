@@ -20,8 +20,7 @@ pub(crate) type PackageObject = (Arc<KindEntry>, Arc<Vec<String>>);
 
 impl Ground {
     /// The key an object kind is known by in this world, `<slug>:<id>`, the package that has the
-    /// object and its id there: from `<slug>:<id>` itself, a bare id (the World's own), or
-    /// `built:<id>`, as older records name an object, in whichever of its packages has it.
+    /// object and its id there: from `<slug>:<id>` itself or a bare id (the World's own).
     /// None where the World has no such object.
     pub fn object_key(&self, kind: &str) -> Option<String> {
         let found = self

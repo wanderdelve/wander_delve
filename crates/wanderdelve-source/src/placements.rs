@@ -19,7 +19,7 @@ pub const TURN_STEP: f64 = 360.0 / 64.0;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Placement {
-    /// A stock object, `built:<id>`, or one of the package's own.
+    /// An object: another package's, `<slug>:<id>`, or by bare id one of the package's own.
     pub kind: String,
     /// `[x, z]` on the ground, or `[x, y, z]` at a height of its own; feet, in quarter feet.
     pub at: Vec<f64>,
@@ -282,12 +282,12 @@ mod tests {
     use serde_json::json;
 
     fn tree(x: f64, z: f64) -> Placement {
-        Placement::new("built:b0mt8cr7", x, z)
+        Placement::new("stock-objects:b0mt8cr7", x, z)
     }
 
     #[test]
     fn lines_round_trip_in_order() {
-        let mut chair = Placement::new("built:bfur0035", 12040.0, 18226.0);
+        let mut chair = Placement::new("bfur0035", 12040.0, 18226.0);
         chair.at = vec![12040.0, 61.5, 18226.0];
         chair.by_hand = true;
         chair.blocking = Some(Blocking::Low);
@@ -306,8 +306,8 @@ mod tests {
         let text = String::from_utf8(bytes.clone()).unwrap();
         assert_eq!(
             text,
-            "{\"kind\":\"built:b0mt8cr7\",\"at\":[12034.25,18220.5],\"lift\":-1.5,\"turn\":90.0,\"scale\":1.2311444133449163}\n\
-             {\"kind\":\"built:bfur0035\",\"at\":[12040.0,61.5,18226.0],\"turn\":0.0,\"scale\":1.0,\"byHand\":true,\"blocking\":\"low\",\"id\":\"objpfz92\",\"settings\":{\"template\":\"bfur0035\",\"plain\":false}}\n"
+            "{\"kind\":\"stock-objects:b0mt8cr7\",\"at\":[12034.25,18220.5],\"lift\":-1.5,\"turn\":90.0,\"scale\":1.2311444133449163}\n\
+             {\"kind\":\"bfur0035\",\"at\":[12040.0,61.5,18226.0],\"turn\":0.0,\"scale\":1.0,\"byHand\":true,\"blocking\":\"low\",\"id\":\"objpfz92\",\"settings\":{\"template\":\"bfur0035\",\"plain\":false}}\n"
         );
         assert_eq!(read_lines(&bytes, "x").unwrap(), vec![lifted, chair]);
     }
