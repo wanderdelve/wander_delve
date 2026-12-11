@@ -185,7 +185,8 @@ fn biomes_naming_what_isnt_there_and_lands_listing_biomes_that_arent_are_reporte
     )
     .unwrap();
     let meadow = r#"{"subBiomes": [{"id": 1, "name": "stones", "groundAs": "crag"}],
-        "scatters": [{"objects": ["stock-trees:trees/oak"], "spacing": 60}]}"#;
+        "scatters": [{"objects": ["stock-trees:trees/oak"], "spacing": 60}],
+        "clutter": [{"kind": "stock-objects:clutter/heath", "per": 1}]}"#;
     std::fs::write(biomes.join("meadow.biome.json"), meadow).unwrap();
     let listed = r#"{"biomes": ["meadow", "fixture:nowhere", null]}"#;
     std::fs::write(package.join("lands/verdant/biomes.json"), listed).unwrap();
@@ -196,6 +197,7 @@ fn biomes_naming_what_isnt_there_and_lands_listing_biomes_that_arent_are_reporte
         [
             "assets/biomes/meadow: a sub-biome borrows from fixture:crag, which no package has",
             "assets/biomes/meadow: a scatter places stock-trees:trees/oak, which no package has",
+            "assets/biomes/meadow: clutter grows stock-objects:clutter/heath, which no package has",
             "lands/verdant/biomes.json: fixture:nowhere names no biome here",
         ]
     );

@@ -215,6 +215,17 @@ pub fn biome_problems(set: &PackageSet, slug: &str) -> Vec<String> {
                 out.push(format!("{file}: a scatter places {object}, which no package has"));
             }
         }
+        let subs = b.definition["subBiomes"].as_array().into_iter().flatten();
+        let lists = std::iter::once(&b.definition["clutter"]).chain(subs.map(|s| &s["clutter"]));
+        for rule in lists.flat_map(|l| l.as_array().into_iter().flatten()) {
+            let Some(kind) = rule["kind"].as_str() else {
+                continue;
+            };
+            let (package, name) = kind.split_once(':').unwrap_or((slug, kind));
+            if !has_object(package, name) {
+                out.push(format!("{file}: clutter grows {kind}, which no package has"));
+            }
+        }
     }
     out
 }
