@@ -158,6 +158,30 @@ fn naming_a_package_it_doesnt_depend_on_is_reported() {
 }
 
 #[test]
+fn a_land_package_s_records_are_checked_too() {
+    use serde_json::json;
+    use wanderdelve_source::{Land, Manifest, Package};
+    let dir = tempfile::tempdir().unwrap();
+    let mut isles = Package::new(Manifest::new("isles", "Isles"));
+    let mut main = Land::new("main").unwrap();
+    let quest = json!({"id": "q1", "name": "Fetch", "objectives": [{"bring": "nope", "count": 1}]});
+    main.records
+        .insert("quests", "q1", quest.as_object().unwrap().clone())
+        .unwrap();
+    isles.lands.insert("main".into(), main);
+    let path = dir.path().join("isles");
+    isles.write(&path).unwrap();
+
+    let done = compact(&path, &packages(dir.path()));
+    let want = "lands/main/records/quests/q1.json: objectives[0].bring names item nope, which isn't there";
+    assert!(
+        done.problems.iter().any(|p| p == want),
+        "{want} in {:#?}",
+        done.problems
+    );
+}
+
+#[test]
 fn a_package_that_wont_read_says_where() {
     let dir = tempfile::tempdir().unwrap();
     let package = copy(dir.path());
