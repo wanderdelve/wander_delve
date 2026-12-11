@@ -523,6 +523,22 @@ impl CombatState for Layer {
         self.save(id);
     }
 
+    /// Somewhere within `within` feet of `at` the player can stand, on the continent's ground; `at`
+    /// itself in an arena or where the ground isn't known.
+    fn arrival(&mut self, continent: &str, at: [f64; 3], within: f64) -> [f64; 3] {
+        if self.arena.is_some() {
+            return at;
+        }
+        let Some(g) = self.grounds.get(continent) else {
+            return at;
+        };
+        g.arrival(at, within, &mut wanderdelve_rules::combat::random)
+            .unwrap_or_else(|e| {
+                tracing::error!(%continent, err = %e, "reading the ground for an arrival");
+                at
+            })
+    }
+
     /// Shows the player as dead, a ghost or alive from now on, and keeps its death.
     fn death_changed(&mut self, id: i64, d: &Death) {
         let Some(mut p) = self.player_mut(id) else {
@@ -568,7 +584,7 @@ impl CombatState for Layer {
             && on == continent
         {
             out.push(Graveyard {
-                id: "spawn".into(),
+                id: Graveyard::SPAWN.into(),
                 name: String::new(),
                 at: at(spot[0], spot[1]),
             });

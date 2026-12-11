@@ -4,6 +4,7 @@
 //! beside it), checked on the same fixture world and what the client finds on it
 //! (game-server/internal/worlds/testdata).
 
+mod arrival;
 pub mod baking;
 #[cfg(test)]
 mod baking_tests;

@@ -140,6 +140,11 @@ pub trait CombatState {
     fn graveyards(&self, _id: i64) -> Vec<Graveyard> {
         Vec::new()
     }
+    /// Where a player arriving at `at` on a continent lands: somewhere within `within` feet of it
+    /// that it can stand, so those arriving together don't stand in each other, or `at` itself.
+    fn arrival(&mut self, _continent: &str, at: [f64; 3], _within: f64) -> [f64; 3] {
+        at
+    }
     /// Draws a player afresh for those near it, as it's turned ghost or come back (Layer.reshow).
     fn reshow(&mut self, _id: i64) {}
     /// Shows a ghost's body, lying where it fell, to those near it, or with `gone` takes it away

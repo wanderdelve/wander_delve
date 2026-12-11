@@ -25,6 +25,8 @@ pub struct Recorder {
     pub grounds: BTreeMap<String, Arc<dyn NavGround>>,
     /// The graveyards on every continent, as a world's graveyards are.
     pub graveyards: Vec<crate::death::Graveyard>,
+    /// Each arrival asked for, its continent, place and spread, in order; each lands on its place.
+    pub arrivals: Vec<(String, [f64; 3], f64)>,
     /// Each ghost's body shown (false) or taken away (true), in order.
     pub bodies: Vec<(i64, bool)>,
     /// Each player's death as the state was last told it.
@@ -154,6 +156,11 @@ impl CombatState for Recorder {
 
     fn graveyards(&self, _id: i64) -> Vec<crate::death::Graveyard> {
         self.graveyards.clone()
+    }
+
+    fn arrival(&mut self, continent: &str, at: [f64; 3], within: f64) -> [f64; 3] {
+        self.arrivals.push((continent.into(), at, within));
+        at
     }
 
     fn show_body(&mut self, id: i64, _corpse: &crate::death::Corpse, gone: bool) {

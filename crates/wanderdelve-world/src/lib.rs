@@ -226,6 +226,11 @@ fn made_as(offered: &[OfferedOrigin], all: &BTreeMap<String, Origin>, origin: &s
     all.get(origin).cloned()
 }
 
+/// How far from a spawn characters arriving at it land, in feet, so they don't stand in each other.
+pub const SPAWN_SPREAD_FT: f64 = 20.0;
+/// How far from a graveyard or a home characters arriving at it land.
+pub const PLACE_SPREAD_FT: f64 = 12.0;
+
 /// Where characters start: a continent, a place on it, in feet, `[x, z]`, and the way they face.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Spawn {

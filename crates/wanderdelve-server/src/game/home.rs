@@ -3,6 +3,7 @@
 
 use wanderdelve_protocol::messages::{HomeFromServer, ServerMessage};
 use wanderdelve_world::creatures::Placed;
+use wanderdelve_world::{PLACE_SPREAD_FT, SPAWN_SPREAD_FT};
 
 use super::Game;
 
@@ -73,12 +74,24 @@ impl Game {
         let Some((home, spawn)) = self.player(id).map(|p| (p.home.clone(), p.spawn.clone())) else {
             return;
         };
-        let (continent, x, z, name) = match (self.innkeeper(&home), spawn) {
-            (Some(inn), _) => (inn.continent.clone(), inn.at.0[0], inn.at.0[2], "your home"),
-            (None, Some((continent, at))) => (continent, at[0], at[1], "where you first came into the world"),
+        let (continent, x, z, within, name) = match (self.innkeeper(&home), spawn) {
+            (Some(inn), _) => (
+                inn.continent.clone(),
+                inn.at.0[0],
+                inn.at.0[2],
+                PLACE_SPREAD_FT,
+                "your home",
+            ),
+            (None, Some((continent, at))) => (
+                continent,
+                at[0],
+                at[1],
+                SPAWN_SPREAD_FT,
+                "where you first came into the world",
+            ),
             (None, None) => return self.answer(id, "status", NO_SPAWN_TEXT),
         };
-        let at = self.standing(&continent, x, z);
+        let at = self.arriving(&continent, x, z, within);
         self.combat.teleport(id, &continent, at);
         self.answer(id, "status", &format!("You're back at {name}."));
     }

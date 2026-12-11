@@ -130,3 +130,24 @@ fn stands_structures_doors() {
         "stopped short of the door"
     );
 }
+
+#[test]
+fn arrivals_in_a_structure_stand_on_its_floor_not_its_roof() {
+    let placement = json!({"id": "strc0001", "structure": "stru0001", "at": [4088, 10, 100], "turn": 0});
+    let (_dir, g) = ground_with(cottage(), &[placement]);
+    // In its east half, which has no loft over it, only the roof 13 ft up.
+    let at = [4114.0, 10.0, 112.0];
+    let mut n: u64 = 0x9e37_79b9_7f4a_7c15;
+    let mut draw = move || {
+        n ^= n << 13;
+        n ^= n >> 7;
+        n ^= n << 17;
+        (n >> 11) as f64 / (1u64 << 53) as f64
+    };
+    for _ in 0..40 {
+        let p = g.arrival(at, 12.0, &mut draw).unwrap();
+        if p[0] > 4104.0 {
+            assert!((10.0..13.0).contains(&p[1]), "{p:?} isn't on the floor");
+        }
+    }
+}

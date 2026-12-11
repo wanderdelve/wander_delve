@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 use wanderdelve_rules::combat::{Class, GHOST_ID, WEAKNESS_ID};
-use wanderdelve_world::{Creature, Levels, Placed, Spot};
+use wanderdelve_world::{Creature, Levels, PLACE_SPREAD_FT, Placed, SPAWN_SPREAD_FT, Spot};
 
 use crate::death::{Graveyard, KeptDeath, Life, OFFER_LASTS, RELEASE_AFTER, corpse_id};
 use crate::harness::{Fight, frost, goblin};
@@ -108,6 +108,26 @@ fn releasing_makes_a_ghost_at_the_nearest_graveyard() {
         "it heard {m:?}"
     );
     assert_eq!(f.cm.state.deaths[&p].state, Life::Ghost, "the server wasn't told");
+    assert_eq!(
+        f.cm.state.arrivals,
+        [("main".to_string(), [2300.0, 0.0, 2300.0], PLACE_SPREAD_FT)],
+        "it doesn't arrive within a graveyard's spread"
+    );
+}
+
+#[test]
+fn a_ghost_sent_to_the_spawn_arrives_within_a_spawn_s_spread() {
+    let (mut f, p) = dying(5);
+    f.cm.state.graveyards = vec![Graveyard {
+        id: Graveyard::SPAWN.into(),
+        name: String::new(),
+        at: [2300.0, 0.0, 2300.0],
+    }];
+    f.cm.release_for(p);
+    assert_eq!(
+        f.cm.state.arrivals,
+        [("main".to_string(), [2300.0, 0.0, 2300.0], SPAWN_SPREAD_FT)]
+    );
 }
 
 #[test]

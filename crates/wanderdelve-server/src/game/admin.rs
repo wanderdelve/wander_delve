@@ -5,6 +5,7 @@
 
 use wanderdelve_protocol::messages::{InspectedFromServer, ServerMessage};
 use wanderdelve_rules::items::{EQUIPMENT_SLOTS, OFF_HANDS, ONE_HANDED, TWO_HANDED};
+use wanderdelve_world::{PLACE_SPREAD_FT, SPAWN_SPREAD_FT};
 
 use super::Game;
 use super::home::NO_SPAWN_TEXT;
@@ -227,10 +228,11 @@ impl Game {
         else {
             return Ok(());
         };
-        let (continent, x, z) = match args {
+        // Places of the world spread those arriving round them; a place by its numbers is exact.
+        let (continent, x, z, within) = match args {
             [w] if w.eq_ignore_ascii_case("spawn") => {
                 let (c, at) = spawn.ok_or(NO_SPAWN_TEXT)?;
-                (c, at[0], at[1])
+                (c, at[0], at[1], SPAWN_SPREAD_FT)
             }
             [w] if w.eq_ignore_ascii_case("home") => {
                 let inn = self
@@ -239,8 +241,8 @@ impl Game {
                     .iter()
                     .find(|p| p.innkeeper && !home.is_empty() && p.id == home);
                 match (inn, spawn) {
-                    (Some(inn), _) => (inn.continent.clone(), inn.at.0[0], inn.at.0[2]),
-                    (None, Some((c, at))) => (c, at[0], at[1]),
+                    (Some(inn), _) => (inn.continent.clone(), inn.at.0[0], inn.at.0[2], PLACE_SPREAD_FT),
+                    (None, Some((c, at))) => (c, at[0], at[1], SPAWN_SPREAD_FT),
                     (None, None) => return Err(NO_SPAWN_TEXT.into()),
                 }
             }
@@ -252,14 +254,14 @@ impl Game {
                     return Err(usage("teleport"));
                 }
                 let c = args.get(2).map_or(here, |c| c.to_string());
-                (c, x, z)
+                (c, x, z, 0.0)
             }
             _ => return Err(usage("teleport")),
         };
         if !self.world.continents.iter().any(|c| c.key == continent) {
             return Err(format!("This world has no continent \"{continent}\"."));
         }
-        let at = self.standing(&continent, x, z);
+        let at = self.arriving(&continent, x, z, within);
         self.combat.teleport(id, &continent, at);
         let text = format!("Teleported to {:.0}, {:.0} on {continent}.", at[0], at[2]);
         self.answer(id, "reply", &text);

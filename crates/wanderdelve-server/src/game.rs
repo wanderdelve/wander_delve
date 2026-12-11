@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::{mpsc as tmpsc, oneshot};
 use wanderdelve_combat::questobjects::USE_MOVE_FT;
-use wanderdelve_combat::{Combat, Entering, Time};
+use wanderdelve_combat::{Combat, CombatState, Entering, Time};
 use wanderdelve_protocol::messages::{
     AbilityNumbersFromServer, AnsweredFromServer, AskingFromServer, Character as Shown, ClientMessage,
     ClientMove, CorrectFromServer, DayClock, ErrorFromServer, Move, MovedFromServer, PongFromServer,
@@ -23,7 +23,7 @@ use wanderdelve_protocol::messages::{
 };
 use wanderdelve_protocol::rails::{Character, Position, Summon};
 use wanderdelve_rules::combat::Build;
-use wanderdelve_world::World;
+use wanderdelve_world::{SPAWN_SPREAD_FT, World};
 
 use crate::motion::{self, Motion, Report, Terrain, Verdict};
 use crate::saver::Saver;
@@ -584,6 +584,13 @@ impl Game {
         self.combat.state.player_mut(id)
     }
 
+    /// Where a character arriving at (x, z) on a continent lands: somewhere it can stand within
+    /// `within` feet of where it stands there.
+    fn arriving(&mut self, continent: &str, x: f64, z: f64, within: f64) -> [f64; 3] {
+        let at = self.standing(continent, x, z);
+        self.combat.state.arrival(continent, at, within)
+    }
+
     fn session_of(&self, id: i64) -> Option<u64> {
         self.player(id).map(|p| p.session)
     }
@@ -623,7 +630,7 @@ impl Game {
         if !origin.is_empty() && !self.world.offers(&origin) {
             return Err("this world no longer offers your character's origin".into());
         }
-        let spawn = self.world.spawn_of(&origin, c.start);
+        let spawn = self.world.spawn_of(&origin, c.start).cloned();
         if !origin.is_empty() && spawn.is_none() {
             return Err("your character's origin no longer has the spawn it was made to start at".into());
         }
@@ -631,20 +638,20 @@ impl Game {
         if self.world.class(&class_id).is_some() && !self.world.allows(&origin, &class_id) {
             return Err("this world no longer lets your character's origin take its class".into());
         }
-        let (mut continent, mut at, mut yaw) = match (&c.position, spawn) {
+        let (mut continent, mut at, mut yaw) = match (&c.position, &spawn) {
             (Some(p), _) if self.world.has_continent(&p.continent) => (p.continent.clone(), p.at, p.yaw),
-            (_, Some(s)) => (
-                s.continent.clone(),
-                self.standing(&s.continent, s.at[0], s.at[1]),
-                s.yaw,
-            ),
+            (_, Some(s)) => {
+                let (on, x, z, yaw) = (s.continent.clone(), s.at[0], s.at[1], s.yaw);
+                let at = self.arriving(&on, x, z, SPAWN_SPREAD_FT);
+                (on, at, yaw)
+            }
             _ => return Err("this world has no spawn point".into()),
         };
         let was_in = self.player(c.id).is_some();
         if let Some(old) = self.player(c.id) {
             (continent, at, yaw) = (old.continent.clone(), old.at, old.yaw);
         }
-        let spawn_at = spawn.map(|s| (s.continent.clone(), s.at));
+        let spawn_at = spawn.map(|s| (s.continent, s.at));
         if self.combat.state.by_id.contains_key(&c.id) {
             self.drop_player(c.id, "you entered the game somewhere else");
         }
@@ -1421,21 +1428,30 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_spawn_stands_on_the_ground_and_moves_keep_to_it() {
+    fn a_spawn_puts_characters_on_the_ground_near_it_and_moves_keep_to_it() {
         let world = fixture_world();
         let ground = Ground::of(world.source.clone(), "main");
-        let want = ground.standing(256.0, 51.2).unwrap();
-        assert!(want[1] > EMPTY_GROUND, "the fixture's spawn is on its tiles");
+        let spawn = ground.standing(256.0, 51.2).unwrap();
+        assert!(spawn[1] > EMPTY_GROUND, "the fixture's spawn is on its tiles");
         let mut game = Game::new(world, None);
         let (_, mut conn) = enter(&mut game, character(1, "Ada"));
         let heard = conn.heard();
-        assert_eq!(heard[0]["you"]["at"], serde_json::json!(want));
+        let at: [f64; 3] = serde_json::from_value(heard[0]["you"]["at"].clone()).unwrap();
+        assert!(
+            (at[0] - spawn[0]).hypot(at[2] - spawn[2]) <= SPAWN_SPREAD_FT,
+            "{at:?} is past {SPAWN_SPREAD_FT} ft from the spawn"
+        );
+        let ground_at = ground.standing(at[0], at[2]).unwrap()[1];
+        assert!(
+            (at[1] - ground_at).abs() < 1e-9,
+            "{at:?} isn't on the ground, at {ground_at}"
+        );
         // Up through the ground is corrected.
         game.moved(
             1,
             Report {
                 t: 1.0,
-                at: [256.0, want[1] - 10.0, 51.2],
+                at: [at[0], at[1] - 10.0, at[2]],
                 mv: None,
             },
             0.0,

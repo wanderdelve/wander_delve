@@ -720,8 +720,8 @@ fn enter_by_the_captain(quests: &[serde_json::Value]) -> (tempfile::TempDir, Har
         land.records.insert("quests", &id, object(quest.clone())).unwrap();
     }
     let worlds = your_game(dir.path(), &mut world);
-    Saves::open(worlds.saves(FIXTURE).unwrap())
-        .unwrap()
+    let saves = Saves::open(worlds.saves(FIXTURE).unwrap()).unwrap();
+    let id = saves
         .create_character(&NewCharacter {
             player: "Nev".into(),
             origin: "stock-system:human".into(),
@@ -729,6 +729,13 @@ fn enter_by_the_captain(quests: &[serde_json::Value]) -> (tempfile::TempDir, Har
             ..Default::default()
         })
         .unwrap();
+    // Right on the fixture's spawn, by the captain, rather than anywhere arrivals there land.
+    let spawn = wanderdelve_protocol::rails::Position {
+        continent: "main".into(),
+        at: [256.0, 44.15, 51.2],
+        yaw: 0.0,
+    };
+    saves.save_position(id, &spawn).unwrap();
     worlds.set_player_name(FIXTURE, "Nev").unwrap();
     shared.worlds = Arc::new(worlds);
     let mut harness = testing::harness(App::new(PlayScreen::default(), shared));

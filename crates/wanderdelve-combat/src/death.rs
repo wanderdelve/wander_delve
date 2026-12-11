@@ -99,6 +99,20 @@ pub struct Graveyard {
     pub at: [f64; 3],
 }
 
+impl Graveyard {
+    /// The id of the spawn point serving as a graveyard.
+    pub const SPAWN: &str = "spawn";
+
+    /// How far from it ghosts arriving land: as far as from a spawn, where it's the spawn.
+    pub fn spread(&self) -> f64 {
+        if self.id == Self::SPAWN {
+            wanderdelve_world::SPAWN_SPREAD_FT
+        } else {
+            wanderdelve_world::PLACE_SPREAD_FT
+        }
+    }
+}
+
 /// A player's death as it's kept between visits, or None while it's alive (Player.deathKept).
 #[derive(Debug, Clone, PartialEq)]
 pub struct KeptDeath {
@@ -293,7 +307,10 @@ impl<S: CombatState> Combat<S> {
         let at = u.body.at;
         self.changed_death(id);
         self.put_on(id, GHOST_ID, 0, now);
-        let at = self.nearest_graveyard(id).map_or(at, |g| g.at);
+        let at = match self.nearest_graveyard(id) {
+            Some(g) => self.state.arrival(&corpse.continent, g.at, g.spread()),
+            None => at,
+        };
         self.teleport(id, &corpse.continent, at);
         self.state.reshow(id);
         self.state.show_body(id, &corpse, false);
