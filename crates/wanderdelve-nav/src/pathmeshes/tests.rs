@@ -118,7 +118,7 @@ fn path_meshes_trail() {
 /// ft voxels, winding and dropping through rock from its mouth at (-326, 353, 3330), as a
 /// person-sized mob walks it.
 pub(crate) fn mine_world() -> StrideGround<TestWorld> {
-    stride(testdata_world("cane", |_| {}), 3.0, 1.5, true)
+    stride(mine_world_with(|_| {}), 3.0, 1.5, true)
 }
 
 /// A random number generator that's the same each time (splitmix64), for spots to try.
@@ -195,13 +195,13 @@ fn paths_through_a_mine() {
     assert!(ways >= 50, "only {ways} ways");
 }
 
-/// A walker steps down a riser in the mine's floor, 3.6 ft as baked, though the straight line down it
+/// A walker steps down a riser in the mine's floor, 3.3 ft as baked, though the straight line down it
 /// cuts the ledge's rock: it walks on to the edge and drops.
 #[test]
 fn a_walk_steps_down_a_cave_riser() {
     let g = mine_world();
-    let ledge = [-349.96202857523406, 284.0, 2949.698243988674];
-    let below = [-347.6251799265792, 280.39525375851315, 2949.630167533012];
+    let ledge = [-354.5, 272.3203125, 2920.0];
+    let below = [-352.0, 269.0, 2920.0];
     assert!(
         g.ground.ground.enters(ledge, below).unwrap().is_some(),
         "the line down the riser doesn't cut its rock, so this checks nothing"
@@ -296,16 +296,21 @@ fn raised_hall_world() -> (StrideGround<TestWorld>, f64) {
             {"from": [0, 20], "to": [0, 0]},
             {"from": [40, 0], "to": [40, 20], "openings": [{"kind": "door", "along": 10, "width": 4, "height": 8}]},
             {"from": [20, 0], "to": [20, 20], "openings": [{"kind": "door", "along": 3, "width": 4, "height": 8}]}]}]}"#;
-    let w = plate_world_with(|files| {
-        edit_placed(files, |placed| {
-            placed["structures"] = json!([{"id": "strc0001", "structure": "stru0001",
-                "at": [300, top, 460], "turn": 0, "tiles": [[0, 0]]}]);
-            let square = |w: f64| json!([[0, 0], [w, 0], [w, 15], [0, 15]]);
-            let slabs = placed["slabs"].as_array_mut().unwrap();
-            slabs.push(json!({"id": "slab0101", "at": [340, top, 465], "turn": [0, 0, 0], "outline": square(15.0), "thickness": 1, "surface": "floorboards"}));
-            slabs.push(json!({"id": "slab0102", "at": [355, top, 465], "turn": [0, 0, -20], "outline": square(20.0), "thickness": 1, "surface": "stone"}));
-        });
-        files.insert("structures/stru0001.json".into(), HALL.as_bytes().to_vec());
+    let w = plate_world_with(|world| {
+        stand_structure(
+            world,
+            HALL,
+            json!({"id": "strc0001", "structure": "stru0001", "at": [300, top, 460], "turn": 0}),
+        );
+        let square = |w: f64| json!([[0, 0], [w, 0], [w, 15], [0, 15]]);
+        add_slab(
+            world,
+            json!({"id": "slab0101", "at": [340, top, 465], "turn": [0, 0, 0], "outline": square(15.0), "thickness": 1, "surface": "floorboards"}),
+        );
+        add_slab(
+            world,
+            json!({"id": "slab0102", "at": [355, top, 465], "turn": [0, 0, -20], "outline": square(20.0), "thickness": 1, "surface": "stone"}),
+        );
     });
     (stride(w, 3.0, 1.5, false), top)
 }
@@ -330,13 +335,16 @@ fn a_path_goes_from_a_deck_into_a_structure() {
 /// its east edge at 60°, too steep for a character and not for a mob.
 fn steep_deck_world() -> (TestWorld, f64) {
     let top = ground_at(&mesh_world(), 350.0, 472.0)[1] + 6.0;
-    let w = plate_world_with(|files| {
-        edit_placed(files, |placed| {
-            let square = |w: f64| json!([[0, 0], [w, 0], [w, 15], [0, 15]]);
-            let slabs = placed["slabs"].as_array_mut().unwrap();
-            slabs.push(json!({"id": "slab0101", "at": [340, top, 465], "turn": [0, 0, 0], "outline": square(15.0), "thickness": 1, "surface": "floorboards"}));
-            slabs.push(json!({"id": "slab0102", "at": [355, top, 465], "turn": [0, 0, -60], "outline": square(9.0), "thickness": 1, "surface": "stone"}));
-        });
+    let w = plate_world_with(|world| {
+        let square = |w: f64| json!([[0, 0], [w, 0], [w, 15], [0, 15]]);
+        add_slab(
+            world,
+            json!({"id": "slab0101", "at": [340, top, 465], "turn": [0, 0, 0], "outline": square(15.0), "thickness": 1, "surface": "floorboards"}),
+        );
+        add_slab(
+            world,
+            json!({"id": "slab0102", "at": [355, top, 465], "turn": [0, 0, -60], "outline": square(9.0), "thickness": 1, "surface": "stone"}),
+        );
     });
     (w, top)
 }
@@ -407,19 +415,15 @@ fn mine_blocks_world() -> Option<(TestWorld, [f64; 3])> {
         y: Some(at[1]),
         ..Object::new(kind, x, at[2])
     };
-    // the mine's network is at the continent's origin
-    let objects = cave_objects(&[
+    let objects = [
         block("built:low00001", at[0] + 2.0),
         block("built:high0001", at[0] + 6.0),
         block("built:high0001", at[0] + 16.0),
-    ]);
-    let w = testdata_world("cane", |files| {
-        files.insert(
-            "places/continents/main/caves/cane.objects".into(),
-            objects.into_bytes(),
-        );
+    ];
+    let w = mine_world_with(|world| {
+        place_in_cave(world, "cane", &objects);
         add_kinds(
-            files,
+            world,
             &[
                 ("built:low00001", block_kind(3.0)),
                 ("built:high0001", block_kind(6.0)),

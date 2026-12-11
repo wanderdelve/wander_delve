@@ -16,18 +16,13 @@ use crate::testing::*;
 /// On gentle ground, clear of the plate world's own slabs and caves.
 const TEMPLATE_ANCHOR: [f64; 2] = [290.0, 470.0];
 
-/// The slabs of the game's stock template with this id, as written.
+/// The slabs of stock-structures' template with this id, as written.
 fn stock_template(id: &str) -> Vec<Value> {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/stock/templates.json");
-    let collections: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-    for c in &collections {
-        for t in c["templates"].as_array().into_iter().flatten() {
-            if t["id"] == id {
-                return t["slabs"].as_array().cloned().unwrap_or_default();
-            }
-        }
-    }
-    panic!("no stock template {id}");
+    let path = testdata(&format!(
+        "packages/stock-structures/assets/templates/{id}.structure.json"
+    ));
+    let template: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    template["slabs"].as_array().cloned().unwrap_or_default()
 }
 
 /// The plate world with a stock template's slabs placed at TEMPLATE_ANCHOR, on the ground there,
@@ -60,11 +55,10 @@ fn template_world(id: &str, turn: f64) -> (StrideGround<TestWorld>, [f64; 3]) {
         slab["turn"] = json!([spin[0] + turn, spin[1], spin[2]]);
         placed.push(slab);
     }
-    let w = plate_world_with(|files| {
-        edit_placed(files, |file| {
-            let slabs = file["slabs"].as_array_mut().unwrap();
-            slabs.extend(placed);
-        });
+    let w = plate_world_with(|world| {
+        for slab in placed {
+            add_slab(world, slab);
+        }
     });
     (
         StrideGround {

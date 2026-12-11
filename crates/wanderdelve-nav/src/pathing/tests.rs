@@ -460,10 +460,10 @@ fn a_lost_search_on_the_ground() {
     let (from, to) = (ground_at(&g, 256.0, 256.0), ground_at(&g, -10.0, 256.0));
     assert_eq!(find_path(&g, from, to, 0.0, PATH_FAR_FT), None, "found a way");
     time("a lost search on the ground", 3, || {
-        let fresh = Ground::new(
-            Arc::new(wanderdelve_world::files::Files::open(&testdata("world")).unwrap()),
-            "main",
-        );
+        let set = wanderdelve_source::testing::fixture_set();
+        let source =
+            wanderdelve_world::source::Source::package(set, wanderdelve_source::testing::FIXTURE).unwrap();
+        let fresh = Ground::of(Arc::new(source), "main");
         find_path(&stride(&fresh, 3.0, 1.5, false), from, to, 0.0, PATH_FAR_FT);
     });
 }

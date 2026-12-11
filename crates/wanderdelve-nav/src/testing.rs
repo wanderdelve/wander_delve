@@ -1,16 +1,16 @@
 //! Grounds for tests, as the Go server's pathing tests have them: made-up ground worked out from
-//! where you are, ground with slabs, stairs and a dock, and the Go server's fixture worlds
-//! (game-server/internal/worlds/testdata), copied into a temp dir and changed, with objects placed
-//! by hand into plate files as its placetest package writes them.
+//! where you are, ground with slabs, stairs and a dock, and the test package set's Worlds
+//! (`wanderdelve_source::testing`), copied into a temp dir and changed, with objects placed by hand.
 
-use std::collections::{BTreeMap, HashMap};
-use std::path::{Path, PathBuf};
+use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use tempfile::TempDir;
 use wanderdelve_ground::{Entrance, Ground, Result, Sample, Way};
-use wanderdelve_world::files::Files;
+use wanderdelve_source::{Package, Placement, testing};
+use wanderdelve_world::source::Source;
 
 use crate::ground::{Keeper, KeptThing, MeshGround, NavGround, StrideGround, StructureGround, Wrap};
 use crate::pathing::reaches;
@@ -351,66 +351,92 @@ impl NavGround for TestWorld {
     }
 }
 
-/// A path under the Go server's testdata.
+/// A path under the shared testdata.
 pub fn testdata(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../testdata")
         .join(name)
 }
 
-/// The files of a world folder under testdata, by their names in it.
-fn world_files(name: &str) -> BTreeMap<String, Vec<u8>> {
-    fn walk(root: &Path, dir: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
-        for entry in std::fs::read_dir(dir).unwrap() {
-            let path = entry.unwrap().path();
-            if path.is_dir() {
-                walk(root, &path, out);
-                continue;
-            }
-            let rel = path
-                .strip_prefix(root)
-                .unwrap()
-                .to_string_lossy()
-                .replace('\\', "/");
-            out.insert(rel, std::fs::read(&path).unwrap());
-        }
-    }
-    let root = testdata(name);
-    let mut out = BTreeMap::new();
-    walk(&root, &root, &mut out);
-    out
-}
-
-pub type WorldFiles = BTreeMap<String, Vec<u8>>;
-
-/// The world in testdata/<name>, with its files changed by edit.
-pub fn testdata_world(name: &str, edit: impl FnOnce(&mut WorldFiles)) -> TestWorld {
-    let mut files = world_files(name);
-    edit(&mut files);
-    let dir = tempfile::tempdir().unwrap();
-    for (name, body) in &files {
-        let path = dir.path().join(name);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, body).unwrap();
-    }
-    let ground = Ground::new(Arc::new(Files::open(dir.path()).unwrap()), "main");
+/// World `slug` of the test package set (`wanderdelve_source::testing`), changed by edit, and its
+/// main Land's ground.
+pub fn testdata_world(slug: &str, edit: impl FnOnce(&mut Package)) -> TestWorld {
+    let mut world = testing::world(slug);
+    edit(&mut world);
+    let (dir, _, set) = testing::set_with(&mut world);
+    let source = Source::package(set, slug).unwrap();
+    let ground = Ground::of(Arc::new(source), "main");
     TestWorld { ground, _dir: dir }
 }
 
-/// The plate world, testdata/world, whose spawn point is at (256, 51.2), with its files changed by
-/// edit.
-pub fn plate_world_with(edit: impl FnOnce(&mut WorldFiles)) -> TestWorld {
-    testdata_world("world", edit)
+/// The plate world, the fixture World, whose spawn point is at (256, 51.2), changed by edit.
+pub fn plate_world_with(edit: impl FnOnce(&mut Package)) -> TestWorld {
+    testdata_world(testing::FIXTURE, edit)
 }
 
-pub const PLACED: &str = "places/continents/main/placed/0_0.json";
-const PLATE: &str = "places/continents/main/plates/0_0.plate";
+/// The test mine, a mine network at the continent's origin, changed by edit.
+pub fn mine_world_with(edit: impl FnOnce(&mut Package)) -> TestWorld {
+    testdata_world("test-mine", edit)
+}
 
-/// Changes plate 0,0's placed file.
-pub fn edit_placed(files: &mut WorldFiles, edit: impl FnOnce(&mut Value)) {
-    let mut placed: Value = serde_json::from_slice(&files[PLACED]).unwrap();
-    edit(&mut placed);
-    files.insert(PLACED.into(), serde_json::to_vec(&placed).unwrap());
+fn map(v: Value) -> Map<String, Value> {
+    match v {
+        Value::Object(m) => m,
+        _ => panic!("not an object"),
+    }
+}
+
+/// Lays slab `slab`, with its id, in World `world`'s main Land.
+pub fn add_slab(world: &mut Package, slab: Value) {
+    let id = slab["id"].as_str().unwrap().to_string();
+    let land = world.lands.get_mut("main").unwrap();
+    land.records.insert("slabs", &id, map(slab)).unwrap();
+}
+
+/// Gives World `world` structure `structure`, with its id, placed by `placement`, with its id, in
+/// its main Land.
+pub fn stand_structure(world: &mut Package, structure: &str, placement: Value) {
+    let structure: Value = serde_json::from_str(structure).unwrap();
+    let id = structure["id"].as_str().unwrap().to_string();
+    world.records.insert("structures", &id, map(structure)).unwrap();
+    let placed = placement["id"].as_str().unwrap().to_string();
+    let land = world.lands.get_mut("main").unwrap();
+    land.records
+        .insert("placed-structures", &placed, map(placement))
+        .unwrap();
+}
+
+/// Gives World `world` kinds of its own, `built:<id>`, each defined as `kinds` gives it.
+pub fn add_kinds(world: &mut Package, kinds: &[(&str, String)]) {
+    for (kind, entry) in kinds {
+        let id = kind.strip_prefix("built:").unwrap_or(kind);
+        testing::own_kind(world, id, serde_json::from_str(entry).unwrap());
+    }
+}
+
+/// Places `objects` by hand in World `world`'s main Land.
+pub fn place(world: &mut Package, objects: &[Object]) {
+    let land = world.lands.get_mut("main").unwrap();
+    for o in objects {
+        land.placements.add(o.placement()).unwrap();
+    }
+}
+
+/// Places `objects` by hand in World `world`'s main Land's cave network `net`.
+pub fn place_in_cave(world: &mut Package, net: &str, objects: &[Object]) {
+    let land = world.lands.get_mut("main").unwrap();
+    let cave = land.caves.get_mut(net).unwrap();
+    let origin = cave.voxels.origin.map(f64::from);
+    for o in objects {
+        let mut p = o.placement();
+        p.at[0] -= origin[0];
+        let last = p.at.len() - 1;
+        p.at[last] -= origin[2];
+        if p.at.len() == 3 {
+            p.at[1] -= origin[1];
+        }
+        cave.objects.push(p);
+    }
 }
 
 /// The plate world's ground, with its caves and slabs, as a person-sized character walks it. Its
@@ -447,32 +473,15 @@ pub fn hall_world() -> TestWorld {
 /// hall_world with objects placed by hand round it, of built kinds whose footprints and heights
 /// `kinds` gives, as objects/kinds.json keeps them.
 pub fn hall_world_with(kinds: &[(&str, String)], objects: &[Object]) -> TestWorld {
-    plate_world_with(|files| {
-        edit_placed(files, |placed| {
-            placed["structures"] = json!([{"id": "strc0001", "structure": "stru0001",
-                "at": [440, 18.25, 440], "turn": 0, "tiles": [[0, 0]]}]);
-        });
-        files.insert("structures/stru0001.json".into(), HALL.as_bytes().to_vec());
-        if objects.is_empty() {
-            return;
-        }
-        add_kinds(files, kinds);
-        let plate = String::from_utf8(files[PLATE].clone()).unwrap();
-        files.insert(PLATE.into(), place_into(&plate, objects).into_bytes());
+    plate_world_with(|world| {
+        stand_structure(
+            world,
+            HALL,
+            json!({"id": "strc0001", "structure": "stru0001", "at": [440, 18.25, 440], "turn": 0}),
+        );
+        add_kinds(world, kinds);
+        place(world, objects);
     })
-}
-
-/// Puts kinds in a world's objects/kinds.json, made if it has none.
-pub fn add_kinds(files: &mut WorldFiles, kinds: &[(&str, String)]) {
-    const KINDS: &str = "objects/kinds.json";
-    let mut kept = match files.get(KINDS) {
-        Some(body) => serde_json::from_slice(body).unwrap(),
-        None => json!({"version": 1, "kinds": {}}),
-    };
-    for (kind, entry) in kinds {
-        kept["kinds"][*kind] = serde_json::from_str(entry).unwrap();
-    }
-    files.insert(KINDS.into(), serde_json::to_vec(&kept).unwrap());
 }
 
 /// A box kind h ft tall and 4 ft across, solid.
@@ -521,17 +530,6 @@ pub fn same_way(a: &[[f64; 3]], b: &[[f64; 3]]) -> bool {
             .all(|(p, q)| crate::moves::distance(*p, *q) <= 1e-3)
 }
 
-const DIGIT_CHARS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-const TILE_FT: f64 = 512.0;
-const PLATE_TILES: i64 = 8;
-const HAND: i64 = 1;
-const ABSOLUTE: i64 = 2;
-const LIFT_OFFSET: i64 = 32;
-const LEVEL_OFFSET: i64 = 32768;
-const SCALE_ZERO: f64 = 30.0;
-const SCALE_STEPS: f64 = 15.0;
-const TURN_STEPS: f64 = 64.0;
-
 /// A tree or object placed by hand (the Go server's placetest.Object). y, when it's given, is the
 /// height it stands at; without it, it stands on the ground.
 #[derive(Debug, Clone, Default)]
@@ -551,152 +549,33 @@ impl Object {
             y: None,
         }
     }
-}
 
-fn digits(mut n: i64, count: usize) -> String {
-    let mut out = vec![0u8; count];
-    for k in (0..count).rev() {
-        out[k] = DIGIT_CHARS[n.rem_euclid(64) as usize];
-        n /= 64;
-    }
-    String::from_utf8(out).unwrap()
-}
-
-impl Object {
-    /// Its placement, as an `o` line keeps it, naming kind `kind`.
-    fn placement(&self, kind: i64) -> String {
-        let (tx, tz) = ((self.x / TILE_FT).floor(), (self.z / TILE_FT).floor());
-        let turn = 0;
-        let mut flags = HAND;
-        if self.y.is_some() {
-            flags |= ABSOLUTE;
+    /// Its placement, by hand, unturned and at its kind's size.
+    fn placement(&self) -> Placement {
+        let quarter = |v: f64| (v * 4.0).round() / 4.0;
+        let mut p = Placement::new(&self.kind, quarter(self.x), quarter(self.z));
+        if let Some(y) = self.y {
+            p.at = vec![quarter(self.x), quarter(y), quarter(self.z)];
         }
-        let at = |v: f64, t: f64| (((v - t * TILE_FT) * 4.0).round() as i64).clamp(0, TILE_FT as i64 * 4 - 1);
-        let scale = ((SCALE_ZERO + SCALE_STEPS * 1f64.log2()).round() as i64).clamp(0, 63);
-        let _ = TURN_STEPS;
-        let mut s = digits(at(self.x, tx), 2)
-            + &digits(at(self.z, tz), 2)
-            + &digits(kind, 2)
-            + &digits(turn, 1)
-            + &digits(scale, 1)
-            + &digits(flags, 1);
-        match self.y {
-            Some(y) => s += &digits((y * 4.0).round() as i64 + LEVEL_OFFSET, 3),
-            None => s += &digits(LIFT_OFFSET, 1),
-        }
-        s
+        p.by_hand = true;
+        p
     }
-
-    fn tile(&self) -> (i64, i64) {
-        (
-            (self.x / TILE_FT).floor() as i64,
-            (self.z / TILE_FT).floor() as i64,
-        )
-    }
-}
-
-/// Plate file `plate` with `objects` placed in it too, each after those its tile has, in a tile the
-/// plate gives no lines yet in a tile of its own (placetest.Into).
-pub fn place_into(plate: &str, objects: &[Object]) -> String {
-    let mut lines: Vec<String> = plate
-        .trim_end_matches('\n')
-        .split('\n')
-        .map(String::from)
-        .collect();
-    let head: Vec<&str> = lines[0].split_whitespace().collect();
-    assert!(head.len() == 4 && head[0] == "plate", "not a plate file");
-    let (px, pz): (i64, i64) = (head[2].parse().unwrap(), head[3].parse().unwrap());
-    let mut kinds: Vec<String> = Vec::new();
-    let mut kline = None;
-    for (n, line) in lines.iter().enumerate() {
-        if let Some(rest) = line.strip_prefix("k ") {
-            kinds = rest.split_whitespace().map(String::from).collect();
-            kline = Some(n);
-        }
-    }
-    let mut by_tile: BTreeMap<i64, Vec<&Object>> = BTreeMap::new();
-    for o in objects {
-        let (tx, tz) = o.tile();
-        assert!(tx.div_euclid(PLATE_TILES) == px && tz.div_euclid(PLATE_TILES) == pz);
-        by_tile
-            .entry((tz - pz * PLATE_TILES) * PLATE_TILES + tx - px * PLATE_TILES)
-            .or_default()
-            .push(o);
-    }
-    for (index, objects) in by_tile {
-        let mut added = String::new();
-        for o in objects {
-            let kind = kind_of(&mut kinds, &o.kind);
-            added += &o.placement(kind as i64);
-        }
-        let tile = format!("tile {index}");
-        let start = match lines.iter().rposition(|l| *l == tile) {
-            Some(n) => n,
-            None => {
-                lines.push(tile);
-                lines.len() - 1
-            }
-        };
-        let end = (start + 1..lines.len())
-            .find(|&n| lines[n].starts_with("tile ") || lines[n].is_empty())
-            .unwrap_or(lines.len());
-        match (start + 1..end).rev().find(|&n| lines[n].starts_with("o ")) {
-            Some(oline) => lines[oline] += &added,
-            None => lines.insert(end, format!("o {added}")),
-        }
-    }
-    let kline2 = format!("k {}", kinds.join(" "));
-    match kline {
-        Some(n) => lines[n] = kline2,
-        None if !kinds.is_empty() => lines.insert(1, kline2),
-        None => {}
-    }
-    lines.join("\n") + "\n"
-}
-
-fn kind_of(kinds: &mut Vec<String>, kind: &str) -> usize {
-    match kinds.iter().position(|k| k == kind) {
-        Some(n) => n,
-        None => {
-            kinds.push(kind.to_string());
-            kinds.len() - 1
-        }
-    }
-}
-
-/// The objects file of a cave network whose origin is at the continent's, holding `objects`'
-/// placements, each in its tile (placetest.CaveObjects).
-pub fn cave_objects(objects: &[Object]) -> String {
-    let mut kinds = Vec::new();
-    let mut by_tile: BTreeMap<(i64, i64), String> = BTreeMap::new();
-    let mut tiles = Vec::new();
-    for o in objects {
-        let kind = kind_of(&mut kinds, &o.kind);
-        let k = o.tile();
-        if !by_tile.contains_key(&k) {
-            tiles.push(k);
-        }
-        *by_tile.entry(k).or_default() += &o.placement(kind as i64);
-    }
-    let mut lines = vec!["objects 3".to_string(), format!("k {}", kinds.join(" "))];
-    for k in tiles {
-        lines.push(format!("t {} {}", k.0, k.1));
-        lines.push(format!("o {}", by_tile[&k]));
-    }
-    lines.join("\n") + "\n"
 }
 
 /// The plate world with two decks 6 ft over the ground, 15 ft across, with a gap of `gap` ft between
 /// them along x.
 pub fn decks_world(gap: f64) -> (TestWorld, f64) {
     let top = ground_at(&mesh_world(), 350.0, 472.0)[1] + 6.0;
-    let w = plate_world_with(|files| {
-        edit_placed(files, |placed| {
-            let square = serde_json::json!([[0, 0], [15, 0], [15, 15], [0, 15]]);
-            let slabs = placed["slabs"].as_array_mut().unwrap();
-            slabs.push(serde_json::json!({"id": "slab0101", "at": [335, top, 465], "turn": [0, 0, 0], "outline": square, "thickness": 1, "surface": "floorboards"}));
-            slabs.push(serde_json::json!({"id": "slab0102", "at": [350.0 + gap, top, 465], "turn": [0, 0, 0], "outline": square, "thickness": 1, "surface": "floorboards"}));
-        });
+    let w = plate_world_with(|world| {
+        let square = json!([[0, 0], [15, 0], [15, 15], [0, 15]]);
+        add_slab(
+            world,
+            json!({"id": "slab0101", "at": [335, top, 465], "turn": [0, 0, 0], "outline": square, "thickness": 1, "surface": "floorboards"}),
+        );
+        add_slab(
+            world,
+            json!({"id": "slab0102", "at": [350.0 + gap, top, 465], "turn": [0, 0, 0], "outline": square, "thickness": 1, "surface": "floorboards"}),
+        );
     });
     (w, top)
 }

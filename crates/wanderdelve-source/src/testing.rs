@@ -32,24 +32,30 @@ pub fn fixture() -> Package {
     Package::read(&fixture_path()).expect("the fixture World")
 }
 
-/// The folders of the test set's packages other than the fixture World.
+/// World `slug` of the test set, read to be changed and played with `set_with`.
+pub fn world(slug: &str) -> Package {
+    Package::read(&folder().join(slug)).expect("a World of the test set")
+}
+
+/// The folders of the test set's asset packages.
 pub fn others() -> Vec<PathBuf> {
     let set = PackageSet::in_folder(&folder()).expect("the test package set");
     set.members()
         .iter()
-        .filter(|m| m.slug() != FIXTURE)
+        .filter(|m| m.manifest.kind != crate::Kind::World)
         .map(|m| m.folder.root().to_path_buf())
         .collect()
 }
 
 /// World `world` written into a temp dir and played with the test set's other packages: the dir,
-/// the World's folder in it, and the set. The dir goes when it's dropped. The fixture World, which
-/// writes only what's changed since it was read, is written over a copy of it.
+/// the World's folder in it, and the set. The dir goes when it's dropped. A World of the test set,
+/// which writes only what's changed since it was read, is written over a copy of it.
 pub fn set_with(world: &mut Package) -> (TempDir, PathBuf, Arc<PackageSet>) {
     let dir = tempfile::tempdir().expect("a temp dir");
     let path = dir.path().join(world.manifest.slug.clone());
-    if world.manifest.slug == FIXTURE {
-        copy(&fixture_path(), &path);
+    let own = folder().join(&world.manifest.slug);
+    if own.is_dir() {
+        copy(&own, &path);
     }
     world.write(&path).expect("the World written");
     let mut paths = vec![path.clone()];

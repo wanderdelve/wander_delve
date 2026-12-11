@@ -16,12 +16,14 @@ tracing = "0.1.44"
 wanderdelve-world = { path = "../wanderdelve-world", optional = true }
 serde_json = { version = "1.0.157", optional = true }
 tempfile = { version = "3", optional = true }
+wanderdelve-source = { path = "../wanderdelve-source", optional = true }
 
 [features]
 # The grounds and fixture worlds the tests walk, for other crates' tests of walkers to use.
-testing = ["dep:wanderdelve-world", "dep:serde_json", "dep:tempfile"]
+testing = ["dep:wanderdelve-world", "dep:serde_json", "dep:tempfile", "dep:wanderdelve-source", "wanderdelve-source/testing"]
 
 [dev-dependencies]
+wanderdelve-source = { path = "../wanderdelve-source", features = ["testing"] }
 wanderdelve-world = { path = "../wanderdelve-world" }
 serde_json = "1.0.157"
 tempfile = "3"
