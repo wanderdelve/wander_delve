@@ -134,14 +134,17 @@ fn start_points<'de, D: Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
     }
 }
 
+/// Whether `id` is a faction's: 8 lowercase letters and digits, after `<slug>:` for another
+/// package's.
 fn faction_id(id: &str) -> bool {
+    let id = id.rsplit_once(':').map_or(id, |(_, own)| own);
     id.len() == 8 && id.bytes().all(|b| b.is_ascii_digit() || b.is_ascii_lowercase())
 }
 
-/// The world's factions in order of id, leaving out what it can't read. A world with no file has
-/// none.
+/// The world's factions, its own then other packages' (`<slug>:<id>`), leaving out what it can't
+/// read.
 pub(crate) fn read_factions(source: &Source) -> Vec<Faction> {
-    let raws = source.records("factions").into_iter().map(|(_, v)| v);
+    let raws = source.all_records("factions").into_iter().map(|(_, v)| v);
     let mut out: Vec<Faction> = Vec::new();
     for raw in raws {
         match serde_json::from_value::<Faction>(raw) {

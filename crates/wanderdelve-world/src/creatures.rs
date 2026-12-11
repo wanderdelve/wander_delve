@@ -354,6 +354,19 @@ fn name_as_seen(fields: &mut Map<String, Value>, seen: &dyn Fn(&str) -> String) 
 }
 
 /// The world's records of kind `kind` whose ids have no folders in them, in order of id.
+/// As `top`, of every package the World is played among (`Source::all_records`).
+fn every(source: &Source, kind: &str) -> Vec<(String, Value)> {
+    source
+        .all_records(kind)
+        .into_iter()
+        .filter(|(id, _)| {
+            !id.rsplit_once(':')
+                .map_or(id.as_str(), |(_, own)| own)
+                .contains('/')
+        })
+        .collect()
+}
+
 fn top(source: &Source, kind: &str) -> Vec<(String, Value)> {
     source
         .records(kind)
@@ -414,11 +427,11 @@ pub(crate) fn read_creatures(source: &Source) -> Vec<Creature> {
     out
 }
 
-/// The world's kinds of NPC, from npcs/<id>.json, in order of id, leaving out any it can't read.
+/// The world's kinds of NPC, from npcs/<id>.json, its own then other packages', leaving out any it can't read.
 /// Each is friendly unless it says it's neutral: an NPC is never hostile.
 pub(crate) fn read_npcs(source: &Source) -> Vec<Creature> {
     let mut out = Vec::new();
-    for (path, v) in top(source, "npcs") {
+    for (path, v) in every(source, "npcs") {
         let mut c = match serde_json::from_value::<Creature>(v).map(Some) {
             Ok(Some(c)) if !c.id.is_empty() => c,
             Ok(_) => {
@@ -450,8 +463,22 @@ pub(crate) fn read_game_data<T: serde::de::DeserializeOwned>(
     dir: &str,
     id: fn(&T) -> &str,
 ) -> Vec<T> {
+    read_rows(top(source, dir), id)
+}
+
+/// As `read_game_data`, of every package the World is played among, others' ids `<slug>:<id>`.
+pub(crate) fn read_every<T: serde::de::DeserializeOwned>(
+    source: &Source,
+    dir: &str,
+    id: fn(&T) -> &str,
+) -> Vec<T> {
+    read_rows(every(source, dir), id)
+}
+
+/// Rows `rows` read into Ts, leaving out any it can't read or with no id.
+fn read_rows<T: serde::de::DeserializeOwned>(rows: Vec<(String, Value)>, id: fn(&T) -> &str) -> Vec<T> {
     let mut out = Vec::new();
-    for (path, v) in top(source, dir) {
+    for (path, v) in rows {
         match serde_json::from_value::<T>(v).map(Some) {
             Ok(Some(v)) if !id(&v).is_empty() => out.push(v),
             Ok(_) => tracing::warn!("worlds: skipping {path}: it has no id"),

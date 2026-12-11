@@ -524,3 +524,43 @@ fn a_land_of_another_package_is_read_from_that_package() {
     let own = Ground::of(source, "main");
     assert_eq!(own.at(50.0, 50.0).unwrap().ground, 10.0);
 }
+
+#[test]
+fn a_land_package_places_its_own_structures() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut isles = Package::new(Manifest::new("isles", "Isles"));
+    isles
+        .records
+        .insert("structures", "stru0001", map(cottage()))
+        .unwrap();
+    let mut main = Land::new("main").unwrap();
+    main.ground.insert(0, 0, Chunk::flat(40));
+    let placed = json!({"id": "strc0001", "structure": "stru0001", "at": [100, 10, 100], "turn": 0});
+    main.records
+        .insert("placed-structures", "strc0001", map(placed))
+        .unwrap();
+    isles.lands.insert("main".into(), main);
+    let isles_path = dir.path().join("isles");
+    isles.write(&isles_path).unwrap();
+    let mut manifest = Manifest::new("small", "Small");
+    manifest
+        .dependencies
+        .push(wanderdelve_source::manifest::Dependency {
+            slug: "isles".into(),
+            version: Some("0.1.0".parse().unwrap()),
+            hash: None,
+        });
+    let mut world = Package::new(manifest);
+    world
+        .records
+        .insert("world", "settings", map(json!({"name": "Small"})))
+        .unwrap();
+    let world_path = dir.path().join("small");
+    world.write(&world_path).unwrap();
+    let set = Arc::new(PackageSet::open(&[world_path, isles_path]).unwrap());
+    let g = Ground::of(Arc::new(Source::package(set, "small").unwrap()), "isles:main");
+    let structures = g.plate_structures(0, 0).unwrap();
+    assert_eq!(structures.len(), 1);
+    assert_eq!(structures[0].0.structure, "isles:stru0001");
+    assert_eq!(g.at(120.0, 112.0).unwrap().footholds[0], 10.0);
+}

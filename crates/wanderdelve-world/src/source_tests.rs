@@ -349,3 +349,70 @@ fn another_packages_land_records_name_things_as_the_world_does() {
             "giver": "aldo", "turnIn": "isles:south/bea", "name": "q1"})
     );
 }
+
+#[test]
+fn a_land_package_brings_its_own_npcs_dialogues_and_factions() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut isles = Package::new(Manifest::new("isles", "Isles"));
+    let put = |r: &mut wanderdelve_source::Records, kind: &str, id: &str, v: Value| {
+        r.insert(kind, id, map(v)).unwrap()
+    };
+    put(
+        &mut isles.records,
+        "npcs",
+        "fisher",
+        json!({"id": "fisher", "name": "Fisher", "faction": "fact0001"}),
+    );
+    put(
+        &mut isles.records,
+        "dialogues",
+        "talk",
+        json!({"id": "talk", "start": "hi", "lines": {"hi": {"text": "Hi."}}}),
+    );
+    put(
+        &mut isles.records,
+        "factions",
+        "fact0001",
+        json!({"id": "fact0001", "name": "Isle Folk"}),
+    );
+    let mut north = Land::new("north").unwrap();
+    north.settings = map(json!({"name": "North"}));
+    put(
+        &mut north.records,
+        "spawns",
+        "tam",
+        json!({"id": "tam", "npc": "fisher", "dialogue": "talk", "at": [10, null, 10],
+            "trains": {"profession": "fishing", "upTo": "Journeyman"}}),
+    );
+    isles.lands.insert("north".into(), north);
+    isles.write(&dir.path().join("isles")).unwrap();
+    let mut manifest = Manifest::new("small", "Small");
+    manifest
+        .dependencies
+        .push(wanderdelve_source::manifest::Dependency {
+            slug: "isles".into(),
+            version: Some("0.1.0".parse().unwrap()),
+            hash: None,
+        });
+    let mut world = Package::new(manifest);
+    put(
+        &mut world.records,
+        "world",
+        "settings",
+        json!({"name": "Small", "levelCap": 20}),
+    );
+    world.write(&dir.path().join("small")).unwrap();
+    let set = Arc::new(PackageSet::in_folder(dir.path()).unwrap());
+    let source = Source::package(set.clone(), "small").unwrap();
+    let spawn = &source.land_records("isles:north", "spawns")[0].1;
+    assert_eq!(
+        (&spawn["npc"], &spawn["dialogue"], &spawn["trains"]["profession"]),
+        (&json!("isles:fisher"), &json!("isles:talk"), &json!("fishing"))
+    );
+
+    let world = crate::World::read_package(set, "small").unwrap();
+    let fisher = world.npc("isles:fisher").expect("the Land's NPC");
+    assert_eq!(fisher.faction, "isles:fact0001");
+    assert!(world.dialogues.contains_key("isles:talk"));
+    assert!(world.faction("isles:fact0001").is_some());
+}

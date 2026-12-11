@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
-use crate::creatures::read_game_data;
+use crate::creatures::read_every;
 use crate::source::Source;
 
 /// A conversation a placed NPC has: lines by key, from `start`, each with the NPC's text and your
@@ -63,7 +63,7 @@ pub struct DialogueChoice {
 /// at lines they haven't got.
 pub(crate) fn read_dialogues(source: &Source) -> BTreeMap<String, Dialogue> {
     let mut out = BTreeMap::new();
-    for mut d in read_game_data(source, "dialogues", |d: &Dialogue| d.id.as_str()) {
+    for mut d in read_every(source, "dialogues", |d: &Dialogue| d.id.as_str()) {
         if !d.lines.contains_key(&d.start) {
             tracing::warn!(
                 "worlds: dialogue {} starts at a line it hasn't got: {:?}",

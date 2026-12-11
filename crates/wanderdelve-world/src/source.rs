@@ -254,7 +254,44 @@ impl Source {
         let Some((kind, id)) = path.strip_suffix(".json").and_then(|p| p.split_once('/')) else {
             return Ok(None);
         };
-        Ok(self.records.get(kind, id).map(Value::Object))
+        Ok(self.record(kind, id))
+    }
+
+    /// Record `id` of kind `kind` as the World names it: its own by a bare id, or another
+    /// package's, `<slug>:<id>`, named as the World names things (`seen`).
+    pub fn record(&self, kind: &str, id: &str) -> Option<Value> {
+        let Some((slug, own)) = id.split_once(':') else {
+            return self.records.get(kind, id).map(Value::Object);
+        };
+        if slug == self.slug {
+            return self.records.get(kind, own).map(Value::Object);
+        }
+        let (_, texts) = self.others.iter().find(|(s, _)| s == slug)?;
+        let mut v = Value::Object(texts.get(kind, own)?);
+        self.seen(slug, kind, &mut v);
+        if let Some(Value::String(field)) = v.get_mut("id") {
+            *field = self.as_seen(slug, field);
+        }
+        Some(v)
+    }
+
+    /// The records of kind `kind` of every package the World is played among: its own, by their
+    /// ids, then the others', each `<slug>:<id>`, in its `id` field too, and named as the World
+    /// names things (`seen`). Changes to other packages' records (`$overrides`) aren't among
+    /// them.
+    pub fn all_records(&self, kind: &str) -> Vec<(String, Value)> {
+        let mut out = self.own_records(kind);
+        for (slug, id, mut v) in self.others_records(kind) {
+            if v.get(OVERRIDES).is_some() {
+                continue;
+            }
+            self.seen(slug, kind, &mut v);
+            if let Some(Value::String(field)) = v.get_mut("id") {
+                *field = self.as_seen(slug, field);
+            }
+            out.push((self.as_seen(slug, &id), v));
+        }
+        out
     }
 
     /// The Land of continent `continent`, if the World is played on it.
@@ -290,10 +327,11 @@ impl Source {
     /// Names what record `record`, of kind `kind` and package `from`, names as the World does,
     /// where the schemas mark it (`references::rename`): a bare id is `from`'s, `<from>:<id>`. A
     /// zone and a placed NPC or object on the same Land stay as they are, and so does what a
-    /// class or creature names of its own, such as its abilities and statuses.
+    /// class or creature names of its own, such as its abilities and statuses. A profession is
+    /// named by its name in the World, so it stays too.
     pub fn seen(&self, from: &str, kind: &str, record: &mut Value) {
         crate::references::rename(kind, record, &|refers, id| match refers {
-            "zone" | "ability" | "status" | "resource" | "unit" | "specialization" => None,
+            "zone" | "profession" | "ability" | "status" | "resource" | "unit" | "specialization" => None,
             "placed-npc" | "placed-object" => {
                 let (continent, rest) = id.split_once('/')?;
                 Some(format!("{}/{rest}", self.as_seen(from, continent)))
