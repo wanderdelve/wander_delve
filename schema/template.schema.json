@@ -119,6 +119,7 @@
         ],
         "properties": {
           "structure": {
+            "x-refers": "structure",
             "type": "string",
             "pattern": "^[0-9a-z]{8}$",
             "description": "the id of one of the world's structures, placed by reference"

@@ -57,6 +57,7 @@
       }
     },
     "collection": {
+      "x-refers": "structure-collection",
       "type": "string",
       "pattern": "^[0-9a-z]{8}$",
       "description": "the structure collection it's in, from structure-collections.json"

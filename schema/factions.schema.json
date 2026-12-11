@@ -72,6 +72,7 @@
             ],
             "properties": {
               "faction": {
+                "x-refers": "faction",
                 "type": "string",
                 "pattern": "^[0-9a-z]{8}$"
               },
@@ -122,6 +123,7 @@
       ],
       "properties": {
         "faction": {
+          "x-refers": "faction",
           "type": "string",
           "pattern": "^[0-9a-z]{8}$",
           "description": "the faction's id"
@@ -151,6 +153,7 @@
       ],
       "properties": {
         "faction": {
+          "x-refers": "faction",
           "type": "string",
           "pattern": "^[0-9a-z]{8}$"
         },

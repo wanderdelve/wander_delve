@@ -192,15 +192,18 @@
           "minItems": 1,
           "uniqueItems": true,
           "items": {
+            "x-refers": "quest",
             "$ref": "common.schema.json#/$defs/id"
           },
           "description": "quests that must all be finished first"
         },
         "next": {
+          "x-refers": "quest",
           "$ref": "common.schema.json#/$defs/id",
           "description": "the quest offered straight after this one"
         },
         "breadcrumbFor": {
+          "x-refers": "quest",
           "$ref": "common.schema.json#/$defs/id",
           "description": "the quest this one sends you to"
         },

@@ -263,15 +263,43 @@ impl Source {
     }
 
     /// Land `land`'s records of kind `kind`, each with its id, in order of id.
+    /// Another package's Land's records name what they name as that package does: they come named
+    /// as the World names them (`seen`), and a quest's id is `<slug>:<id>`.
     pub fn land_records(&self, land: &str, kind: &str) -> Vec<(String, Value)> {
         self.land(land)
             .map(|land| {
                 land.records
                     .of(kind)
-                    .map(|(id, r)| (id.to_string(), Value::Object(r)))
+                    .map(|(id, r)| {
+                        let mut v = Value::Object(r);
+                        if land.slug != self.slug {
+                            self.seen(&land.slug, kind, &mut v);
+                            if kind == "quests"
+                                && let Some(Value::String(id)) = v.get_mut("id")
+                            {
+                                *id = self.as_seen(&land.slug, id);
+                            }
+                        }
+                        (id.to_string(), v)
+                    })
                     .collect()
             })
             .unwrap_or_default()
+    }
+
+    /// Names what record `record`, of kind `kind` and package `from`, names as the World does,
+    /// where the schemas mark it (`references::rename`): a bare id is `from`'s, `<from>:<id>`. A
+    /// zone and a placed NPC or object on the same Land stay as they are, and so does what a
+    /// class or creature names of its own, such as its abilities and statuses.
+    pub fn seen(&self, from: &str, kind: &str, record: &mut Value) {
+        crate::references::rename(kind, record, &|refers, id| match refers {
+            "zone" | "ability" | "status" | "resource" | "unit" | "specialization" => None,
+            "placed-npc" | "placed-object" => {
+                let (continent, rest) = id.split_once('/')?;
+                Some(format!("{}/{rest}", self.as_seen(from, continent)))
+            }
+            _ => Some(self.as_seen(from, id)),
+        });
     }
 
     /// Land `land`'s records of each kind, as a JSON object of lists the way its files have them

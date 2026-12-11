@@ -30,6 +30,9 @@
             }
           }
         },
+        "reputation": {
+          "ref": "factions.schema.json#/$defs/standingChanges"
+        },
         "resource": {
           "ref": "common.schema.json#/$defs/resource"
         }
@@ -42,6 +45,95 @@
             "items": {
               "refers": "specialization"
             }
+          }
+        }
+      },
+      "factions.schema.json#/$defs/standingChange": {
+        "props": {
+          "faction": {
+            "refers": "faction"
+          }
+        },
+        "needs": [
+          "faction"
+        ]
+      },
+      "factions.schema.json#/$defs/standingChanges": {
+        "items": {
+          "ref": "factions.schema.json#/$defs/standingChange"
+        }
+      }
+    }
+  },
+  "dialogues": {
+    "root": {
+      "props": {
+        "lines": {
+          "values": {
+            "props": {
+              "choices": {
+                "items": {
+                  "props": {
+                    "when": {
+                      "ref": "dialogue.schema.json#/$defs/when"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "openings": {
+          "items": {
+            "props": {
+              "when": {
+                "ref": "dialogue.schema.json#/$defs/when"
+              }
+            }
+          }
+        }
+      }
+    },
+    "defs": {
+      "dialogue.schema.json#/$defs/when": {
+        "props": {
+          "finished": {
+            "items": {
+              "refers": "quest"
+            }
+          },
+          "inLog": {
+            "items": {
+              "refers": "quest"
+            }
+          },
+          "notFinished": {
+            "items": {
+              "refers": "quest"
+            }
+          },
+          "notInLog": {
+            "items": {
+              "refers": "quest"
+            }
+          }
+        }
+      }
+    }
+  },
+  "factions": {
+    "root": {
+      "props": {
+        "links": {
+          "items": {
+            "props": {
+              "faction": {
+                "refers": "faction"
+              }
+            },
+            "needs": [
+              "faction"
+            ]
           }
         }
       }
@@ -129,7 +221,22 @@
           "needs": [
             "profession"
           ]
+        },
+        "requiresStanding": {
+          "ref": "factions.schema.json#/$defs/standingNeed"
         }
+      }
+    },
+    "defs": {
+      "factions.schema.json#/$defs/standingNeed": {
+        "props": {
+          "faction": {
+            "refers": "faction"
+          }
+        },
+        "needs": [
+          "faction"
+        ]
       }
     }
   },
@@ -170,6 +277,9 @@
         "faction": {
           "refers": "faction"
         },
+        "reputation": {
+          "ref": "factions.schema.json#/$defs/standingChanges"
+        },
         "resource": {
           "ref": "creature.schema.json#/properties/resource"
         }
@@ -187,7 +297,34 @@
       },
       "creature.schema.json#/properties/resource": {
         "ref": "common.schema.json#/$defs/resource"
+      },
+      "factions.schema.json#/$defs/standingChange": {
+        "props": {
+          "faction": {
+            "refers": "faction"
+          }
+        },
+        "needs": [
+          "faction"
+        ]
+      },
+      "factions.schema.json#/$defs/standingChanges": {
+        "items": {
+          "ref": "factions.schema.json#/$defs/standingChange"
+        }
       }
+    }
+  },
+  "placed-structures": {
+    "root": {
+      "props": {
+        "structure": {
+          "refers": "structure"
+        }
+      },
+      "needs": [
+        "structure"
+      ]
     }
   },
   "professions": {
@@ -218,6 +355,11 @@
             "ref": "profession.schema.json#/$defs/node"
           }
         },
+        "ranks": {
+          "items": {
+            "ref": "profession.schema.json#/$defs/rank"
+          }
+        },
         "recipes": {
           "items": {
             "ref": "profession.schema.json#/$defs/recipe"
@@ -226,6 +368,16 @@
       }
     },
     "defs": {
+      "factions.schema.json#/$defs/standingNeed": {
+        "props": {
+          "faction": {
+            "refers": "faction"
+          }
+        },
+        "needs": [
+          "faction"
+        ]
+      },
       "item.schema.json#": {
         "props": {
           "boost": {
@@ -279,6 +431,9 @@
             "needs": [
               "profession"
             ]
+          },
+          "requiresStanding": {
+            "ref": "factions.schema.json#/$defs/standingNeed"
           }
         }
       },
@@ -344,6 +499,13 @@
           }
         }
       },
+      "profession.schema.json#/$defs/rank": {
+        "props": {
+          "requiresStanding": {
+            "ref": "factions.schema.json#/$defs/standingNeed"
+          }
+        }
+      },
       "profession.schema.json#/$defs/recipe": {
         "props": {
           "breaksDown": {
@@ -378,6 +540,9 @@
                 "item"
               ]
             }
+          },
+          "requiresStanding": {
+            "ref": "factions.schema.json#/$defs/standingNeed"
           }
         }
       }
@@ -386,6 +551,14 @@
   "quests": {
     "root": {
       "props": {
+        "after": {
+          "items": {
+            "refers": "quest"
+          }
+        },
+        "breadcrumbFor": {
+          "refers": "quest"
+        },
         "classes": {
           "items": {
             "refers": "class"
@@ -399,6 +572,9 @@
         },
         "giverObject": {
           "refers": "placed-object"
+        },
+        "next": {
+          "refers": "quest"
         },
         "objectives": {
           "items": {
@@ -460,6 +636,21 @@
       }
     },
     "defs": {
+      "factions.schema.json#/$defs/standingChange": {
+        "props": {
+          "faction": {
+            "refers": "faction"
+          }
+        },
+        "needs": [
+          "faction"
+        ]
+      },
+      "factions.schema.json#/$defs/standingChanges": {
+        "items": {
+          "ref": "factions.schema.json#/$defs/standingChange"
+        }
+      },
       "quests.schema.json#/$defs/act": {
         "props": {
           "creature": {
@@ -538,6 +729,9 @@
           },
           "mail": {
             "ref": "quests.schema.json#/$defs/rewardMail"
+          },
+          "reputation": {
+            "ref": "factions.schema.json#/$defs/standingChanges"
           }
         }
       }
@@ -576,6 +770,9 @@
         "npc": {
           "refers": "npc"
         },
+        "reputation": {
+          "ref": "factions.schema.json#/$defs/standingChanges"
+        },
         "trains": {
           "props": {
             "profession": {
@@ -587,11 +784,31 @@
           ]
         }
       }
+    },
+    "defs": {
+      "factions.schema.json#/$defs/standingChange": {
+        "props": {
+          "faction": {
+            "refers": "faction"
+          }
+        },
+        "needs": [
+          "faction"
+        ]
+      },
+      "factions.schema.json#/$defs/standingChanges": {
+        "items": {
+          "ref": "factions.schema.json#/$defs/standingChange"
+        }
+      }
     }
   },
   "structures": {
     "root": {
       "props": {
+        "collection": {
+          "refers": "structure-collection"
+        },
         "floors": {
           "items": {
             "ref": "structure.schema.json#/$defs/floor"

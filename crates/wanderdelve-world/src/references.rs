@@ -12,7 +12,7 @@ use wanderdelve_rules::schemarefs::{self, Map};
 use crate::World;
 
 /// Each record kind whose records name things: its schema, and the part of it one record is.
-pub const KINDS: [(&str, &str, &str); 12] = [
+pub const KINDS: [(&str, &str, &str); 15] = [
     ("quests", "quests.schema.json", "/$defs/quest"),
     ("spawns", "spawns.schema.json", "/properties/placed/items"),
     (
@@ -29,6 +29,9 @@ pub const KINDS: [(&str, &str, &str); 12] = [
     ("gathering-targets", "gathering.schema.json", "/$defs/target"),
     ("structures", "structure.schema.json", ""),
     ("cave-networks", "cave-layout.schema.json", "/$defs/network"),
+    ("dialogues", "dialogue.schema.json", ""),
+    ("factions", "factions.schema.json", "/$defs/faction"),
+    ("placed-structures", "placed-structure.schema.json", ""),
 ];
 
 const RECORD_REFS_JSON: &str = include_str!("record-refs.json");
@@ -53,6 +56,14 @@ pub fn missing(kind: &str, record: &Value, has: &dyn Fn(&str, &str) -> Option<bo
     }
 }
 
+/// Renames what record `record` of kind `kind` names, where the schemas mark it: `rename(kind,
+/// id)` gives a thing's new name, or None to leave it.
+pub fn rename(kind: &str, record: &mut Value, rename: &dyn Fn(&str, &str) -> Option<String>) {
+    if let Some(map) = RECORD_REFS.get(kind) {
+        schemarefs::rename(map, record, rename);
+    }
+}
+
 impl World {
     /// Whether the world has a thing that's a World when `world` (as the schemas' `x-refers` name kinds) by id
     /// `id`, named from Land `land`, or None for a kind it can't say of.
@@ -65,6 +76,7 @@ impl World {
             "faction" => self.faction(id).is_some(),
             "profession" => self.professions.contains_key(id),
             "class" => self.class(id).is_some(),
+            "quest" => self.quests.get(id).is_some(),
             "zone" => self
                 .zones
                 .get(land?)

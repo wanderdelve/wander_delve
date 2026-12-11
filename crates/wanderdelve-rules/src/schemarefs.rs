@@ -415,9 +415,90 @@ pub fn missing(map: &Map, doc: &Value, has: &dyn Fn(&str, &str) -> Option<bool>)
     out
 }
 
+/// Renames what `doc` names, as `map` marks where it names things: `rename(kind, id)` gives the
+/// new name of a thing of that kind, or None to leave it.
+pub fn rename(map: &Map, doc: &mut Value, rename: &dyn Fn(&str, &str) -> Option<String>) {
+    fn walk(map: &Map, n: Option<&Node>, v: &mut Value, rename: &dyn Fn(&str, &str) -> Option<String>) {
+        let Some(n) = n else { return };
+        if v.is_null() {
+            return;
+        }
+        if !n.r#ref.is_empty() {
+            walk(map, map.defs.get(&n.r#ref), v, rename);
+        }
+        if !n.refers.is_empty() {
+            if let Value::String(id) = v
+                && !id.is_empty()
+                && let Some(new) = rename(&n.refers, id)
+            {
+                *id = new;
+            }
+            return;
+        }
+        if let Value::Object(obj) = v {
+            for (key, p) in &n.props {
+                if let Some(v) = obj.get_mut(key) {
+                    walk(map, Some(p), v, rename);
+                }
+            }
+            if let Some(values) = &n.values {
+                for v in obj.values_mut() {
+                    walk(map, Some(values), v, rename);
+                }
+            }
+        }
+        if let (Value::Array(list), Some(items)) = (v, &n.items) {
+            for each in list {
+                walk(map, Some(items), each, rename);
+            }
+        }
+    }
+    walk(map, map.root.as_ref(), doc, rename);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rename_renames_each_field_that_names_a_thing() {
+        let dir = tempfile::tempdir().unwrap();
+        let schema = serde_json::json!({
+            "type": "object",
+            "properties": {
+                "giver": {"x-refers": "npc", "type": "string"},
+                "items": {"type": "array", "items": {"$ref": "#/$defs/item"}},
+                "rest": {"type": "object", "additionalProperties": {"x-refers": "item", "type": "string"}},
+                "zone": {"x-refers": "zone", "type": "string"},
+                "name": {"type": "string"}
+            },
+            "$defs": {"item": {"x-refers": "item", "type": "string"}}
+        });
+        std::fs::write(dir.path().join("q.schema.json"), schema.to_string()).unwrap();
+        let map = compile(dir.path(), "q.schema.json").unwrap();
+        let mut doc = serde_json::json!({
+            "giver": "bo",
+            "items": ["ring", "stock:cake", null],
+            "rest": {"a": "ring"},
+            "zone": "vale",
+            "name": "ring",
+            "missing": "ring"
+        });
+        rename(&map, &mut doc, &|kind, id| {
+            (kind != "zone" && !id.contains(':')).then(|| format!("isles:{id}"))
+        });
+        assert_eq!(
+            doc,
+            serde_json::json!({
+                "giver": "isles:bo",
+                "items": ["isles:ring", "stock:cake", null],
+                "rest": {"a": "isles:ring"},
+                "zone": "vale",
+                "name": "ring",
+                "missing": "ring"
+            })
+        );
+    }
 
     #[test]
     fn missing_names_each_field_whose_thing_isnt_there() {

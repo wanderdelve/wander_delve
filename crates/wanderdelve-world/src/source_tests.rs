@@ -315,3 +315,37 @@ fn a_world_is_played_on_the_lands_of_the_packages_it_needs_each_named_by_its_pac
         "a package it doesn't need adds no Land"
     );
 }
+
+#[test]
+fn another_packages_land_records_name_things_as_the_world_does() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut isles = Package::new(Manifest::new("isles", "Isles"));
+    let mut north = Land::new("north").unwrap();
+    let quest = json!({"id": "q2", "zone": "z1", "after": ["q1"], "next": "stock-quests:q9",
+        "giver": "aldo", "turnIn": "south/bea", "name": "q1"});
+    north.records.insert("quests", "q2", map(quest)).unwrap();
+    isles.lands.insert("north".into(), north);
+    isles.write(&dir.path().join("isles")).unwrap();
+    let mut manifest = Manifest::new("small", "Small");
+    manifest
+        .dependencies
+        .push(wanderdelve_source::manifest::Dependency {
+            slug: "isles".into(),
+            version: Some("0.1.0".parse().unwrap()),
+            hash: None,
+        });
+    let mut world = Package::new(manifest);
+    world
+        .records
+        .insert("world", "settings", map(json!({"name": "Small"})))
+        .unwrap();
+    world.write(&dir.path().join("small")).unwrap();
+    let set = Arc::new(PackageSet::in_folder(dir.path()).unwrap());
+    let source = Source::package(set, "small").unwrap();
+    let quests = source.land_records("isles:north", "quests");
+    assert_eq!(
+        quests[0].1,
+        json!({"id": "isles:q2", "zone": "z1", "after": ["isles:q1"], "next": "stock-quests:q9",
+            "giver": "aldo", "turnIn": "isles:south/bea", "name": "q1"})
+    );
+}

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "placed-structure.schema.json",
+  "title": "Placed structure",
+  "description": "Where a structure stands in a Land, as a Land's placed-structures records hold it.",
+  "type": "object",
+  "required": [
+    "id",
+    "structure",
+    "at",
+    "turn"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "structure": {
+      "x-refers": "structure",
+      "type": "string",
+      "description": "the structure it places: the package's own by id, or another package's, <package>:<id>"
+    },
+    "at": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3,
+      "description": "its anchor, [x, y, z] continent feet"
+    },
+    "turn": {
+      "type": "number",
+      "description": "degrees"
+    },
+    "template": {
+      "type": "string",
+      "description": "the template it was placed from, if any"
+    }
+  }
+}
