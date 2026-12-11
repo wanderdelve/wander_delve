@@ -749,7 +749,7 @@ fn report(
             },
             r.level.to_string(),
             r.gear.clone(),
-            r.creature.trim_start_matches("stock/").to_string(),
+            r.creature.trim_start_matches("stock-creatures:").to_string(),
             format!("{:.1}", r.time_to_kill),
             format!("{:.0}%", r.health_lost * 100.0),
             format!("{:.0}%", r.deaths * 100.0),

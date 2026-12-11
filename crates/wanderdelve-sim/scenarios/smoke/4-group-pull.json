@@ -6,7 +6,7 @@
     "level": 10,
     "specialization": "tough",
     "role": "tank",
-    "creature": "stock/boar",
+    "creature": "stock-creatures:boar",
     "creatureLevel": 10,
     "distance": 30,
     "layout": {

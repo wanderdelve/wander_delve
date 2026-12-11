@@ -4,13 +4,13 @@
   "gear": "uncommon",
   "mobs": [
     {
-      "creature": "stock/gnoll-ravager"
+      "creature": "stock-creatures:gnoll-ravager"
     },
     {
-      "creature": "stock/gnoll-spearman"
+      "creature": "stock-creatures:gnoll-spearman"
     },
     {
-      "creature": "stock/gnoll-ravager"
+      "creature": "stock-creatures:gnoll-ravager"
     }
   ],
   "group": [

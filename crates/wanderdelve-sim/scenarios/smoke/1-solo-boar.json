@@ -4,7 +4,7 @@
     "world": "../../testdata/world",
     "class": "adventur",
     "level": 1,
-    "creature": "stock/boar"
+    "creature": "stock-creatures:boar"
   },
   "runs": 20,
   "bands": {

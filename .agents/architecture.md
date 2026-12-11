@@ -32,7 +32,7 @@ The game's own data and the fixtures came from the client and the Go server in `
 | --- | --- | --- |
 | `data/stock/classes/`, `origins/` | the stock classes and origins | `game-server/internal/worlds/stock-classes/`, `stock-origins/` (the classes are the client's `classes/stock/` too) |
 | `data/stock/rotations/` | the stock classes' rotations, for the sim | `client/src/classes/stock/rotations/` |
-| `data/stock/creatures/`, `kits/`, `professions/` | stock creatures, kits and professions | `game-server/internal/worlds/stock/`, `kits/`, `professions/` |
+| `data/stock/professions/` | stock professions | `game-server/internal/worlds/professions/` |
 | `data/stock/person-base.json` | the rules a person's look is kept inside, under its origin's | `game-server/internal/worlds/person-base.json` (the client's `character/personBase.json` too) |
 | `data/stock/body-sizes.json` | body sizes | `game-server/internal/worlds/bodySizes.json` |
 | `data/stock/grounds.json` | the looks paint names, by id, each a texture's name and a tint; the textures come from packages | `client/src/world/builtin/grounds.json` |

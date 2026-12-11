@@ -1,6 +1,6 @@
 {
   "id": "wolf0001",
-  "creature": "stock/wolf",
+  "creature": "stock-creatures:wolf",
   "at": [600, 0, 520],
   "yaw": 0,
   "levels": 2,

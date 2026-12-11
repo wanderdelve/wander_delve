@@ -4,13 +4,13 @@
   "gear": "uncommon",
   "mobs": [
     {
-      "creature": "stock/boric-mystic"
+      "creature": "stock-creatures:boric-mystic"
     },
     {
-      "creature": "stock/boric-brute"
+      "creature": "stock-creatures:boric-brute"
     },
     {
-      "creature": "stock/boric-brute"
+      "creature": "stock-creatures:boric-brute"
     }
   ],
   "group": [

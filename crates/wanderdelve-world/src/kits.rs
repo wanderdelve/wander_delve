@@ -1,15 +1,15 @@
-//! Kits are named sets of abilities that any creature can pick from and set the parameters of. The
-//! game ships some, the Go server's `kits/` (the same as client/src/creatures/kits/, which play and
-//! /create read), and a world can add its own in kits/<id>.json (the Go server's worlds/kits.go).
+//! Kits are named sets of abilities that any creature can pick from and set the parameters of
+//! (the Go server's worlds/kits.go). Packages keep them as kits/<id>.json: the World's own go by
+//! their ids, and another package's by `<slug>:<id>`, such as `stock-creatures:beast`, its
+//! abilities `stock-creatures:beast/bite`.
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, LazyLock};
+use std::sync::Arc;
 
 use serde::Deserialize;
 use serde_json::Value;
 use wanderdelve_rules::combat::{Ability, Status};
 
-use crate::shipped::KIT_FILES;
 use crate::source::Source;
 
 /// A set of abilities, and the statuses they put on.
@@ -86,23 +86,43 @@ fn kit_id_ok(id: &str) -> bool {
         && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
-/// Every kit the game ships, by id. The game ships these files, so one it can't read panics.
-pub static STOCK_KITS: LazyLock<Kits> = LazyLock::new(|| {
-    let mut out = Kits::new();
-    for (name, raw) in KIT_FILES {
-        let k: Kit = serde_json::from_str(raw).unwrap_or_else(|e| panic!("kits/{name}.json: {e}"));
-        if k.id != *name || !kit_id_ok(name) {
-            panic!("kits/{name}.json: its id has to be its name, {name}");
+/// The other packages' kits, each as the World names it, `<slug>:<id>`, with what it names of its
+/// own, `<id>/<name>`, named so too. One whose id isn't its file's name is left out.
+fn others(source: &Source) -> Vec<(String, Value)> {
+    fn seen(v: &mut Value, own: &str, slug: &str, source: &Source) {
+        match v {
+            Value::String(s) if s.starts_with(own) => *s = source.as_seen(slug, s),
+            Value::Array(list) => list.iter_mut().for_each(|v| seen(v, own, slug, source)),
+            Value::Object(map) => map.values_mut().for_each(|v| seen(v, own, slug, source)),
+            _ => {}
         }
-        out.insert(k.id.clone(), Arc::new(k));
+    }
+    let mut out = Vec::new();
+    for (slug, id, mut v) in source.others_records("kits") {
+        if v["id"].as_str() != Some(id.as_str()) || !kit_id_ok(&id) {
+            tracing::warn!("worlds: skipping {slug}'s kit {id}: its id has to be its name, {id}");
+            continue;
+        }
+        seen(&mut v, &format!("{id}/"), slug, source);
+        let key = source.as_seen(slug, &id);
+        v["id"] = Value::String(key.clone());
+        out.push((key, v));
     }
     out
-});
+}
 
-/// The game's kits and the world's own, from kits/<id>.json. A world kit whose id isn't its file's
-/// name, or is one the game ships, is left out, so a shipped kit's abilities always mean the same.
+/// Every kit: the other packages', `<slug>:<id>`, and the world's own, from kits/<id>.json. A
+/// kit whose id isn't its file's name is left out.
 pub(crate) fn read_kits(source: &Source) -> Kits {
-    let mut out = STOCK_KITS.clone();
+    let mut out = Kits::new();
+    for (key, v) in others(source) {
+        match serde_json::from_value::<Kit>(v) {
+            Ok(k) => {
+                out.insert(key, Arc::new(k));
+            }
+            Err(e) => tracing::warn!("worlds: skipping kit {key}: {e}"),
+        }
+    }
     for (id, v) in source.records("kits") {
         let (id, p) = (id.as_str(), format!("kits/{id}"));
         match serde_json::from_value::<Kit>(v).map(Some) {
@@ -110,9 +130,6 @@ pub(crate) fn read_kits(source: &Source) -> Kits {
             Ok(None) => {}
             Ok(Some(k)) if k.id != id || !kit_id_ok(id) => {
                 tracing::warn!("worlds: skipping {p}: its id has to be its name, {id}")
-            }
-            Ok(Some(_)) if STOCK_KITS.contains_key(id) => {
-                tracing::warn!("worlds: skipping {p}: the game ships a {id} kit")
             }
             Ok(Some(k)) => {
                 out.insert(id.to_string(), Arc::new(k));
@@ -132,21 +149,21 @@ pub fn kit_ability(kits: &Kits, pick: &AbilityPick) -> Result<Ability, String> {
     serde_json::from_value(kit_ability_json(kits, pick)?).map_err(|e| e.to_string())
 }
 
-/// Each kit's statuses as JSON, the game's and the world's own, by kit, for what reads more of
-/// them than the game plays, such as how they look. A world kit `read_kits` leaves out is left
+/// Each kit's statuses as JSON, the other packages' and the world's own, by kit, for what reads
+/// more of them than the game plays, such as how they look. A kit `read_kits` leaves out is left
 /// out here too.
 pub(crate) fn kit_status_jsons(source: &Source) -> BTreeMap<String, Vec<Value>> {
     let statuses = |v: &Value| v["statuses"].as_array().cloned().unwrap_or_default();
-    let mut out: BTreeMap<String, Vec<Value>> = KIT_FILES
-        .iter()
-        .filter_map(|(name, raw)| Some((name.to_string(), statuses(&serde_json::from_str(raw).ok()?))))
-        .collect();
     let kits = read_kits(source);
+    let mut out: BTreeMap<String, Vec<Value>> = others(source)
+        .into_iter()
+        .filter(|(key, _)| kits.contains_key(key))
+        .map(|(key, v)| (key, statuses(&v)))
+        .collect();
     for (id, v) in source.records("kits") {
-        if STOCK_KITS.contains_key(&id) || !kits.contains_key(&id) {
-            continue;
+        if kits.contains_key(&id) {
+            out.insert(id, statuses(&v));
         }
-        out.insert(id, statuses(&v));
     }
     out
 }
@@ -232,6 +249,13 @@ fn set_at(tree: &mut Value, at: &str, v: f64) -> bool {
     false
 }
 
+/// The stock kits, as a World among the test package set names them.
+#[cfg(test)]
+pub(crate) fn stock_kits() -> Kits {
+    let (_dir, source) = crate::testworld::TestWorld::new("{}", &[]).source();
+    read_kits(&source)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -239,12 +263,12 @@ mod tests {
     #[test]
     fn a_pick_sets_its_params_within_their_range() {
         let pick = AbilityPick {
-            id: "beast/bite".into(),
+            id: "stock-creatures:beast/bite".into(),
             params: [("damage".to_string(), 20.0), ("cooldown".to_string(), 9999.0)].into(),
         };
-        let a = kit_ability(&STOCK_KITS, &pick).unwrap();
+        let a = kit_ability(&stock_kits(), &pick).unwrap();
         assert!(
-            a.id == "beast/bite" && a.cooldown == 300.0,
+            a.id == "stock-creatures:beast/bite" && a.cooldown == 300.0,
             "got id {}, cooldown {}",
             a.id,
             a.cooldown
@@ -255,7 +279,9 @@ mod tests {
 
     #[test]
     fn every_shipped_ability_reads_with_its_defaults() {
-        for k in STOCK_KITS.values() {
+        let kits = stock_kits();
+        assert!(kits.contains_key("stock-creatures:beast"));
+        for k in kits.values() {
             for s in &k.abilities {
                 for (key, p) in &s.params {
                     assert!(
@@ -269,7 +295,7 @@ mod tests {
                     id: format!("{}/{}", k.id, s.id),
                     ..AbilityPick::default()
                 };
-                kit_ability(&STOCK_KITS, &pick).unwrap();
+                kit_ability(&stock_kits(), &pick).unwrap();
             }
         }
     }

@@ -4,7 +4,7 @@
     "world": "../../testdata/world",
     "class": "adventur",
     "level": 5,
-    "creature": "stock/boar",
+    "creature": "stock-creatures:boar",
     "creatureLevel": 3,
     "distance": 30,
     "layout": {

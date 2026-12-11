@@ -706,14 +706,14 @@ mod tests {
                 .unwrap_or_else(|| panic!("{id}"))
         };
         // A creature's kit abilities, with their params set and their sounds, and its kits' statuses.
-        let bear = find("creatures/stock/bear");
+        let bear = find("creatures/stock-creatures:bear");
         let ids: Vec<&str> = bear["abilities"]
             .as_array()
             .unwrap()
             .iter()
             .map(|a| a["id"].as_str().unwrap())
             .collect();
-        assert_eq!(ids, ["beast/bite", "beast/hide"]);
+        assert_eq!(ids, ["stock-creatures:beast/bite", "stock-creatures:beast/hide"]);
         assert!(
             bear["abilities"][0]["sounds"]
                 .as_array()
@@ -722,7 +722,7 @@ mod tests {
         assert!(!bear["statuses"].as_array().unwrap().is_empty());
         let kit = kits::read_kits(&files);
         let pick = kits::AbilityPick {
-            id: "beast/bite".into(),
+            id: "stock-creatures:beast/bite".into(),
             ..Default::default()
         };
         let typed = kits::kit_ability(&kit, &pick).unwrap();
@@ -742,7 +742,7 @@ mod tests {
             "creatures",
             "lurk0001",
             r#"{"id": "lurk0001", "name": "Lurker", "abilities": [{"id": "gnaw"}, {"id": "gnaw"}, {"id": "missing"}, {"id": "swamp/spit"}],
-                "onDeath": "burst", "stealthed": "beast/hide"}"#,
+                "onDeath": "burst", "stealthed": "stock-creatures:beast/hide"}"#,
         );
         for (id, sound) in [("gnaw", "crunch"), ("burst", "pop")] {
             world = world.record(

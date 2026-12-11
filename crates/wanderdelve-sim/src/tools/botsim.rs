@@ -10,7 +10,7 @@
 //!       "world": "../testbed",
 //!       "class": "stock/knight", "level": 1, "specialization": "", "talents": {},
 //!       "typical": { "quality": "uncommon", "levels": 0 },
-//!       "creature": "stock/boar", "creatureLevel": 1, "distance": 5, "arena": 200,
+//!       "creature": "stock-creatures:boar", "creatureLevel": 1, "distance": 5, "arena": 200,
 //!       "layout": { "kind": "row", "count": 4, "spacing": 40 },
 //!       "group": [{ "role": "healer", "specialization": "kind" }], "role": "tank", "targeting": "focus",
 //!       "limit": 300,

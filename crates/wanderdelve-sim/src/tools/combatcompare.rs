@@ -110,7 +110,10 @@ fn compare(
     let me = &f.who[&player];
     let mut mobs: BTreeMap<String, usize> = BTreeMap::new();
     for id in f.mobs() {
-        let name = f.who[&id].creature.trim_start_matches("stock/").to_string();
+        let name = f.who[&id]
+            .creature
+            .trim_start_matches("stock-creatures:")
+            .to_string();
         *mobs.entry(name).or_default() += 1;
     }
     let against: Vec<String> = mobs.iter().map(|(name, n)| format!("{n} {name}")).collect();
@@ -274,7 +277,7 @@ mod tests {
         let s = Setup {
             class: "adventur".into(),
             level: 3,
-            creature: "stock/boar".into(),
+            creature: "stock-creatures:boar".into(),
             distance: 30.0,
             limit: 600.0,
             layout: Some(Layout {

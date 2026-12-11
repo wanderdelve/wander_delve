@@ -4,12 +4,12 @@
   "gear": "uncommon",
   "mobs": [
     {
-      "creature": "stock/gnoll-packleader",
+      "creature": "stock-creatures:gnoll-packleader",
       "health": 2,
       "damage": 1.5
     },
     {
-      "creature": "stock/gnoll-packleader",
+      "creature": "stock-creatures:gnoll-packleader",
       "health": 2,
       "damage": 1.5
     }

@@ -60,6 +60,8 @@ A record is a JSON object in a file of its own, `<kind>/<id>.json`. The kind is 
 
 Records are written with 2 spaces of indent, fields in the order they were made, an array of plain values (numbers, strings, `true`, `false`, `null`) on one line, and a newline at the end, so a change shows as the lines it changed. A record's fields are its kind's schema in `schema/`, as today's worlds have them, with any packed encoding written out as plain fields.
 
+A record can change another package's record of its kind instead of being one of its own: `"$overrides": "stock-creatures:wolf"` names the record it changes. Its fields are laid over that record's, a `null` taking one away, and everything that names `stock-creatures:wolf` gets the changed one. The record's own id is only where it's kept; nothing names it. Creatures can be changed this way so far.
+
 A record's last field, `$written`, says which build of the app last changed it and when: `"$written": {"build": "0.1.0+abc1234", "at": "2026-12-10T07:30:00Z"}`. The build is the app's version and git commit, with `.dirty` after it for uncommitted changes, or `unknown` where the app doesn't know it. Reading takes it out, so the game never sees it. Writing keeps it while the record's content is the same and makes a fresh one once it changes, so an unchanged record's file stays as it was. A record with none gets one when it's next changed. An asset's metadata has one the same way; a Land's settings and the manifest don't. A release keeps each stamp in `records.sqlite`, in a `written` column beside its record or asset.
 
 ## Assets

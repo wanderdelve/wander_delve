@@ -6,8 +6,14 @@ use std::sync::Arc;
 use serde_json::json;
 
 use crate::Levels;
-use crate::creatures::stock_creature_count;
 use crate::testworld::TestWorld;
+
+/// How many creatures the stock creatures package has.
+fn stock_creature_count() -> usize {
+    std::fs::read_dir(wanderdelve_source::testing::stock_folder().join("stock-creatures/records/creatures"))
+        .unwrap()
+        .count()
+}
 
 /// A World with two Lands, main and isle, and one origin.
 fn two_lands() -> TestWorld {
@@ -160,70 +166,98 @@ fn a_world_with_no_mobs_or_bad_spawns_still_loads() {
 }
 
 #[test]
-fn every_world_has_the_stock_creatures() {
+fn every_world_has_the_other_packages_creatures() {
     let world = || {
         two_lands()
             .record(
                 "creatures",
                 "sneak001",
-                r#"{"id":"stock/wolf","name":"Not the wolf","look":{"body":"wolf"}}"#,
+                r#"{"id":"stock-creatures:wolf","name":"Not the wolf","look":{"body":"wolf"}}"#,
             )
             .land(
                 "main",
                 "spawns",
                 r#"[
-            {"id":"p1","creature":"stock/wolf","at":[10,0,20],"levels":3},
-            {"id":"p2","creature":"stock/nobody","at":[0,0,0],"levels":1}
+            {"id":"p1","creature":"stock-creatures:wolf","at":[10,0,20],"levels":3},
+            {"id":"p2","creature":"stock-creatures:nobody","at":[0,0,0],"levels":1},
+            {"id":"p3","creature":"wolf","at":[0,0,0],"levels":1}
         ]"#,
             )
             .open()
     };
     let (a, b) = (world(), world());
-    let wolf = a.creature("stock/wolf").unwrap();
-    assert_eq!(wolf.name, "Wolf");
-    assert!(wolf.kit.as_ref().unwrap().ability("beast/bite").is_some());
+    let wolf = a.creature("stock-creatures:wolf").unwrap();
+    assert_eq!(
+        wolf.name, "Wolf",
+        "a world's own creature can't take another package's id"
+    );
     assert!(
-        !Arc::ptr_eq(wolf, b.creature("stock/wolf").unwrap()),
+        wolf.kit
+            .as_ref()
+            .unwrap()
+            .ability("stock-creatures:beast/bite")
+            .is_some()
+    );
+    assert!(
+        !Arc::ptr_eq(wolf, b.creature("stock-creatures:wolf").unwrap()),
         "two worlds share one stock wolf"
     );
-    assert!(a.placed.len() == 1 && a.placed[0].creature == "stock/wolf");
-    let mage = a.creature("stock/skeleton-mage").unwrap();
+    assert!(
+        a.placed.len() == 1 && a.placed[0].creature == "stock-creatures:wolf",
+        "a bare id is the world's own, and it has no wolf"
+    );
+    let mage = a.creature("stock-creatures:skeleton-mage").unwrap();
     let kit = mage.kit.as_ref().unwrap();
-    assert!(kit.ability("ranged/frostBolt").is_some() && kit.ability("undead/bolt").is_some());
+    assert!(
+        kit.ability("stock-creatures:ranged/frostBolt").is_some()
+            && kit.ability("stock-creatures:undead/bolt").is_some()
+    );
 }
 
 #[test]
-fn a_world_changes_a_stock_creature() {
+fn a_world_overrides_another_packages_creature() {
     let w = two_lands()
         .record(
             "creatures",
-            "stock/wolf",
-            r#"{"id":"stock/wolf","name":"Grey Wolf","health":2,"tags":null}"#,
+            "grey-wolf",
+            r#"{"$overrides":"stock-creatures:wolf","name":"Grey Wolf","health":2,"tags":null}"#,
         )
         .record(
             "creatures",
-            "stock/kobold-skulker",
-            r#"{"id":"stock/wolf","name":"Wrong"}"#,
+            "bare",
+            r#"{"$overrides":"kobold-skulker","name":"Wrong"}"#,
         )
         .record(
             "creatures",
-            "stock/nobody",
-            r#"{"id":"stock/nobody","name":"Nobody"}"#,
+            "nobody",
+            r#"{"$overrides":"stock-creatures:nobody","name":"Nobody"}"#,
         )
         .open();
-    let wolf = w.creature("stock/wolf").unwrap();
+    let wolf = w.creature("stock-creatures:wolf").unwrap();
     assert!(
         wolf.name == "Grey Wolf"
             && wolf.health == 2.0
             && wolf.creature_type == "beast"
             && wolf.tags.is_empty()
-            && wolf.kit.as_ref().unwrap().ability("beast/bite").is_some(),
+            && wolf
+                .kit
+                .as_ref()
+                .unwrap()
+                .ability("stock-creatures:beast/bite")
+                .is_some(),
         "the changed wolf: {wolf:?}"
     );
-    assert_eq!(w.creature("stock/kobold-skulker").unwrap().name, "Kobold Skulker");
-    assert!(w.creature("stock/nobody").is_none());
+    assert!(
+        w.creature("grey-wolf").is_none(),
+        "an override isn't a creature of its own"
+    );
+    assert_eq!(
+        w.creature("stock-creatures:kobold-skulker").unwrap().name,
+        "Kobold Skulker"
+    );
+    assert!(w.creature("stock-creatures:nobody").is_none() && w.creature("bare").is_none());
     let other = two_lands().open();
-    let wolf = other.creature("stock/wolf").unwrap();
+    let wolf = other.creature("stock-creatures:wolf").unwrap();
     assert!(
         wolf.name == "Wolf" && !wolf.tags.is_empty(),
         "one world's change reached another"
@@ -247,19 +281,20 @@ fn a_world_makes_kits_of_its_own() {
         .record(
             "creatures",
             "frog0001",
-            r#"{"id":"frog0001","name":"Frogman","creatureType":"humanoid","abilities":[{"id":"frogfolk/spit","params":{"damage":9}},"beast/bite","frogs/anything"]}"#,
+            r#"{"id":"frog0001","name":"Frogman","creatureType":"humanoid","abilities":[{"id":"frogfolk/spit","params":{"damage":9}},"beast/bite","stock-creatures:beast/bite","frogs/anything"]}"#,
         )
         .open();
     let kit = w.creature("frog0001").unwrap().kit.clone().unwrap();
-    assert_eq!(kit.abilities.len(), 2);
+    assert_eq!(kit.abilities.len(), 3);
     let spit = kit.ability("frogfolk/spit").unwrap();
     assert_eq!(spit.effects[0].amount.min, 9.0);
     assert!(kit.status("frogfolk/slimed").is_some());
     assert_eq!(
         kit.ability("beast/bite").unwrap().name,
-        "Bite",
-        "a world kit took the shipped beast kit's place"
+        "Mine",
+        "a bare kit is the world's own"
     );
+    assert_eq!(kit.ability("stock-creatures:beast/bite").unwrap().name, "Bite");
 }
 
 #[test]

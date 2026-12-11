@@ -2,6 +2,7 @@
 //! in records, a JSON object each with an id: the world's settings, the game's records of a kind, a
 //! Land's records of a kind, and its assets' bytes.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use serde_json::{Map, Value};
@@ -9,6 +10,10 @@ use wanderdelve_source::PackageSet;
 use wanderdelve_source::files::Folder;
 use wanderdelve_source::land::Land;
 use wanderdelve_source::records::Texts;
+
+/// The metadata field by which a record of the World's changes another package's:
+/// `"$overrides": "stock-creatures:wolf"`.
+pub const OVERRIDES: &str = "$overrides";
 
 /// A World package's content, its records kept as their text (a release's shared with its records
 /// file) and parsed as each is asked for, since the game reads them once into its own types; its
@@ -109,6 +114,37 @@ impl Source {
                     .map(move |(id, r)| (slug.as_str(), id.to_string(), Value::Object(r)))
             })
             .collect()
+    }
+
+    /// The World's own records of kind `kind`, each with its id, that aren't changes to another
+    /// package's, in order of id.
+    pub fn own_records(&self, kind: &str) -> Vec<(String, Value)> {
+        self.records(kind)
+            .into_iter()
+            .filter(|(_, v)| v.get(OVERRIDES).is_none())
+            .collect()
+    }
+
+    /// The World's changes to other packages' records of kind `kind`, by the id each changes as
+    /// the World names it, its fields less `$overrides`. One naming no package's record, or the
+    /// World's own, is left out, with a warning.
+    pub fn overrides(&self, kind: &str) -> BTreeMap<String, Map<String, Value>> {
+        let mut out = BTreeMap::new();
+        for (id, v) in self.records(kind) {
+            let Value::Object(mut fields) = v else { continue };
+            let Some(target) = fields.remove(OVERRIDES) else {
+                continue;
+            };
+            match target.as_str().map(|t| self.as_seen(&self.slug, t)) {
+                Some(t) if t.contains(':') => {
+                    out.insert(t, fields);
+                }
+                _ => tracing::warn!(
+                    "worlds: skipping {kind}/{id}: its {OVERRIDES} has to name another package's {kind}, <package>:<id>"
+                ),
+            }
+        }
+        out
     }
 
     /// What id `id`, as package `from` names it, is in the World: a bare id is `from`'s own, so

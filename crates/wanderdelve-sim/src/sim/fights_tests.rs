@@ -45,7 +45,7 @@ fn a_fight_is_read_back_from_the_combat_log() {
         (again.class.as_str(), again.level, again.units.len()),
         ("adventur", 3, 2)
     );
-    assert_eq!(again.units[0].creature, "stock/boar");
+    assert_eq!(again.units[0].creature, "stock-creatures:boar");
     assert!((5.0..=20.0).contains(&again.distance), "{}", again.distance);
     assert!(again.gear.as_ref().is_some_and(|g| !g.is_empty()));
     let r2 = once(&again, 1).expect("simmed again");
@@ -73,9 +73,9 @@ const BOAR_FIGHT: &str = r#"{
   "level": 10,
   "gear": "uncommon",
   "mobs": [
-    {"creature": "stock/boar"},
-    {"creature": "stock/boar", "damage": 1},
-    {"creature": "stock/boar", "health": 2}
+    {"creature": "stock-creatures:boar"},
+    {"creature": "stock-creatures:boar", "damage": 1},
+    {"creature": "stock-creatures:boar", "health": 2}
   ],
   "group": [
     {"role": "tank", "class": "adventur", "spec": "tough"},
@@ -106,11 +106,21 @@ fn a_fight_is_a_pull_in_kill_order() {
     assert_eq!((g.quality.as_str(), g.levels), ("uncommon", 10));
     // Only the tougher boar gets a creature of its own, and the world it's in isn't changed.
     let ids: Vec<&str> = s.units.iter().map(|u| u.creature.as_str()).collect();
-    assert_eq!(ids, ["stock/boar", "stock/boar", "stock/boar~fight3"]);
-    let tough = s.world.creature("stock/boar~fight3").expect("the tough boar");
-    let plain = w.creature("stock/boar").expect("a boar").health;
+    assert_eq!(
+        ids,
+        [
+            "stock-creatures:boar",
+            "stock-creatures:boar",
+            "stock-creatures:boar~fight3"
+        ]
+    );
+    let tough = s
+        .world
+        .creature("stock-creatures:boar~fight3")
+        .expect("the tough boar");
+    let plain = w.creature("stock-creatures:boar").expect("a boar").health;
     assert_eq!(tough.health, 2.0 * if plain == 0.0 { 1.0 } else { plain });
-    assert!(w.creature("stock/boar~fight3").is_none());
+    assert!(w.creature("stock-creatures:boar~fight3").is_none());
     let r = once(&s, 2).expect("a run");
     assert!(r.won, "{r:?}");
     assert_eq!(r.kill_order.len(), 3);
@@ -136,7 +146,7 @@ fn a_fight_says_whats_wrong_with_it() {
     let six = r#"{"role": "tank", "class": "a"}"#;
     let cases = [
         (
-            r#"{"mobs": [{"creature": "stock/boar"}], "group": [{"role": "tank", "class": "adventur"}]}"#.to_string(),
+            r#"{"mobs": [{"creature": "stock-creatures:boar"}], "group": [{"role": "tank", "class": "adventur"}]}"#.to_string(),
             "needs a level",
         ),
         (
@@ -144,11 +154,11 @@ fn a_fight_says_whats_wrong_with_it() {
             "needs mobs",
         ),
         (
-            format!(r#"{{"level": 5, "mobs": [{{"creature": "stock/boar"}}], "group": [{}]}}"#, [six; 6].join(", ")),
+            format!(r#"{{"level": 5, "mobs": [{{"creature": "stock-creatures:boar"}}], "group": [{}]}}"#, [six; 6].join(", ")),
             "1 to 5",
         ),
         (
-            r#"{"level": 5, "mobs": [{"creature": "stock/boar"}], "group": [{"role": "dps", "class": "adventur"}]}"#.to_string(),
+            r#"{"level": 5, "mobs": [{"creature": "stock-creatures:boar"}], "group": [{"role": "dps", "class": "adventur"}]}"#.to_string(),
             "member 1",
         ),
         (
@@ -166,7 +176,7 @@ fn a_fight_says_whats_wrong_with_it() {
     .expect("a fight");
     let err = f.setup(&fixture(), None, 0).err().expect("a missing creature");
     assert!(err.contains("no creature"), "{err}");
-    (f.mobs[0].creature, f.gear) = ("stock/boar".into(), "rare+x".into());
+    (f.mobs[0].creature, f.gear) = ("stock-creatures:boar".into(), "rare+x".into());
     let err = f.setup(&fixture(), None, 0).err().expect("bad gear");
     assert!(err.contains("aren't a number"), "{err}");
 }

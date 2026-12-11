@@ -1,5 +1,5 @@
-//! Lists the stock creatures, kits and professions the game ships, from `data/stock/creatures/`,
-//! `kits/` and `professions/`, so the world reader embeds every one of them.
+//! Lists the stock professions the game ships, from `data/stock/professions/`, so the world reader
+//! embeds every one of them.
 
 use std::fmt::Write;
 use std::path::Path;
@@ -7,11 +7,7 @@ use std::path::Path;
 fn main() {
     let stock = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/stock");
     let mut out = String::new();
-    for (name, dir) in [
-        ("STOCK_CREATURE_FILES", "creatures"),
-        ("KIT_FILES", "kits"),
-        ("STOCK_PROFESSION_FILES", "professions"),
-    ] {
+    for (name, dir) in [("STOCK_PROFESSION_FILES", "professions")] {
         let path = stock.join(dir);
         println!("cargo:rerun-if-changed={}", path.display());
         let mut files: Vec<String> = std::fs::read_dir(&path)

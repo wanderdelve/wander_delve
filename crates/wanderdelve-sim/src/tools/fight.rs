@@ -310,7 +310,7 @@ mod tests {
 
     const BOARS: &str = r#"{
       "level": 10,
-      "mobs": [{"creature": "stock/boar"}, {"creature": "stock/boar", "health": 1.5}, {"creature": "stock/boar"}],
+      "mobs": [{"creature": "stock-creatures:boar"}, {"creature": "stock-creatures:boar", "health": 1.5}, {"creature": "stock-creatures:boar"}],
       "group": [
         {"role": "tank", "class": "adventur", "spec": "tough"},
         {"role": "healer", "class": "adventur", "spec": "kind"},

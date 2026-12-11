@@ -28,7 +28,7 @@
         "required": ["creature"],
         "additionalProperties": false,
         "properties": {
-          "creature": { "type": "string", "description": "A creature of the world's, as stock/boric-brute. It says whether the mob's melee or a caster, and what it casts." },
+          "creature": { "type": "string", "description": "A creature of the world's, as stock-creatures:boric-brute. It says whether the mob's melee or a caster, and what it casts." },
           "level": { "type": "integer", "minimum": 1, "description": "Its level, the fight's when left out." },
           "health": { "type": "number", "exclusiveMinimum": 0, "description": "Its health, times the creature's own; 1 when left out." },
           "damage": { "type": "number", "exclusiveMinimum": 0, "description": "Its damage, times the creature's own; 1 when left out." },

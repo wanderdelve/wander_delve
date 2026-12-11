@@ -257,7 +257,9 @@ fn mobs_and_items_abilities_look_as_the_world_says() {
     use wanderdelve_source::testing::{FIXTURE, fixture_set};
     let source = wanderdelve_world::source::Source::package(fixture_set(), FIXTURE).unwrap();
     let looks = Looks::of(&wanderdelve_world::World::caster_jsons_in(&source));
-    let bite = looks.ability("creatures/stock/bear", "beast/bite").unwrap();
+    let bite = looks
+        .ability("creatures/stock-creatures:bear", "stock-creatures:beast/bite")
+        .unwrap();
     assert!(!bite.sounds.is_empty());
     assert!(
         looks

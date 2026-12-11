@@ -1,18 +1,17 @@
 //! A world's creatures, kinds of NPC and the mobs placed by hand on its continents, as the Go
-//! server reads them (worlds/creatures.go, abilities.go and stock.go): creatures/<id>.json and the
-//! stock ones the game ships, which a world changes with creatures/stock/<name>.json; npcs/<id>.json;
-//! each continent's spawns.json; and what each creature casts with, its kit.
+//! server reads them (worlds/creatures.go, abilities.go and stock.go): its own creatures/<id>.json,
+//! every other package's as `<slug>:<id>`, which a world changes with a creature of its own that
+//! says `"$overrides": "<slug>:<id>"`; npcs/<id>.json; each continent's spawns.json; and what each
+//! creature casts with, its kit.
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, LazyLock};
+use std::sync::Arc;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 use wanderdelve_rules::combat::{Ability, Class, Distance, Resource, Status};
 
-use crate::classes::STOCK_PREFIX;
 use crate::kits::{AbilityPick, Kits, from_kit, kit_ability};
-use crate::shipped::STOCK_CREATURE_FILES;
 use crate::source::Source;
 
 /// What a creature drops: `gold` multiplies the usual gold for its level (1 when left out), and
@@ -320,66 +319,50 @@ impl Placed {
     }
 }
 
-/// Whether a creature id is a stock one's.
-pub fn is_stock_creature(id: &str) -> bool {
-    id.starts_with(STOCK_PREFIX)
-}
-
-/// Whether a stock creature's name in its id, and so its file's name, is one it can be: lowercase
-/// letters and digits, with single dashes between.
-fn stock_name_ok(name: &str) -> bool {
-    !name.is_empty()
-        && name.split('-').all(|part| {
-            !part.is_empty() && part.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
-        })
-}
-
-/// Each stock creature, as read from its file, and its file field by field for a world's change
-/// to go over, in order of file name. The game ships these files, so one it can't read panics.
-static STOCK_CREATURES: LazyLock<Vec<(Creature, Map<String, Value>)>> = LazyLock::new(|| {
-    STOCK_CREATURE_FILES
-        .iter()
-        .map(|(name, raw)| {
-            let c: Creature = serde_json::from_str(raw).unwrap_or_else(|e| panic!("stock/{name}.json: {e}"));
-            let fields: Map<String, Value> =
-                serde_json::from_str(raw).unwrap_or_else(|e| panic!("stock/{name}.json: {e}"));
-            if c.id != format!("{STOCK_PREFIX}{name}") || !stock_name_ok(name) {
-                panic!("stock/{name}.json: its id is {}, not {STOCK_PREFIX}{name}", c.id);
-            }
-            (c, fields)
-        })
-        .collect()
-});
-
-/// How many creatures the game ships.
-pub fn stock_creature_count() -> usize {
-    STOCK_CREATURES.len()
-}
-
-/// A stock creature's file, field by field, by id.
-fn stock_fields(id: &str) -> Option<&'static Map<String, Value>> {
-    STOCK_CREATURES.iter().find(|(c, _)| c.id == id).map(|(_, f)| f)
-}
-
-/// The stock creature with that id as the world changes it, from its file at path: the change's
-/// fields over the stock creature's, a null taking one away. The change's id has to be the stock
-/// creature's.
-fn changed_stock(change: Value, id: &str) -> Result<Creature, String> {
-    let Value::Object(change) = change else {
-        return Err("it isn't a JSON object".into());
+/// Names what a creature's fields name as the World sees them, by `seen`: its abilities, its
+/// abilities on death and stealthed, its tactics' abilities and the items it drops.
+fn name_as_seen(fields: &mut Map<String, Value>, seen: &dyn Fn(&str) -> String) {
+    let mut each = |v: &mut Value| {
+        if let Value::String(s) = v {
+            *s = seen(s);
+        }
     };
-    if change.get("id").and_then(Value::as_str) != Some(id) {
-        return Err(format!("its id has to be {id}"));
-    }
-    let mut fields = stock_fields(id).cloned().unwrap_or_default();
-    for (key, value) in change {
-        if value.is_null() {
-            fields.remove(&key);
-        } else {
-            fields.insert(key, value);
+    for pick in fields
+        .get_mut("abilities")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+    {
+        match pick {
+            Value::Object(o) => o.get_mut("id").into_iter().for_each(&mut each),
+            v => each(v),
         }
     }
-    serde_json::from_value(Value::Object(fields)).map_err(|e| e.to_string())
+    for key in ["onDeath", "stealthed"] {
+        fields.get_mut(key).into_iter().for_each(&mut each);
+    }
+    let tactics = fields.get_mut("tactics").and_then(|t| t.get_mut("abilities"));
+    tactics
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+        .for_each(&mut each);
+    let items = fields.get_mut("loot").and_then(|l| l.get_mut("items"));
+    for item in items.and_then(Value::as_array_mut).into_iter().flatten() {
+        item.get_mut("item").into_iter().for_each(&mut each);
+    }
+}
+
+/// Fields `over` laid over `fields`, a null taking one away.
+fn laid_over(mut fields: Map<String, Value>, over: &Map<String, Value>) -> Map<String, Value> {
+    for (key, value) in over {
+        if value.is_null() {
+            fields.remove(key);
+        } else {
+            fields.insert(key.clone(), value.clone());
+        }
+    }
+    fields
 }
 
 /// The world's records of kind `kind` whose ids have no folders in them, in order of id.
@@ -391,49 +374,53 @@ fn top(source: &Source, kind: &str) -> Vec<(String, Value)> {
         .collect()
 }
 
-/// The world's creatures, from creatures/<id>.json, and the stock ones, as the world changes them
-/// with creatures/stock/<name>.json, in order of id, leaving out any it can't read. A world's
-/// creature can't have a stock creature's id. A change it can't read, or to a stock creature there
+/// The world's creatures: its own, from creatures/<id>.json, and every other package's,
+/// `<slug>:<id>`, each as the world changes it with a creature of its own that overrides it, in
+/// order of id, leaving out any it can't read. A change it can't read, or to a creature there
 /// isn't, is left out.
 pub(crate) fn read_creatures(source: &Source) -> Vec<Creature> {
     let mut out = Vec::new();
-    for (path, v) in top(source, "creatures") {
+    for (path, v) in source
+        .own_records("creatures")
+        .into_iter()
+        .filter(|(id, _)| !id.contains('/'))
+    {
         match serde_json::from_value::<Creature>(v).map(Some) {
-            Ok(Some(c)) if !c.id.is_empty() => {
-                if is_stock_creature(&c.id) {
-                    tracing::warn!("worlds: skipping {path}: its id, {}, is a stock creature's", c.id);
-                    continue;
-                }
-                out.push(c);
+            Ok(Some(c)) if c.id.contains(':') => {
+                tracing::warn!(
+                    "worlds: skipping {path}: its id, {}, names another package's",
+                    c.id
+                )
             }
+            Ok(Some(c)) if !c.id.is_empty() => out.push(c),
             Ok(_) => tracing::warn!("worlds: skipping a creature: {path}: it has no id"),
             Err(e) => tracing::warn!("worlds: skipping a creature: {path}: {e}"),
         }
     }
-    // Changes to stock creatures are creatures stock/<name>.
-    let changes: BTreeMap<String, Value> = source
-        .records("creatures")
-        .into_iter()
-        .filter_map(|(id, v)| Some((id.strip_prefix("stock/")?.to_string(), v)))
-        .filter(|(name, _)| !name.contains('/'))
-        .collect();
-    for (stock, _) in STOCK_CREATURES.iter() {
-        let mut c = stock.clone(); // each world works out its own copy's kit
-        let name = stock.id.strip_prefix(STOCK_PREFIX).unwrap_or(&stock.id);
-        let path = format!("creatures/stock/{name}");
-        if let Some(change) = changes.get(name) {
-            match changed_stock(change.clone(), &stock.id) {
-                Ok(changed) => c = changed,
-                Err(e) => tracing::warn!("worlds: skipping the change to {}: {path}: {e}", stock.id),
+    let mut changes = source.overrides("creatures");
+    for (slug, id, v) in source.others_records("creatures") {
+        let Value::Object(mut fields) = v else { continue };
+        let key = source.as_seen(slug, &id);
+        name_as_seen(&mut fields, &|s| source.as_seen(slug, s));
+        fields.insert("id".into(), Value::String(key.clone()));
+        if let Some(change) = changes.remove(&key) {
+            let changed = laid_over(fields.clone(), &change);
+            match serde_json::from_value::<Creature>(Value::Object(changed)) {
+                Ok(mut c) => {
+                    c.id = key;
+                    out.push(c);
+                    continue;
+                }
+                Err(e) => tracing::warn!("worlds: skipping the change to {key}: {e}"),
             }
         }
-        out.push(c);
-    }
-    for name in changes.keys() {
-        let path = format!("creatures/stock/{name}");
-        if stock_fields(&format!("{STOCK_PREFIX}{name}")).is_none() {
-            tracing::warn!("worlds: skipping {path}: there's no stock creature {STOCK_PREFIX}{name}");
+        match serde_json::from_value::<Creature>(Value::Object(fields)) {
+            Ok(c) => out.push(c),
+            Err(e) => tracing::warn!("worlds: skipping creature {key}: {e}"),
         }
+    }
+    for key in changes.keys() {
+        tracing::warn!("worlds: skipping the change to {key}: there's no such creature");
     }
     out.sort_by(|a, b| a.id.cmp(&b.id));
     out
@@ -721,7 +708,7 @@ mod tests {
             on_death: "drai0001".into(),
             ..Creature::default()
         };
-        let kit = kit_of(&mut c, &abilities, &[], &crate::kits::STOCK_KITS).unwrap();
+        let kit = kit_of(&mut c, &abilities, &[], &crate::kits::stock_kits()).unwrap();
         assert_eq!(c.on_death, "", "onDeath is {:?}", c.on_death);
         assert!(kit.ability("drai0001").is_none());
     }
@@ -740,18 +727,30 @@ mod tests {
         let mut c = Creature {
             id: "wolf0001".into(),
             creature_type: "beast".into(),
-            abilities: picks(&["beast/rend", "giant/stomp", "undead/drain", "beast/nothing"]),
-            on_death: "beast/hide".into(),
+            abilities: picks(&[
+                "stock-creatures:beast/rend",
+                "stock-creatures:giant/stomp",
+                "stock-creatures:undead/drain",
+                "stock-creatures:beast/nothing",
+            ]),
+            on_death: "stock-creatures:beast/hide".into(),
             ..Creature::default()
         };
-        let kit = kit_of(&mut c, &[], &[], &crate::kits::STOCK_KITS).unwrap();
+        let kit = kit_of(&mut c, &[], &[], &crate::kits::stock_kits()).unwrap();
         assert_eq!(kit.abilities.len(), 4);
-        for id in ["giant/stomp", "undead/drain", "beast/hide"] {
+        for id in [
+            "stock-creatures:giant/stomp",
+            "stock-creatures:undead/drain",
+            "stock-creatures:beast/hide",
+        ] {
             assert!(kit.ability(id).is_some(), "{id}");
         }
-        assert!(kit.status("beast/bleeding").is_some() && kit.status("undead/disease").is_some());
         assert!(
-            kit.status("humanoid/sneak").is_none(),
+            kit.status("stock-creatures:beast/bleeding").is_some()
+                && kit.status("stock-creatures:undead/disease").is_some()
+        );
+        assert!(
+            kit.status("stock-creatures:humanoid/sneak").is_none(),
             "it has the statuses of a kit it doesn't pick from"
         );
     }
@@ -761,23 +760,26 @@ mod tests {
         let mut c = Creature {
             id: "gobl0001".into(),
             creature_type: "humanoid".into(),
-            stealthed: "beast/prowl".into(),
+            stealthed: "stock-creatures:beast/prowl".into(),
             ..Creature::default()
         };
-        let kit = kit_of(&mut c, &[], &[], &crate::kits::STOCK_KITS).unwrap();
-        assert!(kit.status("beast/prowl").is_some());
+        let kit = kit_of(&mut c, &[], &[], &crate::kits::stock_kits()).unwrap();
+        assert!(kit.status("stock-creatures:beast/prowl").is_some());
     }
 
     #[test]
     fn stock_creatures_are_good() {
-        for (c, _) in STOCK_CREATURES.iter() {
-            let name = c.id.strip_prefix(STOCK_PREFIX).unwrap();
-            assert!(stock_name_ok(name), "{name}");
+        let (_dir, source) = crate::testworld::TestWorld::new("{}", &[]).source();
+        let kits = crate::kits::stock_kits();
+        let creatures = read_creatures(&source);
+        assert!(creatures.len() > 200, "{}", creatures.len());
+        for c in &creatures {
+            assert!(c.id.starts_with("stock-creatures:"), "{}", c.id);
             for id in [&c.on_death, &c.stealthed] {
                 assert!(id.is_empty() || from_kit(id), "{}: {id} isn't from a kit", c.id);
             }
             for p in &c.abilities {
-                kit_ability(&crate::kits::STOCK_KITS, p).unwrap_or_else(|e| panic!("{}: {e}", c.id));
+                kit_ability(&kits, p).unwrap_or_else(|e| panic!("{}: {e}", c.id));
             }
             assert!(
                 c.loot.as_ref().is_none_or(|l| l.items.is_empty()),
@@ -785,6 +787,5 @@ mod tests {
                 c.id
             );
         }
-        assert!(stock_name_ok("kobold-skulker") && !stock_name_ok("a--b") && !stock_name_ok("Wolf"));
     }
 }
