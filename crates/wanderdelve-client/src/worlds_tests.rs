@@ -86,16 +86,12 @@ fn your_characters_come_from_the_games_save_file() {
     assert_eq!(worlds.characters("games/mine", " "), Ok(Vec::new()));
 }
 
-/// The release of a package `slug` of `kind`, built under `dir`: a small World, or an empty
-/// package of another kind.
-pub fn release_of(
-    dir: &Path,
-    slug: &str,
-    kind: wanderdelve_source::Kind,
-) -> wanderdelve_source::release::Release {
+/// The release of a package `slug`, built under `dir`: a small World when `world`, else an empty
+/// package.
+pub fn release_of(dir: &Path, slug: &str, world: bool) -> wanderdelve_source::release::Release {
     use wanderdelve_source::{Manifest, Package};
-    let mut package = Package::new(Manifest::new(slug, kind, slug));
-    if kind == wanderdelve_source::Kind::World {
+    let mut package = Package::new(Manifest::new(slug, slug));
+    if world {
         let serde_json::Value::Object(settings) = serde_json::json!({"name": "Small world"}) else {
             unreachable!()
         };
@@ -108,10 +104,9 @@ pub fn release_of(
 
 #[test]
 fn installed_world_releases_are_found_by_their_release_hash() {
-    use wanderdelve_source::Kind;
     let dir = tempfile::tempdir().unwrap();
-    let world = release_of(dir.path(), "small", Kind::World);
-    let assets = release_of(dir.path(), "stock-bits", Kind::Assets);
+    let world = release_of(dir.path(), "small", true);
+    let assets = release_of(dir.path(), "stock-bits", false);
     let worlds = worlds_in(dir.path());
     assert!(!worlds.has_release(&world.hash));
     assert!(
@@ -152,8 +147,8 @@ pub fn game_in(root: &Path, folder: &str, name: &str) -> PathBuf {
 
 /// Installs version 0.2.0 of the small World `game_in` makes Games of, in `root/packages/`.
 pub fn newer_small(root: &Path) {
-    use wanderdelve_source::{Kind, Manifest, Package};
-    let mut manifest = Manifest::new("small", Kind::World, "Small");
+    use wanderdelve_source::{Manifest, Package};
+    let mut manifest = Manifest::new("small", "Small");
     manifest.version = "0.2.0".parse().unwrap();
     let src = root.join("src/small-newer");
     Package::new(manifest).write(&src).unwrap();

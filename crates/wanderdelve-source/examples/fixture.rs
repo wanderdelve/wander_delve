@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 use std::path::Path;
 use wanderdelve_source::grid::{CELLS, Paint, Water};
 use wanderdelve_source::placements::Blocking;
-use wanderdelve_source::{Cave, Chunk, Kind, Land, Manifest, Package, Placement, Span, Voxels};
+use wanderdelve_source::{Cave, Chunk, Land, Manifest, Package, Placement, Span, Voxels};
 
 fn object(v: Value) -> Map<String, Value> {
     v.as_object().expect("an object").clone()
@@ -17,7 +17,10 @@ fn object(v: Value) -> Map<String, Value> {
 fn main() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/package");
     // Written over the fixture there, so a record that hasn't changed keeps its file and stamp.
-    let mut p = Package::new(Manifest::new("fixture", Kind::World, "Fixture"));
+    let mut p = Package::new(Manifest::new("fixture", "Fixture"));
+    p.records
+        .insert("world", "settings", object(json!({"name": "Fixture"})))
+        .unwrap();
     p.records
         .insert(
             "creatures",

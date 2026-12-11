@@ -218,13 +218,13 @@ mod tests {
     use crate::assets::Asset;
     use crate::files::Folder;
     use crate::land::{Chunk, Land};
-    use crate::manifest::{Holds, Kind, Manifest};
+    use crate::manifest::{Holds, Manifest};
     use crate::package::Package;
     use crate::{Error, release_db};
 
     /// A small World package's source in `dir`.
     fn source(dir: &std::path::Path) -> Package {
-        let mut p = Package::new(Manifest::new("small", Kind::World, "Small"));
+        let mut p = Package::new(Manifest::new("small", "Small"));
         let record = json!({"id": "a", "title": "Lore"}).as_object().unwrap().clone();
         p.records.insert("lore", "a", record.clone()).unwrap();
         let mut land = Land::new("main").unwrap();

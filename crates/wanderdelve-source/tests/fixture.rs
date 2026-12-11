@@ -2,8 +2,8 @@
 //! and writes back the same, byte for byte.
 
 use std::path::{Path, PathBuf};
+use wanderdelve_source::Package;
 use wanderdelve_source::grid::Water;
-use wanderdelve_source::{Kind, Package};
 
 fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/package")
@@ -35,8 +35,8 @@ fn files(root: &Path) -> Vec<(String, Vec<u8>)> {
 fn reads_as_it_was_made() {
     let p = Package::read(&fixture()).unwrap();
     assert_eq!(p.manifest.slug, "fixture");
-    assert_eq!(p.manifest.kind, Kind::World);
-    assert_eq!(p.records.len(), 4);
+    assert!(p.is_world());
+    assert_eq!(p.records.len(), 5);
     assert_eq!(
         p.records.get("items", "custom_items/iron-ring").unwrap()["itemLevel"],
         25

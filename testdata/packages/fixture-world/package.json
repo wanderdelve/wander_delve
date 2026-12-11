@@ -1,6 +1,5 @@
 {
   "slug": "fixture-world",
-  "kind": "world",
   "name": "Fixture",
   "version": "0.1.0",
   "format": 1,

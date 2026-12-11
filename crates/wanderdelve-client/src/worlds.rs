@@ -286,7 +286,7 @@ impl Worlds for AppWorlds {
 
     fn by_hash(&self, hash: &str) -> Option<String> {
         let release = self.packages.by_hash(hash)?;
-        if release.manifest.kind != wanderdelve_source::manifest::Kind::World {
+        if !release.manifest.holds_world() {
             return None;
         }
         Some(release.path.file_stem()?.to_str()?.to_owned())

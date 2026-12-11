@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 /// `root/packages/`, with `cover` as its World's cover.png where there's one, and gives the World's
 /// release.
 pub fn small_game(root: &Path, folder: &str, name: &str, cover: Option<&[u8]>) -> PathBuf {
-    use wanderdelve_source::{Kind, Manifest, Package};
-    let mut package = Package::new(Manifest::new("small", Kind::World, "Small"));
+    use wanderdelve_source::{Manifest, Package};
+    let mut package = Package::new(Manifest::new("small", "Small"));
     let serde_json::Value::Object(settings) = serde_json::json!({"name": "Small world"}) else {
         unreachable!()
     };

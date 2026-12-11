@@ -8,11 +8,13 @@ use std::str::FromStr;
 
 pub const MANIFEST: &str = "package.json";
 
+/// The kind of record that makes a package a World: its settings, `records/world/<id>.json`.
+pub const WORLD: &str = "world";
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
     pub slug: String,
-    pub kind: Kind,
     pub name: String,
     pub version: Version,
     /// The source format it's in.
@@ -23,6 +25,10 @@ pub struct Manifest {
     /// package's source hasn't got it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub holds: Option<Holds>,
+    /// What releases made while packages had kinds say they are, such as `"world"`: read so they
+    /// still open, and never written. Nothing goes by it.
+    #[serde(default, rename = "kind", skip_serializing)]
+    old_kind: Option<String>,
 }
 
 /// The kinds of content a release holds, each list in order.
@@ -35,16 +41,6 @@ pub struct Holds {
     pub lands: Vec<String>,
     /// The kinds of its assets.
     pub assets: Vec<String>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Kind {
-    World,
-    System,
-    Land,
-    Dungeon,
-    Assets,
 }
 
 /// A package this one builds on: by slug and the lowest version it works with, or an asset package
@@ -70,10 +66,9 @@ pub struct Version {
 
 impl Manifest {
     /// A new package's manifest, at version 0.1.0 in this format, with no dependencies.
-    pub fn new(slug: &str, kind: Kind, name: &str) -> Self {
+    pub fn new(slug: &str, name: &str) -> Self {
         Manifest {
             slug: slug.to_string(),
-            kind,
             name: name.to_string(),
             version: Version {
                 major: 0,
@@ -83,7 +78,16 @@ impl Manifest {
             format: FORMAT,
             dependencies: Vec::new(),
             holds: None,
+            old_kind: None,
         }
+    }
+
+    /// Whether a release is a World: whether it holds a `world` record. A package's source hasn't
+    /// got what it holds; ask its `Package` or `Member`.
+    pub fn holds_world(&self) -> bool {
+        self.holds
+            .as_ref()
+            .is_some_and(|h| h.records.iter().any(|k| k == WORLD))
     }
 
     /// The package's manifest, checked.
@@ -221,7 +225,7 @@ mod tests {
     #[test]
     fn round_trips() {
         let (_dir, f) = folder();
-        let mut m = Manifest::new("emberwake", Kind::World, "Emberwake");
+        let mut m = Manifest::new("emberwake", "Emberwake");
         m.dependencies.push(Dependency {
             slug: "stock-objects".to_string(),
             version: None,
@@ -235,7 +239,7 @@ mod tests {
         m.write(&f).unwrap();
         assert_eq!(Manifest::read(&f).unwrap(), m);
         let text = String::from_utf8(f.read(MANIFEST).unwrap().unwrap()).unwrap();
-        assert!(text.starts_with("{\n  \"slug\": \"emberwake\",\n  \"kind\": \"world\",\n"));
+        assert!(text.starts_with("{\n  \"slug\": \"emberwake\",\n  \"name\": \"Emberwake\",\n"));
         assert!(text.contains("\"version\": \"0.1.0\""));
         assert!(text.ends_with("}\n"));
     }
@@ -254,7 +258,7 @@ mod tests {
         let (_dir, f) = folder();
         f.write(
             MANIFEST,
-            br#"{"slug":"x","kind":"world","name":"X","version":"1.0.0","format":2,"shiny":true}"#,
+            br#"{"slug":"x","name":"X","version":"1.0.0","format":2,"shiny":true}"#,
         )
         .unwrap();
         assert!(matches!(Manifest::read(&f), Err(Error::Newer(2))));
@@ -269,9 +273,8 @@ mod tests {
             format!(r#"{{"slug":"y","hash":"{hash}"}}"#),
             format!(r#"{{"slug":"y","version":"1.0.0","hash":"{hash}"}}"#),
         ] {
-            let text = format!(
-                r#"{{"slug":"x","kind":"world","name":"X","version":"1.0.0","format":1,"dependencies":[{dep}]}}"#
-            );
+            let text =
+                format!(r#"{{"slug":"x","name":"X","version":"1.0.0","format":1,"dependencies":[{dep}]}}"#);
             f.write(MANIFEST, text.as_bytes()).unwrap();
             assert!(Manifest::read(&f).is_ok(), "{dep}");
         }
@@ -282,25 +285,60 @@ mod tests {
         let (_dir, f) = folder();
         assert!(matches!(Manifest::read(&f), Err(Error::Invalid(..))));
         let cases = [
-            r#"{"slug":"Bad","kind":"world","name":"X","version":"1.0.0","format":1}"#,
-            r#"{"slug":"x","kind":"world","name":" ","version":"1.0.0","format":1}"#,
-            r#"{"slug":"x","kind":"world","name":"X","version":"1.0.0","format":0}"#,
-            r#"{"slug":"x","kind":"world","name":"X","version":"1.0.0","format":1,"dependencies":[{"slug":"y"}]}"#,
-            r#"{"slug":"x","kind":"world","name":"X","version":"1.0.0","format":1,"dependencies":[{"slug":"x","version":"1.0.0"}]}"#,
-            r#"{"slug":"x","kind":"world","name":"X","version":"1.0.0","format":1,"dependencies":[{"slug":"y","hash":"abc"}]}"#,
-            r#"{"slug":"x","kind":"world","name":"X","version":"1.0.0","format":1,"dependencies":[{"slug":"y","version":"1.0.0","hash":"abc"}]}"#,
+            r#"{"slug":"Bad","name":"X","version":"1.0.0","format":1}"#,
+            r#"{"slug":"x","name":" ","version":"1.0.0","format":1}"#,
+            r#"{"slug":"x","name":"X","version":"1.0.0","format":0}"#,
+            r#"{"slug":"x","name":"X","version":"1.0.0","format":1,"dependencies":[{"slug":"y"}]}"#,
+            r#"{"slug":"x","name":"X","version":"1.0.0","format":1,"dependencies":[{"slug":"x","version":"1.0.0"}]}"#,
+            r#"{"slug":"x","name":"X","version":"1.0.0","format":1,"dependencies":[{"slug":"y","hash":"abc"}]}"#,
+            r#"{"slug":"x","name":"X","version":"1.0.0","format":1,"dependencies":[{"slug":"y","version":"1.0.0","hash":"abc"}]}"#,
         ];
         for case in cases {
             f.write(MANIFEST, case.as_bytes()).unwrap();
             assert!(matches!(Manifest::read(&f), Err(Error::Invalid(..))), "{case}");
         }
         for case in [
-            r#"{"slug":"x","kind":"planet","name":"X","version":"1.0.0","format":1}"#,
-            r#"{"slug":"x","kind":"world","name":"X","version":"1.0","format":1}"#,
-            r#"{"slug":"x","kind":"world","name":"X","version":"1.0.0","format":1,"extra":1}"#,
+            r#"{"slug":"x","name":"X","version":"1.0","format":1}"#,
+            r#"{"slug":"x","name":"X","version":"1.0.0","format":1,"extra":1}"#,
         ] {
             f.write(MANIFEST, case.as_bytes()).unwrap();
             assert!(matches!(Manifest::read(&f), Err(Error::Json(..))), "{case}");
         }
+    }
+
+    #[test]
+    fn an_old_release_s_kind_is_read_and_never_written() {
+        let (_dir, f) = folder();
+        f.write(
+            MANIFEST,
+            br#"{"slug":"x","kind":"world","name":"X","version":"1.0.0","format":1}"#,
+        )
+        .unwrap();
+        let m = Manifest::read(&f).unwrap();
+        assert_eq!(m, {
+            let mut m = Manifest::new("x", "X");
+            m.version = "1.0.0".parse().unwrap();
+            m.old_kind = Some("world".to_string());
+            m
+        });
+        m.write(&f).unwrap();
+        let text = String::from_utf8(f.read(MANIFEST).unwrap().unwrap()).unwrap();
+        assert!(!text.contains("kind"), "{text}");
+    }
+
+    #[test]
+    fn a_release_is_a_world_when_it_holds_a_world_record() {
+        let mut m = Manifest::new("x", "X");
+        assert!(!m.holds_world());
+        m.holds = Some(Holds {
+            records: vec!["items".to_string()],
+            ..Holds::default()
+        });
+        assert!(!m.holds_world());
+        m.holds = Some(Holds {
+            records: vec!["items".to_string(), WORLD.to_string()],
+            ..Holds::default()
+        });
+        assert!(m.holds_world());
     }
 }

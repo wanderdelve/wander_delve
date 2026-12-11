@@ -8,7 +8,7 @@
 use std::path::{Path, PathBuf};
 
 use wanderdelve_source::files::Folder;
-use wanderdelve_source::manifest::{Kind, Manifest};
+use wanderdelve_source::manifest::Manifest;
 
 use crate::installed::Packages;
 use crate::{Game, Result};
@@ -64,7 +64,7 @@ fn copy_one(zip: &Path, packages: &Packages, games: &Path) -> Result<Done> {
     let has_game = crate::installed::read_games(games)
         .iter()
         .any(|g| g.file.world == manifest.slug);
-    if manifest.kind != Kind::World || has_game {
+    if !manifest.holds_world() || has_game {
         return Ok((path, None, swapped));
     }
     let folder = crate::free_folder(games, &manifest.slug);

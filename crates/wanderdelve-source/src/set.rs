@@ -22,6 +22,18 @@ impl Member {
     pub fn slug(&self) -> &str {
         &self.manifest.slug
     }
+
+    /// Whether it's a World: whether it holds a `world` record, as a release's manifest says or a
+    /// source folder's `records/world/` has.
+    pub fn is_world(&self) -> bool {
+        match &self.manifest.holds {
+            Some(_) => self.manifest.holds_world(),
+            None => self
+                .folder
+                .walk(&format!("records/{}", crate::manifest::WORLD))
+                .is_ok_and(|files| files.iter().any(|f| f.ends_with(".json"))),
+        }
+    }
 }
 
 /// Packages played together, in order of slug.
@@ -166,12 +178,12 @@ impl PackageSet {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::manifest::{Dependency, Kind, Version};
+    use crate::manifest::{Dependency, Version};
 
     fn package(root: &Path, slug: &str, version: u32, dependencies: Vec<Dependency>) -> PathBuf {
         let path = root.join(slug);
         let folder = Folder::create(&path).unwrap();
-        let mut manifest = Manifest::new(slug, Kind::Assets, slug);
+        let mut manifest = Manifest::new(slug, slug);
         manifest.version.minor = version;
         manifest.dependencies = dependencies;
         manifest.write(&folder).unwrap();

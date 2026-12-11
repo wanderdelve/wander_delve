@@ -93,7 +93,7 @@ pub fn row(root: &Path, folder: &Path) -> GameRow {
 
 /// The installed Worlds a Game can be made of, by name, newest version first.
 pub fn worlds(root: &Path) -> Vec<Installed> {
-    let mut worlds = Packages::new(packages_dir(root)).of_kind(wanderdelve_source::Kind::World);
+    let mut worlds = Packages::new(packages_dir(root)).worlds();
     worlds.sort_by(|a, b| {
         a.manifest
             .name

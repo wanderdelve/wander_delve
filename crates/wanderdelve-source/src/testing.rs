@@ -42,7 +42,7 @@ pub fn others() -> Vec<PathBuf> {
     let set = PackageSet::in_folder(&folder()).expect("the test package set");
     set.members()
         .iter()
-        .filter(|m| m.manifest.kind != crate::Kind::World)
+        .filter(|m| !m.is_world())
         .map(|m| m.folder.root().to_path_buf())
         .collect()
 }
@@ -66,8 +66,8 @@ pub fn set_with(world: &mut Package) -> (TempDir, PathBuf, Arc<PackageSet>) {
 
 /// A World with an empty main Land and nothing else, to change and play with `set_with`.
 pub fn bare() -> Package {
-    use crate::{Kind, Land, Manifest};
-    let mut world = Package::new(Manifest::new("bare", Kind::World, "Bare"));
+    use crate::{Land, Manifest};
+    let mut world = Package::new(Manifest::new("bare", "Bare"));
     let mut settings = serde_json::Map::new();
     settings.insert("name".into(), "Bare".into());
     world

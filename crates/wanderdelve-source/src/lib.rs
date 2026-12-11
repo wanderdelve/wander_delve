@@ -22,7 +22,7 @@ pub mod zipped;
 
 pub use caves::{Cave, Caves, Span, Voxels};
 pub use land::{Chunk, Ground, Land};
-pub use manifest::{Dependency, Kind, Manifest, Version};
+pub use manifest::{Dependency, Manifest, Version};
 pub use package::Package;
 pub use placements::{Placement, Placements};
 pub use records::Records;

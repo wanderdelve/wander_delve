@@ -6,16 +6,16 @@ use serde_json::json;
 use wanderdelve_game::installed::Packages;
 use wanderdelve_game::{Error, Game};
 use wanderdelve_source::land::Land;
-use wanderdelve_source::manifest::{Kind, Manifest};
+use wanderdelve_source::manifest::Manifest;
 use wanderdelve_source::package::Package;
 use wanderdelve_source::release::Release;
 
-/// The release of a package `slug` of `kind` at `version`, its source under `dir`.
-fn release(dir: &Path, slug: &str, kind: Kind, version: &str) -> Release {
-    let mut m = Manifest::new(slug, kind, slug);
+/// The release of a package `slug` at `version`, its source under `dir`.
+fn release(dir: &Path, slug: &str, world: bool, version: &str) -> Release {
+    let mut m = Manifest::new(slug, slug);
     m.version = version.parse().unwrap();
     let mut p = Package::new(m);
-    if kind == Kind::World {
+    if world {
         let settings = json!({"name": slug}).as_object().unwrap().clone();
         p.records.insert("world", "settings", settings).unwrap();
         p.lands.insert("main".into(), Land::new("main").unwrap());
@@ -29,7 +29,7 @@ fn release(dir: &Path, slug: &str, kind: Kind, version: &str) -> Release {
 fn a_release_installs_once_checked_and_named_for_its_hash() {
     let dir = tempfile::tempdir().unwrap();
     let packages = Packages::new(dir.path().join("packages"));
-    let r = release(dir.path(), "stock-bits", Kind::Assets, "0.1.0");
+    let r = release(dir.path(), "stock-bits", false, "0.1.0");
     let path = packages.install(&r.bytes, Some(&r.hash)).unwrap();
     assert_eq!(path, packages.dir().join(r.file_name()));
     assert!(std::fs::metadata(&path).unwrap().permissions().readonly());
@@ -56,16 +56,16 @@ fn a_release_installs_once_checked_and_named_for_its_hash() {
 }
 
 #[test]
-fn installed_packages_list_by_kind_and_newest() {
+fn installed_packages_list_worlds_and_newest() {
     let dir = tempfile::tempdir().unwrap();
     let packages = Packages::new(dir.path().join("packages"));
-    for (slug, kind, version) in [
-        ("stock-bits", Kind::Assets, "0.2.0"),
-        ("stock-bits", Kind::Assets, "0.10.0"),
-        ("small", Kind::World, "1.0.0"),
+    for (slug, world, version) in [
+        ("stock-bits", false, "0.2.0"),
+        ("stock-bits", false, "0.10.0"),
+        ("small", true, "1.0.0"),
     ] {
         packages
-            .install(&release(dir.path(), slug, kind, version).bytes, None)
+            .install(&release(dir.path(), slug, world, version).bytes, None)
             .unwrap();
     }
     std::fs::write(packages.dir().join("junk.zip"), b"junk").unwrap();
@@ -78,7 +78,7 @@ fn installed_packages_list_by_kind_and_newest() {
         listed(packages.list()),
         ["small 1.0.0", "stock-bits 0.2.0", "stock-bits 0.10.0"]
     );
-    assert_eq!(listed(packages.of_kind(Kind::World)), ["small 1.0.0"]);
+    assert_eq!(listed(packages.worlds()), ["small 1.0.0"]);
     assert_eq!(listed(packages.newest()), ["small 1.0.0", "stock-bits 0.10.0"]);
 }
 
@@ -87,10 +87,10 @@ fn a_world_a_game_is_made_from_cant_be_deleted() {
     let dir = tempfile::tempdir().unwrap();
     let packages = Packages::new(dir.path().join("packages"));
     let world = packages
-        .install(&release(dir.path(), "small", Kind::World, "1.0.0").bytes, None)
+        .install(&release(dir.path(), "small", true, "1.0.0").bytes, None)
         .unwrap();
     let other = packages
-        .install(&release(dir.path(), "other", Kind::World, "1.0.0").bytes, None)
+        .install(&release(dir.path(), "other", true, "1.0.0").bytes, None)
         .unwrap();
     let games = dir.path().join("games");
     Game::of_world(&games.join("mine"), "Mine", &world, packages.dir())

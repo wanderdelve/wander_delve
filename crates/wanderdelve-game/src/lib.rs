@@ -16,7 +16,7 @@ pub mod installed;
 pub mod testing;
 
 use serde::{Deserialize, Serialize};
-use wanderdelve_source::manifest::{Kind, Manifest, Version};
+use wanderdelve_source::manifest::{Manifest, Version};
 use wanderdelve_source::release::hash_of;
 use wanderdelve_source::{PackageSet, files::Folder};
 use wanderdelve_world::World;
@@ -232,7 +232,7 @@ impl Game {
     /// it and to the newest release in `packages` of each package it needs. Nothing's written.
     pub fn of_world(folder: &Path, name: &str, world: &Path, packages: &Path) -> Result<Game> {
         let manifest = Manifest::read(&Folder::open(world)?)?;
-        if manifest.kind != Kind::World {
+        if !manifest.holds_world() {
             return Err(Error::Invalid(format!("{} isn't a World", world.display())));
         }
         let mut pins = vec![pin_of(&manifest, world)?];

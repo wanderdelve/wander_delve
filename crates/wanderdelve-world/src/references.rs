@@ -44,7 +44,7 @@ pub fn compile(dir: &std::path::Path) -> wanderdelve_rules::Result<BTreeMap<Stri
         .collect()
 }
 
-/// What record `record`, of kind `kind`, names that isn't there, a sentence each saying which
+/// What record `record`, that's a World when `world`, names that isn't there, a sentence each saying which
 /// field; `has` says whether a thing is, as `World::has` does.
 pub fn missing(kind: &str, record: &Value, has: &dyn Fn(&str, &str) -> Option<bool>) -> Vec<String> {
     match RECORD_REFS.get(kind) {
@@ -54,7 +54,7 @@ pub fn missing(kind: &str, record: &Value, has: &dyn Fn(&str, &str) -> Option<bo
 }
 
 impl World {
-    /// Whether the world has a thing of kind `kind` (as the schemas' `x-refers` name kinds) by id
+    /// Whether the world has a thing that's a World when `world` (as the schemas' `x-refers` name kinds) by id
     /// `id`, named from Land `land`, or None for a kind it can't say of.
     pub fn has(&self, kind: &str, id: &str, land: Option<&str>) -> Option<bool> {
         Some(match kind {
@@ -79,7 +79,7 @@ impl World {
         })
     }
 
-    /// Whether a package World has an asset of kind `kind` by id `id`, as the World names it:
+    /// Whether a package World has an asset that's a World when `world` by id `id`, as the World names it:
     /// `<slug>:<id>` in package `<slug>` of its set, a bare id among its own. None where its
     /// package or its list of assets doesn't read.
     pub fn has_asset(&self, kind: &str, id: &str) -> Option<bool> {
@@ -98,12 +98,12 @@ mod tests {
     use std::path::Path;
     use std::sync::Arc;
 
-    use wanderdelve_source::{Kind, Manifest, Package, PackageSet};
+    use wanderdelve_source::{Manifest, Package, PackageSet};
 
-    /// Writes package `slug` of kind `kind` in `root`, with a sound asset `id` of its own.
-    fn package_with_sound(root: &Path, slug: &str, kind: Kind, id: &str) -> std::path::PathBuf {
-        let mut package = Package::new(Manifest::new(slug, kind, slug));
-        if kind == Kind::World {
+    /// Writes package `slug` that's a World when `world` in `root`, with a sound asset `id` of its own.
+    fn package_with_sound(root: &Path, slug: &str, world: bool, id: &str) -> std::path::PathBuf {
+        let mut package = Package::new(Manifest::new(slug, slug));
+        if world {
             let serde_json::Value::Object(settings) = serde_json::json!({"name": slug}) else {
                 unreachable!()
             };
@@ -124,8 +124,8 @@ mod tests {
     #[test]
     fn an_asset_named_with_its_package_is_found_there_and_a_bare_one_among_the_worlds_own() {
         let dir = tempfile::tempdir().unwrap();
-        let world = package_with_sound(dir.path(), "small", Kind::World, "creak");
-        let stock = package_with_sound(dir.path(), "stock-sounds", Kind::Assets, "thud");
+        let world = package_with_sound(dir.path(), "small", true, "creak");
+        let stock = package_with_sound(dir.path(), "stock-sounds", false, "thud");
         let set = Arc::new(PackageSet::open(&[world, stock]).unwrap());
         let world = crate::World::read_package(set, "small").unwrap();
 

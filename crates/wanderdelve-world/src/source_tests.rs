@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use serde_json::{Map, Value, json};
 use wanderdelve_source::land::Land;
-use wanderdelve_source::{Kind, Manifest, Package, PackageSet};
+use wanderdelve_source::{Manifest, Package, PackageSet};
 
 use crate::source::Source;
 
@@ -26,7 +26,7 @@ fn map(v: Value) -> Map<String, Value> {
 fn package() -> (tempfile::TempDir, Source) {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("small");
-    let mut p = Package::new(Manifest::new("small", Kind::World, "Small"));
+    let mut p = Package::new(Manifest::new("small", "Small"));
     let put = |r: &mut wanderdelve_source::Records, kind: &str, id: &str, v: Value| {
         r.insert(kind, id, map(v)).unwrap()
     };
@@ -177,7 +177,7 @@ fn a_world_opens_from_a_release_zip_as_from_its_package() {
 #[test]
 fn a_world_package_opens_among_the_packages_it_depends_on() {
     let dir = tempfile::tempdir().unwrap();
-    let mut manifest = Manifest::new("small", Kind::World, "Small");
+    let mut manifest = Manifest::new("small", "Small");
     manifest
         .dependencies
         .push(wanderdelve_source::manifest::Dependency {
@@ -195,11 +195,11 @@ fn a_world_package_opens_among_the_packages_it_depends_on() {
     world.lands.insert("main".into(), land);
     world.write(&dir.path().join("small")).unwrap();
     let packages = dir.path().join("packages");
-    Package::new(Manifest::new("stock-things", Kind::Assets, "Things"))
+    Package::new(Manifest::new("stock-things", "Things"))
         .write(&packages.join("stock-things"))
         .unwrap();
     // A copy of the World among them is passed over for the one asked for.
-    Package::new(Manifest::new("small", Kind::World, "Old small"))
+    Package::new(Manifest::new("small", "Old small"))
         .write(&packages.join("small"))
         .unwrap();
 

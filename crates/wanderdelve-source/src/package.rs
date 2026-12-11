@@ -28,6 +28,11 @@ impl Package {
         }
     }
 
+    /// Whether it's a World: whether it holds a `world` record.
+    pub fn is_world(&self) -> bool {
+        self.records.of(crate::manifest::WORLD).next().is_some()
+    }
+
     /// The package in folder `path`.
     pub fn read(path: &Path) -> Result<Self, Error> {
         let folder = Folder::open(path)?;
@@ -78,13 +83,12 @@ impl Package {
 mod tests {
     use super::*;
     use crate::land::Chunk;
-    use crate::manifest::Kind;
     use serde_json::json;
 
     #[test]
     fn round_trips() {
         let dir = tempfile::tempdir().unwrap();
-        let mut p = Package::new(Manifest::new("testbed", Kind::World, "Testbed"));
+        let mut p = Package::new(Manifest::new("testbed", "Testbed"));
         let record = json!({"id": "a", "title": "Lore"}).as_object().unwrap().clone();
         p.records.insert("lore", "a", record.clone()).unwrap();
         let mut land = Land::new("verdant").unwrap();
@@ -111,7 +115,7 @@ mod tests {
     #[test]
     fn a_land_under_another_key_is_refused() {
         let dir = tempfile::tempdir().unwrap();
-        let mut p = Package::new(Manifest::new("x", Kind::World, "X"));
+        let mut p = Package::new(Manifest::new("x", "X"));
         p.lands.insert("a".to_string(), Land::new("b").unwrap());
         assert!(matches!(p.write(dir.path()), Err(Error::Invalid(..))));
         assert!(matches!(

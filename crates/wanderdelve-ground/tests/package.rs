@@ -7,7 +7,7 @@ use std::sync::Arc;
 use serde_json::{Map, Value, json};
 use wanderdelve_ground::{EMPTY_FT, Ground};
 use wanderdelve_source::land::{Chunk, Land};
-use wanderdelve_source::{Kind, Manifest, Package, PackageSet, Placement};
+use wanderdelve_source::{Manifest, Package, PackageSet, Placement};
 use wanderdelve_world::source::Source;
 
 fn map(v: Value) -> Map<String, Value> {
@@ -26,7 +26,7 @@ fn cottage() -> Value {
 /// A package whose Land `main` has chunks (0, 0) and (1, 0) at 10 ft, the cottage standing across
 /// their edge, a slab and a placed crate with an id.
 fn package(dir: &Path) -> Ground {
-    let mut p = Package::new(Manifest::new("small", Kind::World, "Small"));
+    let mut p = Package::new(Manifest::new("small", "Small"));
     p.records
         .insert("world", "settings", map(json!({"name": "Small"})))
         .unwrap();
@@ -113,7 +113,7 @@ fn caves(dir: &Path) -> Ground {
 /// The pit, its network naming cave theme `theme`, and the package having a cave theme `ochre`.
 fn themed_caves(dir: &Path, theme: Option<&str>) -> Ground {
     use wanderdelve_source::caves::{Cave, Span, Voxels};
-    let mut p = Package::new(Manifest::new("pit", Kind::World, "Pit"));
+    let mut p = Package::new(Manifest::new("pit", "Pit"));
     p.records
         .insert("world", "settings", map(json!({"name": "Pit"})))
         .unwrap();
@@ -237,13 +237,13 @@ fn object(rect: [f64; 2], height: f64, see_through: bool) -> wanderdelve_source:
 #[test]
 fn a_package_worlds_object_kinds_are_found_where_their_ids_say() {
     let dir = tempfile::tempdir().unwrap();
-    let mut stock = Package::new(Manifest::new("stock-objects", Kind::Assets, "Stock"));
+    let mut stock = Package::new(Manifest::new("stock-objects", "Stock"));
     stock
         .assets
         .insert("objects", "b001", object([4.0, 2.0], 5.0, true))
         .unwrap();
     stock.write(&dir.path().join("stock-objects")).unwrap();
-    let mut p = Package::new(Manifest::new("small", Kind::World, "Small"));
+    let mut p = Package::new(Manifest::new("small", "Small"));
     p.records
         .insert("world", "settings", map(json!({"name": "Small"})))
         .unwrap();
@@ -282,13 +282,13 @@ fn a_package_worlds_object_kinds_are_found_where_their_ids_say() {
 #[test]
 fn a_package_worlds_quests_find_the_objects_they_name() {
     let dir = tempfile::tempdir().unwrap();
-    let mut stock = Package::new(Manifest::new("stock-objects", Kind::Assets, "Stock"));
+    let mut stock = Package::new(Manifest::new("stock-objects", "Stock"));
     stock
         .assets
         .insert("objects", "b001", object([4.0, 2.0], 5.0, true))
         .unwrap();
     stock.write(&dir.path().join("stock-objects")).unwrap();
-    let mut p = Package::new(Manifest::new("small", Kind::World, "Small"));
+    let mut p = Package::new(Manifest::new("small", "Small"));
     p.records
         .insert(
             "world",
@@ -361,7 +361,7 @@ fn json_asset(id: &str, ext: &str, body: Value) -> wanderdelve_source::assets::A
 #[test]
 fn a_package_worlds_structures_wear_the_themes_and_hulls_in_its_set() {
     let dir = tempfile::tempdir().unwrap();
-    let mut looks = Package::new(Manifest::new("stock-structures", Kind::Assets, "Stock"));
+    let mut looks = Package::new(Manifest::new("stock-structures", "Stock"));
     let keep = json!({"id": "keep", "door": "arch", "thickness": {"wall": 3, "floor": 1.5, "roof": 2}});
     looks
         .assets
@@ -380,7 +380,7 @@ fn a_package_worlds_structures_wear_the_themes_and_hulls_in_its_set() {
         .unwrap();
     looks.write(&dir.path().join("stock-structures")).unwrap();
 
-    let mut p = Package::new(Manifest::new("small", Kind::World, "Small"));
+    let mut p = Package::new(Manifest::new("small", "Small"));
     p.records
         .insert("world", "settings", map(json!({"name": "Small"})))
         .unwrap();
@@ -426,7 +426,7 @@ fn a_package_worlds_structures_wear_the_themes_and_hulls_in_its_set() {
 
 /// A set of a biomes package and a World whose Land `main` lists its biomes in `biomes.json`.
 fn biome_set(dir: &Path) -> Arc<PackageSet> {
-    let mut biomes = Package::new(Manifest::new("lush", Kind::Assets, "Lush"));
+    let mut biomes = Package::new(Manifest::new("lush", "Lush"));
     let meadow = json!({"tags": ["grassy"], "ground": {"flat": {"look": "grass"}},
         "subBiomes": [{"id": 1, "name": "stones", "groundAs": "crag"}]});
     let crag = json!({"tags": ["rocky"], "ground": {"flat": {"look": "rock"}}});
@@ -437,7 +437,7 @@ fn biome_set(dir: &Path) -> Arc<PackageSet> {
             .unwrap();
     }
     biomes.write(&dir.join("lush")).unwrap();
-    let mut world = Package::new(Manifest::new("small", Kind::World, "Small"));
+    let mut world = Package::new(Manifest::new("small", "Small"));
     let mut land = Land::new("main").unwrap();
     land.ground.insert(0, 0, Chunk::flat(40));
     // Its first cell meadow's stones, its second at a place nothing's at, the rest meadow's own.

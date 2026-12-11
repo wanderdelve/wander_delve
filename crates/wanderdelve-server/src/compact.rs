@@ -14,7 +14,7 @@ use wanderdelve_ground::biome_assets::BiomeAsset;
 
 use tracing::field::{Field, Visit};
 use tracing_subscriber::layer::{Context, SubscriberExt};
-use wanderdelve_source::{Kind, Package, PackageSet, release};
+use wanderdelve_source::{Package, PackageSet, release};
 
 /// What the compactor found: the release, where nothing was wrong, and every problem.
 pub struct Compacted {
@@ -52,7 +52,7 @@ fn load(source: &Path, packages: &Path, package: &Package, problems: &mut Vec<St
         Err(e) => return problems.push(e),
     };
     problems.extend(wanderdelve_ground::biome_assets::biome_problems(&set, slug));
-    if package.manifest.kind == Kind::World {
+    if package.is_world() {
         match wanderdelve_world::World::read_package(set.clone(), slug) {
             Ok(world) => problems.extend(references(&world, package)),
             Err(e) => problems.push(e.to_string()),

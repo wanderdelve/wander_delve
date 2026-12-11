@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use wanderdelve_source::files::Folder;
-use wanderdelve_source::manifest::{Kind, Manifest};
+use wanderdelve_source::manifest::Manifest;
 use wanderdelve_source::release::hash_of;
 
 use crate::{Error, Game, Result};
@@ -157,11 +157,11 @@ impl Packages {
         out
     }
 
-    /// The installed packages of kind `kind`.
-    pub fn of_kind(&self, kind: Kind) -> Vec<Installed> {
+    /// The installed Worlds: the releases that hold a `world` record.
+    pub fn worlds(&self) -> Vec<Installed> {
         self.list()
             .into_iter()
-            .filter(|p| p.manifest.kind == kind)
+            .filter(|p| p.manifest.holds_world())
             .collect()
     }
 

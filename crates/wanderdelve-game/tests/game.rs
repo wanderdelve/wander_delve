@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use serde_json::json;
 use wanderdelve_game::{Error, GAME_FILE, Game, GameFile};
 use wanderdelve_source::land::Land;
-use wanderdelve_source::manifest::{Dependency, Kind, Manifest};
+use wanderdelve_source::manifest::{Dependency, Manifest};
 use wanderdelve_source::package::Package;
 
 /// Package `p`'s source written under `dir`, and its release in `dir/packages`.
@@ -21,11 +21,11 @@ fn release(dir: &Path, mut p: Package) -> PathBuf {
 /// A small World needing `stock-bits` 0.1 or newer, released with two versions of it.
 fn released(dir: &Path) -> PathBuf {
     for version in ["0.1.0", "0.2.0"] {
-        let mut m = Manifest::new("stock-bits", Kind::Assets, "Bits");
+        let mut m = Manifest::new("stock-bits", "Bits");
         m.version = version.parse().unwrap();
         release(dir, Package::new(m));
     }
-    let mut m = Manifest::new("small", Kind::World, "Small");
+    let mut m = Manifest::new("small", "Small");
     m.dependencies.push(Dependency {
         slug: "stock-bits".into(),
         version: Some("0.1.0".parse().unwrap()),
@@ -186,7 +186,7 @@ fn a_newer_version_of_a_games_world_is_found_to_upgrade_to() {
     assert!(game.newer_world(&packages).is_none());
 
     for version in ["0.2.0", "0.3.0"] {
-        let mut m = Manifest::new("small", Kind::World, "Small");
+        let mut m = Manifest::new("small", "Small");
         m.version = version.parse().unwrap();
         release(dir.path(), Package::new(m));
     }
@@ -198,11 +198,8 @@ fn a_newer_version_of_a_games_world_is_found_to_upgrade_to() {
 fn a_package_pinned_by_hash_but_missing_is_pinned_and_what_it_needs_pinned_once_supplied() {
     let dir = tempfile::tempdir().unwrap();
     let packages = dir.path().join("packages");
-    release(
-        dir.path(),
-        Package::new(Manifest::new("stock-fonts", Kind::Assets, "Fonts")),
-    );
-    let mut tunes = Manifest::new("stock-tunes", Kind::Assets, "Tunes");
+    release(dir.path(), Package::new(Manifest::new("stock-fonts", "Fonts")));
+    let mut tunes = Manifest::new("stock-tunes", "Tunes");
     tunes.dependencies.push(Dependency {
         slug: "stock-fonts".into(),
         version: Some("0.1.0".parse().unwrap()),
@@ -213,7 +210,7 @@ fn a_package_pinned_by_hash_but_missing_is_pinned_and_what_it_needs_pinned_once_
     let tunes_hash = wanderdelve_source::release::hash_of_bytes(&tunes_bytes);
     std::fs::remove_file(&tunes).unwrap();
 
-    let mut m = Manifest::new("small", Kind::World, "Small");
+    let mut m = Manifest::new("small", "Small");
     m.dependencies.push(Dependency {
         slug: "stock-tunes".into(),
         version: Some("0.1.0".parse().unwrap()),
@@ -242,7 +239,7 @@ fn a_package_pinned_by_hash_but_missing_is_pinned_and_what_it_needs_pinned_once_
     assert_eq!(slugs(&Game::read(&folder).unwrap()), slugs(&game), "written");
     assert!(game.load(&packages).is_ok());
 
-    let mut unpinned = Manifest::new("other", Kind::World, "Other");
+    let mut unpinned = Manifest::new("other", "Other");
     unpinned.dependencies.push(Dependency {
         slug: "stock-gone".into(),
         version: Some("0.1.0".parse().unwrap()),
