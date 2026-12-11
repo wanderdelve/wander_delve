@@ -72,12 +72,16 @@ fn the_users_tab_bans_a_player_and_deletes_a_character() {
             ..Default::default()
         })
         .unwrap();
+    saves
+        .set_admin(saves.player("Ada").unwrap().unwrap().0, true)
+        .unwrap();
     drop(saves);
     let mut harness = testing::harness(App::new(ManageScreen::default(), shared));
     harness.get_by_label_contains("Mine ").click();
     harness.run();
     click(&mut harness, "Users and characters");
     assert!(harness.query_by_label_contains("Trusted").is_some());
+    assert!(harness.query_by_label_contains("admin · 1 character").is_some());
     harness.get_by_label_contains("Ada").click();
     harness.run();
     assert!(harness.query_by_label_contains("Knight · level 1").is_some());

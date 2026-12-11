@@ -234,6 +234,9 @@ fn list_players(folder: &Path) -> Result<String, String> {
             n => format!("{n} characters"),
         };
         out.push_str(&format!("\n{} · {characters}", p.name));
+        if p.admin {
+            out.push_str(" · admin");
+        }
         if p.banned_at.is_some() {
             out.push_str(" · banned");
         }

@@ -402,6 +402,11 @@ const MIGRATIONS: &[&str] = &[
     UPDATE grid_spots SET status = package_id(status);
     UPDATE achievements SET achievement = REPLACE(achievement, 'stock/class/stock/', 'stock/class/stock-system:'),
         parts = REPLACE(parts, 'stock/class/stock/', 'stock/class/stock-system:');",
+    // Admins: a player can be an admin of the Game, which gives each of their characters the
+    // admin commands in play. A character brought over as a system admin makes its player one.
+    "ALTER TABLE players ADD COLUMN admin INTEGER NOT NULL DEFAULT 0;
+    UPDATE players SET admin = 1 WHERE id IN (SELECT user_id FROM characters WHERE system_admin != 0);
+    ALTER TABLE characters DROP COLUMN system_admin;",
 ];
 
 /// A character's level and experience, as the game keeps them.
@@ -931,9 +936,9 @@ fn import(conn: &Connection, c: &Character) -> Result<()> {
     conn.execute(
         "INSERT INTO characters (id, user_id, persona_id, name, handle, look, origin, start,
             class, level, xp, rested, resting, rested_at, specialization, talents, bars, phone_bars,
-            continent, x, y, z, yaw, home, gold, title, system_admin, starting_given, achievements_version)
+            continent, x, y, z, yaw, home, gold, title, starting_given, achievements_version)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,
-            ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29)
+            ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28)
          ON CONFLICT (id) DO UPDATE SET
             user_id = excluded.user_id,
             persona_id = excluded.persona_id,
@@ -960,7 +965,6 @@ fn import(conn: &Connection, c: &Character) -> Result<()> {
             home = excluded.home,
             gold = excluded.gold,
             title = excluded.title,
-            system_admin = excluded.system_admin,
             starting_given = excluded.starting_given,
             achievements_version = excluded.achievements_version",
         params![
@@ -990,11 +994,13 @@ fn import(conn: &Connection, c: &Character) -> Result<()> {
             c.home,
             c.gold,
             c.title,
-            c.system_admin,
             c.starting_given,
             c.achievements_version,
         ],
     )?;
+    if c.system_admin {
+        conn.execute("UPDATE players SET admin = 1 WHERE id = ?1", [c.user_id])?;
+    }
     let kept = c.kept.as_ref();
     let death = kept.and_then(|k| k.death.as_ref());
     let corpse = death.and_then(|d| d.corpse.as_ref());
@@ -1160,9 +1166,10 @@ fn put_in<T: Clone>(list: &mut Vec<Option<T>>, at: i64, t: T) {
     list[at] = Some(t);
 }
 
+/// A character's columns, with `system_admin` saying whether its player is an admin.
 const COLUMNS: &str = "id, user_id, persona_id, name, handle, look, origin, start, class, level, xp, rested,
     resting, rested_at, specialization, talents, bars, phone_bars, continent, x, y, z, yaw, home, gold, title,
-    system_admin, starting_given, achievements_version, death_state, died_at, corpse_continent, corpse_x,
+    COALESCE((SELECT admin FROM players WHERE players.id = characters.user_id), 0) AS system_admin, starting_given, achievements_version, death_state, died_at, corpse_continent, corpse_x,
     corpse_y, corpse_z, summons";
 
 /// A characters row as read, before its JSON columns are parsed.
@@ -1385,6 +1392,7 @@ mod tests {
             .iter()
             .position(|m| m.contains("package_ids(entry)"))
             .unwrap();
+        unmake_admins(&saves);
         saves.conn.pragma_update(None, "user_version", at as i64).unwrap();
         saves.migrate().unwrap();
         let one = |sql: &str| -> String { saves.conn.query_row(sql, [], |r| r.get(0)).unwrap() };
@@ -1407,6 +1415,17 @@ mod tests {
             ),
             "stock/class/stock-system:knight stock/kills/10"
         );
+    }
+
+    /// Undoes the admins migration, so it can run again.
+    fn unmake_admins(saves: &Saves) {
+        saves
+            .conn
+            .execute_batch(
+                "ALTER TABLE players DROP COLUMN admin;
+                 ALTER TABLE characters ADD COLUMN system_admin INTEGER NOT NULL DEFAULT 0;",
+            )
+            .unwrap();
     }
 
     /// Has a save file migrate again from the migration that holds `marker`, undoing those after it
@@ -1436,8 +1455,50 @@ mod tests {
                     "ALTER TABLE players DROP COLUMN banned_at; ALTER TABLE players DROP COLUMN deleted_at;",
                 )
                 .unwrap();
+            unmake_admins(saves);
+        } else {
+            saves
+                .conn
+                .execute_batch("ALTER TABLE characters ADD COLUMN system_admin INTEGER NOT NULL DEFAULT 0;")
+                .unwrap();
         }
         saves.conn.pragma_update(None, "user_version", at as i64).unwrap();
+    }
+
+    #[test]
+    fn a_system_admin_character_makes_its_player_an_admin() {
+        let saves = Saves::in_memory().unwrap();
+        let ada = saves.add_player("Ada").unwrap();
+        let bob = saves.add_player("Bob").unwrap();
+        unmake_admins(&saves);
+        saves
+            .conn
+            .execute_batch(&format!(
+                "INSERT INTO characters (id, user_id, name, look, system_admin) VALUES
+                    (1, {ada}, 'Ada', '{{}}', 1), (2, {bob}, 'Bob', '{{}}', 0)"
+            ))
+            .unwrap();
+        let at = MIGRATIONS
+            .iter()
+            .position(|m| m.contains("ADD COLUMN admin"))
+            .unwrap();
+        saves.conn.pragma_update(None, "user_version", at as i64).unwrap();
+        let mut saves = saves;
+        saves.migrate().unwrap();
+        assert!(saves.is_admin(ada).unwrap());
+        assert!(!saves.is_admin(bob).unwrap());
+
+        let carl = saves.add_player("Carl").unwrap();
+        saves
+            .import_character(&Character {
+                id: 3,
+                user_id: carl,
+                name: "Carl".into(),
+                system_admin: true,
+                ..Default::default()
+            })
+            .unwrap();
+        assert!(saves.is_admin(carl).unwrap(), "brought over as a system admin");
     }
 
     #[test]

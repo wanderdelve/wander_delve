@@ -12,6 +12,9 @@ pub struct PlayerRow {
     pub id: i64,
     pub name: String,
     pub has_password: bool,
+    /// They're an admin of the Game: they can manage it remotely, and their characters use the
+    /// admin commands in play.
+    pub admin: bool,
     /// When they were deleted or banned, if they are.
     pub deleted_at: Option<String>,
     pub banned_at: Option<String>,
@@ -49,7 +52,7 @@ impl Saves {
     pub fn players(&self) -> Result<Vec<PlayerRow>> {
         let mut q = self.conn.prepare(
             "SELECT p.id, p.name, p.password IS NOT NULL, p.deleted_at, p.banned_at,
-                    (SELECT count(*) FROM characters c WHERE c.user_id = p.id)
+                    (SELECT count(*) FROM characters c WHERE c.user_id = p.id), p.admin
              FROM players p ORDER BY p.name COLLATE NOCASE, p.id",
         )?;
         let rows = q.query_map([], |r| {
@@ -60,6 +63,7 @@ impl Saves {
                 deleted_at: r.get(3)?,
                 banned_at: r.get(4)?,
                 characters: r.get(5)?,
+                admin: r.get(6)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -129,6 +133,24 @@ impl Saves {
         Ok(())
     }
 
+    /// Makes a player an admin of the Game, or not.
+    pub fn set_admin(&self, player: i64, admin: bool) -> Result<()> {
+        self.conn.execute(
+            "UPDATE players SET admin = ?2 WHERE id = ?1",
+            params![player, admin],
+        )?;
+        Ok(())
+    }
+
+    /// Whether the player with this id is an admin of the Game.
+    pub fn is_admin(&self, player: i64) -> Result<bool> {
+        Ok(self
+            .conn
+            .query_row("SELECT admin FROM players WHERE id = ?1", [player], |r| r.get(0))
+            .optional()?
+            .unwrap_or(false))
+    }
+
     /// Clears a player's password, so they set a new one as they next log in.
     pub fn clear_password(&self, player: i64) -> Result<()> {
         self.conn
@@ -196,6 +218,27 @@ mod tests {
         assert_eq!(characters[0].class.as_deref(), Some("stock/knight"));
         assert_eq!((characters[0].level, characters[0].items), (1, 0));
         assert!(characters.iter().any(|c| c.id == ada));
+    }
+
+    #[test]
+    fn an_admins_characters_are_admins_in_play() {
+        let saves = Saves::in_memory().unwrap();
+        let ada = made(&saves, "Ada");
+        let bob = made(&saves, "Bob");
+        let id = saves.player("Ada").unwrap().unwrap().0;
+        assert!(!saves.is_admin(id).unwrap());
+        assert!(!saves.character(ada).unwrap().unwrap().system_admin);
+
+        saves.set_admin(id, true).unwrap();
+        assert!(saves.is_admin(id).unwrap());
+        assert!(saves.character(ada).unwrap().unwrap().system_admin);
+        assert!(!saves.character(bob).unwrap().unwrap().system_admin);
+        let players = saves.players().unwrap();
+        let listed: Vec<(&str, bool)> = players.iter().map(|p| (p.name.as_str(), p.admin)).collect();
+        assert_eq!(listed, [("Ada", true), ("Bob", false)]);
+
+        saves.set_admin(id, false).unwrap();
+        assert!(!saves.character(ada).unwrap().unwrap().system_admin);
     }
 
     #[test]

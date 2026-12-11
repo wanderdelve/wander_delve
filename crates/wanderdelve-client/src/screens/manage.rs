@@ -310,9 +310,14 @@ impl ManageScreen {
                     } else if player.banned_at.is_some() {
                         "banned".to_string()
                     } else {
-                        match player.characters {
+                        let characters = match player.characters {
                             1 => "1 character".to_string(),
                             n => format!("{n} characters"),
+                        };
+                        if player.admin {
+                            format!("admin · {characters}")
+                        } else {
+                            characters
                         }
                     };
                     let picked = self.player == Some(player.id);
