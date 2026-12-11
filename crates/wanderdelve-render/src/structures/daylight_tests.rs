@@ -19,11 +19,18 @@ pub(super) fn plans(expected: &Value) -> Vec<(String, Structure)> {
         .as_object()
         .unwrap()
         .iter()
-        .map(|(k, v)| (k.clone(), serde_json::from_value(v.clone()).unwrap()))
+        .map(|(k, v)| {
+            (
+                k.clone(),
+                crate::structures::themes::stock_worn(serde_json::from_value(v.clone()).unwrap()),
+            )
+        })
         .collect();
     out.push((
         "rooms".into(),
-        serde_json::from_value(expected["rooms_structure"].clone()).unwrap(),
+        crate::structures::themes::stock_worn(
+            serde_json::from_value(expected["rooms_structure"].clone()).unwrap(),
+        ),
     ));
     out
 }

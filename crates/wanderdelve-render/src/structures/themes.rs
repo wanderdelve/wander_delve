@@ -1,17 +1,22 @@
-//! Structure themes (`data/stock/themes.json`): the surfaces a structure's walls outside and in,
-//! floors, roofs, stairs, ramps and foundations wear. The structure's theme is its outside's, and a
-//! floor's is its inside's. A structure with no theme, or one this game hasn't got, wears plain.
+//! Structure themes, from packages' `themes` assets: the surfaces a structure's walls outside and
+//! in, floors, roofs, stairs, ramps and foundations wear. The structure's theme is its outside's,
+//! and a floor's is its inside's. A structure with no theme, or one its looks haven't got, wears
+//! the plain theme the format gives, and an opening style they haven't got is a plain gap.
 
 use std::collections::HashMap;
-use std::sync::{LazyLock, Mutex, OnceLock};
+use std::sync::{LazyLock, Mutex};
 
 use wanderdelve_ground::StructureLooks;
 
 use serde::Deserialize;
 use serde_json::Value;
 
-const STOCK: &str = include_str!("../../../../data/stock/themes.json");
 const PLAIN: &str = "plain";
+
+/// The plain theme: plaster walls, floorboards, slate roof, and plain gaps for doors and windows.
+const PLAIN_THEME: &str = r#"{"id": "plain", "walls": {"outside": "plaster", "inside": "plaster"},
+    "floor": "floorboards", "roof": "slateTiles", "stairs": "woodgrain", "ramp": "stone",
+    "foundation": "stoneBlocks", "door": "plain", "window": "plain"}"#;
 
 /// A theme's surfaces, each as a slab's surface is written.
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -140,35 +145,34 @@ pub struct Walls {
     pub inside: Value,
 }
 
-struct Stock {
-    themes: HashMap<String, Theme>,
-    styles: HashMap<String, Style>,
+/// The plain theme the format gives.
+pub fn plain_theme() -> &'static Theme {
+    static PLAIN_ONE: LazyLock<Theme> =
+        LazyLock::new(|| serde_json::from_str(PLAIN_THEME).expect("the plain theme reads"));
+    &PLAIN_ONE
 }
 
-fn stock() -> &'static Stock {
-    static STOCK_THEMES: OnceLock<Stock> = OnceLock::new();
-    STOCK_THEMES.get_or_init(|| {
-        #[derive(Deserialize)]
-        struct File {
-            themes: Vec<Theme>,
-            styles: Vec<Style>,
-        }
-        let file: File = serde_json::from_str(STOCK).expect("the stock themes read");
-        Stock {
-            themes: file.themes.into_iter().map(|t| (t.id.clone(), t)).collect(),
-            styles: file.styles.into_iter().map(|s| (s.id.clone(), s)).collect(),
-        }
-    })
+/// The plain gap, the style the format gives.
+pub fn plain_style() -> &'static Style {
+    static PLAIN_ONE: LazyLock<Style> = LazyLock::new(|| Style {
+        id: PLAIN.into(),
+        frame: "none".into(),
+        ..Default::default()
+    });
+    &PLAIN_ONE
 }
 
-fn themes() -> &'static HashMap<String, Theme> {
-    &stock().themes
+/// The stock data's theme `id`, as fixture tests have it.
+#[cfg(test)]
+pub fn stock_theme(id: &str) -> &'static Theme {
+    theme_in(Some(wanderdelve_ground::world_files::stock_looks()), id)
 }
 
-/// The style with the id, or the plain gap's for one this game hasn't got.
-pub fn style_of(id: &str) -> &'static Style {
-    let styles = &stock().styles;
-    styles.get(id).unwrap_or_else(|| &styles[PLAIN])
+/// Structure `s` wearing the stock data's looks, as fixture tests have them.
+#[cfg(test)]
+pub fn stock_worn(mut s: wanderdelve_ground::Structure) -> wanderdelve_ground::Structure {
+    s.wear(Some(wanderdelve_ground::world_files::stock_looks()));
+    s
 }
 
 /// Whether an opening of the kind is a door's, a doorway or an archway.
@@ -185,12 +189,11 @@ pub fn is_window(kind: &str) -> bool {
 /// over its theme's door or window style.
 pub fn opening_style(o: &wanderdelve_ground::StructureOpening, theme: &Theme) -> &'static Style {
     if o.kind == "gap" {
-        return style_of(PLAIN);
+        return plain_style();
     }
-    let known = match theme.looks {
-        Some(looks) => looks.openings.contains_key(&o.style),
-        None => stock().styles.contains_key(&o.style),
-    };
+    let known = theme
+        .looks
+        .is_some_and(|looks| looks.openings.contains_key(&o.style));
     if !o.style.is_empty() && known {
         return style_in(theme.looks, &o.style);
     }
@@ -204,23 +207,20 @@ pub fn opening_style(o: &wanderdelve_ground::StructureOpening, theme: &Theme) ->
     )
 }
 
-/// Looks `looks`' theme `id`, a package World's, or else the stock theme; plain for one there
-/// isn't. A door or window style it names bare is its own package's. Each is read once and kept
-/// for as long as the program runs, as the stock ones are.
+/// Looks `looks`' theme `id`, or plain for one there isn't. A door or window style it names bare
+/// is its own package's. Each is read once and kept for as long as the program runs.
 pub fn theme_in(looks: Option<&'static StructureLooks>, id: &str) -> &'static Theme {
-    let Some(looks) = looks else {
-        return theme_of(id);
+    let Some(v) = looks.and_then(|looks| looks.themes.get(id)) else {
+        return plain_theme();
     };
+    let looks = looks.expect("it has the theme");
     static KEPT: LazyLock<Mutex<HashMap<(usize, String), &'static Theme>>> = LazyLock::new(Default::default);
-    let Some(v) = looks.themes.get(id) else {
-        return theme_of(PLAIN);
-    };
     let key = (std::ptr::from_ref(looks) as usize, id.to_string());
     let mut kept = KEPT.lock().expect("no one panics holding it");
     kept.entry(key).or_insert_with(|| {
         let mut theme: Theme = serde_json::from_value(v.clone()).unwrap_or_else(|e| {
             eprintln!("structure theme {id}: {e}");
-            theme_of(PLAIN).clone()
+            plain_theme().clone()
         });
         theme.looks = Some(looks);
         if let Some((slug, _)) = id.split_once(':') {
@@ -234,28 +234,20 @@ pub fn theme_in(looks: Option<&'static StructureLooks>, id: &str) -> &'static Th
     })
 }
 
-/// Looks `looks`' opening style `id`, a package World's, or else the stock style; the plain gap's
-/// for one there isn't.
+/// Looks `looks`' opening style `id`, or the plain gap for one there isn't.
 pub fn style_in(looks: Option<&'static StructureLooks>, id: &str) -> &'static Style {
-    let Some(looks) = looks else {
-        return style_of(id);
+    let Some(v) = looks.and_then(|looks| looks.openings.get(id)) else {
+        return plain_style();
     };
+    let looks = looks.expect("it has the style");
     static KEPT: LazyLock<Mutex<HashMap<(usize, String), &'static Style>>> = LazyLock::new(Default::default);
-    let Some(v) = looks.openings.get(id) else {
-        return style_of(PLAIN);
-    };
     let key = (std::ptr::from_ref(looks) as usize, id.to_string());
     let mut kept = KEPT.lock().expect("no one panics holding it");
     kept.entry(key).or_insert_with(|| {
         let style = serde_json::from_value(v.clone()).unwrap_or_else(|e| {
             eprintln!("opening style {id}: {e}");
-            style_of(PLAIN).clone()
+            plain_style().clone()
         });
         Box::leak(Box::new(style))
     })
-}
-
-/// The theme with the id, or plain for one this game hasn't got.
-pub fn theme_of(id: &str) -> &'static Theme {
-    themes().get(id).unwrap_or_else(|| &themes()[PLAIN])
 }

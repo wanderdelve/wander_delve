@@ -694,7 +694,7 @@ pub fn slab_mark_faces(faces: &mut Faces, marks: &[SlabMark]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::structures::themes::theme_of;
+    use crate::structures::themes::stock_theme;
     use crate::structures::walls::wall_joins;
 
     #[test]
@@ -708,7 +708,7 @@ mod tests {
 
     /// A dungeon box, a doorway in its north wall, with a floor over it.
     fn dungeon_box() -> Structure {
-        serde_json::from_value(json!({
+        crate::structures::themes::stock_worn(serde_json::from_value(json!({
             "id": "box", "theme": "dungeon", "floors": [
                 {"id": "ground", "y": 0, "height": 10, "areas": [[[0, 0], [20, 0], [20, 16], [0, 16]]],
                  "walls": [
@@ -718,12 +718,12 @@ mod tests {
                 {"id": "upper", "y": 10, "height": 10, "areas": [[[0, 0], [20, 0], [20, 16], [0, 16]]], "walls": []}
             ]
         }))
-        .unwrap()
+        .unwrap())
     }
 
     /// A cottage box with a dungeon room in its west half, a wall between.
     fn roomed_box() -> Structure {
-        serde_json::from_value(json!({
+        crate::structures::themes::stock_worn(serde_json::from_value(json!({
             "id": "box", "theme": "cottage", "floors": [
                 {"id": "ground", "y": 0, "height": 10, "areas": [[[0, 0], [20, 0], [20, 16], [0, 16]]],
                  "rooms": [{"outline": [[0, 0], [10, 0], [10, 16], [0, 16]], "theme": "dungeon"}],
@@ -734,7 +734,7 @@ mod tests {
                 {"id": "upper", "y": 10, "height": 10, "areas": [[[0, 0], [20, 0], [20, 16], [0, 16]]], "walls": []}
             ]
         }))
-        .unwrap()
+        .unwrap())
     }
 
     #[test]
@@ -758,7 +758,7 @@ mod tests {
     /// A structure's ground floor's marks, written as the old client's were dumped.
     fn scattered(s: &Structure) -> Vec<String> {
         let floor = &s.floors[0];
-        let theme = theme_of(&s.theme);
+        let theme = stock_theme(&s.theme);
         let areas: Vec<Vec<[f64; 2]>> = floor.areas.iter().map(|a| outline_points(a)).collect();
         let rooms = rooms_of(floor, s.looks);
         let cx = WallContext {

@@ -1,5 +1,5 @@
 //! A structure's plan, as structures/<id>.json holds it (.agents/formats.md#structures), and the
-//! stock themes' thicknesses its walls, floors and roofs take when they don't give their own.
+//! thicknesses its themes give the walls, floors and roofs that don't give their own.
 
 use serde::Deserialize;
 
@@ -30,8 +30,8 @@ pub struct Structure {
     pub connections: Vec<StructureConnection>,
     #[serde(deserialize_with = "null_default")]
     pub roofs: Vec<StructureRoof>,
-    /// A package World's structure looks, which its themes and opening styles name; None in world
-    /// files, whose structures wear the stock ones.
+    /// The structure looks its themes, opening styles and hull name (`wear`); None for one read
+    /// without any, which wears plain and has no hull.
     #[serde(skip)]
     pub looks: Option<&'static StructureLooks>,
 }
@@ -219,7 +219,7 @@ pub struct StructureRoof {
     pub surface: Option<serde_json::Value>,
 }
 
-/// A stock theme's thicknesses: a wall's, a floor's and a roof's that don't give their own.
+/// A theme's thicknesses: a wall's, a floor's and a roof's that don't give their own.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct ThemeThickness {
     pub(super) wall: f64,
@@ -231,54 +231,31 @@ const fn theme(wall: f64, floor: f64, roof: f64) -> ThemeThickness {
     ThemeThickness { wall, floor, roof }
 }
 
-const PLAIN_THEME: &str = "plain";
-
-/// The stock structure themes' thicknesses, as client/src/world/structures/themes.json has them (a
-/// test holds them to it). Walls and roofs take the structure's theme, and a floor its own; a theme
-/// the game hasn't got is plain.
-pub(super) const STRUCTURE_THEMES: [(&str, ThemeThickness); 25] = [
-    ("plain", theme(1.0, 1.0, 1.0)),
-    ("cottage", theme(1.0, 1.0, 1.0)),
-    ("timber", theme(1.0, 1.0, 1.0)),
-    ("brick", theme(1.0, 1.0, 1.0)),
-    ("cabin", theme(1.0, 1.0, 1.0)),
-    ("stone", theme(2.0, 1.5, 1.0)),
-    ("dungeon", theme(2.0, 1.5, 1.5)),
-    ("cathedral", theme(2.0, 1.5, 1.0)),
-    ("keep", theme(3.0, 1.5, 1.5)),
-    ("temple", theme(2.0, 1.5, 1.0)),
-    ("hewn", theme(3.0, 1.5, 2.0)),
-    ("adobe", theme(1.5, 1.0, 1.0)),
-    ("ruin", theme(2.0, 1.5, 1.0)),
-    ("burned", theme(1.5, 1.0, 1.0)),
-    ("burned-brick", theme(1.5, 1.0, 1.0)),
-    ("crypt", theme(2.0, 1.5, 1.5)),
-    ("mine", theme(3.0, 1.5, 2.0)),
-    ("abbey", theme(2.0, 1.0, 1.0)),
-    ("terrace", theme(2.0, 1.5, 1.0)),
-    ("deck", theme(1.0, 1.0, 1.0)),
-    ("yard", theme(1.0, 1.0, 1.0)),
-    ("barn", theme(1.0, 1.0, 1.0)),
-    ("reed", theme(1.0, 1.0, 1.0)),
-    ("savage", theme(1.5, 1.0, 1.0)),
-    ("ship", theme(0.5, 1.0, 0.5)),
-];
-
-pub(super) fn theme_of(id: &str) -> ThemeThickness {
-    let find = |id: &str| STRUCTURE_THEMES.iter().find(|(k, _)| *k == id).map(|(_, t)| *t);
-    find(id)
-        .or_else(|| find(PLAIN_THEME))
-        .unwrap_or(theme(1.0, 1.0, 1.0))
-}
+/// The plain thicknesses a theme that isn't there, or doesn't say, has.
+const PLAIN: ThemeThickness = theme(1.0, 1.0, 1.0);
 
 impl Structure {
-    /// Theme `id`'s thicknesses: one of its looks' in a package World, else a stock one's; a theme
-    /// it hasn't got is plain.
+    /// It wears `looks`: its themes and opening styles are theirs, and its hull's shape.
+    pub fn wear(&mut self, looks: Option<&'static StructureLooks>) {
+        self.looks = looks;
+        if let Some(hull) = &mut self.hull {
+            hull.found = looks.and_then(|l| l.hulls.get(&hull.shape).cloned());
+            if hull.found.is_none() {
+                tracing::warn!("structure {}: no hull shape {}", self.id, hull.shape);
+            }
+        }
+    }
+
+    /// Theme `id`'s thicknesses, as its looks have it: walls and roofs take the structure's theme,
+    /// and a floor its own. A theme its looks haven't got, or a structure without looks, is plain.
     fn theme_of(&self, id: &str) -> ThemeThickness {
-        let Some(looks) = self.looks else {
-            return theme_of(id);
+        let Some(t) = self
+            .looks
+            .and_then(|looks| looks.themes.get(id))
+            .map(|v| &v["thickness"])
+        else {
+            return PLAIN;
         };
-        let t = &looks.themes.get(id).unwrap_or(&serde_json::Value::Null)["thickness"];
         let ft = |k: &str| t[k].as_f64().unwrap_or(1.0);
         theme(ft("wall"), ft("floor"), ft("roof"))
     }
@@ -306,30 +283,5 @@ impl Structure {
             return t;
         }
         self.theme_of(&self.theme).roof
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The game server's theme thicknesses are themes.json's.
-    #[test]
-    fn themes_are_the_clients() {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/stock/themes.json");
-        let file: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-        let themes = file["themes"].as_array().unwrap();
-        assert_eq!(themes.len(), STRUCTURE_THEMES.len());
-        for th in themes {
-            let id = th["id"].as_str().unwrap();
-            let t = &th["thickness"];
-            let want = theme(
-                t["wall"].as_f64().unwrap_or(0.0),
-                t["floor"].as_f64().unwrap_or(0.0),
-                t["roof"].as_f64().unwrap_or(0.0),
-            );
-            let got = STRUCTURE_THEMES.iter().find(|(k, _)| *k == id).map(|(_, t)| *t);
-            assert_eq!(got, Some(want), "{id}");
-        }
     }
 }

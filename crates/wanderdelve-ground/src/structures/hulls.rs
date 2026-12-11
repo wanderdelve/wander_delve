@@ -1,9 +1,8 @@
-//! Ship hulls, as client/src/world/structures/hulls.js has them: the stock hull shapes a ship is
-//! built in, offsets tables in the client's hulls.json, and a hull's skin as flat triangles, walked
+//! Ship hulls, as client/src/world/structures/hulls.js has them: the hull shapes a ship is built
+//! in, offsets tables a package's `hulls` assets keep, and a hull's skin as flat triangles, walked
 //! against as thick plates its planking's thickness deep.
 
-use std::collections::HashMap;
-use std::sync::{Arc, LazyLock};
+use std::sync::Arc;
 
 use serde::Deserialize;
 
@@ -27,19 +26,8 @@ pub(crate) struct HullShape {
     stations: Vec<HullStation>,
 }
 
-/// The stock hull shapes, by id.
-pub(super) static HULL_SHAPES: LazyLock<HashMap<String, HullShape>> = LazyLock::new(|| {
-    #[derive(Deserialize)]
-    struct File {
-        hulls: Vec<HullShape>,
-    }
-    let file: File = serde_json::from_str(include_str!("../../../../data/stock/hulls.json"))
-        .expect("the stock hulls.json reads");
-    file.hulls.into_iter().map(|h| (h.id.clone(), h)).collect()
-});
-
-/// A ship's hull: a shape at a scale. A package World's names a shape in its set, which it's
-/// given as it's read; world files' name a stock one.
+/// A ship's hull: a shape at a scale, naming a hull shape among its looks, which it's given as
+/// it's read. A ship whose shape isn't there has no hull.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct StructureHull {
@@ -51,10 +39,7 @@ pub struct StructureHull {
 
 impl StructureHull {
     fn shape(&self) -> Option<&HullShape> {
-        match &self.found {
-            Some(h) => Some(h),
-            None => HULL_SHAPES.get(&self.shape),
-        }
+        self.found.as_deref()
     }
 }
 
@@ -275,7 +260,7 @@ mod tests {
         let hull = StructureHull {
             shape: "carrack".into(),
             scale: Some(1.0),
-            found: None,
+            found: crate::world_files::stock_looks().hulls.get("carrack").cloned(),
         };
         assert_eq!(hull_facets(&hull).len(), CARRACK_FACETS);
     }

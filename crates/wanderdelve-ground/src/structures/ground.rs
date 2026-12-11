@@ -30,15 +30,15 @@ impl Ground {
             let Ok(mut s) = serde_json::from_value::<Structure>(data) else {
                 return Ok(None);
             };
-            if let Source::Package(world) = &*self.source {
-                let looks = *self
-                    .looks
-                    .get_or_init(|| StructureLooks::of(&world.set, &world.slug));
-                s.looks = Some(looks);
-                if let Some(hull) = &mut s.hull {
-                    hull.found = looks.hulls.get(&hull.shape).cloned();
-                }
-            }
+            let looks = match &*self.source {
+                Source::Package(world) => Some(
+                    *self
+                        .looks
+                        .get_or_init(|| StructureLooks::of(&world.set, &world.slug)),
+                ),
+                Source::Files(_) => crate::world_files::looks(),
+            };
+            s.wear(looks);
             Ok(Some(Arc::new(s)))
         })
     }

@@ -390,7 +390,7 @@ fn a_package_worlds_structures_wear_the_themes_and_hulls_in_its_set() {
     assert_eq!(
         stock.roof_thickness(&Default::default()),
         1.0,
-        "plain, the stock themes having no such theme"
+        "plain, without looks"
     );
 }
 

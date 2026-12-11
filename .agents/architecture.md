@@ -39,7 +39,7 @@ The game's own data and the fixtures came from the client and the Go server in `
 | `data/stock/templates.json` | stock templates | `client/src/world/builtin/` |
 | `data/stock/grounds.json` | the looks paint names, by id, each a texture's name and a tint; the textures come from packages | `client/src/world/builtin/grounds.json` |
 | `data/stock/ground-colors.json` | each ground texture's average colour, for paint from afar and where a texture isn't there | `client/src/render/ground/colors.json` |
-| `data/stock/hulls.json`, `themes.json` | ship hulls and structure themes | `client/src/world/structures/` |
+| `data/stock/hulls.json`, `themes.json` | ship hulls and structure themes, for fixture tests only (the game reads them from packages) | `client/src/world/structures/` |
 | `data/stock/builtins.json` | the abilities every class gets | `client/src/abilities/builtins.json` |
 | `data/stock/gear-rules.json` | the gear vocabulary the client reads, written by `wanderdelve-rules` | `client/src/items/gearRules.json` |
 | `data/stock/class-refs.json` | where a class names its parts, from the class schema | `game-server/internal/combat/classrefs.json` |

@@ -14,7 +14,9 @@ fn testdata() -> serde_json::Value {
 }
 
 fn structure(value: &serde_json::Value) -> Structure {
-    Structure::deserialize(value).unwrap()
+    let mut s = Structure::deserialize(value).unwrap();
+    s.wear(Some(crate::world_files::stock_looks()));
+    s
 }
 
 fn placed(s: &Structure, at: [f64; 3], turn: f64) -> PlacedStructure {

@@ -4,7 +4,6 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use super::*;
-use crate::structures::plan::theme_of;
 use crate::structures::{Structure, place, prepare};
 
 /// The navmesh of a structure given as JSON.
@@ -65,7 +64,7 @@ fn room() {
     ));
     let parts = nav_parts(&m, 0.0);
     assert_eq!(parts.len(), 1, "want one part");
-    let half = theme_of("").wall / 2.0;
+    let half = 1.0 / 2.0; // a plain wall's half
     let (area, want) = (nav_area(&m, &parts[0]), (20.0 - 2.0 * half) * (20.0 - 2.0 * half));
     assert!((area - want).abs() <= 0.1, "want {want:.1} sq ft, got {area:.1}");
     assert!(m.piece_at(10.0, 0.0, 10.0) >= 0, "the room's middle has no piece");
@@ -303,7 +302,9 @@ fn drop() {
 /// stairs and ramps.
 fn nav_dungeon() -> PreparedStructure {
     let data = std::fs::read(crate::testworld::testdata("dngn0001.json")).unwrap();
-    prepare(&serde_json::from_slice::<Structure>(&data).unwrap())
+    let mut s = serde_json::from_slice::<Structure>(&data).unwrap();
+    s.wear(Some(crate::world_files::stock_looks()));
+    prepare(&s)
 }
 
 /// A dungeon's navmesh is built once, however many ask for it at once, and its ground floor and the

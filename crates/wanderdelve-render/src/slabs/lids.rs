@@ -192,6 +192,7 @@ mod tests {
             "floors": []
         }))
         .unwrap();
+        let plan = crate::structures::themes::stock_worn(plan);
         let placement = Placement {
             at: [100.0, 5.0, 50.0],
             turn: 90.0,

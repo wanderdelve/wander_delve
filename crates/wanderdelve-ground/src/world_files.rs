@@ -1,13 +1,15 @@
 //! What a world in old-format world files finds among the installed packages, since it has no set
-//! of its own: the biomes its grounds store (`biome_assets`), and the objects its placements name
-//! `built:<id>`, each the first package's of that id. A program reading world files says where
-//! the packages are once, as it starts.
+//! of its own: the biomes its grounds store (`biome_assets`), the objects its placements name
+//! `built:<id>`, and the themes, opening styles and hull shapes its structures name, each the first
+//! package's of that id. A program reading world files says where the packages are once, as it
+//! starts.
 
 use std::sync::{Arc, RwLock};
 
 use wanderdelve_source::PackageSet;
 
 use crate::kinds::{KindEntry, Kinds};
+use crate::structures::StructureLooks;
 
 /// Where world files' objects come from, once a program says.
 #[derive(Clone)]
@@ -18,10 +20,37 @@ enum Objects {
 
 static OBJECTS: RwLock<Option<Objects>> = RwLock::new(None);
 
+static LOOKS: RwLock<Option<&'static StructureLooks>> = RwLock::new(None);
+
 /// From here on, worlds in world files find their biomes and objects among `set`'s packages.
 pub fn use_packages(set: &PackageSet) {
     crate::biome_assets::use_for_world_files(set);
     *OBJECTS.write().unwrap_or_else(|e| e.into_inner()) = Some(Objects::Packages(Arc::new(set.clone())));
+    use_looks(StructureLooks::installed(set));
+}
+
+/// From here on, worlds in world files' structures wear `looks`, as fixture tests give the stock
+/// data files' (`StructureLooks::of_files`).
+pub fn use_looks(looks: &'static StructureLooks) {
+    *LOOKS.write().unwrap_or_else(|e| e.into_inner()) = Some(looks);
+}
+
+/// The looks world files' structures wear: none before a program has said where they are.
+pub(crate) fn looks() -> Option<&'static StructureLooks> {
+    let looks = *LOOKS.read().unwrap_or_else(|e| e.into_inner());
+    // The crate's own fixture tests stand the stock structures in world files.
+    if cfg!(test) && looks.is_none() {
+        return Some(stock_looks());
+    }
+    looks
+}
+
+/// The stock data files' looks, as fixture tests have them.
+pub fn stock_looks() -> &'static StructureLooks {
+    StructureLooks::of_files(
+        include_str!("../../../data/stock/themes.json"),
+        include_str!("../../../data/stock/hulls.json"),
+    )
 }
 
 /// From here on, worlds in world files find their objects' sizes in `kinds`, by kind, as fixture

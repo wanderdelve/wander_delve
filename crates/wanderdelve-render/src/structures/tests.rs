@@ -8,7 +8,7 @@ use crate::slabs::mesh::{SlabVertex, V3, cross, dot, sub};
 fn plan(key: &str) -> Structure {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/structures.json");
     let file: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-    serde_json::from_value(file["structures"][key].clone()).unwrap()
+    crate::structures::themes::stock_worn(serde_json::from_value(file["structures"][key].clone()).unwrap())
 }
 
 fn corners(v: &[SlabVertex]) -> impl Iterator<Item = [V3; 3]> + '_ {
@@ -70,7 +70,7 @@ fn a_walls_sides_wear_the_outside_and_the_inside_walls() {
     // From outside the east wall in: its outside face, then its inside one.
     let surfaces = hits(&faces, [34.0, 6.1, 12.3], [30.0, 6.1, 12.3]);
     assert_eq!(surfaces.len(), 2);
-    let cottage = super::themes::theme_of("cottage");
+    let cottage = super::themes::stock_theme("cottage");
     assert!(surfaces.contains(&cottage.walls.outside));
     assert!(surfaces.contains(&cottage.walls.inside));
 }
@@ -109,12 +109,12 @@ fn floors_leave_their_holes_and_drops_open() {
 
 #[test]
 fn a_flat_roof_is_a_slab_grown_by_its_overhang() {
-    let s: Structure = serde_json::from_value(json!({
+    let s: Structure = crate::structures::themes::stock_worn(serde_json::from_value(json!({
         "theme": "brick",
         "floors": [{"id": "g", "y": 0, "height": 10, "areas": [[[0, 0], [10, 0], [10, 10], [0, 10]]]}],
         "roofs": [{"outline": [[0, 0], [10, 0], [10, 10], [0, 10]], "y": 10, "style": "flat", "overhang": 1}]
     }))
-    .unwrap();
+    .unwrap());
     let faces = build(&s);
     let roof = hits(&faces, [10.5, 12.0, 5.0], [10.5, 9.0, 5.0]);
     assert_eq!(roof, vec![json!("clayTiles"), json!("clayTiles")]);
@@ -439,7 +439,7 @@ fn a_ships_hull_is_planked_outside_and_in() {
     let mut carrack = plan("carrack");
     carrack.theme = "ship".into();
     let faces = build(&carrack);
-    let ship = super::themes::theme_of("ship");
+    let ship = super::themes::stock_theme("ship");
     // Down through its middle: its deck, its hold's floor, then its keel's inside and outside.
     let down = hits(&faces, [0.3, 40.0, 0.2], [0.3, -40.0, 0.2]);
     assert!(down.contains(&ship.walls.outside) && down.contains(&ship.walls.inside));
@@ -447,9 +447,10 @@ fn a_ships_hull_is_planked_outside_and_in() {
     let across = hits(&faces, [1.37, -2.13, -40.0], [1.37, -2.13, 40.0]);
     assert_eq!(across.iter().filter(|s| **s == ship.walls.outside).count(), 2);
     assert_eq!(across.iter().filter(|s| **s == ship.walls.inside).count(), 2);
-    // A ship with no hull shape this game has is drawn without one.
+    // A ship whose hull shape its looks haven't got is drawn without one.
     let mut odd = carrack.clone();
     odd.hull.as_mut().unwrap().shape = "nosuch".into();
+    let odd = crate::structures::themes::stock_worn(odd);
     assert!(build(&odd).triangles() + 900 < faces.triangles());
 }
 
@@ -471,20 +472,22 @@ fn a_glazed_window_has_a_pane_of_its_styles_glass_facing_both_ways() {
 
 /// A plain box with a dungeon room in its west half, a wall between.
 fn roomed() -> Structure {
-    serde_json::from_value(json!({
-        "id": "box", "theme": "plain", "floors": [
-            {"id": "ground", "y": 0, "height": 10, "areas": [[[0, 0], [20, 0], [20, 16], [0, 16]]],
-             "rooms": [{"outline": [[0, 0], [10, 0], [10, 16], [0, 16]], "theme": "dungeon"}],
-             "walls": [{"from": [10, 0], "to": [10, 16]}]}
-        ]
-    }))
-    .unwrap()
+    crate::structures::themes::stock_worn(
+        serde_json::from_value(json!({
+            "id": "box", "theme": "plain", "floors": [
+                {"id": "ground", "y": 0, "height": 10, "areas": [[[0, 0], [20, 0], [20, 16], [0, 16]]],
+                 "rooms": [{"outline": [[0, 0], [10, 0], [10, 16], [0, 16]], "theme": "dungeon"}],
+                 "walls": [{"from": [10, 0], "to": [10, 16]}]}
+            ]
+        }))
+        .unwrap(),
+    )
 }
 
 #[test]
 fn a_room_with_a_theme_wears_its_floor_and_walls() {
-    use super::themes::theme_of;
-    let (plain, dungeon) = (theme_of("plain"), theme_of("dungeon"));
+    use super::themes::stock_theme;
+    let (plain, dungeon) = (stock_theme("plain"), stock_theme("dungeon"));
     let faces = build(&roomed());
     // Floors, down through each half.
     assert_eq!(
@@ -626,7 +629,7 @@ fn a_cottages_floor_inside_is_out_of_the_day_and_its_roof_and_walls_outside_in_i
 
 #[test]
 fn a_package_worlds_themes_and_their_opening_styles_come_from_its_looks() {
-    use crate::structures::themes::{opening_style, style_in, theme_in, theme_of};
+    use crate::structures::themes::{opening_style, style_in, theme_in};
     let mut looks = wanderdelve_ground::StructureLooks::default();
     looks.themes.insert(
         "stock-structures:keep".into(),
@@ -653,7 +656,7 @@ fn a_package_worlds_themes_and_their_opening_styles_come_from_its_looks() {
         "plain",
         "not by bare id: it isn't the World's own"
     );
-    assert_eq!(theme_in(None, "stone").id, theme_of("stone").id);
+    assert_eq!(theme_in(None, "stone").id, "plain", "without looks, plain");
 
     let door = wanderdelve_ground::StructureOpening {
         kind: "doorway".into(),
@@ -669,7 +672,7 @@ fn a_package_worlds_themes_and_their_opening_styles_come_from_its_looks() {
         "plain",
         "a style its looks haven't got"
     );
-    assert_eq!(style_in(None, "frame").frame, "square");
+    assert_eq!(style_in(None, "frame").id, "plain", "without looks, a plain gap");
     // A style a stock theme names bare is its own package's.
     let hall = theme_in(Some(looks), "stock-structures:hall");
     assert_eq!(hall.door, "stock-structures:arch");
