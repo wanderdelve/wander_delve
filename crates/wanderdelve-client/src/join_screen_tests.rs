@@ -151,6 +151,20 @@ fn a_trusted_server_needs_only_your_name_but_takes_a_password() {
 }
 
 #[test]
+fn a_server_whose_game_is_stopped_says_so_and_cant_be_joined() {
+    let server = Server::at_sea();
+    tokio::runtime::Runtime::new()
+        .unwrap()
+        .block_on(server.server.stop_game());
+    let (_dir, mut shared) = fresh();
+    shared.server = Some(server.addr.clone());
+    let mut harness = join(shared);
+    testing::wait_until_shows(&mut harness, "Its Game is stopped, so no one can join.");
+    assert!(join_button_disabled(&harness));
+    assert!(harness.query_by_label_contains("its Game is stopped").is_some());
+}
+
+#[test]
 fn a_server_running_a_world_from_its_folder_cant_be_joined() {
     let mut world = wanderdelve_source::testing::bare();
     world.manifest.dependencies.clear();

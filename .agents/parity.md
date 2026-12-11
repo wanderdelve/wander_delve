@@ -25,6 +25,6 @@ Messages the native client uses that the Go server doesn't have:
 - The achievements version is a hash of the achievements as this server reads them, not Go's. Characters brought over catch up once, on first entering.
 - Readables, secrets and achievements are kept in memory and saved as rows, as are a character's kept statuses.
 - Ground near players is made ahead of them on a thread of its own, and mobs wait for it rather than holding up the game. Go made it when it was first asked for, which held up the game for seconds.
-- Restart warnings start on SIGTERM, as in Go, and the server stops a minute later or at a second signal.
+- Restart warnings start on SIGTERM, as in Go, and the server stops a minute later or at a second signal. They also warn before `game stop` stops a Game while its server keeps listening.
 - The combat log and meter are turned on by `COMBAT_LOG_DIR` and `COMBAT_METER`, as in Go, or by `--combat-log-dir` and `--combat-meter`.
 - Players are kept in the save file, made from Rails' accounts by handle. A player's characters go by the player's name in play, and a player plays one at a time. They share the player's persona, so chat, ignores, allies and friends find the player by name, and one mailbox. The browser client still logs in by a character's own name.

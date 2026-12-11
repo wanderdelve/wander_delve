@@ -118,6 +118,8 @@ fn wait_until(
 /// player Nev, who has a human of no class too.
 pub struct Server {
     pub addr: String,
+    /// The server, to stop its Game.
+    pub server: wanderdelve_server::server::Server,
     stop: Option<tokio::sync::oneshot::Sender<()>>,
     thread: Option<std::thread::JoinHandle<()>>,
     _dir: tempfile::TempDir,
@@ -227,6 +229,7 @@ impl Server {
         let world = Arc::new(world);
         let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
         let (addr_tx, addr_rx) = std::sync::mpsc::channel();
+        let (server_tx, server_rx) = std::sync::mpsc::channel();
         let thread = std::thread::spawn(move || {
             let runtime = tokio::runtime::Runtime::new().unwrap();
             runtime.block_on(async move {
@@ -245,7 +248,9 @@ impl Server {
                 about.packages = packages;
                 let state =
                     wanderdelve_server::AppState::start_about(world, saves, &Default::default(), about);
-                wanderdelve_server::serve(listener, state, async {
+                let server = wanderdelve_server::server::Server::running(state);
+                server_tx.send(server.clone()).unwrap();
+                wanderdelve_server::serve(listener, server, async {
                     let _ = stopped.await;
                 })
                 .await
@@ -254,6 +259,7 @@ impl Server {
         });
         Server {
             addr: addr_rx.recv().unwrap().to_string(),
+            server: server_rx.recv().unwrap(),
             stop: Some(stop),
             thread: Some(thread),
             _dir: dir,

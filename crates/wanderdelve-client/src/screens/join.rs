@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use egui::{RichText, Vec2};
 use wanderdelve_protocol::PROTOCOL_VERSION;
 use wanderdelve_protocol::login::{Credentials, Mode};
-use wanderdelve_protocol::status::{Package, Status};
+use wanderdelve_protocol::status::{GameState, Package, Status};
 
 use crate::lan::Finder;
 use crate::loading::Loading;
@@ -515,7 +515,10 @@ impl JoinScreen {
                 } else {
                     "needs an older app".into()
                 };
-                let players = format!("{} / {} playing", p.status.players, p.status.max_players);
+                let players = match p.status.state {
+                    GameState::Running => format!("{} / {} playing", p.status.players, p.status.max_players),
+                    state => format!("its Game is {}", state.word()),
+                };
                 let ping = format!("{} ms", p.ping.as_millis());
                 [&p.status.game, &p.status.world.name, &version, &players, &ping]
                     .into_iter()
@@ -525,7 +528,8 @@ impl JoinScreen {
                     .join(" · ")
             }
         };
-        let playable = matches!(&last, Some(Ok(p)) if p.status.protocol == PROTOCOL_VERSION);
+        let playable = matches!(&last, Some(Ok(p))
+            if p.status.protocol == PROTOCOL_VERSION && p.status.state == GameState::Running);
         let name = match &last {
             Some(Ok(p)) if row.kind != Kind::Saved && !p.status.name.is_empty() => p.status.name.clone(),
             _ => row.name.clone(),
@@ -667,8 +671,11 @@ impl JoinScreen {
             ui.checkbox(&mut self.remember, "Remember me on this computer");
         }
         ui.add_space(12.0);
+        let stopped = format!("Its Game is {}, so no one can join.", probed.status.state.word());
         let why_not = if probed.status.protocol != PROTOCOL_VERSION {
             Some("It runs another version of the game.")
+        } else if probed.status.state != GameState::Running {
+            Some(stopped.as_str())
         } else if !probed.complete() {
             Some("You don't have everything it runs.")
         } else if self.name.trim().is_empty() {
