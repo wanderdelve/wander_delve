@@ -4,7 +4,7 @@
 //! whose texture no package has is drawn in its colour. Where two packages have one, the first in
 //! the set's order is used.
 
-use wanderdelve_source::{Package, PackageSet};
+use wanderdelve_source::PackageSet;
 
 use crate::looks::LOOKS;
 
@@ -34,11 +34,8 @@ impl GroundTextures {
     pub fn read(set: &PackageSet) -> anyhow::Result<GroundTextures> {
         let mut textures: Vec<Option<Texture>> = LOOKS.textures.iter().map(|_| None).collect();
         for member in set.members() {
-            let package = Package {
-                assets: set.assets(member.slug(), &[KIND])?,
-                ..Package::new(member.manifest.clone())
-            };
-            for (id, asset) in package.assets.of(KIND) {
+            let assets = set.assets(member.slug(), &[KIND])?;
+            for (id, asset) in assets.of(KIND) {
                 let Some(at) = LOOKS.textures.iter().position(|t| t == id) else {
                     continue;
                 };
