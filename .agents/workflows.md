@@ -16,7 +16,7 @@ cargo run -p wanderdelve
 
 It opens a window on the start screen. `RUST_LOG` sets how much it logs (`info` by default). It keeps its files in the standard folder for the OS, such as `~/Library/Application Support/WanderDelve`; `--data-dir <folder>` or `WANDERDELVE_DATA_DIR` moves them, as for a portable install or a test. Play lists the Games in its `games/` folder, each with its World's cover; a Game's save file is in its folder. Enter plays the character picked alone, running the Game's World in the app, loaded from the releases it pins, on that save file. With no Games, Play is off.
 
-The game's sounds come from the stock-sounds asset package, and its music from stock-music, its scores and boss tracks, and stock-soundfonts, the font they play through. The cluster keeps them in its `packages/` folder, each its own git repo. Ground paint's textures come from stock-grounds: `cargo run --release -p wanderdelve-render --bin stock-grounds -- <sources> <folder>` builds it from the textures' CC0 sources, which the cluster keeps in `research/ground-textures/sources`.
+The game's sounds come from the stock-sounds asset package, and its music from stock-music, its scores and boss tracks, and stock-soundfonts, the font they play through. The cluster keeps them in its `packages/` folder as release zips. Ground paint's textures come from stock-grounds: `cargo run --release -p wanderdelve-render --bin stock-grounds -- <sources> <folder>` builds it from the textures' CC0 sources, which the cluster keeps in `research/ground-textures/sources`.
 
 To look the screens over without a window, `cargo test -p wanderdelve-client -- --ignored pictures` draws each one on the GPU into `target/screens/`.
 
