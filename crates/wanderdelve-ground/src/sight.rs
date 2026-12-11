@@ -2,11 +2,9 @@
 //! against the same cases (game-server/internal/worlds/testdata/sight.json). Clutter doesn't block
 //! sight.
 
-use serde::Deserialize;
-
 use crate::structures::PlacedStructure;
 use crate::things::Thing;
-use crate::{Error, Ground, Result, SIGHT_EYE_FT, Slab};
+use crate::{Ground, Result, SIGHT_EYE_FT, Slab};
 
 /// Sight ends this far over the feet of what's looked at.
 pub const SIGHT_CHEST_FT: f64 = 3.5;
@@ -154,27 +152,9 @@ impl Ground {
         self.object_y(t)
     }
 
-    /// Whether you can see through objects of a type: a built object that says so
-    /// (its definition in a package, or a world's own objects/kinds.json).
+    /// Whether you can see through objects of a type: an object whose definition in a package
+    /// says so.
     pub fn seen_through(&self, kind: &str) -> Result<bool> {
-        if let Some(k) = self.built_kind(kind)? {
-            return Ok(k.seen());
-        }
-        let Some(id) = kind.strip_prefix("built:") else {
-            return Ok(false);
-        };
-        self.through.get(&id.to_string(), || {
-            #[derive(Deserialize)]
-            #[serde(rename_all = "camelCase")]
-            struct Object {
-                blocks_sight: Option<bool>,
-            }
-            let Some(body) = self.source.asset(&format!("objects/{id}.json")) else {
-                return Ok(false);
-            };
-            let object: Object =
-                serde_json::from_slice(&body).map_err(|e| Error::new(format!("objects/{id}.json: {e}")))?;
-            Ok(object.blocks_sight == Some(false))
-        })
+        Ok(self.built_kind(kind)?.is_some_and(|k| k.seen()))
     }
 }

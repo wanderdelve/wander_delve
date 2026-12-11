@@ -19,11 +19,9 @@ pub const HEAD_FT: f64 = 6.0;
 pub(crate) type PackageObject = (Arc<KindEntry>, Arc<Vec<String>>);
 
 impl Ground {
-    /// The world's own objects' sizes, by type, from its objects/kinds.json, none where it hasn't
-    /// one.
     /// The key an object kind is known by in this world, `<slug>:<id>`, the package that has the
     /// object and its id there: from `<slug>:<id>` itself, a bare id (the World's own), or
-    /// `built:<id>`, as the built-in data names an object, in whichever of its packages has it.
+    /// `built:<id>`, as older records name an object, in whichever of its packages has it.
     /// None where the World has no such object.
     pub fn object_key(&self, kind: &str) -> Option<String> {
         let found = self

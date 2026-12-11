@@ -138,8 +138,8 @@ impl Source {
 
 impl Source {
     /// The key object kind `kind` is known by in this world, `<slug>:<id>`, or None for an object
-    /// it hasn't: a bare id is its own, `<slug>:<id>` another package's, and `built:<id>`, as the
-    /// built-in data names objects, whichever package has it.
+    /// it hasn't: a bare id is its own, `<slug>:<id>` another package's, and `built:<id>`, as older
+    /// records name objects, whichever package has it.
     pub fn object_key(&self, kind: &str) -> Option<String> {
         let world = self;
         let has = |slug: &str, id: &str| {

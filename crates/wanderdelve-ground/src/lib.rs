@@ -197,8 +197,6 @@ pub struct Ground {
     plans: Cache<String, Option<Arc<Structure>>>,
     /// Structures by id, prepared for walking on, None for one that can't be read.
     structures: Cache<String, Option<Arc<PreparedStructure>>>,
-    /// Built objects by id: whether you can see through them (sight.rs).
-    through: Cache<String, bool>,
     /// By plate: its caves' and slabs' navmesh (platemesh.rs), None for none.
     meshes: Cache<(i64, i64), Option<Arc<NavMesh>>>,
     /// Where derived data is kept on disk, and the key of the packages it's derived from.
@@ -243,7 +241,6 @@ impl Ground {
             caves_beside: Cache::default(),
             plans: Cache::default(),
             structures: Cache::default(),
-            through: Cache::default(),
             meshes: Cache::default(),
             derived: std::sync::OnceLock::new(),
             shut: NavShut::default(),
