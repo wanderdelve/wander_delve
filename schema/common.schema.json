@@ -9,9 +9,9 @@
       "pattern": "^[0-9a-z]{8}$"
     },
     "classId": {
-      "description": "A class's id: 8 characters for a world's own, or stock/<name> for one the game ships.",
+      "description": "A class's id: the world's own, or another package's, <package>:<name>.",
       "type": "string",
-      "pattern": "^([0-9a-z]{8}|stock/[a-z0-9]+(-[a-z0-9]+)*)$"
+      "pattern": "^([a-z0-9]+(-[a-z0-9]+)*:)?[a-z0-9]+(-[a-z0-9]+)*$"
     },
     "collectedId": {
       "description": "An item's or item template's id in its collection's file: lowercase letters, digits, _ and -.",
@@ -2063,19 +2063,19 @@
       }
     },
     "creatureId": {
-      "description": "A creature: a world's own, by id, or one the game ships, stock/<name>, as client/src/creatures/stock/ has them.",
+      "description": "A creature: a world's own, by id, or another package's, <package>:<name>.",
       "anyOf": [
         {
           "$ref": "#/$defs/id"
         },
         {
           "type": "string",
-          "pattern": "^stock/[a-z0-9]+(-[a-z0-9]+)*$"
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*:[a-z0-9]+(-[a-z0-9]+)*$"
         }
       ]
     },
     "kitName": {
-      "description": "A kit's id: one the game ships in client/src/creatures/kits/, or a world's own in kits/.",
+      "description": "A kit's id: a world's own in kits/. Another package's is <package>:<id>.",
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]{0,31}$"
     },

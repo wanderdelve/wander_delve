@@ -35,9 +35,9 @@
   "additionalProperties": false,
   "$defs": {
     "creatureId": {
-      "description": "a creature's id: 8 characters for a world's own, or stock/<name>",
+      "description": "a creature's id: the world's own, or another package's, <package>:<name>",
       "type": "string",
-      "pattern": "^([0-9a-z]{8}|stock/[a-z0-9]+(-[a-z0-9]+)*)$"
+      "pattern": "^([a-z0-9]+(-[a-z0-9]+)*:)?[a-z0-9]+(-[a-z0-9]+)*$"
     },
     "professionId": {
       "type": "string",
@@ -200,9 +200,9 @@
               "$ref": "common.schema.json#/$defs/classId"
             },
             "origin": {
-              "description": "reached as a character of this origin, a stock one or the world's own",
+              "description": "reached as a character of this origin, the world's own or another package's, <package>:<name>",
               "type": "string",
-              "pattern": "^([0-9a-z]{8}|stock/[a-z0-9]+(-[a-z0-9]+)*)$"
+              "pattern": "^([a-z0-9]+(-[a-z0-9]+)*:)?[a-z0-9]+(-[a-z0-9]+)*$"
             }
           },
           "additionalProperties": false

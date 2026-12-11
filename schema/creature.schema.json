@@ -11,7 +11,7 @@
   ],
   "properties": {
     "id": {
-      "description": "Its id: 8 characters for a world's own, or stock/<name> for one the game ships.",
+      "description": "Its id, which another package names <package>:<id>.",
       "$ref": "common.schema.json#/$defs/creatureId"
     },
     "name": {

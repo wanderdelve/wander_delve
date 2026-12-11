@@ -17,8 +17,8 @@
       "properties": {
         "id": {
           "type": "string",
-          "pattern": "^([0-9a-z]{8}|stock/[a-z0-9]+(-[a-z0-9]+)*)$",
-          "description": "The world's own table's id, or a stock table's, stock/<name>, to replace it."
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "description": "The table's id, which another package names <package>:<id>."
         },
         "name": {
           "type": "string",

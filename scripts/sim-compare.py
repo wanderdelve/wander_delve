@@ -25,8 +25,8 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-STOCK = os.path.join(ROOT, "data", "stock", "classes")
-ROTATIONS = os.path.join(ROOT, "data", "stock", "rotations")
+STOCK = os.path.join(ROOT, "stock", "stock-system", "records", "classes")
+ROTATIONS = os.path.join(ROOT, "data", "stock-system", "rotations")
 PACKS = {"cleave": 2, "aoe": 5}
 # Classes the native engine can't play yet, and why: they're reported, but don't fail the check.
 KNOWN = {}
