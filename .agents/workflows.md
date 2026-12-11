@@ -25,7 +25,7 @@ Tests that draw on the GPU are ignored, since CI has none: run `cargo test -p wa
 To see what the renderer draws, give it a views file, the same JSON list the old repo's `bin/delvedit render` takes (`at`, `above`, `heading`, `tilt`, `fov`, `name`, in feet and degrees):
 
 ```sh
-cargo run -p wanderdelve-render -- views testdata/world views.json --out target/views [--size 1280x720] [--no-fog]
+cargo run -p wanderdelve-render -- views <World package> views.json --packages <folder> --out target/views [--size 1280x720] [--no-fog]
 ```
 
 `--packages <folder>` (or `DELVE_PACKAGES`) draws the objects the world places from the packages in that folder, such as the cluster's `packages/`, which holds stock-objects and stock-trees. Play reads them from the same variable, or else the data folder's `packages/`, the newest release of each package there. As it starts, the app copies into `packages/` the releases bundled beside it in `bundled/` (or `Resources/bundled/` in a macOS app, or the folder `DELVE_BUNDLED` names) that it hasn't got. A World no Game is made from yet gets a first Game in `games/`. A release of the same version as one a Game pins, as dev bundles make, takes its place in the Game. A newer version is only installed, and Play points to Manage to upgrade to it. Join downloads a Game server's packages you lack into `packages/` too.

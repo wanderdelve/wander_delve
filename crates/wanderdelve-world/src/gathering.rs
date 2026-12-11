@@ -172,15 +172,6 @@ pub fn pool_at<'a>(pools: &'a [Pool], profession: &str, x: f64, z: f64) -> Optio
         .find(|p| p.profession == profession && (p.x - x).hypot(p.z - z) - p.edge <= POOL_FT)
 }
 
-/// The station tags each built-in object has, by its id (builtin-tags.json).
-pub fn builtin_tags() -> &'static BTreeMap<String, Vec<String>> {
-    static TAGS: std::sync::LazyLock<BTreeMap<String, Vec<String>>> = std::sync::LazyLock::new(|| {
-        serde_json::from_str(include_str!("../../../data/stock/builtin-tags.json"))
-            .expect("builtin-tags.json")
-    });
-    &TAGS
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -247,6 +238,5 @@ mod tests {
         }];
         assert!(pool_at(&pools, "fishing", 15.0, 0.0).is_some());
         assert!(pool_at(&pools, "fishing", 16.0, 0.0).is_none());
-        assert_eq!(builtin_tags()["bfarm004"], ["cart", "hay"]);
     }
 }

@@ -425,7 +425,7 @@ fn a_path_goes_along_a_dock_rather_than_swimming() {
     }
 }
 
-/// The world in testdata/world as a person-sized walker walks it, for the benchmarks.
+/// The fixture World as a person-sized walker walks it, for the benchmarks.
 fn plate_ground() -> StrideGround<TestWorld> {
     stride(plate_world_with(|_| {}), 3.0, 1.5, false)
 }

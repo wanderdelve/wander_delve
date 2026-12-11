@@ -3,15 +3,13 @@
 //! objects/kinds.json, which /create and delvedit write as its objects change (client/src/world/
 //! objects.js kindsText). The Go server's stock-kinds.json is kept for fixture tests.
 
-use std::collections::HashMap;
-use std::sync::{Arc, LazyLock, OnceLock};
+use std::sync::{Arc, OnceLock};
 
 use serde::Deserialize;
 
 use crate::own::own_roll;
 use crate::solids::{ObjectSolid, SolidRecipe};
 use crate::things::Footprint;
-use crate::{Error, Result};
 
 /// What a copy's size is picked with, apart from what else is picked by where it stands.
 const SIZE_SALT: u32 = 0x3c6ef372;
@@ -55,24 +53,6 @@ impl KindEntry {
             .clone()
     }
 }
-
-pub type Kinds = HashMap<String, Arc<KindEntry>>;
-
-/// Reads a kinds file's kinds, by type.
-pub fn read_kinds_file(data: &[u8]) -> Result<Kinds> {
-    #[derive(Deserialize)]
-    struct File {
-        #[serde(default)]
-        kinds: HashMap<String, KindEntry>,
-    }
-    let file: File = serde_json::from_slice(data).map_err(|e| Error::new(format!("a kinds file: {e}")))?;
-    Ok(file.kinds.into_iter().map(|(k, v)| (k, Arc::new(v))).collect())
-}
-
-/// The built-in objects' kinds, by type, such as "built:b001devo": the stock objects as fixture
-/// tests stand them in world files (`world_files::use_kinds`). The game finds them in packages.
-pub static STOCK_KINDS: LazyLock<Kinds> =
-    LazyLock::new(|| read_kinds_file(include_bytes!("../../../data/stock/kinds.json")).expect("stock kinds"));
 
 #[cfg(test)]
 mod tests {

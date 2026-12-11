@@ -1,13 +1,11 @@
 //! The placed objects recipes are made near and lines are cast into (worlds/stations.go,
-//! pools.go): stations, by the tags recipes need and mailboxes', from built-in objects' tags or a
-//! world's own objects/<id>.json, and pools, the objects of the nodes of professions that gather
-//! from water.
+//! pools.go): stations, by the tags recipes need and mailboxes', from their objects' tags, and
+//! pools, the objects of the nodes of professions that gather from water.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde::Deserialize;
 use wanderdelve_world::World;
-use wanderdelve_world::gathering::{MAILBOX_TAG, Pool, Station, builtin_tags};
+use wanderdelve_world::gathering::{MAILBOX_TAG, Pool, Station};
 
 use crate::Ground;
 
@@ -16,40 +14,7 @@ use crate::Ground;
 pub fn read_stations(world: &World, ground: &Ground) -> Vec<Station> {
     let mut wanted: BTreeSet<&str> = [MAILBOX_TAG].into();
     wanted.extend(world.station_tags.iter().map(String::as_str));
-    let mut own: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    let mut tags_of = |kind: &str| -> Vec<String> {
-        if let Some(tags) = ground.package_object_tags(kind) {
-            return tags;
-        }
-        let Some(id) = kind.strip_prefix("built:") else {
-            return Vec::new();
-        };
-        if let Some(t) = builtin_tags().get(id) {
-            return t.clone();
-        }
-        own.entry(id.to_string())
-            .or_insert_with(|| {
-                #[derive(Deserialize, Default)]
-                struct Object {
-                    #[serde(default)]
-                    tags: Vec<String>,
-                }
-                let path = format!("objects/{id}.json");
-                let read = world
-                    .source
-                    .asset(&path)
-                    .map(|b| serde_json::from_slice::<Object>(&b))
-                    .transpose();
-                match read {
-                    Ok(o) => o.unwrap_or_default().tags,
-                    Err(e) => {
-                        tracing::warn!("worlds: reading {path} for its tags: {e}");
-                        Vec::new()
-                    }
-                }
-            })
-            .clone()
-    };
+    let tags_of = |kind: &str| ground.package_object_tags(kind).unwrap_or_default();
     let mut out = Vec::new();
     for p in ground.tile_objects() {
         let tags: Vec<String> = tags_of(&p.kind)

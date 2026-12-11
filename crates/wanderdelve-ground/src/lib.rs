@@ -97,7 +97,7 @@ pub use caves::{
     BakeCrossing, BakeSpan, CAVE_ROCK, CaveBake, CaveBox, CaveEntrance, MOUTH_ROCK_FT, MouthRock, NetSpan,
 };
 pub use error::{Error, Result};
-pub use kinds::{KindEntry, STOCK_KINDS};
+pub use kinds::KindEntry;
 pub use navsearch::{Entrance, Way, pull_taut};
 pub use placements::Looks;
 pub use plate::{CELL_CORNERS, CELL_FT, CHUNK_CELLS, PLATE_FT, PLATE_TILES, TILE_CELLS, TILE_FT};

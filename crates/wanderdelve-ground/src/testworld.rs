@@ -37,7 +37,7 @@ pub(crate) fn ground_with(world: &mut Package) -> (TempDir, Ground) {
     (dir, Ground::of(Arc::new(source), "main"))
 }
 
-/// testdata/world.mjs's heightAt, the fixture World's ground.
+/// The fixture World's ground's height, as the old client's script that made it had it.
 pub(crate) fn height_at_fixture(x: f64, z: f64) -> f64 {
     let mut h = 20.0 + 15.0 * (x / 180.0).sin() + 10.0 * (z / 140.0).cos();
     if x > 600.0 {

@@ -1,6 +1,0 @@
-{
-  "version": 1,
-  "kinds": {
-    "built:shed0001": {"footprint":{"rect":[4,2]},"height":3,"solid":{"pieces":[{"type":"box","size":[4,3,2],"at":[0,1.5,0],"turn":[0,0,0]}]}}
-  }
-}

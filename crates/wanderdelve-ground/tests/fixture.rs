@@ -1,5 +1,5 @@
 //! The ground of the fixture World (testdata/packages/fixture-world, made from the Go server's
-//! fixture world, which world.mjs wrote with the client's own code): moves into slabs, objects,
+//! fixture world, which the old client's own code wrote): moves into slabs, objects,
 //! trees and cave rock, and standing on objects.
 
 use std::sync::Arc;
@@ -13,7 +13,7 @@ fn ground() -> Ground {
     Ground::of(Arc::new(source), "main")
 }
 
-/// testdata/world.mjs's heightAt.
+/// The fixture World's ground's height, as the old client's script that made it had it.
 fn height_at_fixture(x: f64, z: f64) -> f64 {
     let mut h = 20.0 + 15.0 * (x / 180.0).sin() + 10.0 * (z / 140.0).cos();
     if x > 600.0 {
