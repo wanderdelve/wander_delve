@@ -72,7 +72,7 @@ impl Ground {
             return CaveTheme::plain(b.hewn);
         };
         let world = &**self.source();
-        let found = find(&world.set, &world.slug, name);
+        let found = find(&world.set, &self.at.slug, name);
         match found {
             Ok(Some(theme)) => theme,
             Ok(None) => {

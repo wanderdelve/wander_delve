@@ -308,11 +308,10 @@ impl Ground {
         }
         // Each chunk's placements file alone: building its plates would keep the whole Land's
         // ground for a list of objects.
-        let package = &**self.source();
         for (cx, cz) in chunks {
             let read = wanderdelve_source::placements::Placements::read_chunk(
-                &package.folder,
-                &self.continent,
+                &self.at.folder,
+                &self.at.key,
                 cx as i32,
                 cz as i32,
             );

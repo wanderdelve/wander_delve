@@ -165,6 +165,8 @@ struct Plate {
 pub struct Ground {
     source: Arc<Source>,
     continent: String,
+    /// Where its Land's files are: the package that holds it, and its key there.
+    at: LandAt,
     /// The biomes its cells store, read when first asked for.
     biomes: std::sync::OnceLock<Arc<Biomes>>,
     /// A package Land's slabs by plate, and its placed structures with the tiles they reach.
@@ -209,6 +211,13 @@ pub struct Ground {
     warmer: warm::Warmer,
 }
 
+/// Where a Land's files are: the package that holds it, its folder, and the Land's key there.
+struct LandAt {
+    slug: String,
+    folder: wanderdelve_source::files::Folder,
+    key: String,
+}
+
 /// What a package Land places across its plates: its slabs, each by the plate it's at, and its
 /// placed structures, each with the tiles it reaches.
 #[derive(Default)]
@@ -222,9 +231,22 @@ struct LandPlaced {
 impl Ground {
     /// Land `continent` of a World package.
     pub fn of(source: Arc<Source>, continent: &str) -> Ground {
+        let at = match source.land(continent) {
+            Some(land) => LandAt {
+                slug: land.slug.clone(),
+                folder: land.folder.clone(),
+                key: land.key.clone(),
+            },
+            None => LandAt {
+                slug: source.slug.clone(),
+                folder: source.folder.clone(),
+                key: continent.to_string(),
+            },
+        };
         Ground {
             source,
             continent: continent.to_string(),
+            at,
             biomes: std::sync::OnceLock::new(),
             land: Cache::default(),
             plates: Cache::default(),
@@ -412,12 +434,11 @@ impl Ground {
     /// A package's platter (qx, qz), its renditions made from its chunks' tiles; None where it has
     /// no chunks.
     fn package_platter(&self, qx: i64, qz: i64) -> Result<Option<Arc<platter::Platter>>> {
-        let package = &*self.source;
         let side = platter::PLATTER_PLATES;
         let mut out = platter::Platter::default();
         for pz in qz * side..(qz + 1) * side {
             for px in qx * side..(qx + 1) * side {
-                let Some(chunk) = self.package_chunk(&package.folder, px, pz)? else {
+                let Some(chunk) = self.package_chunk(px, pz)? else {
                     continue;
                 };
                 let tiles = grid_tiles::tiles_of(&chunk, &[], px, pz);
@@ -443,9 +464,9 @@ impl Ground {
 
     /// A package Land's ground chunks, (cx, cz) in order.
     pub(crate) fn package_chunks(&self) -> Vec<(i64, i64)> {
-        let package = &*self.source;
-        let dir = format!("lands/{}/ground", self.continent);
-        let mut chunks: Vec<(i64, i64)> = package
+        let dir = format!("lands/{}/ground", self.at.key);
+        let mut chunks: Vec<(i64, i64)> = self
+            .at
             .folder
             .files(&dir)
             .unwrap_or_default()
@@ -460,13 +481,8 @@ impl Ground {
     }
 
     /// A package Land's ground chunk (cx, cz), if it has one.
-    pub(crate) fn package_chunk(
-        &self,
-        folder: &wanderdelve_source::files::Folder,
-        cx: i64,
-        cz: i64,
-    ) -> Result<Option<wanderdelve_source::land::Chunk>> {
-        wanderdelve_source::land::Ground::read_chunk(folder, &self.continent, cx as i32, cz as i32)
+    pub(crate) fn package_chunk(&self, cx: i64, cz: i64) -> Result<Option<wanderdelve_source::land::Chunk>> {
+        wanderdelve_source::land::Ground::read_chunk(&self.at.folder, &self.at.key, cx as i32, cz as i32)
             .map_err(|e| Error::from(e).context(format!("{} chunk {cx}_{cz}", self.continent)))
     }
 
@@ -477,9 +493,8 @@ impl Ground {
 
     /// Plate (px, pz) of a package: its chunk's tiles, and the slabs and structures there.
     fn package_plate(&self, px: i64, pz: i64) -> Result<Option<Arc<Plate>>> {
-        let package = &*self.source;
         let (cx, cz) = (px as i32, pz as i32);
-        let chunk = self.package_chunk(&package.folder, px, pz)?;
+        let chunk = self.package_chunk(px, pz)?;
         let land = self.land_placed()?;
         let slabs = land.slabs.get(&(px, pz)).cloned().unwrap_or_default();
         let home = |t: &[i64; 2]| (t[0].div_euclid(PLATE_TILES), t[1].div_euclid(PLATE_TILES)) == (px, pz);
@@ -495,8 +510,8 @@ impl Ground {
         let mut p = Plate::default();
         if let Some(chunk) = chunk {
             let placed = wanderdelve_source::placements::Placements::read_chunk(
-                &package.folder,
-                &self.continent,
+                &self.at.folder,
+                &self.at.key,
                 cx,
                 cz,
             )?;
@@ -712,7 +727,7 @@ impl Ground {
     fn land_biomes(&self) -> std::result::Result<Biomes, String> {
         let world = &*self.source;
         let (biomes, missing) =
-            biome_assets::land_biomes(&world.folder, &world.set, &world.slug, &self.continent)?;
+            biome_assets::land_biomes(&self.at.folder, &world.set, &self.at.slug, &self.at.key)?;
         if !missing.is_empty() {
             eprintln!(
                 "land {} lists biomes no package has: {}",

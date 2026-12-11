@@ -488,3 +488,39 @@ fn a_sets_biomes_are_named_by_package_and_borrow_by_full_name() {
     assert_eq!(names, ["lush:crag", "lush:meadow"]);
     assert_eq!(all[1].definition["subBiomes"][0]["groundAs"], "lush:crag");
 }
+
+#[test]
+fn a_land_of_another_package_is_read_from_that_package() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut isles = Package::new(Manifest::new("isles", "Isles"));
+    let mut main = Land::new("main").unwrap();
+    main.ground.insert(0, 0, Chunk::flat(48));
+    isles.lands.insert("main".into(), main);
+    let isles_path = dir.path().join("isles");
+    isles.write(&isles_path).unwrap();
+    let mut manifest = Manifest::new("small", "Small");
+    manifest
+        .dependencies
+        .push(wanderdelve_source::manifest::Dependency {
+            slug: "isles".into(),
+            version: Some("0.1.0".parse().unwrap()),
+            hash: None,
+        });
+    let mut world = Package::new(manifest);
+    world
+        .records
+        .insert("world", "settings", map(json!({"name": "Small"})))
+        .unwrap();
+    let mut main = Land::new("main").unwrap();
+    main.ground.insert(0, 0, Chunk::flat(40));
+    world.lands.insert("main".into(), main);
+    let world_path = dir.path().join("small");
+    world.write(&world_path).unwrap();
+    let set = Arc::new(PackageSet::open(&[world_path, isles_path]).unwrap());
+    let source = Arc::new(Source::package(set, "small").unwrap());
+    let theirs = Ground::of(source.clone(), "isles:main");
+    assert_eq!(theirs.at(50.0, 50.0).unwrap().ground, 12.0);
+    assert_eq!(theirs.platters().unwrap().len(), 1);
+    let own = Ground::of(source, "main");
+    assert_eq!(own.at(50.0, 50.0).unwrap().ground, 10.0);
+}

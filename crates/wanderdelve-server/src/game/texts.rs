@@ -232,7 +232,7 @@ impl Game {
             });
         }
         let rest = readable.strip_prefix("object:")?;
-        let (continent, id) = rest.split_once(':')?;
+        let (continent, id) = rest.rsplit_once(':')?;
         let r = self.combat.state.texts.readable(continent, id)?;
         if !r.in_library {
             return None;
@@ -300,7 +300,7 @@ impl Game {
         let found = self.player(id).map(|p| p.found.clone()).unwrap_or_default();
         let mut zones: BTreeMap<String, FoundZone> = BTreeMap::new();
         for key in found.keys() {
-            let Some((continent, sid)) = key.strip_prefix("object:").and_then(|r| r.split_once(':')) else {
+            let Some((continent, sid)) = key.strip_prefix("object:").and_then(|r| r.rsplit_once(':')) else {
                 continue;
             };
             let Some(s) = self.combat.state.texts.secret(continent, sid).cloned() else {

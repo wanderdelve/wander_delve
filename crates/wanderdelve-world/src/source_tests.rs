@@ -267,3 +267,51 @@ fn another_packages_bare_sound_is_its_own() {
     assert_eq!(names, ["stock-things:thud", "stock-sounds:whoosh", "creak"]);
     assert_eq!(beast["sound"], "not-a-sound-list", "only a sounds list's");
 }
+
+#[test]
+fn a_world_is_played_on_the_lands_of_the_packages_it_needs_each_named_by_its_package() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut isles = Package::new(Manifest::new("isles", "Isles"));
+    let mut north = Land::new("north").unwrap();
+    north.settings = map(json!({"name": "North Isle"}));
+    north
+        .records
+        .insert("zones", "z1", map(json!({"id": "z1"})))
+        .unwrap();
+    isles.lands.insert("north".into(), north);
+    isles.write(&dir.path().join("isles")).unwrap();
+    let mut stray = Package::new(Manifest::new("stray", "Stray"));
+    stray.lands.insert("lost".into(), Land::new("lost").unwrap());
+    stray.write(&dir.path().join("stray")).unwrap();
+    let mut manifest = Manifest::new("small", "Small");
+    manifest
+        .dependencies
+        .push(wanderdelve_source::manifest::Dependency {
+            slug: "isles".into(),
+            version: Some("0.1.0".parse().unwrap()),
+            hash: None,
+        });
+    let mut world = Package::new(manifest);
+    world
+        .records
+        .insert("world", "settings", map(json!({"name": "Small"})))
+        .unwrap();
+    let mut main = Land::new("main").unwrap();
+    main.settings = map(json!({"name": "Main"}));
+    world.lands.insert("main".into(), main);
+    world.write(&dir.path().join("small")).unwrap();
+    let set = Arc::new(PackageSet::in_folder(dir.path()).unwrap());
+    let source = Source::package(set, "small").unwrap();
+    assert_eq!(
+        source.settings().unwrap().unwrap()["continents"],
+        json!([{"key": "isles:north", "name": "North Isle"}, {"key": "main", "name": "Main"}])
+    );
+    let land = source.land("isles:north").unwrap();
+    assert_eq!((land.slug.as_str(), land.key.as_str()), ("isles", "north"));
+    assert_eq!(source.land_records("isles:north", "zones").len(), 1);
+    assert!(source.land("north").is_none());
+    assert!(
+        source.land("stray:lost").is_none(),
+        "a package it doesn't need adds no Land"
+    );
+}

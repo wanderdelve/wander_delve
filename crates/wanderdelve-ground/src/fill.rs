@@ -23,9 +23,9 @@ impl Ground {
     /// object and its id there: from `<slug>:<id>` itself or a bare id (the World's own).
     /// None where the World has no such object.
     pub fn object_key(&self, kind: &str) -> Option<String> {
-        let found = self
-            .object_keys
-            .get(&kind.to_string(), || Ok(self.source.object_key(kind)));
+        let found = self.object_keys.get(&kind.to_string(), || {
+            Ok(self.source.object_key_from(&self.at.slug, kind))
+        });
         found.ok().flatten()
     }
 

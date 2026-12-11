@@ -27,6 +27,20 @@ pub(crate) fn laid_over(mut fields: Map<String, Value>, over: &Map<String, Value
     fields
 }
 
+/// A Land the World is played on: one of its own, or one a package it needs holds.
+pub struct LandOf {
+    /// Its continent's key in the World: the Land's key where it's the World's own, else
+    /// `<slug>:<key>`.
+    pub continent: String,
+    /// The package that holds it, and the Land's key there.
+    pub slug: String,
+    pub key: String,
+    pub folder: Folder,
+    /// Its settings, `land.json`.
+    pub settings: Map<String, Value>,
+    pub records: Arc<Texts>,
+}
+
 /// A World package's content, its records kept as their text (a release's shared with its records
 /// file) and parsed as each is asked for, since the game reads them once into its own types; its
 /// ground left for the ground to read.
@@ -37,8 +51,9 @@ pub struct Source {
     /// Its name and settings, `records/world/settings.json`.
     pub settings: Map<String, Value>,
     pub records: Arc<Texts>,
-    /// Each Land's key, settings and records, in order of key.
-    pub lands: Vec<(String, Map<String, Value>, Arc<Texts>)>,
+    /// The Lands it's played on: its own and those of the packages it needs, in order of
+    /// continent.
+    pub lands: Vec<LandOf>,
     /// The records of the packages the World needs, and those they need, by slug, in order of slug.
     pub others: Vec<(String, Arc<Texts>)>,
 }
@@ -53,15 +68,29 @@ impl Source {
         let records = Texts::read(&folder, "records")?;
         let settings = records.get("world", "settings").unwrap_or_default();
         let mut lands = Vec::new();
-        for key in folder.folders("lands")? {
-            let settings = Land::settings(&folder, &key)?;
-            let records = Texts::read(&folder, &format!("lands/{key}/records"))?;
-            lands.push((key, settings, records));
-        }
         let mut others = Vec::new();
-        for m in set.needed_by(slug) {
-            others.push((m.slug().to_string(), Texts::read(&m.folder, "records")?));
+        for (m_slug, m_folder) in std::iter::once((slug, &folder))
+            .chain(set.needed_by(slug).into_iter().map(|m| (m.slug(), &m.folder)))
+        {
+            for key in m_folder.folders("lands")? {
+                lands.push(LandOf {
+                    continent: if m_slug == slug {
+                        key.clone()
+                    } else {
+                        format!("{m_slug}:{key}")
+                    },
+                    slug: m_slug.to_string(),
+                    settings: Land::settings(m_folder, &key)?,
+                    records: Texts::read(m_folder, &format!("lands/{key}/records"))?,
+                    folder: m_folder.clone(),
+                    key,
+                });
+            }
+            if m_slug != slug {
+                others.push((m_slug.to_string(), Texts::read(m_folder, "records")?));
+            }
         }
+        lands.sort_by(|a, b| a.continent.cmp(&b.continent));
         Ok(Source {
             set: set.clone(),
             slug: slug.to_string(),
@@ -88,17 +117,17 @@ impl Source {
         Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
     }
 
-    /// The world's settings, its continents the Lands, each with its key.
+    /// The world's settings, its continents the Lands, each with its continent's key.
     pub fn settings(&self) -> Result<Option<Value>, crate::Error> {
         let mut out = self.settings.clone();
         out.entry("version").or_insert(Value::from(2));
         let continents = self
             .lands
             .iter()
-            .map(|(key, settings, _)| {
+            .map(|land| {
                 let mut c = Map::new();
-                c.insert("key".into(), Value::from(key.as_str()));
-                c.extend(settings.clone());
+                c.insert("key".into(), Value::from(land.continent.as_str()));
+                c.extend(land.settings.clone());
                 Value::Object(c)
             })
             .collect();
@@ -228,13 +257,16 @@ impl Source {
         Ok(self.records.get(kind, id).map(Value::Object))
     }
 
+    /// The Land of continent `continent`, if the World is played on it.
+    pub fn land(&self, continent: &str) -> Option<&LandOf> {
+        self.lands.iter().find(|l| l.continent == continent)
+    }
+
     /// Land `land`'s records of kind `kind`, each with its id, in order of id.
     pub fn land_records(&self, land: &str, kind: &str) -> Vec<(String, Value)> {
-        self.lands
-            .iter()
-            .find(|(key, _, _)| key == land)
-            .map(|(_, _, records)| {
-                records
+        self.land(land)
+            .map(|land| {
+                land.records
                     .of(kind)
                     .map(|(id, r)| (id.to_string(), Value::Object(r)))
                     .collect()
@@ -268,6 +300,11 @@ impl Source {
     /// The key object kind `kind` is known by in this world, `<slug>:<id>`, or None for an object
     /// it hasn't: a bare id is its own, `<slug>:<id>` another package's.
     pub fn object_key(&self, kind: &str) -> Option<String> {
+        self.object_key_from(&self.slug, kind)
+    }
+
+    /// As `object_key`, for kind `kind` as package `from` names it, a bare id being `from`'s own.
+    pub fn object_key_from(&self, from: &str, kind: &str) -> Option<String> {
         let world = self;
         let has = |slug: &str, id: &str| {
             world.set.get(slug).is_some_and(|m| {
@@ -279,7 +316,7 @@ impl Source {
         };
         let found = world
             .set
-            .resolve(&world.slug, kind)
+            .resolve(from, kind)
             .ok()
             .filter(|(slug, id)| has(slug, id));
         found.map(|(slug, id)| format!("{slug}:{id}"))

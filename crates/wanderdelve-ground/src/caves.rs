@@ -496,8 +496,7 @@ impl Ground {
     /// A package Land's cave networks, worked out once.
     pub(crate) fn land_caves(&self) -> Result<Arc<LandCaves>> {
         self.land_caves.get(&(), || {
-            let package = &**self.source();
-            let caves = wanderdelve_source::land::Land::read_caves(&package.folder, &self.continent)
+            let caves = wanderdelve_source::land::Land::read_caves(&self.at.folder, &self.at.key)
                 .map_err(|e| Error::from(e).context(format!("{}'s caves", self.continent)))?;
             let looks: HashMap<String, (bool, Option<String>)> = self
                 .source()
@@ -554,7 +553,7 @@ impl Ground {
             }
             out.entrances = Arc::new(entrances);
             let heights = std::cell::RefCell::new(HashMap::new());
-            let height_at = |x: f64, z: f64| self.grid_height(&package.folder, &heights, x, z);
+            let height_at = |x: f64, z: f64| self.grid_height(&heights, x, z);
             for e in carved {
                 let Some((_, network)) = out.networks.iter().find(|(b, _)| b.slug == e.net) else {
                     tracing::warn!(
@@ -579,7 +578,6 @@ impl Ground {
     /// they're needed into `chunks`; 0 where it has none.
     fn grid_height(
         &self,
-        folder: &wanderdelve_source::files::Folder,
         chunks: &std::cell::RefCell<HashMap<(i64, i64), Option<wanderdelve_source::land::Chunk>>>,
         x: f64,
         z: f64,
@@ -590,7 +588,7 @@ impl Ground {
         let mut chunks = chunks.borrow_mut();
         let chunk = chunks
             .entry((cx, cz))
-            .or_insert_with(|| self.package_chunk(folder, cx, cz).ok().flatten());
+            .or_insert_with(|| self.package_chunk(cx, cz).ok().flatten());
         let Some(chunk) = chunk else { return 0.0 };
         let (i, j) = ((gi - cx * side) as usize, (gj - cz * side) as usize);
         let at = |i: usize, j: usize| *chunk.heights.get(j * GRID_CORNERS + i) as f64 / 4.0;
