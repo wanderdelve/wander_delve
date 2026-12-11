@@ -269,7 +269,8 @@ pub struct Placed {
     pub levels: Levels,
     /// Seconds after it dies.
     pub respawn: f64,
-    /// How far it strays from where it spawned, or None for the default.
+    /// How far it strays from where it spawned, or None for the default: 30 ft for a mob, none
+    /// for an NPC.
     pub wander: Option<f64>,
     /// A way it walks at peace, in place of wandering.
     pub patrol: Option<Patrol>,

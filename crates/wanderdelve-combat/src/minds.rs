@@ -527,7 +527,8 @@ impl<S: CombatState> Combat<S> {
         })
     }
 
-    /// Has a mob at peace stroll somewhere near home now and then.
+    /// Has a mob at peace stroll somewhere near home now and then. An NPC strolls only when its
+    /// placing gives it a `wander`.
     pub(crate) fn wander(&mut self, m: i64, dt: f64, now: Time) {
         let Some(d) = self.mob_of(m) else {
             return;
@@ -547,7 +548,8 @@ impl<S: CombatState> Combat<S> {
         let Some(d) = self.mob_of(m) else {
             return;
         };
-        let far = d.placing.wander.unwrap_or(WANDER_FT);
+        // An NPC stands where it's placed unless its placing says how far it strays.
+        let far = d.placing.wander.unwrap_or(if d.npc() { 0.0 } else { WANDER_FT });
         if far <= 0.0 || now.before(d.mind.wander_at) {
             return;
         }

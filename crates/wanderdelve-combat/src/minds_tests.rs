@@ -99,6 +99,24 @@ fn a_mob_at_peace_wanders() {
     );
 }
 
+#[test]
+fn an_npc_stands_still_unless_its_placing_says_it_wanders() {
+    let (mut f, _) = Fight::goblins(0.5);
+    let mob = f.cm.get_mut(CALM).unwrap().mob.as_mut().unwrap();
+    let kind = mob.creature.as_deref().unwrap().clone();
+    mob.creature = Some(Arc::new(Creature { npc: true, ..kind }));
+    mob.placing.wander = None;
+    f.pass(20.0);
+    let home = f.cm.get(CALM).unwrap().mob.as_ref().unwrap().home;
+    let gap = wanderdelve_nav::horizontal(f.at(CALM), home);
+    assert!(gap < 0.01, "with no wander, the NPC strayed {gap} ft from home");
+
+    f.cm.get_mut(CALM).unwrap().mob.as_mut().unwrap().placing.wander = Some(20.0);
+    f.pass(20.0);
+    let gap = wanderdelve_nav::horizontal(f.at(CALM), home);
+    assert!(gap >= 1.0, "told to wander, the NPC stayed {gap} ft from home");
+}
+
 /// A mob of a level, of a creature with an aggro radius, against a player of a level.
 fn aggro_against(radius: f64, level: i64, theirs: i64) -> f64 {
     let mut m = Unit::new(-2, plain(100.0), 100.0);
