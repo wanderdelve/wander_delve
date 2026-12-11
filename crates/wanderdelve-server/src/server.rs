@@ -3,7 +3,7 @@
 //! it, and starts again. Only `/up` and `/status` answer while the Game isn't running; every other
 //! route works on the running Game, and refuses otherwise.
 
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 
 use axum::extract::FromRequestParts;
 use axum::http::StatusCode;
@@ -17,6 +17,8 @@ use crate::status::{About, status_of};
 #[derive(Clone)]
 enum Phase {
     Running(AppState),
+    /// On its countdown: those playing play on, but no one new comes in.
+    Stopping(AppState),
     /// Stopped, saying why where it didn't mean to be.
     Stopped {
         about: Arc<About>,
@@ -24,10 +26,22 @@ enum Phase {
     },
 }
 
+/// Where a phase has the Game.
+fn state_of(phase: &Phase) -> GameState {
+    match phase {
+        Phase::Running(_) => GameState::Running,
+        Phase::Stopping(_) => GameState::Stopping,
+        Phase::Stopped { .. } => GameState::Stopped,
+    }
+}
+
 /// The server: its Game's state, and the game, saver and world while it runs.
 #[derive(Clone)]
 pub struct Server {
     phase: Arc<RwLock<Phase>>,
+    /// Its Game's lock, held while the Game runs or stops, let go once it's stopped so Manage can
+    /// work on it.
+    lock: Arc<Mutex<Option<wanderdelve_game::Running>>>,
 }
 
 impl From<AppState> for Server {
@@ -41,7 +55,20 @@ impl Server {
     pub fn running(state: AppState) -> Server {
         Server {
             phase: Arc::new(RwLock::new(Phase::Running(state))),
+            lock: Arc::default(),
         }
+    }
+
+    /// A server whose Game runs on `state`, holding the Game's lock `lock` till it's stopped.
+    pub fn of_game(state: AppState, lock: wanderdelve_game::Running) -> Server {
+        let server = Server::running(state);
+        *server.lock.lock().expect("the Game's lock") = Some(lock);
+        server
+    }
+
+    /// Whether it holds its Game's lock.
+    pub fn holds_lock(&self) -> bool {
+        self.lock.lock().expect("the Game's lock").is_some()
     }
 
     fn phase(&self) -> Phase {
@@ -50,10 +77,7 @@ impl Server {
 
     /// Where its Game is.
     pub fn state(&self) -> GameState {
-        match self.phase() {
-            Phase::Running(_) => GameState::Running,
-            Phase::Stopped { .. } => GameState::Stopped,
-        }
+        state_of(&self.phase())
     }
 
     /// Why the Game's stopped where it didn't mean to be, such as a start that failed; empty
@@ -73,10 +97,18 @@ impl Server {
         }
     }
 
+    /// What runs the Game, while it's running or stopping.
+    pub fn playing(&self) -> Option<AppState> {
+        match self.phase() {
+            Phase::Running(state) | Phase::Stopping(state) => Some(state),
+            _ => None,
+        }
+    }
+
     /// The status it gives: its Game's as it last ran, in the state it's in.
     pub fn status(&self) -> Status {
         let (about, players) = match self.phase() {
-            Phase::Running(s) => (s.about.clone(), s.playing.count()),
+            Phase::Running(s) | Phase::Stopping(s) => (s.about.clone(), s.playing.count()),
             Phase::Stopped { about, .. } => (about, 0),
         };
         Status {
@@ -85,14 +117,38 @@ impl Server {
         }
     }
 
-    /// Stops its game, if one's running, saving everyone; the server then says it's stopped.
+    /// Stops the running Game in `secs` seconds: everyone playing hears the restart warnings
+    /// (`game/restart.rs`) and plays on, no one new comes in, and then it stops as `stop_game`
+    /// does. With no one playing it stops at once. Refused unless it's running.
+    pub async fn stop_in(&self, secs: i64) -> Result<(), String> {
+        let state = {
+            let mut phase = self.phase.write().expect("the server's phase");
+            let Phase::Running(state) = &*phase else {
+                return Err(format!("the Game is {}", state_of(&phase).word()));
+            };
+            let state = state.clone();
+            *phase = Phase::Stopping(state.clone());
+            state
+        };
+        let playing = state.game.restarting(secs).await;
+        if playing > 0 && secs > 0 {
+            tokio::time::sleep(std::time::Duration::from_secs(secs as u64)).await;
+        }
+        self.stop_game().await;
+        Ok(())
+    }
+
+    /// Stops its game, if one's running or stopping, saving everyone, which closes their
+    /// connections with no reason given, so play tries to enter again till the Game's back. The
+    /// server then says it's stopped, and lets go of its Game's lock.
     pub async fn stop_game(&self) {
-        let Some(state) = self.live() else { return };
+        let Some(state) = self.playing() else { return };
         state.game.stop().await;
         *self.phase.write().expect("the server's phase") = Phase::Stopped {
             about: state.about.clone(),
             why: String::new(),
         };
+        self.lock.lock().expect("the Game's lock").take();
     }
 }
 

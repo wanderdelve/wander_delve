@@ -243,7 +243,7 @@ async fn run(serve: Serve) -> anyhow::Result<()> {
         shown,
         packages,
         world_hash,
-        running: _running,
+        running,
         derived,
     } = world_of(&serve)?;
     let saves = open_saves(&saves_path)?;
@@ -293,12 +293,16 @@ async fn run(serve: Serve) -> anyhow::Result<()> {
         wanderdelve_server::lan::Announcer::start(&name, &hash, port, wanderdelve_server::lan::Targets::Broadcast)
     });
     let game = state.game.clone();
+    let server = match running {
+        Some(lock) => wanderdelve_server::server::Server::of_game(state, lock),
+        None => wanderdelve_server::server::Server::running(state),
+    };
     match tls {
         Some(config) => {
             let listener = wanderdelve_server::tls::TlsListener::new(listener, config)?;
-            wanderdelve_server::serve(listener, state, stop_asked(game)).await?;
+            wanderdelve_server::serve(listener, server, stop_asked(game)).await?;
         }
-        None => wanderdelve_server::serve(listener, state, stop_asked(game)).await?,
+        None => wanderdelve_server::serve(listener, server, stop_asked(game)).await?,
     }
     tracing::info!("stopped");
     Ok(())

@@ -624,3 +624,60 @@ async fn a_stopped_game_says_so_and_refuses_all_but_its_status() {
     server.stop.send(()).unwrap();
     server.task.await.unwrap().unwrap();
 }
+
+/// The next message that isn't one of the steady stream play sends.
+async fn next_of(ws: &mut Ws, kinds: &[&str]) -> serde_json::Value {
+    loop {
+        let m = next(ws).await;
+        if kinds.contains(&m["type"].as_str().unwrap_or("")) {
+            return m;
+        }
+    }
+}
+
+#[tokio::test]
+async fn stopping_warns_those_playing_lets_no_one_new_in_then_sends_them_off() {
+    let server = start().await;
+    let mut ada = connect(server.addr, "ada").await;
+    assert_eq!(next(&mut ada).await["type"], "welcome");
+    let stopping = tokio::spawn({
+        let s = server.server.clone();
+        async move { s.stop_in(1).await }
+    });
+    let warned = next_of(&mut ada, &["restarting"]).await;
+    assert_eq!(warned["in"], 1);
+    assert_eq!(get(server.addr, "/status").await["state"], "stopping");
+    assert_eq!(
+        get(server.addr, "/characters?name=bob").await,
+        "the Game is stopping"
+    );
+    // Sent off with no reason given, so play tries to enter again till the Game's back.
+    assert_eq!(
+        next_of(&mut ada, &["error", "<closed>"]).await["type"],
+        "<closed>"
+    );
+    stopping.await.unwrap().unwrap();
+    assert_eq!(get(server.addr, "/status").await["state"], "stopped");
+    assert_eq!(
+        server.server.stop_in(1).await.unwrap_err(),
+        "the Game is stopped",
+        "a stopped Game can't stop"
+    );
+    server.stop.send(()).unwrap();
+    server.task.await.unwrap().unwrap();
+}
+
+#[tokio::test]
+async fn a_stopped_game_lets_go_of_its_lock() {
+    let dir = tempfile::tempdir().unwrap();
+    support::game_in(dir.path(), "mine", "Mine");
+    let game = wanderdelve_game::Game::read(&dir.path().join("games/mine")).unwrap();
+    let running = start().await;
+    let server = wanderdelve_server::server::Server::of_game(running.state.clone(), game.lock().unwrap());
+    assert!(game.is_running() && server.holds_lock());
+    server.stop_in(5).await.unwrap();
+    assert!(
+        !game.is_running() && !server.holds_lock(),
+        "no one playing, so at once"
+    );
+}
