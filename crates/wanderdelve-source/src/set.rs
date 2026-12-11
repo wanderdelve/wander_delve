@@ -1,7 +1,7 @@
 //! A set of packages played together, such as the packages folder's: each package's manifest read
 //! and checked, and the set refused when two share a slug or one's dependency isn't there in a
-//! version new enough. Nothing more is read till it's asked for. Ids reach across the set: a bare
-//! id is the same package's thing, and `<slug>:<id>` the package `<slug>`'s.
+//! version that meets it (`Version::meets`). Nothing more is read till it's asked for. Ids reach
+//! across the set: a bare id is the same package's thing, and `<slug>:<id>` the package `<slug>`'s.
 
 use std::path::{Path, PathBuf};
 
@@ -44,7 +44,8 @@ pub struct PackageSet {
 
 impl PackageSet {
     /// The packages in folder `dir`: each folder in it with a package.json, and each release zip,
-    /// the newest version of each package where it has several. None when it isn't there.
+    /// one version of each package where it has several: the newest that meets what the others'
+    /// newest versions need of it, or else the newest. None when it isn't there.
     pub fn in_folder(dir: &Path) -> Result<PackageSet, Error> {
         let mut found: Vec<PathBuf> = std::fs::read_dir(dir)
             .into_iter()
@@ -57,18 +58,38 @@ impl PackageSet {
             })
             .collect();
         found.sort();
-        let mut newest: BTreeMap<String, (Version, PathBuf)> = BTreeMap::new();
+        let mut versions: BTreeMap<String, Vec<(Manifest, PathBuf)>> = BTreeMap::new();
         for path in found {
             let manifest = Manifest::read(&Folder::open(&path)?)
                 .map_err(|e| Error::Invalid(path.display().to_string(), e.to_string()))?;
-            match newest.get(&manifest.slug) {
-                Some((have, _)) if *have >= manifest.version => {}
-                _ => {
-                    newest.insert(manifest.slug, (manifest.version, path));
-                }
+            let of = versions.entry(manifest.slug.clone()).or_default();
+            if !of.iter().any(|(m, _)| m.version == manifest.version) {
+                of.push((manifest, path));
             }
         }
-        let chosen: Vec<PathBuf> = newest.into_values().map(|(_, path)| path).collect();
+        for of in versions.values_mut() {
+            of.sort_by_key(|(m, _)| m.version);
+        }
+        let needs = |slug: &str| -> Vec<Version> {
+            versions
+                .values()
+                .filter_map(|of| of.last())
+                .flat_map(|(m, _)| &m.dependencies)
+                .filter(|d| d.slug == slug)
+                .filter_map(|d| d.version)
+                .collect()
+        };
+        let chosen: Vec<PathBuf> = versions
+            .iter()
+            .filter_map(|(slug, of)| {
+                let needs = needs(slug);
+                of.iter()
+                    .rev()
+                    .find(|(m, _)| needs.iter().all(|least| m.version.meets(*least)))
+                    .or(of.last())
+                    .map(|(_, path)| path.clone())
+            })
+            .collect();
         PackageSet::open(&chosen)
     }
 
@@ -88,7 +109,7 @@ impl PackageSet {
     }
 
     /// What's wrong with the set as a whole: two packages of one slug, or a dependency missing or
-    /// too old. An asset package pinned by hash is checked by slug alone, since a source folder
+    /// in a version that doesn't meet it. An asset package pinned by hash is checked by slug alone, since a source folder
     /// has no zip to hash.
     fn check(&self) -> Result<(), Error> {
         let mut problems = Vec::new();
@@ -106,12 +127,15 @@ impl PackageSet {
             for d in &m.manifest.dependencies {
                 match (self.get(&d.slug), d.version) {
                     (None, _) => problems.push(format!("{} needs {}, which isn't here", m.slug(), d.slug)),
-                    (Some(there), Some(least)) if there.manifest.version < least => problems.push(format!(
-                        "{} needs {} {least} or newer, and {} is here",
-                        m.slug(),
-                        d.slug,
-                        there.manifest.version
-                    )),
+                    (Some(there), Some(least)) if !there.manifest.version.meets(least) => {
+                        problems.push(format!(
+                            "{} needs {} {least} or a later {}, and {} is here",
+                            m.slug(),
+                            d.slug,
+                            least.series(),
+                            there.manifest.version
+                        ))
+                    }
                     _ => {}
                 }
             }
@@ -200,10 +224,21 @@ mod tests {
     use crate::manifest::{Dependency, Version};
 
     fn package(root: &Path, slug: &str, version: u32, dependencies: Vec<Dependency>) -> PathBuf {
-        let path = root.join(slug);
+        package_at(root, slug, slug, &format!("0.{version}.0"), dependencies)
+    }
+
+    /// Package `slug` at version `version` in folder `dir` of `root`.
+    fn package_at(
+        root: &Path,
+        dir: &str,
+        slug: &str,
+        version: &str,
+        dependencies: Vec<Dependency>,
+    ) -> PathBuf {
+        let path = root.join(dir);
         let folder = Folder::create(&path).unwrap();
         let mut manifest = Manifest::new(slug, slug);
-        manifest.version.minor = version;
+        manifest.version = version.parse().unwrap();
         manifest.dependencies = dependencies;
         manifest.write(&folder).unwrap();
         path
@@ -224,7 +259,7 @@ mod tests {
     #[test]
     fn a_set_reads_its_packages_manifests_in_order_of_slug() {
         let dir = tempfile::tempdir().unwrap();
-        package(dir.path(), "stock-music", 1, vec![needs("stock-fonts", 1)]);
+        package(dir.path(), "stock-music", 1, vec![needs("stock-fonts", 2)]);
         package(dir.path(), "stock-fonts", 2, vec![]);
         std::fs::create_dir(dir.path().join("not-a-package")).unwrap();
         let set = PackageSet::in_folder(dir.path()).unwrap();
@@ -235,6 +270,24 @@ mod tests {
             PackageSet::in_folder(&dir.path().join("none"))
                 .unwrap()
                 .is_empty()
+        );
+    }
+
+    #[test]
+    fn a_folder_s_set_takes_the_newest_version_the_others_need() {
+        let dir = tempfile::tempdir().unwrap();
+        package_at(dir.path(), "fonts-a", "stock-fonts", "0.2.0", vec![]);
+        package_at(dir.path(), "fonts-b", "stock-fonts", "0.2.1", vec![]);
+        package_at(dir.path(), "fonts-c", "stock-fonts", "0.3.0", vec![]);
+        let version = |set: &PackageSet| set.get("stock-fonts").unwrap().manifest.version.to_string();
+        assert_eq!(version(&PackageSet::in_folder(dir.path()).unwrap()), "0.3.0");
+        package(dir.path(), "stock-music", 1, vec![needs("stock-fonts", 2)]);
+        assert_eq!(version(&PackageSet::in_folder(dir.path()).unwrap()), "0.2.1");
+        package(dir.path(), "stock-sounds", 1, vec![needs("stock-fonts", 3)]);
+        let err = PackageSet::in_folder(dir.path()).unwrap_err().to_string();
+        assert!(
+            err.contains("stock-music needs stock-fonts 0.2.0 or a later 0.2.x, and 0.3.0 is here"),
+            "{err}"
         );
     }
 
@@ -272,7 +325,13 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(
-            err.contains("needs stock-fonts 0.3.0 or newer, and 0.2.0 is here"),
+            err.contains("needs stock-fonts 0.3.0 or a later 0.3.x, and 0.2.0 is here"),
+            "{err}"
+        );
+        let new = package_at(dir.path(), "fonts-new", "stock-fonts", "0.4.0", vec![]);
+        let err = PackageSet::open(&[music.clone(), new]).unwrap_err().to_string();
+        assert!(
+            err.contains("needs stock-fonts 0.3.0 or a later 0.3.x, and 0.4.0 is here"),
             "{err}"
         );
         let other = tempfile::tempdir().unwrap();

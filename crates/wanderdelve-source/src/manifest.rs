@@ -172,6 +172,24 @@ fn is_hash(hash: &str) -> bool {
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
+impl Version {
+    /// Whether it serves a dependency that names version `least`: `least` or newer in its series,
+    /// since a new major version may take away or change what an older one had, as a new minor one
+    /// may under 1.0.
+    pub fn meets(self, least: Version) -> bool {
+        self >= least && self.major == least.major && (least.major > 0 || self.minor == least.minor)
+    }
+
+    /// The versions that serve a dependency naming it, `1.x`, or under 1.0 `0.2.x`.
+    pub fn series(self) -> String {
+        if self.major > 0 {
+            format!("{}.x", self.major)
+        } else {
+            format!("0.{}.x", self.minor)
+        }
+    }
+}
+
 impl fmt::Display for Version {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}.{}.{}", self.major, self.minor, self.patch)
@@ -251,6 +269,20 @@ mod tests {
             assert!(bad.parse::<Version>().is_err(), "{bad}");
         }
         assert!("1.10.0".parse::<Version>().unwrap() > "1.9.9".parse().unwrap());
+    }
+
+    #[test]
+    fn a_version_meets_a_dependency_in_its_series() {
+        let v = |s: &str| s.parse::<Version>().unwrap();
+        assert!(v("1.3.0").meets(v("1.3.0")));
+        assert!(v("1.9.2").meets(v("1.3.0")));
+        assert!(!v("1.2.9").meets(v("1.3.0")));
+        assert!(!v("2.0.0").meets(v("1.3.0")));
+        assert!(v("0.2.5").meets(v("0.2.1")));
+        assert!(!v("0.3.0").meets(v("0.2.1")));
+        assert!(!v("1.0.0").meets(v("0.2.1")));
+        assert_eq!(v("1.3.0").series(), "1.x");
+        assert_eq!(v("0.2.1").series(), "0.2.x");
     }
 
     #[test]

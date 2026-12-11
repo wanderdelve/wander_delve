@@ -178,13 +178,13 @@ impl Packages {
     }
 
     /// The newest installed release that meets dependency `need`, with its hash: of its package,
-    /// its version or newer, and of its hash where it names one.
+    /// a version that meets its version (`Version::meets`), and of its hash where it names one.
     pub fn newest_fitting(
         &self,
         need: &wanderdelve_source::manifest::Dependency,
     ) -> Result<Option<(Installed, String)>> {
         let fits = self.list().into_iter().rev().filter(|p| {
-            p.manifest.slug == need.slug && need.version.is_none_or(|least| p.manifest.version >= least)
+            p.manifest.slug == need.slug && need.version.is_none_or(|least| p.manifest.version.meets(least))
         });
         for p in fits {
             let hash = hash_of(&p.path)?;

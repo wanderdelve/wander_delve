@@ -18,9 +18,9 @@ fn release(dir: &Path, mut p: Package) -> PathBuf {
         .unwrap()
 }
 
-/// A small World needing `stock-bits` 0.1 or newer, released with two versions of it.
+/// A small World needing `stock-bits` 0.1.0 or a later 0.1.x, released with three versions of it.
 fn released(dir: &Path) -> PathBuf {
-    for version in ["0.1.0", "0.2.0"] {
+    for version in ["0.1.0", "0.1.1", "0.2.0"] {
         let mut m = Manifest::new("stock-bits", "Bits");
         m.version = version.parse().unwrap();
         release(dir, Package::new(m));
@@ -56,7 +56,7 @@ fn a_game_of_a_world_pins_it_and_the_newest_of_what_it_needs() {
         .iter()
         .map(|p| format!("{} {}", p.slug, p.version))
         .collect();
-    assert_eq!(pinned, ["small 0.1.0", "stock-bits 0.2.0"]);
+    assert_eq!(pinned, ["small 0.1.0", "stock-bits 0.1.1"]);
     assert_eq!(game.file.world, "small");
     assert!(game.file.packages.iter().all(|p| p.hash.len() == 64));
 
