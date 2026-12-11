@@ -102,12 +102,8 @@ async fn a_bot_learns_a_profession_and_makes_something() {
             class: Some("stock-system:knight".into()),
             level: 5,
             gold: 1000,
-            // Right on the spawn, by the trainer, rather than anywhere arrivals there land.
-            position: Some(wanderdelve_protocol::rails::Position {
-                continent: "main".into(),
-                at: [256.0, 44.15, 51.2],
-                yaw: 0.0,
-            }),
+            // By the trainer.
+            position: support::on_the_fixture_spawn(),
             ..Default::default()
         })
         .unwrap();

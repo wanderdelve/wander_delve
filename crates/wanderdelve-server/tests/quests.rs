@@ -105,6 +105,8 @@ async fn a_bot_buys_from_an_npc_and_does_its_quest() {
             class: Some("stock-system:knight".into()),
             level: 5,
             gold: 1000,
+            // By the captain.
+            position: support::on_the_fixture_spawn(),
             ..Default::default()
         })
         .unwrap();

@@ -90,6 +90,16 @@ pub fn clear(world: &mut wanderdelve_source::Package, land: &str, kind: &str) {
     }
 }
 
+/// Right on the fixture World's spawn, where a character saved there comes back, rather than
+/// anywhere arrivals there land: for tests that start beside something placed by it.
+pub fn on_the_fixture_spawn() -> Option<wanderdelve_protocol::rails::Position> {
+    Some(wanderdelve_protocol::rails::Position {
+        continent: "main".into(),
+        at: [256.0, 44.15, 51.2],
+        yaw: 0.0,
+    })
+}
+
 /// A JSON object, read.
 fn json_map(json: &str) -> serde_json::Map<String, serde_json::Value> {
     match serde_json::from_str(json) {
