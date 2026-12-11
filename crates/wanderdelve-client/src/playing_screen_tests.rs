@@ -14,7 +14,7 @@ use crate::screens::join::JoinScreen;
 use crate::screens::play::PlayScreen;
 use crate::screens::playing::PlayingScreen;
 use crate::testing::{self, Server, click, fresh, wait_for, wait_for_enabled};
-use crate::worlds::{Worlds, ZipWorlds};
+use crate::worlds::{AppWorlds, Worlds};
 use wanderdelve_source::Package;
 
 /// The fixture World's Game's id among your worlds.
@@ -26,29 +26,27 @@ fn fixture() -> Package {
 }
 
 /// Your worlds in data folder `dir`: its Games, of the releases installed in its packages.
-fn worlds_in(dir: &Path) -> ZipWorlds {
-    ZipWorlds::new(dir.join("worlds"))
-        .with_packages(dir.join("packages"))
-        .with_games(dir.join("games"))
+fn worlds_in(dir: &Path) -> AppWorlds {
+    AppWorlds::new(dir.join("games"), dir.join("packages"))
 }
 
 /// Your worlds in data folder `dir`, World `world` among them as the Game Fixture.
-fn your_game(dir: &Path, world: &mut Package) -> ZipWorlds {
+fn your_game(dir: &Path, world: &mut Package) -> AppWorlds {
     testing::game_of(dir, "fixture", "Fixture", world);
     worlds_in(dir)
 }
 
 /// What your worlds know the fixture World a server runs by, its release installed among them.
-fn served_id(worlds: &ZipWorlds) -> String {
+fn served_id(worlds: &AppWorlds) -> String {
     worlds
         .by_hash(&testing::world_release(&mut fixture()).hash)
         .expect("the fixture World's release installed")
 }
 
 /// The fixture World among your worlds, with a human of no class, yours as Nev.
-fn your_worlds(dir: &Path) -> ZipWorlds {
+fn your_worlds(dir: &Path) -> AppWorlds {
     let worlds = your_game(dir, &mut fixture());
-    Saves::open(worlds.saves(FIXTURE))
+    Saves::open(worlds.saves(FIXTURE).unwrap())
         .unwrap()
         .create_character(&NewCharacter {
             player: "Nev".into(),
@@ -182,7 +180,7 @@ fn with_no_server_enter_plays_alone_and_leaving_saves() {
 
     // It never moved, so what's saved to the world's own save file is its health and when it was
     // last seen.
-    let saved = Saves::open(worlds.saves(FIXTURE))
+    let saved = Saves::open(worlds.saves(FIXTURE).unwrap())
         .unwrap()
         .character(1)
         .unwrap()
@@ -294,7 +292,6 @@ fn create_makes_a_character_on_the_server() {
     let release = testing::install_releases(&shared.folders.packages(), &mut knights_at_sea());
     let worlds = worlds_in(data.path());
     let id = release.file_stem().unwrap().to_str().unwrap().to_owned();
-    worlds.set_player_name(&id, "Nev").unwrap();
     shared.worlds = Arc::new(worlds.clone());
     shared.server = Some(server.addr.clone());
 
@@ -309,11 +306,8 @@ fn create_makes_a_character_on_the_server() {
 fn on_an_open_server_you_log_in_to_make_and_play_characters() {
     let server = Server::open_of_world(&mut knights_at_sea());
     let (data, mut shared) = fresh();
-    let release = testing::install_releases(&shared.folders.packages(), &mut knights_at_sea());
+    testing::install_releases(&shared.folders.packages(), &mut knights_at_sea());
     let worlds = worlds_in(data.path());
-    worlds
-        .set_player_name(release.file_stem().unwrap().to_str().unwrap(), "Nev")
-        .unwrap();
     shared.worlds = Arc::new(worlds);
     shared.server = Some(server.addr.clone());
 
@@ -478,7 +472,7 @@ fn alone_a_character_keeps_its_own_keys_and_has_them_next_time() {
 
     // Yours are as they were; the character's are kept with it.
     assert_eq!(harness.state().shared().options.keys.key_of("jump"), "Space");
-    let saves = Saves::open(worlds.saves(FIXTURE)).unwrap();
+    let saves = Saves::open(worlds.saves(FIXTURE).unwrap()).unwrap();
     let kept = saves.character_keys(1).unwrap().unwrap();
     assert_eq!(kept.get("jump").map(String::as_str), Some("KeyF"));
     drop(saves);
@@ -497,7 +491,7 @@ fn alone_a_character_keeps_its_own_keys_and_has_them_next_time() {
         h.query_by_label("F").is_none()
     });
     leave(&mut harness);
-    let saves = Saves::open(worlds.saves(FIXTURE)).unwrap();
+    let saves = Saves::open(worlds.saves(FIXTURE).unwrap()).unwrap();
     assert_eq!(saves.character_keys(1).unwrap(), None);
 }
 
@@ -587,7 +581,7 @@ fn drag(harness: &mut Harness<'static, App>, from: egui::Pos2, to: egui::Pos2) {
 
 /// Plays alone as a new knight, Nev's, in the fixture world, with the app's files in `dir`:
 /// the harness once you're in, the worlds, and the character's id.
-fn enter_alone_as_a_knight() -> (tempfile::TempDir, Harness<'static, App>, ZipWorlds, i64) {
+fn enter_alone_as_a_knight() -> (tempfile::TempDir, Harness<'static, App>, AppWorlds, i64) {
     enter_alone_as_a_knight_in(knights_world())
 }
 
@@ -603,10 +597,10 @@ fn quiet_knights_world() -> Package {
 /// Enters `world` alone as a human knight, as `enter_alone_as_a_knight` does.
 fn enter_alone_as_a_knight_in(
     mut world: Package,
-) -> (tempfile::TempDir, Harness<'static, App>, ZipWorlds, i64) {
+) -> (tempfile::TempDir, Harness<'static, App>, AppWorlds, i64) {
     let (dir, mut shared) = fresh();
     let worlds = your_game(dir.path(), &mut world);
-    let id = Saves::open(worlds.saves(FIXTURE))
+    let id = Saves::open(worlds.saves(FIXTURE).unwrap())
         .unwrap()
         .create_character(&NewCharacter {
             player: "Nev".into(),
@@ -648,7 +642,7 @@ fn alone_you_drag_an_ability_from_the_spellbook_onto_your_bars_and_they_keep() {
     drag(&mut harness, slot, crate::hud::slot_rect(view, 0, 11).center());
     leave(&mut harness);
 
-    let saved = Saves::open(worlds.saves(FIXTURE))
+    let saved = Saves::open(worlds.saves(FIXTURE).unwrap())
         .unwrap()
         .character(id)
         .unwrap()
@@ -724,7 +718,7 @@ fn enter_by_the_captain(quests: &[serde_json::Value]) -> (tempfile::TempDir, Har
         land.records.insert("quests", &id, object(quest.clone())).unwrap();
     }
     let worlds = your_game(dir.path(), &mut world);
-    Saves::open(worlds.saves(FIXTURE))
+    Saves::open(worlds.saves(FIXTURE).unwrap())
         .unwrap()
         .create_character(&NewCharacter {
             player: "Nev".into(),
@@ -1099,7 +1093,7 @@ fn alone_you_report_problems_from_chat_and_the_menu_and_the_save_file_keeps_them
     );
     leave(&mut harness);
 
-    let saves = Saves::open(worlds.saves(FIXTURE)).unwrap();
+    let saves = Saves::open(worlds.saves(FIXTURE).unwrap()).unwrap();
     let reports = saves.reports().unwrap();
     let said: Vec<_> = reports
         .iter()

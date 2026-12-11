@@ -48,27 +48,16 @@ impl Drop for Lan {
 }
 
 impl Host {
-    /// Runs the world at `world`, a zip or folder, or a Game's folder, on the save file at
-    /// `saves`, which it makes if there's none. A Game's World is loaded from exactly the
-    /// releases it pins, in the `packages/` beside its `games/`. This reads the whole world, so
-    /// it's slow: call it off the UI thread.
-    pub fn start(world: &Path, saves: &Path) -> Result<Host, String> {
-        let (world, running, derived) = if world.join(wanderdelve_game::GAME_FILE).is_file() {
-            let game =
-                wanderdelve_game::Game::read(world).map_err(|e| format!("couldn't read the Game: {e}"))?;
-            let running = game.lock().map_err(|e| e.to_string())?;
-            let world = game
-                .load(&game.default_packages())
-                .map_err(|e| format!("couldn't load the Game: {e}"))?;
-            let derived = wanderdelve_server::manage::derived_of(&game);
-            (world, Some(running), Some(derived))
-        } else {
-            (
-                World::open(world).map_err(|e| format!("couldn't read the world: {e}"))?,
-                None,
-                None,
-            )
-        };
+    /// Runs the Game in folder `game` on the save file at `saves`, which it makes if there's none.
+    /// Its World is loaded from exactly the releases it pins, in the `packages/` beside its
+    /// `games/`. This reads the whole world, so it's slow: call it off the UI thread.
+    pub fn start(game: &Path, saves: &Path) -> Result<Host, String> {
+        let game = wanderdelve_game::Game::read(game).map_err(|e| format!("couldn't read the Game: {e}"))?;
+        let running = Some(game.lock().map_err(|e| e.to_string())?);
+        let world = game
+            .load(&game.default_packages())
+            .map_err(|e| format!("couldn't load the Game: {e}"))?;
+        let derived = Some(wanderdelve_server::manage::derived_of(&game));
         let world = Arc::new(world);
         let path = saves.to_path_buf();
         let saves =

@@ -249,13 +249,7 @@ impl JoinScreen {
                     let have = status
                         .packages
                         .iter()
-                        .map(|p| {
-                            if p.release {
-                                worlds.has_release(&p.hash)
-                            } else {
-                                worlds.by_hash(&p.hash).is_some()
-                            }
-                        })
+                        .map(|p| p.release && worlds.has_release(&p.hash))
                         .collect();
                     Ok(Probed {
                         status,
@@ -404,35 +398,13 @@ impl JoinScreen {
                 }
             }
         }
-        if probed.status.world.release {
-            return self.download_packages(ui, shared, address, probed);
+        if !probed.status.world.release {
+            ui.label(theme::muted(
+                "It runs a World from its source folder, which it doesn't hand out. Only a Game's server can be joined.",
+            ));
+            return;
         }
-        let size = probed.status.world.size;
-        let label = if size > 0 {
-            format!("Download its world ({})", crate::manage::megabytes(size))
-        } else {
-            "Download its world".to_string()
-        };
-        if ui.button(label).clicked() {
-            let got = Arc::new(AtomicU64::new(0));
-            let (addr, pins, worlds) = (address.to_string(), shared.pins.clone(), shared.worlds.clone());
-            let (name, hash, counter) = (
-                probed.status.world.name.clone(),
-                probed.status.world.hash.clone(),
-                got.clone(),
-            );
-            let done = Loading::start(ui.ctx(), move || {
-                let zip = net::download(&addr, &pins, &hash, &|n| counter.store(n, Ordering::Relaxed))?;
-                worlds.install(&name, &zip, &hash)
-            });
-            self.downloading = Some(Download {
-                address: address.to_string(),
-                size,
-                got,
-                done,
-                ended: None,
-            });
-        }
+        self.download_packages(ui, shared, address, probed);
     }
 
     /// Offers the packages a Game's server runs that you haven't got, to download and install

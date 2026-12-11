@@ -19,7 +19,7 @@ use wanderdelve_world::World;
 use crate::folders::Folders;
 use crate::net::{self, Login};
 use crate::pins::Pins;
-use crate::worlds::{Worlds, ZipWorlds};
+use crate::worlds::{AppWorlds, Worlds};
 
 /// What the bot plays, and how.
 #[derive(Debug, Clone, clap::Parser)]
@@ -78,18 +78,16 @@ pub fn run(args: &Args, folders: &Folders, log: Log) -> Result<[f64; 3], String>
     let world = match &args.world {
         Some(path) => path.clone(),
         None => {
-            let worlds = ZipWorlds::new(folders.worlds()).with_packages(folders.packages());
+            let worlds = AppWorlds::new(folders.games(), folders.packages());
             let id = worlds.by_hash(&status.world.hash).ok_or_else(|| {
                 format!(
                     "you haven't got the world {} runs: join it in the app first, or give --world",
                     args.server
                 )
             })?;
-            worlds.files(&id).ok_or("that world can't be read")?.0
+            folders.packages().join(format!("{id}.zip"))
         }
     };
-    // A world in world files finds its biomes among the installed packages.
-    crate::packages::pool(&crate::packages::folder(&folders.packages()));
     let world = Arc::new(
         World::open_among(&world, &folders.packages()).map_err(|e| format!("can't read the world: {e}"))?,
     );

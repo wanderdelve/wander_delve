@@ -35,13 +35,7 @@ impl Folders {
 
     /// Makes the folders that don't exist yet.
     pub fn create(&self) -> io::Result<()> {
-        for dir in [
-            &self.root,
-            &self.logs(),
-            &self.worlds(),
-            &self.packages(),
-            &self.games(),
-        ] {
+        for dir in [&self.root, &self.logs(), &self.packages(), &self.games()] {
             std::fs::create_dir_all(dir)?;
         }
         Ok(())
@@ -86,11 +80,6 @@ impl Folders {
             }
         }
     }
-    /// The world zips downloaded from servers that run a world without a Game.
-    pub fn worlds(&self) -> PathBuf {
-        self.root.join("worlds")
-    }
-
     /// The servers you've saved to join.
     pub fn servers(&self) -> PathBuf {
         self.root.join("servers.toml")

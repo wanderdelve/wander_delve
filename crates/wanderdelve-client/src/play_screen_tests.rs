@@ -21,7 +21,7 @@ pub struct FakeWorlds {
 
 impl Worlds for FakeWorlds {
     fn where_they_go(&self) -> String {
-        "Put world zips in /somewhere".into()
+        "Make a Game somewhere".into()
     }
 
     fn list(&self) -> Vec<WorldEntry> {
@@ -58,7 +58,11 @@ impl Worlds for FakeWorlds {
         None
     }
 
-    fn install(&self, _name: &str, _zip: &[u8], _hash: &str) -> Result<String, String> {
+    fn has_release(&self, _hash: &str) -> bool {
+        false
+    }
+
+    fn install_release(&self, _zip: &[u8], _hash: &str) -> Result<(), String> {
         Err("these worlds take no downloads".into())
     }
 }
@@ -108,7 +112,7 @@ pub fn harness(worlds: FakeWorlds) -> Harness<'static, App> {
 fn with_no_worlds_it_says_where_they_go() {
     let mut harness = harness(FakeWorlds::default());
     wait_for(&mut harness, "No worlds yet.");
-    assert!(harness.query_by_label("Put world zips in /somewhere").is_some());
+    assert!(harness.query_by_label("Make a Game somewhere").is_some());
 }
 
 #[test]

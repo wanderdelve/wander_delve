@@ -4,7 +4,6 @@
 use std::sync::Arc;
 
 use wanderdelve_protocol::status::Status;
-use wanderdelve_world::files::Files;
 use wanderdelve_world::source::Source;
 
 use crate::loading::Loading;
@@ -62,12 +61,7 @@ impl PlayingScreen {
         self.stage = Stage::Checking(Loading::start(ctx, move || {
             let (status, _ping) = net::status(&addr, &pins)?;
             let world = worlds.by_hash(&status.world.hash);
-            let source = crate::packages::served(&status, &installed)
-                .or_else(|| {
-                    let (path, _) = worlds.files(world.as_ref()?)?;
-                    Some(Source::from(Files::open(&path).ok()?))
-                })
-                .map(Arc::new);
+            let source = crate::packages::served(&status, &installed).map(Arc::new);
             Ok(Checked {
                 status,
                 world,

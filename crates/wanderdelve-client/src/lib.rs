@@ -262,7 +262,7 @@ pub use screen::{Nav, Screen};
 use std::sync::Arc;
 
 use options::Resolution;
-use worlds::{Worlds, ZipWorlds};
+use worlds::{AppWorlds, Worlds};
 
 /// What every screen can reach.
 pub struct Shared {
@@ -322,11 +322,7 @@ impl Shared {
     /// What the screens share, with the app's files in `folders`.
     pub fn new(folders: Folders, options: Options) -> Shared {
         Shared {
-            worlds: Arc::new(
-                ZipWorlds::new(folders.worlds())
-                    .with_packages(folders.packages())
-                    .with_games(folders.games()),
-            ),
+            worlds: Arc::new(AppWorlds::new(folders.games(), folders.packages())),
             pins: Arc::new(pins::Pins::at(folders.known_servers())),
             folders,
             options,
