@@ -93,33 +93,11 @@ fn the_test_worlds_ground_grows_clutter_but_not_in_cave_mouths_on_roads_or_under
     // The floor at (100, 500) reaches over the tile's south edge.
     let floored = |c: &&Clutter| (100.0..130.0).contains(&c.x) && (500.0..512.0).contains(&c.z);
     assert_eq!(grown.iter().filter(floored).count(), 0, "none under the floor");
-    // Only what grows round the mouth grows in its cells: without it, nothing does.
+    // Nothing grows in the cells a cave mouth reaches.
     let mouth = tile
         .mouth
         .expect("the test world's tunnel mouth reaches tile (0, 0)");
-    let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
-    let files = std::sync::Arc::new(wanderdelve_world::files::Files::open(&world).unwrap());
-    let plain: Shared = std::sync::Arc::new(NoMouths(
-        wanderdelve_ground::Ground::new(files, "main").with_biomes(wanderdelve_ground::Biomes::stock()),
-    ));
-    let general = make(&plain, (0, 0));
-    assert!(general.iter().all(|c| !mouth.cells.contains(&cell(c))));
-    assert!(grown.len() > general.len(), "and some grows round the mouth");
-}
-
-/// The test world's ground, growing nothing round its cave mouths.
-struct NoMouths(wanderdelve_ground::Ground);
-
-impl crate::ground::tiles::TileSource for NoMouths {
-    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
-        self.0.tile(tx, tz)
-    }
-    fn ground_height(&self, x: f64, z: f64) -> Option<f64> {
-        crate::ground::tiles::TileSource::ground_height(&self.0, x, z)
-    }
-    fn plate_slabs(&self, px: i64, pz: i64) -> Vec<wanderdelve_ground::Slab> {
-        crate::ground::tiles::TileSource::plate_slabs(&self.0, px, pz)
-    }
+    assert!(grown.iter().all(|c| !mouth.cells.contains(&cell(c))));
 }
 
 /// The test world's ground, with a 60 ft square house standing on it at (300, 300).
@@ -195,37 +173,4 @@ fn a_tiles_pieces_fade_in_from_when_its_first_drawn_and_not_again() {
         settled.values().flatten().all(|p| p.born < -1e8),
         "settling for a picture, it shows at once"
     );
-}
-
-#[test]
-fn clutter_grows_round_the_test_worlds_cave_mouth() {
-    let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
-    let files = std::sync::Arc::new(wanderdelve_world::files::Files::open(&world).unwrap());
-    let ground =
-        wanderdelve_ground::Ground::new(files, "main").with_biomes(wanderdelve_ground::Biomes::stock());
-    let tiles: Vec<(i64, i64)> = (-1..=1)
-        .flat_map(|tz| (-1..=2).map(move |tx| (tx, tz)))
-        .filter(|&(tx, tz)| ground.mouth_rock(tx, tz).unwrap().is_some())
-        .collect();
-    assert!(!tiles.is_empty(), "the tunnel's mouth reaches a tile");
-    let source: Shared = std::sync::Arc::new(ground);
-    let (mut rock, mut on_rock) = (0, 0);
-    for &tile in &tiles {
-        let mouth = source.mouth_rock(tile.0, tile.1).unwrap();
-        assert!(!mouth.lips.is_empty(), "{tile:?}: its lip");
-        rock += mouth.rock.len();
-        let (x0, z0) = (tile.0 as f64 * 512.0, tile.1 as f64 * 512.0);
-        let cells = source.tile(tile.0, tile.1).unwrap().mouth.unwrap().cells;
-        // Stones and crags in the mouth's cells lie on its rock: the general rules grow none there.
-        on_rock += make(&source, tile)
-            .iter()
-            .filter(|c| matches!(c.kind, "crag" | "pebble" | "stone"))
-            .filter(|c| {
-                let k = ((c.z - z0) / 8.0).floor() as usize * 64 + ((c.x - x0) / 8.0).floor() as usize;
-                cells.contains(&k)
-            })
-            .count();
-    }
-    assert!(rock > 0, "the rock by the lip");
-    assert!(on_rock > 0, "rock and stones in the mouth");
 }

@@ -23,8 +23,6 @@ use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
 use wanderdelve_ground::{CELL_FT, PLATE_FT, SLAB_REACH_FT, TILE_CELLS, TILE_FT};
 
 use crate::clutter::covers::{covered_cells, covers_over};
-use crate::clutter::mouths::{Faces, Mouths, mouth_clutter};
-use crate::clutter::place::STEEP_DEG;
 
 /// How far from the camera clutter's drawn.
 pub const RADIUS_FT: f32 = 240.0;
@@ -128,7 +126,7 @@ fn slabs_near(source: &Shared, tile: (i64, i64)) -> Vec<wanderdelve_ground::Slab
 }
 
 /// Tile `tile`'s clutter, from `source`, less what grows on roads, under level slabs, where
-/// structures stand or where cave mouths reach, and what grows round the mouths.
+/// structures stand or where cave mouths reach.
 pub fn make(source: &Shared, tile: (i64, i64)) -> Vec<Clutter> {
     let Some(own) = source.tile(tile.0, tile.1) else {
         return Vec::new();
@@ -175,49 +173,6 @@ pub fn make(source: &Shared, tile: (i64, i64)) -> Vec<Clutter> {
             .is_some_and(|r| r.get(k).is_some_and(|&v| v != 0))
     };
     let (x0, z0) = (tile.0 as f64 * TILE_FT, tile.1 as f64 * TILE_FT);
-    let round_mouths = own
-        .mouth
-        .as_ref()
-        .and_then(|pieces| Some((pieces, source.mouth_rock(tile.0, tile.1)?)))
-        .map(|(pieces, rock)| {
-            let cell_of = |x: f64, z: f64| {
-                let i = (((x - x0) / CELL_FT).floor().max(0.0) as usize).min(TILE_CELLS - 1);
-                let j = (((z - z0) / CELL_FT).floor().max(0.0) as usize).min(TILE_CELLS - 1);
-                cell(&own, &near, i, j)
-            };
-            let tags_at =
-                |x: f64, z: f64| -> Vec<String> { own.biomes.tags(cell_of(x, z).biome as u16).to_vec() };
-            // Bare rock: ground too steep to stand on, which the ground draws as rock.
-            let rock_at = |x: f64, z: f64| cell_of(x, z).slope >= STEEP_DEG;
-            let ground: Vec<f64> = pieces.corners.iter().flatten().map(|&v| f64::from(v)).collect();
-            let rock_local: Vec<f64> = rock
-                .rock
-                .iter()
-                .flat_map(|p| [p[0] - x0, p[1], p[2] - z0])
-                .collect();
-            let indices = |n: usize| (0..n as u32).collect::<Vec<u32>>();
-            let (ground_indices, rock_indices) = (indices(pieces.corners.len()), indices(rock.rock.len()));
-            let entrances = source.cave_entrances();
-            mouth_clutter(
-                tile.0,
-                tile.1,
-                &Mouths {
-                    ground: Some(Faces {
-                        positions: &ground,
-                        indices: &ground_indices,
-                    }),
-                    rock: Faces {
-                        positions: &rock_local,
-                        indices: &rock_indices,
-                    },
-                    lips: &rock.lips,
-                    entrances: &entrances,
-                    tags_at: &tags_at,
-                    rock_at: &rock_at,
-                },
-            )
-        })
-        .unwrap_or_default();
     all.into_iter()
         .filter(|c| {
             let i = (((c.x - x0) / CELL_FT).floor() as usize).min(TILE_CELLS - 1);
@@ -225,13 +180,6 @@ pub fn make(source: &Shared, tile: (i64, i64)) -> Vec<Clutter> {
             let k = j * TILE_CELLS + i;
             !mouths.contains(&k) && !covered.contains(&k) && !road(k) && !standing.at(c.x, c.z)
         })
-        // A tuft round a crag's foot can reach past the tile's edge, where it's left out rather
-        // than drawn over the next tile's.
-        .chain(
-            round_mouths
-                .into_iter()
-                .filter(|c| (x0..x0 + TILE_FT).contains(&c.x) && (z0..z0 + TILE_FT).contains(&c.z)),
-        )
         .collect()
 }
 
