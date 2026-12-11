@@ -10,6 +10,7 @@ mod kept;
 mod keys;
 mod listing;
 mod mail;
+mod package_ids;
 mod records;
 mod reports;
 mod social;
@@ -383,6 +384,24 @@ const MIGRATIONS: &[&str] = &[
         screenshot BLOB
     ) STRICT;
     CREATE INDEX problem_reports_by_player ON problem_reports (player, filed_at);",
+    // Packages: the stock items, classes, origins and professions come from packages now, named
+    // with them, as stock-items:oat-cake, stock-system:knight and stock-system:tailoring/linen-sash,
+    // and an item's status is item:<item>#<status>, since item ids can have a colon
+    // (package_ids.rs).
+    "UPDATE backpack SET entry = package_ids(entry);
+    UPDATE equipment SET entry = package_ids(entry);
+    UPDATE bag_items SET entry = package_ids(entry);
+    UPDATE letter_items SET entry = package_ids(entry);
+    UPDATE bags SET item = package_id(item);
+    UPDATE characters SET class = package_id(class), origin = package_id(origin),
+        cooldowns = package_ids(cooldowns), summons = package_ids(summons),
+        bars = package_ids(bars), phone_bars = package_ids(phone_bars),
+        title = REPLACE(title, 'stock/class/stock/', 'stock/class/stock-system:');
+    UPDATE kept_statuses SET status = package_id(status), ability = package_id(ability),
+        class = package_id(class);
+    UPDATE grid_spots SET status = package_id(status);
+    UPDATE achievements SET achievement = REPLACE(achievement, 'stock/class/stock/', 'stock/class/stock-system:'),
+        parts = REPLACE(parts, 'stock/class/stock/', 'stock/class/stock-system:');",
 ];
 
 /// A character's level and experience, as the game keeps them.
@@ -417,6 +436,7 @@ impl Saves {
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
+        package_ids::register(&conn)?;
         let mut saves = Saves { conn };
         saves.migrate()?;
         Ok(saves)
@@ -1336,6 +1356,57 @@ mod tests {
         assert!(saves.claim_invite(first, nev).unwrap());
         assert!(!saves.claim_invite(first, nev).unwrap());
         assert_eq!(saves.open_invites().unwrap(), [(second, "code2".to_string())]);
+    }
+
+    #[test]
+    fn a_save_from_before_packages_names_its_stock_ids_with_their_packages() {
+        let mut saves = Saves::in_memory().unwrap();
+        let id = saves
+            .create_character(&NewCharacter {
+                player: "Ada".into(),
+                origin: "stock/human".into(),
+                class: "stock/knight".into(),
+                ..Default::default()
+            })
+            .unwrap();
+        saves
+            .conn
+            .execute_batch(&format!(
+                r#"INSERT INTO backpack VALUES ({id}, 0, '{{"item":"stock/oat-cake","count":3}}');
+                INSERT INTO bags VALUES ({id}, 0, 'tailoring/linen-bag', 6);
+                UPDATE characters SET cooldowns = '{{"item:stock/oat-cake":12.5}}',
+                    title = 'stock/class/stock/knight' WHERE id = {id};
+                INSERT INTO grid_spots VALUES ({id}, 'top', 'item:stock/oat-cake:fed', '', 'icon');
+                INSERT INTO achievements VALUES ({id}, 'stock/class/stock/knight', 1, '[]', NULL),
+                    ({id}, 'stock/kills/10', 10, '[]', NULL);"#
+            ))
+            .unwrap();
+        let at = MIGRATIONS
+            .iter()
+            .position(|m| m.contains("package_ids(entry)"))
+            .unwrap();
+        saves.conn.pragma_update(None, "user_version", at as i64).unwrap();
+        saves.migrate().unwrap();
+        let one = |sql: &str| -> String { saves.conn.query_row(sql, [], |r| r.get(0)).unwrap() };
+        assert_eq!(
+            one("SELECT class || ' ' || origin || ' ' || cooldowns || ' ' || title FROM characters"),
+            r#"stock-system:knight stock-system:human {"item:stock-items:oat-cake":12.5} stock/class/stock-system:knight"#
+        );
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&one("SELECT entry FROM backpack")).unwrap(),
+            serde_json::json!({"item": "stock-items:oat-cake", "count": 3})
+        );
+        assert_eq!(one("SELECT item FROM bags"), "stock-system:tailoring/linen-bag");
+        assert_eq!(
+            one("SELECT status FROM grid_spots"),
+            "item:stock-items:oat-cake#fed"
+        );
+        assert_eq!(
+            one(
+                "SELECT group_concat(achievement, ' ') FROM (SELECT achievement FROM achievements ORDER BY 1)"
+            ),
+            "stock/class/stock-system:knight stock/kills/10"
+        );
     }
 
     /// Has a save file migrate again from the migration that holds `marker`, undoing those after it
