@@ -56,7 +56,8 @@ fn named<T>(list: Vec<Option<T>>, id: fn(&T) -> &str) -> Vec<T> {
         .collect()
 }
 
-/// The world's items and templates, from the collection files world.json lists by id and the
+/// The world's items and templates, from the collection files world.json lists by id, each folder
+/// of its own items no collection names as a collection of the folder's name, and the
 /// professions' collections, alphabetically, and then the other packages'. It leaves out a collection
 /// whose id or file it can't read, one with a profession's id, and items and templates with no id
 /// (readItems).
@@ -68,7 +69,19 @@ pub(crate) fn read_items(
 ) -> Library {
     let mut lib = Library::default();
     let mut collections: BTreeMap<String, Vec<Item>> = BTreeMap::new();
-    for (id, path) in each_collection(item_collections) {
+    let mut item_collections = item_collections.clone();
+    let files: Vec<String> = item_collections.values().cloned().collect();
+    for (id, _) in source.records("items") {
+        if let Some((folder, rest)) = id.split_once('/')
+            && !rest.contains('/')
+            && collection_id(folder)
+            && !files.iter().any(|p| p == &format!("items/{folder}.json"))
+            && !item_collections.contains_key(folder)
+        {
+            item_collections.insert(folder.to_string(), format!("items/{folder}.json"));
+        }
+    }
+    for (id, path) in each_collection(&item_collections) {
         if professions.contains_key(id) {
             tracing::warn!("worlds: skipping item collection {id}: a profession has that id");
             continue;

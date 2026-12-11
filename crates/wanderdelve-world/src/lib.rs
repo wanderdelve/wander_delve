@@ -405,9 +405,29 @@ impl World {
         } else {
             MAX_LEVEL
         };
-        let classes = classes::read_classes(&source, &info.classes.unwrap_or_default());
+        // A package with no World record, such as a Land read alone, has every class and
+        // profession its packages have, each profession by its own id.
+        let bare = source.records("world").is_empty();
+        let classes = info.classes.unwrap_or_else(|| match bare {
+            true => source
+                .others_records("classes")
+                .iter()
+                .map(|(slug, id, _)| source.as_seen(slug, id))
+                .collect(),
+            false => Vec::new(),
+        });
+        let classes = classes::read_classes(&source, &classes);
         let all_origins = classes::read_origins(&source);
-        let mut professions = professions::read_professions(&source, &info.professions.unwrap_or_default());
+        let picked = info.professions.unwrap_or_else(|| match bare {
+            true => source
+                .others_records("professions")
+                .iter()
+                .filter(|(_, _, v)| v.get(source::OVERRIDES).is_none())
+                .map(|(slug, id, _)| (id.clone(), source.as_seen(slug, id)))
+                .collect(),
+            false => BTreeMap::new(),
+        });
+        let mut professions = professions::read_professions(&source, &picked);
         let mut library = items::read_items(
             &source,
             &info.item_collections.unwrap_or_default(),
@@ -891,6 +911,24 @@ mod tests {
         assert!(w.allows("", "stock-system:knight"));
         assert_eq!(w.spawn_of("", None), None);
         assert_eq!(w.level_cap, 20);
+    }
+
+    #[test]
+    fn a_folder_of_items_no_collection_names_is_a_collection_of_its_name() {
+        let w = TestWorld::new(r#"{}"#, &["main"])
+            .record("items", "stash/ring", r#"{"id": "ring", "name": "Ring"}"#)
+            .open();
+        assert!(w.items.item("stash/ring").is_some());
+    }
+
+    #[test]
+    fn a_package_with_no_world_record_has_every_class_and_profession_its_packages_have() {
+        let mut land = testing::bare();
+        land.records = wanderdelve_source::Records::default();
+        let (_dir, _path, set) = testing::set_with(&mut land);
+        let w = World::read_package(set, "bare").unwrap();
+        assert!(w.class("stock-system:knight").is_some());
+        assert!(w.professions.contains_key("mining"));
     }
 
     #[test]
