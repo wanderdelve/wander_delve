@@ -7,7 +7,6 @@ use serde::Deserialize;
 use wanderdelve_source::PackageSet;
 
 use crate::Ground;
-use crate::Source;
 
 /// The asset kind cave themes are.
 pub const KIND: &str = "cave-themes";
@@ -84,13 +83,8 @@ impl Ground {
         let Some(name) = &b.theme else {
             return CaveTheme::plain(b.hewn);
         };
-        let found = match &**self.source() {
-            Source::Package(world) => find(&world.set, Some(&world.slug), name),
-            Source::Files(_) => match crate::world_files::packages() {
-                Some(set) => find(&set, None, name),
-                None => Ok(None),
-            },
-        };
+        let world = &**self.source();
+        let found = find(&world.set, Some(&world.slug), name);
         match found {
             Ok(Some(theme)) => theme,
             Ok(None) => {

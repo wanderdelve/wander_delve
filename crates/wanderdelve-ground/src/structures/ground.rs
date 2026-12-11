@@ -4,8 +4,6 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use wanderdelve_world::source::Source;
-
 use super::{PlacedStructure, Placement, PreparedStructure, Structure, StructureLooks, place, prepare};
 use crate::things::Thing;
 use crate::{Ground, PLATE_FT, Result, TILE_FT};
@@ -30,15 +28,11 @@ impl Ground {
             let Ok(mut s) = serde_json::from_value::<Structure>(data) else {
                 return Ok(None);
             };
-            let looks = match &*self.source {
-                Source::Package(world) => Some(
-                    *self
-                        .looks
-                        .get_or_init(|| StructureLooks::of(&world.set, &world.slug)),
-                ),
-                Source::Files(_) => crate::world_files::looks(),
-            };
-            s.wear(looks);
+            let world = &*self.source;
+            let looks = *self
+                .looks
+                .get_or_init(|| StructureLooks::of(&world.set, &world.slug));
+            s.wear(Some(looks));
             Ok(Some(Arc::new(s)))
         })
     }

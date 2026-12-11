@@ -244,16 +244,15 @@ struct WorldJson {
 }
 
 impl World {
-    /// Reads the world in a folder or zip, or the World package in a folder or release zip (one
-    /// with a `package.json`).
+    /// Reads the World package in a folder or release zip, alone: one that needs no other package.
     pub fn open(path: &Path) -> Result<Self, Error> {
-        if wanderdelve_source::files::is_package(path) {
-            let set = wanderdelve_source::PackageSet::open(&[path.to_path_buf()])
-                .map_err(|e| Error::Package(e.to_string()))?;
-            let slug = set.members()[0].slug().to_string();
-            return Self::read_package(Arc::new(set), &slug);
+        if !wanderdelve_source::files::is_package(path) {
+            return Err(Error::Package(format!("{} isn't a package", path.display())));
         }
-        Self::read(Files::open(path)?)
+        let set = wanderdelve_source::PackageSet::open(&[path.to_path_buf()])
+            .map_err(|e| Error::Package(e.to_string()))?;
+        let slug = set.members()[0].slug().to_string();
+        Self::read_package(Arc::new(set), &slug)
     }
 
     /// Reads the world at `path` as `open` does, a World package among the packages in folder
@@ -261,7 +260,7 @@ impl World {
     /// each, other than itself.
     pub fn open_among(path: &Path, packages: &Path) -> Result<Self, Error> {
         if !wanderdelve_source::files::is_package(path) {
-            return Self::open(path);
+            return Err(Error::Package(format!("{} isn't a package", path.display())));
         }
         let package = |e: wanderdelve_source::Error| Error::Package(e.to_string());
         let own = wanderdelve_source::Manifest::read(
@@ -373,20 +372,11 @@ impl World {
             .collect()
     }
 
-    /// Reads the world in `files`.
-    pub fn read(files: Files) -> Result<Self, Error> {
-        let files = Arc::new(files);
-        Self::read_from(Source::from(files.clone()), files)
-    }
-
-    /// Reads World package `slug` of `set`. Its `files` are the package's folder, which has no
-    /// world's files: what reads the world reads its `source`.
+    /// Reads World package `slug` of `set`. Its `files` are the package's folder or release, for
+    /// what hashes it: what reads the world reads its `source`.
     pub fn read_package(set: Arc<wanderdelve_source::PackageSet>, slug: &str) -> Result<Self, Error> {
         let source = Source::package(set, slug).map_err(|e| Error::Package(e.to_string()))?;
-        let (root, release) = match &source {
-            Source::Package(p) => (p.folder.root().to_path_buf(), p.folder.is_release()),
-            Source::Files(_) => unreachable!("Source::package gives a package"),
-        };
+        let (root, release) = (source.folder.root().to_path_buf(), source.folder.is_release());
         let files = if release {
             Files::open(&root)?
         } else {
@@ -932,13 +922,14 @@ mod tests {
     }
 
     #[test]
-    fn refuses_other_versions_and_bad_json() {
-        let world = |json: &str| {
-            let dir = tempfile::tempdir().unwrap();
-            std::fs::write(dir.path().join("world.json"), json).unwrap();
-            World::open(dir.path())
-        };
-        assert!(matches!(world(r#"{"version": 1}"#), Err(Error::Version(1))));
-        assert!(matches!(world("{nope"), Err(Error::Json(..))));
+    fn refuses_other_versions_and_what_isnt_a_package() {
+        let mut world = wanderdelve_source::testing::bare();
+        wanderdelve_source::testing::set_setting(&mut world, "version", serde_json::json!(1));
+        let (_dir, path, _set) = wanderdelve_source::testing::set_with(&mut world);
+        assert!(matches!(World::open(&path), Err(Error::Version(1))));
+
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("world.json"), r#"{"version": 2}"#).unwrap();
+        assert!(matches!(World::open(dir.path()), Err(Error::Package(..))));
     }
 }

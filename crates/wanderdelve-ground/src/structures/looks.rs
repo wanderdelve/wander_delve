@@ -29,31 +29,11 @@ impl StructureLooks {
         Self::gather(set, |slug| slug == own)
     }
 
-    /// Set `set`'s structure looks as world files name them: by bare id, the first package's,
-    /// in order of slug, that has it.
-    pub fn installed(set: &PackageSet) -> &'static StructureLooks {
-        Self::gather(set, |_| true)
-    }
-
-    /// The looks given as the stock data files have them: `themes`, a file of `themes` and
-    /// `styles`, and `hulls`, of `hulls`, each by bare id. What fixture tests stand world files'
-    /// structures in (`world_files::use_looks`).
-    pub fn of_files(themes: &str, hulls: &str) -> &'static StructureLooks {
-        let themes: Value = serde_json::from_str(themes).unwrap_or_default();
-        let hulls: Value = serde_json::from_str(hulls).unwrap_or_default();
-        let mut texts = BTreeMap::new();
-        for (kind, file, field) in [
-            ("themes", &themes, "themes"),
-            ("openings", &themes, "styles"),
-            ("hulls", &hulls, "hulls"),
-        ] {
-            for v in file[field].as_array().into_iter().flatten() {
-                if let Some(id) = v["id"].as_str() {
-                    texts.insert(format!("{kind}/{id}"), v.clone());
-                }
-            }
-        }
-        Self::kept(texts)
+    /// The stock structures' looks in the test package set, each by bare id too, as tests stand
+    /// structures in them.
+    #[cfg(test)]
+    pub(crate) fn stock() -> &'static StructureLooks {
+        Self::of(&wanderdelve_source::testing::fixture_set(), "stock-structures")
     }
 
     /// Set `set`'s structure looks, each by `<slug>:<id>`, and by bare id the first package's that

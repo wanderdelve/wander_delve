@@ -8,10 +8,8 @@ use wanderdelve_world::items::own_loot_table;
 use wanderdelve_world::loot::{DEFAULT_REFILL, FixedLoot, Lootable};
 
 use crate::Ground;
-use crate::caves::read_cave_objects;
 use crate::placements::Placement;
-use crate::plate::{PLATE_TILES, PLATE_VERSION, read_plate};
-use wanderdelve_world::source::Source;
+use crate::plate::PLATE_TILES;
 
 /// A placed object's settings, as far as loot reads them.
 #[derive(Debug, Default, Deserialize)]
@@ -163,69 +161,7 @@ impl Ground {
     /// networks, plates and networks in order of file name. A file it can't read is logged and
     /// left out, and a plate of another version has none.
     pub fn tile_objects(&self) -> Vec<Placement> {
-        let Some(files) = self.files() else {
-            return self.package_tile_objects();
-        };
-        let base = format!("places/continents/{}", self.continent);
-        let mut out = Vec::new();
-        let caves = files.list(&format!("{base}/caves")).unwrap_or_default();
-        for name in caves.iter().filter(|n| n.ends_with(".objects")) {
-            let slug = name.rsplit('/').next().unwrap_or("").trim_end_matches(".objects");
-            let baked = files
-                .read(&format!("{base}/caves/{slug}.bake"))
-                .is_ok_and(|b| b.is_some());
-            if !baked {
-                continue; // not baked: not in the game
-            }
-            let read = files.read(name).map_err(|e| e.to_string()).and_then(|data| {
-                let origin = self.cave_origin(slug).map_err(|e| e.to_string())?;
-                read_cave_objects(&data.unwrap_or_default(), origin).map_err(|e| e.to_string())
-            });
-            match read {
-                Ok(list) => out.extend(list.into_iter().filter(|p| p.hand || !p.id.is_empty())),
-                Err(e) => tracing::warn!("worlds: skipping {name}: {e}"),
-            }
-        }
-        let plates = files.list(&format!("{base}/plates")).unwrap_or_default();
-        for name in plates.iter().filter(|n| n.ends_with(".plate")) {
-            let Ok(Some(data)) = files.read(name) else {
-                continue;
-            };
-            let head: Vec<&str> = std::str::from_utf8(&data[..data.len().min(64)])
-                .unwrap_or("")
-                .lines()
-                .next()
-                .unwrap_or("")
-                .split_whitespace()
-                .collect();
-            let (Some(px), Some(pz)) = (
-                head.get(2).and_then(|v| v.parse::<i64>().ok()),
-                head.get(3).and_then(|v| v.parse::<i64>().ok()),
-            ) else {
-                tracing::warn!("worlds: skipping {name}: not a plate file");
-                continue;
-            };
-            if head.get(1).and_then(|v| v.parse::<i64>().ok()) != Some(PLATE_VERSION) {
-                continue;
-            }
-            match read_plate(&data, px, pz) {
-                Ok(tiles) => {
-                    let mut indexes: Vec<&usize> = tiles.keys().collect();
-                    indexes.sort();
-                    for i in indexes {
-                        out.extend(
-                            tiles[i]
-                                .placed
-                                .iter()
-                                .filter(|p| p.hand || !p.id.is_empty())
-                                .cloned(),
-                        );
-                    }
-                }
-                Err(e) => tracing::warn!("worlds: skipping {name}: {e}"),
-            }
-        }
-        out
+        self.package_tile_objects()
     }
 
     /// How far a placed object's edge is from its middle: its kind's footprint's at its scale, or
@@ -372,9 +308,7 @@ impl Ground {
         }
         // Each chunk's placements file alone: building its plates would keep the whole Land's
         // ground for a list of objects.
-        let Source::Package(package) = &**self.source() else {
-            return out;
-        };
+        let package = &**self.source();
         for (cx, cz) in chunks {
             let read = wanderdelve_source::placements::Placements::read_chunk(
                 &package.folder,

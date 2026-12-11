@@ -3,14 +3,11 @@
 
 use serde::Deserialize;
 
+use crate::Result;
 use crate::geom::{Vec3, add3, crossing, in_polygon, sub3, turn_point};
-use crate::{Result, bail};
 
 /// How far a slab's corners can be from its home corner.
 pub const SLAB_REACH_FT: f64 = 256.0;
-
-/// The version of the placed files read.
-const PLACED_VERSION: i64 = 2;
 
 /// A slab as a placed file holds it.
 #[derive(Debug, Clone, Deserialize)]
@@ -62,31 +59,6 @@ struct Stretch {
     from: f64,
     to: f64,
     by_face: bool,
-}
-
-/// Reads a placed file's slabs (.agents/formats.md). One with objects in it is from before they
-/// were placed in the tiles, and is refused.
-pub fn read_placed(data: &[u8]) -> Result<Vec<Slab>> {
-    #[derive(Deserialize)]
-    struct File {
-        #[serde(default)]
-        version: i64,
-        #[serde(default, deserialize_with = "null_is_empty")]
-        objects: Vec<serde_json::Value>,
-        #[serde(default, deserialize_with = "null_is_empty")]
-        slabs: Vec<serde_json::Value>,
-    }
-    let file: File = serde_json::from_slice(data).map_err(|e| crate::Error::new(e.to_string()))?;
-    if file.version != PLACED_VERSION {
-        bail!(
-            "version {}, and only version {PLACED_VERSION} is read",
-            file.version
-        );
-    }
-    if !file.objects.is_empty() {
-        bail!("it has objects in it, and objects are placed in the tiles now");
-    }
-    file.slabs.into_iter().map(Slab::read).collect()
 }
 
 impl Slab {
@@ -314,20 +286,6 @@ mod tests {
         let plain =
             slab(r#"{"at":[0,-6,0],"turn":[0,0,0],"outline":[[0,0],[10,0],[10,20],[0,20]],"thickness":1}"#);
         assert_eq!(plain.hull_top(5.0, 5.0), None);
-    }
-
-    #[test]
-    fn a_placed_file_of_another_version_or_with_objects_is_refused() {
-        assert!(read_placed(br#"{"version":1,"slabs":[]}"#).is_err());
-        assert!(
-            read_placed(br#"{"version":2,"objects":[{"id":"obj00001","type":"boulder","at":[1,1],"yaw":0,"scale":2}],"slabs":[]}"#)
-                .is_err()
-        );
-        assert!(
-            read_placed(br#"{"version":2,"objects":[],"slabs":[]}"#)
-                .unwrap()
-                .is_empty()
-        );
     }
 
     #[test]

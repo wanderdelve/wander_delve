@@ -4,7 +4,6 @@
 //! files store a biome by the number its metadata gives it.
 
 use std::collections::HashMap;
-use std::sync::{Arc, RwLock};
 
 use serde_json::{Map, Value};
 use wanderdelve_source::PackageSet;
@@ -15,27 +14,6 @@ use crate::biomes::Biomes;
 
 /// The asset kind biomes are.
 pub const KIND: &str = "biomes";
-
-/// The biomes grounds of old-format world files store, once a program says where they are.
-static WORLD_FILES: RwLock<Option<Arc<Biomes>>> = RwLock::new(None);
-
-/// From here on, grounds of old-format world files store the biomes numbered among `set`'s
-/// packages (`world_files::use_packages`).
-pub(crate) fn use_for_world_files(set: &PackageSet) {
-    let biomes = biome_assets(set)
-        .map(|all| numbered_biomes(&all))
-        .unwrap_or_else(|e| {
-            eprintln!("couldn't read the packages' biomes: {e}");
-            Biomes::default()
-        });
-    *WORLD_FILES.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(biomes));
-}
-
-/// The biomes grounds of old-format world files store: none till a program says where they are.
-pub fn world_files() -> Arc<Biomes> {
-    let kept = WORLD_FILES.read().unwrap_or_else(|e| e.into_inner());
-    kept.clone().unwrap_or_default()
-}
 
 /// The fields of a sub-biome that name another biome, to take its ground or clutter.
 const BORROWS: [&str; 2] = ["groundAs", "clutterAs"];

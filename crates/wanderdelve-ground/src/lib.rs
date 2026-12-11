@@ -58,7 +58,6 @@ mod structures;
 mod testworld;
 mod things;
 mod warm;
-pub mod world_files;
 
 /// A tile as drawing needs it: its corner heights, its cells' terrains and water, and its paint.
 #[derive(Clone, Debug)]
@@ -128,17 +127,14 @@ use std::any::Any;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use wanderdelve_world::files::Files;
 use wanderdelve_world::source::Source;
 
 use cache::Cache;
 use faces::{face_height, face_slope, splits_down};
-use kinds::Kinds;
 use mouths::{PIECE_FT, TILE_PIECES, half_at, piece_face, triangle_corners};
 use navfurniture::NavShut;
 use navmesh::NavMesh;
-use plate::{Tile, read_plate};
-use slabs::read_placed;
+use plate::Tile;
 use things::ThingBins;
 
 /// The sea floor's height where there are no tiles.
@@ -179,8 +175,6 @@ pub struct Ground {
     plates: Cache<(i64, i64), Option<Arc<Plate>>>,
     /// The platters read, None where there's no file.
     platters: Cache<(i64, i64), Option<Arc<platter::Platter>>>,
-    /// The world's own objects' sizes (kinds.rs).
-    kinds: Cache<(), Arc<Kinds>>,
     /// A package World's object kinds, as placements and records name them, by the key each is
     /// known by (`object_key`).
     object_keys: Cache<String, Option<String>>,
@@ -231,12 +225,7 @@ struct LandPlaced {
 }
 
 impl Ground {
-    /// Continent `continent` of a world in old-format world files.
-    pub fn new(files: Arc<Files>, continent: &str) -> Ground {
-        Ground::of(Arc::new(Source::Files(files)), continent)
-    }
-
-    /// Continent `continent` of a world, from its world files or a package.
+    /// Land `continent` of a World package.
     pub fn of(source: Arc<Source>, continent: &str) -> Ground {
         Ground {
             source,
@@ -245,7 +234,6 @@ impl Ground {
             land: Cache::default(),
             plates: Cache::default(),
             platters: Cache::default(),
-            kinds: Cache::default(),
             object_keys: Cache::default(),
             objects: Cache::default(),
             looks: std::sync::OnceLock::new(),
@@ -400,84 +388,28 @@ impl Ground {
     /// Plate (px, pz): its plate file and placed file, read the first time it's asked for, or None
     /// where it has neither.
     fn plate(&self, px: i64, pz: i64) -> Result<Option<Arc<Plate>>> {
-        self.plates.get(&(px, pz), || {
-            let files = match &*self.source {
-                Source::Files(files) => files,
-                Source::Package(package) => return self.package_plate(package, px, pz),
-            };
-            let name = format!("places/continents/{}/plates/{px}_{pz}.plate", self.continent);
-            let placed_name = format!("places/continents/{}/placed/{px}_{pz}.json", self.continent);
-            let ground = files.read(&name)?;
-            let placed = files.read(&placed_name)?;
-            if ground.is_none() && placed.is_none() {
-                return Ok(None);
-            }
-            let mut p = Plate::default();
-            if let Some(data) = ground {
-                p.tiles = read_plate(&data, px, pz).map_err(|e| e.context(&name))?;
-            }
-            if let Some(data) = placed {
-                p.slabs = read_placed(&data).map_err(|e| e.context(&placed_name))?;
-                p.structures = read_placed_structures(&data).map_err(|e| e.context(&placed_name))?;
-                // The structures bring their own objects, which stand in the way.
-                let mut objects = Vec::new();
-                for pl in &p.structures {
-                    objects.extend(self.placed_objects(pl, px, pz)?);
-                }
-                p.objects = ThingBins::new(objects);
-            }
-            Ok(Some(Arc::new(p)))
-        })
+        self.plates.get(&(px, pz), || self.package_plate(px, pz))
     }
 
     /// Platter (px, pz)'s renditions, read the first time it's asked for, or None where it has no
     /// file.
     pub fn platter(&self, px: i64, pz: i64) -> Result<Option<Arc<platter::Platter>>> {
-        self.platters.get(&(px, pz), || {
-            let name = format!("places/continents/{}/platters/{px}_{pz}.platter", self.continent);
-            let Some(files) = self.files() else {
-                return self.package_platter(px, pz);
-            };
-            match files.read(&name)? {
-                Some(data) => Ok(Some(Arc::new(
-                    platter::read_platter(&data).map_err(|e| e.context(&name))?,
-                ))),
-                None => Ok(None),
-            }
-        })
+        self.platters.get(&(px, pz), || self.package_platter(px, pz))
     }
 
     /// Every platter of the continent, by where it is, in order.
     pub fn platters(&self) -> Result<platter::Platters> {
-        let dir = format!("places/continents/{}/platters", self.continent);
         let mut out = Vec::new();
-        let Some(files) = self.files() else {
-            let mut at: Vec<(i64, i64)> = self
-                .package_chunks()
-                .into_iter()
-                .map(|(cx, cz)| platter::platter_of_plate(cx, cz).0)
-                .collect();
-            at.sort_unstable();
-            at.dedup();
-            for (qx, qz) in at {
-                if let Some(platter) = self.platter(qx, qz)? {
-                    out.push(((qx, qz), platter));
-                }
-            }
-            return Ok(out);
-        };
-        for name in files.list(&dir)? {
-            let Some(at) = name
-                .rsplit('/')
-                .next()
-                .and_then(|file| file.strip_suffix(".platter"))
-                .and_then(|stem| stem.split_once('_'))
-                .and_then(|(px, pz)| Some((px.parse().ok()?, pz.parse().ok()?)))
-            else {
-                continue;
-            };
-            if let Some(platter) = self.platter(at.0, at.1)? {
-                out.push((at, platter));
+        let mut at: Vec<(i64, i64)> = self
+            .package_chunks()
+            .into_iter()
+            .map(|(cx, cz)| platter::platter_of_plate(cx, cz).0)
+            .collect();
+        at.sort_unstable();
+        at.dedup();
+        for (qx, qz) in at {
+            if let Some(platter) = self.platter(qx, qz)? {
+                out.push(((qx, qz), platter));
             }
         }
         Ok(out)
@@ -486,9 +418,7 @@ impl Ground {
     /// A package's platter (qx, qz), its renditions made from its chunks' tiles; None where it has
     /// no chunks.
     fn package_platter(&self, qx: i64, qz: i64) -> Result<Option<Arc<platter::Platter>>> {
-        let Source::Package(package) = &*self.source else {
-            return Ok(None);
-        };
+        let package = &*self.source;
         let side = platter::PLATTER_PLATES;
         let mut out = platter::Platter::default();
         for pz in qz * side..(qz + 1) * side {
@@ -519,9 +449,7 @@ impl Ground {
 
     /// A package Land's ground chunks, (cx, cz) in order.
     pub(crate) fn package_chunks(&self) -> Vec<(i64, i64)> {
-        let Source::Package(package) = &*self.source else {
-            return Vec::new();
-        };
+        let package = &*self.source;
         let dir = format!("lands/{}/ground", self.continent);
         let mut chunks: Vec<(i64, i64)> = package
             .folder
@@ -548,31 +476,14 @@ impl Ground {
             .map_err(|e| Error::from(e).context(format!("{} chunk {cx}_{cz}", self.continent)))
     }
 
-    /// Its world files, where the world is in them.
-    pub(crate) fn files(&self) -> Option<&Arc<Files>> {
-        self.source.files()
-    }
-
-    /// One of its world files, or None for a package, which keeps caves and platters its own way.
-    pub(crate) fn file(&self, name: &str) -> Result<Option<Vec<u8>>> {
-        match self.files() {
-            Some(files) => Ok(files.read(name)?),
-            None => Ok(None),
-        }
-    }
-
     /// The world's source.
     pub fn source(&self) -> &Arc<Source> {
         &self.source
     }
 
     /// Plate (px, pz) of a package: its chunk's tiles, and the slabs and structures there.
-    fn package_plate(
-        &self,
-        package: &wanderdelve_world::source::PackageWorld,
-        px: i64,
-        pz: i64,
-    ) -> Result<Option<Arc<Plate>>> {
+    fn package_plate(&self, px: i64, pz: i64) -> Result<Option<Arc<Plate>>> {
+        let package = &*self.source;
         let (cx, cz) = (px as i32, pz as i32);
         let chunk = self.package_chunk(&package.folder, px, pz)?;
         let land = self.land_placed()?;
@@ -795,16 +706,14 @@ impl Ground {
             .flatten())
     }
 
-    /// The biomes its cells' terrains are among: a package Land's, those it lists from its
-    /// set's packages; world files', those `world_files::use_packages` gave, unless
-    /// `with_biomes` gave others.
+    /// The biomes its cells' terrains are among, those its Land lists from its set's packages,
+    /// unless `with_biomes` gave others.
     pub fn biomes(&self) -> &Arc<Biomes> {
-        self.biomes.get_or_init(|| match &*self.source {
-            Source::Files(_) => biome_assets::world_files(),
-            Source::Package(world) => Arc::new(self.land_biomes(world).unwrap_or_else(|e| {
+        self.biomes.get_or_init(|| {
+            Arc::new(self.land_biomes().unwrap_or_else(|e| {
                 eprintln!("couldn't read land {}'s biomes: {e}", self.continent);
                 Biomes::default()
-            })),
+            }))
         })
     }
 
@@ -816,10 +725,8 @@ impl Ground {
 
     /// The biomes a package Land lists in `lands/<land>/biomes.json`, found among its set's
     /// packages.
-    fn land_biomes(
-        &self,
-        world: &wanderdelve_world::source::PackageWorld,
-    ) -> std::result::Result<Biomes, String> {
+    fn land_biomes(&self) -> std::result::Result<Biomes, String> {
+        let world = &*self.source;
         let (biomes, missing) =
             biome_assets::land_biomes(&world.folder, &world.set, &world.slug, &self.continent)?;
         if !missing.is_empty() {

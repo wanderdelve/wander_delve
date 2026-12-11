@@ -28,11 +28,10 @@ use crate::faces::{face_height, splits_down};
 use crate::meshopt::{decode_index_buffer, decode_vertex_buffer};
 use crate::mouths::Mouth;
 use crate::mouths::PIECE_FT;
-use crate::placements::{Placement, read_kinds, read_placements};
+use crate::placements::Placement;
 use crate::plate::CELL_FT;
 use crate::{BODY_HEIGHTS, Error, Ground, Result, TILE_FT, bail};
 use wanderdelve_source::grid::{CELLS as GRID_CELLS, CORNERS as GRID_CORNERS};
-use wanderdelve_world::source::Source;
 
 /// The editor's voxels, which bakes are made from: their grid sets how far a bake reaches.
 pub(crate) const VOXEL_FT: f64 = 4.0;
@@ -72,8 +71,6 @@ pub(crate) const BAKE_REACH_FT: f64 = BAKE_SPILL_FT + 3.0 * VOXEL_FT;
 const UNDERGROUND_FT: f64 = 4.0;
 /// How far under the ground feet can be and still be on it.
 const GROUND_SLACK_FT: f64 = 2.0;
-
-const CAVE_OBJECTS_VERSION: &str = "3";
 
 /// What Ground::enters says a move runs into in a cave's rock.
 pub const CAVE_ROCK: &str = "a cave's rock";
@@ -193,17 +190,6 @@ pub struct MouthRock {
 
 /// How far from a mouth's lip its rock is kept for what grows on it.
 pub const MOUTH_ROCK_FT: f64 = 20.0;
-
-/// A cave layout's entrances.
-pub fn read_entrances(data: &[u8]) -> Result<Vec<CaveEntrance>> {
-    #[derive(Deserialize)]
-    struct Layout {
-        #[serde(default)]
-        entrances: Vec<CaveEntrance>,
-    }
-    let layout: Layout = serde_json::from_slice(data).map_err(|e| Error::new(e.to_string()))?;
-    Ok(layout.entrances)
-}
 
 /// Reads a bake's file, its network's origin `origin`.
 pub fn read_cave_bake(data: &[u8], origin: [i64; 3]) -> Result<CaveBake> {
@@ -575,81 +561,6 @@ fn face_meet(p: &[f64], a: usize, b: usize, c: usize, o: [f64; 3], d: [f64; 3]) 
     (t > 0.0).then_some(t)
 }
 
-/// Reads a network's objects file (client/src/v2/caveObjects.js), its origin `origin`, giving its
-/// placements in continent feet. Like its voxels and bake, they're kept from the network's origin:
-/// tiles are the 512 ft squares from it, and heights are over it.
-pub fn read_cave_objects(data: &[u8], origin: [i64; 3]) -> Result<Vec<Placement>> {
-    let text = std::str::from_utf8(data).map_err(|_| Error::new("not a cave network's objects file"))?;
-    let (head, rest) = text.split_once('\n').unwrap_or((text, ""));
-    let f: Vec<&str> = head.split_whitespace().collect();
-    if f.len() < 2 || f[0] != "objects" {
-        bail!("not a cave network's objects file");
-    }
-    if f[1] != CAVE_OBJECTS_VERSION {
-        bail!("cave objects file version {} isn't known", f[1]);
-    }
-    let mut out = read_object_lines(&rest.split('\n').collect::<Vec<_>>())?;
-    for p in &mut out {
-        p.x += origin[0] as f64;
-        p.z += origin[2] as f64;
-        if p.absolute {
-            p.y += origin[1] as f64;
-        }
-    }
-    Ok(out)
-}
-
-/// The placements in an objects file's lines: a `k` line of their kinds, and a `t <tx> <tz>` line
-/// for each tile with its `o` and `d` lines.
-fn read_object_lines(lines: &[&str]) -> Result<Vec<Placement>> {
-    let kinds = lines
-        .iter()
-        .rfind(|l| l.starts_with("k "))
-        .map(|l| read_kinds(l))
-        .unwrap_or_default();
-    let mut out = Vec::new();
-    let mut tile: Option<(f64, f64)> = None;
-    let mut o: Option<&str> = None;
-    let mut d: Vec<&str> = Vec::new();
-    let read =
-        |tile: Option<(f64, f64)>, o: Option<&str>, d: &[&str], out: &mut Vec<Placement>| -> Result<()> {
-            if let (Some((x0, z0)), Some(o)) = (tile, o) {
-                out.extend(read_placements(o, x0, z0, &kinds, d)?);
-            }
-            Ok(())
-        };
-    for line in lines {
-        if let Some(rest) = line.strip_prefix("t ") {
-            read(tile, o, &d, &mut out)?;
-            let f: Vec<&str> = rest.split_whitespace().collect();
-            let bad = || {
-                Error::new(format!(
-                    "a cave network's tile line {line:?} isn't two whole numbers"
-                ))
-            };
-            if f.len() != 2 {
-                return Err(bad());
-            }
-            let tx: i64 = f[0].parse().map_err(|_| bad())?;
-            let tz: i64 = f[1].parse().map_err(|_| bad())?;
-            tile = Some((tx as f64 * TILE_FT, tz as f64 * TILE_FT));
-            o = None;
-            d.clear();
-        } else if tile.is_some() && line.starts_with("o ") {
-            o = Some(line);
-        } else if tile.is_some() && line.starts_with("d ") {
-            d.push(line);
-        } else if !line.is_empty() && !line.starts_with("k ") {
-            bail!(
-                "cave objects line form {:?} isn't known",
-                line.split(' ').next().unwrap_or("")
-            );
-        }
-    }
-    read(tile, o, &d, &mut out)?;
-    Ok(out)
-}
-
 /// A baked network's air from a floor up to a ceiling.
 #[derive(Debug, Clone)]
 pub struct NetSpan {
@@ -668,12 +579,10 @@ pub(crate) struct LandCaves {
 }
 
 impl Ground {
-    /// A package Land's cave networks, worked out once; none for a world in world files.
+    /// A package Land's cave networks, worked out once.
     pub(crate) fn land_caves(&self) -> Result<Arc<LandCaves>> {
         self.land_caves.get(&(), || {
-            let Source::Package(package) = &**self.source() else {
-                return Ok(Arc::default());
-            };
+            let package = &**self.source();
             let caves = wanderdelve_source::land::Land::read_caves(&package.folder, &self.continent)
                 .map_err(|e| Error::from(e).context(format!("{}'s caves", self.continent)))?;
             let looks: HashMap<String, (bool, Option<String>)> = self
@@ -782,31 +691,11 @@ impl Ground {
         )
     }
 
-    /// The continent's cave networks with files, from its cave layout, read once.
+    /// The Land's cave networks, read once.
     pub fn cave_boxes(&self) -> Result<Arc<Vec<CaveBox>>> {
         self.cave_index.get(&(), || {
-            if matches!(&**self.source(), Source::Package(_)) {
-                let caves = self.land_caves()?;
-                return Ok(Arc::new(caves.networks.iter().map(|(b, _)| b.clone()).collect()));
-            }
-            let name = format!("places/continents/{}/caves/layout.json", self.continent);
-            let Some(data) = self.file(&name)? else {
-                return Ok(Arc::default());
-            };
-            #[derive(Deserialize)]
-            struct Layout {
-                #[serde(default)]
-                networks: Vec<CaveBox>,
-            }
-            let layout: Layout =
-                serde_json::from_slice(&data).map_err(|e| Error::new(format!("{name}: {e}")))?;
-            Ok(Arc::new(
-                layout
-                    .networks
-                    .into_iter()
-                    .filter(|n| n.bounds.is_some())
-                    .collect(),
-            ))
+            let caves = self.land_caves()?;
+            Ok(Arc::new(caves.networks.iter().map(|(b, _)| b.clone()).collect()))
         })
     }
 
@@ -860,67 +749,30 @@ impl Ground {
         Ok(Some(out))
     }
 
-    /// The continent's cave entrances, from its cave layout, read once.
+    /// The Land's cave entrances, read once.
     pub fn cave_entrances(&self) -> Result<Arc<Vec<CaveEntrance>>> {
-        self.cave_entrances.get(&(), || {
-            if matches!(&**self.source(), Source::Package(_)) {
-                return Ok(self.land_caves()?.entrances.clone());
-            }
-            let name = format!("places/continents/{}/caves/layout.json", self.continent);
-            let Some(data) = self.file(&name)? else {
-                return Ok(Arc::default());
-            };
-            Ok(Arc::new(read_entrances(&data).map_err(|e| e.context(&name))?))
-        })
-    }
-
-    /// Network `slug`'s origin, in continent feet: [0, 0, 0] where the layout gives none.
-    pub(crate) fn cave_origin(&self, slug: &str) -> Result<[i64; 3]> {
-        Ok(self
-            .cave_boxes()?
-            .iter()
-            .find(|b| b.slug == slug)
-            .map_or([0; 3], |b| b.origin))
+        self.cave_entrances
+            .get(&(), || Ok(self.land_caves()?.entrances.clone()))
     }
 
     /// Network `slug`'s bake, read once, or None where it has none. Line of sight looks through
     /// it with CaveBake::clear.
     pub fn cave_bake_of(&self, slug: &str) -> Result<Option<Arc<CaveBake>>> {
         self.bakes.get(&slug.to_string(), || {
-            if matches!(&**self.source(), Source::Package(_)) {
-                let caves = self.land_caves()?;
-                return Ok(caves
-                    .networks
-                    .iter()
-                    .find(|(b, _)| b.slug == slug)
-                    .map(|(_, n)| Arc::new(CaveBake::of(n.origin, bake(n)))));
-            }
-            let name = format!("places/continents/{}/caves/{slug}.bake", self.continent);
-            let Some(data) = self.file(&name)? else {
-                return Ok(None);
-            };
-            let origin = self.cave_origin(slug)?;
-            Ok(Some(Arc::new(
-                read_cave_bake(&data, origin).map_err(|e| e.context(&name))?,
-            )))
+            let caves = self.land_caves()?;
+            Ok(caves
+                .networks
+                .iter()
+                .find(|(b, _)| b.slug == slug)
+                .map(|(_, n)| Arc::new(CaveBake::of(n.origin, bake(n)))))
         })
     }
 
-    /// The objects placed in network `slug`, from its objects file, read once.
+    /// The objects placed in network `slug`, read once.
     pub(crate) fn cave_objects_of(&self, slug: &str) -> Result<Arc<Vec<Placement>>> {
         self.cave_objects.get(&slug.to_string(), || {
-            if matches!(&**self.source(), Source::Package(_)) {
-                let caves = self.land_caves();
-                return Ok(caves.map(|c| c.objects.get(slug).cloned().unwrap_or_default()));
-            }
-            let name = format!("places/continents/{}/caves/{slug}.objects", self.continent);
-            let Some(data) = self.file(&name)? else {
-                return Ok(Ok(Arc::default()));
-            };
-            let origin = self.cave_origin(slug)?;
-            Ok(read_cave_objects(&data, origin)
-                .map(Arc::new)
-                .map_err(|e| e.context(&name)))
+            let caves = self.land_caves();
+            Ok(caves.map(|c| c.objects.get(slug).cloned().unwrap_or_default()))
         })?
     }
 
@@ -1117,63 +969,5 @@ impl Ground {
             }
         }
         Ok(false)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn reads_a_layouts_entrances() {
-        let layout = br#"{"version":3,"networks":[],"entrances":[
-            {"style":"mine","width":18,"length":64,"slope":"down","id":"e1","net":"old-mine","yaw":180,"mouth":[14000,99.5,13330],"point":"p2"},
-            {"style":"natural","width":22,"length":40,"id":"e2","net":"far","mouth":[10,2,-4]}
-        ]}"#;
-        let got = read_entrances(layout).unwrap();
-        let want = [
-            CaveEntrance {
-                id: "e1".into(),
-                net: "old-mine".into(),
-                mouth: [14000.0, 99.5, 13330.0],
-                yaw: 180.0,
-                width: 18.0,
-            },
-            CaveEntrance {
-                id: "e2".into(),
-                net: "far".into(),
-                mouth: [10.0, 2.0, -4.0],
-                yaw: 0.0,
-                width: 22.0,
-            },
-        ];
-        assert_eq!(got, want);
-        assert!(read_entrances(br#"{"networks":[]}"#).unwrap().is_empty());
-        assert!(read_entrances(b"{").is_err());
-    }
-
-    /// The Go server's testdata/cave.objects: a lamp in tile -1, 0 with its settings, then two
-    /// stools in tile 0, 0, all from the network's origin.
-    #[test]
-    fn reads_cave_objects() {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/cave.objects");
-        let data = std::fs::read(path).unwrap();
-        let got = read_cave_objects(&data, [0, 0, 0]).unwrap();
-        let kinds: Vec<&str> = got.iter().map(|p| p.kind.as_str()).collect();
-        assert_eq!(kinds, ["lamp", "built:stool001", "built:stool001"]);
-        assert_eq!(got[0].id, "objlamp2");
-        assert!(got[0].x < 0.0 && got[1].x >= 0.0);
-        assert!(got.iter().all(|p| p.absolute));
-        let moved = read_cave_objects(&data, [100, -8, 200]).unwrap();
-        assert_eq!(
-            (
-                moved[1].x - got[1].x,
-                moved[1].y - got[1].y,
-                moved[1].z - got[1].z
-            ),
-            (100.0, -8.0, 200.0)
-        );
-        assert!(read_cave_objects(b"objects 2\n", [0; 3]).is_err());
-        assert!(read_cave_objects(b"objects 3\nq 1\n", [0; 3]).is_err());
     }
 }

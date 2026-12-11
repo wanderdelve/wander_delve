@@ -101,7 +101,6 @@ fn a_package_land_is_walked_as_plates_were() {
     assert!(tile.water.is_none() && tile.steep.is_none());
     assert!(platter.plates[&1].heights.iter().all(|&h| h == 10.0));
     assert!(g.platter(1, 0).unwrap().is_none());
-    assert!(g.source().files().is_none());
 }
 
 /// A package whose Land `main`, its ground at 10 ft, has network `pit`: a room 60 ft square whose

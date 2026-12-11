@@ -303,7 +303,7 @@ fn drop() {
 fn nav_dungeon() -> PreparedStructure {
     let data = std::fs::read(crate::testworld::testdata("dngn0001.json")).unwrap();
     let mut s = serde_json::from_slice::<Structure>(&data).unwrap();
-    s.wear(Some(crate::world_files::stock_looks()));
+    s.wear(Some(crate::structures::StructureLooks::stock()));
     prepare(&s)
 }
 

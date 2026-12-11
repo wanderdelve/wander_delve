@@ -260,7 +260,10 @@ mod tests {
         let hull = StructureHull {
             shape: "carrack".into(),
             scale: Some(1.0),
-            found: crate::world_files::stock_looks().hulls.get("carrack").cloned(),
+            found: crate::structures::StructureLooks::stock()
+                .hulls
+                .get("carrack")
+                .cloned(),
         };
         assert_eq!(hull_facets(&hull).len(), CARRACK_FACETS);
     }

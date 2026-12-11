@@ -117,10 +117,6 @@ fn main() -> anyhow::Result<()> {
                     None => bail!("the world has no continents"),
                 },
             };
-            if let Some(dir) = &packages {
-                let set = wanderdelve_source::PackageSet::in_folder(dir)?;
-                wanderdelve_ground::world_files::use_packages(&set);
-            }
             let ground = Arc::new(Ground::of(world.source.clone(), &continent));
             let height = |x: f64, z: f64| ground.height_at(x, z).ok().flatten().unwrap_or(views::EMPTY_FT);
             std::fs::create_dir_all(&out)?;
@@ -132,23 +128,16 @@ fn main() -> anyhow::Result<()> {
                 use wanderdelve_render::day_night::{MIDNIGHT, sky_at};
                 renderer.sky = wanderdelve_render::sky::Sky::at(&sky_at(MIDNIGHT));
             }
-            renderer.ground = Some(match &packages {
-                Some(dir) => {
-                    let set = wanderdelve_source::PackageSet::in_folder(dir)?;
-                    let catalogue = Catalogue::read(&set)?.with_world(&world.files)?;
-                    let grounds = wanderdelve_render::ground::textures::GroundTextures::read(&set)?;
-                    println!(
-                        "{} kinds of object from {}",
-                        catalogue.recipes.len(),
-                        dir.display()
-                    );
-                    Arc::new(WithObjects {
-                        inner: ground.clone(),
-                        catalogue: Arc::new(catalogue),
-                        grounds: Arc::new(grounds),
-                    })
-                }
-                None => ground.clone(),
+            renderer.ground = Some({
+                let set = &world.source.set;
+                let catalogue = Catalogue::read(set)?.owned_by(&world.source.slug);
+                let grounds = wanderdelve_render::ground::textures::GroundTextures::read(set)?;
+                println!("{} kinds of object", catalogue.recipes.len());
+                Arc::new(WithObjects {
+                    inner: ground.clone(),
+                    catalogue: Arc::new(catalogue),
+                    grounds: Arc::new(grounds),
+                })
             });
             let picture = Offscreen::new(&gpu, size.0, size.1);
             for (n, view) in list.iter().enumerate() {

@@ -2,7 +2,6 @@
 //! are and what the app knew then.
 
 use wanderdelve_protocol::create::ProblemReport;
-use wanderdelve_world::source::Source;
 
 use crate::Shared;
 use crate::character_keys::Store;
@@ -40,22 +39,13 @@ impl Session {
     /// A report of `kind` saying `note`, with what the app knows now.
     fn report(&self, kind: String, note: String) -> ProblemReport {
         let (world, release) = match self.source.as_deref() {
-            Some(Source::Package(world)) => {
+            Some(world) => {
                 let version = world
                     .set
                     .get(&world.slug)
                     .map(|m| m.manifest.version.to_string())
                     .unwrap_or_default();
                 (world.slug.clone(), format!("{} {version}", world.slug))
-            }
-            Some(source @ Source::Files(_)) => {
-                let name = source
-                    .settings()
-                    .ok()
-                    .flatten()
-                    .and_then(|s| s.get("name")?.as_str().map(str::to_string))
-                    .unwrap_or_default();
-                (name, "files".into())
             }
             None => Default::default(),
         };

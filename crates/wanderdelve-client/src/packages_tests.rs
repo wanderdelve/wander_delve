@@ -34,40 +34,6 @@ fn the_packages_object_definitions_are_read_once_and_kept() {
 }
 
 #[test]
-fn a_worlds_own_objects_are_laid_over_the_packages() {
-    let world = tempfile::tempdir().unwrap();
-    std::fs::write(world.path().join("world.json"), "{}").unwrap();
-    std::fs::create_dir(world.path().join("objects")).unwrap();
-    let recipe = testing::folder().join("stock-objects/assets/objects/bfarm001.object.json");
-    std::fs::copy(&recipe, world.path().join("objects/mine0001.json")).unwrap();
-    let files = wanderdelve_world::files::Files::open(world.path()).unwrap();
-    assert!(Arc::ptr_eq(
-        &crate::packages::catalogue_with(&assets(), None),
-        &crate::packages::catalogue(&assets())
-    ));
-    let both = crate::packages::catalogue_with(&assets(), Some(&files));
-    assert_eq!(both.recipes.len(), RECIPES + 1);
-    assert!(both.recipes.contains_key("built:mine0001"));
-    std::fs::write(world.path().join("objects/broken01.json"), "{").unwrap();
-    let files = wanderdelve_world::files::Files::open(world.path()).unwrap();
-    assert_eq!(
-        crate::packages::catalogue_with(&assets(), Some(&files))
-            .recipes
-            .len(),
-        RECIPES,
-        "the packages' alone"
-    );
-}
-
-#[test]
-fn a_world_in_files_plays_from_the_pool() {
-    let dir = testing::folder();
-    let pool = crate::packages::pool(&dir);
-    assert!(Arc::ptr_eq(&pool, &crate::packages::pool(&dir)), "kept");
-    assert!(Arc::ptr_eq(&crate::packages::of(None, &dir), &pool));
-}
-
-#[test]
 fn a_package_worlds_play_draws_from_exactly_its_own_set() {
     let dir = testing::folder();
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../wanderdelve-source/testdata/package");
@@ -127,9 +93,7 @@ fn a_served_games_world_is_read_from_exactly_the_releases_it_runs() {
         .install(&release.bytes, None)
         .unwrap();
     let source = crate::packages::served(&status, dir.path()).expect("installed");
-    let wanderdelve_world::source::Source::Package(world) = &source else {
-        panic!("a package World");
-    };
+    let world = &source;
     assert_eq!(world.slug, release.manifest.slug);
     assert_eq!(world.set.len(), 1);
 

@@ -7,7 +7,6 @@ use serde_json::{Map, Value, json};
 use wanderdelve_source::land::Land;
 use wanderdelve_source::{Kind, Manifest, Package, PackageSet};
 
-use crate::files::Files;
 use crate::source::Source;
 
 fn write(root: &Path, path: &str, text: &str) {
@@ -21,54 +20,6 @@ fn map(v: Value) -> Map<String, Value> {
         Value::Object(m) => m,
         _ => panic!("not an object"),
     }
-}
-
-/// A small world in world files.
-fn files() -> (tempfile::TempDir, Source) {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path();
-    write(
-        root,
-        "world.json",
-        r#"{"version": 2, "name": "Small", "levelCap": 20, "continents": [{"key": "main", "name": "Main"}]}"#,
-    );
-    write(
-        root,
-        "creatures/gobl0001.json",
-        r#"{"id": "gobl0001", "name": "Goblin"}"#,
-    );
-    write(root, "creatures/stock/wolf.json", r#"{"name": "Wolf"}"#);
-    write(
-        root,
-        "items/mine.json",
-        r#"{"items": [{"id": "ring", "name": "Ring"}, {"name": "no id"}]}"#,
-    );
-    write(root, "models.json", r#"{"bodies": {"tyrant": {"reach": 6}}}"#);
-    write(
-        root,
-        "factions.json",
-        r#"[{"id": "fact0002", "name": "B"}, {"id": "fact0001", "name": "A"}]"#,
-    );
-    write(root, "lore/a.md", "lore");
-    write(root, "music/vale/score.json", "score");
-    write(root, "music/vale/a.mid", "piece");
-    write(
-        root,
-        "places/continents/main/quests.json",
-        r#"{"version": 1, "quests": [{"id": "q2"}, {"id": "q1"}]}"#,
-    );
-    write(
-        root,
-        "places/continents/main/layout.json",
-        r#"{"version": 2, "zones": [{"id": "z1"}], "locations": [{"id": "l1"}]}"#,
-    );
-    write(
-        root,
-        "places/continents/main/caves/layout.json",
-        r#"{"version": 3, "networks": [{"slug": "mine"}]}"#,
-    );
-    let source = Source::from(Files::open(root).unwrap());
-    (dir, source)
 }
 
 /// The same world as a package.
@@ -151,34 +102,6 @@ fn a_package_world_answers_in_records_in_order_of_id() {
         json!({"name": "Small", "levelCap": 20, "version": 2, "continents": [{"key": "main", "name": "Main"}]})
     );
     assert_eq!(package.asset("lore/a.md").as_deref(), Some(&b"lore"[..]));
-    assert!(package.files().is_none());
-}
-
-#[test]
-fn a_world_reads_the_same_from_files_and_from_a_package() {
-    let ((_a, files), (_b, package)) = (files(), package());
-    for kind in ["creatures", "items", "bodies", "factions", "classes"] {
-        assert_eq!(files.records(kind), package.records(kind), "{kind}");
-    }
-    for kind in ["quests", "zones", "locations", "cave-networks", "roads"] {
-        assert_eq!(
-            files.land_records("main", kind),
-            package.land_records("main", kind),
-            "{kind}"
-        );
-    }
-    let ids: Vec<_> = files.records("creatures").into_iter().map(|(id, _)| id).collect();
-    assert_eq!(ids, ["gobl0001", "stock/wolf"]);
-    assert_eq!(
-        files.records("items").len(),
-        1,
-        "an item without an id is left out"
-    );
-    let settings = |s: &Source| s.settings().unwrap().unwrap();
-    assert_eq!(settings(&files), settings(&package));
-    assert_eq!(files.asset("lore/a.md"), package.asset("lore/a.md"));
-    assert!(files.files().is_some() && package.files().is_none());
-    assert!(package.land_records("elsewhere", "quests").is_empty());
 }
 
 #[test]
@@ -193,7 +116,6 @@ fn a_world_opens_from_a_package_folder() {
     let (dir, _) = package();
     let world = crate::World::open(&dir.path().join("small")).unwrap();
     assert_eq!((world.name.as_str(), world.level_cap), ("Small", 20));
-    assert!(world.source.files().is_none(), "read from the package");
     assert_eq!(
         world
             .continents
@@ -219,11 +141,6 @@ fn reads_its_own_score(source: &Source) {
 #[test]
 fn a_worlds_own_score_reads_from_its_package() {
     reads_its_own_score(&package().1);
-}
-
-#[test]
-fn a_worlds_own_score_reads_from_world_files() {
-    reads_its_own_score(&files().1);
 }
 
 #[test]
@@ -294,8 +211,5 @@ fn a_world_package_opens_among_the_packages_it_depends_on() {
     );
     let opened = crate::World::open_among(&path, &packages).unwrap();
     assert_eq!(opened.name, "Small");
-    let Source::Package(p) = opened.source.as_ref() else {
-        panic!("a package World");
-    };
-    assert!(p.set.get("stock-things").is_some());
+    assert!(opened.source.set.get("stock-things").is_some());
 }

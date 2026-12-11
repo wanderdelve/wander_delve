@@ -1041,45 +1041,6 @@ fn placed_objects_wear_their_own_colours_and_wording_sharing_a_mesh_where_they_l
 }
 
 #[test]
-fn a_worlds_own_kinds_are_drawn_in_place_of_a_packages_of_the_same_id() {
-    let packages = super::Catalogue::read(&crate::testworld::assets()).unwrap();
-    let assets = stock_objects().join("assets");
-    let world = tempfile::tempdir().unwrap();
-    for dir in ["objects", "textures"] {
-        std::fs::create_dir(world.path().join(dir)).unwrap();
-    }
-    let copy = |from: &str, to: &str| std::fs::copy(assets.join(from), world.path().join(to)).unwrap();
-    // A kind of its own, and one in place of a package's: a haystack, under a barrel's id.
-    copy("objects/bfarm001.object.json", "objects/mine0001.json");
-    copy("objects/bfarm001.object.json", "objects/b008g6e7.json");
-    copy("images/bi0lpqm0.image.json", "textures/mytex001.json");
-    std::fs::write(
-        world.path().join("objects/kinds.json"),
-        r#"{"version": 1, "kinds": {}}"#,
-    )
-    .unwrap();
-    std::fs::write(world.path().join("world.json"), "{}").unwrap();
-    let files = wanderdelve_world::files::Files::open(world.path()).unwrap();
-    let both = packages.with_world(&files).unwrap();
-    let haystack = &packages.recipes["built:bfarm001"];
-    assert_eq!(
-        both.recipes.len(),
-        packages.recipes.len() + 1,
-        "its own, and none for kinds.json"
-    );
-    assert_eq!(&both.recipes["built:mine0001"], haystack);
-    assert_eq!(&both.recipes["built:b008g6e7"], haystack);
-    assert_ne!(&packages.recipes["built:b008g6e7"], haystack);
-    assert_eq!(both.images["mytex001"], packages.images["bi0lpqm0"]);
-    assert_eq!(both.images.len(), packages.images.len() + 1);
-
-    std::fs::write(world.path().join("objects/broken01.json"), "{").unwrap();
-    let files = wanderdelve_world::files::Files::open(world.path()).unwrap();
-    let error = packages.with_world(&files).unwrap_err().to_string();
-    assert!(error.contains("objects/broken01.json"), "{error}");
-}
-
-#[test]
 fn a_flowing_surfaces_strips_of_four_numbers_a_point_read_beside_leafsets() {
     let recipe = super::recipe::Recipe::parse(
         br##"{"palette": [{"color": "#3060a0"}], "pieces": [{"type": "flowingSurface", "size": [1, 1, 1], "at": [0, 0, 0],

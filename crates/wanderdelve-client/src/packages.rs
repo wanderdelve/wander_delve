@@ -10,7 +10,6 @@ use std::sync::{Arc, Mutex};
 use wanderdelve_render::characters::cast::Kit;
 use wanderdelve_render::objects::Catalogue;
 use wanderdelve_source::PackageSet;
-use wanderdelve_world::files::Files;
 use wanderdelve_world::source::Source;
 
 /// Where the packages are: `DELVE_PACKAGES`, or else `installed`.
@@ -28,8 +27,7 @@ pub fn set(dir: &Path) -> PackageSet {
 }
 
 /// The packages in folder `dir` as one set, the newest of each, read once and kept: what's drawn
-/// from where play has no set of its own, as a world in world files hasn't. Its biomes are those
-/// world files store.
+/// from outside play, as a new character is.
 pub fn pool(dir: &Path) -> Arc<PackageSet> {
     static KEPT: Mutex<Option<(PathBuf, Arc<PackageSet>)>> = Mutex::new(None);
     let mut kept = KEPT.lock().expect("the pool's lock");
@@ -39,17 +37,16 @@ pub fn pool(dir: &Path) -> Arc<PackageSet> {
         return set.clone();
     }
     let made = Arc::new(set(dir));
-    wanderdelve_ground::world_files::use_packages(&made);
     *kept = Some((dir.to_path_buf(), made.clone()));
     made
 }
 
-/// The packages play of `source` draws from: a package World's own set, exactly the releases its
-/// Game pins, or else the pool in folder `dir`.
+/// The packages play of `source` draws from: its World's own set, exactly the releases its Game
+/// pins, or else the pool in folder `dir`.
 pub fn of(source: Option<&Source>, dir: &Path) -> Arc<PackageSet> {
     match source {
-        Some(Source::Package(world)) => world.set.clone(),
-        _ => pool(dir),
+        Some(world) => world.set.clone(),
+        None => pool(dir),
     }
 }
 
@@ -120,22 +117,6 @@ pub fn ground_textures(set: &PackageSet) -> Arc<wanderdelve_render::ground::text
 pub fn kit(set: &PackageSet) -> Arc<Kit> {
     static KEPT: Mutex<Vec<(Vec<PathBuf>, Arc<Kit>)>> = Mutex::new(Vec::new());
     kept(&KEPT, set, "characters", Kit::read)
-}
-
-/// The object definitions in set `set`, with world `files`' own in place of theirs; the
-/// packages' alone, with a warning, where the world's can't be read.
-pub fn catalogue_with(set: &PackageSet, files: Option<&Files>) -> Arc<Catalogue> {
-    let packages = catalogue(set);
-    let Some(files) = files else {
-        return packages;
-    };
-    match packages.with_world(files) {
-        Ok(both) => Arc::new(both),
-        Err(e) => {
-            tracing::warn!("couldn't read the world's own objects: {e}");
-            packages
-        }
-    }
 }
 
 /// Has `audio` play sounds and music from set `set`, reading them again only when it's another

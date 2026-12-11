@@ -16,9 +16,6 @@ use crate::{Error, Result};
 /// What a copy's size is picked with, apart from what else is picked by where it stands.
 const SIZE_SALT: u32 = 0x3c6ef372;
 
-/// Where a world keeps its own objects' sizes.
-pub const KINDS_PATH: &str = "objects/kinds.json";
-
 /// A kind's footprint and height at scale 1, blocks_sight false for one you see through, and its
 /// solid's recipe, None in an older kinds file.
 #[derive(Debug, Default, Deserialize)]

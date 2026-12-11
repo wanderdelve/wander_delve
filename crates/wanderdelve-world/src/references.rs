@@ -80,12 +80,10 @@ impl World {
     }
 
     /// Whether a package World has an asset of kind `kind` by id `id`, as the World names it:
-    /// `<slug>:<id>` in package `<slug>` of its set, a bare id among its own. None for a world in
-    /// world files, which can't say.
+    /// `<slug>:<id>` in package `<slug>` of its set, a bare id among its own. None where its
+    /// package or its list of assets doesn't read.
     pub fn has_asset(&self, kind: &str, id: &str) -> Option<bool> {
-        let crate::source::Source::Package(world) = &*self.source else {
-            return None;
-        };
+        let world = &*self.source;
         let Ok((slug, id)) = world.set.resolve(&world.slug, id) else {
             return Some(false);
         };

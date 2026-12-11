@@ -287,10 +287,7 @@ impl Music {
         if let Some(kept) = self.kept.get(name) {
             return kept.clone();
         }
-        let owner = match source {
-            Source::Package(p) => p.slug.as_str(),
-            Source::Files(_) => "",
-        };
+        let owner = source.slug.as_str();
         let read = match name.contains(':') {
             true => audio.scores.score(name),
             false => source.score(name).and_then(|(json, dir)| {

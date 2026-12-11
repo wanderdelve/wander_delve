@@ -10,16 +10,13 @@ use crate::quests::{KIND_PREFIX, Quests};
 use crate::source::Source;
 
 /// Names each object kind the records name by its key, in place; a kind naming no object stays
-/// as it is. Nothing changes in world files, whose kinds are their keys.
+/// as it is.
 pub(crate) fn key_object_kinds(
     source: &Source,
     professions: &mut BTreeMap<String, Profession>,
     library: &mut Library,
     quests: &mut Quests,
 ) {
-    if !matches!(source, Source::Package(_)) {
-        return;
-    }
     let mut keys: BTreeMap<String, Option<String>> = BTreeMap::new();
     let mut key = |kind: &mut String| {
         if kind.is_empty() {

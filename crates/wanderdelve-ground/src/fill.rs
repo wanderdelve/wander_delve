@@ -5,13 +5,12 @@
 use std::f64::consts::PI;
 use std::sync::Arc;
 
-use crate::kinds::{KINDS_PATH, KindEntry, Kinds, read_kinds_file};
+use crate::kinds::KindEntry;
 use crate::placements::{Placement, placement_blocking};
 use crate::slabs::SLAB_REACH_FT;
 use crate::solids::{GroundAt, PlacedSolid, SolidPlacement, low_ceiling};
 use crate::things::{Blocking, Thing, ThingBins};
 use crate::{EMPTY_FT, Ground, Result, STEP_FT, TILE_FT, max_climb};
-use wanderdelve_world::source::Source;
 
 /// How tall a walker is, for what's in their way.
 pub const HEAD_FT: f64 = 6.0;
@@ -22,22 +21,11 @@ pub(crate) type PackageObject = (Arc<KindEntry>, Arc<Vec<String>>);
 impl Ground {
     /// The world's own objects' sizes, by type, from its objects/kinds.json, none where it hasn't
     /// one.
-    fn world_kinds(&self) -> Result<Arc<Kinds>> {
-        self.kinds.get(&(), || match self.source.asset(KINDS_PATH) {
-            Some(data) => Ok(Arc::new(read_kinds_file(&data)?)),
-            None => Ok(Arc::default()),
-        })
-    }
-
-    /// The key an object kind is known by in this world. In a package World it's `<slug>:<id>`,
-    /// the package that has the object and its id there: from `<slug>:<id>` itself, a bare id
-    /// (the World's own), or `built:<id>`, as world files and the built-in data name an object,
-    /// in whichever of its packages has it. In world files it's the kind as it is. None where a
-    /// package World has no such object.
+    /// The key an object kind is known by in this world, `<slug>:<id>`, the package that has the
+    /// object and its id there: from `<slug>:<id>` itself, a bare id (the World's own), or
+    /// `built:<id>`, as the built-in data names an object, in whichever of its packages has it.
+    /// None where the World has no such object.
     pub fn object_key(&self, kind: &str) -> Option<String> {
-        if !matches!(&*self.source, Source::Package(_)) {
-            return Some(kind.to_string());
-        }
         let found = self
             .object_keys
             .get(&kind.to_string(), || Ok(self.source.object_key(kind)));
@@ -50,12 +38,10 @@ impl Ground {
         self.object_key(kind).unwrap_or_else(|| kind.to_string())
     }
 
-    /// A package World's object of kind `kind`: its size and solid, as its definition keeps them,
-    /// and its tags, as its metadata has them. None in world files, or for an object it hasn't.
+    /// The World's object of kind `kind`: its size and solid, as its definition keeps them, and
+    /// its tags, as its metadata has them. None for an object it hasn't.
     pub(crate) fn package_object(&self, kind: &str) -> Result<Option<PackageObject>> {
-        let Source::Package(world) = &*self.source else {
-            return Ok(None);
-        };
+        let world = &*self.source;
         let Some(key) = self.object_key(kind) else {
             return Ok(None);
         };
@@ -81,29 +67,16 @@ impl Ground {
         })
     }
 
-    /// A package World's object of kind `kind`'s tags, as its metadata has them; None in world
-    /// files, where the stock objects' tags are built in, or for an object it hasn't.
+    /// The World's object of kind `kind`'s tags, as its metadata has them; None for an object it
+    /// hasn't.
     pub fn package_object_tags(&self, kind: &str) -> Option<Vec<String>> {
         let (_, tags) = self.package_object(kind).ok()??;
         Some(tags.to_vec())
     }
 
-    /// Object kind `kind`'s size: a package's object's, in a package World; in world files, an
-    /// installed package's (`world_files`), or else the world's own, if either has it.
+    /// Object kind `kind`'s size, as the package that has it defines it.
     pub(crate) fn built_kind(&self, kind: &str) -> Result<Option<Arc<KindEntry>>> {
-        if matches!(&*self.source, Source::Package(_)) {
-            return Ok(self.package_object(kind)?.map(|(entry, _)| entry));
-        }
-        let found = self
-            .objects
-            .get(&kind.to_string(), || {
-                Ok(crate::world_files::object(kind)?.map(|entry| (entry, Arc::default())))
-            })?
-            .map(|(entry, _)| entry);
-        match found {
-            Some(entry) => Ok(Some(entry)),
-            None => Ok(self.world_kinds()?.get(kind).cloned()),
-        }
+        Ok(self.package_object(kind)?.map(|(entry, _)| entry))
     }
 
     /// The object, trees among them, a placement is (client/src/v2/standing.js placedThing), or

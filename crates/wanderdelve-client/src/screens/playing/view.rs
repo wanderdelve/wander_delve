@@ -429,13 +429,8 @@ impl Session {
             Arc::new(wanderdelve_render::objects::WithObjects {
                 inner: walking.ground.clone(),
                 catalogue: match self.source.as_deref() {
-                    Some(wanderdelve_world::source::Source::Package(world)) => {
-                        Arc::new(crate::packages::catalogue(&packages).owned_by(&world.slug))
-                    }
-                    source => crate::packages::catalogue_with(
-                        &packages,
-                        source.and_then(|s| s.files()).map(|f| &**f),
-                    ),
+                    Some(world) => Arc::new(crate::packages::catalogue(&packages).owned_by(&world.slug)),
+                    None => crate::packages::catalogue(&packages),
                 },
                 grounds: crate::packages::ground_textures(&packages),
             })
