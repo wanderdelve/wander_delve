@@ -35,26 +35,102 @@
     "color": "#9fd8d0",
     "opacity": 0.8
   },
-  "clutter": {
-    "ground": [
-      {
-        "kind": "stock-objects:clutter/salt crust",
-        "per": 0.4,
-        "patches": 0.5
-      },
-      {
-        "kind": "stock-objects:clutter/pebble",
-        "per": 0.03
+  "clutter": [
+    {
+      "kind": "stock-objects:clutter/salt crust",
+      "per": 0.4,
+      "patches": 0.5
+    },
+    {
+      "kind": "stock-objects:clutter/pebble",
+      "per": 0.03
+    },
+    {
+      "kind": "stock-objects:clutter/pebble",
+      "per": 1.5,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "running": true,
+        "edge": [
+          null,
+          3
+        ]
       }
-    ],
-    "shore": [
-      {
-        "kind": "stock-objects:clutter/salt crust",
-        "per": 0.8,
-        "patches": 0.5
+    },
+    {
+      "kind": "stock-objects:clutter/stone",
+      "per": 0.35,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "running": true,
+        "edge": [
+          null,
+          3
+        ]
       }
-    ],
-    "barren": true
-  },
+    },
+    {
+      "kind": "stock-objects:clutter/pebble",
+      "per": 0.4,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "running": false,
+        "edge": [
+          null,
+          3
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/pebble",
+      "per": 1.0,
+      "water": {
+        "side": [
+          "in"
+        ],
+        "running": true,
+        "sea": false,
+        "edge": [
+          -2,
+          null
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/stone",
+      "per": 0.3,
+      "water": {
+        "side": [
+          "in"
+        ],
+        "running": true,
+        "sea": false,
+        "edge": [
+          -2,
+          null
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/salt crust",
+      "per": 0.8,
+      "patches": 0.5,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "edge": [
+          null,
+          3
+        ]
+      }
+    }
+  ],
   "subBiomes": []
 }

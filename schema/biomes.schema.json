@@ -291,33 +291,11 @@
       "additionalProperties": false
     },
     "clutter": {
-      "type": "object",
-      "description": "what's drawn on its ground, never stored",
-      "required": [
-        "ground",
-        "shore"
-      ],
-      "properties": {
-        "ground": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/clutterRule"
-          },
-          "description": "on dry ground that isn't too steep"
-        },
-        "shore": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/clutterRule"
-          },
-          "description": "on shores and banks, as well as the water's own rules"
-        },
-        "barren": {
-          "type": "boolean",
-          "description": "no reeds, lilies or water weed by its water"
-        }
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/clutterRule"
       },
-      "additionalProperties": false
+      "description": "what's drawn on its ground, never stored: each rule in turn. Nothing grows steeper than 50 degrees"
     },
     "clutterRule": {
       "type": "object",
@@ -328,7 +306,8 @@
       "properties": {
         "kind": {
           "type": "string",
-          "description": "a kind from client/src/world/clutter.js's CLUTTER"
+          "pattern": "^([a-z0-9-]+:)?.+$",
+          "description": "walk-through objects, as a variant set, <package>:<collection>/<set> such as stock-objects:clutter/fern, each piece one of its variants, or one object as <package>:<id>; a bare one is its own package's"
         },
         "per": {
           "type": "number",
@@ -340,6 +319,57 @@
           "minimum": 0,
           "maximum": 1,
           "description": "gathered into patches covering about this much"
+        },
+        "water": {
+          "type": "object",
+          "description": "grows only by water, where this says; with none, it grows on dry ground anywhere",
+          "required": [
+            "side"
+          ],
+          "properties": {
+            "side": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "in",
+                  "on",
+                  "out"
+                ]
+              },
+              "description": "which sides of the waterline: in the water, on its bed; on it, floating at its level; out of it, on dry ground within about 16 ft of it"
+            },
+            "running": {
+              "type": "boolean",
+              "description": "true by running water only, false by still only; by either when absent"
+            },
+            "sea": {
+              "type": "boolean",
+              "description": "true by the sea only, false never by it; by either when absent"
+            },
+            "edge": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "feet from the waterline, [least, most], both in: positive over it, negative under it; null for no limit at that end"
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false

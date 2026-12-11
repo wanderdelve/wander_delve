@@ -30,43 +30,195 @@
     }
   },
   "water": null,
-  "clutter": {
-    "ground": [
-      {
-        "kind": "stock-objects:clutter/fern",
-        "per": 0.5,
-        "patches": 0.5
-      },
-      {
-        "kind": "stock-objects:clutter/shade grass",
-        "per": 0.4
-      },
-      {
-        "kind": "stock-objects:clutter/mushrooms",
-        "per": 0.04
-      },
-      {
-        "kind": "stock-objects:clutter/litter",
-        "per": 0.4,
-        "patches": 0.4
-      },
-      {
-        "kind": "stock-objects:clutter/twig",
-        "per": 0.15
+  "clutter": [
+    {
+      "kind": "stock-objects:clutter/fern",
+      "per": 0.5,
+      "patches": 0.5
+    },
+    {
+      "kind": "stock-objects:clutter/shade grass",
+      "per": 0.4
+    },
+    {
+      "kind": "stock-objects:clutter/mushrooms",
+      "per": 0.04
+    },
+    {
+      "kind": "stock-objects:clutter/litter",
+      "per": 0.4,
+      "patches": 0.4
+    },
+    {
+      "kind": "stock-objects:clutter/twig",
+      "per": 0.15
+    },
+    {
+      "kind": "stock-objects:clutter/reeds",
+      "per": 1.4,
+      "patches": 0.6,
+      "water": {
+        "side": [
+          "in",
+          "out"
+        ],
+        "running": false,
+        "sea": false,
+        "edge": [
+          -1,
+          1
+        ]
       }
-    ],
-    "shore": [
-      {
-        "kind": "stock-objects:clutter/fern",
-        "per": 0.3,
-        "patches": 0.5
-      },
-      {
-        "kind": "stock-objects:clutter/twig",
-        "per": 0.2
+    },
+    {
+      "kind": "stock-objects:clutter/reeds",
+      "per": 0.5,
+      "patches": 0.35,
+      "water": {
+        "side": [
+          "in",
+          "out"
+        ],
+        "running": true,
+        "sea": false,
+        "edge": [
+          -1,
+          1
+        ]
       }
-    ]
-  },
+    },
+    {
+      "kind": "stock-objects:clutter/pebble",
+      "per": 1.5,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "running": true,
+        "edge": [
+          null,
+          3
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/stone",
+      "per": 0.35,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "running": true,
+        "edge": [
+          null,
+          3
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/pebble",
+      "per": 0.4,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "running": false,
+        "edge": [
+          null,
+          3
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/pebble",
+      "per": 1.0,
+      "water": {
+        "side": [
+          "in"
+        ],
+        "running": true,
+        "sea": false,
+        "edge": [
+          -2,
+          null
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/stone",
+      "per": 0.3,
+      "water": {
+        "side": [
+          "in"
+        ],
+        "running": true,
+        "sea": false,
+        "edge": [
+          -2,
+          null
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/lily",
+      "per": 0.3,
+      "patches": 0.45,
+      "water": {
+        "side": [
+          "on"
+        ],
+        "running": false,
+        "sea": false,
+        "edge": [
+          -6,
+          -0.5
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/waterweed",
+      "per": 0.5,
+      "patches": 0.4,
+      "water": {
+        "side": [
+          "in"
+        ],
+        "running": false,
+        "sea": false,
+        "edge": [
+          null,
+          -1.5
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/fern",
+      "per": 0.3,
+      "patches": 0.5,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "edge": [
+          null,
+          3
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/twig",
+      "per": 0.2,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "edge": [
+          null,
+          3
+        ]
+      }
+    }
+  ],
   "scatters": [
     {
       "objects": [

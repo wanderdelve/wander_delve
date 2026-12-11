@@ -36,40 +36,306 @@
     "opacity": 0.95,
     "emissive": "#16400c"
   },
-  "clutter": {
-    "ground": [
-      {
-        "kind": "stock-objects:clutter/thorn plant",
-        "per": 0.12,
-        "patches": 0.35
-      },
-      {
-        "kind": "stock-objects:clutter/wine stone",
-        "per": 0.2
-      },
-      {
-        "kind": "stock-objects:clutter/sick grass",
-        "per": 0.15,
-        "patches": 0.25
+  "clutter": [
+    {
+      "kind": "stock-objects:clutter/thorn plant",
+      "per": 0.12,
+      "patches": 0.35
+    },
+    {
+      "kind": "stock-objects:clutter/wine stone",
+      "per": 0.2
+    },
+    {
+      "kind": "stock-objects:clutter/sick grass",
+      "per": 0.15,
+      "patches": 0.25
+    },
+    {
+      "kind": "stock-objects:clutter/pebble",
+      "per": 1.5,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "running": true,
+        "edge": [
+          null,
+          3
+        ]
       }
-    ],
-    "shore": [
-      {
-        "kind": "stock-objects:clutter/wine stone",
-        "per": 0.4
-      },
-      {
-        "kind": "stock-objects:clutter/thorn plant",
-        "per": 0.15,
-        "patches": 0.3
+    },
+    {
+      "kind": "stock-objects:clutter/stone",
+      "per": 0.35,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "running": true,
+        "edge": [
+          null,
+          3
+        ]
       }
-    ],
-    "barren": true
-  },
+    },
+    {
+      "kind": "stock-objects:clutter/pebble",
+      "per": 0.4,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "running": false,
+        "edge": [
+          null,
+          3
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/pebble",
+      "per": 1.0,
+      "water": {
+        "side": [
+          "in"
+        ],
+        "running": true,
+        "sea": false,
+        "edge": [
+          -2,
+          null
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/stone",
+      "per": 0.3,
+      "water": {
+        "side": [
+          "in"
+        ],
+        "running": true,
+        "sea": false,
+        "edge": [
+          -2,
+          null
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/wine stone",
+      "per": 0.4,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "edge": [
+          null,
+          3
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/thorn plant",
+      "per": 0.15,
+      "patches": 0.3,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "edge": [
+          null,
+          3
+        ]
+      }
+    }
+  ],
   "subBiomes": [
     {
       "id": 1,
-      "name": "sparse"
+      "name": "sparse",
+      "clutter": [
+        {
+          "kind": "stock-objects:clutter/thorn plant",
+          "per": 0.12,
+          "patches": 0.35
+        },
+        {
+          "kind": "stock-objects:clutter/wine stone",
+          "per": 0.2
+        },
+        {
+          "kind": "stock-objects:clutter/sick grass",
+          "per": 0.15,
+          "patches": 0.25
+        },
+        {
+          "kind": "stock-objects:clutter/reeds",
+          "per": 1.4,
+          "patches": 0.6,
+          "water": {
+            "side": [
+              "in",
+              "out"
+            ],
+            "running": false,
+            "sea": false,
+            "edge": [
+              -1,
+              1
+            ]
+          }
+        },
+        {
+          "kind": "stock-objects:clutter/reeds",
+          "per": 0.5,
+          "patches": 0.35,
+          "water": {
+            "side": [
+              "in",
+              "out"
+            ],
+            "running": true,
+            "sea": false,
+            "edge": [
+              -1,
+              1
+            ]
+          }
+        },
+        {
+          "kind": "stock-objects:clutter/pebble",
+          "per": 1.5,
+          "water": {
+            "side": [
+              "out"
+            ],
+            "running": true,
+            "edge": [
+              null,
+              3
+            ]
+          }
+        },
+        {
+          "kind": "stock-objects:clutter/stone",
+          "per": 0.35,
+          "water": {
+            "side": [
+              "out"
+            ],
+            "running": true,
+            "edge": [
+              null,
+              3
+            ]
+          }
+        },
+        {
+          "kind": "stock-objects:clutter/pebble",
+          "per": 0.4,
+          "water": {
+            "side": [
+              "out"
+            ],
+            "running": false,
+            "edge": [
+              null,
+              3
+            ]
+          }
+        },
+        {
+          "kind": "stock-objects:clutter/pebble",
+          "per": 1.0,
+          "water": {
+            "side": [
+              "in"
+            ],
+            "running": true,
+            "sea": false,
+            "edge": [
+              -2,
+              null
+            ]
+          }
+        },
+        {
+          "kind": "stock-objects:clutter/stone",
+          "per": 0.3,
+          "water": {
+            "side": [
+              "in"
+            ],
+            "running": true,
+            "sea": false,
+            "edge": [
+              -2,
+              null
+            ]
+          }
+        },
+        {
+          "kind": "stock-objects:clutter/lily",
+          "per": 0.3,
+          "patches": 0.45,
+          "water": {
+            "side": [
+              "on"
+            ],
+            "running": false,
+            "sea": false,
+            "edge": [
+              -6,
+              -0.5
+            ]
+          }
+        },
+        {
+          "kind": "stock-objects:clutter/waterweed",
+          "per": 0.5,
+          "patches": 0.4,
+          "water": {
+            "side": [
+              "in"
+            ],
+            "running": false,
+            "sea": false,
+            "edge": [
+              null,
+              -1.5
+            ]
+          }
+        },
+        {
+          "kind": "stock-objects:clutter/wine stone",
+          "per": 0.4,
+          "water": {
+            "side": [
+              "out"
+            ],
+            "edge": [
+              null,
+              3
+            ]
+          }
+        },
+        {
+          "kind": "stock-objects:clutter/thorn plant",
+          "per": 0.15,
+          "patches": 0.3,
+          "water": {
+            "side": [
+              "out"
+            ],
+            "edge": [
+              null,
+              3
+            ]
+          }
+        }
+      ]
     },
     {
       "id": 2,

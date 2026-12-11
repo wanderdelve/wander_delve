@@ -199,3 +199,92 @@ fn level_slabs_cover_the_cells_they_lie_over_as_the_old_client_has_them() {
         }
     }
 }
+
+#[test]
+fn rules_grow_by_the_water_they_name() {
+    let water = |side: &str, rest: serde_json::Value| {
+        let mut w = serde_json::json!({"side": [side]});
+        w.as_object_mut()
+            .unwrap()
+            .extend(rest.as_object().unwrap().clone());
+        w
+    };
+    let rule = |kind: &str, water: Option<serde_json::Value>| {
+        let mut r = serde_json::json!({"kind": format!("stock-objects:clutter/{kind}"), "per": 4});
+        if let Some(w) = water {
+            r["water"] = w;
+        }
+        r
+    };
+    let biomes = wanderdelve_ground::Biomes::of(vec![(
+        0,
+        serde_json::json!({"name": "test", "clutter": [
+            rule("grass", None),
+            rule("bed", Some(water("in", serde_json::json!({"edge": [null, -1]})))),
+            rule("shallows", Some(water("in", serde_json::json!({"edge": [-1, null]})))),
+            rule("pad", Some(water("on", serde_json::json!({})))),
+            rule("bank", Some(water("out", serde_json::json!({"running": true, "edge": [0, 1]})))),
+            rule("shore", Some(water("out", serde_json::json!({"running": false})))),
+            rule("kelp", Some(water("in", serde_json::json!({"sea": true})))),
+        ]}),
+    )])
+    .unwrap();
+    // Running water 3 ft deep to the west, its bank half a foot over it, then dry ground far off.
+    let cell_at = |i: usize, _j: usize| Cell {
+        height: 10.0,
+        slope: 0.0,
+        biome: 0,
+        water: match i {
+            0..20 => Some(Water {
+                wet: true,
+                level: 13.0,
+                kind: Some(1),
+                running: true,
+                sea: false,
+            }),
+            20..40 => Some(Water {
+                wet: false,
+                level: 9.5,
+                kind: None,
+                running: true,
+                sea: false,
+            }),
+            _ => None,
+        },
+    };
+    let grown = tile_clutter(0, 0, &biomes, &looks, cell_at, |_, _| 10.0);
+    let band = |kind: &str| -> std::collections::BTreeSet<&str> {
+        grown
+            .iter()
+            .filter(|c| c.kind.starts_with(&format!("stock-objects:clutter/{kind}-")))
+            .map(|c| match c.x {
+                x if x < 160.0 => "wet",
+                x if x < 320.0 => "bank",
+                _ => "dry",
+            })
+            .collect()
+    };
+    assert_eq!(band("grass"), ["bank", "dry"].into());
+    assert_eq!(band("bed"), ["wet"].into());
+    assert!(band("shallows").is_empty(), "too deep");
+    assert_eq!(band("pad"), ["wet"].into());
+    assert_eq!(band("bank"), ["bank"].into());
+    assert!(band("shore").is_empty(), "the water's running");
+    assert!(band("kelp").is_empty(), "it isn't the sea");
+    let pads = grown.iter().filter(|c| c.kind.contains("/pad-"));
+    assert!(pads.clone().all(|c| c.y == 13.0), "pads float");
+    assert!(
+        grown
+            .iter()
+            .filter(|c| c.kind.contains("/bed-"))
+            .all(|c| c.y == 10.0)
+    );
+    let steep = |i, j| Cell {
+        slope: 50.0,
+        ..cell_at(i, j)
+    };
+    assert!(
+        tile_clutter(0, 0, &biomes, &looks, steep, |_, _| 10.0).is_empty(),
+        "nothing grows too steep to walk"
+    );
+}

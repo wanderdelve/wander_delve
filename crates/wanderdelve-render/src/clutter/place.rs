@@ -1,9 +1,9 @@
-//! Where clutter grows, as the old client's `v2/clutter.js` places it: by the water (reeds,
-//! pebbles, stones, lilies and water weed) and on dry ground by biome, from each biome's
-//! definition (`schema/biomes.schema.json`). Each rule puts `per` of a kind in each 4 ft square of a
-//! kind of place, gathered into patches covering about `patches` of it where it says.
+//! Where clutter grows: by each biome's rules (`schema/biomes.schema.json`). Each rule puts `per`
+//! of a kind in each 4 ft square of dry ground, or of the place by the water it names, gathered
+//! into patches covering about `patches` of it where it says. Nothing grows on ground too steep to
+//! walk.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use serde::Deserialize;
@@ -13,16 +13,9 @@ use crate::ground::cliffs::{hash2, value_noise};
 
 /// Cells this steep or steeper, in degrees, grow nothing.
 pub const STEEP_DEG: f64 = 50.0;
-/// How far over the water, or under it, its edge reaches.
-const EDGE_FT: f64 = 1.0;
-/// How deep running water's shallows are.
-const SHALLOW_FT: f64 = 2.0;
-/// How deep water lilies float on.
-const LILY_FT: [f64; 2] = [0.5, 6.0];
-/// How deep water weed starts.
-const WEED_FT: f64 = 1.5;
 const PATCH_FT: f64 = 60.0;
 const SEED: i32 = 0x636c_7574;
+/// The sea's water type.
 const SEA: u8 = 0;
 
 /// One instance: its kind of object, where it stands, its turn about up, its size, and which way
@@ -46,9 +39,6 @@ pub struct Look {
     pub size: [f64; 2],
     pub lie: bool,
 }
-
-/// The lily pads, which float on the water.
-const LILY: &str = "stock-objects:clutter/lily";
 
 /// A cell's water, or the water near a dry cell.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -77,102 +67,143 @@ pub struct Cell {
     pub water: Option<Water>,
 }
 
-/// A rule: a kind, how many to a 4 ft square, how much of the ground its patches cover (0 for
-/// none), and the number its rolls are picked by.
-#[derive(Debug, Clone, PartialEq)]
-struct Rule {
-    kind: String,
-    per: f64,
-    patches: f64,
-    r: i32,
+/// Which side of the waterline a rule grows on: in the water, on its bed; on it, floating; or out
+/// of it, on dry ground by it.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Side {
+    In,
+    On,
+    Out,
 }
 
-/// A rule by the water: its kind, place, per, patches, tags and whether it grows.
-type WaterRule = (
-    &'static str,
-    &'static str,
-    f64,
-    f64,
-    &'static [&'static str],
-    bool,
-);
+/// The water a rule grows by: which sides of it, still or running or either, the sea or not or
+/// either, and how far from the waterline, [least, most] with both ends in, over it positive and
+/// under it negative, either end open where it's null.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WaterDef {
+    side: Vec<Side>,
+    #[serde(default)]
+    running: Option<bool>,
+    #[serde(default)]
+    sea: Option<bool>,
+    #[serde(default)]
+    edge: Option<[Option<f64>; 2]>,
+}
 
-/// The rules by the water, each its place, the biome tags it's limited to, and whether it's a
-/// growing thing, which the barren biomes don't have.
-const WATER_RULES: [WaterRule; 10] = [
-    ("stock-objects:clutter/reeds", "stillEdge", 1.4, 0.6, &[], true),
-    ("stock-objects:clutter/reeds", "runningEdge", 0.5, 0.35, &[], true),
-    ("stock-objects:clutter/pebble", "bank", 1.5, 0.0, &[], false),
-    ("stock-objects:clutter/stone", "bank", 0.35, 0.0, &[], false),
-    ("stock-objects:clutter/pebble", "shore", 0.4, 0.0, &[], false),
-    (
-        "stock-objects:clutter/pebble",
-        "runningShallows",
-        1.0,
-        0.0,
-        &[],
-        false,
-    ),
-    (
-        "stock-objects:clutter/stone",
-        "runningShallows",
-        0.3,
-        0.0,
-        &[],
-        false,
-    ),
-    (LILY, "stillSurface", 0.3, 0.45, &[], true),
-    (LILY, "stillSurface", 0.5, 0.5, &["swamp"], false),
-    ("stock-objects:clutter/waterweed", "stillBed", 0.5, 0.4, &[], true),
-];
+impl WaterDef {
+    /// Whether it grows on `cell`, which has `water`.
+    fn takes(&self, cell: &Cell, water: &Water) -> bool {
+        let side = if water.wet {
+            self.side.iter().any(|s| matches!(s, Side::In | Side::On))
+        } else {
+            self.side.contains(&Side::Out)
+        };
+        let sea = if water.wet {
+            water.kind == Some(SEA)
+        } else {
+            water.sea
+        };
+        let edge = cell.height - water.level;
+        side && self.running.is_none_or(|r| r == water.running)
+            && self.sea.is_none_or(|s| s == sea)
+            && self
+                .edge
+                .is_none_or(|[least, most]| least.is_none_or(|l| edge >= l) && most.is_none_or(|m| edge <= m))
+    }
+}
 
 #[derive(Deserialize, Default)]
 struct BiomeDef {
     #[serde(default)]
-    tags: Vec<String>,
-    #[serde(default)]
-    clutter: BiomeClutter,
+    clutter: Vec<RuleDef>,
     #[serde(rename = "subBiomes", default)]
     sub_biomes: Vec<SubDef>,
 }
 
 #[derive(Deserialize)]
 struct SubDef {
-    clutter: Option<BiomeClutter>,
+    clutter: Option<Vec<RuleDef>>,
     #[serde(rename = "clutterAs")]
     clutter_as: Option<usize>,
 }
 
-#[derive(Deserialize, Default)]
-struct BiomeClutter {
-    #[serde(default)]
-    ground: Vec<RuleDef>,
-    #[serde(default)]
-    shore: Vec<RuleDef>,
-    #[serde(default)]
-    barren: bool,
-}
-
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 struct RuleDef {
     kind: String,
     per: f64,
     #[serde(default)]
     patches: f64,
+    #[serde(default)]
+    water: Option<WaterDef>,
 }
 
-/// Each terrain's rules on dry ground and on shores and banks, its biome's tags, and whether its
-/// biome's barren; by terrain index.
+/// A rule: a kind, how many to a 4 ft square, how much of the ground its patches cover (0 for
+/// none), the water it grows by (None for dry ground), and the number its rolls are picked by.
+#[derive(Debug, Clone, PartialEq)]
+struct Rule {
+    kind: String,
+    per: f64,
+    patches: f64,
+    water: Option<WaterDef>,
+    r: i32,
+}
+
+impl Rule {
+    /// Whether it grows on `cell`.
+    fn takes(&self, cell: &Cell) -> bool {
+        match (&self.water, &cell.water) {
+            (None, water) => !water.is_some_and(|w| w.wet),
+            (Some(_), None) => false,
+            (Some(def), Some(water)) => def.takes(cell, water),
+        }
+    }
+
+    /// Whether it floats on `cell`'s water.
+    fn floats(&self, cell: &Cell) -> bool {
+        cell.water.is_some_and(|w| w.wet) && self.water.as_ref().is_some_and(|w| w.side.contains(&Side::On))
+    }
+}
+
+/// The rules each terrain grows, by terrain index.
 struct Table {
-    ground: Vec<Vec<Rule>>,
-    shore: Vec<Vec<Rule>>,
-    tags: Vec<Vec<String>>,
-    barren: Vec<bool>,
+    rules: Vec<Vec<Rule>>,
 }
 
 /// The rules of `biomes`' terrains.
 fn table(biomes: &Biomes) -> Arc<Table> {
     biomes.derived("clutter rules", make_table)
+}
+
+/// A rule's number, from what it grows and where, so the same rule in two biomes grows the same
+/// across where they meet, and another's coming or going leaves it as it was. `n` tells apart
+/// rules alike in one list.
+fn rule_number(def: &RuleDef, n: usize) -> i32 {
+    let key = format!("{}|{:?}|{n}", def.kind, def.water);
+    // FNV-1a, kept small, as the rolls multiply it.
+    let hash = key.bytes().fold(0x811c_9dc5_u32, |h, b| {
+        (h ^ u32::from(b)).wrapping_mul(0x0100_0193)
+    });
+    (hash % (1 << 20)) as i32
+}
+
+fn rules(defs: &[RuleDef]) -> Vec<Rule> {
+    let mut seen: HashMap<String, usize> = HashMap::new();
+    defs.iter()
+        .map(|d| {
+            let n = seen.entry(format!("{}|{:?}", d.kind, d.water)).or_default();
+            let r = rule_number(d, *n);
+            *n += 1;
+            Rule {
+                kind: d.kind.clone(),
+                per: d.per,
+                patches: d.patches,
+                water: d.water.clone(),
+                r,
+            }
+        })
+        .collect()
 }
 
 fn make_table(biomes: &Biomes) -> Table {
@@ -181,99 +212,25 @@ fn make_table(biomes: &Biomes) -> Table {
         .iter()
         .map(|b| serde_json::from_value(b.definition.clone()).unwrap_or_default())
         .collect();
-    let defs = &defs;
-    let count = biomes.biomes.len() as i32;
     let numbered = |n: usize| biomes.biomes.iter().position(|b| b.number == n);
-    // A rule's `r` stays as others come and go: from its biome's place, and its terrain's in
-    // its biome, which never change.
-    let stable = |b: usize, t: usize| {
-        if t > 0 {
-            count + b as i32 * 16 + t as i32
-        } else {
-            b as i32
-        }
-    };
-    let rules = |defs: &[RuleDef], offset: i32, b: usize, t: usize| -> Vec<Rule> {
-        defs.iter()
-            .enumerate()
-            .map(|(k, d)| Rule {
-                kind: d.kind.clone(),
-                per: d.per,
-                patches: d.patches,
-                r: offset + stable(b, t) * 16 + k as i32,
-            })
-            .collect()
-    };
-    let mut table = Table {
-        ground: Vec::new(),
-        shore: Vec::new(),
-        tags: Vec::new(),
-        barren: Vec::new(),
-    };
-    for (b, def) in defs.iter().enumerate() {
+    let mut table = Table { rules: Vec::new() };
+    for def in &defs {
         for t in 0..=def.sub_biomes.len() {
             // Whose clutter it takes: its own, or its sub-biome's clutterAs biome's, or its biome's.
-            let (source, sb, st) = match t.checked_sub(1).map(|s| &def.sub_biomes[s]) {
-                Some(sub) if sub.clutter.is_some() => (sub.clutter.as_ref().unwrap(), b, t),
+            let source = match t.checked_sub(1).map(|s| &def.sub_biomes[s]) {
+                Some(SubDef {
+                    clutter: Some(own), ..
+                }) => own,
                 Some(SubDef {
                     clutter_as: Some(other),
                     ..
-                }) if numbered(*other).is_some() => {
-                    let other = numbered(*other).expect("just found");
-                    (&defs[other].clutter, other, 0)
-                }
-                _ => (&def.clutter, b, 0),
+                }) if numbered(*other).is_some() => &defs[numbered(*other).expect("just found")].clutter,
+                _ => &def.clutter,
             };
-            table.ground.push(rules(&source.ground, 64, sb, st));
-            table.shore.push(rules(&source.shore, 1024, sb, st));
-            table.tags.push(def.tags.clone());
-            // The barren biomes' own ground, by name, as the old client checks it.
-            table.barren.push(t == 0 && def.clutter.barren);
+            table.rules.push(rules(source));
         }
     }
     table
-}
-
-/// The kinds of place a cell is, for rules' places, from its height, slope in degrees and water.
-pub fn place_of(height: f64, slope: f64, water: Option<Water>) -> HashSet<&'static str> {
-    let mut places = HashSet::new();
-    let Some(water) = water else {
-        return places;
-    };
-    if slope >= STEEP_DEG || water.kind == Some(SEA) {
-        return places;
-    }
-    if water.wet {
-        let depth = water.level - height;
-        if water.running {
-            if depth < SHALLOW_FT {
-                places.insert("runningShallows");
-            }
-            if depth < EDGE_FT {
-                places.insert("runningEdge");
-            }
-        } else {
-            if depth < EDGE_FT {
-                places.insert("stillEdge");
-            }
-            if depth > LILY_FT[0] && depth < LILY_FT[1] {
-                places.insert("stillSurface");
-            }
-            if depth > WEED_FT {
-                places.insert("stillBed");
-            }
-        }
-        return places;
-    }
-    let over = height - water.level;
-    if over > 3.0 {
-        return places;
-    }
-    places.insert(if water.running { "bank" } else { "shore" });
-    if over < EDGE_FT && !water.sea {
-        places.insert(if water.running { "runningEdge" } else { "stillEdge" });
-    }
-    places
 }
 
 /// Fractal noise in about [-1, 1], as the old client's `fbm`: `wavelength` in feet, each octave
@@ -320,7 +277,7 @@ pub fn tile_clutter(
                 (tx * n as i64 + i as i64) as i32,
                 (tz * n as i64 + j as i64) as i32,
             );
-            let mut add = |kind: &str, per: f64, patches: f64, r: i32| {
+            let mut add = |kind: &str, per: f64, patches: f64, r: i32, floats: bool| {
                 let Some(look) = looks(kind).filter(|l| !l.variants.is_empty()) else {
                     return;
                 };
@@ -347,7 +304,6 @@ pub fn tile_clutter(
                 for m in 0..count {
                     let x = (f64::from(gi) + roll(m, 1)) * CELL_FT;
                     let z = (f64::from(gj) + roll(m, 2)) * CELL_FT;
-                    let floats = kind == LILY;
                     let variant = (roll(m, 5) * look.variants.len() as f64) as usize;
                     out.push(Clutter {
                         kind: look.variants[variant.min(look.variants.len() - 1)].clone(),
@@ -367,33 +323,12 @@ pub fn tile_clutter(
                     });
                 }
             };
-            let wet = cell.water.is_some_and(|w| w.wet);
-            if !wet && cell.slope < STEEP_DEG {
-                for rule in table.ground.get(cell.biome).into_iter().flatten() {
-                    add(&rule.kind, rule.per, rule.patches, rule.r);
-                }
-            }
-            if cell.water.is_none() {
+            if cell.slope >= STEEP_DEG {
                 continue;
             }
-            let places = place_of(cell.height, cell.slope, cell.water);
-            for (r, (kind, at, per, patches, tags, grows)) in WATER_RULES.iter().enumerate() {
-                let tagged = tags.is_empty()
-                    || tags.iter().any(|t| {
-                        table
-                            .tags
-                            .get(cell.biome)
-                            .is_some_and(|own| own.contains(&t.to_string()))
-                    });
-                if !places.contains(at) || !tagged || (*grows && table.barren.get(cell.biome) == Some(&true))
-                {
-                    continue;
-                }
-                add(kind, *per, *patches, r as i32);
-            }
-            if places.contains("shore") || places.contains("bank") {
-                for rule in table.shore.get(cell.biome).into_iter().flatten() {
-                    add(&rule.kind, rule.per, rule.patches, rule.r);
+            for rule in table.rules.get(cell.biome).into_iter().flatten() {
+                if rule.takes(&cell) {
+                    add(&rule.kind, rule.per, rule.patches, rule.r, rule.floats(&cell));
                 }
             }
         }

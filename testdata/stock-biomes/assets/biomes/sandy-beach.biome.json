@@ -35,46 +35,207 @@
     "color": "#3498b8",
     "opacity": 0.8
   },
-  "clutter": {
-    "ground": [
-      {
-        "kind": "stock-objects:clutter/sand grass",
-        "per": 0.15,
-        "patches": 0.3
-      },
-      {
-        "kind": "stock-objects:clutter/shell",
-        "per": 0.2
-      },
-      {
-        "kind": "stock-objects:clutter/driftwood",
-        "per": 0.015
-      },
-      {
-        "kind": "stock-objects:clutter/pebble",
-        "per": 0.06
-      },
-      {
-        "kind": "stock-objects:clutter/seaweed",
-        "per": 0.02,
-        "patches": 0.2
+  "clutter": [
+    {
+      "kind": "stock-objects:clutter/sand grass",
+      "per": 0.15,
+      "patches": 0.3
+    },
+    {
+      "kind": "stock-objects:clutter/shell",
+      "per": 0.2
+    },
+    {
+      "kind": "stock-objects:clutter/driftwood",
+      "per": 0.015
+    },
+    {
+      "kind": "stock-objects:clutter/pebble",
+      "per": 0.06
+    },
+    {
+      "kind": "stock-objects:clutter/seaweed",
+      "per": 0.02,
+      "patches": 0.2
+    },
+    {
+      "kind": "stock-objects:clutter/reeds",
+      "per": 1.4,
+      "patches": 0.6,
+      "water": {
+        "side": [
+          "in",
+          "out"
+        ],
+        "running": false,
+        "sea": false,
+        "edge": [
+          -1,
+          1
+        ]
       }
-    ],
-    "shore": [
-      {
-        "kind": "stock-objects:clutter/shell",
-        "per": 0.4
-      },
-      {
-        "kind": "stock-objects:clutter/driftwood",
-        "per": 0.03
-      },
-      {
-        "kind": "stock-objects:clutter/seaweed",
-        "per": 0.05,
-        "patches": 0.3
+    },
+    {
+      "kind": "stock-objects:clutter/reeds",
+      "per": 0.5,
+      "patches": 0.35,
+      "water": {
+        "side": [
+          "in",
+          "out"
+        ],
+        "running": true,
+        "sea": false,
+        "edge": [
+          -1,
+          1
+        ]
       }
-    ]
-  },
+    },
+    {
+      "kind": "stock-objects:clutter/pebble",
+      "per": 1.5,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "running": true,
+        "edge": [
+          null,
+          3
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/stone",
+      "per": 0.35,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "running": true,
+        "edge": [
+          null,
+          3
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/pebble",
+      "per": 0.4,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "running": false,
+        "edge": [
+          null,
+          3
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/pebble",
+      "per": 1.0,
+      "water": {
+        "side": [
+          "in"
+        ],
+        "running": true,
+        "sea": false,
+        "edge": [
+          -2,
+          null
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/stone",
+      "per": 0.3,
+      "water": {
+        "side": [
+          "in"
+        ],
+        "running": true,
+        "sea": false,
+        "edge": [
+          -2,
+          null
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/lily",
+      "per": 0.3,
+      "patches": 0.45,
+      "water": {
+        "side": [
+          "on"
+        ],
+        "running": false,
+        "sea": false,
+        "edge": [
+          -6,
+          -0.5
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/waterweed",
+      "per": 0.5,
+      "patches": 0.4,
+      "water": {
+        "side": [
+          "in"
+        ],
+        "running": false,
+        "sea": false,
+        "edge": [
+          null,
+          -1.5
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/shell",
+      "per": 0.4,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "edge": [
+          null,
+          3
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/driftwood",
+      "per": 0.03,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "edge": [
+          null,
+          3
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/seaweed",
+      "per": 0.05,
+      "patches": 0.3,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "edge": [
+          null,
+          3
+        ]
+      }
+    }
+  ],
   "subBiomes": []
 }

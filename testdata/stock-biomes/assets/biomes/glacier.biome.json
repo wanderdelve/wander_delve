@@ -36,28 +36,104 @@
     "opacity": 0.98,
     "still": 1
   },
-  "clutter": {
-    "ground": [
-      {
-        "kind": "stock-objects:clutter/ice shard",
-        "per": 0.08,
-        "patches": 0.3
-      },
-      {
-        "kind": "stock-objects:clutter/snow clump",
-        "per": 0.1,
-        "patches": 0.4
+  "clutter": [
+    {
+      "kind": "stock-objects:clutter/ice shard",
+      "per": 0.08,
+      "patches": 0.3
+    },
+    {
+      "kind": "stock-objects:clutter/snow clump",
+      "per": 0.1,
+      "patches": 0.4
+    },
+    {
+      "kind": "stock-objects:clutter/pebble",
+      "per": 1.5,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "running": true,
+        "edge": [
+          null,
+          3
+        ]
       }
-    ],
-    "shore": [
-      {
-        "kind": "stock-objects:clutter/ice shard",
-        "per": 0.4,
-        "patches": 0.5
+    },
+    {
+      "kind": "stock-objects:clutter/stone",
+      "per": 0.35,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "running": true,
+        "edge": [
+          null,
+          3
+        ]
       }
-    ],
-    "barren": true
-  },
+    },
+    {
+      "kind": "stock-objects:clutter/pebble",
+      "per": 0.4,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "running": false,
+        "edge": [
+          null,
+          3
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/pebble",
+      "per": 1.0,
+      "water": {
+        "side": [
+          "in"
+        ],
+        "running": true,
+        "sea": false,
+        "edge": [
+          -2,
+          null
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/stone",
+      "per": 0.3,
+      "water": {
+        "side": [
+          "in"
+        ],
+        "running": true,
+        "sea": false,
+        "edge": [
+          -2,
+          null
+        ]
+      }
+    },
+    {
+      "kind": "stock-objects:clutter/ice shard",
+      "per": 0.4,
+      "patches": 0.5,
+      "water": {
+        "side": [
+          "out"
+        ],
+        "edge": [
+          null,
+          3
+        ]
+      }
+    }
+  ],
   "subBiomes": [
     {
       "id": 1,
