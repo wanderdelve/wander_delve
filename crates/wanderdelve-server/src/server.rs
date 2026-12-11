@@ -134,6 +134,13 @@ impl Server {
     /// (`game/restart.rs`) and plays on, no one new comes in, and then it stops as `stop_game`
     /// does. With no one playing it stops at once. Refused unless it's running.
     pub async fn stop_in(&self, secs: i64) -> Result<(), String> {
+        self.stopping(secs)?.await;
+        Ok(())
+    }
+
+    /// Stopping as `stop_in` does: the Game's stopping once this answers, and the countdown and
+    /// stop are the future it gives, to await or spawn.
+    pub fn stopping(&self, secs: i64) -> Result<impl Future<Output = ()> + Send + 'static, String> {
         let state = {
             let mut phase = self.phase.write().expect("the server's phase");
             let Phase::Running(state) = &*phase else {
@@ -143,12 +150,14 @@ impl Server {
             *phase = Phase::Stopping(state.clone());
             state
         };
-        let playing = state.game.restarting(secs).await;
-        if playing > 0 && secs > 0 {
-            tokio::time::sleep(std::time::Duration::from_secs(secs as u64)).await;
-        }
-        self.stop_game().await;
-        Ok(())
+        let server = self.clone();
+        Ok(async move {
+            let playing = state.game.restarting(secs).await;
+            if playing > 0 && secs > 0 {
+                tokio::time::sleep(std::time::Duration::from_secs(secs as u64)).await;
+            }
+            server.stop_game().await;
+        })
     }
 
     /// Stops its game, if one's running or stopping, saving everyone, which closes their
@@ -170,6 +179,12 @@ impl Server {
     /// while it was stopped, and runs it. One that won't start stays stopped, saying why. Refused
     /// unless it's stopped, or where the server doesn't serve a Game.
     pub async fn start(&self) -> Result<(), String> {
+        self.starting()?.await
+    }
+
+    /// Starting as `start` does: the Game's starting once this answers, and reading and running
+    /// it are the future it gives, to await or spawn.
+    pub fn starting(&self) -> Result<impl Future<Output = Result<(), String>> + Send + 'static, String> {
         let Some(starter) = self.starter.clone() else {
             return Err("this server runs a World, not a Game, so it can't start again".into());
         };
@@ -182,25 +197,28 @@ impl Server {
             *phase = Phase::Starting { about: about.clone() };
             about
         };
-        let started = tokio::task::spawn_blocking(move || starter())
-            .await
-            .map_err(|e| format!("starting it failed: {e}"))
-            .and_then(|started| started);
-        let mut phase = self.phase.write().expect("the server's phase");
-        match started {
-            Ok((state, lock)) => {
-                *self.lock.lock().expect("the Game's lock") = Some(lock);
-                *phase = Phase::Running(state);
-                Ok(())
+        let server = self.clone();
+        Ok(async move {
+            let started = tokio::task::spawn_blocking(move || starter())
+                .await
+                .map_err(|e| format!("starting it failed: {e}"))
+                .and_then(|started| started);
+            let mut phase = server.phase.write().expect("the server's phase");
+            match started {
+                Ok((state, lock)) => {
+                    *server.lock.lock().expect("the Game's lock") = Some(lock);
+                    *phase = Phase::Running(state);
+                    Ok(())
+                }
+                Err(why) => {
+                    *phase = Phase::Stopped {
+                        about,
+                        why: why.clone(),
+                    };
+                    Err(why)
+                }
             }
-            Err(why) => {
-                *phase = Phase::Stopped {
-                    about,
-                    why: why.clone(),
-                };
-                Err(why)
-            }
-        }
+        })
     }
 }
 

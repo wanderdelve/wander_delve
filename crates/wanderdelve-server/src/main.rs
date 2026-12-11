@@ -312,6 +312,16 @@ async fn run(serve: Serve) -> anyhow::Result<()> {
         Some(lock) => wanderdelve_server::server::Server::of_game(state, lock, starter(&serve)),
         None => wanderdelve_server::server::Server::running(state),
     };
+    let _admin = match &serve.game {
+        Some(folder) => {
+            let admin = wanderdelve_server::admin::serve(server.clone(), folder)
+                .await
+                .map_err(anyhow::Error::msg)?;
+            tracing::info!(addr = %admin.addr, "admin routes for this machine, its token in the Game's admin.json");
+            Some(admin)
+        }
+        None => None,
+    };
     match tls {
         Some(config) => {
             let listener = wanderdelve_server::tls::TlsListener::new(listener, config)?;

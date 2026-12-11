@@ -727,3 +727,93 @@ async fn a_game_lets_go_of_its_lock_as_it_stops_and_takes_it_again_as_it_starts(
     assert_eq!(server.status().game, "again", "the Game as it starts again");
     server.stop_game().await;
 }
+
+/// What the admin routes at `addr` answer `method path` with `token`: the status code and body.
+async fn admin(
+    addr: std::net::SocketAddr,
+    method: &str,
+    path: &str,
+    token: &str,
+) -> (u16, serde_json::Value) {
+    let mut conn = TcpStream::connect(addr).await.unwrap();
+    let request = format!(
+        "{method} {path} HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {token}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    );
+    conn.write_all(request.as_bytes()).await.unwrap();
+    let mut reply = String::new();
+    conn.read_to_string(&mut reply).await.unwrap();
+    let code = reply[9..12].parse().unwrap();
+    let (_, body) = reply.split_once("\r\n\r\n").unwrap();
+    (
+        code,
+        serde_json::from_str(body).unwrap_or_else(|_| serde_json::json!(body)),
+    )
+}
+
+/// Asks the admin routes the Game's state till it's `state`.
+async fn until_state(addr: std::net::SocketAddr, token: &str, state: &str) {
+    for _ in 0..200 {
+        if admin(addr, "GET", "/admin/state", token).await.1["state"] == state {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+    }
+    panic!("never {state}");
+}
+
+#[tokio::test]
+async fn the_admin_routes_take_the_games_token_and_stop_and_start_it() {
+    let dir = tempfile::tempdir().unwrap();
+    support::game_in(dir.path(), "mine", "Mine");
+    let folder = dir.path().join("games/mine");
+    let game = wanderdelve_game::Game::read(&folder).unwrap();
+    let running = start().await;
+    let server = wanderdelve_server::server::Server::of_game(
+        running.state.clone(),
+        game.lock().unwrap(),
+        starter(dir.path(), &game, Default::default()),
+    );
+    let serving = wanderdelve_server::admin::serve(server.clone(), &folder)
+        .await
+        .unwrap();
+    let file = wanderdelve_server::admin::AdminFile::read(&folder).unwrap();
+    assert_eq!(file.port, serving.addr.port());
+    assert!(serving.addr.ip().is_loopback());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(folder.join("admin.json"))
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600, "its owner's alone");
+    }
+    let (addr, token) = (serving.addr, file.token.as_str());
+
+    assert_eq!(admin(addr, "GET", "/admin/state", "wrong").await.0, 401);
+    let (code, shown) = admin(addr, "GET", "/admin/state", token).await;
+    assert_eq!((code, shown["state"].as_str()), (200, Some("running")));
+    let (code, shown) = admin(addr, "POST", "/admin/stop?in=0", token).await;
+    assert_eq!(code, 202);
+    assert_ne!(shown["state"], "running");
+    until_state(addr, token, "stopped").await;
+    assert!(!game.is_running());
+    let (code, why) = admin(addr, "POST", "/admin/stop", token).await;
+    assert_eq!((code, why.as_str()), (409, Some("the Game is stopped")));
+
+    let (code, shown) = admin(addr, "POST", "/admin/start", token).await;
+    assert_eq!(code, 202);
+    assert!(
+        ["starting", "running"].contains(&shown["state"].as_str().unwrap()),
+        "{shown}"
+    );
+    until_state(addr, token, "running").await;
+    assert!(game.is_running());
+
+    drop(serving);
+    assert!(
+        wanderdelve_server::admin::AdminFile::read(&folder).is_err(),
+        "gone with the server"
+    );
+    server.stop_game().await;
+}

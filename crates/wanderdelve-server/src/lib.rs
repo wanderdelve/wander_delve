@@ -1,5 +1,6 @@
 //! The game server: the WebSocket players play over, and what it runs on (plans/native-server.md).
 
+pub mod admin;
 pub mod auth;
 pub mod cli;
 pub mod compact;
