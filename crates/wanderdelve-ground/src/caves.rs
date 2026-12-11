@@ -110,13 +110,6 @@ impl CaveBake {
         CaveBake { origin, sections }
     }
 
-    /// Its sections' keys, [sx, sz] from its origin.
-    pub fn section_keys(&self) -> Vec<(i64, i64)> {
-        let mut out: Vec<(i64, i64)> = self.sections.keys().copied().collect();
-        out.sort();
-        out
-    }
-
     /// Section (sx, sz)'s corners and triangles.
     pub fn section(&self, sx: i64, sz: i64) -> Option<(&[f64], &[u32])> {
         self.sections

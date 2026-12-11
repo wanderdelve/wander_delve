@@ -32,7 +32,7 @@ use crate::ground::tiles::{CaveNetwork, PlacedObject, TileSource};
 
 /// The object definitions a package has, by id, placed as `built:<id>`. One that doesn't read is
 /// left out, and the rest are drawn.
-pub fn recipes(package: &Package) -> HashMap<String, Recipe> {
+pub(crate) fn recipes(package: &Package) -> HashMap<String, Recipe> {
     package
         .assets
         .of("objects")

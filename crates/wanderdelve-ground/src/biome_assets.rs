@@ -76,7 +76,11 @@ fn subs(fields: &mut Map<String, Value>) -> impl Iterator<Item = &mut Map<String
 /// The table of a Land's biomes: those `palette` names, each numbered by its place in it, `from`
 /// being the package a bare name is in. Biomes its sub-biomes borrow from come after, numbered
 /// past the palette's. Also the names it lists that aren't among `all`.
-pub fn palette_biomes(palette: &[Option<String>], from: &str, all: &[BiomeAsset]) -> (Biomes, Vec<String>) {
+pub(crate) fn palette_biomes(
+    palette: &[Option<String>],
+    from: &str,
+    all: &[BiomeAsset],
+) -> (Biomes, Vec<String>) {
     let by_name: HashMap<&str, &BiomeAsset> = all.iter().map(|b| (b.name.as_str(), b)).collect();
     let full = |name: &str| match name.contains(':') {
         true => name.to_string(),

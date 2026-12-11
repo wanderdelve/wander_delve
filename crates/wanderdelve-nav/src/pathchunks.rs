@@ -85,9 +85,6 @@ pub(crate) fn cell_chunk(k: PathKey) -> PathChunkKey {
 #[derive(Debug, Clone)]
 pub(crate) struct PathChunk {
     pub(crate) key: PathChunkKey,
-    /// How many components it has.
-    #[allow(dead_code)]
-    pub(crate) count: i32,
     /// Where each cell's levels start in levels, x by z.
     cell_start: [u16; CHUNK_CELLS + 1],
     levels: Vec<ChunkLevel>,
@@ -107,7 +104,6 @@ impl PathChunk {
     pub(crate) fn empty(key: PathChunkKey) -> PathChunk {
         PathChunk {
             key,
-            count: 0,
             cell_start: [0; CHUNK_CELLS + 1],
             levels: Vec::new(),
             pieces: Vec::new(),
@@ -780,7 +776,6 @@ impl ChunkBuild<'_> {
         let (of, count) = self.components();
         let mut c = PathChunk {
             key: self.key,
-            count,
             cell_start: [0; CHUNK_CELLS + 1],
             levels: Vec::new(),
             pieces: Vec::new(),

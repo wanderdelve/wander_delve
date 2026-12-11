@@ -14,8 +14,6 @@ pub const TILE_FT: f64 = TILE_CELLS as f64 * CELL_FT; // 512
 pub const PLATE_TILES: i64 = 8;
 pub const PLATE_FT: f64 = TILE_FT * PLATE_TILES as f64; // 4,096
 
-pub const PLATE_VERSION: i64 = 14;
-pub const LEVEL_OFFSET: i64 = 32768;
 // a water line's wet cells, 6 a digit
 
 /// One tile of a plate.
