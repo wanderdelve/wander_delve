@@ -39,34 +39,23 @@ impl CaveTheme {
     }
 }
 
-/// Cave theme `name` in `set`, as package `own` names it: by bare id its own, or with `own` None,
-/// the first package's that has it. None for one there isn't.
-pub fn find(set: &PackageSet, own: Option<&str>, name: &str) -> Result<Option<CaveTheme>, String> {
-    let read = |slug: &str, id: &str| -> Result<Option<CaveTheme>, String> {
-        let Some(member) = set.get(slug) else {
-            return Ok(None);
-        };
-        let Some(asset) =
-            wanderdelve_source::assets::read_one(&member.folder, KIND, id).map_err(|e| e.to_string())?
-        else {
-            return Ok(None);
-        };
-        serde_json::from_slice(&asset.bytes)
-            .map(Some)
-            .map_err(|e| format!("cave theme {slug}:{id}: {e}"))
+/// Cave theme `name` in `set`, as package `own` names it, a bare id being its own. None for one
+/// there isn't.
+pub fn find(set: &PackageSet, own: &str, name: &str) -> Result<Option<CaveTheme>, String> {
+    let Ok((slug, id)) = set.resolve(own, name) else {
+        return Ok(None);
     };
-    match (name.split_once(':'), own) {
-        (Some((slug, id)), _) => read(slug, id),
-        (None, Some(own)) => read(own, name),
-        (None, None) => {
-            for m in set.members() {
-                if let Some(t) = read(m.slug(), name)? {
-                    return Ok(Some(t));
-                }
-            }
-            Ok(None)
-        }
-    }
+    let Some(member) = set.get(slug) else {
+        return Ok(None);
+    };
+    let Some(asset) =
+        wanderdelve_source::assets::read_one(&member.folder, KIND, id).map_err(|e| e.to_string())?
+    else {
+        return Ok(None);
+    };
+    serde_json::from_slice(&asset.bytes)
+        .map(Some)
+        .map_err(|e| format!("cave theme {slug}:{id}: {e}"))
 }
 
 impl Ground {
@@ -83,7 +72,7 @@ impl Ground {
             return CaveTheme::plain(b.hewn);
         };
         let world = &**self.source();
-        let found = find(&world.set, Some(&world.slug), name);
+        let found = find(&world.set, &world.slug, name);
         match found {
             Ok(Some(theme)) => theme,
             Ok(None) => {
