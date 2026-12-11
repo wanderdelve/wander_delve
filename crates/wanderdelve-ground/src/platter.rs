@@ -1,24 +1,16 @@
-//! Platter files: the renditions of the tiles and plates in one platter, 64 × 64 tiles and 8 × 8
-//! plates, 32,768 ft a side, so a continent's ground can be drawn from afar in a few reads.
-//!
-//!   places/continents/<continent>/platters/<px>_<pz>.platter
+//! Platters: the renditions of the tiles and plates in one platter, 64 × 64 tiles and 8 × 8
+//! plates, 32,768 ft a side, so a Land's ground can be drawn from afar.
 //!
 //! A rendition is a thing's ground an eighth of its size across: heights at the 9 × 9 corners of
 //! its 8 × 8 parts (a tile's chunks, a plate's tiles), and each part's highest point. A tile's
-//! rendition keeps its parts' water and steepness too, for the map. Its parts' looks are skipped
-//! till drawing needs them. A port of the old client's `v2/platter.js` reader.
-//!
-//! A World package keeps no platters: its renditions are made from its tiles as the ground loads
-//! (tile_rendition and plate_rendition), as the old builder made them.
+//! rendition keeps its parts' water and steepness too, for the map. They're made from the Land's
+//! tiles as the ground loads (tile_rendition and plate_rendition), as the old builder made them.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use crate::bail;
-use crate::digits::read_digits;
-use crate::error::{Error, Result};
 use crate::faces::{face_slope, splits_down};
-use crate::plate::{CELL_CORNERS, CELL_FT, PLATE_TILES, TILE_CELLS, Tile, heights_line};
+use crate::plate::{CELL_CORNERS, CELL_FT, PLATE_TILES, TILE_CELLS, Tile};
 
 /// Plates and tiles a platter's side.
 pub const PLATTER_PLATES: i64 = 8;
@@ -26,11 +18,6 @@ pub const PLATTER_TILES: i64 = PLATTER_PLATES * PLATE_TILES;
 /// A rendition's corners a side, and its parts.
 pub const RENDITION_CORNERS: usize = 9;
 pub const PARTS: usize = 64;
-/// The versions read.
-const READS: [u32; 4] = [5, 6, 7, 8];
-/// A water level's offset, in quarter feet, and the mark of a dry part.
-const WATER_OFFSET: i64 = 32_768;
-const DRY: &[u8] = b"~~~";
 /// A part's steep share is in 63rds.
 pub const STEEP_STEPS: u8 = 63;
 
@@ -72,92 +59,6 @@ pub fn platter_of_plate(px: i64, pz: i64) -> ((i64, i64), usize) {
     let (qx, qz) = (px.div_euclid(PLATTER_PLATES), pz.div_euclid(PLATTER_PLATES));
     let index = pz.rem_euclid(PLATTER_PLATES) * PLATTER_PLATES + px.rem_euclid(PLATTER_PLATES);
     ((qx, qz), index as usize)
-}
-
-/// Reads a platter file.
-pub fn read_platter(data: &[u8]) -> Result<Platter> {
-    let text = std::str::from_utf8(data).map_err(|e| Error::new(e.to_string()))?;
-    let mut lines = text.lines();
-    let head: Vec<&str> = lines.next().unwrap_or("").split(' ').collect();
-    if head.first() != Some(&"platter") {
-        bail!("not a platter file");
-    }
-    let version: u32 = head.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
-    if !READS.contains(&version) {
-        bail!("unsupported platter version {version}");
-    }
-    let mut platter = Platter::default();
-    for line in lines {
-        if line.is_empty() {
-            continue;
-        }
-        let mut words = line.splitn(3, ' ');
-        let tag = words.next().unwrap_or("");
-        let index: usize = match words.next().map(str::parse) {
-            Some(Ok(index)) => index,
-            _ => bail!("a platter line with no index: {:?}", &line[..line.len().min(20)]),
-        };
-        let at = tag.len() + 1 + index.to_string().len() + 1;
-        let bytes = line.as_bytes();
-        match tag {
-            "t" | "p" => {
-                // Its hash, 16 hex digits, then its corners.
-                let q = heights_line(bytes, at + 17, RENDITION_CORNERS * RENDITION_CORNERS)?;
-                let rendition = Rendition {
-                    heights: q.iter().map(|&v| v as f32 / 4.0).collect(),
-                    peak: None,
-                    water: None,
-                    steep: None,
-                };
-                let into = if tag == "t" {
-                    &mut platter.tiles
-                } else {
-                    &mut platter.plates
-                };
-                into.insert(index, rendition);
-            }
-            "tk" | "pk" => {
-                let q = heights_line(bytes, at, PARTS)?;
-                let into = if tag == "tk" {
-                    &mut platter.tiles
-                } else {
-                    &mut platter.plates
-                };
-                match into.get_mut(&index) {
-                    Some(rendition) => rendition.peak = Some(q.iter().map(|&v| v as f32 / 4.0).collect()),
-                    None => bail!("a {tag} line before its rendition, {index}"),
-                }
-            }
-            "tw" => {
-                let mut levels = Vec::with_capacity(PARTS);
-                for k in 0..PARTS {
-                    let p = at + k * 3;
-                    if bytes.get(p..p + 3) == Some(DRY) {
-                        levels.push(None);
-                    } else {
-                        let q = read_digits(bytes, p, 3)?;
-                        levels.push(Some((q - WATER_OFFSET) as f32 / 4.0));
-                    }
-                }
-                match platter.tiles.get_mut(&index) {
-                    Some(rendition) => rendition.water = Some(levels),
-                    None => bail!("a tw line before its rendition, {index}"),
-                }
-            }
-            "ts" => {
-                let shares = (0..PARTS)
-                    .map(|k| read_digits(bytes, at + k, 1).map(|v| v as u8))
-                    .collect::<Result<Vec<u8>>>()?;
-                match platter.tiles.get_mut(&index) {
-                    Some(rendition) => rendition.steep = Some(shares),
-                    None => bail!("a ts line before its rendition, {index}"),
-                }
-            }
-            "tl" | "tb" | "pl" | "pb" => {}
-            _ => bail!("unknown platter line {tag:?}"),
-        }
-    }
-    Ok(platter)
 }
 
 /// A height in quarter feet, as a platter keeps it.

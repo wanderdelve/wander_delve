@@ -14,7 +14,6 @@ pub mod cave_themes;
 mod cavemesh;
 mod caves;
 pub mod derived;
-mod digits;
 pub mod entrance_mouths;
 #[cfg(test)]
 mod entrance_mouths_tests;
@@ -27,7 +26,6 @@ pub mod grid_tiles;
 mod grid_tiles_tests;
 mod kinds;
 pub mod lootables;
-mod meshopt;
 pub mod mouths;
 mod navfurniture;
 mod navmesh;
@@ -97,7 +95,6 @@ pub struct MouthPieces {
 pub use biomes::{BIOME_TERRAINS, Biome, BiomeWater, Biomes, Terrain, WATER_TYPES};
 pub use caves::{
     BakeCrossing, BakeSpan, CAVE_ROCK, CaveBake, CaveBox, CaveEntrance, MOUTH_ROCK_FT, MouthRock, NetSpan,
-    read_cave_bake,
 };
 pub use error::{Error, Result};
 pub use kinds::{KindEntry, STOCK_KINDS};
@@ -119,7 +116,7 @@ pub use structures::{
 pub use structures::{
     Footprint, OpeningDoor, PlacedStructure, Placement, Plinth, PreparedStructure, Stilts, Structure,
     StructureConnection, StructureFloor, StructureHull, StructureLight, StructureObject, StructureOpening,
-    StructureRoof, StructureRoom, StructureWall, Thing, WallPaint, place, prepare, read_placed_structures,
+    StructureRoof, StructureRoom, StructureWall, Thing, WallPaint, place, prepare,
 };
 pub use things::Blocking;
 
@@ -564,17 +561,7 @@ impl Ground {
     /// What drawing needs of tile (tx, tz), or None where there's no tile.
     pub fn drawn_tile(&self, tx: i64, tz: i64) -> Result<Option<DrawnTile>> {
         let tile = self.with_tile(tx, tz, |tile| {
-            let paint = tile
-                .paint
-                .as_ref()
-                .map(|p| match p {
-                    plate::TilePaint::Lines(lines) => {
-                        paint::Paint::read(&lines.palette, &lines.chunks, &lines.maps)
-                    }
-                    plate::TilePaint::Read(paint) => Ok(paint.clone()),
-                })
-                .transpose()
-                .map_err(|e| e.context(format!("tile {tx}, {tz}'s paint")))?;
+            let paint = tile.paint.clone();
             Ok(DrawnTile {
                 biomes: self.biomes().clone(),
                 heights: tile.heights.clone(),

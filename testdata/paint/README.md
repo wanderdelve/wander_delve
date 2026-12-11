@@ -1,11 +1,8 @@
 # Paint
 
-`tile.txt` is one tile's paint lines, its `g` and `p` lines, from the testbed world's verdant
-continent. `expected.json` is what the old client's `readPaint` makes of them, and some cells' colours from afar by its `paintedColors`, and what `paintTextures` gives the shader to draw it near, with one blend map
-line (`m`) added, since no world has one yet. Remake it from the old repo's root:
-
-```sh
-node <this repo>/testdata/paint/expected.mjs <this repo>/testdata/paint/tile.txt > <this repo>/testdata/paint/expected.json
-```
-
-`expected.mjs` imports `client/src/v2/paint.js` relative to the old repo's root, so run it from there.
+`tile.json` is one tile's paint, from the testbed world's verdant continent, with one blend map
+added: its 64 chunks, each with its looks, its points' weights and its patches, and its cells'
+blend maps by index. `expected.json` is what the old client's `readPaint` made of that tile, some
+cells' colours from afar by its `paintedColors`, and what `paintTextures` gives the shader to draw
+it near. Both were made from the tile's lines in the old plate format, which nothing reads now, so
+they stay as they are.

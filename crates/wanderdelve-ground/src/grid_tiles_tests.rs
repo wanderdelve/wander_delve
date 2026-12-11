@@ -2,7 +2,7 @@ use wanderdelve_source::Chunk;
 use wanderdelve_source::grid::{CELLS, CORNERS, Paint, SMALL, Water};
 
 use crate::grid_tiles::tiles_of;
-use crate::plate::{TILE_CELLS, TilePaint, code_flow};
+use crate::plate::{TILE_CELLS, code_flow};
 use crate::things::Blocking;
 
 #[test]
@@ -53,9 +53,7 @@ fn a_chunks_cells_make_its_tiles() {
     assert!(level[0].is_nan());
     assert_eq!((level[1], t.kind[1]), (2.5, 2));
     assert_eq!(t.flow.as_ref().unwrap()[0..2], [code_flow(65).0, code_flow(65).1]);
-    let Some(TilePaint::Read(p)) = &t.paint else {
-        panic!("no paint")
-    };
+    let Some(p) = &t.paint else { panic!("no paint") };
     assert_eq!(p.chunks[0].looks, [7, 9]);
     assert_eq!(p.chunks[0].patches[0], 5);
     assert_eq!(p.chunks[0].weight(8, 8, 1), 15);

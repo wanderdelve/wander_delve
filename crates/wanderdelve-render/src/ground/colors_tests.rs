@@ -1,18 +1,13 @@
 use serde_json::Value;
-use wanderdelve_ground::paint::Paint;
 
 use crate::ground::colors::{painted, unpainted};
 use crate::looks::LOOKS;
 
 #[test]
 fn painted_cells_colour_as_the_old_client_colours_them_from_afar() {
-    let lines: Vec<&str> = include_str!("../../../../testdata/paint/tile.txt")
-        .lines()
-        .collect();
     let expected: Value =
         serde_json::from_str(include_str!("../../../../testdata/paint/expected.json")).unwrap();
-    let of = |tag: &str| -> Vec<&str> { lines.iter().copied().filter(|l| l.starts_with(tag)).collect() };
-    let paint = Paint::read(of("g ")[0], &of("p "), &[expected["m"].as_str().unwrap()]).unwrap();
+    let paint = crate::testworld::fixture_paint();
     let colors = painted(&paint);
     for want in expected["colors"].as_array().unwrap() {
         let cell = want[0].as_u64().unwrap() as usize;

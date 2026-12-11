@@ -69,7 +69,7 @@ fn tile_of(chunk: &Chunk, ti: usize, tj: usize) -> Tile {
         ..Default::default()
     };
     water(chunk, ti, tj, &mut tile);
-    tile.paint = painted(chunk, ti, tj).map(crate::plate::TilePaint::Read);
+    tile.paint = painted(chunk, ti, tj);
     tile
 }
 

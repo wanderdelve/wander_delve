@@ -56,3 +56,30 @@ pub(crate) fn ground_with(world: &mut Package) -> (TempDir, Ground) {
     let source = Source::package(set, &world.manifest.slug).unwrap();
     (dir, Ground::of(Arc::new(source), "main"))
 }
+
+/// The paint of a real tile with a blend map, `testdata/paint/tile.json`.
+pub(crate) fn fixture_paint() -> wanderdelve_ground::paint::Paint {
+    use wanderdelve_ground::paint::{Chunk, Paint};
+    let read: serde_json::Value =
+        serde_json::from_str(include_str!("../../../testdata/paint/tile.json")).unwrap();
+    let chunks = read["chunks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| Chunk {
+            looks: serde_json::from_value(c["looks"].clone()).unwrap(),
+            weights: serde_json::from_value(c["weights"].clone()).unwrap(),
+            patches: serde_json::from_value(c["patches"].clone()).unwrap(),
+        })
+        .collect();
+    let maps = read["maps"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .map(|(k, v)| {
+            let spots: Vec<u8> = serde_json::from_value(v.clone()).unwrap();
+            (k.parse().unwrap(), spots.try_into().unwrap())
+        })
+        .collect();
+    Paint { chunks, maps }
+}

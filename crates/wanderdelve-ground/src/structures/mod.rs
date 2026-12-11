@@ -21,7 +21,7 @@ pub use foundations::{
 };
 pub use hulls::{StructureHull, hull_facets, hull_thickness};
 pub use looks::StructureLooks;
-pub use placed::{PlacedStructure, Placement, place, read_placed_structures};
+pub use placed::{PlacedStructure, Placement, place};
 pub use plan::{
     Footprint, OpeningDoor, Plinth, Stilts, Structure, StructureConnection, StructureFloor, StructureLight,
     StructureObject, StructureOpening, StructureRoof, StructureRoom, StructureWall, Thing, WallPaint,

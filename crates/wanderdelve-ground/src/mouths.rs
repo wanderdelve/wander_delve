@@ -1,4 +1,4 @@
-//! Cave mouths (.agents/formats.md, client/src/v2/mouths.js): where a cave network's entrance opens
+//! Cave mouths (client/src/v2/mouths.js): where a cave network's entrance opens
 //! through the ground, a closed round of 4 ft points, each with its height. The cells it reaches are
 //! cut into 4 ft squares, each split along its diagonal that meets the cell's middle, and the pieces
 //! inside it are left out; the pieces' corners are on the ground's faces, but for the mouth's
@@ -6,9 +6,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::digits::read_digits;
 use crate::plate::{CELL_FT, TILE_CELLS};
-use crate::{Result, bail};
 
 /// The ways a step goes: east, southeast, south, southwest, west, northwest, north, northeast.
 pub(crate) const MOUTH_STEPS: [[i64; 2]; 8] = [
@@ -21,10 +19,6 @@ pub(crate) const MOUTH_STEPS: [[i64; 2]; 8] = [
     [0, -1],
     [1, -1],
 ];
-
-/// The quarter feet a mouth's heights' digits stand over, and how many digits each takes.
-const MOUTH_HEIGHT_BIAS: i64 = 32768 * 4;
-const MOUTH_HEIGHT_DIGITS: usize = 3;
 
 /// A side of the 4 ft squares the cells along a mouth's edge are cut into, and how many a tile has
 /// across.
@@ -40,56 +34,6 @@ pub struct Mouth {
     pub points: Vec<[i64; 2]>,
     /// Each point's height, feet.
     pub heights: Vec<f64>,
-}
-
-/// Reads a `cave <net> <entrance> <locked> <si> <sj> <steps> <heights>` line.
-pub fn read_mouth_line(line: &str) -> Result<Mouth> {
-    let fields: Vec<&str> = line.split(' ').collect();
-    if fields.len() != 8 || fields[0] != "cave" || (fields[3] != "0" && fields[3] != "1") {
-        bail!("bad mouth line {line:?}");
-    }
-    let (Ok(gi), Ok(gj)) = (fields[4].parse::<i64>(), fields[5].parse::<i64>()) else {
-        bail!("bad mouth line {line:?}");
-    };
-    let steps = fields[6].as_bytes();
-    if steps.len() < 3 {
-        bail!("bad mouth line {line:?}");
-    }
-    let mut m = Mouth {
-        net: fields[1].into(),
-        entrance: fields[2].into(),
-        locked: fields[3] == "1",
-        points: vec![[gi, gj]],
-        heights: Vec::new(),
-    };
-    for k in 0..steps.len() {
-        let way = match read_digits(steps, k, 1) {
-            Ok(w) if (w as usize) < MOUTH_STEPS.len() => w as usize,
-            _ => bail!("mouth of {}: bad step {:?}", m.net, steps[k] as char),
-        };
-        let last = m.points[m.points.len() - 1];
-        let next = [last[0] + MOUTH_STEPS[way][0], last[1] + MOUTH_STEPS[way][1]];
-        if k == steps.len() - 1 {
-            if next != m.points[0] {
-                bail!(
-                    "mouth of {}: its steps don't come back to where they started",
-                    m.net
-                );
-            }
-        } else {
-            m.points.push(next);
-        }
-    }
-    let told = fields[7].as_bytes();
-    if told.len() != m.points.len() * MOUTH_HEIGHT_DIGITS {
-        bail!("mouth of {}: it hasn't a height for each point", m.net);
-    }
-    for k in 0..m.points.len() {
-        let q = read_digits(told, k * MOUTH_HEIGHT_DIGITS, MOUTH_HEIGHT_DIGITS)
-            .map_err(|e| e.context(format!("mouth of {}", m.net)))?;
-        m.heights.push((q - MOUTH_HEIGHT_BIAS) as f64 / 4.0);
-    }
-    Ok(m)
 }
 
 /// Whether square (si, sj) is split from its northwest corner to its southeast: where it's the
@@ -235,23 +179,46 @@ pub fn cut(mouths: &[Mouth], tx: i64, tz: i64, inside: &HashSet<i64>) -> (HashSe
 mod tests {
     use super::*;
 
-    // The lines client/src/v2/mouths.test.js writes for its square, diamond and offset.
-    const SQUARE: &str =
-        "cave deep-hollow e1 0 20 20 AAAACCCCEEEEGGGG gCggChgCigCjgCkgClgCmgCngCogCpgCqgCrgCsgCtgCugCv";
-    const DIAMOND: &str = "cave hollow e2 1 20 20 BBDDFFHH f/Qf/Rf/Sf/Tf/Uf/Vf/Wf/X";
-    const OFFSET: &str = "cave hollow e3 0 22 20 BBDDFFHH gAAgABgACgADgAEgAFgAGgAH";
-    const ACROSS: &str =
-        "cave deep-hollow e1 0 126 20 AAAACCCCEEEEGGGG gCggChgCigCjgCkgClgCmgCngCogCpgCqgCrgCsgCtgCugCv";
+    /// A mouth starting at 4 ft point `start`, a step each of `ways` round (`MOUTH_STEPS`, the
+    /// last back to `start`), its points' heights rising a quarter foot each from `first`.
+    fn mouth(start: [i64; 2], ways: &[usize], first: f64) -> Mouth {
+        let mut points = vec![start];
+        for &way in &ways[..ways.len() - 1] {
+            let last = points[points.len() - 1];
+            points.push([last[0] + MOUTH_STEPS[way][0], last[1] + MOUTH_STEPS[way][1]]);
+        }
+        let heights = (0..points.len()).map(|k| first + k as f64 / 4.0).collect();
+        Mouth {
+            net: "hollow".into(),
+            entrance: "e1".into(),
+            locked: false,
+            points,
+            heights,
+        }
+    }
+
+    /// The square, diamond and offset mouths client/src/v2/mouths.test.js has, and the square
+    /// across a tile's edge.
+    fn square() -> Mouth {
+        mouth([20, 20], &[0, 0, 0, 0, 2, 2, 2, 2, 4, 4, 4, 4, 6, 6, 6, 6], 40.0)
+    }
+    fn diamond() -> Mouth {
+        mouth([20, 20], &[1, 1, 3, 3, 5, 5, 7, 7], -12.0)
+    }
+    fn offset() -> Mouth {
+        mouth([22, 20], &[1, 1, 3, 3, 5, 5, 7, 7], 0.0)
+    }
+    fn across() -> Mouth {
+        mouth([126, 20], &[0, 0, 0, 0, 2, 2, 2, 2, 4, 4, 4, 4, 6, 6, 6, 6], 40.0)
+    }
 
     #[test]
-    fn reads_mouth_lines() {
-        let square = read_mouth_line(SQUARE).unwrap();
-        assert!(square.net == "deep-hollow" && square.entrance == "e1" && !square.locked);
+    fn mouths_hole_the_pieces_inside_them() {
+        let square = square();
         assert_eq!(square.points.len(), 16);
         assert_eq!(square.points[5], [24, 21]);
         assert_eq!((square.heights[0], square.heights[5]), (40.0, 41.25));
-        let diamond = read_mouth_line(DIAMOND).unwrap();
-        assert!(diamond.locked && diamond.points.len() == 8 && diamond.heights[0] == -12.0);
+        let diamond = diamond();
         assert_eq!(holes(std::slice::from_ref(&square), 0, 0).len(), 32);
         let got = holes(std::slice::from_ref(&diamond), 0, 0);
         assert_eq!(got.len(), 16);
@@ -263,8 +230,7 @@ mod tests {
         ] {
             assert!(got.contains(&k), "piece {k}");
         }
-        let offset = read_mouth_line(OFFSET).unwrap();
-        assert_eq!(holes(&[offset], 0, 0).len(), 16);
+        assert_eq!(holes(&[offset()], 0, 0).len(), 16);
         assert_eq!(
             [
                 half_at(81.0, 83.0),
@@ -274,23 +240,14 @@ mod tests {
             ],
             [0, 1, 0, 1]
         );
-        for bad in [
-            "cave hollow e2 1 20 20 BBDDFFH AAAAAAAAAAAAAAAAAAAAA",
-            "cave hollow e2 1 20 20 BBDDFFHH AAA",
-            "cave hollow e2 yes 20 20 BBDDFFHH f/Qf/Rf/Sf/Tf/Uf/Vf/Wf/X",
-            "cave hollow e2 1 20 20 B?DDFFHH f/Qf/Rf/Sf/Tf/Uf/Vf/Wf/X",
-            "cave hollow e2 1 20 20 BBDDFFHH",
-        ] {
-            assert!(read_mouth_line(bad).is_err(), "read {bad}");
-        }
-        let across = read_mouth_line(ACROSS).unwrap();
+        let across = across();
         let a = std::slice::from_ref(&across);
         assert_eq!((holes(a, 0, 0).len(), holes(a, 1, 0).len()), (16, 16));
     }
 
     #[test]
     fn mouth_cut() {
-        let square = read_mouth_line(SQUARE).unwrap();
+        let square = square();
         let s = std::slice::from_ref(&square);
         let (cells, rim) = cut(s, 0, 0, &holes(s, 0, 0));
         assert_eq!(cells.len(), 16);
@@ -301,7 +258,7 @@ mod tests {
         );
         assert_eq!(rim.len(), 16);
         assert_eq!(rim[&(21 * (TILE_PIECES + 1) + 24)], 41.25);
-        let across = read_mouth_line(ACROSS).unwrap();
+        let across = across();
         let a = std::slice::from_ref(&across);
         assert_eq!(cut(a, 0, 0, &holes(a, 0, 0)).0.len(), 8);
     }

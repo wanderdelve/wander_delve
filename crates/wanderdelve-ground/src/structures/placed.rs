@@ -6,7 +6,6 @@ use serde::Deserialize;
 
 use super::plan::null_default;
 use super::{PreparedStructure, radians};
-use crate::{Error, Result};
 
 /// Where a structure stands, as a placed file's structures list holds it.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -18,17 +17,6 @@ pub struct Placement {
     pub turn: f64,
     #[serde(deserialize_with = "null_default")]
     pub tiles: Vec<[i64; 2]>,
-}
-
-/// Reads the structures a placed file places.
-pub fn read_placed_structures(data: &[u8]) -> Result<Vec<Placement>> {
-    #[derive(Deserialize)]
-    struct File {
-        #[serde(default, deserialize_with = "null_default")]
-        structures: Vec<Placement>,
-    }
-    let file: File = serde_json::from_slice(data).map_err(|e| Error::new(e.to_string()))?;
-    Ok(file.structures)
 }
 
 /// A prepared structure where a placement stands it, asked in continent feet.
@@ -162,26 +150,6 @@ impl PlacedStructure {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn reads_a_placed_files_structures() {
-        let placed = read_placed_structures(
-            br#"{"version":2,"objects":[],"slabs":[],"structures":[{"id":"strc0001","structure":"stru0001","at":[4088,10,100],"turn":90,"tiles":[[7,0],[8,0]]}]}"#,
-        )
-        .unwrap();
-        assert_eq!(
-            placed,
-            vec![Placement {
-                id: "strc0001".into(),
-                structure: "stru0001".into(),
-                at: [4088.0, 10.0, 100.0],
-                turn: 90.0,
-                tiles: vec![[7, 0], [8, 0]],
-            }]
-        );
-        assert!(read_placed_structures(br#"{"version":2}"#).unwrap().is_empty());
-        assert!(read_placed_structures(b"{").is_err());
-    }
 
     #[test]
     fn local_and_world_undo_each_other() {

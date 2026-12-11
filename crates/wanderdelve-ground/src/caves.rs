@@ -22,28 +22,19 @@ use std::sync::Arc;
 use serde::Deserialize;
 
 use crate::baking::{Network, bake};
-use crate::digits::digits_to_bytes;
 use crate::entrance_mouths::{entrance_mouth, mouth_tiles};
 use crate::faces::{face_height, splits_down};
-use crate::meshopt::{decode_index_buffer, decode_vertex_buffer};
 use crate::mouths::Mouth;
 use crate::mouths::PIECE_FT;
 use crate::placements::Placement;
 use crate::plate::CELL_FT;
-use crate::{BODY_HEIGHTS, Error, Ground, Result, TILE_FT, bail};
+use crate::{BODY_HEIGHTS, Error, Ground, Result, TILE_FT};
 use wanderdelve_source::grid::{CELLS as GRID_CELLS, CORNERS as GRID_CORNERS};
 
 /// The editor's voxels, which bakes are made from: their grid sets how far a bake reaches.
 pub(crate) const VOXEL_FT: f64 = 4.0;
 /// A line of a bake holds a section, the 256 ft squares from its network's origin.
 const BAKE_SECTION_FT: i64 = 256;
-const BAKE_VERSION: &str = "1";
-/// Positions are kept in sixteenths of a foot.
-const BAKE_STEP: i64 = 16;
-/// Sixteenths west and north of its section a position may be.
-const BAKE_PAD: i64 = 1024;
-/// A corner's bytes: x, y and z as 16-bit numbers, then 2 of 0.
-const BAKE_STRIDE: usize = 8;
 
 const BAKE_BIN_FT: f64 = 8.0;
 /// How far a section's faces may reach past its edges, smoothed.
@@ -190,76 +181,6 @@ pub struct MouthRock {
 
 /// How far from a mouth's lip its rock is kept for what grows on it.
 pub const MOUTH_ROCK_FT: f64 = 20.0;
-
-/// Reads a bake's file, its network's origin `origin`.
-pub fn read_cave_bake(data: &[u8], origin: [i64; 3]) -> Result<CaveBake> {
-    let text = std::str::from_utf8(data).map_err(|_| Error::new("not a cave bake's file"))?;
-    let mut lines = text.split('\n');
-    let head: Vec<&str> = lines.next().unwrap_or("").split_whitespace().collect();
-    if head.len() != 2 || head[0] != "bake" {
-        bail!("not a cave bake's file");
-    }
-    if head[1] != BAKE_VERSION {
-        bail!("cave bake version {}, not {BAKE_VERSION}", head[1]);
-    }
-    let mut sections = HashMap::new();
-    for (n, line) in lines.enumerate() {
-        if line.is_empty() {
-            continue;
-        }
-        let (key, s) = read_bake_line(line, origin).map_err(|e| e.context(format!("line {}", n + 2)))?;
-        sections.insert(key, s);
-    }
-    Ok(CaveBake { origin, sections })
-}
-
-/// Reads a section's line: `s <sx> <sz> <hash> <y> <corners> <indices> <vertex data> <index
-/// data>`, its positions from `origin`.
-fn read_bake_line(line: &str, origin: [i64; 3]) -> Result<((i64, i64), BakeSection)> {
-    let f: Vec<&str> = line.split(' ').collect();
-    if f.len() != 9 || f[0] != "s" {
-        bail!("not a section's line");
-    }
-    let mut n = [0i64; 5];
-    for (k, field) in [f[1], f[2], f[4], f[5], f[6]].into_iter().enumerate() {
-        n[k] = field
-            .parse()
-            .map_err(|_| Error::new(format!("not a number: {field:?}")))?;
-    }
-    let [sx, sz, low, count, length] = n;
-    if count < 0 || length < 0 || length % 3 != 0 || count > 1 << 24 || length > 1 << 26 {
-        bail!("{count} corners and {length} indices");
-    }
-    let (count, length) = (count as usize, length as usize);
-    let packed = decode_vertex_buffer(count, BAKE_STRIDE, &digits_to_bytes(f[7].as_bytes())?)?;
-    let indices = decode_index_buffer(length, &digits_to_bytes(f[8].as_bytes())?)?;
-    if let Some(i) = indices.iter().find(|&&i| i as usize >= count) {
-        bail!("a triangle's corner {i} of {count}");
-    }
-    let at = [
-        (origin[0] + sx * BAKE_SECTION_FT) * BAKE_STEP - BAKE_PAD,
-        low + origin[1] * BAKE_STEP,
-        (origin[2] + sz * BAKE_SECTION_FT) * BAKE_STEP - BAKE_PAD,
-    ];
-    let mut positions = vec![0.0; count * 3];
-    for v in 0..count {
-        for k in 0..3 {
-            let q =
-                packed[v * BAKE_STRIDE + 2 * k] as i64 | (packed[v * BAKE_STRIDE + 2 * k + 1] as i64) << 8;
-            positions[v * 3 + k] = (q + at[k]) as f64 / BAKE_STEP as f64;
-        }
-    }
-    let mut s = BakeSection {
-        positions,
-        indices,
-        bins: Vec::new(),
-    };
-    s.bin(
-        (origin[0] + sx * BAKE_SECTION_FT) as f64,
-        (origin[2] + sz * BAKE_SECTION_FT) as f64,
-    );
-    Ok(((sx, sz), s))
-}
 
 fn min3(a: f64, b: f64, c: f64) -> f64 {
     a.min(b).min(c)

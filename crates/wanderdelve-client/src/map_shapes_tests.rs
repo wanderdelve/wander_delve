@@ -96,15 +96,14 @@ fn land_is_filled_and_outlined_and_water_isnt() {
     assert_eq!(s.shore.len(), 1);
     assert!(!s.land.triangles.is_empty());
     assert!(s.solid.triangles.is_empty());
-    let bytes = std::fs::read(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../testdata/platter/-1_0.platter"
-    ))
-    .unwrap();
-    let sea = wanderdelve_ground::platter::read_platter(&bytes).unwrap();
+    let mut sea = platter(|_, _| false);
+    for tile in sea.tiles.values_mut() {
+        tile.heights.fill(-20.0);
+        tile.water = Some(vec![Some(0.0); PARTS]);
+    }
     let s = shapes(&[((-1, 0), &sea)], &[]);
     assert!(
         s.shore.is_empty() && s.land.triangles.is_empty(),
-        "the test platter's all water"
+        "a platter all under water"
     );
 }

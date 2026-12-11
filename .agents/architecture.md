@@ -47,9 +47,8 @@ The game's own data and the fixtures came from the client and the Go server in `
 | `testdata/` | the fixture worlds (`world/`, `cane/`) and shared cases | `game-server/internal/worlds/testdata/` |
 | `testdata/packages/` | a package set for tests: the fixture World `fixture-world`, converted from `testdata/world`, with the stock biomes and structures and samples of the stock objects and trees it places | ours |
 | `crates/wanderdelve-rules/testdata/` | items, combat and schema-reference cases | `game-server/internal/{items,combat,schemarefs}/testdata/` |
-| `crates/wanderdelve-ground/testdata/meshopt-codec.json` | mesh codec cases | `game-server/internal/meshopt/testdata/codec.json` |
 
-`testdata/paint/` is a real tile's paint and what the old client's reader makes of it; its README says how to make it again. `testdata/ground-noise/`, `testdata/cliffs/` and `testdata/platter/` and `testdata/skyline/` hold what the old client's ground noise, broken cliff faces, platter reader and skyline make, the same way.
+`testdata/paint/` is a real tile's paint and what the old client made of it. `testdata/ground-noise/` and `testdata/cliffs/` hold what the old client's ground noise and broken cliff faces make; their READMEs say how to make them again.
 
 `crates/wanderdelve-render/testdata/objects/` is a sample of the stock-objects package and the meshes the old client builds for it (its `render/builtMeshes.js` objectGeometry and pictureSets), whole and as lo-fi renditions, which the builder's tests check against. The cluster's `tmp/stock-packages/` has the scripts that write the stock packages and these meshes.
 
