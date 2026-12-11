@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use crate::Error;
 use crate::assets::{self, Assets, Listed};
 use crate::files::Folder;
-use crate::manifest::{MANIFEST, Manifest, Version};
-use std::collections::BTreeMap;
+use crate::manifest::{Dependency, MANIFEST, Manifest, Version};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// A package in a set: its manifest and its folder.
 #[derive(Debug, Clone)]
@@ -36,6 +36,101 @@ impl Member {
     }
 }
 
+/// Which of `candidates`, packages of several versions each, to play together, one version of
+/// each: for each package, the newest that meets what the others chosen need of it, or else the
+/// newest. With `needs`, only what they need and what that needs in turn, so another package's
+/// needs can't change the choice. Without, every package, less those needing what no version
+/// chosen meets. Where two candidates are the same version of a package, the first counts.
+pub fn choose(candidates: Vec<(Manifest, PathBuf)>, needs: Option<&[Dependency]>) -> Vec<PathBuf> {
+    let mut versions: BTreeMap<String, Vec<(Manifest, PathBuf)>> = BTreeMap::new();
+    for (manifest, path) in candidates {
+        let of = versions.entry(manifest.slug.clone()).or_default();
+        if !of.iter().any(|(m, _)| m.version == manifest.version) {
+            of.push((manifest, path));
+        }
+    }
+    for of in versions.values_mut() {
+        of.sort_by_key(|(m, _)| m.version);
+    }
+    let roots: &[Dependency] = needs.unwrap_or_default();
+    let manifest = |chosen: &BTreeMap<String, usize>, slug: &str| -> Option<&Manifest> {
+        Some(&versions.get(slug)?[*chosen.get(slug)?].0)
+    };
+    // What's played: every package, or what `needs` reach through the versions chosen.
+    let played = |chosen: &BTreeMap<String, usize>| -> BTreeSet<String> {
+        let Some(roots) = needs else {
+            return versions.keys().cloned().collect();
+        };
+        let mut out: BTreeSet<String> = BTreeSet::new();
+        let mut todo: Vec<String> = roots.iter().map(|d| d.slug.clone()).collect();
+        while let Some(slug) = todo.pop() {
+            if versions.contains_key(&slug) && out.insert(slug.clone()) {
+                todo.extend(
+                    manifest(chosen, &slug)
+                        .into_iter()
+                        .flat_map(|m| &m.dependencies)
+                        .map(|d| d.slug.clone()),
+                );
+            }
+        }
+        out
+    };
+    // Start from the newest of each and choose again till nothing changes. A choice only ever
+    // moves to an older version, so it settles.
+    let mut chosen: BTreeMap<String, usize> = versions
+        .iter()
+        .map(|(slug, of)| (slug.clone(), of.len() - 1))
+        .collect();
+    loop {
+        let playing = played(&chosen);
+        let mut next = chosen.clone();
+        for (slug, of) in &versions {
+            let least: Vec<Version> = roots
+                .iter()
+                .chain(
+                    playing
+                        .iter()
+                        .filter_map(|s| manifest(&chosen, s))
+                        .flat_map(|m| &m.dependencies),
+                )
+                .filter(|d| &d.slug == slug)
+                .filter_map(|d| d.version)
+                .collect();
+            let fits = of
+                .iter()
+                .rposition(|(m, _)| least.iter().all(|l| m.version.meets(*l)));
+            next.insert(slug.clone(), fits.unwrap_or(of.len() - 1).min(chosen[slug]));
+        }
+        if next == chosen {
+            break;
+        }
+        chosen = next;
+    }
+    let mut kept = played(&chosen);
+    if needs.is_none() {
+        // Leave out each package needing what isn't met, then what needs that, and so on.
+        loop {
+            let met = |d: &Dependency| {
+                kept.contains(&d.slug)
+                    && manifest(&chosen, &d.slug)
+                        .is_some_and(|m| d.version.is_none_or(|least| m.version.meets(least)))
+            };
+            let unmet: Vec<String> = kept
+                .iter()
+                .filter(|s| manifest(&chosen, s).is_some_and(|m| !m.dependencies.iter().all(met)))
+                .cloned()
+                .collect();
+            if unmet.is_empty() {
+                break;
+            }
+            for s in unmet {
+                kept.remove(&s);
+            }
+        }
+    }
+    kept.iter().map(|s| versions[s][chosen[s]].1.clone()).collect()
+}
+
 /// Packages played together, in order of slug.
 #[derive(Debug, Clone, Default)]
 pub struct PackageSet {
@@ -44,8 +139,8 @@ pub struct PackageSet {
 
 impl PackageSet {
     /// The packages in folder `dir`: each folder in it with a package.json, and each release zip,
-    /// one version of each package where it has several: the newest that meets what the others'
-    /// newest versions need of it, or else the newest. None when it isn't there.
+    /// one version of each package where it has several (`choose`). A package needing what no
+    /// version here meets is left out. None when the folder isn't there.
     pub fn in_folder(dir: &Path) -> Result<PackageSet, Error> {
         let mut found: Vec<PathBuf> = std::fs::read_dir(dir)
             .into_iter()
@@ -58,39 +153,13 @@ impl PackageSet {
             })
             .collect();
         found.sort();
-        let mut versions: BTreeMap<String, Vec<(Manifest, PathBuf)>> = BTreeMap::new();
+        let mut candidates = Vec::new();
         for path in found {
             let manifest = Manifest::read(&Folder::open(&path)?)
                 .map_err(|e| Error::Invalid(path.display().to_string(), e.to_string()))?;
-            let of = versions.entry(manifest.slug.clone()).or_default();
-            if !of.iter().any(|(m, _)| m.version == manifest.version) {
-                of.push((manifest, path));
-            }
+            candidates.push((manifest, path));
         }
-        for of in versions.values_mut() {
-            of.sort_by_key(|(m, _)| m.version);
-        }
-        let needs = |slug: &str| -> Vec<Version> {
-            versions
-                .values()
-                .filter_map(|of| of.last())
-                .flat_map(|(m, _)| &m.dependencies)
-                .filter(|d| d.slug == slug)
-                .filter_map(|d| d.version)
-                .collect()
-        };
-        let chosen: Vec<PathBuf> = versions
-            .iter()
-            .filter_map(|(slug, of)| {
-                let needs = needs(slug);
-                of.iter()
-                    .rev()
-                    .find(|(m, _)| needs.iter().all(|least| m.version.meets(*least)))
-                    .or(of.last())
-                    .map(|(_, path)| path.clone())
-            })
-            .collect();
-        PackageSet::open(&chosen)
+        PackageSet::open(&choose(candidates, None))
     }
 
     /// The packages in folders `paths`, checked together.
@@ -284,10 +353,57 @@ mod tests {
         package(dir.path(), "stock-music", 1, vec![needs("stock-fonts", 2)]);
         assert_eq!(version(&PackageSet::in_folder(dir.path()).unwrap()), "0.2.1");
         package(dir.path(), "stock-sounds", 1, vec![needs("stock-fonts", 3)]);
-        let err = PackageSet::in_folder(dir.path()).unwrap_err().to_string();
-        assert!(
-            err.contains("stock-music needs stock-fonts 0.2.0 or a later 0.2.x, and 0.3.0 is here"),
-            "{err}"
+        let set = PackageSet::in_folder(dir.path()).unwrap();
+        assert_eq!(version(&set), "0.3.0", "no version meets both, so the newest");
+        let slugs: Vec<_> = set.members().iter().map(Member::slug).collect();
+        assert_eq!(
+            slugs,
+            ["stock-fonts", "stock-sounds"],
+            "and stock-music is left out"
+        );
+    }
+
+    #[test]
+    fn a_choice_for_needs_takes_only_what_they_reach() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = vec![
+            package_at(
+                dir.path(),
+                "system-1",
+                "stock-system",
+                "0.1.0",
+                vec![needs("stock-items", 1)],
+            ),
+            package_at(
+                dir.path(),
+                "system-2",
+                "stock-system",
+                "0.2.0",
+                vec![needs("stock-items", 2)],
+            ),
+            package_at(dir.path(), "items-1", "stock-items", "0.1.0", vec![]),
+            package_at(dir.path(), "items-2", "stock-items", "0.2.0", vec![]),
+            package_at(
+                dir.path(),
+                "other",
+                "other-world",
+                "0.1.0",
+                vec![needs("stock-system", 2)],
+            ),
+        ];
+        let found = paths
+            .into_iter()
+            .map(|p| (Manifest::read(&Folder::open(&p).unwrap()).unwrap(), p))
+            .collect();
+        let chosen = choose(found, Some(&[needs("stock-system", 1)]));
+        let names: Vec<_> = chosen
+            .iter()
+            .map(|p| p.file_name().unwrap().to_str().unwrap())
+            .collect();
+        assert_eq!(
+            names,
+            ["items-1", "system-1"],
+            "the older System's own needs count, another World's don't"
         );
     }
 

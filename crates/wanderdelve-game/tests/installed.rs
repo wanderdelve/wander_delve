@@ -86,12 +86,12 @@ fn installed_packages_list_worlds_and_newest() {
         hash: None,
     };
     assert_eq!(
-        listed(packages.newest_meeting(&[needs("0.2.0")])),
-        ["small 1.0.0", "stock-bits 0.2.0"]
+        listed(packages.for_needs(&[needs("0.2.0")])),
+        ["stock-bits 0.2.0"]
     );
     assert_eq!(
-        listed(packages.newest_meeting(&[needs("0.3.0")])),
-        ["small 1.0.0", "stock-bits 0.10.0"],
+        listed(packages.for_needs(&[needs("0.3.0")])),
+        ["stock-bits 0.10.0"],
         "none meets it, so the newest"
     );
 }

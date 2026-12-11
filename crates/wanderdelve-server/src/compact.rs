@@ -22,8 +22,8 @@ pub struct Compacted {
     pub problems: Vec<String>,
 }
 
-/// Checks the package source at `source`, among the newest of each installed package in
-/// `packages` that meets what's needed of it, and builds its release if there are no problems.
+/// Checks the package source at `source`, among the installed packages in `packages` it needs,
+/// the newest of each that meets what's needed of it, and builds its release if there are no problems.
 pub fn compact(source: &Path, packages: &Path) -> Compacted {
     let failed = |problem: String| Compacted {
         release: None,
@@ -170,15 +170,15 @@ fn references(world: &wanderdelve_world::World, package: &Package) -> Vec<String
     out
 }
 
-/// The package at `source`, of manifest `manifest`, with one installed release of every other
-/// slug in `packages`: the newest that meets what's needed of it (`Packages::newest_meeting`).
+/// The package at `source`, of manifest `manifest`, with the installed releases in `packages` it
+/// needs, and those they need in turn (`Packages::for_needs`).
 fn set_with(
     source: &Path,
     packages: &Path,
     manifest: &wanderdelve_source::Manifest,
 ) -> Result<PackageSet, String> {
     let mut paths: Vec<PathBuf> = wanderdelve_game::installed::Packages::new(packages)
-        .newest_meeting(&manifest.dependencies)
+        .for_needs(&manifest.dependencies)
         .into_iter()
         .filter(|p| p.manifest.slug != manifest.slug)
         .map(|p| p.path)
