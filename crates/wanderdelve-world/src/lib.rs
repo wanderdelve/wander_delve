@@ -226,11 +226,13 @@ fn made_as(offered: &[OfferedOrigin], all: &BTreeMap<String, Origin>, origin: &s
     all.get(origin).cloned()
 }
 
-/// Where characters start: a continent and a place on it, in feet, `[x, z]`.
+/// Where characters start: a continent, a place on it, in feet, `[x, z]`, and the way they face.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Spawn {
     pub continent: String,
     pub at: [f64; 2],
+    #[serde(default)]
+    pub yaw: f64,
 }
 
 #[derive(Deserialize)]
@@ -721,7 +723,7 @@ mod tests {
         "origins": [
             {"origin": "stock-system:human", "spawns": [{"continent": "main", "at": [1, 2]}, {"continent": "gone", "at": [0, 0]},
                 {"continent": "isle", "at": [3, 4]}], "classes": ["stock-system:knight"]},
-            {"origin": "stock-system:elf", "spawns": [{"continent": "isle", "at": [5, 6]}]}
+            {"origin": "stock-system:elf", "spawns": [{"continent": "isle", "at": [5, 6], "yaw": 1.5}]}
         ]}"#;
 
     #[test]
@@ -873,6 +875,12 @@ mod tests {
         assert_eq!(w.spawn_of("stock-system:human", Some(2)), None);
         assert_eq!(w.spawn_of("stock-system:human", Some(-1)), None);
         assert_eq!(w.spawn_of("stock-system:elf", None).unwrap().continent, "isle");
+        assert_eq!(w.spawn_of("stock-system:elf", None).unwrap().yaw, 1.5);
+        assert_eq!(
+            w.spawn_of("stock-system:human", None).unwrap().yaw,
+            0.0,
+            "facing +z by default"
+        );
         assert_eq!(w.spawn_of("stock/orc", None), None);
         assert_eq!(w.spawn_of("", None).unwrap().at, [1.0, 2.0]);
     }

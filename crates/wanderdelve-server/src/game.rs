@@ -636,7 +636,7 @@ impl Game {
             (_, Some(s)) => (
                 s.continent.clone(),
                 self.standing(&s.continent, s.at[0], s.at[1]),
-                0.0,
+                s.yaw,
             ),
             _ => return Err("this world has no spawn point".into()),
         };
@@ -1261,7 +1261,7 @@ pub(crate) mod tests {
     pub(crate) fn world_with(dummies: &str) -> Arc<World> {
         let settings = format!(
             r#"{{"levelCap": 20,
-            "origins": [{{"origin": "stock-system:human", "spawns": [{{"continent": "main", "at": [100, 200]}}]}}],
+            "origins": [{{"origin": "stock-system:human", "spawns": [{{"continent": "main", "at": [100, 200], "yaw": 1.25}}]}}],
             "dummies": {dummies}}}"#
         );
         package_world(&settings, &["main", "isle"], &[("classes", "frst0001", FROST)])
@@ -1399,7 +1399,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_character_with_no_position_starts_at_its_origins_spawn() {
+    fn a_character_with_no_position_starts_at_its_origins_spawn_facing_its_way() {
         let mut game = Game::new(test_world(), None).without_ground();
         let (session, mut conn) = enter(&mut game, character(1, "Ada"));
         assert!(session.is_ok());
@@ -1407,6 +1407,7 @@ pub(crate) mod tests {
         assert_eq!(heard[0]["type"], "welcome");
         assert_eq!(heard[0]["you"]["at"], serde_json::json!([100.0, 0.0, 200.0]));
         assert_eq!(heard[0]["you"]["continent"], "main");
+        assert_eq!(heard[0]["you"]["yaw"], 1.25, "facing the way its spawn faces");
         assert_eq!(heard[0]["you"]["move"]["gait"], "run");
         assert_eq!(heard[0]["layer"], 1);
         assert_eq!(heard[1]["type"], "snapshot");

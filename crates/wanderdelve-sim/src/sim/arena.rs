@@ -108,6 +108,7 @@ impl Setup {
             spawns: vec![Spawn {
                 continent: ARENA.into(),
                 at: [at[0], at[2]],
+                yaw: 0.0,
             }],
             classes: Vec::new(),
         }];

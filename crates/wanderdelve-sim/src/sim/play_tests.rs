@@ -264,6 +264,7 @@ fn a_bot_walks_round_a_wall_and_in_by_the_door() {
         spawns: vec![Spawn {
             continent: ARENA.into(),
             at: [60.0, 0.0],
+            yaw: 0.0,
         }],
         classes: Vec::new(),
     }];

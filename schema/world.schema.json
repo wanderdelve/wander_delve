@@ -104,9 +104,13 @@
                   "minItems": 2,
                   "maxItems": 2,
                   "description": "[x, z] in continent feet"
+                },
+                "yaw": {
+                  "type": "number",
+                  "description": "the way its characters face as they arrive, in radians, as a character's yaw is; 0, facing +z, when left out"
                 }
               },
-              "description": "a spawn: a continent and a place on it"
+              "description": "a spawn: a continent and a place on it, which characters arrive within 20 feet of"
             }
           }
         },
