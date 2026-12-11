@@ -115,37 +115,18 @@ impl Game {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::{Conn, character, enter, fixture_world};
+    use super::super::tests::{Conn, character, enter, fixture_world, fixture_world_with};
     use super::super::*;
-    use std::path::Path;
 
     /// The fixture's world with a hall standing on its ground at (440, 440): 40 ft east by 20 south,
     /// split down the middle at x 460 by a wall, a door out of each half, west and east; and the
     /// folder it's in, kept as long as it's played.
     fn hall_world() -> (Arc<World>, tempfile::TempDir) {
-        fn copy(from: &Path, to: &Path) {
-            std::fs::create_dir_all(to).unwrap();
-            for e in std::fs::read_dir(from).unwrap() {
-                let e = e.unwrap();
-                if e.file_type().unwrap().is_dir() {
-                    copy(&e.path(), &to.join(e.file_name()));
-                } else {
-                    std::fs::copy(e.path(), to.join(e.file_name())).unwrap();
-                }
-            }
-        }
-        let dir = tempfile::tempdir().unwrap();
-        let fixture = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/world");
-        copy(Path::new(fixture), dir.path());
-        let placed = dir.path().join("places/continents/main/placed/0_0.json");
-        let mut p: serde_json::Value = serde_json::from_slice(&std::fs::read(&placed).unwrap()).unwrap();
-        p["structures"] = serde_json::json!([{"id": "strc0001", "structure": "stru0001",
-            "at": [440, 18.25, 440], "turn": 0, "tiles": [[0, 0]]}]);
-        std::fs::write(&placed, serde_json::to_vec(&p).unwrap()).unwrap();
-        std::fs::create_dir_all(dir.path().join("structures")).unwrap();
-        std::fs::write(
-            dir.path().join("structures/stru0001.json"),
-            r#"{"id": "stru0001", "floors": [{"id": "g", "height": 10,
+        fixture_world_with(&[
+            (
+                "structures",
+                "stru0001",
+                r#"{"id": "stru0001", "floors": [{"id": "g", "height": 10,
                 "areas": [[[0, 0], [40, 0], [40, 20], [0, 20]]],
                 "walls": [
                     {"from": [0, 0], "to": [40, 0]},
@@ -153,14 +134,18 @@ mod tests {
                     {"from": [0, 20], "to": [0, 0], "openings": [{"kind": "door", "along": 10, "width": 4, "height": 8}]},
                     {"from": [40, 0], "to": [40, 20], "openings": [{"kind": "door", "along": 10, "width": 4, "height": 8}]},
                     {"from": [20, 0], "to": [20, 20]}]}]}"#,
-        )
-        .unwrap();
-        (Arc::new(World::open(dir.path()).unwrap()), dir)
+            ),
+            (
+                "main/placed-structures",
+                "strc0001",
+                r#"{"id": "strc0001", "structure": "stru0001", "at": [440, 18.25, 440], "turn": 0}"#,
+            ),
+        ])
     }
 
     /// A game of the world with Ada in it, standing on the ground at (x, z); her session and connection.
     fn ada_at(world: Arc<World>, x: f64, z: f64) -> (Game, u64, Conn) {
-        let at = Ground::new(world.files.clone(), "main").standing(x, z).unwrap();
+        let at = Ground::of(world.source.clone(), "main").standing(x, z).unwrap();
         let mut game = Game::new(world, None);
         let position = Some(Position {
             continent: "main".into(),

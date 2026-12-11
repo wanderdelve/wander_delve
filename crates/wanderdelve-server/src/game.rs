@@ -1259,20 +1259,71 @@ pub(crate) mod tests {
     /// The test world with these training dummies, and the Frost class the combat tests fight
     /// with (wanderdelve-combat's harness).
     pub(crate) fn world_with(dummies: &str) -> Arc<World> {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(
-            dir.path().join("world.json"),
-            format!(
-                r#"{{"version": 2, "continents": [{{"key": "main"}}, {{"key": "isle"}}], "levelCap": 20,
-                "origins": [{{"origin": "stock/human", "spawns": [{{"continent": "main", "at": [100, 200]}}]}}],
-                "dummies": {dummies}}}"#
-            ),
+        let settings = format!(
+            r#"{{"levelCap": 20,
+            "origins": [{{"origin": "stock/human", "spawns": [{{"continent": "main", "at": [100, 200]}}]}}],
+            "dummies": {dummies}}}"#
+        );
+        package_world(&settings, &["main", "isle"], &[("classes", "frst0001", FROST)])
+    }
+
+    /// A package World of these settings, as world.json had them, these Lands, empty but for
+    /// their records, and these records, each its kind, id and JSON. A kind `<land>/<kind>` is
+    /// Land `<land>`'s, such as `main/spawns`. It reads its records as it opens, so its folder
+    /// can go after, and its ground has none of its own.
+    pub(crate) fn package_world(
+        settings: &str,
+        lands: &[&str],
+        records: &[(&str, &str, &str)],
+    ) -> Arc<World> {
+        let mut world = wanderdelve_source::testing::bare();
+        world.lands.clear();
+        world
+            .records
+            .insert("world", "settings", json_map(settings))
+            .unwrap();
+        for key in lands {
+            let land = wanderdelve_source::Land::new(key).unwrap();
+            world.lands.insert(key.to_string(), land);
+        }
+        put_records(&mut world, records);
+        let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut world);
+        Arc::new(World::read_package(set, &world.manifest.slug).unwrap())
+    }
+
+    /// Puts these records in World `world`, each its kind, id and JSON, as `package_world` takes
+    /// them.
+    pub(crate) fn put_records(world: &mut wanderdelve_source::Package, records: &[(&str, &str, &str)]) {
+        for (kind, id, json) in records {
+            let record = json_map(json);
+            match kind.split_once('/') {
+                Some((land, kind)) => {
+                    let land = world.lands.get_mut(land).expect("the record's Land");
+                    land.records.insert(kind, id, record).unwrap();
+                }
+                None => world.records.insert(kind, id, record).unwrap(),
+            }
+        }
+    }
+
+    /// The fixture World with these records put in it, as `put_records` puts them, and the folder
+    /// it's in, kept as long as it's played.
+    pub(crate) fn fixture_world_with(records: &[(&str, &str, &str)]) -> (Arc<World>, tempfile::TempDir) {
+        let mut world = wanderdelve_source::testing::fixture();
+        put_records(&mut world, records);
+        let (dir, _, set) = wanderdelve_source::testing::set_with(&mut world);
+        (
+            Arc::new(World::read_package(set, &world.manifest.slug).unwrap()),
+            dir,
         )
-        .unwrap();
-        std::fs::create_dir(dir.path().join("classes")).unwrap();
-        std::fs::write(dir.path().join("classes/frst0001.json"), FROST).unwrap();
-        // The world reads its files as it opens, so the folder can go after.
-        Arc::new(World::open(dir.path()).unwrap())
+    }
+
+    /// A JSON object, read.
+    fn json_map(json: &str) -> serde_json::Map<String, serde_json::Value> {
+        match serde_json::from_str(json) {
+            Ok(serde_json::Value::Object(map)) => map,
+            _ => panic!("{json} isn't a JSON object"),
+        }
     }
 
     /// The Frost class the Go tests fight with (combat_test.go's fightWorld).
@@ -1362,16 +1413,16 @@ pub(crate) mod tests {
         assert_eq!(heard[1]["characters"], serde_json::json!([]));
     }
 
-    /// The Go server's fixture world, with its plates (game-server/internal/worlds/testdata).
+    /// The fixture World, played where it is in the test package set.
     pub(crate) fn fixture_world() -> Arc<World> {
-        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/world");
-        Arc::new(World::open(std::path::Path::new(dir)).unwrap())
+        use wanderdelve_source::testing;
+        Arc::new(World::read_package(testing::fixture_set(), testing::FIXTURE).unwrap())
     }
 
     #[test]
     fn a_spawn_stands_on_the_ground_and_moves_keep_to_it() {
         let world = fixture_world();
-        let ground = Ground::new(world.files.clone(), "main");
+        let ground = Ground::of(world.source.clone(), "main");
         let want = ground.standing(256.0, 51.2).unwrap();
         assert!(want[1] > EMPTY_GROUND, "the fixture's spawn is on its tiles");
         let mut game = Game::new(world, None);

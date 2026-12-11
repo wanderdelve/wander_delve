@@ -3,11 +3,12 @@
 
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
-use std::sync::Arc;
 use tokio::net::{TcpListener, TcpStream};
 use tokio_tungstenite::tungstenite::Message;
 use wanderdelve_protocol::rails::Character;
 use wanderdelve_saves::Saves;
+
+mod support;
 
 type Ws = tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<TcpStream>>;
 
@@ -61,56 +62,40 @@ fn talker(v: &Value) -> Option<i64> {
     }
 }
 
-fn copy(from: &std::path::Path, to: &std::path::Path) {
-    std::fs::create_dir_all(to).unwrap();
-    for e in std::fs::read_dir(from).unwrap() {
-        let e = e.unwrap();
-        if e.file_type().unwrap().is_dir() {
-            copy(&e.path(), &to.join(e.file_name()));
-        } else {
-            std::fs::copy(e.path(), to.join(e.file_name())).unwrap();
-        }
-    }
-}
-
-fn write(dir: &std::path::Path, path: &str, text: &str) {
-    let p = dir.join(path);
-    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-    std::fs::write(p, text).unwrap();
-}
-
 #[tokio::test(flavor = "multi_thread")]
 async fn a_bot_buys_from_an_npc_and_does_its_quest() {
     // The fixture world, which has ground, with a captain by its spawn in place of its mobs.
-    let dir = tempfile::tempdir().unwrap();
-    let d = dir.path();
-    copy(
-        std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/world")),
-        d,
-    );
-    let mut info: Value = serde_json::from_slice(&std::fs::read(d.join("world.json")).unwrap()).unwrap();
-    info["stockClasses"] = json!(["stock/knight"]);
-    write(d, "world.json", &info.to_string());
-    write(
-        d,
-        "npcs/capt0001.json",
-        r#"{"id": "capt0001", "name": "Captain Hollis", "look": {"body": "human"}}"#,
-    );
-    write(
-        d,
-        "places/continents/main/spawns.json",
-        r#"{"version": 1, "placed": [{"id": "hols", "npc": "capt0001", "at": [260, 0, 55], "levels": 5,
-            "vendor": {"sells": ["stock/small-health-potion"]}}]}"#,
-    );
-    write(
-        d,
-        "places/continents/main/quests.json",
-        r#"{"quests": [{"id": "potn0001", "name": "A Potion for the Captain", "giver": "hols",
-            "text": {"offer": "Bring me a potion.", "done": "Thanks."},
-            "objectives": [{"id": "a", "bring": "stock/small-health-potion", "count": 1}],
-            "rewards": {"money": 500}}]}"#,
-    );
-    let path = d.join("saves.sqlite");
+    let (dir, world) = support::fixture_with(|world| {
+        wanderdelve_source::testing::set_setting(world, "stockClasses", json!(["stock/knight"]));
+        support::clear(world, "main", "spawns");
+        support::clear(world, "main", "spawn-areas");
+        support::clear(world, "main", "quests");
+        support::put_records(
+            world,
+            &[
+                (
+                    "npcs",
+                    "capt0001",
+                    r#"{"id": "capt0001", "name": "Captain Hollis", "look": {"body": "human"}}"#,
+                ),
+                (
+                    "main/spawns",
+                    "hols",
+                    r#"{"id": "hols", "npc": "capt0001", "at": [260, 0, 55], "levels": 5,
+                    "vendor": {"sells": ["stock/small-health-potion"]}}"#,
+                ),
+                (
+                    "main/quests",
+                    "potn0001",
+                    r#"{"id": "potn0001", "name": "A Potion for the Captain", "giver": "hols",
+                    "text": {"offer": "Bring me a potion.", "done": "Thanks."},
+                    "objectives": [{"id": "a", "bring": "stock/small-health-potion", "count": 1}],
+                    "rewards": {"money": 500}}"#,
+                ),
+            ],
+        );
+    });
+    let path = dir.path().join("saves.sqlite");
     let saves = Saves::open(&path).unwrap();
     saves
         .import_character(&Character {
@@ -123,7 +108,6 @@ async fn a_bot_buys_from_an_npc_and_does_its_quest() {
             ..Default::default()
         })
         .unwrap();
-    let world = Arc::new(wanderdelve_world::World::open(d).unwrap());
     assert_eq!(world.quests.by_id.len(), 1, "the quest's read");
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();

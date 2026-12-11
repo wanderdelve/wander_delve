@@ -2,11 +2,12 @@
 //! has is in the save file once it's gone.
 
 use futures_util::{SinkExt, StreamExt};
-use std::sync::Arc;
 use tokio::net::{TcpListener, TcpStream};
 use tokio_tungstenite::tungstenite::Message;
 use wanderdelve_protocol::rails::{Character, Entry};
 use wanderdelve_saves::Saves;
+
+mod support;
 
 type Ws = tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<TcpStream>>;
 
@@ -44,13 +45,12 @@ fn last_of<'a>(heard: &'a [serde_json::Value], t: &str) -> &'a serde_json::Value
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_bot_equips_and_uses_what_its_given() {
-    let dir = tempfile::tempdir().unwrap();
-    std::fs::write(
-        dir.path().join("world.json"),
-        r#"{"version": 2, "continents": [{"key": "main"}], "stockClasses": ["stock/knight"],
+    let (dir, world) = support::package_world(
+        r#"{"stockClasses": ["stock/knight"],
             "origins": [{"origin": "stock/human", "spawns": [{"continent": "main", "at": [10, 20]}]}]}"#,
-    )
-    .unwrap();
+        &["main"],
+        &[],
+    );
     let path = dir.path().join("saves.sqlite");
     let saves = Saves::open(&path).unwrap();
     let given = |item: &str, count| {
@@ -74,7 +74,6 @@ async fn a_bot_equips_and_uses_what_its_given() {
             ..Default::default()
         })
         .unwrap();
-    let world = Arc::new(wanderdelve_world::World::open(dir.path()).unwrap());
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let (stop, stopped) = tokio::sync::oneshot::channel::<()>();

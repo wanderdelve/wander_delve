@@ -45,3 +45,4 @@ zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 [dev-dependencies]
 wanderdelve-game = { version = "0.1.0", path = "../wanderdelve-game", features = ["testing"] }
 tempfile = "3.27.0"
+wanderdelve-source = { version = "0.1.0", path = "../wanderdelve-source", features = ["testing"] }

@@ -1,11 +1,12 @@
 //! The server over a real socket: the health check, and playing over the WebSocket.
 
 use futures_util::{SinkExt, StreamExt};
-use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio_tungstenite::tungstenite::Message;
 use wanderdelve_protocol::rails::Character;
+
+mod support;
 
 struct Server {
     addr: std::net::SocketAddr,
@@ -15,15 +16,15 @@ struct Server {
     _dir: tempfile::TempDir,
 }
 
-/// A world of sea, humans spawning in it.
-const PLAIN: &str = r#"{"version": 2, "continents": [{"key": "main"}],
+/// The settings of a world of sea, humans spawning in it, its one Land main.
+const PLAIN: &str = r#"{
     "origins": [{"origin": "stock/human", "spawns": [{"continent": "main", "at": [10, 20]}]}]}"#;
 
 async fn start() -> Server {
     start_in(PLAIN).await
 }
 
-/// The server on a world of this world.json, with Ada and Bob, humans of no class.
+/// The server on a World of these settings, with Ada and Bob, humans of no class.
 async fn start_in(world: &str) -> Server {
     start_taking(world, wanderdelve_server::status::MAX_PLAYERS).await
 }
@@ -35,11 +36,8 @@ async fn start_taking(world: &str, max: usize) -> Server {
 
 /// That server, its save file set up by `setup` first.
 async fn start_with(world: &str, max: usize, setup: impl FnOnce(&wanderdelve_saves::Saves)) -> Server {
-    // The save file sits beside the world's folder, not in it, as the world's files are hashed.
-    let dir = tempfile::tempdir().unwrap();
-    let folder = dir.path().join("world");
-    std::fs::create_dir_all(&folder).unwrap();
-    std::fs::write(folder.join("world.json"), world).unwrap();
+    // The save file sits beside the World's folder, not in it, as the World's files are hashed.
+    let (dir, world) = support::package_world(world, &["main"], &[]);
     let saves = wanderdelve_saves::Saves::open(dir.path().join("saves.sqlite")).unwrap();
     setup(&saves);
     for (id, name) in [(1, "Ada"), (2, "Bob")] {
@@ -52,7 +50,6 @@ async fn start_with(world: &str, max: usize, setup: impl FnOnce(&wanderdelve_sav
             })
             .unwrap();
     }
-    let world = Arc::new(wanderdelve_world::World::open(&folder).unwrap());
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
@@ -155,7 +152,7 @@ async fn refuses_a_name_it_doesnt_know_and_drops_a_bad_message() {
 }
 
 /// A world whose humans can be knights, and nothing else.
-const KNIGHTS: &str = r#"{"version": 2, "continents": [{"key": "main"}],
+const KNIGHTS: &str = r#"{
     "stockClasses": ["stock/knight", "stock/monk"],
     "origins": [{"origin": "stock/human", "classes": ["stock/knight"], "spawns": [{"continent": "main", "at": [10, 20]}]}]}"#;
 

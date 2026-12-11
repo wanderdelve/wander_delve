@@ -192,7 +192,7 @@ impl Game {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::{Conn, FROST, character, client, enter};
+    use super::super::tests::{Conn, FROST, character, client, enter, package_world};
     use super::super::*;
     use crate::saver::Saver;
     use serde_json::Value;
@@ -201,28 +201,27 @@ mod tests {
     /// A world with a goblin of `goblin`'s numbers placed 20 ft north of the spawn at (100, 200),
     /// a graveyard 100 ft east of it, and the Frost class.
     fn goblin_world(goblin: &str) -> Arc<World> {
-        let dir = tempfile::tempdir().unwrap();
-        let write = |path: &str, text: &str| {
-            let p = dir.path().join(path);
-            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-            std::fs::write(p, text).unwrap();
+        let goblin = match goblin {
+            "" => r#"{"id": "gobl0001", "name": "Goblin", "look": {"body": "goblin"}}"#.to_string(),
+            numbers => {
+                format!(r#"{{"id": "gobl0001", "name": "Goblin", "look": {{"body": "goblin"}}, {numbers}}}"#)
+            }
         };
-        write(
-            "world.json",
-            r#"{"version": 2, "continents": [{"key": "main"}], "levelCap": 20,
+        package_world(
+            r#"{"levelCap": 20,
             "origins": [{"origin": "stock/human", "spawns": [{"continent": "main", "at": [100, 200]}]}],
             "graveyards": [{"id": "g1", "name": "Glen", "continent": "main", "at": [200, 200]}]}"#,
-        );
-        write("classes/frst0001.json", FROST);
-        write(
-            "creatures/gobl0001.json",
-            &format!(r#"{{"id": "gobl0001", "name": "Goblin", "look": {{"body": "goblin"}}, {goblin}}}"#),
-        );
-        write(
-            "places/continents/main/spawns.json",
-            r#"{"version": 1, "placed": [{"id": "p1", "creature": "gobl0001", "at": [100, 0, 220], "levels": 3}]}"#,
-        );
-        Arc::new(World::open(dir.path()).unwrap())
+            &["main"],
+            &[
+                ("classes", "frst0001", FROST),
+                ("creatures", "gobl0001", &goblin),
+                (
+                    "main/spawns",
+                    "p1",
+                    r#"{"id": "p1", "creature": "gobl0001", "at": [100, 0, 220], "levels": 3}"#,
+                ),
+            ],
+        )
     }
 
     /// A game of that world on a clock the test moves on, saving to a file of its own, with Ada,

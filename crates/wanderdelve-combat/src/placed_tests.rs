@@ -146,10 +146,10 @@ fn a_placed_npcs_lean_goes_in_its_look() {
 
 #[test]
 fn the_fixtures_mobs_stand_on_the_ground() {
-    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
-    let w = wanderdelve_world::World::open(&path).unwrap();
+    use wanderdelve_source::testing;
+    let w = wanderdelve_world::World::read_package(testing::fixture_set(), testing::FIXTURE).unwrap();
     let ground: Arc<dyn wanderdelve_nav::NavGround> =
-        Arc::new(wanderdelve_ground::Ground::new(w.files.clone(), "main"));
+        Arc::new(wanderdelve_ground::Ground::of(w.source.clone(), "main"));
     let mut f = Fight::new();
     f.cm.state.grounds.insert("main".into(), ground.clone());
     let mut names = std::collections::BTreeMap::new();

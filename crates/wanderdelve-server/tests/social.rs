@@ -69,8 +69,12 @@ async fn two_bots_talk_and_form_a_party() {
             })
             .unwrap();
     }
-    let fixture = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/world"));
-    let world = std::sync::Arc::new(wanderdelve_world::World::open(fixture).unwrap());
+    let world = wanderdelve_world::World::read_package(
+        wanderdelve_source::testing::fixture_set(),
+        wanderdelve_source::testing::FIXTURE,
+    )
+    .unwrap();
+    let world = std::sync::Arc::new(world);
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let (stop, stopped) = tokio::sync::oneshot::channel::<()>();

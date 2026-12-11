@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use super::sim::{SimGame, SimSetup};
-use super::tests::FROST;
+use super::tests::{FROST, package_world};
 use wanderdelve_combat::Time;
 use wanderdelve_protocol::rails::Character;
 use wanderdelve_rules::items::Item;
@@ -12,33 +12,34 @@ use wanderdelve_world::World;
 /// A world with a hostile goblin 20 ft north of the spawn at (100, 200), a calm one 200 ft
 /// north, and the Frost class.
 fn goblins() -> Arc<World> {
-    let dir = tempfile::tempdir().unwrap();
-    let write = |path: &str, text: &str| {
-        let p = dir.path().join(path);
-        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-        std::fs::write(p, text).unwrap();
-    };
-    write(
-        "world.json",
-        r#"{"version": 2, "continents": [{"key": "main"}], "levelCap": 20,
+    package_world(
+        r#"{"levelCap": 20,
         "origins": [{"origin": "stock/human", "spawns": [{"continent": "main", "at": [100, 200]}]}]}"#,
-    );
-    write("classes/frst0001.json", FROST);
-    write(
-        "creatures/gobl0001.json",
-        r#"{"id": "gobl0001", "name": "Goblin", "look": {"body": "goblin"}, "aggressive": true}"#,
-    );
-    write(
-        "creatures/gobl0002.json",
-        r#"{"id": "gobl0002", "name": "Calm Goblin", "look": {"body": "goblin"}}"#,
-    );
-    write(
-        "places/continents/main/spawns.json",
-        r#"{"version": 1, "placed": [
-        {"id": "p1", "creature": "gobl0001", "at": [100, 0, 220], "levels": 1},
-        {"id": "p2", "creature": "gobl0002", "at": [100, 0, 400], "levels": 1}]}"#,
-    );
-    Arc::new(World::open(dir.path()).unwrap())
+        &["main"],
+        &[
+            ("classes", "frst0001", FROST),
+            (
+                "creatures",
+                "gobl0001",
+                r#"{"id": "gobl0001", "name": "Goblin", "look": {"body": "goblin"}, "aggressive": true}"#,
+            ),
+            (
+                "creatures",
+                "gobl0002",
+                r#"{"id": "gobl0002", "name": "Calm Goblin", "look": {"body": "goblin"}}"#,
+            ),
+            (
+                "main/spawns",
+                "p1",
+                r#"{"id": "p1", "creature": "gobl0001", "at": [100, 0, 220], "levels": 1}"#,
+            ),
+            (
+                "main/spawns",
+                "p2",
+                r#"{"id": "p2", "creature": "gobl0002", "at": [100, 0, 400], "levels": 1}"#,
+            ),
+        ],
+    )
 }
 
 fn sim() -> SimGame {
