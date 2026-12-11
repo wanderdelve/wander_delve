@@ -166,6 +166,24 @@ pub fn credentials(headers: &HeaderMap) -> Option<Credentials> {
     })
 }
 
+/// Makes the player `name` an admin of the Game, adding them if they're new, and gives
+/// `password` to them if it's given. One who still has no password gets one made up, which it
+/// gives back for the host to pass on, since an admin always logs in with a password.
+pub fn make_admin(saves: &Saves, name: &str, password: Option<&str>) -> Result<Option<String>, String> {
+    let name = name.trim();
+    let known = saves.player(name).map_err(|e| e.to_string())?;
+    let (id, made_up) = match (password, known) {
+        (Some(password), _) => (set_password(saves, name, password)?, None),
+        (None, Some((id, Some(_)))) => (id, None),
+        (None, _) => {
+            let made_up = passphrase()?;
+            (set_password(saves, name, &made_up)?, Some(made_up))
+        }
+    };
+    saves.set_admin(id, true).map_err(|e| e.to_string())?;
+    Ok(made_up)
+}
+
 /// Keeps the players already in `saves` for whoever plays in it here: each with no password gets
 /// one nobody knows, so no one can claim their name over the network.
 pub fn lock_players(saves: &Saves) -> Result<usize, String> {

@@ -65,6 +65,8 @@ wanderdelve-server players list <game>                         # how players joi
 wanderdelve-server players characters <game> <player>          # each character with its number
 wanderdelve-server players ban|unban|delete|restore|reset-password <game> <player>
 wanderdelve-server players delete-character|restore-character <game> <number>
+wanderdelve-server players admin <game> <player>             # adds them if new; makes up a password and prints it if they have none, or takes --password
+wanderdelve-server players unadmin <game> <player>
 wanderdelve-server players joining <game> trusted
 wanderdelve-server players joining <game> open                 # makes up a shared password and prints it, or takes --shared-password
 ```

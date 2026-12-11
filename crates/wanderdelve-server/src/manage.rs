@@ -144,6 +144,8 @@ pub enum Change {
     Unban(i64),
     /// Clears a player's password, so they set a new one as they next log in.
     ResetPassword(i64),
+    /// Stops a player being an admin of the Game.
+    Unadmin(i64),
     DeleteCharacter(i64),
     RestoreCharacter(i64),
     /// Anyone joins by name alone.
@@ -197,6 +199,12 @@ pub fn report_screenshot(folder: &Path, id: i64) -> Result<Option<Vec<u8>>, Stri
     })
 }
 
+/// Makes the player `name` an admin of the Game at `folder`, as `auth::make_admin` does, giving
+/// the password it made up, if it made one. Refused while it's running.
+pub fn make_admin(folder: &Path, name: &str, password: Option<&str>) -> Result<Option<String>, String> {
+    with_saves(folder, |saves| crate::auth::make_admin(saves, name, password))
+}
+
 /// Makes `change` to the Game at `folder`. Refused while it's running.
 pub fn change(folder: &Path, change: &Change) -> Result<(), String> {
     let now = crate::stamps::now();
@@ -207,6 +215,7 @@ pub fn change(folder: &Path, change: &Change) -> Result<(), String> {
             Change::Ban(id) => saves.set_player_banned(*id, Some(&now)),
             Change::Unban(id) => saves.set_player_banned(*id, None),
             Change::ResetPassword(id) => saves.clear_password(*id),
+            Change::Unadmin(id) => saves.set_admin(*id, false),
             Change::DeleteCharacter(id) => saves.set_character_deleted(*id, Some(&now)),
             Change::RestoreCharacter(id) => saves.set_character_deleted(*id, None),
             Change::ReportDone(id) => saves.set_report_done(*id, Some(&now)),

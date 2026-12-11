@@ -191,6 +191,15 @@ pub fn players(args: &PlayersArgs) -> Result<String, String> {
             Change::ResetPassword,
             "has no password now, and sets a new one as they next log in",
         ),
+        PlayersAction::Admin { player, password } => {
+            let folder = game_folder(root, &player.game)?;
+            let name = player.player.trim();
+            Ok(match manage::make_admin(&folder, name, password.as_deref())? {
+                Some(made_up) => format!("{name} is an admin now, logging in with {made_up}."),
+                None => format!("{name} is an admin now."),
+            })
+        }
+        PlayersAction::Unadmin(p) => on_player(p, Change::Unadmin, "isn't an admin now"),
         PlayersAction::DeleteCharacter(c) => on_character(c, Change::DeleteCharacter, "is deleted"),
         PlayersAction::RestoreCharacter(c) => on_character(c, Change::RestoreCharacter, "is restored"),
         PlayersAction::Joining {

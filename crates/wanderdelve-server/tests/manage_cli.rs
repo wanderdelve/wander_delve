@@ -169,6 +169,60 @@ fn players_lists_bans_deletes_and_restores_a_games_players_and_characters() {
 }
 
 #[test]
+fn players_admin_makes_an_admin_who_has_a_password() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let folder = root.join("games/mine");
+    game_in(root, "mine", "Mine");
+    players_in(&folder, &[("Ada", "stock-system:knight")]);
+    let made = run(root, &["players", "admin", "mine", "Ada"]).unwrap();
+    let password = made
+        .strip_prefix("Ada is an admin now, logging in with ")
+        .and_then(|rest| rest.strip_suffix('.'))
+        .unwrap_or_else(|| panic!("{made}"));
+    assert!(
+        run(root, &["players", "list", "mine"])
+            .unwrap()
+            .contains("Ada · 1 character · admin")
+    );
+    {
+        let game = wanderdelve_game::Game::read(&folder).unwrap();
+        let saves = wanderdelve_saves::Saves::open(game.save()).unwrap();
+        let who = |password: &str| wanderdelve_protocol::login::Credentials {
+            name: "Ada".into(),
+            password: password.into(),
+            ..Default::default()
+        };
+        assert!(wanderdelve_server::auth::log_in(&saves, &who(password)).is_ok());
+    }
+    assert_eq!(
+        run(root, &["players", "admin", "mine", "ada"]).unwrap(),
+        "ada is an admin now.",
+        "one with a password keeps it"
+    );
+
+    assert_eq!(
+        run(
+            root,
+            &["players", "admin", "mine", "Cy", "--password", "secret-cy"]
+        )
+        .unwrap(),
+        "Cy is an admin now."
+    );
+    assert_eq!(
+        run(root, &["players", "unadmin", "mine", "Ada"]).unwrap(),
+        "Ada isn't an admin now."
+    );
+    let listed = run(root, &["players", "list", "mine"]).unwrap();
+    assert!(
+        listed.contains("Ada · 1 character\n") && listed.ends_with("Cy · 0 characters · admin"),
+        "{listed}"
+    );
+    let short = run(root, &["players", "admin", "mine", "Di", "--password", "abc"]).unwrap_err();
+    assert!(short.contains("6 letters"), "{short}");
+}
+
+#[test]
 fn players_joining_opens_a_game_with_a_shared_password_and_trusts_it_again() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();

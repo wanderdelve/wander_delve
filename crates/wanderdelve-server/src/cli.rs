@@ -113,6 +113,18 @@ pub enum PlayersAction {
     Restore(GamePlayer),
     /// Clears a player's password, so they set a new one as they next log in.
     ResetPassword(GamePlayer),
+    /// Makes a player an admin of the Game, adding them if they're new: they can manage it from
+    /// another machine, logging in with their password, and their characters use the admin
+    /// commands in play. One with no password gets one made up, which it prints.
+    Admin {
+        #[command(flatten)]
+        player: GamePlayer,
+        /// A password to give them, in place of the one they have.
+        #[arg(long, env = "WANDERDELVE_ADMIN_PASSWORD", hide_env_values = true)]
+        password: Option<String>,
+    },
+    /// Stops a player being an admin of the Game.
+    Unadmin(GamePlayer),
     /// Deletes a character: it can't be played till it's restored.
     DeleteCharacter(GameCharacter),
     RestoreCharacter(GameCharacter),
