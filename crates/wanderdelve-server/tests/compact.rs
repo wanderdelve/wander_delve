@@ -116,6 +116,48 @@ fn what_a_record_names_that_isnt_there_is_reported_with_its_field() {
 }
 
 #[test]
+fn naming_a_package_it_doesnt_depend_on_is_reported() {
+    use serde_json::json;
+    use wanderdelve_source::{Dependency, Manifest, Package};
+    let dir = tempfile::tempdir().unwrap();
+    let packages = dir.path().join("packages");
+    let needs = |slug: &str| Dependency {
+        slug: slug.into(),
+        version: Some("0.1.0".parse().unwrap()),
+        hash: None,
+    };
+    let release = |mut p: Package| {
+        let src = dir.path().join("src").join(&p.manifest.slug);
+        p.write(&src).unwrap();
+        wanderdelve_source::release::build(&src)
+            .unwrap()
+            .write_to(&packages)
+            .unwrap();
+    };
+    release(Package::new(Manifest::new("base", "Base")));
+    let mut mid = Package::new(Manifest::new("mid", "Mid"));
+    mid.manifest.dependencies.push(needs("base"));
+    release(mid);
+    let mut top = Package::new(Manifest::new("top", "Top"));
+    top.manifest.dependencies.push(needs("mid"));
+    let npc = json!({"id": "tam", "name": "Tam", "faction": "base:fact0001"});
+    top.records
+        .insert("npcs", "tam", npc.as_object().unwrap().clone())
+        .unwrap();
+    let path = dir.path().join("top");
+    top.write(&path).unwrap();
+
+    let done = compact(&path, &packages);
+    assert!(done.release.is_none());
+    let want = "records/npcs/tam.json names base:fact0001, from base, which top doesn't depend on";
+    assert!(
+        done.problems.iter().any(|p| p == want),
+        "{want} in {:#?}",
+        done.problems
+    );
+}
+
+#[test]
 fn a_package_that_wont_read_says_where() {
     let dir = tempfile::tempdir().unwrap();
     let package = copy(dir.path());

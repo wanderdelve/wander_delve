@@ -52,6 +52,7 @@ fn load(source: &Path, packages: &Path, package: &Package, problems: &mut Vec<St
         Err(e) => return problems.push(e),
     };
     problems.extend(wanderdelve_ground::biome_assets::biome_problems(&set, slug));
+    problems.extend(undeclared(package, &set));
     if package.is_world() {
         match wanderdelve_world::World::read_package(set.clone(), slug) {
             Ok(world) => problems.extend(references(&world, package)),
@@ -133,6 +134,64 @@ fn unknown_biomes(set: &PackageSet, all: &[BiomeAsset], slug: &str, key: &str) -
             .collect(),
         Err(e) => vec![format!("{file}: {e}")],
     }
+}
+
+/// What the package's records and placements name from a package of `set` it doesn't depend on
+/// itself, such as one only its System needs, each saying where: a package names only its own
+/// things and those of the packages it needs. A package that isn't there at all is reported as
+/// what's named not being there.
+fn undeclared(package: &Package, set: &PackageSet) -> Vec<String> {
+    let slug = &package.manifest.slug;
+    let known = |other: &str| {
+        other == slug
+            || set.get(other).is_none()
+            || package.manifest.dependencies.iter().any(|d| d.slug == other)
+    };
+    let mut out = Vec::new();
+    let mut check = |dir: &str, records: &wanderdelve_source::Records| {
+        for kind in records.kinds() {
+            for (id, record) in records.of(kind) {
+                let named = std::cell::RefCell::new(Vec::new());
+                let mut record = serde_json::Value::Object(record.clone());
+                wanderdelve_world::references::rename(kind, &mut record, &|_, name| {
+                    named.borrow_mut().push(name.to_string());
+                    None
+                });
+                for name in named.into_inner() {
+                    if let Some((other, _)) = name.split_once(':')
+                        && !known(other)
+                    {
+                        let problem = format!(
+                            "{dir}/{kind}/{id}.json names {name}, from {other}, which {slug} doesn't depend on"
+                        );
+                        if !out.contains(&problem) {
+                            out.push(problem);
+                        }
+                    }
+                }
+            }
+        }
+    };
+    check("records", &package.records);
+    for (key, land) in &package.lands {
+        check(&format!("lands/{key}/records"), &land.records);
+    }
+    for (key, land) in &package.lands {
+        let mut first: std::collections::BTreeMap<&str, usize> = Default::default();
+        for p in land.placements.all() {
+            if let Some((other, _)) = p.kind.split_once(':')
+                && !known(other)
+            {
+                *first.entry(other).or_default() += 1;
+            }
+        }
+        for (other, count) in first {
+            out.push(format!(
+                "lands/{key}/placements: {count} name objects from {other}, which {slug} doesn't depend on"
+            ));
+        }
+    }
+    out
 }
 
 /// What the package's records name that the World hasn't got, each saying which record and field.
