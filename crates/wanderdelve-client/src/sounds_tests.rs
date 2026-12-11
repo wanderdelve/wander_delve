@@ -32,7 +32,7 @@ fn wav() -> Vec<u8> {
 }
 
 /// A packages folder with a package holding "whoosh", two recordings, and "broken", whose
-/// recording isn't sound, and one with no sounds.
+/// recording isn't sound, one with no sounds, and one with a "whoosh" of its own.
 pub fn packages() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let sounds = dir.path().join("stock-sounds/assets/sounds");
@@ -55,7 +55,7 @@ pub fn packages() -> tempfile::TempDir {
     )
     .unwrap();
     // A sound of one recording can go by the recording's id; another package's of the same
-    // sound adds nothing to the first's.
+    // name is its own.
     std::fs::write(sounds.join("lone.json"), r#"{"file": "whoosh-1.wav"}"#).unwrap();
     let later = dir.path().join("zz-more/assets/sounds");
     std::fs::create_dir_all(&later).unwrap();
@@ -87,8 +87,11 @@ pub fn set(dir: &std::path::Path) -> wanderdelve_source::PackageSet {
 fn the_library_holds_each_packages_sounds_and_reads_them_as_theyre_wanted() {
     let dir = packages();
     let mut library = Library::of(&set(dir.path()));
-    assert_eq!(library.len(), 3);
-    assert_eq!(library.recordings("whoosh").len(), 2);
+    assert_eq!(library.len(), 4);
+    assert_eq!(library.recordings("whoosh").len(), 2, "the first package's");
+    assert_eq!(library.recordings("stock-sounds:whoosh").len(), 2);
+    assert_eq!(library.recordings("zz-more:whoosh").len(), 1);
+    assert!(library.recordings("stock-trees:whoosh").is_empty());
     assert_eq!(library.recordings("lone").len(), 1);
     assert!(library.recordings("broken").is_empty());
     assert!(library.recordings("nothing").is_empty());
@@ -123,4 +126,30 @@ fn sounds_play_on_a_device_and_not_in_silence() {
     let mut silent = Audio::<MockBackend>::silent();
     silent.library = Library::of(&set(dir.path()));
     assert!(!silent.play(Bus::Effects, &Sound::named("whoosh")));
+}
+
+#[test]
+fn a_bare_name_is_a_worlds_own_sound_before_another_packages() {
+    let dir = packages();
+    let world = dir.path().join("zzz-world");
+    std::fs::create_dir_all(world.join("assets/sounds")).unwrap();
+    std::fs::create_dir_all(world.join("records/world")).unwrap();
+    std::fs::write(world.join("records/world/settings.json"), r#"{"id": "settings"}"#).unwrap();
+    std::fs::write(
+        world.join("package.json"),
+        r#"{"slug": "zzz-world", "name": "World", "version": "0.1.0", "format": 1, "dependencies": []}"#,
+    )
+    .unwrap();
+    for n in [1, 2, 3] {
+        std::fs::write(world.join(format!("assets/sounds/whoosh-{n}.wav")), wav()).unwrap();
+        std::fs::write(
+            world.join(format!("assets/sounds/whoosh-{n}.json")),
+            format!(r#"{{"sound": "whoosh", "file": "whoosh-{n}.wav"}}"#),
+        )
+        .unwrap();
+    }
+    let mut library = Library::of(&set(dir.path()));
+    assert_eq!(library.recordings("whoosh").len(), 3, "the World's own");
+    assert_eq!(library.recordings("stock-sounds:whoosh").len(), 2);
+    assert_eq!(library.recordings("lone").len(), 1, "one the World hasn't got");
 }

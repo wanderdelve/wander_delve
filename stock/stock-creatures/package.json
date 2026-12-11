@@ -3,5 +3,10 @@
   "name": "Stock creatures",
   "version": "0.1.0",
   "format": 1,
-  "dependencies": []
+  "dependencies": [
+    {
+      "slug": "stock-sounds",
+      "version": "0.1.1"
+    }
+  ]
 }

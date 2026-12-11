@@ -1,7 +1,9 @@
-//! The stock sounds, by name, from the asset packages that hold them: each of a sound's
-//! recordings is an asset under `assets/sounds/`, its metadata naming its `file` and the `sound`
-//! it's a recording of. A sound's recordings are read the first time it plays. A sound plays as an ability's JSON says it, at a
-//! volume and pitch, the pitch varied a little each time.
+//! The sounds the packages hold, each named with its package as `<package>:<name>`: each of a
+//! sound's recordings is an asset under `assets/sounds/`, its metadata naming its `file` and the
+//! `sound` it's a recording of. A bare name is a World's own sound, or, for one a World hasn't
+//! got, such as the interface's, the first package's that holds it. A sound's recordings are read
+//! the first time it plays. A sound plays as an ability's JSON says it, at a volume and pitch, the
+//! pitch varied a little each time.
 
 use std::collections::HashMap;
 use wanderdelve_source::PackageSet;
@@ -54,11 +56,13 @@ impl Sound {
     }
 }
 
-/// The stock sounds the packages hold, by name.
+/// The sounds the packages hold, by `<package>:<name>`.
 #[derive(Default)]
 pub struct Library {
-    /// Each sound's recordings' files: their packages' folders and their paths in them.
+    /// Each sound's recordings' files: their package's folder and their paths in it.
     files: HashMap<String, Vec<(Folder, String)>>,
+    /// The sound each bare name plays, `<package>:<name>`.
+    bare: HashMap<String, String>,
     /// Those read so far; empty for a sound whose recordings don't read.
     read: HashMap<String, Vec<StaticSoundData>>,
 }
@@ -67,7 +71,8 @@ impl Library {
     /// The sounds of every package in set `set`. A package whose sounds' metadata doesn't read is
     /// passed over, with a warning.
     pub fn of(set: &PackageSet) -> Library {
-        let mut files: HashMap<String, (String, Vec<(Folder, String)>)> = HashMap::new();
+        let mut files: HashMap<String, Vec<(Folder, String)>> = HashMap::new();
+        let mut bare: HashMap<String, (bool, String)> = HashMap::new();
         for member in set.members() {
             let listed = match list(&member.folder, "sounds") {
                 Ok(listed) => listed,
@@ -76,6 +81,7 @@ impl Library {
                     continue;
                 }
             };
+            let world = member.is_world();
             for l in listed {
                 let meta: Meta = match serde_json::from_value(serde_json::Value::Object(l.meta)) {
                     Ok(meta) => meta,
@@ -85,24 +91,27 @@ impl Library {
                     }
                 };
                 let sound = meta.sound.unwrap_or(l.id);
-                // The first package with a sound has it all.
-                let (owner, list) = files
-                    .entry(sound)
-                    .or_insert_with(|| (member.slug().to_string(), Vec::new()));
-                if owner == member.slug() {
-                    list.push((member.folder.clone(), l.path));
+                let key = format!("{}:{sound}", member.slug());
+                // A World's own sound has its bare name; otherwise the first package's does.
+                match bare.get(&sound) {
+                    Some((true, _)) => {}
+                    Some((false, _)) if !world => {}
+                    _ => {
+                        bare.insert(sound, (world, key.clone()));
+                    }
                 }
+                files
+                    .entry(key)
+                    .or_default()
+                    .push((member.folder.clone(), l.path));
             }
         }
-        let files = files
-            .into_iter()
-            .map(|(sound, (_, mut list))| {
-                list.sort_by(|a, b| a.1.cmp(&b.1));
-                (sound, list)
-            })
-            .collect();
+        for list in files.values_mut() {
+            list.sort_by(|a, b| a.1.cmp(&b.1));
+        }
         Library {
             files,
+            bare: bare.into_iter().map(|(name, (_, key))| (name, key)).collect(),
             read: HashMap::new(),
         }
     }
@@ -116,9 +125,13 @@ impl Library {
         self.files.is_empty()
     }
 
-    /// Sound `name`'s recordings, read the first time they're asked for: none for a sound it
-    /// doesn't hold or whose recordings don't read.
+    /// Sound `name`'s recordings, `<package>:<name>` or a bare name, read the first time they're
+    /// asked for: none for a sound it doesn't hold or whose recordings don't read.
     pub fn recordings(&mut self, name: &str) -> &[StaticSoundData] {
+        let name = match name.contains(':') {
+            true => name,
+            false => self.bare.get(name).map_or(name, String::as_str),
+        };
         if !self.read.contains_key(name) {
             let read = self
                 .files

@@ -116,16 +116,42 @@ impl Source {
     }
 
     /// The other packages' records of kind `kind`, each with its package's slug and its id, by
-    /// package in order of slug, then in order of id.
+    /// package in order of slug, then in order of id. The sounds they play are named as the World
+    /// names them (sounds_seen); the rest of what they name, as their package does.
     pub fn others_records(&self, kind: &str) -> Vec<(&str, String, Value)> {
         self.others
             .iter()
             .flat_map(|(slug, texts)| {
-                texts
-                    .of(kind)
-                    .map(move |(id, r)| (slug.as_str(), id.to_string(), Value::Object(r)))
+                texts.of(kind).map(move |(id, r)| {
+                    let mut v = Value::Object(r);
+                    self.sounds_seen(slug, &mut v);
+                    (slug.as_str(), id.to_string(), v)
+                })
             })
             .collect()
+    }
+
+    /// Names each sound that `v`, from package `from`, plays in a `sounds` list as the World names
+    /// it (as_seen): a bare name is `from`'s own sound, so it becomes `<from>:<name>`.
+    pub(crate) fn sounds_seen(&self, from: &str, v: &mut Value) {
+        match v {
+            Value::Object(map) => {
+                for (key, field) in map.iter_mut() {
+                    if key == "sounds"
+                        && let Value::Array(sounds) = field
+                    {
+                        for sound in sounds {
+                            if let Some(Value::String(name)) = sound.get_mut("sound") {
+                                *name = self.as_seen(from, name);
+                            }
+                        }
+                    }
+                    self.sounds_seen(from, field);
+                }
+            }
+            Value::Array(list) => list.iter_mut().for_each(|v| self.sounds_seen(from, v)),
+            _ => {}
+        }
     }
 
     /// The World's own records of kind `kind`, each with its id, that aren't changes to another

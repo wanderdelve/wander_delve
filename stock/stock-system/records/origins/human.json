@@ -27,7 +27,7 @@
       ],
       "sounds": [
         {
-          "sound": "whoosh",
+          "sound": "stock-sounds:whoosh",
           "when": "cast",
           "volume": 0.1,
           "pitchVariation": 0.1,

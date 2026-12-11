@@ -46,13 +46,13 @@
         ],
         "sounds": [
           {
-            "sound": "whoosh",
+            "sound": "stock-sounds:whoosh",
             "when": "cast",
             "volume": 0.15,
             "pitchVariation": 0.1
           },
           {
-            "sound": "hit-soft",
+            "sound": "stock-sounds:hit-soft",
             "when": "impact",
             "volume": 0.2,
             "pitchVariation": 0.1
@@ -123,7 +123,7 @@
         ],
         "sounds": [
           {
-            "sound": "fire",
+            "sound": "stock-sounds:fire",
             "when": "impact",
             "volume": 0.3,
             "pitchVariation": 0.1
@@ -179,7 +179,7 @@
         ],
         "sounds": [
           {
-            "sound": "growl",
+            "sound": "stock-sounds:growl",
             "when": "cast",
             "volume": 0.3,
             "pitchVariation": 0.1,

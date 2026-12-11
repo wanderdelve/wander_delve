@@ -752,13 +752,13 @@
       ],
       "sounds": [
         {
-          "sound": "wispspar-release",
+          "sound": "stock-sounds:wispspar-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "wispspar-impact",
+          "sound": "stock-sounds:wispspar-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -808,7 +808,7 @@
       ],
       "sounds": [
         {
-          "sound": "wispmend-impact",
+          "sound": "stock-sounds:wispmend-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -854,13 +854,13 @@
       ],
       "sounds": [
         {
-          "sound": "talonstr-release",
+          "sound": "stock-sounds:talonstr-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "talonstr-impact",
+          "sound": "stock-sounds:talonstr-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -905,13 +905,13 @@
       ],
       "sounds": [
         {
-          "sound": "thornmau-release",
+          "sound": "stock-sounds:thornmau-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "thornmau-impact",
+          "sound": "stock-sounds:thornmau-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -967,7 +967,7 @@
       ],
       "sounds": [
         {
-          "sound": "mistpuls-impact",
+          "sound": "stock-sounds:mistpuls-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1044,13 +1044,13 @@
       ],
       "sounds": [
         {
-          "sound": "thunderh-release",
+          "sound": "stock-sounds:thunderh-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "thunderh-impact",
+          "sound": "stock-sounds:thunderh-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1106,7 +1106,7 @@
       ],
       "sounds": [
         {
-          "sound": "thornbur-impact",
+          "sound": "stock-sounds:thornbur-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1165,13 +1165,13 @@
       ],
       "sounds": [
         {
-          "sound": "cloudbur-release",
+          "sound": "stock-sounds:cloudbur-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "cloudbur-impact",
+          "sound": "stock-sounds:cloudbur-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1226,19 +1226,19 @@
       ],
       "sounds": [
         {
-          "sound": "naturebo-windup",
+          "sound": "stock-sounds:naturebo-windup",
           "when": "cast",
           "volume": 0.035,
           "pitchVariation": 0.03
         },
         {
-          "sound": "naturebo-release",
+          "sound": "stock-sounds:naturebo-release",
           "when": "launch",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "naturebo-impact",
+          "sound": "stock-sounds:naturebo-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1294,7 +1294,7 @@
       ],
       "sounds": [
         {
-          "sound": "callwisp-impact",
+          "sound": "stock-sounds:callwisp-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1365,19 +1365,19 @@
       ],
       "sounds": [
         {
-          "sound": "mend0000-windup",
+          "sound": "stock-sounds:mend0000-windup",
           "when": "cast",
           "volume": 0.035,
           "pitchVariation": 0.03
         },
         {
-          "sound": "mend0000-release",
+          "sound": "stock-sounds:mend0000-release",
           "when": "launch",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "mend0000-impact",
+          "sound": "stock-sounds:mend0000-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1440,13 +1440,13 @@
       ],
       "sounds": [
         {
-          "sound": "flare000-release",
+          "sound": "stock-sounds:flare000-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "flare000-impact",
+          "sound": "stock-sounds:flare000-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1491,13 +1491,13 @@
       ],
       "sounds": [
         {
-          "sound": "root0000-windup",
+          "sound": "stock-sounds:root0000-windup",
           "when": "cast",
           "volume": 0.035,
           "pitchVariation": 0.03
         },
         {
-          "sound": "root0000-impact",
+          "sound": "stock-sounds:root0000-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1552,13 +1552,13 @@
       ],
       "sounds": [
         {
-          "sound": "dewfall0-release",
+          "sound": "stock-sounds:dewfall0-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "dewfall0-impact",
+          "sound": "stock-sounds:dewfall0-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1605,13 +1605,13 @@
       ],
       "sounds": [
         {
-          "sound": "nettle00-release",
+          "sound": "stock-sounds:nettle00-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "nettle00-impact",
+          "sound": "stock-sounds:nettle00-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1650,7 +1650,7 @@
       ],
       "sounds": [
         {
-          "sound": "barkskin-impact",
+          "sound": "stock-sounds:barkskin-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1699,7 +1699,7 @@
       ],
       "sounds": [
         {
-          "sound": "cleanse0-impact",
+          "sound": "stock-sounds:cleanse0-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1747,13 +1747,13 @@
       ],
       "sounds": [
         {
-          "sound": "charm000-windup",
+          "sound": "stock-sounds:charm000-windup",
           "when": "cast",
           "volume": 0.035,
           "pitchVariation": 0.03
         },
         {
-          "sound": "charm000-impact",
+          "sound": "stock-sounds:charm000-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1791,13 +1791,13 @@
       ],
       "sounds": [
         {
-          "sound": "snapvine-release",
+          "sound": "stock-sounds:snapvine-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "snapvine-impact",
+          "sound": "stock-sounds:snapvine-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1857,20 +1857,20 @@
       ],
       "sounds": [
         {
-          "sound": "waken000-windup",
+          "sound": "stock-sounds:waken000-windup",
           "when": "cast",
           "loop": true,
           "volume": 0.035,
           "pitchVariation": 0.03
         },
         {
-          "sound": "waken000-release",
+          "sound": "stock-sounds:waken000-release",
           "when": "launch",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "waken000-impact",
+          "sound": "stock-sounds:waken000-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1909,13 +1909,13 @@
       ],
       "sounds": [
         {
-          "sound": "gust0000-release",
+          "sound": "stock-sounds:gust0000-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "gust0000-impact",
+          "sound": "stock-sounds:gust0000-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1961,13 +1961,13 @@
       ],
       "sounds": [
         {
-          "sound": "tailwind-release",
+          "sound": "stock-sounds:tailwind-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "tailwind-impact",
+          "sound": "stock-sounds:tailwind-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -2007,7 +2007,7 @@
       ],
       "sounds": [
         {
-          "sound": "grovewar-impact",
+          "sound": "stock-sounds:grovewar-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -2069,7 +2069,7 @@
       ],
       "sounds": [
         {
-          "sound": "callstor-impact",
+          "sound": "stock-sounds:callstor-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -2125,13 +2125,13 @@
       ],
       "sounds": [
         {
-          "sound": "stormmar-release",
+          "sound": "stock-sounds:stormmar-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "stormmar-impact",
+          "sound": "stock-sounds:stormmar-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -2195,19 +2195,19 @@
       ],
       "sounds": [
         {
-          "sound": "thunderb-windup",
+          "sound": "stock-sounds:thunderb-windup",
           "when": "cast",
           "volume": 0.035,
           "pitchVariation": 0.03
         },
         {
-          "sound": "thunderb-release",
+          "sound": "stock-sounds:thunderb-release",
           "when": "launch",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "thunderb-impact",
+          "sound": "stock-sounds:thunderb-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -2280,13 +2280,13 @@
       ],
       "sounds": [
         {
-          "sound": "thunderd-release",
+          "sound": "stock-sounds:thunderd-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "thunderd-impact",
+          "sound": "stock-sounds:thunderd-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -2346,19 +2346,19 @@
       ],
       "sounds": [
         {
-          "sound": "forkedli-windup",
+          "sound": "stock-sounds:forkedli-windup",
           "when": "cast",
           "volume": 0.035,
           "pitchVariation": 0.03
         },
         {
-          "sound": "forkedli-release",
+          "sound": "stock-sounds:forkedli-release",
           "when": "launch",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "forkedli-impact",
+          "sound": "stock-sounds:forkedli-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -2396,13 +2396,13 @@
       ],
       "sounds": [
         {
-          "sound": "updraft0-release",
+          "sound": "stock-sounds:updraft0-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "updraft0-impact",
+          "sound": "stock-sounds:updraft0-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -2469,13 +2469,13 @@
       ],
       "sounds": [
         {
-          "sound": "stormunb-release",
+          "sound": "stock-sounds:stormunb-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "stormunb-impact",
+          "sound": "stock-sounds:stormunb-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -2534,13 +2534,13 @@
       ],
       "sounds": [
         {
-          "sound": "squall00-release",
+          "sound": "stock-sounds:squall00-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "squall00-channelLoop",
+          "sound": "stock-sounds:squall00-channelLoop",
           "when": "channel",
           "loop": true,
           "volume": 0.03,
@@ -2598,13 +2598,13 @@
       ],
       "sounds": [
         {
-          "sound": "overchar-release",
+          "sound": "stock-sounds:overchar-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "overchar-impact",
+          "sound": "stock-sounds:overchar-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -2671,7 +2671,7 @@
       ],
       "sounds": [
         {
-          "sound": "stormfro-impact",
+          "sound": "stock-sounds:stormfro-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -2710,7 +2710,7 @@
       ],
       "sounds": [
         {
-          "sound": "lightnin-impact",
+          "sound": "stock-sounds:lightnin-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -2760,7 +2760,7 @@
       ],
       "sounds": [
         {
-          "sound": "staticfi-impact",
+          "sound": "stock-sounds:staticfi-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -2805,13 +2805,13 @@
       ],
       "sounds": [
         {
-          "sound": "thunder1-release",
+          "sound": "stock-sounds:thunder1-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "thunder1-impact",
+          "sound": "stock-sounds:thunder1-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -2873,19 +2873,19 @@
       ],
       "sounds": [
         {
-          "sound": "ballligh-windup",
+          "sound": "stock-sounds:ballligh-windup",
           "when": "cast",
           "volume": 0.035,
           "pitchVariation": 0.03
         },
         {
-          "sound": "ballligh-release",
+          "sound": "stock-sounds:ballligh-release",
           "when": "launch",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "ballligh-impact",
+          "sound": "stock-sounds:ballligh-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -2951,7 +2951,7 @@
       ],
       "sounds": [
         {
-          "sound": "callthor-impact",
+          "sound": "stock-sounds:callthor-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3012,13 +3012,13 @@
       ],
       "sounds": [
         {
-          "sound": "sic00000-release",
+          "sound": "stock-sounds:sic00000-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "sic00000-impact",
+          "sound": "stock-sounds:sic00000-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3072,13 +3072,13 @@
       ],
       "sounds": [
         {
-          "sound": "vinelash-release",
+          "sound": "stock-sounds:vinelash-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "vinelash-impact",
+          "sound": "stock-sounds:vinelash-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3143,7 +3143,7 @@
       ],
       "sounds": [
         {
-          "sound": "tiedown0-impact",
+          "sound": "stock-sounds:tiedown0-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3203,7 +3203,7 @@
       ],
       "sounds": [
         {
-          "sound": "overgrow-impact",
+          "sound": "stock-sounds:overgrow-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3245,13 +3245,13 @@
       ],
       "sounds": [
         {
-          "sound": "vineleap-release",
+          "sound": "stock-sounds:vineleap-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "vineleap-impact",
+          "sound": "stock-sounds:vineleap-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3304,7 +3304,7 @@
       ],
       "sounds": [
         {
-          "sound": "bramblef-impact",
+          "sound": "stock-sounds:bramblef-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3362,7 +3362,7 @@
       ],
       "sounds": [
         {
-          "sound": "sapdrain-impact",
+          "sound": "stock-sounds:sapdrain-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3423,13 +3423,13 @@
       ],
       "sounds": [
         {
-          "sound": "savagebl-release",
+          "sound": "stock-sounds:savagebl-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "savagebl-impact",
+          "sound": "stock-sounds:savagebl-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3497,7 +3497,7 @@
       ],
       "sounds": [
         {
-          "sound": "grove000-impact",
+          "sound": "stock-sounds:grove000-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3544,7 +3544,7 @@
       ],
       "sounds": [
         {
-          "sound": "bramblea-impact",
+          "sound": "stock-sounds:bramblea-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3589,7 +3589,7 @@
       ],
       "sounds": [
         {
-          "sound": "briarbin-impact",
+          "sound": "stock-sounds:briarbin-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3633,7 +3633,7 @@
       ],
       "sounds": [
         {
-          "sound": "thornbu1-impact",
+          "sound": "stock-sounds:thornbu1-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3672,13 +3672,13 @@
       ],
       "sounds": [
         {
-          "sound": "rootgrab-release",
+          "sound": "stock-sounds:rootgrab-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "rootgrab-impact",
+          "sound": "stock-sounds:rootgrab-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3744,7 +3744,7 @@
       ],
       "sounds": [
         {
-          "sound": "callmist-impact",
+          "sound": "stock-sounds:callmist-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3800,13 +3800,13 @@
       ],
       "sounds": [
         {
-          "sound": "attend00-release",
+          "sound": "stock-sounds:attend00-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "attend00-impact",
+          "sound": "stock-sounds:attend00-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3895,19 +3895,19 @@
       ],
       "sounds": [
         {
-          "sound": "flow0000-windup",
+          "sound": "stock-sounds:flow0000-windup",
           "when": "cast",
           "volume": 0.035,
           "pitchVariation": 0.03
         },
         {
-          "sound": "flow0000-release",
+          "sound": "stock-sounds:flow0000-release",
           "when": "launch",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "flow0000-impact",
+          "sound": "stock-sounds:flow0000-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3993,13 +3993,13 @@
       ],
       "sounds": [
         {
-          "sound": "deluge00-release",
+          "sound": "stock-sounds:deluge00-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "deluge00-impact",
+          "sound": "stock-sounds:deluge00-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -4054,19 +4054,19 @@
       ],
       "sounds": [
         {
-          "sound": "ripple00-windup",
+          "sound": "stock-sounds:ripple00-windup",
           "when": "cast",
           "volume": 0.035,
           "pitchVariation": 0.03
         },
         {
-          "sound": "ripple00-release",
+          "sound": "stock-sounds:ripple00-release",
           "when": "launch",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "ripple00-impact",
+          "sound": "stock-sounds:ripple00-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -4123,7 +4123,7 @@
       ],
       "sounds": [
         {
-          "sound": "stillwat-impact",
+          "sound": "stock-sounds:stillwat-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -4180,7 +4180,7 @@
       ],
       "sounds": [
         {
-          "sound": "mistrisi-impact",
+          "sound": "stock-sounds:mistrisi-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -4258,20 +4258,20 @@
       ],
       "sounds": [
         {
-          "sound": "swell000-windup",
+          "sound": "stock-sounds:swell000-windup",
           "when": "cast",
           "loop": true,
           "volume": 0.035,
           "pitchVariation": 0.03
         },
         {
-          "sound": "swell000-release",
+          "sound": "stock-sounds:swell000-release",
           "when": "launch",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "swell000-impact",
+          "sound": "stock-sounds:swell000-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -4349,13 +4349,13 @@
       ],
       "sounds": [
         {
-          "sound": "surge000-release",
+          "sound": "stock-sounds:surge000-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "surge000-impact",
+          "sound": "stock-sounds:surge000-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -4432,13 +4432,13 @@
       ],
       "sounds": [
         {
-          "sound": "monsoon0-release",
+          "sound": "stock-sounds:monsoon0-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "monsoon0-impact",
+          "sound": "stock-sounds:monsoon0-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -4509,13 +4509,13 @@
       ],
       "sounds": [
         {
-          "sound": "tide0000-release",
+          "sound": "stock-sounds:tide0000-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "tide0000-channelLoop",
+          "sound": "stock-sounds:tide0000-channelLoop",
           "when": "channel",
           "loop": true,
           "volume": 0.03,
@@ -4559,13 +4559,13 @@
       ],
       "sounds": [
         {
-          "sound": "undertow-release",
+          "sound": "stock-sounds:undertow-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "undertow-impact",
+          "sound": "stock-sounds:undertow-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -4610,13 +4610,13 @@
       ],
       "sounds": [
         {
-          "sound": "cloudbu1-release",
+          "sound": "stock-sounds:cloudbu1-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "cloudbu1-impact",
+          "sound": "stock-sounds:cloudbu1-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -4675,13 +4675,13 @@
       ],
       "sounds": [
         {
-          "sound": "dewdrop0-release",
+          "sound": "stock-sounds:dewdrop0-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "dewdrop0-impact",
+          "sound": "stock-sounds:dewdrop0-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -4737,13 +4737,13 @@
       ],
       "sounds": [
         {
-          "sound": "thickets-release",
+          "sound": "stock-sounds:thickets-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "thickets-impact",
+          "sound": "stock-sounds:thickets-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -4786,7 +4786,7 @@
       ],
       "sounds": [
         {
-          "sound": "heartwoo-impact",
+          "sound": "stock-sounds:heartwoo-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -4836,7 +4836,7 @@
       ],
       "sounds": [
         {
-          "sound": "snarefie-impact",
+          "sound": "stock-sounds:snarefie-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -4889,7 +4889,7 @@
       ],
       "sounds": [
         {
-          "sound": "tangle00-impact",
+          "sound": "stock-sounds:tangle00-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -4933,7 +4933,7 @@
       ],
       "sounds": [
         {
-          "sound": "wildretu-impact",
+          "sound": "stock-sounds:wildretu-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -4976,7 +4976,7 @@
       ],
       "sounds": [
         {
-          "sound": "shakeloo-impact",
+          "sound": "stock-sounds:shakeloo-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05

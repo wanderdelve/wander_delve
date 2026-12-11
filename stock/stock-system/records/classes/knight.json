@@ -72,13 +72,13 @@
       ],
       "sounds": [
         {
-          "sound": "overcukn-release",
+          "sound": "stock-sounds:overcukn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "overcukn-impact",
+          "sound": "stock-sounds:overcukn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -298,13 +298,13 @@
       ],
       "sounds": [
         {
-          "sound": "underckn-release",
+          "sound": "stock-sounds:underckn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "underckn-impact",
+          "sound": "stock-sounds:underckn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -541,13 +541,13 @@
       ],
       "sounds": [
         {
-          "sound": "thrustkn-release",
+          "sound": "stock-sounds:thrustkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "thrustkn-impact",
+          "sound": "stock-sounds:thrustkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -610,13 +610,13 @@
       ],
       "sounds": [
         {
-          "sound": "steadykn-release",
+          "sound": "stock-sounds:steadykn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "steadykn-impact",
+          "sound": "stock-sounds:steadykn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -685,13 +685,13 @@
       ],
       "sounds": [
         {
-          "sound": "wrathckn-release",
+          "sound": "stock-sounds:wrathckn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "wrathckn-impact",
+          "sound": "stock-sounds:wrathckn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -789,13 +789,13 @@
       ],
       "sounds": [
         {
-          "sound": "censurkn-release",
+          "sound": "stock-sounds:censurkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "censurkn-impact",
+          "sound": "stock-sounds:censurkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -840,13 +840,13 @@
       ],
       "sounds": [
         {
-          "sound": "pommelkn-release",
+          "sound": "stock-sounds:pommelkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "pommelkn-impact",
+          "sound": "stock-sounds:pommelkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -900,19 +900,19 @@
       ],
       "sounds": [
         {
-          "sound": "supprekn-windup",
+          "sound": "stock-sounds:supprekn-windup",
           "when": "cast",
           "volume": 0.035,
           "pitchVariation": 0.03
         },
         {
-          "sound": "supprekn-release",
+          "sound": "stock-sounds:supprekn-release",
           "when": "launch",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "supprekn-impact",
+          "sound": "stock-sounds:supprekn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -951,13 +951,13 @@
       ],
       "sounds": [
         {
-          "sound": "passinkn-release",
+          "sound": "stock-sounds:passinkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "passinkn-impact",
+          "sound": "stock-sounds:passinkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -992,13 +992,13 @@
       "tags": ["defensive"],
       "sounds": [
         {
-          "sound": "turnthkn-release",
+          "sound": "stock-sounds:turnthkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "turnthkn-impact",
+          "sound": "stock-sounds:turnthkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1058,13 +1058,13 @@
       ],
       "sounds": [
         {
-          "sound": "mercyskn-release",
+          "sound": "stock-sounds:mercyskn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "mercyskn-impact",
+          "sound": "stock-sounds:mercyskn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1107,13 +1107,13 @@
       "tags": ["cooldown"],
       "sounds": [
         {
-          "sound": "fervorkn-release",
+          "sound": "stock-sounds:fervorkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "fervorkn-impact",
+          "sound": "stock-sounds:fervorkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1158,13 +1158,13 @@
       ],
       "sounds": [
         {
-          "sound": "accolakn-release",
+          "sound": "stock-sounds:accolakn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "accolakn-impact",
+          "sound": "stock-sounds:accolakn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1203,13 +1203,13 @@
       ],
       "sounds": [
         {
-          "sound": "ramparkn-release",
+          "sound": "stock-sounds:ramparkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "ramparkn-impact",
+          "sound": "stock-sounds:ramparkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1238,13 +1238,13 @@
       "tags": ["utility"],
       "sounds": [
         {
-          "sound": "shovexkn-release",
+          "sound": "stock-sounds:shovexkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "shovexkn-impact",
+          "sound": "stock-sounds:shovexkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1292,13 +1292,13 @@
       ],
       "sounds": [
         {
-          "sound": "hobblekn-release",
+          "sound": "stock-sounds:hobblekn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "hobblekn-impact",
+          "sound": "stock-sounds:hobblekn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1358,13 +1358,13 @@
       ],
       "sounds": [
         {
-          "sound": "vaultxkn-release",
+          "sound": "stock-sounds:vaultxkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "vaultxkn-impact",
+          "sound": "stock-sounds:vaultxkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1414,13 +1414,13 @@
       ],
       "sounds": [
         {
-          "sound": "wholeakn-release",
+          "sound": "stock-sounds:wholeakn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "wholeakn-impact",
+          "sound": "stock-sounds:wholeakn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1565,13 +1565,13 @@
       ],
       "sounds": [
         {
-          "sound": "bossstkn-release",
+          "sound": "stock-sounds:bossstkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "bossstkn-impact",
+          "sound": "stock-sounds:bossstkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1810,13 +1810,13 @@
       ],
       "sounds": [
         {
-          "sound": "holdthkn-release",
+          "sound": "stock-sounds:holdthkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "holdthkn-impact",
+          "sound": "stock-sounds:holdthkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1855,7 +1855,7 @@
       "tags": ["taunt", "utility"],
       "sounds": [
         {
-          "sound": "calloukn-release",
+          "sound": "stock-sounds:calloukn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
@@ -1883,13 +1883,13 @@
       "tags": ["cooldown", "defensive"],
       "sounds": [
         {
-          "sound": "bulwarkn-release",
+          "sound": "stock-sounds:bulwarkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "bulwarkn-impact",
+          "sound": "stock-sounds:bulwarkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -1938,13 +1938,13 @@
       ],
       "sounds": [
         {
-          "sound": "shieldkn-release",
+          "sound": "stock-sounds:shieldkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "shieldkn-impact",
+          "sound": "stock-sounds:shieldkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -2174,13 +2174,13 @@
       ],
       "sounds": [
         {
-          "sound": "rimcutkn-release",
+          "sound": "stock-sounds:rimcutkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "rimcutkn-impact",
+          "sound": "stock-sounds:rimcutkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -2386,13 +2386,13 @@
       "tags": ["movement", "utility"],
       "sounds": [
         {
-          "sound": "standbkn-release",
+          "sound": "stock-sounds:standbkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "standbkn-impact",
+          "sound": "stock-sounds:standbkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -2445,13 +2445,13 @@
       ],
       "sounds": [
         {
-          "sound": "widewakn-release",
+          "sound": "stock-sounds:widewakn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "widewakn-impact",
+          "sound": "stock-sounds:widewakn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -2662,13 +2662,13 @@
       "tags": ["defensive", "heal"],
       "sounds": [
         {
-          "sound": "unbrokkn-release",
+          "sound": "stock-sounds:unbrokkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "unbrokkn-impact",
+          "sound": "stock-sounds:unbrokkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -2717,13 +2717,13 @@
       ],
       "sounds": [
         {
-          "sound": "onrushkn-release",
+          "sound": "stock-sounds:onrushkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "onrushkn-impact",
+          "sound": "stock-sounds:onrushkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -2808,13 +2808,13 @@
       ],
       "sounds": [
         {
-          "sound": "gleamikn-release",
+          "sound": "stock-sounds:gleamikn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "gleamikn-impact",
+          "sound": "stock-sounds:gleamikn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3028,13 +3028,13 @@
       ],
       "sounds": [
         {
-          "sound": "wakethkn-release",
+          "sound": "stock-sounds:wakethkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "wakethkn-impact",
+          "sound": "stock-sounds:wakethkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3064,13 +3064,13 @@
       "tags": ["defensive"],
       "sounds": [
         {
-          "sound": "spellwkn-release",
+          "sound": "stock-sounds:spellwkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "spellwkn-impact",
+          "sound": "stock-sounds:spellwkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3129,13 +3129,13 @@
       ],
       "sounds": [
         {
-          "sound": "hanginkn-release",
+          "sound": "stock-sounds:hanginkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "hanginkn-impact",
+          "sound": "stock-sounds:hanginkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3373,13 +3373,13 @@
       ],
       "sounds": [
         {
-          "sound": "windowkn-release",
+          "sound": "stock-sounds:windowkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "windowkn-impact",
+          "sound": "stock-sounds:windowkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3596,13 +3596,13 @@
       ],
       "sounds": [
         {
-          "sound": "arcanekn-release",
+          "sound": "stock-sounds:arcanekn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "arcanekn-impact",
+          "sound": "stock-sounds:arcanekn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3651,13 +3651,13 @@
       ],
       "sounds": [
         {
-          "sound": "arcan1kn-release",
+          "sound": "stock-sounds:arcan1kn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "arcan1kn-impact",
+          "sound": "stock-sounds:arcan1kn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3872,13 +3872,13 @@
       ],
       "sounds": [
         {
-          "sound": "flickekn-release",
+          "sound": "stock-sounds:flickekn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "flickekn-impact",
+          "sound": "stock-sounds:flickekn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3916,13 +3916,13 @@
       ],
       "sounds": [
         {
-          "sound": "unweavkn-release",
+          "sound": "stock-sounds:unweavkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "unweavkn-impact",
+          "sound": "stock-sounds:unweavkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -3981,13 +3981,13 @@
       ],
       "sounds": [
         {
-          "sound": "fallinkn-release",
+          "sound": "stock-sounds:fallinkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "fallinkn-impact",
+          "sound": "stock-sounds:fallinkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -4192,13 +4192,13 @@
       "tags": ["cooldown"],
       "sounds": [
         {
-          "sound": "heavyhkn-release",
+          "sound": "stock-sounds:heavyhkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "heavyhkn-impact",
+          "sound": "stock-sounds:heavyhkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -4227,13 +4227,13 @@
       "tags": ["defensive"],
       "sounds": [
         {
-          "sound": "gritxxkn-release",
+          "sound": "stock-sounds:gritxxkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "gritxxkn-impact",
+          "sound": "stock-sounds:gritxxkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -4290,13 +4290,13 @@
       ],
       "sounds": [
         {
-          "sound": "passi1kn-release",
+          "sound": "stock-sounds:passi1kn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "passi1kn-impact",
+          "sound": "stock-sounds:passi1kn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -4541,13 +4541,13 @@
       ],
       "sounds": [
         {
-          "sound": "greatskn-release",
+          "sound": "stock-sounds:greatskn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "greatskn-impact",
+          "sound": "stock-sounds:greatskn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -4775,13 +4775,13 @@
       ],
       "sounds": [
         {
-          "sound": "breakikn-release",
+          "sound": "stock-sounds:breakikn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "breakikn-impact",
+          "sound": "stock-sounds:breakikn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -4854,13 +4854,13 @@
       ],
       "sounds": [
         {
-          "sound": "roundckn-release",
+          "sound": "stock-sounds:roundckn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "roundckn-impact",
+          "sound": "stock-sounds:roundckn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -4907,13 +4907,13 @@
       "pause": 0.08,
       "sounds": [
         {
-          "sound": "bowlovkn-release",
+          "sound": "stock-sounds:bowlovkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "bowlovkn-impact",
+          "sound": "stock-sounds:bowlovkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -4948,13 +4948,13 @@
       "tags": ["defensive", "heal"],
       "sounds": [
         {
-          "sound": "grimrekn-release",
+          "sound": "stock-sounds:grimrekn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "grimrekn-impact",
+          "sound": "stock-sounds:grimrekn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -5018,13 +5018,13 @@
       ],
       "sounds": [
         {
-          "sound": "fellinkn-release",
+          "sound": "stock-sounds:fellinkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "fellinkn-impact",
+          "sound": "stock-sounds:fellinkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -5057,13 +5057,13 @@
       "tags": ["utility", "snare"],
       "sounds": [
         {
-          "sound": "thrownkn-release",
+          "sound": "stock-sounds:thrownkn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "thrownkn-impact",
+          "sound": "stock-sounds:thrownkn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05
@@ -5098,13 +5098,13 @@
       "tags": ["utility", "control"],
       "sounds": [
         {
-          "sound": "dauntikn-release",
+          "sound": "stock-sounds:dauntikn-release",
           "when": "cast",
           "volume": 0.05,
           "pitchVariation": 0.03
         },
         {
-          "sound": "dauntikn-impact",
+          "sound": "stock-sounds:dauntikn-impact",
           "when": "impact",
           "volume": 0.06,
           "pitchVariation": 0.05

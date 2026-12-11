@@ -77,13 +77,13 @@
         ],
         "sounds": [
           {
-            "sound": "cast",
+            "sound": "stock-sounds:cast",
             "when": "cast",
             "volume": 0.15,
             "pitchVariation": 0.1
           },
           {
-            "sound": "fire",
+            "sound": "stock-sounds:fire",
             "when": "impact",
             "volume": 0.2,
             "pitchVariation": 0.1
@@ -156,7 +156,7 @@
         ],
         "sounds": [
           {
-            "sound": "explosion",
+            "sound": "stock-sounds:explosion",
             "when": "impact",
             "volume": 0.25,
             "pitchVariation": 0.1
@@ -202,7 +202,7 @@
         ],
         "sounds": [
           {
-            "sound": "impact",
+            "sound": "stock-sounds:impact",
             "when": "cast",
             "volume": 0.2,
             "pitchVariation": 0.1

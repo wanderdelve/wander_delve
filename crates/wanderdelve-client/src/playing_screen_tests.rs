@@ -1030,7 +1030,7 @@ fn abilities_sound_as_theyre_used() {
     harness.key_press(egui::Key::P);
     harness.key_press(egui::Key::Num1);
     run_until(&mut harness, "sprinted with a whoosh", |h| {
-        h.state().shared().audio.asked().contains(&"whoosh")
+        h.state().shared().audio.asked().contains(&"stock-sounds:whoosh")
     });
     leave(&mut harness);
 }

@@ -38,7 +38,7 @@
       ],
       "sounds": [
         {
-          "sound": "shimmer",
+          "sound": "stock-sounds:shimmer",
           "when": "cast",
           "volume": 0.04,
           "pitchVariation": 0.1,

@@ -52,13 +52,13 @@
         ],
         "sounds": [
           {
-            "sound": "whoosh",
+            "sound": "stock-sounds:whoosh",
             "when": "cast",
             "volume": 0.15,
             "pitchVariation": 0.1
           },
           {
-            "sound": "hit-soft",
+            "sound": "stock-sounds:hit-soft",
             "when": "impact",
             "volume": 0.2,
             "pitchVariation": 0.1
@@ -142,13 +142,13 @@
         ],
         "sounds": [
           {
-            "sound": "cast",
+            "sound": "stock-sounds:cast",
             "when": "cast",
             "volume": 0.15,
             "pitchVariation": 0.1
           },
           {
-            "sound": "shadow",
+            "sound": "stock-sounds:shadow",
             "when": "impact",
             "volume": 0.2,
             "pitchVariation": 0.1
@@ -222,7 +222,7 @@
         ],
         "sounds": [
           {
-            "sound": "shadow",
+            "sound": "stock-sounds:shadow",
             "when": "impact",
             "volume": 0.2,
             "pitchVariation": 0.1

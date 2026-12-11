@@ -11,6 +11,10 @@
     {
       "slug": "stock-objects",
       "version": "0.3.0"
+    },
+    {
+      "slug": "stock-sounds",
+      "version": "0.1.1"
     }
   ]
 }

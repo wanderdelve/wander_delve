@@ -212,3 +212,58 @@ fn a_world_package_opens_among_the_packages_it_depends_on() {
     assert_eq!(opened.name, "Small");
     assert!(opened.source.set.get("stock-things").is_some());
 }
+
+#[test]
+fn another_packages_bare_sound_is_its_own() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut manifest = Manifest::new("small", "Small");
+    for slug in ["stock-sounds", "stock-things"] {
+        manifest
+            .dependencies
+            .push(wanderdelve_source::manifest::Dependency {
+                slug: slug.into(),
+                version: Some("0.1.0".parse().unwrap()),
+                hash: None,
+            });
+    }
+    let mut world = Package::new(manifest);
+    world
+        .records
+        .insert("world", "settings", map(json!({"name": "Small"})))
+        .unwrap();
+    world.write(&dir.path().join("small")).unwrap();
+    let mut things = Package::new(Manifest::new("stock-things", "Things"));
+    let sounds = json!([
+        {"sound": "thud", "when": "impact"},
+        {"sound": "stock-sounds:whoosh", "when": "cast"},
+        {"sound": "small:creak", "when": "cast"},
+    ]);
+    things
+        .records
+        .insert(
+            "kits",
+            "beast",
+            map(
+                json!({"id": "beast", "abilities": [{"id": "bite", "ability": {"sounds": sounds}}],
+                "sound": "not-a-sound-list"}),
+            ),
+        )
+        .unwrap();
+    things.write(&dir.path().join("stock-things")).unwrap();
+    Package::new(Manifest::new("stock-sounds", "Sounds"))
+        .write(&dir.path().join("stock-sounds"))
+        .unwrap();
+    let set = Arc::new(PackageSet::in_folder(dir.path()).unwrap());
+    let source = Source::package(set, "small").unwrap();
+
+    let kits = source.others_records("kits");
+    let (_, _, beast) = &kits[0];
+    let names: Vec<&str> = beast["abilities"][0]["ability"]["sounds"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["sound"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, ["stock-things:thud", "stock-sounds:whoosh", "creak"]);
+    assert_eq!(beast["sound"], "not-a-sound-list", "only a sounds list's");
+}
