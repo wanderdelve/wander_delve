@@ -711,7 +711,8 @@ fn enter_by_the_captain(quests: &[serde_json::Value]) -> (tempfile::TempDir, Har
     for id in spawns {
         land.records.remove("spawns", &id);
     }
-    let hollis = json!({"id": "hols", "npc": "capt0001", "at": [260, 0, 55], "levels": 5,
+    // He stands still, staying in talking reach however long the test takes.
+    let hollis = json!({"id": "hols", "npc": "capt0001", "at": [260, 0, 55], "levels": 5, "wander": 0,
         "vendor": {"sells": ["stock-items:small-health-potion"]}});
     land.records.insert("spawns", "hols", object(hollis)).unwrap();
     for quest in quests {
