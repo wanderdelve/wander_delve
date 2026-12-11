@@ -1,0 +1,8 @@
+{
+  "slug": "test-mine",
+  "kind": "world",
+  "name": "Cane",
+  "version": "0.1.0",
+  "format": 1,
+  "dependencies": []
+}

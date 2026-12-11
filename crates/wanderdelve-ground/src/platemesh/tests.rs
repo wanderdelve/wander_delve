@@ -103,10 +103,7 @@ fn steps_off_and_along() {
 
 /// An empty world's ground, to keep meshes on by hand.
 fn bare_ground() -> (tempfile::TempDir, Ground) {
-    crate::testworld::ground_of(&std::collections::BTreeMap::from([(
-        "world.json".to_string(),
-        br#"{"version":2,"continents":[{"key":"main"}]}"#.to_vec(),
-    )]))
+    crate::testworld::ground_with(&mut crate::testworld::bare())
 }
 
 /// Decks either side of plate (0, 0)'s east seam are crossed within a climb, and stepped off past
@@ -338,7 +335,7 @@ fn plate_meshes_are_kept_on_disk_and_read_back() {
 /// kept on disk by the old way aren't read, and record the new hash here.
 const PLATE_MESH_MADE: (u32, &str) = (
     1,
-    "be41619bf1795f784e025a04aadc360f16b03f22f093dccdbe313fd6eeda4dcb",
+    "fb0dc8addfe6fc3cd07d96787443159bf520691ffa3b6ec7c8e27d3e3be7c5b7",
 );
 
 #[test]

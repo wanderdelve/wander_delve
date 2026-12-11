@@ -1,0 +1,14 @@
+{
+  "origins": [
+    {
+      "origin": "stock/human",
+      "spawns": [
+        {
+          "continent": "main",
+          "at": [-326, 3340]
+        }
+      ]
+    }
+  ],
+  "name": "Cane"
+}

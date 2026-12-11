@@ -15,6 +15,8 @@ pub mod records;
 pub mod release;
 pub mod release_db;
 pub mod set;
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 pub mod written;
 pub mod zipped;
 

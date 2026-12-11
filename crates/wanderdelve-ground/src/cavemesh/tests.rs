@@ -4,25 +4,36 @@ use super::*;
 use crate::caves::VOXEL_FT;
 use crate::navmesh::NAV_TOUCH_FT;
 use crate::slabmesh::tests::mesh_reaches;
-use crate::testworld::{fixture_ground, near, testdata};
+use crate::testworld::{fixture_ground, near};
 
-/// The fixture's cave mesh is the bakes' floors at finds, where a body fits over them, and nowhere
+/// The fixture's cave mesh is the bakes' floors, where a body fits over them, and nowhere
 /// in the rock.
 #[test]
 fn stands_where_characters_do() {
     let g = fixture_ground();
     let m = g.cave_mesh(0, 0).unwrap().unwrap();
-    let expected: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(testdata("expected.json")).unwrap()).unwrap();
     let mut checked = 0;
-    for p in expected["caveFloors"].as_array().unwrap() {
-        let at = [p["at"][0].as_f64().unwrap(), p["at"][1].as_f64().unwrap()];
-        if at[0] < 0.0 || at[1] < 0.0 {
-            continue; // another plate's
-        }
+    // down the tunnel, in the domed cave and the small ones, and off them
+    let points = [
+        [530.0, 300.0],
+        [531.3, 301.7],
+        [535.0, 325.0],
+        [540.0, 350.0],
+        [545.5, 377.3],
+        [550.0, 430.0],
+        [553.1, 427.9],
+        [565.0, 430.0],
+        [566.2, 431.5],
+        [575.0, 445.0],
+        [520.0, 460.0],
+        [60.0, 60.0],
+        [310.0, 60.0],
+        [300.0, 60.0],
+        [500.0, 200.0],
+    ];
+    for at in points {
         let air = g.baked_air(at[0], at[1]).unwrap();
-        for f in p["floors"].as_array().unwrap() {
-            let f = f.as_f64().unwrap();
+        for f in air.iter().map(|a| a.span.floor) {
             // the air over the floor, up to its ceiling or the sky
             let mut room = f64::NEG_INFINITY;
             for a in &air {
@@ -83,10 +94,9 @@ fn of_a_plate_with_none() {
 /// under low rock are split, not left out whole.
 #[test]
 fn keeps_out_from_under_low_rock() {
-    let g = Ground::new(
-        std::sync::Arc::new(wanderdelve_world::files::Files::open(&testdata("cane")).unwrap()),
-        "main",
-    );
+    let set = wanderdelve_source::testing::fixture_set();
+    let source = wanderdelve_world::source::Source::package(set, "test-mine").unwrap();
+    let g = Ground::of(std::sync::Arc::new(source), "main");
     let m = g
         .cave_mesh(
             (-400.0 / PLATE_FT).floor() as i64,

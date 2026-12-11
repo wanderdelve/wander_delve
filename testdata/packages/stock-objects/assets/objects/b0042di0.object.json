@@ -1,0 +1,48 @@
+{
+  "palette": [
+    {
+      "color": "#3a5a7a",
+      "param": true,
+      "name": "rug"
+    },
+    {
+      "color": "#d8c8a0",
+      "param": true,
+      "name": "border"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "cylinder",
+      "size": [6, 0.1, 6],
+      "at": [0, 0.025, 0],
+      "turn": [0, 0, 0],
+      "color": 0
+    },
+    {
+      "type": "cylinder",
+      "size": [5, 0.1, 5],
+      "at": [0, 0.03, 0],
+      "turn": [0, 0, 0],
+      "color": 1
+    },
+    {
+      "type": "cylinder",
+      "size": [4.4, 0.1, 4.4],
+      "at": [0, 0.035, 0],
+      "turn": [0, 0, 0],
+      "color": 0
+    }
+  ],
+  "blocksSight": false,
+  "walkThrough": true,
+  "footprint": {
+    "open": 4.24
+  },
+  "height": 0.09,
+  "solid": {
+    "pieces": [],
+    "walkThrough": true,
+    "blocksSight": false
+  }
+}

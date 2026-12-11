@@ -105,25 +105,25 @@ pub fn read_pools(world: &World, ground: &Ground) -> Vec<Pool> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testworld::{Object, ground_of, place_into, world_files};
+    use crate::testworld::{Object, fixture, ground_with, own_object, place, set_setting, world_in};
     use wanderdelve_world::gathering::station_near;
 
     /// As the Go server's TestStationsAreThePlacedObjectsWithATagARecipeNeeds.
     #[test]
     fn stations_are_the_placed_objects_with_a_tag_a_recipe_needs() {
-        let mut files = world_files("world");
-        let mut info: serde_json::Value = serde_json::from_slice(&files["world.json"]).unwrap();
-        info["professions"] = serde_json::json!({"blacksmithing": "stock"});
-        files.insert("world.json".into(), info.to_string().into_bytes());
-        files.insert(
-            "objects/oven0001.json".into(),
-            br#"{"id":"oven0001","name":"oven","tags":["anvil","oven"],"pieces":[]}"#.to_vec(),
+        let mut world = fixture();
+        set_setting(
+            &mut world,
+            "professions",
+            serde_json::json!({"blacksmithing": "stock"}),
         );
-        let anvil = builtin_tags()
-            .iter()
-            .find(|(_, t)| t.iter().any(|t| t == "anvil"))
-            .map(|(id, _)| id.clone())
-            .unwrap();
+        own_object(
+            &mut world,
+            "oven0001",
+            serde_json::json!({"name": "oven", "tags": ["anvil", "oven"]}),
+            serde_json::json!({"pieces": []}),
+        );
+        let anvil = "b166mdqn";
         let object = |id: &str, kind: &str, x: f64, z: f64| Object {
             kind: kind.into(),
             x,
@@ -138,11 +138,9 @@ mod tests {
             object("obj00002", "built:oven0001", 10.0, 500.0),
             object("obj00003", "boulder", 10.0, 10.0),
         ];
-        let plate = "places/continents/main/plates/0_0.plate";
-        let text = place_into(std::str::from_utf8(&files[plate]).unwrap(), &objects);
-        files.insert(plate.into(), text.into_bytes());
-        let (dir, g) = ground_of(&files);
-        let world = World::open(dir.path()).unwrap();
+        place(&mut world, &objects);
+        let (dir, g) = ground_with(&mut world);
+        let world = world_in(&dir);
         let stations = read_stations(&world, &g);
         assert_eq!(stations.len(), 2, "{stations:?}");
         assert!(station_near(&stations, "anvil", 75.0, 10.0));

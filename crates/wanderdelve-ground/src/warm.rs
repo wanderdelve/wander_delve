@@ -121,20 +121,20 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 mod tests {
     use std::time::{Duration, Instant};
 
-    use crate::testworld::{ground_of, world_files};
+    use crate::testworld::{fixture, ground_with};
 
     use super::*;
 
     #[test]
     fn without_a_warmer_every_plate_is_ready() {
-        let (_dir, g) = ground_of(&world_files("world"));
+        let (_dir, g) = ground_with(&mut fixture());
         assert!(g.mesh_ready([10.0, 0.0, 10.0], [500.0, 0.0, 500.0]));
         assert!(g.meshes.peek(&(0, 0)).is_none(), "asking doesn't make it");
     }
 
     #[test]
     fn the_warmer_makes_a_plate_asked_for_and_then_it_is_ready() {
-        let (_dir, g) = ground_of(&world_files("world"));
+        let (_dir, g) = ground_with(&mut fixture());
         let g = Arc::new(g);
         g.start_warming();
         assert!(!g.mesh_ready([10.0, 0.0, 10.0], [20.0, 0.0, 20.0]));

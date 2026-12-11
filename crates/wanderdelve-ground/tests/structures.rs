@@ -2,12 +2,12 @@
 //! their walls and the objects and doors they bring in the way. Ported from the Go server's
 //! structures_test.go, on its testdata/structures.json cottage.
 
-use std::path::Path;
 use std::sync::Arc;
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
+use tempfile::TempDir;
 use wanderdelve_ground::Ground;
-use wanderdelve_world::files::Files;
+use wanderdelve_source::testing;
 
 fn cottage() -> Value {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/structures.json");
@@ -15,37 +15,38 @@ fn cottage() -> Value {
     file["structures"]["cottage"].clone()
 }
 
-/// A Ground over a world holding only `files`, by name, kept in `dir`.
-fn ground_with(dir: &Path, files: &[(&str, String)]) -> Ground {
-    for (name, body) in files {
-        let path = dir.join(name);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, body).unwrap();
+fn map(v: Value) -> Map<String, Value> {
+    match v {
+        Value::Object(m) => m,
+        _ => panic!("not an object"),
     }
-    Ground::new(Arc::new(Files::open(dir).unwrap()), "main")
 }
 
-fn placed(placement: &Value) -> String {
-    json!({"version": 2, "objects": [], "slabs": [], "structures": [placement]}).to_string()
+/// A Ground over a World holding only structure stru0001, `structure`, and `placements` of it, its
+/// folder in the dir that comes with it.
+fn ground_with(structure: Value, placements: &[Value]) -> (TempDir, Ground) {
+    let mut world = testing::bare();
+    world
+        .records
+        .insert("structures", "stru0001", map(structure))
+        .unwrap();
+    let land = world.lands.get_mut("main").unwrap();
+    for p in placements {
+        let id = p["id"].as_str().unwrap().to_string();
+        land.records
+            .insert("placed-structures", &id, map(p.clone()))
+            .unwrap();
+    }
+    let (dir, _, set) = testing::set_with(&mut world);
+    let source = wanderdelve_world::source::Source::package(set, "bare").unwrap();
+    (dir, Ground::of(Arc::new(source), "main"))
 }
 
 #[test]
 fn walks_placed_structures() {
     // The cottage stands just west of plate 1,0's edge, at x 4,096, reaching tiles 7,0 and 8,0.
-    let placement = json!({"id": "strc0001", "structure": "stru0001", "at": [4088, 10, 100], "turn": 0, "tiles": [[7, 0], [8, 0]]});
-    let dir = tempfile::tempdir().unwrap();
-    let g = ground_with(
-        dir.path(),
-        &[
-            (
-                "world.json",
-                r#"{"version":2,"continents":[{"key":"main"}]}"#.into(),
-            ),
-            ("structures/stru0001.json", cottage().to_string()),
-            ("places/continents/main/placed/0_0.json", placed(&placement)),
-            ("places/continents/main/placed/1_0.json", placed(&placement)),
-        ],
-    );
+    let placement = json!({"id": "strc0001", "structure": "stru0001", "at": [4088, 10, 100], "turn": 0});
+    let (_dir, g) = ground_with(cottage(), &[placement]);
     let s = g.at(4108.0, 112.0).unwrap();
     // Its floor, and its gable roof's ridge over it.
     let ridge = 10.0 + 13.0 + 12.0 * (40f64 * std::f64::consts::PI / 180.0).tan() + 1.0;
@@ -69,26 +70,11 @@ fn walks_placed_structures() {
 
 #[test]
 fn gives_each_placed_structure_with_its_plan_from_its_anchors_plate() {
-    let placement = json!({"id": "strc0001", "structure": "stru0001", "at": [4088, 10, 100], "turn": 0, "tiles": [[7, 0], [8, 0]]});
-    let lost = json!({"id": "strc0002", "structure": "nothere1", "at": [4000, 10, 100], "turn": 0, "tiles": [[7, 0]]});
-    let dir = tempfile::tempdir().unwrap();
-    let g = ground_with(
-        dir.path(),
-        &[
-            (
-                "world.json",
-                r#"{"version":2,"continents":[{"key":"main"}]}"#.into(),
-            ),
-            ("structures/stru0001.json", cottage().to_string()),
-            (
-                "places/continents/main/placed/0_0.json",
-                json!({"version": 2, "structures": [placement, lost]}).to_string(),
-            ),
-            ("places/continents/main/placed/1_0.json", placed(&placement)),
-        ],
-    );
+    let placement = json!({"id": "strc0001", "structure": "stru0001", "at": [4088, 10, 100], "turn": 0});
+    let lost = json!({"id": "strc0002", "structure": "nothere1", "at": [4000, 10, 100], "turn": 0});
+    let (_dir, g) = ground_with(cottage(), &[placement, lost]);
     let found = g.plate_structures(0, 0).unwrap();
-    assert_eq!(found.len(), 1, "the one the world hasn't got is left out");
+    assert_eq!(found.len(), 1, "the one the World hasn't got is left out");
     assert_eq!(found[0].0.id, "strc0001");
     assert_eq!(found[0].1.floors.len(), 2);
     assert!(
@@ -100,31 +86,20 @@ fn gives_each_placed_structure_with_its_plan_from_its_anchors_plate() {
 
 /// The cottage with `key` on its ground floor set to `objects`, placed at (100, 10, 100) turned
 /// `turn` degrees.
-fn cottage_with(dir: &Path, key: &str, objects: Value, turn: f64) -> Ground {
+fn cottage_with(key: &str, objects: Value, turn: f64) -> (TempDir, Ground) {
     let mut c = cottage();
     c["floors"][0][key] = objects;
-    let placement = json!({"id": "strc0001", "structure": "stru0001", "at": [100, 10, 100], "turn": turn, "tiles": [[0, 0]]});
-    ground_with(
-        dir,
-        &[
-            (
-                "world.json",
-                r#"{"version":2,"continents":[{"key":"main"}]}"#.into(),
-            ),
-            ("structures/stru0001.json", c.to_string()),
-            ("places/continents/main/placed/0_0.json", placed(&placement)),
-        ],
-    )
+    let placement = json!({"id": "strc0001", "structure": "stru0001", "at": [100, 10, 100], "turn": turn});
+    ground_with(c, &[placement])
 }
 
 /// A placed structure's own objects stand in the world's way as placed ones do, turned and moved
 /// with it, in the plate they stand in.
 #[test]
 fn stands_structures_objects() {
-    let dir = tempfile::tempdir().unwrap();
     let altar = json!([{"type": "built:altar", "at": [8, 12], "yaw": 0, "scale": 1, "footprint": {"rect": [4, 4]}, "height": 4}]);
     // Turned a quarter, the cottage's x runs south: the altar 8 ft along it is 8 ft south.
-    let g = cottage_with(dir.path(), "objects", altar, 90.0);
+    let (_dir, g) = cottage_with("objects", altar, 90.0);
     assert!(
         g.enters([82.0, 10.5, 104.0], [94.0, 10.5, 112.0])
             .unwrap()
@@ -140,10 +115,9 @@ fn stands_structures_objects() {
 
 #[test]
 fn stands_structures_doors() {
-    let dir = tempfile::tempdir().unwrap();
     // A leaf 4 ft wide swung square into the room, as the builder writes one out.
     let door = json!([{"type": "door", "at": [8, 12], "up": 0, "yaw": 1.571, "scale": 1, "footprint": {"rect": [4, 0.2]}, "height": 8, "opening": [0, 0]}]);
-    let g = cottage_with(dir.path(), "doors", door, 0.0);
+    let (_dir, g) = cottage_with("doors", door, 0.0);
     assert!(
         g.enters([104.0, 10.5, 112.0], [112.0, 10.5, 112.0])
             .unwrap()

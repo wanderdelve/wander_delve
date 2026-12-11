@@ -298,10 +298,9 @@ fn cells_of(b: [f64; 4], grow: f64) -> Option<(i64, i64, i64, i64)> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::{Value, json};
+    use serde_json::json;
 
-    use crate::kinds::KINDS_PATH;
-    use crate::testworld::{Object, ground_of, height_at_fixture, place_into, world_files};
+    use crate::testworld::{Object, fixture, ground_with, height_at_fixture, own_kind, place};
 
     /// A face over a box, at a height, maybe a step over the ground.
     fn face_at(n: u64, box_: [f64; 4], low: f64, stepped: bool) -> super::ObjectFace {
@@ -374,13 +373,15 @@ mod tests {
     /// it does the ground, isn't.
     #[test]
     fn stands_on_objects_a_mob_climbs_onto() {
-        let mut files = world_files("world");
-        let mut kinds: Value = serde_json::from_slice(&files[KINDS_PATH]).unwrap();
-        for (kind, high) in [("built:low00001", 3.0), ("built:tall0001", 6.0)] {
-            kinds["kinds"][kind] = json!({"footprint": {"rect": [4, 4]}, "height": high, "sink": 0,
-                "solid": {"pieces": [{"type": "box", "size": [4, high, 4], "at": [0, high / 2.0, 0], "turn": [0, 0, 0]}]}});
+        let mut world = fixture();
+        for (kind, high) in [("low00001", 3.0), ("tall0001", 6.0)] {
+            own_kind(
+                &mut world,
+                kind,
+                json!({"footprint": {"rect": [4, 4]}, "height": high, "sink": 0,
+                "solid": {"pieces": [{"type": "box", "size": [4, high, 4], "at": [0, high / 2.0, 0], "turn": [0, 0, 0]}]}}),
+            );
         }
-        files.insert(KINDS_PATH.into(), kinds.to_string().into_bytes());
         let y = height_at_fixture(447.0, 445.0);
         let object = |kind: &str, x: f64| Object {
             kind: kind.into(),
@@ -390,13 +391,11 @@ mod tests {
             scale: 1.0,
             ..Default::default()
         };
-        let plate = "places/continents/main/plates/0_0.plate";
-        let text = place_into(
-            std::str::from_utf8(&files[plate]).unwrap(),
+        place(
+            &mut world,
             &[object("built:low00001", 445.0), object("built:tall0001", 449.0)],
         );
-        files.insert(plate.into(), text.into_bytes());
-        let (_dir, g) = ground_of(&files);
+        let (_dir, g) = ground_with(&mut world);
         let tall = g
             .mesh_at(449.0, y + 6.0, 445.0)
             .unwrap()

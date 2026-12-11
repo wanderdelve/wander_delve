@@ -408,12 +408,12 @@ impl Ground {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testworld::{Object, ground_of, place_into, world_files};
+    use crate::testworld::{Object, fixture, ground_with, place, world_in};
 
     /// As the Go server's TestReadLootables, but for the zone's level, which waits on zones.
     #[test]
     fn reads_the_placed_objects_with_loot() {
-        let mut files = world_files("world");
+        let mut world = fixture();
         let object = |id: &str, kind: &str, x: f64, settings: &str| Object {
             kind: kind.into(),
             x,
@@ -457,11 +457,9 @@ mod tests {
                 r#"{"secret":true,"loot":{"table":"stock/crate","items":[{"item":"oat-cake","count":[2,3]}]}}"#,
             ),
         ];
-        let plate = "places/continents/main/plates/0_0.plate";
-        let text = place_into(std::str::from_utf8(&files[plate]).unwrap(), &objects);
-        files.insert(plate.into(), text.into_bytes());
-        let (dir, g) = ground_of(&files);
-        let world = World::open(dir.path()).unwrap();
+        place(&mut world, &objects);
+        let (dir, g) = ground_with(&mut world);
+        let world = world_in(&dir);
         let got = read_lootables(&world, &g);
         let ids: Vec<&str> = got.iter().map(|l| l.id.as_str()).collect();
         assert_eq!(
@@ -486,7 +484,7 @@ mod tests {
     /// As the Go server's TestReadReadables and TestReadSecrets.
     #[test]
     fn reads_the_placed_objects_with_text_and_the_secrets() {
-        let mut files = world_files("world");
+        let mut world = fixture();
         let object = |id: &str, x: f64, settings: &str| Object {
             kind: "built:b09i95cn".into(),
             x,
@@ -510,11 +508,9 @@ mod tests {
             ),
             object("obj00004", 40.0, r#"{"secret":true}"#),
         ];
-        let plate = "places/continents/main/plates/0_0.plate";
-        let text = place_into(std::str::from_utf8(&files[plate]).unwrap(), &objects);
-        files.insert(plate.into(), text.into_bytes());
-        let (dir, g) = ground_of(&files);
-        let world = World::open(dir.path()).unwrap();
+        place(&mut world, &objects);
+        let (dir, g) = ground_with(&mut world);
+        let world = world_in(&dir);
         let lootables = read_lootables(&world, &g);
         let (readables, secrets) = read_texts(&world, &g, &lootables);
         let ids: Vec<&str> = readables.iter().map(|r| r.id.as_str()).collect();

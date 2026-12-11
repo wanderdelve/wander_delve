@@ -130,24 +130,25 @@ fn sight_by_solids() {
     }
 }
 
-/// Built objects say whether they're seen through: stock ones as their kinds have them, a world's own in
-/// its objects/kinds.json.
+/// Built objects say whether they're seen through: stock ones as their kinds have them, a World's own as
+/// it defines them.
 #[test]
 fn seen_through_by_kind() {
-    let dir = tempfile::tempdir().unwrap();
-    let kinds = r#"{"version":1,"kinds":{"built:obj00001":{"footprint":{"rect":[2,4]},"height":6,"sink":0},"built:obj00002":{"footprint":{"open":1},"height":1,"sink":0,"blocksSight":false}}}"#;
-    std::fs::create_dir_all(dir.path().join("objects")).unwrap();
-    std::fs::write(dir.path().join("objects/kinds.json"), kinds).unwrap();
-    std::fs::write(
-        dir.path().join("world.json"),
-        r#"{"version":2,"continents":[{"key":"main"}]}"#,
-    )
-    .unwrap();
-    wanderdelve_ground::world_files::use_kinds(&wanderdelve_ground::STOCK_KINDS);
-    let g = wanderdelve_ground::Ground::new(
-        Arc::new(wanderdelve_world::files::Files::open(dir.path()).unwrap()),
-        "main",
+    use wanderdelve_source::testing;
+    let mut world = testing::bare();
+    testing::own_kind(
+        &mut world,
+        "obj00001",
+        serde_json::json!({"footprint": {"rect": [2, 4]}, "height": 6, "sink": 0}),
     );
+    testing::own_kind(
+        &mut world,
+        "obj00002",
+        serde_json::json!({"footprint": {"open": 1}, "height": 1, "sink": 0, "blocksSight": false}),
+    );
+    let (_dir, _, set) = testing::set_with(&mut world);
+    let source = wanderdelve_world::source::Source::package(set, "bare").unwrap();
+    let g = wanderdelve_ground::Ground::of(Arc::new(source), "main");
     for (id, want) in [
         ("b0042di0", true),
         ("b001devo", false),

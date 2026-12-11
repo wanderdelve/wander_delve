@@ -1,13 +1,12 @@
 //! The Go server's navsearch_test.go: pulling ways taut, and ways, entrances and footprints on the
 //! ground. Its searches over a structure's navmesh alone are in structures/navmesh/tests.rs.
 
-use std::collections::BTreeMap;
-
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use tempfile::TempDir;
+use wanderdelve_source::Package;
 
 use super::*;
-use crate::testworld::{Object, ground_of, height_at_fixture, near, place_into, world_files};
+use crate::testworld::{Object, bare, fixture, ground_with, height_at_fixture, near, own_kind, place};
 
 /// A way pulled taut across a stretch it has to bend round turns once, the radius in from its end,
 /// at the height of the floor along it, and goes straight across one it doesn't.
@@ -29,32 +28,40 @@ fn pulls_taut() {
     assert!(way.len() == 1 && way[0] == to, "a straight way turns: {way:?}");
 }
 
-fn text(files: &mut BTreeMap<String, Vec<u8>>, name: &str, body: impl Into<String>) {
-    files.insert(name.to_string(), body.into().into_bytes());
+fn map(v: Value) -> Map<String, Value> {
+    match v {
+        Value::Object(m) => m,
+        _ => panic!("not an object"),
+    }
+}
+
+/// Gives World `world` structure stru0001, `structure`, placed at `at`, unturned, in its main Land.
+fn stand(world: &mut Package, structure: &str, at: [f64; 3], turn: f64) {
+    let structure: Value = serde_json::from_str(structure).unwrap();
+    world
+        .records
+        .insert("structures", "stru0001", map(structure))
+        .unwrap();
+    let placed = json!({"id": "strc0001", "structure": "stru0001", "at": at, "turn": turn});
+    let land = world.lands.get_mut("main").unwrap();
+    land.records
+        .insert("placed-structures", "strc0001", map(placed))
+        .unwrap();
 }
 
 /// A ground finds the way through the structure two places stand in, in continent feet, and says
 /// when they don't.
 #[test]
 fn ground_way_inside() {
-    let mut files = BTreeMap::new();
-    text(
-        &mut files,
-        "world.json",
-        r#"{"version":2,"continents":[{"key":"main"}]}"#,
-    );
-    text(
-        &mut files,
-        "structures/stru0001.json",
+    let mut world = bare();
+    stand(
+        &mut world,
         r#"{"id": "stru0001", "floors": [{"id": "g", "height": 10,
         "areas": [[[0, 0], [30, 0], [30, 10], [10, 10], [10, 30], [0, 30]]]}]}"#,
+        [100.0, 10.0, 100.0],
+        90.0,
     );
-    text(
-        &mut files,
-        NAV_PLACED,
-        r#"{"version":2,"objects":[],"slabs":[],"structures":[{"id":"strc0001","structure":"stru0001","at":[100,10,100],"turn":90,"tiles":[[0,0]]}]}"#,
-    );
-    let (_dir, g) = ground_of(&files);
+    let (_dir, g) = ground_with(&mut world);
     // Turned a quarter, its (x, z) is at (100 - z, 100 + x).
     let (from, to) = ([95.0, 10.0, 125.0], [75.0, 10.0, 105.0]);
     let (way, inside) = g.way_inside(from, to, 1.0).unwrap();
@@ -79,8 +86,6 @@ fn ground_way_inside() {
     );
 }
 
-pub(crate) const NAV_PLACED: &str = "places/continents/main/placed/0_0.json";
-
 /// A hall split down the middle by a wall, each half with a door out, x 0 to 40 and z 0 to 20 in
 /// its own feet, as stru0001 placed at (440, 440) on the fixture's ground, as nav_hall_world_with
 /// has it.
@@ -101,38 +106,33 @@ pub(crate) struct FixtureThing {
     pub(crate) height: f64,
 }
 
-/// Places `things` by hand in the fixture's `files`, in plate 0,0's tiles, with their kinds in
-/// objects/kinds.json.
-fn place_in_fixture(files: &mut BTreeMap<String, Vec<u8>>, things: &[FixtureThing]) {
-    if things.is_empty() {
-        return;
-    }
-    let mut kinds: Value = serde_json::from_slice(&files[crate::kinds::KINDS_PATH]).unwrap();
+/// Places `things` by hand in World `world`, with their kinds its own.
+fn place_things(world: &mut Package, things: &[FixtureThing]) {
     for th in things {
-        kinds["kinds"][&th.object.kind] = serde_json::from_str(&format!(
-            r#"{{"footprint":{},"height":{},"sink":0}}"#,
-            th.footprint, th.height
-        ))
-        .unwrap();
+        let id = th.object.kind.strip_prefix("built:").unwrap();
+        let footprint: Value = serde_json::from_str(&th.footprint).unwrap();
+        own_kind(
+            world,
+            id,
+            json!({"footprint": footprint, "height": th.height, "sink": 0}),
+        );
     }
-    text(files, crate::kinds::KINDS_PATH, kinds.to_string());
-    const PLATE: &str = "places/continents/main/plates/0_0.plate";
     let objects: Vec<Object> = things.iter().map(|t| t.object.clone()).collect();
-    let plate = place_into(std::str::from_utf8(&files[PLATE]).unwrap(), &objects);
-    text(files, PLATE, plate);
+    place(world, &objects);
 }
 
 /// The fixture's world with a structure, stru0001, placed at (440, 440) on its ground, and objects
 /// put round it.
 pub(crate) fn nav_hall_world_with(structure: &str, things: &[FixtureThing]) -> (TempDir, Ground) {
-    let mut files = world_files("world");
-    let mut placed: Value = serde_json::from_slice(&files[NAV_PLACED]).unwrap();
-    placed["structures"] = json!([{"id": "strc0001", "structure": "stru0001",
-        "at": [440.0, height_at_fixture(460.0, 450.0), 440.0], "turn": 0, "tiles": [[0, 0]]}]);
-    text(&mut files, NAV_PLACED, placed.to_string());
-    place_in_fixture(&mut files, things);
-    text(&mut files, "structures/stru0001.json", structure);
-    ground_of(&files)
+    let mut world = fixture();
+    stand(
+        &mut world,
+        structure,
+        [440.0, height_at_fixture(460.0, 450.0), 440.0],
+        0.0,
+    );
+    place_things(&mut world, things);
+    ground_with(&mut world)
 }
 
 /// The fixture's world with NAV_HALL placed at (440, 440), on its ground.
@@ -202,16 +202,14 @@ fn ground_in_structure() {
 /// the deck onto its floor, and none where its doorway opens onto the air over the ground.
 #[test]
 fn ground_finds_entrances_onto_decks() {
-    let mut files = world_files("world");
-    let mut placed: Value = serde_json::from_slice(&files[NAV_PLACED]).unwrap();
+    let mut world = fixture();
     let top = height_at_fixture(460.0, 450.0) + 6.0;
-    placed["structures"] = json!([{"id": "strc0001", "structure": "stru0001",
-        "at": [440.0, top, 440.0], "turn": 0, "tiles": [[0, 0]]}]);
-    placed["slabs"].as_array_mut().unwrap().push(json!({"id": "slab0101", "at": [480.0, top, 445.0],
-        "turn": [0, 0, 0], "outline": [[0, 0], [10, 0], [10, 15], [0, 15]], "thickness": 1, "surface": "floorboards"}));
-    text(&mut files, NAV_PLACED, placed.to_string());
-    text(&mut files, "structures/stru0001.json", NAV_HALL);
-    let (_dir, g) = ground_of(&files);
+    stand(&mut world, NAV_HALL, [440.0, top, 440.0], 0.0);
+    let slab = json!({"id": "slab0101", "at": [480.0, top, 445.0], "turn": [0, 0, 0],
+        "outline": [[0, 0], [10, 0], [10, 15], [0, 15]], "thickness": 1, "surface": "floorboards"});
+    let land = world.lands.get_mut("main").unwrap();
+    land.records.insert("slabs", "slab0101", map(slab)).unwrap();
+    let (_dir, g) = ground_with(&mut world);
     let got = g.entrances_near(430.0, 450.0, 60.0).unwrap();
     assert_eq!(got.len(), 1, "got {got:?}");
     let e = &got[0];

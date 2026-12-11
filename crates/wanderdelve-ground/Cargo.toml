@@ -26,5 +26,6 @@ postcard = { version = "1.2.0", features = ["use-std"] }
 sha2 = "0.11.3"
 
 [dev-dependencies]
+wanderdelve-source = { path = "../wanderdelve-source", features = ["testing"] }
 base64 = "0.22"
 tempfile = "3"

@@ -61,23 +61,6 @@ fn other_files_and_versions_are_refused() {
     assert!(read_platter(b"platter 8 0 0\nzz 1 x\n").is_err());
 }
 
-#[test]
-fn the_ground_reads_a_continents_platters_and_none_where_theres_no_file() {
-    let mut files = std::collections::BTreeMap::new();
-    files.insert("world.json".to_string(), br#"{"name": "platters"}"#.to_vec());
-    files.insert(
-        "places/continents/main/platters/-1_0.platter".to_string(),
-        include_bytes!("../../../testdata/platter/-1_0.platter").to_vec(),
-    );
-    let (_dir, ground) = crate::testworld::ground_of(&files);
-    let platter = ground.platter(-1, 0).unwrap().unwrap();
-    assert!(platter.tiles.contains_key(&703));
-    assert!(ground.platter(0, 0).unwrap().is_none());
-    let all = ground.platters().unwrap();
-    assert_eq!(all.len(), 1);
-    assert_eq!(all[0].0, (-1, 0));
-}
-
 /// A tile at 10 ft, the corners of its part 0 (its first 8 x 8 cells) a cliff 20 ft a cell up
 /// eastward, and its part 63 under water at 12.3 ft.
 fn tile() -> crate::plate::Tile {

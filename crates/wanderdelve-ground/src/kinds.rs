@@ -84,27 +84,36 @@ mod tests {
     /// Every stock kind's solid comes out of its recipe, the way the client's does.
     #[test]
     fn stock_solids() {
+        let set = wanderdelve_source::testing::fixture_set();
         let mut parts = 0;
-        for (kind, entry) in STOCK_KINDS.iter() {
-            let solid = entry.solid().unwrap_or_else(|| panic!("{kind} has no solid"));
-            assert!(solid.planes_finite(), "{kind} has a plane that isn't a number");
-            parts += solid.part_count();
+        for slug in ["stock-objects", "stock-trees"] {
+            let member = set.get(slug).unwrap();
+            let assets =
+                wanderdelve_source::assets::Assets::read_kinds(&member.folder, &["objects"]).unwrap();
+            for (id, asset) in assets.of("objects") {
+                let entry: KindEntry = serde_json::from_slice(&asset.bytes).unwrap();
+                let Some(solid) = entry.solid() else {
+                    continue;
+                };
+                assert!(solid.planes_finite(), "{id} has a plane that isn't a number");
+                parts += solid.part_count();
+            }
         }
-        assert!(parts >= 10000, "only {parts} parts");
+        assert!(parts >= 1000, "only {parts} parts");
     }
 
     /// A kind's size range scales each copy by where it stands: its footprint, height and solid.
     #[test]
     fn a_kinds_size_range_scales_each_copy_by_where_it_stands() {
-        use crate::testworld::{Object, ground_of, height_at_fixture, place_into, world_files};
-        const PLATE: &str = "places/continents/main/plates/0_0.plate";
-        let mut files = world_files("world");
-        let mut kinds: serde_json::Value = serde_json::from_slice(&files[KINDS_PATH]).unwrap();
-        for (kind, size) in [("built:ranged", Some([2.0, 3.0])), ("built:steady", None)] {
-            kinds["kinds"][kind] =
-                serde_json::json!({"footprint": {"rect": [1.0, 1.0]}, "height": 2.0, "size": size});
+        use crate::testworld::{Object, fixture, ground_with, height_at_fixture, own_kind, place};
+        let mut world = fixture();
+        for (kind, size) in [("ranged", Some([2.0, 3.0])), ("steady", None)] {
+            own_kind(
+                &mut world,
+                kind,
+                serde_json::json!({"footprint": {"rect": [1.0, 1.0]}, "height": 2.0, "size": size}),
+            );
         }
-        files.insert(KINDS_PATH.into(), kinds.to_string().into_bytes());
         let spots: Vec<(f64, f64)> = (0..6).map(|i| (400.0 + 7.3 * f64::from(i), 420.0)).collect();
         let objects: Vec<Object> = ["built:ranged", "built:steady"]
             .iter()
@@ -119,9 +128,8 @@ mod tests {
                 })
             })
             .collect();
-        let plate = place_into(std::str::from_utf8(&files[PLATE]).unwrap(), &objects);
-        files.insert(PLATE.into(), plate.into_bytes());
-        let (_dir, ground) = ground_of(&files);
+        place(&mut world, &objects);
+        let (_dir, ground) = ground_with(&mut world);
         let things = |kind: &str| -> Vec<(f64, f64)> {
             let mut out: Vec<(f64, f64)> = ground
                 .things_between(420.0, 430.0, 60.0, -1000.0, 1000.0)

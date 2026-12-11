@@ -8,7 +8,7 @@ use crate::testworld::{Object, height_at_fixture};
 fn nav_crate(x: f64, z: f64, w: f64, d: f64) -> FixtureThing {
     FixtureThing {
         object: Object {
-            kind: format!("built:crate{w}x{d}"),
+            kind: format!("built:crate{w}x{d}").replace('.', "p"),
             x,
             z,
             y: Some(height_at_fixture(460.0, 450.0)),
