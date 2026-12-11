@@ -32,7 +32,6 @@ The game's own data and the fixtures came from the client and the Go server in `
 | --- | --- | --- |
 | `data/stock-system/rotations/` | the stock-system classes' rotations, for the sim, found by class id | `client/src/classes/stock/rotations/` |
 | `data/stock/person-base.json` | the rules a person's look is kept inside, under its origin's | `game-server/internal/worlds/person-base.json` (the client's `character/personBase.json` too) |
-| `data/stock/body-sizes.json` | body sizes | `game-server/internal/worlds/bodySizes.json` |
 | `data/stock/grounds.json` | the looks paint names, by id, each a texture's name and a tint; the textures come from packages | `client/src/world/builtin/grounds.json` |
 | `data/stock/ground-colors.json` | each ground texture's average colour, for paint from afar and where a texture isn't there | `client/src/render/ground/colors.json` |
 | `data/stock/builtins.json` | the abilities every class gets | `client/src/abilities/builtins.json` |
@@ -41,7 +40,7 @@ The game's own data and the fixtures came from the client and the Go server in `
 | `schema/` | JSON Schemas for package records, assets and messages | `docs/schema/` |
 | `testdata/` | shared cases: structures, sight, solids and the old client's ground noise, cliffs and paint | `game-server/internal/worlds/testdata/` |
 | `stock/stock-items/`, `stock-creatures/`, `stock-system/` | the stock packages' sources: items, item templates and loot tables; creatures and kits; classes, origins and professions with their items. Their ids are `<package>:<id>`, and `the_stock_packages_compact_with_nothing_wrong` keeps them compacting | `data/stock/`, rewritten |
-| `testdata/packages/` | a package set for tests: the fixture World `fixture-world`, converted from the Go server's fixture world, with the stock biomes and structures and samples of the stock objects and trees it places | ours |
+| `testdata/packages/` | a package set for tests: the fixture World `fixture-world`, converted from the Go server's fixture world, with the stock biomes and structures samples of the stock objects and trees it places, and stock-models' body sizes | ours |
 | `crates/wanderdelve-rules/testdata/` | items, combat and schema-reference cases | `game-server/internal/{items,combat,schemarefs}/testdata/` |
 
 `testdata/paint/` is a real tile's paint and what the old client made of it. `testdata/ground-noise/` and `testdata/cliffs/` hold what the old client's ground noise and broken cliff faces make; their READMEs say how to make them again.

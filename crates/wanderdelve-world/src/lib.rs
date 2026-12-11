@@ -389,11 +389,16 @@ impl World {
         // Each class gets what the items you can use carry (ItemClasses).
         let carried = items::item_classes(&library);
         let carried: Vec<&Class> = carried.iter().collect();
+        let sizes = bodies::BodySizes::read(&source);
         let classes: Vec<Arc<Class>> = classes
             .into_iter()
             .map(|c| {
                 let mut c = Arc::unwrap_or_clone(c);
                 c.with_items(&carried);
+                for u in c.units.iter_mut().filter(|u| u.reach <= 0.0) {
+                    let look = u.look.as_ref().and_then(|l| serde_json::from_str(l.get()).ok());
+                    u.reach = sizes.reach_of(&look.unwrap_or_default());
+                }
                 Arc::new(c)
             })
             .collect();
@@ -413,6 +418,7 @@ impl World {
         {
             let mut all: Vec<&mut Creature> = creatures.iter_mut().chain(npcs.iter_mut()).collect();
             bodies::own_reaches(&source, &mut all);
+            sizes.give_reaches(&mut all);
         }
         let creatures: Vec<Arc<Creature>> = creatures.into_iter().map(Arc::new).collect();
         let npcs: Vec<Arc<Creature>> = npcs.into_iter().map(Arc::new).collect();

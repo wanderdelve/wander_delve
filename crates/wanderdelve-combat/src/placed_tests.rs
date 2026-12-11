@@ -175,6 +175,7 @@ fn a_mobs_stride_and_width_follow_its_body() {
     let mut f = Fight::new();
     let tyrant = Arc::new(Creature {
         look: json!({"body": "tyrant"}),
+        reach: 14.5,
         ..Creature::default()
     });
     f.cm.add_placed(-2, &placing("t", "main", [0.0, 0.0, 0.0], [1, 1]), tyrant, None);

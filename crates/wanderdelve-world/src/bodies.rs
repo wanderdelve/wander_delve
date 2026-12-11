@@ -1,11 +1,8 @@
-//! The height and reach of each body the game ships, at its default size, as the client's recipes
-//! work them out (client/src/character/bodySizes.test.js writes the table), and a creature's reach
-//! from them (the Go server's worlds/bodies.go).
-//! The stock-models package keeps the same table as its `sizes` asset `bodies`; this copy is built
-//! in until the server reads packages.
+//! The height and reach of each body, at its default size, as the client's recipes work them out:
+//! a package's `sizes` asset `bodies`, which stock-models holds. A creature's reach comes from them
+//! (the Go server's worlds/bodies.go), worked out once as the World is read.
 
 use std::collections::BTreeMap;
-use std::sync::LazyLock;
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -13,55 +10,94 @@ use serde_json::Value;
 use crate::creatures::Creature;
 use crate::source::Source;
 
+/// How far a person's body reaches from its middle, in feet: a person's, where no package gives
+/// the size of the body `humanoid`.
+pub const PERSON_REACH: f64 = 4.5;
+
+/// How tall a person is, in feet, where no package gives the size of the body `humanoid`.
+const PERSON_HEIGHT: f64 = 6.0;
+
 #[derive(Debug, Clone, Copy, Deserialize)]
 struct BodySize {
     height: f64,
     reach: f64,
 }
 
-static BODY_SIZES: LazyLock<BTreeMap<String, BodySize>> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("../../../data/stock/body-sizes.json"))
-        .expect("worlds: reading bodySizes.json")
-});
+/// The size of each body the packages a World is played among give, by the body's id.
+#[derive(Debug, Default)]
+pub(crate) struct BodySizes(BTreeMap<String, BodySize>);
 
-/// A shipped body's size, or a person's for one the game doesn't ship.
-fn size_of(body: &str) -> BodySize {
-    BODY_SIZES
-        .get(body)
-        .or_else(|| BODY_SIZES.get("humanoid"))
-        .copied()
-        .expect("a person's size")
+impl BodySizes {
+    /// Every `sizes` asset `bodies` of the World and the packages it's played among, by package in
+    /// order of slug, the World's own last: a later package's size of a body wins. One that doesn't
+    /// read is left out, with a warning.
+    pub(crate) fn read(source: &Source) -> Self {
+        let mut out = BTreeMap::new();
+        let others = source.set.needed_by(&source.slug);
+        let world = source.set.get(&source.slug);
+        for m in others.into_iter().chain(world) {
+            let sizes = wanderdelve_source::assets::read_one(&m.folder, "sizes", "bodies")
+                .map_err(|e| e.to_string())
+                .and_then(|a| match a {
+                    Some(a) => serde_json::from_slice::<BTreeMap<String, BodySize>>(&a.bytes)
+                        .map_err(|e| e.to_string()),
+                    None => Ok(BTreeMap::new()),
+                });
+            match sizes {
+                Ok(sizes) => out.extend(sizes),
+                Err(e) => tracing::warn!("worlds: skipping {}'s body sizes: {e}", m.slug()),
+            }
+        }
+        BodySizes(out)
+    }
+
+    /// Body `body`'s size, or a person's for one no package gives.
+    fn size_of(&self, body: &str) -> BodySize {
+        self.0
+            .get(body)
+            .or_else(|| self.0.get("humanoid"))
+            .copied()
+            .unwrap_or(BodySize {
+                height: PERSON_HEIGHT,
+                reach: PERSON_REACH,
+            })
+    }
+
+    /// How far a body with look `look` reaches from its middle, in feet: its body's reach at the
+    /// look's height or scale. A body no package gives counts as a person's. A look that picks
+    /// from a range or a list counts as the middle of it.
+    pub(crate) fn reach_of(&self, look: &Value) -> f64 {
+        let body = look.get("body").and_then(Value::as_str).unwrap_or("");
+        let size = self.size_of(body.strip_prefix("core:").unwrap_or(body));
+        if let Some(h) = middle_of(look.get("height"))
+            && h > 0.0
+        {
+            return size.reach * h / size.height;
+        }
+        if let Some(s) = middle_of(look.get("scale"))
+            && s > 0.0
+        {
+            return size.reach * s.clamp(0.5, 2.0);
+        }
+        size.reach
+    }
+
+    /// Gives each creature without a `reach` of its own its body's (reach_of).
+    pub(crate) fn give_reaches(&self, creatures: &mut [&mut Creature]) {
+        for c in creatures.iter_mut().filter(|c| c.reach <= 0.0) {
+            c.reach = self.reach_of(&c.look);
+        }
+    }
 }
 
-/// How far a person's body reaches from its middle.
-pub fn person_reach() -> f64 {
-    size_of("humanoid").reach
-}
-
-/// How far a creature's body reaches from its middle, in feet, at its own size: its `reach` when it
-/// gives one, or its body's at its look's height or scale. A body the game doesn't ship, such as
-/// one of a world's own, counts as a person's. A look that picks from a range or a list counts as
-/// the middle of it. No creature is a person.
+/// How far a creature's body reaches from its middle, in feet, at its own size: its `reach`, which
+/// a World's creatures have from their bodies once it's read (BodySizes), or a person's. No
+/// creature is a person.
 pub fn body_reach(c: Option<&Creature>) -> f64 {
-    let Some(c) = c else {
-        return person_reach();
-    };
-    if c.reach > 0.0 {
-        return c.reach;
+    match c {
+        Some(c) if c.reach > 0.0 => c.reach,
+        _ => PERSON_REACH,
     }
-    let body = c.look.get("body").and_then(Value::as_str).unwrap_or("");
-    let size = size_of(body.strip_prefix("core:").unwrap_or(body));
-    if let Some(h) = middle_of(c.look.get("height"))
-        && h > 0.0
-    {
-        return size.reach * h / size.height;
-    }
-    if let Some(s) = middle_of(c.look.get("scale"))
-        && s > 0.0
-    {
-        return size.reach * s.clamp(0.5, 2.0);
-    }
-    size.reach
 }
 
 /// A number, or the middle of a list of them, from a look's field.
@@ -119,7 +155,7 @@ pub(crate) fn own_reaches(source: &Source, creatures: &mut [&mut Creature]) {
         };
         let mut reach = body.reach;
         if reach <= 0.0 {
-            reach = person_reach();
+            reach = PERSON_REACH;
         }
         if let Some(s) = middle_of(c.look.get("scale"))
             && s > 0.0
@@ -130,11 +166,13 @@ pub(crate) fn own_reaches(source: &Source, creatures: &mut [&mut Creature]) {
     }
 }
 
-/// Gives each creature its own reach from the world's models (own_reaches).
+/// Gives each creature its reach as reading the World does: from the world's own models
+/// (own_reaches), then from the packages' sizes.
 #[cfg(test)]
 pub(crate) fn own_reaches_of(source: &Source, creatures: &mut [Creature]) {
     let mut all: Vec<&mut Creature> = creatures.iter_mut().collect();
     own_reaches(source, &mut all);
+    BodySizes::read(source).give_reaches(&mut all);
 }
 
 #[cfg(test)]
@@ -152,27 +190,68 @@ mod tests {
     }
 
     #[test]
-    fn a_bodys_reach_follows_its_size() {
-        let wolf = BODY_SIZES["wolf"].reach;
-        for (look, reach, want) in [
-            (json!({"body": "tyrant"}), 0.0, 14.5),
-            (json!({"body": "wolf", "scale": 2}), 0.0, 2.0 * wolf),
-            (
-                json!({"body": "humanoid", "height": [5.6, 6.2]}),
-                0.0,
-                4.5 * 5.9 / 6.0,
-            ),
-            (json!({"body": "someone-elses"}), 0.0, 4.5),
-            (json!({"body": "core:tyrant"}), 0.0, 14.5),
-            (json!({"body": "tyrant"}), 3.0, 3.0),
+    fn a_bodys_reach_follows_its_size_in_the_packages() {
+        let (_dir, files) = TestWorld::new("{}", &[]).source();
+        let sizes = BodySizes::read(&files);
+        let wolf = sizes.size_of("wolf").reach;
+        for (look, want) in [
+            (json!({"body": "tyrant"}), 14.5),
+            (json!({"body": "wolf", "scale": 2}), 2.0 * wolf),
+            (json!({"body": "humanoid", "height": [5.6, 6.2]}), 4.5 * 5.9 / 6.0),
+            (json!({"body": "someone-elses"}), 4.5),
+            (json!({"body": "someone-elses", "height": 12}), 9.0),
+            (json!({"body": "core:tyrant"}), 14.5),
         ] {
-            let got = body_reach(Some(&looking(look.clone(), reach)));
-            assert!(
-                (got - want).abs() <= 1e-9,
-                "{look} with reach {reach}: {got}, want {want}"
-            );
+            let got = sizes.reach_of(&look);
+            assert!((got - want).abs() <= 1e-9, "{look}: {got}, want {want}");
         }
-        assert_eq!(body_reach(None), 4.5, "no creature");
+    }
+
+    #[test]
+    fn with_no_package_giving_sizes_every_body_is_a_persons() {
+        let sizes = BodySizes::default();
+        assert_eq!(sizes.reach_of(&json!({"body": "tyrant"})), PERSON_REACH);
+        assert_eq!(sizes.reach_of(&json!({"body": "tyrant", "height": 12})), 9.0);
+    }
+
+    #[test]
+    fn a_creature_keeps_its_own_reach_and_no_creature_is_a_person() {
+        let sizes = BodySizes(BTreeMap::from([(
+            "tyrant".to_string(),
+            BodySize {
+                height: 12.0,
+                reach: 14.5,
+            },
+        )]));
+        let mut cs = [
+            looking(json!({"body": "tyrant"}), 0.0),
+            looking(json!({"body": "tyrant"}), 3.0),
+        ];
+        let [a, b] = &mut cs;
+        sizes.give_reaches(&mut [a, b]);
+        assert_eq!(body_reach(Some(&cs[0])), 14.5, "its body's");
+        assert_eq!(body_reach(Some(&cs[1])), 3.0, "its own");
+        assert_eq!(body_reach(None), PERSON_REACH, "no creature");
+    }
+
+    #[test]
+    fn a_worlds_own_sizes_win() {
+        let mut world = wanderdelve_source::testing::bare();
+        let asset = wanderdelve_source::assets::Asset {
+            meta: serde_json::Map::from_iter([("name".to_string(), json!("Body sizes"))]),
+            file: "bodies.sizes.json".into(),
+            bytes: br#"{"tyrant": {"height": 10, "reach": 5}}"#.to_vec(),
+            written: None,
+        };
+        world.assets.insert("sizes", "bodies", asset).unwrap();
+        let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut world);
+        let files = Source::package(set, "bare").unwrap();
+        let sizes = BodySizes::read(&files);
+        assert_eq!(sizes.reach_of(&json!({"body": "tyrant"})), 5.0);
+        assert!(
+            sizes.reach_of(&json!({"body": "wolf"})) != PERSON_REACH,
+            "stock-models' wolf"
+        );
     }
 
     #[test]
