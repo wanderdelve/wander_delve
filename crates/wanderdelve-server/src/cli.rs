@@ -268,7 +268,7 @@ pub struct ImportCharacters {
     pub saves: PathBuf,
 }
 
-#[derive(Debug, clap::Args)]
+#[derive(Debug, Clone, clap::Args)]
 pub struct Serve {
     /// The Game to run: its folder, with its game.toml and its save.sqlite.
     #[arg(long, conflicts_with_all = ["world", "saves"])]

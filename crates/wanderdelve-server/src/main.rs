@@ -235,18 +235,55 @@ fn world_of(serve: &Serve) -> anyhow::Result<Serving> {
     })
 }
 
+/// The game and saver for what `world_of` read, on save file `saves`, started as `serve` says,
+/// with its Game's lock where it's a Game.
+fn start_serving(
+    serve: &Serve,
+    serving: Serving,
+    saves: wanderdelve_saves::Saves,
+) -> (wanderdelve_server::AppState, Option<wanderdelve_game::Running>) {
+    let logging = wanderdelve_server::game::meter::Logging {
+        dir: serve.combat_log_dir.clone(),
+        meter: serve.combat_meter.as_deref().is_some_and(|m| !m.is_empty()),
+    };
+    let mut about = wanderdelve_server::status::About::of(&serving.world, &serving.game);
+    about.packages = serving.packages;
+    if let Some(hash) = serving.world_hash {
+        about.world_hash = hash;
+    }
+    if !serve.name.is_empty() {
+        about.name = serve.name.clone();
+    }
+    about.message = serve.message.clone();
+    about.max_players = serve.max_players;
+    about.downloads = !serve.no_downloads;
+    let state = wanderdelve_server::AppState::start_derived(
+        std::sync::Arc::new(serving.world),
+        saves,
+        &logging,
+        about,
+        serving.derived,
+    );
+    (state, serving.running)
+}
+
+/// What starts the Game `serve` runs again, as it started first.
+fn starter(serve: &Serve) -> wanderdelve_server::server::Starter {
+    let serve = serve.clone();
+    std::sync::Arc::new(move || {
+        let serving = world_of(&serve).map_err(|e| format!("{e:#}"))?;
+        let saves = open_saves(&serving.saves).map_err(|e| format!("{e:#}"))?;
+        let (state, running) = start_serving(&serve, serving, saves);
+        let lock = running.ok_or("it isn't a Game")?;
+        tracing::info!("started the Game again");
+        Ok((state, lock))
+    })
+}
+
 async fn run(serve: Serve) -> anyhow::Result<()> {
-    let Serving {
-        world,
-        saves: saves_path,
-        game,
-        shown,
-        packages,
-        world_hash,
-        running,
-        derived,
-    } = world_of(&serve)?;
-    let saves = open_saves(&saves_path)?;
+    let serving = world_of(&serve)?;
+    let shown = serving.shown.clone();
+    let saves = open_saves(&serving.saves)?;
     let tls = if serve.no_tls {
         None
     } else {
@@ -257,30 +294,9 @@ async fn run(serve: Serve) -> anyhow::Result<()> {
         );
         Some(identity.server_config().map_err(anyhow::Error::msg)?)
     };
-    let logging = wanderdelve_server::game::meter::Logging {
-        dir: serve.combat_log_dir.clone(),
-        meter: serve.combat_meter.as_deref().is_some_and(|m| !m.is_empty()),
-    };
-    let mut about = wanderdelve_server::status::About::of(&world, &game);
-    about.packages = packages;
-    if let Some(hash) = world_hash {
-        about.world_hash = hash;
-    }
-    if !serve.name.is_empty() {
-        about.name = serve.name.clone();
-    }
-    about.message = serve.message.clone();
-    about.max_players = serve.max_players;
-    about.downloads = !serve.no_downloads;
+    let (state, running) = start_serving(&serve, serving, saves);
     let announce = (!serve.host.is_loopback() && !serve.no_announce)
-        .then(|| (about.name.clone(), about.world_hash.clone()));
-    let state = wanderdelve_server::AppState::start_derived(
-        std::sync::Arc::new(world),
-        saves,
-        &logging,
-        about,
-        derived,
-    );
+        .then(|| (state.about.name.clone(), state.about.world_hash.clone()));
     let listener = TcpListener::bind((serve.host, serve.port))
         .await
         .with_context(|| format!("can't listen on {}:{}", serve.host, serve.port))?;
@@ -292,17 +308,16 @@ async fn run(serve: Serve) -> anyhow::Result<()> {
         tracing::info!(addresses = %addrs.join(", "), "announcing the server on the local network; players can also type one of these addresses");
         wanderdelve_server::lan::Announcer::start(&name, &hash, port, wanderdelve_server::lan::Targets::Broadcast)
     });
-    let game = state.game.clone();
     let server = match running {
-        Some(lock) => wanderdelve_server::server::Server::of_game(state, lock),
+        Some(lock) => wanderdelve_server::server::Server::of_game(state, lock, starter(&serve)),
         None => wanderdelve_server::server::Server::running(state),
     };
     match tls {
         Some(config) => {
             let listener = wanderdelve_server::tls::TlsListener::new(listener, config)?;
-            wanderdelve_server::serve(listener, server, stop_asked(game)).await?;
+            wanderdelve_server::serve(listener, server.clone(), stop_asked(server)).await?;
         }
-        None => wanderdelve_server::serve(listener, server, stop_asked(game)).await?,
+        None => wanderdelve_server::serve(listener, server.clone(), stop_asked(server)).await?,
     }
     tracing::info!("stopped");
     Ok(())
@@ -311,7 +326,7 @@ async fn run(serve: Serve) -> anyhow::Result<()> {
 /// Finishes at once on Ctrl-C. On SIGTERM, where there is one, as a deploy sends, it warns
 /// everyone playing and finishes a minute later, or at a second signal; with no one playing, at
 /// once.
-async fn stop_asked(game: wanderdelve_server::game::GameHandle) {
+async fn stop_asked(server: wanderdelve_server::server::Server) {
     let ctrl_c = async {
         let _ = tokio::signal::ctrl_c().await;
     };
@@ -322,7 +337,8 @@ async fn stop_asked(game: wanderdelve_server::game::GameHandle) {
         };
         term.recv().await;
         let warn = wanderdelve_server::game::restart::RESTART_WARNING_SECS;
-        let playing = game.restarting(warn).await;
+        let Some(state) = server.playing() else { return };
+        let playing = state.game.restarting(warn).await;
         if playing == 0 {
             return;
         }
@@ -334,7 +350,7 @@ async fn stop_asked(game: wanderdelve_server::game::GameHandle) {
     };
     #[cfg(not(unix))]
     let term = {
-        let _ = game;
+        let _ = server;
         std::future::pending::<()>()
     };
     tokio::select! {

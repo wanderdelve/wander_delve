@@ -24,7 +24,14 @@ enum Phase {
         about: Arc<About>,
         why: String,
     },
+    Starting {
+        about: Arc<About>,
+    },
 }
+
+/// What starts a Game again: reads it and its World afresh and starts its game and saver, taking
+/// its lock first, or says why it can't.
+pub type Starter = Arc<dyn Fn() -> Result<(AppState, wanderdelve_game::Running), String> + Send + Sync>;
 
 /// Where a phase has the Game.
 fn state_of(phase: &Phase) -> GameState {
@@ -32,6 +39,7 @@ fn state_of(phase: &Phase) -> GameState {
         Phase::Running(_) => GameState::Running,
         Phase::Stopping(_) => GameState::Stopping,
         Phase::Stopped { .. } => GameState::Stopped,
+        Phase::Starting { .. } => GameState::Starting,
     }
 }
 
@@ -42,6 +50,8 @@ pub struct Server {
     /// Its Game's lock, held while the Game runs or stops, let go once it's stopped so Manage can
     /// work on it.
     lock: Arc<Mutex<Option<wanderdelve_game::Running>>>,
+    /// What starts its Game again, where it serves one.
+    starter: Option<Starter>,
 }
 
 impl From<AppState> for Server {
@@ -56,12 +66,15 @@ impl Server {
         Server {
             phase: Arc::new(RwLock::new(Phase::Running(state))),
             lock: Arc::default(),
+            starter: None,
         }
     }
 
-    /// A server whose Game runs on `state`, holding the Game's lock `lock` till it's stopped.
-    pub fn of_game(state: AppState, lock: wanderdelve_game::Running) -> Server {
-        let server = Server::running(state);
+    /// A server whose Game runs on `state`, holding the Game's lock `lock` till it's stopped, and
+    /// started again by `starter`.
+    pub fn of_game(state: AppState, lock: wanderdelve_game::Running, starter: Starter) -> Server {
+        let mut server = Server::running(state);
+        server.starter = Some(starter);
         *server.lock.lock().expect("the Game's lock") = Some(lock);
         server
     }
@@ -109,7 +122,7 @@ impl Server {
     pub fn status(&self) -> Status {
         let (about, players) = match self.phase() {
             Phase::Running(s) | Phase::Stopping(s) => (s.about.clone(), s.playing.count()),
-            Phase::Stopped { about, .. } => (about, 0),
+            Phase::Stopped { about, .. } | Phase::Starting { about } => (about, 0),
         };
         Status {
             state: self.state(),
@@ -149,6 +162,45 @@ impl Server {
             why: String::new(),
         };
         self.lock.lock().expect("the Game's lock").take();
+    }
+}
+
+impl Server {
+    /// Starts the stopped Game again: reads it and its World afresh, with whatever's changed
+    /// while it was stopped, and runs it. One that won't start stays stopped, saying why. Refused
+    /// unless it's stopped, or where the server doesn't serve a Game.
+    pub async fn start(&self) -> Result<(), String> {
+        let Some(starter) = self.starter.clone() else {
+            return Err("this server runs a World, not a Game, so it can't start again".into());
+        };
+        let about = {
+            let mut phase = self.phase.write().expect("the server's phase");
+            let Phase::Stopped { about, .. } = &*phase else {
+                return Err(format!("the Game is {}", state_of(&phase).word()));
+            };
+            let about = about.clone();
+            *phase = Phase::Starting { about: about.clone() };
+            about
+        };
+        let started = tokio::task::spawn_blocking(move || starter())
+            .await
+            .map_err(|e| format!("starting it failed: {e}"))
+            .and_then(|started| started);
+        let mut phase = self.phase.write().expect("the server's phase");
+        match started {
+            Ok((state, lock)) => {
+                *self.lock.lock().expect("the Game's lock") = Some(lock);
+                *phase = Phase::Running(state);
+                Ok(())
+            }
+            Err(why) => {
+                *phase = Phase::Stopped {
+                    about,
+                    why: why.clone(),
+                };
+                Err(why)
+            }
+        }
     }
 }
 

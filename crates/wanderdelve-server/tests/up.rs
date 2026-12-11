@@ -667,17 +667,63 @@ async fn stopping_warns_those_playing_lets_no_one_new_in_then_sends_them_off() {
     server.task.await.unwrap().unwrap();
 }
 
+/// What starts a Game again for a test: the plain World afresh, on a save file in `dir`, taking
+/// `game`'s lock; or, once `broken`, failing.
+fn starter(
+    dir: &std::path::Path,
+    game: &wanderdelve_game::Game,
+    broken: std::sync::Arc<std::sync::atomic::AtomicBool>,
+) -> wanderdelve_server::server::Starter {
+    let (saves, game) = (dir.join("again.sqlite"), game.clone());
+    let (keep, world) = support::package_world(PLAIN, &["main"], &[]);
+    let keep = std::sync::Mutex::new(keep);
+    std::sync::Arc::new(move || {
+        let _world_dir = keep.lock().unwrap();
+        if broken.load(std::sync::atomic::Ordering::Relaxed) {
+            return Err("its World doesn't read".into());
+        }
+        let lock = game.lock().map_err(|e| e.to_string())?;
+        let saves = wanderdelve_saves::Saves::open(&saves).map_err(|e| e.to_string())?;
+        let about = wanderdelve_server::status::About::of(&world, "again");
+        let state =
+            wanderdelve_server::AppState::start_about(world.clone(), saves, &Default::default(), about);
+        Ok((state, lock))
+    })
+}
+
 #[tokio::test]
-async fn a_stopped_game_lets_go_of_its_lock() {
+async fn a_game_lets_go_of_its_lock_as_it_stops_and_takes_it_again_as_it_starts() {
     let dir = tempfile::tempdir().unwrap();
     support::game_in(dir.path(), "mine", "Mine");
     let game = wanderdelve_game::Game::read(&dir.path().join("games/mine")).unwrap();
+    let broken = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let running = start().await;
-    let server = wanderdelve_server::server::Server::of_game(running.state.clone(), game.lock().unwrap());
+    let server = wanderdelve_server::server::Server::of_game(
+        running.state.clone(),
+        game.lock().unwrap(),
+        starter(dir.path(), &game, broken.clone()),
+    );
     assert!(game.is_running() && server.holds_lock());
+    assert_eq!(server.start().await.unwrap_err(), "the Game is running");
     server.stop_in(5).await.unwrap();
     assert!(
         !game.is_running() && !server.holds_lock(),
         "no one playing, so at once"
     );
+
+    // Manage holding the lock keeps it from starting, and it says so.
+    let managing = game.lock().unwrap();
+    assert!(server.start().await.unwrap_err().contains("running"));
+    assert_eq!(server.state(), wanderdelve_protocol::status::GameState::Stopped);
+    drop(managing);
+    broken.store(true, std::sync::atomic::Ordering::Relaxed);
+    assert_eq!(server.start().await.unwrap_err(), "its World doesn't read");
+    assert_eq!(server.why(), "its World doesn't read");
+
+    broken.store(false, std::sync::atomic::Ordering::Relaxed);
+    server.start().await.unwrap();
+    assert_eq!(server.state(), wanderdelve_protocol::status::GameState::Running);
+    assert!(game.is_running() && server.holds_lock() && server.why().is_empty());
+    assert_eq!(server.status().game, "again", "the Game as it starts again");
+    server.stop_game().await;
 }
