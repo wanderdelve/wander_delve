@@ -19,6 +19,14 @@ pub enum Target {
 }
 
 impl Target {
+    /// The name of the admin logged in as, for a remote Game.
+    pub fn me(&self) -> Option<&str> {
+        match self {
+            Target::Local(_) => None,
+            Target::Remote(remote) => Some(remote.name()),
+        }
+    }
+
     /// Its players and how they join. Refused while it's running.
     pub fn users(&self) -> Result<Users, String> {
         match self {

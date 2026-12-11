@@ -310,3 +310,24 @@ fn manage_calls_on_many_threads_take_turns_with_the_games_lock() {
         assert!(thread.join().unwrap().is_ok(), "none finds it running");
     }
 }
+
+#[test]
+fn only_a_player_with_a_password_is_made_an_admin() {
+    use wanderdelve_server::manage::{self, Change};
+    let dir = tempfile::tempdir().unwrap();
+    game_in(dir.path(), "mine", "Mine");
+    let folder = dir.path().join("games/mine");
+    players_in(&folder, &[("Ada", "stock-system:knight")]);
+    let ada = manage::users(&folder).unwrap().players[0].id;
+    assert_eq!(
+        manage::change(&folder, &Change::MakeAdmin(ada)).unwrap_err(),
+        manage::NEEDS_PASSWORD
+    );
+    {
+        let game = wanderdelve_game::Game::read(&folder).unwrap();
+        let saves = wanderdelve_saves::Saves::open(game.save()).unwrap();
+        wanderdelve_server::auth::set_password(&saves, "Ada", "secret1").unwrap();
+    }
+    manage::change(&folder, &Change::MakeAdmin(ada)).unwrap();
+    assert!(manage::users(&folder).unwrap().players[0].admin);
+}

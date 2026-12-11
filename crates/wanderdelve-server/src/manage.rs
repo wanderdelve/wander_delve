@@ -145,6 +145,8 @@ pub enum Change {
     Unban(i64),
     /// Clears a player's password, so they set a new one as they next log in.
     ResetPassword(i64),
+    /// Makes a player who has a password an admin of the Game.
+    MakeAdmin(i64),
     /// Stops a player being an admin of the Game.
     Unadmin(i64),
     DeleteCharacter(i64),
@@ -157,6 +159,9 @@ pub enum Change {
     ReportDone(i64),
     ReportOpen(i64),
 }
+
+/// Why a player without a password can't be made an admin.
+pub const NEEDS_PASSWORD: &str = "an admin logs in with a password, and they haven't set one yet";
 
 /// Held while a call here holds a Game's lock, so calls from threads of the same app or server
 /// take turns, rather than one finding the Game locked by another and taking it as running.
@@ -221,6 +226,13 @@ pub fn change(folder: &Path, change: &Change) -> Result<(), String> {
             Change::Ban(id) => saves.set_player_banned(*id, Some(&now)),
             Change::Unban(id) => saves.set_player_banned(*id, None),
             Change::ResetPassword(id) => saves.clear_password(*id),
+            Change::MakeAdmin(id) => {
+                let players = saves.players().map_err(|e| e.to_string())?;
+                if !players.iter().any(|p| p.id == *id && p.has_password) {
+                    return Err(NEEDS_PASSWORD.into());
+                }
+                saves.set_admin(*id, true)
+            }
             Change::Unadmin(id) => saves.set_admin(*id, false),
             Change::DeleteCharacter(id) => saves.set_character_deleted(*id, Some(&now)),
             Change::RestoreCharacter(id) => saves.set_character_deleted(*id, None),

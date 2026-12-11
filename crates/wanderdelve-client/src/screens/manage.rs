@@ -621,6 +621,23 @@ impl ManageScreen {
             } else if ui.button("Delete").clicked() {
                 self.make(ui.ctx(), target, Change::DeletePlayer(player.id));
             }
+            if player.admin {
+                let me = target
+                    .me()
+                    .is_some_and(|me| me.eq_ignore_ascii_case(&player.name));
+                let unadmin = ui.add_enabled(!me, egui::Button::new("Unadmin"));
+                if unadmin.clicked() {
+                    self.make(ui.ctx(), target, Change::Unadmin(player.id));
+                }
+                unadmin
+                    .on_disabled_hover_text("You can't stop being an admin while you're managing the Game.");
+            } else {
+                let make = ui.add_enabled(player.has_password, egui::Button::new("Make admin"));
+                if make.clicked() {
+                    self.make(ui.ctx(), target, Change::MakeAdmin(player.id));
+                }
+                make.on_disabled_hover_text("Admins log in with a password, and they haven't set one yet.");
+            }
         });
         ui.add_space(8.0);
         ui.label(theme::section("Characters"));

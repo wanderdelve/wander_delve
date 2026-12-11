@@ -90,6 +90,13 @@ fn the_users_tab_bans_a_player_and_deletes_a_character() {
     click(&mut harness, "Delete character");
     testing::wait_for(&mut harness, "Restore character");
 
+    click(&mut harness, "Unadmin");
+    testing::wait_for(&mut harness, "Make admin");
+    assert!(
+        testing::disabled(&harness, "Make admin"),
+        "Ada has no password to log in as an admin with"
+    );
+
     click(&mut harness, "Open it…");
     click(&mut harness, "Open with it");
     testing::wait_until_shows(&mut harness, "Open, newcomers");
@@ -208,6 +215,12 @@ fn a_remote_game_where_you_are_an_admin_is_stopped_managed_and_started_from_mana
     testing::wait_for(&mut harness, "Ban");
     click(&mut harness, "Ban");
     testing::wait_for(&mut harness, "Unban");
+    harness.get_by_label_contains("admin · 0 characters").click();
+    testing::wait_for(&mut harness, "Unadmin");
+    assert!(
+        testing::disabled(&harness, "Unadmin"),
+        "Nev can't stop being an admin while managing it"
+    );
     click(&mut harness, "Problem reports");
     testing::wait_for(&mut harness, "No one has reported a problem.");
 
