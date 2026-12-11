@@ -4,4 +4,5 @@ set -e
 cd "$(dirname "$0")/.."
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
-cargo test --all-targets
+# Each test under a time limit (.config/nextest.toml).
+cargo nextest run --all-targets

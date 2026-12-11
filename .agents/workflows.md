@@ -6,7 +6,7 @@
 bin/check
 ```
 
-It runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test --all-targets`, as CI does on Linux, macOS and Windows. All of it has to pass before a commit. `cargo test -p <crate>` runs one crate's tests.
+It runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, then the tests with `cargo nextest run --all-targets`, as CI does on Linux, macOS and Windows. All of it has to pass before a commit. Nextest ([cargo-nextest](https://nexte.st), `cargo install cargo-nextest --locked`) runs every test however many fail, and stops any test still running after 120 s (`.config/nextest.toml`), so a hung test fails rather than holding up the check. `cargo test -p <crate>` runs one crate's tests.
 
 ## Running the app
 

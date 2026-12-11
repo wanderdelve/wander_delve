@@ -11,7 +11,7 @@ On Linux the game's sound needs ALSA's headers too: `sudo apt-get install libaso
 
 ```sh
 cargo build
-bin/check    # cargo fmt --check, cargo clippy --all-targets -D warnings, cargo test --all-targets
+bin/check    # cargo fmt --check, cargo clippy --all-targets -D warnings, cargo nextest run --all-targets
 ```
 
 ## Run
