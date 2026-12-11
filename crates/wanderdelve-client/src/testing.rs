@@ -267,6 +267,71 @@ impl Server {
     }
 }
 
+impl Server {
+    /// The server of the Game in `folder`, a data folder's `games/<name>`, its packages in the data
+    /// folder's `packages/`, as `serve --game` runs it over TLS: holding the Game's lock while it
+    /// runs, starting it again from its folder, and taking its admins' logins. Nev is an admin,
+    /// whose password is secret1.
+    pub fn of_game(folder: &Path) -> Server {
+        wanderdelve_server::manage::make_admin(folder, "Nev", Some("secret1")).unwrap();
+        let folder = folder.to_path_buf();
+        let start = {
+            let folder = folder.clone();
+            move || -> Result<(wanderdelve_server::AppState, wanderdelve_game::Running), String> {
+                let game = wanderdelve_game::Game::read(&folder).map_err(|e| e.to_string())?;
+                let lock = game.lock().map_err(|e| e.to_string())?;
+                let world = game.load(&game.default_packages()).map_err(|e| e.to_string())?;
+                let saves = wanderdelve_saves::Saves::open(game.save()).map_err(|e| e.to_string())?;
+                let about = wanderdelve_server::status::About::of(&world, &game.file.name);
+                let state = wanderdelve_server::AppState::start_about(
+                    Arc::new(world),
+                    saves,
+                    &Default::default(),
+                    about,
+                );
+                Ok((state, lock))
+            }
+        };
+        let tls = {
+            let game = wanderdelve_game::Game::read(&folder).unwrap();
+            let saves = wanderdelve_saves::Saves::open(game.save()).unwrap();
+            wanderdelve_server::tls::identity(&saves)
+                .unwrap()
+                .server_config()
+                .unwrap()
+        };
+        let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+        let (addr_tx, addr_rx) = std::sync::mpsc::channel();
+        let (server_tx, server_rx) = std::sync::mpsc::channel();
+        let thread = std::thread::spawn(move || {
+            let runtime = tokio::runtime::Runtime::new().unwrap();
+            runtime.block_on(async move {
+                let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+                addr_tx.send(listener.local_addr().unwrap()).unwrap();
+                let listener = wanderdelve_server::tls::TlsListener::new(listener, tls).unwrap();
+                let (state, lock) = start().unwrap();
+                let packages = wanderdelve_game::Game::read(&folder).unwrap().default_packages();
+                let server = wanderdelve_server::server::Server::of_game(state, lock, Arc::new(start))
+                    .in_game(folder, packages)
+                    .with_admin_logins();
+                server_tx.send(server.clone()).unwrap();
+                wanderdelve_server::serve(listener, server, async {
+                    let _ = stopped.await;
+                })
+                .await
+                .unwrap();
+            });
+        });
+        Server {
+            addr: addr_rx.recv().unwrap().to_string(),
+            server: server_rx.recv().unwrap(),
+            stop: Some(stop),
+            thread: Some(thread),
+            _dir: tempfile::tempdir().unwrap(),
+        }
+    }
+}
+
 /// A folder for a server's saves, open to newcomers who give its password, letmein.
 fn open_saves() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();

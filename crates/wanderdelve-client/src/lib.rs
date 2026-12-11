@@ -65,6 +65,7 @@ pub mod recent_log;
 pub mod reconnect;
 pub mod records;
 pub mod records_view;
+pub mod remote_admin;
 pub mod reports;
 pub mod scene;
 pub mod screen;
@@ -209,6 +210,8 @@ mod reconnect_tests;
 mod records_tests;
 #[cfg(test)]
 mod records_view_tests;
+#[cfg(test)]
+mod remote_admin_tests;
 #[cfg(test)]
 mod reports_tests;
 #[cfg(test)]

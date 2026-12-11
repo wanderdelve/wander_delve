@@ -276,7 +276,7 @@ fn secure(addr: &str, pins: &Arc<Pins>) -> Result<Tls, String> {
 
 /// Asks the server at `addr` for `path`, sending `body` if given, and gives the status code and
 /// what it answered, as text.
-fn ask(
+pub(crate) fn ask(
     addr: &str,
     pins: &Arc<Pins>,
     method: &str,
@@ -289,7 +289,7 @@ fn ask(
 }
 
 /// The most an answer may hold, but a download.
-const MAX_ANSWER: u64 = 16 << 20;
+pub(crate) const MAX_ANSWER: u64 = 16 << 20;
 
 /// The most a download may hold.
 pub const MAX_DOWNLOAD: u64 = 1 << 30;
@@ -297,7 +297,7 @@ pub const MAX_DOWNLOAD: u64 = 1 << 30;
 /// Asks the server at `addr` for `path`, as [`ask`] does, giving its answer as bytes, refusing
 /// one over `max` bytes, and telling `got` how many have come so far.
 #[allow(clippy::too_many_arguments)]
-fn ask_bytes(
+pub(crate) fn ask_bytes(
     addr: &str,
     pins: &Arc<Pins>,
     method: &str,
