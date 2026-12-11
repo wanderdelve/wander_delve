@@ -1,0 +1,8 @@
+{
+  "slug": "sim-world",
+  "kind": "world",
+  "name": "Sim",
+  "version": "0.1.0",
+  "format": 1,
+  "dependencies": []
+}

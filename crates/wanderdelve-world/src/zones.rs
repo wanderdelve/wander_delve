@@ -178,25 +178,26 @@ pub(crate) fn read_locations(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::files::Files;
+    use crate::testworld::TestWorld;
 
     #[test]
     fn zones_take_their_hubs_levels_when_they_have_none() {
-        let dir = tempfile::tempdir().unwrap();
-        let p = dir.path().join("places/continents/main/layout.json");
-        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-        std::fs::write(
-            &p,
-            r#"{"zones": [
+        let (_dir, files) = TestWorld::new("{}", &["main"])
+            .land(
+                "main",
+                "zones",
+                r#"[
                 {"id": "zone0001", "name": "Glen", "points": [[0,0],[100,0],[100,100],[0,100]], "groupSize": 2},
                 {"id": "zone0002", "points": [[100,0],[200,0],[200,100],[100,100]], "levels": [9, 12]},
-                {"id": "zone0003", "points": [[0,0],[1,1]]}],
-              "hubs": [{"id": "hub1", "at": [10, 10], "levels": [3, 5]}, {"id": "hub2", "at": [50, 50], "levels": [1, 4]},
-                {"id": "hub3", "at": [150, 50]}]}"#,
-        )
-        .unwrap();
-        std::fs::write(dir.path().join("world.json"), "{}").unwrap();
-        let files = Source::from(Files::open(dir.path()).unwrap());
+                {"id": "zone0003", "points": [[0,0],[1,1]]}]"#,
+            )
+            .land(
+                "main",
+                "hubs",
+                r#"[{"id": "hub1", "at": [10, 10], "levels": [3, 5]}, {"id": "hub2", "at": [50, 50], "levels": [1, 4]},
+                {"id": "hub3", "at": [150, 50]}]"#,
+            )
+            .source();
         let zones = read_zones(&files, &["main".to_string()]);
         let main = &zones["main"];
         assert_eq!(main.len(), 2, "an outline needs three corners");

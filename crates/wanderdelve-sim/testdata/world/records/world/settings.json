@@ -1,5 +1,4 @@
 {
-  "version": 2,
-  "continents": [{ "key": "main", "name": "Main" }],
+  "name": "Sim",
   "origins": [{ "origin": "stock/human", "spawns": [{ "continent": "main", "at": [100, 100] }] }]
 }

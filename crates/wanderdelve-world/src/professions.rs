@@ -410,21 +410,20 @@ pub(crate) fn profession_items(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::files::Files;
+    use crate::testworld::TestWorld;
 
     #[test]
     fn reads_stock_professions_and_the_worlds_changes() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("world.json"), "{}").unwrap();
-        std::fs::write(
-            dir.path().join("tailoring.json"),
-            r#"{"id": "tailoring", "drops": [{"id": "cloth", "from": {"type": "beast"}, "item": "x", "chance": 1}],
+        let (_dir, files) = TestWorld::new("{}", &[])
+            .record(
+                "professions",
+                "tailoring",
+                r#"{"id": "tailoring", "drops": [{"id": "cloth", "from": {"type": "beast"}, "item": "x", "chance": 1}],
                 "remove": {"drops": ["pattern-hedgewitch-robe"]}}"#,
-        )
-        .unwrap();
-        let files = Source::from(Files::open(dir.path()).unwrap());
+            )
+            .source();
         let listed: BTreeMap<String, String> = [
-            ("tailoring", "tailoring.json"),
+            ("tailoring", "professions/tailoring.json"),
             ("cooking", "stock"),
             ("nope", "stock"),
         ]

@@ -137,6 +137,24 @@ fn package() -> (tempfile::TempDir, Source) {
 }
 
 #[test]
+fn a_package_world_answers_in_records_in_order_of_id() {
+    let (_dir, package) = package();
+    let ids = |records: Vec<(String, Value)>| records.into_iter().map(|(id, _)| id).collect::<Vec<_>>();
+    assert_eq!(ids(package.records("creatures")), ["gobl0001", "stock/wolf"]);
+    assert_eq!(ids(package.records("factions")), ["fact0001", "fact0002"]);
+    assert_eq!(ids(package.land_records("main", "quests")), ["q1", "q2"]);
+    assert!(package.records("classes").is_empty());
+    assert!(package.land_records("main", "roads").is_empty());
+    assert!(package.land_records("elsewhere", "quests").is_empty());
+    assert_eq!(
+        package.settings().unwrap().unwrap(),
+        json!({"name": "Small", "levelCap": 20, "version": 2, "continents": [{"key": "main", "name": "Main"}]})
+    );
+    assert_eq!(package.asset("lore/a.md").as_deref(), Some(&b"lore"[..]));
+    assert!(package.files().is_none());
+}
+
+#[test]
 fn a_world_reads_the_same_from_files_and_from_a_package() {
     let ((_a, files), (_b, package)) = (files(), package());
     for kind in ["creatures", "items", "bodies", "factions", "classes"] {
@@ -186,19 +204,26 @@ fn a_world_opens_from_a_package_folder() {
     );
 }
 
+/// Reads a world's own score `vale`, its one piece a.mid, from `source`.
+fn reads_its_own_score(source: &Source) {
+    let (score, dir) = source.score("vale").unwrap();
+    let piece = |f: &str| source.asset(&format!("{dir}/{f}"));
+    assert_eq!(
+        (score.as_slice(), piece("a.mid").unwrap().as_slice()),
+        (&b"score"[..], &b"piece"[..])
+    );
+    assert!(piece("b.mid").is_none());
+    assert!(source.score("elsewhere").is_none());
+}
+
 #[test]
-fn a_worlds_own_score_reads_the_same_from_files_and_from_a_package() {
-    let ((_a, files), (_b, package)) = (files(), package());
-    for source in [&files, &package] {
-        let (score, dir) = source.score("vale").unwrap();
-        let piece = |f: &str| source.asset(&format!("{dir}/{f}"));
-        assert_eq!(
-            (score.as_slice(), piece("a.mid").unwrap().as_slice()),
-            (&b"score"[..], &b"piece"[..])
-        );
-        assert!(piece("b.mid").is_none());
-        assert!(source.score("elsewhere").is_none());
-    }
+fn a_worlds_own_score_reads_from_its_package() {
+    reads_its_own_score(&package().1);
+}
+
+#[test]
+fn a_worlds_own_score_reads_from_world_files() {
+    reads_its_own_score(&files().1);
 }
 
 #[test]

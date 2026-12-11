@@ -1,25 +1,18 @@
 //! quests_schema_test.go's, factions_test.go's, dialogues_test.go's and itemkinds_test.go's tests
 //! of reading quests, factions, dialogues and areas.
 
-use std::path::Path;
-
-use crate::World;
 use crate::factions::{MAX_POINTS, MIN_POINTS, STANDINGS, clamp_points, standing_at};
 use crate::quests::{QuestPlace, Quests};
+use crate::testworld::TestWorld;
 
-fn read_world(files: &[(&str, &str)]) -> World {
-    let dir = tempfile::tempdir().unwrap();
-    for (name, body) in files {
-        let path = dir.path().join(name);
-        std::fs::create_dir_all(path.parent().unwrap_or(Path::new("."))).unwrap();
-        std::fs::write(path, body).unwrap();
-    }
-    World::open(dir.path()).unwrap()
+const ONE: &str = r#"{"origins":[{"origin":"stock/human","spawns":[{"continent":"main","at":[0,0]}]}]}"#;
+
+/// A World with one Land, main, and one origin.
+fn one() -> TestWorld {
+    TestWorld::new(ONE, &["main"])
 }
 
-const ONE: &str = r#"{"version":2,"continents":[{"key":"main"}],"origins":[{"origin":"stock/human","spawns":[{"continent":"main","at":[0,0]}]}]}"#;
-
-const GOOD_QUESTS: &str = r##"{"version": 1, "quests": [{
+const GOOD_QUESTS: &str = r##"[{
 	"id": "rats0001", "name": "Rats", "level": 3, "requiredLevel": 2, "classes": ["warr0001"],
 	"giver": "p1x9z2aa", "turnIn": "north/p2b7c3dd", "after": ["intro001"], "next": "rats0002", "breadcrumbFor": "rats0003",
 	"text": {"offer": "Help.", "summary": "Kill rats.", "waiting": "Well?", "done": "Thanks."},
@@ -39,14 +32,11 @@ const GOOD_QUESTS: &str = r##"{"version": 1, "quests": [{
 		{"at": [30, 40], "y": 43, "yaw": 0, "scale": 1.1, "colors": ["#aa8844"]}
 	]}],
 	"rewards": {"xpScale": 1.5, "money": 90, "items": [{"item": "belt0001", "count": 2}], "choice": [{"item": "sword001"}], "reputation": [{"faction": "facttimb", "amount": 250, "upTo": "honored"}]}
-}, {"id": "rats0002", "name": "More rats", "level": 4, "giver": "p1x9z2aa", "text": {"offer": "Go.", "summary": "Go."}}]}"##;
+}, {"id": "rats0002", "name": "More rats", "level": 4, "giver": "p1x9z2aa", "text": {"offer": "Go.", "summary": "Go."}}]"##;
 
 #[test]
 fn a_whole_quest_reads_with_what_follows_from_it() {
-    let w = read_world(&[
-        ("world.json", ONE),
-        ("places/continents/main/quests.json", GOOD_QUESTS),
-    ]);
+    let w = one().land("main", "quests", GOOD_QUESTS).open();
     let q = w.quests.get("rats0001").expect("rats");
     assert_eq!(
         (
@@ -82,17 +72,18 @@ fn a_whole_quest_reads_with_what_follows_from_it() {
 
 #[test]
 fn a_quest_takes_its_zone_name_from_the_layout() {
-    let w = read_world(&[
-        ("world.json", ONE),
-        (
-            "places/continents/main/layout.json",
-            r#"{"version":2,"zones":[{"id":"west0001","name":"West","points":[[0,0],[9,0],[0,9]]}]}"#,
-        ),
-        (
-            "places/continents/main/quests.json",
-            r#"{"version":1,"quests":[{"id":"q1","name":"Q","giver":"n","zone":"west0001"},{"id":"q2","name":"R","giver":"n","zone":"gone0001"}]}"#,
-        ),
-    ]);
+    let w = one()
+        .land(
+            "main",
+            "zones",
+            r#"[{"id":"west0001","name":"West","points":[[0,0],[9,0],[0,9]]}]"#,
+        )
+        .land(
+            "main",
+            "quests",
+            r#"[{"id":"q1","name":"Q","giver":"n","zone":"west0001"},{"id":"q2","name":"R","giver":"n","zone":"gone0001"}]"#,
+        )
+        .open();
     let q1 = w.quests.get("q1").unwrap();
     assert_eq!((q1.zone.as_str(), q1.zone_name.as_str()), ("west0001", "West"));
     assert_eq!(w.quests.get("q2").unwrap().zone, "");
@@ -100,13 +91,13 @@ fn a_quest_takes_its_zone_name_from_the_layout() {
 
 #[test]
 fn quests_start_at_objects_and_items_and_end_at_objects() {
-    let w = read_world(&[
-        ("world.json", ONE),
-        (
-            "places/continents/main/quests.json",
-            r#"{"version":1,"quests":[{"id":"q1","name":"Q","giverObject":"post0001"},{"id":"q2","name":"R","startItem":"note0001","turnInObject":"post0001"},{"id":"q3","name":"S","startItem":"note0001"},{"id":"q4","name":"T","giver":"n","giverObject":"post0001"}]}"#,
-        ),
-    ]);
+    let w = one()
+        .land(
+            "main",
+            "quests",
+            r#"[{"id":"q1","name":"Q","giverObject":"post0001"},{"id":"q2","name":"R","startItem":"note0001","turnInObject":"post0001"},{"id":"q3","name":"S","startItem":"note0001"},{"id":"q4","name":"T","giver":"n","giverObject":"post0001"}]"#,
+        )
+        .open();
     assert!(w.quests.get("q3").is_none() && w.quests.get("q4").is_none());
     let poster = QuestPlace {
         continent: "main".into(),
@@ -119,29 +110,29 @@ fn quests_start_at_objects_and_items_and_end_at_objects() {
 
 #[test]
 fn an_exclusive_group_knows_its_other_quests() {
-    let w = read_world(&[
-        ("world.json", ONE),
-        (
-            "places/continents/main/quests.json",
-            r#"{"version":1,"quests":[{"id":"q1","name":"Q","giver":"n","exclusiveGroup":"g"},{"id":"q2","name":"R","giver":"m","exclusiveGroup":"g"},{"id":"q3","name":"S","giver":"n"}]}"#,
-        ),
-    ]);
+    let w = one()
+        .land(
+            "main",
+            "quests",
+            r#"[{"id":"q1","name":"Q","giver":"n","exclusiveGroup":"g"},{"id":"q2","name":"R","giver":"m","exclusiveGroup":"g"},{"id":"q3","name":"S","giver":"n"}]"#,
+        )
+        .open();
     assert_eq!(w.quests.get("q1").unwrap().others, ["q2"]);
     assert!(w.quests.get("q3").unwrap().others.is_empty());
 }
 
 #[test]
 fn quest_items_are_the_ones_quests_define() {
-    let w = read_world(&[
-        ("world.json", ONE),
-        (
-            "places/continents/main/quests.json",
-            r#"{"version":1,"quests":[{"id":"q","name":"Q","giver":"n","startItem":"","given":[{"item":"parcel","count":1}],
+    let w = one()
+        .land(
+            "main",
+            "quests",
+            r#"[{"id":"q","name":"Q","giver":"n","startItem":"","given":[{"item":"parcel","count":1}],
             "sourceItems":[{"item":"shard","count":3}],
             "objectives":[{"bring":"idol","drops":[{"creature":"cultist","chance":0.5}]},{"bring":"cloth"}]},
-            {"id":"l","name":"L","startItem":"letter","turnIn":"n"}]}"#,
-        ),
-    ]);
+            {"id":"l","name":"L","startItem":"letter","turnIn":"n"}]"#,
+        )
+        .open();
     let Quests { items, .. } = &w.quests;
     assert_eq!(
         items.iter().map(String::as_str).collect::<Vec<_>>(),
@@ -151,21 +142,18 @@ fn quest_items_are_the_ones_quests_define() {
 }
 
 #[test]
-fn factions_read_from_their_file() {
-    let w = read_world(&[
-        ("world.json", ONE),
-        (
-            "factions.json",
+fn factions_read_from_their_records() {
+    let w = one()
+        .records(
+            "factions",
             r#"[
 			{"id":"facttimb","name":"Timberfolk","text":"Bear-folk of the deep wood.","group":"The Wilds","start":"unfriendly"},
 			{"id":"factport","name":"Port Hollow","start":-500},
 			{"id":"factnone","name":"Neutral by default"},
-			{"id":"BAD","name":"Bad id"},
-			{"id":"factbadd","name":"Bad start","start":"beloved"},
-			{"id":"facttimb","name":"Taken id"}
+			{"id":"factbadd","name":"Bad start","start":"beloved"}
 		]"#,
-        ),
-    ]);
+        )
+        .open();
     let ids: Vec<&str> = w.factions.iter().map(|f| f.id.as_str()).collect();
     assert_eq!(ids, ["factnone", "factport", "facttimb"], "in order of id");
     let timb = w.faction("facttimb").unwrap();
@@ -180,7 +168,7 @@ fn factions_read_from_their_file() {
         ),
         (-500, 0)
     );
-    assert!(read_world(&[("world.json", ONE)]).factions.is_empty());
+    assert!(one().open().factions.is_empty());
 }
 
 #[test]
@@ -209,19 +197,20 @@ fn standings_follow_from_points() {
 
 #[test]
 fn dialogues_keep_openings_at_their_own_lines() {
-    let w = read_world(&[
-        ("world.json", ONE),
-        (
-            "dialogues/hols0001.json",
+    let w = one()
+        .record(
+            "dialogues",
+            "hols0001",
             r#"{"id":"hols0001","start":"hello",
 		"openings":[{"line":"after","when":{"finished":["qend0001"],"notInLog":["qmid0001"]}},{"line":"gone","when":{"inLog":["qmid0001"]}}],
 		"lines":{"hello":{"text":"Well met.","choices":[{"text":"Errand?","next":"hello","when":{"notFinished":["qmid0001"]}}]},"after":{"text":"Safe now."}}}"#,
-        ),
-        (
-            "dialogues/bad00001.json",
+        )
+        .record(
+            "dialogues",
+            "bad00001",
             r#"{"id":"bad00001","start":"nowhere","lines":{}}"#,
-        ),
-    ]);
+        )
+        .open();
     let d = &w.dialogues["hols0001"];
     assert_eq!(d.openings.len(), 1);
     assert_eq!(
@@ -240,13 +229,13 @@ fn dialogues_keep_openings_at_their_own_lines() {
 
 #[test]
 fn areas_read_from_regions_and_hold_what_they_cover() {
-    let w = read_world(&[
-        ("world.json", ONE),
-        (
-            "places/continents/main/regions.json",
-            r#"{"areas":[{"id":"sq","points":[[0,0],[10,0],[10,10],[0,10]]},{"id":"line","points":[[0,0],[1,1]]}]}"#,
-        ),
-    ]);
+    let w = one()
+        .land(
+            "main",
+            "regions",
+            r#"[{"id":"sq","points":[[0,0],[10,0],[10,10],[0,10]]},{"id":"line","points":[[0,0],[1,1]]}]"#,
+        )
+        .open();
     let sq = w.area("main", "sq").unwrap();
     assert!(sq.holds(5.0, 5.0) && !sq.holds(15.0, 5.0));
     assert!(w.area("main", "line").is_none());

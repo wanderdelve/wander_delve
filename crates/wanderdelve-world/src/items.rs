@@ -205,7 +205,7 @@ pub fn own_loot_table(object: &str, raw: &serde_json::Value, lib: &Library) -> O
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::files::Files;
+    use crate::testworld::TestWorld;
 
     #[test]
     fn says_what_a_collection_can_be_called() {
@@ -218,15 +218,14 @@ mod tests {
 
     #[test]
     fn reads_the_worlds_items_over_the_stock_ones() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("world.json"), "{}").unwrap();
-        std::fs::create_dir(dir.path().join("items")).unwrap();
-        std::fs::write(
-            dir.path().join("items/mine.json"),
-            r#"{"items": [{"id": "oat-cake", "name": "Our Oat Cake"}, {"id": "Bad"}, null]}"#,
-        )
-        .unwrap();
-        let files = Source::from(Files::open(dir.path()).unwrap());
+        let (_dir, files) = TestWorld::new("{}", &[])
+            .record(
+                "items",
+                "mine/oat-cake",
+                r#"{"id": "oat-cake", "name": "Our Oat Cake"}"#,
+            )
+            .record("items", "mine/bad", r#"{"id": "bad", "name": 5}"#)
+            .source();
         let mut collections = BTreeMap::new();
         collections.insert("mine".to_string(), "items/mine.json".to_string());
         collections.insert("stock".to_string(), "items/mine.json".to_string());
@@ -237,7 +236,7 @@ mod tests {
             "the world's own come first"
         );
         assert!(lib.item("stock/oat-cake").is_some());
-        assert!(lib.item("mine/Bad").is_none());
+        assert!(lib.item("mine/bad").is_none());
         assert!(!lib.templates.is_empty(), "the stock templates");
         let tables = read_loot_tables(&files);
         assert!(tables["stock/crate"].band(1).is_some());

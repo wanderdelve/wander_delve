@@ -140,7 +140,7 @@ pub(crate) fn own_reaches_of(source: &Source, creatures: &mut [Creature]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::files::Files;
+    use crate::testworld::TestWorld;
     use serde_json::json;
 
     fn looking(look: Value, reach: f64) -> Creature {
@@ -177,14 +177,10 @@ mod tests {
 
     #[test]
     fn a_worlds_own_body_gives_its_reach() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("world.json"), "{}").unwrap();
-        std::fs::write(
-            dir.path().join("models.json"),
-            r#"{"bodies": {"tyrant": {"skeleton": "theropod", "reach": 6}, "blob": {"skeleton": "slime"}}}"#,
-        )
-        .unwrap();
-        let files = Source::from(Files::open(dir.path()).unwrap());
+        let (_dir, files) = TestWorld::new("{}", &[])
+            .record("bodies", "tyrant", r#"{"skeleton": "theropod", "reach": 6}"#)
+            .record("bodies", "blob", r#"{"skeleton": "slime"}"#)
+            .source();
         let mut cs = vec![
             looking(json!({"body": "tyrant"}), 0.0),
             looking(json!({"body": "tyrant", "scale": 2}), 0.0),

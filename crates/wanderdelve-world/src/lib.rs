@@ -30,6 +30,8 @@ pub mod references;
 pub mod source;
 #[cfg(test)]
 mod source_tests;
+#[cfg(test)]
+mod testworld;
 pub mod zones;
 mod shipped {
     include!(concat!(env!("OUT_DIR"), "/shipped.rs"));
@@ -679,15 +681,23 @@ fn world_json(source: &Source) -> Result<Option<WorldJson>, Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testworld::TestWorld;
+    use wanderdelve_source::testing;
 
-    fn world(json: &str) -> Result<World, Error> {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("world.json"), json).unwrap();
-        World::open(dir.path())
+    /// Settings that don't read as a world's.
+    const BAD_SETTINGS: &str = r#"{"origins": 5, "stockClasses": 5}"#;
+
+    /// A World with settings `json` and Lands main and isle, read.
+    fn world(json: &str) -> World {
+        TestWorld::new(json, &["main", "isle"]).open()
     }
 
-    const TWO_ORIGINS: &str = r#"{"version": 2, "name": "Test", "levelCap": 99,
-        "continents": [{"key": "main", "name": "Main"}, {"key": "isle"}],
+    /// The content of a World with settings `json` and no Lands.
+    fn source(json: &str) -> (tempfile::TempDir, Source) {
+        TestWorld::new(json, &[]).source()
+    }
+
+    const TWO_ORIGINS: &str = r#"{"name": "Test", "levelCap": 99,
         "origins": [
             {"origin": "stock/human", "spawns": [{"continent": "main", "at": [1, 2]}, {"continent": "gone", "at": [0, 0]},
                 {"continent": "isle", "at": [3, 4]}], "classes": ["stock/knight"]},
@@ -696,16 +706,11 @@ mod tests {
 
     #[test]
     fn reads_just_a_worlds_classes() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(
-            dir.path().join("world.json"),
-            r#"{"version": 2, "name": "Test", "continents": [], "stockClasses": ["stock/knight"]}"#,
-        )
-        .unwrap();
-        let files = Source::from(Files::open(dir.path()).unwrap());
+        let settings = r#"{"name": "Test", "stockClasses": ["stock/knight"]}"#;
+        let (_dir, files) = source(settings);
         let ids: Vec<String> = World::classes_in(&files).iter().map(|c| c.id.clone()).collect();
-        let whole: Vec<String> = World::open(dir.path())
-            .unwrap()
+        let whole: Vec<String> = TestWorld::new(settings, &[])
+            .open()
             .classes
             .iter()
             .map(|c| c.id.clone())
@@ -715,17 +720,14 @@ mod tests {
         let jsons = World::class_jsons_in(&files);
         assert_eq!(jsons.len(), ids.len());
         assert_eq!(jsons[0]["id"], ids[0].as_str());
-        std::fs::write(dir.path().join("world.json"), "{nope").unwrap();
-        assert!(World::classes_in(&Source::from(Files::open(dir.path()).unwrap())).is_empty());
-        assert!(World::class_jsons_in(&Source::from(Files::open(dir.path()).unwrap())).is_empty());
+        let (_dir, bad) = source(BAD_SETTINGS);
+        assert!(World::classes_in(&bad).is_empty());
+        assert!(World::class_jsons_in(&bad).is_empty());
     }
 
     #[test]
     fn reads_what_creatures_and_items_cast_with_as_the_game_names_it() {
-        let files = Source::from(
-            Files::open(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world"))
-                .unwrap(),
-        );
+        let files = Source::package(testing::fixture_set(), testing::FIXTURE).unwrap();
         let casters = World::caster_jsons_in(&files);
         let find = |id: &str| {
             casters
@@ -761,50 +763,40 @@ mod tests {
         assert_eq!(bomb["abilities"][0]["id"], "item:stock/copper-bomb");
         let status = bomb["statuses"][0]["id"].as_str().unwrap();
         assert!(status.starts_with("item:stock/copper-bomb:"), "{status}");
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("world.json"), "{nope").unwrap();
-        assert!(World::caster_jsons_in(&Source::from(Files::open(dir.path()).unwrap())).is_empty());
+        assert!(World::caster_jsons_in(&source(BAD_SETTINGS).1).is_empty());
     }
 
     #[test]
     fn a_creature_casts_with_the_worlds_abilities_its_on_death_and_its_stealths_kit() {
-        let dir = tempfile::tempdir().unwrap();
-        let p = dir.path();
-        std::fs::write(
-            p.join("world.json"),
-            r#"{"version": 2, "name": "T", "continents": []}"#,
-        )
-        .unwrap();
-        for d in ["creatures", "abilities", "statuses", "kits"] {
-            std::fs::create_dir(p.join(d)).unwrap();
-        }
-        std::fs::write(
-            p.join("creatures/lurk0001.json"),
+        let mut world = TestWorld::new(r#"{"name": "T"}"#, &[]).record(
+            "creatures",
+            "lurk0001",
             r#"{"id": "lurk0001", "name": "Lurker", "abilities": [{"id": "gnaw"}, {"id": "gnaw"}, {"id": "missing"}, {"id": "swamp/spit"}],
                 "onDeath": "burst", "stealthed": "beast/hide"}"#,
-        )
-        .unwrap();
+        );
         for (id, sound) in [("gnaw", "crunch"), ("burst", "pop")] {
-            std::fs::write(
-                p.join(format!("abilities/{id}.json")),
-                format!(r#"{{"id": "{id}", "sounds": [{{"sound": "{sound}", "when": "impact"}}]}}"#),
-            )
-            .unwrap();
+            world = world.record(
+                "abilities",
+                id,
+                &format!(r#"{{"id": "{id}", "sounds": [{{"sound": "{sound}", "when": "impact"}}]}}"#),
+            );
         }
-        std::fs::write(p.join("statuses/wet.json"), r#"{"id": "wet"}"#).unwrap();
-        std::fs::write(
-            p.join("kits/swamp.json"),
-            r#"{"id": "swamp", "abilities": [{"id": "spit", "ability": {"name": "Spit", "target": "enemy"}}],
+        let (_dir, source) = world
+            .record("statuses", "wet", r#"{"id": "wet"}"#)
+            .record(
+                "kits",
+                "swamp",
+                r#"{"id": "swamp", "abilities": [{"id": "spit", "ability": {"name": "Spit", "target": "enemy"}}],
                 "statuses": [{"id": "slimed"}]}"#,
-        )
-        .unwrap();
-        // A world's kit can't stand in for one the game ships.
-        std::fs::write(
-            p.join("kits/beast.json"),
-            r#"{"id": "beast", "abilities": [], "statuses": []}"#,
-        )
-        .unwrap();
-        let casters = World::caster_jsons_in(&Source::from(Files::open(p).unwrap()));
+            )
+            // A world's kit can't stand in for one the game ships.
+            .record(
+                "kits",
+                "beast",
+                r#"{"id": "beast", "abilities": [], "statuses": []}"#,
+            )
+            .source();
+        let casters = World::caster_jsons_in(&source);
         let lurker = casters.iter().find(|c| c["id"] == "creatures/lurk0001").unwrap();
         let ids: Vec<&str> = lurker["abilities"]
             .as_array()
@@ -825,27 +817,23 @@ mod tests {
 
     #[test]
     fn reads_the_json_of_the_origins_offered_its_own_over_the_stock_ones() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("world.json"), TWO_ORIGINS).unwrap();
-        std::fs::create_dir(dir.path().join("origins")).unwrap();
-        std::fs::create_dir(dir.path().join("origins/stock")).unwrap();
-        std::fs::write(
-            dir.path().join("origins/stock/elf.json"),
-            r#"{"id": "stock/elf", "name": "Our elf"}"#,
-        )
-        .unwrap();
-        let files = Source::from(Files::open(dir.path()).unwrap());
+        let (_dir, files) = TestWorld::new(TWO_ORIGINS, &["main", "isle"])
+            .record(
+                "origins",
+                "stock/elf",
+                r#"{"id": "stock/elf", "name": "Our elf"}"#,
+            )
+            .source();
         let jsons = World::origin_jsons_in(&files);
         assert_eq!(jsons.len(), 2);
         assert!(jsons[0]["abilities"].as_array().is_some_and(|a| !a.is_empty()));
         assert_eq!(jsons[1]["name"], "Our elf");
-        std::fs::write(dir.path().join("world.json"), "{nope").unwrap();
-        assert!(World::origin_jsons_in(&Source::from(Files::open(dir.path()).unwrap())).is_empty());
+        assert!(World::origin_jsons_in(&source(BAD_SETTINGS).1).is_empty());
     }
 
     #[test]
     fn reads_world_json() {
-        let w = world(TWO_ORIGINS).unwrap();
+        let w = world(TWO_ORIGINS);
         assert_eq!(w.name, "Test");
         assert_eq!(w.level_cap, MAX_LEVEL);
         assert!(w.has_continent("isle"));
@@ -859,7 +847,7 @@ mod tests {
 
     #[test]
     fn finds_where_characters_start() {
-        let w = world(TWO_ORIGINS).unwrap();
+        let w = world(TWO_ORIGINS);
         assert_eq!(w.spawn_of("stock/human", None).unwrap().at, [1.0, 2.0]);
         assert_eq!(w.spawn_of("stock/human", Some(1)).unwrap().at, [3.0, 4.0]);
         assert_eq!(w.spawn_of("stock/human", Some(2)), None);
@@ -871,11 +859,9 @@ mod tests {
 
     #[test]
     fn reads_just_a_worlds_origins_and_plays_them_as_the_world_does() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("world.json"), TWO_ORIGINS).unwrap();
-        let files = Source::from(Files::open(dir.path()).unwrap());
+        let (_dir, files) = TestWorld::new(TWO_ORIGINS, &["main", "isle"]).source();
         let origins = World::origins_in(&files);
-        let w = World::open(dir.path()).unwrap();
+        let w = world(TWO_ORIGINS);
         for origin in ["stock/elf", "stock/human", "", "stock/orc"] {
             let id = |o: Option<Origin>| o.map(|o| o.id);
             assert_eq!(id(origins.made_as(origin)), id(w.made_as(origin)), "{origin}");
@@ -886,7 +872,7 @@ mod tests {
 
     #[test]
     fn says_which_origins_and_classes_it_allows() {
-        let w = world(TWO_ORIGINS).unwrap();
+        let w = world(TWO_ORIGINS);
         assert!(w.offers("stock/elf"));
         assert!(!w.offers("stock/orc"));
         assert!(w.allows("stock/human", "stock/knight"));
@@ -898,7 +884,7 @@ mod tests {
 
     #[test]
     fn a_world_with_no_origins_allows_any_class() {
-        let w = world(r#"{"version": 2, "continents": [{"key": "main"}], "levelCap": 20}"#).unwrap();
+        let w = TestWorld::new(r#"{"levelCap": 20}"#, &["main"]).open();
         assert!(w.allows("", "stock/knight"));
         assert_eq!(w.spawn_of("", None), None);
         assert_eq!(w.level_cap, 20);
@@ -906,25 +892,21 @@ mod tests {
 
     #[test]
     fn reads_classes_origins_and_dummies() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(
-            dir.path().join("world.json"),
-            r#"{"version": 2, "continents": [{"key": "main"}],
-                "origins": [{"origin": "stock/human", "spawns": [{"continent": "main", "at": [1, 2]}]}],
+        let w = TestWorld::new(
+            r#"{"origins": [{"origin": "stock/human", "spawns": [{"continent": "main", "at": [1, 2]}]}],
                 "stockClasses": ["stock/knight", "stock/nope", "stock/knight"],
                 "dummies": [{"id": "d1", "continent": "main", "at": [10, 20]}],
                 "graveyards": [{"id": "g1", "name": "Glen", "continent": "main", "at": [5, 6]}],
                 "professions": {"tailoring": "stock"}}"#,
+            &["main"],
         )
-        .unwrap();
-        std::fs::create_dir(dir.path().join("classes")).unwrap();
-        std::fs::write(
-            dir.path().join("classes/mine.json"),
+        .record(
+            "classes",
+            "mine",
             r#"{"id": "mine", "name": "Mine", "abilities": [{"id": "jab", "name": "Jab"}]}"#,
         )
-        .unwrap();
-        std::fs::write(dir.path().join("classes/bad.json"), "{nope").unwrap();
-        let w = World::open(dir.path()).unwrap();
+        .record("classes", "bad", r#"{"id": "bad", "abilities": "none"}"#)
+        .open();
         let ids: Vec<&str> = w.classes.iter().map(|c| c.id.as_str()).collect();
         assert_eq!(ids, vec!["mine", "stock/knight"]);
         let mine = w.class("mine").unwrap();
@@ -951,6 +933,11 @@ mod tests {
 
     #[test]
     fn refuses_other_versions_and_bad_json() {
+        let world = |json: &str| {
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::write(dir.path().join("world.json"), json).unwrap();
+            World::open(dir.path())
+        };
         assert!(matches!(world(r#"{"version": 1}"#), Err(Error::Version(1))));
         assert!(matches!(world("{nope"), Err(Error::Json(..))));
     }
