@@ -129,17 +129,23 @@ impl AppState {
 }
 
 /// The server's routes: the health check, its status, making characters, filing problem reports,
-/// and the WebSocket players play over. All but the first two need the Game running.
+/// and the WebSocket players play over. All but the first two need the Game running. A server
+/// with admin logins serves the admin routes too.
 pub fn router(server: impl Into<server::Server>) -> Router {
-    Router::new()
+    let server = server.into();
+    let routes = Router::new()
         .route("/up", get(|| async { "ok" }))
         .route("/play", get(connection::play))
         .route("/status", get(status::status))
         .route("/characters", get(create::list).post(create::route))
         .route("/characters/{id}/keys", get(keys::get).put(keys::put))
         .route("/content/{hash}", get(content::route))
-        .route("/reports", axum::routing::post(reports::post))
-        .with_state(server.into())
+        .route("/reports", axum::routing::post(reports::post));
+    let routes = match &server.admin_logins {
+        Some(save) => routes.merge(admin::remote_routes(save.clone())),
+        None => routes,
+    };
+    routes.with_state(server)
 }
 
 /// Serves the routes on `listener`, plain or TLS, until `stop` finishes, then stops the game,

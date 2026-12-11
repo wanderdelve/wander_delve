@@ -144,6 +144,33 @@ pub fn log_in(saves: &Saves, who: &Credentials) -> Result<i64, String> {
     }
 }
 
+/// Checks an admin's login: the name of a player who's an admin of the Game, with their password,
+/// whatever the server's mode, never claiming a name. A deleted or banned admin can't log in.
+/// Every refusal says the same, so it doesn't tell who's an admin. Gives the player's id.
+pub fn admin_log_in(saves: &Saves, who: &Credentials) -> Result<i64, String> {
+    let refused = || "that isn't an admin's name and password".to_string();
+    let known = saves.player(who.name.trim()).map_err(|e| e.to_string())?;
+    let Some((id, Some(hash))) = known else {
+        // As long as a real check takes, so the time taken doesn't tell who's a player.
+        verify(&who.password, unknowable());
+        return Err(refused());
+    };
+    if !verify(&who.password, &hash) {
+        return Err(refused());
+    }
+    let barred = saves.barred(id).map_err(|e| e.to_string())?.is_some();
+    if barred || !saves.is_admin(id).map_err(|e| e.to_string())? {
+        return Err(refused());
+    }
+    Ok(id)
+}
+
+/// A hash no password matches, made once.
+fn unknowable() -> &'static str {
+    static HASH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    HASH.get_or_init(|| code().and_then(|c| hash(&c)).unwrap_or_default())
+}
+
 /// The login a request carries: its basic auth, and the shared password header.
 pub fn credentials(headers: &HeaderMap) -> Option<Credentials> {
     let basic = headers
@@ -346,6 +373,43 @@ mod tests {
         );
         saves.set_player_deleted(id, None).unwrap();
         assert_eq!(log_in(&saves, &who("Ada", "", "")).unwrap(), id);
+    }
+
+    #[test]
+    fn an_admin_logs_in_with_a_password_on_any_server() {
+        let saves = Saves::in_memory().unwrap();
+        let refused = "that isn't an admin's name and password";
+        assert_eq!(
+            admin_log_in(&saves, &who("Nev", "secret1", "")).unwrap_err(),
+            refused
+        );
+        assert!(saves.player("Nev").unwrap().is_none(), "no name's claimed");
+
+        let nev = saves.add_player("Nev").unwrap();
+        saves.set_admin(nev, true).unwrap();
+        assert_eq!(
+            admin_log_in(&saves, &who("Nev", "", "")).unwrap_err(),
+            refused,
+            "a trusted server's name alone won't do"
+        );
+        make_admin(&saves, "Nev", Some("secret1")).unwrap();
+        assert_eq!(admin_log_in(&saves, &who("nev", "secret1", "")).unwrap(), nev);
+        assert_eq!(
+            admin_log_in(&saves, &who("Nev", "secret2", "")).unwrap_err(),
+            refused
+        );
+
+        set_password(&saves, "Ada", "secret3").unwrap();
+        assert_eq!(
+            admin_log_in(&saves, &who("Ada", "secret3", "")).unwrap_err(),
+            refused,
+            "a player who isn't an admin"
+        );
+        saves.set_player_banned(nev, Some("now")).unwrap();
+        assert_eq!(
+            admin_log_in(&saves, &who("Nev", "secret1", "")).unwrap_err(),
+            refused
+        );
     }
 
     #[test]

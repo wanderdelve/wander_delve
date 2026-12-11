@@ -728,16 +728,12 @@ async fn a_game_lets_go_of_its_lock_as_it_stops_and_takes_it_again_as_it_starts(
     server.stop_game().await;
 }
 
-/// What the admin routes at `addr` answer `method path` with `token`: the status code and body.
-async fn admin(
-    addr: std::net::SocketAddr,
-    method: &str,
-    path: &str,
-    token: &str,
-) -> (u16, serde_json::Value) {
+/// What the admin routes at `addr` answer `method path` with `auth` as its Authorization: the
+/// status code and body.
+async fn admin(addr: std::net::SocketAddr, method: &str, path: &str, auth: &str) -> (u16, serde_json::Value) {
     let mut conn = TcpStream::connect(addr).await.unwrap();
     let request = format!(
-        "{method} {path} HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {token}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        "{method} {path} HTTP/1.1\r\nHost: x\r\nAuthorization: {auth}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
     );
     conn.write_all(request.as_bytes()).await.unwrap();
     let mut reply = String::new();
@@ -751,9 +747,9 @@ async fn admin(
 }
 
 /// Asks the admin routes the Game's state till it's `state`.
-async fn until_state(addr: std::net::SocketAddr, token: &str, state: &str) {
+async fn until_state(addr: std::net::SocketAddr, auth: &str, state: &str) {
     for _ in 0..200 {
-        if admin(addr, "GET", "/admin/state", token).await.1["state"] == state {
+        if admin(addr, "GET", "/admin/state", auth).await.1["state"] == state {
             return;
         }
         tokio::time::sleep(std::time::Duration::from_millis(25)).await;
@@ -788,9 +784,10 @@ async fn the_admin_routes_take_the_games_token_and_stop_and_start_it() {
             .mode();
         assert_eq!(mode & 0o777, 0o600, "its owner's alone");
     }
-    let (addr, token) = (serving.addr, file.token.as_str());
+    let bearer = format!("Bearer {}", file.token);
+    let (addr, token) = (serving.addr, bearer.as_str());
 
-    assert_eq!(admin(addr, "GET", "/admin/state", "wrong").await.0, 401);
+    assert_eq!(admin(addr, "GET", "/admin/state", "Bearer wrong").await.0, 401);
     let (code, shown) = admin(addr, "GET", "/admin/state", token).await;
     assert_eq!((code, shown["state"].as_str()), (200, Some("running")));
     let (code, shown) = admin(addr, "POST", "/admin/stop?in=0", token).await;
@@ -814,6 +811,75 @@ async fn the_admin_routes_take_the_games_token_and_stop_and_start_it() {
     assert!(
         wanderdelve_server::admin::AdminFile::read(&folder).is_err(),
         "gone with the server"
+    );
+    server.stop_game().await;
+}
+
+/// The Authorization that logs in as `name` with `password`.
+fn basic(name: &str, password: &str) -> String {
+    use base64::Engine;
+    let basic = base64::engine::general_purpose::STANDARD.encode(format!("{name}:{password}"));
+    format!("Basic {basic}")
+}
+
+#[tokio::test]
+async fn an_admin_logs_in_on_the_servers_own_port_to_stop_and_start_its_game() {
+    let dir = tempfile::tempdir().unwrap();
+    support::game_in(dir.path(), "mine", "Mine");
+    let folder = dir.path().join("games/mine");
+    wanderdelve_server::manage::make_admin(&folder, "Nev", Some("secret1")).unwrap();
+    let game = wanderdelve_game::Game::read(&folder).unwrap();
+    let running = start().await;
+    assert_eq!(
+        admin(running.addr, "GET", "/admin/state", &basic("Nev", "secret1"))
+            .await
+            .0,
+        404,
+        "a server without admin logins has no admin routes on its port"
+    );
+    let server = wanderdelve_server::server::Server::of_game(
+        running.state.clone(),
+        game.lock().unwrap(),
+        starter(dir.path(), &game, Default::default()),
+    )
+    .with_admin_logins(game.save());
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(wanderdelve_server::serve_until(
+        listener,
+        server.clone(),
+        std::future::pending(),
+    ));
+
+    assert_eq!(admin(addr, "GET", "/admin/state", "").await.0, 401);
+    let (code, why) = admin(addr, "GET", "/admin/state", &basic("Nev", "wrong1")).await;
+    assert_eq!(
+        (code, why.as_str()),
+        (401, Some("that isn't an admin's name and password"))
+    );
+    let nev = basic("nev", "secret1");
+    let (code, shown) = admin(addr, "GET", "/admin/state", &nev).await;
+    assert_eq!((code, shown["state"].as_str()), (200, Some("running")));
+    assert_eq!(get(addr, "/status").await["state"], "running", "it plays as ever");
+
+    assert_eq!(admin(addr, "POST", "/admin/stop?in=0", &nev).await.0, 202);
+    until_state(addr, &nev, "stopped").await;
+    assert!(!game.is_running(), "logging in doesn't hold the Game");
+    assert_eq!(admin(addr, "POST", "/admin/start", &nev).await.0, 202);
+    until_state(addr, &nev, "running").await;
+
+    // Failing again and again, a name waits, even with the right password.
+    for _ in 0..wanderdelve_server::admin::FAILS_FREE {
+        assert_eq!(
+            admin(addr, "GET", "/admin/state", &basic("Nev", "guess")).await.0,
+            401
+        );
+    }
+    let (code, why) = admin(addr, "GET", "/admin/state", &nev).await;
+    assert_eq!(code, 429);
+    assert!(
+        why.as_str().unwrap().starts_with("too many failed logins as nev"),
+        "{why}"
     );
     server.stop_game().await;
 }

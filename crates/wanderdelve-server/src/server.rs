@@ -52,6 +52,8 @@ pub struct Server {
     lock: Arc<Mutex<Option<wanderdelve_game::Running>>>,
     /// What starts its Game again, where it serves one.
     starter: Option<Starter>,
+    /// The save file its admins log in against, where it serves the admin routes on its own port.
+    pub(crate) admin_logins: Option<std::path::PathBuf>,
 }
 
 impl From<AppState> for Server {
@@ -67,6 +69,7 @@ impl Server {
             phase: Arc::new(RwLock::new(Phase::Running(state))),
             lock: Arc::default(),
             starter: None,
+            admin_logins: None,
         }
     }
 
@@ -77,6 +80,13 @@ impl Server {
         server.starter = Some(starter);
         *server.lock.lock().expect("the Game's lock") = Some(lock);
         server
+    }
+
+    /// It serves the admin routes on its own port too, to admins logging in against the save file
+    /// at `save`. Only for a server speaking TLS, as the password comes with each request.
+    pub fn with_admin_logins(mut self, save: std::path::PathBuf) -> Server {
+        self.admin_logins = Some(save);
+        self
     }
 
     /// Whether it holds its Game's lock.

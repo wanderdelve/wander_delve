@@ -283,6 +283,7 @@ fn starter(serve: &Serve) -> wanderdelve_server::server::Starter {
 async fn run(serve: Serve) -> anyhow::Result<()> {
     let serving = world_of(&serve)?;
     let shown = serving.shown.clone();
+    let save = serving.saves.clone();
     let saves = open_saves(&serving.saves)?;
     let tls = if serve.no_tls {
         None
@@ -311,6 +312,13 @@ async fn run(serve: Serve) -> anyhow::Result<()> {
     let server = match running {
         Some(lock) => wanderdelve_server::server::Server::of_game(state, lock, starter(&serve)),
         None => wanderdelve_server::server::Server::running(state),
+    };
+    // Admins log in from elsewhere only over TLS, as their password comes with each request.
+    let server = if serve.game.is_some() && tls.is_some() {
+        tracing::info!("admins can log in on this port");
+        server.with_admin_logins(save)
+    } else {
+        server
     };
     let _admin = match &serve.game {
         Some(folder) => {

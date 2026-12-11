@@ -1,11 +1,18 @@
-//! The admin routes a Game's server serves to its own machine (plans/game-states-76.md): its
-//! Game's state, and stopping and starting it. They listen on a port of their own, on the loopback
-//! address alone, and take only the token the server writes into the Game's folder, with that
-//! port, in `admin.json`, which only the folder's owner can read. The file goes as the server
-//! stops.
+//! The admin routes a Game's server serves (plans/game-states-76.md, plans/admin-logins-77.md):
+//! its Game's state, and stopping and starting it.
+//!
+//! To its own machine they listen on a port of their own, on the loopback address alone, and take
+//! only the token the server writes into the Game's folder, with that port, in `admin.json`,
+//! which only the folder's owner can read. The file goes as the server stops.
+//!
+//! Over TLS, the server's own port serves them too, to an admin of the Game logging in with their
+//! name and password (`auth::admin_log_in`). Failed logins are throttled by name.
 
+use std::collections::HashMap;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use axum::Json;
 use axum::Router;
@@ -131,13 +138,18 @@ async fn start_route(State(server): State<Server>) -> Response {
     }
 }
 
-/// The admin routes, taking only `token`.
-pub fn router(server: Server, token: String) -> Router {
-    let token = format!("Bearer {token}");
+/// The admin routes, unguarded.
+fn routes() -> Router<Server> {
     Router::new()
         .route("/admin/state", get(state_route))
         .route("/admin/stop", post(stop_route))
         .route("/admin/start", post(start_route))
+}
+
+/// The admin routes, taking only `token`.
+pub fn router(server: Server, token: String) -> Router {
+    let token = format!("Bearer {token}");
+    routes()
         .layer(middleware::from_fn(move |request: Request, next: Next| {
             let token = token.clone();
             async move {
@@ -152,6 +164,102 @@ pub fn router(server: Server, token: String) -> Router {
             }
         }))
         .with_state(server)
+}
+
+/// How many failed logins in a row a name has before each try waits.
+pub const FAILS_FREE: u32 = 5;
+/// The first wait, which doubles with each failure after.
+pub const FIRST_WAIT: Duration = Duration::from_secs(30);
+/// The longest wait.
+pub const LONGEST_WAIT: Duration = Duration::from_secs(15 * 60);
+/// How many names it keeps failures for before it forgets those whose wait is over.
+const NAMES_KEPT: usize = 10_000;
+
+/// Failed admin logins by name, which slow the next tries once there are too many in a row.
+#[derive(Default)]
+pub struct Throttle {
+    /// Each name's failures in a row, and till when its next try waits.
+    fails: HashMap<String, (u32, Instant)>,
+}
+
+impl Throttle {
+    /// How long a try for `name` must still wait at `now`, if it must.
+    pub fn wait(&self, name: &str, now: Instant) -> Option<Duration> {
+        let (_, until) = self.fails.get(&name.trim().to_lowercase())?;
+        (*until > now).then(|| *until - now)
+    }
+
+    /// Counts a failed login for `name` at `now`.
+    pub fn failed(&mut self, name: &str, now: Instant) {
+        if self.fails.len() >= NAMES_KEPT {
+            self.fails.retain(|_, (_, until)| *until > now);
+        }
+        let (count, until) = self.fails.entry(name.trim().to_lowercase()).or_insert((0, now));
+        *count += 1;
+        if *count >= FAILS_FREE {
+            let doublings = (*count - FAILS_FREE).min(16);
+            *until = now + (FIRST_WAIT * 2u32.pow(doublings)).min(LONGEST_WAIT);
+        }
+    }
+
+    /// Forgets `name`'s failures, as it logs in.
+    pub fn passed(&mut self, name: &str) {
+        self.fails.remove(&name.trim().to_lowercase());
+    }
+}
+
+/// Admin logins, checked against the Game's save file.
+struct Logins {
+    save: PathBuf,
+    throttle: Mutex<Throttle>,
+}
+
+/// Lets a request on to the admin routes only with an admin's login.
+async fn admin_login(State(logins): State<Arc<Logins>>, request: Request, next: Next) -> Response {
+    let Some(who) = crate::auth::credentials(request.headers()) else {
+        return (StatusCode::UNAUTHORIZED, "log in as an admin").into_response();
+    };
+    let throttle = || logins.throttle.lock().expect("the admin logins' throttle");
+    if let Some(wait) = throttle().wait(&who.name, Instant::now()) {
+        let secs = wait.as_secs().max(1);
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            [(header::RETRY_AFTER, secs.to_string())],
+            format!(
+                "too many failed logins as {}: try again in {secs} seconds",
+                who.name.trim()
+            ),
+        )
+            .into_response();
+    }
+    let checking = logins.clone();
+    let name = who.name.clone();
+    let checked = tokio::task::spawn_blocking(move || {
+        let saves = wanderdelve_saves::Saves::open(&checking.save).map_err(|e| e.to_string())?;
+        crate::auth::admin_log_in(&saves, &who)
+    })
+    .await
+    .unwrap_or_else(|e| Err(e.to_string()));
+    match checked {
+        Ok(_) => {
+            throttle().passed(&name);
+            next.run(request).await
+        }
+        Err(why) => {
+            throttle().failed(&name, Instant::now());
+            (StatusCode::UNAUTHORIZED, why).into_response()
+        }
+    }
+}
+
+/// The admin routes for the server's own port, taking an admin's login, checked against the save
+/// file at `save`. Serve them only over TLS, as the password comes with each request.
+pub fn remote_routes(save: PathBuf) -> Router<Server> {
+    let logins = Arc::new(Logins {
+        save,
+        throttle: Mutex::default(),
+    });
+    routes().layer(middleware::from_fn_with_state(logins, admin_login))
 }
 
 /// The admin routes being served, and the file that says how to reach them, which goes as it's
@@ -270,6 +378,29 @@ pub fn said(shown: &Shown) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn failed_logins_wait_longer_and_longer_after_five() {
+        let mut throttle = Throttle::default();
+        let now = Instant::now();
+        for _ in 1..FAILS_FREE {
+            throttle.failed("Nev", now);
+            assert_eq!(throttle.wait("Nev", now), None);
+        }
+        throttle.failed("nev", now);
+        assert_eq!(throttle.wait("NEV", now), Some(FIRST_WAIT), "the fifth waits");
+        assert_eq!(throttle.wait("Ada", now), None, "by name");
+        let later = now + FIRST_WAIT;
+        assert_eq!(throttle.wait("Nev", later), None);
+        throttle.failed("Nev", later);
+        assert_eq!(throttle.wait("Nev", later), Some(FIRST_WAIT * 2));
+        for _ in 0..20 {
+            throttle.failed("Nev", later);
+        }
+        assert_eq!(throttle.wait("Nev", later), Some(LONGEST_WAIT));
+        throttle.passed("Nev");
+        assert_eq!(throttle.wait("Nev", later), None);
+    }
 
     #[test]
     fn a_games_state_is_said_in_words() {

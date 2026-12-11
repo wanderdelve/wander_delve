@@ -56,7 +56,7 @@ wanderdelve-server game stop <game> [--in <secs>]         # warns everyone playi
 wanderdelve-server game start <game>                      # reads it afresh and runs it again
 ```
 
-A Game's server keeps listening while its Game's stopped, and lets go of the Game's lock, so the commands above and Manage can change it. Starting reads the Game and its packages again. `stop` and `start` reach the server through admin routes it serves to its own machine alone, on a port and with a token it writes into the Game's `admin.json`, which only the folder's owner can read. SIGTERM and Ctrl-C still end the server itself.
+A Game's server keeps listening while its Game's stopped, and lets go of the Game's lock, so the commands above and Manage can change it. Starting reads the Game and its packages again. `stop` and `start` reach the server through admin routes it serves to its own machine alone, on a port and with a token it writes into the Game's `admin.json`, which only the folder's owner can read. SIGTERM and Ctrl-C still end the server itself. Over TLS, the server's own port serves the same routes to the Game's admins (`players admin`), who log in with their name and password whatever the Game's joining mode. After 5 failed logins in a row a name waits 30 seconds before its next try, doubling with each failure up to 15 minutes. With `--no-tls` admins manage only from the server's own machine.
 
 `players` does what Manage's Users and characters tab does, on a stopped Game in the same data folder:
 
