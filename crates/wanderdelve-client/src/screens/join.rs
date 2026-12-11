@@ -358,8 +358,8 @@ impl JoinScreen {
         self.picked = Some(address);
     }
 
-    /// Offers the world a server runs, which you haven't got, with its size, and shows the
-    /// download as it goes.
+    /// Offers the packages a Game's server runs that you haven't got, with their size, and shows
+    /// the download as it goes.
     fn download(&mut self, ui: &mut egui::Ui, shared: &Shared, address: &str, probed: &Probed) {
         if let Some(download) = &mut self.downloading
             && download.address == address
@@ -397,12 +397,6 @@ impl JoinScreen {
                     ui.label(theme::muted(format!("The download failed: {why}")));
                 }
             }
-        }
-        if !probed.status.world.release {
-            ui.label(theme::muted(
-                "It runs a World from its source folder, which it doesn't hand out. Only a Game's server can be joined.",
-            ));
-            return;
         }
         self.download_packages(ui, shared, address, probed);
     }
@@ -621,7 +615,11 @@ impl JoinScreen {
             });
         }
 
-        if downloads {
+        if !probed.status.world.release {
+            ui.label(theme::muted(
+                "It runs a World from its source folder, which it doesn't hand out. Only a Game's server can be joined.",
+            ));
+        } else if downloads {
             self.download(ui, shared, &row.address, &probed);
         }
 

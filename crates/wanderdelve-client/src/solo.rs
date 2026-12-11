@@ -58,6 +58,7 @@ impl Host {
             .load(&game.default_packages())
             .map_err(|e| format!("couldn't load the Game: {e}"))?;
         let derived = Some(wanderdelve_server::manage::derived_of(&game));
+        let (packages, world_hash) = wanderdelve_server::manage::served_of(&game, &game.default_packages());
         let world = Arc::new(world);
         let path = saves.to_path_buf();
         let saves =
@@ -69,6 +70,10 @@ impl Host {
             .build()
             .map_err(|e| format!("couldn't start the server: {e}"))?;
         let mut about = About::of(&world, "");
+        about.packages = packages;
+        if let Some(hash) = world_hash {
+            about.world_hash = hash;
+        }
         // Alone, there's no one to hand it out to till it's open to the network.
         about.downloads = false;
         let state = AppState::start_derived(world, saves, &Default::default(), about, derived);
@@ -100,9 +105,6 @@ impl Host {
         let hash = about.world_hash.clone();
         let mut state = self.state.clone();
         state.about = Arc::new(about);
-        state.content = Some(wanderdelve_server::content::Content::pack(
-            self.state.world.clone(),
-        ));
 
         let _in = runtime.enter();
         let listener = runtime

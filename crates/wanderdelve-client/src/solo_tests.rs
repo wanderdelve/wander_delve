@@ -80,6 +80,11 @@ fn opening_to_lan_lets_friends_in_with_its_password_but_not_as_you() {
     assert_eq!(status.name, "Nev's game");
     assert_eq!(status.login, Mode::Open);
     assert!(
+        status.downloads && status.world.release,
+        "it hands out its Game's releases"
+    );
+    assert!(status.packages.len() > 1);
+    assert!(
         pins.get(&addr)
             .unwrap()
             .starts_with(&lan.fingerprint.replace(' ', ""))

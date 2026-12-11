@@ -288,6 +288,27 @@ pub fn derived_of(game: &Game) -> (wanderdelve_ground::derived::Cache, String) {
     (cache_in(&root), key)
 }
 
+/// The releases Game `game` pins, in packages folder `dir`, as a server running it hands them out,
+/// and its World's release's hash.
+pub fn served_of(game: &Game, dir: &Path) -> (Vec<crate::status::Served>, Option<String>) {
+    let packages = game
+        .file
+        .packages
+        .iter()
+        .map(|pin| {
+            let path = dir.join(pin.file_name());
+            let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or_default();
+            crate::status::Served {
+                name: pin.slug.clone(),
+                hash: pin.hash.clone(),
+                size,
+                path,
+            }
+        })
+        .collect();
+    (packages, game.world_pin().map(|p| p.hash.clone()))
+}
+
 /// Cleans the derived-data cache in data folder `root`: it keeps only what its Games' packages
 /// need, at the versions derived now, up to `CACHE_CAP`.
 pub fn clean_cache(root: &Path) -> std::io::Result<wanderdelve_ground::derived::Cleaned> {

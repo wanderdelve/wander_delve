@@ -98,7 +98,7 @@ impl Drop for Seat {
 }
 
 /// The status this server gives.
-pub fn status_of(about: &About, players: usize, content: Option<&crate::content::Content>) -> Status {
+pub fn status_of(about: &About, players: usize) -> Status {
     let served: Vec<Package> = about
         .packages
         .iter()
@@ -116,7 +116,7 @@ pub fn status_of(about: &About, players: usize, content: Option<&crate::content:
         .unwrap_or_else(|| Package {
             name: about.world.clone(),
             hash: about.world_hash.clone(),
-            size: content.and_then(|c| c.size()).unwrap_or_default(),
+            size: 0,
             release: false,
         });
     Status {
@@ -134,16 +134,12 @@ pub fn status_of(about: &About, players: usize, content: Option<&crate::content:
         },
         world,
         login: about.login,
-        downloads: content.is_some() || about.downloads && !about.packages.is_empty(),
+        downloads: about.downloads && !about.packages.is_empty(),
     }
 }
 
 pub async fn status(State(state): State<AppState>) -> Json<Status> {
-    Json(status_of(
-        &state.about,
-        state.playing.count(),
-        state.content.as_ref(),
-    ))
+    Json(status_of(&state.about, state.playing.count()))
 }
 
 #[cfg(test)]
@@ -191,7 +187,7 @@ mod tests {
     fn a_games_server_lists_its_packages_with_their_release_sizes() {
         let world = served("small", &"w".repeat(64), 300);
         let stock = served("stock-bits", &"s".repeat(64), 20);
-        let status = status_of(&about(vec![stock.clone(), world.clone()]), 0, None);
+        let status = status_of(&about(vec![stock.clone(), world.clone()]), 0);
         assert_eq!(status.world.name, "small");
         assert_eq!(status.world.size, 300);
         assert!(status.world.release);
@@ -201,15 +197,15 @@ mod tests {
 
         let mut closed = about(vec![world]);
         closed.downloads = false;
-        assert!(!status_of(&closed, 0, None).downloads);
+        assert!(!status_of(&closed, 0).downloads);
     }
 
     #[test]
     fn a_world_alone_lists_just_itself() {
-        let status = status_of(&about(Vec::new()), 0, None);
+        let status = status_of(&about(Vec::new()), 0);
         assert_eq!(status.world.name, "Small");
         assert!(!status.world.release);
         assert_eq!(status.packages, std::slice::from_ref(&status.world));
-        assert!(!status.downloads, "nothing packed to hand out");
+        assert!(!status.downloads, "it hands out only a Game's releases");
     }
 }

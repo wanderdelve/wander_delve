@@ -196,22 +196,7 @@ fn world_of(serve: &Serve) -> anyhow::Result<Serving> {
         let world = game
             .load(&dir)
             .with_context(|| format!("can't load the Game at {}", folder.display()))?;
-        let packages = game
-            .file
-            .packages
-            .iter()
-            .map(|pin| {
-                let path = dir.join(pin.file_name());
-                let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or_default();
-                wanderdelve_server::status::Served {
-                    name: pin.slug.clone(),
-                    hash: pin.hash.clone(),
-                    size,
-                    path,
-                }
-            })
-            .collect();
-        let world_hash = game.world_pin().map(|p| p.hash.clone());
+        let (packages, world_hash) = wanderdelve_server::manage::served_of(&game, &dir);
         return Ok(Serving {
             world,
             saves: game.save(),
