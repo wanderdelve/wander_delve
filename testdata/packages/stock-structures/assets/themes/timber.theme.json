@@ -1,0 +1,62 @@
+{
+  "id": "timber",
+  "name": "Timber frame",
+  "walls": {
+    "outside": "plaster",
+    "inside": "plaster"
+  },
+  "floor": "floorboards",
+  "roof": "clayTiles",
+  "stairs": "woodgrain",
+  "ramp": "stone",
+  "foundation": "stoneBlocks",
+  "trim": {
+    "surface": "woodgrain",
+    "corners": true,
+    "beams": true,
+    "sills": true,
+    "base": "stoneBlocks",
+    "inside": {
+      "baseboard": true,
+      "chairRail": true
+    }
+  },
+  "door": "planked",
+  "window": "mullioned",
+  "light": "lamp",
+  "thickness": {
+    "wall": 1,
+    "floor": 1,
+    "roof": 1
+  },
+  "objects": {
+    "builtIn": [
+      "stock-objects:b0b7405w"
+    ],
+    "furnishing": [
+      "stock-objects:b0vej6yg",
+      "stock-objects:bhome004",
+      "stock-objects:b0vif0r6",
+      "stock-objects:b0pvyeh8",
+      "stock-objects:b0ypqb48",
+      "stock-objects:b0sgk1od",
+      "stock-objects:b0ec06m2",
+      "stock-objects:b0bgt2ve",
+      "stock-objects:b077sbp9",
+      "stock-objects:b1qscayi"
+    ]
+  },
+  "scatter": {
+    "walls": {
+      "cracks": 0.3,
+      "damp": 0.1
+    },
+    "floors": {
+      "stains": 0.3
+    },
+    "ceilings": {
+      "soot": 0.3,
+      "cobwebs": 0.2
+    }
+  }
+}

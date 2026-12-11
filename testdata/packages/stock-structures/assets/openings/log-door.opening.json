@@ -1,0 +1,7 @@
+{
+  "id": "log-door",
+  "name": "Log-framed door",
+  "frame": "square",
+  "door": "plank",
+  "surface": "logs"
+}

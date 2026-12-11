@@ -1,0 +1,85 @@
+{
+  "palette": [
+    {
+      "color": "#c4baa6",
+      "param": true,
+      "name": "bleached wood"
+    },
+    {
+      "color": "#a8a090",
+      "param": false
+    }
+  ],
+  "pieces": [
+    {
+      "type": "tubes",
+      "size": [11.8, 4.54, 11.25],
+      "at": [0.2, 1.6, -0.3],
+      "turn": [0, 0, 0],
+      "color": 0,
+      "tubes": ["AAf-fsgDFUf9gCgEE8f-gUgDEk", "AAgPgEf_Bsgif6f6Bcg4fuf1Ax", "AAgFgEgTBsgNf6glBbgUfug1Aw", "AAfzgEgQBfflf6gfBRfRfug1Ar", "AAfvgEf7Bufef6fwBefIfufkAy", "AAgHgEf1BngTf6fkBYgjfufLAu"],
+      "sides": 8,
+      "tile": {
+        "image": "bigrain0",
+        "every": 2.5,
+        "jitter": 0.15
+      }
+    },
+    {
+      "type": "pyramid",
+      "size": [1.442, 0.858, 1.327],
+      "at": [-1.996, 3.623, -0.424],
+      "turn": [300.696, 10.837, -2.603],
+      "color": 1
+    },
+    {
+      "type": "pyramid",
+      "size": [1.433, 0.693, 1.072],
+      "at": [1.789, 3.541, 0.98],
+      "turn": [193.642, -7.135, 3.773],
+      "color": 1
+    },
+    {
+      "type": "pyramid",
+      "size": [1.798, 0.836, 1.164],
+      "at": [1.948, 3.612, -0.606],
+      "turn": [131.712, -6.903, 3.733],
+      "color": 1
+    }
+  ],
+  "size": [0.9, 1.1],
+  "colorVary": 0.1,
+  "footprint": {
+    "rect": [12.66, 12.2]
+  },
+  "height": 4.2,
+  "solid": {
+    "pieces": [
+      {
+        "type": "tubes",
+        "at": [0.2, 1.6, -0.3],
+        "turn": [0, 0, 0],
+        "tubes": ["AAf-fsgDFUf9gCgEE8f-gUgDEk", "AAgPgEf_Bsgif6f6Bcg4fuf1Ax", "AAgFgEgTBsgNf6glBbgUfug1Aw", "AAfzgEgQBfflf6gfBRfRfug1Ar", "AAfvgEf7Bufef6fwBefIfufkAy", "AAgHgEf1BngTf6fkBYgjfufLAu"],
+        "sides": 8
+      },
+      {
+        "type": "pyramid",
+        "size": [1.442, 0.858, 1.327],
+        "at": [-1.996, 3.623, -0.424],
+        "turn": [300.696, 10.837, -2.603]
+      },
+      {
+        "type": "pyramid",
+        "size": [1.433, 0.693, 1.072],
+        "at": [1.789, 3.541, 0.98],
+        "turn": [193.642, -7.135, 3.773]
+      },
+      {
+        "type": "pyramid",
+        "size": [1.798, 0.836, 1.164],
+        "at": [1.948, 3.612, -0.606],
+        "turn": [131.712, -6.903, 3.733]
+      }
+    ]
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "palette": [
+    {
+      "color": "#8c949c",
+      "param": true,
+      "name": "stone"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "sphere",
+      "size": [4.415, 4.252, 3.912],
+      "at": [0, 1.987, 0],
+      "turn": [213.978, 10.933, -9.958],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [3.071, 2.748, 2.763],
+      "at": [-0.036, 2.531, 0.97],
+      "turn": [313.527, 16.641, 2.729],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [3.445, 3.337, 3.099],
+      "at": [-0.646, 1.51, 0.025],
+      "turn": [47.201, 7.608, -20.469],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [3.738, 3.815, 3.363],
+      "at": [0.71, 2.047, 0.027],
+      "turn": [41.576, -2.692, 30.276],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    }
+  ],
+  "size": [0.9, 1.1],
+  "colorVary": 0.1,
+  "footprint": {
+    "circle": 3.79
+  },
+  "height": 4.79,
+  "solid": {
+    "pieces": [
+      {
+        "type": "sphere",
+        "size": [4.415, 4.252, 3.912],
+        "at": [0, 1.987, 0],
+        "turn": [213.978, 10.933, -9.958]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [3.071, 2.748, 2.763],
+        "at": [-0.036, 2.531, 0.97],
+        "turn": [313.527, 16.641, 2.729]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [3.445, 3.337, 3.099],
+        "at": [-0.646, 1.51, 0.025],
+        "turn": [47.201, 7.608, -20.469]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [3.738, 3.815, 3.363],
+        "at": [0.71, 2.047, 0.027],
+        "turn": [41.576, -2.692, 30.276]
+      }
+    ]
+  }
+}

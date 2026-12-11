@@ -1,0 +1,50 @@
+{
+  "id": "adobe",
+  "name": "Adobe",
+  "walls": {
+    "outside": "sandstone",
+    "inside": "plaster"
+  },
+  "floor": "packedEarth",
+  "roof": "packedEarth",
+  "stairs": "sandstone",
+  "ramp": "sandstone",
+  "foundation": "sandstone",
+  "trim": {
+    "surface": "woodgrain",
+    "beams": true
+  },
+  "door": "round-door",
+  "window": "latticed",
+  "light": "lamp",
+  "thickness": {
+    "wall": 1.5,
+    "floor": 1,
+    "roof": 1
+  },
+  "objects": {
+    "builtIn": [
+      "stock-objects:b0544ooh"
+    ],
+    "furnishing": [
+      "stock-objects:b05cou1l",
+      "stock-objects:b0ldoonx",
+      "stock-objects:b01tbbs0",
+      "stock-objects:b0dzwh3x",
+      "stock-objects:b0042di0",
+      "stock-objects:b1s7wgg6",
+      "stock-objects:b077sbp9"
+    ]
+  },
+  "scatter": {
+    "walls": {
+      "cracks": 0.4
+    },
+    "floors": {
+      "straw": 0.3
+    },
+    "ceilings": {
+      "soot": 0.3
+    }
+  }
+}

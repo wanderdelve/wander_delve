@@ -1,0 +1,29 @@
+{
+  "palette": [
+    {
+      "color": "#5a4430",
+      "param": true,
+      "name": "earth"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "sphere",
+      "size": [3, 0.8, 7],
+      "at": [0, 0, 0],
+      "turn": [0, 0, 0],
+      "color": 0
+    }
+  ],
+  "blocksSight": false,
+  "walkThrough": true,
+  "footprint": {
+    "open": 3.81
+  },
+  "height": 0.4,
+  "solid": {
+    "pieces": [],
+    "walkThrough": true,
+    "blocksSight": false
+  }
+}

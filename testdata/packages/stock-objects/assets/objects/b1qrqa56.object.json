@@ -1,0 +1,93 @@
+{
+  "palette": [
+    {
+      "color": "#8c949c",
+      "param": true,
+      "name": "stone"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "sphere",
+      "size": [4.731, 4.175, 4.672],
+      "at": [0, 1.94, 0],
+      "turn": [304.741, -5.059, 11.378],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [3.092, 2.675, 2.941],
+      "at": [-0.124, 1.937, -0.267],
+      "turn": [199.524, 1.724, 12.03],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [2.859, 2.203, 2.719],
+      "at": [-0.814, 2.33, -0.819],
+      "turn": [323.088, 28.006, 4.402],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [3.539, 2.849, 3.366],
+      "at": [-0.961, 2.33, -0.638],
+      "turn": [65.514, 9.049, 0.513],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    }
+  ],
+  "size": [0.9, 1.1],
+  "colorVary": 0.1,
+  "footprint": {
+    "circle": 3.68
+  },
+  "height": 4.65,
+  "solid": {
+    "pieces": [
+      {
+        "type": "sphere",
+        "size": [4.731, 4.175, 4.672],
+        "at": [0, 1.94, 0],
+        "turn": [304.741, -5.059, 11.378]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [3.092, 2.675, 2.941],
+        "at": [-0.124, 1.937, -0.267],
+        "turn": [199.524, 1.724, 12.03]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [2.859, 2.203, 2.719],
+        "at": [-0.814, 2.33, -0.819],
+        "turn": [323.088, 28.006, 4.402]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [3.539, 2.849, 3.366],
+        "at": [-0.961, 2.33, -0.638],
+        "turn": [65.514, 9.049, 0.513]
+      }
+    ]
+  }
+}

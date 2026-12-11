@@ -1,0 +1,66 @@
+{
+  "id": "mine",
+  "name": "Mine",
+  "walls": {
+    "outside": "roughRock",
+    "inside": "roughRock"
+  },
+  "floor": "packedEarth",
+  "roof": "roughRock",
+  "stairs": "woodgrain",
+  "ramp": "packedEarth",
+  "foundation": "roughRock",
+  "trim": {
+    "surface": "woodgrain",
+    "corners": true,
+    "beams": true
+  },
+  "door": "frame",
+  "window": "plain",
+  "light": "lamp",
+  "thickness": {
+    "wall": 3,
+    "floor": 1.5,
+    "roof": 2
+  },
+  "objects": {
+    "builtIn": [
+      "stock-objects:bcave010",
+      "stock-objects:bcave019",
+      "stock-objects:bcave009"
+    ],
+    "furnishing": [
+      "stock-objects:bcave008",
+      "stock-objects:b191knjd",
+      "stock-objects:bcave012",
+      "stock-objects:bcave011",
+      "stock-objects:bcave018",
+      "stock-objects:bcave015",
+      "stock-objects:bcave017",
+      "stock-objects:bvill005",
+      "stock-objects:bvill001",
+      "stock-objects:bvill016",
+      "stock-objects:b0oo2700",
+      "stock-objects:b14ucv34"
+    ]
+  },
+  "scatter": {
+    "walls": {
+      "cracks": 0.5,
+      "soot": 0.4,
+      "damp": 0.4,
+      "scrawl": 0.3
+    },
+    "floors": {
+      "cracks": 0.4,
+      "straw": 0.3,
+      "stains": 0.4,
+      "scorch": 0.2
+    },
+    "ceilings": {
+      "soot": 0.5,
+      "damp": 0.3,
+      "cobwebs": 0.3
+    }
+  }
+}

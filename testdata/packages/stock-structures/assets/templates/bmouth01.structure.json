@@ -1,0 +1,49 @@
+{
+  "id": "bmouth01",
+  "name": "natural cave mouth, gentle slope",
+  "tags": [
+    "cave",
+    "mouth",
+    "natural",
+    "gentle"
+  ],
+  "slabs": [],
+  "objects": [
+    {
+      "type": "stock-objects:b16qd45g",
+      "at": [
+        -11.5,
+        2
+      ],
+      "yaw": 0.35,
+      "scale": 1
+    },
+    {
+      "type": "stock-objects:b17kbx8d",
+      "at": [
+        11.5,
+        6
+      ],
+      "yaw": 3.49,
+      "scale": 1
+    },
+    {
+      "type": "stock-objects:b1uv9x10",
+      "at": [
+        -12.5,
+        -7
+      ],
+      "yaw": 1.05,
+      "scale": 1
+    },
+    {
+      "type": "stock-objects:b1vp8q3x",
+      "at": [
+        13.5,
+        -5
+      ],
+      "yaw": 4.36,
+      "scale": 1
+    }
+  ]
+}

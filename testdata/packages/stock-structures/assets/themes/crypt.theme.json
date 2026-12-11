@@ -1,0 +1,69 @@
+{
+  "id": "crypt",
+  "name": "Crypt",
+  "walls": {
+    "outside": "stoneBlocks",
+    "inside": "dirtyStone"
+  },
+  "floor": "flagstones",
+  "roof": "stoneBlocks",
+  "stairs": "dirtyStone",
+  "ramp": "dirtyStone",
+  "foundation": "roughRock",
+  "trim": {
+    "surface": "stone",
+    "corners": true,
+    "base": "roughRock"
+  },
+  "door": "iron-bound",
+  "window": "plain",
+  "light": "candle",
+  "thickness": {
+    "wall": 2,
+    "floor": 1.5,
+    "roof": 1.5
+  },
+  "objects": {
+    "builtIn": [
+      "stock-objects:b0zqhliq",
+      "stock-objects:b013491z",
+      "stock-objects:b0g4ukku",
+      "stock-objects:b0w46jg7",
+      "stock-objects:b136ooz6",
+      "stock-objects:b0u1kdna"
+    ],
+    "furnishing": [
+      "stock-objects:b04ckfvd",
+      "stock-objects:b1wuy1kn",
+      "stock-objects:b0ulqiop",
+      "stock-objects:b04mcwn7",
+      "stock-objects:b0nsuuc6",
+      "stock-objects:b0bzol04",
+      "stock-objects:b0ti43n0",
+      "stock-objects:bcave001",
+      "stock-objects:b0qpgbfq",
+      "stock-objects:b00n876n",
+      "stock-objects:b0n4yzg2",
+      "stock-objects:b088au0o",
+      "stock-objects:bwood013"
+    ]
+  },
+  "scatter": {
+    "walls": {
+      "cracks": 0.6,
+      "damp": 0.6,
+      "moss": 0.3,
+      "cobwebs": 0.8,
+      "scrawl": 0.2
+    },
+    "floors": {
+      "cracks": 0.5,
+      "stains": 0.4
+    },
+    "ceilings": {
+      "cobwebs": 0.8,
+      "damp": 0.4,
+      "cracks": 0.4
+    }
+  }
+}

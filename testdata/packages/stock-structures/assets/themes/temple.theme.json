@@ -1,0 +1,66 @@
+{
+  "id": "temple",
+  "name": "Temple",
+  "walls": {
+    "outside": "marble",
+    "inside": "marble"
+  },
+  "floor": "marble",
+  "roof": "clayTiles",
+  "stairs": "marble",
+  "ramp": "marble",
+  "foundation": "marble",
+  "trim": {
+    "surface": "marble",
+    "corners": true,
+    "beams": true,
+    "base": "marble",
+    "inside": {
+      "baseboard": true,
+      "crown": true
+    }
+  },
+  "door": "colonnade",
+  "window": "colonnade",
+  "light": "brazier",
+  "thickness": {
+    "wall": 2,
+    "floor": 1.5,
+    "roof": 1
+  },
+  "objects": {
+    "builtIn": [
+      "stock-objects:b1ra297v",
+      "stock-objects:b0q6w5as",
+      "stock-objects:b0l2pi5a",
+      "stock-objects:b1jsrh87",
+      "stock-objects:b00fgroz"
+    ],
+    "furnishing": [
+      "stock-objects:b088au0o",
+      "stock-objects:b14sk8ay",
+      "stock-objects:b0520txr",
+      "stock-objects:b0rfol2w",
+      "stock-objects:b09qz2v4",
+      "stock-objects:b07mwbwc",
+      "stock-objects:b182bp5k",
+      "stock-objects:b0qpgbfq",
+      "stock-objects:b0ij0wvk",
+      "stock-objects:b0v6ybcz",
+      "stock-objects:b0s0x0ne",
+      "stock-objects:b0ti43n0"
+    ]
+  },
+  "scatter": {
+    "walls": {
+      "fresco": 0.5,
+      "cracks": 0.2
+    },
+    "floors": {
+      "cracks": 0.2
+    },
+    "ceilings": {
+      "painted": 0.5
+    }
+  }
+}

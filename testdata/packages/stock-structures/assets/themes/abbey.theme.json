@@ -1,0 +1,71 @@
+{
+  "id": "abbey",
+  "name": "Abbey",
+  "walls": {
+    "outside": "stone",
+    "inside": "plaster"
+  },
+  "floor": "flagstones",
+  "roof": "shingles",
+  "stairs": "stone",
+  "ramp": "stone",
+  "foundation": "stoneBlocks",
+  "trim": {
+    "surface": "woodgrain",
+    "corners": true,
+    "sills": true,
+    "base": "stoneBlocks",
+    "inside": {
+      "baseboard": true
+    }
+  },
+  "door": "round-door",
+  "window": "round-leaded",
+  "light": "candle",
+  "thickness": {
+    "wall": 2,
+    "floor": 1,
+    "roof": 1
+  },
+  "objects": {
+    "builtIn": [
+      "stock-objects:b0b7405w",
+      "stock-objects:b1bhke80",
+      "stock-objects:b1ra297v"
+    ],
+    "furnishing": [
+      "stock-objects:b1ukgv0l",
+      "stock-objects:b18cratz",
+      "stock-objects:b03o2m3w",
+      "stock-objects:b0pvyeh8",
+      "stock-objects:b0i1ucon",
+      "stock-objects:b0hayj26",
+      "stock-objects:b1ua51ld",
+      "stock-objects:bhome002",
+      "stock-objects:b1s7wgg6",
+      "stock-objects:b0vzfcm2",
+      "stock-objects:b0qpgbfq",
+      "stock-objects:b13hyie2",
+      "stock-objects:b1jbquel",
+      "stock-objects:b0v20e8s",
+      "stock-objects:b0zb7on0",
+      "stock-objects:b1kv8lmp",
+      "stock-objects:b1axi6io",
+      "stock-objects:b15lwh1u",
+      "stock-objects:b0s0x0ne"
+    ]
+  },
+  "scatter": {
+    "walls": {
+      "cracks": 0.15,
+      "damp": 0.2,
+      "fresco": 0.1
+    },
+    "floors": {
+      "straw": 0.4
+    },
+    "ceilings": {
+      "soot": 0.3
+    }
+  }
+}

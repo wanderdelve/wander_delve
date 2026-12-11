@@ -1,0 +1,58 @@
+{
+  "id": "stone",
+  "name": "Stone hall",
+  "walls": {
+    "outside": "stoneBlocks",
+    "inside": "stone"
+  },
+  "floor": "flagstones",
+  "roof": "slateTiles",
+  "stairs": "stone",
+  "ramp": "stone",
+  "foundation": "stoneBlocks",
+  "trim": {
+    "surface": "stone",
+    "corners": true,
+    "sills": true,
+    "base": "roughRock",
+    "inside": {
+      "baseboard": true
+    }
+  },
+  "door": "pointed-door",
+  "window": "pointed-leaded",
+  "light": "sconce",
+  "thickness": {
+    "wall": 2,
+    "floor": 1.5,
+    "roof": 1
+  },
+  "objects": {
+    "builtIn": [
+      "stock-objects:b0b7405w",
+      "stock-objects:b1doh7fl"
+    ],
+    "furnishing": [
+      "stock-objects:b1manlvr",
+      "stock-objects:b0pvyeh8",
+      "stock-objects:b1ua51ld",
+      "stock-objects:b1kv8lmp",
+      "stock-objects:b0m3718z",
+      "stock-objects:b13hyie2",
+      "stock-objects:b1oprcgf"
+    ]
+  },
+  "scatter": {
+    "walls": {
+      "cracks": 0.4,
+      "damp": 0.2
+    },
+    "floors": {
+      "stains": 0.2
+    },
+    "ceilings": {
+      "soot": 0.4,
+      "cobwebs": 0.3
+    }
+  }
+}

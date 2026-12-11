@@ -1,0 +1,52 @@
+{
+  "palette": [
+    {
+      "color": "#7c7a74",
+      "param": true,
+      "name": "stone"
+    },
+    {
+      "color": "#e8eef4",
+      "param": true,
+      "name": "snow"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "sphere",
+      "size": [3.579, 2.863, 3.221],
+      "at": [0, 1.074, 0],
+      "turn": [73.301, 0, 0],
+      "color": 0
+    },
+    {
+      "type": "sphere",
+      "size": [3.078, 1.002, 2.863],
+      "at": [0, 2.219, 0],
+      "turn": [163.037, 0, 0],
+      "color": 1
+    }
+  ],
+  "size": [0.9, 1.1],
+  "colorVary": 0.1,
+  "footprint": {
+    "rect": [4.11, 4.35]
+  },
+  "height": 2.72,
+  "solid": {
+    "pieces": [
+      {
+        "type": "sphere",
+        "size": [3.579, 2.863, 3.221],
+        "at": [0, 1.074, 0],
+        "turn": [73.301, 0, 0]
+      },
+      {
+        "type": "sphere",
+        "size": [3.078, 1.002, 2.863],
+        "at": [0, 2.219, 0],
+        "turn": [163.037, 0, 0]
+      }
+    ]
+  }
+}

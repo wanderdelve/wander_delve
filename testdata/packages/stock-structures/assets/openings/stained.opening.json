@@ -1,0 +1,8 @@
+{
+  "id": "stained",
+  "name": "Stained glass",
+  "frame": "square",
+  "head": "pointed",
+  "glass": "stained",
+  "mullions": true
+}

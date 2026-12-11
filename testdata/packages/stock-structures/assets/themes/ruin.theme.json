@@ -1,0 +1,63 @@
+{
+  "id": "ruin",
+  "name": "Ruin",
+  "walls": {
+    "outside": "dirtyStone",
+    "inside": "dirtyStone"
+  },
+  "floor": "cobblestone",
+  "roof": "roughRock",
+  "stairs": "dirtyStone",
+  "ramp": "dirtyStone",
+  "foundation": "roughRock",
+  "trim": {
+    "surface": "roughRock",
+    "corners": true
+  },
+  "door": "ruined",
+  "window": "ruined",
+  "light": "brazier",
+  "thickness": {
+    "wall": 2,
+    "floor": 1.5,
+    "roof": 1
+  },
+  "objects": {
+    "builtIn": [
+      "stock-objects:bruin006",
+      "stock-objects:bruin011"
+    ],
+    "furnishing": [
+      "stock-objects:bruin008",
+      "stock-objects:bruin014",
+      "stock-objects:bruin013",
+      "stock-objects:b04mcwn7",
+      "stock-objects:b0nsuuc6",
+      "stock-objects:bwood013",
+      "stock-objects:b0ti43n0",
+      "stock-objects:b1rfwvip",
+      "stock-objects:b0akm1ql"
+    ]
+  },
+  "scatter": {
+    "walls": {
+      "cracks": 1.2,
+      "moss": 1,
+      "damp": 0.6,
+      "scrawl": 0.3,
+      "cobwebs": 0.4,
+      "soot": 0.2
+    },
+    "floors": {
+      "cracks": 1,
+      "stains": 0.4,
+      "scorch": 0.3,
+      "straw": 0.2
+    },
+    "ceilings": {
+      "cracks": 0.8,
+      "damp": 0.5,
+      "cobwebs": 0.6
+    }
+  }
+}

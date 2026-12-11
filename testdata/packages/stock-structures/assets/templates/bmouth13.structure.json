@@ -1,0 +1,51 @@
+{
+  "id": "bmouth13",
+  "name": "mine mouth, steep slope",
+  "tags": [
+    "cave",
+    "mouth",
+    "mine",
+    "steep"
+  ],
+  "slabs": [],
+  "objects": [
+    {
+      "type": "stock-objects:b0byqhje",
+      "at": [
+        0,
+        14.99
+      ],
+      "yaw": 0,
+      "scale": 1,
+      "y": 0
+    },
+    {
+      "type": "stock-objects:b0bera5g",
+      "at": [
+        0,
+        22.99
+      ],
+      "yaw": 0,
+      "scale": 1,
+      "y": 0
+    },
+    {
+      "type": "stock-objects:bcave017",
+      "at": [
+        15.5,
+        -8
+      ],
+      "yaw": 0.52,
+      "scale": 1
+    },
+    {
+      "type": "stock-objects:b1vf94ey",
+      "at": [
+        -13.5,
+        -6
+      ],
+      "yaw": 2.09,
+      "scale": 1
+    }
+  ]
+}

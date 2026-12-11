@@ -1,0 +1,111 @@
+{
+  "palette": [
+    {
+      "color": "#c4baa6",
+      "param": true,
+      "name": "bleached wood"
+    },
+    {
+      "color": "#a8a090",
+      "param": false
+    }
+  ],
+  "pieces": [
+    {
+      "type": "tubes",
+      "size": [12.79, 4.51, 10.07],
+      "at": [0.3, 1.5, 0.5],
+      "turn": [0, 0, 0],
+      "color": 0,
+      "tubes": ["AAf9ftf7FMf9gEf7Ewf9gXf7ET", "AAgOgFf6BXghf6f4BKg-fvf1An", "AAgIgFgIBxgUf6gXBggmfvgsAz", "AAf3gFgKBkfvf6gdBVfofvgvAt", "AAftgFf9BrfZf6gABbfCfvgDAw", "AAfygFfvBjfkf6fgBUfVfvfRAs", "AAgJgFfvBlgWf6fhBWgmfvfRAu"],
+      "sides": 8,
+      "tile": {
+        "image": "bigrain0",
+        "every": 2.5,
+        "jitter": 0.15
+      }
+    },
+    {
+      "type": "pyramid",
+      "size": [1.636, 0.775, 1.31],
+      "at": [0.553, 3.717, 1.917],
+      "turn": [24.016, 5.571, 2.242],
+      "color": 1
+    },
+    {
+      "type": "pyramid",
+      "size": [2.077, 0.709, 1.461],
+      "at": [-1.995, 3.684, -0.012],
+      "turn": [354.942, -4.967, 6.408],
+      "color": 1
+    },
+    {
+      "type": "pyramid",
+      "size": [1.844, 0.921, 1.112],
+      "at": [-0.95, 3.79, -1.754],
+      "turn": [262.529, -2.597, 0.929],
+      "color": 1
+    },
+    {
+      "type": "pyramid",
+      "size": [1.564, 0.881, 1.423],
+      "at": [1.075, 3.771, -1.681],
+      "turn": [6.298, 11.032, -5.219],
+      "color": 1
+    },
+    {
+      "type": "pyramid",
+      "size": [1.421, 0.665, 0.995],
+      "at": [1.038, 3.662, -1.704],
+      "turn": [344.757, -6.121, -0.295],
+      "color": 1
+    }
+  ],
+  "size": [0.9, 1.1],
+  "colorVary": 0.1,
+  "footprint": {
+    "rect": [13.84, 11.37]
+  },
+  "height": 4.41,
+  "solid": {
+    "pieces": [
+      {
+        "type": "tubes",
+        "at": [0.3, 1.5, 0.5],
+        "turn": [0, 0, 0],
+        "tubes": ["AAf9ftf7FMf9gEf7Ewf9gXf7ET", "AAgOgFf6BXghf6f4BKg-fvf1An", "AAgIgFgIBxgUf6gXBggmfvgsAz", "AAf3gFgKBkfvf6gdBVfofvgvAt", "AAftgFf9BrfZf6gABbfCfvgDAw", "AAfygFfvBjfkf6fgBUfVfvfRAs", "AAgJgFfvBlgWf6fhBWgmfvfRAu"],
+        "sides": 8
+      },
+      {
+        "type": "pyramid",
+        "size": [1.636, 0.775, 1.31],
+        "at": [0.553, 3.717, 1.917],
+        "turn": [24.016, 5.571, 2.242]
+      },
+      {
+        "type": "pyramid",
+        "size": [2.077, 0.709, 1.461],
+        "at": [-1.995, 3.684, -0.012],
+        "turn": [354.942, -4.967, 6.408]
+      },
+      {
+        "type": "pyramid",
+        "size": [1.844, 0.921, 1.112],
+        "at": [-0.95, 3.79, -1.754],
+        "turn": [262.529, -2.597, 0.929]
+      },
+      {
+        "type": "pyramid",
+        "size": [1.564, 0.881, 1.423],
+        "at": [1.075, 3.771, -1.681],
+        "turn": [6.298, 11.032, -5.219]
+      },
+      {
+        "type": "pyramid",
+        "size": [1.421, 0.665, 0.995],
+        "at": [1.038, 3.662, -1.704],
+        "turn": [344.757, -6.121, -0.295]
+      }
+    ]
+  }
+}

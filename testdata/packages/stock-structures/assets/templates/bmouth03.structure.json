@@ -1,0 +1,59 @@
+{
+  "id": "bmouth03",
+  "name": "natural cave mouth, steep slope",
+  "tags": [
+    "cave",
+    "mouth",
+    "natural",
+    "steep"
+  ],
+  "slabs": [],
+  "objects": [
+    {
+      "type": "stock-objects:b0ay0dg8",
+      "at": [
+        0,
+        14.99
+      ],
+      "yaw": 0,
+      "scale": 1,
+      "y": 17.5
+    },
+    {
+      "type": "stock-objects:b17acbje",
+      "at": [
+        -11.5,
+        8.99
+      ],
+      "yaw": 0.26,
+      "scale": 1
+    },
+    {
+      "type": "stock-objects:b16qd45g",
+      "at": [
+        11.5,
+        9.99
+      ],
+      "yaw": 3.32,
+      "scale": 1
+    },
+    {
+      "type": "stock-objects:b1vf94ey",
+      "at": [
+        -13.5,
+        -6
+      ],
+      "yaw": 0.7,
+      "scale": 1
+    },
+    {
+      "type": "stock-objects:b1vp8q3x",
+      "at": [
+        12.5,
+        -7
+      ],
+      "yaw": 5.06,
+      "scale": 1
+    }
+  ]
+}

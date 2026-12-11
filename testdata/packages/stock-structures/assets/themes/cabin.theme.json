@@ -1,0 +1,54 @@
+{
+  "id": "cabin",
+  "name": "Log cabin",
+  "walls": {
+    "outside": "logs",
+    "inside": "logs"
+  },
+  "floor": "floorboards",
+  "roof": "shingles",
+  "stairs": "woodgrain",
+  "ramp": "stone",
+  "foundation": "stoneBlocks",
+  "trim": {
+    "surface": "woodgrain",
+    "corners": true
+  },
+  "door": "log-door",
+  "window": "shuttered",
+  "light": "candle",
+  "thickness": {
+    "wall": 1,
+    "floor": 1,
+    "roof": 1
+  },
+  "objects": {
+    "builtIn": [
+      "stock-objects:b0b7405w",
+      "stock-objects:b1b2tcrz"
+    ],
+    "furnishing": [
+      "stock-objects:bhome002",
+      "stock-objects:b0d5xo6l",
+      "stock-objects:b1pxswdq",
+      "stock-objects:b0i1ucon",
+      "stock-objects:b1oprcgf",
+      "stock-objects:b0h5y5bg",
+      "stock-objects:bvill017",
+      "stock-objects:b12dnele"
+    ]
+  },
+  "scatter": {
+    "walls": {
+      "cobwebs": 0.2
+    },
+    "floors": {
+      "stains": 0.3,
+      "straw": 0.2
+    },
+    "ceilings": {
+      "soot": 0.5,
+      "cobwebs": 0.3
+    }
+  }
+}

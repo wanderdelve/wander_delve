@@ -1,0 +1,7 @@
+{
+  "id": "latticed",
+  "name": "Latticed screen",
+  "frame": "square",
+  "head": "round",
+  "lattice": true
+}

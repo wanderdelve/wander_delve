@@ -1,0 +1,86 @@
+{
+  "id": "savage",
+  "name": "Savage",
+  "walls": {
+    "outside": {
+      "color": "#4e3a28",
+      "preset": "logs"
+    },
+    "inside": {
+      "color": "#3a2c22",
+      "preset": "logs"
+    }
+  },
+  "floor": {
+    "color": "#6a5238",
+    "preset": "packedEarth"
+  },
+  "roof": {
+    "color": "#7a5236",
+    "preset": "plaster"
+  },
+  "stairs": "logs",
+  "ramp": "packedEarth",
+  "foundation": {
+    "color": "#4e3a28",
+    "preset": "logs"
+  },
+  "trim": {
+    "surface": {
+      "color": "#33261c",
+      "preset": "logs"
+    },
+    "corners": true,
+    "beams": true
+  },
+  "door": "frame",
+  "window": "plain",
+  "light": "brazier",
+  "thickness": {
+    "wall": 1.5,
+    "floor": 1,
+    "roof": 1
+  },
+  "objects": {
+    "builtIn": [
+      "stock-objects:bband004",
+      "stock-objects:b11yezx6",
+      "stock-objects:b1qc9tsg",
+      "stock-objects:b1suvli2"
+    ],
+    "furnishing": [
+      "stock-objects:b0d5xo6l",
+      "stock-objects:bcave026",
+      "stock-objects:b1s7wgg6",
+      "stock-objects:b0pvoum5",
+      "stock-objects:bmark003",
+      "stock-objects:b15hymtw",
+      "stock-objects:bfort009",
+      "stock-objects:b1eghxrq",
+      "stock-objects:b0ulqiop",
+      "stock-objects:b0x9tw20",
+      "stock-objects:bwood010",
+      "stock-objects:b094ibix",
+      "stock-objects:b0h5y5bg",
+      "stock-objects:b1pkc5d1"
+    ]
+  },
+  "scatter": {
+    "walls": {
+      "soot": 1.2,
+      "blood": 0.2,
+      "scrawl": 0.3,
+      "cobwebs": 0.1
+    },
+    "floors": {
+      "straw": 0.4,
+      "stains": 0.4,
+      "blood": 0.2,
+      "scorch": 0.3
+    },
+    "ceilings": {
+      "soot": 1.6,
+      "cobwebs": 0.2
+    }
+  }
+}

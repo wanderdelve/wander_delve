@@ -1,0 +1,65 @@
+{
+  "id": "keep",
+  "name": "Keep",
+  "walls": {
+    "outside": "stoneBlocks",
+    "inside": "stone"
+  },
+  "floor": "flagstones",
+  "roof": "slateTiles",
+  "stairs": "stone",
+  "ramp": "stone",
+  "foundation": "roughRock",
+  "trim": {
+    "surface": "stone",
+    "corners": true,
+    "base": "roughRock"
+  },
+  "door": "keep-gate",
+  "window": "plain",
+  "light": "brazier",
+  "thickness": {
+    "wall": 3,
+    "floor": 1.5,
+    "roof": 1.5
+  },
+  "objects": {
+    "builtIn": [
+      "stock-objects:b0b7405w",
+      "stock-objects:b1doh7fl",
+      "stock-objects:b1s0j2wg"
+    ],
+    "furnishing": [
+      "stock-objects:b1kcy510",
+      "stock-objects:b0pvyeh8",
+      "stock-objects:b0i1ucon",
+      "stock-objects:b1ua51ld",
+      "stock-objects:b0kuynca",
+      "stock-objects:bband006",
+      "stock-objects:b1u21b88",
+      "stock-objects:b1p7h1g0",
+      "stock-objects:b0hkdxy2",
+      "stock-objects:b1vsor82",
+      "stock-objects:b05zskmq",
+      "stock-objects:b1oprcgf",
+      "stock-objects:bvill001",
+      "stock-objects:bfort008"
+    ]
+  },
+  "scatter": {
+    "walls": {
+      "cracks": 0.3,
+      "damp": 0.3,
+      "soot": 0.2,
+      "cobwebs": 0.2
+    },
+    "floors": {
+      "straw": 0.4,
+      "stains": 0.3
+    },
+    "ceilings": {
+      "soot": 0.4,
+      "cobwebs": 0.3
+    }
+  }
+}

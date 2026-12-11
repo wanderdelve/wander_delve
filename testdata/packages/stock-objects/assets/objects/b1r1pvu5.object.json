@@ -1,0 +1,93 @@
+{
+  "palette": [
+    {
+      "color": "#8c949c",
+      "param": true,
+      "name": "stone"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "sphere",
+      "size": [5.331, 3.98, 4.154],
+      "at": [0, 1.815, 0],
+      "turn": [146.19, -5.517, -0.749],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [3.116, 2.33, 2.604],
+      "at": [0.35, 2.368, -0.144],
+      "turn": [223.222, -13.114, 22.76],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [3.45, 2.388, 2.883],
+      "at": [-0.967, 1.819, -0.558],
+      "turn": [326.776, 27.623, 2.455],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [3.467, 2.742, 2.897],
+      "at": [-0.912, 2.354, 0.337],
+      "turn": [21.243, 33.692, 1.716],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    }
+  ],
+  "size": [0.9, 1.1],
+  "colorVary": 0.1,
+  "footprint": {
+    "circle": 3.51
+  },
+  "height": 4.34,
+  "solid": {
+    "pieces": [
+      {
+        "type": "sphere",
+        "size": [5.331, 3.98, 4.154],
+        "at": [0, 1.815, 0],
+        "turn": [146.19, -5.517, -0.749]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [3.116, 2.33, 2.604],
+        "at": [0.35, 2.368, -0.144],
+        "turn": [223.222, -13.114, 22.76]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [3.45, 2.388, 2.883],
+        "at": [-0.967, 1.819, -0.558],
+        "turn": [326.776, 27.623, 2.455]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [3.467, 2.742, 2.897],
+        "at": [-0.912, 2.354, 0.337],
+        "turn": [21.243, 33.692, 1.716]
+      }
+    ]
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "palette": [
+    {
+      "color": "#8c949c",
+      "param": true,
+      "name": "stone"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "dodecahedron",
+      "size": [8.626, 5.818, 7.52],
+      "at": [0, 2.576, 0],
+      "turn": [130.503, -2.137, -3.196],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [5.964, 3.923, 5.469],
+      "at": [-1.12, 1.66, 1.193],
+      "turn": [338.809, -4.669, 16.381],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [6.753, 4.281, 6.192],
+      "at": [0.197, 1.62, -1.852],
+      "turn": [309.942, 20.492, -1.785],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [6.256, 3.615, 5.736],
+      "at": [0.203, 2.713, 0.065],
+      "turn": [146.208, -28.471, -7.55],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    }
+  ],
+  "size": [0.9, 1.1],
+  "colorVary": 0.1,
+  "footprint": {
+    "circle": 6.85
+  },
+  "height": 6.02,
+  "solid": {
+    "pieces": [
+      {
+        "type": "dodecahedron",
+        "size": [8.626, 5.818, 7.52],
+        "at": [0, 2.576, 0],
+        "turn": [130.503, -2.137, -3.196]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [5.964, 3.923, 5.469],
+        "at": [-1.12, 1.66, 1.193],
+        "turn": [338.809, -4.669, 16.381]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [6.753, 4.281, 6.192],
+        "at": [0.197, 1.62, -1.852],
+        "turn": [309.942, 20.492, -1.785]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [6.256, 3.615, 5.736],
+        "at": [0.203, 2.713, 0.065],
+        "turn": [146.208, -28.471, -7.55]
+      }
+    ]
+  }
+}

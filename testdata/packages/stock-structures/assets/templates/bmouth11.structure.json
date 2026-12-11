@@ -1,0 +1,51 @@
+{
+  "id": "bmouth11",
+  "name": "mine mouth, gentle slope",
+  "tags": [
+    "cave",
+    "mouth",
+    "mine",
+    "gentle"
+  ],
+  "slabs": [],
+  "objects": [
+    {
+      "type": "stock-objects:b0bera5g",
+      "at": [
+        0,
+        4
+      ],
+      "yaw": 0,
+      "scale": 1,
+      "y": 0
+    },
+    {
+      "type": "stock-objects:b0c8q38d",
+      "at": [
+        0,
+        12
+      ],
+      "yaw": 0,
+      "scale": 1,
+      "y": 0
+    },
+    {
+      "type": "stock-objects:bcave017",
+      "at": [
+        15.5,
+        -8
+      ],
+      "yaw": 0.52,
+      "scale": 1
+    },
+    {
+      "type": "stock-objects:b1uv9x10",
+      "at": [
+        -13.5,
+        -6
+      ],
+      "yaw": 2.09,
+      "scale": 1
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "id": "gob00001",
+  "creature": "gobl0001",
+  "at": [276, 0, 60],
+  "yaw": 180,
+  "levels": 2,
+  "respawn": 60
+}

@@ -1,0 +1,51 @@
+{
+  "id": "ship",
+  "name": "Ship",
+  "walls": {
+    "outside": {
+      "color": "#4a3424",
+      "preset": "floorboards"
+    },
+    "inside": "woodgrain"
+  },
+  "floor": "floorboards",
+  "roof": "floorboards",
+  "stairs": "woodgrain",
+  "ramp": "woodgrain",
+  "foundation": "stoneBlocks",
+  "trim": {
+    "surface": "woodgrain"
+  },
+  "door": "planked",
+  "window": "shuttered",
+  "light": "lamp",
+  "thickness": {
+    "wall": 0.5,
+    "floor": 1,
+    "roof": 0.5
+  },
+  "objects": {
+    "builtIn": [
+      "stock-objects:b089lokm",
+      "stock-objects:b1q552oi",
+      "stock-objects:b0xnctnn",
+      "stock-objects:bfort005"
+    ],
+    "furnishing": [
+      "stock-objects:bvill001",
+      "stock-objects:bvill005",
+      "stock-objects:bcoas008",
+      "stock-objects:b1lyhd1t",
+      "stock-objects:b1oprcgf",
+      "stock-objects:b19i9p9v"
+    ]
+  },
+  "scatter": {
+    "floors": {
+      "stains": 0.3
+    },
+    "ceilings": {
+      "cobwebs": 0.2
+    }
+  }
+}

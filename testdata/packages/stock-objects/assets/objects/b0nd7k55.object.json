@@ -1,0 +1,93 @@
+{
+  "palette": [
+    {
+      "color": "#8c949c",
+      "param": true,
+      "name": "stone"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "sphere",
+      "size": [4.108, 3.591, 4.193],
+      "at": [0, 1.643, 0],
+      "turn": [260.833, -0.14, 5.529],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [3.219, 2.371, 3.25],
+      "at": [0.115, 1.716, -0.046],
+      "turn": [86.485, -29.102, 1.004],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [2.952, 2.232, 2.981],
+      "at": [0.629, 1.226, -0.051],
+      "turn": [79.76, 11.86, -18.604],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [3.272, 2.702, 3.304],
+      "at": [-0.459, 1.343, 0.072],
+      "turn": [65.527, -28.094, -8.687],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    }
+  ],
+  "size": [0.9, 1.1],
+  "colorVary": 0.1,
+  "footprint": {
+    "circle": 3.08
+  },
+  "height": 3.63,
+  "solid": {
+    "pieces": [
+      {
+        "type": "sphere",
+        "size": [4.108, 3.591, 4.193],
+        "at": [0, 1.643, 0],
+        "turn": [260.833, -0.14, 5.529]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [3.219, 2.371, 3.25],
+        "at": [0.115, 1.716, -0.046],
+        "turn": [86.485, -29.102, 1.004]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [2.952, 2.232, 2.981],
+        "at": [0.629, 1.226, -0.051],
+        "turn": [79.76, 11.86, -18.604]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [3.272, 2.702, 3.304],
+        "at": [-0.459, 1.343, 0.072],
+        "turn": [65.527, -28.094, -8.687]
+      }
+    ]
+  }
+}

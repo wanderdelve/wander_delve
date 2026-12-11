@@ -186,7 +186,10 @@ impl Biomes {
 static STOCK: LazyLock<Arc<Biomes>> = LazyLock::new(|| {
     use wanderdelve_source::assets::Assets;
     use wanderdelve_source::files::Folder;
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/stock-biomes");
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../testdata/packages/stock-biomes"
+    );
     let folder = Folder::open(std::path::Path::new(path)).expect("the stock-biomes test copy");
     let assets = Assets::read_kinds(&folder, &[crate::biome_assets::KIND]).expect("its biomes");
     let all = crate::biome_assets::package_biomes("stock-biomes", &assets).expect("its biomes read");

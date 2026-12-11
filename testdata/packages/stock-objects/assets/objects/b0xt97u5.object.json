@@ -1,0 +1,75 @@
+{
+  "palette": [
+    {
+      "color": "#8c949c",
+      "param": true,
+      "name": "stone"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "dodecahedron",
+      "size": [9.039, 5.804, 7.363],
+      "at": [0, 2.613, 0],
+      "turn": [320.572, 1.994, 13.609],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [7.49, 3.938, 5.685],
+      "at": [0.844, 2.434, 0.802],
+      "turn": [93.302, -14.43, 33.347],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [7.462, 3.913, 5.664],
+      "at": [0.886, 2.324, -0.21],
+      "turn": [143.732, -18.607, 19.462],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    }
+  ],
+  "size": [0.9, 1.1],
+  "colorVary": 0.1,
+  "footprint": {
+    "circle": 6.3
+  },
+  "height": 6.73,
+  "solid": {
+    "pieces": [
+      {
+        "type": "dodecahedron",
+        "size": [9.039, 5.804, 7.363],
+        "at": [0, 2.613, 0],
+        "turn": [320.572, 1.994, 13.609]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [7.49, 3.938, 5.685],
+        "at": [0.844, 2.434, 0.802],
+        "turn": [93.302, -14.43, 33.347]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [7.462, 3.913, 5.664],
+        "at": [0.886, 2.324, -0.21],
+        "turn": [143.732, -18.607, 19.462]
+      }
+    ]
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "palette": [
+    {
+      "color": "#5a6880",
+      "param": true,
+      "name": "metal"
+    },
+    {
+      "color": "#70c8f0",
+      "param": true,
+      "name": "glow"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "pyramid",
+      "size": [4, 2, 4],
+      "at": [0, 1, 0],
+      "turn": [0, 0, 0],
+      "color": 0
+    },
+    {
+      "type": "box",
+      "size": [1.2, 12, 1.2],
+      "at": [0, 7, 0],
+      "turn": [0, 0, 0],
+      "color": 0
+    },
+    {
+      "type": "box",
+      "size": [2, 0.4, 2],
+      "at": [0, 3.2, 0],
+      "turn": [0, 0, 0],
+      "color": 1
+    },
+    {
+      "type": "box",
+      "size": [2, 0.4, 2],
+      "at": [0, 6.2, 0],
+      "turn": [0, 0, 0],
+      "color": 1
+    },
+    {
+      "type": "box",
+      "size": [2, 0.4, 2],
+      "at": [0, 9.2, 0],
+      "turn": [0, 0, 0],
+      "color": 1
+    },
+    {
+      "type": "sphere",
+      "size": [1.6, 2.4, 1.6],
+      "at": [0, 14.4, 0],
+      "turn": [0, 0, 0],
+      "color": 1
+    }
+  ],
+  "footprint": {
+    "rect": [4, 4]
+  },
+  "height": 15.6,
+  "solid": {
+    "pieces": [
+      {
+        "type": "pyramid",
+        "size": [4, 2, 4],
+        "at": [0, 1, 0],
+        "turn": [0, 0, 0]
+      },
+      {
+        "type": "box",
+        "size": [1.2, 12, 1.2],
+        "at": [0, 7, 0],
+        "turn": [0, 0, 0]
+      },
+      {
+        "type": "box",
+        "size": [2, 0.4, 2],
+        "at": [0, 3.2, 0],
+        "turn": [0, 0, 0]
+      },
+      {
+        "type": "box",
+        "size": [2, 0.4, 2],
+        "at": [0, 6.2, 0],
+        "turn": [0, 0, 0]
+      },
+      {
+        "type": "box",
+        "size": [2, 0.4, 2],
+        "at": [0, 9.2, 0],
+        "turn": [0, 0, 0]
+      },
+      {
+        "type": "sphere",
+        "size": [1.6, 2.4, 1.6],
+        "at": [0, 14.4, 0],
+        "turn": [0, 0, 0]
+      }
+    ]
+  }
+}

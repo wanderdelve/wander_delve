@@ -1,0 +1,93 @@
+{
+  "palette": [
+    {
+      "color": "#8c949c",
+      "param": true,
+      "name": "stone"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "sphere",
+      "size": [4.545, 3.902, 3.917],
+      "at": [0, 1.924, 0],
+      "turn": [23.541, -3.552, 5.694],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [2.874, 2.555, 2.46],
+      "at": [-1.048, 1.633, 0.022],
+      "turn": [6.334, -10.503, 26.685],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [3.131, 2.895, 2.68],
+      "at": [-0.405, 1.776, 0.055],
+      "turn": [327.386, 6.037, -5.62],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [3.271, 2.773, 2.8],
+      "at": [0.447, 1.84, -0.803],
+      "turn": [13.99, 3.565, -20.206],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    }
+  ],
+  "size": [0.9, 1.1],
+  "colorVary": 0.1,
+  "footprint": {
+    "rect": [6.15, 5.48]
+  },
+  "height": 4.21,
+  "solid": {
+    "pieces": [
+      {
+        "type": "sphere",
+        "size": [4.545, 3.902, 3.917],
+        "at": [0, 1.924, 0],
+        "turn": [23.541, -3.552, 5.694]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [2.874, 2.555, 2.46],
+        "at": [-1.048, 1.633, 0.022],
+        "turn": [6.334, -10.503, 26.685]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [3.131, 2.895, 2.68],
+        "at": [-0.405, 1.776, 0.055],
+        "turn": [327.386, 6.037, -5.62]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [3.271, 2.773, 2.8],
+        "at": [0.447, 1.84, -0.803],
+        "turn": [13.99, 3.565, -20.206]
+      }
+    ]
+  }
+}

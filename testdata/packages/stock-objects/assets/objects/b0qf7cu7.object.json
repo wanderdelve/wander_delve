@@ -1,0 +1,85 @@
+{
+  "palette": [
+    {
+      "color": "#c4baa6",
+      "param": true,
+      "name": "bleached wood"
+    },
+    {
+      "color": "#a8a090",
+      "param": false
+    }
+  ],
+  "pieces": [
+    {
+      "type": "tubes",
+      "size": [11.99, 4.36, 11.69],
+      "at": [0.4, 1.5, -0.1],
+      "turn": [0, 0, 0],
+      "color": 0,
+      "tubes": ["AAf8ftgBFGf7gDgBEqf8gUgBEO", "AAgMgFgABuggf6f-Bdg6fvf7Ax", "AAgCgFgQBpgKf6giBZgTfvg4Av", "AAfvgFgKBWfff6gWBJfHfvgnAn", "AAfygFf0Bcflf6flBPfXfvfUAq", "AAf-gFfxBggAf6fdBSgCfvfIAr"],
+      "sides": 8,
+      "tile": {
+        "image": "bigrain0",
+        "every": 2.5,
+        "jitter": 0.15
+      }
+    },
+    {
+      "type": "pyramid",
+      "size": [1.388, 0.996, 1.249],
+      "at": [1.359, 3.597, 1.409],
+      "turn": [166.702, 3.181, 7.887],
+      "color": 1
+    },
+    {
+      "type": "pyramid",
+      "size": [1.781, 1.071, 1.436],
+      "at": [1.675, 3.635, 1.014],
+      "turn": [319.847, -0.828, 8.865],
+      "color": 1
+    },
+    {
+      "type": "pyramid",
+      "size": [1.385, 0.768, 1.4],
+      "at": [-0.412, 3.483, -1.914],
+      "turn": [167.965, 6.338, 9.452],
+      "color": 1
+    }
+  ],
+  "size": [0.9, 1.1],
+  "colorVary": 0.1,
+  "footprint": {
+    "circle": 7.11
+  },
+  "height": 4.31,
+  "solid": {
+    "pieces": [
+      {
+        "type": "tubes",
+        "at": [0.4, 1.5, -0.1],
+        "turn": [0, 0, 0],
+        "tubes": ["AAf8ftgBFGf7gDgBEqf8gUgBEO", "AAgMgFgABuggf6f-Bdg6fvf7Ax", "AAgCgFgQBpgKf6giBZgTfvg4Av", "AAfvgFgKBWfff6gWBJfHfvgnAn", "AAfygFf0Bcflf6flBPfXfvfUAq", "AAf-gFfxBggAf6fdBSgCfvfIAr"],
+        "sides": 8
+      },
+      {
+        "type": "pyramid",
+        "size": [1.388, 0.996, 1.249],
+        "at": [1.359, 3.597, 1.409],
+        "turn": [166.702, 3.181, 7.887]
+      },
+      {
+        "type": "pyramid",
+        "size": [1.781, 1.071, 1.436],
+        "at": [1.675, 3.635, 1.014],
+        "turn": [319.847, -0.828, 8.865]
+      },
+      {
+        "type": "pyramid",
+        "size": [1.385, 0.768, 1.4],
+        "at": [-0.412, 3.483, -1.914],
+        "turn": [167.965, 6.338, 9.452]
+      }
+    ]
+  }
+}

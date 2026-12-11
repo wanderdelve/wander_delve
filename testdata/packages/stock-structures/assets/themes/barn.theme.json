@@ -1,0 +1,35 @@
+{
+  "id": "barn",
+  "name": "Barn",
+  "walls": {
+    "outside": "woodgrain",
+    "inside": "woodgrain"
+  },
+  "floor": "packedEarth",
+  "roof": "shingles",
+  "stairs": "woodgrain",
+  "ramp": "packedEarth",
+  "foundation": "stoneBlocks",
+  "trim": {
+    "surface": "woodgrain",
+    "corners": true,
+    "beams": true
+  },
+  "door": "planked",
+  "window": "shuttered",
+  "light": "lamp",
+  "thickness": {
+    "wall": 1,
+    "floor": 1,
+    "roof": 1
+  },
+  "scatter": {
+    "floors": {
+      "straw": 1,
+      "stains": 0.3
+    },
+    "ceilings": {
+      "cobwebs": 0.4
+    }
+  }
+}

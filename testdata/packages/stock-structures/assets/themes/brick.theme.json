@@ -1,0 +1,60 @@
+{
+  "id": "brick",
+  "name": "Brick",
+  "walls": {
+    "outside": "brick",
+    "inside": "plaster"
+  },
+  "floor": "floorboards",
+  "roof": "clayTiles",
+  "stairs": "woodgrain",
+  "ramp": "stone",
+  "foundation": "stoneBlocks",
+  "trim": {
+    "surface": "stoneBlocks",
+    "corners": true,
+    "sills": true,
+    "base": "stoneBlocks",
+    "inside": {
+      "baseboard": true,
+      "crown": true
+    }
+  },
+  "door": "round-door",
+  "window": "round-leaded",
+  "light": "lamp",
+  "thickness": {
+    "wall": 1,
+    "floor": 1,
+    "roof": 1
+  },
+  "objects": {
+    "builtIn": [
+      "stock-objects:b0b7405w",
+      "stock-objects:b06pun0t"
+    ],
+    "furnishing": [
+      "stock-objects:b0vej6yg",
+      "stock-objects:b0oowbpv",
+      "stock-objects:b0sgk1od",
+      "stock-objects:b1emjghy",
+      "stock-objects:b18cratz",
+      "stock-objects:b1kv8lmp",
+      "stock-objects:b15lwh1u",
+      "stock-objects:b077sbp9",
+      "stock-objects:b0b0drsn"
+    ]
+  },
+  "scatter": {
+    "walls": {
+      "cracks": 0.2,
+      "damp": 0.2
+    },
+    "floors": {
+      "stains": 0.2
+    },
+    "ceilings": {
+      "soot": 0.3
+    }
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "id": "reed",
+  "name": "Reed",
+  "walls": {
+    "outside": {
+      "color": "#b0a066",
+      "preset": "thatch"
+    },
+    "inside": {
+      "color": "#9a8a5a",
+      "preset": "thatch"
+    }
+  },
+  "floor": {
+    "color": "#a08060",
+    "preset": "floorboards"
+  },
+  "roof": {
+    "color": "#a89458",
+    "preset": "thatch"
+  },
+  "stairs": "woodgrain",
+  "ramp": "packedEarth",
+  "foundation": "logs",
+  "trim": {
+    "surface": {
+      "color": "#8c7a4c",
+      "preset": "thatch"
+    },
+    "corners": true,
+    "beams": false
+  },
+  "door": "pointed-arch",
+  "window": "latticed",
+  "light": "lamp",
+  "thickness": {
+    "wall": 1,
+    "floor": 1,
+    "roof": 1
+  },
+  "objects": {
+    "builtIn": [
+      "stock-objects:b1b2tcrz"
+    ],
+    "furnishing": [
+      "stock-objects:b0jwa4yg",
+      "stock-objects:b178bwrc",
+      "stock-objects:b1he750l",
+      "stock-objects:bmark008",
+      "stock-objects:bcoas010",
+      "stock-objects:b12lf7ly",
+      "stock-objects:bband005",
+      "stock-objects:b1pxswdq",
+      "stock-objects:b1559ckm",
+      "stock-objects:bmark002",
+      "stock-objects:b077sbp9",
+      "stock-objects:b1g67qbs"
+    ]
+  },
+  "scatter": {
+    "walls": {
+      "damp": 0.4,
+      "moss": 0.2,
+      "cobwebs": 0.1
+    },
+    "floors": {
+      "straw": 0.6,
+      "stains": 0.2
+    },
+    "ceilings": {
+      "damp": 0.3,
+      "cobwebs": 0.2
+    }
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "id": "dungeon",
+  "name": "Dungeon",
+  "walls": {
+    "outside": "dirtyStone",
+    "inside": "dirtyStone"
+  },
+  "floor": "flagstones",
+  "roof": "roughRock",
+  "stairs": "dirtyStone",
+  "ramp": "dirtyStone",
+  "foundation": "roughRock",
+  "trim": {
+    "surface": "roughRock",
+    "corners": true,
+    "base": "roughRock"
+  },
+  "door": "round-arch",
+  "window": "plain",
+  "light": "brazier",
+  "thickness": {
+    "wall": 2,
+    "floor": 1.5,
+    "roof": 1.5
+  },
+  "objects": {
+    "builtIn": [
+      "stock-objects:b0u1kdna",
+      "stock-objects:b11lgaue",
+      "stock-objects:b0aegcos",
+      "stock-objects:b0oj0u89",
+      "stock-objects:b0ycfb1u",
+      "stock-objects:b02ltfwd",
+      "stock-objects:b1doh7fl"
+    ],
+    "furnishing": [
+      "stock-objects:b0f7dczv",
+      "stock-objects:b1djleu6",
+      "stock-objects:b0zjuog2",
+      "stock-objects:b023aso8",
+      "stock-objects:b0ldn7zq",
+      "stock-objects:b0edvz0e",
+      "stock-objects:b15h1eh0",
+      "stock-objects:b1ih3l0t",
+      "stock-objects:b13452ye",
+      "stock-objects:b04mcwn7",
+      "stock-objects:b0x9tw20",
+      "stock-objects:bvill016",
+      "stock-objects:b1pxswdq"
+    ]
+  },
+  "scatter": {
+    "walls": {
+      "cracks": 1,
+      "damp": 0.8,
+      "moss": 0.5,
+      "blood": 0.4,
+      "scrawl": 0.4,
+      "soot": 0.3,
+      "cobwebs": 0.5
+    },
+    "floors": {
+      "cracks": 0.8,
+      "stains": 0.8,
+      "blood": 0.5,
+      "straw": 0.6,
+      "scorch": 0.2
+    },
+    "ceilings": {
+      "cracks": 0.5,
+      "damp": 0.6,
+      "cobwebs": 0.6,
+      "soot": 0.3
+    }
+  }
+}

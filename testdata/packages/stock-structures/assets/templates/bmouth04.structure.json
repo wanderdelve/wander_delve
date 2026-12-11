@@ -1,0 +1,59 @@
+{
+  "id": "bmouth04",
+  "name": "natural cave mouth, cliff",
+  "tags": [
+    "cave",
+    "mouth",
+    "natural",
+    "cliff"
+  ],
+  "slabs": [],
+  "objects": [
+    {
+      "type": "stock-objects:b0bhzku6",
+      "at": [
+        0,
+        3.62
+      ],
+      "yaw": 0,
+      "scale": 1,
+      "y": 17.5
+    },
+    {
+      "type": "stock-objects:b16qd45g",
+      "at": [
+        -11.5,
+        2.62
+      ],
+      "yaw": 0.26,
+      "scale": 1
+    },
+    {
+      "type": "stock-objects:b17kbx8d",
+      "at": [
+        11.5,
+        3.62
+      ],
+      "yaw": 3.32,
+      "scale": 1
+    },
+    {
+      "type": "stock-objects:b1uv9x10",
+      "at": [
+        -13.5,
+        -6
+      ],
+      "yaw": 0.7,
+      "scale": 1
+    },
+    {
+      "type": "stock-objects:b1vf94ey",
+      "at": [
+        12.5,
+        -7
+      ],
+      "yaw": 5.06,
+      "scale": 1
+    }
+  ]
+}

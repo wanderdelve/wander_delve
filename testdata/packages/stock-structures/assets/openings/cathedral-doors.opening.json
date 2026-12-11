@@ -1,0 +1,8 @@
+{
+  "id": "cathedral-doors",
+  "name": "Cathedral doors",
+  "frame": "square",
+  "head": "pointed",
+  "door": "double",
+  "surface": "marble"
+}

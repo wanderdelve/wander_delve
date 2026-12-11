@@ -1,0 +1,6 @@
+{
+  "id": "portcullis",
+  "name": "Raised portcullis",
+  "frame": "square",
+  "portcullis": true
+}

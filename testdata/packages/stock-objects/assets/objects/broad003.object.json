@@ -1,0 +1,34 @@
+{
+  "palette": [
+    {
+      "color": "#7a766e",
+      "param": true,
+      "name": "cobbles"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "box",
+      "size": [8, 0.2, 8],
+      "at": [0, 0.1, 0],
+      "turn": [0, 0, 0],
+      "color": 0,
+      "tile": {
+        "image": "bicobbl0",
+        "every": 2,
+        "jitter": 0.2
+      }
+    }
+  ],
+  "blocksSight": false,
+  "walkThrough": true,
+  "footprint": {
+    "open": 5.66
+  },
+  "height": 0.2,
+  "solid": {
+    "pieces": [],
+    "walkThrough": true,
+    "blocksSight": false
+  }
+}

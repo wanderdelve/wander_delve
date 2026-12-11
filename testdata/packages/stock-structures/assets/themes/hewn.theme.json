@@ -1,0 +1,56 @@
+{
+  "id": "hewn",
+  "name": "Hewn rock",
+  "walls": {
+    "outside": "roughRock",
+    "inside": "roughRock"
+  },
+  "floor": "packedEarth",
+  "roof": "roughRock",
+  "stairs": "roughRock",
+  "ramp": "roughRock",
+  "foundation": "roughRock",
+  "trim": {
+    "surface": "woodgrain"
+  },
+  "door": "frame",
+  "window": "plain",
+  "light": "brazier",
+  "thickness": {
+    "wall": 3,
+    "floor": 1.5,
+    "roof": 2
+  },
+  "objects": {
+    "builtIn": [
+      "stock-objects:b1b2tcrz",
+      "stock-objects:bcave004"
+    ],
+    "furnishing": [
+      "stock-objects:bcave026",
+      "stock-objects:bcave002",
+      "stock-objects:b1oprcgf",
+      "stock-objects:b1pxswdq",
+      "stock-objects:b01tbbs0",
+      "stock-objects:bvill001"
+    ]
+  },
+  "scatter": {
+    "walls": {
+      "cracks": 0.6,
+      "soot": 0.3,
+      "moss": 0.3,
+      "damp": 0.3
+    },
+    "floors": {
+      "cracks": 0.3,
+      "straw": 0.4,
+      "stains": 0.3
+    },
+    "ceilings": {
+      "soot": 0.4,
+      "cracks": 0.3,
+      "cobwebs": 0.3
+    }
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "id": "cottage",
+  "name": "Cottage",
+  "walls": {
+    "outside": "plaster",
+    "inside": "plaster"
+  },
+  "floor": "floorboards",
+  "roof": "thatch",
+  "stairs": "woodgrain",
+  "ramp": "stone",
+  "foundation": "stoneBlocks",
+  "trim": {
+    "surface": "woodgrain",
+    "corners": true,
+    "beams": true,
+    "sills": true,
+    "base": "stone",
+    "inside": {
+      "baseboard": true
+    }
+  },
+  "door": "planked",
+  "window": "shuttered",
+  "light": "candle",
+  "thickness": {
+    "wall": 1,
+    "floor": 1,
+    "roof": 1
+  },
+  "objects": {
+    "builtIn": [
+      "stock-objects:b0b7405w",
+      "stock-objects:b1b2tcrz"
+    ],
+    "furnishing": [
+      "stock-objects:b1gac5dt",
+      "stock-objects:b0vej6yg",
+      "stock-objects:b0lccgng",
+      "stock-objects:bhome012",
+      "stock-objects:b1emjghy",
+      "stock-objects:b0ypqb48",
+      "stock-objects:bhome009",
+      "stock-objects:bhome015",
+      "stock-objects:bhome014",
+      "stock-objects:bhome007",
+      "stock-objects:bhome010"
+    ]
+  },
+  "scatter": {
+    "walls": {
+      "cracks": 0.2,
+      "damp": 0.2
+    },
+    "floors": {
+      "stains": 0.3,
+      "straw": 0.2
+    },
+    "ceilings": {
+      "soot": 0.4,
+      "cobwebs": 0.2
+    }
+  }
+}

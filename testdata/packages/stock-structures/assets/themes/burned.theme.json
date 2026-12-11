@@ -1,0 +1,83 @@
+{
+  "id": "burned",
+  "name": "Burned",
+  "walls": {
+    "outside": {
+      "color": "#5a554e",
+      "preset": "stoneBlocks"
+    },
+    "inside": {
+      "color": "#4e4842",
+      "preset": "plaster"
+    }
+  },
+  "floor": {
+    "color": "#4a4440",
+    "preset": "floorboards"
+  },
+  "roof": {
+    "color": "#3a3430",
+    "preset": "shingles"
+  },
+  "stairs": {
+    "color": "#2e2622",
+    "preset": "woodgrain"
+  },
+  "ramp": "dirtyStone",
+  "foundation": {
+    "color": "#5a554e",
+    "preset": "stoneBlocks"
+  },
+  "trim": {
+    "surface": {
+      "color": "#2e2622",
+      "preset": "woodgrain"
+    },
+    "corners": false,
+    "beams": true
+  },
+  "door": "ruined",
+  "window": "ruined",
+  "light": "none",
+  "thickness": {
+    "wall": 1.5,
+    "floor": 1,
+    "roof": 1
+  },
+  "objects": {
+    "builtIn": [
+      "stock-objects:b1ojx1wn",
+      "stock-objects:b1b2tcrz"
+    ],
+    "furnishing": [
+      "stock-objects:b0akm1ql",
+      "stock-objects:b09qn8no",
+      "stock-objects:b0a0mucn",
+      "stock-objects:b16e224c",
+      "stock-objects:b18rfy4r",
+      "stock-objects:b191fjtq",
+      "stock-objects:b19bf5ip",
+      "stock-objects:b1rsi7kg",
+      "stock-objects:bruin014",
+      "stock-objects:b1559ckm",
+      "stock-objects:bwood013",
+      "stock-objects:b1hq7w6l"
+    ]
+  },
+  "scatter": {
+    "walls": {
+      "soot": 1.4,
+      "cracks": 0.6,
+      "cobwebs": 0.2
+    },
+    "floors": {
+      "scorch": 1.2,
+      "stains": 0.4,
+      "cracks": 0.3
+    },
+    "ceilings": {
+      "soot": 1.4,
+      "cracks": 0.3
+    }
+  }
+}

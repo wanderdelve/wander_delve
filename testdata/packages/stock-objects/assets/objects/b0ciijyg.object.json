@@ -1,0 +1,123 @@
+{
+  "palette": [
+    {
+      "color": "#7c7a74",
+      "param": true,
+      "name": "stone"
+    },
+    {
+      "color": "#ffd27a",
+      "param": true,
+      "name": "glow"
+    },
+    {
+      "color": "#ffc23a"
+    },
+    {
+      "color": "#fff2b0"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "box",
+      "size": [1.8, 0.5, 1.8],
+      "at": [0, 0.25, 0],
+      "turn": [0, 0, 0],
+      "color": 0
+    },
+    {
+      "type": "cylinder",
+      "size": [0.7, 2.5, 0.7],
+      "at": [0, 1.75, 0],
+      "turn": [0, 0, 0],
+      "color": 0
+    },
+    {
+      "type": "box",
+      "size": [1.4, 1.1, 1.4],
+      "at": [0, 3.55, 0],
+      "turn": [0, 0, 0],
+      "color": 0
+    },
+    {
+      "type": "box",
+      "size": [0.9, 0.7, 1.42],
+      "at": [0, 3.55, 0],
+      "turn": [0, 0, 0],
+      "color": 1,
+      "cut": true
+    },
+    {
+      "type": "pyramid",
+      "size": [2, 1, 2],
+      "at": [0, 4.6, 0],
+      "turn": [0, 0, 0],
+      "color": 0
+    },
+    {
+      "type": "flowingSurface",
+      "size": [0.16, 0.35, 0.16],
+      "at": [0, 3.4, 0],
+      "turn": [0, 0, 0],
+      "color": 2,
+      "surface": "flame",
+      "ramp": 3,
+      "dissolve": {
+        "end": 0.5,
+        "edges": 0.6
+      },
+      "sway": {
+        "reach": 0.03
+      },
+      "speed": 1.6,
+      "tubes": ["AAgAf_gAAHgAgAgAAIgAgBgAAEgAgBgAADgAgCgAAA", "AAgAf_gAAFgAgAgAAGgAgAgAADgAgBgAACgAgBgAAA", "AAgAf_gAAFgAf_gAAGgAgAgAADgAgAgAACgAgBgAAA"]
+    }
+  ],
+  "light": {
+    "color": "#ffb86b",
+    "motion": "steady",
+    "night": true,
+    "radius": 45,
+    "strength": 1.2,
+    "at": [0, 3.55, 0]
+  },
+  "footprint": {
+    "rect": [2, 2]
+  },
+  "height": 5.1,
+  "solid": {
+    "pieces": [
+      {
+        "type": "box",
+        "size": [1.8, 0.5, 1.8],
+        "at": [0, 0.25, 0],
+        "turn": [0, 0, 0]
+      },
+      {
+        "type": "cylinder",
+        "size": [0.7, 2.5, 0.7],
+        "at": [0, 1.75, 0],
+        "turn": [0, 0, 0]
+      },
+      {
+        "type": "box",
+        "size": [1.4, 1.1, 1.4],
+        "at": [0, 3.55, 0],
+        "turn": [0, 0, 0]
+      },
+      {
+        "type": "box",
+        "size": [0.9, 0.7, 1.42],
+        "at": [0, 3.55, 0],
+        "turn": [0, 0, 0],
+        "cut": true
+      },
+      {
+        "type": "pyramid",
+        "size": [2, 1, 2],
+        "at": [0, 4.6, 0],
+        "turn": [0, 0, 0]
+      }
+    ]
+  }
+}

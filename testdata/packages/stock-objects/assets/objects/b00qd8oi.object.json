@@ -1,0 +1,32 @@
+{
+  "palette": [
+    {
+      "color": "#c4b6a8",
+      "param": true,
+      "name": "bark"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "tubes",
+      "size": [5.85, 2.96, 6.47],
+      "at": [-0.1, 0.9, 0.1],
+      "turn": [0, 0, 0],
+      "color": 0,
+      "tubes": ["AAfrf0f2Acf3gCf4AYf_gGf9AVgGgGgEASgQgCgLAOgcf0gPAL", "AAf2f0fqAff6f_f1AcgAgHf_AYgDgIgMAUgDgAgTAQgKf0gfAN", "AAgMf0fjAfgJgBfsAbgHgJf5AYgHgHgHAUgIf-gOAQgGf0gbAM", "AAflf0f9Aafpf9gBAXfygFgFAUf5gEgJARf9f-gJANgGf0gPAK", "AAf9f0fiAhf8gBfuAdf2gMf3AZfxgNgBAVfzgDgRARfuf0gZAN", "AAgVf0fxAYgLgBf3AVgCgLf5ASf7gLf7AQfzgBgCANfpf0gDAK"],
+      "bark": "ridged",
+      "sides": 8
+    }
+  ],
+  "blocksSight": false,
+  "size": [0.9, 1.1],
+  "colorVary": 0.1,
+  "footprint": {
+    "circle": 3.5
+  },
+  "height": 2.38,
+  "solid": {
+    "pieces": [],
+    "blocksSight": false
+  }
+}

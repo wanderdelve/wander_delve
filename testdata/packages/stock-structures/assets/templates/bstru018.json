@@ -1,0 +1,10 @@
+{
+  "name": "bridge",
+  "tags": [
+    "bridge",
+    "water",
+    "road"
+  ],
+  "collection": "waterside",
+  "file": "bstru018.structure.json"
+}

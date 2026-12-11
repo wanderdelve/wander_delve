@@ -1,0 +1,52 @@
+{
+  "palette": [
+    {
+      "color": "#8a929c",
+      "param": true,
+      "name": "stone"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "cone",
+      "size": [2.807, 8.718, 2.807],
+      "at": [0, 4.359, 0],
+      "turn": [0, 0, 0],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "cone",
+      "size": [1.412, 1.52, 1.412],
+      "at": [-0.543, 0.76, 1.895],
+      "turn": [0, 0, 0],
+      "color": 0
+    }
+  ],
+  "size": [0.9, 1.1],
+  "colorVary": 0.1,
+  "footprint": {
+    "rect": [2.81, 5.2]
+  },
+  "height": 8.72,
+  "solid": {
+    "pieces": [
+      {
+        "type": "cone",
+        "size": [2.807, 8.718, 2.807],
+        "at": [0, 4.359, 0],
+        "turn": [0, 0, 0]
+      },
+      {
+        "type": "cone",
+        "size": [1.412, 1.52, 1.412],
+        "at": [-0.543, 0.76, 1.895],
+        "turn": [0, 0, 0]
+      }
+    ]
+  }
+}

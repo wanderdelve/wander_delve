@@ -1,0 +1,10 @@
+{
+  "name": "stone arch bridge",
+  "tags": [
+    "bridge",
+    "road",
+    "town"
+  ],
+  "collection": "bridges",
+  "file": "bstru097.structure.json"
+}

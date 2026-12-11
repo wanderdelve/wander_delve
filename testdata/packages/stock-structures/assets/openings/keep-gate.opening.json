@@ -1,0 +1,7 @@
+{
+  "id": "keep-gate",
+  "name": "Keep gate",
+  "frame": "square",
+  "door": "iron",
+  "portcullis": true
+}

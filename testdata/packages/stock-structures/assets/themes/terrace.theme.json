@@ -1,0 +1,24 @@
+{
+  "id": "terrace",
+  "name": "Open terrace",
+  "walls": {
+    "outside": "stoneBlocks",
+    "inside": "stone"
+  },
+  "floor": "flagstones",
+  "roof": "slateTiles",
+  "stairs": "stone",
+  "ramp": "stone",
+  "foundation": "stoneBlocks",
+  "trim": {
+    "surface": "stone"
+  },
+  "door": "frame",
+  "window": "plain",
+  "light": "none",
+  "thickness": {
+    "wall": 2,
+    "floor": 1.5,
+    "roof": 1
+  }
+}

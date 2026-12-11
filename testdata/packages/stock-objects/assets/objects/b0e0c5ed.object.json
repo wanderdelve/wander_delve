@@ -1,0 +1,118 @@
+{
+  "palette": [
+    {
+      "color": "#8a6a44",
+      "param": true,
+      "name": "wood"
+    },
+    {
+      "color": "#6a5034",
+      "param": false
+    },
+    {
+      "color": "#2d2721",
+      "param": false
+    },
+    {
+      "color": "#3c352e",
+      "param": false
+    },
+    {
+      "color": "#474038",
+      "param": false
+    },
+    {
+      "color": "#523f30",
+      "param": false
+    },
+    {
+      "color": "#504840",
+      "param": false
+    },
+    {
+      "color": "#5a5045",
+      "param": false
+    },
+    {
+      "color": "#735845",
+      "param": false
+    },
+    {
+      "color": "#686464",
+      "param": false
+    },
+    {
+      "color": "#686e76",
+      "param": false
+    },
+    {
+      "color": "#906739",
+      "param": false
+    },
+    {
+      "color": "#777575",
+      "param": false
+    },
+    {
+      "color": "#828388",
+      "param": false
+    }
+  ],
+  "pieces": [
+    {
+      "type": "box",
+      "size": [2.72, 0.16, 0.16],
+      "at": [0, 4.42, 0],
+      "turn": [0, 0, 0],
+      "color": 0
+    },
+    {
+      "type": "box",
+      "size": [2.72, 0.16, 0.16],
+      "at": [0, 6.38, 0],
+      "turn": [0, 0, 0],
+      "color": 0
+    },
+    {
+      "type": "box",
+      "size": [0.16, 1.8, 0.16],
+      "at": [-1.28, 5.4, 0],
+      "turn": [0, 0, 0],
+      "color": 0
+    },
+    {
+      "type": "box",
+      "size": [0.16, 1.8, 0.16],
+      "at": [1.28, 5.4, 0],
+      "turn": [0, 0, 0],
+      "color": 0
+    },
+    {
+      "type": "box",
+      "size": [2.4, 1.8, 0.1],
+      "at": [0, 5.4, -0.03],
+      "turn": [0, 0, 0],
+      "color": 2,
+      "decals": [
+        {
+          "image": "bihqgk08",
+          "face": "0,0,1",
+          "at": [0.5, 0.5],
+          "size": [2.4, 1.8],
+          "turn": 0
+        }
+      ]
+    }
+  ],
+  "blocksSight": false,
+  "walkThrough": true,
+  "footprint": {
+    "open": 1.36
+  },
+  "height": 6.46,
+  "solid": {
+    "pieces": [],
+    "walkThrough": true,
+    "blocksSight": false
+  }
+}

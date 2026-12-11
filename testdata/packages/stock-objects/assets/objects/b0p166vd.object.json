@@ -1,0 +1,85 @@
+{
+  "palette": [
+    {
+      "color": "#c4baa6",
+      "param": true,
+      "name": "bleached wood"
+    },
+    {
+      "color": "#a8a090",
+      "param": false
+    }
+  ],
+  "pieces": [
+    {
+      "type": "tubes",
+      "size": [12.06, 4.81, 11.9],
+      "at": [0.2, 1.7, -0.5],
+      "turn": [0, 0, 0],
+      "color": 0,
+      "tubes": ["AAf-frgFFSf-gDgFE1f-gYgFEY", "AAgPgDgFBkgjf4gFBVg6ftgGAt", "AAgFgDgUBxgOf4gmBggXftg4Az", "AAfygDgRBtfjf4geBdfUftgsAx", "AAfwgDf7Bvfff4fwBffHftffAy", "AAgFgDf1BqgMf4fjBagYftfHAw"],
+      "sides": 8,
+      "tile": {
+        "image": "bigrain0",
+        "every": 2.5,
+        "jitter": 0.15
+      }
+    },
+    {
+      "type": "pyramid",
+      "size": [1.462, 1.036, 1.172],
+      "at": [-1.893, 4.163, -0.728],
+      "turn": [54.902, 4.202, -0.107],
+      "color": 1
+    },
+    {
+      "type": "pyramid",
+      "size": [2.081, 0.78, 1.167],
+      "at": [1.293, 4.035, -1.563],
+      "turn": [186.496, -8.765, -11.023],
+      "color": 1
+    },
+    {
+      "type": "pyramid",
+      "size": [1.596, 0.632, 1.418],
+      "at": [-1.513, 3.961, 1.351],
+      "turn": [182.399, -9.977, -11.261],
+      "color": 1
+    }
+  ],
+  "size": [0.9, 1.1],
+  "colorVary": 0.1,
+  "footprint": {
+    "circle": 7.44
+  },
+  "height": 4.72,
+  "solid": {
+    "pieces": [
+      {
+        "type": "tubes",
+        "at": [0.2, 1.7, -0.5],
+        "turn": [0, 0, 0],
+        "tubes": ["AAf-frgFFSf-gDgFE1f-gYgFEY", "AAgPgDgFBkgjf4gFBVg6ftgGAt", "AAgFgDgUBxgOf4gmBggXftg4Az", "AAfygDgRBtfjf4geBdfUftgsAx", "AAfwgDf7Bvfff4fwBffHftffAy", "AAgFgDf1BqgMf4fjBagYftfHAw"],
+        "sides": 8
+      },
+      {
+        "type": "pyramid",
+        "size": [1.462, 1.036, 1.172],
+        "at": [-1.893, 4.163, -0.728],
+        "turn": [54.902, 4.202, -0.107]
+      },
+      {
+        "type": "pyramid",
+        "size": [2.081, 0.78, 1.167],
+        "at": [1.293, 4.035, -1.563],
+        "turn": [186.496, -8.765, -11.023]
+      },
+      {
+        "type": "pyramid",
+        "size": [1.596, 0.632, 1.418],
+        "at": [-1.513, 3.961, 1.351],
+        "turn": [182.399, -9.977, -11.261]
+      }
+    ]
+  }
+}

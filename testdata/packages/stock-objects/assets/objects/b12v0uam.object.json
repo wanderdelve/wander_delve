@@ -1,0 +1,93 @@
+{
+  "palette": [
+    {
+      "color": "#8c949c",
+      "param": true,
+      "name": "stone"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "sphere",
+      "size": [4.147, 4.09, 3.865],
+      "at": [0, 1.945, 0],
+      "turn": [160.916, 3.155, 5.036],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [2.443, 1.969, 2.322],
+      "at": [0.298, 1.723, -0.658],
+      "turn": [12.117, -19.564, 15.331],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [3.39, 3.243, 3.222],
+      "at": [0.449, 1.568, 0.253],
+      "turn": [162.816, -5.514, 2.584],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [3.372, 2.909, 3.205],
+      "at": [0.669, 2.365, 0.273],
+      "turn": [32.659, -7.538, -10.701],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    }
+  ],
+  "size": [0.9, 1.1],
+  "colorVary": 0.1,
+  "footprint": {
+    "circle": 3.1
+  },
+  "height": 4.3,
+  "solid": {
+    "pieces": [
+      {
+        "type": "sphere",
+        "size": [4.147, 4.09, 3.865],
+        "at": [0, 1.945, 0],
+        "turn": [160.916, 3.155, 5.036]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [2.443, 1.969, 2.322],
+        "at": [0.298, 1.723, -0.658],
+        "turn": [12.117, -19.564, 15.331]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [3.39, 3.243, 3.222],
+        "at": [0.449, 1.568, 0.253],
+        "turn": [162.816, -5.514, 2.584]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [3.372, 2.909, 3.205],
+        "at": [0.669, 2.365, 0.273],
+        "turn": [32.659, -7.538, -10.701]
+      }
+    ]
+  }
+}

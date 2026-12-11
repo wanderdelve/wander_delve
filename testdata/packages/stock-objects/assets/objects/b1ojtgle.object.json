@@ -1,0 +1,93 @@
+{
+  "palette": [
+    {
+      "color": "#8c949c",
+      "param": true,
+      "name": "stone"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "sphere",
+      "size": [4.647, 3.521, 3.987],
+      "at": [0, 1.654, 0],
+      "turn": [137.598, -7.605, 1.044],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [3.47, 2.473, 3.122],
+      "at": [0.52, 1.641, 0.312],
+      "turn": [350.834, -24.442, 1.707],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [3.415, 2.404, 3.073],
+      "at": [0.707, 1.502, 0.806],
+      "turn": [25.717, -25.921, -31.563],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [3.465, 2.791, 3.118],
+      "at": [0.143, 1.927, 0.645],
+      "turn": [127.674, -20.669, 5.021],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    }
+  ],
+  "size": [0.9, 1.1],
+  "colorVary": 0.1,
+  "footprint": {
+    "circle": 3.44
+  },
+  "height": 3.92,
+  "solid": {
+    "pieces": [
+      {
+        "type": "sphere",
+        "size": [4.647, 3.521, 3.987],
+        "at": [0, 1.654, 0],
+        "turn": [137.598, -7.605, 1.044]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [3.47, 2.473, 3.122],
+        "at": [0.52, 1.641, 0.312],
+        "turn": [350.834, -24.442, 1.707]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [3.415, 2.404, 3.073],
+        "at": [0.707, 1.502, 0.806],
+        "turn": [25.717, -25.921, -31.563]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [3.465, 2.791, 3.118],
+        "at": [0.143, 1.927, 0.645],
+        "turn": [127.674, -20.669, 5.021]
+      }
+    ]
+  }
+}

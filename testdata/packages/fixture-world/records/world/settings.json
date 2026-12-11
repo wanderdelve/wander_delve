@@ -1,0 +1,14 @@
+{
+  "origins": [
+    {
+      "origin": "stock/human",
+      "spawns": [
+        {
+          "continent": "main",
+          "at": [256, 51.2]
+        }
+      ]
+    }
+  ],
+  "name": "Fixture"
+}

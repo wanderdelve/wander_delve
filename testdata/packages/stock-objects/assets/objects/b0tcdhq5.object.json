@@ -1,0 +1,94 @@
+{
+  "palette": [
+    {
+      "color": "#e6f4d4",
+      "param": true,
+      "name": "leaves"
+    },
+    {
+      "color": "#e6e2dc",
+      "param": true,
+      "name": "bark"
+    },
+    {
+      "color": "#4e6e30",
+      "param": true,
+      "name": "shade"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "cards",
+      "size": [6.68, 4.62, 5.96],
+      "at": [0.5, 1.9, 0],
+      "turn": [0, 0, 0],
+      "color": 0,
+      "sheet": "broadleaf",
+      "kinds": [
+        {
+          "cell": 0,
+          "size": [2.209242360703647, 2.209242360703647],
+          "pivot": "middle"
+        },
+        {
+          "cell": 1,
+          "size": [2.209242360703647, 2.209242360703647],
+          "pivot": "middle"
+        },
+        {
+          "cell": 2,
+          "size": [2.209242360703647, 2.209242360703647],
+          "pivot": "middle"
+        },
+        {
+          "cell": 3,
+          "size": [2.209242360703647, 2.209242360703647],
+          "pivot": "middle"
+        }
+      ],
+      "crown": [-0.1, -0.1, 0.2],
+      "cards": ["cAoCQA7xUIkUBX9P4cfP2ZT7IAwCoQsCbb9oBwNPw35bD_n_Pxlw3zeL-H-wIQgbxlD9n-Pz-u4AaUAn_P7kBX5hEA4Cv-XBYJeEAn_P4-u4Lib8oAwDqwkPkT9n9v1_Pz1mcBH-wDQhL-lL9oDP1vOsFkEAYDQLSBj-lD9YCP9ivoQZb84DwBPxICgT-4Bv6mQjviUA39v6gPf0kcD4AQFvvsNiEDX-wBcRfwZECYAQFPOr5gMBIAQMFvz_lMAIBQM9-v5eD_oDQIchUQkD_oDP9g-4RfMA3_v-jBESfUAX-QP2_sFacBIBQATQoJaECoAQNr_P-jcCICv88Oj-dMD4BwBkwkRm", "MCoDwDrvn2hL-3_v7NgD-dMC4AQD3w76db9oBQFYvDyfECIAv4GAvweD-4AwGdgYLdMBn_v3eAoRfUA4Bv5oeoCmECn-wAvwcJcEA4Dv5rvD8cEAIBwP3AMDdT_4DQD7A0KdMBn-wBF_DzbL_4Av49hP-eMA3-QHKhEJgT83_v5TBASiMAYAQIxPANfD_4BwDI_T7bD_YBv9aesPgb-X-QLufvzkD93-wKdhL9b"]
+    },
+    {
+      "type": "tubes",
+      "size": [1.7, 2.16, 2.34],
+      "at": [-0.5, 0.8, -0.3],
+      "turn": [0, 0, 0],
+      "color": 1,
+      "tubes": ["AAgDf2gFAPf_gAgIALf6gKgLAH", "AAgHf2gBAPgBgAf7ALf4gKf1AH", "AAgDf2gCAPf-gAgEALf7gKgGAH"],
+      "bark": "ridged",
+      "sides": 8
+    },
+    {
+      "type": "sphere",
+      "size": [2.946, 2.025, 2.946],
+      "at": [0, 1.546, 0],
+      "turn": [0, 0, 0],
+      "color": 2
+    }
+  ],
+  "blocksSight": false,
+  "size": [0.9, 1.1],
+  "colorVary": 0.1,
+  "footprint": {
+    "rect": [2.95, 2.95]
+  },
+  "height": 4.21,
+  "solid": {
+    "pieces": [
+      {
+        "type": "cards",
+        "size": [6.68, 4.62, 5.96],
+        "at": [0.5, 1.9, 0],
+        "turn": [0, 0, 0]
+      },
+      {
+        "type": "sphere",
+        "size": [2.946, 2.025, 2.946],
+        "at": [0, 1.546, 0],
+        "turn": [0, 0, 0]
+      }
+    ],
+    "blocksSight": false
+  }
+}

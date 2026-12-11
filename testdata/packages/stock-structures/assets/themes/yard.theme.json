@@ -1,0 +1,24 @@
+{
+  "id": "yard",
+  "name": "Open yard",
+  "walls": {
+    "outside": "roughRock",
+    "inside": "roughRock"
+  },
+  "floor": "packedEarth",
+  "roof": "shingles",
+  "stairs": "stone",
+  "ramp": "packedEarth",
+  "foundation": "stoneBlocks",
+  "trim": {
+    "surface": "roughRock"
+  },
+  "door": "frame",
+  "window": "plain",
+  "light": "none",
+  "thickness": {
+    "wall": 1,
+    "floor": 1,
+    "roof": 1
+  }
+}

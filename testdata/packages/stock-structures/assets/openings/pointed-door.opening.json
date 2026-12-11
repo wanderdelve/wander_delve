@@ -1,0 +1,7 @@
+{
+  "id": "pointed-door",
+  "name": "Pointed-arched door",
+  "frame": "square",
+  "head": "pointed",
+  "door": "plank"
+}

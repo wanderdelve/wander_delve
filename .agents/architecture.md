@@ -45,7 +45,7 @@ The game's own data and the fixtures came from the client and the Go server in `
 | `data/stock/class-refs.json` | where a class names its parts, from the class schema | `game-server/internal/combat/classrefs.json` |
 | `schema/` | JSON Schemas for world files and messages | `docs/schema/` |
 | `testdata/` | the fixture worlds (`world/`, `cane/`) and shared cases | `game-server/internal/worlds/testdata/` |
-| `testdata/stock-biomes/` | a copy of the stock-biomes package, the biomes tests draw and walk | ours |
+| `testdata/packages/` | a package set for tests: the fixture World `fixture-world`, converted from `testdata/world`, with the stock biomes and structures and samples of the stock objects and trees it places | ours |
 | `crates/wanderdelve-rules/testdata/` | items, combat and schema-reference cases | `game-server/internal/{items,combat,schemarefs}/testdata/` |
 | `crates/wanderdelve-ground/testdata/meshopt-codec.json` | mesh codec cases | `game-server/internal/meshopt/testdata/codec.json` |
 

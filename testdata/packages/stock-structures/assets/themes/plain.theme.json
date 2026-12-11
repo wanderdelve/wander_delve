@@ -1,0 +1,36 @@
+{
+  "id": "plain",
+  "name": "Plain",
+  "walls": {
+    "outside": "plaster",
+    "inside": "plaster"
+  },
+  "floor": "floorboards",
+  "roof": "slateTiles",
+  "stairs": "woodgrain",
+  "ramp": "stone",
+  "foundation": "stoneBlocks",
+  "trim": {},
+  "door": "plain",
+  "window": "plain",
+  "light": "candle",
+  "thickness": {
+    "wall": 1,
+    "floor": 1,
+    "roof": 1
+  },
+  "objects": {
+    "builtIn": [
+      "stock-objects:b0b7405w",
+      "stock-objects:b1b2tcrz"
+    ],
+    "furnishing": [
+      "stock-objects:bvill009",
+      "stock-objects:b0ypqb48",
+      "stock-objects:b1gac5dt",
+      "stock-objects:b1oprcgf",
+      "stock-objects:b1qscayi",
+      "stock-objects:b0vzfcm2"
+    ]
+  }
+}

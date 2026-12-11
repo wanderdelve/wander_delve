@@ -1,0 +1,93 @@
+{
+  "palette": [
+    {
+      "color": "#8c949c",
+      "param": true,
+      "name": "stone"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "sphere",
+      "size": [4.664, 3.787, 4.798],
+      "at": [0, 1.784, 0],
+      "turn": [143.528, 4.205, 9.344],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [3.187, 2.161, 3.226],
+      "at": [0.428, 1.808, 0.48],
+      "turn": [24.851, 26.595, 21.054],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [3.464, 3.112, 3.506],
+      "at": [-0.465, 1.383, -0.312],
+      "turn": [20.641, -30.502, 20.365],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "dodecahedron",
+      "size": [3.183, 2.517, 3.222],
+      "at": [-0.221, 1.92, 0.263],
+      "turn": [351.518, -15.591, 0.389],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    }
+  ],
+  "size": [0.9, 1.1],
+  "colorVary": 0.1,
+  "footprint": {
+    "circle": 3.61
+  },
+  "height": 4.2,
+  "solid": {
+    "pieces": [
+      {
+        "type": "sphere",
+        "size": [4.664, 3.787, 4.798],
+        "at": [0, 1.784, 0],
+        "turn": [143.528, 4.205, 9.344]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [3.187, 2.161, 3.226],
+        "at": [0.428, 1.808, 0.48],
+        "turn": [24.851, 26.595, 21.054]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [3.464, 3.112, 3.506],
+        "at": [-0.465, 1.383, -0.312],
+        "turn": [20.641, -30.502, 20.365]
+      },
+      {
+        "type": "dodecahedron",
+        "size": [3.183, 2.517, 3.222],
+        "at": [-0.221, 1.92, 0.263],
+        "turn": [351.518, -15.591, 0.389]
+      }
+    ]
+  }
+}

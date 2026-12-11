@@ -1,0 +1,6 @@
+{
+  "id": "mullioned",
+  "name": "Mullioned",
+  "frame": "square",
+  "mullions": true
+}

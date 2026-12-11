@@ -1,0 +1,59 @@
+{
+  "id": "cathedral",
+  "name": "Cathedral",
+  "walls": {
+    "outside": "stoneBlocks",
+    "inside": "stone"
+  },
+  "floor": "marble",
+  "roof": "slateTiles",
+  "stairs": "marble",
+  "ramp": "marble",
+  "foundation": "stoneBlocks",
+  "trim": {
+    "surface": "marble",
+    "corners": true,
+    "sills": true,
+    "base": "stoneBlocks",
+    "inside": {
+      "baseboard": true,
+      "crown": true
+    }
+  },
+  "door": "cathedral-doors",
+  "window": "stained",
+  "light": "chandelier",
+  "thickness": {
+    "wall": 2,
+    "floor": 1.5,
+    "roof": 1
+  },
+  "objects": {
+    "builtIn": [
+      "stock-objects:b0a3lof3",
+      "stock-objects:b1bhke80",
+      "stock-objects:b0l2pi5a",
+      "stock-objects:b1ela2ow"
+    ],
+    "furnishing": [
+      "stock-objects:b0hayj26",
+      "stock-objects:b1ukgv0l",
+      "stock-objects:b0qpgbfq",
+      "stock-objects:b13hyie2",
+      "stock-objects:b14sk8ay",
+      "stock-objects:b09qz2v4",
+      "stock-objects:b0n4yzg2",
+      "stock-objects:b05eb6yk",
+      "stock-objects:b00fgh95"
+    ]
+  },
+  "scatter": {
+    "walls": {
+      "fresco": 0.3,
+      "cracks": 0.1
+    },
+    "ceilings": {
+      "painted": 0.4
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "palette": [
+    {
+      "color": "#8a929c",
+      "param": true,
+      "name": "stone"
+    }
+  ],
+  "pieces": [
+    {
+      "type": "pyramid",
+      "size": [4.4, 7, 3.6],
+      "at": [0, 3.5, 0],
+      "turn": [25, 0, 0],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    },
+    {
+      "type": "pyramid",
+      "size": [2.4, 3.2, 2],
+      "at": [2, 1.6, 1],
+      "turn": [70, 0, 0],
+      "color": 0,
+      "tile": {
+        "image": "birock00",
+        "every": 3,
+        "jitter": 0.2
+      }
+    }
+  ],
+  "size": [0.9, 1.1],
+  "colorVary": 0.1,
+  "footprint": {
+    "rect": [6.7, 5.12]
+  },
+  "height": 7,
+  "solid": {
+    "pieces": [
+      {
+        "type": "pyramid",
+        "size": [4.4, 7, 3.6],
+        "at": [0, 3.5, 0],
+        "turn": [25, 0, 0]
+      },
+      {
+        "type": "pyramid",
+        "size": [2.4, 3.2, 2],
+        "at": [2, 1.6, 1],
+        "turn": [70, 0, 0]
+      }
+    ]
+  }
+}
