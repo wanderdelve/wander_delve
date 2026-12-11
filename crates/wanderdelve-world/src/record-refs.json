@@ -2,9 +2,17 @@
   "cave-networks": {
     "root": {
       "props": {
+        "score": {
+          "ref": "common.schema.json#/$defs/scoreRef"
+        },
         "theme": {
           "refers": "asset:cave-themes"
         }
+      }
+    },
+    "defs": {
+      "common.schema.json#/$defs/scoreRef": {
+        "refers": "asset:scores"
       }
     }
   },
@@ -237,6 +245,23 @@
         "needs": [
           "faction"
         ]
+      }
+    }
+  },
+  "locations": {
+    "root": {
+      "props": {
+        "regionScore": {
+          "ref": "common.schema.json#/$defs/scoreRef"
+        },
+        "score": {
+          "ref": "common.schema.json#/$defs/scoreRef"
+        }
+      }
+    },
+    "defs": {
+      "common.schema.json#/$defs/scoreRef": {
+        "refers": "asset:scores"
       }
     }
   },
@@ -869,6 +894,20 @@
             }
           }
         }
+      }
+    }
+  },
+  "zones": {
+    "root": {
+      "props": {
+        "score": {
+          "ref": "common.schema.json#/$defs/scoreRef"
+        }
+      }
+    },
+    "defs": {
+      "common.schema.json#/$defs/scoreRef": {
+        "refers": "asset:scores"
       }
     }
   }

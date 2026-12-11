@@ -141,6 +141,34 @@ pub struct Graveyard {
     pub at: [f64; 2],
 }
 
+/// The graveyards each Land keeps in its `graveyards` records, `{id, name, at}`, on its
+/// continent; another package's Land's ids are `<slug>:<id>`. One that doesn't read is left out.
+fn land_graveyards(source: &Source) -> Vec<Graveyard> {
+    #[derive(Deserialize)]
+    struct Kept {
+        #[serde(default)]
+        id: String,
+        #[serde(default)]
+        name: String,
+        at: [f64; 2],
+    }
+    let mut out = Vec::new();
+    for land in &source.lands {
+        for (id, v) in source.land_records(&land.continent, "graveyards") {
+            match serde_json::from_value::<Kept>(v) {
+                Ok(g) => out.push(Graveyard {
+                    id: source.as_seen(&land.slug, if g.id.is_empty() { &id } else { &g.id }),
+                    name: g.name,
+                    continent: land.continent.clone(),
+                    at: g.at,
+                }),
+                Err(e) => tracing::warn!("worlds: skipping {}'s graveyard {id}: {e}", land.continent),
+            }
+        }
+    }
+    out
+}
+
 /// A training dummy placed on a continent, at a place on it in feet, `[x, z]`.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Dummy {
@@ -467,7 +495,12 @@ impl World {
             creatures,
             npcs,
             placed,
-            graveyards: info.graveyards.unwrap_or_default(),
+            graveyards: info
+                .graveyards
+                .unwrap_or_default()
+                .into_iter()
+                .chain(land_graveyards(&source))
+                .collect(),
             items: Arc::new(library),
             loot_tables,
             profession_drops,
@@ -876,6 +909,7 @@ mod tests {
             r#"{"id": "mine", "name": "Mine", "abilities": [{"id": "jab", "name": "Jab"}]}"#,
         )
         .record("classes", "bad", r#"{"id": "bad", "abilities": "none"}"#)
+        .land("main", "graveyards", r#"[{"id": "g2", "name": "Hill", "at": [7, 8]}]"#)
         .open();
         let ids: Vec<&str> = w.classes.iter().map(|c| c.id.as_str()).collect();
         assert_eq!(ids, vec!["mine", "stock-system:knight"]);
@@ -885,6 +919,12 @@ mod tests {
         assert_eq!(
             (w.graveyards[0].name.as_str(), w.graveyards[0].at),
             ("Glen", [5.0, 6.0])
+        );
+        let hill = &w.graveyards[1];
+        assert_eq!(
+            (hill.id.as_str(), hill.continent.as_str(), hill.at),
+            ("g2", "main", [7.0, 8.0]),
+            "and the Land's own"
         );
         let cloth = &w.profession_drops["tailoring"][0];
         assert!(

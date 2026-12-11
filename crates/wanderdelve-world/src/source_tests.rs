@@ -351,7 +351,7 @@ fn another_packages_land_records_name_things_as_the_world_does() {
 }
 
 #[test]
-fn a_land_package_brings_its_own_npcs_dialogues_and_factions() {
+fn a_land_package_brings_its_own_npcs_dialogues_factions_graveyards_and_scores() {
     let dir = tempfile::tempdir().unwrap();
     let mut isles = Package::new(Manifest::new("isles", "Isles"));
     let put = |r: &mut wanderdelve_source::Records, kind: &str, id: &str, v: Value| {
@@ -376,7 +376,13 @@ fn a_land_package_brings_its_own_npcs_dialogues_and_factions() {
         json!({"id": "fact0001", "name": "Isle Folk"}),
     );
     let mut north = Land::new("north").unwrap();
-    north.settings = map(json!({"name": "North"}));
+    north.settings = map(json!({"name": "North", "score": "isle-song"}));
+    put(
+        &mut north.records,
+        "graveyards",
+        "gy1",
+        json!({"id": "gy1", "name": "Shore", "at": [5, 6]}),
+    );
     put(
         &mut north.records,
         "spawns",
@@ -415,4 +421,13 @@ fn a_land_package_brings_its_own_npcs_dialogues_and_factions() {
     assert_eq!(fisher.faction, "isles:fact0001");
     assert!(world.dialogues.contains_key("isles:talk"));
     assert!(world.faction("isles:fact0001").is_some());
+    let shore = &world.graveyards[0];
+    assert_eq!(
+        (shore.id.as_str(), shore.continent.as_str()),
+        ("isles:gy1", "isles:north")
+    );
+    assert_eq!(
+        world.source.settings().unwrap().unwrap()["continents"][0]["score"],
+        "isles:isle-song"
+    );
 }

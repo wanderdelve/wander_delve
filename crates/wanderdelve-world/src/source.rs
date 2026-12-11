@@ -128,6 +128,12 @@ impl Source {
                 let mut c = Map::new();
                 c.insert("key".into(), Value::from(land.continent.as_str()));
                 c.extend(land.settings.clone());
+                if land.slug != self.slug
+                    && let Some(Value::String(score)) = c.get_mut("score")
+                    && score != "none"
+                {
+                    *score = self.as_seen(&land.slug, score);
+                }
                 Value::Object(c)
             })
             .collect();
@@ -332,6 +338,7 @@ impl Source {
     pub fn seen(&self, from: &str, kind: &str, record: &mut Value) {
         crate::references::rename(kind, record, &|refers, id| match refers {
             "zone" | "profession" | "ability" | "status" | "resource" | "unit" | "specialization" => None,
+            "asset:scores" if id == "none" => None,
             "placed-npc" | "placed-object" => {
                 let (continent, rest) = id.split_once('/')?;
                 Some(format!("{}/{rest}", self.as_seen(from, continent)))
