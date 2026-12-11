@@ -158,7 +158,7 @@ fn naming_a_package_it_doesnt_depend_on_is_reported() {
 }
 
 #[test]
-fn a_land_package_s_records_are_checked_too() {
+fn a_land_package_s_records_are_checked_too_and_cant_change_another_package_s() {
     use serde_json::json;
     use wanderdelve_source::{Land, Manifest, Package};
     let dir = tempfile::tempdir().unwrap();
@@ -172,7 +172,19 @@ fn a_land_package_s_records_are_checked_too() {
     let path = dir.path().join("isles");
     isles.write(&path).unwrap();
 
+    let change = json!({"$overrides": "stock-items:oat-cake", "name": "Oat Bun"});
+    isles
+        .records
+        .insert("items", "bun", change.as_object().unwrap().clone())
+        .unwrap();
+    isles.write(&path).unwrap();
     let done = compact(&path, &packages(dir.path()));
+    let changes = "records/items/bun.json changes \"stock-items:oat-cake\", but only a World's records can change another package's";
+    assert!(
+        done.problems.iter().any(|p| p == changes),
+        "{changes} in {:#?}",
+        done.problems
+    );
     let want = "lands/main/records/quests/q1.json: objectives[0].bring names item nope, which isn't there";
     assert!(
         done.problems.iter().any(|p| p == want),

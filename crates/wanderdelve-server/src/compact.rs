@@ -53,6 +53,9 @@ fn load(source: &Path, packages: &Path, package: &Package, problems: &mut Vec<St
     };
     problems.extend(wanderdelve_ground::biome_assets::biome_problems(&set, slug));
     problems.extend(undeclared(package, &set));
+    if !package.is_world() {
+        problems.extend(changes(package));
+    }
     if package.is_world() {
         match wanderdelve_world::World::read_package(set.clone(), slug) {
             Ok(world) => problems.extend(references(&world, package, true)),
@@ -141,6 +144,22 @@ fn unknown_biomes(set: &PackageSet, all: &[BiomeAsset], slug: &str, key: &str) -
             .collect(),
         Err(e) => vec![format!("{file}: {e}")],
     }
+}
+
+/// The records of a package that isn't a World that change another package's (`$overrides`):
+/// only a World's records change what it's played among.
+fn changes(package: &Package) -> Vec<String> {
+    let mut out = Vec::new();
+    for kind in package.records.kinds() {
+        for (id, record) in package.records.of(kind) {
+            if let Some(target) = record.get(wanderdelve_world::source::OVERRIDES) {
+                out.push(format!(
+                    "records/{kind}/{id}.json changes {target}, but only a World's records can change another package's"
+                ));
+            }
+        }
+    }
+    out
 }
 
 /// What the package's records and placements name from a package of `set` it doesn't depend on
