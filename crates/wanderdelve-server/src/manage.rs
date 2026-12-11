@@ -129,14 +129,15 @@ pub fn supply(root: &Path, folder: &Path, zip: &Path) -> Result<(), String> {
 }
 
 /// A stopped Game's players, as its save file has them, and how they join.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Users {
     pub mode: wanderdelve_protocol::login::Mode,
     pub players: Vec<wanderdelve_saves::PlayerRow>,
 }
 
 /// A change Manage makes to a stopped Game's players and characters.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Change {
     DeletePlayer(i64),
     RestorePlayer(i64),

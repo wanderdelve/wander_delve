@@ -6,7 +6,11 @@
 //! which only the folder's owner can read. The file goes as the server stops.
 //!
 //! Over TLS, the server's own port serves them too, to an admin of the Game logging in with their
-//! name and password (`auth::admin_log_in`). Failed logins are throttled by name.
+//! name and password (`auth::admin_log_in`). Wrong passwords are throttled by name.
+//!
+//! While the Game's stopped, they manage it as the app's Manage does a Game on its machine
+//! (plans/remote-manage-78.md): the same `manage` functions, on the Game's own folder, each
+//! refused while the Game holds its lock.
 
 use std::collections::HashMap;
 use std::net::{Ipv4Addr, SocketAddr};
@@ -16,7 +20,7 @@ use std::time::{Duration, Instant};
 
 use axum::Json;
 use axum::Router;
-use axum::extract::{Query, Request, State};
+use axum::extract::{Path as UrlPath, Query, Request, State};
 use axum::http::{StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
@@ -138,12 +142,105 @@ async fn start_route(State(server): State<Server>) -> Response {
     }
 }
 
+/// A Game as remote Manage shows it: its name, the packages it pins, each installed or not in the
+/// packages folder it loads from, and a newer version of its World installed there.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct GameShown {
+    pub name: String,
+    /// Its World's slug, or "" for none.
+    pub world: String,
+    pub packages: Vec<(wanderdelve_game::Pin, bool)>,
+    pub newer_world: Option<String>,
+}
+
+/// The player an admin login is, on a request that came with one.
+#[derive(Clone, Copy, Debug)]
+struct LoggedIn(i64);
+
+/// Runs `work` on the served Game's folders off the async threads, answering with its JSON, or
+/// with why it was refused: 409, as a running Game is, or 404 for a server that serves none.
+async fn on_game<T: Serialize + Send + 'static>(
+    server: &Server,
+    work: impl FnOnce(&crate::server::GameFolders) -> Result<T, String> + Send + 'static,
+) -> Response {
+    let Some(game) = server.game_folders().cloned() else {
+        return (StatusCode::NOT_FOUND, "this server doesn't serve a Game").into_response();
+    };
+    match tokio::task::spawn_blocking(move || work(&game)).await {
+        Ok(Ok(done)) => Json(done).into_response(),
+        Ok(Err(why)) => refused(why),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
+}
+
+async fn game_route(State(server): State<Server>) -> Response {
+    on_game(&server, |g| {
+        let game = wanderdelve_game::Game::read(&g.folder).map_err(|e| e.to_string())?;
+        Ok(GameShown {
+            name: game.file.name.clone(),
+            world: game.world_pin().map(|p| p.slug.clone()).unwrap_or_default(),
+            packages: game.pins_installed(&g.packages),
+            newer_world: game
+                .newer_world(&g.packages)
+                .map(|newer| newer.manifest.version.to_string()),
+        })
+    })
+    .await
+}
+
+async fn users_route(State(server): State<Server>) -> Response {
+    on_game(&server, |g| crate::manage::users(&g.folder)).await
+}
+
+async fn characters_route(State(server): State<Server>, UrlPath(player): UrlPath<i64>) -> Response {
+    on_game(&server, move |g| crate::manage::characters(&g.folder, player)).await
+}
+
+/// Makes a change. An admin logged in can't stop being one here, which would leave them locked
+/// out halfway through.
+async fn change_route(
+    State(server): State<Server>,
+    who: Option<axum::Extension<LoggedIn>>,
+    Json(change): Json<crate::manage::Change>,
+) -> Response {
+    if let (Some(axum::Extension(LoggedIn(me))), crate::manage::Change::Unadmin(id)) = (who, &change)
+        && me == *id
+    {
+        return refused("you can't stop being an admin while you're managing the Game".into());
+    }
+    on_game(&server, move |g| crate::manage::change(&g.folder, &change)).await
+}
+
+async fn reports_route(State(server): State<Server>) -> Response {
+    on_game(&server, |g| crate::manage::reports(&g.folder)).await
+}
+
+/// A report's screenshot, a JPEG, or 404 for one without.
+async fn screenshot_route(State(server): State<Server>, UrlPath(id): UrlPath<i64>) -> Response {
+    let Some(game) = server.game_folders().cloned() else {
+        return (StatusCode::NOT_FOUND, "this server doesn't serve a Game").into_response();
+    };
+    let shot = tokio::task::spawn_blocking(move || crate::manage::report_screenshot(&game.folder, id)).await;
+    match shot {
+        Ok(Ok(Some(jpeg))) => ([(header::CONTENT_TYPE, "image/jpeg")], jpeg).into_response(),
+        Ok(Ok(None)) => (StatusCode::NOT_FOUND, "it has no screenshot").into_response(),
+        Ok(Err(why)) => refused(why),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
+}
+
 /// The admin routes, unguarded.
 fn routes() -> Router<Server> {
     Router::new()
         .route("/admin/state", get(state_route))
         .route("/admin/stop", post(stop_route))
         .route("/admin/start", post(start_route))
+        .route("/admin/game", get(game_route))
+        .route("/admin/users", get(users_route))
+        .route("/admin/players/{id}/characters", get(characters_route))
+        .route("/admin/change", post(change_route))
+        .route("/admin/reports", get(reports_route))
+        .route("/admin/reports/{id}/screenshot", get(screenshot_route))
 }
 
 /// The admin routes, taking only `token`.
@@ -208,14 +305,16 @@ impl Throttle {
     }
 }
 
-/// Admin logins, checked against the Game's save file.
+/// Admin logins, checked against the save file of the Game in `folder`.
 struct Logins {
-    save: PathBuf,
+    folder: PathBuf,
     throttle: Mutex<Throttle>,
 }
 
-/// Lets a request on to the admin routes only with an admin's login.
-async fn admin_login(State(logins): State<Arc<Logins>>, request: Request, next: Next) -> Response {
+/// Lets a request on to the admin routes only with an admin's login: 401 for a wrong one, which
+/// the throttle counts, and 403 for a player who isn't an admin, which it doesn't, as they know
+/// their password.
+async fn admin_login(State(logins): State<Arc<Logins>>, mut request: Request, next: Next) -> Response {
     let Some(who) = crate::auth::credentials(request.headers()) else {
         return (StatusCode::UNAUTHORIZED, "log in as an admin").into_response();
     };
@@ -235,28 +334,39 @@ async fn admin_login(State(logins): State<Arc<Logins>>, request: Request, next: 
     let checking = logins.clone();
     let name = who.name.clone();
     let checked = tokio::task::spawn_blocking(move || {
-        let saves = wanderdelve_saves::Saves::open(&checking.save).map_err(|e| e.to_string())?;
+        use crate::auth::AdminRefused;
+        let failed = |e: String| AdminRefused::Failed(e);
+        let game = wanderdelve_game::Game::read(&checking.folder).map_err(|e| failed(e.to_string()))?;
+        let saves = wanderdelve_saves::Saves::open(game.save()).map_err(|e| failed(e.to_string()))?;
         crate::auth::admin_log_in(&saves, &who)
     })
     .await
-    .unwrap_or_else(|e| Err(e.to_string()));
+    .unwrap_or_else(|e| Err(crate::auth::AdminRefused::Failed(e.to_string())));
+    use crate::auth::AdminRefused;
     match checked {
-        Ok(_) => {
+        Ok(id) => {
             throttle().passed(&name);
+            request.extensions_mut().insert(LoggedIn(id));
             next.run(request).await
         }
-        Err(why) => {
+        Err(AdminRefused::Wrong) => {
             throttle().failed(&name, Instant::now());
-            (StatusCode::UNAUTHORIZED, why).into_response()
+            (StatusCode::UNAUTHORIZED, AdminRefused::Wrong.to_string()).into_response()
         }
+        Err(AdminRefused::NotAdmin(why)) => {
+            throttle().passed(&name);
+            (StatusCode::FORBIDDEN, why).into_response()
+        }
+        Err(AdminRefused::Failed(why)) => (StatusCode::INTERNAL_SERVER_ERROR, why).into_response(),
     }
 }
 
 /// The admin routes for the server's own port, taking an admin's login, checked against the save
-/// file at `save`. Serve them only over TLS, as the password comes with each request.
-pub fn remote_routes(save: PathBuf) -> Router<Server> {
+/// file of the Game in `folder`. Serve them only over TLS, as the password comes with each
+/// request.
+pub fn remote_routes(folder: PathBuf) -> Router<Server> {
     let logins = Arc::new(Logins {
-        save,
+        folder,
         throttle: Mutex::default(),
     });
     routes().layer(middleware::from_fn_with_state(logins, admin_login))

@@ -7,7 +7,7 @@ use rusqlite::{OptionalExtension, params};
 use crate::{Result, Saves};
 
 /// A player as Manage lists them.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PlayerRow {
     pub id: i64,
     pub name: String,
@@ -23,7 +23,7 @@ pub struct PlayerRow {
 }
 
 /// A character as Manage shows it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ManagedCharacter {
     pub id: i64,
     pub origin: Option<String>,

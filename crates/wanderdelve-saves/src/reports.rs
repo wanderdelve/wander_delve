@@ -6,7 +6,7 @@ use rusqlite::{OptionalExtension, Row, params};
 use crate::{Result, Saves};
 
 /// A report as it's filed, and as it's read back, but for its screenshot.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Report {
     /// 0 till it's filed.
     pub id: i64,

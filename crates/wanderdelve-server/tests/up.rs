@@ -822,27 +822,28 @@ fn basic(name: &str, password: &str) -> String {
     format!("Basic {basic}")
 }
 
-#[tokio::test]
-async fn an_admin_logs_in_on_the_servers_own_port_to_stop_and_start_its_game() {
-    let dir = tempfile::tempdir().unwrap();
-    support::game_in(dir.path(), "mine", "Mine");
-    let folder = dir.path().join("games/mine");
+/// A Game, Mine, in `dir`, with Nev its admin, whose password is secret1, served with admin
+/// logins: the address, the server, the Game, and the server the test plays on.
+async fn admins_game(
+    dir: &std::path::Path,
+) -> (
+    std::net::SocketAddr,
+    wanderdelve_server::server::Server,
+    wanderdelve_game::Game,
+    Server,
+) {
+    support::game_in(dir, "mine", "Mine");
+    let folder = dir.join("games/mine");
     wanderdelve_server::manage::make_admin(&folder, "Nev", Some("secret1")).unwrap();
     let game = wanderdelve_game::Game::read(&folder).unwrap();
     let running = start().await;
-    assert_eq!(
-        admin(running.addr, "GET", "/admin/state", &basic("Nev", "secret1"))
-            .await
-            .0,
-        404,
-        "a server without admin logins has no admin routes on its port"
-    );
     let server = wanderdelve_server::server::Server::of_game(
         running.state.clone(),
         game.lock().unwrap(),
-        starter(dir.path(), &game, Default::default()),
+        starter(dir, &game, Default::default()),
     )
-    .with_admin_logins(game.save());
+    .in_game(folder, dir.join("packages"))
+    .with_admin_logins();
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(wanderdelve_server::serve_until(
@@ -850,6 +851,20 @@ async fn an_admin_logs_in_on_the_servers_own_port_to_stop_and_start_its_game() {
         server.clone(),
         std::future::pending(),
     ));
+    (addr, server, game, running)
+}
+
+#[tokio::test]
+async fn an_admin_logs_in_on_the_servers_own_port_to_stop_and_start_its_game() {
+    let dir = tempfile::tempdir().unwrap();
+    let (addr, server, game, running) = admins_game(dir.path()).await;
+    assert_eq!(
+        admin(running.addr, "GET", "/admin/state", &basic("Nev", "secret1"))
+            .await
+            .0,
+        404,
+        "a server without admin logins has no admin routes on its port"
+    );
 
     assert_eq!(admin(addr, "GET", "/admin/state", "").await.0, 401);
     let (code, why) = admin(addr, "GET", "/admin/state", &basic("Nev", "wrong1")).await;
@@ -882,6 +897,102 @@ async fn an_admin_logs_in_on_the_servers_own_port_to_stop_and_start_its_game() {
         "{why}"
     );
     server.stop_game().await;
+}
+
+#[tokio::test]
+async fn an_admin_manages_the_stopped_game_as_manage_does_one_on_its_machine() {
+    let dir = tempfile::tempdir().unwrap();
+    let (addr, server, _game, _running) = admins_game(dir.path()).await;
+    let folder = dir.path().join("games/mine");
+    let nev = basic("Nev", "secret1");
+
+    let (code, shown) = admin(addr, "GET", "/admin/game", &nev).await;
+    assert_eq!((code, shown["name"].as_str()), (200, Some("Mine")));
+    assert_eq!(shown["world"], "small");
+    assert_eq!(shown["packages"][0][1], true, "installed: {shown}");
+    let (code, why) = admin(addr, "GET", "/admin/users", &nev).await;
+    assert_eq!(code, 409, "not while it's running: {why}");
+
+    server.stop_in(0).await.unwrap();
+    support::players_in(&folder, &[("Ada", "stock-system:knight")]);
+    let (code, users) = admin(addr, "GET", "/admin/users", &nev).await;
+    assert_eq!((code, users["mode"].as_str()), (200, Some("trusted")));
+    let names: Vec<&str> = users["players"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, ["Ada", "Nev"]);
+    let ada = users["players"][0]["id"].as_i64().unwrap();
+    let me = users["players"][1]["id"].as_i64().unwrap();
+    let (code, characters) = admin(addr, "GET", &format!("/admin/players/{ada}/characters"), &nev).await;
+    assert_eq!(
+        (code, characters[0]["class"].as_str()),
+        (200, Some("stock-system:knight"))
+    );
+
+    let ban = serde_json::json!({"ban": ada}).to_string();
+    assert_eq!(admin_with(addr, "POST", "/admin/change", &nev, &ban).await.0, 200);
+    let users = admin(addr, "GET", "/admin/users", &nev).await.1;
+    assert!(users["players"][0]["banned_at"].is_string(), "{users}");
+    let unadmin = serde_json::json!({"unadmin": me}).to_string();
+    let (code, why) = admin_with(addr, "POST", "/admin/change", &nev, &unadmin).await;
+    assert_eq!(
+        (code, why.as_str()),
+        (
+            409,
+            Some("you can't stop being an admin while you're managing the Game")
+        )
+    );
+    let (code, reports) = admin(addr, "GET", "/admin/reports", &nev).await;
+    assert_eq!((code, reports), (200, serde_json::json!([])));
+    assert_eq!(
+        admin(addr, "GET", "/admin/reports/1/screenshot", &nev).await.0,
+        404
+    );
+
+    // A player who knows their password hears they aren't an admin, and isn't made to wait.
+    wanderdelve_server::manage::change(&folder, &wanderdelve_server::manage::Change::Unban(ada)).unwrap();
+    let game = wanderdelve_game::Game::read(&folder).unwrap();
+    wanderdelve_server::auth::set_password(
+        &wanderdelve_saves::Saves::open(game.save()).unwrap(),
+        "Ada",
+        "secret2",
+    )
+    .unwrap();
+    for _ in 0..=wanderdelve_server::admin::FAILS_FREE {
+        let (code, why) = admin(addr, "GET", "/admin/state", &basic("Ada", "secret2")).await;
+        assert_eq!(
+            (code, why.as_str()),
+            (403, Some("Ada isn't an admin of this Game"))
+        );
+    }
+    server.stop_game().await;
+}
+
+/// What the admin routes at `addr` answer `method path` with `auth`, sending JSON `body`.
+async fn admin_with(
+    addr: std::net::SocketAddr,
+    method: &str,
+    path: &str,
+    auth: &str,
+    body: &str,
+) -> (u16, serde_json::Value) {
+    let mut conn = TcpStream::connect(addr).await.unwrap();
+    let request = format!(
+        "{method} {path} HTTP/1.1\r\nHost: x\r\nAuthorization: {auth}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    conn.write_all(request.as_bytes()).await.unwrap();
+    let mut reply = String::new();
+    conn.read_to_string(&mut reply).await.unwrap();
+    let code = reply[9..12].parse().unwrap();
+    let (_, body) = reply.split_once("\r\n\r\n").unwrap();
+    (
+        code,
+        serde_json::from_str(body).unwrap_or_else(|_| serde_json::json!(body)),
+    )
 }
 
 #[tokio::test(flavor = "multi_thread")]

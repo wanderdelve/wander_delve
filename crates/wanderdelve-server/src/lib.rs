@@ -141,9 +141,9 @@ pub fn router(server: impl Into<server::Server>) -> Router {
         .route("/characters/{id}/keys", get(keys::get).put(keys::put))
         .route("/content/{hash}", get(content::route))
         .route("/reports", axum::routing::post(reports::post));
-    let routes = match &server.admin_logins {
-        Some(save) => routes.merge(admin::remote_routes(save.clone())),
-        None => routes,
+    let routes = match (&server.game, server.admin_logins) {
+        (Some(game), true) => routes.merge(admin::remote_routes(game.folder.clone())),
+        _ => routes,
     };
     routes.with_state(server)
 }

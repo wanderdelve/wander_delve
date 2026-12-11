@@ -52,8 +52,17 @@ pub struct Server {
     lock: Arc<Mutex<Option<wanderdelve_game::Running>>>,
     /// What starts its Game again, where it serves one.
     starter: Option<Starter>,
-    /// The save file its admins log in against, where it serves the admin routes on its own port.
-    pub(crate) admin_logins: Option<std::path::PathBuf>,
+    /// Its Game's folder and the packages folder the Game loads from, where it serves a Game.
+    pub(crate) game: Option<GameFolders>,
+    /// It serves the admin routes on its own port too, to its Game's admins.
+    pub(crate) admin_logins: bool,
+}
+
+/// Where a served Game is: its folder, and the packages folder it loads from.
+#[derive(Clone, Debug)]
+pub struct GameFolders {
+    pub folder: std::path::PathBuf,
+    pub packages: std::path::PathBuf,
 }
 
 impl From<AppState> for Server {
@@ -69,7 +78,8 @@ impl Server {
             phase: Arc::new(RwLock::new(Phase::Running(state))),
             lock: Arc::default(),
             starter: None,
-            admin_logins: None,
+            game: None,
+            admin_logins: false,
         }
     }
 
@@ -82,10 +92,23 @@ impl Server {
         server
     }
 
-    /// It serves the admin routes on its own port too, to admins logging in against the save file
-    /// at `save`. Only for a server speaking TLS, as the password comes with each request.
-    pub fn with_admin_logins(mut self, save: std::path::PathBuf) -> Server {
-        self.admin_logins = Some(save);
+    /// It serves the Game in `folder`, which loads its packages from `packages`, so its admin
+    /// routes can manage the Game while it's stopped.
+    pub fn in_game(mut self, folder: std::path::PathBuf, packages: std::path::PathBuf) -> Server {
+        self.game = Some(GameFolders { folder, packages });
+        self
+    }
+
+    /// Where its Game is, if it serves one.
+    pub fn game_folders(&self) -> Option<&GameFolders> {
+        self.game.as_ref()
+    }
+
+    /// It serves the admin routes on its own port too, to its Game's admins logging in against
+    /// the Game's save file. Only for a server of a Game (`in_game`) speaking TLS, as the
+    /// password comes with each request.
+    pub fn with_admin_logins(mut self) -> Server {
+        self.admin_logins = true;
         self
     }
 

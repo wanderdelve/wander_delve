@@ -176,6 +176,8 @@ struct Serving {
     world_hash: Option<String>,
     /// A Game's lock, held while it runs.
     running: Option<wanderdelve_game::Running>,
+    /// The folder a Game loads its packages from.
+    packages_dir: std::path::PathBuf,
     /// Where a Game keeps what's derived from its ground, and its key.
     derived: Option<(wanderdelve_ground::derived::Cache, String)>,
 }
@@ -205,6 +207,7 @@ fn world_of(serve: &Serve) -> anyhow::Result<Serving> {
             packages,
             world_hash,
             running: Some(running),
+            packages_dir: dir,
             derived: Some(wanderdelve_server::manage::derived_of(&game)),
         });
     }
@@ -231,6 +234,7 @@ fn world_of(serve: &Serve) -> anyhow::Result<Serving> {
         packages: Vec::new(),
         world_hash: None,
         running: None,
+        packages_dir: serve.packages.clone().unwrap_or_default(),
         derived: None,
     })
 }
@@ -283,7 +287,7 @@ fn starter(serve: &Serve) -> wanderdelve_server::server::Starter {
 async fn run(serve: Serve) -> anyhow::Result<()> {
     let serving = world_of(&serve)?;
     let shown = serving.shown.clone();
-    let save = serving.saves.clone();
+    let packages = serving.packages_dir.clone();
     let saves = open_saves(&serving.saves)?;
     let tls = if serve.no_tls {
         None
@@ -313,10 +317,14 @@ async fn run(serve: Serve) -> anyhow::Result<()> {
         Some(lock) => wanderdelve_server::server::Server::of_game(state, lock, starter(&serve)),
         None => wanderdelve_server::server::Server::running(state),
     };
+    let server = match &serve.game {
+        Some(folder) => server.in_game(folder.clone(), packages),
+        None => server,
+    };
     // Admins log in from elsewhere only over TLS, as their password comes with each request.
     let server = if serve.game.is_some() && tls.is_some() {
         tracing::info!("admins can log in on this port");
-        server.with_admin_logins(save)
+        server.with_admin_logins()
     } else {
         server
     };

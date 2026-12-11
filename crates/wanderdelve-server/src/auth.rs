@@ -144,23 +144,49 @@ pub fn log_in(saves: &Saves, who: &Credentials) -> Result<i64, String> {
     }
 }
 
+/// Why an admin login was refused.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AdminRefused {
+    /// The name and password aren't a player's. It says the same whoever's asked about, so it
+    /// doesn't tell who plays here.
+    Wrong,
+    /// They're a player's, who isn't an admin, or is deleted or banned. Only one who knows the
+    /// password hears it.
+    NotAdmin(String),
+    /// The save file couldn't be read.
+    Failed(String),
+}
+
+impl std::fmt::Display for AdminRefused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            AdminRefused::Wrong => f.write_str("that isn't an admin's name and password"),
+            AdminRefused::NotAdmin(why) | AdminRefused::Failed(why) => f.write_str(why),
+        }
+    }
+}
+
 /// Checks an admin's login: the name of a player who's an admin of the Game, with their password,
 /// whatever the server's mode, never claiming a name. A deleted or banned admin can't log in.
-/// Every refusal says the same, so it doesn't tell who's an admin. Gives the player's id.
-pub fn admin_log_in(saves: &Saves, who: &Credentials) -> Result<i64, String> {
-    let refused = || "that isn't an admin's name and password".to_string();
-    let known = saves.player(who.name.trim()).map_err(|e| e.to_string())?;
-    let Some((id, Some(hash))) = known else {
+/// Gives the player's id.
+pub fn admin_log_in(saves: &Saves, who: &Credentials) -> Result<i64, AdminRefused> {
+    let failed = |e: wanderdelve_saves::Error| AdminRefused::Failed(e.to_string());
+    let name = who.name.trim();
+    let Some((id, Some(hash))) = saves.player(name).map_err(failed)? else {
         // As long as a real check takes, so the time taken doesn't tell who's a player.
         verify(&who.password, unknowable());
-        return Err(refused());
+        return Err(AdminRefused::Wrong);
     };
     if !verify(&who.password, &hash) {
-        return Err(refused());
+        return Err(AdminRefused::Wrong);
     }
-    let barred = saves.barred(id).map_err(|e| e.to_string())?.is_some();
-    if barred || !saves.is_admin(id).map_err(|e| e.to_string())? {
-        return Err(refused());
+    if saves.barred(id).map_err(failed)?.is_some() {
+        return Err(AdminRefused::NotAdmin(format!("{name} can't log in here")));
+    }
+    if !saves.is_admin(id).map_err(failed)? {
+        return Err(AdminRefused::NotAdmin(format!(
+            "{name} isn't an admin of this Game"
+        )));
     }
     Ok(id)
 }
@@ -378,7 +404,7 @@ mod tests {
     #[test]
     fn an_admin_logs_in_with_a_password_on_any_server() {
         let saves = Saves::in_memory().unwrap();
-        let refused = "that isn't an admin's name and password";
+        let refused = AdminRefused::Wrong;
         assert_eq!(
             admin_log_in(&saves, &who("Nev", "secret1", "")).unwrap_err(),
             refused
@@ -402,13 +428,13 @@ mod tests {
         set_password(&saves, "Ada", "secret3").unwrap();
         assert_eq!(
             admin_log_in(&saves, &who("Ada", "secret3", "")).unwrap_err(),
-            refused,
-            "a player who isn't an admin"
+            AdminRefused::NotAdmin("Ada isn't an admin of this Game".into()),
+            "a player who isn't an admin, told so as they know their password"
         );
         saves.set_player_banned(nev, Some("now")).unwrap();
         assert_eq!(
             admin_log_in(&saves, &who("Nev", "secret1", "")).unwrap_err(),
-            refused
+            AdminRefused::NotAdmin("Nev can't log in here".into())
         );
     }
 
