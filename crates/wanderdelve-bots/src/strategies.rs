@@ -216,7 +216,8 @@ impl Strategy for Route {
             }
             return;
         }
-        c.walk_to(to, self.stop);
+        // Asked to stop just as near as counts, it can stop a hair short and never count it.
+        c.walk_to(to, self.stop / 2.0);
     }
 }
 
