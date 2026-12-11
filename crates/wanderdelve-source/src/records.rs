@@ -227,16 +227,18 @@ impl Texts {
         self.kinds.keys().map(String::as_str)
     }
 
-    /// Its records, read, their stamps from `written` by kind and id.
+    /// Its records, read, their stamps from `written` by kind and id: one without a stamp there
+    /// has none, and is written without one while it's the same.
     pub(crate) fn records(&self, written: &BTreeMap<(String, String), Map<String, Value>>) -> Records {
         let mut out = Records::default();
         for (kind, ids) in &self.kinds {
             for (id, json) in ids {
                 let ids = out.kinds.entry(kind.clone()).or_default();
-                ids.insert(id.clone(), parse(json));
-                if let Some(stamp) = written.get(&(kind.clone(), id.clone())) {
-                    out.set_written(kind, id, stamp.clone());
-                }
+                let record = parse(json);
+                let key = (kind.clone(), id.clone());
+                let stamp = written.get(&key).cloned();
+                out.written.insert(key, Written::of(stamp, &record));
+                ids.insert(id.clone(), record);
             }
         }
         out

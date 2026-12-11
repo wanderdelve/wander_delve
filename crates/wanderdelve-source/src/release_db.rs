@@ -439,6 +439,13 @@ mod tests {
         let build = |w: Option<&Map<String, Value>>| w.unwrap()["build"].clone();
         assert_eq!(build(back.records.written("items", "mine/ring")), "0.1.0+aaaaaaa");
         assert!(back.records.written("world", "settings").is_none());
+        // Written out, a record without a stamp stays without one; one with keeps its own.
+        let dir = tempfile::tempdir().unwrap();
+        let folder = crate::files::Folder::open(dir.path()).unwrap();
+        back.records.write(&folder, "records").unwrap();
+        let text = |path: &str| String::from_utf8(folder.read(path).unwrap().unwrap()).unwrap();
+        assert!(!text("records/world/settings.json").contains(crate::written::FIELD));
+        assert!(text("records/items/mine/ring.json").contains("0.1.0+aaaaaaa"));
         assert_eq!(
             build(back.lands["main"].1.written("quests", "q1")),
             "0.1.0+bbbbbbb"
