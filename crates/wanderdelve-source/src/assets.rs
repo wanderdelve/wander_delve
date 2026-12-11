@@ -114,7 +114,7 @@ pub fn meta(folder: &Folder, kind: &str, id: &str) -> Result<Option<Map<String, 
         return Err(Error::Name(format!("{DIR}/{kind}/{id}")));
     }
     if let Some(contents) = folder.release_contents() {
-        return Ok(contents?.assets.get(&(kind.to_string(), id.to_string())).cloned());
+        return Ok(contents?.meta(kind, id));
     }
     let path = format!("{DIR}/{kind}/{id}{EXT}");
     let Some(bytes) = folder.read(&path)? else {
@@ -156,7 +156,7 @@ pub fn read_one(folder: &Folder, kind: &str, id: &str) -> Result<Option<Asset>, 
 /// folders in them; each has to name a file the release has.
 fn released(
     folder: &Folder,
-    contents: &crate::release_db::Contents,
+    contents: &crate::release_db::Stored,
     kind: &str,
     all: bool,
 ) -> Result<Vec<Listed>, Error> {
@@ -164,8 +164,7 @@ fn released(
         return Err(Error::Name(format!("{DIR}/{kind}")));
     }
     let mut out = Vec::new();
-    let from = (kind.to_string(), String::new());
-    for ((k, id), meta) in contents.assets.range(from..).take_while(|((k, _), _)| k == kind) {
+    for (id, meta, written) in contents.assets(kind) {
         if !all && id.contains('/') {
             continue;
         }
@@ -174,7 +173,7 @@ fn released(
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_string();
-        let path = format!("{}/{file}", folder_of(k, id));
+        let path = format!("{}/{file}", folder_of(kind, id));
         let dir = path.rsplit_once('/').map_or("", |(d, _)| d);
         if !folder.files(dir)?.contains(&file) {
             return Err(Error::Invalid(
@@ -183,11 +182,11 @@ fn released(
             ));
         }
         out.push(Listed {
-            id: id.clone(),
-            meta: meta.clone(),
+            id: id.to_string(),
+            meta,
             file,
             path,
-            written: contents.asset_written.get(&(k.clone(), id.clone())).cloned(),
+            written,
         });
     }
     Ok(out)

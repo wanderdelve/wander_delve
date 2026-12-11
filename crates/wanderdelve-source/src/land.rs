@@ -459,24 +459,24 @@ impl Land {
     /// placements and caves unread.
     pub fn read_records(folder: &Folder, key: &str) -> Result<Self, Error> {
         let mut land = Land::new(key)?;
-        let dir = format!("lands/{key}");
-        if let Some(contents) = folder.release_contents() {
-            if let Some((settings, _)) = contents?.lands.get(key) {
-                land.settings = settings.clone();
-            }
-        } else if let Some(bytes) = folder.read(&format!("{dir}/land.json"))? {
-            match serde_json::from_slice(&bytes).map_err(|e| Error::Json(format!("{dir}/land.json"), e))? {
-                Value::Object(settings) => land.settings = settings,
-                _ => {
-                    return Err(Error::Invalid(
-                        format!("{dir}/land.json"),
-                        "isn't a JSON object".to_string(),
-                    ));
-                }
-            }
-        }
-        land.records = Records::read(folder, &format!("{dir}/records"))?;
+        land.settings = Land::settings(folder, key)?;
+        land.records = Records::read(folder, &format!("lands/{key}/records"))?;
         Ok(land)
+    }
+
+    /// Land `key`'s settings, `land.json`; empty where it hasn't any.
+    pub fn settings(folder: &Folder, key: &str) -> Result<Map<String, Value>, Error> {
+        let path = format!("lands/{key}/land.json");
+        if let Some(contents) = folder.release_contents() {
+            return Ok(contents?.land_settings(key).unwrap_or_default());
+        }
+        let Some(bytes) = folder.read(&path)? else {
+            return Ok(Map::new());
+        };
+        match serde_json::from_slice(&bytes).map_err(|e| Error::Json(path.clone(), e))? {
+            Value::Object(settings) => Ok(settings),
+            _ => Err(Error::Invalid(path, "isn't a JSON object".to_string())),
+        }
     }
 
     /// Writes the Land: its settings and records where they changed, and the ground's chunks and

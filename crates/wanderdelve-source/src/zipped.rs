@@ -16,7 +16,7 @@ use zip::{CompressionMethod, ZipArchive};
 
 use crate::Error;
 use crate::files::{MAX_FILE, MAX_FILES, is_path};
-use crate::release_db::{self, Contents};
+use crate::release_db::{self, Stored};
 
 /// The most a release's files may hold, all together.
 pub const MAX_RELEASE: u64 = 8 << 30;
@@ -28,7 +28,7 @@ pub struct Zipped {
     names: BTreeMap<String, usize>,
     archive: Mutex<ZipArchive<File>>,
     /// Its records file's contents, once read.
-    contents: OnceLock<Arc<Contents>>,
+    contents: OnceLock<Arc<Stored>>,
 }
 
 impl std::fmt::Debug for Zipped {
@@ -98,7 +98,7 @@ impl Zipped {
     }
 
     /// What its records file holds, read and checked the first time it's asked for.
-    pub(crate) fn contents(&self) -> Result<Arc<Contents>, Error> {
+    pub(crate) fn contents(&self) -> Result<Arc<Stored>, Error> {
         if let Some(c) = self.contents.get() {
             return Ok(c.clone());
         }
@@ -153,7 +153,7 @@ impl Zipped {
         let mut out = BTreeSet::new();
         // Its Lands are in its records file, whether or not they have files of their own.
         if folders && dir == "lands" {
-            out.extend(self.contents()?.lands.keys().cloned());
+            out.extend(self.contents()?.lands().map(str::to_string));
         }
         for name in self
             .names

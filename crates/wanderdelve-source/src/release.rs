@@ -249,7 +249,9 @@ mod tests {
                 assets: vec!["scores".into()],
             })
         );
-        let contents = release_db::read(&zip.read("records.sqlite").unwrap().unwrap()).unwrap();
+        let contents = release_db::read(&zip.read("records.sqlite").unwrap().unwrap())
+            .unwrap()
+            .contents();
         assert_eq!(contents.records, package.records);
         let (settings, records) = &contents.lands["main"];
         assert_eq!(
@@ -283,6 +285,42 @@ mod tests {
             );
         }
         assert!(matches!(build(&path), Err(Error::Invalid(_, why)) if why.contains("a release already")));
+    }
+
+    #[test]
+    fn a_release_keeps_its_records_as_text_its_source_would_give_shared_between_readers() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("small");
+        source(&src);
+        let path = build(&src).unwrap().write_to(dir.path()).unwrap();
+        let (src, zip) = (Folder::open(&src).unwrap(), Folder::open(&path).unwrap());
+        for dir in ["records", "lands/main/records", "lands/none/records"] {
+            let texts = crate::records::Texts::read(&zip, dir).unwrap();
+            assert_eq!(*texts, *crate::records::Texts::read(&src, dir).unwrap(), "{dir}");
+            assert!(
+                std::sync::Arc::ptr_eq(&texts, &crate::records::Texts::read(&zip, dir).unwrap())
+                    || texts.kinds().next().is_none()
+            );
+        }
+        let texts = crate::records::Texts::read(&zip, "records").unwrap();
+        let records = crate::records::Records::read(&src, "records").unwrap();
+        assert_eq!(
+            texts.kinds().collect::<Vec<_>>(),
+            records.kinds().collect::<Vec<_>>()
+        );
+        assert_eq!(texts.get("lore", "a").as_ref(), records.get("lore", "a"));
+        assert_eq!(texts.get("lore", "none"), None);
+        assert_eq!(
+            texts.of("lore").collect::<Vec<_>>(),
+            records
+                .of("lore")
+                .map(|(id, r)| (id, r.clone()))
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(
+            crate::land::Land::settings(&zip, "main").unwrap(),
+            crate::land::Land::settings(&src, "main").unwrap()
+        );
     }
 
     #[test]

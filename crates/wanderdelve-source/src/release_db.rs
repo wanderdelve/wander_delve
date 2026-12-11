@@ -18,7 +18,9 @@ use rusqlite::limits::Limit;
 use rusqlite::{Connection, MAIN_DB};
 use serde_json::{Map, Value};
 
-use crate::records::Records;
+use std::sync::Arc;
+
+use crate::records::{Records, Texts};
 use crate::{Error, FORMAT};
 
 /// Its name in a release zip.
@@ -37,7 +39,7 @@ const SCHEMA: [&str; 4] = [
     "CREATE TABLE assets (kind TEXT NOT NULL, id TEXT NOT NULL, meta TEXT NOT NULL, written TEXT, PRIMARY KEY (kind, id)) WITHOUT ROWID",
 ];
 
-/// What a release's records file holds.
+/// What a release's records file holds, read.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Contents {
     pub records: Records,
@@ -47,6 +49,110 @@ pub struct Contents {
     pub assets: BTreeMap<(String, String), Map<String, Value>>,
     /// Each asset's metadata's stamp, where it has one, by kind and id.
     pub asset_written: BTreeMap<(String, String), Map<String, Value>>,
+}
+
+/// What a release's records file holds, kept as its JSON text and parsed as it's asked for, since a
+/// game reads most of it once: a tenth the size of `Contents`.
+#[derive(Debug, Default)]
+pub struct Stored {
+    records: Arc<Texts>,
+    /// Each Land's settings and records, by its key.
+    lands: BTreeMap<String, (Box<str>, Arc<Texts>)>,
+    /// Each asset's metadata, by kind and id.
+    assets: BTreeMap<(String, String), Box<str>>,
+    /// Each record's, Land record's and asset's stamp, where it has one: by kind and id, a Land
+    /// record's kind `lands/<land>/<kind>`, an asset's `assets/<kind>`.
+    written: BTreeMap<(String, String), Box<str>>,
+}
+
+impl Stored {
+    /// Its records.
+    pub fn records(&self) -> Records {
+        self.records.records(&self.stamps(""))
+    }
+
+    /// Its records, as text.
+    pub fn record_texts(&self) -> Arc<Texts> {
+        self.records.clone()
+    }
+
+    /// Land `key`'s settings and records, or None where it hasn't that Land.
+    pub fn land(&self, key: &str) -> Option<(Map<String, Value>, Records)> {
+        let (settings, texts) = self.lands.get(key)?;
+        let records = texts.records(&self.stamps(&format!("lands/{key}/")));
+        Some((parse(settings), records))
+    }
+
+    /// Land `key`'s settings, or None where it hasn't that Land.
+    pub fn land_settings(&self, key: &str) -> Option<Map<String, Value>> {
+        self.lands.get(key).map(|(settings, _)| parse(settings))
+    }
+
+    /// Land `key`'s records, as text, or None where it hasn't that Land.
+    pub fn land_texts(&self, key: &str) -> Option<Arc<Texts>> {
+        self.lands.get(key).map(|(_, texts)| texts.clone())
+    }
+
+    /// Its Lands' keys, in order.
+    pub fn lands(&self) -> impl Iterator<Item = &str> {
+        self.lands.keys().map(String::as_str)
+    }
+
+    /// The assets of kind `kind`, by id in order: each one's metadata and stamp.
+    pub fn assets(
+        &self,
+        kind: &str,
+    ) -> impl Iterator<Item = (&str, Map<String, Value>, Option<Map<String, Value>>)> {
+        let from = (kind.to_string(), String::new());
+        self.assets
+            .range(from..)
+            .take_while(move |((k, _), _)| k == kind)
+            .map(move |((_, id), meta)| {
+                let written = self.written.get(&(format!("assets/{kind}"), id.clone()));
+                (id.as_str(), parse(meta), written.map(|w| parse(w)))
+            })
+    }
+
+    /// Asset `id` of kind `kind`'s metadata, or None where there isn't one.
+    pub fn meta(&self, kind: &str, id: &str) -> Option<Map<String, Value>> {
+        self.assets
+            .get(&(kind.to_string(), id.to_string()))
+            .map(|meta| parse(meta))
+    }
+
+    /// All of it, read.
+    pub fn contents(&self) -> Contents {
+        let mut out = Contents {
+            records: self.records(),
+            ..Contents::default()
+        };
+        for key in self.lands.keys() {
+            out.lands.extend(self.land(key).map(|land| (key.clone(), land)));
+        }
+        for ((kind, id), meta) in &self.assets {
+            out.assets.insert((kind.clone(), id.clone()), parse(meta));
+            if let Some(w) = self.written.get(&(format!("assets/{kind}"), id.clone())) {
+                out.asset_written.insert((kind.clone(), id.clone()), parse(w));
+            }
+        }
+        out
+    }
+
+    /// The stamps of records whose kinds start `prefix`, by kind (less the prefix) and id.
+    fn stamps(&self, prefix: &str) -> BTreeMap<(String, String), Map<String, Value>> {
+        self.written
+            .iter()
+            .filter_map(|((kind, id), w)| {
+                let kind = kind.strip_prefix(prefix).filter(|k| !k.contains('/'))?;
+                Some(((kind.to_string(), id.clone()), parse(w)))
+            })
+            .collect()
+    }
+}
+
+/// A JSON object's text, parsed; `read` checked every one is an object.
+fn parse(json: &str) -> Map<String, Value> {
+    serde_json::from_str(json).unwrap_or_default()
 }
 
 fn sql(e: rusqlite::Error) -> Error {
@@ -105,8 +211,8 @@ pub fn write(contents: &Contents) -> Result<Vec<u8>, Error> {
     Ok(data.to_vec())
 }
 
-/// The contents of a release's records file, checked as the module says.
-pub fn read(bytes: &[u8]) -> Result<Contents, Error> {
+/// What a release's records file holds, checked as the module says.
+pub fn read(bytes: &[u8]) -> Result<Stored, Error> {
     let bad = |why: &str| Error::Invalid(NAME.to_string(), why.to_string());
     let mut db = Connection::open_in_memory().map_err(sql)?;
     db.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
@@ -161,9 +267,10 @@ pub fn read(bytes: &[u8]) -> Result<Contents, Error> {
     {
         return Err(bad("holds tables other than a release's"));
     }
-    let object = |at: String, json: String| -> Result<Map<String, Value>, Error> {
-        match serde_json::from_str(&json) {
-            Ok(Value::Object(m)) => Ok(m),
+    // Each JSON object's text, checked.
+    let object = |at: String, json: String| -> Result<String, Error> {
+        match serde_json::from_str::<Value>(&json) {
+            Ok(Value::Object(_)) => Ok(json),
             Ok(_) => Err(Error::Invalid(at, "isn't a JSON object".into())),
             Err(e) => Err(Error::Json(at, e)),
         }
@@ -179,32 +286,33 @@ pub fn read(bytes: &[u8]) -> Result<Contents, Error> {
             .map_err(sql)?;
         Ok(out)
     };
-    let mut out = Contents::default();
-    // A stamp, from its cell: none where it's empty.
-    let stamp = |at: String, cell: String| -> Result<Option<Map<String, Value>>, Error> {
-        if cell.is_empty() {
-            return Ok(None);
+    let mut out = Stored::default();
+    let mut records = Texts::default();
+    // A stamp from its cell, kept by `kind` and `id`; none where the cell's empty.
+    let mut stamp = |at: String, kind: String, id: &str, cell: String| -> Result<(), Error> {
+        if !cell.is_empty() {
+            let w = object(format!("{at}'s {}", crate::written::FIELD), cell)?;
+            out.written.insert((kind, id.to_string()), w.into());
         }
-        object(format!("{at}'s {}", crate::written::FIELD), cell).map(Some)
+        Ok(())
     };
     for row in rows(
         "SELECT kind, id, record, COALESCE(written, '') FROM records ORDER BY kind, id",
         4,
     )? {
         let [kind, id, json, written] = <[String; 4]>::try_from(row).map_err(|_| bad("a row is short"))?;
-        let record = object(format!("{kind}/{id}"), json)?;
-        out.records.insert(&kind, &id, record)?;
-        if let Some(written) = stamp(format!("{kind}/{id}"), written)? {
-            out.records.set_written(&kind, &id, written);
-        }
+        check_name(&kind, &id)?;
+        records.insert(&kind, &id, &object(format!("{kind}/{id}"), json)?);
+        stamp(format!("{kind}/{id}"), kind, &id, written)?;
     }
+    let mut lands: BTreeMap<String, (Box<str>, Texts)> = BTreeMap::new();
     for row in rows("SELECT land, settings FROM lands ORDER BY land", 2)? {
         let [land, json] = <[String; 2]>::try_from(row).map_err(|_| bad("a row is short"))?;
         if !crate::records::is_word(&land) {
             return Err(Error::Name(land));
         }
         let settings = object(format!("lands/{land}"), json)?;
-        out.lands.insert(land, (settings, Records::default()));
+        lands.insert(land, (settings.into(), Texts::default()));
     }
     for row in rows(
         "SELECT land, kind, id, record, COALESCE(written, '') FROM land_records ORDER BY land, kind, id",
@@ -212,15 +320,14 @@ pub fn read(bytes: &[u8]) -> Result<Contents, Error> {
     )? {
         let [land, kind, id, json, written] =
             <[String; 5]>::try_from(row).map_err(|_| bad("a row is short"))?;
-        let record = object(format!("lands/{land}/{kind}/{id}"), json)?;
-        let written = stamp(format!("lands/{land}/{kind}/{id}"), written)?;
-        let Some((_, records)) = out.lands.get_mut(&land) else {
+        check_name(&kind, &id)?;
+        let at = format!("lands/{land}/{kind}/{id}");
+        let record = object(at.clone(), json)?;
+        let Some((_, texts)) = lands.get_mut(&land) else {
             return Err(Error::Invalid(land, "has records but isn't a Land".into()));
         };
-        records.insert(&kind, &id, record)?;
-        if let Some(written) = written {
-            records.set_written(&kind, &id, written);
-        }
+        texts.insert(&kind, &id, &record);
+        stamp(at, format!("lands/{land}/{kind}"), &id, written)?;
     }
     for row in rows(
         "SELECT kind, id, meta, COALESCE(written, '') FROM assets ORDER BY kind, id",
@@ -230,23 +337,35 @@ pub fn read(bytes: &[u8]) -> Result<Contents, Error> {
         if !crate::records::is_word(&kind) || !crate::records::is_id(&id) {
             return Err(Error::Name(format!("{kind}/{id}")));
         }
-        let meta = object(format!("assets/{kind}/{id}"), json)?;
-        if !meta
+        let at = format!("assets/{kind}/{id}");
+        let meta = object(at.clone(), json)?;
+        if !parse(&meta)
             .get("file")
             .and_then(Value::as_str)
             .is_some_and(crate::files::is_name)
         {
-            return Err(Error::Invalid(
-                format!("assets/{kind}/{id}"),
-                "names no file".into(),
-            ));
+            return Err(Error::Invalid(at, "names no file".into()));
         }
-        if let Some(written) = stamp(format!("assets/{kind}/{id}"), written)? {
-            out.asset_written.insert((kind.clone(), id.clone()), written);
-        }
-        out.assets.insert((kind, id), meta);
+        stamp(at, format!("assets/{kind}"), &id, written)?;
+        out.assets.insert((kind, id), meta.into());
     }
+    out.records = Arc::new(records);
+    out.lands = lands
+        .into_iter()
+        .map(|(land, (settings, texts))| (land, (settings, Arc::new(texts))))
+        .collect();
     Ok(out)
+}
+
+/// Checks a record's kind and id are as `Records` would have them.
+fn check_name(kind: &str, id: &str) -> Result<(), Error> {
+    if !crate::records::is_word(kind) {
+        return Err(Error::Name(kind.to_string()));
+    }
+    if !crate::records::is_id(id) {
+        return Err(Error::Name(format!("{kind}/{id}")));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -305,7 +424,7 @@ mod tests {
     fn a_releases_records_come_back_as_they_went_in_from_the_same_bytes() {
         let bytes = write(&contents()).unwrap();
         assert_eq!(bytes, write(&contents()).unwrap(), "the same every time");
-        let back = read(&bytes).unwrap();
+        let back = read(&bytes).unwrap().contents();
         assert_eq!(back, contents());
         let ring = back.records.get("items", "mine/ring").unwrap();
         assert_eq!(

@@ -42,7 +42,7 @@ impl Folder {
     }
 
     /// What a release zip's records file holds; None for a package's source folder.
-    pub fn release_contents(&self) -> Option<Result<std::sync::Arc<crate::release_db::Contents>, Error>> {
+    pub fn release_contents(&self) -> Option<Result<std::sync::Arc<crate::release_db::Stored>, Error>> {
         self.zip.as_ref().map(|zip| zip.contents())
     }
 

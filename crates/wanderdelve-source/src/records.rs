@@ -38,14 +38,14 @@ impl Records {
         if let Some(contents) = folder.release_contents() {
             let contents = contents?;
             if dir == "records" {
-                return Ok(contents.records.clone());
+                return Ok(contents.records());
             }
             let land = dir
                 .strip_prefix("lands/")
                 .and_then(|d| d.strip_suffix("/records"));
             return Ok(land
-                .and_then(|key| contents.lands.get(key))
-                .map(|(_, records)| records.clone())
+                .and_then(|key| contents.land(key))
+                .map(|(_, records)| records)
                 .unwrap_or_default());
         }
         let mut out = Records::default();
@@ -175,6 +175,89 @@ impl Records {
     pub fn is_empty(&self) -> bool {
         self.kinds.is_empty()
     }
+}
+
+/// Records kept as their JSON text, by kind and then id, each parsed as it's asked for: what a
+/// game keeps of records it reads once, a tenth the size of `Records`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Texts {
+    kinds: BTreeMap<String, BTreeMap<String, Box<str>>>,
+}
+
+impl Texts {
+    /// The records under folder `dir` of the package, as `Records::read` reads them; a release's
+    /// are its records file's own, shared.
+    pub fn read(folder: &Folder, dir: &str) -> Result<std::sync::Arc<Self>, Error> {
+        if let Some(stored) = folder.release_contents() {
+            let stored = stored?;
+            if dir == "records" {
+                return Ok(stored.record_texts());
+            }
+            let land = dir
+                .strip_prefix("lands/")
+                .and_then(|d| d.strip_suffix("/records"));
+            return Ok(land.and_then(|key| stored.land_texts(key)).unwrap_or_default());
+        }
+        Ok(std::sync::Arc::new(Texts::from(&Records::read(folder, dir)?)))
+    }
+
+    /// Puts in record `id` of kind `kind` as `json`, the text of a JSON object.
+    pub(crate) fn insert(&mut self, kind: &str, id: &str, json: &str) {
+        self.kinds
+            .entry(kind.to_string())
+            .or_default()
+            .insert(id.to_string(), json.into());
+    }
+
+    pub fn get(&self, kind: &str, id: &str) -> Option<Map<String, Value>> {
+        self.kinds.get(kind)?.get(id).map(|json| parse(json))
+    }
+
+    /// A kind's records, by id in order.
+    pub fn of(&self, kind: &str) -> impl Iterator<Item = (&str, Map<String, Value>)> {
+        self.kinds
+            .get(kind)
+            .into_iter()
+            .flatten()
+            .map(|(id, json)| (id.as_str(), parse(json)))
+    }
+
+    /// The kinds it has records of, in order.
+    pub fn kinds(&self) -> impl Iterator<Item = &str> {
+        self.kinds.keys().map(String::as_str)
+    }
+
+    /// Its records, read, their stamps from `written` by kind and id.
+    pub(crate) fn records(&self, written: &BTreeMap<(String, String), Map<String, Value>>) -> Records {
+        let mut out = Records::default();
+        for (kind, ids) in &self.kinds {
+            for (id, json) in ids {
+                let ids = out.kinds.entry(kind.clone()).or_default();
+                ids.insert(id.clone(), parse(json));
+                if let Some(stamp) = written.get(&(kind.clone(), id.clone())) {
+                    out.set_written(kind, id, stamp.clone());
+                }
+            }
+        }
+        out
+    }
+}
+
+impl From<&Records> for Texts {
+    fn from(records: &Records) -> Self {
+        let mut out = Texts::default();
+        for (kind, ids) in &records.kinds {
+            for (id, record) in ids {
+                out.insert(kind, id, &serde_json::to_string(record).unwrap_or_default());
+            }
+        }
+        out
+    }
+}
+
+/// A JSON object's text, parsed; empty for text that isn't one, which a `Texts` never holds.
+fn parse(json: &str) -> Map<String, Value> {
+    serde_json::from_str(json).unwrap_or_default()
 }
 
 /// A kind, or one part of an id: lowercase letters, digits, `-` and `_`, starting with a letter or

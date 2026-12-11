@@ -7,9 +7,10 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use serde_json::{Map, Value};
+use wanderdelve_source::PackageSet;
 use wanderdelve_source::files::Folder;
 use wanderdelve_source::land::Land;
-use wanderdelve_source::{PackageSet, Records};
+use wanderdelve_source::records::Texts;
 
 use crate::files::Files;
 
@@ -60,16 +61,18 @@ const LAND_LISTS: [(&str, &str, &str, &str); 19] = [
     ("caves/layout.json", "entrances", "cave-entrances", "id"),
 ];
 
-/// A World package's content, its records read whole, its ground left for the ground to read.
+/// A World package's content, its records kept as their text (a release's shared with its records
+/// file) and parsed as each is asked for, since the game reads them once into its own types; its
+/// ground left for the ground to read.
 pub struct PackageWorld {
     pub set: Arc<PackageSet>,
     pub slug: String,
     pub folder: Folder,
     /// Its name and settings, `records/world/settings.json`.
     pub settings: Map<String, Value>,
-    pub records: Records,
+    pub records: Arc<Texts>,
     /// Each Land's key, settings and records, in order of key.
-    pub lands: Vec<(String, Map<String, Value>, Records)>,
+    pub lands: Vec<(String, Map<String, Value>, Arc<Texts>)>,
 }
 
 /// Where a world's content comes from.
@@ -104,12 +107,13 @@ impl Source {
             wanderdelve_source::Error::Invalid(slug.to_string(), "isn't one of the packages".into())
         })?;
         let folder = member.folder.clone();
-        let records = Records::read(&folder, "records")?;
-        let settings = records.get("world", "settings").cloned().unwrap_or_default();
+        let records = Texts::read(&folder, "records")?;
+        let settings = records.get("world", "settings").unwrap_or_default();
         let mut lands = Vec::new();
         for key in folder.folders("lands")? {
-            let land = Land::read_records(&folder, &key)?;
-            lands.push((key, land.settings, land.records));
+            let settings = Land::settings(&folder, &key)?;
+            let records = Texts::read(&folder, &format!("lands/{key}/records"))?;
+            lands.push((key, settings, records));
         }
         Ok(Source::Package(Box::new(PackageWorld {
             set: set.clone(),
@@ -161,7 +165,7 @@ impl Source {
             Source::Package(p) => p
                 .records
                 .of(kind)
-                .map(|(id, r)| (id.to_string(), Value::Object(r.clone())))
+                .map(|(id, r)| (id.to_string(), Value::Object(r)))
                 .collect(),
         }
     }
@@ -175,7 +179,7 @@ impl Source {
                 let Some((kind, id)) = path.strip_suffix(".json").and_then(|p| p.split_once('/')) else {
                     return Ok(None);
                 };
-                Ok(p.records.get(kind, id).cloned().map(Value::Object))
+                Ok(p.records.get(kind, id).map(Value::Object))
             }
         }
     }
@@ -191,7 +195,7 @@ impl Source {
                 .map(|(_, _, records)| {
                     records
                         .of(kind)
-                        .map(|(id, r)| (id.to_string(), Value::Object(r.clone())))
+                        .map(|(id, r)| (id.to_string(), Value::Object(r)))
                         .collect()
                 })
                 .unwrap_or_default(),
