@@ -36,6 +36,9 @@ pub enum Command {
     /// Checks a package's source as fully as the game can, printing every problem with where it
     /// is, and builds its release zip, named for its hash, only when there are none.
     Compact(Compact),
+    /// Unpacks a release zip into a package source folder, which building again gives the same
+    /// release.
+    Unpack(Unpack),
     /// Lists, makes and fixes the Games in a data folder, as the app's Manage does. A Game's
     /// changed only while it's stopped.
     Game(GameArgs),
@@ -183,6 +186,15 @@ pub struct Compact {
     /// The installed packages it's checked among: the newest of each it depends on.
     #[arg(long, default_value = "packages")]
     pub packages: PathBuf,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct Unpack {
+    /// The release zip.
+    pub release: PathBuf,
+    /// The folder to put the package's source in, made if it isn't there. It mustn't hold
+    /// anything yet.
+    pub out: PathBuf,
 }
 
 #[derive(Debug, clap::Args)]

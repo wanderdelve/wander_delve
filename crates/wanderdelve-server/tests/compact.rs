@@ -1,6 +1,7 @@
 //! The compactor, on the package source fixture and on broken copies of it.
 
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use wanderdelve_server::compact::compact;
 
@@ -219,4 +220,29 @@ fn a_cave_network_naming_a_cave_theme_that_isnt_there_is_reported() {
             "lands/verdant/records/cave-networks/old-mine.json: theme names asset:cave-themes stock-grounds:mined, which isn't there"
         ]
     );
+}
+
+#[test]
+fn a_release_unpacks_into_a_source_that_compacts_to_it_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let release = wanderdelve_source::release::build(&fixture()).unwrap();
+    let zip = release.write_to(dir.path()).unwrap();
+    let out = dir.path().join("source");
+    let unpack = |out: &Path| {
+        Command::new(env!("CARGO_BIN_EXE_wanderdelve-server"))
+            .arg("unpack")
+            .args([&zip, out])
+            .output()
+            .unwrap()
+    };
+    let done = unpack(&out);
+    assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
+    assert!(String::from_utf8_lossy(&done.stdout).contains("fixture 0.1.0's source"));
+    let again = compact(&out, &dir.path().join("packages"));
+    assert_eq!(again.problems, Vec::<String>::new());
+    assert_eq!(again.release.unwrap().bytes, release.bytes);
+
+    let refused = unpack(&out);
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("isn't empty"));
 }

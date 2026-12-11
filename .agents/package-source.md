@@ -165,5 +165,7 @@ A release is one zip, what the client and server install and read in place: the 
 
 The same source always builds the same bytes: files in order of path, each with the same date (1980-01-01) and permissions, deflated alike, and the records file's rows put in in order and vacuumed. A release's hash is the zip's SHA-256, and it's installed as `<slug>-<version>-<hash8>.zip`.
 
+`wanderdelve-server unpack <release zip> <out folder>` turns a release back into its source, in a folder that holds nothing yet: the manifest without `holds`, the records, Lands' settings and records and assets' metadata out of `records.sqlite`, each with its stamp, and every other file as it is. Compacting that folder gives the same release, byte for byte. What a release doesn't keep, such as a README, doesn't come back.
+
 A release comes from anyone. Opening one checks the whole zip first: plain paths only, no links, nothing encrypted or stored but plainly or deflated, no name twice, and caps on the count of files, each one's size and their total. Its records file is opened in memory and read-only, in SQLite's defensive mode with `trusted_schema` off, and checked whole before any query: the integrity check, its marks, and a schema of exactly our tables. A package or records file of a newer format than the app's isn't read, and says to upgrade the app.
 
