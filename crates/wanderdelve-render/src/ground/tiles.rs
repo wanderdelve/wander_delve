@@ -94,6 +94,12 @@ pub trait TileSource {
         None
     }
 
+    /// The kinds in variant set `name`, `<slug>:<collection>/<set>`, or none for a set it hasn't
+    /// got.
+    fn object_set(&self, _name: &str) -> Vec<String> {
+        Vec::new()
+    }
+
     /// An image built objects tile over their pieces or lay on their faces, by id, or None for one
     /// it hasn't got.
     fn object_image(&self, _id: &str) -> Option<Arc<crate::objects::images::Image>> {

@@ -1059,3 +1059,22 @@ fn a_flowing_surfaces_strips_of_four_numbers_a_point_read_beside_leafsets() {
     .unwrap();
     assert!(recipe.pieces[0].leafset_strips().iter().all(Vec::is_empty));
 }
+
+#[test]
+fn the_catalogue_keeps_each_variant_set_by_its_collection_and_name() {
+    let catalogue =
+        super::Catalogue::read(&wanderdelve_source::PackageSet::in_folder(&fixture()).unwrap()).unwrap();
+    assert_eq!(
+        catalogue.sets["stock-objects:stones/rock"],
+        ["stock-objects:b0tnf6fk", "stock-objects:b0uhdzih"]
+    );
+    assert!(
+        catalogue.sets["stock-objects:stones/rock"]
+            .iter()
+            .all(|k| catalogue.recipes.contains_key(k))
+    );
+    assert!(
+        !catalogue.sets.contains_key("stock-objects:sacred/"),
+        "no set without a name"
+    );
+}

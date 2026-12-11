@@ -55,6 +55,9 @@ pub struct Catalogue {
     pub pictures: HashMap<String, Arc<Picture>>,
     /// The images they tile over their pieces and lay on their faces, by id.
     pub images: HashMap<String, Arc<Image>>,
+    /// The kinds in each variant set, `<slug>:<collection>/<set>` as their metadata puts them, in
+    /// order of id.
+    pub sets: HashMap<String, Vec<String>>,
 }
 
 impl Catalogue {
@@ -70,6 +73,15 @@ impl Catalogue {
                 assets: set.assets(member.slug(), &Self::KINDS)?,
                 ..Package::new(member.manifest.clone())
             };
+            for (id, asset) in package.assets.of("objects") {
+                let field = |f: &str| asset.meta.get(f).and_then(serde_json::Value::as_str);
+                if let (Some(collection), Some(set)) = (field("collection"), field("set")) {
+                    let name = format!("{}:{collection}/{set}", member.slug());
+                    let kinds = out.sets.entry(name).or_default();
+                    kinds.push(format!("{}:{id}", member.slug()));
+                    kinds.sort();
+                }
+            }
             for (id, recipe) in recipes(&package)? {
                 let recipe = Arc::new(recipe);
                 out.recipes
@@ -198,6 +210,12 @@ impl TileSource for WithObjects {
             .get(kind)
             .cloned()
             .or_else(|| self.inner.object_recipe(kind))
+    }
+    fn object_set(&self, name: &str) -> Vec<String> {
+        match self.catalogue.sets.get(name) {
+            Some(kinds) => kinds.clone(),
+            None => self.inner.object_set(name),
+        }
     }
     fn object_image(&self, id: &str) -> Option<Arc<Image>> {
         self.catalogue
