@@ -6,7 +6,7 @@
 
 use std::any::Any;
 use std::collections::HashMap;
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, Mutex};
 
 use serde::Deserialize;
 
@@ -140,6 +140,7 @@ impl Biomes {
 
     /// The stock biomes, in the order the fixture World's Land lists them, from the stock-biomes
     /// package's copy in testdata: for tests, where the source tree is.
+    #[cfg(any(test, feature = "testing"))]
     pub fn stock() -> Arc<Biomes> {
         STOCK.clone()
     }
@@ -183,7 +184,8 @@ impl Biomes {
     }
 }
 
-static STOCK: LazyLock<Arc<Biomes>> = LazyLock::new(|| {
+#[cfg(any(test, feature = "testing"))]
+static STOCK: std::sync::LazyLock<Arc<Biomes>> = std::sync::LazyLock::new(|| {
     use wanderdelve_source::assets::Assets;
     use wanderdelve_source::files::Folder;
     let packages = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/packages");

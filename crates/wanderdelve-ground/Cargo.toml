@@ -10,6 +10,10 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# What other crates' tests draw on: the stock biomes' table.
+testing = []
+
 [dependencies]
 wanderdelve-source = { path = "../wanderdelve-source" }
 wanderdelve-world = { path = "../wanderdelve-world" }
