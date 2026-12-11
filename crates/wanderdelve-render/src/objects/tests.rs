@@ -18,9 +18,31 @@ fn stock_recipes() -> anyhow::Result<std::collections::HashMap<String, super::re
     for slug in ["stock-objects", "stock-trees"] {
         let package =
             wanderdelve_source::package::Package::read(&wanderdelve_source::testing::folder().join(slug))?;
-        out.extend(super::recipes(&package)?);
+        let recipes = super::recipes(&package);
+        assert_eq!(
+            recipes.len(),
+            package.assets.of("objects").count(),
+            "{slug}'s objects all read"
+        );
+        out.extend(recipes);
     }
     Ok(out)
+}
+
+/// An object whose definition doesn't read is left out of the catalogue, and the package's others
+/// are drawn.
+#[test]
+fn an_object_that_doesnt_read_is_left_out_and_the_rest_drawn() {
+    let mut world = wanderdelve_source::testing::bare();
+    wanderdelve_source::testing::own_kind(
+        &mut world,
+        "fine0001",
+        serde_json::json!({"palette": [], "pieces": []}),
+    );
+    wanderdelve_source::testing::own_kind(&mut world, "bad00001", serde_json::json!({"pieces": 5}));
+    let recipes = super::recipes(&world);
+    assert!(recipes.contains_key("fine0001"));
+    assert!(!recipes.contains_key("bad00001"));
 }
 
 /// The greatest difference between two lists of numbers, which must be as long.

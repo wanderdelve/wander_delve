@@ -31,15 +31,18 @@ use crate::ground::caves::CaveVertex;
 use crate::ground::loader::Shared;
 use crate::ground::tiles::{CaveNetwork, PlacedObject, TileSource};
 
-/// The object definitions a package has, by id, placed as `built:<id>`.
-pub fn recipes(package: &Package) -> anyhow::Result<HashMap<String, Recipe>> {
+/// The object definitions a package has, by id, placed as `built:<id>`. One that doesn't read is
+/// left out, and the rest are drawn.
+pub fn recipes(package: &Package) -> HashMap<String, Recipe> {
     package
         .assets
         .of("objects")
-        .map(|(id, asset)| {
-            let recipe = Recipe::parse(&asset.bytes)
-                .map_err(|e| anyhow::anyhow!("{}: object {id}: {e}", package.manifest.slug))?;
-            Ok((id.to_string(), recipe))
+        .filter_map(|(id, asset)| match Recipe::parse(&asset.bytes) {
+            Ok(recipe) => Some((id.to_string(), recipe)),
+            Err(e) => {
+                tracing::warn!("{}: object {id} isn't drawn: {e}", package.manifest.slug);
+                None
+            }
         })
         .collect()
 }
@@ -82,7 +85,7 @@ impl Catalogue {
                     kinds.sort();
                 }
             }
-            for (id, recipe) in recipes(&package)? {
+            for (id, recipe) in recipes(&package) {
                 let recipe = Arc::new(recipe);
                 out.recipes
                     .insert(format!("{}:{id}", member.slug()), recipe.clone());
