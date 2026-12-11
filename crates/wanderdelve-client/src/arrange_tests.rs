@@ -64,11 +64,14 @@ fn a_usable_item_dragged_from_your_bags_carries_its_use() {
         ..Default::default()
     };
     inv.hear(&ServerMessage::Inventory(InventoryFromServer {
-        items: vec![item("bag:0", "item:stock/oat-cake"), item("bag:1", "")],
+        items: vec![item("bag:0", "item:stock-items:oat-cake"), item("bag:1", "")],
         ..Default::default()
     }));
     let carry = from_bags(&inv, "bag:0").expect("a cake has a use");
-    assert_eq!((carry.id.as_str(), carry.from), ("item:stock/oat-cake", None));
+    assert_eq!(
+        (carry.id.as_str(), carry.from),
+        ("item:stock-items:oat-cake", None)
+    );
     assert!(from_bags(&inv, "bag:1").is_none(), "nothing to use");
     assert!(from_bags(&inv, "bag:2").is_none(), "an empty slot");
 }

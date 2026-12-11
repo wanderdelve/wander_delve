@@ -54,7 +54,7 @@ fn an_admin_sets_its_level_gives_itself_things_and_teleports() {
     game.command(1, "/level 12");
     assert!(logs(&a.heard()).contains(&"You're level 12 now, in this world.".to_string()));
     assert_eq!(game.combat.get(1).unwrap().fighter.as_ref().unwrap().level, 12);
-    game.command(1, "/give stock/linen-cloth 3");
+    game.command(1, "/give stock-items:linen-cloth 3");
     game.command(1, "/give gold 50");
     game.command(1, "/give nothing");
     let heard = logs(&a.heard());

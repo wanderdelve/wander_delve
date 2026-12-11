@@ -1,6 +1,6 @@
-//! The test package set in `testdata/packages`: the fixture World `fixture-world` and the stock
-//! packages it depends on, whole or as samples, for tests to play as they are or with the World
-//! changed.
+//! The test package set: `testdata/packages`, the fixture World `fixture-world` and the stock
+//! asset packages it depends on, whole or as samples, with the stock items, creatures and System
+//! from `stock/`, for tests to play as they are or with the World changed.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -17,6 +17,23 @@ pub fn folder() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata/packages")
 }
 
+/// The folder of the stock items, creatures and System, whole.
+pub fn stock_folder() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../stock")
+}
+
+/// Every package folder of the test set, in order of path.
+fn paths() -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = [folder(), stock_folder()]
+        .iter()
+        .flat_map(|dir| std::fs::read_dir(dir).expect("a test set folder"))
+        .map(|e| e.expect("a test set folder read").path())
+        .filter(|p| p.join(crate::manifest::MANIFEST).is_file())
+        .collect();
+    out.sort();
+    out
+}
+
 /// The fixture World's folder.
 pub fn fixture_path() -> PathBuf {
     folder().join(FIXTURE)
@@ -24,7 +41,7 @@ pub fn fixture_path() -> PathBuf {
 
 /// The whole test set, the fixture World among it.
 pub fn fixture_set() -> Arc<PackageSet> {
-    Arc::new(PackageSet::in_folder(&folder()).expect("the test package set"))
+    Arc::new(PackageSet::open(&paths()).expect("the test package set"))
 }
 
 /// The fixture World, read to be changed and played with `set_with`.
@@ -39,7 +56,7 @@ pub fn world(slug: &str) -> Package {
 
 /// The folders of the test set's asset packages.
 pub fn others() -> Vec<PathBuf> {
-    let set = PackageSet::in_folder(&folder()).expect("the test package set");
+    let set = PackageSet::open(&paths()).expect("the test package set");
     set.members()
         .iter()
         .filter(|m| !m.is_world())

@@ -9,6 +9,18 @@ fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../wanderdelve-source/testdata/package")
 }
 
+/// The packages folder in `dir`, with the stock items the fixture's quest asks for.
+fn packages(dir: &Path) -> PathBuf {
+    let packages = dir.join("packages");
+    if !packages.is_dir() {
+        wanderdelve_source::release::build(&wanderdelve_source::testing::stock_folder().join("stock-items"))
+            .unwrap()
+            .write_to(&packages)
+            .unwrap();
+    }
+    packages
+}
+
 /// A copy of the fixture in `dir`, to break.
 fn copy(dir: &Path) -> PathBuf {
     fn walk(from: &Path, to: &Path) {
@@ -30,7 +42,7 @@ fn copy(dir: &Path) -> PathBuf {
 #[test]
 fn a_whole_package_compacts_into_its_release() {
     let dir = tempfile::tempdir().unwrap();
-    let done = compact(&fixture(), &dir.path().join("packages"));
+    let done = compact(&fixture(), &packages(dir.path()));
     assert_eq!(done.problems, Vec::<String>::new());
     let release = done.release.unwrap();
     assert_eq!(release.manifest.slug, "fixture");
@@ -56,7 +68,7 @@ fn every_problem_loading_finds_is_reported_with_where_it_is() {
         .replace("[1, 2]", "\"high\"");
     std::fs::write(&pup, text).unwrap();
 
-    let done = compact(&package, &dir.path().join("packages"));
+    let done = compact(&package, &packages(dir.path()));
     assert!(done.release.is_none());
     assert_eq!(done.problems.len(), 2, "{:#?}", done.problems);
     assert!(
@@ -81,7 +93,7 @@ fn what_a_record_names_that_isnt_there_is_reported_with_its_field() {
     let text = std::fs::read_to_string(&quest)
         .unwrap()
         .replace("elsa0001", "nobody01")
-        .replace("stock/oat-cake", "stock/no-such-thing");
+        .replace("stock-items:oat-cake", "stock/no-such-thing");
     std::fs::write(&quest, text).unwrap();
     let spawn = package.join("lands/verdant/records/spawns/elsa0001.json");
     let text = std::fs::read_to_string(&spawn)
@@ -89,7 +101,7 @@ fn what_a_record_names_that_isnt_there_is_reported_with_its_field() {
         .replace("\"warden\"", "\"nobody\"");
     std::fs::write(&spawn, text).unwrap();
 
-    let done = compact(&package, &dir.path().join("packages"));
+    let done = compact(&package, &packages(dir.path()));
     assert!(done.release.is_none());
     let at = "lands/verdant/records";
     for want in [
@@ -108,7 +120,7 @@ fn a_package_that_wont_read_says_where() {
     let dir = tempfile::tempdir().unwrap();
     let package = copy(dir.path());
     std::fs::write(package.join("records/lore/the-sleeper.json"), "{ not json").unwrap();
-    let done = compact(&package, &dir.path().join("packages"));
+    let done = compact(&package, &packages(dir.path()));
     assert!(done.release.is_none());
     assert_eq!(done.problems.len(), 1);
     assert!(
@@ -129,7 +141,7 @@ fn placements_naming_objects_that_arent_there_are_reported_with_where_the_first_
     let text = std::fs::read_to_string(&lamp).unwrap();
     std::fs::write(&lamp, text.replace("\"lamp\"", "\"stock-objects:bcave019\"")).unwrap();
 
-    let done = compact(&package, &dir.path().join("packages"));
+    let done = compact(&package, &packages(dir.path()));
     assert!(done.release.is_none());
     assert_eq!(done.problems.len(), 2, "{:#?}", done.problems);
     assert!(
@@ -159,7 +171,7 @@ fn a_structure_wearing_a_theme_or_hull_that_isnt_there_is_reported() {
             "walls": [{"openings": [{"kind": "window", "style": "roundArch"}]}]}]});
     std::fs::write(package.join("records/structures/ship0001.json"), ship.to_string()).unwrap();
 
-    let done = compact(&package, &dir.path().join("packages"));
+    let done = compact(&package, &packages(dir.path()));
     assert!(done.release.is_none());
     let at = "records/structures/ship0001.json";
     for want in [
@@ -192,7 +204,7 @@ fn biomes_naming_what_isnt_there_and_lands_listing_biomes_that_arent_are_reporte
     let listed = r#"{"biomes": ["meadow", "fixture:nowhere", null]}"#;
     std::fs::write(package.join("lands/verdant/biomes.json"), listed).unwrap();
 
-    let done = compact(&package, &dir.path().join("packages"));
+    let done = compact(&package, &packages(dir.path()));
     assert_eq!(
         done.problems,
         [
@@ -213,7 +225,7 @@ fn a_cave_network_naming_a_cave_theme_that_isnt_there_is_reported() {
     network["theme"] = "stock-grounds:mined".into();
     std::fs::write(&path, network.to_string()).unwrap();
 
-    let done = compact(&package, &dir.path().join("packages"));
+    let done = compact(&package, &packages(dir.path()));
     assert_eq!(
         done.problems,
         [
@@ -238,7 +250,7 @@ fn a_release_unpacks_into_a_source_that_compacts_to_it_again() {
     let done = unpack(&out);
     assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
     assert!(String::from_utf8_lossy(&done.stdout).contains("fixture 0.1.0's source"));
-    let again = compact(&out, &dir.path().join("packages"));
+    let again = compact(&out, &packages(dir.path()));
     assert_eq!(again.problems, Vec::<String>::new());
     assert_eq!(again.release.unwrap().bytes, release.bytes);
 

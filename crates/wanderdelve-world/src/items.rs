@@ -1,26 +1,16 @@
-//! A world's items, templates and loot tables (worlds/items.go, loottables.go): the stock items the
-//! game ships, which every world has after its own, as the collection "stock", the world's own
-//! collections that world.json lists, and its professions' items as collections by the
-//! profession's id. Loot tables are the stock ones with the world's loot-tables.json over them.
+//! A world's items, templates and loot tables (worlds/items.go, loottables.go): the world's own
+//! collections that world.json lists, its professions' items as collections by the profession's
+//! id, and every other package's items, templates and loot tables, named `<slug>:<id>`, such as
+//! `stock-items:oat-cake`. A bare id is always the world's own.
 
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
 use wanderdelve_rules::combat::{Class, item_class};
-use wanderdelve_rules::items::{Item, Library, STOCK_COLLECTION, Template};
+use wanderdelve_rules::items::{Item, Library, Template};
 
 use crate::loot::LootTable;
 use crate::source::Source;
-
-const STOCK_ITEMS: &str = include_str!("../../../data/stock/items.json");
-const STOCK_TEMPLATES: &str = include_str!("../../../data/stock/item-templates.json");
-const STOCK_LOOT_TABLES: &str = include_str!("../../../data/stock/loot-tables.json");
-
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct ItemsFile {
-    items: Vec<Option<Item>>,
-}
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
@@ -37,15 +27,25 @@ pub fn collection_id(id: &str) -> bool {
         && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-')
 }
 
-/// The stock collection's items, with their bare ids.
-pub fn stock_items() -> Vec<Item> {
-    let f: ItemsFile = serde_json::from_str(STOCK_ITEMS).expect("stock-items.json");
-    f.items.into_iter().flatten().collect()
-}
-
-fn stock_templates() -> Vec<Template> {
-    let f: TemplatesFile = serde_json::from_str(STOCK_TEMPLATES).expect("stock-item-templates.json");
-    f.templates.into_iter().flatten().collect()
+/// The other packages' records of kind `kind` as `T`, each with its id made `<slug>:<id>` by
+/// `id`, leaving out any that don't read.
+fn others<T: serde::de::DeserializeOwned>(
+    source: &Source,
+    kind: &str,
+    id: fn(&mut T) -> &mut String,
+) -> Vec<T> {
+    let mut out = Vec::new();
+    for (slug, rid, v) in source.others_records(kind) {
+        match serde_json::from_value::<T>(v) {
+            Ok(mut t) => {
+                let own = id(&mut t);
+                *own = source.as_seen(slug, &rid);
+                out.push(t);
+            }
+            Err(e) => tracing::warn!("worlds: skipping {slug}'s {kind} {rid}: {e}"),
+        }
+    }
+    out
 }
 
 /// Items and templates a collection keeps: those with an id that can be one.
@@ -57,7 +57,7 @@ fn named<T>(list: Vec<Option<T>>, id: fn(&T) -> &str) -> Vec<T> {
 }
 
 /// The world's items and templates, from the collection files world.json lists by id and the
-/// professions' collections, alphabetically, and then the stock ones. It leaves out a collection
+/// professions' collections, alphabetically, and then the other packages'. It leaves out a collection
 /// whose id or file it can't read, one with a profession's id, and items and templates with no id
 /// (readItems).
 pub(crate) fn read_items(
@@ -101,7 +101,7 @@ pub(crate) fn read_items(
     for (id, list) in collections {
         lib.add_items(&id, list);
     }
-    lib.add_items(STOCK_COLLECTION, stock_items());
+    lib.add_others(others(source, "items", |it: &mut Item| &mut it.id));
     for (id, path) in each_collection(template_collections) {
         let read = source
             .asset(path)
@@ -113,14 +113,14 @@ pub(crate) fn read_items(
             Err(e) => tracing::warn!("worlds: skipping item template collection {id}: {e}"),
         }
     }
-    lib.add_templates(STOCK_COLLECTION, stock_templates());
+    lib.add_other_templates(others(source, "item-templates", |t: &mut Template| &mut t.id));
     lib
 }
 
 /// A world's collections, by id, leaving out those whose id can't be one.
 fn each_collection(collections: &BTreeMap<String, String>) -> impl Iterator<Item = (&str, &str)> {
     collections.iter().filter_map(|(id, path)| {
-        if !collection_id(id) || id == STOCK_COLLECTION {
+        if !collection_id(id) {
             tracing::warn!("worlds: skipping collection {id:?}: it can't be called that");
             return None;
         }
@@ -149,10 +149,24 @@ fn sort_bands(t: &mut LootTable) {
     t.bands.sort_by_key(|b| b.from);
 }
 
-/// The stock loot tables and the world's loot-tables.json over them, by id. One that isn't whole
-/// is left out and logged (readLootTables).
+/// The other packages' loot tables, `<slug>:<id>`, their items named as the world sees them, and
+/// the world's own, by id. One that isn't whole is left out and logged (readLootTables).
 pub(crate) fn read_loot_tables(source: &Source) -> BTreeMap<String, LootTable> {
-    let stock: Vec<LootTable> = serde_json::from_str(STOCK_LOOT_TABLES).expect("stock-loot-tables.json");
+    let mut stock = Vec::new();
+    for (slug, id, v) in source.others_records("loot-tables") {
+        match serde_json::from_value::<LootTable>(v) {
+            Ok(mut t) => {
+                t.id = source.as_seen(slug, &id);
+                for p in t.bands.iter_mut().flat_map(|b| b.pools.iter_mut()) {
+                    for item in &mut p.items {
+                        *item = source.as_seen(slug, item);
+                    }
+                }
+                stock.push(t);
+            }
+            Err(e) => tracing::warn!("worlds: skipping {slug}'s loot table {id}: {e}"),
+        }
+    }
     let own: Vec<LootTable> = source
         .records("loot-tables")
         .into_iter()
@@ -217,7 +231,7 @@ mod tests {
     }
 
     #[test]
-    fn reads_the_worlds_items_over_the_stock_ones() {
+    fn reads_the_worlds_items_and_every_other_packages() {
         let (_dir, files) = TestWorld::new("{}", &[])
             .record(
                 "items",
@@ -228,18 +242,29 @@ mod tests {
             .source();
         let mut collections = BTreeMap::new();
         collections.insert("mine".to_string(), "items/mine.json".to_string());
-        collections.insert("stock".to_string(), "items/mine.json".to_string());
         let lib = read_items(&files, &collections, &BTreeMap::new(), BTreeMap::new());
         assert_eq!(
             lib.item("oat-cake").unwrap().name,
             "Our Oat Cake",
-            "the world's own come first"
+            "a bare id is the world's own"
         );
-        assert!(lib.item("stock/oat-cake").is_some());
+        assert_eq!(
+            lib.item("stock-items:oat-cake").unwrap().id,
+            "stock-items:oat-cake"
+        );
         assert!(lib.item("mine/bad").is_none());
-        assert!(!lib.templates.is_empty(), "the stock templates");
+        assert!(
+            lib.templates.contains_key("stock-items:filler-axe"),
+            "another package's templates"
+        );
         let tables = read_loot_tables(&files);
-        assert!(tables["stock/crate"].band(1).is_some());
+        assert!(tables["stock-items:crate"].band(1).is_some());
+        assert!(
+            tables["stock-items:crate"].bands[0].pools[0]
+                .items
+                .contains(&"stock-items:oat-cake".to_string()),
+            "its items named as the world sees them"
+        );
     }
 }
 
@@ -267,7 +292,7 @@ pub fn item_class_jsons(lib: &Library) -> Vec<serde_json::Value> {
             .unwrap_or_default();
         for s in statuses.iter_mut().filter(|s| s.is_object()) {
             let own = s["id"].as_str().unwrap_or_default().to_string();
-            s["id"] = format!("{}:{own}", wanderdelve_rules::combat::item_ability_id(id)).into();
+            s["id"] = wanderdelve_rules::combat::item_status_id(id, &own).into();
         }
         out.push(serde_json::json!({
             "id": format!("{}{id}", wanderdelve_rules::combat::ITEM_CLASS_PREFIX),
@@ -299,17 +324,18 @@ pub fn item_classes(lib: &Library) -> Vec<Class> {
 #[cfg(test)]
 mod item_class_tests {
     use super::*;
+    use crate::testworld::TestWorld;
 
     #[test]
     fn usable_items_carry_their_abilities_as_classes() {
-        let mut lib = Library::default();
-        lib.add_items(STOCK_COLLECTION, stock_items());
+        let (_dir, files) = TestWorld::new("{}", &[]).source();
+        let lib = read_items(&files, &BTreeMap::new(), &BTreeMap::new(), BTreeMap::new());
         let classes = item_classes(&lib);
         let cake = classes
             .iter()
-            .find(|c| c.id == "items/stock/oat-cake")
+            .find(|c| c.id == "items/stock-items:oat-cake")
             .expect("the oat cake's class");
-        assert!(cake.ability("item:stock/oat-cake").is_some());
+        assert!(cake.ability("item:stock-items:oat-cake").is_some());
         assert!(classes.iter().all(|c| c.abilities.len() == 1), "one ability each");
     }
 }

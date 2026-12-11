@@ -17,8 +17,12 @@ pub fn item_ability_id(item: &str) -> String {
     format!("{ITEM_ABILITY_PREFIX}{item}")
 }
 
-fn item_status_id(item: &str, status: &str) -> String {
-    format!("{ITEM_ABILITY_PREFIX}{item}:{status}")
+/// What sets an item's statuses' own ids off from the item's id, which may have a `:` in it.
+const STATUS_MARK: char = '#';
+
+/// The id an item's status goes by in play.
+pub fn item_status_id(item: &str, status: &str) -> String {
+    format!("{ITEM_ABILITY_PREFIX}{item}{STATUS_MARK}{status}")
 }
 
 /// Whether an ability or status id is one an item carries.
@@ -32,7 +36,7 @@ pub fn class_for(class: &str, id: &str) -> String {
     let Some(rest) = id.strip_prefix(ITEM_ABILITY_PREFIX) else {
         return class.to_string();
     };
-    let item = rest.split_once(':').map_or(rest, |(item, _)| item);
+    let item = rest.split_once(STATUS_MARK).map_or(rest, |(item, _)| item);
     format!("{ITEM_CLASS_PREFIX}{item}")
 }
 
@@ -100,15 +104,17 @@ mod tests {
     fn an_item_carries_its_ability_and_statuses_under_its_own_ids() {
         let r#use = r#"{"name":"Eat","target":"self","effects":[{"type":"status","affects":"self","status":"eating"},{"type":"status","affects":"self","status":"chil0001"}]}"#;
         let statuses = r#"[{"id":"eating","name":"Eating","kind":"buff","duration":20}]"#;
-        let c = item_class("stock/oat-cake", r#use, statuses).unwrap();
-        let a = c.ability("item:stock/oat-cake");
+        let c = item_class("stock-items:oat-cake", r#use, statuses).unwrap();
+        let a = c.ability("item:stock-items:oat-cake");
         assert!(
-            c.id == "items/stock/oat-cake" && a.is_some() && c.status("item:stock/oat-cake:eating").is_some(),
+            c.id == "items/stock-items:oat-cake"
+                && a.is_some()
+                && c.status("item:stock-items:oat-cake#eating").is_some(),
             "got {c:?}"
         );
         let a = a.unwrap();
         assert!(
-            a.effects[0].status == "item:stock/oat-cake:eating" && a.effects[1].status == "chil0001",
+            a.effects[0].status == "item:stock-items:oat-cake#eating" && a.effects[1].status == "chil0001",
             "effects name {:?} and {:?}",
             a.effects[0].status,
             a.effects[1].status
@@ -124,14 +130,14 @@ mod tests {
         };
         mage.with_items(&[&c]);
         assert!(
-            mage.ability("item:stock/oat-cake").is_some()
-                && mage.status("item:stock/oat-cake:eating").is_some(),
+            mage.ability("item:stock-items:oat-cake").is_some()
+                && mage.status("item:stock-items:oat-cake#eating").is_some(),
             "the class didn't get what the item carries"
         );
         for (id, want) in [
             ("bolt", "frst0001"),
-            ("item:stock/oat-cake", "items/stock/oat-cake"),
-            ("item:stock/oat-cake:eating", "items/stock/oat-cake"),
+            ("item:stock-items:oat-cake", "items/stock-items:oat-cake"),
+            ("item:stock-items:oat-cake#eating", "items/stock-items:oat-cake"),
         ] {
             assert_eq!(class_for("frst0001", id), want, "class_for({id})");
         }

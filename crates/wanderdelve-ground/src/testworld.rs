@@ -104,5 +104,8 @@ pub(crate) fn place(world: &mut Package, objects: &[Object]) {
 
 /// The World a `ground_with` wrote into `dir`, read among the test set.
 pub(crate) fn world_in(dir: &TempDir) -> wanderdelve_world::World {
-    wanderdelve_world::World::open_among(&dir.path().join(FIXTURE), &testing::folder()).unwrap()
+    let mut paths = vec![dir.path().join(FIXTURE)];
+    paths.extend(testing::others());
+    let set = wanderdelve_source::PackageSet::open(&paths).unwrap();
+    wanderdelve_world::World::read_package(std::sync::Arc::new(set), FIXTURE).unwrap()
 }

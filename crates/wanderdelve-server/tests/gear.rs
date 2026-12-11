@@ -68,8 +68,8 @@ async fn a_bot_equips_and_uses_what_its_given() {
             class: Some("stock/knight".into()),
             level: 5,
             backpack: vec![
-                given("stock/trainee-greatsword", 0),
-                given("stock/small-health-potion", 2),
+                given("stock-items:trainee-greatsword", 0),
+                given("stock-items:small-health-potion", 2),
             ],
             ..Default::default()
         })
@@ -126,7 +126,7 @@ async fn a_bot_equips_and_uses_what_its_given() {
     let heard = until(&mut ws, "inventory").await;
     assert_eq!(
         last_of(&heard, "used")["ability"],
-        "item:stock/small-health-potion"
+        "item:stock-items:small-health-potion"
     );
     let inv = last_of(&heard, "inventory");
     assert_eq!(placed(inv, &potions).unwrap()["count"], 1);
@@ -135,13 +135,13 @@ async fn a_bot_equips_and_uses_what_its_given() {
     stop.send(()).unwrap();
     task.await.unwrap().unwrap();
     let kept = Saves::open(&path).unwrap().character(1).unwrap().unwrap();
-    assert_eq!(kept.equipment["mainHand"].item, "stock/trainee-greatsword");
+    assert_eq!(kept.equipment["mainHand"].item, "stock-items:trainee-greatsword");
     assert!(kept.starting_given);
     let left: i64 = kept
         .backpack
         .iter()
         .flatten()
-        .filter(|e| e.item == "stock/small-health-potion")
+        .filter(|e| e.item == "stock-items:small-health-potion")
         .map(|e| e.count.max(1))
         .sum();
     assert_eq!(left, 1);

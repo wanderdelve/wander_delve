@@ -89,9 +89,9 @@ fn tough() -> Setup {
 fn potions_from_its_bags_keep_a_bot_alive() {
     let without = summarize(&many(&tough(), 12, 1).expect("runs"));
     let mut s = tough();
-    s.bags = [("stock/health-potion".to_string(), 2)].into();
-    s.bot =
-        serde_json::from_str(r#"{"potion_below": 0.4, "potion": "stock/health-potion"}"#).expect("a config");
+    s.bags = [("stock-items:health-potion".to_string(), 2)].into();
+    s.bot = serde_json::from_str(r#"{"potion_below": 0.4, "potion": "stock-items:health-potion"}"#)
+        .expect("a config");
     let with = summarize(&many(&s, 12, 1).expect("runs"));
     assert!(
         with.deaths < without.deaths,

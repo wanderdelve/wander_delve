@@ -408,8 +408,8 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
             slots[2].queued = true;
             // Potions on the bar, and oat cakes you've run out of.
             if let [.., cakes, potions] = &mut slots[..12] {
-                potions.ability = "item:stock/health-potion".into();
-                cakes.ability = "item:stock/oat-cake".into();
+                potions.ability = "item:stock-items:health-potion".into();
+                cakes.ability = "item:stock-items:oat-cake".into();
             }
             let mut inventory = crate::items::Inventory::default();
             inventory.hear(&wanderdelve_protocol::messages::ServerMessage::Inventory(
@@ -417,7 +417,7 @@ fn play_hud_picture(interface: crate::options::Interface, name: &str) {
                     items: vec![wanderdelve_protocol::messages::ShownItem {
                         at: "bag:0".into(),
                         name: "Health Potion".into(),
-                        r#use: "item:stock/health-potion".into(),
+                        r#use: "item:stock-items:health-potion".into(),
                         count: 4,
                         ..Default::default()
                     }],

@@ -22,6 +22,8 @@ pub struct Source {
     pub records: Arc<Texts>,
     /// Each Land's key, settings and records, in order of key.
     pub lands: Vec<(String, Map<String, Value>, Arc<Texts>)>,
+    /// The set's other packages' records, by slug, in order of slug.
+    pub others: Vec<(String, Arc<Texts>)>,
 }
 
 impl Source {
@@ -39,6 +41,10 @@ impl Source {
             let records = Texts::read(&folder, &format!("lands/{key}/records"))?;
             lands.push((key, settings, records));
         }
+        let mut others = Vec::new();
+        for m in set.members().iter().filter(|m| m.slug() != slug) {
+            others.push((m.slug().to_string(), Texts::read(&m.folder, "records")?));
+        }
         Ok(Source {
             set: set.clone(),
             slug: slug.to_string(),
@@ -46,6 +52,7 @@ impl Source {
             settings,
             records,
             lands,
+            others,
         })
     }
 
@@ -89,6 +96,31 @@ impl Source {
             .of(kind)
             .map(|(id, r)| (id.to_string(), Value::Object(r)))
             .collect()
+    }
+
+    /// The other packages' records of kind `kind`, each with its package's slug and its id, by
+    /// package in order of slug, then in order of id.
+    pub fn others_records(&self, kind: &str) -> Vec<(&str, String, Value)> {
+        self.others
+            .iter()
+            .flat_map(|(slug, texts)| {
+                texts
+                    .of(kind)
+                    .map(move |(id, r)| (slug.as_str(), id.to_string(), Value::Object(r)))
+            })
+            .collect()
+    }
+
+    /// What id `id`, as package `from` names it, is in the World: a bare id is `from`'s own, so
+    /// another package's becomes `<from>:<id>`; `<slug>:<id>` stays, but the World's own slug comes
+    /// off, so the World's own things are always bare.
+    pub fn as_seen(&self, from: &str, id: &str) -> String {
+        match id.split_once(':') {
+            Some((slug, rest)) if slug == self.slug => rest.to_string(),
+            Some(_) => id.to_string(),
+            None if from == self.slug || id.is_empty() => id.to_string(),
+            None => format!("{from}:{id}"),
+        }
     }
 
     /// The record a world.json field names by its file today, such as `professions/mine.json`,

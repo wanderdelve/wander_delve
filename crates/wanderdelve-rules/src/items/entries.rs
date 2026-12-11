@@ -95,9 +95,6 @@ pub struct Library {
     template_ids: HashMap<String, String>,
 }
 
-/// The collection the game ships, which every world has after its own.
-pub const STOCK_COLLECTION: &str = "stock";
-
 impl Library {
     /// Puts a collection's items in the library, each given its full id. A bare id already taken
     /// by an earlier collection keeps meaning that one.
@@ -107,6 +104,21 @@ impl Library {
             it.id = format!("{collection}/{bare}");
             self.item_ids.entry(bare).or_insert_with(|| it.id.clone());
             self.items.insert(it.id.clone(), it);
+        }
+    }
+
+    /// Puts other packages' items in the library as they are, each id already `<slug>:<id>`. A
+    /// bare id never means one of them.
+    pub fn add_others(&mut self, list: Vec<Item>) {
+        for it in list {
+            self.items.insert(it.id.clone(), it);
+        }
+    }
+
+    /// Does for templates what add_others does for items.
+    pub fn add_other_templates(&mut self, list: Vec<Template>) {
+        for t in list {
+            self.templates.insert(t.id.clone(), t);
         }
     }
 
@@ -374,6 +386,7 @@ mod tests {
     }
 
     /// Bare ids mean the first collection's item or template with them, and full ids their own.
+    /// Another package's items are only ever named by their full ids.
     #[test]
     fn references_by_bare_and_full_ids() {
         let item = |id: &str, name: &str| Item {
@@ -384,13 +397,16 @@ mod tests {
         let mut lib = Library::default();
         lib.add_items("world", vec![item("pelt0001", "Pelt")]);
         lib.add_items(
-            STOCK_COLLECTION,
-            vec![item("pelt0001", "Stock Pelt"), item("fang0001", "Fang")],
+            "more",
+            vec![item("pelt0001", "More Pelt"), item("fang0001", "Fang")],
         );
+        lib.add_others(vec![item("stock-items:hide0001", "Hide")]);
         assert_eq!(lib.item("pelt0001").unwrap().name, "Pelt");
-        assert_eq!(lib.item("stock/pelt0001").unwrap().name, "Stock Pelt");
-        assert_eq!(lib.item_id("fang0001"), "stock/fang0001");
+        assert_eq!(lib.item("more/pelt0001").unwrap().name, "More Pelt");
+        assert_eq!(lib.item_id("fang0001"), "more/fang0001");
         assert_eq!(lib.item_id("none0001"), "none0001");
+        assert_eq!(lib.item("stock-items:hide0001").unwrap().name, "Hide");
+        assert!(lib.item("hide0001").is_none());
         lib.add_templates(
             "world",
             vec![Template {

@@ -276,7 +276,7 @@ fn an_item_on_a_bar_shows_its_initials_and_how_many_you_carry() {
     let potions = |at: &str, count| ShownItem {
         at: at.into(),
         name: "Health Potion".into(),
-        r#use: "item:stock/health-potion".into(),
+        r#use: "item:stock-items:health-potion".into(),
         count,
         ..Default::default()
     };
@@ -286,8 +286,8 @@ fn an_item_on_a_bar_shows_its_initials_and_how_many_you_carry() {
         ..Default::default()
     }));
     let mut views = [
-        slot("item:stock/health-potion"),
-        slot("item:stock/oat-cake"),
+        slot("item:stock-items:health-potion"),
+        slot("item:stock-items:oat-cake"),
         slot("smite"),
     ];
     with_items(&mut views, &inventory);

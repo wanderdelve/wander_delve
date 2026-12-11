@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
-use wanderdelve_rules::items::{Item, ItemUsed, STOCK_COLLECTION, StandingNeed};
+use wanderdelve_rules::items::{Item, ItemUsed, StandingNeed};
 
 use crate::Creature;
 use crate::items::collection_id;
@@ -244,7 +244,9 @@ struct Removed {
 /// A fresh copy of the stock profession with that id.
 pub fn stock_profession(id: &str) -> Option<Profession> {
     let (_, text) = STOCK_PROFESSION_FILES.iter().find(|(name, _)| *name == id)?;
-    Some(serde_json::from_str(text).unwrap_or_else(|e| panic!("professions/{id}.json: {e}")))
+    // The stock items they name are stock-items' now.
+    let text = text.replace("\"stock/", "\"stock-items:");
+    Some(serde_json::from_str(&text).unwrap_or_else(|e| panic!("professions/{id}.json: {e}")))
 }
 
 /// The professions world.json lists, by id, leaving out those it can't read and those that need
@@ -266,7 +268,7 @@ pub(crate) fn read_professions(
 }
 
 fn read_profession(source: &Source, id: &str, path: &str) -> Result<Profession, String> {
-    if !collection_id(id) || id == STOCK_COLLECTION {
+    if !collection_id(id) {
         return Err("it can't be called that".into());
     }
     let stock = stock_profession(id);

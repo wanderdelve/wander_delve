@@ -82,14 +82,14 @@ async fn a_bot_buys_from_an_npc_and_does_its_quest() {
                     "main/spawns",
                     "hols",
                     r#"{"id": "hols", "npc": "capt0001", "at": [260, 0, 55], "levels": 5,
-                    "vendor": {"sells": ["stock/small-health-potion"]}}"#,
+                    "vendor": {"sells": ["stock-items:small-health-potion"]}}"#,
                 ),
                 (
                     "main/quests",
                     "potn0001",
                     r#"{"id": "potn0001", "name": "A Potion for the Captain", "giver": "hols",
                     "text": {"offer": "Bring me a potion.", "done": "Thanks."},
-                    "objectives": [{"id": "a", "bring": "stock/small-health-potion", "count": 1}],
+                    "objectives": [{"id": "a", "bring": "stock-items:small-health-potion", "count": 1}],
                     "rewards": {"money": 500}}"#,
                 ),
             ],
@@ -123,7 +123,10 @@ async fn a_bot_buys_from_an_npc_and_does_its_quest() {
     let heard = until(&mut ws, "questMarks").await;
     let npc = heard.iter().find_map(talker).expect("the captain");
     let shown = heard.iter().find(|m| talker(m).is_some()).unwrap().to_string();
-    assert!(shown.contains("stock/small-health-potion"), "its wares: {shown}");
+    assert!(
+        shown.contains("stock-items:small-health-potion"),
+        "its wares: {shown}"
+    );
     let marks = &last_of(&heard, "questMarks")["marks"];
     assert_eq!(marks[0]["quests"][0]["id"], "potn0001", "{marks}");
 

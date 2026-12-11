@@ -145,12 +145,12 @@ pub fn starter_ids(class: &Class, build: &Build, level: i64) -> Vec<String> {
     let armor = armor_for(class, level);
     let mut ids: Vec<String> = ["chest", "legs", "feet"]
         .iter()
-        .map(|part| format!("stock/trainee-{armor}-{part}"))
+        .map(|part| format!("stock-items:trainee-{armor}-{part}"))
         .collect();
     let (main, off) = gear_for(class, build, level);
     for kind in [main, off] {
         if !kind.is_empty() && kind != "none" {
-            ids.push(format!("stock/trainee-{kind}"));
+            ids.push(format!("stock-items:trainee-{kind}"));
         }
     }
     ids

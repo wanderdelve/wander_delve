@@ -729,10 +729,10 @@ mod tests {
         let json = kits::kit_ability_json(&kit, &pick).unwrap();
         assert_eq!(json["id"], typed.id.as_str());
         // An item's use, and its statuses, under the ids play gives them.
-        let bomb = find("items/stock/copper-bomb");
-        assert_eq!(bomb["abilities"][0]["id"], "item:stock/copper-bomb");
+        let bomb = find("items/stock-items:copper-bomb");
+        assert_eq!(bomb["abilities"][0]["id"], "item:stock-items:copper-bomb");
         let status = bomb["statuses"][0]["id"].as_str().unwrap();
-        assert!(status.starts_with("item:stock/copper-bomb:"), "{status}");
+        assert!(status.starts_with("item:stock-items:copper-bomb#"), "{status}");
         assert!(World::caster_jsons_in(&source(BAD_SETTINGS).1).is_empty());
     }
 
@@ -887,8 +887,8 @@ mod tests {
             ("Glen", [5.0, 6.0])
         );
         let cloth = &w.profession_drops["tailoring"][0];
-        assert!(cloth.tiered[0].starts_with("tailoring/") || cloth.tiered[0].starts_with("stock/"));
-        assert!(w.items.item("stock/oat-cake").is_some());
+        assert!(cloth.tiered[0].starts_with("tailoring/") || cloth.tiered[0].starts_with("stock-items:"));
+        assert!(w.items.item("stock-items:oat-cake").is_some());
         assert!(w.items.items.keys().any(|id| id.starts_with("tailoring/")));
         let played = w.class_as("mine", "stock/human").unwrap();
         assert!(played.ability("ohsprint").is_some(), "with its origin's");

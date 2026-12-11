@@ -329,7 +329,8 @@ mod tests {
 
     #[test]
     fn a_player_who_kills_a_goblin_gets_experience_and_loot_and_keeps_them() {
-        let mut f = fight(r#""health": 0.01, "loot": {"items": [{"item": "stock/oat-cake", "chance": 1}]}"#);
+        let mut f =
+            fight(r#""health": 0.01, "loot": {"items": [{"item": "stock-items:oat-cake", "chance": 1}]}"#);
         f.ada.heard();
         f.say(r#"{"type":"use","ability":"zap","target":-1}"#);
         f.pass(1.0);
@@ -351,7 +352,7 @@ mod tests {
         assert!(last["gold"].as_i64().unwrap() > 0);
         let saved = f.saved();
         assert!(saved.xp > 0);
-        assert_eq!(saved.backpack[0].as_ref().unwrap().item, "stock/oat-cake");
+        assert_eq!(saved.backpack[0].as_ref().unwrap().item, "stock-items:oat-cake");
         assert_eq!(saved.gold, f.game.combat.bags(1).gold);
     }
 
@@ -370,7 +371,7 @@ mod tests {
             ..Default::default()
         };
         let cake = wanderdelve_protocol::rails::Entry {
-            item: "stock/oat-cake".into(),
+            item: "stock-items:oat-cake".into(),
             count: 2,
             ..Default::default()
         };

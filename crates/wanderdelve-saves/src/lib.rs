@@ -1566,12 +1566,12 @@ mod tests {
         };
         assert!(saves.save_summons(7, std::slice::from_ref(&wolf)).unwrap());
         let cake = Entry {
-            item: "stock/oat-cake".into(),
+            item: "stock-items:oat-cake".into(),
             count: 3,
             ..Entry::default()
         };
         let sword = Entry {
-            item: "stock/trainee-sword".into(),
+            item: "stock-items:trainee-sword".into(),
             worn: 4,
             ..Entry::default()
         };

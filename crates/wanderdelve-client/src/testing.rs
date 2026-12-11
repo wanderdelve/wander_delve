@@ -148,11 +148,9 @@ impl Server {
     fn serving(world: &mut Package, dir: tempfile::TempDir) -> Server {
         let served = dir.path().join("served");
         let path = world_release(world).write_to(&served).unwrap();
-        // A World that needs no other package is handed out alone.
-        let needs = !world.manifest.dependencies.is_empty();
-        let others: Vec<PathBuf> = asset_releases()
+        // Handed out with the packages it needs, and those they need.
+        let others: Vec<PathBuf> = needed(&world.manifest.dependencies)
             .iter()
-            .filter(|_| needs)
             .map(|r| r.write_to(&served).unwrap())
             .collect();
         let others: Vec<&Path> = others.iter().map(PathBuf::as_path).collect();
@@ -276,6 +274,22 @@ fn open_saves() -> tempfile::TempDir {
 /// releases of the packages it needs (`asset_releases`).
 pub fn world_release(world: &mut Package) -> Release {
     released(world, asset_releases())
+}
+
+/// The test set's releases of the packages `needs` names, and of those they need in turn.
+fn needed(needs: &[wanderdelve_source::Dependency]) -> Vec<&'static Release> {
+    let mut slugs: Vec<&str> = needs.iter().map(|d| d.slug.as_str()).collect();
+    let mut out: Vec<&'static Release> = Vec::new();
+    while let Some(slug) = slugs.pop() {
+        if out.iter().any(|r| r.manifest.slug == slug) {
+            continue;
+        }
+        if let Some(r) = asset_releases().iter().find(|r| r.manifest.slug == slug) {
+            slugs.extend(r.manifest.dependencies.iter().map(|d| d.slug.as_str()));
+            out.push(r);
+        }
+    }
+    out
 }
 
 /// The test package set's asset packages as releases, built once, each depending on exactly the

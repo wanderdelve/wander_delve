@@ -714,7 +714,7 @@ mod tests {
             &mut game,
             1,
             session,
-            r#"{"type": "use", "ability": "item:stock/oat-cake"}"#,
+            r#"{"type": "use", "ability": "item:stock-items:oat-cake"}"#,
         );
         assert_eq!(ada.heard()[0]["why"], "you have none");
     }

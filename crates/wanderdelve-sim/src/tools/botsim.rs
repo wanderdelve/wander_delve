@@ -15,8 +15,8 @@
 //!       "group": [{ "role": "healer", "specialization": "kind" }], "role": "tank", "targeting": "focus",
 //!       "limit": 300,
 //!       "sloppiness": "good",
-//!       "bags": { "stock/health-potion": 3 },
-//!       "bot": { "abilities": ["jab00adv"], "heal_below": 0.4, "potion_below": 0.3, "potion": "stock/health-potion" }
+//!       "bags": { "stock-items:health-potion": 3 },
+//!       "bot": { "abilities": ["jab00adv"], "heal_below": 0.4, "potion_below": 0.3, "potion": "stock-items:health-potion" }
 //!     }
 //!
 //! "world" is a world's folder or zip, relative to the config. The character wears typical gear

@@ -30,26 +30,20 @@ fn item(id: &str, name: &str, quality: &str) -> Item {
 /// A stand-in for the stock items: two pieces of junk, a sword, and a tunic to roll.
 fn stock_library() -> Library {
     let mut l = Library::default();
-    l.add_items(
-        "stock",
-        vec![
-            item("junk-bone-shard", "Bone Shard", "poor"),
-            item("junk-cracked-skull", "Cracked Skull", "poor"),
-            item("trainee-sword", "Trainee Sword", "common"),
-        ],
-    );
-    l.add_templates(
-        "stock",
-        vec![Template {
-            id: "tunic".into(),
-            names: vec!["Tunic".into()],
-            slot: "chest".into(),
-            levels: [1, 60],
-            qualities: BTreeMap::from([("common".to_string(), 1.0)]),
-            stats: BTreeMap::from([("stamina".to_string(), 1.0)]),
-            ..Template::default()
-        }],
-    );
+    l.add_others(vec![
+        item("stock-items:junk-bone-shard", "Bone Shard", "poor"),
+        item("stock-items:junk-cracked-skull", "Cracked Skull", "poor"),
+        item("stock-items:trainee-sword", "Trainee Sword", "common"),
+    ]);
+    l.add_other_templates(vec![Template {
+        id: "stock-items:tunic".into(),
+        names: vec!["Tunic".into()],
+        slot: "chest".into(),
+        levels: [1, 60],
+        qualities: BTreeMap::from([("common".to_string(), 1.0)]),
+        stats: BTreeMap::from([("stamina".to_string(), 1.0)]),
+        ..Template::default()
+    }]);
     l
 }
 
@@ -149,7 +143,7 @@ fn a_written_loot_table_decides_the_drops() {
             gold: Some(0.0),
             items: vec![
                 LootItem {
-                    item: "stock/junk-bone-shard".into(),
+                    item: "stock-items:junk-bone-shard".into(),
                     chance: 1.0,
                 },
                 LootItem {
@@ -157,7 +151,7 @@ fn a_written_loot_table_decides_the_drops() {
                     chance: 1.0,
                 },
                 LootItem {
-                    item: "stock/junk-cracked-skull".into(),
+                    item: "stock-items:junk-cracked-skull".into(),
                     chance: 0.0,
                 },
             ],
@@ -168,7 +162,9 @@ fn a_written_loot_table_decides_the_drops() {
     kill(&mut f, p);
     let b = bag(&f, MEAN, p).expect("a bag");
     assert!(
-        b.gold == 0 && b.items.len() == 1 && b.items[0].as_ref().unwrap().item == "stock/junk-bone-shard",
+        b.gold == 0
+            && b.items.len() == 1
+            && b.items[0].as_ref().unwrap().item == "stock-items:junk-bone-shard",
         "bag = {b:?}"
     );
 }
@@ -235,7 +231,7 @@ fn a_full_backpack_leaves_the_item_on_the_body() {
     let mut full = Bags::default();
     for slot in full.backpack.iter_mut() {
         *slot = Some(Entry {
-            item: "stock/trainee-sword".into(),
+            item: "stock-items:trainee-sword".into(),
             ..Entry::default()
         });
     }
@@ -326,13 +322,18 @@ fn professions_add_their_drops_to_what_fits_them() {
         (
             "smithing".to_string(),
             vec![
-                drop("plans", by_type("humanoid"), "stock/junk-bone-shard", 1.0),
+                drop("plans", by_type("humanoid"), "stock-items:junk-bone-shard", 1.0),
                 ore.clone(),
-                drop("beasts", by_type("beast"), "stock/junk-cracked-skull", 1.0),
-                drop("rare", by_type("humanoid"), "stock/junk-cracked-skull", 0.1),
+                drop("beasts", by_type("beast"), "stock-items:junk-cracked-skull", 1.0),
+                drop("rare", by_type("humanoid"), "stock-items:junk-cracked-skull", 0.1),
                 ProfessionDrop {
                     levels: Some([90, 99]),
-                    ..drop("too-high", by_type("humanoid"), "stock/junk-cracked-skull", 1.0)
+                    ..drop(
+                        "too-high",
+                        by_type("humanoid"),
+                        "stock-items:junk-cracked-skull",
+                        1.0,
+                    )
                 },
             ],
         ),
@@ -348,7 +349,7 @@ fn professions_add_their_drops_to_what_fits_them() {
         .flatten()
         .map(|e| format!("{} x{}", e.item, e.count.max(1)))
         .collect();
-    assert_eq!(got.join(", "), "ore-low x2, stock/junk-bone-shard x1");
+    assert_eq!(got.join(", "), "ore-low x2, stock-items:junk-bone-shard x1");
 }
 
 #[test]

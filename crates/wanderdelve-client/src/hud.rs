@@ -797,7 +797,7 @@ pub fn with_items(views: &mut [SlotView], inventory: &crate::items::Inventory) {
     for v in views.iter_mut().filter(|v| crate::items::is_item_use(&v.ability)) {
         let (name, count) = match inventory.of_use(&v.ability) {
             Some((item, count)) => (item.name.clone(), count),
-            // With none left, it's named by its id: `item:stock/oat-cake` as Oat Cake.
+            // With none left, it's named by its id: `item:stock-items:oat-cake` as Oat Cake.
             None => {
                 let id = v.ability.rsplit(['/', ':']).next().unwrap_or_default();
                 (id.replace('-', " "), 0)

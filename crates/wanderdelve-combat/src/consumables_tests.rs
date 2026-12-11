@@ -14,7 +14,7 @@ use crate::harness::{Fight, frost};
 /// The stock items, with a scroll for the chest and a robe for it to go on.
 fn pantry_library() -> Library {
     let mut l = Library::default();
-    l.add_items("stock", wanderdelve_world::items::stock_items());
+    l.add_others(crate::bags_tests::stock_items());
     let it = |v| serde_json::from_value::<Item>(v).unwrap();
     l.add_items(
         "test",
@@ -82,7 +82,14 @@ fn set_health(f: &mut Fight, p: i64, n: f64) {
 
 #[test]
 fn a_potion_heals_is_used_up_and_shares_a_cooldown() {
-    let (mut f, p) = pantry(12, 2, &["stock/large-health-potion", "stock/small-health-potion"]);
+    let (mut f, p) = pantry(
+        12,
+        2,
+        &[
+            "stock-items:large-health-potion",
+            "stock-items:small-health-potion",
+        ],
+    );
     set_health(&mut f, p, 10.0);
     f.set_dice(0.0); // every roll the lowest, which would crit anything that can
     f.cm.use_item(p, "bag:0", 0);
@@ -101,7 +108,7 @@ fn a_potion_heals_is_used_up_and_shares_a_cooldown() {
 
 #[test]
 fn food_is_eaten_and_heals_over_time() {
-    let (mut f, p) = pantry(1, 1, &["stock/oat-cake"]);
+    let (mut f, p) = pantry(1, 1, &["stock-items:oat-cake"]);
     set_health(&mut f, p, 1.0);
     f.cm.use_item(p, "bag:0", 0);
     assert_eq!(count_at(&f, p, "bag:0"), 0, "the oat cake wasn't eaten");
@@ -109,10 +116,13 @@ fn food_is_eaten_and_heals_over_time() {
     assert_eq!(used.len(), 1);
     assert_eq!(
         (&used[0]["class"], &used[0]["ability"]),
-        (&json!("items/stock/oat-cake"), &json!("item:stock/oat-cake"))
+        (
+            &json!("items/stock-items:oat-cake"),
+            &json!("item:stock-items:oat-cake")
+        )
     );
     f.tick();
-    assert!(f.holds(p, "item:stock/oat-cake:eating", p), "not eating");
+    assert!(f.holds(p, "item:stock-items:oat-cake#eating", p), "not eating");
     f.pass(10.01);
     assert!(
         f.health(p) - 1.0 >= 40.0,
@@ -123,7 +133,7 @@ fn food_is_eaten_and_heals_over_time() {
 
 #[test]
 fn drink_gives_mana_and_only_to_those_with_it() {
-    let (mut f, p) = pantry(1, 1, &["stock/well-water"]);
+    let (mut f, p) = pantry(1, 1, &["stock-items:well-water"]);
     f.set_resource(p, "mana", 0.0);
     f.cm.use_item(p, "bag:0", 0);
     f.pass(20.01);
@@ -135,7 +145,7 @@ fn drink_gives_mana_and_only_to_those_with_it() {
 
     let mut rager = frost();
     rager["resources"] = json!([{"key": "rage", "kind": "rage"}]);
-    let (mut f, w) = pantry_as(rager, 10, 1, &["stock/well-water"]);
+    let (mut f, w) = pantry_as(rager, 10, 1, &["stock-items:well-water"]);
     f.cm.use_item(w, "bag:0", 0);
     assert_eq!(count_at(&f, w, "bag:0"), 1, "drank for mana it hasn't got");
     assert_eq!(errors_to(&mut f, w), ["You have no mana."]);
@@ -143,11 +153,15 @@ fn drink_gives_mana_and_only_to_those_with_it() {
 
 #[test]
 fn you_cant_eat_in_combat_or_use_whats_above_your_level() {
-    let (mut f, p) = pantry(1, 1, &["stock/oat-cake", "stock/strong-health-potion"]);
+    let (mut f, p) = pantry(
+        1,
+        1,
+        &["stock-items:oat-cake", "stock-items:strong-health-potion"],
+    );
     in_a_fight(&mut f, p);
     f.cm.use_item(p, "bag:0", 0);
     assert_eq!(count_at(&f, p, "bag:0"), 1, "ate in combat");
-    assert!(!f.holds(p, "item:stock/oat-cake:eating", p));
+    assert!(!f.holds(p, "item:stock-items:oat-cake#eating", p));
     f.cm.use_item(p, "bag:1", 0);
     assert_eq!(count_at(&f, p, "bag:1"), 1);
     assert_eq!(
@@ -160,7 +174,7 @@ fn you_cant_eat_in_combat_or_use_whats_above_your_level() {
 fn an_item_on_a_bar_uses_one_from_the_backpack() {
     let (mut f, p) = pantry(12, 1, &[]);
     set_health(&mut f, p, 10.0);
-    let potion = "item:stock/large-health-potion";
+    let potion = "item:stock-items:large-health-potion";
     f.cm.use_carried(p, potion, 0);
     f.tick();
     assert_eq!(f.health(p), 10.0, "went off with no potion");
@@ -168,7 +182,7 @@ fn an_item_on_a_bar_uses_one_from_the_backpack() {
     assert_eq!(refused.len(), 1);
     assert_eq!(refused[0]["why"], "you have none");
     let e = Entry {
-        item: "stock/large-health-potion".into(),
+        item: "stock-items:large-health-potion".into(),
         ..Entry::default()
     };
     f.cm.give(p, &e, 2).unwrap();
@@ -198,13 +212,13 @@ fn what_isnt_usable_or_isnt_there_says_so() {
 fn usable_items_say_what_they_do() {
     let (f, p) = pantry(1, 1, &[]);
     let e = Entry {
-        item: "stock/oat-cake".into(),
+        item: "stock-items:oat-cake".into(),
         ..Entry::default()
     };
     let s = f.cm.shown_item(p, "bag:0", &e);
     assert_eq!(
         (s.r#use.as_str(), s.consumed, s.required_level),
-        ("item:stock/oat-cake", true, 1)
+        ("item:stock-items:oat-cake", true, 1)
     );
     assert!(!s.use_text.is_empty());
 }

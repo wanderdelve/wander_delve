@@ -49,7 +49,7 @@ fn main() {
     let mut land = Land::new("verdant").unwrap();
     land.settings = object(json!({"name": "Verdant", "score": "stock/open-vale"}));
     land.records
-        .insert("quests", "tbfetch1", object(json!({"id": "tbfetch1", "name": "Fetch", "giver": "elsa0001", "objectives": [{"bring": "stock/oat-cake", "count": 1}]})))
+        .insert("quests", "tbfetch1", object(json!({"id": "tbfetch1", "name": "Fetch", "giver": "elsa0001", "objectives": [{"bring": "stock-items:oat-cake", "count": 1}]})))
         .unwrap();
     land.records
         .insert(

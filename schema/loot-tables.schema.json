@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "loot-tables.schema.json",
   "title": "loot-tables.json",
-  "description": "The world's loot tables: what lootable placed objects roll, by the kind of container (game-server/internal/worlds/loottables.go, client/src/items/lootTables.js). The game ships stock/crate, stock/satchel and stock/chest; a table here with one of their ids replaces it.",
+  "description": "The world's loot tables: what lootable placed objects roll, by the kind of container (game-server/internal/worlds/loottables.go, client/src/items/lootTables.js). The stock items package has stock-items:crate, stock-items:satchel and stock-items:chest. A World's own tables have bare ids.",
   "type": "array",
   "items": {
     "$ref": "#/$defs/table"
@@ -87,7 +87,7 @@
             "x-refers": "item",
             "type": "string"
           },
-          "description": "Item ids, <collection>/<id>, such as stock/oat-cake."
+          "description": "Item ids: the World's own as <collection>/<id>, or another package's as <slug>:<id>, such as stock-items:oat-cake."
         },
         "count": {
           "type": "array",

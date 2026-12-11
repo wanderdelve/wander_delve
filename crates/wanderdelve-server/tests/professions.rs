@@ -83,7 +83,7 @@ async fn a_bot_learns_a_profession_and_makes_something() {
                     "brin",
                     r#"{"id": "brin", "npc": "medi0001", "at": [260, 0, 55], "levels": 5,
                     "trains": {"profession": "first-aid", "upTo": "Apprentice"},
-                    "vendor": {"sells": ["stock/linen-cloth"]}}"#,
+                    "vendor": {"sells": ["stock-items:linen-cloth"]}}"#,
                 ),
             ],
         );
@@ -164,7 +164,10 @@ async fn a_bot_learns_a_profession_and_makes_something() {
             break inv;
         }
     };
-    assert!(!made.contains("stock/linen-cloth"), "the cloth's used: {made}");
+    assert!(
+        !made.contains("stock-items:linen-cloth"),
+        "the cloth's used: {made}"
+    );
 
     drop(ws);
     stop.send(()).unwrap();

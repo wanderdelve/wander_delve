@@ -87,14 +87,47 @@ impl Config {
 /// Worlds already read, by path, so many configs naming one read it once.
 static WORLDS_READ: Mutex<BTreeMap<PathBuf, Arc<World>>> = Mutex::new(BTreeMap::new());
 
-/// The world at a path, read once.
+/// The folders of packages a world is read among: the one `DELVE_PACKAGES` names, or else this
+/// repo's stock items, creatures and System and the test set's asset packages.
+fn package_folders() -> Vec<PathBuf> {
+    match std::env::var_os("DELVE_PACKAGES") {
+        Some(dir) => vec![PathBuf::from(dir)],
+        None => {
+            let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+            vec![repo.join("stock"), repo.join("testdata/packages")]
+        }
+    }
+}
+
+/// The world at `path`, read among the package folders in `package_folders` other than Worlds.
+fn read_among(path: &Path) -> Result<World, String> {
+    let mut paths = vec![path.to_path_buf()];
+    for dir in package_folders() {
+        let mut found: Vec<PathBuf> = std::fs::read_dir(&dir)
+            .map_err(|e| format!("{}: {e}", dir.display()))?
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.join("package.json").is_file() && !p.join("records/world").is_dir())
+            .collect();
+        found.sort();
+        paths.extend(found);
+    }
+    let set = wanderdelve_source::PackageSet::open(&paths).map_err(|e| e.to_string())?;
+    let folder = wanderdelve_source::files::Folder::open(path).map_err(|e| e.to_string())?;
+    let slug = wanderdelve_source::Manifest::read(&folder)
+        .map_err(|e| e.to_string())?
+        .slug;
+    World::read_package(Arc::new(set), &slug).map_err(|e| e.to_string())
+}
+
+/// The world at a path, read once, as `read_among` reads it.
 pub fn load_once(path: &Path) -> Result<Arc<World>, String> {
     let abs = std::path::absolute(path).map_err(|e| e.to_string())?;
     let mut read = WORLDS_READ.lock().map_err(|e| e.to_string())?;
     if let Some(w) = read.get(&abs) {
         return Ok(w.clone());
     }
-    let w = Arc::new(World::open(&abs).map_err(|e| e.to_string())?);
+    let w = Arc::new(read_among(&abs)?);
     read.insert(abs, w.clone());
     Ok(w)
 }

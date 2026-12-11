@@ -261,7 +261,7 @@ fn mobs_and_items_abilities_look_as_the_world_says() {
     assert!(!bite.sounds.is_empty());
     assert!(
         looks
-            .ability("items/stock/copper-bomb", "item:stock/copper-bomb")
+            .ability("items/stock-items:copper-bomb", "item:stock-items:copper-bomb")
             .is_some()
     );
 }
