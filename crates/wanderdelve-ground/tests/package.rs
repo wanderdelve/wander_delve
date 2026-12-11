@@ -428,23 +428,16 @@ fn a_package_worlds_structures_wear_the_themes_and_hulls_in_its_set() {
     );
 }
 
-/// A biome asset: its definition, and the number world files store it by.
-fn biome(id: &str, number: u64, definition: Value) -> wanderdelve_source::assets::Asset {
-    let mut asset = json_asset(id, ".biome.json", definition);
-    asset.meta.insert("number".into(), number.into());
-    asset
-}
-
 /// A set of a biomes package and a World whose Land `main` lists its biomes in `biomes.json`.
 fn biome_set(dir: &Path) -> Arc<PackageSet> {
     let mut biomes = Package::new(Manifest::new("lush", Kind::Assets, "Lush"));
     let meadow = json!({"tags": ["grassy"], "ground": {"flat": {"look": "grass"}},
         "subBiomes": [{"id": 1, "name": "stones", "groundAs": "crag"}]});
     let crag = json!({"tags": ["rocky"], "ground": {"flat": {"look": "rock"}}});
-    for (id, number, definition) in [("meadow", 7, meadow), ("crag", 3, crag)] {
+    for (id, definition) in [("meadow", meadow), ("crag", crag)] {
         biomes
             .assets
-            .insert("biomes", id, biome(id, number, definition))
+            .insert("biomes", id, json_asset(id, ".biome.json", definition))
             .unwrap();
     }
     biomes.write(&dir.join("lush")).unwrap();
@@ -491,20 +484,11 @@ fn a_package_lands_cells_are_the_biomes_it_lists_from_its_set() {
 }
 
 #[test]
-fn world_files_find_their_biomes_by_number_among_a_set() {
+fn a_sets_biomes_are_named_by_package_and_borrow_by_full_name() {
     let dir = tempfile::tempdir().unwrap();
     let set = biome_set(dir.path());
     let all = wanderdelve_ground::biome_assets::biome_assets(&set).unwrap();
     let names: Vec<_> = all.iter().map(|b| b.name.as_str()).collect();
     assert_eq!(names, ["lush:crag", "lush:meadow"]);
     assert_eq!(all[1].definition["subBiomes"][0]["groundAs"], "lush:crag");
-    let biomes = wanderdelve_ground::biome_assets::numbered_biomes(&all);
-    let numbered: Vec<_> = biomes
-        .biomes
-        .iter()
-        .map(|b| (b.number, b.name.as_str()))
-        .collect();
-    assert_eq!(numbered, [(3, "crag"), (7, "meadow")]);
-    assert_eq!(biomes.name(biomes.place(7 * 16 + 1)), "meadow/stones");
-    assert_eq!(biomes.biomes[1].definition["subBiomes"][0]["groundAs"], 3);
 }

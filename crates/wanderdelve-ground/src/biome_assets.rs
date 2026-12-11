@@ -1,7 +1,6 @@
 //! Biomes from packages: each package's `biomes` assets, a definition each, named `<slug>:<id>`.
 //! A World package's Land lists the biomes its cells store, by name, in
-//! `lands/<land>/biomes.json`: a cell stores a biome as its place in that list. Old-format world
-//! files store a biome by the number its metadata gives it.
+//! `lands/<land>/biomes.json`: a cell stores a biome as its place in that list.
 
 use std::collections::HashMap;
 
@@ -18,12 +17,10 @@ pub const KIND: &str = "biomes";
 /// The fields of a sub-biome that name another biome, to take its ground or clutter.
 const BORROWS: [&str; 2] = ["groundAs", "clutterAs"];
 
-/// A biome among a set's packages: its name, the number world files store it by, if it has one,
-/// and its definition.
+/// A biome among a set's packages: its name and its definition.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BiomeAsset {
     pub name: String,
-    pub number: Option<usize>,
     pub definition: Value,
 }
 
@@ -62,16 +59,7 @@ pub fn package_biomes(slug: &str, assets: &Assets) -> Result<Vec<BiomeAsset>, St
                 }
             }
         }
-        let number = asset
-            .meta
-            .get("number")
-            .and_then(Value::as_u64)
-            .map(|n| n as usize);
-        out.push(BiomeAsset {
-            name,
-            number,
-            definition,
-        });
+        out.push(BiomeAsset { name, definition });
     }
     Ok(out)
 }
@@ -208,21 +196,6 @@ pub fn biome_problems(set: &PackageSet, slug: &str) -> Vec<String> {
     out
 }
 
-/// The table of every biome among `all` with a number, as world files store them; for a number
-/// two have, the first.
-pub fn numbered_biomes(all: &[BiomeAsset]) -> Biomes {
-    let mut chosen: Vec<(usize, &BiomeAsset)> = Vec::new();
-    for b in all {
-        if let Some(n) = b.number
-            && !chosen.iter().any(|(m, _)| *m == n)
-        {
-            chosen.push((n, b));
-        }
-    }
-    chosen.sort_by_key(|(n, _)| *n);
-    table(&chosen)
-}
-
 /// The names of the biomes a definition's sub-biomes borrow from.
 fn borrowed(definition: &Value) -> Vec<String> {
     let subs = definition["subBiomes"].as_array().into_iter().flatten();
@@ -265,7 +238,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_stock_biomes_borrow_by_number_and_scatter_by_package() {
+    fn the_stock_biomes_borrow_by_place_and_scatter_by_package() {
         let stock = Biomes::stock();
         let numbers: Vec<usize> = stock.biomes.iter().map(|b| b.number).collect();
         assert_eq!(numbers, (0..31).collect::<Vec<_>>());

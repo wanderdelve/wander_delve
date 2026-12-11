@@ -138,8 +138,8 @@ impl Biomes {
         made
     }
 
-    /// The stock biomes, numbered as world files store them, from the stock-biomes package's
-    /// copy in testdata: for tests, where the source tree is.
+    /// The stock biomes, in the order the fixture World's Land lists them, from the stock-biomes
+    /// package's copy in testdata: for tests, where the source tree is.
     pub fn stock() -> Arc<Biomes> {
         STOCK.clone()
     }
@@ -186,14 +186,17 @@ impl Biomes {
 static STOCK: LazyLock<Arc<Biomes>> = LazyLock::new(|| {
     use wanderdelve_source::assets::Assets;
     use wanderdelve_source::files::Folder;
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../testdata/packages/stock-biomes"
-    );
-    let folder = Folder::open(std::path::Path::new(path)).expect("the stock-biomes test copy");
+    let packages = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/packages");
+    let folder = Folder::open(&packages.join("stock-biomes")).expect("the stock-biomes test copy");
     let assets = Assets::read_kinds(&folder, &[crate::biome_assets::KIND]).expect("its biomes");
     let all = crate::biome_assets::package_biomes("stock-biomes", &assets).expect("its biomes read");
-    Arc::new(crate::biome_assets::numbered_biomes(&all))
+    #[derive(Deserialize)]
+    struct Listed {
+        biomes: Vec<Option<String>>,
+    }
+    let listed = std::fs::read(packages.join("fixture-world/lands/main/biomes.json")).expect("its list");
+    let listed: Listed = serde_json::from_slice(&listed).expect("its list reads");
+    Arc::new(crate::biome_assets::palette_biomes(&listed.biomes, "stock-biomes", &all).0)
 });
 
 #[cfg(test)]
