@@ -2,7 +2,7 @@
 //! with `own` false has the character play with its player's keys again. Only its player may.
 
 use axum::Json;
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, Query};
 use axum::http::{HeaderMap, StatusCode};
 use wanderdelve_protocol::create::CharacterKeys;
 
@@ -14,7 +14,7 @@ pub const MAX_KEYS: usize = 200;
 pub const MAX_KEY_TEXT: usize = 64;
 
 pub async fn get(
-    State(state): State<AppState>,
+    state: AppState,
     headers: HeaderMap,
     Path(id): Path<i64>,
     Query(q): Query<ListQuery>,
@@ -29,7 +29,7 @@ pub async fn get(
 }
 
 pub async fn put(
-    State(state): State<AppState>,
+    state: AppState,
     headers: HeaderMap,
     Path(id): Path<i64>,
     Query(q): Query<ListQuery>,

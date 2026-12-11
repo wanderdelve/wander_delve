@@ -1,13 +1,13 @@
 //! `GET /content/{hash}`: one of the releases a Game's server runs, for players who haven't got
 //! it, handed out as it is.
 
-use axum::extract::{Path, State};
+use axum::extract::Path;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 
 use crate::AppState;
 
-pub async fn route(State(state): State<AppState>, Path(hash): Path<String>) -> Response {
+pub async fn route(state: AppState, Path(hash): Path<String>) -> Response {
     release(&state.about, &hash).await
 }
 

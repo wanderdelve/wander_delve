@@ -22,6 +22,32 @@ pub struct Status {
     pub downloads: bool,
     /// Everything it runs: a Game's packages, or just the world it runs without one.
     pub packages: Vec<Package>,
+    /// Whether its Game is running, so players can join; running for a server that doesn't say.
+    pub state: GameState,
+}
+
+/// Where a server's Game is: running, so players can join; stopping, on a countdown; stopped,
+/// for its admin to change it; or starting again.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum GameState {
+    #[default]
+    Running,
+    Stopping,
+    Stopped,
+    Starting,
+}
+
+impl GameState {
+    /// How players see it, as a word.
+    pub fn word(self) -> &'static str {
+        match self {
+            GameState::Running => "running",
+            GameState::Stopping => "stopping",
+            GameState::Stopped => "stopped",
+            GameState::Starting => "starting",
+        }
+    }
 }
 
 /// Something a server runs, named, with the hash of its files.

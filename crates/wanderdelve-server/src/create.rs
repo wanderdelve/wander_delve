@@ -3,7 +3,7 @@
 //! character itself.
 
 use axum::Json;
-use axum::extract::{Query, State};
+use axum::extract::Query;
 use axum::http::{HeaderMap, StatusCode};
 use serde::Deserialize;
 use wanderdelve_protocol::create::{Created, NewCharacter, Owned};
@@ -57,7 +57,7 @@ pub async fn player(
 }
 
 pub async fn list(
-    State(state): State<AppState>,
+    state: AppState,
     headers: HeaderMap,
     Query(q): Query<ListQuery>,
 ) -> Result<Json<Vec<Owned>>, (StatusCode, String)> {
@@ -84,11 +84,7 @@ pub fn check_name(name: &str) -> Result<(), String> {
     Ok(())
 }
 
-pub async fn route(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Json(mut new): Json<NewCharacter>,
-) -> Json<Created> {
+pub async fn route(state: AppState, headers: HeaderMap, Json(mut new): Json<NewCharacter>) -> Json<Created> {
     new.player = match player(&state, &headers, &new.player).await {
         Ok(player) => player,
         Err((_, error)) => return Json(Created { id: 0, error }),

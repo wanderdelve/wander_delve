@@ -2,7 +2,7 @@
 //! what the app knew of the game then, and a screenshot. The Game's host reads them in Manage.
 
 use axum::Json;
-use axum::extract::{Query, State};
+use axum::extract::Query;
 use axum::http::{HeaderMap, StatusCode};
 use base64::Engine;
 use wanderdelve_combat::Time;
@@ -20,7 +20,7 @@ pub const MAX_SCREENSHOT: usize = 1 << 20;
 pub const PER_HOUR: i64 = 20;
 
 pub async fn post(
-    State(state): State<AppState>,
+    state: AppState,
     headers: HeaderMap,
     Query(q): Query<ListQuery>,
     Json(sent): Json<ProblemReport>,

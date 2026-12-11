@@ -13,6 +13,7 @@ struct Server {
     stop: tokio::sync::oneshot::Sender<()>,
     task: tokio::task::JoinHandle<std::io::Result<()>>,
     state: wanderdelve_server::AppState,
+    server: wanderdelve_server::server::Server,
     _dir: tempfile::TempDir,
 }
 
@@ -56,7 +57,8 @@ async fn start_with(world: &str, max: usize, setup: impl FnOnce(&wanderdelve_sav
     let mut about = wanderdelve_server::status::About::of(&world, "saves");
     about.max_players = max;
     let state = wanderdelve_server::AppState::start_about(world, saves, &Default::default(), about);
-    let task = tokio::spawn(wanderdelve_server::serve(listener, state.clone(), async {
+    let server = wanderdelve_server::server::Server::running(state.clone());
+    let task = tokio::spawn(wanderdelve_server::serve(listener, server.clone(), async {
         let _ = stopped.await;
     }));
     Server {
@@ -64,6 +66,7 @@ async fn start_with(world: &str, max: usize, setup: impl FnOnce(&wanderdelve_sav
         stop,
         task,
         state,
+        server,
         _dir: dir,
     }
 }
@@ -604,4 +607,20 @@ async fn a_player_files_problem_reports_up_to_a_limit_an_hour() {
         ask(server.addr, "POST", "/reports?player=Ada", report).await.0,
         200
     );
+}
+
+#[tokio::test]
+async fn a_stopped_game_says_so_and_refuses_all_but_its_status() {
+    let server = start().await;
+    assert_eq!(get(server.addr, "/status").await["state"], "running");
+    server.server.stop_game().await;
+    assert_eq!(get(server.addr, "/status").await["state"], "stopped");
+    assert_eq!(get(server.addr, "/status").await["players"], 0);
+    assert_eq!(
+        get(server.addr, "/characters?name=ada").await,
+        "the Game is stopped"
+    );
+    assert_eq!(get(server.addr, "/up").await, "ok");
+    server.stop.send(()).unwrap();
+    server.task.await.unwrap().unwrap();
 }

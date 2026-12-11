@@ -16,6 +16,7 @@ pub mod manage_cli;
 pub mod motion;
 pub mod reports;
 pub mod saver;
+pub mod server;
 pub mod stamps;
 pub mod status;
 pub mod tls;
@@ -127,8 +128,8 @@ impl AppState {
 }
 
 /// The server's routes: the health check, its status, making characters, filing problem reports,
-/// and the WebSocket players play over.
-pub fn router(state: AppState) -> Router {
+/// and the WebSocket players play over. All but the first two need the Game running.
+pub fn router(server: impl Into<server::Server>) -> Router {
     Router::new()
         .route("/up", get(|| async { "ok" }))
         .route("/play", get(connection::play))
@@ -137,23 +138,23 @@ pub fn router(state: AppState) -> Router {
         .route("/characters/{id}/keys", get(keys::get).put(keys::put))
         .route("/content/{hash}", get(content::route))
         .route("/reports", axum::routing::post(reports::post))
-        .with_state(state)
+        .with_state(server.into())
 }
 
 /// Serves the routes on `listener`, plain or TLS, until `stop` finishes, then stops the game,
 /// saving everyone.
 pub async fn serve<L>(
     listener: L,
-    state: AppState,
+    server: impl Into<server::Server>,
     stop: impl Future<Output = ()> + Send + 'static,
 ) -> std::io::Result<()>
 where
     L: axum::serve::Listener,
     L::Addr: std::fmt::Debug,
 {
-    let game = state.game.clone();
-    serve_until(listener, state, stop).await?;
-    game.stop().await;
+    let server = server.into();
+    serve_until(listener, server.clone(), stop).await?;
+    server.stop_game().await;
     Ok(())
 }
 
@@ -161,14 +162,14 @@ where
 /// does that opens its own game to the network for a while.
 pub async fn serve_until<L>(
     listener: L,
-    state: AppState,
+    server: impl Into<server::Server>,
     stop: impl Future<Output = ()> + Send + 'static,
 ) -> std::io::Result<()>
 where
     L: axum::serve::Listener,
     L::Addr: std::fmt::Debug,
 {
-    axum::serve(listener, router(state))
+    axum::serve(listener, router(server))
         .with_graceful_shutdown(stop)
         .await
 }

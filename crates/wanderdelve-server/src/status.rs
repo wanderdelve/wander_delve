@@ -10,8 +10,6 @@ use wanderdelve_protocol::login::Mode;
 use wanderdelve_protocol::status::{Package, Status};
 use wanderdelve_world::World;
 
-use crate::AppState;
-
 /// The most players a server takes, unless told otherwise.
 pub const MAX_PLAYERS: usize = 40;
 
@@ -138,11 +136,12 @@ pub fn status_of(about: &About, players: usize) -> Status {
         world,
         login: about.login,
         downloads: about.downloads && !about.packages.is_empty(),
+        state: Default::default(),
     }
 }
 
-pub async fn status(State(state): State<AppState>) -> Json<Status> {
-    Json(status_of(&state.about, state.playing.count()))
+pub async fn status(State(server): State<crate::server::Server>) -> Json<Status> {
+    Json(server.status())
 }
 
 #[cfg(test)]

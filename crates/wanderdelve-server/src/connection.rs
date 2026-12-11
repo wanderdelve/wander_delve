@@ -7,8 +7,8 @@
 //! The play itself runs over [`Frame`]s, so the app's own server plays the same over channels in
 //! memory ([`in_memory`]).
 
+use axum::extract::Query;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{Query, State};
 use axum::http::HeaderMap;
 use axum::response::Response;
 use futures_util::{Sink, SinkExt, Stream, StreamExt};
@@ -71,7 +71,7 @@ pub async fn play(
     ws: WebSocketUpgrade,
     headers: HeaderMap,
     Query(q): Query<PlayQuery>,
-    State(state): State<AppState>,
+    state: AppState,
 ) -> Response {
     let gate = Gate::Socket(crate::auth::credentials(&headers));
     ws.max_message_size(READ_LIMIT)
