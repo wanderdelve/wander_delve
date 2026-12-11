@@ -52,9 +52,15 @@ fn saved_servers_are_listed_asked_how_they_are_and_can_be_forgotten() {
     harness.run_steps(2);
     assert!(harness.query_by_label("Test server").is_some());
     assert!(harness.query_by_label_contains("Certificate ").is_some());
-    // You don't have its world of sea.
-    assert!(harness.query_by_label("not here").is_some());
+    // You don't have its world of sea. Its packages are listed on a screen of their own.
     assert!(join_button_disabled(&harness));
+    assert!(harness.query_by_label("not here").is_none());
+    harness.get_by_label("1 package").click();
+    harness.run_steps(2);
+    assert_eq!(harness.state().titles(), ["Join", "Test server: packages"]);
+    assert!(harness.query_by_label("not here").is_some());
+    harness.get_by_label("‹ Back").click();
+    harness.run_steps(2);
 
     harness.get_by_label("Forget").click();
     harness.run_steps(2);

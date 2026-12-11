@@ -300,6 +300,7 @@ pub fn served_of(game: &Game, dir: &Path) -> (Vec<crate::status::Served>, Option
             let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or_default();
             crate::status::Served {
                 name: pin.slug.clone(),
+                version: pin.version.to_string(),
                 hash: pin.hash.clone(),
                 size,
                 path,

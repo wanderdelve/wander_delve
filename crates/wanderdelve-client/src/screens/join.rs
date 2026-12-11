@@ -15,6 +15,7 @@ use crate::lan::Finder;
 use crate::loading::Loading;
 use crate::net;
 use crate::screen::{Nav, Screen};
+use crate::screens::packages::PackagesScreen;
 use crate::screens::server::{Joined, ServerScreen};
 use crate::servers::{self, Invite, Saved};
 use crate::{Shared, theme};
@@ -603,16 +604,21 @@ impl JoinScreen {
             ui.label(&probed.status.message);
         }
         ui.add_space(8.0);
-        ui.label(theme::section("Packages"));
-        for (package, have) in probed.status.packages.iter().zip(&probed.have) {
-            ui.horizontal(|ui| {
-                ui.label(if package.name.is_empty() {
-                    package.hash.get(..12).unwrap_or(&package.hash)
-                } else {
-                    &package.name
-                });
-                ui.label(theme::muted(if *have { "installed" } else { "not here" }));
-            });
+        let world = &probed.status.world;
+        ui.label(theme::section("World"));
+        ui.horizontal(|ui| {
+            ui.label(&world.name);
+            if !world.version.is_empty() {
+                ui.label(theme::muted(&world.version));
+            }
+        });
+        let packages = probed.status.packages.len();
+        let link = match packages {
+            1 => "1 package".to_string(),
+            n => format!("{n} packages"),
+        };
+        if packages > 0 && ui.link(link).clicked() {
+            return Nav::open(PackagesScreen::new(&name, &probed.status.packages, &probed.have));
         }
 
         if !probed.status.world.release {

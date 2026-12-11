@@ -179,6 +179,7 @@ impl Server {
                     .unwrap();
             wanderdelve_server::status::Served {
                 name: manifest.slug,
+                version: manifest.version.to_string(),
                 hash: wanderdelve_source::release::hash_of(path).unwrap(),
                 size: std::fs::metadata(path).unwrap().len(),
                 path: path.to_owned(),

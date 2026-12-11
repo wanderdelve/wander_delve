@@ -41,6 +41,7 @@ pub struct About {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Served {
     pub name: String,
+    pub version: String,
     pub hash: String,
     pub size: u64,
     pub path: std::path::PathBuf,
@@ -104,6 +105,7 @@ pub fn status_of(about: &About, players: usize) -> Status {
         .iter()
         .map(|p| Package {
             name: p.name.clone(),
+            version: p.version.clone(),
             hash: p.hash.clone(),
             size: p.size,
             release: true,
@@ -115,6 +117,7 @@ pub fn status_of(about: &About, players: usize) -> Status {
         .cloned()
         .unwrap_or_else(|| Package {
             name: about.world.clone(),
+            version: String::new(),
             hash: about.world_hash.clone(),
             size: 0,
             release: false,
@@ -177,6 +180,7 @@ mod tests {
     fn served(name: &str, hash: &str, size: u64) -> Served {
         Served {
             name: name.into(),
+            version: "1.2.3".into(),
             hash: hash.into(),
             size,
             path: format!("/packages/{name}.zip").into(),
@@ -188,7 +192,10 @@ mod tests {
         let world = served("small", &"w".repeat(64), 300);
         let stock = served("stock-bits", &"s".repeat(64), 20);
         let status = status_of(&about(vec![stock.clone(), world.clone()]), 0);
-        assert_eq!(status.world.name, "small");
+        assert_eq!(
+            (status.world.name.as_str(), status.world.version.as_str()),
+            ("small", "1.2.3")
+        );
         assert_eq!(status.world.size, 300);
         assert!(status.world.release);
         assert_eq!(status.packages.len(), 2);

@@ -28,6 +28,9 @@ pub struct Status {
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct Package {
     pub name: String,
+    /// Its version, where it's a package's release.
+    #[serde(default)]
+    pub version: String,
     pub hash: String,
     /// The size of its download, in bytes, once the server has it ready; 0 till then.
     #[serde(default)]
