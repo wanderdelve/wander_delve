@@ -116,7 +116,7 @@ fn the_ground_is_shaped_on_a_thread_of_its_own() {
     use wanderdelve_source::testing;
     // The fixture World, its humans arriving on two continents.
     let mut world = testing::fixture();
-    let origins = serde_json::json!([{"origin": "stock/human", "spawns": [
+    let origins = serde_json::json!([{"origin": "stock-system:human", "spawns": [
         {"continent": "main", "at": [10, 20]}, {"continent": "isle", "at": [1, 2]}]}]);
     testing::set_setting(&mut world, "origins", origins);
     let (_dir, _, set) = testing::set_with(&mut world);

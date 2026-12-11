@@ -100,7 +100,7 @@ pub struct Args {
     /// A folder of scenarios with their own bands to run as well.
     #[arg(long)]
     scenarios: Option<PathBuf>,
-    /// Where the classes' rotations files are, by class id, as stock/rotations/knight.json, or
+    /// Where the classes' rotations files are, by class id, as stock-system/rotations/knight.json, or
     /// "" for none.
     #[arg(long)]
     rotations_dir: Option<String>,
@@ -790,7 +790,7 @@ fn write_last(path: &Path, rows: &[Row]) -> Result<(), String> {
 }
 
 /// The classes' rotations the sim's bots play by: each class's rotations file under dir, by its
-/// id, as stock/rotations/knight.json for stock/knight, and in it each spec's rotation called
+/// id, as stock-system/rotations/knight.json for stock-system:knight, and in it each spec's rotation called
 /// name. A class or spec with none plays as the bot does on its own, every ability it knows in
 /// its class's order.
 struct Book {
@@ -812,7 +812,7 @@ impl Book {
     /// Where a class's rotations file is under dir: rotations/<name>.json beside it, out of the
     /// way of the classes themselves.
     fn path(&self, class: &str) -> PathBuf {
-        let (place, base) = class.rsplit_once('/').unwrap_or(("", class));
+        let (place, base) = class.rsplit_once(['/', ':']).unwrap_or(("", class));
         Path::new(&self.dir)
             .join(place)
             .join("rotations")

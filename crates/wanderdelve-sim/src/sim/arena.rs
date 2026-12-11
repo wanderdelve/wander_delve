@@ -104,7 +104,7 @@ impl Setup {
         }];
         let at = self.start();
         w.origins = vec![OfferedOrigin {
-            origin: "stock/human".into(),
+            origin: "stock-system:human".into(),
             spawns: vec![Spawn {
                 continent: ARENA.into(),
                 at: [at[0], at[2]],

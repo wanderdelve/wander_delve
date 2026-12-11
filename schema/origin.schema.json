@@ -7,9 +7,9 @@
   "required": ["id", "name", "body"],
   "properties": {
     "id": {
-      "description": "8 characters for a world's own, or stock/<name> for one the game ships.",
+      "description": "8 characters for a world's own, or <package>:<name> for another package's.",
       "type": "string",
-      "pattern": "^([0-9a-z]{8}|stock/[a-z0-9]+(-[a-z0-9]+)*)$"
+      "pattern": "^([0-9a-z]{8}|[a-z0-9]+(-[a-z0-9]+)*:[a-z0-9]+(-[a-z0-9]+)*)$"
     },
     "name": {
       "type": "string",

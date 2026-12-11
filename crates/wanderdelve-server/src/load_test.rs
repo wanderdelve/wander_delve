@@ -245,7 +245,7 @@ fn make_bots(saves: &Path, n: usize, class: Option<String>, level: i64) -> anyho
         saves.import_character(&Character {
             id: i as i64 + 1,
             name: name.clone(),
-            origin: Some("stock/human".into()),
+            origin: Some("stock-system:human".into()),
             class: class.clone(),
             level,
             ..Default::default()

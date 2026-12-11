@@ -80,7 +80,7 @@ mod tests {
         set_setting(
             &mut world,
             "professions",
-            serde_json::json!({"blacksmithing": "stock"}),
+            serde_json::json!({"blacksmithing": "stock-system:blacksmithing"}),
         );
         own_object(
             &mut world,

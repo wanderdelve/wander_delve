@@ -353,18 +353,6 @@ fn name_as_seen(fields: &mut Map<String, Value>, seen: &dyn Fn(&str) -> String) 
     }
 }
 
-/// Fields `over` laid over `fields`, a null taking one away.
-fn laid_over(mut fields: Map<String, Value>, over: &Map<String, Value>) -> Map<String, Value> {
-    for (key, value) in over {
-        if value.is_null() {
-            fields.remove(key);
-        } else {
-            fields.insert(key.clone(), value.clone());
-        }
-    }
-    fields
-}
-
 /// The world's records of kind `kind` whose ids have no folders in them, in order of id.
 fn top(source: &Source, kind: &str) -> Vec<(String, Value)> {
     source
@@ -404,7 +392,7 @@ pub(crate) fn read_creatures(source: &Source) -> Vec<Creature> {
         name_as_seen(&mut fields, &|s| source.as_seen(slug, s));
         fields.insert("id".into(), Value::String(key.clone()));
         if let Some(change) = changes.remove(&key) {
-            let changed = laid_over(fields.clone(), &change);
+            let changed = crate::source::laid_over(fields.clone(), &change);
             match serde_json::from_value::<Creature>(Value::Object(changed)) {
                 Ok(mut c) => {
                     c.id = key;

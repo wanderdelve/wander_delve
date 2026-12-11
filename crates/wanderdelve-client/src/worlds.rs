@@ -90,9 +90,9 @@ impl WorldDetails {
     }
 }
 
-/// An id made readable when there's nothing better: `stock/knight` reads `Knight`.
+/// An id made readable when there's nothing better: `stock-system:knight` reads `Knight`.
 fn readable(id: &str) -> String {
-    let last = id.rsplit('/').next().unwrap_or(id);
+    let last = id.rsplit(['/', ':']).next().unwrap_or(id);
     let mut chars = last.chars();
     match chars.next() {
         Some(first) => first.to_uppercase().chain(chars).collect(),

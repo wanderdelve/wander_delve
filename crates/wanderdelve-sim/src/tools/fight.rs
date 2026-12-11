@@ -40,7 +40,7 @@ pub struct Args {
     /// The first run's seed.
     #[arg(long, default_value_t = 1)]
     seed: u64,
-    /// Where the classes' rotations files are, as <dir>/stock/rotations/knight.json.
+    /// Where the classes' rotations files are, as <dir>/stock-system/rotations/knight.json.
     #[arg(long)]
     rotations_dir: Option<PathBuf>,
     /// A file to write every run to.

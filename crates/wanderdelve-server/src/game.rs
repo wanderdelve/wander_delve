@@ -1261,7 +1261,7 @@ pub(crate) mod tests {
     pub(crate) fn world_with(dummies: &str) -> Arc<World> {
         let settings = format!(
             r#"{{"levelCap": 20,
-            "origins": [{{"origin": "stock/human", "spawns": [{{"continent": "main", "at": [100, 200]}}]}}],
+            "origins": [{{"origin": "stock-system:human", "spawns": [{{"continent": "main", "at": [100, 200]}}]}}],
             "dummies": {dummies}}}"#
         );
         package_world(&settings, &["main", "isle"], &[("classes", "frst0001", FROST)])
@@ -1352,7 +1352,7 @@ pub(crate) mod tests {
         Character {
             id,
             name: name.into(),
-            origin: Some("stock/human".into()),
+            origin: Some("stock-system:human".into()),
             level: 3,
             ..Default::default()
         }

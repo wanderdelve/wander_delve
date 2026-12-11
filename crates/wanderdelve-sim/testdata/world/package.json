@@ -5,7 +5,15 @@
   "format": 1,
   "dependencies": [
     {
+      "slug": "stock-creatures",
+      "version": "0.1.0"
+    },
+    {
       "slug": "stock-items",
+      "version": "0.1.0"
+    },
+    {
+      "slug": "stock-system",
       "version": "0.1.0"
     }
   ]

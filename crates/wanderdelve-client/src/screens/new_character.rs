@@ -528,10 +528,10 @@ fn swatch_button(ui: &mut egui::Ui, hex: &str, picked: bool) -> egui::Response {
     response
 }
 
-/// An id or option as people read it: `faceLength` stays, `stock/human` reads `Human`, `topknot`
+/// An id or option as people read it: `faceLength` stays, `stock-system:human` reads `Human`, `topknot`
 /// reads `Topknot`.
 fn readable(id: &str) -> String {
-    let last = id.rsplit('/').next().unwrap_or(id);
+    let last = id.rsplit(['/', ':']).next().unwrap_or(id);
     let mut chars = last.chars();
     match chars.next() {
         Some(first) => first.to_uppercase().chain(chars).collect(),

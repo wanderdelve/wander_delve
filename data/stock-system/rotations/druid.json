@@ -1,5 +1,5 @@
 {
-  "class": "stock/druid",
+  "class": "stock-system:druid",
   "rotations": [
     {
       "name": "intended",

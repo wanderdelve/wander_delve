@@ -32,12 +32,9 @@ mod source_tests;
 #[cfg(test)]
 mod testworld;
 pub mod zones;
-mod shipped {
-    include!(concat!(env!("OUT_DIR"), "/shipped.rs"));
-}
 
 pub use bodies::body_reach;
-pub use classes::{Origin, class_as, stock_origin};
+pub use classes::{Origin, class_as};
 pub use creatures::{
     Attack, Creature, Levels, Loot, LootItem, PACK_FT, Patrol, Placed, Span, Spot, StandingChange, Tactics,
     Trains, Vendor,
@@ -84,10 +81,10 @@ pub struct World {
     pub level_cap: i64,
     /// The training dummies, in world.json's order.
     pub dummies: Vec<Dummy>,
-    /// Its own classes, then the stock ones it lists, each with what every class has.
+    /// Its own classes, then the other packages' it lists, each with what every class has.
     pub classes: Vec<Arc<Class>>,
-    /// Its own origins, by id.
-    pub own_origins: BTreeMap<String, Origin>,
+    /// Every origin its packages have, its own and the others', by id.
+    pub all_origins: BTreeMap<String, Origin>,
     /// Its own abilities and statuses, from abilities/ and statuses/, in order of id, for its
     /// creatures to pick from.
     pub abilities: Vec<Ability>,
@@ -160,7 +157,8 @@ pub struct Continent {
     pub name: String,
 }
 
-/// An origin the world offers: its id, stock or the world's own, and where its characters start.
+/// An origin the world offers: its id, the world's own or another package's, `<slug>:<id>`, and
+/// where its characters start.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct OfferedOrigin {
     pub origin: String,
@@ -171,23 +169,24 @@ pub struct OfferedOrigin {
     pub classes: Vec<String>,
 }
 
-/// A world's origins: those it offers, in world.json's order, and its own, by id.
+/// A world's origins: those it offers, in world.json's order, and every one its packages have, by
+/// id.
 #[derive(Debug, Clone, Default)]
 pub struct Origins {
     pub offered: Vec<OfferedOrigin>,
-    pub own: BTreeMap<String, Origin>,
+    pub all: BTreeMap<String, Origin>,
 }
 
 impl Origins {
     /// The origin a character made as `origin` plays as, as `World::made_as` says.
     pub fn made_as(&self, origin: &str) -> Option<Origin> {
-        made_as(&self.offered, &self.own, origin)
+        made_as(&self.offered, &self.all, origin)
     }
 }
 
 /// The origin a character made as `origin` plays as: that one, or the first offered for one made
-/// before characters had one, from the world's own or the stock ones. None when it isn't offered.
-fn made_as(offered: &[OfferedOrigin], own: &BTreeMap<String, Origin>, origin: &str) -> Option<Origin> {
+/// before characters had one, from every origin there is. None when it isn't offered.
+fn made_as(offered: &[OfferedOrigin], all: &BTreeMap<String, Origin>, origin: &str) -> Option<Origin> {
     let origin = if origin.is_empty() {
         offered.first().map_or(origin, |o| o.origin.as_str())
     } else {
@@ -196,7 +195,7 @@ fn made_as(offered: &[OfferedOrigin], own: &BTreeMap<String, Origin>, origin: &s
     if !offered.iter().any(|o| o.origin == origin) {
         return None;
     }
-    own.get(origin).cloned().or_else(|| classes::stock_origin(origin))
+    all.get(origin).cloned()
 }
 
 /// Where characters start: a continent and a place on it, in feet, `[x, z]`.
@@ -221,8 +220,9 @@ struct WorldJson {
     level_cap: i64,
     #[serde(default)]
     dummies: Option<Vec<Dummy>>,
+    /// The other packages' classes it has, `<slug>:<id>`, beside its own.
     #[serde(default)]
-    stock_classes: Option<Vec<String>>,
+    classes: Option<Vec<String>>,
     daily_reset: Option<i64>,
     #[serde(default)]
     graveyards: Option<Vec<Graveyard>>,
@@ -231,7 +231,7 @@ struct WorldJson {
     item_collections: Option<BTreeMap<String, String>>,
     #[serde(default)]
     item_template_collections: Option<BTreeMap<String, String>>,
-    /// Its professions: "stock", or a file, by id.
+    /// Its professions by name, each another package's, `<slug>:<id>`, or its own, by id.
     #[serde(default)]
     professions: Option<BTreeMap<String, String>>,
 }
@@ -277,7 +277,7 @@ impl World {
     /// abilities and statuses by name: none where its world.json doesn't read.
     pub fn classes_in(source: &Source) -> Vec<Arc<Class>> {
         match world_json(source) {
-            Ok(Some(info)) => classes::read_classes(source, &info.stock_classes.unwrap_or_default()),
+            Ok(Some(info)) => classes::read_classes(source, &info.classes.unwrap_or_default()),
             _ => Vec::new(),
         }
     }
@@ -300,7 +300,7 @@ impl World {
         dialogues::read_dialogues(source)
     }
 
-    /// The origins a world offers and its own, read from its files alone, for a client that reads
+    /// The origins a world offers and every one there is, read from its files alone, for a client that reads
     /// a character's class as the server does without opening the whole world.
     pub fn origins_in(source: &Source) -> Origins {
         let offered = match world_json(source) {
@@ -309,7 +309,7 @@ impl World {
         };
         Origins {
             offered,
-            own: classes::read_origins(source),
+            all: classes::read_origins(source),
         }
     }
 
@@ -332,24 +332,18 @@ impl World {
         out
     }
 
-    /// The JSON of each origin the world offers, its own or the stock one, for what reads more of
-    /// them than the game plays, such as how their abilities look. Those that aren't JSON are left
-    /// out.
+    /// The JSON of each origin the world offers, its own or another package's, for what reads
+    /// more of them than the game plays, such as how their abilities look. Those it can't read are
+    /// left out.
     pub fn origin_jsons_in(source: &Source) -> Vec<serde_json::Value> {
         let Ok(Some(info)) = world_json(source) else {
             return Vec::new();
         };
+        let mut all = classes::origin_jsons(source);
         info.origins
             .unwrap_or_default()
             .iter()
-            .filter_map(|o| {
-                let own = format!("origins/{}.json", o.origin);
-                source
-                    .named(&own)
-                    .ok()
-                    .flatten()
-                    .or_else(|| classes::stock_origin_json(&o.origin))
-            })
+            .filter_map(|o| all.remove(&o.origin))
             .collect()
     }
 
@@ -359,7 +353,7 @@ impl World {
         let Ok(Some(info)) = world_json(source) else {
             return Vec::new();
         };
-        classes::class_sources(source, &info.stock_classes.unwrap_or_default())
+        classes::class_sources(source, &info.classes.unwrap_or_default())
             .into_iter()
             .filter_map(|(_, raw)| serde_json::from_slice(&raw).ok())
             .collect()
@@ -383,8 +377,8 @@ impl World {
         } else {
             MAX_LEVEL
         };
-        let classes = classes::read_classes(&source, &info.stock_classes.unwrap_or_default());
-        let own_origins = classes::read_origins(&source);
+        let classes = classes::read_classes(&source, &info.classes.unwrap_or_default());
+        let all_origins = classes::read_origins(&source);
         let mut professions = professions::read_professions(&source, &info.professions.unwrap_or_default());
         let mut library = items::read_items(
             &source,
@@ -461,7 +455,7 @@ impl World {
             level_cap,
             dummies: info.dummies.unwrap_or_default(),
             classes,
-            own_origins,
+            all_origins,
             abilities,
             statuses,
             creatures,
@@ -554,18 +548,15 @@ impl World {
         }
     }
 
-    /// One of the world's own origins, or a stock one, by id.
+    /// One of the origins its packages have, by id.
     pub fn origin(&self, id: &str) -> Option<Origin> {
-        self.own_origins
-            .get(id)
-            .cloned()
-            .or_else(|| classes::stock_origin(id))
+        self.all_origins.get(id).cloned()
     }
 
     /// The origin a character made as `origin` plays as: that one, or the world's first for one
     /// made before characters had one. None when the world offers neither.
     pub fn made_as(&self, origin: &str) -> Option<Origin> {
-        made_as(&self.origins, &self.own_origins, origin)
+        made_as(&self.origins, &self.all_origins, origin)
     }
 
     /// The class a character of a class and origin plays: the class with its origin's abilities,
@@ -655,7 +646,7 @@ mod tests {
     use wanderdelve_source::testing;
 
     /// Settings that don't read as a world's.
-    const BAD_SETTINGS: &str = r#"{"origins": 5, "stockClasses": 5}"#;
+    const BAD_SETTINGS: &str = r#"{"origins": 5, "classes": 5}"#;
 
     /// A World with settings `json` and Lands main and isle, read.
     fn world(json: &str) -> World {
@@ -669,14 +660,14 @@ mod tests {
 
     const TWO_ORIGINS: &str = r#"{"name": "Test", "levelCap": 99,
         "origins": [
-            {"origin": "stock/human", "spawns": [{"continent": "main", "at": [1, 2]}, {"continent": "gone", "at": [0, 0]},
-                {"continent": "isle", "at": [3, 4]}], "classes": ["stock/knight"]},
-            {"origin": "stock/elf", "spawns": [{"continent": "isle", "at": [5, 6]}]}
+            {"origin": "stock-system:human", "spawns": [{"continent": "main", "at": [1, 2]}, {"continent": "gone", "at": [0, 0]},
+                {"continent": "isle", "at": [3, 4]}], "classes": ["stock-system:knight"]},
+            {"origin": "stock-system:elf", "spawns": [{"continent": "isle", "at": [5, 6]}]}
         ]}"#;
 
     #[test]
     fn reads_just_a_worlds_classes() {
-        let settings = r#"{"name": "Test", "stockClasses": ["stock/knight"]}"#;
+        let settings = r#"{"name": "Test", "classes": ["stock-system:knight"]}"#;
         let (_dir, files) = source(settings);
         let ids: Vec<String> = World::classes_in(&files).iter().map(|c| c.id.clone()).collect();
         let whole: Vec<String> = TestWorld::new(settings, &[])
@@ -786,12 +777,12 @@ mod tests {
     }
 
     #[test]
-    fn reads_the_json_of_the_origins_offered_its_own_over_the_stock_ones() {
+    fn reads_the_json_of_the_origins_offered_as_the_world_changes_them() {
         let (_dir, files) = TestWorld::new(TWO_ORIGINS, &["main", "isle"])
             .record(
                 "origins",
-                "stock/elf",
-                r#"{"id": "stock/elf", "name": "Our elf"}"#,
+                "our-elf",
+                r#"{"$overrides": "stock-system:elf", "name": "Our elf"}"#,
             )
             .source();
         let jsons = World::origin_jsons_in(&files);
@@ -818,11 +809,11 @@ mod tests {
     #[test]
     fn finds_where_characters_start() {
         let w = world(TWO_ORIGINS);
-        assert_eq!(w.spawn_of("stock/human", None).unwrap().at, [1.0, 2.0]);
-        assert_eq!(w.spawn_of("stock/human", Some(1)).unwrap().at, [3.0, 4.0]);
-        assert_eq!(w.spawn_of("stock/human", Some(2)), None);
-        assert_eq!(w.spawn_of("stock/human", Some(-1)), None);
-        assert_eq!(w.spawn_of("stock/elf", None).unwrap().continent, "isle");
+        assert_eq!(w.spawn_of("stock-system:human", None).unwrap().at, [1.0, 2.0]);
+        assert_eq!(w.spawn_of("stock-system:human", Some(1)).unwrap().at, [3.0, 4.0]);
+        assert_eq!(w.spawn_of("stock-system:human", Some(2)), None);
+        assert_eq!(w.spawn_of("stock-system:human", Some(-1)), None);
+        assert_eq!(w.spawn_of("stock-system:elf", None).unwrap().continent, "isle");
         assert_eq!(w.spawn_of("stock/orc", None), None);
         assert_eq!(w.spawn_of("", None).unwrap().at, [1.0, 2.0]);
     }
@@ -832,30 +823,33 @@ mod tests {
         let (_dir, files) = TestWorld::new(TWO_ORIGINS, &["main", "isle"]).source();
         let origins = World::origins_in(&files);
         let w = world(TWO_ORIGINS);
-        for origin in ["stock/elf", "stock/human", "", "stock/orc"] {
+        for origin in ["stock-system:elf", "stock-system:human", "", "stock/orc"] {
             let id = |o: Option<Origin>| o.map(|o| o.id);
             assert_eq!(id(origins.made_as(origin)), id(w.made_as(origin)), "{origin}");
         }
-        assert_eq!(origins.made_as("").map(|o| o.id), Some("stock/human".into()));
+        assert_eq!(
+            origins.made_as("").map(|o| o.id),
+            Some("stock-system:human".into())
+        );
         assert_eq!(origins.made_as("stock/orc").map(|o| o.id), None);
     }
 
     #[test]
     fn says_which_origins_and_classes_it_allows() {
         let w = world(TWO_ORIGINS);
-        assert!(w.offers("stock/elf"));
+        assert!(w.offers("stock-system:elf"));
         assert!(!w.offers("stock/orc"));
-        assert!(w.allows("stock/human", "stock/knight"));
-        assert!(!w.allows("stock/human", "stock/monk"));
-        assert!(w.allows("stock/elf", "stock/monk"));
-        assert!(!w.allows("", "stock/monk"), "no origin plays as the first");
-        assert!(!w.allows("stock/orc", "stock/knight"));
+        assert!(w.allows("stock-system:human", "stock-system:knight"));
+        assert!(!w.allows("stock-system:human", "stock-system:monk"));
+        assert!(w.allows("stock-system:elf", "stock-system:monk"));
+        assert!(!w.allows("", "stock-system:monk"), "no origin plays as the first");
+        assert!(!w.allows("stock/orc", "stock-system:knight"));
     }
 
     #[test]
     fn a_world_with_no_origins_allows_any_class() {
         let w = TestWorld::new(r#"{"levelCap": 20}"#, &["main"]).open();
-        assert!(w.allows("", "stock/knight"));
+        assert!(w.allows("", "stock-system:knight"));
         assert_eq!(w.spawn_of("", None), None);
         assert_eq!(w.level_cap, 20);
     }
@@ -863,11 +857,11 @@ mod tests {
     #[test]
     fn reads_classes_origins_and_dummies() {
         let w = TestWorld::new(
-            r#"{"origins": [{"origin": "stock/human", "spawns": [{"continent": "main", "at": [1, 2]}]}],
-                "stockClasses": ["stock/knight", "stock/nope", "stock/knight"],
+            r#"{"origins": [{"origin": "stock-system:human", "spawns": [{"continent": "main", "at": [1, 2]}]}],
+                "classes": ["stock-system:knight", "stock/nope", "stock-system:knight"],
                 "dummies": [{"id": "d1", "continent": "main", "at": [10, 20]}],
                 "graveyards": [{"id": "g1", "name": "Glen", "continent": "main", "at": [5, 6]}],
-                "professions": {"tailoring": "stock"}}"#,
+                "professions": {"tailoring": "stock-system:tailoring"}}"#,
             &["main"],
         )
         .record(
@@ -878,7 +872,7 @@ mod tests {
         .record("classes", "bad", r#"{"id": "bad", "abilities": "none"}"#)
         .open();
         let ids: Vec<&str> = w.classes.iter().map(|c| c.id.as_str()).collect();
-        assert_eq!(ids, vec!["mine", "stock/knight"]);
+        assert_eq!(ids, vec!["mine", "stock-system:knight"]);
         let mine = w.class("mine").unwrap();
         assert!(mine.ability("homeward").is_some(), "with what every class has");
         assert_eq!(w.dummies[0].at, [10.0, 20.0]);
@@ -887,10 +881,19 @@ mod tests {
             ("Glen", [5.0, 6.0])
         );
         let cloth = &w.profession_drops["tailoring"][0];
-        assert!(cloth.tiered[0].starts_with("tailoring/") || cloth.tiered[0].starts_with("stock-items:"));
+        assert!(
+            cloth.tiered[0].starts_with("stock-system:tailoring/")
+                || cloth.tiered[0].starts_with("stock-items:")
+        );
         assert!(w.items.item("stock-items:oat-cake").is_some());
-        assert!(w.items.items.keys().any(|id| id.starts_with("tailoring/")));
-        let played = w.class_as("mine", "stock/human").unwrap();
+        assert!(
+            w.items
+                .items
+                .keys()
+                .any(|id| id.starts_with("stock-system:tailoring/"))
+        );
+        assert_eq!(w.origin("stock-system:human").unwrap().id, "stock-system:human");
+        let played = w.class_as("mine", "stock-system:human").unwrap();
         assert!(played.ability("ohsprint").is_some(), "with its origin's");
         assert!(
             w.class_as("mine", "stock/orc")
@@ -898,7 +901,7 @@ mod tests {
                 .ability("ohsprint")
                 .is_none()
         );
-        assert!(w.class_as("gone", "stock/human").is_none());
+        assert!(w.class_as("gone", "stock-system:human").is_none());
     }
 
     #[test]

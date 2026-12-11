@@ -1092,7 +1092,10 @@ mod tests {
     /// Not a port of a Go test: the stock classes the Go server ships read whole.
     #[test]
     fn the_stock_classes_read() {
-        let dir = format!("{}/../../data/stock/classes", env!("CARGO_MANIFEST_DIR"));
+        let dir = format!(
+            "{}/../../stock/stock-system/records/classes",
+            env!("CARGO_MANIFEST_DIR")
+        );
         for name in ["cleric", "druid", "knight", "monk"] {
             let path = format!("{dir}/{name}.json");
             let text = std::fs::read_to_string(&path).unwrap();

@@ -46,8 +46,8 @@ fn last_of<'a>(heard: &'a [serde_json::Value], t: &str) -> &'a serde_json::Value
 #[tokio::test(flavor = "multi_thread")]
 async fn a_bot_equips_and_uses_what_its_given() {
     let (dir, world) = support::package_world(
-        r#"{"stockClasses": ["stock/knight"],
-            "origins": [{"origin": "stock/human", "spawns": [{"continent": "main", "at": [10, 20]}]}]}"#,
+        r#"{"classes": ["stock-system:knight"],
+            "origins": [{"origin": "stock-system:human", "spawns": [{"continent": "main", "at": [10, 20]}]}]}"#,
         &["main"],
         &[],
     );
@@ -64,8 +64,8 @@ async fn a_bot_equips_and_uses_what_its_given() {
         .import_character(&Character {
             id: 1,
             name: "Ada".into(),
-            origin: Some("stock/human".into()),
-            class: Some("stock/knight".into()),
+            origin: Some("stock-system:human".into()),
+            class: Some("stock-system:knight".into()),
             level: 5,
             backpack: vec![
                 given("stock-items:trainee-greatsword", 0),

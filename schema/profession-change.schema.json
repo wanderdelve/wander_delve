@@ -1,17 +1,17 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "profession-change.schema.json",
-  "title": "a world's change to a stock profession",
-  "description": "What a world adds to a stock profession, and takes away. An entry with the id of one the profession has replaces it.",
+  "title": "a world's change to another package's profession",
+  "description": "What a world adds to another package's profession, and takes away. An entry with the id of one the profession has replaces it.",
   "type": "object",
   "required": [
-    "id"
+    "$overrides"
   ],
   "additionalProperties": false,
   "properties": {
-    "id": {
+    "$overrides": {
       "type": "string",
-      "description": "the stock profession it changes"
+      "description": "the profession it changes, <package>:<id>"
     },
     "items": {
       "type": "array",

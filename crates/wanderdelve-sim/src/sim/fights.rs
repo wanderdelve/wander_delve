@@ -332,14 +332,14 @@ pub fn read_fight(path: &Path) -> Result<FightFile, String> {
 /// none (the bot then plays every ability it knows in its class's order).
 pub type Rotations = Box<dyn FnMut(&str, &str, &str) -> Result<Option<PathBuf>, String>>;
 
-/// Finds rotations in the classes' rotations files under dir, as stock/rotations/knight.json for
-/// stock/knight.
+/// Finds rotations in the classes' rotations files under dir, as stock-system/rotations/knight.json for
+/// stock-system:knight.
 pub fn rotations_in(dir: &Path) -> Rotations {
     let dir = dir.to_path_buf();
     let mut files: BTreeMap<String, Option<(PathBuf, rotation::File)>> = BTreeMap::new();
     Box::new(move |class, spec, name| {
         if !files.contains_key(class) {
-            let (place, base) = class.rsplit_once('/').unwrap_or(("", class));
+            let (place, base) = class.rsplit_once(['/', ':']).unwrap_or(("", class));
             let path = dir.join(place).join("rotations").join(format!("{base}.json"));
             let file = if path.exists() {
                 Some((path.clone(), rotation::read(&path).map_err(|e| e.to_string())?))

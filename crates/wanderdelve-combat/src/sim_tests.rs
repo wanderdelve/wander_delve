@@ -539,14 +539,18 @@ fn mobs_hit_as_the_base_line_asks() {
 /// rotation, at more levels, to it.
 #[test]
 fn stock_rotations_do_what_gos_sim_does() {
-    let stock = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/stock");
+    let classes = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../stock/stock-system/records/classes"
+    );
+    let rotations = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/stock-system/rotations");
     for (class, spec, go) in [
         ("knight", "vastatio", 94.7),
         ("monk", "artist", 157.05),
         ("cleric", "nightmare", 73.7),
     ] {
-        let c = read_class(format!("{stock}/classes/{class}.json")).expect("a stock class");
-        let strategies = rotation_strategies(format!("{stock}/rotations/{class}.json"), &c, spec, "intended")
+        let c = read_class(format!("{classes}/{class}.json")).expect("a stock class");
+        let strategies = rotation_strategies(format!("{rotations}/{class}.json"), &c, spec, "intended")
             .expect("its rotations");
         let setup = SimSetup {
             class: Arc::new(c),

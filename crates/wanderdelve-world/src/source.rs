@@ -15,6 +15,18 @@ use wanderdelve_source::records::Texts;
 /// `"$overrides": "stock-creatures:wolf"`.
 pub const OVERRIDES: &str = "$overrides";
 
+/// Fields `over` laid over `fields`, a null taking one away.
+pub(crate) fn laid_over(mut fields: Map<String, Value>, over: &Map<String, Value>) -> Map<String, Value> {
+    for (key, value) in over {
+        if value.is_null() {
+            fields.remove(key);
+        } else {
+            fields.insert(key.clone(), value.clone());
+        }
+    }
+    fields
+}
+
 /// A World package's content, its records kept as their text (a release's shared with its records
 /// file) and parsed as each is asked for, since the game reads them once into its own types; its
 /// ground left for the ground to read.
@@ -143,6 +155,28 @@ impl Source {
                     "worlds: skipping {kind}/{id}: its {OVERRIDES} has to name another package's {kind}, <package>:<id>"
                 ),
             }
+        }
+        out
+    }
+
+    /// The other packages' records of kind `kind`, each with its id as the World names it,
+    /// `<slug>:<id>`, in its `id` field too, and with the World's change to it laid over it.
+    /// Its fields name what they name as their package does.
+    pub fn others_changed(&self, kind: &str) -> Vec<(String, Value)> {
+        let mut changes = self.overrides(kind);
+        let mut out = Vec::new();
+        for (slug, id, v) in self.others_records(kind) {
+            let Value::Object(fields) = v else { continue };
+            let seen = self.as_seen(slug, &id);
+            let mut fields = match changes.remove(&seen) {
+                Some(change) => laid_over(fields, &change),
+                None => fields,
+            };
+            fields.insert("id".into(), Value::String(seen.clone()));
+            out.push((seen, Value::Object(fields)));
+        }
+        for key in changes.keys() {
+            tracing::warn!("worlds: skipping the change to {key}: there's no such {kind} record");
         }
         out
     }

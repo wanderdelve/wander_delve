@@ -27,7 +27,8 @@ See [.agents/workflows.md](.agents/workflows.md) for more, and [.agents/architec
 ## Layout
 
 - `crates/`: the workspace's crates.
-- `data/stock/`: the game's own data: stock classes, origins, creatures, kits, professions, items, kinds, structure themes and hulls.
+- `data/stock/`: the game's own data: the builtin abilities, class refs, gear rules, body sizes, the person base, ground looks and effect textures.
+- `stock/`: the sources of the stock packages, `stock-items`, `stock-creatures` and `stock-system`.
 - `schema/`: the JSON Schemas for package records and assets and the game's messages.
 - `testdata/`: fixture worlds and cases shared by several crates. A crate's own fixtures are in its `testdata/`.
 - `scripts/`: tools that compare this server with the Go one.

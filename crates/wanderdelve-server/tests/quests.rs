@@ -66,7 +66,7 @@ fn talker(v: &Value) -> Option<i64> {
 async fn a_bot_buys_from_an_npc_and_does_its_quest() {
     // The fixture world, which has ground, with a captain by its spawn in place of its mobs.
     let (dir, world) = support::fixture_with(|world| {
-        wanderdelve_source::testing::set_setting(world, "stockClasses", json!(["stock/knight"]));
+        wanderdelve_source::testing::set_setting(world, "classes", json!(["stock-system:knight"]));
         support::clear(world, "main", "spawns");
         support::clear(world, "main", "spawn-areas");
         support::clear(world, "main", "quests");
@@ -101,8 +101,8 @@ async fn a_bot_buys_from_an_npc_and_does_its_quest() {
         .import_character(&Character {
             id: 1,
             name: "Ada".into(),
-            origin: Some("stock/human".into()),
-            class: Some("stock/knight".into()),
+            origin: Some("stock-system:human".into()),
+            class: Some("stock-system:knight".into()),
             level: 5,
             gold: 1000,
             ..Default::default()

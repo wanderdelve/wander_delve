@@ -9,12 +9,14 @@ fn origin_look(json: &str) -> Map<String, Value> {
 
 fn human() -> BodyBase {
     BodyBase::of(&origin_look(include_str!(
-        "../../../data/stock/origins/human.json"
+        "../../../stock/stock-system/records/origins/human.json"
     )))
 }
 
 fn elf() -> BodyBase {
-    BodyBase::of(&origin_look(include_str!("../../../data/stock/origins/elf.json")))
+    BodyBase::of(&origin_look(include_str!(
+        "../../../stock/stock-system/records/origins/elf.json"
+    )))
 }
 
 #[test]

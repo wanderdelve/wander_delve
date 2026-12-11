@@ -107,8 +107,8 @@ fn players_lists_bans_deletes_and_restores_a_games_players_and_characters() {
     players_in(
         &root.join("games/mine"),
         &[
-            ("Ada", "stock/knight"),
-            ("Ada", "stock/cleric"),
+            ("Ada", "stock-system:knight"),
+            ("Ada", "stock-system:cleric"),
             ("Bob", "stock/mage"),
         ],
     );

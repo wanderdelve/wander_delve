@@ -38,10 +38,17 @@ fn two_origins() -> FakeWorlds {
         worlds: vec![world("ember", "Emberwake")],
         details: WorldDetails {
             origins: vec![
-                origin("stock/human", "Human", &["stock/knight", "stock/cleric"]),
-                origin("stock/elf", "Elf", &["stock/cleric"]),
+                origin(
+                    "stock-system:human",
+                    "Human",
+                    &["stock-system:knight", "stock-system:cleric"],
+                ),
+                origin("stock-system:elf", "Elf", &["stock-system:cleric"]),
             ],
-            classes: vec![class("stock/knight", "Knight"), class("stock/cleric", "Cleric")],
+            classes: vec![
+                class("stock-system:knight", "Knight"),
+                class("stock-system:cleric", "Cleric"),
+            ],
         },
         ..Default::default()
     }

@@ -69,16 +69,16 @@
         ],
         "properties": {
           "origin": {
-            "description": "an origin's id: stock/<name> or one of the world's own",
+            "description": "an origin's id: one of the world's own, or another package's, <package>:<name>",
             "type": "string",
-            "pattern": "^([0-9a-z]{8}|stock/[a-z0-9]+(-[a-z0-9]+)*)$"
+            "pattern": "^([0-9a-z]{8}|[a-z0-9]+(-[a-z0-9]+)*:[a-z0-9]+(-[a-z0-9]+)*)$"
           },
           "classes": {
-            "description": "the classes its characters can take here, by id, the world's own or stock; left out, every class the world has",
+            "description": "the classes its characters can take here, by id, the world's own or another package's; left out, every class the world has",
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^([0-9a-z]{8}|stock/[a-z0-9]+(-[a-z0-9]+)*)$"
+              "pattern": "^([0-9a-z]{8}|[a-z0-9]+(-[a-z0-9]+)*:[a-z0-9]+(-[a-z0-9]+)*)$"
             },
             "uniqueItems": true
           },
@@ -180,13 +180,10 @@
       }
     },
     "itemCollections": {
-      "description": "The world's items: each collection's file, by its id. A collection can't be called stock, which is the game's own.",
+      "description": "The world's items: each collection's file, by its id.",
       "type": "object",
       "propertyNames": {
-        "pattern": "^[a-z0-9][a-z0-9_-]*$",
-        "not": {
-          "const": "stock"
-        }
+        "pattern": "^[a-z0-9][a-z0-9_-]*$"
       },
       "additionalProperties": {
         "type": "string",
@@ -194,13 +191,10 @@
       }
     },
     "itemTemplateCollections": {
-      "description": "The world's item templates: each collection's file, by its id. A collection can't be called stock, which is the game's own.",
+      "description": "The world's item templates: each collection's file, by its id.",
       "type": "object",
       "propertyNames": {
-        "pattern": "^[a-z0-9][a-z0-9_-]*$",
-        "not": {
-          "const": "stock"
-        }
+        "pattern": "^[a-z0-9][a-z0-9_-]*$"
       },
       "additionalProperties": {
         "type": "string",
@@ -208,26 +202,23 @@
       }
     },
     "professions": {
-      "description": "The world's professions, by id: \"stock\" for the game's own as it is, or a file. A file for a stock profession's id is the world's change to it (profession-change.schema.json), and any other is a profession of the world's own (profession.schema.json). A world without the list has no professions.",
+      "description": "The world's professions, by name: each another package's, <package>:<id>, or one of the world's own, by its id in professions/ (profession.schema.json). A profession of the world's own that says \"$overrides\": \"<package>:<id>\" is its change to that one (profession-change.schema.json). A world without the list has no professions.",
       "type": "object",
       "propertyNames": {
-        "pattern": "^[a-z0-9][a-z0-9_-]*$",
-        "not": {
-          "const": "stock"
-        }
+        "pattern": "^[a-z0-9][a-z0-9_-]*$"
       },
       "additionalProperties": {
         "type": "string",
-        "pattern": "^(stock|.+\\.json)$"
+        "pattern": "^([a-z0-9]+(-[a-z0-9]+)*:)?[a-z0-9][a-z0-9_-]*$"
       }
     },
-    "stockClasses": {
-      "description": "The classes the game ships that the world has, as they are, by id. A world without the list has none of them.",
+    "classes": {
+      "description": "Other packages' classes that the world has beside its own, as <package>:<id>. A world without the list has only its own.",
       "type": "array",
       "uniqueItems": true,
       "items": {
         "type": "string",
-        "pattern": "^stock/[a-z0-9]+(-[a-z0-9]+)*$"
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*:[a-z0-9]+(-[a-z0-9]+)*$"
       }
     },
     "score": {

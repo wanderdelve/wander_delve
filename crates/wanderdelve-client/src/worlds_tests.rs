@@ -30,7 +30,7 @@ fn a_games_details_name_its_origins_and_classes() {
     );
     let details = worlds_in(dir.path()).details("games/fixture").unwrap();
     assert_eq!(details.origins.len(), 1);
-    assert_eq!(details.origins[0].id, "stock/human");
+    assert_eq!(details.origins[0].id, "stock-system:human");
     assert_eq!(details.origins[0].name, "Human");
     assert_eq!(details.origins[0].body, "humanoid");
     for class in &details.classes {
@@ -66,7 +66,7 @@ fn your_characters_come_from_the_games_save_file() {
     let knight = Character {
         id: 4,
         handle: "Nev".into(),
-        class: Some("stock/knight".into()),
+        class: Some("stock-system:knight".into()),
         specialization: Some("praesidium".into()),
         level: 24,
         ..Default::default()
@@ -78,7 +78,7 @@ fn your_characters_come_from_the_games_save_file() {
         worlds.characters("games/mine", "nev"),
         Ok(vec![CharacterEntry {
             id: 4,
-            class: Some("stock/knight".into()),
+            class: Some("stock-system:knight".into()),
             specialization: Some("praesidium".into()),
             level: 24,
         }])
@@ -136,7 +136,7 @@ fn an_installed_world_release_offers_characters_from_the_packages_it_needs() {
         .by_hash(&crate::testing::world_release(&mut fixture).hash)
         .unwrap();
     let details = worlds.details(&id).unwrap();
-    assert_eq!(details.origins[0].id, "stock/human");
+    assert_eq!(details.origins[0].id, "stock-system:human");
 }
 
 /// A Game called `name` in `root/games/<folder>`, of a World release installed in

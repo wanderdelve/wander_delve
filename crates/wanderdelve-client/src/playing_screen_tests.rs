@@ -50,7 +50,7 @@ fn your_worlds(dir: &Path) -> AppWorlds {
         .unwrap()
         .create_character(&NewCharacter {
             player: "Nev".into(),
-            origin: "stock/human".into(),
+            origin: "stock-system:human".into(),
             ..Default::default()
         })
         .unwrap();
@@ -232,19 +232,26 @@ fn walking_to_a_click_is_turned_on_and_off_from_the_menu() {
 /// The fixture World, letting humans be knights.
 fn knights_world() -> Package {
     let mut world = fixture();
-    wanderdelve_source::testing::set_setting(&mut world, "stockClasses", serde_json::json!(["stock/knight"]));
+    wanderdelve_source::testing::set_setting(
+        &mut world,
+        "classes",
+        serde_json::json!(["stock-system:knight"]),
+    );
     world
 }
 
-/// A World of sea that needs no other package, letting humans be knights. Your worlds read a
-/// served World's classes from its release alone, so it needs none.
+/// A World of sea that needs only the stock System, for its humans and knights.
 fn knights_at_sea() -> Package {
     use wanderdelve_source::testing::set_setting;
     let mut world = wanderdelve_source::testing::bare();
-    let origins =
-        serde_json::json!([{"origin": "stock/human", "spawns": [{"continent": "main", "at": [10, 20]}]}]);
+    world.manifest.dependencies.push(wanderdelve_source::Dependency {
+        slug: "stock-system".into(),
+        version: Some("0.1.0".parse().unwrap()),
+        hash: None,
+    });
+    let origins = serde_json::json!([{"origin": "stock-system:human", "spawns": [{"continent": "main", "at": [10, 20]}]}]);
     set_setting(&mut world, "origins", origins);
-    set_setting(&mut world, "stockClasses", serde_json::json!(["stock/knight"]));
+    set_setting(&mut world, "classes", serde_json::json!(["stock-system:knight"]));
     world
 }
 
@@ -282,7 +289,7 @@ fn create_makes_a_character_alone_in_the_worlds_save_file() {
     let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
     make_a_knight_in_play(&mut harness);
     let listed = worlds.characters(FIXTURE, "Nev").unwrap();
-    assert_eq!(listed[0].class.as_deref(), Some("stock/knight"));
+    assert_eq!(listed[0].class.as_deref(), Some("stock-system:knight"));
 }
 
 #[test]
@@ -588,8 +595,7 @@ fn enter_alone_as_a_knight() -> (tempfile::TempDir, Harness<'static, App>, AppWo
 /// The fixture World for knights, with humans arriving away from the goblins.
 fn quiet_knights_world() -> Package {
     let mut world = knights_world();
-    let origins =
-        serde_json::json!([{"origin": "stock/human", "spawns": [{"continent": "main", "at": [150, 150]}]}]);
+    let origins = serde_json::json!([{"origin": "stock-system:human", "spawns": [{"continent": "main", "at": [150, 150]}]}]);
     wanderdelve_source::testing::set_setting(&mut world, "origins", origins);
     world
 }
@@ -604,8 +610,8 @@ fn enter_alone_as_a_knight_in(
         .unwrap()
         .create_character(&NewCharacter {
             player: "Nev".into(),
-            origin: "stock/human".into(),
-            class: "stock/knight".into(),
+            origin: "stock-system:human".into(),
+            class: "stock-system:knight".into(),
             ..Default::default()
         })
         .unwrap();
@@ -722,8 +728,8 @@ fn enter_by_the_captain(quests: &[serde_json::Value]) -> (tempfile::TempDir, Har
         .unwrap()
         .create_character(&NewCharacter {
             player: "Nev".into(),
-            origin: "stock/human".into(),
-            class: "stock/knight".into(),
+            origin: "stock-system:human".into(),
+            class: "stock-system:knight".into(),
             ..Default::default()
         })
         .unwrap();

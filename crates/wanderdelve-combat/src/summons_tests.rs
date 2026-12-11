@@ -714,7 +714,10 @@ fn a_spirit_cant_die() {
 
 /// The druid's stock class, as the game reads it.
 fn druid() -> Arc<Class> {
-    let stock = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/stock/classes");
+    let stock = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../stock/stock-system/records/classes"
+    );
     Arc::new(crate::sim::read_class(format!("{stock}/druid.json")).expect("the druid"))
 }
 

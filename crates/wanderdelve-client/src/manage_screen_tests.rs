@@ -67,8 +67,8 @@ fn the_users_tab_bans_a_player_and_deletes_a_character() {
     saves
         .create_character(&wanderdelve_protocol::create::NewCharacter {
             player: "Ada".into(),
-            origin: "stock/human".into(),
-            class: "stock/knight".into(),
+            origin: "stock-system:human".into(),
+            class: "stock-system:knight".into(),
             ..Default::default()
         })
         .unwrap();

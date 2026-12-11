@@ -10,6 +10,10 @@
       "hash": "811298ea61874f56ee2c1c25138058bcc8d68b9278c8819a28a865a3b14b86aa"
     },
     {
+      "slug": "stock-creatures",
+      "version": "0.1.0"
+    },
+    {
       "slug": "stock-items",
       "version": "0.1.0"
     },
@@ -22,6 +26,10 @@
       "slug": "stock-structures",
       "version": "0.1.3",
       "hash": "776ecd30f85c378e59551533c3f771a3267931237825f54295f9e1f03f62898f"
+    },
+    {
+      "slug": "stock-system",
+      "version": "0.1.0"
     },
     {
       "slug": "stock-trees",

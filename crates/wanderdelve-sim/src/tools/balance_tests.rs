@@ -279,14 +279,14 @@ fn heals_are_sized_and_judged() {
     assert!(judge_heals(&h, 20).is_empty(), "a bar not of mana");
     let mut w = (*load_once(&world()).expect("the world")).clone();
     let knight = Class {
-        id: "stock/knight".into(),
+        id: "stock-system:knight".into(),
         ..Class::default()
     };
     w.classes.push(Arc::new(knight));
     for (both, want) in [
-        ("stock/knight/guard", ("stock/knight", "guard")),
+        ("stock-system:knight/guard", ("stock-system:knight", "guard")),
         ("adventur/mean", ("adventur", "mean")),
-        ("stock/knight", ("stock/knight", "")),
+        ("stock-system:knight", ("stock-system:knight", "")),
         ("plain", ("plain", "")),
     ] {
         assert_eq!(
@@ -300,25 +300,25 @@ fn heals_are_sized_and_judged() {
 #[test]
 fn each_bot_plays_its_specs_rotation() {
     let dir = temp_dir();
-    std::fs::create_dir_all(dir.join("stock/rotations")).expect("a folder");
-    let knight = r#"{"class": "stock/knight", "rotations": [
+    std::fs::create_dir_all(dir.join("stock-system/rotations")).expect("a folder");
+    let knight = r#"{"class": "stock-system:knight", "rotations": [
       {"name": "intended", "spec": "praesidium", "lists": {"main": [{"use": "strikekn"}]}},
       {"name": "other", "spec": "praesidium", "lists": {"main": [{"use": "smitekn"}]}}
     ]}"#;
-    std::fs::write(dir.join("stock/rotations/knight.json"), knight).expect("a file");
+    std::fs::write(dir.join("stock-system/rotations/knight.json"), knight).expect("a file");
     let mut b = Book::new(&dir.to_string_lossy(), "intended");
     let mut s = Setup {
-        class: "stock/knight".into(),
+        class: "stock-system:knight".into(),
         specialization: "praesidium".into(),
         bot: serde_json::from_str(r#"{"rest_below": 0.6}"#).expect("a config"),
         group: vec![
             Member {
-                class: "stock/knight".into(),
+                class: "stock-system:knight".into(),
                 specialization: "praesidium".into(),
                 ..Member::default()
             },
             Member {
-                class: "stock/cleric".into(),
+                class: "stock-system:cleric".into(),
                 specialization: "slumber".into(),
                 ..Member::default()
             },
@@ -335,7 +335,7 @@ fn each_bot_plays_its_specs_rotation() {
     );
     assert!(s.group[0].bot.contains_key("rotation") && s.group[1].bot.is_empty());
     let mut other = Setup {
-        class: "stock/cleric".into(),
+        class: "stock-system:cleric".into(),
         specialization: "slumber".into(),
         ..Setup::new(load_once(&world()).expect("the world"))
     };

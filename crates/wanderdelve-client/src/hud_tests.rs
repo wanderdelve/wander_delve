@@ -238,7 +238,7 @@ fn nameplates_shrink_with_distance_but_your_targets_stays_large() {
 fn your_class_plays_with_what_your_origin_gives_it() {
     let mut book = book();
     let origin: wanderdelve_world::Origin = serde_json::from_value(serde_json::json!({
-        "id": "stock/elf",
+        "id": "stock-system:elf",
         "abilities": [{"id": "sprint", "name": "Sprint"}],
         "statuses": [{"id": "fleet", "name": "Fleet", "kind": "buff"}]
     }))

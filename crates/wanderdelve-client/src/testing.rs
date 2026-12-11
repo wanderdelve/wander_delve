@@ -127,8 +127,7 @@ impl Server {
     /// The server on a World of sea, named Test server.
     pub fn at_sea() -> Server {
         let mut world = wanderdelve_source::testing::bare();
-        let origins =
-            serde_json::json!([{"origin": "stock/human", "spawns": [{"continent": "main", "at": [10, 20]}]}]);
+        let origins = serde_json::json!([{"origin": "stock-system:human", "spawns": [{"continent": "main", "at": [10, 20]}]}]);
         wanderdelve_source::testing::set_setting(&mut world, "origins", origins);
         Server::of_world(&mut world)
     }
@@ -203,7 +202,7 @@ impl Server {
                 .import_character(&wanderdelve_protocol::rails::Character {
                     id,
                     name: name.into(),
-                    origin: Some("stock/human".into()),
+                    origin: Some("stock-system:human".into()),
                     ..Default::default()
                 })
                 .unwrap();
@@ -211,7 +210,7 @@ impl Server {
         saves
             .create_character(&wanderdelve_protocol::create::NewCharacter {
                 player: "Nev".into(),
-                origin: "stock/human".into(),
+                origin: "stock-system:human".into(),
                 ..Default::default()
             })
             .unwrap();

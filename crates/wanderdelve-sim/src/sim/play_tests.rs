@@ -260,7 +260,7 @@ fn a_bot_walks_round_a_wall_and_in_by_the_door() {
     w.dummies.clear();
     w.graveyards.clear();
     w.origins = vec![OfferedOrigin {
-        origin: "stock/human".into(),
+        origin: "stock-system:human".into(),
         spawns: vec![Spawn {
             continent: ARENA.into(),
             at: [60.0, 0.0],
@@ -277,7 +277,7 @@ fn a_bot_walks_round_a_wall_and_in_by_the_door() {
         .enter(Character {
             id: 1,
             name: "Walker".into(),
-            origin: Some("stock/human".into()),
+            origin: Some("stock-system:human".into()),
             class: Some("adventur".into()),
             level: 1,
             position: Some(Position {

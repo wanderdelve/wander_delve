@@ -1,5 +1,5 @@
 {
-  "class": "stock/knight",
+  "class": "stock-system:knight",
   "rotations": [
     {
       "name": "intended",

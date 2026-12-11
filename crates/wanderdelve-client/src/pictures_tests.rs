@@ -100,10 +100,10 @@ fn pictures_of_making_a_character() {
 
     let json = |text: &str| serde_json::from_str::<Value>(text).unwrap();
     let classes: Vec<ClassChoice> = [
-        include_str!("../../../data/stock/classes/knight.json"),
-        include_str!("../../../data/stock/classes/cleric.json"),
-        include_str!("../../../data/stock/classes/druid.json"),
-        include_str!("../../../data/stock/classes/monk.json"),
+        include_str!("../../../stock/stock-system/records/classes/knight.json"),
+        include_str!("../../../stock/stock-system/records/classes/cleric.json"),
+        include_str!("../../../stock/stock-system/records/classes/druid.json"),
+        include_str!("../../../stock/stock-system/records/classes/monk.json"),
     ]
     .into_iter()
     .map(|text| {
@@ -117,9 +117,9 @@ fn pictures_of_making_a_character() {
     })
     .collect();
     let origins: Vec<OriginChoice> = [
-        include_str!("../../../data/stock/origins/human.json"),
-        include_str!("../../../data/stock/origins/elf.json"),
-        include_str!("../../../data/stock/origins/dwarf.json"),
+        include_str!("../../../stock/stock-system/records/origins/human.json"),
+        include_str!("../../../stock/stock-system/records/origins/elf.json"),
+        include_str!("../../../stock/stock-system/records/origins/dwarf.json"),
     ]
     .into_iter()
     .map(|text| {
@@ -586,9 +586,10 @@ fn pictures_of_an_ability_landing() {
     };
     use wanderdelve_render::{Camera, Gpu, Offscreen, Renderer};
 
-    let raw =
-        std::fs::read(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/stock/classes/druid.json"))
-            .unwrap();
+    let raw = std::fs::read(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../stock/stock-system/records/classes/druid.json"),
+    )
+    .unwrap();
     let looks = crate::looks::Looks::of(&[serde_json::from_slice(&raw).unwrap()]);
     let at = |id, x| Character {
         id,
@@ -607,7 +608,7 @@ fn pictures_of_an_ability_landing() {
     stage.used(
         &UsedFromServer {
             id: 1,
-            class: "stock/druid".into(),
+            class: "stock-system:druid".into(),
             ability: "ballligh".into(),
             target: 2,
             cast_time: 1.5,
@@ -818,14 +819,14 @@ fn pictures_of_manage() {
     crate::worlds_tests::game_in(dir.path(), "first", "First");
     let saves = wanderdelve_saves::Saves::open(dir.path().join("games/first/save.sqlite")).unwrap();
     for (player, class) in [
-        ("Ada", "stock/knight"),
-        ("Ada", "stock/cleric"),
+        ("Ada", "stock-system:knight"),
+        ("Ada", "stock-system:cleric"),
         ("Bob", "stock/mage"),
     ] {
         saves
             .create_character(&wanderdelve_protocol::create::NewCharacter {
                 player: player.into(),
-                origin: "stock/human".into(),
+                origin: "stock-system:human".into(),
                 class: class.into(),
                 ..Default::default()
             })

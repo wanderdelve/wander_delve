@@ -1,28 +1,31 @@
 //! A world's professions (worlds/professions.go, professionfiles.go): what characters gather and
-//! make. The game ships some, and a world has those its world.json lists: "stock" for one as the
-//! game ships it, or a file. A file for a stock profession's id is the world's change to it, and
-//! any other is a profession of the world's own. A profession's items become an item collection
-//! with its id, and its drops are added to what mobs drop.
+//! make. A World has those its World record lists by name: another package's, `<slug>:<id>`, or
+//! its own, `professions/<id>.json`. A profession of its own that says
+//! `"$overrides": "<slug>:<id>"` changes that one. A profession's items become an item collection
+//! named as the profession is, such as `stock-system:tailoring`, and its drops are added to what
+//! mobs drop.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
+use serde_json::Value;
 use wanderdelve_rules::items::{Item, ItemUsed, StandingNeed};
 
 use crate::Creature;
 use crate::items::collection_id;
 use crate::loot::{DropFrom, ProfessionDrop};
-use crate::shipped::STOCK_PROFESSION_FILES;
 use crate::source::Source;
-
-/// What world.json says for a stock profession the world has as it is.
-pub const STOCK_PROFESSION: &str = "stock";
 
 /// A profession as its file has it.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct Profession {
+    /// Its name in the World, which lists it by name.
     pub id: String,
+    /// The id of the record it's read from, as the World names it, which names its items'
+    /// collection.
+    #[serde(skip)]
+    pub record: String,
     pub name: String,
     /// primary or secondary
     pub kind: String,
@@ -216,12 +219,11 @@ pub struct Breakdown {
     pub loot: Vec<Gathered>,
 }
 
-/// A world's change to a stock profession: entries to add, each replacing the profession's own
-/// with its id, and the ids of drops and recipes to take away.
+/// A world's change to another package's profession: entries to add, each replacing the
+/// profession's own with its id, and the ids of drops and recipes to take away.
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 struct Change {
-    id: String,
     items: Vec<Option<Item>>,
     nodes: Vec<Node>,
     corpses: Vec<Corpse>,
@@ -241,55 +243,73 @@ struct Removed {
     recipes: Vec<String>,
 }
 
-/// A fresh copy of the stock profession with that id.
-pub fn stock_profession(id: &str) -> Option<Profession> {
-    let (_, text) = STOCK_PROFESSION_FILES.iter().find(|(name, _)| *name == id)?;
-    // The stock items they name are stock-items' now.
-    let text = text.replace("\"stock/", "\"stock-items:");
-    Some(serde_json::from_str(&text).unwrap_or_else(|e| panic!("professions/{id}.json: {e}")))
-}
-
-/// The professions world.json lists, by id, leaving out those it can't read and those that need
+/// The professions the World lists, by name, leaving out those it can't read and those that need
 /// one the world hasn't got (readProfessions).
 pub(crate) fn read_professions(
     source: &Source,
     listed: &BTreeMap<String, String>,
 ) -> BTreeMap<String, Profession> {
+    let mut changes = source.overrides("professions");
     let mut out = BTreeMap::new();
-    for (id, path) in listed {
-        match read_profession(source, id, path) {
-            Ok(p) => {
-                out.insert(id.clone(), p);
+    for (name, id) in listed {
+        match read_profession(source, id, changes.remove(id)) {
+            Ok(mut p) if collection_id(name) => {
+                p.id = name.clone();
+                out.insert(name.clone(), p);
             }
-            Err(e) => tracing::warn!("worlds: skipping profession {id}: {e}"),
+            Ok(_) => tracing::warn!("worlds: skipping profession {name}: it can't be called that"),
+            Err(e) => tracing::warn!("worlds: skipping profession {name}: {e}"),
         }
+    }
+    for id in changes.keys() {
+        tracing::warn!("worlds: skipping the change to {id}: the World doesn't list it");
     }
     with_needs(out)
 }
 
-fn read_profession(source: &Source, id: &str, path: &str) -> Result<Profession, String> {
-    if !collection_id(id) {
-        return Err("it can't be called that".into());
-    }
-    let stock = stock_profession(id);
-    if path == STOCK_PROFESSION {
-        return stock.ok_or_else(|| format!("the game has no profession {id}"));
-    }
-    let read = |path: &str| -> Result<serde_json::Value, String> {
-        source.named(path)?.ok_or_else(|| format!("there's no {path}"))
-    };
-    if let Some(mut stock) = stock {
-        let change: Change = serde_json::from_value(read(path)?).map_err(|e| format!("{path}: {e}"))?;
-        if change.id != id {
-            return Err(format!("{path}: its id has to be {id}"));
+/// The profession `id` names, another package's as `change` changes it or the World's own, with
+/// what it names of its own, `<id>/<name>`, named as the World names it.
+fn read_profession(
+    source: &Source,
+    id: &str,
+    change: Option<serde_json::Map<String, Value>>,
+) -> Result<Profession, String> {
+    fn seen(v: &mut Value, own: &str, slug: &str, source: &Source) {
+        match v {
+            Value::String(s) if s.starts_with(own) => *s = source.as_seen(slug, s),
+            Value::Array(list) => list.iter_mut().for_each(|v| seen(v, own, slug, source)),
+            Value::Object(map) => map.values_mut().for_each(|v| seen(v, own, slug, source)),
+            _ => {}
         }
-        stock.change(change);
-        return Ok(stock);
     }
-    let p: Profession = serde_json::from_value(read(path)?).map_err(|e| format!("{path}: {e}"))?;
-    if p.id != id {
-        return Err(format!("{path}: its id has to be {id}"));
+    let (mut p, change) = if id.contains(':') {
+        let (slug, own, mut v) = source
+            .others_records("professions")
+            .into_iter()
+            .find(|(slug, own, _)| source.as_seen(slug, own) == id)
+            .ok_or_else(|| format!("no package has {id}"))?;
+        seen(&mut v, &format!("{own}/"), slug, source);
+        let p: Profession = serde_json::from_value(v).map_err(|e| format!("{id}: {e}"))?;
+        (p, change)
+    } else {
+        let v = source
+            .own_records("professions")
+            .into_iter()
+            .find(|(own, _)| own == id)
+            .map(|(_, v)| v)
+            .ok_or_else(|| format!("there's no professions/{id}"))?;
+        let p: Profession = serde_json::from_value(v).map_err(|e| format!("professions/{id}: {e}"))?;
+        if p.id != id {
+            return Err(format!("professions/{id}: its id has to be {id}"));
+        }
+        (p, None)
+    };
+    if let Some(change) = change {
+        let change: Change =
+            serde_json::from_value(Value::Object(change)).map_err(|e| format!("the change to {id}: {e}"))?;
+        p.change(change);
     }
+    p.record = id.to_string();
     Ok(p)
 }
 
@@ -363,7 +383,7 @@ impl Profession {
             .retain(|d| d.item.is_empty() || !teachers.contains(&d.item));
     }
 
-    /// Lays a world's change over a stock profession.
+    /// Lays a world's change over another package's profession.
     fn change(&mut self, c: Change) {
         put_by_id(&mut self.items, c.items, |it| {
             it.as_ref().map_or("", |it| it.id.as_str())
@@ -391,20 +411,20 @@ fn put_by_id<T>(list: &mut Vec<T>, added: Vec<T>, id: fn(&T) -> &str) {
     }
 }
 
-/// Each profession's items, as item collections by the profession's id, taken out of the
-/// professions (professionItems).
+/// Each profession's items, as item collections named as each profession's record is, taken out
+/// of the professions (professionItems).
 pub(crate) fn profession_items(
     professions: &mut BTreeMap<String, Profession>,
 ) -> BTreeMap<String, Vec<Item>> {
     professions
-        .iter_mut()
-        .map(|(id, p)| {
+        .values_mut()
+        .map(|p| {
             let items = std::mem::take(&mut p.items)
                 .into_iter()
                 .flatten()
                 .filter(|it| collection_id(&it.id))
                 .collect();
-            (id.clone(), items)
+            (p.record.clone(), items)
         })
         .collect()
 }
@@ -415,19 +435,22 @@ mod tests {
     use crate::testworld::TestWorld;
 
     #[test]
-    fn reads_stock_professions_and_the_worlds_changes() {
+    fn reads_other_packages_professions_and_the_worlds_changes() {
         let (_dir, files) = TestWorld::new("{}", &[])
             .record(
                 "professions",
-                "tailoring",
-                r#"{"id": "tailoring", "drops": [{"id": "cloth", "from": {"type": "beast"}, "item": "x", "chance": 1}],
+                "my-tailoring",
+                r#"{"$overrides": "stock-system:tailoring", "drops": [{"id": "cloth", "from": {"type": "beast"}, "item": "x", "chance": 1}],
                 "remove": {"drops": ["pattern-hedgewitch-robe"]}}"#,
             )
+            .record("professions", "whittling", r#"{"id": "whittling", "name": "Whittling"}"#)
             .source();
         let listed: BTreeMap<String, String> = [
-            ("tailoring", "professions/tailoring.json"),
-            ("cooking", "stock"),
-            ("nope", "stock"),
+            ("tailoring", "stock-system:tailoring"),
+            ("cooking", "stock-system:cooking"),
+            ("nope", "stock-system:nope"),
+            ("carving", "whittling"),
+            ("sewing", "my-tailoring"),
         ]
         .into_iter()
         .map(|(a, b)| (a.to_string(), b.to_string()))
@@ -435,18 +458,26 @@ mod tests {
         let mut ps = read_professions(&files, &listed);
         assert_eq!(
             ps.keys().collect::<Vec<_>>(),
-            vec!["tailoring"],
-            "cooking needs fishing"
+            vec!["carving", "tailoring"],
+            "cooking needs fishing, and a change isn't a profession"
         );
+        assert_eq!(ps["carving"].id, "carving");
         let t = &ps["tailoring"];
         let cloth = t.drops.iter().find(|d| d.id == "cloth").unwrap();
         assert_eq!(
             cloth.from.r#type, "beast",
-            "the world's drop replaces the stock one"
+            "the world's drop replaces the package's"
         );
         assert!(!t.drops.iter().any(|d| d.id == "pattern-hedgewitch-robe"));
+        assert!(
+            t.recipes.iter().any(|r| r
+                .makes
+                .as_ref()
+                .is_some_and(|m| m.item.starts_with("stock-system:tailoring/"))),
+            "its own items are named with its package"
+        );
         let items = profession_items(&mut ps);
-        assert!(!items["tailoring"].is_empty());
+        assert!(!items["stock-system:tailoring"].is_empty());
         assert!(ps["tailoring"].items.is_empty());
     }
 }

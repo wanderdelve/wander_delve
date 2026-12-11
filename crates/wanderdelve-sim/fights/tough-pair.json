@@ -17,27 +17,27 @@
   "group": [
     {
       "role": "tank",
-      "class": "stock/knight",
+      "class": "stock-system:knight",
       "spec": "praesidium"
     },
     {
       "role": "healer",
-      "class": "stock/cleric",
+      "class": "stock-system:cleric",
       "spec": "slumber"
     },
     {
       "role": "damage",
-      "class": "stock/monk",
+      "class": "stock-system:monk",
       "spec": "artist"
     },
     {
       "role": "damage",
-      "class": "stock/druid",
+      "class": "stock-system:druid",
       "spec": "storm"
     },
     {
       "role": "damage",
-      "class": "stock/cleric",
+      "class": "stock-system:cleric",
       "spec": "nightmare"
     }
   ]

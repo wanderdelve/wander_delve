@@ -278,7 +278,7 @@ impl Setup {
         Character {
             id: i as i64 + 1,
             name: m.name.clone(),
-            origin: Some("stock/human".into()),
+            origin: Some("stock-system:human".into()),
             class: Some(m.class.clone()),
             level: m.level,
             specialization: Some(m.specialization.clone()).filter(|s| !s.is_empty()),

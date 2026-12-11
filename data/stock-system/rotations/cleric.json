@@ -1,5 +1,5 @@
 {
-  "class": "stock/cleric",
+  "class": "stock-system:cleric",
   "rotations": [
     {
       "name": "intended",

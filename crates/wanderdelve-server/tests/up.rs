@@ -18,7 +18,7 @@ struct Server {
 
 /// The settings of a world of sea, humans spawning in it, its one Land main.
 const PLAIN: &str = r#"{
-    "origins": [{"origin": "stock/human", "spawns": [{"continent": "main", "at": [10, 20]}]}]}"#;
+    "origins": [{"origin": "stock-system:human", "spawns": [{"continent": "main", "at": [10, 20]}]}]}"#;
 
 async fn start() -> Server {
     start_in(PLAIN).await
@@ -45,7 +45,7 @@ async fn start_with(world: &str, max: usize, setup: impl FnOnce(&wanderdelve_sav
             .import_character(&Character {
                 id,
                 name: name.into(),
-                origin: Some("stock/human".into()),
+                origin: Some("stock-system:human".into()),
                 ..Default::default()
             })
             .unwrap();
@@ -153,8 +153,8 @@ async fn refuses_a_name_it_doesnt_know_and_drops_a_bad_message() {
 
 /// A world whose humans can be knights, and nothing else.
 const KNIGHTS: &str = r#"{
-    "stockClasses": ["stock/knight", "stock/monk"],
-    "origins": [{"origin": "stock/human", "classes": ["stock/knight"], "spawns": [{"continent": "main", "at": [10, 20]}]}]}"#;
+    "classes": ["stock-system:knight", "stock-system:monk"],
+    "origins": [{"origin": "stock-system:human", "classes": ["stock-system:knight"], "spawns": [{"continent": "main", "at": [10, 20]}]}]}"#;
 
 async fn send(ws: &mut Ws, text: &str) {
     ws.send(Message::Text(text.into())).await.unwrap();
@@ -238,12 +238,12 @@ async fn a_character_with_no_class_picks_one_and_keeps_it() {
     let mut ada = connect(server.addr, "Ada").await;
     let ask = next(&mut ada).await;
     assert_eq!(ask["type"], "pickClass");
-    assert_eq!(ask["classes"], serde_json::json!(["stock/knight"]));
+    assert_eq!(ask["classes"], serde_json::json!(["stock-system:knight"]));
     send(&mut ada, r#"{"type":"heartbeat","t":0,"at":[0,0,0]}"#).await;
-    send(&mut ada, r#"{"type":"pick","class":"stock/knight"}"#).await;
+    send(&mut ada, r#"{"type":"pick","class":"stock-system:knight"}"#).await;
     let welcome = next(&mut ada).await;
     assert_eq!(welcome["type"], "welcome");
-    assert_eq!(welcome["you"]["class"], "stock/knight");
+    assert_eq!(welcome["you"]["class"], "stock-system:knight");
     drop(ada);
 
     let mut again = connect(server.addr, "Ada").await;
@@ -255,11 +255,11 @@ async fn a_class_its_origin_cant_take_is_refused() {
     let server = start_in(KNIGHTS).await;
     let mut bob = connect(server.addr, "Bob").await;
     assert_eq!(next(&mut bob).await["type"], "pickClass");
-    send(&mut bob, r#"{"type":"pick","class":"stock/monk"}"#).await;
+    send(&mut bob, r#"{"type":"pick","class":"stock-system:monk"}"#).await;
     let refused = next(&mut bob).await;
     assert_eq!(
         refused["message"],
-        "your character's origin can't take \"stock/monk\" here"
+        "your character's origin can't take \"stock-system:monk\" here"
     );
     assert_eq!(next(&mut bob).await["type"], "<closed>");
 }
@@ -348,8 +348,7 @@ async fn create_as(addr: std::net::SocketAddr, new: serde_json::Value, headers: 
 #[tokio::test]
 async fn a_player_makes_characters_and_plays_one_at_a_time_by_their_name() {
     let server = start_in(KNIGHTS).await;
-    let knight =
-        serde_json::json!({"player": " Nev ", "origin": "stock/human", "class": "stock/knight", "look": {}});
+    let knight = serde_json::json!({"player": " Nev ", "origin": "stock-system:human", "class": "stock-system:knight", "look": {}});
     let first = create(server.addr, knight.clone()).await;
     assert_eq!(first["error"], "");
     let second = create(server.addr, knight.clone()).await;
@@ -360,21 +359,21 @@ async fn a_player_makes_characters_and_plays_one_at_a_time_by_their_name() {
     assert_eq!(
         listed,
         serde_json::json!([
-            {"id": first, "class": "stock/knight", "specialization": null, "level": 1},
-            {"id": second, "class": "stock/knight", "specialization": null, "level": 1},
+            {"id": first, "class": "stock-system:knight", "specialization": null, "level": 1},
+            {"id": second, "class": "stock-system:knight", "specialization": null, "level": 1},
         ])
     );
 
     let monk = create(
         server.addr,
-        serde_json::json!({"player": "Nev", "origin": "stock/human", "class": "stock/monk"}),
+        serde_json::json!({"player": "Nev", "origin": "stock-system:human", "class": "stock-system:monk"}),
     )
     .await;
     assert_eq!(monk["id"], 0);
-    assert_eq!(monk["error"], "that origin can't take \"stock/monk\" here");
+    assert_eq!(monk["error"], "that origin can't take \"stock-system:monk\" here");
     let nameless = create(
         server.addr,
-        serde_json::json!({"player": " ", "origin": "stock/human", "class": "stock/knight"}),
+        serde_json::json!({"player": " ", "origin": "stock-system:human", "class": "stock-system:knight"}),
     )
     .await;
     assert_eq!(nameless["error"], "give your name");
@@ -424,7 +423,7 @@ async fn an_open_server_lets_in_only_those_who_log_in() {
         "log in with your name and password"
     );
 
-    let knight = serde_json::json!({"origin": "stock/human", "class": "stock/knight"});
+    let knight = serde_json::json!({"origin": "stock-system:human", "class": "stock-system:knight"});
     let refused = create_as(server.addr, knight.clone(), &login("Nev", "secret1", "wrong")).await;
     assert_eq!(
         refused["error"],
@@ -535,7 +534,7 @@ async fn a_player_keeps_keys_for_their_character_till_it_goes_back_to_theirs() {
         server.addr,
         "POST",
         "/characters",
-        r#"{"player": "Nev", "origin": "stock/human", "class": "stock/knight"}"#,
+        r#"{"player": "Nev", "origin": "stock-system:human", "class": "stock-system:knight"}"#,
     )
     .await;
     let id = serde_json::from_str::<serde_json::Value>(&made.1).unwrap()["id"]

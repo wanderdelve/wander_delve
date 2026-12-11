@@ -112,12 +112,9 @@
   },
   "$defs": {
     "professionId": {
-      "description": "A profession's id, which is also its items' collection id: lowercase letters, digits, _ and -, and not stock.",
+      "description": "A profession's id: lowercase letters, digits, _ and -.",
       "type": "string",
-      "pattern": "^[a-z0-9][a-z0-9_-]*$",
-      "not": {
-        "const": "stock"
-      }
+      "pattern": "^[a-z0-9][a-z0-9_-]*$"
     },
     "rank": {
       "type": "object",

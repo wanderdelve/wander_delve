@@ -8,7 +8,7 @@
 //!
 //!     {
 //!       "world": "../testbed",
-//!       "class": "stock/knight", "level": 1, "specialization": "", "talents": {},
+//!       "class": "stock-system:knight", "level": 1, "specialization": "", "talents": {},
 //!       "typical": { "quality": "uncommon", "levels": 0 },
 //!       "creature": "stock-creatures:boar", "creatureLevel": 1, "distance": 5, "arena": 200,
 //!       "layout": { "kind": "row", "count": 4, "spacing": 40 },
@@ -102,7 +102,7 @@ pub struct Args {
     /// The rotation the character plays, by name, from --rotations, for its specialization.
     #[arg(long, default_value = "")]
     rotation: String,
-    /// The class's rotations file, as data/stock/rotations/knight.json.
+    /// The class's rotations file, as data/stock-system/rotations/knight.json.
     #[arg(long, default_value = "")]
     rotations: String,
     /// The gear focus from --rotations its typical gear leans to, for its specialization.

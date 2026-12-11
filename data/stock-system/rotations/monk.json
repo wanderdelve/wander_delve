@@ -1,5 +1,5 @@
 {
-  "class": "stock/monk",
+  "class": "stock-system:monk",
   "rotations": [
     {
       "name": "intended",

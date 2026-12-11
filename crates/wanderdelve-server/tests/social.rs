@@ -62,8 +62,8 @@ async fn two_bots_talk_and_form_a_party() {
             .import_character(&Character {
                 id,
                 name: name.into(),
-                origin: Some("stock/human".into()),
-                class: Some("stock/knight".into()),
+                origin: Some("stock-system:human".into()),
+                class: Some("stock-system:knight".into()),
                 level: 5,
                 ..Default::default()
             })

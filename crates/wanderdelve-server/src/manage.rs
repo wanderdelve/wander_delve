@@ -248,7 +248,7 @@ pub fn character_line(c: &wanderdelve_saves::ManagedCharacter) -> String {
 
 /// An id as a name: its last part, capitalised, dashes as spaces.
 fn shown_id(id: &str) -> String {
-    let last = id.rsplit('/').next().unwrap_or(id).replace('-', " ");
+    let last = id.rsplit(['/', ':']).next().unwrap_or(id).replace('-', " ");
     let mut chars = last.chars();
     chars
         .next()

@@ -18,7 +18,7 @@ fn stock_creature_count() -> usize {
 /// A World with two Lands, main and isle, and one origin.
 fn two_lands() -> TestWorld {
     TestWorld::new(
-        r#"{"origins":[{"origin":"stock/human","spawns":[{"continent":"main","at":[1,2]}]}]}"#,
+        r#"{"origins":[{"origin":"stock-system:human","spawns":[{"continent":"main","at":[1,2]}]}]}"#,
         &["main", "isle"],
     )
 }

@@ -17,7 +17,7 @@ pub fn players_in(game: &Path, players: &[(&str, &str)]) {
         saves
             .create_character(&wanderdelve_protocol::create::NewCharacter {
                 player: (*player).into(),
-                origin: "stock/human".into(),
+                origin: "stock-system:human".into(),
                 class: (*class).into(),
                 ..Default::default()
             })

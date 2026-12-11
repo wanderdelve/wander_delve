@@ -1,39 +1,16 @@
 //! A world's classes and origins, as the Go server reads them (worlds.go's readClasses,
-//! stockclasses.go and origins.go): its own classes in `classes/<id>.json`, the stock ones its
-//! world.json lists in `stockClasses`, and the origins characters are made as, whose abilities,
-//! statuses and passives go with their class's.
+//! stockclasses.go and origins.go): its own classes in `classes/<id>.json`, the other packages'
+//! ones its World record lists in `classes`, as `<slug>:<id>`, and the origins characters are made
+//! as, whose abilities, statuses and passives go with their class's.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use serde::Deserialize;
+use serde_json::Value;
 use wanderdelve_rules::combat::{Ability, Class, Passive, Status, reference_problems};
 
 use crate::source::Source;
-
-/// What stock ids start with.
-pub const STOCK_PREFIX: &str = "stock/";
-
-/// The classes the game ships, by name, from the Go server's `stock-classes/` (a test keeps the
-/// list whole).
-const STOCK_CLASSES: &[(&str, &str)] = &[
-    ("cleric", include_str!("../../../data/stock/classes/cleric.json")),
-    ("druid", include_str!("../../../data/stock/classes/druid.json")),
-    ("knight", include_str!("../../../data/stock/classes/knight.json")),
-    ("monk", include_str!("../../../data/stock/classes/monk.json")),
-];
-
-/// The origins the game ships, by name, from the Go server's `stock-origins/`.
-const STOCK_ORIGINS: &[(&str, &str)] = &[
-    ("dwarf", include_str!("../../../data/stock/origins/dwarf.json")),
-    ("elf", include_str!("../../../data/stock/origins/elf.json")),
-    ("gnome", include_str!("../../../data/stock/origins/gnome.json")),
-    (
-        "halfling",
-        include_str!("../../../data/stock/origins/halfling.json"),
-    ),
-    ("human", include_str!("../../../data/stock/origins/human.json")),
-];
 
 /// What a character is made as: a people or kind of being, and what it gives its characters
 /// beside their class's, in the class format.
@@ -69,46 +46,47 @@ fn class_from(raw: &[u8]) -> Result<Class, serde_json::Error> {
 }
 
 /// Where each of the world's classes comes from, and its JSON: its own, `classes/<id>.json` in
-/// order of path, leaving out any it can't read, then the stock ones `stock` lists, in its order,
-/// once each.
-pub(crate) fn class_sources(source: &Source, stock: &[String]) -> Vec<(String, Vec<u8>)> {
+/// order of path, then the other packages' that `listed` names, as the World changes them, in its order, once each. One it
+/// names that no package has is left out, with a warning; one of its own it names is there
+/// already.
+pub(crate) fn class_sources(source: &Source, listed: &[String]) -> Vec<(String, Vec<u8>)> {
     let mut out = Vec::new();
+    let mut own = Vec::new();
     // One bad class shouldn't keep everyone out of the world.
-    for (id, v) in source.records("classes") {
+    for (id, v) in source.own_records("classes") {
         if !id.contains('/') {
             out.push((
                 format!("classes/{id}"),
                 serde_json::to_vec(&v).expect("JSON writes"),
             ));
+            own.push(id);
         }
     }
+    let others = source.others_changed("classes");
     let mut seen = Vec::new();
-    for id in stock {
-        let found = id
-            .strip_prefix(STOCK_PREFIX)
-            .and_then(|name| STOCK_CLASSES.iter().find(|(n, _)| *n == name));
-        let Some((_, raw)) = found else {
-            tracing::warn!("worlds: world.json lists a stock class the game doesn't ship: {id}");
-            continue;
-        };
-        if seen.contains(&id) {
+    for id in listed {
+        if own.contains(id) || seen.contains(&id) {
             continue;
         }
+        let Some((_, v)) = others.iter().find(|(seen, _)| seen == id) else {
+            tracing::warn!("worlds: the World lists a class no package has: {id}");
+            continue;
+        };
         seen.push(id);
-        out.push((id.clone(), raw.as_bytes().to_vec()));
+        out.push((id.clone(), serde_json::to_vec(&v).expect("JSON writes")));
     }
     out
 }
 
 /// The world's classes, from `class_sources`, leaving out any that don't read.
-pub(crate) fn read_classes(source: &Source, stock: &[String]) -> Vec<Arc<Class>> {
+pub(crate) fn read_classes(source: &Source, listed: &[String]) -> Vec<Arc<Class>> {
     let mut out = Vec::new();
-    for (path, raw) in class_sources(source, stock) {
+    for (path, raw) in class_sources(source, listed) {
         match class_from(&raw) {
             Ok(c) => {
                 // What it names that it doesn't have does nothing in play, but whoever made it
-                // should hear. The stock ones are the game's own.
-                if !path.starts_with(STOCK_PREFIX)
+                // should hear. Another package's is its makers' to hear about.
+                if !path.contains(':')
                     && let Ok(problems) = reference_problems(&String::from_utf8_lossy(&raw))
                 {
                     for p in problems {
@@ -123,35 +101,42 @@ pub(crate) fn read_classes(source: &Source, stock: &[String]) -> Vec<Arc<Class>>
     out
 }
 
-/// The world's own origins, `origins/<id>.json`, by id, leaving out any it can't read or that lack
-/// an id matching the file, a name or a body.
+/// Every origin there is, by id: the world's own, `origins/<id>.json`, and the other packages',
+/// `<slug>:<id>`, as the World changes them, leaving out any it can't read or that lack an id matching the file, a name or a
+/// body.
 pub(crate) fn read_origins(source: &Source) -> BTreeMap<String, Origin> {
     let mut out = BTreeMap::new();
-    for (id, v) in source.records("origins") {
-        let path = format!("origins/{id}");
+    let others = source
+        .others_records("origins")
+        .into_iter()
+        .map(|(slug, id, mut v)| {
+            let seen = source.as_seen(slug, &id);
+            let matches = v["id"].as_str() == Some(id.as_str());
+            if matches {
+                v["id"] = Value::String(seen.clone());
+            }
+            (seen, v)
+        });
+    for (id, v) in source.own_records("origins").into_iter().chain(others) {
         match serde_json::from_value::<Origin>(v).map(Some) {
             Ok(Some(o)) if o.id == id && !o.name.is_empty() && !o.body.is_empty() => {
                 out.insert(o.id.clone(), o);
             }
-            Ok(_) => tracing::warn!("worlds: skipping origin {path}"),
-            Err(e) => tracing::warn!("worlds: skipping origin {path}: {e}"),
+            Ok(_) => tracing::warn!("worlds: skipping origin {id}"),
+            Err(e) => tracing::warn!("worlds: skipping origin {id}: {e}"),
         }
     }
     out
 }
 
-/// A stock origin's JSON by id, or None if the game doesn't ship it.
-pub fn stock_origin_json(id: &str) -> Option<serde_json::Value> {
-    let name = id.strip_prefix(STOCK_PREFIX)?;
-    let (_, raw) = STOCK_ORIGINS.iter().find(|(n, _)| *n == name)?;
-    serde_json::from_str(raw).ok()
-}
-
-/// A stock origin by id, or None if the game doesn't ship it.
-pub fn stock_origin(id: &str) -> Option<Origin> {
-    let name = id.strip_prefix(STOCK_PREFIX)?;
-    let (_, raw) = STOCK_ORIGINS.iter().find(|(n, _)| *n == name)?;
-    serde_json::from_str(raw).ok()
+/// Every origin there is as JSON, by id, as `read_origins` reads them.
+pub(crate) fn origin_jsons(source: &Source) -> BTreeMap<String, Value> {
+    let origins = read_origins(source);
+    let all = source
+        .own_records("origins")
+        .into_iter()
+        .chain(source.others_changed("origins"));
+    all.filter(|(id, _)| origins.contains_key(id)).collect()
 }
 
 /// The class a character made as an origin plays: the class, with the origin's abilities, statuses
@@ -181,29 +166,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ships_every_stock_class_and_origin() {
-        for (dir, list) in [("classes", STOCK_CLASSES), ("origins", STOCK_ORIGINS)] {
-            let path = format!("{}/../../data/stock/{dir}", env!("CARGO_MANIFEST_DIR"));
-            let mut names: Vec<String> = std::fs::read_dir(&path)
-                .unwrap()
-                .filter_map(|e| {
-                    e.ok()?
-                        .file_name()
-                        .to_str()?
-                        .strip_suffix(".json")
-                        .map(String::from)
-                })
-                .collect();
-            names.sort();
-            let ours: Vec<&str> = list.iter().map(|(n, _)| *n).collect();
-            assert_eq!(names, ours, "{dir}");
-        }
-        for (name, raw) in STOCK_CLASSES {
-            let c = class_from(raw.as_bytes()).unwrap();
-            assert_eq!(c.id, format!("stock/{name}"));
-        }
-        assert_eq!(stock_origin("stock/human").unwrap().id, "stock/human");
-        assert!(stock_origin("stock/orc").is_none());
+    fn the_other_packages_classes_and_origins_are_named_with_their_package() {
+        let (_dir, source) = crate::testworld::TestWorld::new("{}", &[]).source();
+        let listed = ["stock-system:knight".to_string(), "stock-system:nope".to_string()];
+        let classes = read_classes(&source, &listed);
+        let ids: Vec<&str> = classes.iter().map(|c| c.id.as_str()).collect();
+        assert_eq!(ids, ["stock-system:knight"]);
+        let origins = read_origins(&source);
+        assert_eq!(origins["stock-system:human"].id, "stock-system:human");
+        assert_eq!(
+            origin_jsons(&source)["stock-system:human"]["id"],
+            "stock-system:human"
+        );
+        assert!(!origins.contains_key("human") && !origins.contains_key("stock-system:orc"));
     }
 
     #[test]

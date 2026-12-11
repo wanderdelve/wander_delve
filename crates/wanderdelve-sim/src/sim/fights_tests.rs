@@ -184,11 +184,11 @@ fn a_fight_says_whats_wrong_with_it() {
 #[test]
 fn rotations_are_found_in_their_classes_files() {
     let mut find = rotations_in(&classes());
-    let knight = find("stock/knight", "praesidium", "intended").expect("a read");
-    assert!(knight.is_some_and(|p| p.ends_with("stock/rotations/knight.json")));
+    let knight = find("stock-system:knight", "praesidium", "intended").expect("a read");
+    assert!(knight.is_some_and(|p| p.ends_with("stock-system/rotations/knight.json")));
     assert_eq!(find("stock/nobody", "slumber", "intended").expect("a read"), None);
     assert_eq!(
-        find("stock/knight", "praesidium", "nothing").expect("a read"),
+        find("stock-system:knight", "praesidium", "nothing").expect("a read"),
         None
     );
 }
