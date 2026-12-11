@@ -14,7 +14,7 @@ use zip::write::{SimpleFileOptions, ZipWriter};
 use zip::{CompressionMethod, DateTime};
 
 use crate::Error;
-use crate::assets::{DIR, list};
+use crate::assets::{Assets, DIR, list};
 use crate::files::Folder;
 use crate::land::Land;
 use crate::manifest::{Holds, MANIFEST, Manifest};
@@ -126,6 +126,51 @@ pub fn build(path: &Path) -> Result<Release, Error> {
         bytes,
         hash,
     })
+}
+
+/// Unpacks the release zip at `path` into source folder `out`, which mustn't hold anything yet:
+/// its manifest without what it holds, its records, Lands' settings and records and assets'
+/// metadata out of its records file, each with its stamp, and every other file as it is.
+/// Building the folder gives the same release, byte for byte. Gives the package's manifest.
+pub fn unpack(path: &Path, out: &Path) -> Result<Manifest, Error> {
+    let zip = Folder::open(path)?;
+    if !zip.is_release() {
+        return Err(Error::Invalid(
+            path.display().to_string(),
+            "isn't a release zip".into(),
+        ));
+    }
+    let mut manifest = Manifest::read(&zip)?;
+    let records = Records::read(&zip, "records")?;
+    let assets = Assets::read(&zip)?;
+    let mut lands = Vec::new();
+    for key in zip.folders("lands")? {
+        lands.push(Land::read_records(&zip, &key)?);
+    }
+    let shown = out.display().to_string();
+    if std::fs::read_dir(out).is_ok_and(|mut entries| entries.next().is_some()) {
+        return Err(Error::Invalid(shown, "isn't empty".into()));
+    }
+    let folder = Folder::create(out)?;
+    for file in zip.walk("")? {
+        if file != MANIFEST && file != release_db::NAME {
+            let bytes = zip.read(&file)?.expect("a file just listed is there");
+            folder.write(&file, &bytes)?;
+        }
+    }
+    manifest.holds = None;
+    manifest.write(&folder)?;
+    records.write(&folder, "records")?;
+    assets.write(&folder)?;
+    for land in lands {
+        let dir = format!("lands/{}", land.key);
+        folder.write(
+            &format!("{dir}/land.json"),
+            &crate::pretty(&serde_json::Value::Object(land.settings)),
+        )?;
+        land.records.write(&folder, &format!("{dir}/records"))?;
+    }
+    Ok(manifest)
 }
 
 /// The SHA-256 of `bytes`, in hex, as a release's hash is.
@@ -285,6 +330,61 @@ mod tests {
             );
         }
         assert!(matches!(build(&path), Err(Error::Invalid(_, why)) if why.contains("a release already")));
+    }
+
+    #[test]
+    fn a_release_unpacks_into_a_source_that_builds_it_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("small");
+        source(&src);
+        std::fs::write(src.join(super::COVER), b"a picture").unwrap();
+        std::fs::write(src.join("license.md"), b"CC0").unwrap();
+        std::fs::write(src.join("README.md"), b"notes").unwrap();
+        let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/package");
+        for (name, src) in [("small", src.as_path()), ("fixture", &fixture)] {
+            let release = build(src).unwrap();
+            let path = release.write_to(&dir.path().join("out")).unwrap();
+            let back = dir.path().join(format!("{name}-back"));
+            let manifest = super::unpack(&path, &back).unwrap();
+            assert_eq!(manifest.holds, None, "{name}");
+            let again = build(&back).unwrap();
+            assert_eq!(again.hash, release.hash, "{name}");
+            assert_eq!(again.bytes, release.bytes, "{name}");
+            assert!(!back.join(release_db::NAME).exists(), "{name}");
+        }
+        // The fixture comes back as it's kept, file for file.
+        let (kept, back) = (
+            Folder::open(&fixture).unwrap(),
+            Folder::open(&dir.path().join("fixture-back")).unwrap(),
+        );
+        let files = kept.walk("").unwrap();
+        assert_eq!(back.walk("").unwrap(), files);
+        for file in files {
+            assert_eq!(back.read(&file).unwrap(), kept.read(&file).unwrap(), "{file}");
+        }
+        // The small package's source, but for the files a release doesn't keep.
+        assert!(!dir.path().join("small-back/README.md").exists());
+        let small = Folder::open(&dir.path().join("small-back")).unwrap();
+        assert_eq!(small.read(super::COVER).unwrap().unwrap(), b"a picture");
+    }
+
+    #[test]
+    fn unpacking_takes_a_release_into_an_empty_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("small");
+        source(&src);
+        let path = build(&src).unwrap().write_to(dir.path()).unwrap();
+        let out = dir.path().join("back");
+        assert!(
+            matches!(super::unpack(&src, &out), Err(Error::Invalid(_, why)) if why.contains("isn't a release"))
+        );
+        assert!(!out.exists());
+        std::fs::create_dir(&out).unwrap();
+        std::fs::write(out.join("notes.md"), b"mine").unwrap();
+        assert!(matches!(super::unpack(&path, &out), Err(Error::Invalid(_, why)) if why == "isn't empty"));
+        std::fs::remove_file(out.join("notes.md")).unwrap();
+        super::unpack(&path, &out).unwrap();
+        assert!(out.join("package.json").exists());
     }
 
     #[test]
