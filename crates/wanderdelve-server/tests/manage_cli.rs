@@ -293,3 +293,20 @@ fn cache_cleans_to_what_the_games_need_and_clears() {
     assert!(run(root, &["cache", "clear"]).unwrap().starts_with("Cleared "));
     assert!(cache.get::<Vec<u8>>(&key, kind, "main_0_0").is_none());
 }
+
+#[test]
+fn manage_calls_on_many_threads_take_turns_with_the_games_lock() {
+    let dir = tempfile::tempdir().unwrap();
+    game_in(dir.path(), "mine", "Mine");
+    let folder = dir.path().join("games/mine");
+    players_in(&folder, &[("Ada", "stock-system:knight")]);
+    let threads: Vec<_> = (0..8)
+        .map(|_| {
+            let folder = folder.clone();
+            std::thread::spawn(move || wanderdelve_server::manage::users(&folder))
+        })
+        .collect();
+    for thread in threads {
+        assert!(thread.join().unwrap().is_ok(), "none finds it running");
+    }
+}

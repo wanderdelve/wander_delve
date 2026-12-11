@@ -158,11 +158,16 @@ pub enum Change {
     ReportOpen(i64),
 }
 
+/// Held while a call here holds a Game's lock, so calls from threads of the same app or server
+/// take turns, rather than one finding the Game locked by another and taking it as running.
+static MANAGING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// The Game at `folder`'s save file, opened while the Game's locked, so it isn't running.
 fn with_saves<T>(
     folder: &Path,
     then: impl FnOnce(&wanderdelve_saves::Saves) -> Result<T, String>,
 ) -> Result<T, String> {
+    let _turn = MANAGING.lock().unwrap_or_else(|e| e.into_inner());
     let game = Game::read(folder).map_err(|e| e.to_string())?;
     let _running = game.lock().map_err(|e| e.to_string())?;
     let saves = wanderdelve_saves::Saves::open(game.save()).map_err(|e| e.to_string())?;
