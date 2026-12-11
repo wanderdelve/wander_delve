@@ -10,6 +10,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use wanderdelve_ground::biome_assets::BiomeAsset;
 
 use tracing::field::{Field, Visit};
 use tracing_subscriber::layer::{Context, SubscriberExt};
@@ -64,8 +65,12 @@ fn load(source: &Path, packages: &Path, package: &Package, problems: &mut Vec<St
         Ok(source) => Arc::new(source),
         Err(e) => return problems.push(e.to_string()),
     };
+    let biomes = wanderdelve_ground::biome_assets::biome_assets(&set).unwrap_or_else(|e| {
+        problems.push(format!("biomes: {e}"));
+        Vec::new()
+    });
     for (key, land) in &package.lands {
-        problems.extend(unknown_biomes(&set, slug, key));
+        problems.extend(unknown_biomes(&set, &biomes, slug, key));
         let ground = wanderdelve_ground::Ground::of(source.clone(), key);
         problems.extend(unknown_objects(&ground, key, land));
         if let Err(e) = ground.platters() {
@@ -114,14 +119,14 @@ fn unknown_objects(
         .collect()
 }
 
-/// The biomes Land `key` of package `slug` lists in its biomes.json that no package in the set
-/// has, or why the list can't be read.
-fn unknown_biomes(set: &PackageSet, slug: &str, key: &str) -> Vec<String> {
+/// The biomes Land `key` of package `slug` lists in its biomes.json that none of the set's
+/// biomes `all` is, or why the list can't be read.
+fn unknown_biomes(set: &PackageSet, all: &[BiomeAsset], slug: &str, key: &str) -> Vec<String> {
     let Some(member) = set.get(slug) else {
         return Vec::new();
     };
     let file = format!("lands/{key}/biomes.json");
-    match wanderdelve_ground::biome_assets::land_biomes(&member.folder, set, slug, key) {
+    match wanderdelve_ground::biome_assets::land_biomes_among(&member.folder, slug, key, all) {
         Ok((_, missing)) => missing
             .into_iter()
             .map(|name| format!("{file}: {name} names no biome here"))

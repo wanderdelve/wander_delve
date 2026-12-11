@@ -127,13 +127,22 @@ pub fn land_biomes(
     slug: &str,
     land: &str,
 ) -> Result<(Biomes, Vec<String>), String> {
+    land_biomes_among(folder, slug, land, &biome_assets(set)?)
+}
+
+/// As `land_biomes`, among biomes `all`, already read from the set.
+pub fn land_biomes_among(
+    folder: &Folder,
+    slug: &str,
+    land: &str,
+    all: &[BiomeAsset],
+) -> Result<(Biomes, Vec<String>), String> {
     let path = format!("lands/{land}/biomes.json");
     let Some(bytes) = folder.read(&path).map_err(|e| e.to_string())? else {
         return Ok((Biomes::default(), Vec::new()));
     };
     let palette: LandBiomes = serde_json::from_slice(&bytes).map_err(|e| format!("{path}: {e}"))?;
-    let all = biome_assets(set)?;
-    Ok(palette_biomes(&palette.biomes, slug, &all))
+    Ok(palette_biomes(&palette.biomes, slug, all))
 }
 
 /// What package `slug`'s biomes name that `set` hasn't: biomes its sub-biomes borrow from, and
