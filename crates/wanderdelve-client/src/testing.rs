@@ -1,11 +1,13 @@
 //! What the screen tests share: an app in a test window, and ways to drive it.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::{Harness, HarnessBuilder};
+use wanderdelve_source::Package;
+use wanderdelve_source::release::Release;
 
 use crate::{App, Folders, Options, Shared};
 
@@ -122,17 +124,39 @@ pub struct Server {
 }
 
 impl Server {
-    /// The server on a world of sea, named Test server.
+    /// The server on a World of sea, named Test server.
     pub fn at_sea() -> Server {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(
-            dir.path().join("world.json"),
-            r#"{"version": 2, "continents": [{"key": "main"}],
-                "origins": [{"origin": "stock/human", "spawns": [{"continent": "main", "at": [10, 20]}]}]}"#,
-        )
-        .unwrap();
-        let world = dir.path().to_owned();
-        Server::running(&world, dir)
+        let mut world = wanderdelve_source::testing::bare();
+        let origins =
+            serde_json::json!([{"origin": "stock/human", "spawns": [{"continent": "main", "at": [10, 20]}]}]);
+        wanderdelve_source::testing::set_setting(&mut world, "origins", origins);
+        Server::of_world(&mut world)
+    }
+
+    /// The server on a Game of World `world` (`wanderdelve_source::testing`), handing out its
+    /// release and, where it needs any, those of the test package set's other packages.
+    pub fn of_world(world: &mut Package) -> Server {
+        Server::serving(world, tempfile::tempdir().unwrap())
+    }
+
+    /// The same, open to newcomers who give its password, letmein.
+    pub fn open_of_world(world: &mut Package) -> Server {
+        Server::serving(world, open_saves())
+    }
+
+    /// The server on a Game of World `world`, as `of_world` has it, with its saves in `dir`.
+    fn serving(world: &mut Package, dir: tempfile::TempDir) -> Server {
+        let served = dir.path().join("served");
+        let path = world_release(world).write_to(&served).unwrap();
+        // A World that needs no other package is handed out alone.
+        let needs = !world.manifest.dependencies.is_empty();
+        let others: Vec<PathBuf> = asset_releases()
+            .iter()
+            .filter(|_| needs)
+            .map(|r| r.write_to(&served).unwrap())
+            .collect();
+        let others: Vec<&Path> = others.iter().map(PathBuf::as_path).collect();
+        Server::running_releases(&path, &others, dir)
     }
 
     /// The server on the world at `world`, a folder or zip.
@@ -140,18 +164,15 @@ impl Server {
         Server::running(world, tempfile::tempdir().unwrap())
     }
 
-    /// The server on the world at `world`, open to newcomers who give its password, letmein.
-    pub fn open_on(world: &Path) -> Server {
-        let dir = tempfile::tempdir().unwrap();
-        let saves = wanderdelve_saves::Saves::open(dir.path().join("saves.sqlite")).unwrap();
-        wanderdelve_server::auth::set_mode(&saves, wanderdelve_protocol::login::Mode::Open, Some("letmein"))
-            .unwrap();
-        Server::running(world, dir)
-    }
-
     /// The server on a Game of the World release at `world`, handing out it and the other
     /// releases `others` as its packages.
     pub fn of_releases(world: &Path, others: &[&Path]) -> Server {
+        Server::running_releases(world, others, tempfile::tempdir().unwrap())
+    }
+
+    /// The server on a Game of the World release at `world` and the releases `others`, with its
+    /// saves in `dir`.
+    fn running_releases(world: &Path, others: &[&Path], dir: tempfile::TempDir) -> Server {
         let served = |path: &Path| {
             let manifest =
                 wanderdelve_source::Manifest::read(&wanderdelve_source::files::Folder::open(path).unwrap())
@@ -165,7 +186,7 @@ impl Server {
         };
         let mut packages = vec![served(world)];
         packages.extend(others.iter().map(|p| served(p)));
-        Server::running_with(world, tempfile::tempdir().unwrap(), packages)
+        Server::running_with(world, dir, packages)
     }
 
     fn running(world: &Path, dir: tempfile::TempDir) -> Server {
@@ -195,7 +216,15 @@ impl Server {
                 ..Default::default()
             })
             .unwrap();
-        let world = Arc::new(wanderdelve_world::World::open(world).unwrap());
+        // A Game's World is read from the releases it hands out, the packages it needs among them.
+        let world = if packages.is_empty() {
+            wanderdelve_world::World::open(world).unwrap()
+        } else {
+            let paths: Vec<PathBuf> = packages.iter().map(|p| p.path.clone()).collect();
+            let set = wanderdelve_source::PackageSet::open(&paths).unwrap();
+            wanderdelve_world::World::read_package(Arc::new(set), &packages[0].name).unwrap()
+        };
+        let world = Arc::new(world);
         let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
         let (addr_tx, addr_rx) = std::sync::mpsc::channel();
         let thread = std::thread::spawn(move || {
@@ -230,6 +259,108 @@ impl Server {
             _dir: dir,
         }
     }
+}
+
+/// A folder for a server's saves, open to newcomers who give its password, letmein.
+fn open_saves() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let saves = wanderdelve_saves::Saves::open(dir.path().join("saves.sqlite")).unwrap();
+    wanderdelve_server::auth::set_mode(&saves, wanderdelve_protocol::login::Mode::Open, Some("letmein"))
+        .unwrap();
+    dir
+}
+
+/// World `world` (`wanderdelve_source::testing`) built as a release: what it changes laid over
+/// the test package set's copy of it, where there's one. It depends on exactly the test set's
+/// releases of the packages it needs (`asset_releases`).
+pub fn world_release(world: &mut Package) -> Release {
+    released(world, asset_releases())
+}
+
+/// The test package set's asset packages as releases, built once, each depending on exactly the
+/// others' releases.
+pub fn asset_releases() -> &'static [Release] {
+    static BUILT: std::sync::OnceLock<Vec<Release>> = std::sync::OnceLock::new();
+    BUILT.get_or_init(|| {
+        let mut todo: Vec<Package> = wanderdelve_source::testing::others()
+            .iter()
+            .map(|path| Package::read(path).unwrap())
+            .collect();
+        let mut built: Vec<Release> = Vec::new();
+        while !todo.is_empty() {
+            // One whose needs among the set are built.
+            let ready = todo
+                .iter()
+                .position(|p| {
+                    p.manifest
+                        .dependencies
+                        .iter()
+                        .all(|need| !todo.iter().any(|t| t.manifest.slug == need.slug))
+                })
+                .expect("the test set's packages don't need each other round in a circle");
+            let mut package = todo.remove(ready);
+            built.push(released(&mut package, &built));
+        }
+        built
+    })
+}
+
+/// Package `package` of the test package set built as a release, as changed, depending on exactly
+/// `releases` where it needs one of them.
+fn released(package: &mut Package, releases: &[Release]) -> Release {
+    for need in &mut package.manifest.dependencies {
+        if let Some(release) = releases.iter().find(|r| r.manifest.slug == need.slug) {
+            need.version = Some(release.manifest.version);
+            need.hash = Some(release.hash.clone());
+        }
+    }
+    // Written over a copy of the test set's, as a package read writes only what's changed.
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(&package.manifest.slug);
+    let own = wanderdelve_source::testing::folder().join(&package.manifest.slug);
+    if own.is_dir() {
+        copy(&own, &path);
+    }
+    package.write(&path).unwrap();
+    wanderdelve_source::release::build(&path).unwrap()
+}
+
+/// Copies folder `from` and all in it to `to`.
+fn copy(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let path = entry.unwrap().path();
+        let into = to.join(path.file_name().unwrap());
+        if path.is_dir() {
+            copy(&path, &into);
+        } else {
+            std::fs::copy(&path, into).unwrap();
+        }
+    }
+}
+
+/// Installs World `world` and the test package set's asset packages as releases in folder
+/// `packages`, as a server hands them out: the World's release's path there.
+pub fn install_releases(packages: &Path, world: &mut Package) -> PathBuf {
+    let installed = wanderdelve_game::installed::Packages::new(packages);
+    for release in asset_releases() {
+        installed.install(&release.bytes, None).unwrap();
+    }
+    installed.install(&world_release(world).bytes, None).unwrap()
+}
+
+/// Installs World `world` and the test package set's asset packages in data folder `root`'s
+/// `packages/`, and makes a Game called `name` of it in its `games/<folder>`: the Game's folder.
+/// Its id among your worlds is `games/<folder>`.
+pub fn game_of(root: &Path, folder: &str, name: &str, world: &mut Package) -> PathBuf {
+    let packages = wanderdelve_game::packages_dir(root);
+    let installed = install_releases(&packages, world);
+    let game = wanderdelve_game::games_dir(root).join(folder);
+    wanderdelve_game::Game::of_world(&game, name, &installed, &packages)
+        .unwrap()
+        .write()
+        .unwrap();
+    game
 }
 
 impl Drop for Server {

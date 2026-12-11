@@ -27,14 +27,6 @@ fn play_waits_for_a_game_join_is_ready_and_the_rest_are_coming() {
     assert!(!disabled(&harness, "Options"));
     assert!(!disabled(&harness, "Quit"));
 
-    // A world zip isn't a Game, so Play waits for one.
-    zip_world(&folders.worlds(), "fixture", &[]);
-    harness.get_by_label("Options").click();
-    harness.run();
-    harness.get_by_label("‹ Back").click();
-    harness.run();
-    assert!(disabled(&harness, "Play"));
-
     // A Game made while Options is open shows when the start screen comes back.
     harness.get_by_label("Options").click();
     harness.run();
@@ -47,4 +39,18 @@ fn play_waits_for_a_game_join_is_ready_and_the_rest_are_coming() {
     harness.get_by_label("Play").click();
     harness.run_steps(2);
     assert_eq!(harness.state().titles(), ["WanderDelve", "Play"]);
+}
+
+#[test]
+fn a_world_zip_isnt_a_game_so_play_waits_for_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let folders = Folders::at(dir.path());
+    folders.create().unwrap();
+    let mut harness = harness(folders.clone());
+    zip_world(&folders.worlds(), "fixture", &[]);
+    harness.get_by_label("Options").click();
+    harness.run();
+    harness.get_by_label("‹ Back").click();
+    harness.run();
+    assert!(disabled(&harness, "Play"));
 }

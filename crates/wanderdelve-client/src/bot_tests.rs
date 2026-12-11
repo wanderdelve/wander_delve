@@ -4,7 +4,6 @@ use wanderdelve_bots::{Log, distance};
 use crate::bot::{Args, run};
 use crate::folders::Folders;
 use crate::testing::Server;
-use crate::worlds_tests::zip_world;
 
 fn args(server: &Server, more: &[&str]) -> Args {
     let mut all = vec!["wanderdelve-bot", "--server", &server.addr, "--player", "Nev"];
@@ -16,9 +15,9 @@ fn args(server: &Server, more: &[&str]) -> Args {
 fn a_bot_walks_your_character_on_a_server_with_the_world_you_have() {
     let dir = tempfile::tempdir().unwrap();
     let folders = Folders::at(dir.path().join("data"));
-    std::fs::create_dir_all(folders.worlds()).unwrap();
-    let zip = zip_world(&folders.worlds(), "fixture", &[]);
-    let server = Server::on(&zip);
+    let mut world = wanderdelve_source::testing::fixture();
+    crate::testing::install_releases(&folders.packages(), &mut world);
+    let server = Server::of_world(&mut world);
     // From the fixture's spawn, at (256, 51.2).
     let route = r#"{"to": [[266, 51.2]]}"#;
     let at = run(

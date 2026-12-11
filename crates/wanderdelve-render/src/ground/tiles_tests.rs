@@ -34,11 +34,7 @@ fn slots_let_go_of_tiles_out_of_sight_and_skip_ones_known_missing() {
 #[test]
 fn a_placed_objects_height_is_its_kinds_which_its_scale_scales_once() {
     use crate::ground::tiles::TileSource;
-    let world = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/world");
-    let files =
-        std::sync::Arc::new(wanderdelve_world::files::Files::open(std::path::Path::new(world)).unwrap());
-    wanderdelve_ground::world_files::use_kinds(&wanderdelve_ground::STOCK_KINDS);
-    let ground = wanderdelve_ground::Ground::new(files, "main");
+    let ground = crate::testworld::fixture_ground();
     let things = ground.things_in_tile(0, 0).unwrap();
     let placed = TileSource::placed_objects(&ground, 0, 0);
     assert_eq!(placed.len(), things.len());

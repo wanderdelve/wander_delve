@@ -215,11 +215,9 @@ fn the_server_takes_every_step_the_walker_makes_on_real_ground() {
     use wanderdelve_protocol::messages::Move;
     use wanderdelve_server::motion::{Motion, Report, Verdict};
 
-    let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
-    let ground = wanderdelve_ground::Ground::new(
-        Arc::new(wanderdelve_world::files::Files::open(&world).unwrap()),
-        "main",
-    );
+    use wanderdelve_source::testing::{FIXTURE, fixture_set};
+    let source = wanderdelve_world::source::Source::package(fixture_set(), FIXTURE).unwrap();
+    let ground = wanderdelve_ground::Ground::of(Arc::new(source), "main");
     let start = 1_800_000_000.0;
     let mut motion = Motion::new(start);
     let mut walker = Walker::new([100.0, 100.0, 100.0], 0.8, &ground);
@@ -264,8 +262,9 @@ fn the_server_takes_every_step_the_walker_makes_on_real_ground() {
     let mut reports = 0;
     for (n, (seconds, controls)) in legs.iter().enumerate() {
         if n == 6 {
-            // Put south of the buildings, as the server would, to head east over open ground.
-            walker = Walker::new([200.0, 100.0, 420.0], std::f64::consts::FRAC_PI_2, &ground);
+            // Put south of the buildings, as the server would, to head east over open ground,
+            // clear of the trees and rocks there.
+            walker = Walker::new([200.0, 100.0, 410.0], std::f64::consts::FRAC_PI_2, &ground);
             motion.teleported(start + s);
             server_at = walker.at;
         }

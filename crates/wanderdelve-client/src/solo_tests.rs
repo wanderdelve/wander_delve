@@ -6,13 +6,24 @@ use wanderdelve_saves::Saves;
 use crate::net::{Heard, Login};
 use crate::scene::Scene;
 use crate::solo::Host;
-use crate::worlds_tests::zip_world;
+
+/// The fixture World (`wanderdelve_source::testing`) as a Game in folder `dir`: the Game's folder
+/// and its save file.
+fn fixture_game(dir: &std::path::Path) -> (std::path::PathBuf, std::path::PathBuf) {
+    let game = crate::testing::game_of(
+        dir,
+        "fixture",
+        "Fixture",
+        &mut wanderdelve_source::testing::fixture(),
+    );
+    let saves = game.join(wanderdelve_game::SAVE_FILE);
+    (game, saves)
+}
 
 #[test]
 fn the_app_runs_a_world_and_stopping_it_saves() {
     let dir = tempfile::tempdir().unwrap();
-    let world = zip_world(dir.path(), "fixture", &[]);
-    let saves = dir.path().join("fixture.sqlite");
+    let (world, saves) = fixture_game(dir.path());
     Saves::open(&saves)
         .unwrap()
         .import_characters(&[Character {
@@ -52,8 +63,7 @@ fn opening_to_lan_lets_friends_in_with_its_password_but_not_as_you() {
     use wanderdelve_protocol::login::{Credentials, Mode};
 
     let dir = tempfile::tempdir().unwrap();
-    let world = zip_world(dir.path(), "fixture", &[]);
-    let saves = dir.path().join("fixture.sqlite");
+    let (world, saves) = fixture_game(dir.path());
     let host = Host::start(&world, &saves).unwrap();
     host.create(NewCharacter {
         player: "Nev".into(),

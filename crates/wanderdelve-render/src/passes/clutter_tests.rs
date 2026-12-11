@@ -52,24 +52,18 @@ fn each_piece_goes_with_its_kind() {
     assert_ne!(grasses[0].pick, grasses[1].pick, "each picks its own colours");
 }
 
-/// `inner` with the objects test fixture's kinds, clutter among them.
+/// `inner` with the test package set's kinds, clutter among them.
 fn with_objects(inner: Shared) -> Shared {
-    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/objects");
-    let set = wanderdelve_source::PackageSet::in_folder(&folder).unwrap();
     std::sync::Arc::new(crate::objects::WithObjects {
         inner,
-        catalogue: std::sync::Arc::new(crate::objects::Catalogue::read(&set).unwrap()),
+        catalogue: std::sync::Arc::new(crate::objects::Catalogue::read(&crate::testworld::assets()).unwrap()),
         grounds: Default::default(),
     })
 }
 
-/// The test world's ground, with the objects test fixture's kinds.
+/// The fixture World's ground, with the test package set's kinds.
 fn test_world() -> Shared {
-    let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
-    let files = std::sync::Arc::new(wanderdelve_world::files::Files::open(&world).unwrap());
-    with_objects(std::sync::Arc::new(
-        wanderdelve_ground::Ground::new(files, "main").with_biomes(wanderdelve_ground::Biomes::stock()),
-    ))
+    with_objects(std::sync::Arc::new(crate::testworld::fixture_ground()))
 }
 
 #[test]
@@ -101,7 +95,12 @@ fn a_tile_with_no_ground_grows_nothing() {
 
 #[test]
 fn the_test_worlds_ground_grows_clutter_but_not_in_cave_mouths_on_roads_or_under_slabs() {
-    let source = test_world();
+    // The fixture World with a road across tile (0, 0), and its tunnel's mouth carved in tile (1, 0).
+    let mut world = crate::testworld::fixture_with_mouth();
+    let road = serde_json::json!({"kind": "road", "points": [[0, 100, 14], [512, 100, 14]], "bed": [1, 1]});
+    crate::testworld::add_record(&mut world, "roads", "road0001", road);
+    let (_dir, ground) = crate::testworld::ground_with(&mut world);
+    let source = with_objects(std::sync::Arc::new(ground));
     let grown = make(&source, (0, 0));
     assert!(grown.len() > 1000, "{} pieces", grown.len());
     assert!(
@@ -120,10 +119,15 @@ fn the_test_worlds_ground_grows_clutter_but_not_in_cave_mouths_on_roads_or_under
     let floored = |c: &&Clutter| (100.0..130.0).contains(&c.x) && (500.0..512.0).contains(&c.z);
     assert_eq!(grown.iter().filter(floored).count(), 0, "none under the floor");
     // Nothing grows in the cells a cave mouth reaches.
-    let mouth = tile
+    let east = make(&source, (1, 0));
+    assert!(!east.is_empty(), "it grows round the mouth");
+    let mouth = source
+        .tile(1, 0)
+        .unwrap()
         .mouth
-        .expect("the test world's tunnel mouth reaches tile (0, 0)");
-    assert!(grown.iter().all(|c| !mouth.cells.contains(&cell(c))));
+        .expect("the tunnel's mouth is in tile (1, 0)");
+    let cell = |c: &Clutter| (c.z / 8.0).floor() as usize * 64 + ((c.x - 512.0) / 8.0).floor() as usize;
+    assert!(east.iter().all(|c| !mouth.cells.contains(&cell(c))));
 }
 
 /// The test world's ground, with a 60 ft square house standing on it at (300, 300).
@@ -161,17 +165,13 @@ impl crate::ground::tiles::TileSource for WithHouse {
 
 #[test]
 fn nothing_grows_where_a_structure_stands() {
-    let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
-    let files = std::sync::Arc::new(wanderdelve_world::files::Files::open(&world).unwrap());
     let inside = |c: &&Clutter| (300.0..360.0).contains(&c.x) && (300.0..360.0).contains(&c.z);
     let bare = test_world();
     assert!(
         make(&bare, (0, 0)).iter().filter(inside).count() > 20,
         "it grows there with no house"
     );
-    let housed = with_objects(std::sync::Arc::new(WithHouse(
-        wanderdelve_ground::Ground::new(files, "main").with_biomes(wanderdelve_ground::Biomes::stock()),
-    )));
+    let housed = with_objects(std::sync::Arc::new(WithHouse(crate::testworld::fixture_ground())));
     let grown = make(&housed, (0, 0));
     assert_eq!(grown.iter().filter(inside).count(), 0);
     assert!(grown.len() > 1000, "it grows round the house");

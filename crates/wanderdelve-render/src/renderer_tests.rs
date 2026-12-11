@@ -337,9 +337,7 @@ fn where_a_biome_has_lava_it_glows_through_a_crust() {
 #[test]
 #[ignore = "needs a GPU"]
 fn inside_a_cave_its_rock_is_drawn_all_round() {
-    use wanderdelve_world::files::Files;
-    let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
-    let ground = wanderdelve_ground::Ground::new(std::sync::Arc::new(Files::open(&world).unwrap()), "main");
+    let ground = crate::testworld::fixture_ground();
     let gpu = Gpu::headless().unwrap();
     let mut renderer = Renderer::new(&gpu);
     renderer.ground = Some(std::sync::Arc::new(ground));
@@ -374,9 +372,7 @@ fn inside_a_cave_its_rock_is_drawn_all_round() {
 #[test]
 #[ignore = "needs a GPU"]
 fn down_a_tunnel_under_sea_level_its_floor_shows_and_the_day_through_its_mouth() {
-    use wanderdelve_world::files::Files;
-    let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
-    let ground = wanderdelve_ground::Ground::new(std::sync::Arc::new(Files::open(&world).unwrap()), "main");
+    let (_dir, ground) = crate::testworld::ground_with(&mut crate::testworld::fixture_with_mouth());
     let gpu = Gpu::headless().unwrap();
     let mut renderer = Renderer::new(&gpu);
     renderer.ground = Some(std::sync::Arc::new(ground));
@@ -410,9 +406,7 @@ fn down_a_tunnel_under_sea_level_its_floor_shows_and_the_day_through_its_mouth()
 #[test]
 #[ignore = "needs a GPU"]
 fn draws_slabs_in_their_surfaces_pictures() {
-    use wanderdelve_world::files::Files;
-    let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
-    let ground = wanderdelve_ground::Ground::new(std::sync::Arc::new(Files::open(&world).unwrap()), "main");
+    let ground = crate::testworld::fixture_ground();
     let gpu = Gpu::headless().unwrap();
     let mut renderer = Renderer::new(&gpu);
     renderer.ground = Some(std::sync::Arc::new(ground));
@@ -1281,8 +1275,6 @@ impl crate::ground::tiles::TileSource for CaveLamp {
 fn a_lamp_in_a_cave_lights_the_rock_round_it_even_by_day() {
     use crate::day_night::{MIDDAY, sky_at};
     use crate::sky::Sky;
-    use wanderdelve_world::files::Files;
-    let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
     let gpu = Gpu::headless().unwrap();
     // In the fixture's domed cave, under the ground, looking at the lamp.
     let camera = Camera {
@@ -1293,8 +1285,7 @@ fn a_lamp_in_a_cave_lights_the_rock_round_it_even_by_day() {
         aspect: 320.0 / 180.0,
     };
     let draw = |lamp: bool, name: &str| {
-        let ground =
-            wanderdelve_ground::Ground::new(std::sync::Arc::new(Files::open(&world).unwrap()), "main");
+        let ground = crate::testworld::fixture_ground();
         let mut renderer = Renderer::new(&gpu);
         renderer.ground = Some(std::sync::Arc::new(CaveLamp(std::sync::Arc::new(ground), lamp)));
         renderer.sky = Sky::at(&sky_at(MIDDAY));
@@ -1330,8 +1321,6 @@ fn a_lamp_in_a_cave_lights_the_rock_round_it_even_by_day() {
 fn a_lamp_in_a_cave_lights_a_crate_by_it_even_by_day() {
     use crate::day_night::{MIDDAY, MIDNIGHT, sky_at};
     use crate::sky::Sky;
-    use wanderdelve_world::files::Files;
-    let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
     let gpu = Gpu::headless().unwrap();
     // Looking north at the crate past the lamp, in the fixture's domed cave.
     let camera = Camera {
@@ -1342,8 +1331,7 @@ fn a_lamp_in_a_cave_lights_a_crate_by_it_even_by_day() {
         aspect: 1.0,
     };
     let draw = |lamp: bool, time: f64, name: &str| {
-        let ground =
-            wanderdelve_ground::Ground::new(std::sync::Arc::new(Files::open(&world).unwrap()), "main");
+        let ground = crate::testworld::fixture_ground();
         let mut renderer = Renderer::new(&gpu);
         renderer.ground = Some(std::sync::Arc::new(CaveLamp(std::sync::Arc::new(ground), lamp)));
         renderer.sky = Sky::at(&sky_at(time));
@@ -1498,12 +1486,9 @@ fn a_lamp_lights_a_character_by_it_at_night() {
 #[ignore = "needs a GPU"]
 fn a_lamp_in_a_cave_lights_a_character_by_it_even_by_day() {
     use crate::day_night::MIDDAY;
-    use wanderdelve_world::files::Files;
-    let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
     let gpu = Gpu::headless().unwrap();
     let cave = |lamp: bool| -> crate::ground::loader::Shared {
-        let ground =
-            wanderdelve_ground::Ground::new(std::sync::Arc::new(Files::open(&world).unwrap()), "main");
+        let ground = crate::testworld::fixture_ground();
         std::sync::Arc::new(CaveLamp(std::sync::Arc::new(ground), lamp))
     };
     // Beside the lamp, in the fixture's domed cave.

@@ -162,16 +162,26 @@ pub fn plain_style() -> &'static Style {
     &PLAIN_ONE
 }
 
-/// The stock data's theme `id`, as fixture tests have it.
+/// The looks of the test package set's stock structures, each by bare id as stock-structures has
+/// it.
 #[cfg(test)]
-pub fn stock_theme(id: &str) -> &'static Theme {
-    theme_in(Some(wanderdelve_ground::world_files::stock_looks()), id)
+fn stock_looks() -> &'static wanderdelve_ground::StructureLooks {
+    static LOOKS: LazyLock<&'static wanderdelve_ground::StructureLooks> = LazyLock::new(|| {
+        wanderdelve_ground::StructureLooks::of(&crate::testworld::set(), "stock-structures")
+    });
+    &LOOKS
 }
 
-/// Structure `s` wearing the stock data's looks, as fixture tests have them.
+/// The test package set's stock theme `id`.
+#[cfg(test)]
+pub fn stock_theme(id: &str) -> &'static Theme {
+    theme_in(Some(stock_looks()), id)
+}
+
+/// Structure `s` wearing the looks of the test package set's stock structures.
 #[cfg(test)]
 pub fn stock_worn(mut s: wanderdelve_ground::Structure) -> wanderdelve_ground::Structure {
-    s.wear(Some(wanderdelve_ground::world_files::stock_looks()));
+    s.wear(Some(stock_looks()));
     s
 }
 

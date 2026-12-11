@@ -1056,10 +1056,7 @@ fn caves_air_opens_where_it_reaches_the_ground_and_the_day_shines_in_there() {
 #[test]
 fn the_ground_gives_the_lights_its_caves_air() {
     use crate::ground::tiles::TileSource;
-    let world = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/world");
-    let files =
-        std::sync::Arc::new(wanderdelve_world::files::Files::open(std::path::Path::new(world)).unwrap());
-    let ground = wanderdelve_ground::Ground::new(files, "main");
+    let ground = crate::testworld::fixture_ground();
     // The fixture's cave opens at (530, 300), its floor 9.5 ft up and its ground 17.6.
     assert!(TileSource::near_caves(&ground, 530.0, 300.0));
     let air = TileSource::cave_air(&ground, 530.0, 300.0);

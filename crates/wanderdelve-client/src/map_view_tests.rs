@@ -113,22 +113,18 @@ fn the_map_opens_with_its_fits() {
 
 #[test]
 fn the_ground_is_shaped_on_a_thread_of_its_own() {
-    let dir = tempfile::tempdir().unwrap();
-    let platters = dir.path().join("places/continents/main/platters");
-    std::fs::create_dir_all(&platters).unwrap();
-    std::fs::write(
-        dir.path().join("world.json"),
-        r#"{"name": "Map test", "origins": [{"origin": "stock/human", "spawns": [
-            {"continent": "main", "at": [10, 20]}, {"continent": "isle", "at": [1, 2]}]}]}"#,
-    )
-    .unwrap();
-    std::fs::copy(
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/platter/-1_0.platter"),
-        platters.join("-1_0.platter"),
-    )
-    .unwrap();
-    let files = std::sync::Arc::new(wanderdelve_world::files::Files::open(dir.path()).unwrap());
-    let ground = std::sync::Arc::new(wanderdelve_ground::Ground::new(files.clone(), "main"));
+    use wanderdelve_source::testing;
+    // The fixture World, its humans arriving on two continents.
+    let mut world = testing::fixture();
+    let origins = serde_json::json!([{"origin": "stock/human", "spawns": [
+        {"continent": "main", "at": [10, 20]}, {"continent": "isle", "at": [1, 2]}]}]);
+    testing::set_setting(&mut world, "origins", origins);
+    let (_dir, _, set) = testing::set_with(&mut world);
+    let source = wanderdelve_world::source::Source::package(set, testing::FIXTURE).unwrap();
+    let ground = std::sync::Arc::new(wanderdelve_ground::Ground::of(
+        std::sync::Arc::new(source),
+        "main",
+    ));
     let ctx = egui::Context::default();
     let mut maps = Maps::default();
     let deadline = std::time::Instant::now() + crate::testing::WAIT;

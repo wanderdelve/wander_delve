@@ -120,21 +120,21 @@ fn the_view_fits_pans_and_zooms_round_the_pointer() {
 }
 
 #[test]
-fn roads_are_read_from_the_continents_roads_file() {
-    let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join("world.json"), r#"{"version": 2}"#).unwrap();
-    let place = dir.path().join("places/continents/main");
-    std::fs::create_dir_all(&place).unwrap();
-    std::fs::write(
-        place.join("roads.json"),
-        r#"{"version": 1, "roads": [
-            {"id": "roada001", "kind": "trail", "points": [[0, 0, 6], [100, 50, 6]]},
-            {"id": "roada002", "kind": "road", "points": [[5, 5, 14]]}
-        ]}"#,
-    )
-    .unwrap();
-    let files = wanderdelve_world::files::Files::open(dir.path()).unwrap();
-    let source = wanderdelve_world::source::Source::from(files);
+fn roads_are_read_from_the_lands_road_records() {
+    let mut world = wanderdelve_source::testing::bare();
+    let land = world.lands.get_mut("main").unwrap();
+    for road in [
+        serde_json::json!({"id": "roada001", "kind": "trail", "points": [[0, 0, 6], [100, 50, 6]]}),
+        serde_json::json!({"id": "roada002", "kind": "road", "points": [[5, 5, 14]]}),
+    ] {
+        let id = road["id"].as_str().unwrap().to_owned();
+        let serde_json::Value::Object(road) = road else {
+            unreachable!()
+        };
+        land.records.insert("roads", &id, road).unwrap();
+    }
+    let (_dir, _, set) = wanderdelve_source::testing::set_with(&mut world);
+    let source = wanderdelve_world::source::Source::package(set, "bare").unwrap();
     assert_eq!(
         crate::map::roads_of(&source, "main"),
         [crate::map::Road {

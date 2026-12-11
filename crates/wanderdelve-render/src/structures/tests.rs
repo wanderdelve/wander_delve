@@ -354,7 +354,7 @@ fn arched_heads_curve_over_their_openings() {
     assert!((pointed.spring - (10.0 - 2.0 * 3f64.sqrt())).abs() < 1e-9);
     assert!(head_curve("flat", 0.0, 4.0, 10.0, 10.0).is_none());
     // The wall fills a round-headed doorway's corners: 11 ft high, 8 wide, springing at 7 ft.
-    let faces = build(&styled("plain", "roundArch"));
+    let faces = build(&styled("plain", "round-arch"));
     assert_eq!(hits(&faces, [19.7, 10.5, 22.0], [19.7, 10.5, 24.6]).len(), 2);
     assert!(hits(&faces, [16.3, 10.5, 22.0], [16.3, 10.5, 24.6]).is_empty());
 }
@@ -456,7 +456,7 @@ fn a_ships_hull_is_planked_outside_and_in() {
 
 #[test]
 fn a_glazed_window_has_a_pane_of_its_styles_glass_facing_both_ways() {
-    let mut s = styled("roundLeaded", "plain");
+    let mut s = styled("round-leaded", "plain");
     s.floors[0].walls[0].openings[0].glass = true;
     let faces = build(&s);
     let leaded = json!({"mark": "glass|leaded|0"});

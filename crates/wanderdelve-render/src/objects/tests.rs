@@ -7,6 +7,22 @@ fn fixture() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("testdata/objects")
 }
 
+/// The test package set's sample of the stock objects.
+fn stock_objects() -> PathBuf {
+    wanderdelve_source::testing::folder().join("stock-objects")
+}
+
+/// The recipes of the test package set's samples of the stock objects and trees, by bare id.
+fn stock_recipes() -> anyhow::Result<std::collections::HashMap<String, super::recipe::Recipe>> {
+    let mut out = std::collections::HashMap::new();
+    for slug in ["stock-objects", "stock-trees"] {
+        let package =
+            wanderdelve_source::package::Package::read(&wanderdelve_source::testing::folder().join(slug))?;
+        out.extend(super::recipes(&package)?);
+    }
+    Ok(out)
+}
+
 /// The greatest difference between two lists of numbers, which must be as long.
 fn worst(ours: impl Iterator<Item = f32>, theirs: &[serde_json::Value]) -> f64 {
     let ours: Vec<f32> = ours.collect();
@@ -40,8 +56,7 @@ fn same_as_theirs(id: &str, ours: &super::build::ObjectMesh, mesh: &serde_json::
 
 #[test]
 fn lofi_renditions_are_built_as_the_old_client_builds_them() {
-    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
-    let recipes = super::recipes(&package).unwrap();
+    let recipes = stock_recipes().unwrap();
     let theirs: serde_json::Value =
         serde_json::from_slice(&std::fs::read(fixture().join("lofi.json")).unwrap()).unwrap();
     for (id, mesh) in theirs.as_object().unwrap() {
@@ -53,8 +68,7 @@ fn lofi_renditions_are_built_as_the_old_client_builds_them() {
 
 #[test]
 fn objects_are_built_as_the_old_client_builds_them_corner_for_corner() {
-    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
-    let recipes = super::recipes(&package).unwrap();
+    let recipes = stock_recipes().unwrap();
     let theirs: serde_json::Value =
         serde_json::from_slice(&std::fs::read(fixture().join("meshes.json")).unwrap()).unwrap();
     let theirs = theirs.as_object().unwrap();
@@ -432,8 +446,7 @@ impl crate::ground::tiles::TileSource for Placed {
     }
     /// The fixture's images.
     fn object_image(&self, id: &str) -> Option<std::sync::Arc<super::images::Image>> {
-        let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
-        super::images::images(&package)
+        super::images::images(&wanderdelve_source::package::Package::read(&stock_objects()).unwrap())
             .unwrap()
             .remove(id)
             .map(std::sync::Arc::new)
@@ -453,8 +466,7 @@ impl crate::ground::tiles::TileSource for Placed {
 
 #[test]
 fn a_tiles_copies_go_with_each_kinds_mesh_made_once() {
-    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
-    let recipes = super::recipes(&package)
+    let recipes = stock_recipes()
         .unwrap()
         .into_iter()
         .map(|(id, r)| (format!("built:{id}"), std::sync::Arc::new(r)))
@@ -489,8 +501,7 @@ fn a_tiles_copies_go_with_each_kinds_mesh_made_once() {
 
 #[test]
 fn holes_take_out_what_the_old_client_takes_out() {
-    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
-    let recipes = super::recipes(&package).unwrap();
+    let recipes = stock_recipes().unwrap();
     // The old client's play meshes' enclosed volume and surface area, which don't hang on how
     // each cuts the faces into triangles.
     let theirs = [
@@ -523,8 +534,7 @@ fn holes_take_out_what_the_old_client_takes_out() {
 #[test]
 fn a_large_lofi_copy_is_drawn_whole_near_and_lofi_far() {
     use crate::passes::objects::{FADE_FT, LARGE_FT, LOFI_FT, SMALL_FT, make};
-    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
-    let mut bale = super::recipes(&package).unwrap().remove("bfarm001").unwrap();
+    let mut bale = stock_recipes().unwrap().remove("bfarm001").unwrap();
     bale.lofi = true;
     let recipes = [("built:bfarm001".to_string(), std::sync::Arc::new(bale))].into();
     let source: crate::ground::loader::Shared = std::sync::Arc::new(Placed(recipes));
@@ -551,8 +561,7 @@ fn a_large_lofi_copy_is_drawn_whole_near_and_lofi_far() {
 
 #[test]
 fn tubes_are_built_as_the_old_client_builds_them_normals_and_all() {
-    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
-    let recipes = super::recipes(&package).unwrap();
+    let recipes = stock_recipes().unwrap();
     let theirs: serde_json::Value =
         serde_json::from_slice(&std::fs::read(fixture().join("tubes.json")).unwrap()).unwrap();
     for (id, both) in theirs.as_object().unwrap() {
@@ -595,8 +604,7 @@ fn lofi_trees_thin_their_tubes_and_cards_as_the_old_client_does() {
 /// The fixture's objects, or their lo-fi renditions, built as the old client builds them in
 /// `file`: their pictured sets and their plain mesh.
 fn pictured_as_theirs(file: &str, lofi: bool) {
-    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
-    let recipes = super::recipes(&package).unwrap();
+    let recipes = stock_recipes().unwrap();
     let theirs: serde_json::Value =
         serde_json::from_slice(&std::fs::read(fixture().join(file)).unwrap()).unwrap();
     for (id, both) in theirs.as_object().unwrap() {
@@ -650,8 +658,7 @@ fn pictured_as_theirs(file: &str, lofi: bool) {
 
 #[test]
 fn a_tree_is_drawn_by_its_pictured_parts_each_picture_decoded_once() {
-    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
-    let recipes = super::recipes(&package)
+    let recipes = stock_recipes()
         .unwrap()
         .into_iter()
         .map(|(id, r)| (format!("built:{id}"), std::sync::Arc::new(r)))
@@ -697,8 +704,9 @@ fn a_tree_is_drawn_by_its_pictured_parts_each_picture_decoded_once() {
 
 #[test]
 fn images_are_coloured_as_the_old_client_colours_them() {
-    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
-    let images = super::images::images(&package).unwrap();
+    let images =
+        super::images::images(&wanderdelve_source::package::Package::read(&stock_objects()).unwrap())
+            .unwrap();
     let theirs: serde_json::Value =
         serde_json::from_slice(&std::fs::read(fixture().join("images.json")).unwrap()).unwrap();
     let colors: Vec<&str> = theirs["colors"]
@@ -725,9 +733,10 @@ fn images_are_coloured_as_the_old_client_colours_them() {
 
 #[test]
 fn tiled_pieces_are_laid_as_the_old_client_lays_them() {
-    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
-    let recipes = super::recipes(&package).unwrap();
-    let images = super::images::images(&package).unwrap();
+    let recipes = stock_recipes().unwrap();
+    let images =
+        super::images::images(&wanderdelve_source::package::Package::read(&stock_objects()).unwrap())
+            .unwrap();
     let theirs: serde_json::Value =
         serde_json::from_slice(&std::fs::read(fixture().join("tiled.json")).unwrap()).unwrap();
     for (id, sets) in theirs.as_object().unwrap() {
@@ -776,8 +785,7 @@ fn tiled_pieces_are_laid_as_the_old_client_lays_them() {
 #[test]
 fn tiled_kinds_wear_overlays_their_images_in_their_own_colours_made_once_a_kind() {
     use crate::passes::objects::Wears;
-    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
-    let recipes: std::collections::HashMap<_, _> = super::recipes(&package)
+    let recipes: std::collections::HashMap<_, _> = stock_recipes()
         .unwrap()
         .into_iter()
         .map(|(id, r)| (format!("built:{id}"), std::sync::Arc::new(r)))
@@ -804,7 +812,9 @@ fn tiled_kinds_wear_overlays_their_images_in_their_own_colours_made_once_a_kind(
             ),
         ]
     );
-    let thatch = &super::images::images(&package).unwrap()["bithtch0"];
+    let thatch =
+        &super::images::images(&wanderdelve_source::package::Package::read(&stock_objects()).unwrap())
+            .unwrap()["bithtch0"];
     for (picture, kind) in made.pictures.iter().zip(["built:bmill002", "built:bmill010"]) {
         assert_eq!(picture.key, format!("{kind}@bithtch0"));
         assert!(picture.crisp, "{kind}: drawn crisp");
@@ -860,8 +870,7 @@ fn decals_are_laid_on_their_faces_as_the_old_client_lays_them() {
 #[test]
 fn decals_are_overlays_in_their_kinds_colours() {
     use crate::passes::objects::Wears;
-    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
-    let recipes: std::collections::HashMap<_, _> = super::recipes(&package)
+    let recipes: std::collections::HashMap<_, _> = stock_recipes()
         .unwrap()
         .into_iter()
         .map(|(id, r)| (format!("built:{id}"), std::sync::Arc::new(r)))
@@ -876,7 +885,8 @@ fn decals_are_overlays_in_their_kinds_colours() {
         overlay.corners.iter().all(|c| c.edge_on == 0.0),
         "decals don't jitter"
     );
-    let sign = &super::images::images(&package).unwrap()["bihqgk08"];
+    let sign = &super::images::images(&wanderdelve_source::package::Package::read(&stock_objects()).unwrap())
+        .unwrap()["bihqgk08"];
     assert_eq!(made.pictures.len(), 1);
     assert_eq!(made.pictures[0].levels, [sign.rgba(&recipes[kind].colors(&[]))]);
 }
@@ -907,8 +917,7 @@ fn signs_are_lettered_as_the_old_client_letters_them() {
 #[test]
 fn signs_show_their_words_in_their_ink() {
     use crate::passes::objects::Wears;
-    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
-    let recipes: std::collections::HashMap<_, _> = super::recipes(&package)
+    let recipes: std::collections::HashMap<_, _> = stock_recipes()
         .unwrap()
         .into_iter()
         .map(|(id, r)| (format!("built:{id}"), std::sync::Arc::new(r)))
@@ -940,8 +949,7 @@ fn signs_show_their_words_in_their_ink() {
 #[test]
 fn placed_objects_wear_their_own_colours_and_wording_sharing_a_mesh_where_they_look_alike() {
     use crate::passes::objects::Wears;
-    let package = wanderdelve_source::package::Package::read(&fixture().join("stock-sample")).unwrap();
-    let recipes: std::collections::HashMap<_, _> = super::recipes(&package)
+    let recipes: std::collections::HashMap<_, _> = stock_recipes()
         .unwrap()
         .into_iter()
         .map(|(id, r)| (format!("built:{id}"), std::sync::Arc::new(r)))
@@ -1012,9 +1020,8 @@ fn placed_objects_wear_their_own_colours_and_wording_sharing_a_mesh_where_they_l
 
 #[test]
 fn a_worlds_own_kinds_are_drawn_in_place_of_a_packages_of_the_same_id() {
-    let packages =
-        super::Catalogue::read(&wanderdelve_source::PackageSet::in_folder(&fixture()).unwrap()).unwrap();
-    let assets = fixture().join("stock-sample/assets");
+    let packages = super::Catalogue::read(&crate::testworld::assets()).unwrap();
+    let assets = stock_objects().join("assets");
     let world = tempfile::tempdir().unwrap();
     for dir in ["objects", "textures"] {
         std::fs::create_dir(world.path().join(dir)).unwrap();
@@ -1062,11 +1069,18 @@ fn a_flowing_surfaces_strips_of_four_numbers_a_point_read_beside_leafsets() {
 
 #[test]
 fn the_catalogue_keeps_each_variant_set_by_its_collection_and_name() {
-    let catalogue =
-        super::Catalogue::read(&wanderdelve_source::PackageSet::in_folder(&fixture()).unwrap()).unwrap();
+    let catalogue = super::Catalogue::read(&crate::testworld::assets()).unwrap();
     assert_eq!(
         catalogue.sets["stock-objects:stones/rock"],
-        ["stock-objects:b0tnf6fk", "stock-objects:b0uhdzih"]
+        [
+            "stock-objects:b0ewinqf",
+            "stock-objects:b0tnf6fk",
+            "stock-objects:b0txes4j",
+            "stock-objects:b0uhdzih",
+            "stock-objects:b0vbcsle",
+            "stock-objects:b0xt97u5",
+            "stock-objects:b18bforg"
+        ]
     );
     assert!(
         catalogue.sets["stock-objects:stones/rock"]

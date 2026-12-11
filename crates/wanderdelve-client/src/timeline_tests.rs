@@ -254,11 +254,9 @@ fn a_class_plays_its_origins_abilities_under_its_own_name() {
 
 #[test]
 fn mobs_and_items_abilities_look_as_the_world_says() {
-    let files = wanderdelve_world::files::Files::open(
-        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world"),
-    )
-    .unwrap();
-    let looks = Looks::of(&wanderdelve_world::World::caster_jsons_in(&files.into()));
+    use wanderdelve_source::testing::{FIXTURE, fixture_set};
+    let source = wanderdelve_world::source::Source::package(fixture_set(), FIXTURE).unwrap();
+    let looks = Looks::of(&wanderdelve_world::World::caster_jsons_in(&source));
     let bite = looks.ability("creatures/stock/bear", "beast/bite").unwrap();
     assert!(!bite.sounds.is_empty());
     assert!(

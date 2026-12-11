@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -15,18 +15,40 @@ use crate::screens::play::PlayScreen;
 use crate::screens::playing::PlayingScreen;
 use crate::testing::{self, Server, click, fresh, wait_for, wait_for_enabled};
 use crate::worlds::{Worlds, ZipWorlds};
-use crate::worlds_tests::zip_world;
+use wanderdelve_source::Package;
 
-fn fixture() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world")
+/// The fixture World's Game's id among your worlds.
+const FIXTURE: &str = "games/fixture";
+
+/// The fixture World (`wanderdelve_source::testing`), to change.
+fn fixture() -> Package {
+    wanderdelve_source::testing::fixture()
 }
 
-/// The fixture world among your worlds, with a human of no class, yours as Nev.
+/// Your worlds in data folder `dir`: its Games, of the releases installed in its packages.
+fn worlds_in(dir: &Path) -> ZipWorlds {
+    ZipWorlds::new(dir.join("worlds"))
+        .with_packages(dir.join("packages"))
+        .with_games(dir.join("games"))
+}
+
+/// Your worlds in data folder `dir`, World `world` among them as the Game Fixture.
+fn your_game(dir: &Path, world: &mut Package) -> ZipWorlds {
+    testing::game_of(dir, "fixture", "Fixture", world);
+    worlds_in(dir)
+}
+
+/// What your worlds know the fixture World a server runs by, its release installed among them.
+fn served_id(worlds: &ZipWorlds) -> String {
+    worlds
+        .by_hash(&testing::world_release(&mut fixture()).hash)
+        .expect("the fixture World's release installed")
+}
+
+/// The fixture World among your worlds, with a human of no class, yours as Nev.
 fn your_worlds(dir: &Path) -> ZipWorlds {
-    let worlds = ZipWorlds::new(dir.join("worlds"));
-    std::fs::create_dir_all(dir.join("worlds")).unwrap();
-    zip_world(&dir.join("worlds"), "fixture", &[]);
-    Saves::open(worlds.saves("fixture"))
+    let worlds = your_game(dir, &mut fixture());
+    Saves::open(worlds.saves(FIXTURE))
         .unwrap()
         .create_character(&NewCharacter {
             player: "Nev".into(),
@@ -34,7 +56,7 @@ fn your_worlds(dir: &Path) -> ZipWorlds {
             ..Default::default()
         })
         .unwrap();
-    worlds.set_player_name("fixture", "Nev").unwrap();
+    worlds.set_player_name(FIXTURE, "Nev").unwrap();
     worlds
 }
 
@@ -126,7 +148,7 @@ fn enter_as_nev(harness: &mut Harness<'static, App>) {
 
 #[test]
 fn enter_plays_your_character_on_the_server_and_leave_leaves() {
-    let server = Server::on(&fixture());
+    let server = Server::of_world(&mut fixture());
     let (dir, mut shared) = fresh();
     shared.worlds = Arc::new(your_worlds(dir.path()));
     shared.server = Some(server.addr.clone());
@@ -160,7 +182,7 @@ fn with_no_server_enter_plays_alone_and_leaving_saves() {
 
     // It never moved, so what's saved to the world's own save file is its health and when it was
     // last seen.
-    let saved = Saves::open(worlds.saves("fixture"))
+    let saved = Saves::open(worlds.saves(FIXTURE))
         .unwrap()
         .character(1)
         .unwrap()
@@ -209,12 +231,23 @@ fn walking_to_a_click_is_turned_on_and_off_from_the_menu() {
     leave(&mut harness);
 }
 
-/// The fixture world, letting humans be knights.
-fn knights_world() -> Vec<u8> {
-    let mut info: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(fixture().join("world.json")).unwrap()).unwrap();
-    info["stockClasses"] = serde_json::json!(["stock/knight"]);
-    serde_json::to_vec(&info).unwrap()
+/// The fixture World, letting humans be knights.
+fn knights_world() -> Package {
+    let mut world = fixture();
+    wanderdelve_source::testing::set_setting(&mut world, "stockClasses", serde_json::json!(["stock/knight"]));
+    world
+}
+
+/// A World of sea that needs no other package, letting humans be knights. Your worlds read a
+/// served World's classes from its release alone, so it needs none.
+fn knights_at_sea() -> Package {
+    use wanderdelve_source::testing::set_setting;
+    let mut world = wanderdelve_source::testing::bare();
+    let origins =
+        serde_json::json!([{"origin": "stock/human", "spawns": [{"continent": "main", "at": [10, 20]}]}]);
+    set_setting(&mut world, "origins", origins);
+    set_setting(&mut world, "stockClasses", serde_json::json!(["stock/knight"]));
+    world
 }
 
 /// Makes a human knight from Play, picking the fixture world first.
@@ -244,32 +277,24 @@ fn make_a_knight(harness: &mut Harness<'static, App>) {
 #[test]
 fn create_makes_a_character_alone_in_the_worlds_save_file() {
     let (dir, mut shared) = fresh();
-    let worlds = ZipWorlds::new(dir.path().join("worlds"));
-    std::fs::create_dir_all(dir.path().join("worlds")).unwrap();
-    zip_world(
-        &dir.path().join("worlds"),
-        "fixture",
-        &[("world.json", &knights_world())],
-    );
-    worlds.set_player_name("fixture", "Nev").unwrap();
+    let worlds = your_game(dir.path(), &mut knights_world());
+    worlds.set_player_name(FIXTURE, "Nev").unwrap();
     shared.worlds = Arc::new(worlds.clone());
 
     let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
     make_a_knight_in_play(&mut harness);
-    let listed = worlds.characters("fixture", "Nev").unwrap();
+    let listed = worlds.characters(FIXTURE, "Nev").unwrap();
     assert_eq!(listed[0].class.as_deref(), Some("stock/knight"));
 }
 
 #[test]
 fn create_makes_a_character_on_the_server() {
-    let dir = tempfile::tempdir().unwrap();
-    let zip = zip_world(dir.path(), "fixture", &[("world.json", &knights_world())]);
-    let server = Server::on(&zip);
+    let server = Server::of_world(&mut knights_at_sea());
     let (data, mut shared) = fresh();
-    std::fs::create_dir_all(data.path().join("worlds")).unwrap();
-    std::fs::copy(&zip, data.path().join("worlds/fixture.zip")).unwrap();
-    let worlds = ZipWorlds::new(data.path().join("worlds"));
-    worlds.set_player_name("fixture", "Nev").unwrap();
+    let release = testing::install_releases(&shared.folders.packages(), &mut knights_at_sea());
+    let worlds = worlds_in(data.path());
+    let id = release.file_stem().unwrap().to_str().unwrap().to_owned();
+    worlds.set_player_name(&id, "Nev").unwrap();
     shared.worlds = Arc::new(worlds.clone());
     shared.server = Some(server.addr.clone());
 
@@ -277,19 +302,18 @@ fn create_makes_a_character_on_the_server() {
     make_a_knight(&mut harness);
     assert_eq!(harness.state().titles(), ["Join", "Test server"]);
     // It's the server's, not in the save file beside your copy of the world.
-    assert_eq!(worlds.characters("fixture", "Nev"), Ok(Vec::new()));
+    assert_eq!(worlds.characters(&id, "Nev"), Ok(Vec::new()));
 }
 
 #[test]
 fn on_an_open_server_you_log_in_to_make_and_play_characters() {
-    let dir = tempfile::tempdir().unwrap();
-    let zip = zip_world(dir.path(), "fixture", &[("world.json", &knights_world())]);
-    let server = Server::open_on(&zip);
+    let server = Server::open_of_world(&mut knights_at_sea());
     let (data, mut shared) = fresh();
-    std::fs::create_dir_all(data.path().join("worlds")).unwrap();
-    std::fs::copy(&zip, data.path().join("worlds/fixture.zip")).unwrap();
-    let worlds = ZipWorlds::new(data.path().join("worlds"));
-    worlds.set_player_name("fixture", "Nev").unwrap();
+    let release = testing::install_releases(&shared.folders.packages(), &mut knights_at_sea());
+    let worlds = worlds_in(data.path());
+    worlds
+        .set_player_name(release.file_stem().unwrap().to_str().unwrap(), "Nev")
+        .unwrap();
     shared.worlds = Arc::new(worlds);
     shared.server = Some(server.addr.clone());
 
@@ -454,7 +478,7 @@ fn alone_a_character_keeps_its_own_keys_and_has_them_next_time() {
 
     // Yours are as they were; the character's are kept with it.
     assert_eq!(harness.state().shared().options.keys.key_of("jump"), "Space");
-    let saves = Saves::open(worlds.saves("fixture")).unwrap();
+    let saves = Saves::open(worlds.saves(FIXTURE)).unwrap();
     let kept = saves.character_keys(1).unwrap().unwrap();
     assert_eq!(kept.get("jump").map(String::as_str), Some("KeyF"));
     drop(saves);
@@ -473,7 +497,7 @@ fn alone_a_character_keeps_its_own_keys_and_has_them_next_time() {
         h.query_by_label("F").is_none()
     });
     leave(&mut harness);
-    let saves = Saves::open(worlds.saves("fixture")).unwrap();
+    let saves = Saves::open(worlds.saves(FIXTURE)).unwrap();
     assert_eq!(saves.character_keys(1).unwrap(), None);
 }
 
@@ -487,7 +511,7 @@ fn tap(harness: &mut Harness<'static, App>, label: &str) {
 #[test]
 fn the_social_window_keeps_allies_and_a_party_invite_is_answered() {
     use wanderdelve_protocol::messages::{ClientMessage, CommandFromClient};
-    let server = Server::on(&fixture());
+    let server = Server::of_world(&mut fixture());
     let (dir, mut shared) = fresh();
     shared.worlds = Arc::new(your_worlds(dir.path()));
     shared.server = Some(server.addr.clone());
@@ -567,20 +591,22 @@ fn enter_alone_as_a_knight() -> (tempfile::TempDir, Harness<'static, App>, ZipWo
     enter_alone_as_a_knight_in(knights_world())
 }
 
-/// The fixture world for knights, with humans arriving away from the goblins.
-fn quiet_knights_world() -> Vec<u8> {
-    let mut info: serde_json::Value = serde_json::from_slice(&knights_world()).unwrap();
-    info["origins"][0]["spawns"][0]["at"] = serde_json::json!([150, 150]);
-    serde_json::to_vec(&info).unwrap()
+/// The fixture World for knights, with humans arriving away from the goblins.
+fn quiet_knights_world() -> Package {
+    let mut world = knights_world();
+    let origins =
+        serde_json::json!([{"origin": "stock/human", "spawns": [{"continent": "main", "at": [150, 150]}]}]);
+    wanderdelve_source::testing::set_setting(&mut world, "origins", origins);
+    world
 }
 
 /// Enters `world` alone as a human knight, as `enter_alone_as_a_knight` does.
-fn enter_alone_as_a_knight_in(world: Vec<u8>) -> (tempfile::TempDir, Harness<'static, App>, ZipWorlds, i64) {
+fn enter_alone_as_a_knight_in(
+    mut world: Package,
+) -> (tempfile::TempDir, Harness<'static, App>, ZipWorlds, i64) {
     let (dir, mut shared) = fresh();
-    let worlds = ZipWorlds::new(dir.path().join("worlds"));
-    std::fs::create_dir_all(dir.path().join("worlds")).unwrap();
-    zip_world(&dir.path().join("worlds"), "fixture", &[("world.json", &world)]);
-    let id = Saves::open(worlds.saves("fixture"))
+    let worlds = your_game(dir.path(), &mut world);
+    let id = Saves::open(worlds.saves(FIXTURE))
         .unwrap()
         .create_character(&NewCharacter {
             player: "Nev".into(),
@@ -589,7 +615,7 @@ fn enter_alone_as_a_knight_in(world: Vec<u8>) -> (tempfile::TempDir, Harness<'st
             ..Default::default()
         })
         .unwrap();
-    worlds.set_player_name("fixture", "Nev").unwrap();
+    worlds.set_player_name(FIXTURE, "Nev").unwrap();
     shared.worlds = Arc::new(worlds.clone());
     let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
     wait_for(&mut harness, "Fixture");
@@ -622,7 +648,7 @@ fn alone_you_drag_an_ability_from_the_spellbook_onto_your_bars_and_they_keep() {
     drag(&mut harness, slot, crate::hud::slot_rect(view, 0, 11).center());
     leave(&mut harness);
 
-    let saved = Saves::open(worlds.saves("fixture"))
+    let saved = Saves::open(worlds.saves(FIXTURE))
         .unwrap()
         .character(id)
         .unwrap()
@@ -671,27 +697,34 @@ fn what_you_type_in_the_log_is_kept_for_next_time() {
     assert_eq!(kept, "hello there\n");
 }
 
-/// Enters the fixture world alone as Nev, a knight, with Captain Hollis by the spawn giving
-/// `quests`, a quests.json.
-fn enter_by_the_captain(quests: &'static [u8]) -> (tempfile::TempDir, Harness<'static, App>) {
+/// Enters the fixture World alone as Nev, a knight, with Captain Hollis by the spawn, in place of
+/// its creatures, giving `quests`, a quest record each.
+fn enter_by_the_captain(quests: &[serde_json::Value]) -> (tempfile::TempDir, Harness<'static, App>) {
+    use serde_json::{Map, Value, json};
+    let object = |v: Value| -> Map<String, Value> {
+        let Value::Object(map) = v else {
+            panic!("not an object")
+        };
+        map
+    };
     let (dir, mut shared) = fresh();
-    let worlds = ZipWorlds::new(dir.path().join("worlds"));
-    std::fs::create_dir_all(dir.path().join("worlds")).unwrap();
-    let npc = br#"{"id": "capt0001", "name": "Captain Hollis", "look": {"body": "human"}}"#;
-    let spawns =
-        br#"{"version": 1, "placed": [{"id": "hols", "npc": "capt0001", "at": [260, 0, 55], "levels": 5,
-        "vendor": {"sells": ["stock/small-health-potion"]}}]}"#;
-    zip_world(
-        &dir.path().join("worlds"),
-        "fixture",
-        &[
-            ("world.json", &knights_world()),
-            ("npcs/capt0001.json", npc),
-            ("places/continents/main/spawns.json", spawns),
-            ("places/continents/main/quests.json", quests),
-        ],
-    );
-    Saves::open(worlds.saves("fixture"))
+    let mut world = knights_world();
+    let npc = json!({"id": "capt0001", "name": "Captain Hollis", "look": {"body": "human"}});
+    world.records.insert("npcs", "capt0001", object(npc)).unwrap();
+    let land = world.lands.get_mut("main").unwrap();
+    let spawns: Vec<String> = land.records.of("spawns").map(|(id, _)| id.to_string()).collect();
+    for id in spawns {
+        land.records.remove("spawns", &id);
+    }
+    let hollis = json!({"id": "hols", "npc": "capt0001", "at": [260, 0, 55], "levels": 5,
+        "vendor": {"sells": ["stock/small-health-potion"]}});
+    land.records.insert("spawns", "hols", object(hollis)).unwrap();
+    for quest in quests {
+        let id = quest["id"].as_str().unwrap().to_owned();
+        land.records.insert("quests", &id, object(quest.clone())).unwrap();
+    }
+    let worlds = your_game(dir.path(), &mut world);
+    Saves::open(worlds.saves(FIXTURE))
         .unwrap()
         .create_character(&NewCharacter {
             player: "Nev".into(),
@@ -700,7 +733,7 @@ fn enter_by_the_captain(quests: &'static [u8]) -> (tempfile::TempDir, Harness<'s
             ..Default::default()
         })
         .unwrap();
-    worlds.set_player_name("fixture", "Nev").unwrap();
+    worlds.set_player_name(FIXTURE, "Nev").unwrap();
     shared.worlds = Arc::new(worlds);
     let mut harness = testing::harness(App::new(PlayScreen::default(), shared));
     wait_for(&mut harness, "Fixture");
@@ -717,11 +750,11 @@ fn enter_by_the_captain(quests: &'static [u8]) -> (tempfile::TempDir, Harness<'s
 
 #[test]
 fn alone_you_talk_to_an_npc_take_its_quest_and_see_it_in_your_log() {
-    let quests = br#"{"quests": [{"id": "potn0001", "name": "A Potion for the Captain", "giver": "hols",
+    let quest = serde_json::json!({"id": "potn0001", "name": "A Potion for the Captain", "giver": "hols",
         "text": {"offer": "Bring me a potion.", "done": "Thanks."},
         "objectives": [{"id": "a", "bring": "stock/small-health-potion", "count": 1}],
-        "rewards": {"money": 500}}]}"#;
-    let (_dir, mut harness) = enter_by_the_captain(quests);
+        "rewards": {"money": 500}});
+    let (_dir, mut harness) = enter_by_the_captain(&[quest]);
 
     // Tab targets the captain, standing by, who has a quest for you.
     run_until(&mut harness, "targeted the captain", |h| {
@@ -800,11 +833,11 @@ fn y_opens_your_achievements_and_u_your_reputation() {
 
 #[test]
 fn alone_you_use_a_quests_object_in_reach() {
-    let quests = br#"{"quests": [{"id": "herb0001", "name": "Herbs", "giver": "hols",
+    let quest = serde_json::json!({"id": "herb0001", "name": "Herbs", "giver": "hols",
         "text": {"offer": "Pick me a herb.", "done": "Thanks."},
         "objectPools": [{"id": "herbs", "type": "herb", "show": 1, "spots": [{"at": [258, 53]}]}],
-        "objectives": [{"id": "a", "use": "pool:herbs", "count": 1, "text": "Pick a herb"}]}]}"#;
-    let (_dir, mut harness) = enter_by_the_captain(quests);
+        "objectives": [{"id": "a", "use": "pool:herbs", "count": 1, "text": "Pick a herb"}]});
+    let (_dir, mut harness) = enter_by_the_captain(&[quest]);
     run_until(&mut harness, "targeted the captain", |h| {
         if h.query_by_label("Talk to Captain Hollis").is_some() {
             return true;
@@ -896,12 +929,14 @@ fn what_you_say_shows_in_the_log_and_over_your_head() {
 
 #[test]
 fn entering_somewhere_else_puts_you_out_here_with_try_again_not_a_retry() {
-    let server = Server::on(&fixture());
+    let server = Server::of_world(&mut fixture());
     let enter = || {
         let (dir, mut shared) = fresh();
-        shared.worlds = Arc::new(your_worlds(dir.path()));
+        let worlds = your_worlds(dir.path());
+        let id = served_id(&worlds);
+        shared.worlds = Arc::new(worlds);
         shared.server = Some(server.addr.clone());
-        let playing = PlayingScreen::new(&server.addr, "fixture", Login::Named("Ada".into()), None);
+        let playing = PlayingScreen::new(&server.addr, &id, Login::Named("Ada".into()), None);
         let mut harness = testing::harness(App::new(playing, shared));
         run_until(&mut harness, "entered", entered);
         (dir, harness)
@@ -918,11 +953,13 @@ fn entering_somewhere_else_puts_you_out_here_with_try_again_not_a_retry() {
 
 #[test]
 fn a_dropped_connection_tries_to_enter_again() {
-    let server = Server::on(&fixture());
+    let server = Server::of_world(&mut fixture());
     let (dir, mut shared) = fresh();
-    shared.worlds = Arc::new(your_worlds(dir.path()));
+    let worlds = your_worlds(dir.path());
+    let id = served_id(&worlds);
+    shared.worlds = Arc::new(worlds);
     shared.server = Some(server.addr.clone());
-    let playing = PlayingScreen::new(&server.addr, "fixture", Login::Named("Ada".into()), None);
+    let playing = PlayingScreen::new(&server.addr, &id, Login::Named("Ada".into()), None);
     let mut harness = testing::harness(App::new(playing, shared));
     run_until(&mut harness, "entered", entered);
     drop(server);
@@ -1062,7 +1099,7 @@ fn alone_you_report_problems_from_chat_and_the_menu_and_the_save_file_keeps_them
     );
     leave(&mut harness);
 
-    let saves = Saves::open(worlds.saves("fixture")).unwrap();
+    let saves = Saves::open(worlds.saves(FIXTURE)).unwrap();
     let reports = saves.reports().unwrap();
     let said: Vec<_> = reports
         .iter()

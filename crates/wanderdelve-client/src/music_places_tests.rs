@@ -4,7 +4,8 @@ use std::path::Path;
 
 use kira::AudioManagerSettings;
 use kira::backend::mock::{MockBackend, MockBackendSettings};
-use wanderdelve_world::files::Files;
+use serde_json::{Map, Value, json};
+use wanderdelve_source::{Land, Package, testing};
 use wanderdelve_world::source::Source;
 
 use crate::audio::Audio;
@@ -21,52 +22,100 @@ fn write(root: &Path, path: &str, bytes: &[u8]) {
     std::fs::write(path, bytes).unwrap();
 }
 
-const SQUARE: &str = "[[0, 0], [100, 0], [100, 100], [0, 100]]";
+/// A square's corners, 100 ft a side.
+fn square() -> Value {
+    json!([[0, 0], [100, 0], [100, 100], [0, 100]])
+}
 
-/// A world whose places name scores: the world, continent main, zone glen, the inn and its
-/// region, and the mill, which names silence.
+/// `v`, a JSON object, as a record.
+fn record(v: Value) -> Map<String, Value> {
+    let Value::Object(map) = v else {
+        panic!("{v} isn't an object")
+    };
+    map
+}
+
+/// Gives Land `land` of World `world` each record of kind `kind` in `records`, by its id.
+fn add(world: &mut Package, land: &str, kind: &str, records: &[Value]) {
+    let land = world.lands.get_mut(land).unwrap();
+    for r in records {
+        let id = r["id"].as_str().unwrap().to_owned();
+        land.records.insert(kind, &id, record(r.clone())).unwrap();
+    }
+}
+
+/// A World whose places name scores: the World, Land main, zone glen, the inn and its region,
+/// and the mill, which names silence; with a score of its own, hearth.
+fn places() -> Package {
+    let mut world = testing::bare();
+    testing::set_setting(&mut world, "score", json!("stock-music:dune-sea"));
+    let main = world.lands.get_mut("main").unwrap();
+    main.settings = record(json!({"name": "Main", "score": "stock-music:deep-crypt"}));
+    let mut isle = Land::new("isle").unwrap();
+    isle.settings = record(json!({"name": "Isle"}));
+    world.lands.insert("isle".into(), isle);
+    add(
+        &mut world,
+        "main",
+        "zones",
+        &[
+            json!({"id": "glen", "name": "Glen", "points": square(), "score": "stock-music:ancient-forest"}),
+            json!({"id": "moor", "name": "Moor", "points": square()}),
+        ],
+    );
+    add(
+        &mut world,
+        "main",
+        "locations",
+        &[
+            json!({"id": "inn", "name": "Inn", "area": "inn-area", "regionArea": "inn-region",
+                "score": "hearth", "regionScore": "stock-music:market-town"}),
+            json!({"id": "mill", "name": "Mill", "area": "mill-area", "score": "none"}),
+        ],
+    );
+    add(
+        &mut world,
+        "main",
+        "regions",
+        &[
+            json!({"id": "inn-area", "points": [[10, 10], [20, 10], [20, 20], [10, 20]]}),
+            json!({"id": "inn-region", "points": [[0, 0], [50, 0], [50, 50], [0, 50]]}),
+            json!({"id": "mill-area", "points": [[60, 60], [70, 60], [70, 70], [60, 70]]}),
+        ],
+    );
+    add(
+        &mut world,
+        "main",
+        "cave-networks",
+        &[
+            json!({"id": "old-mine", "slug": "old-mine", "score": "stock-music:dripping-cave"}),
+            json!({"id": "bare-cave", "slug": "bare-cave"}),
+        ],
+    );
+    let score = json!({"soundfont": "stock-soundfonts:orchestral", "timing": {"silence": [1, 2]},
+        "pieces": [{"file": "a.mid", "kind": "explore"}]});
+    let hearth = wanderdelve_source::assets::Asset {
+        meta: record(json!({"name": "Hearth"})),
+        file: "hearth.score.json".into(),
+        bytes: score.to_string().into_bytes(),
+        written: None,
+    };
+    world.assets.insert("scores", "hearth", hearth).unwrap();
+    world
+}
+
+/// World `world` written into a temp dir that goes when the first is dropped, its score hearth's
+/// piece beside it, and played as a package World.
+fn played(world: &mut Package) -> (tempfile::TempDir, Source) {
+    let (dir, path, set) = testing::set_with(world);
+    write(&path, "assets/scores/hearth/a.mid", &note_midi(2));
+    let source = Source::package(set, &world.manifest.slug).unwrap();
+    (dir, source)
+}
+
+/// The World `places` makes, played.
 fn world() -> (tempfile::TempDir, Source) {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path();
-    write(
-        root,
-        "world.json",
-        br#"{"score": "stock-music:dune-sea", "scores": ["hearth"],
-            "continents": [{"key": "main", "name": "Main", "score": "stock-music:deep-crypt"}, {"key": "isle", "name": "Isle"}]}"#,
-    );
-    write(
-        root,
-        "places/continents/main/layout.json",
-        format!(
-            r#"{{"zones": [{{"id": "glen", "name": "Glen", "points": {SQUARE}, "score": "stock-music:ancient-forest"}},
-                          {{"id": "moor", "name": "Moor", "points": {SQUARE}}}],
-                "locations": [{{"id": "inn", "name": "Inn", "area": "inn-area", "regionArea": "inn-region",
-                               "score": "hearth", "regionScore": "stock-music:market-town"}},
-                             {{"id": "mill", "name": "Mill", "area": "mill-area", "score": "none"}}]}}"#
-        )
-        .as_bytes(),
-    );
-    write(
-        root,
-        "places/continents/main/regions.json",
-        br#"{"areas": [
-            {"id": "inn-area", "points": [[10, 10], [20, 10], [20, 20], [10, 20]]},
-            {"id": "inn-region", "points": [[0, 0], [50, 0], [50, 50], [0, 50]]},
-            {"id": "mill-area", "points": [[60, 60], [70, 60], [70, 70], [60, 70]]}]}"#,
-    );
-    write(
-        root,
-        "places/continents/main/caves/layout.json",
-        br#"{"version": 2, "networks": [{"slug": "old-mine", "score": "stock-music:dripping-cave"}, {"slug": "bare-cave"}]}"#,
-    );
-    write(
-        root,
-        "music/hearth/score.json",
-        br#"{"soundfont": "stock-soundfonts:orchestral", "timing": {"silence": [1, 2]}, "pieces": [{"file": "a.mid", "kind": "explore"}]}"#,
-    );
-    write(root, "music/hearth/a.mid", &note_midi(2));
-    let files = Source::from(Files::open(root).unwrap());
-    (dir, files)
+    played(&mut places())
 }
 
 #[test]
@@ -111,9 +160,7 @@ fn the_most_specific_place_naming_a_score_wins() {
         isle.at(None, "", "", [0.0, 0.0]),
         Some(("world".into(), Some("stock-music:dune-sea".into())))
     );
-    let bare = tempfile::tempdir().unwrap();
-    write(bare.path(), "world.json", b"{}");
-    let bare = Source::from(Files::open(bare.path()).unwrap());
+    let (_bare, bare) = played(&mut testing::bare());
     assert_eq!(Places::read(&bare, "main").at(None, "glen", "", [0.0, 0.0]), None);
 }
 
@@ -242,14 +289,18 @@ fn play_in(music: &mut Music, audio: &mut Audio<MockBackend>, files: &Source, zo
 
 #[test]
 fn play_plays_the_score_for_where_you_are_once_its_font_is_read() {
-    let (dir, _) = world();
-    let packages = packages();
-    write(
-        dir.path(),
-        "places/continents/main/layout.json",
-        format!(r#"{{"zones": [{{"id": "glen", "points": {SQUARE}, "score": "stock-music:glade"}}, {{"id": "moor", "points": {SQUARE}, "score": "hearth"}}]}}"#).as_bytes(),
+    let mut world = places();
+    add(
+        &mut world,
+        "main",
+        "zones",
+        &[
+            json!({"id": "glen", "points": square(), "score": "stock-music:glade"}),
+            json!({"id": "moor", "points": square(), "score": "hearth"}),
+        ],
     );
-    let files = Source::from(Files::open(dir.path()).unwrap());
+    let (_dir, files) = played(&mut world);
+    let packages = packages();
     let mut audio = audio(packages.path());
     let mut music = Music::new(Box::new(|| 0.0));
     play_in(&mut music, &mut audio, &files, "glen");

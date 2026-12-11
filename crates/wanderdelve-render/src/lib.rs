@@ -54,4 +54,6 @@ mod shaders_tests;
 #[cfg(test)]
 mod shapes_tests;
 #[cfg(test)]
+mod testworld;
+#[cfg(test)]
 mod views_tests;
