@@ -4,15 +4,20 @@
 use egui::{RichText, Vec2};
 use wanderdelve_saves::Report;
 
-use crate::manage::{self, Change};
+use super::manage_target::Target;
+use crate::loading::{Fetched, Loading};
+use crate::manage::Change;
 use crate::theme;
 
-/// The tab's state: the reports once read, the one picked, and its screenshot once shown.
+/// The tab's state: the reports once read, the one picked, its screenshot once read and once
+/// shown, and a change being made.
 #[derive(Default)]
 pub struct ReportsTab {
-    reports: Option<Result<Vec<Report>, String>>,
+    reports: Fetched<Result<Vec<Report>, String>>,
     picked: Option<i64>,
-    shot: Option<(i64, Option<egui::TextureHandle>)>,
+    shot: Option<(i64, Fetched<Option<egui::ColorImage>>)>,
+    texture: Option<(i64, Option<egui::TextureHandle>)>,
+    changing: Option<Loading<Result<(), String>>>,
     problem: Option<String>,
 }
 
@@ -38,15 +43,21 @@ impl ReportsTab {
         *self = ReportsTab::default();
     }
 
-    pub fn ui(&mut self, ui: &mut egui::Ui, folder: &std::path::Path) {
-        let reports = self
-            .reports
-            .get_or_insert_with(|| manage::reports(folder))
-            .clone();
-        let reports = match reports {
-            Ok(reports) => reports,
-            Err(why) => {
-                ui.label(theme::muted(format!("Its save file doesn't read: {why}")));
+    pub fn ui(&mut self, ui: &mut egui::Ui, target: &Target) {
+        if let Some(done) = self.changing.as_ref().and_then(Loading::take) {
+            self.changing = None;
+            self.problem = done.err();
+            self.reports.forget();
+        }
+        let reading = target.clone();
+        let reports = match self.reports.get(ui.ctx(), move || reading.reports()) {
+            None => {
+                ui.label(theme::muted("Reading…"));
+                return;
+            }
+            Some(Ok(reports)) => reports.clone(),
+            Some(Err(why)) => {
+                ui.label(theme::muted(format!("Its reports don't read: {why}")));
                 return;
             }
         };
@@ -78,7 +89,7 @@ impl ReportsTab {
             ui.separator();
             ui.vertical(
                 |ui| match self.picked.and_then(|id| reports.iter().find(|r| r.id == id)) {
-                    Some(report) => self.report_pane(ui, folder, report),
+                    Some(report) => self.report_pane(ui, target, report),
                     None => {
                         ui.label(theme::muted("Pick a report."));
                     }
@@ -91,7 +102,7 @@ impl ReportsTab {
         }
     }
 
-    fn report_pane(&mut self, ui: &mut egui::Ui, folder: &std::path::Path, report: &Report) {
+    fn report_pane(&mut self, ui: &mut egui::Ui, target: &Target, report: &Report) {
         ui.label(theme::heading(heading(report), 22.0));
         ui.label(theme::muted(format!("{} · {}", report.player, report.filed_at)));
         ui.horizontal(|ui| {
@@ -108,25 +119,26 @@ impl ReportsTab {
                     .then_some(Change::ReportDone(report.id)),
             };
             if let Some(change) = change {
-                self.problem = manage::change(folder, &change).err();
-                self.reports = None;
+                let target = target.clone();
+                self.problem = None;
+                self.changing = Some(Loading::start(ui.ctx(), move || target.change(&change)));
             }
         });
         ui.add_space(8.0);
         if report.screenshot {
-            if self.shot.as_ref().is_none_or(|(id, _)| *id != report.id) {
-                self.shot = Some((report.id, screenshot(ui.ctx(), folder, report.id)));
-            }
-            match self.shot.as_ref().and_then(|(_, t)| t.as_ref()) {
-                Some(texture) => {
+            match self.screenshot(ui.ctx(), target, report.id) {
+                None => {
+                    ui.label(theme::muted("Reading its screenshot…"));
+                }
+                Some(Some(texture)) => {
                     let width = ui.available_width().min(640.0);
                     let size = texture.resolution_vec2();
                     ui.add(
-                        egui::Image::new(texture)
+                        egui::Image::new(&texture)
                             .fit_to_exact_size(Vec2::new(width, width * size.y / size.x)),
                     );
                 }
-                None => {
+                Some(None) => {
                     ui.label(theme::muted("Its screenshot doesn't read."));
                 }
             }
@@ -164,11 +176,37 @@ impl ReportsTab {
     }
 }
 
-/// Report `id`'s screenshot, as a texture, or none if it doesn't read.
-fn screenshot(ctx: &egui::Context, folder: &std::path::Path, id: i64) -> Option<egui::TextureHandle> {
-    let jpeg = manage::report_screenshot(folder, id).ok()??;
+impl ReportsTab {
+    /// Report `id`'s screenshot as a texture: None while it's read, then the texture, or None
+    /// within if it doesn't read.
+    fn screenshot(
+        &mut self,
+        ctx: &egui::Context,
+        target: &Target,
+        id: i64,
+    ) -> Option<Option<egui::TextureHandle>> {
+        if let Some((shown, texture)) = &self.texture
+            && *shown == id
+        {
+            return Some(texture.clone());
+        }
+        if self.shot.as_ref().is_none_or(|(shot, _)| *shot != id) {
+            self.shot = Some((id, Fetched::default()));
+        }
+        let (_, fetched) = self.shot.as_mut()?;
+        let reading = target.clone();
+        let image = fetched.get(ctx, move || picture(&reading, id))?.clone();
+        let texture =
+            image.map(|image| ctx.load_texture(format!("report {id}"), image, egui::TextureOptions::LINEAR));
+        self.texture = Some((id, texture.clone()));
+        Some(texture)
+    }
+}
+
+/// Report `id`'s screenshot, decoded, or none if it doesn't read.
+fn picture(target: &Target, id: i64) -> Option<egui::ColorImage> {
+    let jpeg = target.screenshot(id).ok()??;
     let picture = image::load_from_memory(&jpeg).ok()?.into_rgba8();
     let size = [picture.width() as usize, picture.height() as usize];
-    let image = egui::ColorImage::from_rgba_unmultiplied(size, picture.as_raw());
-    Some(ctx.load_texture(format!("report {id}"), image, egui::TextureOptions::LINEAR))
+    Some(egui::ColorImage::from_rgba_unmultiplied(size, picture.as_raw()))
 }

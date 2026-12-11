@@ -80,19 +80,20 @@ fn the_users_tab_bans_a_player_and_deletes_a_character() {
     harness.get_by_label_contains("Mine ").click();
     harness.run();
     click(&mut harness, "Users and characters");
-    assert!(harness.query_by_label_contains("Trusted").is_some());
+    testing::wait_until_shows(&mut harness, "Trusted");
     assert!(harness.query_by_label_contains("admin · 1 character").is_some());
     harness.get_by_label_contains("Ada").click();
-    harness.run();
-    assert!(harness.query_by_label_contains("Knight · level 1").is_some());
+    testing::wait_until_shows(&mut harness, "Knight · level 1");
     click(&mut harness, "Ban");
-    assert!(harness.query_by_label("Unban").is_some());
+    testing::wait_for(&mut harness, "Unban");
+    testing::wait_for(&mut harness, "Delete character");
     click(&mut harness, "Delete character");
-    assert!(harness.query_by_label("Restore character").is_some());
+    testing::wait_for(&mut harness, "Restore character");
 
     click(&mut harness, "Open it…");
     click(&mut harness, "Open with it");
-    assert!(harness.query_by_label_contains("Open, newcomers").is_some());
+    testing::wait_until_shows(&mut harness, "Open, newcomers");
+    testing::wait_for(&mut harness, "Restore character");
     let users = crate::manage::users(&folder).unwrap();
     assert!(users.players[0].banned_at.is_some());
 }
@@ -141,7 +142,7 @@ fn a_games_problem_reports_show_with_their_screenshots_and_are_marked_done() {
     }
     let mut harness = testing::harness(App::new(ManageScreen::with_game(folder), shared));
     click(&mut harness, "Problem reports");
-    assert!(harness.query_by_label("PROBLEM REPORTS, 2 OPEN").is_some());
+    testing::wait_for(&mut harness, "PROBLEM REPORTS, 2 OPEN");
     assert!(harness.query_by_label("Pick a report.").is_some());
 
     harness
@@ -149,10 +150,13 @@ fn a_games_problem_reports_show_with_their_screenshots_and_are_marked_done() {
         .click();
     harness.run_steps(2);
     assert!(harness.query_by_label("main 1.0 2.0 3.0").is_some());
+    testing::wait_until(&mut harness, "its screenshot", "showed", |h| {
+        h.query_by_label("Reading its screenshot…").is_none()
+    });
     assert!(harness.query_by_label("No screenshot.").is_none());
     assert!(harness.query_by_label("Its screenshot doesn't read.").is_none());
     click(&mut harness, "Mark done");
-    assert!(harness.query_by_label("PROBLEM REPORTS, 1 OPEN").is_some());
+    testing::wait_for(&mut harness, "PROBLEM REPORTS, 1 OPEN");
     assert!(harness.query_by_label("Reopen").is_some());
 
     harness

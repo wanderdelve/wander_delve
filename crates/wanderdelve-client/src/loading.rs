@@ -35,3 +35,38 @@ impl<T: Send + 'static> Loading<T> {
         self.slot.lock().unwrap_or_else(|e| e.into_inner()).take()
     }
 }
+
+/// Something read off the UI thread once, then kept till it's forgotten.
+#[derive(Debug)]
+pub struct Fetched<T> {
+    loading: Option<Loading<T>>,
+    have: Option<T>,
+}
+
+impl<T> Default for Fetched<T> {
+    fn default() -> Self {
+        Fetched {
+            loading: None,
+            have: None,
+        }
+    }
+}
+
+impl<T: Send + 'static> Fetched<T> {
+    /// What it has, starting `work` on another thread if it has nothing and isn't reading yet.
+    pub fn get(&mut self, ctx: &egui::Context, work: impl FnOnce() -> T + Send + 'static) -> Option<&T> {
+        if let Some(done) = self.loading.as_ref().and_then(Loading::take) {
+            self.have = Some(done);
+            self.loading = None;
+        }
+        if self.have.is_none() && self.loading.is_none() {
+            self.loading = Some(Loading::start(ctx, work));
+        }
+        self.have.as_ref()
+    }
+
+    /// Forgets it, so it's read again when next asked for; what's being read now is dropped.
+    pub fn forget(&mut self) {
+        *self = Fetched::default();
+    }
+}

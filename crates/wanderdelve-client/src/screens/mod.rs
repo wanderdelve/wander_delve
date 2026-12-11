@@ -4,6 +4,7 @@ pub mod characters;
 pub mod join;
 pub mod manage;
 pub mod manage_reports;
+pub mod manage_target;
 pub mod new_character;
 pub mod options;
 pub mod packages;

@@ -99,7 +99,8 @@ pub fn wait_until_shows(harness: &mut Harness<'_, App>, text: &str) {
     });
 }
 
-fn wait_until(
+/// Runs frames until `done`, which waits on `label` to have done `what`, as a failure says.
+pub fn wait_until(
     harness: &mut Harness<'_, App>,
     label: &str,
     what: &str,

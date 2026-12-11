@@ -5,6 +5,8 @@
 use egui::{RichText, Vec2};
 use wanderdelve_game::installed::Installed;
 
+use super::manage_target::Target;
+use crate::loading::{Fetched, Loading};
 use crate::manage::{self, GameRow};
 use crate::screen::{Nav, Screen};
 use crate::{Shared, theme};
@@ -32,9 +34,11 @@ enum Tab {
 pub struct ManageScreen {
     tab: Tab,
     /// The picked Game's players, once read, the one picked and their characters.
-    users: Option<Result<manage::Users, String>>,
+    users: Fetched<Result<manage::Users, String>>,
     player: Option<i64>,
-    characters: Option<Result<Vec<wanderdelve_saves::ManagedCharacter>, String>>,
+    characters: Fetched<Result<Vec<wanderdelve_saves::ManagedCharacter>, String>>,
+    /// A change being made, till it's made.
+    changing: Option<Loading<Result<(), String>>>,
     /// A shared password being set to open the Game, while it's being set.
     opening: Option<String>,
     reports: super::manage_reports::ReportsTab,
@@ -52,9 +56,10 @@ impl Default for ManageScreen {
     fn default() -> Self {
         ManageScreen {
             tab: Tab::Packages,
-            users: None,
+            users: Fetched::default(),
             player: None,
-            characters: None,
+            characters: Fetched::default(),
+            changing: None,
             opening: None,
             reports: Default::default(),
             games: None,
@@ -175,12 +180,13 @@ impl ManageScreen {
             ui.selectable_value(&mut self.tab, Tab::Reports, "Problem reports");
         });
         ui.add_space(8.0);
+        let target = Target::Local(folder.to_path_buf());
         if self.tab == Tab::Users {
-            self.users_tab(ui, folder);
+            self.users_tab(ui, &target);
             return;
         }
         if self.tab == Tab::Reports {
-            self.reports.ui(ui, folder);
+            self.reports.ui(ui, &target);
             return;
         }
         ui.label(theme::section("Packages"));
@@ -272,30 +278,46 @@ impl ManageScreen {
     }
 
     fn forget_users(&mut self) {
-        self.users = None;
+        self.users.forget();
         self.player = None;
-        self.characters = None;
+        self.characters.forget();
+        self.changing = None;
         self.opening = None;
         self.reports.forget();
     }
 
-    /// Makes `change`, then reads the players again.
-    fn make(&mut self, folder: &std::path::Path, change: manage::Change) {
-        self.problem = manage::change(folder, &change).err();
-        self.users = None;
-        self.characters = None;
+    /// Starts making `change`; once it's made, the players are read again.
+    fn make(&mut self, ctx: &egui::Context, target: &Target, change: manage::Change) {
+        let target = target.clone();
+        self.problem = None;
+        self.changing = Some(Loading::start(ctx, move || target.change(&change)));
     }
 
-    fn users_tab(&mut self, ui: &mut egui::Ui, folder: &std::path::Path) {
-        let users = self.users.get_or_insert_with(|| manage::users(folder)).clone();
-        let users = match users {
-            Ok(users) => users,
-            Err(why) => {
-                ui.label(theme::muted(format!("Its save file doesn't read: {why}")));
+    /// Takes in a change once it's made, reading the players again.
+    fn changed(&mut self) {
+        if let Some(done) = self.changing.as_ref().and_then(Loading::take) {
+            self.changing = None;
+            self.problem = done.err();
+            self.users.forget();
+            self.characters.forget();
+        }
+    }
+
+    fn users_tab(&mut self, ui: &mut egui::Ui, target: &Target) {
+        self.changed();
+        let reading = target.clone();
+        let users = match self.users.get(ui.ctx(), move || reading.users()) {
+            None => {
+                ui.label(theme::muted("Reading…"));
+                return;
+            }
+            Some(Ok(users)) => users.clone(),
+            Some(Err(why)) => {
+                ui.label(theme::muted(format!("Its players don't read: {why}")));
                 return;
             }
         };
-        self.joining(ui, folder, &users);
+        self.joining(ui, target, &users);
         ui.add_space(12.0);
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
@@ -327,7 +349,7 @@ impl ManageScreen {
                         .min_size(Vec2::new(ui.available_width(), 36.0));
                     if ui.add(button).clicked() {
                         self.player = Some(player.id);
-                        self.characters = None;
+                        self.characters.forget();
                     }
                 }
             });
@@ -340,7 +362,7 @@ impl ManageScreen {
                     ui.label(theme::muted("Pick a player."));
                     return;
                 };
-                self.player_pane(ui, folder, player);
+                self.player_pane(ui, target, player);
             });
         });
         if let Some(problem) = &self.problem {
@@ -350,7 +372,7 @@ impl ManageScreen {
     }
 
     /// How players join: Trusted or Open, with Open's shared password.
-    fn joining(&mut self, ui: &mut egui::Ui, folder: &std::path::Path, users: &manage::Users) {
+    fn joining(&mut self, ui: &mut egui::Ui, target: &Target, users: &manage::Users) {
         use wanderdelve_protocol::login::Mode;
         ui.horizontal(|ui| {
             ui.label(theme::muted("Joining:"));
@@ -364,7 +386,7 @@ impl ManageScreen {
                 Mode::Open => {
                     ui.label("Open, newcomers give the shared password");
                     if ui.button("Make it trusted").clicked() {
-                        self.make(folder, manage::Change::Trusted);
+                        self.make(ui.ctx(), target, manage::Change::Trusted);
                     }
                     if self.opening.is_none() && ui.button("New shared password…").clicked() {
                         self.opening = Some(wanderdelve_server::auth::passphrase().unwrap_or_default());
@@ -373,7 +395,7 @@ impl ManageScreen {
                 Mode::Invite => {
                     ui.label("By invite");
                     if ui.button("Make it trusted").clicked() {
-                        self.make(folder, manage::Change::Trusted);
+                        self.make(ui.ctx(), target, manage::Change::Trusted);
                     }
                 }
             }
@@ -386,11 +408,9 @@ impl ManageScreen {
             ui.add(egui::TextEdit::singleline(&mut shared).desired_width(200.0))
                 .labelled_by(label.id);
             if ui.button("Open with it").clicked() {
-                self.make(folder, manage::Change::Open(shared.clone()));
-                if self.problem.is_none() {
-                    self.opening = None;
-                    return;
-                }
+                self.make(ui.ctx(), target, manage::Change::Open(shared.clone()));
+                self.opening = None;
+                return;
             }
             if ui.button("Cancel").clicked() {
                 self.opening = None;
@@ -400,42 +420,38 @@ impl ManageScreen {
         });
     }
 
-    fn player_pane(
-        &mut self,
-        ui: &mut egui::Ui,
-        folder: &std::path::Path,
-        player: &wanderdelve_saves::PlayerRow,
-    ) {
+    fn player_pane(&mut self, ui: &mut egui::Ui, target: &Target, player: &wanderdelve_saves::PlayerRow) {
         use manage::Change;
         ui.label(theme::heading(&player.name, 24.0));
         ui.horizontal(|ui| {
             if player.has_password && ui.button("Reset password").clicked() {
-                self.make(folder, Change::ResetPassword(player.id));
+                self.make(ui.ctx(), target, Change::ResetPassword(player.id));
             }
             if player.banned_at.is_some() {
                 if ui.button("Unban").clicked() {
-                    self.make(folder, Change::Unban(player.id));
+                    self.make(ui.ctx(), target, Change::Unban(player.id));
                 }
             } else if ui.button("Ban").clicked() {
-                self.make(folder, Change::Ban(player.id));
+                self.make(ui.ctx(), target, Change::Ban(player.id));
             }
             if player.deleted_at.is_some() {
                 if ui.button("Restore").clicked() {
-                    self.make(folder, Change::RestorePlayer(player.id));
+                    self.make(ui.ctx(), target, Change::RestorePlayer(player.id));
                 }
             } else if ui.button("Delete").clicked() {
-                self.make(folder, Change::DeletePlayer(player.id));
+                self.make(ui.ctx(), target, Change::DeletePlayer(player.id));
             }
         });
         ui.add_space(8.0);
         ui.label(theme::section("Characters"));
-        let characters = self
-            .characters
-            .get_or_insert_with(|| manage::characters(folder, player.id))
-            .clone();
-        let characters = match characters {
-            Ok(characters) => characters,
-            Err(why) => {
+        let (reading, id) = (target.clone(), player.id);
+        let characters = match self.characters.get(ui.ctx(), move || reading.characters(id)) {
+            None => {
+                ui.label(theme::muted("Reading…"));
+                return;
+            }
+            Some(Ok(characters)) => characters.clone(),
+            Some(Err(why)) => {
                 ui.label(theme::muted(why));
                 return;
             }
@@ -455,10 +471,10 @@ impl ManageScreen {
                 ui.label(theme::muted(manage::character_line(c)));
                 if deleted {
                     if ui.button("Restore character").clicked() {
-                        self.make(folder, Change::RestoreCharacter(c.id));
+                        self.make(ui.ctx(), target, Change::RestoreCharacter(c.id));
                     }
                 } else if ui.button("Delete character").clicked() {
-                    self.make(folder, Change::DeleteCharacter(c.id));
+                    self.make(ui.ctx(), target, Change::DeleteCharacter(c.id));
                 }
             });
         }
