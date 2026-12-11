@@ -817,3 +817,46 @@ async fn the_admin_routes_take_the_games_token_and_stop_and_start_it() {
     );
     server.stop_game().await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_game_command_says_stops_and_starts_a_game_its_server_runs() {
+    use wanderdelve_server::cli::{GameAction, GameArgs, Root};
+    let dir = tempfile::tempdir().unwrap();
+    support::game_in(dir.path(), "mine", "Mine");
+    let root = dir.path().to_path_buf();
+    let run = move |action: GameAction| {
+        let args = GameArgs {
+            root: Root { root: root.clone() },
+            action,
+        };
+        tokio::task::spawn_blocking(move || wanderdelve_server::manage_cli::game(&args))
+    };
+    let said = run(GameAction::State { game: "mine".into() }).await.unwrap();
+    assert!(said.unwrap_err().starts_with("no server is running this Game"));
+
+    let folder = dir.path().join("games/mine");
+    let game = wanderdelve_game::Game::read(&folder).unwrap();
+    let running = start().await;
+    let server = wanderdelve_server::server::Server::of_game(
+        running.state.clone(),
+        game.lock().unwrap(),
+        starter(dir.path(), &game, Default::default()),
+    );
+    let _serving = wanderdelve_server::admin::serve(server.clone(), &folder)
+        .await
+        .unwrap();
+    let said = run(GameAction::State { game: "mine".into() }).await.unwrap();
+    assert_eq!(said.unwrap(), "It's running, with 0 playing.");
+    let said = run(GameAction::Stop {
+        game: "mine".into(),
+        secs: 0,
+    })
+    .await
+    .unwrap();
+    assert_eq!(said.unwrap(), "It's stopped.");
+    let said = run(GameAction::Start { game: "mine".into() }).await.unwrap();
+    assert_eq!(said.unwrap(), "It's running, with 0 playing.");
+    let said = run(GameAction::Start { game: "mine".into() }).await.unwrap();
+    assert_eq!(said.unwrap_err(), "the Game is running");
+    server.stop_game().await;
+}

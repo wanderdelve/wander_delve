@@ -101,12 +101,12 @@ fn refused(why: String) -> Response {
     (StatusCode::CONFLICT, why).into_response()
 }
 
-async fn state(State(server): State<Server>) -> Json<Shown> {
+async fn state_route(State(server): State<Server>) -> Json<Shown> {
     Json(shown(&server))
 }
 
 /// Starts stopping the running Game, in `in` seconds, and says it's stopping.
-async fn stop(State(server): State<Server>, Query(q): Query<StopQuery>) -> Response {
+async fn stop_route(State(server): State<Server>, Query(q): Query<StopQuery>) -> Response {
     match server.stopping(q.secs.max(0)) {
         Ok(stopping) => {
             tokio::spawn(stopping);
@@ -117,7 +117,7 @@ async fn stop(State(server): State<Server>, Query(q): Query<StopQuery>) -> Respo
 }
 
 /// Starts starting the stopped Game, and says it's starting.
-async fn start(State(server): State<Server>) -> Response {
+async fn start_route(State(server): State<Server>) -> Response {
     match server.starting() {
         Ok(starting) => {
             tokio::spawn(async move {
@@ -135,9 +135,9 @@ async fn start(State(server): State<Server>) -> Response {
 pub fn router(server: Server, token: String) -> Router {
     let token = format!("Bearer {token}");
     Router::new()
-        .route("/admin/state", get(state))
-        .route("/admin/stop", post(stop))
-        .route("/admin/start", post(start))
+        .route("/admin/state", get(state_route))
+        .route("/admin/stop", post(stop_route))
+        .route("/admin/start", post(start_route))
         .layer(middleware::from_fn(move |request: Request, next: Next| {
             let token = token.clone();
             async move {
@@ -192,4 +192,105 @@ pub async fn serve(server: Server, game: &Path) -> Result<Serving, String> {
         }
     });
     Ok(Serving { addr, file, task })
+}
+
+/// Asks the admin routes of the server running the Game in folder `game`: `method path`, with
+/// the Game's token. Gives the status code and body.
+fn call(game: &Path, method: &str, path: &str) -> Result<(u16, String), String> {
+    use std::io::{Read, Write};
+    let file = AdminFile::read(game)?;
+    let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, file.port));
+    let wait = std::time::Duration::from_secs(10);
+    let gone = |e: std::io::Error| format!("couldn't reach the Game's server at {addr}: {e}");
+    let mut conn = std::net::TcpStream::connect_timeout(&addr, wait).map_err(gone)?;
+    conn.set_read_timeout(Some(wait)).map_err(gone)?;
+    let request = format!(
+        "{method} {path} HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        file.token
+    );
+    conn.write_all(request.as_bytes()).map_err(gone)?;
+    let mut reply = String::new();
+    conn.read_to_string(&mut reply).map_err(gone)?;
+    let code = reply
+        .get(9..12)
+        .and_then(|c| c.parse().ok())
+        .ok_or_else(|| format!("the Game's server answered oddly: {reply}"))?;
+    let body = reply.split_once("\r\n\r\n").map(|(_, b)| b).unwrap_or("");
+    Ok((code, body.to_string()))
+}
+
+/// What the routes said, or why they refused.
+fn answer(game: &Path, method: &str, path: &str) -> Result<Shown, String> {
+    let (code, body) = call(game, method, path)?;
+    match code {
+        200 | 202 => {
+            serde_json::from_str(&body).map_err(|e| format!("the Game's server answered oddly: {e}"))
+        }
+        _ => Err(body),
+    }
+}
+
+/// The Game in folder `game`'s state, as its server says it.
+pub fn state_of(game: &Path) -> Result<Shown, String> {
+    answer(game, "GET", "/admin/state")
+}
+
+/// Has the server running the Game in folder `game` stop it in `secs` seconds.
+pub fn stop(game: &Path, secs: i64) -> Result<Shown, String> {
+    answer(game, "POST", &format!("/admin/stop?in={secs}"))
+}
+
+/// Has the server of the stopped Game in folder `game` start it again.
+pub fn start(game: &Path) -> Result<Shown, String> {
+    answer(game, "POST", "/admin/start")
+}
+
+/// Waits till the Game in folder `game` is `state`, or stopped saying why it didn't start.
+pub fn until(game: &Path, state: GameState) -> Result<Shown, String> {
+    loop {
+        let shown = state_of(game)?;
+        if shown.state == state || (shown.state == GameState::Stopped && !shown.why.is_empty()) {
+            return Ok(shown);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    }
+}
+
+/// A Game's state in words.
+pub fn said(shown: &Shown) -> String {
+    match (shown.state, shown.why.is_empty()) {
+        (GameState::Stopped, false) => format!("It's stopped: {}.", shown.why),
+        (GameState::Running | GameState::Stopping, _) => {
+            format!("It's {}, with {} playing.", shown.state.word(), shown.players)
+        }
+        (state, _) => format!("It's {}.", state.word()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_games_state_is_said_in_words() {
+        let shown = |state, why: &str, players| Shown {
+            state,
+            why: why.into(),
+            players,
+        };
+        assert_eq!(
+            said(&shown(GameState::Running, "", 3)),
+            "It's running, with 3 playing."
+        );
+        assert_eq!(
+            said(&shown(GameState::Stopping, "", 1)),
+            "It's stopping, with 1 playing."
+        );
+        assert_eq!(said(&shown(GameState::Stopped, "", 0)), "It's stopped.");
+        assert_eq!(said(&shown(GameState::Starting, "", 0)), "It's starting.");
+        assert_eq!(
+            said(&shown(GameState::Stopped, "its World doesn't read", 0)),
+            "It's stopped: its World doesn't read."
+        );
+    }
 }

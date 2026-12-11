@@ -2,10 +2,12 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::admin;
 use crate::cli::{
     CacheAction, CacheArgs, GameAction, GameArgs, GameCharacter, GamePlayer, PlayersAction, PlayersArgs,
 };
 use crate::manage::{self, Change};
+use wanderdelve_protocol::status::GameState;
 
 /// Does a `game` command.
 pub fn game(args: &GameArgs) -> Result<String, String> {
@@ -33,6 +35,27 @@ pub fn game(args: &GameArgs) -> Result<String, String> {
                 manage::cache_in(root).dir().display(),
                 manage::megabytes(manage::cache_in(root).size())
             ))
+        }
+        GameAction::State { game } => {
+            let folder = game_folder(root, game)?;
+            Ok(admin::said(&admin::state_of(&folder)?))
+        }
+        GameAction::Stop { game, secs } => {
+            let folder = game_folder(root, game)?;
+            let shown = admin::stop(&folder, *secs)?;
+            if shown.players > 0 && *secs > 0 {
+                eprintln!("Stopping: {} playing have {secs}s.", shown.players);
+            }
+            Ok(admin::said(&admin::until(&folder, GameState::Stopped)?))
+        }
+        GameAction::Start { game } => {
+            let folder = game_folder(root, game)?;
+            admin::start(&folder)?;
+            let shown = admin::until(&folder, GameState::Running)?;
+            match shown.why.is_empty() {
+                true => Ok(admin::said(&shown)),
+                false => Err(admin::said(&shown)),
+            }
         }
         GameAction::Supply { game, zip } => {
             let folder = game_folder(root, game)?;

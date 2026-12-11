@@ -168,6 +168,25 @@ pub enum GameAction {
         /// The Game's folder in `games/`.
         game: String,
     },
+    /// Says whether a Game's server has it running, stopping, stopped or starting.
+    State {
+        /// The Game's folder in `games/`.
+        game: String,
+    },
+    /// Stops a Game its server's running, warning everyone playing first, and waits till it's
+    /// stopped. The server keeps listening, and Manage can change the Game.
+    Stop {
+        /// The Game's folder in `games/`.
+        game: String,
+        /// How long everyone playing has, in seconds.
+        #[arg(long = "in", default_value_t = crate::admin::STOP_IN)]
+        secs: i64,
+    },
+    /// Starts a stopped Game on its server again, reading it afresh, and waits till it's running.
+    Start {
+        /// The Game's folder in `games/`.
+        game: String,
+    },
     /// Installs a release zip for one of a Game's missing packages.
     Supply {
         /// The Game's folder in `games/`.
