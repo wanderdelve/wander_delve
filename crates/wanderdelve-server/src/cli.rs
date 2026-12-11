@@ -274,10 +274,10 @@ pub struct Serve {
     #[arg(long, conflicts_with_all = ["world", "saves"])]
     pub game: Option<PathBuf>,
     /// Where the Game's packages are; by default the `packages/` beside the `games/` it's in. With
-    /// a world in world files, where the biomes it stores are; without, it has none.
+    /// a World package, where the packages it needs are.
     #[arg(long)]
     pub packages: Option<PathBuf>,
-    /// Instead of a Game, the world: its folder or zip, or a World package's folder or release.
+    /// Instead of a Game, a World package's folder or release.
     /// For trying out a world as it's made.
     #[arg(long, required_unless_present = "game", requires = "saves")]
     pub world: Option<PathBuf>,
@@ -355,7 +355,7 @@ mod tests {
         assert!(parse(&["serve", "--game", "g", "--world", "w", "--saves", "s"]).is_err());
         assert!(
             parse(&["serve", "--world", "w", "--saves", "s", "--packages", "p"]).is_ok(),
-            "a world in world files finds its biomes among packages"
+            "a World package finds the packages it needs among them"
         );
     }
 

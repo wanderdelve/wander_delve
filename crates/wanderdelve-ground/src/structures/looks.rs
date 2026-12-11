@@ -1,6 +1,5 @@
 //! A package World's structure looks: the themes, opening styles and hull shapes in its set, each by
-//! `<slug>:<id>` and its own by bare id too, as its structures name them. World files' structures
-//! wear the installed packages' (`world_files`), a bare id the first package's that has it.
+//! `<slug>:<id>` and its own by bare id too, as its structures name them.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, LazyLock, Mutex};

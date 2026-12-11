@@ -1,4 +1,4 @@
-//! A world's content read the same from world files and from a World package.
+//! A World package's content, as the world reads it.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -169,10 +169,9 @@ fn a_world_opens_from_a_release_zip_as_from_its_package() {
         ),
         (&b"score"[..], &b"piece"[..])
     );
-    assert!(
-        world.files.hash().is_ok(),
-        "the server hands it out and hashes it as it does a world's files"
-    );
+    let hash = world.source.hash().unwrap();
+    assert_eq!(hash.len(), 64);
+    assert_eq!(hash, zipped.hash().unwrap(), "the same each time it's read");
 }
 
 #[test]

@@ -1,7 +1,6 @@
 //! Cave themes, from packages' `cave-themes` assets: the colours a cave network's rock and its
 //! floors are drawn in, and the grain its stone has. A network names its theme as `<slug>:<id>`,
-//! or by bare id its own package's; world files' networks find a bare id among the installed
-//! packages, the first that has it.
+//! or by bare id its own package's.
 
 use serde::Deserialize;
 use wanderdelve_source::PackageSet;

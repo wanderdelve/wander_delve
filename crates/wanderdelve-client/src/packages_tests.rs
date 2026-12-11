@@ -106,6 +106,6 @@ fn a_served_games_world_is_read_from_exactly_the_releases_it_runs() {
     };
     assert!(
         crate::packages::served(&zipped, dir.path()).is_none(),
-        "a world zip isn't a Game's"
+        "a World served from its folder isn't a Game's"
     );
 }

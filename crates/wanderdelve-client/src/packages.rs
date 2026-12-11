@@ -1,8 +1,7 @@
-//! The packages play draws from, such as stock-objects and stock-trees. A package World's play
-//! draws from exactly the releases its Game pins; a world in world files draws from the pool, the
-//! newest of each package in the data folder's `packages/` or the folder `DELVE_PACKAGES` names.
-//! What's read from a set is read once, the first time play needs it, and a world's own objects
-//! are laid over the packages'.
+//! The packages play draws from, such as stock-objects and stock-trees. A World's play draws from
+//! exactly the releases its Game pins; what's drawn outside play draws from the pool, the newest
+//! of each package in the data folder's `packages/` or the folder `DELVE_PACKAGES` names. What's
+//! read from a set is read once, the first time play needs it.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};

@@ -49,8 +49,8 @@ pub struct Served {
 impl About {
     /// A world's server, named for the world, its Game named game.
     pub fn of(world: &World, game: &str) -> About {
-        let world_hash = world.files.hash().unwrap_or_else(|e| {
-            tracing::warn!("couldn't hash the world's files: {e}");
+        let world_hash = world.source.hash().unwrap_or_else(|e| {
+            tracing::warn!("couldn't hash the world's package: {e}");
             String::new()
         });
         About {

@@ -25,12 +25,6 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-impl From<wanderdelve_world::files::FilesError> for Error {
-    fn from(e: wanderdelve_world::files::FilesError) -> Error {
-        Error::new(e.to_string())
-    }
-}
-
 impl From<wanderdelve_source::Error> for Error {
     fn from(e: wanderdelve_source::Error) -> Error {
         Error::new(e.to_string())

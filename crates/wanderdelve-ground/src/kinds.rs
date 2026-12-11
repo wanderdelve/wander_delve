@@ -1,7 +1,5 @@
-//! Kinds: the sizes of built objects, which the game server can't work out from their pieces. A
-//! package's object definitions keep theirs, and a world in world files keeps its own in
-//! objects/kinds.json, which /create and delvedit write as its objects change (client/src/world/
-//! objects.js kindsText). The Go server's stock-kinds.json is kept for fixture tests.
+//! Kinds: the sizes of built objects, which the game server can't work out from their pieces, as
+//! a package's object definitions keep them.
 
 use std::sync::{Arc, OnceLock};
 

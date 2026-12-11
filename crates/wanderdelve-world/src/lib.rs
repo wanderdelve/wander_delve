@@ -15,7 +15,6 @@ pub mod classes;
 pub mod creatures;
 pub mod dialogues;
 pub mod factions;
-pub mod files;
 pub mod gathering;
 pub mod items;
 pub mod kits;
@@ -49,7 +48,6 @@ use std::collections::BTreeMap;
 use wanderdelve_rules::combat::{Ability, Class, Status};
 use wanderdelve_rules::items::Library;
 
-use files::Files;
 use serde::Deserialize;
 use source::Source;
 use std::path::Path;
@@ -57,8 +55,6 @@ use std::sync::Arc;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error(transparent)]
-    Files(#[from] files::FilesError),
     #[error("the package: {0}")]
     Package(String),
     #[error("{0}: {1}")]
@@ -109,10 +105,7 @@ pub struct World {
     pub loot_tables: BTreeMap<String, LootTable>,
     /// What each of its professions adds to what mobs drop, by profession id, its items by full id.
     pub profession_drops: BTreeMap<String, Vec<ProfessionDrop>>,
-    /// Shared with each continent's ground, which reads its plates as they're wanted.
-    pub files: Arc<Files>,
-    /// Where its content comes from, world files or a package, shared with each continent's
-    /// ground.
+    /// Its package's content, shared with each continent's ground.
     pub source: Arc<Source>,
     /// Each continent's areas, from its regions.json.
     pub areas: BTreeMap<String, Vec<areas::Area>>,
@@ -372,23 +365,11 @@ impl World {
             .collect()
     }
 
-    /// Reads World package `slug` of `set`. Its `files` are the package's folder or release, for
-    /// what hashes it: what reads the world reads its `source`.
+    /// Reads World package `slug` of `set`.
     pub fn read_package(set: Arc<wanderdelve_source::PackageSet>, slug: &str) -> Result<Self, Error> {
-        let source = Source::package(set, slug).map_err(|e| Error::Package(e.to_string()))?;
-        let (root, release) = (source.folder.root().to_path_buf(), source.folder.is_release());
-        let files = if release {
-            Files::open(&root)?
-        } else {
-            Files::Folder(root)
-        };
-        Self::read_from(source, Arc::new(files))
-    }
-
-    fn read_from(source: Source, files: Arc<Files>) -> Result<Self, Error> {
-        let source = Arc::new(source);
+        let source = Arc::new(Source::package(set, slug).map_err(|e| Error::Package(e.to_string()))?);
         let info: WorldJson =
-            world_json(&source)?.ok_or_else(|| files::FilesError::NoWorld("the world".into()))?;
+            world_json(&source)?.ok_or_else(|| Error::Package("it has no settings".into()))?;
         if info.version != 2 {
             return Err(Error::Version(info.version));
         }
@@ -503,7 +484,6 @@ impl World {
                 .daily_reset
                 .filter(|h| (0..24).contains(h))
                 .map_or(DEFAULT_DAILY_RESET, |h| h as u32),
-            files,
             source: source.clone(),
             achievements: achievements::Achievements::default(),
         };

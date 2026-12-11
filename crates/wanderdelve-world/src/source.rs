@@ -49,6 +49,21 @@ impl Source {
         })
     }
 
+    /// A hash of every file of the World's package, by its path in it, for a server to say what
+    /// it runs.
+    pub fn hash(&self) -> Result<String, wanderdelve_source::Error> {
+        use sha2::{Digest, Sha256};
+        let mut h = Sha256::new();
+        for path in self.folder.walk("")? {
+            let bytes = self.folder.read(&path)?.unwrap_or_default();
+            h.update(path.as_bytes());
+            h.update([0]);
+            h.update((bytes.len() as u64).to_le_bytes());
+            h.update(&bytes);
+        }
+        Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
+    }
+
     /// The world's settings, its continents the Lands, each with its key.
     pub fn settings(&self) -> Result<Option<Value>, crate::Error> {
         let mut out = self.settings.clone();
