@@ -84,12 +84,6 @@
       "items": {
         "$ref": "#/$defs/subBiome"
       }
-    },
-    "number": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 4095,
-      "description": "in old-format world files only: what they keep for it. A package's biome keeps it in its metadata instead"
     }
   },
   "additionalProperties": false,

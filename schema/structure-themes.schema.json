@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "structure-themes.schema.json",
   "title": "Structure themes",
-  "description": "Structure themes, as data/stock/themes.json keeps the stock ones for fixture tests; the game reads each from a package's themes assets. See .agents/formats.md#themes.",
+  "description": "Structure themes; the game reads each from a package's themes assets. See .agents/formats.md#themes.",
   "type": "object",
   "required": [
     "styles",

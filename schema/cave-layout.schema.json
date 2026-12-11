@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "cave-layout.schema.json",
   "title": "caves/layout.json",
-  "description": "A continent's cave networks and their entrances, at places/continents/<c>/caves/layout.json.",
+  "description": "A Land's cave networks and their entrances: a package keeps each as a record of kind cave-networks or cave-entrances.",
   "type": "object",
   "required": ["version", "networks", "entrances"],
   "properties": {
