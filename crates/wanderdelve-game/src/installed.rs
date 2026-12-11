@@ -177,6 +177,34 @@ impl Packages {
         out
     }
 
+    /// One installed release of each package, in order of slug: the newest that meets what the
+    /// newest of the others and `needs` need of it, or else the newest.
+    pub fn newest_meeting(&self, needs: &[wanderdelve_source::manifest::Dependency]) -> Vec<Installed> {
+        let newest = self.newest();
+        let list = self.list();
+        newest
+            .iter()
+            .map(|last| {
+                let slug = &last.manifest.slug;
+                let wanted: Vec<_> = newest
+                    .iter()
+                    .flat_map(|p| &p.manifest.dependencies)
+                    .chain(needs)
+                    .filter(|d| &d.slug == slug)
+                    .filter_map(|d| d.version)
+                    .collect();
+                list.iter()
+                    .rev()
+                    .find(|p| {
+                        &p.manifest.slug == slug
+                            && wanted.iter().all(|least| p.manifest.version.meets(*least))
+                    })
+                    .unwrap_or(last)
+                    .clone()
+            })
+            .collect()
+    }
+
     /// The newest installed release that meets dependency `need`, with its hash: of its package,
     /// a version that meets its version (`Version::meets`), and of its hash where it names one.
     pub fn newest_fitting(

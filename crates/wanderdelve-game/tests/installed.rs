@@ -80,6 +80,20 @@ fn installed_packages_list_worlds_and_newest() {
     );
     assert_eq!(listed(packages.worlds()), ["small 1.0.0"]);
     assert_eq!(listed(packages.newest()), ["small 1.0.0", "stock-bits 0.10.0"]);
+    let needs = |version: &str| wanderdelve_source::manifest::Dependency {
+        slug: "stock-bits".into(),
+        version: Some(version.parse().unwrap()),
+        hash: None,
+    };
+    assert_eq!(
+        listed(packages.newest_meeting(&[needs("0.2.0")])),
+        ["small 1.0.0", "stock-bits 0.2.0"]
+    );
+    assert_eq!(
+        listed(packages.newest_meeting(&[needs("0.3.0")])),
+        ["small 1.0.0", "stock-bits 0.10.0"],
+        "none meets it, so the newest"
+    );
 }
 
 #[test]
