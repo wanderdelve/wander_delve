@@ -240,15 +240,10 @@ fn knights_world() -> Package {
     world
 }
 
-/// A World of sea that needs only the stock System, for its humans and knights.
+/// A World of sea, with the stock humans and knights.
 fn knights_at_sea() -> Package {
     use wanderdelve_source::testing::set_setting;
     let mut world = wanderdelve_source::testing::bare();
-    world.manifest.dependencies.push(wanderdelve_source::Dependency {
-        slug: "stock-system".into(),
-        version: Some("0.1.0".parse().unwrap()),
-        hash: None,
-    });
     let origins = serde_json::json!([{"origin": "stock-system:human", "spawns": [{"continent": "main", "at": [10, 20]}]}]);
     set_setting(&mut world, "origins", origins);
     set_setting(&mut world, "classes", serde_json::json!(["stock-system:knight"]));

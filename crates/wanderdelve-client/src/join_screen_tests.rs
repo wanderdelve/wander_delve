@@ -153,6 +153,7 @@ fn a_trusted_server_needs_only_your_name_but_takes_a_password() {
 #[test]
 fn a_server_running_a_world_from_its_folder_cant_be_joined() {
     let mut world = wanderdelve_source::testing::bare();
+    world.manifest.dependencies.clear();
     let (_dir, path, _set) = wanderdelve_source::testing::set_with(&mut world);
     let server = Server::on(&path);
     let (_data, mut shared) = fresh();

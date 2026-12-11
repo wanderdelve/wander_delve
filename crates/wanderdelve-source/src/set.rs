@@ -133,6 +133,25 @@ impl PackageSet {
         self.members.iter().find(|m| m.slug() == slug)
     }
 
+    /// The packages `slug` needs, those they need in turn and so on, in order of slug: the ones
+    /// it's played among. Another package in the set that it doesn't need isn't one.
+    pub fn needed_by(&self, slug: &str) -> Vec<&Member> {
+        let mut todo = vec![slug];
+        let mut needed: Vec<&str> = Vec::new();
+        while let Some(slug) = todo.pop() {
+            for d in self.get(slug).into_iter().flat_map(|m| &m.manifest.dependencies) {
+                if !needed.contains(&d.slug.as_str()) {
+                    needed.push(&d.slug);
+                    todo.push(&d.slug);
+                }
+            }
+        }
+        self.members
+            .iter()
+            .filter(|m| m.slug() != slug && needed.contains(&m.slug()))
+            .collect()
+    }
+
     pub fn len(&self) -> usize {
         self.members.len()
     }
@@ -217,6 +236,24 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn a_package_needs_what_it_and_its_dependencies_depend_on() {
+        let dir = tempfile::tempdir().unwrap();
+        package(dir.path(), "world", 1, vec![needs("stock-system", 1)]);
+        package(dir.path(), "stock-system", 1, vec![needs("stock-items", 1)]);
+        package(dir.path(), "stock-items", 1, vec![]);
+        package(dir.path(), "other-world", 1, vec![needs("stock-items", 1)]);
+        let set = PackageSet::in_folder(dir.path()).unwrap();
+        let slugs = |slug| {
+            set.needed_by(slug)
+                .into_iter()
+                .map(Member::slug)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(slugs("world"), ["stock-items", "stock-system"]);
+        assert!(slugs("stock-items").is_empty());
     }
 
     #[test]

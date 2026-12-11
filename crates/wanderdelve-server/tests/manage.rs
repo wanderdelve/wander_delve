@@ -187,7 +187,11 @@ fn warming_a_game_keeps_every_plates_mesh_in_its_cache() {
     let fixture =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../wanderdelve-source/testdata/package");
     let release = wanderdelve_source::release::build(&fixture).unwrap();
+    let items =
+        wanderdelve_source::release::build(&wanderdelve_source::testing::stock_folder().join("stock-items"))
+            .unwrap();
     let packages = wanderdelve_game::installed::Packages::new(dir.path().join("packages"));
+    packages.install(&items.bytes, None).unwrap();
     let world = packages.install(&release.bytes, None).unwrap();
     manage::make(dir.path(), "Fixture", &world).unwrap();
     let folder = dir.path().join("games/fixture");

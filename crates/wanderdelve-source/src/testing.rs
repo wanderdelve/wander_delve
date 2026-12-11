@@ -81,10 +81,18 @@ pub fn set_with(world: &mut Package) -> (TempDir, PathBuf, Arc<PackageSet>) {
     (dir, path, set)
 }
 
-/// A World with an empty main Land and nothing else, to change and play with `set_with`.
+/// A World with an empty main Land and nothing else, needing the stock items, creatures and
+/// System, to change and play with `set_with`.
 pub fn bare() -> Package {
-    use crate::{Land, Manifest};
+    use crate::{Dependency, Land, Manifest};
     let mut world = Package::new(Manifest::new("bare", "Bare"));
+    for slug in ["stock-creatures", "stock-items", "stock-system"] {
+        world.manifest.dependencies.push(Dependency {
+            slug: slug.into(),
+            version: Some("0.1.0".parse().expect("a version")),
+            hash: None,
+        });
+    }
     let mut settings = serde_json::Map::new();
     settings.insert("name".into(), "Bare".into());
     world

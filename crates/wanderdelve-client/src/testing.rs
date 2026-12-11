@@ -127,6 +127,8 @@ impl Server {
     /// The server on a World of sea, named Test server.
     pub fn at_sea() -> Server {
         let mut world = wanderdelve_source::testing::bare();
+        // Alone, so it hands out one package.
+        world.manifest.dependencies.clear();
         let origins = serde_json::json!([{"origin": "stock-system:human", "spawns": [{"continent": "main", "at": [10, 20]}]}]);
         wanderdelve_source::testing::set_setting(&mut world, "origins", origins);
         Server::of_world(&mut world)

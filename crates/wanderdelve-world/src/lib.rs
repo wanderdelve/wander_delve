@@ -907,6 +907,7 @@ mod tests {
     #[test]
     fn refuses_other_versions_and_what_isnt_a_package() {
         let mut world = wanderdelve_source::testing::bare();
+        world.manifest.dependencies.clear();
         wanderdelve_source::testing::set_setting(&mut world, "version", serde_json::json!(1));
         let (_dir, path, _set) = wanderdelve_source::testing::set_with(&mut world);
         assert!(matches!(World::open(&path), Err(Error::Version(1))));

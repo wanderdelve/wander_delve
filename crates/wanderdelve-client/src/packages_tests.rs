@@ -35,7 +35,8 @@ fn the_packages_object_definitions_are_read_once_and_kept() {
 fn a_package_worlds_play_draws_from_exactly_its_own_set() {
     let dir = testing::folder();
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../wanderdelve-source/testdata/package");
-    let set = Arc::new(wanderdelve_source::PackageSet::open(&[fixture]).unwrap());
+    let items = wanderdelve_source::testing::stock_folder().join("stock-items");
+    let set = Arc::new(wanderdelve_source::PackageSet::open(&[fixture, items]).unwrap());
     let slug = set.members()[0].slug().to_string();
     let source = wanderdelve_world::source::Source::package(set.clone(), &slug).unwrap();
     let theirs = crate::packages::of(Some(&source), &dir);
@@ -71,15 +72,19 @@ fn a_served_games_world_is_read_from_exactly_the_releases_it_runs() {
     let dir = tempfile::tempdir().unwrap();
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../wanderdelve-source/testdata/package");
     let release = wanderdelve_source::release::build(&fixture).unwrap();
-    let served = Package {
+    let items =
+        wanderdelve_source::release::build(&wanderdelve_source::testing::stock_folder().join("stock-items"))
+            .unwrap();
+    let as_served = |release: &wanderdelve_source::release::Release| Package {
         name: release.manifest.name.clone(),
         hash: release.hash.clone(),
         release: true,
         ..Default::default()
     };
+    let served = as_served(&release);
     let status = Status {
         world: served.clone(),
-        packages: vec![served],
+        packages: vec![served, as_served(&items)],
         ..Default::default()
     };
     assert!(
@@ -87,13 +92,13 @@ fn a_served_games_world_is_read_from_exactly_the_releases_it_runs() {
         "not installed here"
     );
 
-    wanderdelve_game::installed::Packages::new(dir.path())
-        .install(&release.bytes, None)
-        .unwrap();
+    let installed = wanderdelve_game::installed::Packages::new(dir.path());
+    installed.install(&items.bytes, None).unwrap();
+    installed.install(&release.bytes, None).unwrap();
     let source = crate::packages::served(&status, dir.path()).expect("installed");
     let world = &source;
     assert_eq!(world.slug, release.manifest.slug);
-    assert_eq!(world.set.len(), 1);
+    assert_eq!(world.set.len(), 2);
 
     let zipped = Status {
         world: Package {

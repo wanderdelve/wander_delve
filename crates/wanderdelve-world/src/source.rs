@@ -39,7 +39,7 @@ pub struct Source {
     pub records: Arc<Texts>,
     /// Each Land's key, settings and records, in order of key.
     pub lands: Vec<(String, Map<String, Value>, Arc<Texts>)>,
-    /// The set's other packages' records, by slug, in order of slug.
+    /// The records of the packages the World needs, and those they need, by slug, in order of slug.
     pub others: Vec<(String, Arc<Texts>)>,
 }
 
@@ -59,7 +59,7 @@ impl Source {
             lands.push((key, settings, records));
         }
         let mut others = Vec::new();
-        for m in set.members().iter().filter(|m| m.slug() != slug) {
+        for m in set.needed_by(slug) {
             others.push((m.slug().to_string(), Texts::read(&m.folder, "records")?));
         }
         Ok(Source {

@@ -3,5 +3,10 @@
   "name": "Fixture",
   "version": "0.1.0",
   "format": 1,
-  "dependencies": []
+  "dependencies": [
+    {
+      "slug": "stock-items",
+      "version": "0.1.0"
+    }
+  ]
 }
