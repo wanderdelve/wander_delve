@@ -1,0 +1,21 @@
+{
+  "id": "cat",
+  "name": "Cat",
+  "family": "critters",
+  "creatureType": "critter",
+  "look": {
+    "body": "housecat"
+  },
+  "classification": "trivial",
+  "variants": 3,
+  "reaction": "neutral",
+  "attack": {
+    "speed": 2
+  },
+  "abilities": ["critter/nip"],
+  "tags": ["critter"],
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

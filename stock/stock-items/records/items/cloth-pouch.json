@@ -1,0 +1,14 @@
+{
+  "id": "cloth-pouch",
+  "name": "Cloth Pouch",
+  "icon": "swap-bag",
+  "quality": "common",
+  "itemLevel": 25,
+  "slots": 6,
+  "colors": ["#b8a888", "#6a5a40"],
+  "price": 500,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

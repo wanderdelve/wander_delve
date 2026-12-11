@@ -1,0 +1,15 @@
+{
+  "id": "siege-hammer",
+  "name": "Siege Hammer",
+  "slot": "twoHand",
+  "weaponType": "maul",
+  "icon": "hammer-drop",
+  "quality": "common",
+  "itemLevel": 225,
+  "requiredLevel": 40,
+  "price": 55000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

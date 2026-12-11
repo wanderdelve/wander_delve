@@ -1,0 +1,23 @@
+{
+  "id": "chimera",
+  "name": "Chimera",
+  "family": "chimeras",
+  "skinnable": true,
+  "creatureType": "beast",
+  "look": {
+    "body": "chimera"
+  },
+  "classification": "elite",
+  "variants": 3,
+  "reaction": "hostile",
+  "levels": [45, 55],
+  "attack": {
+    "speed": 2
+  },
+  "abilities": ["beast/bite", "beast/rend"],
+  "tags": ["melee"],
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

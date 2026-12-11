@@ -1,0 +1,16 @@
+{
+  "id": "tempered-breastplate",
+  "name": "Tempered Breastplate",
+  "slot": "chest",
+  "armorType": "plate",
+  "colors": ["#b0b6bc", "#5a4030"],
+  "icon": "breastplate",
+  "quality": "common",
+  "itemLevel": 125,
+  "requiredLevel": 20,
+  "price": 4900,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

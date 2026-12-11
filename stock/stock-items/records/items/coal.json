@@ -1,0 +1,14 @@
+{
+  "id": "coal",
+  "name": "Coal",
+  "icon": "stone-sphere",
+  "quality": "common",
+  "itemLevel": 150,
+  "description": "Sold by smiths' suppliers, for steel.",
+  "price": 400,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

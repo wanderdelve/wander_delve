@@ -1,0 +1,14 @@
+{
+  "id": "gold-ore",
+  "name": "Gold Ore",
+  "icon": "rock",
+  "quality": "common",
+  "itemLevel": 155,
+  "description": "Smelted into bars.",
+  "price": 600,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "lamellar-bracers",
+  "name": "Lamellar Bracers",
+  "slot": "wrists",
+  "armorType": "chain",
+  "colors": ["#7a8088", "#6a3a2a"],
+  "icon": "bracer",
+  "quality": "common",
+  "itemLevel": 125,
+  "requiredLevel": 20,
+  "price": 2400,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

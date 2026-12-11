@@ -1,0 +1,15 @@
+{
+  "id": "cleaving-axe",
+  "name": "Cleaving Axe",
+  "slot": "twoHand",
+  "weaponType": "greataxe",
+  "icon": "crossed-axes",
+  "quality": "common",
+  "itemLevel": 225,
+  "requiredLevel": 40,
+  "price": 55000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

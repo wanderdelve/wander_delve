@@ -1,0 +1,16 @@
+{
+  "id": "steel-helm",
+  "name": "Steel Helm",
+  "slot": "head",
+  "armorType": "plate",
+  "colors": ["#c0c6cc", "#2a3a5a"],
+  "icon": "visored-helm",
+  "quality": "common",
+  "itemLevel": 175,
+  "requiredLevel": 30,
+  "price": 9800,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

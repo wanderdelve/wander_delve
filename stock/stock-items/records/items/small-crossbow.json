@@ -1,0 +1,15 @@
+{
+  "id": "small-crossbow",
+  "name": "Small Crossbow",
+  "slot": "twoHand",
+  "weaponType": "crossbow",
+  "icon": "arrow-flights",
+  "quality": "common",
+  "itemLevel": 15,
+  "requiredLevel": 1,
+  "price": 16,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

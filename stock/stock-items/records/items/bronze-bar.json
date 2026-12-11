@@ -1,0 +1,14 @@
+{
+  "id": "bronze-bar",
+  "name": "Bronze Bar",
+  "icon": "weight",
+  "quality": "common",
+  "itemLevel": 75,
+  "description": "Copper and tin, smelted together.",
+  "price": 100,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

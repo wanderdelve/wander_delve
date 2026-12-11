@@ -1,0 +1,15 @@
+{
+  "id": "knights-shield",
+  "name": "Knight's Shield",
+  "slot": "offHand",
+  "weaponType": "shield",
+  "icon": "templar-shield",
+  "quality": "common",
+  "itemLevel": 225,
+  "requiredLevel": 40,
+  "price": 33000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

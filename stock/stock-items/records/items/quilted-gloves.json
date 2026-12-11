@@ -1,0 +1,16 @@
+{
+  "id": "quilted-gloves",
+  "name": "Quilted Gloves",
+  "slot": "hands",
+  "armorType": "cloth",
+  "colors": ["#8a7a5a", "#4e4434"],
+  "icon": "gloves",
+  "quality": "common",
+  "itemLevel": 100,
+  "requiredLevel": 15,
+  "price": 1300,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

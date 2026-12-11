@@ -1,0 +1,14 @@
+{
+  "id": "scuffed-leather-bag",
+  "name": "Scuffed Leather Bag",
+  "icon": "shoulder-bag",
+  "quality": "common",
+  "itemLevel": 85,
+  "slots": 8,
+  "colors": ["#9a7050", "#3a2818"],
+  "price": 2500,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

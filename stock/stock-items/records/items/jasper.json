@@ -1,0 +1,13 @@
+{
+  "id": "jasper",
+  "name": "Jasper",
+  "icon": "crystal-ball",
+  "quality": "common",
+  "itemLevel": 50,
+  "price": 250,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

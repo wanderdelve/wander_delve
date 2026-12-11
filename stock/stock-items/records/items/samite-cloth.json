@@ -1,0 +1,14 @@
+{
+  "id": "samite-cloth",
+  "name": "Samite Cloth",
+  "icon": "rolled-cloth",
+  "quality": "common",
+  "itemLevel": 225,
+  "description": "Woven into bolts and bandages.",
+  "price": 300,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

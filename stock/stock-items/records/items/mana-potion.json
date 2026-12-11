@@ -1,0 +1,33 @@
+{
+  "id": "mana-potion",
+  "name": "Mana Potion",
+  "icon": "holy-water",
+  "quality": "common",
+  "itemLevel": 30,
+  "requiredLevel": 6,
+  "price": 50,
+  "stack": 10,
+  "consumed": true,
+  "use": {
+    "name": "Mana Potion",
+    "description": "Gives you back 730 to 970 mana. Potions share a 2 minute cooldown.",
+    "icon": "holy-water",
+    "target": "self",
+    "gcd": 0,
+    "cooldown": 120,
+    "cooldownGroup": "potion",
+    "noCrit": true,
+    "effects": [
+      {
+        "type": "resource",
+        "affects": "self",
+        "resource": "mana",
+        "amount": [730, 970]
+      }
+    ]
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

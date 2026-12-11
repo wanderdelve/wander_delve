@@ -1,0 +1,15 @@
+{
+  "id": "round-shield",
+  "name": "Round Shield",
+  "slot": "offHand",
+  "weaponType": "shield",
+  "icon": "templar-shield",
+  "quality": "common",
+  "itemLevel": 75,
+  "requiredLevel": 10,
+  "price": 1400,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

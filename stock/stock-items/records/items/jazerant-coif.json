@@ -1,0 +1,16 @@
+{
+  "id": "jazerant-coif",
+  "name": "Jazerant Coif",
+  "slot": "head",
+  "armorType": "chain",
+  "colors": ["#b0b4b8", "#6a5a3a"],
+  "icon": "visored-helm",
+  "quality": "common",
+  "itemLevel": 225,
+  "requiredLevel": 40,
+  "price": 20000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

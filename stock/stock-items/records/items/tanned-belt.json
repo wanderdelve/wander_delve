@@ -1,0 +1,16 @@
+{
+  "id": "tanned-belt",
+  "name": "Tanned Belt",
+  "slot": "waist",
+  "armorType": "leather",
+  "colors": ["#7a5232", "#4a301c"],
+  "icon": "belt-buckles",
+  "quality": "common",
+  "itemLevel": 50,
+  "requiredLevel": 5,
+  "price": 180,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

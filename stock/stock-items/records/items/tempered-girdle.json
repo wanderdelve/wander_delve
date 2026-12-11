@@ -1,0 +1,16 @@
+{
+  "id": "tempered-girdle",
+  "name": "Tempered Girdle",
+  "slot": "waist",
+  "armorType": "plate",
+  "colors": ["#b0b6bc", "#5a4030"],
+  "icon": "belt-buckles",
+  "quality": "common",
+  "itemLevel": 125,
+  "requiredLevel": 20,
+  "price": 2400,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

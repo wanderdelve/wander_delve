@@ -1,0 +1,16 @@
+{
+  "id": "banded-spaulders",
+  "name": "Banded Spaulders",
+  "slot": "shoulders",
+  "armorType": "chain",
+  "colors": ["#9a8a70", "#5a5048"],
+  "icon": "shoulder-armor",
+  "quality": "common",
+  "itemLevel": 100,
+  "requiredLevel": 15,
+  "price": 1900,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

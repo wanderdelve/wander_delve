@@ -1,0 +1,14 @@
+{
+  "id": "st-johns-wort",
+  "name": "St John's Wort",
+  "icon": "daisy",
+  "quality": "common",
+  "itemLevel": 230,
+  "description": "Brewed into potions.",
+  "price": 640,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

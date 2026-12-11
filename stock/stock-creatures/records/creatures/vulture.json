@@ -1,0 +1,24 @@
+{
+  "id": "vulture",
+  "name": "Vulture",
+  "family": "birds",
+  "creatureType": "beast",
+  "look": {
+    "body": "vulture"
+  },
+  "variants": 3,
+  "reaction": "hostile",
+  "levels": [1, 10],
+  "attack": {
+    "speed": 1.6
+  },
+  "abilities": ["beast/bite"],
+  "tags": ["melee"],
+  "health": 0.7,
+  "damage": 1.1,
+  "armor": 0.6,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

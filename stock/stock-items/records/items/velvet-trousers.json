@@ -1,0 +1,16 @@
+{
+  "id": "velvet-trousers",
+  "name": "Velvet Trousers",
+  "slot": "legs",
+  "armorType": "cloth",
+  "colors": ["#3a2a5a", "#8a6ab0"],
+  "icon": "leg-armor",
+  "quality": "common",
+  "itemLevel": 175,
+  "requiredLevel": 30,
+  "price": 13000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

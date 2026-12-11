@@ -1,0 +1,16 @@
+{
+  "id": "forged-girdle",
+  "name": "Forged Girdle",
+  "slot": "waist",
+  "armorType": "plate",
+  "colors": ["#9aa0a6", "#3a3a40"],
+  "icon": "belt-buckles",
+  "quality": "common",
+  "itemLevel": 100,
+  "requiredLevel": 15,
+  "price": 1300,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

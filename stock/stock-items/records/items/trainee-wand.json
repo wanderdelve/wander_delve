@@ -1,0 +1,15 @@
+{
+  "id": "trainee-wand",
+  "name": "Trainee's Wand",
+  "slot": "oneHand",
+  "weaponType": "wand",
+  "caster": true,
+  "icon": "crystal-wand",
+  "quality": "common",
+  "itemLevel": 5,
+  "requiredLevel": 1,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "id": "canvas-satchel",
+  "name": "Canvas Satchel",
+  "icon": "shoulder-bag",
+  "quality": "common",
+  "itemLevel": 75,
+  "slots": 8,
+  "colors": ["#a89870", "#5a4a30"],
+  "price": 2500,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

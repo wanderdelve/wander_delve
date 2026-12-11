@@ -1,0 +1,14 @@
+{
+  "id": "silver-rod",
+  "name": "Silver Rod",
+  "icon": "wizard-staff",
+  "quality": "common",
+  "itemLevel": 100,
+  "description": "Sold by enchanters' suppliers, to rune.",
+  "price": 200,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

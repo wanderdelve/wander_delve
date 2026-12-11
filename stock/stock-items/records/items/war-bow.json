@@ -1,0 +1,15 @@
+{
+  "id": "war-bow",
+  "name": "War Bow",
+  "slot": "twoHand",
+  "weaponType": "bow",
+  "icon": "bow-arrow",
+  "quality": "common",
+  "itemLevel": 175,
+  "requiredLevel": 30,
+  "price": 17000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

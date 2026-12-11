@@ -1,0 +1,32 @@
+{
+  "id": "strong-health-potion",
+  "name": "Strong Health Potion",
+  "icon": "heart-bottle",
+  "quality": "common",
+  "itemLevel": 90,
+  "requiredLevel": 18,
+  "price": 400,
+  "stack": 10,
+  "consumed": true,
+  "use": {
+    "name": "Strong Health Potion",
+    "description": "Gives you back 210 to 270 health. Potions share a 2 minute cooldown.",
+    "icon": "heart-bottle",
+    "target": "self",
+    "gcd": 0,
+    "cooldown": 120,
+    "cooldownGroup": "potion",
+    "noCrit": true,
+    "effects": [
+      {
+        "type": "heal",
+        "affects": "self",
+        "amount": [210, 270]
+      }
+    ]
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

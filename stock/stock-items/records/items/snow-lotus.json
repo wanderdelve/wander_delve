@@ -1,0 +1,14 @@
+{
+  "id": "snow-lotus",
+  "name": "Snow Lotus",
+  "icon": "lotus-flower",
+  "quality": "common",
+  "itemLevel": 290,
+  "description": "Brewed into potions.",
+  "price": 1600,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

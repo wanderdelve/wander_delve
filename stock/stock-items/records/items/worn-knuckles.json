@@ -1,0 +1,15 @@
+{
+  "id": "worn-knuckles",
+  "name": "Worn Knuckles",
+  "slot": "oneHand",
+  "weaponType": "fist",
+  "icon": "fist",
+  "quality": "common",
+  "itemLevel": 15,
+  "requiredLevel": 1,
+  "price": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

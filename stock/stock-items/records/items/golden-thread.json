@@ -1,0 +1,14 @@
+{
+  "id": "golden-thread",
+  "name": "Golden Thread",
+  "icon": "sewing-string",
+  "quality": "common",
+  "itemLevel": 225,
+  "description": "Sews cloth into gear.",
+  "price": 800,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

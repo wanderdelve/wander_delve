@@ -1,0 +1,14 @@
+{
+  "id": "light-hide",
+  "name": "Light Hide",
+  "icon": "animal-hide",
+  "quality": "uncommon",
+  "itemLevel": 5,
+  "description": "Cured with salt for the finest leather gear.",
+  "price": 120,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

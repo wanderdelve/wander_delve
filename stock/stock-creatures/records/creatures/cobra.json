@@ -1,0 +1,25 @@
+{
+  "id": "cobra",
+  "name": "Cobra",
+  "family": "serpents",
+  "skinnable": true,
+  "creatureType": "beast",
+  "look": {
+    "body": "cobra"
+  },
+  "variants": 1,
+  "reaction": "hostile",
+  "levels": [20, 32],
+  "attack": {
+    "speed": 1.4
+  },
+  "abilities": ["beast/bite"],
+  "tags": ["melee"],
+  "health": 0.85,
+  "damage": 1.15,
+  "armor": 0.85,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

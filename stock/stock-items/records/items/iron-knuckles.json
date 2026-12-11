@@ -1,0 +1,15 @@
+{
+  "id": "iron-knuckles",
+  "name": "Iron Knuckles",
+  "slot": "oneHand",
+  "weaponType": "fist",
+  "icon": "fist",
+  "quality": "common",
+  "itemLevel": 35,
+  "requiredLevel": 1,
+  "price": 220,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "id": "comfrey",
+  "name": "Comfrey",
+  "icon": "oak-leaf",
+  "quality": "common",
+  "itemLevel": 100,
+  "description": "Brewed into potions.",
+  "price": 86,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

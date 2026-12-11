@@ -1,0 +1,6454 @@
+{
+  "id": "monk",
+  "name": "Monk",
+  "description": "An unarmed fighter in leather who spends ki, which comes unevenly in a fight, on short buffs. A tank, a melee artist of combos or a caster of elements, all on agility.",
+  "notes": "Design in docs/classes/monk.md and plans/classes/monk-redesign.md.",
+  "colors": {
+    "major": "#2e7d5b",
+    "minor": "#e8d8a0"
+  },
+  "levelCurve": [
+    [1, 0.93],
+    [3, 0.76],
+    [5, 0.76],
+    [8, 0.73],
+    [10, 0.67],
+    [15, 0.64]
+  ],
+  "primaryStats": ["agility"],
+  "resources": [
+    {
+      "key": "ki",
+      "name": "Ki",
+      "kind": "points",
+      "color": "#80e0c0",
+      "max": 6,
+      "restsUp": true
+    }
+  ],
+  "armor": [
+    {
+      "type": "leather",
+      "level": 1
+    }
+  ],
+  "weapons": ["fist", "staff", "polearm"],
+  "offhands": ["fist"],
+  "startingGear": {
+    "weapon": "fist",
+    "offhand": "fist"
+  },
+  "abilities": [
+    {
+      "id": "palmsmnk",
+      "name": "Palm Strike",
+      "description": "A quick open-handed strike.",
+      "specializations": {
+        "artist": "Harder from behind, and its high beat gives an opening."
+      },
+      "level": 1,
+      "target": "enemy",
+      "range": "melee",
+      "school": "physical",
+      "icon": "punch",
+      "animation": "punch",
+      "clipSpeed": 1.2,
+      "visuals": [
+        {
+          "effect": "flare",
+          "when": "impact",
+          "colors": ["#e8d8a0", "#ffffff"],
+          "scale": 0.25,
+          "opacity": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "palmsmnk-builder-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03,
+          "if": [
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "scombmnk",
+                    "on": "self",
+                    "stacks": 2
+                  }
+                },
+                {
+                  "status": "susedmnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sound": "palmsmnk-builder-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05,
+          "if": [
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "scombmnk",
+                    "on": "self",
+                    "stacks": 2
+                  }
+                },
+                {
+                  "status": "susedmnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sound": "palmsmnk-ender-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03,
+          "if": [
+            {
+              "status": "scombmnk",
+              "on": "self",
+              "stacks": 2
+            },
+            {
+              "not": {
+                "status": "susedmnk",
+                "on": "self"
+              }
+            }
+          ]
+        },
+        {
+          "sound": "palmsmnk-ender-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05,
+          "if": [
+            {
+              "status": "scombmnk",
+              "on": "self",
+              "stacks": 2
+            },
+            {
+              "not": {
+                "status": "susedmnk",
+                "on": "self"
+              }
+            }
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.24
+          }
+        },
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.12,
+            "byMastery": 1
+          },
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "position": "behind"
+            },
+            {
+              "status": "sartomnk",
+              "on": "self"
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sopenmnk",
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "status": "scombmnk",
+              "on": "self",
+              "stacks": 2
+            },
+            {
+              "not": {
+                "status": "susedmnk",
+                "on": "self"
+              }
+            },
+            {
+              "status": "sart1mnk",
+              "on": "self"
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sinflmnk",
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "status": "scombmnk",
+              "on": "self",
+              "stacks": 2
+            },
+            {
+              "not": {
+                "status": "susedmnk",
+                "on": "self"
+              }
+            }
+          ]
+        },
+        {
+          "type": "consume",
+          "affects": "self",
+          "statuses": ["scombmnk", "susedmnk", "suse1mnk", "suse2mnk", "suse3mnk", "suse4mnk", "suse5mnk"],
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "anyOf": [
+                {
+                  "status": "scombmnk",
+                  "on": "self",
+                  "stacks": 2
+                },
+                {
+                  "status": "susedmnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "scombmnk",
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "scombmnk",
+                    "on": "self",
+                    "stacks": 2
+                  }
+                },
+                {
+                  "status": "susedmnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "susedmnk",
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "scombmnk",
+                    "on": "self",
+                    "stacks": 2
+                  }
+                },
+                {
+                  "status": "susedmnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "tags": ["rotation", "strike"]
+    },
+    {
+      "id": "risinmnk",
+      "name": "Rising Knee",
+      "description": "A driving knee on a short cooldown.",
+      "specializations": {
+        "artist": "Harder from the front, and its high beat makes your next strike sure to crit."
+      },
+      "level": 2,
+      "target": "enemy",
+      "range": "melee",
+      "school": "physical",
+      "cooldown": 6,
+      "icon": "high-kick",
+      "animation": "kick",
+      "lunge": 1,
+      "pause": 0.05,
+      "shake": 0.1,
+      "visuals": [
+        {
+          "effect": "flare",
+          "when": "impact",
+          "colors": ["#3fa37a", "#ffffff"],
+          "scale": 0.35,
+          "opacity": 0.5
+        },
+        {
+          "effect": "sparks",
+          "when": "impact",
+          "colors": ["#3fa37a", "#ffffff"],
+          "count": 8,
+          "scale": 0.4
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "risinmnk-builder-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03,
+          "if": [
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "scombmnk",
+                    "on": "self",
+                    "stacks": 2
+                  }
+                },
+                {
+                  "status": "susedmnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sound": "risinmnk-builder-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05,
+          "if": [
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "scombmnk",
+                    "on": "self",
+                    "stacks": 2
+                  }
+                },
+                {
+                  "status": "susedmnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sound": "risinmnk-ender-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03,
+          "if": [
+            {
+              "status": "scombmnk",
+              "on": "self",
+              "stacks": 2
+            },
+            {
+              "not": {
+                "status": "susedmnk",
+                "on": "self"
+              }
+            }
+          ]
+        },
+        {
+          "sound": "risinmnk-ender-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05,
+          "if": [
+            {
+              "status": "scombmnk",
+              "on": "self",
+              "stacks": 2
+            },
+            {
+              "not": {
+                "status": "susedmnk",
+                "on": "self"
+              }
+            }
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.36
+          }
+        },
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.18,
+            "byMastery": 1
+          },
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "position": "inFront"
+            },
+            {
+              "status": "sart2mnk",
+              "on": "self"
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "ssuremnk",
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "status": "scombmnk",
+              "on": "self",
+              "stacks": 2
+            },
+            {
+              "not": {
+                "status": "suse1mnk",
+                "on": "self"
+              }
+            },
+            {
+              "status": "sart2mnk",
+              "on": "self"
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sinflmnk",
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "status": "scombmnk",
+              "on": "self",
+              "stacks": 2
+            },
+            {
+              "not": {
+                "status": "suse1mnk",
+                "on": "self"
+              }
+            }
+          ]
+        },
+        {
+          "type": "consume",
+          "affects": "self",
+          "statuses": ["scombmnk", "susedmnk", "suse1mnk", "suse2mnk", "suse3mnk", "suse4mnk", "suse5mnk"],
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "anyOf": [
+                {
+                  "status": "scombmnk",
+                  "on": "self",
+                  "stacks": 2
+                },
+                {
+                  "status": "suse1mnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "scombmnk",
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "scombmnk",
+                    "on": "self",
+                    "stacks": 2
+                  }
+                },
+                {
+                  "status": "suse1mnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "suse1mnk",
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "scombmnk",
+                    "on": "self",
+                    "stacks": 2
+                  }
+                },
+                {
+                  "status": "suse1mnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "tags": ["rotation", "strike"]
+    },
+    {
+      "id": "centemnk",
+      "name": "Centering",
+      "description": "Spend a ki to center yourself: 12% more damage and 8% more crit chance for 10 s. Not while you're centered.",
+      "level": 1,
+      "target": "self",
+      "cost": [
+        {
+          "resource": "ki",
+          "amount": 1
+        }
+      ],
+      "gcd": 0,
+      "icon": "meditation",
+      "iconColors": ["#e05828", "#e8c040"],
+      "animation": "castSelf",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": ["#3fa37a", "#e8d8a0"],
+          "on": "caster",
+          "scale": 0.8,
+          "duration": 0.6,
+          "opacity": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "centemnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "centemnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "requires": [
+        {
+          "not": {
+            "status": "scentmnk",
+            "on": "self"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "scentmnk"
+        }
+      ],
+      "tags": ["cooldown", "ki"]
+    },
+    {
+      "id": "flyinmnk",
+      "name": "Flying Palm",
+      "description": "Throws a palm of ki at an enemy up to 30 ft away.",
+      "level": 6,
+      "target": "enemy",
+      "range": 30,
+      "school": "physical",
+      "cooldown": 8,
+      "speed": 60,
+      "icon": "punch-blast",
+      "animation": "punch",
+      "visuals": [
+        {
+          "effect": "bolt",
+          "when": "flight",
+          "colors": ["#3fa37a", "#e8d8a0"],
+          "scale": 0.45
+        },
+        {
+          "effect": "flare",
+          "when": "impact",
+          "colors": ["#e8d8a0", "#ffffff"],
+          "scale": 0.3,
+          "opacity": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "flyinmnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "flyinmnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.3
+          }
+        }
+      ],
+      "tags": ["rotation"]
+    },
+    {
+      "id": "mendimnk",
+      "name": "Mending Breath",
+      "description": "Spend 2 ki to breathe your wounds closed: a quarter of your health over 10 s.",
+      "level": 8,
+      "target": "self",
+      "cost": [
+        {
+          "resource": "ki",
+          "amount": 2
+        }
+      ],
+      "gcd": 0,
+      "icon": "regeneration",
+      "iconColors": ["#6098e0", "#e8c040"],
+      "animation": "castSelf",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": ["#3fa37a", "#f4f0c8"],
+          "on": "caster",
+          "scale": 0.8,
+          "duration": 0.6,
+          "opacity": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "mendimnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "mendimnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "smendmnk"
+        }
+      ],
+      "tags": ["defensive", "ki"]
+    },
+    {
+      "id": "stunnmnk",
+      "name": "Stunning Fist",
+      "description": "Spend a ki on a strike that takes a person or a beast out for 30 s. Damage breaks it. One at a time.",
+      "level": 8,
+      "target": "enemy",
+      "range": "melee",
+      "school": "physical",
+      "cost": [
+        {
+          "resource": "ki",
+          "amount": 1
+        }
+      ],
+      "cooldown": 10,
+      "creatureTypes": ["humanoid", "beast"],
+      "icon": "knockout",
+      "iconColors": ["#a070e8", "#e0b030"],
+      "animation": "punch",
+      "pause": 0.08,
+      "visuals": [
+        {
+          "effect": "shockwave",
+          "when": "impact",
+          "colors": ["#e8d8a0", "#ffffff"],
+          "at": "chest",
+          "facing": "camera",
+          "sizeEnd": 5,
+          "lifetime": 0.3,
+          "opacity": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stunnmnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stunnmnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "sstunmnk"
+        }
+      ],
+      "tags": ["utility"]
+    },
+    {
+      "id": "risi1mnk",
+      "name": "Rising Tempo",
+      "description": "Quicken your pace: 25% more haste for 15 s.",
+      "level": 10,
+      "target": "self",
+      "cooldown": 90,
+      "gcd": 0,
+      "icon": "sun-radiations",
+      "iconColors": ["#e85020", "#f08838"],
+      "animation": "shout",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": ["#e8d8a0", "#ffffff"],
+          "on": "caster",
+          "scale": 0.8,
+          "duration": 0.6,
+          "opacity": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "risi1mnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "risi1mnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "srisimnk"
+        }
+      ],
+      "tags": ["cooldown"]
+    },
+    {
+      "id": "tumblmnk",
+      "name": "Tumble",
+      "description": "Roll 25 ft forward, out of whatever roots or slows you. Holds two charges.",
+      "level": 12,
+      "target": "self",
+      "cooldown": 20,
+      "charges": 2,
+      "gcd": 0,
+      "icon": "dodging",
+      "iconColors": ["#30c0a8"],
+      "animation": "roll",
+      "sounds": [
+        {
+          "sound": "tumblmnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "tumblmnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "effects": [
+        {
+          "type": "move",
+          "affects": "self",
+          "kind": "dash",
+          "distance": 25
+        },
+        {
+          "type": "dispel",
+          "affects": "self",
+          "dispels": ["root", "slow"],
+          "count": 5
+        }
+      ],
+      "tags": ["utility"]
+    },
+    {
+      "id": "stillmnk",
+      "name": "Stillness",
+      "description": "Spend a ki to sit still for 6 s, healing 80% of your health. Damage or acting breaks it. Every 2 minutes.",
+      "level": 14,
+      "target": "self",
+      "cost": [
+        {
+          "resource": "ki",
+          "amount": 1
+        }
+      ],
+      "gcd": 0,
+      "icon": "lotus-flower",
+      "iconColors": ["#4088e0", "#f0d050"],
+      "animation": "castSelf",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": ["#3fa37a", "#ffffff"],
+          "on": "caster",
+          "scale": 0.8,
+          "duration": 0.6,
+          "opacity": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stillmnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stillmnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "cooldown": 120,
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sstilmnk"
+        }
+      ],
+      "tags": ["defensive", "ki"]
+    },
+    {
+      "id": "shroumnk",
+      "name": "Shroud",
+      "description": "Still your breath and fade from sight, out of combat.",
+      "level": 20,
+      "target": "self",
+      "cooldown": 6,
+      "gcd": 0,
+      "requires": [
+        {
+          "inCombat": false
+        }
+      ],
+      "icon": "ninja-mask",
+      "animation": "castSelf",
+      "sounds": [
+        {
+          "sound": "shroumnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "shroumnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sshromnk"
+        }
+      ],
+      "tags": ["utility"]
+    },
+    {
+      "id": "sweepmnk",
+      "name": "Sweeping Kick",
+      "description": "A spinning kick at every enemy within 24 ft, each for about a fifth of a strike: for swarms.",
+      "level": 22,
+      "target": "none",
+      "school": "physical",
+      "icon": "wind-slap",
+      "animation": "spinningKick",
+      "visuals": [
+        {
+          "effect": "shockwave",
+          "when": "cast",
+          "colors": ["#3fa37a", "#e8d8a0"],
+          "on": "caster",
+          "sizeEnd": 16,
+          "lifetime": 0.35,
+          "opacity": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "sweepmnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "sweepmnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "enemies",
+          "radius": 24,
+          "amount": {
+            "attackPower": 0.1
+          }
+        }
+      ],
+      "tags": ["rotation"]
+    },
+    {
+      "id": "handemnk",
+      "name": "Hand Edge",
+      "description": "A chop to the throat that stops a cast and locks its school for 3 s.",
+      "level": 24,
+      "target": "enemy",
+      "range": "melee",
+      "school": "physical",
+      "cooldown": 15,
+      "gcd": 0,
+      "icon": "cut-palm",
+      "iconColors": ["#c888f0"],
+      "animation": "punch",
+      "sounds": [
+        {
+          "sound": "handemnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "handemnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "effects": [
+        {
+          "type": "interrupt",
+          "affects": "target",
+          "lockout": 3
+        }
+      ],
+      "tags": ["utility"]
+    },
+    {
+      "id": "echoimnk",
+      "name": "Echoing Palm",
+      "description": "Spend 2 ki: for 8 s every strike lands again 2 s later, for half.",
+      "level": 26,
+      "target": "self",
+      "cost": [
+        {
+          "resource": "ki",
+          "amount": 2
+        }
+      ],
+      "gcd": 0,
+      "icon": "echo-ripples",
+      "iconColors": ["#f07830", "#e0b030"],
+      "animation": "castSelf",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": ["#8fc8e8", "#e0eef8"],
+          "on": "caster",
+          "scale": 0.8,
+          "duration": 0.6,
+          "opacity": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "echoimnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "echoimnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sechomnk"
+        }
+      ],
+      "tags": ["cooldown", "ki"]
+    },
+    {
+      "id": "unshamnk",
+      "name": "Unshaken",
+      "description": "You and allies within 30 ft can't be feared, stunned, knocked back, rooted or put to sleep for 6 s: the Monk's group cooldown.",
+      "level": 30,
+      "target": "self",
+      "cooldown": 120,
+      "gcd": 0,
+      "icon": "mountain-climbing",
+      "iconColors": ["#3880e0", "#70b8f0"],
+      "animation": "shout",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": ["#e8d8a0", "#3fa37a"],
+          "on": "caster",
+          "scale": 0.8,
+          "duration": 0.6,
+          "opacity": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "unshamnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "unshamnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "effects": [
+        {
+          "type": "status",
+          "affects": "allies",
+          "status": "sunshmnk",
+          "radius": 30
+        }
+      ],
+      "tags": ["cooldown", "group"]
+    },
+    {
+      "id": "lowswmnk",
+      "name": "Low Sweep",
+      "description": "Sweeps the legs of every enemy within 24 ft, stunning them for 3 s.",
+      "level": 35,
+      "target": "none",
+      "school": "physical",
+      "cooldown": 60,
+      "icon": "boot-kick",
+      "iconColors": ["#8860e0"],
+      "animation": "spinningKick",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "enemies",
+          "radius": 24,
+          "status": "sswepmnk"
+        }
+      ],
+      "tags": ["utility"],
+      "sounds": [
+        {
+          "sound": "lowswmnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "lowswmnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "kisurmnk",
+      "name": "Ki Surge",
+      "description": "Gather yourself at once: gain 3 ki.",
+      "level": 60,
+      "target": "self",
+      "cooldown": 120,
+      "gcd": 0,
+      "icon": "embrassed-energy",
+      "iconColors": ["#f0d050"],
+      "animation": "castBig",
+      "effects": [
+        {
+          "type": "resource",
+          "affects": "self",
+          "resource": "ki",
+          "amount": 3
+        }
+      ],
+      "tags": ["cooldown", "ki"],
+      "sounds": [
+        {
+          "sound": "kisurmnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "kisurmnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "unbromnk",
+      "name": "Unbroken",
+      "description": "Take 40% less damage for 10 s.",
+      "level": 52,
+      "target": "self",
+      "cooldown": 180,
+      "gcd": 0,
+      "icon": "stone-sphere",
+      "iconColors": ["#4890e8"],
+      "animation": "castSelf",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sunbrmnk"
+        }
+      ],
+      "tags": ["defensive"],
+      "sounds": [
+        {
+          "sound": "unbromnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "unbromnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "steptmnk",
+      "name": "Step Through",
+      "description": "Step through the space ahead: 30 ft forward, at once. Holds two charges.",
+      "level": 20,
+      "target": "self",
+      "cooldown": 20,
+      "charges": 2,
+      "gcd": 0,
+      "icon": "teleport",
+      "iconColors": ["#40d0c0"],
+      "animation": "none",
+      "effects": [
+        {
+          "type": "move",
+          "affects": "self",
+          "kind": "blink",
+          "distance": 30
+        }
+      ],
+      "tags": ["utility"],
+      "sounds": [
+        {
+          "sound": "steptmnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "steptmnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "wayofmnk",
+      "name": "Way of Iron",
+      "description": "Shared Breath: each ki you spend gives allies within 90 ft (not you) a shield of 2% of their health. One way at a time, chosen before the pull.",
+      "level": 16,
+      "target": "self",
+      "gcd": 0,
+      "cooldown": 3,
+      "requires": [
+        {
+          "inCombat": false
+        }
+      ],
+      "icon": "meditation",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "swayomnk"
+        }
+      ],
+      "tags": ["utility", "group"],
+      "sounds": [
+        {
+          "sound": "wayofmnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "wayo1mnk",
+      "name": "Way of Wind",
+      "description": "Shared Breath: each ki you spend gives allies within 90 ft (not you) 4% more haste for 4 s. One way at a time, chosen before the pull.",
+      "level": 16,
+      "target": "self",
+      "gcd": 0,
+      "cooldown": 3,
+      "requires": [
+        {
+          "inCombat": false
+        }
+      ],
+      "icon": "meditation",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sway1mnk"
+        }
+      ],
+      "tags": ["utility", "group"],
+      "sounds": [
+        {
+          "sound": "wayo1mnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "wayo2mnk",
+      "name": "Way of Water",
+      "description": "Shared Breath: each ki you spend gives allies within 90 ft (not you) 2% of their health healed over 4 s. One way at a time, chosen before the pull.",
+      "level": 16,
+      "target": "self",
+      "gcd": 0,
+      "cooldown": 3,
+      "requires": [
+        {
+          "inCombat": false
+        }
+      ],
+      "icon": "meditation",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sway2mnk"
+        }
+      ],
+      "tags": ["utility", "group"],
+      "sounds": [
+        {
+          "sound": "wayo2mnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "beckomnk",
+      "name": "Beckon",
+      "description": "Beckon an enemy: it attacks you.",
+      "level": 10,
+      "target": "enemy",
+      "range": 60,
+      "cooldown": 8,
+      "gcd": 0,
+      "icon": "beckon",
+      "animation": "shout",
+      "effects": [
+        {
+          "type": "taunt",
+          "affects": "target",
+          "duration": 3
+        }
+      ],
+      "tags": ["utility"],
+      "sounds": [
+        {
+          "sound": "beckomnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "beckomnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "callimnk",
+      "name": "Calling Palm",
+      "description": "Throws a palm of ki at an enemy up to 90 ft away, striking everything within 24 ft of it with three times the threat: the pull.",
+      "level": 10,
+      "target": "enemy",
+      "range": 90,
+      "cooldown": 15,
+      "speed": 70,
+      "school": "physical",
+      "icon": "punch-blast",
+      "animation": "punch",
+      "visuals": [
+        {
+          "effect": "bolt",
+          "when": "flight",
+          "colors": ["#7fbf4a", "#d9a441"],
+          "scale": 0.5
+        },
+        {
+          "effect": "shockwave",
+          "when": "impact",
+          "colors": ["#7fbf4a", "#d9a441"],
+          "sizeEnd": 8,
+          "lifetime": 0.35,
+          "opacity": 0.4,
+          "facing": "ground"
+        }
+      ],
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "enemies",
+          "amount": {
+            "attackPower": 0.2
+          },
+          "around": "target",
+          "radius": 24
+        },
+        {
+          "type": "threat",
+          "affects": "enemies",
+          "around": "target",
+          "radius": 24,
+          "multiply": 3
+        }
+      ],
+      "tags": ["rotation", "pull"],
+      "replaces": "flyinmnk",
+      "sounds": [
+        {
+          "sound": "callimnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "callimnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "whirlmnk",
+      "name": "Whirling Leaves",
+      "description": "Strikes every enemy within 30 ft and draws their eyes to you.",
+      "level": 10,
+      "target": "none",
+      "cooldown": 8,
+      "school": "physical",
+      "icon": "wind-slap",
+      "animation": "spinningKick",
+      "visuals": [
+        {
+          "effect": "shockwave",
+          "when": "cast",
+          "colors": ["#7fbf4a", "#d9a441"],
+          "on": "caster",
+          "sizeEnd": 18,
+          "lifetime": 0.4,
+          "opacity": 0.5
+        }
+      ],
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "enemies",
+          "radius": 30,
+          "amount": {
+            "attackPower": 0.1
+          }
+        },
+        {
+          "type": "threat",
+          "affects": "enemies",
+          "radius": 30,
+          "multiply": 1.5
+        }
+      ],
+      "tags": ["rotation", "aoe"],
+      "replaces": "sweepmnk",
+      "sounds": [
+        {
+          "sound": "whirlmnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "whirlmnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "oakpamnk",
+      "name": "Oak Palm",
+      "description": "A rooted strike that holds an enemy's eye and mends you a little.",
+      "level": 14,
+      "target": "enemy",
+      "range": "melee",
+      "school": "physical",
+      "cooldown": 6,
+      "icon": "oak",
+      "animation": "punch",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.3
+          }
+        },
+        {
+          "type": "heal",
+          "affects": "self",
+          "amount": {
+            "maxHealth": 0.02
+          }
+        }
+      ],
+      "tags": ["rotation", "strike"],
+      "sounds": [
+        {
+          "sound": "oakpamnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "oakpamnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "returmnk",
+      "name": "Return the Blow",
+      "description": "After you dodge or parry, strike back hard.",
+      "level": 16,
+      "target": "enemy",
+      "range": "melee",
+      "school": "physical",
+      "cooldown": 4,
+      "requires": [
+        {
+          "status": "slighmnk",
+          "on": "self"
+        }
+      ],
+      "icon": "return-arrow",
+      "animation": "kick",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.45
+          }
+        }
+      ],
+      "tags": ["rotation", "strike"],
+      "sounds": [
+        {
+          "sound": "returmnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "returmnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "leafdmnk",
+      "name": "Leaf Dance",
+      "description": "Spend 2 ki to dodge every melee blow for 3 s. Every 20 s.",
+      "level": 10,
+      "target": "self",
+      "cost": [
+        {
+          "resource": "ki",
+          "amount": 2
+        }
+      ],
+      "gcd": 0,
+      "icon": "falling-leaf",
+      "iconColors": ["#58a8f0", "#e0b030"],
+      "animation": "castSelf",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": ["#7fbf4a", "#d9a441"],
+          "on": "caster",
+          "scale": 0.8,
+          "duration": 0.6,
+          "opacity": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "leafdmnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "leafdmnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "cooldown": 20,
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sleafmnk"
+        }
+      ],
+      "tags": ["defensive", "ki"],
+      "replaces": "centemnk"
+    },
+    {
+      "id": "rootemnk",
+      "name": "Rooted Mountain",
+      "description": "Root yourself: 30% more health for 15 s, and nothing knocks you about.",
+      "level": 20,
+      "target": "self",
+      "cooldown": 180,
+      "gcd": 0,
+      "icon": "mountain-road",
+      "iconColors": ["#3880e0", "#60a8f0"],
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sroo4mnk"
+        }
+      ],
+      "tags": ["cooldown"],
+      "sounds": [
+        {
+          "sound": "rootemnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "rootemnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "stonemnk",
+      "name": "Stone Body",
+      "description": "Spend 3 ki to turn to stone: half damage for 5 s, for the hits you see coming.",
+      "level": 18,
+      "target": "self",
+      "cost": [
+        {
+          "resource": "ki",
+          "amount": 3
+        }
+      ],
+      "gcd": 0,
+      "icon": "stone-block",
+      "iconColors": ["#3880e0", "#d8a828"],
+      "animation": "castSelf",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": ["#a88a5a", "#e0c890"],
+          "on": "caster",
+          "scale": 0.8,
+          "duration": 0.6,
+          "opacity": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stonemnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "ssto1mnk"
+        }
+      ],
+      "tags": ["defensive", "ki"]
+    },
+    {
+      "id": "rollimnk",
+      "name": "Rolling Water",
+      "description": "Spend 2 ki to arm the water for a minute: when a hit would take you below 40% health, or kill you, half of it and of every hit for 8 s lands over the next 12 s.",
+      "level": 28,
+      "target": "self",
+      "cost": [
+        {
+          "resource": "ki",
+          "amount": 2
+        }
+      ],
+      "gcd": 0,
+      "icon": "wave-crest",
+      "iconColors": ["#70b8f0", "#e8c040"],
+      "animation": "castSelf",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": ["#8fd8ff", "#ffffff"],
+          "on": "caster",
+          "scale": 0.8,
+          "duration": 0.6,
+          "opacity": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "rollimnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "srol1mnk"
+        }
+      ],
+      "tags": ["defensive", "ki"]
+    },
+    {
+      "id": "ringomnk",
+      "name": "Ring of Calm",
+      "description": "Every enemy within 60 ft turns to attack you.",
+      "level": 50,
+      "target": "none",
+      "cooldown": 60,
+      "gcd": 0,
+      "icon": "ringed-planet",
+      "effects": [
+        {
+          "type": "taunt",
+          "affects": "enemies",
+          "radius": 60,
+          "duration": 3
+        }
+      ],
+      "tags": ["utility"],
+      "sounds": [
+        {
+          "sound": "ringomnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "ringomnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "wardsmnk",
+      "name": "Ward Step",
+      "description": "Leap to an ally up to 40 ft away.",
+      "level": 20,
+      "target": "ally",
+      "range": 40,
+      "cooldown": 25,
+      "gcd": 0,
+      "requires": [
+        {
+          "targetIs": "other"
+        }
+      ],
+      "icon": "jump-across",
+      "iconColors": ["#20a898"],
+      "effects": [
+        {
+          "type": "move",
+          "affects": "self",
+          "kind": "leap",
+          "to": "target",
+          "height": 6
+        }
+      ],
+      "tags": ["utility"],
+      "sounds": [
+        {
+          "sound": "wardsmnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "wardsmnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "weathmnk",
+      "name": "Weather the Storm",
+      "description": "Heal 2% of your health each second for 12 s.",
+      "level": 40,
+      "target": "self",
+      "cooldown": 120,
+      "gcd": 0,
+      "icon": "heart-wings",
+      "iconColors": ["#5aa0e8"],
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sweatmnk"
+        }
+      ],
+      "tags": ["cooldown"],
+      "sounds": [
+        {
+          "sound": "weathmnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "rebukmnk",
+      "name": "Rebuke",
+      "description": "A sharp rebuke, hardest within 3 s of being hit. High beat: you flip behind your target.",
+      "level": 10,
+      "target": "enemy",
+      "range": "melee",
+      "school": "physical",
+      "icon": "fist",
+      "animation": "punch",
+      "visuals": [
+        {
+          "effect": "flare",
+          "when": "impact",
+          "colors": ["#8fc8e8", "#ffffff"],
+          "scale": 0.25,
+          "opacity": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "rebukmnk-builder-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03,
+          "if": [
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "scombmnk",
+                    "on": "self",
+                    "stacks": 2
+                  }
+                },
+                {
+                  "status": "susedmnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sound": "rebukmnk-builder-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05,
+          "if": [
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "scombmnk",
+                    "on": "self",
+                    "stacks": 2
+                  }
+                },
+                {
+                  "status": "susedmnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sound": "rebukmnk-ender-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03,
+          "if": [
+            {
+              "status": "scombmnk",
+              "on": "self",
+              "stacks": 2
+            },
+            {
+              "not": {
+                "status": "susedmnk",
+                "on": "self"
+              }
+            }
+          ]
+        },
+        {
+          "sound": "rebukmnk-ender-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05,
+          "if": [
+            {
+              "status": "scombmnk",
+              "on": "self",
+              "stacks": 2
+            },
+            {
+              "not": {
+                "status": "susedmnk",
+                "on": "self"
+              }
+            }
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.3
+          }
+        },
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.15,
+            "byMastery": 1
+          },
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "since": "damageTaken",
+              "below": 3
+            }
+          ]
+        },
+        {
+          "type": "move",
+          "affects": "self",
+          "kind": "behind",
+          "to": "target",
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "status": "scombmnk",
+              "on": "self",
+              "stacks": 2
+            },
+            {
+              "not": {
+                "status": "suse3mnk",
+                "on": "self"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sinflmnk",
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "status": "scombmnk",
+              "on": "self",
+              "stacks": 2
+            },
+            {
+              "not": {
+                "status": "suse3mnk",
+                "on": "self"
+              }
+            }
+          ]
+        },
+        {
+          "type": "consume",
+          "affects": "self",
+          "statuses": ["scombmnk", "susedmnk", "suse1mnk", "suse2mnk", "suse3mnk", "suse4mnk", "suse5mnk"],
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "anyOf": [
+                {
+                  "status": "scombmnk",
+                  "on": "self",
+                  "stacks": 2
+                },
+                {
+                  "status": "suse3mnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "scombmnk",
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "scombmnk",
+                    "on": "self",
+                    "stacks": 2
+                  }
+                },
+                {
+                  "status": "suse3mnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "suse3mnk",
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "scombmnk",
+                    "on": "self",
+                    "stacks": 2
+                  }
+                },
+                {
+                  "status": "suse3mnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "tags": ["rotation", "strike"],
+      "replaces": "flyinmnk"
+    },
+    {
+      "id": "seizemnk",
+      "name": "Seized Opening",
+      "description": "Strike through an opening, much harder while you have one, and take it. High beat: a heavy blow.",
+      "level": 16,
+      "target": "enemy",
+      "range": "melee",
+      "school": "physical",
+      "icon": "open-wound",
+      "animation": "kick",
+      "visuals": [
+        {
+          "effect": "flare",
+          "when": "impact",
+          "colors": ["#8fc8e8", "#ffffff"],
+          "scale": 0.35,
+          "opacity": 0.5
+        },
+        {
+          "effect": "sparks",
+          "when": "impact",
+          "colors": ["#8fc8e8", "#ffffff"],
+          "count": 8,
+          "scale": 0.4
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "seizemnk-builder-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03,
+          "if": [
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "scombmnk",
+                    "on": "self",
+                    "stacks": 2
+                  }
+                },
+                {
+                  "status": "susedmnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sound": "seizemnk-builder-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05,
+          "if": [
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "scombmnk",
+                    "on": "self",
+                    "stacks": 2
+                  }
+                },
+                {
+                  "status": "susedmnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sound": "seizemnk-ender-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03,
+          "if": [
+            {
+              "status": "scombmnk",
+              "on": "self",
+              "stacks": 2
+            },
+            {
+              "not": {
+                "status": "susedmnk",
+                "on": "self"
+              }
+            }
+          ]
+        },
+        {
+          "sound": "seizemnk-ender-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05,
+          "if": [
+            {
+              "status": "scombmnk",
+              "on": "self",
+              "stacks": 2
+            },
+            {
+              "not": {
+                "status": "susedmnk",
+                "on": "self"
+              }
+            }
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.3
+          }
+        },
+        {
+          "type": "consume",
+          "affects": "self",
+          "statuses": ["sopenmnk"],
+          "when": [
+            {
+              "status": "sopenmnk",
+              "on": "self"
+            }
+          ]
+        },
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.3,
+            "byMastery": 1
+          },
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "status": "sopenmnk",
+              "on": "self"
+            }
+          ]
+        },
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.5
+          },
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "status": "scombmnk",
+              "on": "self",
+              "stacks": 2
+            },
+            {
+              "not": {
+                "status": "suse2mnk",
+                "on": "self"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sinflmnk",
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "status": "scombmnk",
+              "on": "self",
+              "stacks": 2
+            },
+            {
+              "not": {
+                "status": "suse2mnk",
+                "on": "self"
+              }
+            }
+          ]
+        },
+        {
+          "type": "consume",
+          "affects": "self",
+          "statuses": ["scombmnk", "susedmnk", "suse1mnk", "suse2mnk", "suse3mnk", "suse4mnk", "suse5mnk"],
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "anyOf": [
+                {
+                  "status": "scombmnk",
+                  "on": "self",
+                  "stacks": 2
+                },
+                {
+                  "status": "suse2mnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "scombmnk",
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "scombmnk",
+                    "on": "self",
+                    "stacks": 2
+                  }
+                },
+                {
+                  "status": "suse2mnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "suse2mnk",
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "scombmnk",
+                    "on": "self",
+                    "stacks": 2
+                  }
+                },
+                {
+                  "status": "suse2mnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "tags": ["rotation", "strike"]
+    },
+    {
+      "id": "swiftmnk",
+      "name": "Swift Hands",
+      "description": "Spend 2 ki: 20% more haste for 10 s.",
+      "level": 55,
+      "target": "self",
+      "cost": [
+        {
+          "resource": "ki",
+          "amount": 2
+        }
+      ],
+      "gcd": 0,
+      "icon": "sprint",
+      "iconColors": ["#e86830", "#f0d050"],
+      "animation": "castSelf",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": ["#8fc8e8", "#e0eef8"],
+          "on": "caster",
+          "scale": 0.8,
+          "duration": 0.6,
+          "opacity": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "swiftmnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "swiftmnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sswifmnk"
+        }
+      ],
+      "tags": ["cooldown", "ki"]
+    },
+    {
+      "id": "keensmnk",
+      "name": "Keen Strike",
+      "description": "A sharpened strike, hardest within 3 s of a crit. High beat: it cleaves into up to 2 more enemies within 24 ft for a fifth.",
+      "level": 24,
+      "target": "enemy",
+      "range": "melee",
+      "school": "physical",
+      "icon": "sharp-smile",
+      "animation": "punch",
+      "visuals": [
+        {
+          "effect": "flare",
+          "when": "impact",
+          "colors": ["#8fc8e8", "#ffffff"],
+          "scale": 0.25,
+          "opacity": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "keensmnk-builder-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03,
+          "if": [
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "scombmnk",
+                    "on": "self",
+                    "stacks": 2
+                  }
+                },
+                {
+                  "status": "susedmnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sound": "keensmnk-builder-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05,
+          "if": [
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "scombmnk",
+                    "on": "self",
+                    "stacks": 2
+                  }
+                },
+                {
+                  "status": "susedmnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sound": "keensmnk-ender-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03,
+          "if": [
+            {
+              "status": "scombmnk",
+              "on": "self",
+              "stacks": 2
+            },
+            {
+              "not": {
+                "status": "susedmnk",
+                "on": "self"
+              }
+            }
+          ]
+        },
+        {
+          "sound": "keensmnk-ender-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05,
+          "if": [
+            {
+              "status": "scombmnk",
+              "on": "self",
+              "stacks": 2
+            },
+            {
+              "not": {
+                "status": "susedmnk",
+                "on": "self"
+              }
+            }
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.33
+          }
+        },
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.165,
+            "byMastery": 1
+          },
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "status": "skeenmnk",
+              "on": "self"
+            }
+          ]
+        },
+        {
+          "type": "damage",
+          "affects": "enemies",
+          "around": "target",
+          "radius": 24,
+          "max": 2,
+          "exceptTarget": true,
+          "amount": {
+            "attackPower": 0.07
+          },
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "status": "scombmnk",
+              "on": "self",
+              "stacks": 2
+            },
+            {
+              "not": {
+                "status": "suse5mnk",
+                "on": "self"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sinflmnk",
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "status": "scombmnk",
+              "on": "self",
+              "stacks": 2
+            },
+            {
+              "not": {
+                "status": "suse5mnk",
+                "on": "self"
+              }
+            }
+          ]
+        },
+        {
+          "type": "consume",
+          "affects": "self",
+          "statuses": ["scombmnk", "susedmnk", "suse1mnk", "suse2mnk", "suse3mnk", "suse4mnk", "suse5mnk"],
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "anyOf": [
+                {
+                  "status": "scombmnk",
+                  "on": "self",
+                  "stacks": 2
+                },
+                {
+                  "status": "suse5mnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "scombmnk",
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "scombmnk",
+                    "on": "self",
+                    "stacks": 2
+                  }
+                },
+                {
+                  "status": "suse5mnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "suse5mnk",
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "scombmnk",
+                    "on": "self",
+                    "stacks": 2
+                  }
+                },
+                {
+                  "status": "suse5mnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "tags": ["rotation", "strike", "cleave"]
+    },
+    {
+      "id": "countmnk",
+      "name": "Counterstrike",
+      "description": "Strike back, hardest within 3 s of dodging or parrying. High beat: it always crits.",
+      "level": 30,
+      "target": "enemy",
+      "range": "melee",
+      "school": "physical",
+      "icon": "return-arrow",
+      "animation": "kick",
+      "visuals": [
+        {
+          "effect": "flare",
+          "when": "impact",
+          "colors": ["#8fc8e8", "#ffffff"],
+          "scale": 0.25,
+          "opacity": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "countmnk-builder-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03,
+          "if": [
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "scombmnk",
+                    "on": "self",
+                    "stacks": 2
+                  }
+                },
+                {
+                  "status": "susedmnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sound": "countmnk-builder-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05,
+          "if": [
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "scombmnk",
+                    "on": "self",
+                    "stacks": 2
+                  }
+                },
+                {
+                  "status": "susedmnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sound": "countmnk-ender-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03,
+          "if": [
+            {
+              "status": "scombmnk",
+              "on": "self",
+              "stacks": 2
+            },
+            {
+              "not": {
+                "status": "susedmnk",
+                "on": "self"
+              }
+            }
+          ]
+        },
+        {
+          "sound": "countmnk-ender-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05,
+          "if": [
+            {
+              "status": "scombmnk",
+              "on": "self",
+              "stacks": 2
+            },
+            {
+              "not": {
+                "status": "susedmnk",
+                "on": "self"
+              }
+            }
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.33
+          },
+          "alwaysCritWhen": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "status": "scombmnk",
+              "on": "self",
+              "stacks": 2
+            },
+            {
+              "not": {
+                "status": "suse4mnk",
+                "on": "self"
+              }
+            }
+          ]
+        },
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.165,
+            "byMastery": 1
+          },
+          "alwaysCritWhen": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "status": "scombmnk",
+              "on": "self",
+              "stacks": 2
+            },
+            {
+              "not": {
+                "status": "suse4mnk",
+                "on": "self"
+              }
+            }
+          ],
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "status": "scounmnk",
+              "on": "self"
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sinflmnk",
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "status": "scombmnk",
+              "on": "self",
+              "stacks": 2
+            },
+            {
+              "not": {
+                "status": "suse4mnk",
+                "on": "self"
+              }
+            }
+          ]
+        },
+        {
+          "type": "consume",
+          "affects": "self",
+          "statuses": ["scombmnk", "susedmnk", "suse1mnk", "suse2mnk", "suse3mnk", "suse4mnk", "suse5mnk"],
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "anyOf": [
+                {
+                  "status": "scombmnk",
+                  "on": "self",
+                  "stacks": 2
+                },
+                {
+                  "status": "suse4mnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "scombmnk",
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "scombmnk",
+                    "on": "self",
+                    "stacks": 2
+                  }
+                },
+                {
+                  "status": "suse4mnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "suse4mnk",
+          "when": [
+            {
+              "status": "smartmnk",
+              "on": "self"
+            },
+            {
+              "anyOf": [
+                {
+                  "not": {
+                    "status": "scombmnk",
+                    "on": "self",
+                    "stacks": 2
+                  }
+                },
+                {
+                  "status": "suse4mnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "tags": ["rotation", "strike"]
+    },
+    {
+      "id": "windsmnk",
+      "name": "Wind Step",
+      "description": "Spend a ki: 40% faster for 6 s.",
+      "level": 20,
+      "target": "self",
+      "cost": [
+        {
+          "resource": "ki",
+          "amount": 1
+        }
+      ],
+      "gcd": 0,
+      "icon": "wingfoot",
+      "iconColors": ["#48d8c8", "#e8c040"],
+      "animation": "castSelf",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": ["#8fc8e8", "#e0eef8"],
+          "on": "caster",
+          "scale": 0.8,
+          "duration": 0.6,
+          "opacity": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "windsmnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "windsmnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "swindmnk"
+        }
+      ],
+      "tags": ["utility", "ki"]
+    },
+    {
+      "id": "stormmnk",
+      "name": "Storm of Hands",
+      "description": "A flurry for 3 s, striking your target each half second.",
+      "level": 50,
+      "target": "enemy",
+      "range": "melee",
+      "school": "physical",
+      "cooldown": 90,
+      "channel": {
+        "duration": 3,
+        "ticks": 6
+      },
+      "castWhileMoving": false,
+      "icon": "fist",
+      "iconColors": ["#f07830"],
+      "animation": "punch",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.25
+          }
+        }
+      ],
+      "tags": ["cooldown"],
+      "sounds": [
+        {
+          "sound": "stormmnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stormmnk-channelLoop",
+          "when": "channel",
+          "loop": true,
+          "volume": 0.03,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stormmnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "echosmnk",
+      "name": "Echo Step",
+      "description": "Step to the back of an enemy up to 25 ft away.",
+      "level": 56,
+      "target": "enemy",
+      "range": 25,
+      "cooldown": 20,
+      "gcd": 0,
+      "icon": "teleport",
+      "iconColors": ["#38c8b0"],
+      "effects": [
+        {
+          "type": "move",
+          "affects": "self",
+          "kind": "behind",
+          "to": "target"
+        }
+      ],
+      "tags": ["utility"],
+      "sounds": [
+        {
+          "sound": "echosmnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "echosmnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "embermnk",
+      "name": "Ember Bolt",
+      "description": "A bolt of fiery ki, instant: the filler. It marks with fire.",
+      "level": 10,
+      "target": "enemy",
+      "range": 75,
+      "speed": 70,
+      "school": "fire",
+      "icon": "fire-ray",
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "bolt",
+          "when": "flight",
+          "colors": ["#ff8a3a", "#ffd27a"],
+          "scale": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "embermnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "embermnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.24
+          },
+          "school": "fire"
+        },
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "sfiremnk"
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sattumnk",
+          "when": [
+            {
+              "status": "sfrosmnk",
+              "on": "target"
+            },
+            {
+              "status": "sstormnk",
+              "on": "target"
+            }
+          ]
+        }
+      ],
+      "tags": ["rotation"],
+      "replaces": "palmsmnk"
+    },
+    {
+      "id": "conflmnk",
+      "name": "Confluence",
+      "description": "Only on a foe with all three of your marks: channel all three elements into it for 3 s, rooted, then the marks are spent. Costs a ki.",
+      "level": 10,
+      "target": "enemy",
+      "range": 75,
+      "school": "fire",
+      "cost": [
+        {
+          "resource": "ki",
+          "amount": 1
+        }
+      ],
+      "requires": [
+        {
+          "status": "sfiremnk",
+          "on": "target"
+        },
+        {
+          "status": "sfrosmnk",
+          "on": "target"
+        },
+        {
+          "status": "sstormnk",
+          "on": "target"
+        }
+      ],
+      "channel": {
+        "duration": 3,
+        "ticks": 3
+      },
+      "icon": "sparkles",
+      "iconColors": ["#d8a020", "#f0d050"],
+      "animation": "castChannel",
+      "notes": "The marks are spent as the channel ends: till channelEnd fires on any end, its effects take them at the last tick.",
+      "visuals": [
+        {
+          "effect": "beam",
+          "when": "channel",
+          "colors": ["#ff8a3a", "#8fd8ff"],
+          "duration": "cast",
+          "opacity": 0.6
+        },
+        {
+          "effect": "flare",
+          "when": "impact",
+          "colors": ["#b89aff", "#f4eeff"],
+          "scale": 0.5,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "conflmnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "conflmnk-channelLoop",
+          "when": "channel",
+          "loop": true,
+          "volume": 0.03,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "conflmnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.1
+          },
+          "school": "fire"
+        },
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.1
+          },
+          "school": "frost"
+        },
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.1
+          },
+          "school": "nature"
+        }
+      ],
+      "tags": ["rotation", "keystone"]
+    },
+    {
+      "id": "galepmnk",
+      "name": "Gale Palm",
+      "description": "A gust of ki that slows an enemy by 70% for 3 s.",
+      "level": 14,
+      "target": "enemy",
+      "range": 75,
+      "school": "nature",
+      "cooldown": 20,
+      "icon": "wind-slap",
+      "iconColors": ["#b888f0"],
+      "animation": "punch",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.1
+          },
+          "school": "nature"
+        },
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "sgalemnk"
+        }
+      ],
+      "tags": ["utility"],
+      "sounds": [
+        {
+          "sound": "galepmnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "galepmnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "frostmnk",
+      "name": "Frost Bloom",
+      "description": "Frost blooms on your target, and a fifth as much on enemies within 24 ft of it. It marks with frost.",
+      "level": 26,
+      "target": "enemy",
+      "range": 75,
+      "school": "frost",
+      "cooldown": 8,
+      "icon": "snowflake-1",
+      "animation": "cast",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.3
+          },
+          "school": "frost"
+        },
+        {
+          "type": "damage",
+          "affects": "enemies",
+          "around": "target",
+          "radius": 24,
+          "exceptTarget": true,
+          "school": "frost",
+          "amount": {
+            "attackPower": 0.06
+          }
+        },
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "sfrosmnk"
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sattumnk",
+          "when": [
+            {
+              "status": "sfiremnk",
+              "on": "target"
+            },
+            {
+              "status": "sstormnk",
+              "on": "target"
+            }
+          ]
+        }
+      ],
+      "tags": ["rotation"],
+      "replaces": "risinmnk",
+      "sounds": [
+        {
+          "sound": "frostmnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "frostmnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "arcpamnk",
+      "name": "Arc Palm",
+      "description": "Lightning from your palm that leaps to up to 2 more enemies within 24 ft for a fifth: the cleave. It marks with storm.",
+      "level": 32,
+      "target": "enemy",
+      "range": 75,
+      "school": "nature",
+      "cooldown": 8,
+      "icon": "lightning-branches",
+      "animation": "cast",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "attackPower": 0.3
+          },
+          "school": "nature"
+        },
+        {
+          "type": "damage",
+          "affects": "enemies",
+          "around": "target",
+          "radius": 24,
+          "max": 2,
+          "exceptTarget": true,
+          "school": "nature",
+          "amount": {
+            "attackPower": 0.06
+          },
+          "when": [
+            {
+              "not": {
+                "state": "controlled",
+                "on": "target"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "sstormnk"
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sattumnk",
+          "when": [
+            {
+              "status": "sfiremnk",
+              "on": "target"
+            },
+            {
+              "status": "sfrosmnk",
+              "on": "target"
+            }
+          ]
+        }
+      ],
+      "tags": ["rotation", "cleave"],
+      "replaces": "flyinmnk",
+      "sounds": [
+        {
+          "sound": "arcpamnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "arcpamnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "elememnk",
+      "name": "Elemental Storm",
+      "description": "Channel a storm of all three elements round your target for 4 s, striking every enemy within 30 ft of it a little each second: for swarms.",
+      "level": 38,
+      "target": "enemy",
+      "range": 75,
+      "school": "nature",
+      "cooldown": 20,
+      "channel": {
+        "duration": 4,
+        "ticks": 4
+      },
+      "icon": "tornado",
+      "animation": "castChannel",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "enemies",
+          "around": "target",
+          "radius": 30,
+          "school": "nature",
+          "amount": {
+            "attackPower": 0.06
+          }
+        }
+      ],
+      "tags": ["rotation", "aoe"],
+      "replaces": "sweepmnk",
+      "sounds": [
+        {
+          "sound": "elememnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "elememnk-channelLoop",
+          "when": "channel",
+          "loop": true,
+          "volume": 0.03,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "elememnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "flowimnk",
+      "name": "Flowing Elements",
+      "description": "Spend 2 ki: for 8 s every hit marks with every element.",
+      "level": 44,
+      "target": "self",
+      "cost": [
+        {
+          "resource": "ki",
+          "amount": 2
+        }
+      ],
+      "gcd": 0,
+      "icon": "sparkles",
+      "iconColors": ["#d84020", "#e8c040"],
+      "animation": "castSelf",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": ["#ff8a3a", "#8fd8ff"],
+          "on": "caster",
+          "scale": 0.8,
+          "duration": 0.6,
+          "opacity": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "flowimnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sflo1mnk"
+        }
+      ],
+      "tags": ["cooldown", "ki"]
+    },
+    {
+      "id": "ston1mnk",
+      "name": "Stone Fist",
+      "description": "A fist of stone that knocks an enemy 25 ft away and holds it there for 3 s: a peel.",
+      "level": 50,
+      "target": "enemy",
+      "range": 75,
+      "school": "physical",
+      "cooldown": 30,
+      "icon": "stone-block",
+      "iconColors": ["#9870e0"],
+      "animation": "punch",
+      "effects": [
+        {
+          "type": "move",
+          "affects": "target",
+          "kind": "knockback",
+          "distance": 25,
+          "height": 3
+        },
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "ssto2mnk"
+        }
+      ],
+      "tags": ["utility"],
+      "sounds": [
+        {
+          "sound": "ston1mnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "ston1mnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "elem1mnk",
+      "name": "Elements Wake",
+      "description": "Wake every element in you: 10% more damage and 10% more haste for 15 s.",
+      "level": 58,
+      "target": "self",
+      "cooldown": 120,
+      "gcd": 0,
+      "icon": "sun-radiations",
+      "iconColors": ["#d84020", "#f08838"],
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sele1mnk"
+        }
+      ],
+      "tags": ["cooldown"],
+      "sounds": [
+        {
+          "sound": "elem1mnk-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "elem1mnk-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    }
+  ],
+  "statuses": [
+    {
+      "id": "slighmnk",
+      "name": "Light Footed",
+      "kind": "buff",
+      "description": "You dodged or parried in the last 5 s.",
+      "icon": "dodging",
+      "duration": 5,
+      "stacking": "refresh",
+      "effects": []
+    },
+    {
+      "id": "sinflmnk",
+      "name": "In Flow",
+      "kind": "buff",
+      "description": "You landed a high beat in the last 4 s.",
+      "icon": "wind-slap",
+      "duration": 4,
+      "stacking": "refresh",
+      "effects": []
+    },
+    {
+      "id": "sattumnk",
+      "name": "Attuned",
+      "kind": "buff",
+      "description": "An enemy carries all three of your marks.",
+      "icon": "sparkles",
+      "duration": 10,
+      "stacking": "refresh",
+      "effects": []
+    },
+    {
+      "id": "skiflmnk",
+      "name": "Ki Flow",
+      "kind": "hidden",
+      "description": "In a fight, a ki comes about every 6 s, unevenly, and a little faster while your specialization's moment holds. Out of combat ki fills to 3, and you keep any above it.",
+      "notes": "A chance each second, not a steady trickle.",
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 1,
+          "does": "resource",
+          "resource": "ki",
+          "amount": 1,
+          "chance": 0.1667,
+          "pseudoRandom": true,
+          "when": [
+            {
+              "inCombat": true
+            }
+          ]
+        },
+        {
+          "type": "periodic",
+          "every": 1,
+          "does": "resource",
+          "resource": "ki",
+          "amount": 1,
+          "chance": 0.0333,
+          "pseudoRandom": true,
+          "when": [
+            {
+              "inCombat": true
+            },
+            {
+              "anyOf": [
+                {
+                  "status": "slighmnk",
+                  "on": "self"
+                },
+                {
+                  "status": "sinflmnk",
+                  "on": "self"
+                },
+                {
+                  "status": "sattumnk",
+                  "on": "self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "resourceRest",
+          "resource": "ki",
+          "add": 3
+        }
+      ]
+    },
+    {
+      "id": "sflowmnk",
+      "name": "Flowing Pace",
+      "kind": "hidden",
+      "description": "Haste counts double toward your global cooldown.",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "gcdHaste",
+          "fromStat": "haste",
+          "share": 1
+        }
+      ]
+    },
+    {
+      "id": "ssuppmnk",
+      "name": "Supple",
+      "kind": "hidden",
+      "description": "You dodge 3% more often.",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "dodge",
+          "add": 3
+        }
+      ]
+    },
+    {
+      "id": "sstonmnk",
+      "name": "Stone Skin",
+      "kind": "hidden",
+      "description": "Your training hardens you: 35% more armor, and you dodge 2% more often.",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "armor",
+          "multiply": 1.35
+        },
+        {
+          "type": "stat",
+          "stat": "dodge",
+          "add": 2
+        }
+      ]
+    },
+    {
+      "id": "scombmnk",
+      "name": "Combo",
+      "kind": "buff",
+      "description": "Low beats in your combo: the third different strike is its high beat.",
+      "icon": "wind-slap",
+      "stacking": "stack",
+      "maxStacks": 2,
+      "duration": 12,
+      "aura": {
+        "effect": "motes",
+        "colors": ["#8fc8e8", "#e0eef8"],
+        "duration": "status",
+        "scale": 0.35,
+        "rate": 3,
+        "opacity": 0.35
+      },
+      "effects": []
+    },
+    {
+      "id": "susedmnk",
+      "name": "Used: Palm Strike",
+      "kind": "buff",
+      "description": "Palm Strike is in your combo: using it again starts the combo over.",
+      "icon": "cancel",
+      "duration": 12,
+      "effects": []
+    },
+    {
+      "id": "suse1mnk",
+      "name": "Used: Rising Knee",
+      "kind": "buff",
+      "description": "Rising Knee is in your combo: using it again starts the combo over.",
+      "icon": "cancel",
+      "duration": 12,
+      "effects": []
+    },
+    {
+      "id": "suse2mnk",
+      "name": "Used: Seized Opening",
+      "kind": "buff",
+      "description": "Seized Opening is in your combo: using it again starts the combo over.",
+      "icon": "cancel",
+      "duration": 12,
+      "effects": []
+    },
+    {
+      "id": "suse3mnk",
+      "name": "Used: Rebuke",
+      "kind": "buff",
+      "description": "Rebuke is in your combo: using it again starts the combo over.",
+      "icon": "cancel",
+      "duration": 12,
+      "effects": []
+    },
+    {
+      "id": "suse4mnk",
+      "name": "Used: Counterstrike",
+      "kind": "buff",
+      "description": "Counterstrike is in your combo: using it again starts the combo over.",
+      "icon": "cancel",
+      "duration": 12,
+      "effects": []
+    },
+    {
+      "id": "suse5mnk",
+      "name": "Used: Keen Strike",
+      "kind": "buff",
+      "description": "Keen Strike is in your combo: using it again starts the combo over.",
+      "icon": "cancel",
+      "duration": 12,
+      "effects": []
+    },
+    {
+      "id": "sartomnk",
+      "name": "Art of the Open Back",
+      "kind": "hidden",
+      "description": "Martial Artist: Palm Strike hits harder from behind.",
+      "effects": []
+    },
+    {
+      "id": "sart1mnk",
+      "name": "Art of the Opening",
+      "kind": "hidden",
+      "description": "Martial Artist: Palm Strike's high beat gives you an opening.",
+      "effects": []
+    },
+    {
+      "id": "sart2mnk",
+      "name": "Art of the Rising Knee",
+      "kind": "hidden",
+      "description": "Martial Artist: Rising Knee hits harder from the front, and its high beat makes your next strike sure to crit.",
+      "effects": []
+    },
+    {
+      "id": "sopenmnk",
+      "name": "Opening",
+      "kind": "buff",
+      "description": "An opening: Seized Opening hits much harder, and takes it.",
+      "icon": "open-wound",
+      "duration": 3,
+      "effects": []
+    },
+    {
+      "id": "ssuremnk",
+      "name": "Sure Strike",
+      "kind": "buff",
+      "description": "Your next strike is sure to crit.",
+      "icon": "bullseye",
+      "duration": 6,
+      "consumedBy": {
+        "tag": "strike"
+      },
+      "effects": [
+        {
+          "type": "modify",
+          "tag": "strike",
+          "alwaysCrit": true
+        }
+      ]
+    },
+    {
+      "id": "skeenmnk",
+      "name": "Keen",
+      "kind": "buff",
+      "description": "You landed a crit in the last 3 s.",
+      "icon": "sharp-smile",
+      "duration": 3,
+      "effects": []
+    },
+    {
+      "id": "scounmnk",
+      "name": "Countering",
+      "kind": "buff",
+      "description": "You dodged or parried in the last 3 s.",
+      "icon": "dodging",
+      "duration": 3,
+      "effects": []
+    },
+    {
+      "id": "scentmnk",
+      "name": "Centered",
+      "kind": "buff",
+      "description": "Dealing 12% more damage, with 8% more crit chance.",
+      "icon": "meditation",
+      "iconColors": ["#e05828", "#e8c040"],
+      "duration": 10,
+      "stacking": "refresh",
+      "aura": {
+        "effect": "motes",
+        "colors": ["#3fa37a", "#e8d8a0"],
+        "duration": "status",
+        "scale": 0.35,
+        "rate": 3,
+        "opacity": 0.35
+      },
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "multiply": 1.12
+        },
+        {
+          "type": "stat",
+          "stat": "critChance",
+          "add": 8
+        }
+      ]
+    },
+    {
+      "id": "smendmnk",
+      "name": "Mending Breath",
+      "kind": "buff",
+      "description": "Healing 5% of your health every 2 s.",
+      "icon": "regeneration",
+      "iconColors": ["#6098e0", "#e8c040"],
+      "duration": 10,
+      "aura": {
+        "effect": "motes",
+        "colors": ["#3fa37a", "#f4f0c8"],
+        "duration": "status",
+        "scale": 0.35,
+        "rate": 3,
+        "opacity": 0.35
+      },
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 2,
+          "does": "heal",
+          "amount": {
+            "maxHealth": 0.05
+          }
+        }
+      ]
+    },
+    {
+      "id": "sstunmnk",
+      "name": "Stunning Fist",
+      "kind": "debuff",
+      "description": "Out on its feet. Damage breaks it.",
+      "icon": "knockout",
+      "iconColors": ["#a070e8"],
+      "duration": 30,
+      "limit": 1,
+      "breaksOn": ["damage"],
+      "aura": {
+        "effect": "motes",
+        "colors": ["#e8d8a0", "#ffffff"],
+        "duration": "status",
+        "scale": 0.3,
+        "rate": 4,
+        "at": "chest"
+      },
+      "effects": [
+        {
+          "type": "control",
+          "control": "incapacitate"
+        }
+      ]
+    },
+    {
+      "id": "srisimnk",
+      "name": "Rising Tempo",
+      "kind": "buff",
+      "description": "25% more haste.",
+      "icon": "sun-radiations",
+      "iconColors": ["#e85020", "#f08838"],
+      "duration": 15,
+      "aura": {
+        "effect": "glow",
+        "colors": ["#e8d8a0", "#ffffff"],
+        "duration": "status",
+        "scale": 0.6,
+        "opacity": 0.3
+      },
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "haste",
+          "add": 25
+        }
+      ]
+    },
+    {
+      "id": "sstilmnk",
+      "name": "Stillness",
+      "kind": "buff",
+      "description": "Still: healing 80% of your health over 6 s. Damage breaks it.",
+      "icon": "lotus-flower",
+      "iconColors": ["#4088e0", "#f0d050"],
+      "duration": 6,
+      "breaksOn": ["damage", "action"],
+      "aura": {
+        "effect": "motes",
+        "colors": ["#3fa37a", "#ffffff"],
+        "duration": "status",
+        "scale": 0.35,
+        "rate": 3,
+        "opacity": 0.35
+      },
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 1,
+          "does": "heal",
+          "amount": {
+            "maxHealth": 0.1333
+          }
+        },
+        {
+          "type": "control",
+          "control": "root"
+        }
+      ]
+    },
+    {
+      "id": "sshromnk",
+      "name": "Shrouded",
+      "kind": "buff",
+      "description": "Hidden, and moving a quarter slower.",
+      "icon": "ninja-mask",
+      "breaksOn": ["damage", "action"],
+      "effects": [
+        {
+          "type": "stealth"
+        },
+        {
+          "type": "stat",
+          "stat": "movementSpeed",
+          "multiply": 0.75
+        }
+      ]
+    },
+    {
+      "id": "sechomnk",
+      "name": "Echoing Palm",
+      "kind": "buff",
+      "description": "Every strike lands again 2 s later, for half.",
+      "icon": "echo-ripples",
+      "iconColors": ["#f07830", "#e0b030"],
+      "duration": 8,
+      "aura": {
+        "effect": "motes",
+        "colors": ["#8fc8e8", "#e0eef8"],
+        "duration": "status",
+        "scale": 0.35,
+        "rate": 3,
+        "opacity": 0.35
+      },
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "dealDamage",
+          "tag": "strike",
+          "hit": "main",
+          "effect": {
+            "type": "damage",
+            "affects": "target",
+            "amount": {
+              "shareOfTrigger": 0.5
+            },
+            "delay": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "sunshmnk",
+      "name": "Unshaken",
+      "kind": "buff",
+      "description": "Nothing can fear, stun, knock back, root or put you to sleep.",
+      "icon": "mountain-climbing",
+      "iconColors": ["#3880e0", "#70b8f0"],
+      "duration": 6,
+      "effects": [
+        {
+          "type": "immune",
+          "controls": ["fear", "stun", "knockback", "root", "incapacitate", "disorient"]
+        }
+      ]
+    },
+    {
+      "id": "sswepmnk",
+      "name": "Swept",
+      "kind": "debuff",
+      "description": "Knocked off its feet.",
+      "icon": "boot-kick",
+      "iconColors": ["#8860e0"],
+      "duration": 3,
+      "effects": [
+        {
+          "type": "control",
+          "control": "stun"
+        }
+      ]
+    },
+    {
+      "id": "sunbrmnk",
+      "name": "Unbroken",
+      "kind": "buff",
+      "description": "Taking 40% less damage.",
+      "icon": "stone-sphere",
+      "iconColors": ["#4890e8"],
+      "duration": 10,
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 0.6
+        }
+      ]
+    },
+    {
+      "id": "sbreamnk",
+      "name": "Breath of Iron",
+      "kind": "buff",
+      "description": "A Monk's ki: a small shield.",
+      "icon": "strong",
+      "duration": 8,
+      "effects": [
+        {
+          "type": "absorb"
+        }
+      ]
+    },
+    {
+      "id": "sbre1mnk",
+      "name": "Breath of Wind",
+      "kind": "buff",
+      "description": "A Monk's ki: 4% more haste.",
+      "icon": "wind-slap",
+      "duration": 4,
+      "stacking": "refresh",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "haste",
+          "add": 4
+        }
+      ]
+    },
+    {
+      "id": "sbre2mnk",
+      "name": "Breath of Water",
+      "kind": "buff",
+      "description": "A Monk's ki: healing 2% over 4 s.",
+      "icon": "regeneration",
+      "duration": 4,
+      "stacking": "refresh",
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 1,
+          "does": "heal",
+          "amount": {
+            "maxHealth": 0.005
+          }
+        }
+      ]
+    },
+    {
+      "id": "swayomnk",
+      "name": "Way of Iron",
+      "kind": "buff",
+      "group": "breath",
+      "keptThroughDeath": true,
+      "icon": "meditation",
+      "description": "Shared Breath: each ki you spend gives allies within 90 ft a shield of 2% of their health.",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "spend",
+          "resource": "ki",
+          "every": 1,
+          "effect": {
+            "type": "status",
+            "affects": "allies",
+            "status": "sbreamnk",
+            "radius": 90,
+            "when": [
+              {
+                "targetIs": "other"
+              }
+            ],
+            "amount": {
+              "maxHealth": 0.02
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "sway1mnk",
+      "name": "Way of Wind",
+      "kind": "buff",
+      "group": "breath",
+      "keptThroughDeath": true,
+      "icon": "meditation",
+      "description": "Shared Breath: each ki you spend gives allies within 90 ft 4% more haste for 4 s.",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "spend",
+          "resource": "ki",
+          "every": 1,
+          "effect": {
+            "type": "status",
+            "affects": "allies",
+            "status": "sbre1mnk",
+            "radius": 90,
+            "when": [
+              {
+                "targetIs": "other"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "sway2mnk",
+      "name": "Way of Water",
+      "kind": "buff",
+      "group": "breath",
+      "keptThroughDeath": true,
+      "icon": "meditation",
+      "description": "Shared Breath: each ki you spend gives allies within 90 ft 2% of their health healed over 4 s.",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "spend",
+          "resource": "ki",
+          "every": 1,
+          "effect": {
+            "type": "status",
+            "affects": "allies",
+            "status": "sbre2mnk",
+            "radius": 90,
+            "when": [
+              {
+                "targetIs": "other"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "sdancmnk",
+      "name": "Dancing Leaf",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "smooth",
+          "share": 0.2,
+          "seconds": 6
+        },
+        {
+          "type": "stat",
+          "stat": "dodge",
+          "add": 12
+        },
+        {
+          "type": "stat",
+          "stat": "maxHealth",
+          "multiply": 1.1
+        },
+        {
+          "type": "trigger",
+          "on": "dodge",
+          "effect": {
+            "type": "status",
+            "affects": "self",
+            "status": "slighmnk"
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "parry",
+          "effect": {
+            "type": "status",
+            "affects": "self",
+            "status": "slighmnk"
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "dodge",
+          "cooldown": 2,
+          "effect": {
+            "type": "damage",
+            "affects": "enemies",
+            "radius": 72,
+            "max": 1,
+            "exceptTarget": true,
+            "amount": {
+              "attackPower": 0.12
+            },
+            "when": [
+              {
+                "not": {
+                  "state": "controlled",
+                  "on": "target"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "parry",
+          "cooldown": 2,
+          "effect": {
+            "type": "damage",
+            "affects": "enemies",
+            "radius": 72,
+            "max": 1,
+            "exceptTarget": true,
+            "amount": {
+              "attackPower": 0.12
+            },
+            "when": [
+              {
+                "not": {
+                  "state": "controlled",
+                  "on": "target"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "notes": "The tank: dodge is its mitigation, and a fifth of every hit lands over the next 6 s so it isn't spiky. Turning Leaf: a dodge or parry sends the blow into another enemy near you, never a crowd-controlled one. Ki comes faster for 5 s after a dodge or parry."
+    },
+    {
+      "id": "srootmnk",
+      "name": "Rooted Presence I",
+      "kind": "buff",
+      "icon": "oak",
+      "description": "Dancing Leaf: you make 1.1 times the threat.",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "threat",
+          "multiply": 1.1,
+          "when": [
+            {
+              "status": "sdancmnk",
+              "on": "self"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sroo1mnk",
+      "name": "Rooted Presence II",
+      "kind": "buff",
+      "icon": "oak",
+      "description": "Dancing Leaf: you make 1.2 times the threat.",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "threat",
+          "multiply": 1.0909,
+          "when": [
+            {
+              "status": "sdancmnk",
+              "on": "self"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sroo2mnk",
+      "name": "Rooted Presence III",
+      "kind": "buff",
+      "icon": "oak",
+      "description": "Dancing Leaf: you make 1.3 times the threat.",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "threat",
+          "multiply": 1.0833,
+          "when": [
+            {
+              "status": "sdancmnk",
+              "on": "self"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sroo3mnk",
+      "name": "Rooted Presence IV",
+      "kind": "buff",
+      "icon": "oak",
+      "description": "Dancing Leaf: you make 1.4 times the threat.",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "threat",
+          "multiply": 1.0769,
+          "when": [
+            {
+              "status": "sdancmnk",
+              "on": "self"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sleafmnk",
+      "name": "Leaf Dance",
+      "kind": "buff",
+      "description": "Dodging every blow.",
+      "icon": "falling-leaf",
+      "iconColors": ["#58a8f0", "#e0b030"],
+      "duration": 3,
+      "aura": {
+        "effect": "motes",
+        "colors": ["#7fbf4a", "#d9a441"],
+        "duration": "status",
+        "scale": 0.35,
+        "rate": 3,
+        "opacity": 0.35
+      },
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "dodge",
+          "add": 100
+        }
+      ]
+    },
+    {
+      "id": "sroo4mnk",
+      "name": "Rooted Mountain",
+      "kind": "buff",
+      "description": "30% more health, and nothing knocks you about.",
+      "icon": "mountain-road",
+      "iconColors": ["#3880e0", "#60a8f0"],
+      "duration": 15,
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "maxHealth",
+          "multiply": 1.3
+        },
+        {
+          "type": "immune",
+          "controls": ["knockback"]
+        }
+      ]
+    },
+    {
+      "id": "ssto1mnk",
+      "name": "Stone Body",
+      "kind": "buff",
+      "description": "Taking half damage.",
+      "icon": "stone-block",
+      "iconColors": ["#3880e0", "#d8a828"],
+      "duration": 5,
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 0.5
+        }
+      ]
+    },
+    {
+      "id": "srollmnk",
+      "name": "Rolling",
+      "kind": "buff",
+      "description": "Half of every hit lands over the next 12 s.",
+      "icon": "wave-crest",
+      "duration": 8,
+      "aura": {
+        "effect": "glow",
+        "colors": ["#8fd8ff", "#ffffff"],
+        "duration": "status",
+        "scale": 0.9,
+        "opacity": 0.4
+      },
+      "effects": [
+        {
+          "type": "smooth",
+          "share": 0.5,
+          "seconds": 12
+        }
+      ]
+    },
+    {
+      "id": "srol1mnk",
+      "name": "Rolling Water",
+      "kind": "buff",
+      "description": "Armed: when a hit would take you below 40% health, or kill you, half of it and of every hit for 8 s lands over the next 12 s.",
+      "icon": "wave-crest",
+      "iconColors": ["#70b8f0", "#e8c040"],
+      "duration": 60,
+      "notes": "It fires before the hit, so it spreads that hit too.",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "wouldFallBelow",
+          "threshold": 40,
+          "spendsStack": true,
+          "effect": {
+            "type": "status",
+            "affects": "self",
+            "status": "srollmnk"
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "wouldDie",
+          "spendsStack": true,
+          "effect": {
+            "type": "status",
+            "affects": "self",
+            "status": "srollmnk"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sweatmnk",
+      "name": "Weather the Storm",
+      "kind": "buff",
+      "description": "Healing 2% of your health each second.",
+      "icon": "heart-wings",
+      "iconColors": ["#5aa0e8"],
+      "duration": 12,
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 1,
+          "does": "heal",
+          "amount": {
+            "maxHealth": 0.02
+          }
+        }
+      ]
+    },
+    {
+      "id": "smartmnk",
+      "name": "Martial Artist",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "crit",
+          "tag": "strike",
+          "effect": {
+            "type": "status",
+            "affects": "self",
+            "status": "skeenmnk"
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "dodge",
+          "effect": {
+            "type": "status",
+            "affects": "self",
+            "status": "scounmnk"
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "parry",
+          "effect": {
+            "type": "status",
+            "affects": "self",
+            "status": "scounmnk"
+          }
+        }
+      ],
+      "notes": "Beats: each different strike moves the combo on, and the third lands its ender. Ki comes faster for 4 s after an ender."
+    },
+    {
+      "id": "sswifmnk",
+      "name": "Swift Hands",
+      "kind": "buff",
+      "description": "20% more haste.",
+      "icon": "sprint",
+      "iconColors": ["#e86830", "#f0d050"],
+      "duration": 10,
+      "aura": {
+        "effect": "motes",
+        "colors": ["#8fc8e8", "#e0eef8"],
+        "duration": "status",
+        "scale": 0.35,
+        "rate": 3,
+        "opacity": 0.35
+      },
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "haste",
+          "add": 20
+        }
+      ]
+    },
+    {
+      "id": "swindmnk",
+      "name": "Wind Step",
+      "kind": "buff",
+      "description": "Moving 40% faster.",
+      "icon": "wingfoot",
+      "iconColors": ["#48d8c8", "#e8c040"],
+      "duration": 6,
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "movementSpeed",
+          "multiply": 1.4
+        }
+      ]
+    },
+    {
+      "id": "sfiremnk",
+      "name": "Fire Mark",
+      "kind": "debuff",
+      "description": "Taking 15% more fire damage from the Monk who marked it.",
+      "icon": "fire",
+      "duration": 10,
+      "stacking": "refresh",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "school": "fire",
+          "multiply": 1.15,
+          "casterOnly": true
+        }
+      ]
+    },
+    {
+      "id": "sfrosmnk",
+      "name": "Frost Mark",
+      "kind": "debuff",
+      "description": "Taking 15% more frost damage from the Monk who marked it.",
+      "icon": "snowflake-1",
+      "duration": 10,
+      "stacking": "refresh",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "school": "frost",
+          "multiply": 1.15,
+          "casterOnly": true
+        }
+      ]
+    },
+    {
+      "id": "sstormnk",
+      "name": "Storm Mark",
+      "kind": "debuff",
+      "description": "Taking 15% more storm damage from the Monk who marked it.",
+      "icon": "lightning-branches",
+      "duration": 10,
+      "stacking": "refresh",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "school": "nature",
+          "multiply": 1.15,
+          "casterOnly": true
+        }
+      ]
+    },
+    {
+      "id": "selemmnk",
+      "name": "Elements",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["palmsmnk"],
+          "overrides": {
+            "range": 75,
+            "school": "fire",
+            "speed": 70,
+            "effects": [
+              {
+                "type": "damage",
+                "affects": "target",
+                "amount": {
+                  "attackPower": 0.24
+                }
+              },
+              {
+                "type": "status",
+                "affects": "target",
+                "status": "sfiremnk"
+              },
+              {
+                "type": "status",
+                "affects": "self",
+                "status": "sattumnk",
+                "when": [
+                  {
+                    "status": "sfrosmnk",
+                    "on": "target"
+                  },
+                  {
+                    "status": "sstormnk",
+                    "on": "target"
+                  }
+                ]
+              }
+            ],
+            "visuals": [
+              {
+                "effect": "bolt",
+                "when": "flight",
+                "colors": ["#ff8a3a", "#ffd27a"],
+                "scale": 0.45
+              },
+              {
+                "effect": "flare",
+                "when": "impact",
+                "colors": ["#ff8a3a", "#ffd27a"],
+                "scale": 0.35,
+                "opacity": 0.6
+              }
+            ]
+          }
+        },
+        {
+          "type": "modify",
+          "abilities": ["risinmnk"],
+          "overrides": {
+            "range": 75,
+            "school": "frost",
+            "speed": 70,
+            "effects": [
+              {
+                "type": "damage",
+                "affects": "target",
+                "amount": {
+                  "attackPower": 0.36
+                }
+              },
+              {
+                "type": "status",
+                "affects": "target",
+                "status": "sfrosmnk"
+              },
+              {
+                "type": "status",
+                "affects": "self",
+                "status": "sattumnk",
+                "when": [
+                  {
+                    "status": "sfiremnk",
+                    "on": "target"
+                  },
+                  {
+                    "status": "sstormnk",
+                    "on": "target"
+                  }
+                ]
+              }
+            ],
+            "visuals": [
+              {
+                "effect": "bolt",
+                "when": "flight",
+                "colors": ["#8fd8ff", "#e8f8ff"],
+                "scale": 0.45
+              },
+              {
+                "effect": "flare",
+                "when": "impact",
+                "colors": ["#8fd8ff", "#e8f8ff"],
+                "scale": 0.35,
+                "opacity": 0.6
+              }
+            ]
+          }
+        },
+        {
+          "type": "modify",
+          "abilities": ["flyinmnk"],
+          "overrides": {
+            "range": 75,
+            "school": "nature",
+            "effects": [
+              {
+                "type": "damage",
+                "affects": "target",
+                "amount": {
+                  "attackPower": 0.3
+                }
+              },
+              {
+                "type": "status",
+                "affects": "target",
+                "status": "sstormnk"
+              },
+              {
+                "type": "status",
+                "affects": "self",
+                "status": "sattumnk",
+                "when": [
+                  {
+                    "status": "sfiremnk",
+                    "on": "target"
+                  },
+                  {
+                    "status": "sfrosmnk",
+                    "on": "target"
+                  }
+                ]
+              }
+            ],
+            "visuals": [
+              {
+                "effect": "bolt",
+                "when": "flight",
+                "colors": ["#b89aff", "#f4eeff"],
+                "scale": 0.45
+              },
+              {
+                "effect": "flare",
+                "when": "impact",
+                "colors": ["#b89aff", "#f4eeff"],
+                "scale": 0.35,
+                "opacity": 0.6
+              }
+            ]
+          }
+        },
+        {
+          "type": "modify",
+          "abilities": ["sweepmnk"],
+          "overrides": {
+            "target": "enemy",
+            "range": 75,
+            "school": "nature",
+            "effects": [
+              {
+                "type": "damage",
+                "affects": "enemies",
+                "around": "target",
+                "radius": 24,
+                "amount": {
+                  "attackPower": 0.1
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "modify",
+          "abilities": ["stunnmnk"],
+          "overrides": {
+            "creatureTypes": ["humanoid", "beast", "elemental"]
+          }
+        }
+      ],
+      "notes": "The shared strikes, thrown as elements from 75 ft: Palm Strike fire, Rising Knee frost, Flying Palm storm, Sweeping Kick a ring of wind round the target. Each marks."
+    },
+    {
+      "id": "sgalemnk",
+      "name": "Gale",
+      "kind": "debuff",
+      "description": "Moving 70% slower.",
+      "icon": "wind-slap",
+      "iconColors": ["#b888f0"],
+      "duration": 3,
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "movementSpeed",
+          "multiply": 0.3
+        }
+      ]
+    },
+    {
+      "id": "sflo1mnk",
+      "name": "Flowing Elements",
+      "kind": "buff",
+      "description": "Every hit marks with every element.",
+      "icon": "sparkles",
+      "iconColors": ["#d84020", "#e8c040"],
+      "duration": 8,
+      "aura": {
+        "effect": "motes",
+        "colors": ["#ff8a3a", "#8fd8ff"],
+        "duration": "status",
+        "scale": 0.35,
+        "rate": 3,
+        "opacity": 0.35
+      },
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "dealDamage",
+          "hit": "main",
+          "cooldown": 1,
+          "effect": {
+            "type": "status",
+            "affects": "target",
+            "status": "sfiremnk"
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "dealDamage",
+          "hit": "main",
+          "cooldown": 1,
+          "effect": {
+            "type": "status",
+            "affects": "target",
+            "status": "sfrosmnk"
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "dealDamage",
+          "hit": "main",
+          "cooldown": 1,
+          "effect": {
+            "type": "status",
+            "affects": "target",
+            "status": "sstormnk"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ssto2mnk",
+      "name": "Stone Held",
+      "kind": "debuff",
+      "description": "Held fast.",
+      "icon": "stone-block",
+      "iconColors": ["#9870e0"],
+      "duration": 3,
+      "effects": [
+        {
+          "type": "control",
+          "control": "root"
+        }
+      ]
+    },
+    {
+      "id": "sele1mnk",
+      "name": "Elements Wake",
+      "kind": "buff",
+      "description": "10% more damage and 10% more haste.",
+      "icon": "sun-radiations",
+      "iconColors": ["#d84020", "#f08838"],
+      "duration": 15,
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "multiply": 1.1
+        },
+        {
+          "type": "stat",
+          "stat": "haste",
+          "add": 10
+        }
+      ]
+    },
+    {
+      "id": "smastmnk",
+      "name": "Mastery",
+      "kind": "hidden",
+      "notes": "Dancing Leaf: half a point more of each hit smoothed per point of mastery. Martial Artist: each strike's moment bonus grows 1% a point (byMastery on the bonus). Elements: 1% more of a marked element a point.",
+      "effects": [
+        {
+          "type": "smooth",
+          "share": 0,
+          "seconds": 6,
+          "mastery": 0.5,
+          "when": [
+            {
+              "status": "sdancmnk",
+              "on": "self"
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "school": "fire",
+          "mastery": 1,
+          "when": [
+            {
+              "status": "selemmnk",
+              "on": "self"
+            },
+            {
+              "status": "sfiremnk",
+              "on": "target"
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "school": "frost",
+          "mastery": 1,
+          "when": [
+            {
+              "status": "selemmnk",
+              "on": "self"
+            },
+            {
+              "status": "sfrosmnk",
+              "on": "target"
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "school": "nature",
+          "mastery": 1,
+          "when": [
+            {
+              "status": "selemmnk",
+              "on": "self"
+            },
+            {
+              "status": "sstormnk",
+              "on": "target"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "slongmnk",
+      "name": "Long Stun",
+      "kind": "hidden",
+      "description": "Stunning Fist reaches 30 ft.",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["stunnmnk"],
+          "change": "range",
+          "add": 30
+        }
+      ]
+    },
+    {
+      "id": "sfreemnk",
+      "name": "Free Fist",
+      "kind": "hidden",
+      "description": "Stunning Fist costs no ki, but has a 30 s cooldown.",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["stunnmnk"],
+          "change": "cost",
+          "resource": "ki",
+          "set": 0
+        },
+        {
+          "type": "modify",
+          "abilities": ["stunnmnk"],
+          "change": "cooldown",
+          "add": 20
+        }
+      ]
+    },
+    {
+      "id": "sdeepmnk",
+      "name": "Deep Stun",
+      "kind": "hidden",
+      "description": "Stunning Fist lasts 40 s.",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["sstunmnk"],
+          "change": "duration",
+          "add": 10
+        }
+      ]
+    },
+    {
+      "id": "sthirmnk",
+      "name": "Third Roll",
+      "kind": "hidden",
+      "description": "Tumble holds a third charge.",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["tumblmnk"],
+          "change": "charges",
+          "add": 1
+        }
+      ]
+    },
+    {
+      "id": "srol2mnk",
+      "name": "Rolling On",
+      "kind": "buff",
+      "description": "Moving 30% faster.",
+      "icon": "wingfoot",
+      "duration": 3,
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "movementSpeed",
+          "multiply": 1.3
+        }
+      ]
+    },
+    {
+      "id": "srol3mnk",
+      "name": "Roll On",
+      "kind": "hidden",
+      "description": "After Tumble you move 30% faster for 3 s.",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["tumblmnk"],
+          "addEffects": [
+            {
+              "type": "status",
+              "affects": "self",
+              "status": "srol2mnk"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sdee1mnk",
+      "name": "Deep Current",
+      "kind": "buff",
+      "description": "A fifth more of each hit lands over 6 s.",
+      "icon": "wave-crest",
+      "duration": 4,
+      "effects": [
+        {
+          "type": "smooth",
+          "share": 0.2,
+          "seconds": 6
+        }
+      ]
+    },
+    {
+      "id": "sdee2mnk",
+      "name": "Deep Current leaf",
+      "kind": "hidden",
+      "description": "Dancing Leaf: Return the Blow also smooths a fifth of each hit for 4 s. Martial Artist: a high beat's Flow lasts 8 s. Elements: marks last 15 s.",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["returmnk"],
+          "addEffects": [
+            {
+              "type": "status",
+              "affects": "self",
+              "status": "sdee1mnk"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sdee3mnk",
+      "name": "Deep Current artist",
+      "kind": "hidden",
+      "description": "Dancing Leaf: Return the Blow also smooths a fifth of each hit for 4 s. Martial Artist: a high beat's Flow lasts 8 s. Elements: marks last 15 s.",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["sinflmnk"],
+          "change": "duration",
+          "add": 4
+        }
+      ]
+    },
+    {
+      "id": "sdee4mnk",
+      "name": "Deep Current elements",
+      "kind": "hidden",
+      "description": "Dancing Leaf: Return the Blow also smooths a fifth of each hit for 4 s. Martial Artist: a high beat's Flow lasts 8 s. Elements: marks last 15 s.",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["sfiremnk", "sfrosmnk", "sstormnk"],
+          "change": "duration",
+          "add": 5
+        }
+      ]
+    },
+    {
+      "id": "sope1mnk",
+      "name": "Open Hand leaf",
+      "kind": "hidden",
+      "description": "Dancing Leaf: Oak Palm heals 4%. Martial Artist: an opening lasts 5 s. Elements: Confluence channels 30% faster.",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["oakpamnk"],
+          "addEffects": [
+            {
+              "type": "heal",
+              "affects": "self",
+              "amount": {
+                "maxHealth": 0.02
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sope2mnk",
+      "name": "Open Hand artist",
+      "kind": "hidden",
+      "description": "Dancing Leaf: Oak Palm heals 4%. Martial Artist: an opening lasts 5 s. Elements: Confluence channels 30% faster.",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["sopenmnk"],
+          "change": "duration",
+          "add": 2
+        }
+      ]
+    },
+    {
+      "id": "sope3mnk",
+      "name": "Open Hand elements",
+      "kind": "hidden",
+      "description": "Dancing Leaf: Oak Palm heals 4%. Martial Artist: an opening lasts 5 s. Elements: Confluence channels 30% faster.",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["conflmnk"],
+          "change": "tickRate",
+          "multiply": 1.3
+        }
+      ]
+    },
+    {
+      "id": "sturnmnk",
+      "name": "Turning Point leaf",
+      "kind": "hidden",
+      "description": "Dancing Leaf: Return the Blow has two charges. Martial Artist: a crit's keen moment lasts 5 s. Elements: Ember Bolt has two charges.",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["returmnk"],
+          "change": "charges",
+          "add": 1
+        }
+      ]
+    },
+    {
+      "id": "stur1mnk",
+      "name": "Turning Point artist",
+      "kind": "hidden",
+      "description": "Dancing Leaf: Return the Blow has two charges. Martial Artist: a crit's keen moment lasts 5 s. Elements: Ember Bolt has two charges.",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["skeenmnk"],
+          "change": "duration",
+          "add": 2
+        }
+      ]
+    },
+    {
+      "id": "stur2mnk",
+      "name": "Turning Point elements",
+      "kind": "hidden",
+      "description": "Dancing Leaf: Return the Blow has two charges. Martial Artist: a crit's keen moment lasts 5 s. Elements: Ember Bolt has two charges.",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["embermnk"],
+          "change": "charges",
+          "add": 1
+        }
+      ]
+    },
+    {
+      "id": "sfullmnk",
+      "name": "Full Lungs",
+      "kind": "hidden",
+      "description": "You hold one more ki.",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "resourceMax",
+          "resource": "ki",
+          "add": 1
+        }
+      ]
+    },
+    {
+      "id": "skiecmnk",
+      "name": "Ki Echo",
+      "kind": "hidden",
+      "description": "Each ki you spend has a 15% chance to come back.",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "spend",
+          "resource": "ki",
+          "every": 1,
+          "chance": 0.15,
+          "effect": {
+            "type": "resource",
+            "affects": "self",
+            "resource": "ki",
+            "amount": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "ssettmnk",
+      "name": "Settled Ki",
+      "kind": "hidden",
+      "description": "Out of combat ki fills to 5.",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "resourceRest",
+          "resource": "ki",
+          "add": 2
+        }
+      ]
+    },
+    {
+      "id": "scalmmnk",
+      "name": "Calming Ring leaf",
+      "kind": "hidden",
+      "description": "Dancing Leaf: Ring of Calm also slows them by 70% for 3 s. Martial Artist: Echo Step is ready 8 s sooner. Elements: Stone Fist holds for 5 s.",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["ringomnk"],
+          "addEffects": [
+            {
+              "type": "status",
+              "affects": "enemies",
+              "status": "sgalemnk",
+              "radius": 60
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scal1mnk",
+      "name": "Calming Ring elements",
+      "kind": "hidden",
+      "description": "Dancing Leaf: Ring of Calm also slows them by 70% for 3 s. Martial Artist: Echo Step is ready 8 s sooner. Elements: Stone Fist holds for 5 s.",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["ssto2mnk"],
+          "change": "duration",
+          "add": 2
+        }
+      ]
+    },
+    {
+      "id": "scal2mnk",
+      "name": "Calming Ring artist",
+      "kind": "hidden",
+      "description": "Dancing Leaf: Ring of Calm also slows them by 70% for 3 s. Martial Artist: Echo Step is ready 8 s sooner. Elements: Stone Fist holds for 5 s.",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["echosmnk"],
+          "change": "cooldown",
+          "add": -8
+        }
+      ]
+    },
+    {
+      "id": "sedgemnk",
+      "name": "Edged",
+      "kind": "debuff",
+      "description": "Silenced.",
+      "icon": "silenced",
+      "duration": 3,
+      "effects": [
+        {
+          "type": "control",
+          "control": "silence"
+        }
+      ]
+    },
+    {
+      "id": "squicmnk",
+      "name": "Quick Edge",
+      "kind": "hidden",
+      "description": "Hand Edge also silences for 3 s.",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["handemnk"],
+          "addEffects": [
+            {
+              "type": "status",
+              "affects": "target",
+              "status": "sedgemnk"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sdee5mnk",
+      "name": "Deep Stillness",
+      "kind": "hidden",
+      "description": "Stillness isn't broken by the first hit.",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["sstilmnk"],
+          "overrides": {
+            "breaksOn": ["action"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "shardmnk",
+      "name": "Hard Breath",
+      "kind": "hidden",
+      "description": "While Mending Breath heals you, nothing knocks you about.",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["smendmnk"],
+          "statusEffects": [
+            {
+              "type": "immune",
+              "controls": ["knockback"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ssecomnk",
+      "name": "Second Skin leaf",
+      "kind": "hidden",
+      "description": "Dancing Leaf: Stone Body costs 2 ki. Martial Artist and Elements: Mending Breath costs a ki.",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["stonemnk"],
+          "change": "cost",
+          "resource": "ki",
+          "add": -1
+        }
+      ]
+    },
+    {
+      "id": "ssec1mnk",
+      "name": "Second Skin artist",
+      "kind": "hidden",
+      "description": "Dancing Leaf: Stone Body costs 2 ki. Martial Artist and Elements: Mending Breath costs a ki.",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["mendimnk"],
+          "change": "cost",
+          "resource": "ki",
+          "add": -1
+        }
+      ]
+    },
+    {
+      "id": "ssec2mnk",
+      "name": "Second Skin elements",
+      "kind": "hidden",
+      "description": "Dancing Leaf: Stone Body costs 2 ki. Martial Artist and Elements: Mending Breath costs a ki.",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["mendimnk"],
+          "change": "cost",
+          "resource": "ki",
+          "add": -1
+        }
+      ]
+    },
+    {
+      "id": "sdee6mnk",
+      "name": "Deep Breath",
+      "kind": "hidden",
+      "description": "Shared Breath's boosts last twice as long.",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["sbreamnk", "sbre1mnk", "sbre2mnk"],
+          "change": "duration",
+          "multiply": 2
+        }
+      ]
+    },
+    {
+      "id": "stwinmnk",
+      "name": "Twin Breath",
+      "kind": "hidden",
+      "description": "Each ki you spend also gives allies Breath of Wind, whatever your way.",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["swayomnk", "sway1mnk", "sway2mnk"],
+          "statusEffects": [
+            {
+              "type": "trigger",
+              "on": "spend",
+              "resource": "ki",
+              "every": 1,
+              "effect": {
+                "type": "status",
+                "affects": "allies",
+                "status": "sbre1mnk",
+                "radius": 90,
+                "when": [
+                  {
+                    "targetIs": "other"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ssharmnk",
+      "name": "Shared Center",
+      "kind": "hidden",
+      "description": "Centering also gives your Shared Breath boost to every ally in reach.",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["centemnk"],
+          "addEffects": [
+            {
+              "type": "status",
+              "affects": "allies",
+              "status": "sbre1mnk",
+              "radius": 90,
+              "when": [
+                {
+                  "targetIs": "other"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ssingmnk",
+      "name": "Single Point",
+      "kind": "hidden",
+      "description": "Rising Knee hits 25% harder.",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["risinmnk"],
+          "change": "damage",
+          "multiply": 1.25
+        }
+      ]
+    },
+    {
+      "id": "swidemnk",
+      "name": "Wide Kick",
+      "kind": "hidden",
+      "description": "Sweeping Kick has no cap and reaches 36 ft.",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["sweepmnk"],
+          "change": "radius",
+          "add": 12
+        }
+      ]
+    },
+    {
+      "id": "sspremnk",
+      "name": "Spreading Palm",
+      "kind": "hidden",
+      "description": "Palm Strike also hits one more enemy within 24 ft for a fifth.",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["palmsmnk"],
+          "overrides": {
+            "extraTargets": {
+              "max": 1,
+              "radius": 24,
+              "share": 0.2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "srushmnk",
+      "name": "Rushing Tempo",
+      "kind": "hidden",
+      "description": "Rising Tempo lasts 20 s.",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["srisimnk"],
+          "change": "duration",
+          "add": 5
+        }
+      ]
+    },
+    {
+      "id": "ssteamnk",
+      "name": "Steady Tempo",
+      "kind": "hidden",
+      "description": "Rising Tempo gives 15% haste, but lasts 30 s.",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["srisimnk"],
+          "change": "duration",
+          "add": 15
+        },
+        {
+          "type": "modify",
+          "statuses": ["srisimnk"],
+          "statusEffects": [
+            {
+              "type": "stat",
+              "stat": "haste",
+              "add": -10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stempmnk",
+      "name": "Tempo Ki",
+      "kind": "hidden",
+      "description": "Rising Tempo also gives 2 ki.",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["risi1mnk"],
+          "addEffects": [
+            {
+              "type": "resource",
+              "affects": "self",
+              "resource": "ki",
+              "amount": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "slon1mnk",
+      "name": "Long Stand leaf",
+      "kind": "hidden",
+      "description": "Dancing Leaf: Rooted Mountain lasts 25 s. Martial Artist: Storm of Hands lasts 4 s. Elements: Elements Wake lasts 20 s.",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["sroo4mnk"],
+          "change": "duration",
+          "add": 10
+        }
+      ]
+    },
+    {
+      "id": "slon2mnk",
+      "name": "Long Stand artist",
+      "kind": "hidden",
+      "description": "Dancing Leaf: Rooted Mountain lasts 25 s. Martial Artist: Storm of Hands lasts 4 s. Elements: Elements Wake lasts 20 s.",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["stormmnk"],
+          "change": "channelDuration",
+          "add": 1
+        },
+        {
+          "type": "modify",
+          "abilities": ["stormmnk"],
+          "change": "channelTicks",
+          "add": 2
+        }
+      ]
+    },
+    {
+      "id": "slon3mnk",
+      "name": "Long Stand elements",
+      "kind": "hidden",
+      "description": "Dancing Leaf: Rooted Mountain lasts 25 s. Martial Artist: Storm of Hands lasts 4 s. Elements: Elements Wake lasts 20 s.",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["sele1mnk"],
+          "change": "duration",
+          "add": 5
+        }
+      ]
+    },
+    {
+      "id": "sunb1mnk",
+      "name": "Unbroken Will",
+      "kind": "hidden",
+      "description": "Unbroken also makes you immune to stuns.",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["sunbrmnk"],
+          "statusEffects": [
+            {
+              "type": "immune",
+              "controls": ["stun"]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "passives": [
+    {
+      "status": "skiflmnk",
+      "level": 1
+    },
+    {
+      "status": "sflowmnk",
+      "level": 1
+    },
+    {
+      "status": "ssuppmnk",
+      "level": 12
+    },
+    {
+      "status": "sstonmnk",
+      "level": 40
+    },
+    {
+      "status": "srootmnk",
+      "level": 10
+    },
+    {
+      "status": "sroo1mnk",
+      "level": 20
+    },
+    {
+      "status": "sroo2mnk",
+      "level": 40
+    },
+    {
+      "status": "sroo3mnk",
+      "level": 60
+    },
+    {
+      "status": "sartomnk",
+      "level": 12
+    },
+    {
+      "status": "sart1mnk",
+      "level": 16
+    },
+    {
+      "status": "sart2mnk",
+      "level": 20
+    }
+  ],
+  "mastery": {
+    "name": "Inner Tide",
+    "description": "Dancing Leaf smooths more of each hit, the Martial Artist's strikes hit harder at their best moments, and Elements' marks bite deeper.",
+    "status": "smastmnk"
+  },
+  "specializations": [
+    {
+      "id": "leaf",
+      "name": "Dancing Leaf",
+      "role": "tank",
+      "status": "sdancmnk",
+      "description": "The tank. Dodges, and spreads what gets through over the next few seconds.",
+      "abilities": ["beckomnk", "callimnk", "whirlmnk", "oakpamnk", "returmnk", "leafdmnk", "rootemnk", "stonemnk", "rollimnk", "ringomnk"],
+      "levelCurve": [
+        [10, 1.17],
+        [15, 1.13],
+        [20, 0.96],
+        [30, 1.02],
+        [60, 1.02]
+      ]
+    },
+    {
+      "id": "artist",
+      "name": "Martial Artist",
+      "role": "damage",
+      "status": "smartmnk",
+      "description": "Melee combos: three different strikes in a row, the third its high beat, each strike best at its moment.",
+      "abilities": ["rebukmnk", "seizemnk", "keensmnk", "countmnk", "stormmnk", "echosmnk", "echoimnk"],
+      "levelCurve": [
+        [10, 1.3],
+        [15, 1.27],
+        [20, 1.08],
+        [30, 1.0],
+        [40, 1.05],
+        [60, 1.11]
+      ]
+    },
+    {
+      "id": "elements",
+      "name": "Elements",
+      "role": "damage",
+      "status": "selemmnk",
+      "description": "A caster from 75 ft, marking with fire, frost and storm, then channelling all three.",
+      "abilities": ["embermnk", "conflmnk", "galepmnk", "frostmnk", "arcpamnk", "elememnk", "flowimnk", "ston1mnk", "elem1mnk"],
+      "levelCurve": [
+        [10, 1.262],
+        [15, 1.157],
+        [20, 1.068],
+        [25, 1.212],
+        [30, 1.223],
+        [35, 1.186],
+        [40, 1.156],
+        [45, 1.091],
+        [50, 1.111],
+        [55, 1.149],
+        [60, 1.152]
+      ]
+    }
+  ],
+  "overlays": [
+    {
+      "requires": [
+        {
+          "status": "slighmnk",
+          "on": "self"
+        }
+      ],
+      "art": "leaves",
+      "slot": "upperLeft",
+      "colors": ["#48d8c8", "#20a898"],
+      "ability": "returmnk",
+      "spec": "leaf"
+    },
+    {
+      "requires": [
+        {
+          "status": "slighmnk",
+          "on": "self"
+        }
+      ],
+      "art": "leaves",
+      "slot": "upperRight",
+      "colors": ["#48d8c8", "#20a898"],
+      "ability": "returmnk",
+      "spec": "leaf"
+    },
+    {
+      "requires": [
+        {
+          "status": "ssuremnk",
+          "on": "self"
+        }
+      ],
+      "art": "arc",
+      "slot": "lowerLeft",
+      "colors": ["#f0d050", "#f08838"]
+    },
+    {
+      "requires": [
+        {
+          "status": "ssuremnk",
+          "on": "self"
+        }
+      ],
+      "art": "arc",
+      "slot": "lowerRight",
+      "colors": ["#f0d050", "#f08838"]
+    },
+    {
+      "requires": [
+        {
+          "status": "sfiremnk",
+          "on": "target"
+        },
+        {
+          "status": "sfrosmnk",
+          "on": "target"
+        },
+        {
+          "status": "sstormnk",
+          "on": "target"
+        }
+      ],
+      "art": "swirl",
+      "slot": "upperLeft",
+      "ability": "conflmnk",
+      "spec": "elements"
+    },
+    {
+      "requires": [
+        {
+          "status": "sfiremnk",
+          "on": "target"
+        },
+        {
+          "status": "sfrosmnk",
+          "on": "target"
+        },
+        {
+          "status": "sstormnk",
+          "on": "target"
+        }
+      ],
+      "art": "swirl",
+      "slot": "upperRight",
+      "ability": "conflmnk",
+      "spec": "elements"
+    }
+  ],
+  "talents": {
+    "15": [
+      {
+        "id": "tlongmnk",
+        "name": "Long Stun",
+        "description": "Stunning Fist reaches 30 ft.",
+        "grants": [
+          {
+            "status": "slongmnk"
+          }
+        ]
+      },
+      {
+        "id": "tfreemnk",
+        "name": "Free Fist",
+        "description": "Stunning Fist costs no ki, but has a 30 s cooldown.",
+        "grants": [
+          {
+            "status": "sfreemnk"
+          }
+        ]
+      },
+      {
+        "id": "tdeepmnk",
+        "name": "Deep Stun",
+        "description": "Stunning Fist lasts 40 s.",
+        "grants": [
+          {
+            "status": "sdeepmnk"
+          }
+        ]
+      }
+    ],
+    "20": [
+      {
+        "id": "tthirmnk",
+        "name": "Third Roll",
+        "description": "Tumble holds a third charge.",
+        "grants": [
+          {
+            "status": "sthirmnk"
+          }
+        ]
+      },
+      {
+        "id": "trollmnk",
+        "name": "Roll On",
+        "description": "After Tumble you move 30% faster for 3 s.",
+        "grants": [
+          {
+            "status": "srol3mnk"
+          }
+        ]
+      },
+      {
+        "id": "tstepmnk",
+        "name": "Step Through",
+        "description": "Step Through: 30 ft forward at once, two charges.",
+        "grants": [
+          {
+            "ability": "steptmnk"
+          }
+        ]
+      },
+      {
+        "id": "twardmnk",
+        "name": "Ward Step",
+        "specializations": {
+          "leaf": "Ward Step, a leap to an ally up to 40 ft away."
+        },
+        "grants": [
+          {
+            "ability": "wardsmnk",
+            "spec": "leaf"
+          }
+        ]
+      },
+      {
+        "id": "twindmnk",
+        "name": "Wind Step",
+        "specializations": {
+          "artist": "Wind Step, a ki for 40% more speed for 6 s."
+        },
+        "grants": [
+          {
+            "ability": "windsmnk",
+            "spec": "artist"
+          }
+        ]
+      }
+    ],
+    "25": [
+      {
+        "id": "tdee1mnk",
+        "name": "Deep Current",
+        "specializations": {
+          "leaf": "Return the Blow also smooths a fifth of each hit for 4 s.",
+          "artist": "A high beat's Flow lasts 8 s.",
+          "elements": "Marks last 15 s."
+        },
+        "grants": [
+          {
+            "status": "sdee2mnk",
+            "spec": "leaf"
+          },
+          {
+            "status": "sdee3mnk",
+            "spec": "artist"
+          },
+          {
+            "status": "sdee4mnk",
+            "spec": "elements"
+          }
+        ]
+      },
+      {
+        "id": "topenmnk",
+        "name": "Open Hand",
+        "specializations": {
+          "leaf": "Oak Palm heals 4%.",
+          "artist": "An opening lasts 5 s.",
+          "elements": "Confluence channels 30% faster."
+        },
+        "grants": [
+          {
+            "status": "sope1mnk",
+            "spec": "leaf"
+          },
+          {
+            "status": "sope2mnk",
+            "spec": "artist"
+          },
+          {
+            "status": "sope3mnk",
+            "spec": "elements"
+          }
+        ]
+      },
+      {
+        "id": "tturnmnk",
+        "name": "Turning Point",
+        "specializations": {
+          "leaf": "Return the Blow has two charges.",
+          "artist": "A crit's keen moment lasts 5 s.",
+          "elements": "Ember Bolt has two charges."
+        },
+        "grants": [
+          {
+            "status": "sturnmnk",
+            "spec": "leaf"
+          },
+          {
+            "status": "stur1mnk",
+            "spec": "artist"
+          },
+          {
+            "status": "stur2mnk",
+            "spec": "elements"
+          }
+        ]
+      }
+    ],
+    "30": [
+      {
+        "id": "tfullmnk",
+        "name": "Full Lungs",
+        "description": "You hold one more ki.",
+        "grants": [
+          {
+            "status": "sfullmnk"
+          }
+        ]
+      },
+      {
+        "id": "tkiecmnk",
+        "name": "Ki Echo",
+        "description": "Each ki you spend has a 15% chance to come back.",
+        "grants": [
+          {
+            "status": "skiecmnk"
+          }
+        ]
+      },
+      {
+        "id": "tsettmnk",
+        "name": "Settled Ki",
+        "description": "Out of combat ki fills to 5.",
+        "grants": [
+          {
+            "status": "ssettmnk"
+          }
+        ]
+      }
+    ],
+    "35": [
+      {
+        "id": "tlowsmnk",
+        "name": "Low Sweep",
+        "description": "Low Sweep: every enemy within 24 ft stunned for 3 s, every minute.",
+        "grants": [
+          {
+            "ability": "lowswmnk"
+          }
+        ]
+      },
+      {
+        "id": "tcalmmnk",
+        "name": "Calming Ring",
+        "specializations": {
+          "leaf": "Ring of Calm also slows them by 70% for 3 s.",
+          "artist": "Echo Step is ready 8 s sooner.",
+          "elements": "Stone Fist holds for 5 s."
+        },
+        "grants": [
+          {
+            "status": "scalmmnk",
+            "spec": "leaf"
+          },
+          {
+            "status": "scal1mnk",
+            "spec": "elements"
+          },
+          {
+            "status": "scal2mnk",
+            "spec": "artist"
+          }
+        ]
+      },
+      {
+        "id": "tquicmnk",
+        "name": "Quick Edge",
+        "description": "Hand Edge also silences for 3 s.",
+        "grants": [
+          {
+            "status": "squicmnk"
+          }
+        ]
+      }
+    ],
+    "40": [
+      {
+        "id": "tdee2mnk",
+        "name": "Deep Stillness",
+        "description": "Stillness isn't broken by the first hit.",
+        "grants": [
+          {
+            "status": "sdee5mnk"
+          }
+        ]
+      },
+      {
+        "id": "thardmnk",
+        "name": "Hard Breath",
+        "description": "While Mending Breath heals you, nothing knocks you about.",
+        "grants": [
+          {
+            "status": "shardmnk"
+          }
+        ]
+      },
+      {
+        "id": "tweatmnk",
+        "name": "Weather the Storm",
+        "specializations": {
+          "leaf": "Weather the Storm, healing 2% of your health each second for 12 s, every 2 minutes."
+        },
+        "grants": [
+          {
+            "ability": "weathmnk",
+            "spec": "leaf"
+          }
+        ]
+      },
+      {
+        "id": "tsecomnk",
+        "name": "Second Skin",
+        "specializations": {
+          "leaf": "Stone Body costs 2 ki.",
+          "artist": "Mending Breath costs a ki.",
+          "elements": "Mending Breath costs a ki."
+        },
+        "grants": [
+          {
+            "status": "ssecomnk",
+            "spec": "leaf"
+          },
+          {
+            "status": "ssec1mnk",
+            "spec": "artist"
+          },
+          {
+            "status": "ssec2mnk",
+            "spec": "elements"
+          }
+        ]
+      }
+    ],
+    "45": [
+      {
+        "id": "tdee3mnk",
+        "name": "Deep Breath",
+        "description": "Shared Breath's boosts last twice as long.",
+        "grants": [
+          {
+            "status": "sdee6mnk"
+          }
+        ]
+      },
+      {
+        "id": "ttwinmnk",
+        "name": "Twin Breath",
+        "description": "Each ki you spend also gives allies Breath of Wind, whatever your way.",
+        "grants": [
+          {
+            "status": "stwinmnk"
+          }
+        ]
+      },
+      {
+        "id": "tsharmnk",
+        "name": "Shared Center",
+        "description": "Centering also gives your Shared Breath boost to every ally in reach.",
+        "grants": [
+          {
+            "status": "ssharmnk"
+          }
+        ]
+      }
+    ],
+    "50": [
+      {
+        "id": "tsingmnk",
+        "name": "Single Point",
+        "description": "Rising Knee hits 25% harder.",
+        "grants": [
+          {
+            "status": "ssingmnk"
+          }
+        ]
+      },
+      {
+        "id": "twidemnk",
+        "name": "Wide Kick",
+        "description": "Sweeping Kick has no cap and reaches 36 ft.",
+        "grants": [
+          {
+            "status": "swidemnk"
+          }
+        ]
+      },
+      {
+        "id": "tspremnk",
+        "name": "Spreading Palm",
+        "description": "Palm Strike also hits one more enemy within 24 ft for a fifth.",
+        "grants": [
+          {
+            "status": "sspremnk"
+          }
+        ]
+      }
+    ],
+    "55": [
+      {
+        "id": "trushmnk",
+        "name": "Rushing Tempo",
+        "description": "Rising Tempo lasts 20 s.",
+        "grants": [
+          {
+            "status": "srushmnk"
+          }
+        ]
+      },
+      {
+        "id": "tsteamnk",
+        "name": "Steady Tempo",
+        "description": "Rising Tempo gives 15% haste, but lasts 30 s.",
+        "grants": [
+          {
+            "status": "ssteamnk"
+          }
+        ]
+      },
+      {
+        "id": "ttempmnk",
+        "name": "Tempo Ki",
+        "description": "Rising Tempo also gives 2 ki.",
+        "grants": [
+          {
+            "status": "stempmnk"
+          }
+        ]
+      },
+      {
+        "id": "tswifmnk",
+        "name": "Swift Hands",
+        "specializations": {
+          "artist": "Swift Hands, 2 ki for 20% more haste for 10 s."
+        },
+        "grants": [
+          {
+            "ability": "swiftmnk",
+            "spec": "artist"
+          }
+        ]
+      }
+    ],
+    "60": [
+      {
+        "id": "tlon1mnk",
+        "name": "Long Stand",
+        "specializations": {
+          "leaf": "Rooted Mountain lasts 25 s.",
+          "artist": "Storm of Hands lasts 4 s.",
+          "elements": "Elements Wake lasts 20 s."
+        },
+        "grants": [
+          {
+            "status": "slon1mnk",
+            "spec": "leaf"
+          },
+          {
+            "status": "slon2mnk",
+            "spec": "artist"
+          },
+          {
+            "status": "slon3mnk",
+            "spec": "elements"
+          }
+        ]
+      },
+      {
+        "id": "tkisumnk",
+        "name": "Ki Surge",
+        "description": "Ki Surge: 3 ki at once, every 2 minutes.",
+        "grants": [
+          {
+            "ability": "kisurmnk"
+          }
+        ]
+      },
+      {
+        "id": "tunbrmnk",
+        "name": "Unbroken Will",
+        "description": "Unbroken also makes you immune to stuns.",
+        "grants": [
+          {
+            "status": "sunb1mnk"
+          }
+        ]
+      }
+    ]
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

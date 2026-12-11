@@ -1,0 +1,16 @@
+{
+  "id": "hide-cap",
+  "name": "Hide Cap",
+  "slot": "head",
+  "armorType": "leather",
+  "colors": ["#6b4a2e", "#3f2b1a"],
+  "icon": "hood",
+  "quality": "common",
+  "itemLevel": 25,
+  "requiredLevel": 1,
+  "price": 38,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

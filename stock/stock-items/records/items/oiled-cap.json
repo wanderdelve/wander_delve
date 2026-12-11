@@ -1,0 +1,16 @@
+{
+  "id": "oiled-cap",
+  "name": "Oiled Cap",
+  "slot": "head",
+  "armorType": "leather",
+  "colors": ["#3a2a1a", "#7a6040"],
+  "icon": "hood",
+  "quality": "common",
+  "itemLevel": 175,
+  "requiredLevel": 30,
+  "price": 9800,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

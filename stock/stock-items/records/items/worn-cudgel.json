@@ -1,0 +1,15 @@
+{
+  "id": "worn-cudgel",
+  "name": "Worn Cudgel",
+  "slot": "oneHand",
+  "weaponType": "mace",
+  "icon": "mace-head",
+  "quality": "common",
+  "itemLevel": 15,
+  "requiredLevel": 1,
+  "price": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

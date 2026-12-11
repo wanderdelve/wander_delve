@@ -1,0 +1,15 @@
+{
+  "id": "carved-staff",
+  "name": "Carved Staff",
+  "slot": "twoHand",
+  "weaponType": "staff",
+  "icon": "wizard-staff",
+  "quality": "common",
+  "itemLevel": 125,
+  "requiredLevel": 20,
+  "price": 10000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

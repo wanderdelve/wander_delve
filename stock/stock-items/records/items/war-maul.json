@@ -1,0 +1,15 @@
+{
+  "id": "war-maul",
+  "name": "War Maul",
+  "slot": "twoHand",
+  "weaponType": "maul",
+  "icon": "hammer-drop",
+  "quality": "common",
+  "itemLevel": 50,
+  "requiredLevel": 5,
+  "price": 750,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "oiled-jerkin",
+  "name": "Oiled Jerkin",
+  "slot": "chest",
+  "armorType": "leather",
+  "colors": ["#3a2a1a", "#7a6040"],
+  "icon": "armor-vest",
+  "quality": "common",
+  "itemLevel": 175,
+  "requiredLevel": 30,
+  "price": 13000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

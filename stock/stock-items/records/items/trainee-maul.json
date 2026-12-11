@@ -1,0 +1,14 @@
+{
+  "id": "trainee-maul",
+  "name": "Trainee's Maul",
+  "slot": "twoHand",
+  "weaponType": "maul",
+  "icon": "hammer-drop",
+  "quality": "common",
+  "itemLevel": 5,
+  "requiredLevel": 1,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

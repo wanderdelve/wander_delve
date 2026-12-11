@@ -1,0 +1,26 @@
+{
+  "id": "mammoth",
+  "name": "Mammoth",
+  "family": "pachyderms",
+  "skinnable": true,
+  "creatureType": "beast",
+  "look": {
+    "body": "mammoth"
+  },
+  "classification": "elite",
+  "variants": 3,
+  "reaction": "neutral",
+  "levels": [40, 50],
+  "attack": {
+    "speed": 2.8
+  },
+  "abilities": ["beast/hide"],
+  "tags": ["melee"],
+  "health": 1.25,
+  "damage": 0.9,
+  "armor": 1.0,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

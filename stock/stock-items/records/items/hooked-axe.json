@@ -1,0 +1,15 @@
+{
+  "id": "hooked-axe",
+  "name": "Hooked Axe",
+  "slot": "oneHand",
+  "weaponType": "axe",
+  "icon": "battle-axe",
+  "quality": "common",
+  "itemLevel": 125,
+  "requiredLevel": 20,
+  "price": 8300,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

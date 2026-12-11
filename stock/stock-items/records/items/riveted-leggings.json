@@ -1,0 +1,16 @@
+{
+  "id": "riveted-leggings",
+  "name": "Riveted Leggings",
+  "slot": "legs",
+  "armorType": "leather",
+  "colors": ["#5a3a22", "#a0a0a0"],
+  "icon": "leg-armor",
+  "quality": "common",
+  "itemLevel": 100,
+  "requiredLevel": 15,
+  "price": 2600,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

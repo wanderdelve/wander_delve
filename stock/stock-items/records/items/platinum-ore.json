@@ -1,0 +1,14 @@
+{
+  "id": "platinum-ore",
+  "name": "Platinum Ore",
+  "icon": "rock",
+  "quality": "common",
+  "itemLevel": 230,
+  "description": "Smelted into bars.",
+  "price": 800,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

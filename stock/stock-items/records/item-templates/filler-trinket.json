@@ -1,0 +1,20 @@
+{
+  "id": "filler-trinket",
+  "names": ["Worn Charm", "Plain Charm", "Sturdy Charm", "Weathered Charm"],
+  "slot": "trinket",
+  "levels": [1, 100],
+  "qualities": {
+    "common": 7,
+    "uncommon": 2.5,
+    "rare": 0.5
+  },
+  "stats": {
+    "primary": 2,
+    "stamina": 2,
+    "secondary": 1
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

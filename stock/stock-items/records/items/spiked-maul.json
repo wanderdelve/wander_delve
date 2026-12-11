@@ -1,0 +1,15 @@
+{
+  "id": "spiked-maul",
+  "name": "Spiked Maul",
+  "slot": "twoHand",
+  "weaponType": "maul",
+  "icon": "hammer-drop",
+  "quality": "common",
+  "itemLevel": 125,
+  "requiredLevel": 20,
+  "price": 10000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

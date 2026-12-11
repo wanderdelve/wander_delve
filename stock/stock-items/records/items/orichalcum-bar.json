@@ -1,0 +1,14 @@
+{
+  "id": "orichalcum-bar",
+  "name": "Orichalcum Bar",
+  "icon": "weight",
+  "quality": "uncommon",
+  "itemLevel": 290,
+  "description": "Platinum and titanium, transmuted into one.",
+  "price": 9000,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

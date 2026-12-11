@@ -1,0 +1,150 @@
+{
+  "id": "satchel",
+  "name": "Satchel",
+  "bands": [
+    {
+      "from": 1,
+      "gold": 1.5,
+      "gear": 0.03,
+      "pools": [
+        {
+          "chance": 0.5,
+          "items": ["oat-cake", "well-water"],
+          "count": [1, 2]
+        },
+        {
+          "chance": 0.35,
+          "items": ["small-health-potion", "small-mana-potion"]
+        },
+        {
+          "chance": 0.4,
+          "items": ["junk-bent-claw", "junk-bone-shard", "junk-broken-bone", "junk-cracked-rune-stone", "junk-cracked-skull", "junk-smooth-pebble", "junk-tangled-chain", "junk-torn-parchment"]
+        }
+      ]
+    },
+    {
+      "from": 6,
+      "gold": 1.5,
+      "gear": 0.03,
+      "pools": [
+        {
+          "chance": 0.5,
+          "items": ["smoked-sausage", "mint-tea"],
+          "count": [1, 2]
+        },
+        {
+          "chance": 0.35,
+          "items": ["health-potion", "mana-potion"]
+        },
+        {
+          "chance": 0.4,
+          "items": ["junk-bent-claw", "junk-bone-shard", "junk-broken-bone", "junk-cracked-rune-stone", "junk-cracked-skull", "junk-smooth-pebble", "junk-tangled-chain", "junk-torn-parchment"]
+        }
+      ]
+    },
+    {
+      "from": 12,
+      "gold": 1.5,
+      "gear": 0.03,
+      "pools": [
+        {
+          "chance": 0.5,
+          "items": ["roast-fowl", "honeyed-milk"],
+          "count": [1, 2]
+        },
+        {
+          "chance": 0.35,
+          "items": ["large-health-potion", "large-mana-potion"]
+        },
+        {
+          "chance": 0.4,
+          "items": ["junk-bent-claw", "junk-bone-shard", "junk-broken-bone", "junk-cracked-rune-stone", "junk-cracked-skull", "junk-smooth-pebble", "junk-tangled-chain", "junk-torn-parchment"]
+        }
+      ]
+    },
+    {
+      "from": 18,
+      "gold": 1.5,
+      "gear": 0.03,
+      "pools": [
+        {
+          "chance": 0.5,
+          "items": ["spiced-venison", "mountain-cider"],
+          "count": [1, 2]
+        },
+        {
+          "chance": 0.35,
+          "items": ["strong-health-potion", "strong-mana-potion"]
+        },
+        {
+          "chance": 0.4,
+          "items": ["junk-bent-claw", "junk-bone-shard", "junk-broken-bone", "junk-cracked-rune-stone", "junk-cracked-skull", "junk-smooth-pebble", "junk-tangled-chain", "junk-torn-parchment"]
+        }
+      ]
+    },
+    {
+      "from": 25,
+      "gold": 1.5,
+      "gear": 0.03,
+      "pools": [
+        {
+          "chance": 0.5,
+          "items": ["cured-ham", "berry-cordial"],
+          "count": [1, 2]
+        },
+        {
+          "chance": 0.35,
+          "items": ["strong-health-potion", "strong-mana-potion"]
+        },
+        {
+          "chance": 0.4,
+          "items": ["junk-bent-claw", "junk-bone-shard", "junk-broken-bone", "junk-cracked-rune-stone", "junk-cracked-skull", "junk-smooth-pebble", "junk-tangled-chain", "junk-torn-parchment"]
+        }
+      ]
+    },
+    {
+      "from": 35,
+      "gold": 1.5,
+      "gear": 0.03,
+      "pools": [
+        {
+          "chance": 0.5,
+          "items": ["pepper-steak", "pear-nectar"],
+          "count": [1, 2]
+        },
+        {
+          "chance": 0.35,
+          "items": ["strong-health-potion", "strong-mana-potion"]
+        },
+        {
+          "chance": 0.4,
+          "items": ["junk-bent-claw", "junk-bone-shard", "junk-broken-bone", "junk-cracked-rune-stone", "junk-cracked-skull", "junk-smooth-pebble", "junk-tangled-chain", "junk-torn-parchment"]
+        }
+      ]
+    },
+    {
+      "from": 45,
+      "gold": 1.5,
+      "gear": 0.03,
+      "pools": [
+        {
+          "chance": 0.5,
+          "items": ["hearty-meat-pie", "glacier-water"],
+          "count": [1, 2]
+        },
+        {
+          "chance": 0.35,
+          "items": ["strong-health-potion", "strong-mana-potion"]
+        },
+        {
+          "chance": 0.4,
+          "items": ["junk-bent-claw", "junk-bone-shard", "junk-broken-bone", "junk-cracked-rune-stone", "junk-cracked-skull", "junk-smooth-pebble", "junk-tangled-chain", "junk-torn-parchment"]
+        }
+      ]
+    }
+  ],
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

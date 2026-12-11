@@ -1,0 +1,32 @@
+{
+  "id": "health-potion",
+  "name": "Health Potion",
+  "icon": "heart-bottle",
+  "quality": "common",
+  "itemLevel": 30,
+  "requiredLevel": 6,
+  "price": 50,
+  "stack": 10,
+  "consumed": true,
+  "use": {
+    "name": "Health Potion",
+    "description": "Gives you back 65 to 85 health. Potions share a 2 minute cooldown.",
+    "icon": "heart-bottle",
+    "target": "self",
+    "gcd": 0,
+    "cooldown": 120,
+    "cooldownGroup": "potion",
+    "noCrit": true,
+    "effects": [
+      {
+        "type": "heal",
+        "affects": "self",
+        "amount": [65, 85]
+      }
+    ]
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

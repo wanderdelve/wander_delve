@@ -1,0 +1,16 @@
+{
+  "id": "tanned-cap",
+  "name": "Tanned Cap",
+  "slot": "head",
+  "armorType": "leather",
+  "colors": ["#7a5232", "#4a301c"],
+  "icon": "hood",
+  "quality": "common",
+  "itemLevel": 50,
+  "requiredLevel": 5,
+  "price": 280,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

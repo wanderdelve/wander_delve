@@ -1,0 +1,14 @@
+{
+  "id": "platinum-rod",
+  "name": "Platinum Rod",
+  "icon": "wizard-staff",
+  "quality": "common",
+  "itemLevel": 260,
+  "description": "Sold by enchanters' suppliers, to rune.",
+  "price": 1400,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

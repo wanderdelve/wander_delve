@@ -1,0 +1,14 @@
+{
+  "id": "heavy-hide",
+  "name": "Heavy Hide",
+  "icon": "animal-hide",
+  "quality": "uncommon",
+  "itemLevel": 150,
+  "description": "Cured with salt for the finest leather gear.",
+  "price": 720,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

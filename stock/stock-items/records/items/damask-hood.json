@@ -1,0 +1,16 @@
+{
+  "id": "damask-hood",
+  "name": "Damask Hood",
+  "slot": "head",
+  "armorType": "cloth",
+  "colors": ["#2a4a5a", "#d0c090"],
+  "icon": "hood",
+  "quality": "common",
+  "itemLevel": 225,
+  "requiredLevel": 40,
+  "price": 20000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

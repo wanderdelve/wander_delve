@@ -1,0 +1,16 @@
+{
+  "id": "steel-gauntlets",
+  "name": "Steel Gauntlets",
+  "slot": "hands",
+  "armorType": "plate",
+  "colors": ["#c0c6cc", "#2a3a5a"],
+  "icon": "gauntlet",
+  "quality": "common",
+  "itemLevel": 175,
+  "requiredLevel": 30,
+  "price": 6400,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

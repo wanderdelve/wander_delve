@@ -1,0 +1,14 @@
+{
+  "id": "enchanting-vellum",
+  "name": "Enchanting Vellum",
+  "icon": "scroll-unfurled",
+  "quality": "common",
+  "itemLevel": 5,
+  "description": "Enchanters write enchants onto it, making scrolls.",
+  "price": 10,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

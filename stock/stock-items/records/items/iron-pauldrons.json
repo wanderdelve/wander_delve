@@ -1,0 +1,16 @@
+{
+  "id": "iron-pauldrons",
+  "name": "Iron Pauldrons",
+  "slot": "shoulders",
+  "armorType": "plate",
+  "colors": ["#8a8e94", "#4a3a2a"],
+  "icon": "shoulder-armor",
+  "quality": "common",
+  "itemLevel": 75,
+  "requiredLevel": 10,
+  "price": 850,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

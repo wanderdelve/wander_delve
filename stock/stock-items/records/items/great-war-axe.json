@@ -1,0 +1,15 @@
+{
+  "id": "great-war-axe",
+  "name": "Great War Axe",
+  "slot": "twoHand",
+  "weaponType": "greataxe",
+  "icon": "crossed-axes",
+  "quality": "common",
+  "itemLevel": 125,
+  "requiredLevel": 20,
+  "price": 10000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

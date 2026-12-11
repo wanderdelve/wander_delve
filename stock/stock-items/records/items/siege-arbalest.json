@@ -1,0 +1,15 @@
+{
+  "id": "siege-arbalest",
+  "name": "Siege Arbalest",
+  "slot": "twoHand",
+  "weaponType": "crossbow",
+  "icon": "arrow-flights",
+  "quality": "common",
+  "itemLevel": 225,
+  "requiredLevel": 40,
+  "price": 35000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

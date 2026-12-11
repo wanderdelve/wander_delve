@@ -1,0 +1,15 @@
+{
+  "id": "steel-claws",
+  "name": "Steel Claws",
+  "slot": "oneHand",
+  "weaponType": "fist",
+  "icon": "fist",
+  "quality": "common",
+  "itemLevel": 225,
+  "requiredLevel": 40,
+  "price": 44000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

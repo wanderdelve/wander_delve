@@ -1,0 +1,26 @@
+{
+  "id": "filler-leather-waist",
+  "names": ["Worn Leather Belt", "Plain Leather Belt", "Sturdy Leather Belt", "Weathered Leather Belt"],
+  "slot": "waist",
+  "armorType": "leather",
+  "colors": [
+    ["#6b4a2e", "#3a2a1a"],
+    ["#5a3a2a", "#c8b070"],
+    ["#3a5a32", "#3a2a1a"]
+  ],
+  "levels": [1, 100],
+  "qualities": {
+    "common": 7,
+    "uncommon": 2.5,
+    "rare": 0.5
+  },
+  "stats": {
+    "primary": 2,
+    "stamina": 2,
+    "secondary": 1
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

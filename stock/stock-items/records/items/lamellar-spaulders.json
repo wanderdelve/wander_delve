@@ -1,0 +1,16 @@
+{
+  "id": "lamellar-spaulders",
+  "name": "Lamellar Spaulders",
+  "slot": "shoulders",
+  "armorType": "chain",
+  "colors": ["#7a8088", "#6a3a2a"],
+  "icon": "shoulder-armor",
+  "quality": "common",
+  "itemLevel": 125,
+  "requiredLevel": 20,
+  "price": 3700,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

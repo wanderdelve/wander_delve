@@ -1,0 +1,14 @@
+{
+  "id": "wintergreen",
+  "name": "Wintergreen",
+  "icon": "leaf-swirl",
+  "quality": "common",
+  "itemLevel": 195,
+  "description": "Brewed into potions.",
+  "price": 370,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

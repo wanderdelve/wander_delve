@@ -1,0 +1,13 @@
+{
+  "id": "slate",
+  "name": "Slate",
+  "icon": "stone-sphere",
+  "quality": "common",
+  "itemLevel": 65,
+  "price": 20,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "id": "distilling-coil",
+  "name": "Distilling Coil",
+  "icon": "pipes",
+  "quality": "uncommon",
+  "itemLevel": 290,
+  "description": "Made by Engineering for Alchemy.",
+  "price": 5000,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

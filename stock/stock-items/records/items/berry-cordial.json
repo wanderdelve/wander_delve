@@ -1,0 +1,61 @@
+{
+  "id": "berry-cordial",
+  "name": "Berry Cordial",
+  "icon": "water-drop",
+  "quality": "common",
+  "itemLevel": 125,
+  "requiredLevel": 25,
+  "price": 400,
+  "stack": 20,
+  "consumed": true,
+  "use": {
+    "name": "Drink",
+    "description": "Sit and drink, getting back 11000 mana over 20 s. Out of combat only.",
+    "icon": "water-drop",
+    "target": "self",
+    "gcd": 0,
+    "requires": [
+      {
+        "inCombat": false
+      }
+    ],
+    "effects": [
+      {
+        "type": "status",
+        "affects": "self",
+        "status": "drinking"
+      }
+    ],
+    "tags": ["food"]
+  },
+  "statuses": [
+    {
+      "id": "drinking",
+      "name": "Drinking",
+      "description": "You get back 11000 mana over 20 s while you sit and drink. Moving, acting or taking damage stops it.",
+      "icon": "water-drop",
+      "kind": "buff",
+      "duration": 20,
+      "noCrit": true,
+      "group": "drinking",
+      "pose": "sit",
+      "breaksOn": ["move", "damage", "action"],
+      "keptBy": {
+        "tags": ["food"]
+      },
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 2,
+          "does": "resource",
+          "resource": "mana",
+          "amount": 1100
+        }
+      ]
+    }
+  ],
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "worn-greatsword",
+  "name": "Worn Greatsword",
+  "slot": "twoHand",
+  "weaponType": "greatsword",
+  "icon": "two-handed-sword",
+  "quality": "common",
+  "itemLevel": 15,
+  "requiredLevel": 1,
+  "price": 24,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

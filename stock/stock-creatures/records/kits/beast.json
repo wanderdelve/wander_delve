@@ -1,0 +1,223 @@
+{
+  "id": "beast",
+  "abilities": [
+    {
+      "id": "bite",
+      "params": {
+        "damage": {
+          "name": "Damage",
+          "default": 8,
+          "min": 1,
+          "max": 200,
+          "at": ["effects.0.amount"]
+        },
+        "cooldown": {
+          "name": "Cooldown",
+          "default": 6,
+          "min": 0,
+          "max": 300,
+          "at": ["cooldown"]
+        }
+      },
+      "ability": {
+        "name": "Bite",
+        "description": "A snapping bite.",
+        "target": "enemy",
+        "range": "melee",
+        "school": "physical",
+        "gcd": 1,
+        "cooldown": 6,
+        "effects": [
+          {
+            "type": "damage",
+            "affects": "target",
+            "amount": 8
+          }
+        ],
+        "animation": "attack",
+        "visuals": [
+          {
+            "effect": "flare",
+            "when": "impact",
+            "colors": ["#e0c080", "#ffffff"],
+            "scale": 0.4,
+            "opacity": 0.5
+          }
+        ],
+        "sounds": [
+          {
+            "sound": "growl",
+            "when": "cast",
+            "volume": 0.2,
+            "pitchVariation": 0.1
+          },
+          {
+            "sound": "hit-soft",
+            "when": "impact",
+            "volume": 0.2,
+            "pitchVariation": 0.1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rend",
+      "params": {
+        "damage": {
+          "name": "Damage",
+          "default": 5,
+          "min": 1,
+          "max": 200,
+          "at": ["effects.0.amount"]
+        },
+        "cooldown": {
+          "name": "Cooldown",
+          "default": 15,
+          "min": 0,
+          "max": 300,
+          "at": ["cooldown"]
+        }
+      },
+      "ability": {
+        "name": "Rend",
+        "description": "A raking tear that leaves the target bleeding.",
+        "target": "enemy",
+        "range": "melee",
+        "school": "physical",
+        "gcd": 1,
+        "cooldown": 15,
+        "effects": [
+          {
+            "type": "damage",
+            "affects": "target",
+            "amount": 5
+          },
+          {
+            "type": "status",
+            "affects": "target",
+            "status": "beast/bleeding"
+          }
+        ],
+        "animation": "bigAttack",
+        "visuals": [
+          {
+            "effect": "slash",
+            "when": "impact",
+            "colors": ["#b02a1a", "#ff8070"],
+            "scale": 0.8,
+            "opacity": 0.7
+          }
+        ],
+        "sounds": [
+          {
+            "sound": "slash",
+            "when": "impact",
+            "volume": 0.2,
+            "pitchVariation": 0.1
+          }
+        ]
+      }
+    },
+    {
+      "id": "hide",
+      "params": {
+        "cooldown": {
+          "name": "Cooldown",
+          "default": 30,
+          "min": 0,
+          "max": 300,
+          "at": ["cooldown"]
+        }
+      },
+      "ability": {
+        "name": "Thick Hide",
+        "description": "Takes 30% less damage for 8 s.",
+        "target": "self",
+        "gcd": 1,
+        "cooldown": 30,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "beast/thickHide"
+          }
+        ],
+        "animation": "shout",
+        "visuals": [
+          {
+            "effect": "shield",
+            "when": "cast",
+            "colors": ["#7a6a5a", "#d0c0a0"],
+            "on": "caster",
+            "scale": 1.1,
+            "opacity": 0.4,
+            "duration": 1
+          }
+        ],
+        "sounds": [
+          {
+            "sound": "growl",
+            "when": "cast",
+            "volume": 0.2,
+            "pitchVariation": 0.1
+          }
+        ]
+      }
+    }
+  ],
+  "statuses": [
+    {
+      "id": "beast/bleeding",
+      "name": "Bleeding",
+      "kind": "debuff",
+      "description": "Bleeding.",
+      "duration": 10,
+      "stacking": "replace",
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 2,
+          "does": "damage",
+          "school": "physical",
+          "category": "bleed",
+          "amount": 3
+        }
+      ]
+    },
+    {
+      "id": "beast/thickHide",
+      "name": "Thick Hide",
+      "kind": "buff",
+      "description": "Taking 30% less damage.",
+      "duration": 8,
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 0.7
+        }
+      ]
+    },
+    {
+      "id": "beast/prowl",
+      "name": "Prowl",
+      "kind": "buff",
+      "description": "Stalking unseen.",
+      "breaksOn": ["damage", "action"],
+      "effects": [
+        {
+          "type": "stealth"
+        },
+        {
+          "type": "stat",
+          "stat": "movementSpeed",
+          "multiply": 0.7
+        }
+      ]
+    }
+  ],
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

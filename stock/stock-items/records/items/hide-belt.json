@@ -1,0 +1,16 @@
+{
+  "id": "hide-belt",
+  "name": "Hide Belt",
+  "slot": "waist",
+  "armorType": "leather",
+  "colors": ["#6b4a2e", "#3f2b1a"],
+  "icon": "belt-buckles",
+  "quality": "common",
+  "itemLevel": 35,
+  "requiredLevel": 1,
+  "price": 65,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

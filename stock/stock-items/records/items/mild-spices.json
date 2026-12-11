@@ -1,0 +1,14 @@
+{
+  "id": "mild-spices",
+  "name": "Mild Spices",
+  "icon": "powder-bag",
+  "quality": "common",
+  "itemLevel": 5,
+  "description": "Vendors sell it to cooks.",
+  "price": 20,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

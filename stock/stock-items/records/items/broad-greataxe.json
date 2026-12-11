@@ -1,0 +1,15 @@
+{
+  "id": "broad-greataxe",
+  "name": "Broad Greataxe",
+  "slot": "twoHand",
+  "weaponType": "greataxe",
+  "icon": "crossed-axes",
+  "quality": "common",
+  "itemLevel": 100,
+  "requiredLevel": 15,
+  "price": 5400,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

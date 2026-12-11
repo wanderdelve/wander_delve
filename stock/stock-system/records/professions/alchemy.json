@@ -1,0 +1,6679 @@
+{
+  "id": "alchemy",
+  "name": "Alchemy",
+  "kind": "primary",
+  "icon": "bubbling-flask",
+  "description": "Brew herbs into potions, elixirs and flasks.",
+  "ranks": [
+    {
+      "name": "Apprentice",
+      "max": 75,
+      "level": 5,
+      "cost": 10
+    },
+    {
+      "name": "Journeyman",
+      "max": 150,
+      "level": 10,
+      "cost": 500
+    },
+    {
+      "name": "Craftsman",
+      "max": 225,
+      "level": 20,
+      "cost": 10000
+    },
+    {
+      "name": "Master",
+      "max": 300,
+      "level": 35,
+      "cost": 50000
+    }
+  ],
+  "items": [
+    {
+      "id": "minor-healing-potion",
+      "name": "Minor Healing Potion",
+      "icon": "heart-bottle",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1,
+      "price": 11,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Minor Healing Potion",
+        "description": "Gives you back 31 to 41 health. Potions share a 2 minute cooldown.",
+        "icon": "heart-bottle",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "heal",
+            "affects": "self",
+            "amount": [31, 41]
+          }
+        ]
+      }
+    },
+    {
+      "id": "elixir-of-minor-strength",
+      "name": "Elixir of Minor Strength",
+      "icon": "square-bottle",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1,
+      "price": 11,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of Minor Strength",
+        "description": "Gives you 2 strength for an hour. You can have one battle elixir at a time.",
+        "icon": "square-bottle",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-minor-strength"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-minor-strength",
+          "name": "Elixir of Minor Strength",
+          "description": "2 strength.",
+          "icon": "square-bottle",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "battle-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "strength",
+              "add": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elixir-of-minor-defense",
+      "name": "Elixir of Minor Defense",
+      "icon": "square-bottle",
+      "quality": "common",
+      "itemLevel": 5,
+      "requiredLevel": 1,
+      "price": 11,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of Minor Defense",
+        "description": "Gives you 17 armor for an hour. You can have one guardian elixir at a time.",
+        "icon": "square-bottle",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-minor-defense"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-minor-defense",
+          "name": "Elixir of Minor Defense",
+          "description": "17 armor.",
+          "icon": "square-bottle",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "guardian-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "armor",
+              "add": 17
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lesser-regeneration-elixir",
+      "name": "Lesser Regeneration Elixir",
+      "icon": "potion-ball",
+      "quality": "common",
+      "itemLevel": 10,
+      "requiredLevel": 2,
+      "price": 15,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Lesser Regeneration Elixir",
+        "description": "Gives you back 1 health every 5 seconds for an hour. You can have one guardian elixir at a time.",
+        "icon": "potion-ball",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "lesser-regeneration-elixir"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "lesser-regeneration-elixir",
+          "name": "Lesser Regeneration Elixir",
+          "description": "Getting back 1 health every 5 seconds.",
+          "icon": "potion-ball",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "guardian-elixir",
+          "effects": [
+            {
+              "type": "periodic",
+              "every": 5,
+              "does": "heal",
+              "amount": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "minor-mana-potion",
+      "name": "Minor Mana Potion",
+      "icon": "holy-water",
+      "quality": "common",
+      "itemLevel": 25,
+      "requiredLevel": 5,
+      "price": 40,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Minor Mana Potion",
+        "description": "Gives you back 640 to 850 mana. Potions share a 2 minute cooldown.",
+        "icon": "holy-water",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "resource",
+            "affects": "self",
+            "resource": "mana",
+            "amount": [640, 850]
+          }
+        ]
+      }
+    },
+    {
+      "id": "minor-rejuvenation-potion",
+      "name": "Minor Rejuvenation Potion",
+      "icon": "potion-ball",
+      "quality": "common",
+      "itemLevel": 25,
+      "requiredLevel": 5,
+      "price": 40,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Minor Rejuvenation Potion",
+        "description": "Gives you back 51 to 67 health and 550 to 730 mana. Potions share a 2 minute cooldown.",
+        "icon": "potion-ball",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "heal",
+            "affects": "self",
+            "amount": [51, 67]
+          },
+          {
+            "type": "resource",
+            "affects": "self",
+            "resource": "mana",
+            "amount": [550, 730]
+          }
+        ]
+      }
+    },
+    {
+      "id": "elixir-of-minor-agility",
+      "name": "Elixir of Minor Agility",
+      "icon": "square-bottle",
+      "quality": "common",
+      "itemLevel": 10,
+      "requiredLevel": 2,
+      "price": 15,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of Minor Agility",
+        "description": "Gives you 2 agility for an hour. You can have one battle elixir at a time.",
+        "icon": "square-bottle",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-minor-agility"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-minor-agility",
+          "name": "Elixir of Minor Agility",
+          "description": "2 agility.",
+          "icon": "square-bottle",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "battle-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "agility",
+              "add": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elixir-of-minor-fortitude",
+      "name": "Elixir of Minor Fortitude",
+      "icon": "square-bottle",
+      "quality": "common",
+      "itemLevel": 10,
+      "requiredLevel": 2,
+      "price": 15,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of Minor Fortitude",
+        "description": "Gives you 2 stamina for an hour. You can have one guardian elixir at a time.",
+        "icon": "square-bottle",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-minor-fortitude"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-minor-fortitude",
+          "name": "Elixir of Minor Fortitude",
+          "description": "2 stamina.",
+          "icon": "square-bottle",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "guardian-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "stamina",
+              "add": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lesser-healing-potion",
+      "name": "Lesser Healing Potion",
+      "icon": "heart-bottle",
+      "quality": "common",
+      "itemLevel": 15,
+      "requiredLevel": 3,
+      "price": 21,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Lesser Healing Potion",
+        "description": "Gives you back 45 to 59 health. Potions share a 2 minute cooldown.",
+        "icon": "heart-bottle",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "heal",
+            "affects": "self",
+            "amount": [45, 59]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rage-potion",
+      "name": "Rage Potion",
+      "icon": "fizzing-flask",
+      "quality": "common",
+      "itemLevel": 20,
+      "requiredLevel": 4,
+      "price": 29,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Rage Potion",
+        "description": "Gives you 20 to 40 rage, and 2 strength for 20 seconds. Potions share a 2 minute cooldown.",
+        "icon": "fizzing-flask",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "resource",
+            "affects": "self",
+            "resource": "rage",
+            "amount": [20, 40]
+          },
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "rage-potion"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "rage-potion",
+          "name": "Enraged",
+          "description": "2 more strength.",
+          "icon": "fizzing-flask",
+          "kind": "buff",
+          "duration": 20,
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "strength",
+              "add": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "swiftness-potion",
+      "name": "Swiftness Potion",
+      "icon": "drink-me",
+      "quality": "common",
+      "itemLevel": 25,
+      "requiredLevel": 5,
+      "price": 40,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Swiftness Potion",
+        "description": "Makes you move 50% faster for 15 seconds. Potions share a 2 minute cooldown.",
+        "icon": "drink-me",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "swiftness-potion"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "swiftness-potion",
+          "name": "Swiftness",
+          "description": "Moving 50% faster.",
+          "icon": "drink-me",
+          "kind": "buff",
+          "duration": 15,
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "movementSpeed",
+              "multiply": 1.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elixir-of-wisdom",
+      "name": "Elixir of Wisdom",
+      "icon": "magic-potion",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 10,
+      "price": 130,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of Wisdom",
+        "description": "Gives you 4 intellect for an hour. You can have one guardian elixir at a time.",
+        "icon": "magic-potion",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-wisdom"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-wisdom",
+          "name": "Elixir of Wisdom",
+          "description": "4 intellect.",
+          "icon": "square-bottle",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "guardian-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "intellect",
+              "add": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elixir-of-growth",
+      "name": "Elixir of Growth",
+      "icon": "square-bottle",
+      "quality": "common",
+      "itemLevel": 40,
+      "requiredLevel": 8,
+      "price": 87,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of Growth",
+        "description": "Makes you a quarter bigger, with 3 more strength, for an hour. You can have one battle elixir at a time.",
+        "icon": "square-bottle",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-growth"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-growth",
+          "name": "Elixir of Growth",
+          "description": "3 more strength, and a quarter bigger.",
+          "icon": "square-bottle",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "battle-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "strength",
+              "add": 3
+            },
+            {
+              "type": "size",
+              "multiply": 1.25
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elixir-of-water-breathing",
+      "name": "Elixir of Water Breathing",
+      "icon": "square-bottle",
+      "quality": "common",
+      "itemLevel": 40,
+      "requiredLevel": 8,
+      "price": 87,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of Water Breathing",
+        "description": "Lets you breathe under water for 30 minutes.",
+        "icon": "square-bottle",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-water-breathing"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-water-breathing",
+          "name": "Elixir of Water Breathing",
+          "description": "Breathing under water.",
+          "icon": "square-bottle",
+          "kind": "buff",
+          "duration": 1800,
+          "effects": [
+            {
+              "type": "waterBreathing"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "swim-speed-potion",
+      "name": "Swim Speed Potion",
+      "icon": "drink-me",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 10,
+      "price": 130,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Swim Speed Potion",
+        "description": "Makes you swim twice as fast for 20 seconds. Potions share a 2 minute cooldown.",
+        "icon": "drink-me",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "swim-speed-potion"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "swim-speed-potion",
+          "name": "Swim Speed",
+          "description": "Swimming twice as fast.",
+          "icon": "drink-me",
+          "kind": "buff",
+          "duration": 20,
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "swimSpeed",
+              "multiply": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "holy-protection-potion",
+      "name": "Holy Protection Potion",
+      "icon": "round-bottom-flask",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 10,
+      "price": 130,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Holy Protection Potion",
+        "description": "Absorbs 95 holy damage for the next hour. Potions share a 2 minute cooldown.",
+        "icon": "round-bottom-flask",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "holy-protection-potion"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "holy-protection-potion",
+          "name": "Holy Protection",
+          "description": "Absorbs 95 holy damage.",
+          "icon": "round-bottom-flask",
+          "kind": "buff",
+          "duration": 3600,
+          "effects": [
+            {
+              "type": "absorb",
+              "amount": 95,
+              "schools": ["holy"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "healing-potion",
+      "name": "Healing Potion",
+      "icon": "heart-bottle",
+      "quality": "common",
+      "itemLevel": 60,
+      "requiredLevel": 12,
+      "price": 180,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Healing Potion",
+        "description": "Gives you back 130 to 170 health. Potions share a 2 minute cooldown.",
+        "icon": "heart-bottle",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "heal",
+            "affects": "self",
+            "amount": [130, 170]
+          }
+        ]
+      }
+    },
+    {
+      "id": "antidote",
+      "name": "Antidote",
+      "icon": "chemical-drop",
+      "quality": "common",
+      "itemLevel": 50,
+      "requiredLevel": 10,
+      "price": 130,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Antidote",
+        "description": "Removes a poison effect from you.",
+        "icon": "chemical-drop",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "dispel",
+            "affects": "self",
+            "dispels": ["poison"],
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "lesser-mana-potion",
+      "name": "Lesser Mana Potion",
+      "icon": "holy-water",
+      "quality": "common",
+      "itemLevel": 70,
+      "requiredLevel": 14,
+      "price": 250,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Lesser Mana Potion",
+        "description": "Gives you back 1600 to 2100 mana. Potions share a 2 minute cooldown.",
+        "icon": "holy-water",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "resource",
+            "affects": "self",
+            "resource": "mana",
+            "amount": [1600, 2100]
+          }
+        ]
+      }
+    },
+    {
+      "id": "regeneration-elixir",
+      "name": "Regeneration Elixir",
+      "icon": "potion-ball",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 15,
+      "price": 280,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Regeneration Elixir",
+        "description": "Gives you back 4 health every 5 seconds for an hour. You can have one guardian elixir at a time.",
+        "icon": "potion-ball",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "regeneration-elixir"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "regeneration-elixir",
+          "name": "Regeneration Elixir",
+          "description": "Getting back 4 health every 5 seconds.",
+          "icon": "potion-ball",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "guardian-elixir",
+          "effects": [
+            {
+              "type": "periodic",
+              "every": 5,
+              "does": "heal",
+              "amount": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elixir-of-defense",
+      "name": "Elixir of Defense",
+      "icon": "square-bottle",
+      "quality": "common",
+      "itemLevel": 80,
+      "requiredLevel": 16,
+      "price": 320,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of Defense",
+        "description": "Gives you 59 armor for an hour. You can have one guardian elixir at a time.",
+        "icon": "square-bottle",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-defense"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-defense",
+          "name": "Elixir of Defense",
+          "description": "59 armor.",
+          "icon": "square-bottle",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "guardian-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "armor",
+              "add": 59
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lesser-invisibility-potion",
+      "name": "Lesser Invisibility Potion",
+      "icon": "invisible",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 15,
+      "price": 280,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Lesser Invisibility Potion",
+        "description": "Makes you invisible for 15 seconds, until you act or are hit. Potions share a 2 minute cooldown.",
+        "icon": "invisible",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "lesser-invisibility-potion"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "lesser-invisibility-potion",
+          "name": "Invisible",
+          "description": "Unseen.",
+          "icon": "invisible",
+          "kind": "buff",
+          "duration": 15,
+          "effects": [
+            {
+              "type": "stealth"
+            }
+          ],
+          "breaksOn": ["damage", "action"]
+        }
+      ]
+    },
+    {
+      "id": "shadow-protection-potion",
+      "name": "Shadow Protection Potion",
+      "icon": "round-bottom-flask",
+      "quality": "common",
+      "itemLevel": 75,
+      "requiredLevel": 15,
+      "price": 280,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Shadow Protection Potion",
+        "description": "Absorbs 150 shadow damage for the next hour. Potions share a 2 minute cooldown.",
+        "icon": "round-bottom-flask",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "shadow-protection-potion"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "shadow-protection-potion",
+          "name": "Shadow Protection",
+          "description": "Absorbs 150 shadow damage.",
+          "icon": "round-bottom-flask",
+          "kind": "buff",
+          "duration": 3600,
+          "effects": [
+            {
+              "type": "absorb",
+              "amount": 150,
+              "schools": ["shadow"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elixir-of-flame",
+      "name": "Elixir of Flame",
+      "icon": "magic-potion",
+      "quality": "common",
+      "itemLevel": 90,
+      "requiredLevel": 18,
+      "price": 400,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of Flame",
+        "description": "Your fire damage is 6% higher for an hour. You can have one battle elixir at a time.",
+        "icon": "magic-potion",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-flame"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-flame",
+          "name": "Elixir of Flame",
+          "description": "6% more fire damage.",
+          "icon": "magic-potion",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "battle-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "damageDone",
+              "multiply": 1.06,
+              "school": "fire"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elixir-of-lesser-agility",
+      "name": "Elixir of Lesser Agility",
+      "icon": "square-bottle",
+      "quality": "common",
+      "itemLevel": 90,
+      "requiredLevel": 18,
+      "price": 400,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of Lesser Agility",
+        "description": "Gives you 7 agility for an hour. You can have one battle elixir at a time.",
+        "icon": "square-bottle",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-lesser-agility"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-lesser-agility",
+          "name": "Elixir of Lesser Agility",
+          "description": "7 agility.",
+          "icon": "square-bottle",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "battle-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "agility",
+              "add": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elixir-of-strength",
+      "name": "Elixir of Strength",
+      "icon": "square-bottle",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 20,
+      "price": 490,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of Strength",
+        "description": "Gives you 7 strength for an hour. You can have one battle elixir at a time.",
+        "icon": "square-bottle",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-strength"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-strength",
+          "name": "Elixir of Strength",
+          "description": "7 strength.",
+          "icon": "square-bottle",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "battle-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "strength",
+              "add": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unbinding-potion",
+      "name": "Unbinding Potion",
+      "icon": "drink-me",
+      "quality": "common",
+      "itemLevel": 100,
+      "requiredLevel": 20,
+      "price": 490,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Unbinding Potion",
+        "description": "You can't be stunned, rooted or slowed for 30 seconds. Potions share a 2 minute cooldown.",
+        "icon": "drink-me",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "unbinding-potion"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "unbinding-potion",
+          "name": "Unbound",
+          "description": "Can't be stunned, rooted or slowed.",
+          "icon": "drink-me",
+          "kind": "buff",
+          "duration": 30,
+          "effects": [
+            {
+              "type": "immune",
+              "controls": ["stun", "root", "slow"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "greater-healing-potion",
+      "name": "Greater Healing Potion",
+      "icon": "heart-bottle",
+      "quality": "common",
+      "itemLevel": 105,
+      "requiredLevel": 21,
+      "price": 540,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Greater Healing Potion",
+        "description": "Gives you back 240 to 320 health. Potions share a 2 minute cooldown.",
+        "icon": "heart-bottle",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "heal",
+            "affects": "self",
+            "amount": [240, 320]
+          }
+        ]
+      }
+    },
+    {
+      "id": "mana-potion",
+      "name": "Mana Potion",
+      "icon": "holy-water",
+      "quality": "common",
+      "itemLevel": 110,
+      "requiredLevel": 22,
+      "price": 590,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Mana Potion",
+        "description": "Gives you back 2800 to 3700 mana. Potions share a 2 minute cooldown.",
+        "icon": "holy-water",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "resource",
+            "affects": "self",
+            "resource": "mana",
+            "amount": [2800, 3700]
+          }
+        ]
+      }
+    },
+    {
+      "id": "shadow-oil",
+      "name": "Shadow Oil",
+      "icon": "drop",
+      "quality": "common",
+      "itemLevel": 120,
+      "requiredLevel": 24,
+      "price": 700,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Shadow Oil",
+        "description": "Coats your weapon for 30 minutes, so each swing has a 15% chance to do 13 to 18 more shadow damage.",
+        "icon": "drop",
+        "target": "self",
+        "gcd": 0,
+        "requires": [
+          {
+            "inCombat": false
+          }
+        ],
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "shadow-oil"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "shadow-oil",
+          "name": "Shadow Oil",
+          "description": "Your weapon swings can hit for 13 to 18 more shadow damage.",
+          "icon": "drop",
+          "kind": "buff",
+          "duration": 1800,
+          "group": "weapon-oil",
+          "effects": [
+            {
+              "type": "trigger",
+              "on": "dealDamage",
+              "hit": "auto",
+              "chance": 0.15,
+              "effect": {
+                "type": "damage",
+                "affects": "target",
+                "school": "shadow",
+                "amount": [13, 18]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fire-protection-potion",
+      "name": "Fire Protection Potion",
+      "icon": "round-bottom-flask",
+      "quality": "common",
+      "itemLevel": 120,
+      "requiredLevel": 24,
+      "price": 700,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Fire Protection Potion",
+        "description": "Absorbs 260 fire damage for the next hour. Potions share a 2 minute cooldown.",
+        "icon": "round-bottom-flask",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "fire-protection-potion"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "fire-protection-potion",
+          "name": "Fire Protection",
+          "description": "Absorbs 260 fire damage.",
+          "icon": "round-bottom-flask",
+          "kind": "buff",
+          "duration": 3600,
+          "effects": [
+            {
+              "type": "absorb",
+              "amount": 260,
+              "schools": ["fire"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elixir-of-fortitude",
+      "name": "Elixir of Fortitude",
+      "icon": "square-bottle",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 25,
+      "price": 760,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of Fortitude",
+        "description": "Gives you 10 stamina for an hour. You can have one guardian elixir at a time.",
+        "icon": "square-bottle",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-fortitude"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-fortitude",
+          "name": "Elixir of Fortitude",
+          "description": "10 stamina.",
+          "icon": "square-bottle",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "guardian-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "stamina",
+              "add": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "great-rage-potion",
+      "name": "Great Rage Potion",
+      "icon": "fizzing-flask",
+      "quality": "common",
+      "itemLevel": 125,
+      "requiredLevel": 25,
+      "price": 760,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Great Rage Potion",
+        "description": "Gives you 30 to 60 rage, and 6 strength for 20 seconds. Potions share a 2 minute cooldown.",
+        "icon": "fizzing-flask",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "resource",
+            "affects": "self",
+            "resource": "rage",
+            "amount": [30, 60]
+          },
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "great-rage-potion"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "great-rage-potion",
+          "name": "Enraged",
+          "description": "6 more strength.",
+          "icon": "fizzing-flask",
+          "kind": "buff",
+          "duration": 20,
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "strength",
+              "add": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "greater-regeneration-elixir",
+      "name": "Greater Regeneration Elixir",
+      "icon": "potion-ball",
+      "quality": "common",
+      "itemLevel": 130,
+      "requiredLevel": 26,
+      "price": 820,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Greater Regeneration Elixir",
+        "description": "Gives you back 9 health every 5 seconds for an hour. You can have one guardian elixir at a time.",
+        "icon": "potion-ball",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "greater-regeneration-elixir"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "greater-regeneration-elixir",
+          "name": "Greater Regeneration Elixir",
+          "description": "Getting back 9 health every 5 seconds.",
+          "icon": "potion-ball",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "guardian-elixir",
+          "effects": [
+            {
+              "type": "periodic",
+              "every": 5,
+              "does": "heal",
+              "amount": 9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elixir-of-agility",
+      "name": "Elixir of Agility",
+      "icon": "square-bottle",
+      "quality": "common",
+      "itemLevel": 135,
+      "requiredLevel": 27,
+      "price": 880,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of Agility",
+        "description": "Gives you 11 agility for an hour. You can have one battle elixir at a time.",
+        "icon": "square-bottle",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-agility"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-agility",
+          "name": "Elixir of Agility",
+          "description": "11 agility.",
+          "icon": "square-bottle",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "battle-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "agility",
+              "add": 11
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elixir-of-frost",
+      "name": "Elixir of Frost",
+      "icon": "magic-potion",
+      "quality": "common",
+      "itemLevel": 140,
+      "requiredLevel": 28,
+      "price": 950,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of Frost",
+        "description": "Your frost damage is 6% higher for an hour. You can have one battle elixir at a time.",
+        "icon": "magic-potion",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-frost"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-frost",
+          "name": "Elixir of Frost",
+          "description": "6% more frost damage.",
+          "icon": "magic-potion",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "battle-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "damageDone",
+              "multiply": 1.06,
+              "school": "frost"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "frost-protection-potion",
+      "name": "Frost Protection Potion",
+      "icon": "round-bottom-flask",
+      "quality": "common",
+      "itemLevel": 140,
+      "requiredLevel": 28,
+      "price": 950,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Frost Protection Potion",
+        "description": "Absorbs 320 frost damage for the next hour. Potions share a 2 minute cooldown.",
+        "icon": "round-bottom-flask",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "frost-protection-potion"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "frost-protection-potion",
+          "name": "Frost Protection",
+          "description": "Absorbs 320 frost damage.",
+          "icon": "round-bottom-flask",
+          "kind": "buff",
+          "duration": 3600,
+          "effects": [
+            {
+              "type": "absorb",
+              "amount": 320,
+              "schools": ["frost"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nature-protection-potion",
+      "name": "Nature Protection Potion",
+      "icon": "round-bottom-flask",
+      "quality": "common",
+      "itemLevel": 140,
+      "requiredLevel": 28,
+      "price": 950,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Nature Protection Potion",
+        "description": "Absorbs 320 nature damage for the next hour. Potions share a 2 minute cooldown.",
+        "icon": "round-bottom-flask",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "nature-protection-potion"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "nature-protection-potion",
+          "name": "Nature Protection",
+          "description": "Absorbs 320 nature damage.",
+          "icon": "round-bottom-flask",
+          "kind": "buff",
+          "duration": 3600,
+          "effects": [
+            {
+              "type": "absorb",
+              "amount": 320,
+              "schools": ["nature"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elixir-of-greater-defense",
+      "name": "Elixir of Greater Defense",
+      "icon": "square-bottle",
+      "quality": "common",
+      "itemLevel": 145,
+      "requiredLevel": 29,
+      "price": 1000,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of Greater Defense",
+        "description": "Gives you 120 armor for an hour. You can have one guardian elixir at a time.",
+        "icon": "square-bottle",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-greater-defense"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-greater-defense",
+          "name": "Elixir of Greater Defense",
+          "description": "120 armor.",
+          "icon": "square-bottle",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "guardian-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "armor",
+              "add": 120
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "owls-eye-elixir",
+      "name": "Owl's Eye Elixir",
+      "icon": "eyeball",
+      "quality": "common",
+      "itemLevel": 150,
+      "requiredLevel": 30,
+      "price": 1100,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Owl's Eye Elixir",
+        "description": "Makes you better at spotting stealthed and invisible enemies for 10 minutes.",
+        "icon": "eyeball",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "owls-eye-elixir"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "owls-eye-elixir",
+          "name": "Owl's Eye",
+          "description": "Better at spotting hidden enemies.",
+          "icon": "eyeball",
+          "kind": "buff",
+          "duration": 600,
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "detection",
+              "add": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "frost-oil",
+      "name": "Frost Oil",
+      "icon": "drop",
+      "quality": "common",
+      "itemLevel": 150,
+      "requiredLevel": 30,
+      "price": 1100,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Frost Oil",
+        "description": "Coats your weapon for 30 minutes, so each swing has a 15% chance to do 18 to 24 more frost damage.",
+        "icon": "drop",
+        "target": "self",
+        "gcd": 0,
+        "requires": [
+          {
+            "inCombat": false
+          }
+        ],
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "frost-oil"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "frost-oil",
+          "name": "Frost Oil",
+          "description": "Your weapon swings can hit for 18 to 24 more frost damage.",
+          "icon": "drop",
+          "kind": "buff",
+          "duration": 1800,
+          "group": "weapon-oil",
+          "effects": [
+            {
+              "type": "trigger",
+              "on": "dealDamage",
+              "hit": "auto",
+              "chance": 0.15,
+              "effect": {
+                "type": "damage",
+                "affects": "target",
+                "school": "frost",
+                "amount": [18, 24]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "greater-mana-potion",
+      "name": "Greater Mana Potion",
+      "icon": "holy-water",
+      "quality": "common",
+      "itemLevel": 155,
+      "requiredLevel": 31,
+      "price": 1200,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Greater Mana Potion",
+        "description": "Gives you back 4500 to 5900 mana. Potions share a 2 minute cooldown.",
+        "icon": "holy-water",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "resource",
+            "affects": "self",
+            "resource": "mana",
+            "amount": [4500, 5900]
+          }
+        ]
+      }
+    },
+    {
+      "id": "oil-of-immolation",
+      "name": "Oil of Immolation",
+      "icon": "fizzing-flask",
+      "quality": "common",
+      "itemLevel": 155,
+      "requiredLevel": 31,
+      "price": 1200,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Oil of Immolation",
+        "description": "Wreathes you in flame for 15 seconds, burning enemies within 15 ft for 19 fire damage every 3 seconds. Potions share a 2 minute cooldown.",
+        "icon": "fizzing-flask",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "oil-of-immolation"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "oil-of-immolation",
+          "name": "Immolation",
+          "description": "Burning enemies within 15 ft for 19 fire damage every 3 seconds.",
+          "icon": "fizzing-flask",
+          "kind": "buff",
+          "duration": 15,
+          "effects": [
+            {
+              "type": "periodic",
+              "every": 3,
+              "does": "damage",
+              "school": "fire",
+              "amount": 19,
+              "affects": "enemies",
+              "radius": 15
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "magic-resistance-potion",
+      "name": "Magic Resistance Potion",
+      "icon": "round-bottom-flask",
+      "quality": "common",
+      "itemLevel": 160,
+      "requiredLevel": 32,
+      "price": 1200,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Magic Resistance Potion",
+        "description": "You take 10% less damage from magic for 3 minutes. Potions share a 2 minute cooldown.",
+        "icon": "round-bottom-flask",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "magic-resistance-potion"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "magic-resistance-potion",
+          "name": "Magic Resistance",
+          "description": "10% less magic damage taken.",
+          "icon": "round-bottom-flask",
+          "kind": "buff",
+          "duration": 180,
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "damageTaken",
+              "multiply": 0.9,
+              "schools": ["holy", "fire", "nature", "frost", "shadow", "arcane"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elixir-of-greater-water-breathing",
+      "name": "Elixir of Greater Water Breathing",
+      "icon": "square-bottle",
+      "quality": "common",
+      "itemLevel": 165,
+      "requiredLevel": 33,
+      "price": 1300,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of Greater Water Breathing",
+        "description": "Lets you breathe under water for an hour.",
+        "icon": "square-bottle",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-greater-water-breathing"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-greater-water-breathing",
+          "name": "Elixir of Greater Water Breathing",
+          "description": "Breathing under water.",
+          "icon": "square-bottle",
+          "kind": "buff",
+          "duration": 3600,
+          "effects": [
+            {
+              "type": "waterBreathing"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lesser-stonehide-potion",
+      "name": "Lesser Stonehide Potion",
+      "icon": "round-bottom-flask",
+      "quality": "common",
+      "itemLevel": 165,
+      "requiredLevel": 33,
+      "price": 1300,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Lesser Stonehide Potion",
+        "description": "Gives you 380 armor for 2 minutes. Potions share a 2 minute cooldown.",
+        "icon": "round-bottom-flask",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "lesser-stonehide-potion"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "lesser-stonehide-potion",
+          "name": "Stonehide",
+          "description": "380 more armor.",
+          "icon": "round-bottom-flask",
+          "kind": "buff",
+          "duration": 120,
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "armor",
+              "add": 380
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "superior-healing-potion",
+      "name": "Superior Healing Potion",
+      "icon": "heart-bottle",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 35,
+      "price": 1500,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Superior Healing Potion",
+        "description": "Gives you back 490 to 660 health. Potions share a 2 minute cooldown.",
+        "icon": "heart-bottle",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "heal",
+            "affects": "self",
+            "amount": [490, 660]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wild-draught",
+      "name": "Wild Draught",
+      "icon": "potion-ball",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 35,
+      "price": 1500,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Wild Draught",
+        "description": "Gives you back anywhere from 88 to 800 health and 880 to 8000 mana. Potions share a 2 minute cooldown.",
+        "icon": "potion-ball",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "heal",
+            "affects": "self",
+            "amount": [88, 800]
+          },
+          {
+            "type": "resource",
+            "affects": "self",
+            "resource": "mana",
+            "amount": [880, 8000]
+          }
+        ]
+      }
+    },
+    {
+      "id": "dreamless-sleep-potion",
+      "name": "Dreamless Sleep Potion",
+      "icon": "magic-potion",
+      "quality": "common",
+      "itemLevel": 175,
+      "requiredLevel": 35,
+      "price": 1500,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Dreamless Sleep Potion",
+        "description": "Puts you to sleep for 12 seconds, giving you back 520 health and 5200 mana. Being hit wakes you. Potions share a 2 minute cooldown.",
+        "icon": "magic-potion",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "dreamless-sleep-potion"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "dreamless-sleep-potion",
+          "name": "Dreamless Sleep",
+          "description": "Asleep, and getting health and mana back.",
+          "icon": "sleepy",
+          "kind": "buff",
+          "duration": 12,
+          "effects": [
+            {
+              "type": "control",
+              "control": "incapacitate"
+            },
+            {
+              "type": "periodic",
+              "every": 3,
+              "does": "heal",
+              "amount": 130
+            },
+            {
+              "type": "periodic",
+              "every": 3,
+              "does": "resource",
+              "resource": "mana",
+              "amount": 1300
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elixir-of-spellcraft",
+      "name": "Elixir of Spellcraft",
+      "icon": "magic-potion",
+      "quality": "common",
+      "itemLevel": 185,
+      "requiredLevel": 37,
+      "price": 1700,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of Spellcraft",
+        "description": "Gives you 17 spell power for an hour. You can have one battle elixir at a time.",
+        "icon": "magic-potion",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-spellcraft"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-spellcraft",
+          "name": "Elixir of Spellcraft",
+          "description": "17 spell power.",
+          "icon": "square-bottle",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "battle-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "spellPower",
+              "add": 17
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "invisibility-potion",
+      "name": "Invisibility Potion",
+      "icon": "invisible",
+      "quality": "common",
+      "itemLevel": 185,
+      "requiredLevel": 37,
+      "price": 1700,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Invisibility Potion",
+        "description": "Makes you invisible for 18 seconds, until you act or are hit, and harder to spot than stealth alone. Potions share a 2 minute cooldown.",
+        "icon": "invisible",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "invisibility-potion"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "invisibility-potion",
+          "name": "Invisible",
+          "description": "Unseen.",
+          "icon": "invisible",
+          "kind": "buff",
+          "duration": 18,
+          "effects": [
+            {
+              "type": "stealth"
+            },
+            {
+              "type": "stat",
+              "stat": "stealth",
+              "add": 5
+            }
+          ],
+          "breaksOn": ["damage", "action"]
+        }
+      ]
+    },
+    {
+      "id": "elixir-of-greater-intellect",
+      "name": "Elixir of Greater Intellect",
+      "icon": "magic-potion",
+      "quality": "common",
+      "itemLevel": 185,
+      "requiredLevel": 37,
+      "price": 1700,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of Greater Intellect",
+        "description": "Gives you 17 intellect for an hour. You can have one guardian elixir at a time.",
+        "icon": "magic-potion",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-greater-intellect"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-greater-intellect",
+          "name": "Elixir of Greater Intellect",
+          "description": "17 intellect.",
+          "icon": "square-bottle",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "guardian-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "intellect",
+              "add": 17
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elixir-of-greater-agility",
+      "name": "Elixir of Greater Agility",
+      "icon": "square-bottle",
+      "quality": "common",
+      "itemLevel": 190,
+      "requiredLevel": 38,
+      "price": 1700,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of Greater Agility",
+        "description": "Gives you 18 agility for an hour. You can have one battle elixir at a time.",
+        "icon": "square-bottle",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-greater-agility"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-greater-agility",
+          "name": "Elixir of Greater Agility",
+          "description": "18 agility.",
+          "icon": "square-bottle",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "battle-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "agility",
+              "add": 18
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elixir-of-towering-strength",
+      "name": "Elixir of Towering Strength",
+      "icon": "square-bottle",
+      "quality": "common",
+      "itemLevel": 195,
+      "requiredLevel": 39,
+      "price": 1800,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of Towering Strength",
+        "description": "Makes you a quarter bigger, with 18 more strength, for an hour. You can have one battle elixir at a time.",
+        "icon": "square-bottle",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-towering-strength"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-towering-strength",
+          "name": "Elixir of Towering Strength",
+          "description": "18 more strength, and a quarter bigger.",
+          "icon": "square-bottle",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "battle-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "strength",
+              "add": 18
+            },
+            {
+              "type": "size",
+              "multiply": 1.25
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elixir-of-greater-flame",
+      "name": "Elixir of Greater Flame",
+      "icon": "magic-potion",
+      "quality": "common",
+      "itemLevel": 200,
+      "requiredLevel": 40,
+      "price": 1900,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of Greater Flame",
+        "description": "Your fire damage is 10% higher for an hour. You can have one battle elixir at a time.",
+        "icon": "magic-potion",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-greater-flame"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-greater-flame",
+          "name": "Elixir of Greater Flame",
+          "description": "10% more fire damage.",
+          "icon": "magic-potion",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "battle-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "damageDone",
+              "multiply": 1.1,
+              "school": "fire"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elixir-of-shadow",
+      "name": "Elixir of Shadow",
+      "icon": "magic-potion",
+      "quality": "common",
+      "itemLevel": 200,
+      "requiredLevel": 40,
+      "price": 1900,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of Shadow",
+        "description": "Your shadow damage is 10% higher for an hour. You can have one battle elixir at a time.",
+        "icon": "magic-potion",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-shadow"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-shadow",
+          "name": "Elixir of Shadow",
+          "description": "10% more shadow damage.",
+          "icon": "magic-potion",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "battle-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "damageDone",
+              "multiply": 1.1,
+              "school": "shadow"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bladeward-potion",
+      "name": "Bladeward Potion",
+      "icon": "round-bottom-flask",
+      "quality": "common",
+      "itemLevel": 200,
+      "requiredLevel": 40,
+      "price": 1900,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Bladeward Potion",
+        "description": "You take no physical damage for 6 seconds. Potions share a 2 minute cooldown.",
+        "icon": "round-bottom-flask",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "bladeward-potion"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "bladeward-potion",
+          "name": "Bladeward",
+          "description": "Immune to physical damage.",
+          "icon": "round-bottom-flask",
+          "kind": "buff",
+          "duration": 6,
+          "effects": [
+            {
+              "type": "immune",
+              "schools": ["physical"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mighty-rage-potion",
+      "name": "Mighty Rage Potion",
+      "icon": "fizzing-flask",
+      "quality": "common",
+      "itemLevel": 200,
+      "requiredLevel": 40,
+      "price": 1900,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Mighty Rage Potion",
+        "description": "Gives you 45 to 75 rage, and 13 strength for 20 seconds. Potions share a 2 minute cooldown.",
+        "icon": "fizzing-flask",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "resource",
+            "affects": "self",
+            "resource": "rage",
+            "amount": [45, 75]
+          },
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "mighty-rage-potion"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "mighty-rage-potion",
+          "name": "Enraged",
+          "description": "13 more strength.",
+          "icon": "fizzing-flask",
+          "kind": "buff",
+          "duration": 20,
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "strength",
+              "add": 13
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "superior-mana-potion",
+      "name": "Superior Mana Potion",
+      "icon": "holy-water",
+      "quality": "common",
+      "itemLevel": 205,
+      "requiredLevel": 41,
+      "price": 2000,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Superior Mana Potion",
+        "description": "Gives you back 6800 to 8900 mana. Potions share a 2 minute cooldown.",
+        "icon": "holy-water",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "resource",
+            "affects": "self",
+            "resource": "mana",
+            "amount": [6800, 8900]
+          }
+        ]
+      }
+    },
+    {
+      "id": "elixir-of-superior-defense",
+      "name": "Elixir of Superior Defense",
+      "icon": "square-bottle",
+      "quality": "common",
+      "itemLevel": 215,
+      "requiredLevel": 43,
+      "price": 2200,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of Superior Defense",
+        "description": "Gives you 220 armor for an hour. You can have one guardian elixir at a time.",
+        "icon": "square-bottle",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-superior-defense"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-superior-defense",
+          "name": "Elixir of Superior Defense",
+          "description": "220 armor.",
+          "icon": "square-bottle",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "guardian-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "armor",
+              "add": 220
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elixir-of-the-scholar",
+      "name": "Elixir of the Scholar",
+      "icon": "magic-potion",
+      "quality": "common",
+      "itemLevel": 220,
+      "requiredLevel": 44,
+      "price": 2300,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of the Scholar",
+        "description": "Gives you 17 intellect and 17 stamina for an hour. You can have one guardian elixir at a time.",
+        "icon": "magic-potion",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-the-scholar"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-the-scholar",
+          "name": "Elixir of the Scholar",
+          "description": "17 intellect and 17 stamina.",
+          "icon": "square-bottle",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "guardian-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "intellect",
+              "add": 17
+            },
+            {
+              "type": "stat",
+              "stat": "stamina",
+              "add": 17
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "restorative-potion",
+      "name": "Restorative Potion",
+      "icon": "chemical-drop",
+      "quality": "common",
+      "itemLevel": 220,
+      "requiredLevel": 44,
+      "price": 2300,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Restorative Potion",
+        "description": "Removes up to 4 magic, curse, poison or disease effects from you.",
+        "icon": "chemical-drop",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "dispel",
+            "affects": "self",
+            "dispels": ["magic", "curse", "poison", "disease"],
+            "count": 4
+          }
+        ]
+      }
+    },
+    {
+      "id": "greater-dreamless-sleep-potion",
+      "name": "Greater Dreamless Sleep Potion",
+      "icon": "magic-potion",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 45,
+      "price": 2400,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Greater Dreamless Sleep Potion",
+        "description": "Puts you to sleep for 12 seconds, giving you back 1040 health and 10400 mana. Being hit wakes you. Potions share a 2 minute cooldown.",
+        "icon": "magic-potion",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "greater-dreamless-sleep-potion"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "greater-dreamless-sleep-potion",
+          "name": "Dreamless Sleep",
+          "description": "Asleep, and getting health and mana back.",
+          "icon": "sleepy",
+          "kind": "buff",
+          "duration": 12,
+          "effects": [
+            {
+              "type": "control",
+              "control": "incapacitate"
+            },
+            {
+              "type": "periodic",
+              "every": 3,
+              "does": "heal",
+              "amount": 260
+            },
+            {
+              "type": "periodic",
+              "every": 3,
+              "does": "resource",
+              "resource": "mana",
+              "amount": 2600
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "major-healing-potion",
+      "name": "Major Healing Potion",
+      "icon": "heart-bottle",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 45,
+      "price": 2400,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Major Healing Potion",
+        "description": "Gives you back 720 to 960 health. Potions share a 2 minute cooldown.",
+        "icon": "heart-bottle",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "heal",
+            "affects": "self",
+            "amount": [720, 960]
+          }
+        ]
+      }
+    },
+    {
+      "id": "elixir-of-brawn",
+      "name": "Elixir of Brawn",
+      "icon": "square-bottle",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 45,
+      "price": 2400,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of Brawn",
+        "description": "Gives you 18 strength and 18 stamina for an hour. You can have one battle elixir at a time.",
+        "icon": "square-bottle",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-brawn"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-brawn",
+          "name": "Elixir of Brawn",
+          "description": "18 strength and 18 stamina.",
+          "icon": "square-bottle",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "battle-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "strength",
+              "add": 18
+            },
+            {
+              "type": "stat",
+              "stat": "stamina",
+              "add": 18
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "clear-mind-elixir",
+      "name": "Clear Mind Elixir",
+      "icon": "magic-potion",
+      "quality": "common",
+      "itemLevel": 225,
+      "requiredLevel": 45,
+      "price": 2400,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Clear Mind Elixir",
+        "description": "Gives you back 78 more mana each second for an hour. You can have one guardian elixir at a time.",
+        "icon": "magic-potion",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "clear-mind-elixir"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "clear-mind-elixir",
+          "name": "Clear Mind",
+          "description": "78 more mana each second.",
+          "icon": "magic-potion",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "guardian-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "resourceRegen",
+              "resource": "mana",
+              "add": 78
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elixir-of-the-fox",
+      "name": "Elixir of the Fox",
+      "icon": "square-bottle",
+      "quality": "common",
+      "itemLevel": 230,
+      "requiredLevel": 46,
+      "price": 2500,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Elixir of the Fox",
+        "description": "Gives you 19 agility and 19 critical strike rating for an hour. You can have one battle elixir at a time.",
+        "icon": "square-bottle",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "elixir-of-the-fox"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "elixir-of-the-fox",
+          "name": "Elixir of the Fox",
+          "description": "19 agility and 19 critical strike rating.",
+          "icon": "square-bottle",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "battle-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "agility",
+              "add": 19
+            },
+            {
+              "type": "stat",
+              "stat": "critRating",
+              "add": 19
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stonehide-potion",
+      "name": "Stonehide Potion",
+      "icon": "round-bottom-flask",
+      "quality": "common",
+      "itemLevel": 230,
+      "requiredLevel": 46,
+      "price": 2500,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Stonehide Potion",
+        "description": "Gives you 990 armor for 2 minutes. Potions share a 2 minute cooldown.",
+        "icon": "round-bottom-flask",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "stonehide-potion"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "stonehide-potion",
+          "name": "Stonehide",
+          "description": "990 more armor.",
+          "icon": "round-bottom-flask",
+          "kind": "buff",
+          "duration": 120,
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "armor",
+              "add": 990
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "greater-elixir-of-spellcraft",
+      "name": "Greater Elixir of Spellcraft",
+      "icon": "magic-potion",
+      "quality": "common",
+      "itemLevel": 235,
+      "requiredLevel": 47,
+      "price": 2700,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Greater Elixir of Spellcraft",
+        "description": "Gives you 26 spell power for an hour. You can have one battle elixir at a time.",
+        "icon": "magic-potion",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "greater-elixir-of-spellcraft"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "greater-elixir-of-spellcraft",
+          "name": "Greater Elixir of Spellcraft",
+          "description": "26 spell power.",
+          "icon": "square-bottle",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "battle-elixir",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "spellPower",
+              "add": 26
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "purification-potion",
+      "name": "Purification Potion",
+      "icon": "chemical-drop",
+      "quality": "common",
+      "itemLevel": 235,
+      "requiredLevel": 47,
+      "price": 2700,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Purification Potion",
+        "description": "Removes up to 3 curse, poison or disease effects from you.",
+        "icon": "chemical-drop",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "dispel",
+            "affects": "self",
+            "dispels": ["curse", "poison", "disease"],
+            "count": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "greater-unbinding-potion",
+      "name": "Greater Unbinding Potion",
+      "icon": "drink-me",
+      "quality": "common",
+      "itemLevel": 235,
+      "requiredLevel": 47,
+      "price": 2700,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Greater Unbinding Potion",
+        "description": "Frees you from stuns, roots and slows, and you can't be stunned, rooted or slowed for 5 seconds. Potions share a 2 minute cooldown.",
+        "icon": "drink-me",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "dispel",
+            "affects": "self",
+            "dispels": ["stun", "root", "slow"],
+            "count": 5
+          },
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "greater-unbinding-potion"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "greater-unbinding-potion",
+          "name": "Unbound",
+          "description": "Can't be stunned, rooted or slowed.",
+          "icon": "drink-me",
+          "kind": "buff",
+          "duration": 5,
+          "effects": [
+            {
+              "type": "immune",
+              "controls": ["stun", "root", "slow"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "major-regeneration-elixir",
+      "name": "Major Regeneration Elixir",
+      "icon": "potion-ball",
+      "quality": "common",
+      "itemLevel": 240,
+      "requiredLevel": 48,
+      "price": 2800,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Major Regeneration Elixir",
+        "description": "Gives you back 21 health every 5 seconds for an hour. You can have one guardian elixir at a time.",
+        "icon": "potion-ball",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "major-regeneration-elixir"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "major-regeneration-elixir",
+          "name": "Major Regeneration Elixir",
+          "description": "Getting back 21 health every 5 seconds.",
+          "icon": "potion-ball",
+          "kind": "buff",
+          "duration": 3600,
+          "group": "guardian-elixir",
+          "effects": [
+            {
+              "type": "periodic",
+              "every": 5,
+              "does": "heal",
+              "amount": 21
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "greater-arcane-protection-potion",
+      "name": "Greater Arcane Protection Potion",
+      "icon": "round-bottom-flask",
+      "quality": "common",
+      "itemLevel": 240,
+      "requiredLevel": 48,
+      "price": 2800,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Greater Arcane Protection Potion",
+        "description": "Absorbs 1100 arcane damage for the next hour. Potions share a 2 minute cooldown.",
+        "icon": "round-bottom-flask",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "greater-arcane-protection-potion"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "greater-arcane-protection-potion",
+          "name": "Arcane Protection",
+          "description": "Absorbs 1100 arcane damage.",
+          "icon": "round-bottom-flask",
+          "kind": "buff",
+          "duration": 3600,
+          "effects": [
+            {
+              "type": "absorb",
+              "amount": 1100,
+              "schools": ["arcane"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "greater-fire-protection-potion",
+      "name": "Greater Fire Protection Potion",
+      "icon": "round-bottom-flask",
+      "quality": "common",
+      "itemLevel": 240,
+      "requiredLevel": 48,
+      "price": 2800,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Greater Fire Protection Potion",
+        "description": "Absorbs 1100 fire damage for the next hour. Potions share a 2 minute cooldown.",
+        "icon": "round-bottom-flask",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "greater-fire-protection-potion"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "greater-fire-protection-potion",
+          "name": "Fire Protection",
+          "description": "Absorbs 1100 fire damage.",
+          "icon": "round-bottom-flask",
+          "kind": "buff",
+          "duration": 3600,
+          "effects": [
+            {
+              "type": "absorb",
+              "amount": 1100,
+              "schools": ["fire"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "greater-frost-protection-potion",
+      "name": "Greater Frost Protection Potion",
+      "icon": "round-bottom-flask",
+      "quality": "common",
+      "itemLevel": 240,
+      "requiredLevel": 48,
+      "price": 2800,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Greater Frost Protection Potion",
+        "description": "Absorbs 1100 frost damage for the next hour. Potions share a 2 minute cooldown.",
+        "icon": "round-bottom-flask",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "greater-frost-protection-potion"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "greater-frost-protection-potion",
+          "name": "Frost Protection",
+          "description": "Absorbs 1100 frost damage.",
+          "icon": "round-bottom-flask",
+          "kind": "buff",
+          "duration": 3600,
+          "effects": [
+            {
+              "type": "absorb",
+              "amount": 1100,
+              "schools": ["frost"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "greater-nature-protection-potion",
+      "name": "Greater Nature Protection Potion",
+      "icon": "round-bottom-flask",
+      "quality": "common",
+      "itemLevel": 240,
+      "requiredLevel": 48,
+      "price": 2800,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Greater Nature Protection Potion",
+        "description": "Absorbs 1100 nature damage for the next hour. Potions share a 2 minute cooldown.",
+        "icon": "round-bottom-flask",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "greater-nature-protection-potion"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "greater-nature-protection-potion",
+          "name": "Nature Protection",
+          "description": "Absorbs 1100 nature damage.",
+          "icon": "round-bottom-flask",
+          "kind": "buff",
+          "duration": 3600,
+          "effects": [
+            {
+              "type": "absorb",
+              "amount": 1100,
+              "schools": ["nature"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "greater-shadow-protection-potion",
+      "name": "Greater Shadow Protection Potion",
+      "icon": "round-bottom-flask",
+      "quality": "common",
+      "itemLevel": 240,
+      "requiredLevel": 48,
+      "price": 2800,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Greater Shadow Protection Potion",
+        "description": "Absorbs 1100 shadow damage for the next hour. Potions share a 2 minute cooldown.",
+        "icon": "round-bottom-flask",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "greater-shadow-protection-potion"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "greater-shadow-protection-potion",
+          "name": "Shadow Protection",
+          "description": "Absorbs 1100 shadow damage.",
+          "icon": "round-bottom-flask",
+          "kind": "buff",
+          "duration": 3600,
+          "effects": [
+            {
+              "type": "absorb",
+              "amount": 1100,
+              "schools": ["shadow"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "major-mana-potion",
+      "name": "Major Mana Potion",
+      "icon": "holy-water",
+      "quality": "common",
+      "itemLevel": 245,
+      "requiredLevel": 49,
+      "price": 2900,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Major Mana Potion",
+        "description": "Gives you back 8900 to 12000 mana. Potions share a 2 minute cooldown.",
+        "icon": "holy-water",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "resource",
+            "affects": "self",
+            "resource": "mana",
+            "amount": [8900, 12000]
+          }
+        ]
+      }
+    },
+    {
+      "id": "major-rejuvenation-potion",
+      "name": "Major Rejuvenation Potion",
+      "icon": "potion-ball",
+      "quality": "common",
+      "itemLevel": 250,
+      "requiredLevel": 50,
+      "price": 3000,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Major Rejuvenation Potion",
+        "description": "Gives you back 720 to 960 health and 7900 to 10000 mana. Potions share a 2 minute cooldown.",
+        "icon": "potion-ball",
+        "target": "self",
+        "gcd": 0,
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "heal",
+            "affects": "self",
+            "amount": [720, 960]
+          },
+          {
+            "type": "resource",
+            "affects": "self",
+            "resource": "mana",
+            "amount": [7900, 10000]
+          }
+        ]
+      }
+    },
+    {
+      "id": "flask-of-endurance",
+      "name": "Flask of Endurance",
+      "icon": "bubbling-flask",
+      "quality": "common",
+      "itemLevel": 250,
+      "requiredLevel": 50,
+      "price": 12000,
+      "stack": 5,
+      "consumed": true,
+      "use": {
+        "name": "Flask of Endurance",
+        "description": "Gives you 58 stamina for 2 hours. It lasts through death. You can have one flask at a time.",
+        "icon": "bubbling-flask",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "flask-of-endurance"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "flask-of-endurance",
+          "name": "Flask of Endurance",
+          "description": "58 stamina.",
+          "icon": "bubbling-flask",
+          "kind": "buff",
+          "duration": 7200,
+          "group": "flask",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "stamina",
+              "add": 58
+            }
+          ],
+          "keptThroughDeath": true
+        }
+      ]
+    },
+    {
+      "id": "flask-of-deep-wisdom",
+      "name": "Flask of Deep Wisdom",
+      "icon": "bubbling-flask",
+      "quality": "common",
+      "itemLevel": 250,
+      "requiredLevel": 50,
+      "price": 12000,
+      "stack": 5,
+      "consumed": true,
+      "use": {
+        "name": "Flask of Deep Wisdom",
+        "description": "Gives you 6100 more maximum mana for 2 hours. It lasts through death. You can have one flask at a time.",
+        "icon": "bubbling-flask",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "flask-of-deep-wisdom"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "flask-of-deep-wisdom",
+          "name": "Flask of Deep Wisdom",
+          "description": "6100 more maximum mana.",
+          "icon": "bubbling-flask",
+          "kind": "buff",
+          "duration": 7200,
+          "group": "flask",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "resourceMax",
+              "resource": "mana",
+              "add": 6100
+            }
+          ],
+          "keptThroughDeath": true
+        }
+      ]
+    },
+    {
+      "id": "flask-of-sorcery",
+      "name": "Flask of Sorcery",
+      "icon": "bubbling-flask",
+      "quality": "common",
+      "itemLevel": 250,
+      "requiredLevel": 50,
+      "price": 12000,
+      "stack": 5,
+      "consumed": true,
+      "use": {
+        "name": "Flask of Sorcery",
+        "description": "Gives you 58 spell power for 2 hours. It lasts through death. You can have one flask at a time.",
+        "icon": "bubbling-flask",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "flask-of-sorcery"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "flask-of-sorcery",
+          "name": "Flask of Sorcery",
+          "description": "58 spell power.",
+          "icon": "bubbling-flask",
+          "kind": "buff",
+          "duration": 7200,
+          "group": "flask",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "spellPower",
+              "add": 58
+            }
+          ],
+          "keptThroughDeath": true
+        }
+      ]
+    },
+    {
+      "id": "flask-of-warding",
+      "name": "Flask of Warding",
+      "icon": "bubbling-flask",
+      "quality": "common",
+      "itemLevel": 250,
+      "requiredLevel": 50,
+      "price": 12000,
+      "stack": 5,
+      "consumed": true,
+      "use": {
+        "name": "Flask of Warding",
+        "description": "You take 15% less damage from magic for 2 hours. It lasts through death. You can have one flask at a time.",
+        "icon": "bubbling-flask",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "flask-of-warding"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "flask-of-warding",
+          "name": "Flask of Warding",
+          "description": "15% less magic damage taken.",
+          "icon": "bubbling-flask",
+          "kind": "buff",
+          "duration": 7200,
+          "group": "flask",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "damageTaken",
+              "multiply": 0.85,
+              "schools": ["holy", "fire", "nature", "frost", "shadow", "arcane"]
+            }
+          ],
+          "keptThroughDeath": true
+        }
+      ]
+    },
+    {
+      "id": "flask-of-petrification",
+      "name": "Flask of Petrification",
+      "icon": "bubbling-flask",
+      "quality": "common",
+      "itemLevel": 250,
+      "requiredLevel": 50,
+      "price": 12000,
+      "stack": 5,
+      "consumed": true,
+      "use": {
+        "name": "Flask of Petrification",
+        "description": "Turns you to stone for a minute: nothing can hurt you, and you can't move or act.",
+        "icon": "bubbling-flask",
+        "target": "self",
+        "gcd": 0,
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "flask-of-petrification"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "flask-of-petrification",
+          "name": "Petrified",
+          "description": "Turned to stone: immune to everything, and unable to act.",
+          "icon": "bubbling-flask",
+          "kind": "buff",
+          "duration": 60,
+          "effects": [
+            {
+              "type": "control",
+              "control": "stun"
+            },
+            {
+              "type": "immune",
+              "all": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "recipe-swiftness-potion",
+      "name": "Recipe: Swiftness Potion",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 25,
+      "description": "Teaches you to make the Swiftness Potion.",
+      "price": 460,
+      "teaches": "alchemy/swiftness-potion"
+    },
+    {
+      "id": "recipe-elixir-of-growth",
+      "name": "Recipe: Elixir of Growth",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 40,
+      "description": "Teaches you to make the Elixir of Growth.",
+      "price": 850,
+      "teaches": "alchemy/elixir-of-growth"
+    },
+    {
+      "id": "recipe-holy-protection-potion",
+      "name": "Recipe: Holy Protection Potion",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 50,
+      "description": "Teaches you to make the Holy Protection Potion.",
+      "price": 1000,
+      "teaches": "alchemy/holy-protection-potion"
+    },
+    {
+      "id": "recipe-shadow-protection-potion",
+      "name": "Recipe: Shadow Protection Potion",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 75,
+      "description": "Teaches you to make the Shadow Protection Potion.",
+      "price": 1600,
+      "teaches": "alchemy/shadow-protection-potion"
+    },
+    {
+      "id": "recipe-elixir-of-flame",
+      "name": "Recipe: Elixir of Flame",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 90,
+      "description": "Teaches you to make the Elixir of Flame.",
+      "price": 1700,
+      "teaches": "alchemy/elixir-of-flame"
+    },
+    {
+      "id": "recipe-fire-protection-potion",
+      "name": "Recipe: Fire Protection Potion",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 120,
+      "description": "Teaches you to make the Fire Protection Potion.",
+      "price": 2100,
+      "teaches": "alchemy/fire-protection-potion"
+    },
+    {
+      "id": "recipe-elixir-of-frost",
+      "name": "Recipe: Elixir of Frost",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 140,
+      "description": "Teaches you to make the Elixir of Frost.",
+      "price": 2600,
+      "teaches": "alchemy/elixir-of-frost"
+    },
+    {
+      "id": "recipe-frost-protection-potion",
+      "name": "Recipe: Frost Protection Potion",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 140,
+      "description": "Teaches you to make the Frost Protection Potion.",
+      "price": 2600,
+      "teaches": "alchemy/frost-protection-potion"
+    },
+    {
+      "id": "recipe-nature-protection-potion",
+      "name": "Recipe: Nature Protection Potion",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 140,
+      "description": "Teaches you to make the Nature Protection Potion.",
+      "price": 2600,
+      "teaches": "alchemy/nature-protection-potion"
+    },
+    {
+      "id": "recipe-frost-oil",
+      "name": "Recipe: Frost Oil",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 150,
+      "description": "Teaches you to make the Frost Oil.",
+      "price": 2800,
+      "teaches": "alchemy/frost-oil"
+    },
+    {
+      "id": "recipe-elixir-of-towering-strength",
+      "name": "Recipe: Elixir of Towering Strength",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 195,
+      "description": "Teaches you to make the Elixir of Towering Strength.",
+      "price": 3800,
+      "teaches": "alchemy/elixir-of-towering-strength"
+    },
+    {
+      "id": "recipe-elixir-of-greater-flame",
+      "name": "Recipe: Elixir of Greater Flame",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 200,
+      "description": "Teaches you to make the Elixir of Greater Flame.",
+      "price": 4000,
+      "teaches": "alchemy/elixir-of-greater-flame"
+    },
+    {
+      "id": "recipe-elixir-of-shadow",
+      "name": "Recipe: Elixir of Shadow",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 200,
+      "description": "Teaches you to make the Elixir of Shadow.",
+      "price": 4000,
+      "teaches": "alchemy/elixir-of-shadow"
+    },
+    {
+      "id": "recipe-bladeward-potion",
+      "name": "Recipe: Bladeward Potion",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 200,
+      "description": "Teaches you to make the Bladeward Potion.",
+      "price": 4000,
+      "teaches": "alchemy/bladeward-potion"
+    },
+    {
+      "id": "recipe-mighty-rage-potion",
+      "name": "Recipe: Mighty Rage Potion",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 200,
+      "description": "Teaches you to make the Mighty Rage Potion.",
+      "price": 4100,
+      "teaches": "alchemy/mighty-rage-potion"
+    },
+    {
+      "id": "recipe-elixir-of-the-scholar",
+      "name": "Recipe: Elixir of the Scholar",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 220,
+      "description": "Teaches you to make the Elixir of the Scholar.",
+      "price": 4400,
+      "teaches": "alchemy/elixir-of-the-scholar"
+    },
+    {
+      "id": "recipe-greater-dreamless-sleep-potion",
+      "name": "Recipe: Greater Dreamless Sleep Potion",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 225,
+      "description": "Teaches you to make the Greater Dreamless Sleep Potion.",
+      "price": 4600,
+      "teaches": "alchemy/greater-dreamless-sleep-potion"
+    },
+    {
+      "id": "recipe-major-healing-potion",
+      "name": "Recipe: Major Healing Potion",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 225,
+      "description": "Teaches you to make the Major Healing Potion.",
+      "price": 4600,
+      "teaches": "alchemy/major-healing-potion"
+    },
+    {
+      "id": "recipe-elixir-of-brawn",
+      "name": "Recipe: Elixir of Brawn",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 225,
+      "description": "Teaches you to make the Elixir of Brawn.",
+      "price": 4600,
+      "teaches": "alchemy/elixir-of-brawn"
+    },
+    {
+      "id": "recipe-clear-mind-elixir",
+      "name": "Recipe: Clear Mind Elixir",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 225,
+      "description": "Teaches you to make the Clear Mind Elixir.",
+      "price": 4600,
+      "teaches": "alchemy/clear-mind-elixir"
+    },
+    {
+      "id": "recipe-elixir-of-the-fox",
+      "name": "Recipe: Elixir of the Fox",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 230,
+      "description": "Teaches you to make the Elixir of the Fox.",
+      "price": 4700,
+      "teaches": "alchemy/elixir-of-the-fox"
+    },
+    {
+      "id": "recipe-stonehide-potion",
+      "name": "Recipe: Stonehide Potion",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 230,
+      "description": "Teaches you to make the Stonehide Potion.",
+      "price": 4700,
+      "teaches": "alchemy/stonehide-potion"
+    },
+    {
+      "id": "recipe-greater-elixir-of-spellcraft",
+      "name": "Recipe: Greater Elixir of Spellcraft",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 235,
+      "description": "Teaches you to make the Greater Elixir of Spellcraft.",
+      "price": 4800,
+      "teaches": "alchemy/greater-elixir-of-spellcraft"
+    },
+    {
+      "id": "recipe-purification-potion",
+      "name": "Recipe: Purification Potion",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 235,
+      "description": "Teaches you to make the Purification Potion.",
+      "price": 4800,
+      "teaches": "alchemy/purification-potion"
+    },
+    {
+      "id": "recipe-greater-unbinding-potion",
+      "name": "Recipe: Greater Unbinding Potion",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 235,
+      "description": "Teaches you to make the Greater Unbinding Potion.",
+      "price": 4800,
+      "teaches": "alchemy/greater-unbinding-potion"
+    },
+    {
+      "id": "recipe-major-regeneration-elixir",
+      "name": "Recipe: Major Regeneration Elixir",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 240,
+      "description": "Teaches you to make the Major Regeneration Elixir.",
+      "price": 4900,
+      "teaches": "alchemy/major-regeneration-elixir"
+    },
+    {
+      "id": "recipe-greater-arcane-protection-potion",
+      "name": "Recipe: Greater Arcane Protection Potion",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 240,
+      "description": "Teaches you to make the Greater Arcane Protection Potion.",
+      "price": 4900,
+      "teaches": "alchemy/greater-arcane-protection-potion"
+    },
+    {
+      "id": "recipe-greater-fire-protection-potion",
+      "name": "Recipe: Greater Fire Protection Potion",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 240,
+      "description": "Teaches you to make the Greater Fire Protection Potion.",
+      "price": 4900,
+      "teaches": "alchemy/greater-fire-protection-potion"
+    },
+    {
+      "id": "recipe-greater-frost-protection-potion",
+      "name": "Recipe: Greater Frost Protection Potion",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 240,
+      "description": "Teaches you to make the Greater Frost Protection Potion.",
+      "price": 4900,
+      "teaches": "alchemy/greater-frost-protection-potion"
+    },
+    {
+      "id": "recipe-greater-nature-protection-potion",
+      "name": "Recipe: Greater Nature Protection Potion",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 240,
+      "description": "Teaches you to make the Greater Nature Protection Potion.",
+      "price": 4900,
+      "teaches": "alchemy/greater-nature-protection-potion"
+    },
+    {
+      "id": "recipe-greater-shadow-protection-potion",
+      "name": "Recipe: Greater Shadow Protection Potion",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 240,
+      "description": "Teaches you to make the Greater Shadow Protection Potion.",
+      "price": 4900,
+      "teaches": "alchemy/greater-shadow-protection-potion"
+    },
+    {
+      "id": "recipe-major-mana-potion",
+      "name": "Recipe: Major Mana Potion",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 245,
+      "description": "Teaches you to make the Major Mana Potion.",
+      "price": 4800,
+      "teaches": "alchemy/major-mana-potion"
+    },
+    {
+      "id": "recipe-major-rejuvenation-potion",
+      "name": "Recipe: Major Rejuvenation Potion",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 250,
+      "description": "Teaches you to make the Major Rejuvenation Potion.",
+      "price": 4900,
+      "teaches": "alchemy/major-rejuvenation-potion"
+    },
+    {
+      "id": "recipe-flask-of-endurance",
+      "name": "Recipe: Flask of Endurance",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 250,
+      "description": "Teaches you to make the Flask of Endurance.",
+      "price": 4900,
+      "teaches": "alchemy/flask-of-endurance"
+    },
+    {
+      "id": "recipe-flask-of-deep-wisdom",
+      "name": "Recipe: Flask of Deep Wisdom",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 250,
+      "description": "Teaches you to make the Flask of Deep Wisdom.",
+      "price": 4900,
+      "teaches": "alchemy/flask-of-deep-wisdom"
+    },
+    {
+      "id": "recipe-flask-of-sorcery",
+      "name": "Recipe: Flask of Sorcery",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 250,
+      "description": "Teaches you to make the Flask of Sorcery.",
+      "price": 4900,
+      "teaches": "alchemy/flask-of-sorcery"
+    },
+    {
+      "id": "recipe-flask-of-warding",
+      "name": "Recipe: Flask of Warding",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 250,
+      "description": "Teaches you to make the Flask of Warding.",
+      "price": 4900,
+      "teaches": "alchemy/flask-of-warding"
+    },
+    {
+      "id": "recipe-flask-of-petrification",
+      "name": "Recipe: Flask of Petrification",
+      "icon": "scroll-unfurled",
+      "quality": "uncommon",
+      "itemLevel": 250,
+      "description": "Teaches you to make the Flask of Petrification.",
+      "price": 4900,
+      "teaches": "alchemy/flask-of-petrification"
+    },
+    {
+      "id": "flask-of-the-wellspring",
+      "name": "Flask of the Wellspring",
+      "icon": "bubbling-flask",
+      "quality": "uncommon",
+      "itemLevel": 300,
+      "requiredLevel": 50,
+      "price": 18000,
+      "stack": 5,
+      "consumed": true,
+      "use": {
+        "name": "Flask of the Wellspring",
+        "description": "Gives you 40 stamina, and back 60 more mana each second, for 2 hours. It lasts through death. You can have one flask at a time.",
+        "icon": "bubbling-flask",
+        "target": "self",
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "flask-of-the-wellspring"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "flask-of-the-wellspring",
+          "name": "Flask of the Wellspring",
+          "description": "40 stamina, and 60 more mana each second.",
+          "icon": "bubbling-flask",
+          "kind": "buff",
+          "duration": 7200,
+          "group": "flask",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "stamina",
+              "add": 40
+            },
+            {
+              "type": "stat",
+              "stat": "resourceRegen",
+              "resource": "mana",
+              "add": 60
+            }
+          ],
+          "keptThroughDeath": true
+        }
+      ]
+    },
+    {
+      "id": "flask-of-steady-hands",
+      "name": "Flask of Steady Hands",
+      "icon": "bubbling-flask",
+      "quality": "uncommon",
+      "itemLevel": 300,
+      "requiredLevel": 50,
+      "price": 18000,
+      "stack": 5,
+      "consumed": true,
+      "use": {
+        "name": "Flask of Steady Hands",
+        "description": "Gives you 50 critical strike rating for 2 hours. It lasts through death. You can have one flask at a time.",
+        "icon": "bubbling-flask",
+        "target": "self",
+        "effects": [
+          {
+            "type": "status",
+            "affects": "self",
+            "status": "flask-of-steady-hands"
+          }
+        ]
+      },
+      "statuses": [
+        {
+          "id": "flask-of-steady-hands",
+          "name": "Flask of Steady Hands",
+          "description": "50 critical strike rating.",
+          "icon": "bubbling-flask",
+          "kind": "buff",
+          "duration": 7200,
+          "group": "flask",
+          "effects": [
+            {
+              "type": "stat",
+              "stat": "critRating",
+              "add": 50
+            }
+          ],
+          "keptThroughDeath": true
+        }
+      ]
+    },
+    {
+      "id": "purest-healing-draught",
+      "name": "Purest Healing Draught",
+      "icon": "heart-bottle",
+      "quality": "uncommon",
+      "itemLevel": 300,
+      "requiredLevel": 55,
+      "price": 4000,
+      "stack": 10,
+      "consumed": true,
+      "use": {
+        "name": "Purest Healing Draught",
+        "description": "Gives you back 1100 to 1400 health. Potions share a 2 minute cooldown.",
+        "icon": "heart-bottle",
+        "target": "self",
+        "cooldown": 120,
+        "cooldownGroup": "potion",
+        "noCrit": true,
+        "effects": [
+          {
+            "type": "heal",
+            "affects": "self",
+            "amount": [1100, 1400]
+          }
+        ]
+      }
+    }
+  ],
+  "drops": [
+    {
+      "id": "recipe-swiftness-potion",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-swiftness-potion",
+      "chance": 0.004,
+      "levels": [2, 13]
+    },
+    {
+      "id": "recipe-elixir-of-growth",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-elixir-of-growth",
+      "chance": 0.004,
+      "levels": [5, 16]
+    },
+    {
+      "id": "recipe-holy-protection-potion",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-holy-protection-potion",
+      "chance": 0.004,
+      "levels": [7, 18]
+    },
+    {
+      "id": "recipe-shadow-protection-potion",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-shadow-protection-potion",
+      "chance": 0.004,
+      "levels": [12, 23]
+    },
+    {
+      "id": "recipe-elixir-of-flame",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-elixir-of-flame",
+      "chance": 0.004,
+      "levels": [15, 26]
+    },
+    {
+      "id": "recipe-fire-protection-potion",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-fire-protection-potion",
+      "chance": 0.004,
+      "levels": [21, 32]
+    },
+    {
+      "id": "recipe-elixir-of-frost",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-elixir-of-frost",
+      "chance": 0.004,
+      "levels": [25, 36]
+    },
+    {
+      "id": "recipe-frost-protection-potion",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-frost-protection-potion",
+      "chance": 0.004,
+      "levels": [25, 36]
+    },
+    {
+      "id": "recipe-nature-protection-potion",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-nature-protection-potion",
+      "chance": 0.004,
+      "levels": [25, 36]
+    },
+    {
+      "id": "recipe-frost-oil",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-frost-oil",
+      "chance": 0.004,
+      "levels": [27, 38]
+    },
+    {
+      "id": "recipe-elixir-of-towering-strength",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-elixir-of-towering-strength",
+      "chance": 0.004,
+      "levels": [36, 47]
+    },
+    {
+      "id": "recipe-elixir-of-greater-flame",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-elixir-of-greater-flame",
+      "chance": 0.004,
+      "levels": [37, 48]
+    },
+    {
+      "id": "recipe-elixir-of-shadow",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-elixir-of-shadow",
+      "chance": 0.004,
+      "levels": [37, 48]
+    },
+    {
+      "id": "recipe-bladeward-potion",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-bladeward-potion",
+      "chance": 0.004,
+      "levels": [37, 48]
+    },
+    {
+      "id": "recipe-mighty-rage-potion",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-mighty-rage-potion",
+      "chance": 0.004,
+      "levels": [37, 48]
+    },
+    {
+      "id": "recipe-elixir-of-the-scholar",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-elixir-of-the-scholar",
+      "chance": 0.004,
+      "levels": [41, 52]
+    },
+    {
+      "id": "recipe-greater-dreamless-sleep-potion",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-greater-dreamless-sleep-potion",
+      "chance": 0.004,
+      "levels": [42, 53]
+    },
+    {
+      "id": "recipe-major-healing-potion",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-major-healing-potion",
+      "chance": 0.004,
+      "levels": [42, 53]
+    },
+    {
+      "id": "recipe-elixir-of-brawn",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-elixir-of-brawn",
+      "chance": 0.004,
+      "levels": [42, 53]
+    },
+    {
+      "id": "recipe-clear-mind-elixir",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-clear-mind-elixir",
+      "chance": 0.004,
+      "levels": [42, 53]
+    },
+    {
+      "id": "recipe-elixir-of-the-fox",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-elixir-of-the-fox",
+      "chance": 0.004,
+      "levels": [43, 54]
+    },
+    {
+      "id": "recipe-stonehide-potion",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-stonehide-potion",
+      "chance": 0.004,
+      "levels": [43, 54]
+    },
+    {
+      "id": "recipe-greater-elixir-of-spellcraft",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-greater-elixir-of-spellcraft",
+      "chance": 0.004,
+      "levels": [44, 55]
+    },
+    {
+      "id": "recipe-purification-potion",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-purification-potion",
+      "chance": 0.004,
+      "levels": [44, 55]
+    },
+    {
+      "id": "recipe-greater-unbinding-potion",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-greater-unbinding-potion",
+      "chance": 0.004,
+      "levels": [44, 55]
+    },
+    {
+      "id": "recipe-major-regeneration-elixir",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-major-regeneration-elixir",
+      "chance": 0.004,
+      "levels": [45, 56]
+    },
+    {
+      "id": "recipe-greater-arcane-protection-potion",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-greater-arcane-protection-potion",
+      "chance": 0.004,
+      "levels": [45, 56]
+    },
+    {
+      "id": "recipe-greater-fire-protection-potion",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-greater-fire-protection-potion",
+      "chance": 0.004,
+      "levels": [45, 56]
+    },
+    {
+      "id": "recipe-greater-frost-protection-potion",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-greater-frost-protection-potion",
+      "chance": 0.004,
+      "levels": [45, 56]
+    },
+    {
+      "id": "recipe-greater-nature-protection-potion",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-greater-nature-protection-potion",
+      "chance": 0.004,
+      "levels": [45, 56]
+    },
+    {
+      "id": "recipe-greater-shadow-protection-potion",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-greater-shadow-protection-potion",
+      "chance": 0.004,
+      "levels": [45, 56]
+    },
+    {
+      "id": "recipe-major-mana-potion",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-major-mana-potion",
+      "chance": 0.004,
+      "levels": [46, 57]
+    },
+    {
+      "id": "recipe-major-rejuvenation-potion",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-major-rejuvenation-potion",
+      "chance": 0.004,
+      "levels": [47, 58]
+    },
+    {
+      "id": "recipe-flask-of-endurance",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-flask-of-endurance",
+      "chance": 0.004,
+      "levels": [47, 58]
+    },
+    {
+      "id": "recipe-flask-of-deep-wisdom",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-flask-of-deep-wisdom",
+      "chance": 0.004,
+      "levels": [47, 58]
+    },
+    {
+      "id": "recipe-flask-of-sorcery",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-flask-of-sorcery",
+      "chance": 0.004,
+      "levels": [47, 58]
+    },
+    {
+      "id": "recipe-flask-of-warding",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-flask-of-warding",
+      "chance": 0.004,
+      "levels": [47, 58]
+    },
+    {
+      "id": "recipe-flask-of-petrification",
+      "from": {
+        "type": "humanoid"
+      },
+      "item": "alchemy/recipe-flask-of-petrification",
+      "chance": 0.004,
+      "levels": [47, 58]
+    }
+  ],
+  "recipes": [
+    {
+      "id": "minor-healing-potion",
+      "learn": 1,
+      "gray": 41,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:chamomile",
+          "count": 1
+        },
+        {
+          "item": "stock-items:sage",
+          "count": 1
+        },
+        {
+          "item": "stock-items:glass-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/minor-healing-potion"
+      }
+    },
+    {
+      "id": "elixir-of-minor-strength",
+      "learn": 1,
+      "gray": 41,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:burdock",
+          "count": 1
+        },
+        {
+          "item": "stock-items:sage",
+          "count": 1
+        },
+        {
+          "item": "stock-items:glass-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-minor-strength"
+      }
+    },
+    {
+      "id": "elixir-of-minor-defense",
+      "learn": 1,
+      "gray": 41,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:sage",
+          "count": 2
+        },
+        {
+          "item": "stock-items:glass-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-minor-defense"
+      }
+    },
+    {
+      "id": "lesser-regeneration-elixir",
+      "learn": 15,
+      "gray": 55,
+      "cost": 36,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:burdock",
+          "count": 2
+        },
+        {
+          "item": "stock-items:chamomile",
+          "count": 1
+        },
+        {
+          "item": "stock-items:glass-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/lesser-regeneration-elixir"
+      }
+    },
+    {
+      "id": "minor-mana-potion",
+      "learn": 25,
+      "gray": 65,
+      "cost": 46,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:yarrow",
+          "count": 1
+        },
+        {
+          "item": "stock-items:sage",
+          "count": 1
+        },
+        {
+          "item": "stock-items:glass-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/minor-mana-potion"
+      }
+    },
+    {
+      "id": "minor-rejuvenation-potion",
+      "learn": 40,
+      "gray": 80,
+      "cost": 67,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:yarrow",
+          "count": 2
+        },
+        {
+          "item": "stock-items:chamomile",
+          "count": 1
+        },
+        {
+          "item": "stock-items:glass-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/minor-rejuvenation-potion"
+      }
+    },
+    {
+      "id": "elixir-of-minor-agility",
+      "learn": 50,
+      "gray": 90,
+      "cost": 86,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:burdock",
+          "count": 1
+        },
+        {
+          "item": "stock-items:yarrow",
+          "count": 1
+        },
+        {
+          "item": "stock-items:glass-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-minor-agility"
+      }
+    },
+    {
+      "id": "elixir-of-minor-fortitude",
+      "learn": 50,
+      "gray": 90,
+      "cost": 86,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:sage",
+          "count": 2
+        },
+        {
+          "item": "stock-items:burdock",
+          "count": 1
+        },
+        {
+          "item": "stock-items:glass-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-minor-fortitude"
+      }
+    },
+    {
+      "id": "lesser-healing-potion",
+      "learn": 55,
+      "gray": 95,
+      "cost": 97,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "alchemy/minor-healing-potion",
+          "count": 1
+        },
+        {
+          "item": "stock-items:blackthorn",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/lesser-healing-potion"
+      }
+    },
+    {
+      "id": "rage-potion",
+      "learn": 60,
+      "gray": 100,
+      "cost": 110,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:blackthorn",
+          "count": 1
+        },
+        {
+          "item": "stock-items:burdock",
+          "count": 1
+        },
+        {
+          "item": "stock-items:glass-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/rage-potion"
+      }
+    },
+    {
+      "id": "swiftness-potion",
+      "learn": 60,
+      "gray": 100,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:blackthorn",
+          "count": 1
+        },
+        {
+          "item": "stock-items:yarrow",
+          "count": 1
+        },
+        {
+          "item": "stock-items:sage",
+          "count": 1
+        },
+        {
+          "item": "stock-items:glass-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/swiftness-potion"
+      }
+    },
+    {
+      "id": "elixir-of-wisdom",
+      "learn": 90,
+      "gray": 130,
+      "cost": 230,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:yarrow",
+          "count": 1
+        },
+        {
+          "item": "stock-items:blackthorn",
+          "count": 2
+        },
+        {
+          "item": "stock-items:glass-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-wisdom"
+      }
+    },
+    {
+      "id": "elixir-of-growth",
+      "learn": 90,
+      "gray": 130,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:bladderwrack",
+          "count": 1
+        },
+        {
+          "item": "stock-items:blackthorn",
+          "count": 1
+        },
+        {
+          "item": "stock-items:glass-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-growth"
+      }
+    },
+    {
+      "id": "elixir-of-water-breathing",
+      "learn": 90,
+      "gray": 130,
+      "cost": 230,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:bladderwrack",
+          "count": 2
+        },
+        {
+          "item": "stock-items:glass-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-water-breathing"
+      }
+    },
+    {
+      "id": "swim-speed-potion",
+      "learn": 100,
+      "gray": 140,
+      "cost": 300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:bladderwrack",
+          "count": 1
+        },
+        {
+          "item": "stock-items:blackthorn",
+          "count": 1
+        },
+        {
+          "item": "stock-items:glass-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/swim-speed-potion"
+      }
+    },
+    {
+      "id": "holy-protection-potion",
+      "learn": 100,
+      "gray": 140,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:bladderwrack",
+          "count": 1
+        },
+        {
+          "item": "stock-items:sage",
+          "count": 1
+        },
+        {
+          "item": "stock-items:glass-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/holy-protection-potion"
+      }
+    },
+    {
+      "id": "healing-potion",
+      "learn": 110,
+      "gray": 150,
+      "cost": 380,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:comfrey",
+          "count": 1
+        },
+        {
+          "item": "stock-items:blackthorn",
+          "count": 1
+        },
+        {
+          "item": "stock-items:glass-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/healing-potion"
+      }
+    },
+    {
+      "id": "antidote",
+      "learn": 120,
+      "gray": 160,
+      "cost": 480,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:mandrake",
+          "count": 1
+        },
+        {
+          "item": "stock-items:bladderwrack",
+          "count": 1
+        },
+        {
+          "item": "stock-items:glass-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/antidote"
+      }
+    },
+    {
+      "id": "lesser-mana-potion",
+      "learn": 120,
+      "gray": 160,
+      "cost": 480,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:yarrow",
+          "count": 1
+        },
+        {
+          "item": "stock-items:bladderwrack",
+          "count": 1
+        },
+        {
+          "item": "stock-items:glass-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/lesser-mana-potion"
+      }
+    },
+    {
+      "id": "regeneration-elixir",
+      "learn": 125,
+      "gray": 165,
+      "cost": 550,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:comfrey",
+          "count": 1
+        },
+        {
+          "item": "stock-items:blackthorn",
+          "count": 2
+        },
+        {
+          "item": "stock-items:glass-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/regeneration-elixir"
+      }
+    },
+    {
+      "id": "elixir-of-defense",
+      "learn": 130,
+      "gray": 170,
+      "cost": 620,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:ironwort",
+          "count": 1
+        },
+        {
+          "item": "stock-items:bladderwrack",
+          "count": 1
+        },
+        {
+          "item": "stock-items:glass-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-defense"
+      }
+    },
+    {
+      "id": "lesser-invisibility-potion",
+      "learn": 135,
+      "gray": 175,
+      "cost": 700,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:ironwort",
+          "count": 1
+        },
+        {
+          "item": "stock-items:bloodroot",
+          "count": 1
+        },
+        {
+          "item": "stock-items:glass-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/lesser-invisibility-potion"
+      }
+    },
+    {
+      "id": "shadow-protection-potion",
+      "learn": 135,
+      "gray": 175,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:mandrake",
+          "count": 1
+        },
+        {
+          "item": "stock-items:bloodroot",
+          "count": 1
+        },
+        {
+          "item": "stock-items:glass-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/shadow-protection-potion"
+      }
+    },
+    {
+      "id": "elixir-of-flame",
+      "learn": 140,
+      "gray": 180,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:bloodroot",
+          "count": 2
+        },
+        {
+          "item": "stock-items:ironwort",
+          "count": 1
+        },
+        {
+          "item": "stock-items:leaded-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-flame"
+      }
+    },
+    {
+      "id": "elixir-of-lesser-agility",
+      "learn": 140,
+      "gray": 180,
+      "cost": 790,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:ironwort",
+          "count": 1
+        },
+        {
+          "item": "stock-items:burdock",
+          "count": 1
+        },
+        {
+          "item": "stock-items:leaded-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-lesser-agility"
+      }
+    },
+    {
+      "id": "elixir-of-strength",
+      "learn": 150,
+      "gray": 190,
+      "cost": 1000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:bloodroot",
+          "count": 1
+        },
+        {
+          "item": "stock-items:burdock",
+          "count": 1
+        },
+        {
+          "item": "stock-items:leaded-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-strength"
+      }
+    },
+    {
+      "id": "unbinding-potion",
+      "learn": 150,
+      "gray": 190,
+      "cost": 1000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:bladderwrack",
+          "count": 2
+        },
+        {
+          "item": "stock-items:valerian",
+          "count": 1
+        },
+        {
+          "item": "stock-items:leaded-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/unbinding-potion"
+      }
+    },
+    {
+      "id": "greater-healing-potion",
+      "learn": 155,
+      "gray": 195,
+      "cost": 1100,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:valerian",
+          "count": 1
+        },
+        {
+          "item": "stock-items:comfrey",
+          "count": 1
+        },
+        {
+          "item": "stock-items:leaded-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/greater-healing-potion"
+      }
+    },
+    {
+      "id": "mana-potion",
+      "learn": 160,
+      "gray": 200,
+      "cost": 1300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:bladderwrack",
+          "count": 1
+        },
+        {
+          "item": "stock-items:bloodroot",
+          "count": 1
+        },
+        {
+          "item": "stock-items:leaded-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/mana-potion"
+      }
+    },
+    {
+      "id": "shadow-oil",
+      "learn": 165,
+      "gray": 205,
+      "cost": 1500,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:nightshade",
+          "count": 2
+        },
+        {
+          "item": "stock-items:mandrake",
+          "count": 1
+        },
+        {
+          "item": "stock-items:leaded-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/shadow-oil"
+      }
+    },
+    {
+      "id": "fire-protection-potion",
+      "learn": 165,
+      "gray": 205,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:bloodroot",
+          "count": 1
+        },
+        {
+          "item": "stock-items:valerian",
+          "count": 1
+        },
+        {
+          "item": "stock-items:leaded-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/fire-protection-potion"
+      }
+    },
+    {
+      "id": "elixir-of-fortitude",
+      "learn": 175,
+      "gray": 215,
+      "cost": 1900,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:valerian",
+          "count": 1
+        },
+        {
+          "item": "stock-items:goldenseal",
+          "count": 1
+        },
+        {
+          "item": "stock-items:leaded-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-fortitude"
+      }
+    },
+    {
+      "id": "great-rage-potion",
+      "learn": 175,
+      "gray": 215,
+      "cost": 1900,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:bloodroot",
+          "count": 1
+        },
+        {
+          "item": "stock-items:goldenseal",
+          "count": 1
+        },
+        {
+          "item": "stock-items:leaded-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/great-rage-potion"
+      }
+    },
+    {
+      "id": "greater-regeneration-elixir",
+      "learn": 180,
+      "gray": 220,
+      "cost": 2100,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:valerian",
+          "count": 1
+        },
+        {
+          "item": "stock-items:comfrey",
+          "count": 2
+        },
+        {
+          "item": "stock-items:leaded-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/greater-regeneration-elixir"
+      }
+    },
+    {
+      "id": "elixir-of-agility",
+      "learn": 185,
+      "gray": 225,
+      "cost": 2400,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:mugwort",
+          "count": 1
+        },
+        {
+          "item": "stock-items:goldenseal",
+          "count": 1
+        },
+        {
+          "item": "stock-items:leaded-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-agility"
+      }
+    },
+    {
+      "id": "elixir-of-frost",
+      "learn": 190,
+      "gray": 230,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:wintergreen",
+          "count": 2
+        },
+        {
+          "item": "stock-items:mugwort",
+          "count": 1
+        },
+        {
+          "item": "stock-items:leaded-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-frost"
+      }
+    },
+    {
+      "id": "frost-protection-potion",
+      "learn": 190,
+      "gray": 230,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:wintergreen",
+          "count": 1
+        },
+        {
+          "item": "stock-items:mugwort",
+          "count": 1
+        },
+        {
+          "item": "stock-items:leaded-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/frost-protection-potion"
+      }
+    },
+    {
+      "id": "nature-protection-potion",
+      "learn": 190,
+      "gray": 230,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:goldenseal",
+          "count": 1
+        },
+        {
+          "item": "stock-items:valerian",
+          "count": 1
+        },
+        {
+          "item": "stock-items:leaded-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/nature-protection-potion"
+      }
+    },
+    {
+      "id": "elixir-of-greater-defense",
+      "learn": 195,
+      "gray": 235,
+      "cost": 3100,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:ironwort",
+          "count": 1
+        },
+        {
+          "item": "stock-items:goldenseal",
+          "count": 1
+        },
+        {
+          "item": "stock-items:leaded-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-greater-defense"
+      }
+    },
+    {
+      "id": "owls-eye-elixir",
+      "learn": 200,
+      "gray": 240,
+      "cost": 3500,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:goldenseal",
+          "count": 1
+        },
+        {
+          "item": "stock-items:nightshade",
+          "count": 1
+        },
+        {
+          "item": "stock-items:leaded-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/owls-eye-elixir"
+      }
+    },
+    {
+      "id": "frost-oil",
+      "learn": 200,
+      "gray": 240,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:wintergreen",
+          "count": 2
+        },
+        {
+          "item": "stock-items:nightshade",
+          "count": 1
+        },
+        {
+          "item": "stock-items:leaded-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/frost-oil"
+      }
+    },
+    {
+      "id": "greater-mana-potion",
+      "learn": 205,
+      "gray": 245,
+      "cost": 3900,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:mugwort",
+          "count": 1
+        },
+        {
+          "item": "stock-items:valerian",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/greater-mana-potion"
+      }
+    },
+    {
+      "id": "oil-of-immolation",
+      "learn": 205,
+      "gray": 245,
+      "cost": 3900,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:fireweed",
+          "count": 1
+        },
+        {
+          "item": "stock-items:goldenseal",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/oil-of-immolation"
+      }
+    },
+    {
+      "id": "magic-resistance-potion",
+      "learn": 210,
+      "gray": 250,
+      "cost": 4500,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:blue-lotus",
+          "count": 1
+        },
+        {
+          "item": "stock-items:mugwort",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/magic-resistance-potion"
+      }
+    },
+    {
+      "id": "elixir-of-greater-water-breathing",
+      "learn": 215,
+      "gray": 255,
+      "cost": 5100,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:blue-lotus",
+          "count": 1
+        },
+        {
+          "item": "stock-items:bladderwrack",
+          "count": 2
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-greater-water-breathing"
+      }
+    },
+    {
+      "id": "lesser-stonehide-potion",
+      "learn": 215,
+      "gray": 255,
+      "cost": 5100,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:ironwort",
+          "count": 2
+        },
+        {
+          "item": "stock-items:fireweed",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/lesser-stonehide-potion"
+      }
+    },
+    {
+      "id": "superior-healing-potion",
+      "learn": 215,
+      "gray": 255,
+      "cost": 5100,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:wormwood",
+          "count": 1
+        },
+        {
+          "item": "stock-items:blue-lotus",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/superior-healing-potion"
+      }
+    },
+    {
+      "id": "wild-draught",
+      "learn": 225,
+      "gray": 265,
+      "cost": 6500,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:blue-lotus",
+          "count": 1
+        },
+        {
+          "item": "stock-items:comfrey",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/wild-draught"
+      }
+    },
+    {
+      "id": "dreamless-sleep-potion",
+      "learn": 230,
+      "gray": 270,
+      "cost": 7300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:st-johns-wort",
+          "count": 2
+        },
+        {
+          "item": "stock-items:blue-lotus",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/dreamless-sleep-potion"
+      }
+    },
+    {
+      "id": "elixir-of-spellcraft",
+      "learn": 235,
+      "gray": 275,
+      "cost": 8300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:st-johns-wort",
+          "count": 1
+        },
+        {
+          "item": "stock-items:goldenseal",
+          "count": 1
+        },
+        {
+          "item": "stock-items:blue-lotus",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-spellcraft"
+      }
+    },
+    {
+      "id": "invisibility-potion",
+      "learn": 235,
+      "gray": 275,
+      "cost": 8300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:hemlock",
+          "count": 1
+        },
+        {
+          "item": "stock-items:wormwood",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/invisibility-potion"
+      }
+    },
+    {
+      "id": "elixir-of-greater-intellect",
+      "learn": 235,
+      "gray": 275,
+      "cost": 8300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:hemlock",
+          "count": 1
+        },
+        {
+          "item": "stock-items:st-johns-wort",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-greater-intellect"
+      }
+    },
+    {
+      "id": "elixir-of-greater-agility",
+      "learn": 240,
+      "gray": 280,
+      "cost": 9400,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:wormwood",
+          "count": 2
+        },
+        {
+          "item": "stock-items:goldenseal",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-greater-agility"
+      }
+    },
+    {
+      "id": "elixir-of-towering-strength",
+      "learn": 245,
+      "gray": 285,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:deathcap",
+          "count": 1
+        },
+        {
+          "item": "stock-items:mugwort",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-towering-strength"
+      }
+    },
+    {
+      "id": "elixir-of-greater-flame",
+      "learn": 250,
+      "gray": 290,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:fireweed",
+          "count": 2
+        },
+        {
+          "item": "stock-items:belladonna",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-greater-flame"
+      }
+    },
+    {
+      "id": "elixir-of-shadow",
+      "learn": 250,
+      "gray": 290,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:deathcap",
+          "count": 3
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-shadow"
+      }
+    },
+    {
+      "id": "bladeward-potion",
+      "learn": 250,
+      "gray": 290,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:belladonna",
+          "count": 2
+        },
+        {
+          "item": "stock-items:blue-lotus",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/bladeward-potion"
+      }
+    },
+    {
+      "id": "mighty-rage-potion",
+      "learn": 255,
+      "gray": 295,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:belladonna",
+          "count": 3
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/mighty-rage-potion"
+      }
+    },
+    {
+      "id": "superior-mana-potion",
+      "learn": 260,
+      "gray": 300,
+      "cost": 15000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:goldenrod",
+          "count": 2
+        },
+        {
+          "item": "stock-items:wormwood",
+          "count": 2
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/superior-mana-potion"
+      }
+    },
+    {
+      "id": "elixir-of-superior-defense",
+      "learn": 265,
+      "gray": 300,
+      "cost": 17000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:goldenrod",
+          "count": 2
+        },
+        {
+          "item": "stock-items:ironwort",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-superior-defense"
+      }
+    },
+    {
+      "id": "elixir-of-the-scholar",
+      "learn": 270,
+      "gray": 300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:moonwort",
+          "count": 1
+        },
+        {
+          "item": "stock-items:goldenrod",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-the-scholar"
+      }
+    },
+    {
+      "id": "restorative-potion",
+      "learn": 270,
+      "gray": 300,
+      "cost": 20000,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:moonwort",
+          "count": 1
+        },
+        {
+          "item": "stock-items:deathcap",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/restorative-potion"
+      }
+    },
+    {
+      "id": "greater-dreamless-sleep-potion",
+      "learn": 275,
+      "gray": 300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:moonwort",
+          "count": 2
+        },
+        {
+          "item": "stock-items:st-johns-wort",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/greater-dreamless-sleep-potion"
+      }
+    },
+    {
+      "id": "major-healing-potion",
+      "learn": 275,
+      "gray": 300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:goldenrod",
+          "count": 2
+        },
+        {
+          "item": "stock-items:edelweiss",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/major-healing-potion"
+      }
+    },
+    {
+      "id": "elixir-of-brawn",
+      "learn": 275,
+      "gray": 300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:belladonna",
+          "count": 2
+        },
+        {
+          "item": "stock-items:goldenrod",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-brawn"
+      }
+    },
+    {
+      "id": "clear-mind-elixir",
+      "learn": 275,
+      "gray": 300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:moonwort",
+          "count": 2
+        },
+        {
+          "item": "stock-items:blue-lotus",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/clear-mind-elixir"
+      }
+    },
+    {
+      "id": "elixir-of-the-fox",
+      "learn": 280,
+      "gray": 300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:edelweiss",
+          "count": 2
+        },
+        {
+          "item": "stock-items:wormwood",
+          "count": 2
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/elixir-of-the-fox"
+      }
+    },
+    {
+      "id": "stonehide-potion",
+      "learn": 280,
+      "gray": 300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:edelweiss",
+          "count": 1
+        },
+        {
+          "item": "stock-items:goldenrod",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/stonehide-potion"
+      }
+    },
+    {
+      "id": "greater-elixir-of-spellcraft",
+      "learn": 285,
+      "gray": 300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:moonwort",
+          "count": 3
+        },
+        {
+          "item": "stock-items:edelweiss",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/greater-elixir-of-spellcraft"
+      }
+    },
+    {
+      "id": "purification-potion",
+      "learn": 285,
+      "gray": 300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:wolfsbane",
+          "count": 1
+        },
+        {
+          "item": "stock-items:edelweiss",
+          "count": 2
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/purification-potion"
+      }
+    },
+    {
+      "id": "greater-unbinding-potion",
+      "learn": 285,
+      "gray": 300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:wolfsbane",
+          "count": 2
+        },
+        {
+          "item": "stock-items:goldenrod",
+          "count": 2
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/greater-unbinding-potion"
+      }
+    },
+    {
+      "id": "major-regeneration-elixir",
+      "learn": 290,
+      "gray": 300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:wolfsbane",
+          "count": 1
+        },
+        {
+          "item": "stock-items:goldenrod",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/major-regeneration-elixir"
+      }
+    },
+    {
+      "id": "greater-arcane-protection-potion",
+      "learn": 290,
+      "gray": 300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:snow-lotus",
+          "count": 1
+        },
+        {
+          "item": "stock-items:moonwort",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/greater-arcane-protection-potion"
+      }
+    },
+    {
+      "id": "greater-fire-protection-potion",
+      "learn": 290,
+      "gray": 300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:snow-lotus",
+          "count": 1
+        },
+        {
+          "item": "stock-items:fireweed",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/greater-fire-protection-potion"
+      }
+    },
+    {
+      "id": "greater-frost-protection-potion",
+      "learn": 290,
+      "gray": 300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:snow-lotus",
+          "count": 1
+        },
+        {
+          "item": "stock-items:wintergreen",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/greater-frost-protection-potion"
+      }
+    },
+    {
+      "id": "greater-nature-protection-potion",
+      "learn": 290,
+      "gray": 300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:snow-lotus",
+          "count": 1
+        },
+        {
+          "item": "stock-items:valerian",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/greater-nature-protection-potion"
+      }
+    },
+    {
+      "id": "greater-shadow-protection-potion",
+      "learn": 290,
+      "gray": 300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:snow-lotus",
+          "count": 1
+        },
+        {
+          "item": "stock-items:belladonna",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/greater-shadow-protection-potion"
+      }
+    },
+    {
+      "id": "major-mana-potion",
+      "learn": 285,
+      "gray": 300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:snow-lotus",
+          "count": 1
+        },
+        {
+          "item": "stock-items:moonwort",
+          "count": 1
+        },
+        {
+          "item": "stock-items:wolfsbane",
+          "count": 2
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/major-mana-potion"
+      }
+    },
+    {
+      "id": "major-rejuvenation-potion",
+      "learn": 290,
+      "gray": 300,
+      "time": 3,
+      "reagents": [
+        {
+          "item": "stock-items:moonwort",
+          "count": 3
+        },
+        {
+          "item": "stock-items:goldenrod",
+          "count": 1
+        },
+        {
+          "item": "stock-items:snow-lotus",
+          "count": 1
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/major-rejuvenation-potion"
+      }
+    },
+    {
+      "id": "flask-of-endurance",
+      "learn": 290,
+      "gray": 300,
+      "station": "alchemy",
+      "time": 5,
+      "reagents": [
+        {
+          "item": "stock-items:hellebore",
+          "count": 1
+        },
+        {
+          "item": "stock-items:goldenrod",
+          "count": 10
+        },
+        {
+          "item": "stock-items:wolfsbane",
+          "count": 5
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/flask-of-endurance"
+      }
+    },
+    {
+      "id": "flask-of-deep-wisdom",
+      "learn": 290,
+      "gray": 300,
+      "station": "alchemy",
+      "time": 5,
+      "reagents": [
+        {
+          "item": "stock-items:hellebore",
+          "count": 1
+        },
+        {
+          "item": "stock-items:moonwort",
+          "count": 10
+        },
+        {
+          "item": "stock-items:edelweiss",
+          "count": 5
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/flask-of-deep-wisdom"
+      }
+    },
+    {
+      "id": "flask-of-sorcery",
+      "learn": 290,
+      "gray": 300,
+      "station": "alchemy",
+      "time": 5,
+      "reagents": [
+        {
+          "item": "stock-items:hellebore",
+          "count": 1
+        },
+        {
+          "item": "stock-items:deathcap",
+          "count": 10
+        },
+        {
+          "item": "stock-items:moonwort",
+          "count": 5
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/flask-of-sorcery"
+      }
+    },
+    {
+      "id": "flask-of-warding",
+      "learn": 290,
+      "gray": 300,
+      "station": "alchemy",
+      "time": 5,
+      "reagents": [
+        {
+          "item": "stock-items:hellebore",
+          "count": 1
+        },
+        {
+          "item": "stock-items:snow-lotus",
+          "count": 5
+        },
+        {
+          "item": "stock-items:wolfsbane",
+          "count": 5
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/flask-of-warding"
+      }
+    },
+    {
+      "id": "flask-of-petrification",
+      "learn": 290,
+      "gray": 300,
+      "station": "alchemy",
+      "time": 5,
+      "reagents": [
+        {
+          "item": "stock-items:hellebore",
+          "count": 1
+        },
+        {
+          "item": "stock-items:wolfsbane",
+          "count": 5
+        },
+        {
+          "item": "stock-items:ironwort",
+          "count": 10
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/flask-of-petrification"
+      }
+    },
+    {
+      "id": "transmute-iron-to-gold",
+      "name": "Transmute: Iron to Gold",
+      "learn": 200,
+      "gray": 240,
+      "cost": 3500,
+      "inspiration": true,
+      "station": "alchemy",
+      "time": 5,
+      "reagents": [
+        {
+          "item": "stock-items:iron-bar",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "stock-items:gold-bar"
+      }
+    },
+    {
+      "id": "transmute-cobalt-to-platinum",
+      "name": "Transmute: Cobalt to Platinum",
+      "learn": 240,
+      "gray": 280,
+      "cost": 9400,
+      "inspiration": true,
+      "station": "alchemy",
+      "time": 5,
+      "reagents": [
+        {
+          "item": "stock-items:cobalt-bar",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "stock-items:platinum-bar"
+      }
+    },
+    {
+      "id": "transmute-electrum",
+      "name": "Transmute: Electrum",
+      "learn": 275,
+      "gray": 300,
+      "cost": 22000,
+      "onlyIfUsed": true,
+      "inspiration": true,
+      "station": "alchemy",
+      "time": 5,
+      "reagents": [
+        {
+          "item": "stock-items:silver-bar",
+          "count": 1
+        },
+        {
+          "item": "stock-items:gold-bar",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "stock-items:electrum-bar"
+      }
+    },
+    {
+      "id": "transmute-orichalcum",
+      "name": "Transmute: Orichalcum",
+      "learn": 290,
+      "gray": 300,
+      "cost": 32000,
+      "onlyIfUsed": true,
+      "inspiration": true,
+      "station": "alchemy",
+      "time": 5,
+      "reagents": [
+        {
+          "item": "stock-items:platinum-bar",
+          "count": 1
+        },
+        {
+          "item": "stock-items:titanium-bar",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "stock-items:orichalcum-bar"
+      }
+    },
+    {
+      "id": "everfresh-tanning-oil",
+      "name": "Everfresh Tanning Oil",
+      "learn": 285,
+      "gray": 300,
+      "cost": 28000,
+      "onlyIfUsed": true,
+      "inspiration": true,
+      "station": "alchemy",
+      "time": 5,
+      "reagents": [
+        {
+          "item": "stock-items:hellebore",
+          "count": 2
+        },
+        {
+          "item": "stock-items:snow-lotus",
+          "count": 2
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "stock-items:everfresh-tanning-oil"
+      }
+    },
+    {
+      "id": "improvised-bound-essence",
+      "name": "Improvised Bound Essence",
+      "learn": 285,
+      "gray": 300,
+      "cost": 28000,
+      "ifNeeded": true,
+      "onlyIfUsed": true,
+      "inspiration": true,
+      "station": "alchemy",
+      "time": 5,
+      "reagents": [
+        {
+          "item": "stock-items:snow-lotus",
+          "count": 4
+        },
+        {
+          "item": "stock-items:hellebore",
+          "count": 4
+        },
+        {
+          "item": "stock-items:amethyst",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "stock-items:bound-essence"
+      }
+    },
+    {
+      "id": "flask-of-the-wellspring",
+      "learn": 290,
+      "gray": 300,
+      "cost": 32000,
+      "station": "alchemy",
+      "time": 5,
+      "reagents": [
+        {
+          "item": "stock-items:bound-essence",
+          "count": 1
+        },
+        {
+          "item": "stock-items:hellebore",
+          "count": 2
+        },
+        {
+          "item": "stock-items:snow-lotus",
+          "count": 2
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/flask-of-the-wellspring"
+      }
+    },
+    {
+      "id": "improvised-distilling-coil",
+      "name": "Improvised Distilling Coil",
+      "learn": 285,
+      "gray": 300,
+      "cost": 28000,
+      "ifNeeded": true,
+      "onlyIfUsed": true,
+      "inspiration": true,
+      "station": "alchemy",
+      "time": 5,
+      "reagents": [
+        {
+          "item": "stock-items:titanium-bar",
+          "count": 3
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 4
+        }
+      ],
+      "makes": {
+        "item": "stock-items:distilling-coil"
+      }
+    },
+    {
+      "id": "flask-of-steady-hands",
+      "learn": 290,
+      "gray": 300,
+      "cost": 32000,
+      "station": "alchemy",
+      "time": 5,
+      "reagents": [
+        {
+          "item": "stock-items:distilling-coil",
+          "count": 1
+        },
+        {
+          "item": "stock-items:hellebore",
+          "count": 2
+        },
+        {
+          "item": "stock-items:snow-lotus",
+          "count": 2
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/flask-of-steady-hands"
+      }
+    },
+    {
+      "id": "improvised-fine-filter-cloth",
+      "name": "Improvised Fine Filter Cloth",
+      "learn": 285,
+      "gray": 300,
+      "cost": 28000,
+      "ifNeeded": true,
+      "onlyIfUsed": true,
+      "inspiration": true,
+      "station": "alchemy",
+      "time": 5,
+      "reagents": [
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 4
+        },
+        {
+          "item": "stock-items:golden-thread",
+          "count": 4
+        }
+      ],
+      "makes": {
+        "item": "stock-items:fine-filter-cloth"
+      }
+    },
+    {
+      "id": "purest-healing-draught",
+      "learn": 290,
+      "gray": 300,
+      "cost": 32000,
+      "station": "alchemy",
+      "time": 5,
+      "reagents": [
+        {
+          "item": "stock-items:fine-filter-cloth",
+          "count": 1
+        },
+        {
+          "item": "stock-items:hellebore",
+          "count": 2
+        },
+        {
+          "item": "stock-items:crystal-vial",
+          "count": 1
+        }
+      ],
+      "makes": {
+        "item": "alchemy/purest-healing-draught"
+      }
+    }
+  ],
+  "notes": "Potions share a 2 minute cooldown. You can have one battle elixir, one guardian elixir and one flask at a time; flasks last through death and are made at an alchemy lab, any placed object tagged alchemy.",
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

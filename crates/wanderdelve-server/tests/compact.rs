@@ -246,3 +246,20 @@ fn a_release_unpacks_into_a_source_that_compacts_to_it_again() {
     assert!(!refused.status.success());
     assert!(String::from_utf8_lossy(&refused.stderr).contains("isn't empty"));
 }
+
+#[test]
+fn the_stock_packages_compact_with_nothing_wrong() {
+    let dir = tempfile::tempdir().unwrap();
+    let packages = dir.path().join("packages");
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    // What they depend on, built from the test set's sample.
+    wanderdelve_source::release::build(&repo.join("testdata/packages/stock-objects"))
+        .unwrap()
+        .write_to(&packages)
+        .unwrap();
+    for slug in ["stock-items", "stock-creatures", "stock-system"] {
+        let done = compact(&repo.join("stock").join(slug), &packages);
+        assert_eq!(done.problems, Vec::<String>::new(), "{slug}");
+        done.release.unwrap().write_to(&packages).unwrap();
+    }
+}

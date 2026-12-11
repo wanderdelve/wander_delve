@@ -1,0 +1,16 @@
+{
+  "id": "chainmail-gloves",
+  "name": "Chainmail Gloves",
+  "slot": "hands",
+  "armorType": "chain",
+  "colors": ["#9aa0a8", "#62666e"],
+  "icon": "gloves",
+  "quality": "common",
+  "itemLevel": 50,
+  "requiredLevel": 5,
+  "price": 180,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

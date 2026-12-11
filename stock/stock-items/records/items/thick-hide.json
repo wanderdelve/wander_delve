@@ -1,0 +1,14 @@
+{
+  "id": "thick-hide",
+  "name": "Thick Hide",
+  "icon": "animal-hide",
+  "quality": "uncommon",
+  "itemLevel": 200,
+  "description": "Cured with salt for the finest leather gear.",
+  "price": 1280,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

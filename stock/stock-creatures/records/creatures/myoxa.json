@@ -1,0 +1,25 @@
+{
+  "id": "myoxa",
+  "name": "Myoxa",
+  "family": "mycosi",
+  "creatureType": "beast",
+  "look": {
+    "body": "myoxa"
+  },
+  "variants": 3,
+  "reaction": "neutral",
+  "levels": [20, 32],
+  "attack": {
+    "speed": 2
+  },
+  "abilities": ["beast/hide"],
+  "tags": ["melee"],
+  "resists": {
+    "nature": 25,
+    "fire": -25
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

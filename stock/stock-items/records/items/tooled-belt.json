@@ -1,0 +1,16 @@
+{
+  "id": "tooled-belt",
+  "name": "Tooled Belt",
+  "slot": "waist",
+  "armorType": "leather",
+  "colors": ["#8a5a30", "#c8a060"],
+  "icon": "belt-buckles",
+  "quality": "common",
+  "itemLevel": 225,
+  "requiredLevel": 40,
+  "price": 13000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

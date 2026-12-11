@@ -1,0 +1,15 @@
+{
+  "id": "elder-staff",
+  "name": "Elder Staff",
+  "slot": "twoHand",
+  "weaponType": "staff",
+  "icon": "wizard-staff",
+  "quality": "common",
+  "itemLevel": 225,
+  "requiredLevel": 40,
+  "price": 55000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

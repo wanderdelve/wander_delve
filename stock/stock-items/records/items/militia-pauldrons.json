@@ -1,0 +1,16 @@
+{
+  "id": "militia-pauldrons",
+  "name": "Militia Pauldrons",
+  "slot": "shoulders",
+  "armorType": "plate",
+  "colors": ["#a8adb3", "#5a4a3a"],
+  "icon": "shoulder-armor",
+  "quality": "common",
+  "itemLevel": 50,
+  "requiredLevel": 5,
+  "price": 270,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

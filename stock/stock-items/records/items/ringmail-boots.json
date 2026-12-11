@@ -1,0 +1,16 @@
+{
+  "id": "ringmail-boots",
+  "name": "Ringmail Boots",
+  "slot": "feet",
+  "armorType": "chain",
+  "colors": ["#8b9096", "#5b5f66"],
+  "icon": "boots",
+  "quality": "common",
+  "itemLevel": 35,
+  "requiredLevel": 1,
+  "price": 97,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "brocade-sash",
+  "name": "Brocade Sash",
+  "slot": "waist",
+  "armorType": "cloth",
+  "colors": ["#7a3a4a", "#c8a050"],
+  "icon": "belt-buckles",
+  "quality": "common",
+  "itemLevel": 125,
+  "requiredLevel": 20,
+  "price": 2400,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

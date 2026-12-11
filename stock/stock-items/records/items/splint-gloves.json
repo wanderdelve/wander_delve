@@ -1,0 +1,16 @@
+{
+  "id": "splint-gloves",
+  "name": "Splint Gloves",
+  "slot": "hands",
+  "armorType": "chain",
+  "colors": ["#a0a4aa", "#3a3e46"],
+  "icon": "gloves",
+  "quality": "common",
+  "itemLevel": 175,
+  "requiredLevel": 30,
+  "price": 6400,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

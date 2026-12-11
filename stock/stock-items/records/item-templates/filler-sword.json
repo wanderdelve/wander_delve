@@ -1,0 +1,22 @@
+{
+  "id": "filler-sword",
+  "names": ["Worn Sword", "Plain Sword", "Sturdy Sword", "Weathered Sword"],
+  "slot": "oneHand",
+  "weaponType": "sword",
+  "icon": "broadsword",
+  "levels": [1, 100],
+  "qualities": {
+    "common": 7,
+    "uncommon": 2.5,
+    "rare": 0.5
+  },
+  "stats": {
+    "primary": 2,
+    "stamina": 2,
+    "secondary": 1
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

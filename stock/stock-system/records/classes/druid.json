@@ -1,0 +1,6768 @@
+{
+  "id": "druid",
+  "name": "Druid",
+  "description": "A nature caster bonded to a spirit. Bond fills on its own; spend it on the spirit's big moments when they count. Heals add Strain, which makes each heal cost more until it eases.",
+  "colors": {
+    "major": "#3f7d4a",
+    "minor": "#c8e0a0"
+  },
+  "levelCurve": [
+    [1, 2.1],
+    [3, 1.79],
+    [5, 1.53],
+    [8, 1.32],
+    [10, 1]
+  ],
+  "primaryStats": ["intellect"],
+  "resources": [
+    {
+      "key": "energy",
+      "name": "Energy",
+      "kind": "energy",
+      "color": "#f0d040"
+    },
+    {
+      "key": "bond",
+      "name": "Bond",
+      "kind": "points",
+      "color": "#e8b850",
+      "max": 100,
+      "regen": 3.34
+    },
+    {
+      "key": "strain",
+      "name": "Strain",
+      "kind": "points",
+      "color": "#b05a8a",
+      "max": 10,
+      "decay": 0.2
+    }
+  ],
+  "armor": [
+    {
+      "type": "cloth",
+      "level": 1
+    },
+    {
+      "type": "leather",
+      "level": 1
+    }
+  ],
+  "weapons": ["staff", "mace", "dagger", "polearm"],
+  "offhands": ["orb"],
+  "startingGear": {
+    "weapon": "staff",
+    "offhand": "none"
+  },
+  "units": [
+    {
+      "id": "uwisp000",
+      "name": "Wisp",
+      "description": "An unformed spirit: it sparks at your foe and mends you a little.",
+      "creatureType": "elemental",
+      "look": {
+        "body": "wisp",
+        "coloration": "green",
+        "scale": 0.6
+      },
+      "attack": {
+        "speed": 2,
+        "range": 60,
+        "school": "nature"
+      },
+      "speed": 1.1,
+      "power": {
+        "spellPower": 0.25,
+        "attackPower": 0.5,
+        "health": 0.5
+      },
+      "abilities": ["wispspar", "wispmend"],
+      "autocast": ["wispspar", "wispmend"],
+      "areaDamageTaken": 0,
+      "spirit": true,
+      "notes": "Before level 10. It becomes the specialization's spirit."
+    },
+    {
+      "id": "ustorm00",
+      "name": "Storm",
+      "description": "A lightning bird that strikes from above.",
+      "creatureType": "beast",
+      "look": {
+        "body": "eagle",
+        "coloration": "sea",
+        "scale": 0.9
+      },
+      "attack": {
+        "speed": 2,
+        "range": 90,
+        "school": "nature"
+      },
+      "speed": 1.3,
+      "power": {
+        "spellPower": 0.3,
+        "attackPower": 0.6,
+        "health": 0.7
+      },
+      "abilities": ["talonstr", "thunderh"],
+      "autocast": ["talonstr"],
+      "areaDamageTaken": 0,
+      "spirit": true,
+      "notes": "Should fly and circle overhead; units have no flight yet, so it runs. Its look should crackle blue, and glow more as Bond rises."
+    },
+    {
+      "id": "uthorn00",
+      "name": "Thorn",
+      "description": "A bramble beast that fights beside you.",
+      "creatureType": "elemental",
+      "look": {
+        "body": "treant",
+        "scale": 0.55
+      },
+      "attack": {
+        "speed": 2,
+        "range": "melee",
+        "school": "nature"
+      },
+      "speed": 1.1,
+      "power": {
+        "spellPower": 0.3,
+        "attackPower": 0.6,
+        "health": 0.7
+      },
+      "abilities": ["thornmau", "thornbur"],
+      "autocast": ["thornmau"],
+      "areaDamageTaken": 0,
+      "spirit": true,
+      "notes": "A small treant stands in for a bramble beast until there is a body for one."
+    },
+    {
+      "id": "umist000",
+      "name": "Mist",
+      "description": "A water spirit that heals whoever near it is hurt most.",
+      "creatureType": "elemental",
+      "look": {
+        "body": "wisp",
+        "coloration": "blue",
+        "scale": 1.1
+      },
+      "attack": {
+        "speed": 3,
+        "range": 60,
+        "school": "nature"
+      },
+      "speed": 1.1,
+      "power": {
+        "spellPower": 0.3,
+        "attackPower": 0.1,
+        "health": 0.7
+      },
+      "abilities": ["mistpuls", "cloudbur"],
+      "autocast": ["mistpuls"],
+      "areaDamageTaken": 0,
+      "spirit": true,
+      "notes": "It should follow the ally Attend sends it to and stay out of fights; the game has no follow-this-ally order or hold-back stance yet, so it goes with you and drifts at your foe."
+    }
+  ],
+  "specializations": [
+    {
+      "id": "storm",
+      "name": "Storm",
+      "role": "damage",
+      "status": "sstormbo",
+      "description": "A ranged caster with a lightning bird, for burst and area damage.",
+      "abilities": ["callstor", "stormmar", "thunderb", "thunderd", "forkedli", "updraft0", "stormunb", "squall00", "overchar", "stormfro", "lightnin", "staticfi", "thunder1"],
+      "levelCurve": [
+        [10, 1.201],
+        [15, 1.166],
+        [20, 1.075],
+        [25, 1.247],
+        [30, 1.229],
+        [35, 1.196],
+        [40, 1.082],
+        [45, 1.014],
+        [50, 1.036],
+        [55, 1.015],
+        [60, 1.028]
+      ]
+    },
+    {
+      "id": "thorn",
+      "name": "Thorn",
+      "role": "damage",
+      "status": "sthornbo",
+      "description": "A melee caster with a bramble beast fighting beside it.",
+      "abilities": ["callthor", "sic00000", "vinelash", "tiedown0", "overgrow", "vineleap", "bramblef", "sapdrain", "savagebl", "grove000", "bramblea", "briarbin", "thornbu1"],
+      "levelCurve": [
+        [10, 1.3],
+        [15, 1.27],
+        [20, 1.12],
+        [25, 1.3],
+        [30, 1.23],
+        [40, 1.15],
+        [50, 1.18],
+        [60, 1.16]
+      ]
+    },
+    {
+      "id": "spring",
+      "name": "Spring",
+      "role": "healer",
+      "status": "sspringb",
+      "description": "The healer, with a water spirit that heals whoever near it is hurt most.",
+      "abilities": ["callmist", "attend00", "flow0000", "deluge00", "ripple00", "dewdrop0", "stillwat", "mistrisi", "swell000", "surge000", "monsoon0", "tide0000", "cleanse0", "cloudbu1"],
+      "levelCurve": [
+        [10, 1.215],
+        [15, 1.2],
+        [20, 1.092],
+        [25, 1.181],
+        [30, 1.126],
+        [35, 1.078],
+        [40, 1.024],
+        [45, 0.965],
+        [50, 0.97],
+        [55, 0.924],
+        [60, 0.911]
+      ]
+    }
+  ],
+  "talents": {
+    "15": [
+      {
+        "id": "tsnarefi",
+        "name": "Snare Field",
+        "description": "Gives Snare Field: slow every foe on a spot.",
+        "grants": [
+          {
+            "ability": "snarefie"
+          }
+        ]
+      },
+      {
+        "id": "ttangle0",
+        "name": "Tangle",
+        "description": "Gives Tangle: root every foe near your target.",
+        "grants": [
+          {
+            "ability": "tangle00"
+          }
+        ]
+      },
+      {
+        "id": "trootgra",
+        "name": "Rootgrab",
+        "description": "Gives Rootgrab: drag a foe to you.",
+        "grants": [
+          {
+            "ability": "rootgrab"
+          }
+        ]
+      },
+      {
+        "id": "tcharm00",
+        "name": "Charm",
+        "description": "Gives Charm: lull a beast for 30 s.",
+        "grants": [
+          {
+            "ability": "charm000"
+          }
+        ]
+      },
+      {
+        "id": "tgust000",
+        "name": "Gust",
+        "description": "Gives Gust: knock foes within 15 ft away.",
+        "grants": [
+          {
+            "ability": "gust0000"
+          }
+        ]
+      }
+    ],
+    "20": [
+      {
+        "id": "tthicket",
+        "name": "Thicket Step",
+        "description": "Gives Thicket Step: a 30 ft step forward.",
+        "grants": [
+          {
+            "ability": "thickets"
+          }
+        ]
+      },
+      {
+        "id": "tshakelo",
+        "name": "Shake Loose",
+        "description": "Gives Shake Loose: free yourself from roots and slows.",
+        "grants": [
+          {
+            "ability": "shakeloo"
+          }
+        ]
+      },
+      {
+        "id": "ttailwin",
+        "name": "Tailwind",
+        "description": "Gives Tailwind: you and allies within 120 ft move 50% faster for 8 s, free of roots and slows.",
+        "grants": [
+          {
+            "ability": "tailwind"
+          }
+        ]
+      },
+      {
+        "id": "tunderto",
+        "name": "Undertow",
+        "specializations": {
+          "spring": "Gives Undertow, pulling an ally to your side."
+        },
+        "grants": [
+          {
+            "ability": "undertow",
+            "spec": "spring"
+          }
+        ]
+      }
+    ],
+    "25": [
+      {
+        "id": "tfierces",
+        "name": "Fierce Spirit",
+        "description": "Your spirit attacks 30% faster.",
+        "grants": [
+          {
+            "status": "sfierces"
+          }
+        ]
+      },
+      {
+        "id": "tboundsp",
+        "name": "Bound Spirit",
+        "specializations": {
+          "storm": "Thunder Dive stuns for 2 s.",
+          "thorn": "Tie Down stuns for 3 s.",
+          "spring": "Deluge also clears a poison from each ally."
+        },
+        "grants": [
+          {
+            "status": "sboundsp",
+            "spec": "storm"
+          },
+          {
+            "status": "sbounds1",
+            "spec": "thorn"
+          },
+          {
+            "status": "sbounds2",
+            "spec": "spring"
+          }
+        ]
+      },
+      {
+        "id": "tmarkedp",
+        "name": "Marked Prey",
+        "specializations": {
+          "storm": "Stormmark slows by 40%.",
+          "thorn": "Sic lasts 15 s.",
+          "spring": "Attend is ready 4 s sooner."
+        },
+        "grants": [
+          {
+            "status": "smarkedp",
+            "spec": "storm"
+          },
+          {
+            "status": "smarked1",
+            "spec": "thorn"
+          },
+          {
+            "status": "smarked2",
+            "spec": "spring"
+          }
+        ]
+      }
+    ],
+    "30": [
+      {
+        "id": "tcalledb",
+        "name": "Called Bolt",
+        "specializations": {
+          "storm": "Gives Ball Lightning.",
+          "thorn": "Vine Lash reaches 30 ft.",
+          "spring": "Flow runs on to two more allies."
+        },
+        "grants": [
+          {
+            "ability": "ballligh",
+            "spec": "storm"
+          },
+          {
+            "status": "scalledb",
+            "spec": "thorn"
+          },
+          {
+            "status": "scalled1",
+            "spec": "spring"
+          }
+        ]
+      },
+      {
+        "id": "tquickha",
+        "name": "Quick Hands",
+        "specializations": {
+          "storm": "Thunderbolt casts 0.5 s faster.",
+          "thorn": "Sap Drain heals for all it deals.",
+          "spring": "Swell casts 1 s faster."
+        },
+        "grants": [
+          {
+            "status": "squickha",
+            "spec": "storm"
+          },
+          {
+            "status": "squickh1",
+            "spec": "thorn"
+          },
+          {
+            "status": "squickh2",
+            "spec": "spring"
+          }
+        ]
+      },
+      {
+        "id": "tdeeproo",
+        "name": "Deep Roots",
+        "specializations": {
+          "storm": "Stormmark lasts 30 s.",
+          "thorn": "Overgrowth roots for 2 s as well.",
+          "spring": "Dewfall lasts 20 s."
+        },
+        "grants": [
+          {
+            "status": "sdeeproo",
+            "spec": "storm"
+          },
+          {
+            "status": "sdeepro1",
+            "spec": "thorn"
+          },
+          {
+            "status": "sdeepro2",
+            "spec": "spring"
+          }
+        ]
+      }
+    ],
+    "35": [
+      {
+        "id": "tquickea",
+        "name": "Quick Ease",
+        "description": "Strain starts easing 1.5 s after a straining heal, not 3 s.",
+        "grants": [
+          {
+            "status": "squickea"
+          }
+        ]
+      },
+      {
+        "id": "tlightri",
+        "name": "Light Ripple",
+        "description": "Ripple adds no Strain.",
+        "grants": [
+          {
+            "status": "slightri"
+          }
+        ]
+      },
+      {
+        "id": "tdeepwel",
+        "name": "Deep Well",
+        "description": "Energy refills 15% faster, but each point of Strain makes heals cost 6 more, not 5.",
+        "grants": [
+          {
+            "status": "sdeepwel"
+          }
+        ]
+      }
+    ],
+    "40": [
+      {
+        "id": "theartwo",
+        "name": "Heartwood",
+        "description": "Gives Heartwood: heal yourself for 30% of your health over 10 s.",
+        "grants": [
+          {
+            "ability": "heartwoo"
+          }
+        ]
+      },
+      {
+        "id": "thardbar",
+        "name": "Hard Bark",
+        "description": "Barkskin also makes you immune to stuns and knockbacks.",
+        "grants": [
+          {
+            "status": "shardbar"
+          }
+        ]
+      },
+      {
+        "id": "tancient",
+        "name": "Ancient Bark",
+        "description": "Barkskin has two charges.",
+        "grants": [
+          {
+            "status": "sancient"
+          }
+        ]
+      }
+    ],
+    "45": [
+      {
+        "id": "tlongech",
+        "name": "Long Echo",
+        "description": "Your spirit's echo lasts 20 s.",
+        "grants": [
+          {
+            "status": "slongech"
+          }
+        ]
+      },
+      {
+        "id": "twideech",
+        "name": "Wide Echo",
+        "description": "Your spirit's echo reaches allies within 120 ft of it.",
+        "grants": [
+          {
+            "status": "swideech"
+          }
+        ]
+      },
+      {
+        "id": "tstronge",
+        "name": "Strong Echo",
+        "description": "Your spirit's echo is half again as strong.",
+        "grants": [
+          {
+            "status": "sstronge"
+          }
+        ]
+      }
+    ],
+    "50": [
+      {
+        "id": "twildret",
+        "name": "Wild Return",
+        "description": "Gives Wild Return: fill your Bond at once.",
+        "grants": [
+          {
+            "ability": "wildretu"
+          }
+        ]
+      },
+      {
+        "id": "tsecondb",
+        "name": "Second Bond",
+        "description": "Your 40-Bond spender holds two charges.",
+        "grants": [
+          {
+            "status": "ssecondb"
+          }
+        ]
+      },
+      {
+        "id": "tspentbo",
+        "name": "Spent Bond",
+        "description": "Your spend-everything burst needs only 20 Bond.",
+        "grants": [
+          {
+            "status": "sspentbo"
+          }
+        ]
+      }
+    ],
+    "55": [
+      {
+        "id": "tsinglem",
+        "name": "Single Mind",
+        "description": "Nature Bolt hits 30% harder.",
+        "grants": [
+          {
+            "status": "ssinglem"
+          }
+        ]
+      },
+      {
+        "id": "twiderea",
+        "name": "Wide Reach",
+        "specializations": {
+          "storm": "Forked Lightning forks to one more.",
+          "thorn": "Overgrowth reaches 48 ft.",
+          "spring": "Tide reaches 120 ft."
+        },
+        "grants": [
+          {
+            "status": "swiderea",
+            "spec": "storm"
+          },
+          {
+            "status": "swidere1",
+            "spec": "thorn"
+          },
+          {
+            "status": "swidere2",
+            "spec": "spring"
+          }
+        ]
+      },
+      {
+        "id": "tburstof",
+        "name": "Burst of Bond",
+        "specializations": {
+          "storm": "Overcharge hits 25% harder.",
+          "thorn": "Savage Bloom hits 25% harder.",
+          "spring": "Surge heals 25% more."
+        },
+        "grants": [
+          {
+            "status": "sburstof",
+            "spec": "storm"
+          },
+          {
+            "status": "sbursto1",
+            "spec": "thorn"
+          },
+          {
+            "status": "sbursto2",
+            "spec": "spring"
+          }
+        ]
+      }
+    ],
+    "60": [
+      {
+        "id": "tquickst",
+        "name": "Quick Storm",
+        "description": "Your spirit's great cooldown is ready 30 s sooner.",
+        "grants": [
+          {
+            "status": "squickst",
+            "spec": "storm"
+          },
+          {
+            "status": "squicks1",
+            "spec": "thorn"
+          },
+          {
+            "status": "squicks2",
+            "spec": "spring"
+          }
+        ]
+      },
+      {
+        "id": "twildsto",
+        "name": "Wild Storm",
+        "description": "Your spirit's great cooldown also fills your Bond.",
+        "grants": [
+          {
+            "status": "swildsto",
+            "spec": "storm"
+          },
+          {
+            "status": "swildst1",
+            "spec": "thorn"
+          },
+          {
+            "status": "swildst2",
+            "spec": "spring"
+          }
+        ]
+      },
+      {
+        "id": "tshareds",
+        "name": "Shared Storm",
+        "description": "Your spirit's great cooldown also gives allies near you its echo.",
+        "grants": [
+          {
+            "status": "sshareds",
+            "spec": "storm"
+          },
+          {
+            "status": "sshared1",
+            "spec": "thorn"
+          },
+          {
+            "status": "sshared2",
+            "spec": "spring"
+          }
+        ]
+      }
+    ]
+  },
+  "passives": [
+    {
+      "status": "sstrain0",
+      "level": 1
+    }
+  ],
+  "mastery": {
+    "name": "Deep Bond",
+    "description": "Storm and you hit harder after a Bond spender, Thorn tears into wounds you leave, and Spring heals allies near Mist more, all with mastery.",
+    "status": "sdeepbon"
+  },
+  "abilities": [
+    {
+      "id": "wispspar",
+      "name": "Wisp Spark",
+      "level": 1,
+      "description": "What the Wisp throws at your foe.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "spellPower": 0.1
+          }
+        }
+      ],
+      "school": "nature",
+      "cooldown": 3,
+      "gcd": 0,
+      "tags": ["spirit"],
+      "range": 90,
+      "speed": 60,
+      "visuals": [
+        {
+          "effect": "bolt",
+          "when": "flight",
+          "colors": ["#5fae4e", "#e4f6c8"],
+          "scale": 0.35
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#5fae4e", "#e4f6c8"],
+          "duration": 0.35,
+          "rate": 9,
+          "radius": 0.6,
+          "gravity": -1.5,
+          "lifetime": 1,
+          "texture": "star"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "wispspar-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "wispspar-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "wispmend",
+      "name": "Wisp Mend",
+      "iconColors": ["#58c060"],
+      "level": 1,
+      "description": "The Wisp mends whoever near it is hurt most.",
+      "target": "none",
+      "effects": [
+        {
+          "type": "heal",
+          "affects": "allies",
+          "amount": {
+            "spellPower": 0.05,
+            "shareOf": {
+              "of": "summonerMaxHealth",
+              "share": 0.04
+            }
+          },
+          "radius": 120,
+          "max": 1,
+          "prefers": "injured"
+        }
+      ],
+      "school": "nature",
+      "cooldown": 6,
+      "gcd": 0,
+      "tags": ["spirit"],
+      "visuals": [
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#5fae4e", "#e4f6c8"],
+          "on": "target",
+          "duration": 0.35,
+          "rate": 9,
+          "radius": 0.6,
+          "gravity": -1.5,
+          "lifetime": 1,
+          "texture": "star"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "wispmend-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "talonstr",
+      "name": "Talon Strike",
+      "level": 1,
+      "description": "Storm strikes its target with lightning from its talons.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "spellPower": 0.125
+          }
+        }
+      ],
+      "school": "nature",
+      "cooldown": 3,
+      "gcd": 0,
+      "tags": ["spirit"],
+      "range": 120,
+      "visuals": [
+        {
+          "effect": "beam",
+          "when": "impact",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "scale": 0.4,
+          "duration": 0.2
+        },
+        {
+          "effect": "sparks",
+          "when": "impact",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "scale": 0.5,
+          "count": 12,
+          "texture": "lightning"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "talonstr-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "talonstr-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "thornmau",
+      "name": "Thorn Maul",
+      "level": 1,
+      "description": "Thorn rakes its target with bramble claws.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "spellPower": 0.115
+          }
+        }
+      ],
+      "school": "nature",
+      "cooldown": 3,
+      "gcd": 0,
+      "tags": ["spirit"],
+      "range": "melee",
+      "animation": "attack",
+      "visuals": [
+        {
+          "effect": "slash",
+          "when": "impact",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "scale": 0.6
+        },
+        {
+          "effect": "shards",
+          "when": "impact",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "scale": 0.4,
+          "count": 6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "thornmau-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "thornmau-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "mistpuls",
+      "name": "Mist Pulse",
+      "iconColors": ["#60c878"],
+      "level": 1,
+      "description": "Mist heals whoever within 40 ft of it is hurt most.",
+      "target": "none",
+      "effects": [
+        {
+          "type": "heal",
+          "affects": "allies",
+          "amount": {
+            "spellPower": 1.18
+          },
+          "radius": 120,
+          "max": 1,
+          "prefers": "injured",
+          "param": "pulse"
+        }
+      ],
+      "school": "nature",
+      "cooldown": 2,
+      "gcd": 0,
+      "tags": ["spirit"],
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "on": "target",
+          "scale": 0.4,
+          "opacity": 0.5,
+          "texture": "ripple"
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "on": "target",
+          "duration": 0.4,
+          "rate": 10,
+          "radius": 0.6,
+          "gravity": -2,
+          "lifetime": 1,
+          "texture": "dot"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "mistpuls-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "levelCurve": [
+        [10, 0.477],
+        [15, 0.633],
+        [20, 0.82],
+        [25, 0.742],
+        [30, 0.759],
+        [35, 0.776],
+        [40, 0.798],
+        [45, 0.854],
+        [50, 0.856],
+        [55, 0.946],
+        [60, 1.004]
+      ]
+    },
+    {
+      "id": "thunderh",
+      "name": "Thunderhead Strike",
+      "level": 1,
+      "description": "Storm brings a thunderhead down on its target.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "effectArea",
+          "affects": "enemies",
+          "around": "target",
+          "radius": 45,
+          "lasts": 8,
+          "every": 1,
+          "effect": {
+            "type": "damage",
+            "affects": "self",
+            "amount": {
+              "spellPower": 0.01
+            }
+          }
+        }
+      ],
+      "school": "nature",
+      "cooldown": 1,
+      "gcd": 0,
+      "tags": ["spirit"],
+      "range": 120,
+      "visuals": [
+        {
+          "effect": "decal",
+          "when": "impact",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "on": "target",
+          "radius": 15,
+          "duration": 8,
+          "spin": 0.2,
+          "opacity": 0.4
+        },
+        {
+          "effect": "beam",
+          "when": "impact",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "scale": 1.2,
+          "duration": 0.4
+        },
+        {
+          "effect": "sparks",
+          "when": "impact",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "scale": 1.5,
+          "count": 36,
+          "texture": "lightning"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "thunderh-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "thunderh-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "thornbur",
+      "name": "Thornburst Spray",
+      "level": 1,
+      "description": "Thorn bursts, flinging thorns at everyone around it.",
+      "target": "none",
+      "effects": [
+        {
+          "type": "effectArea",
+          "affects": "enemies",
+          "around": "self",
+          "radius": 45,
+          "lasts": 8,
+          "every": 1,
+          "effect": {
+            "type": "damage",
+            "affects": "self",
+            "amount": {
+              "spellPower": 0.01
+            }
+          }
+        }
+      ],
+      "school": "nature",
+      "cooldown": 1,
+      "gcd": 0,
+      "tags": ["spirit"],
+      "visuals": [
+        {
+          "effect": "shards",
+          "when": "impact",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "on": "caster",
+          "scale": 2.0,
+          "count": 32
+        },
+        {
+          "effect": "decal",
+          "when": "impact",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "on": "caster",
+          "radius": 15,
+          "duration": 8,
+          "spin": -0.1,
+          "opacity": 0.35
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "thornbur-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "cloudbur",
+      "name": "Cloudburst Rain",
+      "iconColors": ["#48b860"],
+      "level": 1,
+      "description": "Mist bursts, healing everyone within 40 ft of it and leaving them healing over time.",
+      "target": "none",
+      "effects": [
+        {
+          "type": "heal",
+          "affects": "allies",
+          "amount": {
+            "maxHealth": 0.3
+          },
+          "radius": 120
+        },
+        {
+          "type": "status",
+          "affects": "allies",
+          "status": "sdrizzle",
+          "radius": 120
+        }
+      ],
+      "school": "nature",
+      "cooldown": 1,
+      "gcd": 0,
+      "tags": ["spirit"],
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "on": "caster",
+          "scale": 2.5,
+          "opacity": 0.5,
+          "texture": "ripple"
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "on": "caster",
+          "duration": 1.6,
+          "rate": 40,
+          "radius": 2.4,
+          "gravity": -2,
+          "lifetime": 1,
+          "texture": "dot"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "cloudbur-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "cloudbur-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "naturebo",
+      "name": "Nature Bolt",
+      "level": 1,
+      "description": "A bolt of green force at your foe.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "spellPower": 0.325
+          }
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "castTime": 2,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 25
+        }
+      ],
+      "speed": 55,
+      "animation": "cast",
+      "tags": ["rotation"],
+      "visuals": [
+        {
+          "effect": "bolt",
+          "when": "flight",
+          "colors": ["#5fae4e", "#e4f6c8"],
+          "scale": 0.6
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#5fae4e", "#e4f6c8"],
+          "duration": 0.5599999999999999,
+          "rate": 14,
+          "radius": 0.96,
+          "gravity": -1.5,
+          "lifetime": 1,
+          "texture": "star"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "naturebo-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "naturebo-release",
+          "when": "launch",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "naturebo-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "callwisp",
+      "name": "Call Wisp",
+      "level": 1,
+      "description": "Your Wisp comes to you. It sparks at your foe and mends you, and grows stronger as your Bond rises.",
+      "target": "self",
+      "effects": [
+        {
+          "type": "consume",
+          "affects": "summons"
+        },
+        {
+          "type": "summon",
+          "affects": "self",
+          "unit": "uwisp000",
+          "max": 1,
+          "obeys": true,
+          "statuses": ["sspirit0"]
+        }
+      ],
+      "school": "nature",
+      "requires": [
+        {
+          "not": {
+            "unitsOut": ["uwisp000"]
+          }
+        },
+        {
+          "inCombat": false
+        }
+      ],
+      "animation": "castOverhead",
+      "icon": "sparkles",
+      "visuals": [
+        {
+          "effect": "motes",
+          "when": "cast",
+          "colors": ["#e8b850", "#fff2c8"],
+          "on": "caster",
+          "duration": 0.84,
+          "rate": 21,
+          "radius": 1.44,
+          "gravity": -1.5,
+          "lifetime": 1,
+          "texture": "star"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "callwisp-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "notes": "Kept as a button: a summon that comes back on its own needs a rule the game lacks."
+    },
+    {
+      "id": "mend0000",
+      "name": "Mend",
+      "level": 2,
+      "description": "Heals you or an ally. Each heal adds a point of Strain.",
+      "target": "ally",
+      "effects": [
+        {
+          "type": "heal",
+          "affects": "target",
+          "amount": {
+            "spellPower": 0.225,
+            "shareOf": {
+              "of": "casterMaxHealth",
+              "share": 0.28
+            }
+          }
+        },
+        {
+          "type": "resource",
+          "affects": "self",
+          "resource": "strain",
+          "amount": 1
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "castTime": 2,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 15
+        }
+      ],
+      "animation": "castOnAlly",
+      "icon": "healing",
+      "iconColors": ["#58c060"],
+      "tags": ["heal", "strains"],
+      "visuals": [
+        {
+          "effect": "glow",
+          "when": "cast",
+          "colors": ["#5fae4e", "#e4f6c8"],
+          "on": "caster",
+          "scale": 0.5,
+          "opacity": 0.35,
+          "duration": "cast"
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#5fae4e", "#e4f6c8"],
+          "on": "target",
+          "duration": 0.7,
+          "rate": 18,
+          "radius": 1.2,
+          "gravity": -1.5,
+          "lifetime": 1,
+          "texture": "star"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "mend0000-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "mend0000-release",
+          "when": "launch",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "mend0000-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "flare000",
+      "name": "Flare",
+      "level": 4,
+      "description": "Your Wisp bursts at its target, for a heavy hit that costs some of its strength.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "source": "summons",
+          "amount": {
+            "spellPower": 0.45
+          }
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "cost": [
+        {
+          "resource": "bond",
+          "amount": 40
+        }
+      ],
+      "cooldown": 8,
+      "requires": [
+        {
+          "unitsOut": ["uwisp000"]
+        }
+      ],
+      "animation": "cast",
+      "icon": "cross-flare",
+      "iconColors": ["#e8c040"],
+      "tags": ["bond"],
+      "visuals": [
+        {
+          "effect": "flare",
+          "when": "impact",
+          "colors": ["#e8b850", "#fff2c8"],
+          "scale": 0.8,
+          "opacity": 0.6
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#e8b850", "#fff2c8"],
+          "duration": 0.7,
+          "rate": 18,
+          "radius": 1.2,
+          "gravity": -1.5,
+          "lifetime": 1,
+          "texture": "star"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "flare000-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "flare000-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "root0000",
+      "name": "Root",
+      "level": 6,
+      "description": "Roots hold a foe in place for 20 s, until it takes damage. Slimes slip free.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "srooted0"
+        }
+      ],
+      "school": "nature",
+      "range": 90,
+      "castTime": 1.5,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 15
+        }
+      ],
+      "creatureTypes": ["beast", "humanoid", "undead", "elemental", "demon", "dragonkin", "giant", "mechanical", "critter"],
+      "animation": "castGround",
+      "icon": "plant-roots",
+      "iconColors": ["#9068e0"],
+      "visuals": [
+        {
+          "effect": "shards",
+          "when": "impact",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "scale": 0.6,
+          "count": 9,
+          "direction": "up"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "root0000-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "root0000-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "notes": "Slimes are aberrations, so creatureTypes leaves them out. Incorporeal foes such as ghosts are undead like skeletons, so nothing can leave them out yet."
+    },
+    {
+      "id": "dewfall0",
+      "name": "Dewfall",
+      "level": 8,
+      "description": "Dew settles on you or an ally, healing over 12 s. You can cast it on the move. Adds a point of Strain.",
+      "target": "ally",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "sdewfall"
+        },
+        {
+          "type": "resource",
+          "affects": "self",
+          "resource": "strain",
+          "amount": 1
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 12
+        }
+      ],
+      "animation": "castOnAlly",
+      "icon": "drop",
+      "iconColors": ["#78d058"],
+      "tags": ["heal", "strains", "rotation"],
+      "visuals": [
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#5fae4e", "#e4f6c8"],
+          "on": "target",
+          "duration": 0.48,
+          "rate": 12,
+          "radius": 0.72,
+          "gravity": -2,
+          "lifetime": 1,
+          "texture": "dot"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "dewfall0-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "dewfall0-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "nettle00",
+      "name": "Nettle",
+      "level": 14,
+      "description": "Stinging nettles hurt a foe over 16 s. Ready again after 10 s.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "snettled"
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 15
+        }
+      ],
+      "cooldown": 10,
+      "animation": "cast",
+      "icon": "curled-leaf",
+      "tags": ["rotation", "dot"],
+      "visuals": [
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#a8c858", "#e4f6c8"],
+          "duration": 0.42,
+          "rate": 10,
+          "radius": 0.72,
+          "gravity": -1.5,
+          "lifetime": 1,
+          "texture": "star"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "nettle00-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "nettle00-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "barkskin",
+      "name": "Barkskin",
+      "level": 16,
+      "description": "Your skin hardens like bark: 30% less damage taken for 8 s. You can use it while stunned.",
+      "target": "self",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sbarkski"
+        }
+      ],
+      "school": "nature",
+      "cooldown": 60,
+      "gcd": 0,
+      "animation": "castSelf",
+      "icon": "rosa-shield",
+      "iconColors": ["#4890e8"],
+      "tags": ["defensive"],
+      "visuals": [
+        {
+          "effect": "shield",
+          "when": "cast",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "on": "caster",
+          "opacity": 0.4,
+          "duration": 0.8
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "barkskin-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "notes": "\"Usable while stunned\" needs a rule the format lacks; it isn't."
+    },
+    {
+      "id": "cleanse0",
+      "name": "Cleanse",
+      "level": 22,
+      "description": "Removes a poison and a curse from you or an ally.",
+      "target": "ally",
+      "effects": [
+        {
+          "type": "dispel",
+          "affects": "target",
+          "dispels": ["poison", "curse"],
+          "count": 2
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "cooldown": 8,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 10
+        }
+      ],
+      "animation": "castOnAlly",
+      "icon": "medicines",
+      "visuals": [
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#5fae4e", "#e4f6c8"],
+          "on": "target",
+          "duration": 0.48,
+          "rate": 12,
+          "radius": 0.72,
+          "gravity": -2,
+          "lifetime": 1,
+          "texture": "dot"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "cleanse0-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "charm000",
+      "name": "Charm",
+      "level": 15,
+      "description": "Lulls a beast for 30 s, so it does nothing. Damage breaks it, and you can charm only one at a time.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "scharmed"
+        }
+      ],
+      "school": "nature",
+      "range": 90,
+      "castTime": 1.5,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 15
+        }
+      ],
+      "creatureTypes": ["beast"],
+      "animation": "cast",
+      "icon": "sleepy",
+      "iconColors": ["#a070e8"],
+      "visuals": [
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#5fae4e", "#e4f6c8"],
+          "duration": 0.5599999999999999,
+          "rate": 14,
+          "radius": 0.96,
+          "gravity": -1.5,
+          "lifetime": 1,
+          "texture": "star"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "charm000-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "charm000-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "notes": "In the format this is an incapacitate; \"charm\" there means taking control."
+    },
+    {
+      "id": "snapvine",
+      "name": "Snap Vine",
+      "level": 32,
+      "description": "A vine snaps across a foe's mouth, stopping its spell and locking that school for 3 s.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "interrupt",
+          "affects": "target",
+          "lockout": 3
+        }
+      ],
+      "school": "nature",
+      "range": 90,
+      "cooldown": 15,
+      "gcd": 0,
+      "animation": "cast",
+      "icon": "silenced",
+      "iconColors": ["#c888f0"],
+      "visuals": [
+        {
+          "effect": "slash",
+          "when": "impact",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "scale": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "snapvine-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "snapvine-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "waken000",
+      "name": "Waken",
+      "level": 44,
+      "description": "Wakes a fallen ally, with 35% of their health. Only out of combat.",
+      "target": "ally",
+      "effects": [
+        {
+          "type": "resurrect",
+          "affects": "target",
+          "health": 35
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "castTime": 8,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 30
+        }
+      ],
+      "requires": [
+        {
+          "inCombat": false
+        }
+      ],
+      "animation": "pray",
+      "icon": "spiral-bloom",
+      "visuals": [
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#5fae4e", "#e4f6c8"],
+          "on": "target",
+          "duration": 1.0499999999999998,
+          "rate": 27,
+          "radius": 1.7999999999999998,
+          "gravity": -1.5,
+          "lifetime": 1,
+          "texture": "star"
+        },
+        {
+          "effect": "glow",
+          "when": "cast",
+          "colors": ["#5fae4e", "#e4f6c8"],
+          "on": "caster",
+          "opacity": 0.3,
+          "duration": "cast"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "waken000-windup",
+          "when": "cast",
+          "loop": true,
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "waken000-release",
+          "when": "launch",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "waken000-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "gust0000",
+      "name": "Gust",
+      "level": 15,
+      "description": "A gust knocks foes within 15 ft away from you.",
+      "target": "self",
+      "effects": [
+        {
+          "type": "move",
+          "affects": "enemies",
+          "radius": 45,
+          "kind": "knockback",
+          "distance": 25,
+          "height": 5
+        }
+      ],
+      "school": "nature",
+      "cooldown": 30,
+      "animation": "shout",
+      "icon": "wind-slap",
+      "iconColors": ["#b888f0"],
+      "visuals": [
+        {
+          "effect": "shockwave",
+          "when": "cast",
+          "colors": ["#5fae4e", "#e4f6c8"],
+          "on": "caster",
+          "scale": 0.8
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "gust0000-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "gust0000-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "tailwind",
+      "name": "Tailwind",
+      "level": 20,
+      "description": "You and allies within 120 ft move 50% faster for 8 s, freed of roots and slows.",
+      "target": "self",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "allies",
+          "status": "stailwin",
+          "radius": 120
+        },
+        {
+          "type": "dispel",
+          "affects": "allies",
+          "radius": 120,
+          "dispels": ["root", "slow"],
+          "count": 3
+        }
+      ],
+      "school": "nature",
+      "cooldown": 120,
+      "gcd": 0,
+      "animation": "shout",
+      "icon": "wingfoot",
+      "iconColors": ["#48d8c8"],
+      "visuals": [
+        {
+          "effect": "swirl",
+          "when": "cast",
+          "colors": ["#5fae4e", "#e4f6c8"],
+          "on": "caster",
+          "scale": 1.0,
+          "opacity": 0.4
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "tailwind-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "tailwind-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "grovewar",
+      "name": "Grove Ward",
+      "level": 30,
+      "description": "You and allies within 90 ft take 20% less damage for 8 s: the Druid's group cooldown.",
+      "target": "self",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "allies",
+          "status": "sgrovewa",
+          "radius": 90
+        }
+      ],
+      "school": "nature",
+      "cooldown": 180,
+      "gcd": 0,
+      "animation": "pray",
+      "icon": "shield-echoes",
+      "iconColors": ["#3880e0", "#70b8f0"],
+      "tags": ["cooldown", "group"],
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": ["#5fae4e", "#e4f6c8"],
+          "on": "caster",
+          "scale": 1.5,
+          "opacity": 0.4
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "grovewar-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "callstor",
+      "name": "Call Storm",
+      "level": 10,
+      "description": "Your spirit takes its Storm form, a lightning bird.",
+      "target": "self",
+      "effects": [
+        {
+          "type": "consume",
+          "affects": "summons"
+        },
+        {
+          "type": "summon",
+          "affects": "self",
+          "unit": "ustorm00",
+          "max": 1,
+          "obeys": true,
+          "statuses": ["sspirit0"]
+        }
+      ],
+      "school": "nature",
+      "replaces": "callwisp",
+      "requires": [
+        {
+          "not": {
+            "unitsOut": ["ustorm00"]
+          }
+        },
+        {
+          "inCombat": false
+        }
+      ],
+      "animation": "castOverhead",
+      "icon": "raven",
+      "visuals": [
+        {
+          "effect": "sparks",
+          "when": "cast",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "on": "caster",
+          "scale": 0.8,
+          "count": 19,
+          "texture": "lightning"
+        },
+        {
+          "effect": "flare",
+          "when": "cast",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "on": "caster",
+          "scale": 0.6,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "callstor-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "stormmar",
+      "name": "Stormmark",
+      "level": 10,
+      "description": "Marks a foe for Storm, which strikes it at once. The mark shocks it over 18 s and slows it by 20%.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "sstormma"
+        },
+        {
+          "type": "command",
+          "affects": "summons",
+          "ability": "talonstr"
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 15
+        }
+      ],
+      "cooldown": 12,
+      "animation": "cast",
+      "icon": "thunder-struck",
+      "tags": ["rotation", "dot"],
+      "visuals": [
+        {
+          "effect": "sparks",
+          "when": "impact",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "scale": 0.6,
+          "count": 14,
+          "texture": "lightning"
+        },
+        {
+          "effect": "flare",
+          "when": "impact",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "scale": 0.4,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stormmar-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stormmar-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "notes": "Should also keep Storm on the bearer until told otherwise: the game has no \"stay on this unit\" order yet, so it strikes once and goes back to assisting."
+    },
+    {
+      "id": "thunderb",
+      "name": "Thunderbolt",
+      "level": 10,
+      "description": "Your main attack: a heavy bolt of lightning.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "spellPower": 0.45
+          }
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "castTime": 2.5,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 40
+        }
+      ],
+      "replaces": "naturebo",
+      "animation": "castBig",
+      "icon": "lightning-arc",
+      "tags": ["rotation"],
+      "visuals": [
+        {
+          "effect": "glow",
+          "when": "cast",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "on": "caster",
+          "scale": 0.5,
+          "opacity": 0.35,
+          "duration": "cast"
+        },
+        {
+          "effect": "beam",
+          "when": "impact",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "scale": 0.8,
+          "duration": 0.25
+        },
+        {
+          "effect": "sparks",
+          "when": "impact",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "scale": 1.0,
+          "count": 24,
+          "texture": "lightning"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "thunderb-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "thunderb-release",
+          "when": "launch",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "thunderb-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "thunderd",
+      "name": "Thunder Dive",
+      "level": 10,
+      "description": "Storm dives at its target for a heavy strike that stuns for 1 s. Costs Bond.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "source": "summons",
+          "amount": {
+            "spellPower": 0.45
+          }
+        },
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "sthunder"
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "cost": [
+        {
+          "resource": "bond",
+          "amount": 40
+        }
+      ],
+      "cooldown": 10,
+      "gcd": 0,
+      "replaces": "flare000",
+      "requires": [
+        {
+          "unitsOut": ["ustorm00"]
+        }
+      ],
+      "animation": "cast",
+      "icon": "bird-claw",
+      "iconColors": ["#e0b030"],
+      "tags": ["bond"],
+      "visuals": [
+        {
+          "effect": "beam",
+          "when": "impact",
+          "colors": ["#7aa8ff", "#fff4a0"],
+          "scale": 1.0,
+          "duration": 0.3
+        },
+        {
+          "effect": "sparks",
+          "when": "impact",
+          "colors": ["#7aa8ff", "#fff4a0"],
+          "scale": 1.3,
+          "count": 31,
+          "texture": "lightning"
+        },
+        {
+          "effect": "shockwave",
+          "when": "impact",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "scale": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "thunderd-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "thunderd-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "forkedli",
+      "name": "Forked Lightning",
+      "level": 12,
+      "description": "Lightning that forks from your target to two foes within 24 ft of it, for 15%: Storm's cleave.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "spellPower": 0.185
+          }
+        },
+        {
+          "type": "extraTargets",
+          "affects": "target",
+          "max": 2,
+          "radius": 24,
+          "share": 0.15
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "castTime": 2,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 25
+        }
+      ],
+      "animation": "cast",
+      "icon": "chain-lightning",
+      "tags": ["rotation", "area"],
+      "visuals": [
+        {
+          "effect": "beam",
+          "when": "impact",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "scale": 0.6,
+          "duration": 0.2
+        },
+        {
+          "effect": "sparks",
+          "when": "impact",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "scale": 0.7,
+          "count": 16,
+          "texture": "lightning"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "forkedli-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "forkedli-release",
+          "when": "launch",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "forkedli-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "updraft0",
+      "name": "Updraft",
+      "level": 18,
+      "description": "A gust lifts you up and back, out of trouble.",
+      "target": "self",
+      "effects": [
+        {
+          "type": "move",
+          "affects": "self",
+          "kind": "leapBack"
+        }
+      ],
+      "school": "nature",
+      "cooldown": 25,
+      "gcd": 0,
+      "animation": "none",
+      "icon": "tornado",
+      "iconColors": ["#30c0a8"],
+      "visuals": [
+        {
+          "effect": "swirl",
+          "when": "cast",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "on": "caster",
+          "scale": 0.7,
+          "opacity": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "updraft0-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "updraft0-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "stormunb",
+      "name": "Storm Unbound",
+      "level": 20,
+      "description": "Storm strikes a foe for a little: for 12 s it takes 8% more damage from everyone, and Storm's strikes stop its casts.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "source": "summons",
+          "amount": {
+            "spellPower": 0.1
+          }
+        },
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "sstormst"
+        },
+        {
+          "type": "status",
+          "affects": "summons",
+          "status": "sunbound"
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "cooldown": 90,
+      "gcd": 0,
+      "requires": [
+        {
+          "unitsOut": ["ustorm00"]
+        }
+      ],
+      "animation": "castOverhead",
+      "icon": "lightning-storm",
+      "iconColors": ["#e85020", "#f08838"],
+      "tags": ["cooldown"],
+      "visuals": [
+        {
+          "effect": "flare",
+          "when": "cast",
+          "colors": ["#7aa8ff", "#fff4a0"],
+          "on": "caster",
+          "scale": 1.0,
+          "opacity": 0.6
+        },
+        {
+          "effect": "sparks",
+          "when": "impact",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "on": "target",
+          "scale": 1.2,
+          "count": 28,
+          "texture": "lightning"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stormunb-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "stormunb-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "squall00",
+      "name": "Squall",
+      "level": 28,
+      "description": "A squall lashes your target and every foe within 45 ft of it for 3 s, each for about a fifth: for swarms.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "enemies",
+          "around": "target",
+          "radius": 45,
+          "amount": {
+            "spellPower": 0.025
+          }
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 30
+        }
+      ],
+      "cooldown": 12,
+      "channel": {
+        "duration": 3,
+        "ticks": 3
+      },
+      "animation": "castChannel",
+      "icon": "whirlwind",
+      "tags": ["rotation", "area"],
+      "visuals": [
+        {
+          "effect": "swirl",
+          "when": "channel",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "scale": 1.4,
+          "opacity": 0.5
+        },
+        {
+          "effect": "sparks",
+          "when": "channel",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "scale": 0.6,
+          "count": 14,
+          "texture": "lightning"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "squall00-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "squall00-channelLoop",
+          "when": "channel",
+          "loop": true,
+          "volume": 0.03,
+          "pitchVariation": 0.03
+        }
+      ]
+    },
+    {
+      "id": "overchar",
+      "name": "Overcharge",
+      "level": 36,
+      "description": "Spends all your Bond, at least 30, on a bolt that grows with what it spent.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "perSpent": {
+              "spellPower": 0.012
+            }
+          }
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "cost": [
+        {
+          "resource": "bond",
+          "amount": 30,
+          "all": true
+        }
+      ],
+      "cooldown": 20,
+      "animation": "castBig",
+      "icon": "electric",
+      "iconColors": ["#d8a020", "#f0d050"],
+      "tags": ["bond", "rotation"],
+      "visuals": [
+        {
+          "effect": "beam",
+          "when": "impact",
+          "colors": ["#e8b850", "#fff4a0"],
+          "scale": 1.0,
+          "duration": 0.3
+        },
+        {
+          "effect": "sparks",
+          "when": "impact",
+          "colors": ["#e8b850", "#fff4a0"],
+          "scale": 1.2,
+          "count": 28,
+          "texture": "lightning"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "overchar-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "overchar-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "stormfro",
+      "name": "Stormfront",
+      "level": 40,
+      "description": "A storm settles on a spot for 10 s, striking every foe within 25 ft each second.",
+      "target": "ground",
+      "effects": [
+        {
+          "type": "effectArea",
+          "affects": "enemies",
+          "around": "ground",
+          "radius": 75,
+          "lasts": 10,
+          "every": 1,
+          "effect": {
+            "type": "damage",
+            "affects": "self",
+            "amount": {
+              "spellPower": 0.005
+            }
+          },
+          "limit": 1
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 30
+        }
+      ],
+      "cooldown": 60,
+      "animation": "castGround",
+      "icon": "lightning-branches",
+      "iconColors": ["#e05828"],
+      "tags": ["area", "cooldown"],
+      "visuals": [
+        {
+          "effect": "decal",
+          "when": "impact",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "on": "ground",
+          "radius": 25,
+          "duration": 10,
+          "spin": 0.15,
+          "opacity": 0.35
+        },
+        {
+          "effect": "sparks",
+          "when": "impact",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "on": "ground",
+          "scale": 1.5,
+          "count": 36,
+          "texture": "lightning"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stormfro-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "lightnin",
+      "name": "Lightning Rod",
+      "level": 48,
+      "description": "For 10 s, a crackling ward soaks up damage and shocks whoever hits you.",
+      "target": "self",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "slightni"
+        }
+      ],
+      "school": "nature",
+      "cooldown": 60,
+      "gcd": 0,
+      "animation": "castSelf",
+      "icon": "static-guard",
+      "iconColors": ["#58a8f0"],
+      "tags": ["defensive"],
+      "visuals": [
+        {
+          "effect": "shield",
+          "when": "cast",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "on": "caster",
+          "opacity": 0.4,
+          "duration": 0.8
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "lightnin-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "staticfi",
+      "name": "Static Field",
+      "level": 56,
+      "description": "Charges a spot for 10 s: foes within 15 ft move 50% slower and attack 20% slower.",
+      "target": "ground",
+      "effects": [
+        {
+          "type": "effectArea",
+          "affects": "enemies",
+          "around": "ground",
+          "radius": 45,
+          "lasts": 10,
+          "status": "sstatic0",
+          "limit": 1
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "cooldown": 45,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 15
+        }
+      ],
+      "animation": "castGround",
+      "icon": "embrassed-energy",
+      "iconColors": ["#a880e8"],
+      "visuals": [
+        {
+          "effect": "decal",
+          "when": "impact",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "on": "ground",
+          "radius": 15,
+          "duration": 10,
+          "spin": -0.2,
+          "opacity": 0.3
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "staticfi-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "thunder1",
+      "name": "Thunderhead",
+      "level": 60,
+      "description": "Storm brings a thunderhead down on your target: for 8 s it strikes every foe within 15 ft each second.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "command",
+          "affects": "summons",
+          "ability": "thunderh"
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "cooldown": 120,
+      "gcd": 0,
+      "requires": [
+        {
+          "unitsOut": ["ustorm00"]
+        }
+      ],
+      "animation": "castOverhead",
+      "icon": "thor-hammer",
+      "iconColors": ["#d84020", "#f08838"],
+      "tags": ["cooldown", "area"],
+      "visuals": [
+        {
+          "effect": "flare",
+          "when": "cast",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "on": "caster",
+          "scale": 0.8,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "thunder1-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "thunder1-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "notes": "Storm casts it, so it scales with Storm's power and Bond."
+    },
+    {
+      "id": "ballligh",
+      "name": "Ball Lightning",
+      "level": 45,
+      "description": "A slow ball of lightning that hits hard.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "spellPower": 0.4
+          }
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "castTime": 1.5,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 25
+        }
+      ],
+      "cooldown": 15,
+      "speed": 25,
+      "animation": "castBig",
+      "icon": "orb-direction",
+      "tags": ["rotation"],
+      "visuals": [
+        {
+          "effect": "bolt",
+          "when": "flight",
+          "colors": ["#7aa8ff", "#fff4a0"],
+          "scale": 1.2
+        },
+        {
+          "effect": "sparks",
+          "when": "impact",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "scale": 1.0,
+          "count": 24,
+          "texture": "lightning"
+        },
+        {
+          "effect": "flare",
+          "when": "impact",
+          "colors": ["#7aa8ff", "#f2f6ff"],
+          "scale": 0.6,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "ballligh-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "ballligh-release",
+          "when": "launch",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "ballligh-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "callthor",
+      "name": "Call Thorn",
+      "level": 10,
+      "description": "Your spirit takes its Thorn form, a bramble beast.",
+      "target": "self",
+      "effects": [
+        {
+          "type": "consume",
+          "affects": "summons"
+        },
+        {
+          "type": "summon",
+          "affects": "self",
+          "unit": "uthorn00",
+          "max": 1,
+          "obeys": true,
+          "statuses": ["sspirit0"]
+        }
+      ],
+      "school": "nature",
+      "replaces": "callwisp",
+      "requires": [
+        {
+          "not": {
+            "unitsOut": ["uthorn00"]
+          }
+        },
+        {
+          "inCombat": false
+        }
+      ],
+      "animation": "castOverhead",
+      "icon": "root-tip",
+      "visuals": [
+        {
+          "effect": "shards",
+          "when": "cast",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "on": "caster",
+          "scale": 0.8,
+          "count": 12,
+          "direction": "up"
+        },
+        {
+          "effect": "motes",
+          "when": "cast",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "on": "caster",
+          "duration": 0.5599999999999999,
+          "rate": 14,
+          "radius": 0.96,
+          "gravity": -1.5,
+          "lifetime": 1,
+          "texture": "star"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "callthor-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "sic00000",
+      "name": "Sic",
+      "level": 10,
+      "description": "A lash of vine at your target, and Thorn goes for it, dealing 25% more for 10 s.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "spellPower": 0.06
+          }
+        },
+        {
+          "type": "command",
+          "affects": "summons",
+          "ability": "thornmau"
+        },
+        {
+          "type": "status",
+          "affects": "summons",
+          "status": "ssicced0"
+        }
+      ],
+      "school": "nature",
+      "range": 90,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 15
+        }
+      ],
+      "cooldown": 10,
+      "animation": "cast",
+      "icon": "wolverine-claws",
+      "tags": ["rotation"],
+      "visuals": [
+        {
+          "effect": "slash",
+          "when": "impact",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "scale": 0.5
+        },
+        {
+          "effect": "shards",
+          "when": "impact",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "scale": 0.4,
+          "count": 6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "sic00000-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "sic00000-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "notes": "Should keep Thorn on the target after the buff ends; the game has no \"stay on this unit\" order yet."
+    },
+    {
+      "id": "vinelash",
+      "name": "Vine Lash",
+      "level": 10,
+      "description": "Your main attack: a lash of thorned vine at a foe in reach.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "spellPower": 0.125
+          }
+        }
+      ],
+      "school": "nature",
+      "range": "melee",
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 25
+        }
+      ],
+      "animation": "attack",
+      "icon": "vine-whip",
+      "tags": ["rotation"],
+      "lunge": 1,
+      "pause": 0.04,
+      "visuals": [
+        {
+          "effect": "ribbon",
+          "when": "impact",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "on": "caster",
+          "length": 0.2
+        },
+        {
+          "effect": "shards",
+          "when": "impact",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "scale": 0.4,
+          "count": 6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "vinelash-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "vinelash-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "tiedown0",
+      "name": "Tie Down",
+      "level": 10,
+      "description": "Thorn tears into its target and ties it up, stunning it for 2 s. Costs Bond.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "source": "summons",
+          "amount": {
+            "spellPower": 0.35
+          }
+        },
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "stieddow"
+        }
+      ],
+      "school": "nature",
+      "range": 90,
+      "cost": [
+        {
+          "resource": "bond",
+          "amount": 40
+        }
+      ],
+      "cooldown": 12,
+      "gcd": 0,
+      "replaces": "flare000",
+      "requires": [
+        {
+          "unitsOut": ["uthorn00"]
+        }
+      ],
+      "animation": "cast",
+      "icon": "crossed-chains",
+      "iconColors": ["#a070e8", "#e0b030"],
+      "tags": ["bond"],
+      "visuals": [
+        {
+          "effect": "shards",
+          "when": "impact",
+          "colors": ["#7a5a2e", "#d0503a"],
+          "scale": 1.2,
+          "count": 19
+        },
+        {
+          "effect": "slash",
+          "when": "impact",
+          "colors": ["#a8c858", "#e8b850"],
+          "scale": 0.9
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "tiedown0-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "overgrow",
+      "name": "Overgrowth",
+      "level": 12,
+      "description": "Brambles burst up around you, hurting each foe within 36 ft for about a fifth of a lash and slowing them by 40% for 6 s.",
+      "target": "self",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "enemies",
+          "radius": 36,
+          "amount": {
+            "spellPower": 0.025
+          }
+        },
+        {
+          "type": "status",
+          "affects": "enemies",
+          "status": "sovergro",
+          "radius": 36
+        }
+      ],
+      "school": "nature",
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 30
+        }
+      ],
+      "cooldown": 8,
+      "animation": "groundSlam",
+      "icon": "high-grass",
+      "tags": ["rotation", "area"],
+      "visuals": [
+        {
+          "effect": "shards",
+          "when": "cast",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "on": "caster",
+          "scale": 1.4,
+          "count": 22,
+          "direction": "up"
+        },
+        {
+          "effect": "shockwave",
+          "when": "cast",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "on": "caster",
+          "scale": 0.7
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "overgrow-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "vineleap",
+      "name": "Vine Leap",
+      "level": 18,
+      "description": "A vine flings you to a foe.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "move",
+          "affects": "self",
+          "kind": "leap",
+          "to": "target",
+          "height": 8
+        }
+      ],
+      "school": "nature",
+      "range": 75,
+      "minRange": 10,
+      "cooldown": 20,
+      "gcd": 0,
+      "animation": "none",
+      "icon": "leapfrog",
+      "iconColors": ["#20a898"],
+      "visuals": [
+        {
+          "effect": "ribbon",
+          "when": "cast",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "on": "caster",
+          "length": 0.4,
+          "width": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "vineleap-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "vineleap-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "bramblef",
+      "name": "Bramble Fury",
+      "level": 20,
+      "description": "Thorn wraps a foe in brambles for a little damage: for 12 s it deals 20% less damage, and moves 40% slower unless it's elite.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "source": "summons",
+          "amount": {
+            "spellPower": 0.1
+          }
+        },
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "sbrambl1"
+        }
+      ],
+      "school": "nature",
+      "range": 90,
+      "cooldown": 90,
+      "gcd": 0,
+      "requires": [
+        {
+          "unitsOut": ["uthorn00"]
+        }
+      ],
+      "animation": "shout",
+      "icon": "claw-slashes",
+      "iconColors": ["#3880e0", "#60a8f0"],
+      "tags": ["cooldown"],
+      "visuals": [
+        {
+          "effect": "shards",
+          "when": "impact",
+          "colors": ["#7a5a2e", "#d0503a"],
+          "on": "target",
+          "scale": 1.2,
+          "count": 19
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "bramblef-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "sapdrain",
+      "name": "Sap Drain",
+      "level": 28,
+      "description": "Draws the sap from a foe in reach, healing you for half of what it deals.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "spellPower": 0.18
+          },
+          "drain": 0.5
+        }
+      ],
+      "school": "nature",
+      "range": "melee",
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 25
+        }
+      ],
+      "cooldown": 8,
+      "animation": "stab",
+      "icon": "vine-flower",
+      "tags": ["rotation"],
+      "visuals": [
+        {
+          "effect": "beam",
+          "when": "impact",
+          "colors": ["#a8c858", "#e4f6c8"],
+          "scale": 0.4,
+          "duration": 0.4
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "on": "caster",
+          "duration": 0.35,
+          "rate": 9,
+          "radius": 0.6,
+          "gravity": -1.5,
+          "lifetime": 1,
+          "texture": "star"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "sapdrain-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "savagebl",
+      "name": "Savage Bloom",
+      "level": 36,
+      "description": "Spends all your Bond, at least 30: Thorn tears into its target for more the more it spent.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "source": "summons",
+          "amount": {
+            "perSpent": {
+              "spellPower": 0.0105
+            }
+          }
+        }
+      ],
+      "school": "nature",
+      "range": 90,
+      "cost": [
+        {
+          "resource": "bond",
+          "amount": 30,
+          "all": true
+        }
+      ],
+      "cooldown": 20,
+      "requires": [
+        {
+          "unitsOut": ["uthorn00"]
+        }
+      ],
+      "animation": "cast",
+      "icon": "flowers",
+      "iconColors": ["#d8a020", "#f0d050"],
+      "tags": ["bond", "rotation"],
+      "visuals": [
+        {
+          "effect": "shards",
+          "when": "impact",
+          "colors": ["#e8b850", "#d0503a"],
+          "scale": 1.3,
+          "count": 20
+        },
+        {
+          "effect": "burst",
+          "when": "impact",
+          "colors": ["#a8c858", "#e8b850"],
+          "scale": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "savagebl-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "savagebl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "grove000",
+      "name": "Grove",
+      "level": 40,
+      "description": "A thicket grows on a spot for 10 s, slowing foes within 20 ft by 50% and hurting them each second.",
+      "target": "ground",
+      "effects": [
+        {
+          "type": "effectArea",
+          "affects": "enemies",
+          "around": "ground",
+          "radius": 60,
+          "lasts": 10,
+          "every": 1,
+          "status": "sintheth",
+          "effect": {
+            "type": "damage",
+            "affects": "self",
+            "amount": {
+              "spellPower": 0.005
+            }
+          },
+          "limit": 1
+        }
+      ],
+      "school": "nature",
+      "range": 60,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 30
+        }
+      ],
+      "cooldown": 60,
+      "animation": "castGround",
+      "icon": "clover",
+      "iconColors": ["#f07830"],
+      "tags": ["area", "cooldown"],
+      "visuals": [
+        {
+          "effect": "decal",
+          "when": "impact",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "on": "ground",
+          "radius": 20,
+          "duration": 10,
+          "spin": 0.05,
+          "opacity": 0.45
+        },
+        {
+          "effect": "shards",
+          "when": "impact",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "on": "ground",
+          "scale": 1.5,
+          "count": 24,
+          "direction": "up"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "grove000-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "bramblea",
+      "name": "Bramble Armor",
+      "level": 48,
+      "description": "For 12 s you take 25% less damage, and thorns prick whoever hits you.",
+      "target": "self",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sbrambl2"
+        }
+      ],
+      "school": "nature",
+      "cooldown": 60,
+      "gcd": 0,
+      "animation": "castSelf",
+      "icon": "thorny-vine",
+      "iconColors": ["#4088e0"],
+      "tags": ["defensive"],
+      "visuals": [
+        {
+          "effect": "shield",
+          "when": "cast",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "on": "caster",
+          "opacity": 0.45,
+          "duration": 0.8
+        },
+        {
+          "effect": "shards",
+          "when": "cast",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "on": "caster",
+          "scale": 0.6,
+          "count": 9
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "bramblea-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "briarbin",
+      "name": "Briar Bind",
+      "level": 56,
+      "description": "Briars bind a foe for 3 s: it can't move or cast.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "sbriarbo"
+        }
+      ],
+      "school": "nature",
+      "range": 60,
+      "cooldown": 30,
+      "gcd": 0,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 10
+        }
+      ],
+      "animation": "cast",
+      "icon": "manacles",
+      "iconColors": ["#8860e0"],
+      "visuals": [
+        {
+          "effect": "shards",
+          "when": "impact",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "scale": 0.8,
+          "count": 12,
+          "direction": "up"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "briarbin-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "thornbu1",
+      "name": "Thornburst",
+      "level": 60,
+      "description": "Thorn bursts into a storm of thorns: for 8 s it hurts every foe within 15 ft of it each second.",
+      "target": "self",
+      "effects": [
+        {
+          "type": "command",
+          "affects": "summons",
+          "ability": "thornbur"
+        }
+      ],
+      "school": "nature",
+      "cooldown": 120,
+      "gcd": 0,
+      "requires": [
+        {
+          "unitsOut": ["uthorn00"]
+        }
+      ],
+      "animation": "shout",
+      "icon": "crystal-growth",
+      "iconColors": ["#d84020", "#f07830"],
+      "tags": ["cooldown", "area"],
+      "visuals": [
+        {
+          "effect": "shards",
+          "when": "cast",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "on": "caster",
+          "scale": 0.6,
+          "count": 9
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "thornbu1-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "notes": "Thorn casts it, so it scales with Thorn's power and Bond."
+    },
+    {
+      "id": "rootgrab",
+      "name": "Rootgrab",
+      "level": 15,
+      "description": "Roots drag a foe to you.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "move",
+          "affects": "target",
+          "kind": "pull"
+        }
+      ],
+      "school": "nature",
+      "range": 60,
+      "cooldown": 20,
+      "gcd": 0,
+      "animation": "cast",
+      "icon": "shadow-grasp",
+      "iconColors": ["#a070e8"],
+      "visuals": [
+        {
+          "effect": "ribbon",
+          "when": "impact",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "length": 0.4,
+          "width": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "rootgrab-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "rootgrab-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "callmist",
+      "name": "Call Mist",
+      "level": 10,
+      "description": "Your spirit takes its Mist form, a water spirit that heals whoever near it is hurt most.",
+      "target": "self",
+      "effects": [
+        {
+          "type": "consume",
+          "affects": "summons"
+        },
+        {
+          "type": "summon",
+          "affects": "self",
+          "unit": "umist000",
+          "max": 1,
+          "obeys": true,
+          "statuses": ["sspirit0", "sgentle0"]
+        }
+      ],
+      "school": "nature",
+      "replaces": "callwisp",
+      "requires": [
+        {
+          "not": {
+            "unitsOut": ["umist000"]
+          }
+        },
+        {
+          "inCombat": false
+        }
+      ],
+      "animation": "castOverhead",
+      "icon": "wave-crest",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "on": "caster",
+          "scale": 0.8,
+          "opacity": 0.5,
+          "texture": "ripple"
+        },
+        {
+          "effect": "motes",
+          "when": "cast",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "on": "caster",
+          "duration": 0.6400000000000001,
+          "rate": 16,
+          "radius": 0.96,
+          "gravity": -2,
+          "lifetime": 1,
+          "texture": "dot"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "callmist-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "attend00",
+      "name": "Attend",
+      "level": 10,
+      "description": "Sends Mist to an ally, where it heals at once and heals 50% more for 10 s.",
+      "target": "ally",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "sattende"
+        },
+        {
+          "type": "status",
+          "affects": "summons",
+          "status": "sattendi"
+        },
+        {
+          "type": "command",
+          "affects": "summons",
+          "ability": "mistpuls"
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 10
+        }
+      ],
+      "cooldown": 8,
+      "animation": "castOnAlly",
+      "icon": "shadow-follower",
+      "iconColors": ["#60c878"],
+      "tags": ["rotation"],
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "on": "target",
+          "scale": 0.5,
+          "opacity": 0.5,
+          "texture": "ripple"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "attend00-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "attend00-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "notes": "Should send Mist to follow that ally until told otherwise; there is no follow-this-unit order yet, so the boost and one pulse are all it does."
+    },
+    {
+      "id": "flow0000",
+      "name": "Flow",
+      "level": 10,
+      "description": "Your main heal, which runs on to the most hurt ally near the target for half as much. Adds a point of Strain.",
+      "target": "ally",
+      "effects": [
+        {
+          "type": "heal",
+          "affects": "target",
+          "amount": {
+            "spellPower": 1.764
+          }
+        },
+        {
+          "type": "heal",
+          "affects": "allies",
+          "amount": {
+            "spellPower": 0.882
+          },
+          "around": "target",
+          "radius": 90,
+          "max": 1,
+          "prefers": "injured",
+          "exceptTarget": true
+        },
+        {
+          "type": "resource",
+          "affects": "self",
+          "resource": "strain",
+          "amount": 1
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "castTime": 2.5,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 15
+        }
+      ],
+      "replaces": "mend0000",
+      "animation": "castOnAlly",
+      "icon": "heart-drop",
+      "iconColors": ["#48b858"],
+      "tags": ["heal", "strains", "rotation"],
+      "visuals": [
+        {
+          "effect": "glow",
+          "when": "cast",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "on": "caster",
+          "scale": 0.5,
+          "opacity": 0.35,
+          "duration": "cast"
+        },
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "on": "target",
+          "scale": 0.5,
+          "opacity": 0.5,
+          "texture": "ripple"
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "on": "target",
+          "duration": 0.8,
+          "rate": 20,
+          "radius": 1.2,
+          "gravity": -2,
+          "lifetime": 1,
+          "texture": "dot"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "flow0000-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "flow0000-release",
+          "when": "launch",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "flow0000-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "levelCurve": [
+        [10, 0.477],
+        [15, 0.633],
+        [20, 0.82],
+        [25, 0.742],
+        [30, 0.759],
+        [35, 0.776],
+        [40, 0.798],
+        [45, 0.854],
+        [50, 0.856],
+        [55, 0.946],
+        [60, 1.004]
+      ]
+    },
+    {
+      "id": "deluge00",
+      "name": "Deluge",
+      "level": 10,
+      "description": "Mist floods out, healing every ally within 30 ft of it. Costs Bond, not Strain.",
+      "target": "self",
+      "effects": [
+        {
+          "type": "heal",
+          "affects": "allies",
+          "radius": 90,
+          "source": "summons",
+          "amount": {
+            "spellPower": 0.25,
+            "shareOf": {
+              "of": "casterMaxHealth",
+              "share": 0.15
+            }
+          },
+          "param": "deluge"
+        }
+      ],
+      "school": "nature",
+      "cost": [
+        {
+          "resource": "bond",
+          "amount": 50
+        }
+      ],
+      "cooldown": 12,
+      "gcd": 0,
+      "replaces": "flare000",
+      "requires": [
+        {
+          "unitsOut": ["umist000"]
+        }
+      ],
+      "animation": "castOverhead",
+      "icon": "holy-water",
+      "iconColors": ["#58c060", "#e8c040"],
+      "tags": ["bond", "heal"],
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "on": "caster",
+          "scale": 1.5,
+          "opacity": 0.5,
+          "texture": "ripple"
+        },
+        {
+          "effect": "motes",
+          "when": "cast",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "on": "caster",
+          "duration": 0.96,
+          "rate": 24,
+          "radius": 1.44,
+          "gravity": -2,
+          "lifetime": 1,
+          "texture": "dot"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "deluge00-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "deluge00-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "notes": "Each summon does it with its own numbers, centred on itself. That it centres on Mist is unverified."
+    },
+    {
+      "id": "ripple00",
+      "name": "Ripple",
+      "level": 12,
+      "description": "A quick heal for about half of Flow. Adds half a point of Strain.",
+      "target": "ally",
+      "effects": [
+        {
+          "type": "heal",
+          "affects": "target",
+          "amount": {
+            "spellPower": 0.882
+          }
+        },
+        {
+          "type": "resource",
+          "affects": "self",
+          "resource": "strain",
+          "amount": 0.5
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "castTime": 1.5,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 9
+        }
+      ],
+      "animation": "castOnAlly",
+      "icon": "health-increase",
+      "iconColors": ["#68c868"],
+      "tags": ["heal", "strains", "rotation"],
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "on": "target",
+          "scale": 0.35,
+          "opacity": 0.5,
+          "texture": "ripple"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "ripple00-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "ripple00-release",
+          "when": "launch",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "ripple00-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "levelCurve": [
+        [10, 0.477],
+        [15, 0.633],
+        [20, 0.82],
+        [25, 0.742],
+        [30, 0.759],
+        [35, 0.776],
+        [40, 0.798],
+        [45, 0.854],
+        [50, 0.856],
+        [55, 0.946],
+        [60, 1.004]
+      ]
+    },
+    {
+      "id": "stillwat",
+      "name": "Still Water",
+      "level": 18,
+      "description": "Still water wraps you or an ally, soaking up damage for 15 s.",
+      "target": "ally",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "sstillwa"
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 15
+        }
+      ],
+      "cooldown": 12,
+      "animation": "castOnAlly",
+      "icon": "healing-shield",
+      "iconColors": ["#70b8f0"],
+      "tags": ["defensive"],
+      "visuals": [
+        {
+          "effect": "shield",
+          "when": "impact",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "opacity": 0.4,
+          "duration": 0.8
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "stillwat-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "mistrisi",
+      "name": "Mist Rising",
+      "level": 20,
+      "description": "Mist swells for 12 s: it heals 60% more, and each pulse heals three allies.",
+      "target": "self",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "summons",
+          "status": "smistris"
+        }
+      ],
+      "school": "nature",
+      "cooldown": 90,
+      "gcd": 0,
+      "requires": [
+        {
+          "unitsOut": ["umist000"]
+        }
+      ],
+      "animation": "castOverhead",
+      "icon": "lotus-flower",
+      "iconColors": ["#48b860", "#a0d848"],
+      "tags": ["cooldown"],
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "on": "caster",
+          "scale": 1.2,
+          "opacity": 0.5,
+          "texture": "ripple"
+        },
+        {
+          "effect": "motes",
+          "when": "cast",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "on": "caster",
+          "duration": 1.2000000000000002,
+          "rate": 30,
+          "radius": 1.7999999999999998,
+          "gravity": -2,
+          "lifetime": 1,
+          "texture": "dot"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "mistrisi-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "swell000",
+      "name": "Swell",
+      "level": 28,
+      "description": "A slow, big heal that grows to 60% more as its target's health falls. Adds a point of Strain.",
+      "target": "ally",
+      "effects": [
+        {
+          "type": "heal",
+          "affects": "target",
+          "amount": {
+            "spellPower": 1.6,
+            "byMissingHealth": {
+              "upTo": 1.6
+            }
+          }
+        },
+        {
+          "type": "resource",
+          "affects": "self",
+          "resource": "strain",
+          "amount": 1
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "castTime": 3,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 20
+        }
+      ],
+      "animation": "castBig",
+      "icon": "heart-plus",
+      "iconColors": ["#40b050"],
+      "tags": ["heal", "strains", "rotation"],
+      "visuals": [
+        {
+          "effect": "glow",
+          "when": "cast",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "on": "caster",
+          "scale": 0.6,
+          "opacity": 0.4,
+          "duration": "cast"
+        },
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "on": "target",
+          "scale": 0.8,
+          "opacity": 0.5,
+          "texture": "ripple"
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "on": "target",
+          "duration": 0.96,
+          "rate": 24,
+          "radius": 1.44,
+          "gravity": -2,
+          "lifetime": 1,
+          "texture": "dot"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "swell000-windup",
+          "when": "cast",
+          "loop": true,
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "swell000-release",
+          "when": "launch",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "swell000-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "levelCurve": [
+        [10, 0.477],
+        [15, 0.633],
+        [20, 0.82],
+        [25, 0.742],
+        [30, 0.759],
+        [35, 0.776],
+        [40, 0.798],
+        [45, 0.854],
+        [50, 0.856],
+        [55, 0.946],
+        [60, 1.004]
+      ]
+    },
+    {
+      "id": "surge000",
+      "name": "Surge",
+      "level": 36,
+      "description": "Spends all your Bond, at least 30, on an instant heal that grows with what it spent. Adds no Strain.",
+      "target": "ally",
+      "effects": [
+        {
+          "type": "heal",
+          "affects": "target",
+          "amount": {
+            "perSpent": {
+              "spellPower": 0.006,
+              "maxHealth": 0.004
+            }
+          }
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "cost": [
+        {
+          "resource": "bond",
+          "amount": 30,
+          "all": true
+        }
+      ],
+      "cooldown": 20,
+      "gcd": 0,
+      "animation": "castOnAlly",
+      "icon": "heart-bottle",
+      "iconColors": ["#70c850", "#f0d050"],
+      "tags": ["bond", "heal"],
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": ["#3fb0c0", "#e8b850"],
+          "on": "target",
+          "scale": 0.8,
+          "opacity": 0.5,
+          "texture": "ripple"
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#e8b850", "#e2fbff"],
+          "on": "target",
+          "duration": 0.8,
+          "rate": 20,
+          "radius": 1.2,
+          "gravity": -2,
+          "lifetime": 1,
+          "texture": "dot"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "surge000-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "surge000-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "monsoon0",
+      "name": "Monsoon",
+      "level": 40,
+      "description": "Rain falls on a spot for 10 s, healing allies within 25 ft every 2 s. Adds a point of Strain.",
+      "target": "ground",
+      "effects": [
+        {
+          "type": "effectArea",
+          "affects": "allies",
+          "around": "ground",
+          "radius": 75,
+          "lasts": 10,
+          "every": 2,
+          "effect": {
+            "type": "heal",
+            "affects": "self",
+            "amount": {
+              "spellPower": 0.075,
+              "maxHealth": 0.04
+            }
+          },
+          "limit": 1
+        },
+        {
+          "type": "resource",
+          "affects": "self",
+          "resource": "strain",
+          "amount": 1
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 25
+        }
+      ],
+      "cooldown": 60,
+      "animation": "castGround",
+      "icon": "regeneration",
+      "iconColors": ["#50c070", "#98d848"],
+      "tags": ["heal", "strains", "area", "cooldown"],
+      "visuals": [
+        {
+          "effect": "decal",
+          "when": "impact",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "on": "ground",
+          "radius": 25,
+          "duration": 10,
+          "spin": 0.1,
+          "opacity": 0.35
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "on": "ground",
+          "duration": 1.6,
+          "rate": 40,
+          "radius": 2.4,
+          "gravity": -2,
+          "lifetime": 1,
+          "texture": "dot"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "monsoon0-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "monsoon0-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "tide0000",
+      "name": "Tide",
+      "level": 48,
+      "description": "For 4 s, a tide heals every ally within 30 ft of you each second. Adds a point of Strain each second.",
+      "target": "self",
+      "effects": [
+        {
+          "type": "heal",
+          "affects": "allies",
+          "radius": 90,
+          "amount": {
+            "spellPower": 0.05,
+            "maxHealth": 0.05
+          }
+        },
+        {
+          "type": "resource",
+          "affects": "self",
+          "resource": "strain",
+          "amount": 1
+        }
+      ],
+      "school": "nature",
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 30
+        }
+      ],
+      "cooldown": 20,
+      "channel": {
+        "duration": 4,
+        "ticks": 4
+      },
+      "animation": "castChannel",
+      "icon": "heart-wings",
+      "iconColors": ["#58c060", "#90d850"],
+      "tags": ["heal", "strains", "area", "rotation"],
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "channel",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "on": "caster",
+          "scale": 1.2,
+          "opacity": 0.5,
+          "texture": "ripple"
+        },
+        {
+          "effect": "motes",
+          "when": "channel",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "on": "caster",
+          "duration": 0.8,
+          "rate": 20,
+          "radius": 1.2,
+          "gravity": -2,
+          "lifetime": 1,
+          "texture": "dot"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "tide0000-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "tide0000-channelLoop",
+          "when": "channel",
+          "loop": true,
+          "volume": 0.03,
+          "pitchVariation": 0.03
+        }
+      ]
+    },
+    {
+      "id": "undertow",
+      "name": "Undertow",
+      "level": 20,
+      "description": "Pulls an ally to your side.",
+      "target": "ally",
+      "effects": [
+        {
+          "type": "move",
+          "affects": "target",
+          "kind": "pull"
+        }
+      ],
+      "school": "nature",
+      "range": 90,
+      "cooldown": 60,
+      "gcd": 0,
+      "requires": [
+        {
+          "targetIs": "other"
+        }
+      ],
+      "animation": "castOnAlly",
+      "icon": "jump-across",
+      "iconColors": ["#28b0a0"],
+      "visuals": [
+        {
+          "effect": "ribbon",
+          "when": "impact",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "length": 0.5,
+          "width": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "undertow-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "undertow-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "cloudbu1",
+      "name": "Cloudburst",
+      "level": 60,
+      "description": "Mist bursts: every ally within 40 ft of it is healed for 30% of their health, and heals more over 10 s.",
+      "target": "self",
+      "effects": [
+        {
+          "type": "command",
+          "affects": "summons",
+          "ability": "cloudbur"
+        }
+      ],
+      "school": "nature",
+      "cooldown": 180,
+      "gcd": 0,
+      "requires": [
+        {
+          "unitsOut": ["umist000"]
+        }
+      ],
+      "animation": "castOverhead",
+      "icon": "magic-swirl",
+      "iconColors": ["#40b050", "#98d848"],
+      "tags": ["cooldown", "heal"],
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "on": "caster",
+          "scale": 0.8,
+          "opacity": 0.5,
+          "texture": "ripple"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "cloudbu1-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "cloudbu1-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "notes": "Mist casts it, so it heals round Mist."
+    },
+    {
+      "id": "dewdrop0",
+      "name": "Dewdrop",
+      "level": 10,
+      "description": "An instant, small heal. Adds a point of Strain.",
+      "target": "ally",
+      "effects": [
+        {
+          "type": "heal",
+          "affects": "target",
+          "amount": {
+            "spellPower": 0.5
+          }
+        },
+        {
+          "type": "resource",
+          "affects": "self",
+          "resource": "strain",
+          "amount": 1
+        }
+      ],
+      "school": "nature",
+      "range": 120,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 12
+        }
+      ],
+      "cooldown": 6,
+      "gcd": 1,
+      "animation": "castOnAlly",
+      "icon": "water-drop",
+      "iconColors": ["#88d450"],
+      "tags": ["heal", "strains", "rotation"],
+      "visuals": [
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#3fb0c0", "#e2fbff"],
+          "on": "target",
+          "duration": 0.4,
+          "rate": 10,
+          "radius": 0.6,
+          "gravity": -2,
+          "lifetime": 1,
+          "texture": "dot"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "dewdrop0-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "dewdrop0-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "levelCurve": [
+        [10, 0.477],
+        [15, 0.633],
+        [20, 0.82],
+        [25, 0.742],
+        [30, 0.759],
+        [35, 0.776],
+        [40, 0.798],
+        [45, 0.854],
+        [50, 0.856],
+        [55, 0.946],
+        [60, 1.004]
+      ]
+    },
+    {
+      "id": "thickets",
+      "name": "Thicket Step",
+      "level": 20,
+      "description": "You step through the green, 30 ft forward.",
+      "target": "self",
+      "effects": [
+        {
+          "type": "move",
+          "affects": "self",
+          "kind": "blink",
+          "distance": 30
+        }
+      ],
+      "school": "nature",
+      "cooldown": 20,
+      "gcd": 0,
+      "animation": "none",
+      "icon": "footprint",
+      "iconColors": ["#38c8b0"],
+      "visuals": [
+        {
+          "effect": "motes",
+          "when": "cast",
+          "colors": ["#5fae4e", "#e4f6c8"],
+          "on": "caster",
+          "duration": 0.7,
+          "rate": 18,
+          "radius": 1.2,
+          "gravity": -1.5,
+          "lifetime": 1,
+          "texture": "star"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "thickets-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "thickets-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "heartwoo",
+      "name": "Heartwood",
+      "level": 25,
+      "description": "Heals you for 30% of your health over 10 s.",
+      "target": "self",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sheartwo"
+        }
+      ],
+      "school": "nature",
+      "cooldown": 90,
+      "gcd": 0,
+      "animation": "castSelf",
+      "icon": "oak-leaf",
+      "iconColors": ["#6098e0"],
+      "tags": ["defensive"],
+      "visuals": [
+        {
+          "effect": "motes",
+          "when": "cast",
+          "colors": ["#5fae4e", "#e4f6c8"],
+          "on": "caster",
+          "duration": 0.7,
+          "rate": 18,
+          "radius": 1.2,
+          "gravity": -1.5,
+          "lifetime": 1,
+          "texture": "star"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "heartwoo-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "notes": "Its healing is a share of your health, not a heal you cast, so it adds no Strain."
+    },
+    {
+      "id": "snarefie",
+      "name": "Snare Field",
+      "level": 15,
+      "description": "Grasping grass covers a spot for 8 s: foes within 15 ft move 60% slower.",
+      "target": "ground",
+      "effects": [
+        {
+          "type": "effectArea",
+          "affects": "enemies",
+          "around": "ground",
+          "radius": 45,
+          "lasts": 8,
+          "status": "ssnared0",
+          "limit": 1
+        }
+      ],
+      "school": "nature",
+      "range": 90,
+      "cooldown": 45,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 10
+        }
+      ],
+      "animation": "castGround",
+      "icon": "spider-web",
+      "iconColors": ["#9870e0"],
+      "visuals": [
+        {
+          "effect": "decal",
+          "when": "impact",
+          "colors": ["#5fae4e", "#e4f6c8"],
+          "on": "ground",
+          "radius": 15,
+          "duration": 8,
+          "opacity": 0.35
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "snarefie-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "tangle00",
+      "name": "Tangle",
+      "level": 15,
+      "description": "Roots hold every foe within 15 ft of your target for 8 s, until each takes damage.",
+      "target": "enemy",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "enemies",
+          "status": "stangled",
+          "around": "target",
+          "radius": 45
+        }
+      ],
+      "school": "nature",
+      "range": 90,
+      "cooldown": 45,
+      "cost": [
+        {
+          "resource": "energy",
+          "amount": 20
+        }
+      ],
+      "creatureTypes": ["beast", "humanoid", "undead", "elemental", "demon", "dragonkin", "giant", "mechanical", "critter"],
+      "animation": "castGround",
+      "icon": "handcuffed",
+      "iconColors": ["#c080f0"],
+      "visuals": [
+        {
+          "effect": "shards",
+          "when": "impact",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "scale": 1.2,
+          "count": 19,
+          "direction": "up"
+        },
+        {
+          "effect": "shockwave",
+          "when": "impact",
+          "colors": ["#7a5a2e", "#a8c858"],
+          "scale": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "tangle00-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "wildretu",
+      "name": "Wild Return",
+      "level": 50,
+      "description": "Your Bond fills at once.",
+      "target": "self",
+      "effects": [
+        {
+          "type": "resource",
+          "affects": "self",
+          "resource": "bond",
+          "amount": 100
+        }
+      ],
+      "school": "nature",
+      "cooldown": 120,
+      "gcd": 0,
+      "animation": "castSelf",
+      "icon": "stars-stack",
+      "iconColors": ["#f0d050"],
+      "tags": ["cooldown"],
+      "visuals": [
+        {
+          "effect": "motes",
+          "when": "cast",
+          "colors": ["#e8b850", "#fff2c8"],
+          "on": "caster",
+          "duration": 0.84,
+          "rate": 21,
+          "radius": 1.44,
+          "gravity": -1.5,
+          "lifetime": 1,
+          "texture": "star"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "wildretu-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "shakeloo",
+      "name": "Shake Loose",
+      "level": 20,
+      "description": "Frees you from roots and slows.",
+      "target": "self",
+      "effects": [
+        {
+          "type": "dispel",
+          "affects": "self",
+          "dispels": ["root", "slow"],
+          "count": 3
+        }
+      ],
+      "school": "nature",
+      "cooldown": 30,
+      "gcd": 0,
+      "animation": "castSelf",
+      "icon": "run",
+      "iconColors": ["#40d0c0"],
+      "visuals": [
+        {
+          "effect": "motes",
+          "when": "cast",
+          "colors": ["#5fae4e", "#e4f6c8"],
+          "on": "caster",
+          "duration": 0.5599999999999999,
+          "rate": 14,
+          "radius": 0.96,
+          "gravity": -1.5,
+          "lifetime": 1,
+          "texture": "star"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "shakeloo-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    }
+  ],
+  "statuses": [
+    {
+      "id": "sspirit0",
+      "name": "Spirit",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "untargetable"
+        },
+        {
+          "type": "immune",
+          "all": true
+        },
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "hit": "auto",
+          "multiply": 0.3
+        }
+      ],
+      "group": "druidSpirit",
+      "description": "A Druid's spirit: nothing can target it, hurt it or move it.",
+      "notes": "Stand-in for spirits that can't die, tank or draw threat: untargetable and immune. The game has no rule yet that keeps a unit off threat tables. A unit always swings at what it fights with its summoner's weapon, so its swings are cut here and its own abilities carry its damage."
+    },
+    {
+      "id": "sbond000",
+      "name": "Bond",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "source": "summons",
+          "multiply": 1.00406,
+          "perCount": {
+            "resource": "bond"
+          }
+        },
+        {
+          "type": "stat",
+          "stat": "healingDone",
+          "source": "summons",
+          "multiply": 1.00406,
+          "perCount": {
+            "resource": "bond"
+          }
+        }
+      ],
+      "description": "Your spirit grows stronger as your Bond rises: half again as strong at full as at none.",
+      "notes": "Each point of Bond counts as a stack of 1.00406, so empty is 67% of full. The glow when Bond is high needs a status look that follows a resource; there is none yet."
+    },
+    {
+      "id": "sstraini",
+      "name": "Straining",
+      "kind": "hidden",
+      "effects": [],
+      "description": "You cast a heal that strains in the last 3 s.",
+      "duration": 3,
+      "stacking": "refresh"
+    },
+    {
+      "id": "sstrain0",
+      "name": "Strain",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "tag": "strains",
+          "change": "cost",
+          "resource": "energy",
+          "add": 5,
+          "perCount": {
+            "resource": "strain"
+          },
+          "param": "strainCost"
+        },
+        {
+          "type": "trigger",
+          "on": "cast",
+          "tag": "strains",
+          "effect": {
+            "type": "status",
+            "affects": "self",
+            "status": "sstraini"
+          }
+        },
+        {
+          "type": "periodic",
+          "every": 5,
+          "does": "resource",
+          "resource": "strain",
+          "amount": -1,
+          "when": [
+            {
+              "not": {
+                "status": "sstraini",
+                "on": "self"
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Each point of Strain makes your heals cost 5 more energy. It eases a point every 5 s once you go 3 s without a straining heal.",
+      "notes": "Strain is how a Druid runs low: up to 10 points, fading out of combat over 50 s. See the note for how it is sized against a healer bar."
+    },
+    {
+      "id": "scharged",
+      "name": "Charged",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "mastery": 1.5
+        },
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "source": "summons",
+          "mastery": 1.5
+        }
+      ],
+      "duration": 5,
+      "icon": "electric",
+      "description": "You and Storm deal more, more with mastery."
+    },
+    {
+      "id": "sbramble",
+      "name": "Bramble Wound",
+      "kind": "debuff",
+      "effects": [],
+      "duration": 6,
+      "stacking": "refresh",
+      "icon": "thorny-vine",
+      "description": "Thorn tears into it harder."
+    },
+    {
+      "id": "sdeepbon",
+      "name": "Deep Bond",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "cast",
+          "tag": "bond",
+          "when": [
+            {
+              "status": "sstormbo",
+              "on": "self"
+            }
+          ],
+          "effect": {
+            "type": "status",
+            "affects": "self",
+            "status": "scharged"
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "dealDamage",
+          "hit": "main",
+          "when": [
+            {
+              "status": "sthornbo",
+              "on": "self"
+            }
+          ],
+          "effect": {
+            "type": "status",
+            "affects": "target",
+            "status": "sbramble"
+          }
+        },
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "source": "summons",
+          "mastery": 2,
+          "when": [
+            {
+              "status": "sbramble",
+              "on": "target"
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "healingDone",
+          "mastery": 1.5,
+          "when": [
+            {
+              "status": "sspringb",
+              "on": "self"
+            },
+            {
+              "nearUnits": ["umist000"],
+              "within": 40
+            }
+          ]
+        }
+      ],
+      "description": "Storm: you and Storm deal more for 5 s after a Bond spender. Thorn: your hits leave bramble wounds Thorn tears into harder. Spring: your heals are stronger on allies within 40 ft of Mist. All grow with mastery."
+    },
+    {
+      "id": "sdrizzle",
+      "name": "Drizzle",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 2,
+          "does": "heal",
+          "amount": {
+            "maxHealth": 0.03
+          }
+        }
+      ],
+      "duration": 10,
+      "stacking": "refresh",
+      "icon": "drop",
+      "iconColors": ["#48b860"],
+      "description": "Healing over time.",
+      "dispel": "magic"
+    },
+    {
+      "id": "sgentle0",
+      "name": "Gentle",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "multiply": 0
+        }
+      ],
+      "description": "Mist does no harm.",
+      "notes": "Mist goes at your foe with you, for want of an order to follow an ally, so this keeps it from fighting."
+    },
+    {
+      "id": "srooted0",
+      "name": "Rooted",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "control",
+          "control": "root"
+        }
+      ],
+      "duration": 20,
+      "dispel": "magic",
+      "breaksOn": ["damage"],
+      "icon": "plant-roots",
+      "iconColors": ["#9068e0"],
+      "description": "Held in place by roots. Damage frees it.",
+      "aura": {
+        "effect": "decal",
+        "colors": ["#7a5a2e", "#a8c858"],
+        "radius": 3,
+        "opacity": 0.5,
+        "duration": "status"
+      }
+    },
+    {
+      "id": "sdewfall",
+      "name": "Dewfall",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 3,
+          "does": "heal",
+          "amount": {
+            "spellPower": 0.05,
+            "maxHealth": 0.025
+          }
+        }
+      ],
+      "duration": 12,
+      "stacking": "refresh",
+      "dispel": "magic",
+      "icon": "drop",
+      "iconColors": ["#78d058"],
+      "description": "Healing over time.",
+      "aura": {
+        "effect": "motes",
+        "colors": ["#3fb0c0", "#e2fbff"],
+        "rate": 4,
+        "radius": 0.8,
+        "gravity": -0.5,
+        "duration": "status",
+        "opacity": 0.4
+      }
+    },
+    {
+      "id": "snettled",
+      "name": "Nettled",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 2,
+          "does": "damage",
+          "school": "nature",
+          "category": "poison",
+          "amount": {
+            "spellPower": 0.0325
+          }
+        }
+      ],
+      "duration": 16,
+      "stacking": "refresh",
+      "dispel": "poison",
+      "icon": "curled-leaf",
+      "description": "Stung by nettles, hurting over time."
+    },
+    {
+      "id": "sbarkski",
+      "name": "Barkskin",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 0.7,
+          "param": "reduction"
+        }
+      ],
+      "duration": 8,
+      "icon": "rosa-shield",
+      "iconColors": ["#4890e8"],
+      "description": "You take 30% less damage.",
+      "aura": {
+        "effect": "glow",
+        "colors": ["#7a5a2e", "#a8c858"],
+        "opacity": 0.3,
+        "duration": "status"
+      }
+    },
+    {
+      "id": "scharmed",
+      "name": "Charmed",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "control",
+          "control": "incapacitate"
+        }
+      ],
+      "duration": 30,
+      "dispel": "magic",
+      "limit": 1,
+      "icon": "sleepy",
+      "iconColors": ["#a070e8"],
+      "description": "Lulled: doing nothing. Damage wakes it.",
+      "aura": {
+        "effect": "motes",
+        "colors": ["#5fae4e", "#e4f6c8"],
+        "rate": 3,
+        "radius": 1,
+        "duration": "status",
+        "opacity": 0.4
+      }
+    },
+    {
+      "id": "stailwin",
+      "name": "Tailwind",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "movementSpeed",
+          "multiply": 1.5
+        }
+      ],
+      "duration": 8,
+      "icon": "wingfoot",
+      "iconColors": ["#48d8c8"],
+      "description": "Moving 50% faster."
+    },
+    {
+      "id": "sgrovewa",
+      "name": "Grove Ward",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 0.8
+        }
+      ],
+      "duration": 8,
+      "icon": "shield-echoes",
+      "iconColors": ["#3880e0", "#70b8f0"],
+      "description": "Taking 20% less damage.",
+      "aura": {
+        "effect": "glow",
+        "colors": ["#5fae4e", "#e4f6c8"],
+        "opacity": 0.25,
+        "duration": "status"
+      }
+    },
+    {
+      "id": "sstormse",
+      "name": "Storm's Echo",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "critDamage",
+          "add": 10
+        }
+      ],
+      "duration": 10,
+      "icon": "lightning-storm",
+      "description": "A Druid's Storm: your crits do 10% more."
+    },
+    {
+      "id": "sthornse",
+      "name": "Thorn's Echo",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "takeDamage",
+          "hit": "melee",
+          "cooldown": 1,
+          "effect": {
+            "type": "damage",
+            "affects": "target",
+            "amount": {
+              "spellPower": 0.075
+            }
+          }
+        }
+      ],
+      "duration": 10,
+      "icon": "thorny-vine",
+      "description": "A Druid's Thorn: what hits you in melee is pricked."
+    },
+    {
+      "id": "ssprings",
+      "name": "Spring's Echo",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "healingTaken",
+          "multiply": 1.08
+        }
+      ],
+      "duration": 10,
+      "icon": "wave-crest",
+      "description": "A Druid's Spring: 8% more healing on you."
+    },
+    {
+      "id": "sstormbo",
+      "name": "Stormbound",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "multiply": 1.05
+        },
+        {
+          "type": "trigger",
+          "on": "cast",
+          "tag": "bond",
+          "effect": {
+            "type": "status",
+            "affects": "allies",
+            "status": "sstormse",
+            "radius": 39,
+            "around": "summon"
+          }
+        }
+      ],
+      "description": "You deal 5% more damage, and your Bond spenders give allies near Storm its echo."
+    },
+    {
+      "id": "sstormma",
+      "name": "Stormmarked",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 3,
+          "does": "damage",
+          "school": "nature",
+          "amount": {
+            "spellPower": 0.0325
+          }
+        },
+        {
+          "type": "stat",
+          "stat": "movementSpeed",
+          "multiply": 0.8
+        }
+      ],
+      "duration": 18,
+      "stacking": "refresh",
+      "dispel": "magic",
+      "icon": "thunder-struck",
+      "description": "Marked for Storm: shocked over time and slowed.",
+      "aura": {
+        "effect": "sparks",
+        "colors": ["#7aa8ff", "#f2f6ff"],
+        "count": 6,
+        "scale": 0.3,
+        "duration": "status"
+      }
+    },
+    {
+      "id": "sthunder",
+      "name": "Thunderstruck",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "control",
+          "control": "stun"
+        }
+      ],
+      "duration": 1,
+      "icon": "bird-claw",
+      "iconColors": ["#a070e8"],
+      "description": "Stunned."
+    },
+    {
+      "id": "sstormst",
+      "name": "Storm-Struck",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 1.08
+        }
+      ],
+      "duration": 12,
+      "icon": "lightning-storm",
+      "iconColors": ["#e85020", "#f08838"],
+      "description": "Storm-struck: taking 8% more damage from everyone.",
+      "aura": {
+        "effect": "sparks",
+        "colors": ["#7aa8ff", "#fff4a0"],
+        "count": 8,
+        "scale": 0.5,
+        "duration": "status"
+      }
+    },
+    {
+      "id": "sunbound",
+      "name": "Unbound",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "dealDamage",
+          "cooldown": 2,
+          "effect": {
+            "type": "interrupt",
+            "affects": "target",
+            "lockout": 2
+          }
+        }
+      ],
+      "duration": 12,
+      "icon": "lightning-storm",
+      "iconColors": ["#e85020", "#f08838"],
+      "description": "Storm's strikes stop its foes' casts."
+    },
+    {
+      "id": "slightni",
+      "name": "Lightning Rod",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "absorb",
+          "amount": {
+            "spellPower": 0.5,
+            "shareOf": {
+              "of": "casterMaxHealth",
+              "share": 0.25
+            }
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "takeDamage",
+          "cooldown": 1,
+          "effect": {
+            "type": "damage",
+            "affects": "target",
+            "amount": {
+              "spellPower": 0.1
+            }
+          }
+        }
+      ],
+      "duration": 10,
+      "icon": "static-guard",
+      "iconColors": ["#58a8f0"],
+      "description": "Soaking up damage, and shocking whoever hits you.",
+      "aura": {
+        "effect": "sparks",
+        "colors": ["#7aa8ff", "#f2f6ff"],
+        "count": 5,
+        "scale": 0.3,
+        "duration": "status"
+      }
+    },
+    {
+      "id": "sstatic0",
+      "name": "Static",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "movementSpeed",
+          "multiply": 0.5
+        },
+        {
+          "type": "stat",
+          "stat": "attackSpeed",
+          "multiply": 0.8
+        }
+      ],
+      "icon": "embrassed-energy",
+      "iconColors": ["#a880e8"],
+      "description": "Moving 50% slower and attacking 20% slower."
+    },
+    {
+      "id": "sthornbo",
+      "name": "Thornbound",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "multiply": 1.05
+        },
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "hit": "auto",
+          "multiply": 0.5
+        },
+        {
+          "type": "stat",
+          "stat": "armor",
+          "multiply": 1.2
+        },
+        {
+          "type": "trigger",
+          "on": "cast",
+          "tag": "bond",
+          "effect": {
+            "type": "status",
+            "affects": "allies",
+            "status": "sthornse",
+            "radius": 39,
+            "around": "summon"
+          }
+        }
+      ],
+      "description": "Your spells deal 5% more damage, your weapon swings half as much, and you have 20% more armor.",
+      "notes": "Halving the swings puts Thorn's damage in its spells and its spirit, where the buttons are."
+    },
+    {
+      "id": "ssicced0",
+      "name": "Sicced",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "multiply": 1.25
+        }
+      ],
+      "duration": 10,
+      "icon": "wolverine-claws",
+      "description": "Thorn deals 25% more damage."
+    },
+    {
+      "id": "stieddow",
+      "name": "Tied Down",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "control",
+          "control": "stun"
+        }
+      ],
+      "duration": 2,
+      "icon": "crossed-chains",
+      "iconColors": ["#b078f0"],
+      "description": "Stunned.",
+      "aura": {
+        "effect": "decal",
+        "colors": ["#7a5a2e", "#a8c858"],
+        "radius": 3,
+        "opacity": 0.5,
+        "duration": "status"
+      }
+    },
+    {
+      "id": "sovergro",
+      "name": "Overgrown",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "movementSpeed",
+          "multiply": 0.6
+        }
+      ],
+      "duration": 6,
+      "icon": "high-grass",
+      "description": "Moving 40% slower."
+    },
+    {
+      "id": "sbrambl1",
+      "name": "Bramble Bound",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "multiply": 0.8
+        },
+        {
+          "type": "stat",
+          "stat": "movementSpeed",
+          "multiply": 0.6,
+          "when": [
+            {
+              "classification": ["normal", "trivial"],
+              "on": "self"
+            }
+          ]
+        }
+      ],
+      "duration": 12,
+      "icon": "claw-slashes",
+      "iconColors": ["#3880e0", "#60a8f0"],
+      "description": "Wrapped in brambles: dealing 20% less damage, and moving 40% slower unless it's elite.",
+      "aura": {
+        "effect": "shards",
+        "colors": ["#7a5a2e", "#d0503a"],
+        "count": 8,
+        "scale": 0.4,
+        "duration": "status"
+      }
+    },
+    {
+      "id": "sintheth",
+      "name": "In the Thicket",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "movementSpeed",
+          "multiply": 0.5
+        }
+      ],
+      "icon": "clover",
+      "iconColors": ["#f07830"],
+      "description": "Moving 50% slower."
+    },
+    {
+      "id": "sbrambl2",
+      "name": "Bramble Armor",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 0.75
+        },
+        {
+          "type": "trigger",
+          "on": "takeDamage",
+          "cooldown": 0.5,
+          "effect": {
+            "type": "damage",
+            "affects": "target",
+            "amount": {
+              "spellPower": 0.125
+            }
+          }
+        }
+      ],
+      "duration": 12,
+      "icon": "thorny-vine",
+      "iconColors": ["#4088e0"],
+      "description": "You take 25% less damage, and whoever hits you is pricked by thorns.",
+      "aura": {
+        "effect": "shards",
+        "colors": ["#7a5a2e", "#a8c858"],
+        "count": 4,
+        "scale": 0.3,
+        "duration": "status"
+      }
+    },
+    {
+      "id": "sbriarbo",
+      "name": "Briar Bound",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "control",
+          "control": "root"
+        },
+        {
+          "type": "control",
+          "control": "silence"
+        }
+      ],
+      "duration": 3,
+      "icon": "manacles",
+      "iconColors": ["#8860e0"],
+      "description": "Held and gagged by briars."
+    },
+    {
+      "id": "sspringb",
+      "name": "Springbound",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "healingDone",
+          "multiply": 1.1
+        },
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "multiply": 1.08
+        },
+        {
+          "type": "trigger",
+          "on": "cast",
+          "tag": "bond",
+          "effect": {
+            "type": "status",
+            "affects": "allies",
+            "status": "ssprings",
+            "radius": 39,
+            "around": "summon"
+          }
+        }
+      ],
+      "description": "Your heals are 10% stronger, and you deal 8% more damage.",
+      "notes": "The damage keeps a healer fighting alone at the base line's pace, with a spirit that only heals."
+    },
+    {
+      "id": "sattendi",
+      "name": "Attending",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "healingDone",
+          "multiply": 1.5
+        }
+      ],
+      "duration": 10,
+      "icon": "shadow-follower",
+      "iconColors": ["#60c878"],
+      "description": "Mist heals 50% more."
+    },
+    {
+      "id": "sattende",
+      "name": "Attended",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "none"
+        }
+      ],
+      "duration": 10,
+      "icon": "shadow-follower",
+      "iconColors": ["#60c878"],
+      "description": "Mist is watching over you.",
+      "aura": {
+        "effect": "motes",
+        "colors": ["#3fb0c0", "#e2fbff"],
+        "rate": 4,
+        "radius": 1,
+        "gravity": -0.5,
+        "duration": "status",
+        "opacity": 0.4
+      }
+    },
+    {
+      "id": "sstillwa",
+      "name": "Still Water",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "absorb",
+          "amount": {
+            "spellPower": 0.15,
+            "shareOf": {
+              "of": "casterMaxHealth",
+              "share": 0.25
+            }
+          }
+        }
+      ],
+      "duration": 15,
+      "icon": "healing-shield",
+      "iconColors": ["#70b8f0"],
+      "description": "Soaking up damage.",
+      "aura": {
+        "effect": "shield",
+        "colors": ["#3fb0c0", "#e2fbff"],
+        "opacity": 0.25,
+        "duration": "status"
+      }
+    },
+    {
+      "id": "smistris",
+      "name": "Mist Rising",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "healingDone",
+          "multiply": 1.6
+        },
+        {
+          "type": "modify",
+          "abilities": ["mistpuls"],
+          "change": "maxTargets",
+          "add": 2
+        },
+        {
+          "type": "size",
+          "multiply": 1.4
+        }
+      ],
+      "duration": 12,
+      "icon": "lotus-flower",
+      "iconColors": ["#48b860", "#a0d848"],
+      "description": "Mist heals 60% more, and each pulse heals three allies.",
+      "aura": {
+        "effect": "motes",
+        "colors": ["#3fb0c0", "#a8f0ff"],
+        "rate": 10,
+        "radius": 2,
+        "gravity": -1,
+        "duration": "status",
+        "opacity": 0.5
+      }
+    },
+    {
+      "id": "sheartwo",
+      "name": "Heartwood",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 2,
+          "does": "heal",
+          "amount": {
+            "maxHealth": 0.06
+          }
+        }
+      ],
+      "duration": 10,
+      "icon": "oak-leaf",
+      "iconColors": ["#6098e0"],
+      "description": "Healing over time.",
+      "aura": {
+        "effect": "glow",
+        "colors": ["#5fae4e", "#e4f6c8"],
+        "opacity": 0.25,
+        "duration": "status"
+      }
+    },
+    {
+      "id": "ssnared0",
+      "name": "Snared",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "movementSpeed",
+          "multiply": 0.4
+        }
+      ],
+      "icon": "spider-web",
+      "iconColors": ["#9870e0"],
+      "description": "Moving 60% slower."
+    },
+    {
+      "id": "stangled",
+      "name": "Tangled",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "control",
+          "control": "root"
+        }
+      ],
+      "duration": 8,
+      "breaksOn": ["damage"],
+      "dispel": "magic",
+      "icon": "handcuffed",
+      "iconColors": ["#c080f0"],
+      "description": "Held in place. Damage frees it."
+    },
+    {
+      "id": "sfierces",
+      "name": "Fierce Spirit",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "attackSpeed",
+          "multiply": 1.3,
+          "source": "summons"
+        }
+      ],
+      "description": "Your spirit attacks 30% faster."
+    },
+    {
+      "id": "sboundsp",
+      "name": "Bound Spirit (storm)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["sthunder"],
+          "change": "duration",
+          "add": 1
+        }
+      ],
+      "description": "Storm: Thunder Dive stuns for 2 s. Thorn: Tie Down stuns for 3 s. Spring: Deluge also clears a poison from each ally."
+    },
+    {
+      "id": "sbounds1",
+      "name": "Bound Spirit (thorn)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["stieddow"],
+          "change": "duration",
+          "add": 1
+        }
+      ],
+      "description": "Storm: Thunder Dive stuns for 2 s. Thorn: Tie Down stuns for 3 s. Spring: Deluge also clears a poison from each ally."
+    },
+    {
+      "id": "sbounds2",
+      "name": "Bound Spirit (spring)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["deluge00"],
+          "addEffects": [
+            {
+              "type": "dispel",
+              "affects": "allies",
+              "radius": 90,
+              "dispels": ["poison"],
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "description": "Storm: Thunder Dive stuns for 2 s. Thorn: Tie Down stuns for 3 s. Spring: Deluge also clears a poison from each ally."
+    },
+    {
+      "id": "smarkedp",
+      "name": "Marked Prey (storm)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["sstormma"],
+          "statusEffects": [
+            {
+              "type": "stat",
+              "stat": "movementSpeed",
+              "multiply": 0.75
+            }
+          ]
+        }
+      ],
+      "description": "Storm: Stormmark slows by 40%. Thorn: Sic lasts 15 s. Spring: Attend is ready 4 s sooner."
+    },
+    {
+      "id": "smarked1",
+      "name": "Marked Prey (thorn)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["ssicced0"],
+          "change": "duration",
+          "add": 5
+        }
+      ],
+      "description": "Storm: Stormmark slows by 40%. Thorn: Sic lasts 15 s. Spring: Attend is ready 4 s sooner."
+    },
+    {
+      "id": "smarked2",
+      "name": "Marked Prey (spring)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["attend00"],
+          "change": "cooldown",
+          "add": -4
+        }
+      ],
+      "description": "Storm: Stormmark slows by 40%. Thorn: Sic lasts 15 s. Spring: Attend is ready 4 s sooner."
+    },
+    {
+      "id": "scalledb",
+      "name": "Called Bolt (thorn)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["vinelash"],
+          "overrides": {
+            "range": 30
+          }
+        }
+      ],
+      "description": "Storm: gives Ball Lightning. Thorn: Vine Lash reaches 30 ft. Spring: Flow runs on to two more allies."
+    },
+    {
+      "id": "scalled1",
+      "name": "Called Bolt (spring)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["flow0000"],
+          "change": "maxTargets",
+          "add": 1
+        }
+      ],
+      "description": "Storm: gives Ball Lightning. Thorn: Vine Lash reaches 30 ft. Spring: Flow runs on to two more allies."
+    },
+    {
+      "id": "squickha",
+      "name": "Quick Hands (storm)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["thunderb"],
+          "change": "castTime",
+          "add": -0.5
+        }
+      ],
+      "description": "Storm: Thunderbolt casts 0.5 s faster. Thorn: Sap Drain heals for all it deals. Spring: Swell casts 1 s faster."
+    },
+    {
+      "id": "squickh1",
+      "name": "Quick Hands (thorn)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["sapdrain"],
+          "overrides": {
+            "effects": [
+              {
+                "type": "damage",
+                "affects": "target",
+                "amount": {
+                  "spellPower": 0.18
+                },
+                "drain": 1.0
+              }
+            ]
+          }
+        }
+      ],
+      "description": "Storm: Thunderbolt casts 0.5 s faster. Thorn: Sap Drain heals for all it deals. Spring: Swell casts 1 s faster."
+    },
+    {
+      "id": "squickh2",
+      "name": "Quick Hands (spring)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["swell000"],
+          "change": "castTime",
+          "add": -1
+        }
+      ],
+      "description": "Storm: Thunderbolt casts 0.5 s faster. Thorn: Sap Drain heals for all it deals. Spring: Swell casts 1 s faster."
+    },
+    {
+      "id": "sdeeproo",
+      "name": "Deep Roots (storm)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["sstormma"],
+          "change": "duration",
+          "add": 12
+        }
+      ],
+      "description": "Storm: Stormmark lasts 30 s. Thorn: Overgrowth roots for 2 s as well. Spring: Dewfall lasts 20 s."
+    },
+    {
+      "id": "sdeepro1",
+      "name": "Deep Roots (thorn)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["overgrow"],
+          "addEffects": [
+            {
+              "type": "status",
+              "affects": "enemies",
+              "status": "srooted0",
+              "radius": 36,
+              "duration": 2
+            }
+          ]
+        }
+      ],
+      "description": "Storm: Stormmark lasts 30 s. Thorn: Overgrowth roots for 2 s as well. Spring: Dewfall lasts 20 s."
+    },
+    {
+      "id": "sdeepro2",
+      "name": "Deep Roots (spring)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["sdewfall"],
+          "change": "duration",
+          "add": 8
+        }
+      ],
+      "description": "Storm: Stormmark lasts 30 s. Thorn: Overgrowth roots for 2 s as well. Spring: Dewfall lasts 20 s."
+    },
+    {
+      "id": "squickea",
+      "name": "Quick Ease",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["sstraini"],
+          "change": "duration",
+          "add": -1.5
+        }
+      ],
+      "description": "Strain starts easing 1.5 s after a straining heal, not 3 s."
+    },
+    {
+      "id": "slightri",
+      "name": "Light Ripple",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["ripple00"],
+          "overrides": {
+            "effects": [
+              {
+                "type": "heal",
+                "affects": "target",
+                "amount": {
+                  "spellPower": 0.882
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "description": "Ripple adds no Strain."
+    },
+    {
+      "id": "sdeepwel",
+      "name": "Deep Well",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "resourceRegen",
+          "multiply": 1.15,
+          "resource": "energy"
+        },
+        {
+          "type": "modify",
+          "tag": "strains",
+          "change": "cost",
+          "resource": "energy",
+          "add": 1,
+          "perCount": {
+            "resource": "strain"
+          }
+        }
+      ],
+      "description": "Energy refills 15% faster, but each point of Strain makes heals cost 6 more, not 5."
+    },
+    {
+      "id": "shardbar",
+      "name": "Hard Bark",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["sbarkski"],
+          "statusEffects": [
+            {
+              "type": "immune",
+              "controls": ["stun", "knockback"]
+            }
+          ]
+        }
+      ],
+      "description": "Barkskin also makes you immune to stuns and knockbacks."
+    },
+    {
+      "id": "sancient",
+      "name": "Ancient Bark",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["barkskin"],
+          "change": "charges",
+          "add": 1
+        }
+      ],
+      "description": "Barkskin has two charges."
+    },
+    {
+      "id": "slongech",
+      "name": "Long Echo",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["sstormse", "sthornse", "ssprings"],
+          "change": "duration",
+          "add": 10
+        }
+      ],
+      "description": "Your spirit's echo lasts 20 s."
+    },
+    {
+      "id": "swideech",
+      "name": "Wide Echo",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["sstormbo"],
+          "statusEffects": [
+            {
+              "type": "trigger",
+              "on": "cast",
+              "tag": "bond",
+              "effect": {
+                "type": "status",
+                "affects": "allies",
+                "status": "sstormse",
+                "radius": 120,
+                "around": "summon"
+              }
+            }
+          ]
+        },
+        {
+          "type": "modify",
+          "statuses": ["sthornbo"],
+          "statusEffects": [
+            {
+              "type": "trigger",
+              "on": "cast",
+              "tag": "bond",
+              "effect": {
+                "type": "status",
+                "affects": "allies",
+                "status": "sthornse",
+                "radius": 120,
+                "around": "summon"
+              }
+            }
+          ]
+        },
+        {
+          "type": "modify",
+          "statuses": ["sspringb"],
+          "statusEffects": [
+            {
+              "type": "trigger",
+              "on": "cast",
+              "tag": "bond",
+              "effect": {
+                "type": "status",
+                "affects": "allies",
+                "status": "ssprings",
+                "radius": 120,
+                "around": "summon"
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Your spirit's echo reaches allies within 120 ft of it."
+    },
+    {
+      "id": "sstronge",
+      "name": "Strong Echo",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["sstormse"],
+          "statusEffects": [
+            {
+              "type": "stat",
+              "stat": "critDamage",
+              "add": 5
+            }
+          ]
+        },
+        {
+          "type": "modify",
+          "statuses": ["ssprings"],
+          "statusEffects": [
+            {
+              "type": "stat",
+              "stat": "healingTaken",
+              "multiply": 1.04
+            }
+          ]
+        },
+        {
+          "type": "modify",
+          "statuses": ["sthornse"],
+          "statusEffects": [
+            {
+              "type": "trigger",
+              "on": "takeDamage",
+              "hit": "melee",
+              "cooldown": 2,
+              "effect": {
+                "type": "damage",
+                "affects": "target",
+                "amount": {
+                  "spellPower": 0.075
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Your spirit's echo is half again as strong."
+    },
+    {
+      "id": "ssecondb",
+      "name": "Second Bond",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["flare000", "thunderd", "tiedown0", "deluge00"],
+          "change": "charges",
+          "add": 1
+        }
+      ],
+      "description": "Your 40-Bond spender holds two charges."
+    },
+    {
+      "id": "sspentbo",
+      "name": "Spent Bond",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["overchar", "savagebl", "surge000"],
+          "change": "cost",
+          "resource": "bond",
+          "set": 20
+        }
+      ],
+      "description": "Your spend-everything burst needs only 20 Bond."
+    },
+    {
+      "id": "ssinglem",
+      "name": "Single Mind",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["naturebo"],
+          "change": "damage",
+          "multiply": 1.3
+        }
+      ],
+      "description": "Nature Bolt hits 30% harder."
+    },
+    {
+      "id": "swiderea",
+      "name": "Wide Reach (storm)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["forkedli"],
+          "overrides": {
+            "effects": [
+              {
+                "type": "damage",
+                "affects": "target",
+                "amount": {
+                  "spellPower": 0.185
+                }
+              },
+              {
+                "type": "extraTargets",
+                "affects": "target",
+                "max": 3,
+                "radius": 24,
+                "share": 0.15
+              }
+            ]
+          }
+        }
+      ],
+      "description": "Storm: Forked Lightning forks to one more. Thorn: Overgrowth reaches 48 ft. Spring: Tide reaches 120 ft."
+    },
+    {
+      "id": "swidere1",
+      "name": "Wide Reach (thorn)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["overgrow"],
+          "change": "radius",
+          "add": 12
+        }
+      ],
+      "description": "Storm: Forked Lightning forks to one more. Thorn: Overgrowth reaches 48 ft. Spring: Tide reaches 120 ft."
+    },
+    {
+      "id": "swidere2",
+      "name": "Wide Reach (spring)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["tide0000"],
+          "change": "radius",
+          "add": 30
+        }
+      ],
+      "description": "Storm: Forked Lightning forks to one more. Thorn: Overgrowth reaches 48 ft. Spring: Tide reaches 120 ft."
+    },
+    {
+      "id": "sburstof",
+      "name": "Burst of Bond (storm)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["overchar"],
+          "change": "damage",
+          "multiply": 1.25
+        }
+      ],
+      "description": "Storm: Overcharge hits 25% harder. Thorn: Savage Bloom hits 25% harder. Spring: Surge heals 25% more."
+    },
+    {
+      "id": "sbursto1",
+      "name": "Burst of Bond (thorn)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["savagebl"],
+          "change": "damage",
+          "multiply": 1.25
+        }
+      ],
+      "description": "Storm: Overcharge hits 25% harder. Thorn: Savage Bloom hits 25% harder. Spring: Surge heals 25% more."
+    },
+    {
+      "id": "sbursto2",
+      "name": "Burst of Bond (spring)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["surge000"],
+          "change": "healing",
+          "multiply": 1.25
+        }
+      ],
+      "description": "Storm: Overcharge hits 25% harder. Thorn: Savage Bloom hits 25% harder. Spring: Surge heals 25% more."
+    },
+    {
+      "id": "squickst",
+      "name": "Quick Storm (storm)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["thunder1"],
+          "change": "cooldown",
+          "add": -30
+        }
+      ],
+      "description": "Your spirit's great cooldown is ready 30 s sooner."
+    },
+    {
+      "id": "squicks1",
+      "name": "Quick Storm (thorn)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["thornbu1"],
+          "change": "cooldown",
+          "add": -30
+        }
+      ],
+      "description": "Your spirit's great cooldown is ready 30 s sooner."
+    },
+    {
+      "id": "squicks2",
+      "name": "Quick Storm (spring)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["cloudbu1"],
+          "change": "cooldown",
+          "add": -60
+        }
+      ],
+      "description": "Your spirit's great cooldown is ready 30 s sooner."
+    },
+    {
+      "id": "swildsto",
+      "name": "Wild Storm (storm)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["thunder1"],
+          "addEffects": [
+            {
+              "type": "resource",
+              "affects": "self",
+              "resource": "bond",
+              "amount": 100
+            }
+          ]
+        }
+      ],
+      "description": "Your spirit's great cooldown also fills your Bond."
+    },
+    {
+      "id": "swildst1",
+      "name": "Wild Storm (thorn)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["thornbu1"],
+          "addEffects": [
+            {
+              "type": "resource",
+              "affects": "self",
+              "resource": "bond",
+              "amount": 100
+            }
+          ]
+        }
+      ],
+      "description": "Your spirit's great cooldown also fills your Bond."
+    },
+    {
+      "id": "swildst2",
+      "name": "Wild Storm (spring)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["cloudbu1"],
+          "addEffects": [
+            {
+              "type": "resource",
+              "affects": "self",
+              "resource": "bond",
+              "amount": 100
+            }
+          ]
+        }
+      ],
+      "description": "Your spirit's great cooldown also fills your Bond."
+    },
+    {
+      "id": "sshareds",
+      "name": "Shared Storm (storm)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["thunder1"],
+          "addEffects": [
+            {
+              "type": "status",
+              "affects": "allies",
+              "status": "sstormse",
+              "radius": 39
+            }
+          ]
+        }
+      ],
+      "description": "Your spirit's great cooldown also gives allies near you its echo."
+    },
+    {
+      "id": "sshared1",
+      "name": "Shared Storm (thorn)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["thornbu1"],
+          "addEffects": [
+            {
+              "type": "status",
+              "affects": "allies",
+              "status": "sthornse",
+              "radius": 39
+            }
+          ]
+        }
+      ],
+      "description": "Your spirit's great cooldown also gives allies near you its echo."
+    },
+    {
+      "id": "sshared2",
+      "name": "Shared Storm (spring)",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["cloudbu1"],
+          "addEffects": [
+            {
+              "type": "status",
+              "affects": "allies",
+              "status": "ssprings",
+              "radius": 39
+            }
+          ]
+        }
+      ],
+      "description": "Your spirit's great cooldown also gives allies near you its echo."
+    }
+  ],
+  "notes": "Stock Druid, levels 1 to 60. Design in docs/classes/druid.md. Spirits use stand-ins where the game lacks a rule: see each unit's and ability's notes.",
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "id": "skinning-knife",
+  "name": "Skinning Knife",
+  "icon": "bone-knife",
+  "quality": "common",
+  "itemLevel": 5,
+  "description": "Needed to skin creatures.",
+  "price": 80,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

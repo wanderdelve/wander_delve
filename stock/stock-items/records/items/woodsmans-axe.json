@@ -1,0 +1,15 @@
+{
+  "id": "woodsmans-axe",
+  "name": "Woodsman's Axe",
+  "slot": "twoHand",
+  "weaponType": "greataxe",
+  "icon": "crossed-axes",
+  "quality": "common",
+  "itemLevel": 35,
+  "requiredLevel": 1,
+  "price": 270,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

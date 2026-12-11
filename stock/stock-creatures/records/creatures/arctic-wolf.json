@@ -1,0 +1,28 @@
+{
+  "id": "arctic-wolf",
+  "name": "Arctic Wolf",
+  "family": "wolves",
+  "skinnable": true,
+  "creatureType": "beast",
+  "look": {
+    "body": "wolf",
+    "coloration": "arctic",
+    "scale": 1.1
+  },
+  "variants": 3,
+  "reaction": "hostile",
+  "levels": [30, 45],
+  "attack": {
+    "speed": 1.4
+  },
+  "abilities": ["beast/bite"],
+  "tags": ["melee"],
+  "health": 0.85,
+  "damage": 1.15,
+  "armor": 0.85,
+  "notes": "Lives in: Snowfields and tundra, in packs.",
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

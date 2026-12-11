@@ -1,0 +1,24 @@
+{
+  "id": "deshaug",
+  "name": "Deshaug",
+  "family": "deshaug",
+  "creatureType": "demon",
+  "look": {
+    "body": "deshaug"
+  },
+  "reaction": "hostile",
+  "levels": [30, 46],
+  "attack": {
+    "speed": 2
+  },
+  "abilities": ["demon/flames"],
+  "tags": ["melee"],
+  "resists": {
+    "fire": 25,
+    "holy": -25
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

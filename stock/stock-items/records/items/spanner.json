@@ -1,0 +1,13 @@
+{
+  "id": "spanner",
+  "name": "Spanner",
+  "icon": "spanner",
+  "quality": "common",
+  "itemLevel": 5,
+  "description": "Needed to put engineering together.",
+  "price": 80,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

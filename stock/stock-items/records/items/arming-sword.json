@@ -1,0 +1,15 @@
+{
+  "id": "arming-sword",
+  "name": "Arming Sword",
+  "slot": "oneHand",
+  "weaponType": "sword",
+  "icon": "broadsword",
+  "quality": "common",
+  "itemLevel": 100,
+  "requiredLevel": 15,
+  "price": 4400,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "id": "glass-vial",
+  "name": "Glass Vial",
+  "icon": "corked-tube",
+  "quality": "common",
+  "itemLevel": 5,
+  "description": "Holds a potion.",
+  "price": 10,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

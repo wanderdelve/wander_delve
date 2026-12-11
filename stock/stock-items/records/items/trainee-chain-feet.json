@@ -1,0 +1,15 @@
+{
+  "id": "trainee-chain-feet",
+  "name": "Trainee's Chain Boots",
+  "slot": "feet",
+  "armorType": "chain",
+  "colors": ["#8b9096", "#5b5f66"],
+  "icon": "boot-stomp",
+  "quality": "common",
+  "itemLevel": 5,
+  "requiredLevel": 1,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "id": "filler-chain-chest",
+  "names": ["Worn Chain Hauberk", "Plain Chain Hauberk", "Sturdy Chain Hauberk", "Weathered Chain Hauberk"],
+  "slot": "chest",
+  "armorType": "chain",
+  "colors": [
+    ["#8a8e94", "#5a3a2a"],
+    ["#8a8e94", "#2a4a6a"],
+    ["#6a6e74", "#9a2a2a"]
+  ],
+  "icon": "armor-vest",
+  "levels": [1, 100],
+  "qualities": {
+    "common": 7,
+    "uncommon": 2.5,
+    "rare": 0.5
+  },
+  "stats": {
+    "primary": 2,
+    "stamina": 2,
+    "secondary": 1
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

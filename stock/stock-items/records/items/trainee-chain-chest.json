@@ -1,0 +1,15 @@
+{
+  "id": "trainee-chain-chest",
+  "name": "Trainee's Chain Hauberk",
+  "slot": "chest",
+  "armorType": "chain",
+  "colors": ["#8b9096", "#5b5f66"],
+  "icon": "armor-vest",
+  "quality": "common",
+  "itemLevel": 5,
+  "requiredLevel": 1,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

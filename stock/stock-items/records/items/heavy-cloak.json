@@ -1,0 +1,15 @@
+{
+  "id": "heavy-cloak",
+  "name": "Heavy Cloak",
+  "slot": "back",
+  "colors": ["#4a3a5a", "#2a2030"],
+  "icon": "cape",
+  "quality": "common",
+  "itemLevel": 175,
+  "requiredLevel": 30,
+  "price": 7600,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

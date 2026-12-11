@@ -1,0 +1,16 @@
+{
+  "id": "tooled-leggings",
+  "name": "Tooled Leggings",
+  "slot": "legs",
+  "armorType": "leather",
+  "colors": ["#8a5a30", "#c8a060"],
+  "icon": "leg-armor",
+  "quality": "common",
+  "itemLevel": 225,
+  "requiredLevel": 40,
+  "price": 26000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

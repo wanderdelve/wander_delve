@@ -1,0 +1,22 @@
+{
+  "id": "fishing-pole",
+  "name": "Fishing Pole",
+  "icon": "fishing-pole",
+  "quality": "common",
+  "itemLevel": 5,
+  "price": 25,
+  "gatherTool": {
+    "profession": "fishing"
+  },
+  "use": {
+    "name": "Fish",
+    "description": "Cast a line into the water ahead of you. Reel it in while something bites.",
+    "icon": "fishing-pole",
+    "target": "self",
+    "gcd": 0
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

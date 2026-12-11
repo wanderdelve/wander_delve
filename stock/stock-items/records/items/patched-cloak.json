@@ -1,0 +1,15 @@
+{
+  "id": "patched-cloak",
+  "name": "Patched Cloak",
+  "slot": "back",
+  "colors": ["#8a8578", "#5f5a4e"],
+  "icon": "cape",
+  "quality": "common",
+  "itemLevel": 35,
+  "requiredLevel": 1,
+  "price": 78,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

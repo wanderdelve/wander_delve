@@ -1,0 +1,14 @@
+{
+  "id": "hemlock",
+  "name": "Hemlock",
+  "icon": "flowers",
+  "quality": "common",
+  "itemLevel": 235,
+  "description": "Brewed into potions.",
+  "price": 690,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

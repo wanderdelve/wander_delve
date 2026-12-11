@@ -1,0 +1,16 @@
+{
+  "id": "laced-shoulderpads",
+  "name": "Laced Shoulderpads",
+  "slot": "shoulders",
+  "armorType": "leather",
+  "colors": ["#7a5a3a", "#2e1e10"],
+  "icon": "shoulder-armor",
+  "quality": "common",
+  "itemLevel": 125,
+  "requiredLevel": 20,
+  "price": 3700,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

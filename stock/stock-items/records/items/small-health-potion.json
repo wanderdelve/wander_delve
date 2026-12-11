@@ -1,0 +1,32 @@
+{
+  "id": "small-health-potion",
+  "name": "Small Health Potion",
+  "icon": "heart-bottle",
+  "quality": "common",
+  "itemLevel": 5,
+  "requiredLevel": 1,
+  "price": 10,
+  "stack": 10,
+  "consumed": true,
+  "use": {
+    "name": "Small Health Potion",
+    "description": "Gives you back 30 to 40 health. Potions share a 2 minute cooldown.",
+    "icon": "heart-bottle",
+    "target": "self",
+    "gcd": 0,
+    "cooldown": 120,
+    "cooldownGroup": "potion",
+    "noCrit": true,
+    "effects": [
+      {
+        "type": "heal",
+        "affects": "self",
+        "amount": [30, 40]
+      }
+    ]
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

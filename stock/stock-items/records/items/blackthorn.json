@@ -1,0 +1,14 @@
+{
+  "id": "blackthorn",
+  "name": "Blackthorn",
+  "icon": "thorny-vine",
+  "quality": "common",
+  "itemLevel": 70,
+  "description": "Brewed into potions.",
+  "price": 54,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

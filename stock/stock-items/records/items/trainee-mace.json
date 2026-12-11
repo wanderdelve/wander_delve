@@ -1,0 +1,14 @@
+{
+  "id": "trainee-mace",
+  "name": "Trainee's Mace",
+  "slot": "oneHand",
+  "weaponType": "mace",
+  "icon": "mace-head",
+  "quality": "common",
+  "itemLevel": 5,
+  "requiredLevel": 1,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

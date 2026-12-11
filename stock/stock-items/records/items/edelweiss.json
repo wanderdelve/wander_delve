@@ -1,0 +1,14 @@
+{
+  "id": "edelweiss",
+  "name": "Edelweiss",
+  "icon": "daisy",
+  "quality": "common",
+  "itemLevel": 280,
+  "description": "Brewed into potions.",
+  "price": 1400,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

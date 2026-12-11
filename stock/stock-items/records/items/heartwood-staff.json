@@ -1,0 +1,15 @@
+{
+  "id": "heartwood-staff",
+  "name": "Heartwood Staff",
+  "slot": "twoHand",
+  "weaponType": "staff",
+  "icon": "wizard-staff",
+  "quality": "common",
+  "itemLevel": 175,
+  "requiredLevel": 30,
+  "price": 27000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

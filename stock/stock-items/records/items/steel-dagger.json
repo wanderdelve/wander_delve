@@ -1,0 +1,15 @@
+{
+  "id": "steel-dagger",
+  "name": "Steel Dagger",
+  "slot": "oneHand",
+  "weaponType": "dagger",
+  "icon": "curvy-knife",
+  "quality": "common",
+  "itemLevel": 75,
+  "requiredLevel": 10,
+  "price": 1900,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

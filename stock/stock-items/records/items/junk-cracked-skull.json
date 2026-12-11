@@ -1,0 +1,13 @@
+{
+  "id": "junk-cracked-skull",
+  "name": "Cracked Skull",
+  "icon": "death-skull",
+  "quality": "poor",
+  "itemLevel": 5,
+  "price": 6,
+  "stack": 10,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

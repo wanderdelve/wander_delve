@@ -1,0 +1,15 @@
+{
+  "id": "recurve-bow",
+  "name": "Recurve Bow",
+  "slot": "twoHand",
+  "weaponType": "bow",
+  "icon": "bow-arrow",
+  "quality": "common",
+  "itemLevel": 75,
+  "requiredLevel": 10,
+  "price": 1500,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

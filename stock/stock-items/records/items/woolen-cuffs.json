@@ -1,0 +1,16 @@
+{
+  "id": "woolen-cuffs",
+  "name": "Woolen Cuffs",
+  "slot": "wrists",
+  "armorType": "cloth",
+  "colors": ["#5a6e8a", "#34405a"],
+  "icon": "bracer",
+  "quality": "common",
+  "itemLevel": 75,
+  "requiredLevel": 10,
+  "price": 570,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

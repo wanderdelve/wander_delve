@@ -1,0 +1,15 @@
+{
+  "id": "trainee-plate-feet",
+  "name": "Trainee's Plate Boots",
+  "slot": "feet",
+  "armorType": "plate",
+  "colors": ["#a3a8ae", "#6c7076"],
+  "icon": "boot-stomp",
+  "quality": "common",
+  "itemLevel": 5,
+  "requiredLevel": 1,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

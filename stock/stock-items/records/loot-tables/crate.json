@@ -1,0 +1,122 @@
+{
+  "id": "crate",
+  "name": "Crate",
+  "bands": [
+    {
+      "from": 1,
+      "gold": 0.5,
+      "pools": [
+        {
+          "chance": 0.75,
+          "items": ["oat-cake", "well-water"],
+          "count": [1, 3]
+        },
+        {
+          "chance": 0.4,
+          "items": ["linen-cloth"],
+          "count": [1, 3]
+        }
+      ]
+    },
+    {
+      "from": 6,
+      "gold": 0.5,
+      "pools": [
+        {
+          "chance": 0.75,
+          "items": ["smoked-sausage", "mint-tea"],
+          "count": [1, 3]
+        },
+        {
+          "chance": 0.4,
+          "items": ["linen-cloth"],
+          "count": [1, 3]
+        }
+      ]
+    },
+    {
+      "from": 12,
+      "gold": 0.5,
+      "pools": [
+        {
+          "chance": 0.75,
+          "items": ["roast-fowl", "honeyed-milk"],
+          "count": [1, 3]
+        },
+        {
+          "chance": 0.4,
+          "items": ["wool-cloth"],
+          "count": [1, 3]
+        }
+      ]
+    },
+    {
+      "from": 18,
+      "gold": 0.5,
+      "pools": [
+        {
+          "chance": 0.75,
+          "items": ["spiced-venison", "mountain-cider"],
+          "count": [1, 3]
+        },
+        {
+          "chance": 0.4,
+          "items": ["wool-cloth"],
+          "count": [1, 3]
+        }
+      ]
+    },
+    {
+      "from": 25,
+      "gold": 0.5,
+      "pools": [
+        {
+          "chance": 0.75,
+          "items": ["cured-ham", "berry-cordial"],
+          "count": [1, 3]
+        },
+        {
+          "chance": 0.4,
+          "items": ["silk-cloth"],
+          "count": [1, 3]
+        }
+      ]
+    },
+    {
+      "from": 35,
+      "gold": 0.5,
+      "pools": [
+        {
+          "chance": 0.75,
+          "items": ["pepper-steak", "pear-nectar"],
+          "count": [1, 3]
+        },
+        {
+          "chance": 0.4,
+          "items": ["velvet-cloth"],
+          "count": [1, 3]
+        }
+      ]
+    },
+    {
+      "from": 45,
+      "gold": 0.5,
+      "pools": [
+        {
+          "chance": 0.75,
+          "items": ["hearty-meat-pie", "glacier-water"],
+          "count": [1, 3]
+        },
+        {
+          "chance": 0.4,
+          "items": ["samite-cloth"],
+          "count": [1, 3]
+        }
+      ]
+    }
+  ],
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

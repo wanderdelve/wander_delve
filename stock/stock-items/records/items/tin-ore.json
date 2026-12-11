@@ -1,0 +1,14 @@
+{
+  "id": "tin-ore",
+  "name": "Tin Ore",
+  "icon": "rock",
+  "quality": "common",
+  "itemLevel": 65,
+  "description": "Smelted into bars.",
+  "price": 40,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

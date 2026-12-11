@@ -1,0 +1,14 @@
+{
+  "id": "wanderers-backpack",
+  "name": "Wanderer's Backpack",
+  "icon": "backpack",
+  "quality": "uncommon",
+  "itemLevel": 275,
+  "slots": 16,
+  "colors": ["#4a5a3a", "#a08850"],
+  "price": 200000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "id": "nightshade",
+  "name": "Nightshade",
+  "icon": "vine-flower",
+  "quality": "common",
+  "itemLevel": 160,
+  "description": "Brewed into potions.",
+  "price": 220,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

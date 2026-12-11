@@ -1,0 +1,13 @@
+{
+  "id": "iron-bar",
+  "name": "Iron Bar",
+  "icon": "weight",
+  "quality": "common",
+  "itemLevel": 125,
+  "price": 320,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

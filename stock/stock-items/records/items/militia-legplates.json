@@ -1,0 +1,16 @@
+{
+  "id": "militia-legplates",
+  "name": "Militia Legplates",
+  "slot": "legs",
+  "armorType": "plate",
+  "colors": ["#a8adb3", "#5a4a3a"],
+  "icon": "leg-armor",
+  "quality": "common",
+  "itemLevel": 50,
+  "requiredLevel": 5,
+  "price": 360,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

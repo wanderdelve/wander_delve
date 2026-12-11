@@ -1,0 +1,16 @@
+{
+  "id": "forged-helm",
+  "name": "Forged Helm",
+  "slot": "head",
+  "armorType": "plate",
+  "colors": ["#9aa0a6", "#3a3a40"],
+  "icon": "visored-helm",
+  "quality": "common",
+  "itemLevel": 100,
+  "requiredLevel": 15,
+  "price": 2000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

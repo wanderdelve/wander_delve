@@ -1,0 +1,14 @@
+{
+  "id": "drawstring-pouch",
+  "name": "Drawstring Pouch",
+  "icon": "swap-bag",
+  "quality": "common",
+  "itemLevel": 40,
+  "slots": 6,
+  "colors": ["#8a6a4a", "#4a3020"],
+  "price": 500,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

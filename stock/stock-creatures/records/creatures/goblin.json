@@ -1,0 +1,18 @@
+{
+  "id": "goblin",
+  "name": "Goblin",
+  "family": "goblins",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "goblin"
+  },
+  "reaction": "hostile",
+  "levels": [1, 10],
+  "attack": {
+    "speed": 2
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

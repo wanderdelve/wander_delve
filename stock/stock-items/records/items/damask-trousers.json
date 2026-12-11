@@ -1,0 +1,16 @@
+{
+  "id": "damask-trousers",
+  "name": "Damask Trousers",
+  "slot": "legs",
+  "armorType": "cloth",
+  "colors": ["#2a4a5a", "#d0c090"],
+  "icon": "leg-armor",
+  "quality": "common",
+  "itemLevel": 225,
+  "requiredLevel": 40,
+  "price": 26000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

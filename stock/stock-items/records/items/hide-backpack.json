@@ -1,0 +1,14 @@
+{
+  "id": "hide-backpack",
+  "name": "Hide Backpack",
+  "icon": "light-backpack",
+  "quality": "common",
+  "itemLevel": 250,
+  "slots": 14,
+  "colors": ["#7a5a3a", "#d0b080"],
+  "price": 150000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

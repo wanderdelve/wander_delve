@@ -1,0 +1,33 @@
+{
+  "id": "large-mana-potion",
+  "name": "Large Mana Potion",
+  "icon": "holy-water",
+  "quality": "common",
+  "itemLevel": 60,
+  "requiredLevel": 12,
+  "price": 150,
+  "stack": 10,
+  "consumed": true,
+  "use": {
+    "name": "Large Mana Potion",
+    "description": "Gives you back 1360 to 1820 mana. Potions share a 2 minute cooldown.",
+    "icon": "holy-water",
+    "target": "self",
+    "gcd": 0,
+    "cooldown": 120,
+    "cooldownGroup": "potion",
+    "noCrit": true,
+    "effects": [
+      {
+        "type": "resource",
+        "affects": "self",
+        "resource": "mana",
+        "amount": [1360, 1820]
+      }
+    ]
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "woolen-shoes",
+  "name": "Woolen Shoes",
+  "slot": "feet",
+  "armorType": "cloth",
+  "colors": ["#5a6e8a", "#34405a"],
+  "icon": "boots",
+  "quality": "common",
+  "itemLevel": 75,
+  "requiredLevel": 10,
+  "price": 850,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

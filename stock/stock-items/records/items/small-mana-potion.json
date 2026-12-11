@@ -1,0 +1,33 @@
+{
+  "id": "small-mana-potion",
+  "name": "Small Mana Potion",
+  "icon": "holy-water",
+  "quality": "common",
+  "itemLevel": 5,
+  "requiredLevel": 1,
+  "price": 10,
+  "stack": 10,
+  "consumed": true,
+  "use": {
+    "name": "Small Mana Potion",
+    "description": "Gives you back 330 to 440 mana. Potions share a 2 minute cooldown.",
+    "icon": "holy-water",
+    "target": "self",
+    "gcd": 0,
+    "cooldown": 120,
+    "cooldownGroup": "potion",
+    "noCrit": true,
+    "effects": [
+      {
+        "type": "resource",
+        "affects": "self",
+        "resource": "mana",
+        "amount": [330, 440]
+      }
+    ]
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "id": "merchants-pack",
+  "name": "Merchant's Pack",
+  "icon": "backpack",
+  "quality": "common",
+  "itemLevel": 175,
+  "slots": 12,
+  "colors": ["#6a4a2a", "#b89850"],
+  "price": 100000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

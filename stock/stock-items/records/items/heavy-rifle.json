@@ -1,0 +1,15 @@
+{
+  "id": "heavy-rifle",
+  "name": "Heavy Rifle",
+  "slot": "twoHand",
+  "weaponType": "gun",
+  "icon": "musket",
+  "quality": "common",
+  "itemLevel": 225,
+  "requiredLevel": 40,
+  "price": 35000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

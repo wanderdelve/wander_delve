@@ -1,0 +1,27 @@
+{
+  "id": "ghoul",
+  "name": "Ghoul",
+  "family": "ghouls",
+  "creatureType": "undead",
+  "look": {
+    "body": "ghoul"
+  },
+  "reaction": "hostile",
+  "levels": [15, 32],
+  "attack": {
+    "speed": 1.4
+  },
+  "abilities": ["undead/touch"],
+  "tags": ["melee"],
+  "health": 0.85,
+  "damage": 1.15,
+  "armor": 0.85,
+  "resists": {
+    "shadow": 25,
+    "holy": -25
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

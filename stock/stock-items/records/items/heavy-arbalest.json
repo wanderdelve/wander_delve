@@ -1,0 +1,15 @@
+{
+  "id": "heavy-arbalest",
+  "name": "Heavy Arbalest",
+  "slot": "twoHand",
+  "weaponType": "crossbow",
+  "icon": "arrow-flights",
+  "quality": "common",
+  "itemLevel": 175,
+  "requiredLevel": 30,
+  "price": 17000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

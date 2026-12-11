@@ -1,0 +1,14 @@
+{
+  "id": "trainee-sword",
+  "name": "Trainee's Sword",
+  "slot": "oneHand",
+  "weaponType": "sword",
+  "icon": "broadsword",
+  "quality": "common",
+  "itemLevel": 5,
+  "requiredLevel": 1,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

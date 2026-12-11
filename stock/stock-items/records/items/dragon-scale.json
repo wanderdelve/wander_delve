@@ -1,0 +1,14 @@
+{
+  "id": "dragon-scale",
+  "name": "Dragon Scale",
+  "icon": "scale-mail",
+  "quality": "common",
+  "itemLevel": 250,
+  "description": "Worked into mail.",
+  "price": 640,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "id": "blue-lotus",
+  "name": "Blue Lotus",
+  "icon": "lotus-flower",
+  "quality": "common",
+  "itemLevel": 210,
+  "description": "Brewed into potions.",
+  "price": 470,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

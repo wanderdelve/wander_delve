@@ -1,0 +1,14 @@
+{
+  "id": "charged-rune-core",
+  "name": "Charged Rune Core",
+  "icon": "rune-stone",
+  "quality": "uncommon",
+  "itemLevel": 290,
+  "description": "Made by Enchanting for Blacksmithing.",
+  "price": 5000,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "tower-shield",
+  "name": "Tower Shield",
+  "slot": "offHand",
+  "weaponType": "shield",
+  "icon": "templar-shield",
+  "quality": "common",
+  "itemLevel": 125,
+  "requiredLevel": 20,
+  "price": 6100,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

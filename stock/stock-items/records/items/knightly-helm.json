@@ -1,0 +1,16 @@
+{
+  "id": "knightly-helm",
+  "name": "Knightly Helm",
+  "slot": "head",
+  "armorType": "plate",
+  "colors": ["#d0d4d8", "#8a6a30"],
+  "icon": "visored-helm",
+  "quality": "common",
+  "itemLevel": 225,
+  "requiredLevel": 40,
+  "price": 20000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

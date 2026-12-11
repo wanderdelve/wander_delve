@@ -1,0 +1,16 @@
+{
+  "id": "homespun-shoes",
+  "name": "Homespun Shoes",
+  "slot": "feet",
+  "armorType": "cloth",
+  "colors": ["#7a6e5a", "#4e463a"],
+  "icon": "boots",
+  "quality": "common",
+  "itemLevel": 50,
+  "requiredLevel": 5,
+  "price": 270,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

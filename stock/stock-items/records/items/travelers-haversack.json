@@ -1,0 +1,14 @@
+{
+  "id": "travelers-haversack",
+  "name": "Traveler's Haversack",
+  "icon": "knapsack",
+  "quality": "common",
+  "itemLevel": 125,
+  "slots": 10,
+  "colors": ["#7a6a50", "#3a2a1a"],
+  "price": 20000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

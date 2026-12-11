@@ -1,0 +1,27 @@
+{
+  "id": "black-vulture",
+  "name": "Black Vulture",
+  "family": "birds",
+  "creatureType": "beast",
+  "look": {
+    "body": "vulture",
+    "coloration": "black",
+    "scale": 0.9
+  },
+  "variants": 3,
+  "reaction": "hostile",
+  "levels": [10, 20],
+  "attack": {
+    "speed": 1.6
+  },
+  "abilities": ["beast/bite"],
+  "tags": ["melee"],
+  "health": 0.7,
+  "damage": 1.1,
+  "armor": 0.6,
+  "notes": "Lives in: Deserts and badlands.",
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

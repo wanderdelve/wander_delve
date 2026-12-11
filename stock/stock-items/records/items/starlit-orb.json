@@ -1,0 +1,15 @@
+{
+  "id": "starlit-orb",
+  "name": "Starlit Orb",
+  "slot": "offHand",
+  "weaponType": "orb",
+  "icon": "crystal-ball",
+  "quality": "common",
+  "itemLevel": 225,
+  "requiredLevel": 40,
+  "price": 19000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "pitted-musket",
+  "name": "Pitted Musket",
+  "slot": "twoHand",
+  "weaponType": "gun",
+  "icon": "musket",
+  "quality": "common",
+  "itemLevel": 15,
+  "requiredLevel": 1,
+  "price": 16,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

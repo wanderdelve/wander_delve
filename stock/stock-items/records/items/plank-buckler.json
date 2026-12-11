@@ -1,0 +1,15 @@
+{
+  "id": "plank-buckler",
+  "name": "Plank Buckler",
+  "slot": "offHand",
+  "weaponType": "shield",
+  "icon": "round-shield",
+  "quality": "common",
+  "itemLevel": 20,
+  "requiredLevel": 1,
+  "price": 33,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

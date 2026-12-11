@@ -1,0 +1,56 @@
+{
+  "id": "copper-bomb",
+  "name": "Copper Bomb",
+  "icon": "unlit-bomb",
+  "quality": "common",
+  "itemLevel": 40,
+  "price": 60,
+  "stack": 10,
+  "consumed": true,
+  "use": {
+    "name": "Copper Bomb",
+    "description": "Throw it at an enemy within 60 ft: it does 22 to 28 fire damage to every enemy within 15 ft of them and stuns them for 1 s.",
+    "icon": "unlit-bomb",
+    "target": "enemy",
+    "range": 60,
+    "castTime": 1,
+    "school": "fire",
+    "animation": "throw",
+    "effects": [
+      {
+        "type": "damage",
+        "affects": "enemies",
+        "around": "target",
+        "radius": 15,
+        "amount": [22, 28]
+      },
+      {
+        "type": "status",
+        "affects": "enemies",
+        "around": "target",
+        "radius": 15,
+        "status": "copper-bomb-stun"
+      }
+    ]
+  },
+  "statuses": [
+    {
+      "id": "copper-bomb-stun",
+      "name": "Stunned",
+      "description": "Stunned by a bomb.",
+      "icon": "unlit-bomb",
+      "kind": "debuff",
+      "duration": 1,
+      "effects": [
+        {
+          "type": "control",
+          "control": "stun"
+        }
+      ]
+    }
+  ],
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "boar-spear",
+  "name": "Boar Spear",
+  "slot": "twoHand",
+  "weaponType": "polearm",
+  "icon": "thrown-spear",
+  "quality": "common",
+  "itemLevel": 50,
+  "requiredLevel": 5,
+  "price": 750,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

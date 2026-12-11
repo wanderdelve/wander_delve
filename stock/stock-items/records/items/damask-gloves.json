@@ -1,0 +1,16 @@
+{
+  "id": "damask-gloves",
+  "name": "Damask Gloves",
+  "slot": "hands",
+  "armorType": "cloth",
+  "colors": ["#2a4a5a", "#d0c090"],
+  "icon": "gloves",
+  "quality": "common",
+  "itemLevel": 225,
+  "requiredLevel": 40,
+  "price": 13000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

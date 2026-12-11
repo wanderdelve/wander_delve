@@ -1,0 +1,14 @@
+{
+  "id": "trainee-shield",
+  "name": "Trainee's Shield",
+  "slot": "offHand",
+  "weaponType": "shield",
+  "icon": "round-shield",
+  "quality": "common",
+  "itemLevel": 5,
+  "requiredLevel": 1,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

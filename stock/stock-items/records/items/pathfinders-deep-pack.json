@@ -1,0 +1,14 @@
+{
+  "id": "pathfinders-deep-pack",
+  "name": "Pathfinder's Deep Pack",
+  "icon": "backpack",
+  "quality": "epic",
+  "itemLevel": 300,
+  "slots": 20,
+  "colors": ["#3a4a6a", "#c8a050"],
+  "price": 400000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

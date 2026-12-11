@@ -1,0 +1,14 @@
+{
+  "id": "trainee-fist",
+  "name": "Trainee's Fist Wraps",
+  "slot": "oneHand",
+  "weaponType": "fist",
+  "icon": "fist",
+  "quality": "common",
+  "itemLevel": 5,
+  "requiredLevel": 1,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

@@ -1,0 +1,157 @@
+{
+  "id": "chest",
+  "name": "Chest",
+  "bands": [
+    {
+      "from": 1,
+      "gold": 4,
+      "gear": 0.25,
+      "pools": [
+        {
+          "chance": 0.6,
+          "items": ["small-health-potion", "small-mana-potion"],
+          "count": [1, 2]
+        },
+        {
+          "chance": 0.3,
+          "items": ["agate"]
+        },
+        {
+          "chance": 0.3,
+          "items": ["linen-cloth"],
+          "count": [2, 4]
+        }
+      ]
+    },
+    {
+      "from": 6,
+      "gold": 4,
+      "gear": 0.25,
+      "pools": [
+        {
+          "chance": 0.6,
+          "items": ["health-potion", "mana-potion"],
+          "count": [1, 2]
+        },
+        {
+          "chance": 0.3,
+          "items": ["agate", "jasper"]
+        },
+        {
+          "chance": 0.3,
+          "items": ["linen-cloth"],
+          "count": [2, 4]
+        }
+      ]
+    },
+    {
+      "from": 12,
+      "gold": 4,
+      "gear": 0.25,
+      "pools": [
+        {
+          "chance": 0.6,
+          "items": ["large-health-potion", "large-mana-potion"],
+          "count": [1, 2]
+        },
+        {
+          "chance": 0.3,
+          "items": ["jasper"]
+        },
+        {
+          "chance": 0.3,
+          "items": ["wool-cloth"],
+          "count": [2, 4]
+        }
+      ]
+    },
+    {
+      "from": 18,
+      "gold": 4,
+      "gear": 0.25,
+      "pools": [
+        {
+          "chance": 0.6,
+          "items": ["strong-health-potion", "strong-mana-potion"],
+          "count": [1, 2]
+        },
+        {
+          "chance": 0.3,
+          "items": ["carnelian"]
+        },
+        {
+          "chance": 0.3,
+          "items": ["wool-cloth"],
+          "count": [2, 4]
+        }
+      ]
+    },
+    {
+      "from": 25,
+      "gold": 4,
+      "gear": 0.25,
+      "pools": [
+        {
+          "chance": 0.6,
+          "items": ["strong-health-potion", "strong-mana-potion"],
+          "count": [1, 2]
+        },
+        {
+          "chance": 0.3,
+          "items": ["onyx"]
+        },
+        {
+          "chance": 0.3,
+          "items": ["silk-cloth"],
+          "count": [2, 4]
+        }
+      ]
+    },
+    {
+      "from": 35,
+      "gold": 4,
+      "gear": 0.25,
+      "pools": [
+        {
+          "chance": 0.6,
+          "items": ["strong-health-potion", "strong-mana-potion"],
+          "count": [1, 2]
+        },
+        {
+          "chance": 0.3,
+          "items": ["amethyst", "garnet"]
+        },
+        {
+          "chance": 0.3,
+          "items": ["velvet-cloth"],
+          "count": [2, 4]
+        }
+      ]
+    },
+    {
+      "from": 45,
+      "gold": 4,
+      "gear": 0.25,
+      "pools": [
+        {
+          "chance": 0.6,
+          "items": ["strong-health-potion", "strong-mana-potion"],
+          "count": [1, 2]
+        },
+        {
+          "chance": 0.3,
+          "items": ["garnet", "topaz"]
+        },
+        {
+          "chance": 0.3,
+          "items": ["samite-cloth"],
+          "count": [2, 4]
+        }
+      ]
+    }
+  ],
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

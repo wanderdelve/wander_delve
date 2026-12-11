@@ -1,0 +1,15 @@
+{
+  "id": "travelers-cloak",
+  "name": "Traveler's Cloak",
+  "slot": "back",
+  "colors": ["#4a5a4a", "#2e3a2e"],
+  "icon": "cape",
+  "quality": "common",
+  "itemLevel": 50,
+  "requiredLevel": 5,
+  "price": 210,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

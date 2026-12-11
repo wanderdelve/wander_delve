@@ -1,0 +1,6178 @@
+{
+  "id": "cleric",
+  "name": "Cleric",
+  "levelCurve": [
+    [1, 1.74],
+    [3, 1.42],
+    [5, 1.31],
+    [8, 1.155],
+    [10, 1.05],
+    [15, 1]
+  ],
+  "description": "A cleric of the Dream, in cloth, with mana and Depth: how deep in the Dream you are. Awake you hit and heal hardest but burn mana; deeper, mana flows back but casts slow. Fit your depth to the fight.",
+  "colors": {
+    "major": "#2b3a6b",
+    "minor": "#b9a6e8"
+  },
+  "primaryStats": ["intellect"],
+  "resources": [
+    {
+      "key": "mana",
+      "name": "Mana",
+      "kind": "mana",
+      "color": "#5a7fd8"
+    },
+    {
+      "key": "depth",
+      "name": "Depth",
+      "kind": "points",
+      "color": "#b9a6e8",
+      "max": 5,
+      "decay": 0.5
+    }
+  ],
+  "armor": [
+    {
+      "type": "cloth",
+      "level": 1
+    }
+  ],
+  "weapons": ["staff", "mace", "dagger", "wand"],
+  "offhands": ["orb"],
+  "startingGear": {
+    "weapon": "staff",
+    "offhand": "none"
+  },
+  "passives": [
+    {
+      "status": "sdepthcl",
+      "level": 1
+    },
+    {
+      "status": "sdrea3cl",
+      "level": 10
+    },
+    {
+      "status": "ssleepcl",
+      "level": 20
+    },
+    {
+      "status": "swideacl",
+      "level": 20
+    },
+    {
+      "status": "sdeepecl",
+      "level": 20
+    }
+  ],
+  "mastery": {
+    "name": "Dreamsense",
+    "description": "Reaching Awake makes mana come back faster at your next Fathomless, and reaching Fathomless makes your next Awake hit and heal harder, each for 20 s and more with mastery.",
+    "status": "sdrea2cl"
+  },
+  "specializations": [
+    {
+      "id": "slumber",
+      "name": "Slumber",
+      "role": "healer",
+      "status": "pslumbcl",
+      "description": "The healer. Forget undoes the last few seconds of an ally's hurt, and alone your Bad Dreams hurt what hits you, much more while you fight with spells.",
+      "abilities": ["forgetcl", "deeprecl", "lullabcl", "borrowcl", "sleepecl", "holdthcl", "undreacl", "echoincl", "revericl", "cleardcl"],
+      "levelCurve": [
+        [10, 1.18],
+        [15, 1.16],
+        [20, 0.94],
+        [30, 0.98],
+        [40, 0.88],
+        [50, 0.83],
+        [60, 0.8]
+      ]
+    },
+    {
+      "id": "nightmare",
+      "name": "Nightmare",
+      "role": "damage",
+      "status": "pnightcl",
+      "description": "Damage over time on many foes, with dread and fear. It lives deep, where its damage over time grows.",
+      "abilities": ["creepicl", "darkticl", "whispecl", "terrorcl", "plaguecl", "nightmcl", "feedoncl", "wakin1cl", "gnawcl00", "despaicl"],
+      "levelCurve": [
+        [15, 1],
+        [20, 0.89],
+        [30, 1],
+        [40, 0.95],
+        [50, 0.94],
+        [60, 0.9]
+      ]
+    },
+    {
+      "id": "vigil",
+      "name": "Vigil",
+      "role": "damage",
+      "status": "pvigilcl",
+      "description": "Refuses to sleep: a long, hard burn of holy light near the surface.",
+      "abilities": ["glarecl0", "insomncl", "watchfcl", "startlcl", "lanceocl", "rayofwcl", "keepwacl", "unbrokcl", "dawnchcl", "wakeupcl"],
+      "levelCurve": [
+        [10, 1.15],
+        [15, 1.19],
+        [20, 1.06],
+        [30, 1.07],
+        [40, 0.92],
+        [50, 0.89],
+        [60, 0.88]
+      ]
+    }
+  ],
+  "talents": {
+    "15": [
+      {
+        "id": "nheavycl",
+        "name": "Heavy Eyes",
+        "description": "Lull lasts 30 s.",
+        "grants": [
+          {
+            "status": "theavycl"
+          }
+        ]
+      },
+      {
+        "id": "nquickcl",
+        "name": "Quick Lull",
+        "description": "Lull is instant, but has a 15 s cooldown.",
+        "grants": [
+          {
+            "status": "tquickcl"
+          }
+        ]
+      },
+      {
+        "id": "nfarlucl",
+        "name": "Far Lull",
+        "description": "Lull reaches 120 ft.",
+        "grants": [
+          {
+            "status": "tfarlucl"
+          }
+        ]
+      },
+      {
+        "id": "nsleepcl",
+        "name": "Sleep Paralysis",
+        "specializations": {
+          "nightmare": "Learn Sleep Paralysis, holding an enemy still for 4 s."
+        },
+        "grants": [
+          {
+            "ability": "sleeppcl",
+            "spec": "nightmare"
+          }
+        ]
+      },
+      {
+        "id": "nblindcl",
+        "name": "Blinding Dawn",
+        "specializations": {
+          "vigil": "Learn Blinding Dawn, dazzling enemies within 12 ft for 4 s."
+        },
+        "grants": [
+          {
+            "ability": "blindicl",
+            "spec": "vigil"
+          }
+        ]
+      }
+    ],
+    "20": [
+      {
+        "id": "ndriftcl",
+        "name": "Drifting Step",
+        "description": "Sleepwalk has two charges.",
+        "grants": [
+          {
+            "status": "tdriftcl"
+          }
+        ]
+      },
+      {
+        "id": "ndrif1cl",
+        "name": "Drifting",
+        "description": "After Sleepwalk you move 30% faster for 3 s.",
+        "grants": [
+          {
+            "status": "tdrif1cl"
+          }
+        ]
+      },
+      {
+        "id": "ndreamcl",
+        "name": "Dream Stride",
+        "description": "Sleepwalk also frees you from what roots or slows you.",
+        "grants": [
+          {
+            "status": "tdreamcl"
+          }
+        ]
+      },
+      {
+        "id": "ndrea1cl",
+        "name": "Dream Tether",
+        "specializations": {
+          "slumber": "Learn Dream Tether, pulling an ally to your side."
+        },
+        "grants": [
+          {
+            "ability": "dreamtcl",
+            "spec": "slumber"
+          }
+        ]
+      }
+    ],
+    "25": [
+      {
+        "id": "ntidalcl",
+        "name": "Tidal",
+        "description": "Dream Bolt and Waking Light each move Depth a step further, so you swing faster.",
+        "grants": [
+          {
+            "status": "ttidalcl"
+          }
+        ]
+      },
+      {
+        "id": "nanchocl",
+        "name": "Anchored",
+        "description": "At Depth 2 and 3 you do 10% more damage and healing.",
+        "grants": [
+          {
+            "status": "tanchocl"
+          }
+        ]
+      },
+      {
+        "id": "nlucidcl",
+        "name": "Lucid",
+        "description": "Deep, your direct spells lose only half as much.",
+        "grants": [
+          {
+            "status": "tlucidcl"
+          }
+        ]
+      }
+    ],
+    "30": [
+      {
+        "id": "ndoublcl",
+        "name": "Doubled Dream",
+        "specializations": {
+          "slumber": "Soothe also puts Lullaby on.",
+          "nightmare": "Creeping Dread also puts Unease on.",
+          "vigil": "Glare also puts Watchfire on."
+        },
+        "grants": [
+          {
+            "status": "tdoublcl",
+            "spec": "slumber"
+          },
+          {
+            "status": "tdoub1cl",
+            "spec": "nightmare"
+          },
+          {
+            "status": "tdoub2cl",
+            "spec": "vigil"
+          }
+        ]
+      },
+      {
+        "id": "nrestlcl",
+        "name": "Restless Hands",
+        "specializations": {
+          "slumber": "Deep Rest heals a second ally near the first for 30%.",
+          "nightmare": "You can channel Whispers on the move.",
+          "vigil": "Lance of Morning works at Depth 1 too."
+        },
+        "grants": [
+          {
+            "status": "trestlcl",
+            "spec": "slumber"
+          },
+          {
+            "status": "trest1cl",
+            "spec": "nightmare"
+          },
+          {
+            "status": "trest2cl",
+            "spec": "vigil"
+          }
+        ]
+      },
+      {
+        "id": "nlongncl",
+        "name": "Long Night",
+        "specializations": {
+          "slumber": "Lullaby ticks 30% faster from Depth 3.",
+          "nightmare": "Dark Tide also keeps your dread on its targets 3 s longer.",
+          "vigil": "Insomnia lasts 20 s."
+        },
+        "grants": [
+          {
+            "status": "tlongncl",
+            "spec": "slumber"
+          },
+          {
+            "status": "tlong1cl",
+            "spec": "nightmare"
+          },
+          {
+            "status": "tlong2cl",
+            "spec": "vigil"
+          }
+        ]
+      }
+    ],
+    "35": [
+      {
+        "id": "nslipacl",
+        "name": "Slip Away",
+        "description": "Learn Slip Away: enemies forget you, and you take less damage for a moment.",
+        "grants": [
+          {
+            "ability": "slipawcl"
+          }
+        ]
+      },
+      {
+        "id": "nheav1cl",
+        "name": "Heavy Limbs",
+        "description": "Learn Heavy Limbs: an enemy moves half as fast for 10 s.",
+        "grants": [
+          {
+            "ability": "heavylcl"
+          }
+        ]
+      },
+      {
+        "id": "nquietcl",
+        "name": "Quiet Mind",
+        "description": "Quell also silences for 3 s.",
+        "grants": [
+          {
+            "status": "tquietcl"
+          }
+        ]
+      }
+    ],
+    "40": [
+      {
+        "id": "nsoftfcl",
+        "name": "Soft Fall",
+        "description": "Cocoon also heals you for 20% of your health.",
+        "grants": [
+          {
+            "status": "tsoftfcl"
+          }
+        ]
+      },
+      {
+        "id": "nwakincl",
+        "name": "Waking Ward",
+        "description": "Dreamward also makes its holder move 20% faster while it lasts.",
+        "grants": [
+          {
+            "status": "twakincl"
+          }
+        ]
+      },
+      {
+        "id": "nsteadcl",
+        "name": "Steadfast Dream",
+        "specializations": {
+          "slumber": "Hold the Dream on an ally also cuts your damage taken by 20%.",
+          "nightmare": "Feed on Fear heals you for twice what it does.",
+          "vigil": "Keep Watch also heals you for 15%."
+        },
+        "grants": [
+          {
+            "status": "tsteadcl",
+            "spec": "slumber"
+          },
+          {
+            "status": "tstea1cl",
+            "spec": "nightmare"
+          },
+          {
+            "status": "tstea2cl",
+            "spec": "vigil"
+          }
+        ]
+      }
+    ],
+    "45": [
+      {
+        "id": "nlongdcl",
+        "name": "Long Dawn",
+        "description": "Dawn lasts 12 s.",
+        "grants": [
+          {
+            "status": "tlongdcl"
+          }
+        ]
+      },
+      {
+        "id": "nclearcl",
+        "name": "Clear Tide",
+        "description": "Deep Tide also clears a magic effect from each ally it reaches.",
+        "grants": [
+          {
+            "status": "tclearcl"
+          }
+        ]
+      },
+      {
+        "id": "nfleetcl",
+        "name": "Fleet Dawn",
+        "description": "Dawn also makes allies move 15% faster.",
+        "grants": [
+          {
+            "status": "tfleetcl"
+          }
+        ]
+      },
+      {
+        "id": "nflee1cl",
+        "name": "Fleet Dream",
+        "description": "Learn Fleet Dream: you and allies within 30 ft move 30% faster for 6 s.",
+        "grants": [
+          {
+            "ability": "fleetdcl"
+          }
+        ]
+      }
+    ],
+    "50": [
+      {
+        "id": "nrestfcl",
+        "name": "Restful",
+        "description": "Out of combat, mana comes back 50% faster.",
+        "grants": [
+          {
+            "status": "trestfcl"
+          }
+        ]
+      },
+      {
+        "id": "ntranccl",
+        "name": "Trance",
+        "description": "Learn Trance: sink to the deepest Depth and channel for 6 s, getting back 30% of your mana.",
+        "grants": [
+          {
+            "ability": "trancecl"
+          }
+        ]
+      },
+      {
+        "id": "ndrea2cl",
+        "name": "Dreamer's Thrift",
+        "description": "At Depth 4 or deeper, Dream Bolt costs no mana.",
+        "grants": [
+          {
+            "status": "tdrea1cl"
+          }
+        ]
+      }
+    ],
+    "55": [
+      {
+        "id": "nsharpcl",
+        "name": "Sharp Light",
+        "description": "Waking Light hits 30% harder.",
+        "grants": [
+          {
+            "status": "tsharpcl"
+          }
+        ]
+      },
+      {
+        "id": "npoolocl",
+        "name": "Pool of Sleep",
+        "specializations": {
+          "slumber": "Learn Pool of Sleep, a pool on the ground for 10 s that heals allies in it every 2 s."
+        },
+        "grants": [
+          {
+            "ability": "poolofcl",
+            "spec": "slumber"
+          }
+        ]
+      },
+      {
+        "id": "nmanydcl",
+        "name": "Many Dreams",
+        "specializations": {
+          "slumber": "Sleepers' Circle heals one more ally.",
+          "nightmare": "Plague of Dreams reaches 2 more enemies.",
+          "vigil": "Dawn Chorus reaches 12 ft further."
+        },
+        "grants": [
+          {
+            "status": "tmanydcl",
+            "spec": "slumber"
+          },
+          {
+            "status": "tmany1cl",
+            "spec": "nightmare"
+          },
+          {
+            "status": "tmany2cl",
+            "spec": "vigil"
+          }
+        ]
+      },
+      {
+        "id": "nonedrcl",
+        "name": "One Dream",
+        "specializations": {
+          "slumber": "Deep Rest heals 15% more.",
+          "nightmare": "Gnaw hits 25% harder.",
+          "vigil": "Glare hits 15% harder."
+        },
+        "grants": [
+          {
+            "status": "tonedrcl",
+            "spec": "slumber"
+          },
+          {
+            "status": "toned1cl",
+            "spec": "nightmare"
+          },
+          {
+            "status": "toned2cl",
+            "spec": "vigil"
+          }
+        ]
+      }
+    ],
+    "60": [
+      {
+        "id": "nplungcl",
+        "name": "Plunge",
+        "description": "Learn Plunge: drop at once to the deepest Depth.",
+        "grants": [
+          {
+            "ability": "plungecl"
+          }
+        ]
+      },
+      {
+        "id": "nsurfacl",
+        "name": "Surface",
+        "description": "Learn Surface: snap awake at once, to Depth 0.",
+        "grants": [
+          {
+            "ability": "surfaccl"
+          }
+        ]
+      },
+      {
+        "id": "nturnicl",
+        "name": "Turning Tide",
+        "description": "Learn Plunge and Surface, sharing one 45 s cooldown.",
+        "grants": [
+          {
+            "ability": "plungecl"
+          },
+          {
+            "ability": "surfaccl"
+          },
+          {
+            "status": "tturnicl"
+          }
+        ]
+      }
+    ]
+  },
+  "abilities": [
+    {
+      "id": "dreambcl",
+      "name": "Dream Bolt",
+      "level": 1,
+      "description": "A bolt of the Dream. It sinks you a step deeper.",
+      "target": "enemy",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "spellPower": 0.525
+          }
+        },
+        {
+          "type": "resource",
+          "affects": "self",
+          "resource": "depth",
+          "amount": 1
+        }
+      ],
+      "tags": ["spell", "rotation"],
+      "icon": "crystal-ball",
+      "range": 120,
+      "castTime": 2,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 1.5
+        }
+      ],
+      "speed": 60,
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "glow",
+          "when": "cast",
+          "colors": ["#b9a6e8", "#e8e4ff"],
+          "scale": 0.5,
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "flight",
+          "colors": ["#b9a6e8", "#f4f2ff"],
+          "scale": 0.6
+        },
+        {
+          "effect": "burst",
+          "when": "impact",
+          "colors": ["#b9a6e8", "#e8e4ff"],
+          "scale": 0.6,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "dreambcl-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "dreambcl-release",
+          "when": "launch",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "dreambcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "wakingcl",
+      "name": "Waking Light",
+      "level": 1,
+      "description": "A sharp, instant flash of morning that pulls you two steps toward waking. Costs more than Dream Bolt.",
+      "target": "enemy",
+      "school": "holy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "spellPower": 0.525
+          }
+        },
+        {
+          "type": "resource",
+          "affects": "self",
+          "resource": "depth",
+          "amount": -2
+        }
+      ],
+      "tags": ["spell", "rotation"],
+      "icon": "sunbeams",
+      "range": 120,
+      "cooldown": 8,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 4
+        }
+      ],
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": ["#f0d48a", "#fffaf0"],
+          "scale": 0.4,
+          "opacity": 0.5
+        },
+        {
+          "effect": "bolt",
+          "when": "flight",
+          "colors": ["#f2b8a0", "#f0d48a"],
+          "scale": 0.48,
+          "opacity": 0.7
+        },
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": ["#f0d48a", "#fffaf0"],
+          "scale": 0.6400000000000001,
+          "fade": "out"
+        },
+        {
+          "effect": "flare",
+          "when": "impact",
+          "colors": ["#f2b8a0", "#fffaf0"],
+          "scale": 0.4,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "wakingcl-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "wakingcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "soothecl",
+      "name": "Soothe",
+      "level": 2,
+      "description": "A quick heal on you or an ally.",
+      "target": "ally",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "heal",
+          "affects": "target",
+          "amount": {
+            "spellPower": 0.882
+          }
+        }
+      ],
+      "tags": ["spell", "defensive", "heal"],
+      "icon": "healing",
+      "iconColors": ["#58c060"],
+      "range": 120,
+      "castTime": 1.5,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 6.1
+        }
+      ],
+      "animation": "castOnAlly",
+      "visuals": [
+        {
+          "effect": "glow",
+          "when": "cast",
+          "colors": ["#8fd6e0", "#d8ccf5"],
+          "scale": 0.4,
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#8fd6e0", "#f4f2ff"],
+          "scale": 0.8,
+          "direction": "up",
+          "gravity": -1.5,
+          "speed": 2,
+          "lifetime": 1.6,
+          "count": 11
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "soothecl-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "soothecl-release",
+          "when": "launch",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "soothecl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "levelCurve": [
+        [2, 0.792],
+        [5, 0.936],
+        [8, 1.098],
+        [10, 0.842],
+        [12, 0.84],
+        [15, 0.654],
+        [20, 0.714],
+        [30, 0.654],
+        [40, 0.696],
+        [50, 0.75],
+        [60, 0.858]
+      ]
+    },
+    {
+      "id": "uneasecl",
+      "name": "Unease",
+      "level": 4,
+      "description": "A seed of dread that hurts over 15 s.",
+      "target": "enemy",
+      "school": "shadow",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "suneascl"
+        }
+      ],
+      "tags": ["spell", "rotation", "dot"],
+      "icon": "despair",
+      "range": 120,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 3
+        }
+      ],
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "swirl",
+          "when": "cast",
+          "colors": ["#22142e", "#4a2a6e"],
+          "scale": 0.35,
+          "opacity": 0.6
+        },
+        {
+          "effect": "smoke",
+          "when": "impact",
+          "colors": ["#22142e", "#9a4fa0"],
+          "scale": 0.7,
+          "direction": "up",
+          "gravity": -0.8,
+          "count": 7,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "uneasecl-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "uneasecl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "lullcl00",
+      "name": "Lull",
+      "level": 6,
+      "description": "Puts an enemy to sleep for 20 s. Damage wakes it. Mechanical, elemental and undead foes never sleep.",
+      "target": "enemy",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "slullecl"
+        }
+      ],
+      "tags": ["spell", "utility"],
+      "icon": "sleepy",
+      "iconColors": ["#a070e8"],
+      "range": 90,
+      "castTime": 1.5,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 5
+        }
+      ],
+      "cooldown": 0,
+      "creatureTypes": ["beast", "humanoid", "demon", "dragonkin", "giant", "aberration", "critter"],
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "swirl",
+          "when": "cast",
+          "colors": ["#b9a6e8", "#e8e4ff"],
+          "scale": 0.5,
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#b9a6e8", "#f4f2ff"],
+          "scale": 0.8,
+          "direction": "up",
+          "gravity": -0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "lullcl00-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "lullcl00-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "notes": "creatureTypes counts for nothing in the game yet, so for now it sleeps anything."
+    },
+    {
+      "id": "dreamwcl",
+      "name": "Dreamward",
+      "level": 8,
+      "description": "Wraps you or an ally in a ward that soaks up damage for 15 s.",
+      "target": "ally",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "sdrea4cl"
+        }
+      ],
+      "tags": ["spell", "defensive"],
+      "icon": "magic-shield",
+      "iconColors": ["#4890e8"],
+      "range": 120,
+      "cooldown": 20,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 6
+        }
+      ],
+      "animation": "castOnAlly",
+      "visuals": [
+        {
+          "effect": "glow",
+          "when": "cast",
+          "colors": ["#8fd6e0", "#d8ccf5"],
+          "scale": 0.35,
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#8fd6e0", "#f4f2ff"],
+          "scale": 0.7,
+          "direction": "up",
+          "gravity": -1.5,
+          "speed": 2,
+          "lifetime": 1.6,
+          "count": 9
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "dreamwcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "touchocl",
+      "name": "Touch of Torpor",
+      "level": 3,
+      "description": "Wraps you in drowsiness for 30 min: whatever strikes you in melee attacks 10% slower for 5 s.",
+      "target": "self",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "stouchcl"
+        }
+      ],
+      "tags": ["spell", "utility"],
+      "icon": "spider-web",
+      "iconColors": ["#5aa0e8"],
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 2
+        }
+      ],
+      "requires": [
+        {
+          "inCombat": false
+        }
+      ],
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "glow",
+          "when": "cast",
+          "colors": ["#b9a6e8", "#e8e4ff"],
+          "scale": 0.5,
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "flight",
+          "colors": ["#b9a6e8", "#f4f2ff"],
+          "scale": 0.6
+        },
+        {
+          "effect": "burst",
+          "when": "impact",
+          "colors": ["#b9a6e8", "#e8e4ff"],
+          "scale": 0.6,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "touchocl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "awakencl",
+      "name": "Awaken",
+      "level": 12,
+      "description": "Out of combat, wakes a fallen ally, who comes back with half their health.",
+      "target": "ally",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "resurrect",
+          "affects": "target",
+          "health": 50
+        }
+      ],
+      "tags": ["spell", "utility"],
+      "icon": "ankh",
+      "range": 120,
+      "castTime": 8,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 20
+        }
+      ],
+      "animation": "pray",
+      "requires": [
+        {
+          "inCombat": false
+        }
+      ],
+      "visuals": [
+        {
+          "effect": "glow",
+          "when": "cast",
+          "colors": ["#f0d48a", "#e8e4ff"],
+          "scale": 0.8,
+          "opacity": 0.4
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#f0d48a", "#f4f2ff"],
+          "scale": 1.2,
+          "direction": "up",
+          "gravity": -1
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "awakencl-windup",
+          "when": "cast",
+          "loop": true,
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "awakencl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "quellcl0",
+      "name": "Quell",
+      "level": 14,
+      "description": "Stops an enemy's cast and locks it out of that school for 4 s.",
+      "target": "enemy",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "interrupt",
+          "affects": "target",
+          "lockout": 4
+        }
+      ],
+      "tags": ["spell", "utility"],
+      "icon": "silenced",
+      "iconColors": ["#c888f0"],
+      "range": 90,
+      "cooldown": 24,
+      "gcd": 0,
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "burst",
+          "when": "impact",
+          "colors": ["#b9a6e8", "#f4f2ff"],
+          "scale": 0.5,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "quellcl0-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "sleepwcl",
+      "name": "Sleepwalk",
+      "level": 16,
+      "description": "Drift 25 ft forward in a blink, a step deeper in the Dream.",
+      "target": "self",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "move",
+          "affects": "self",
+          "kind": "blink",
+          "distance": 25
+        },
+        {
+          "type": "resource",
+          "affects": "self",
+          "resource": "depth",
+          "amount": 1
+        }
+      ],
+      "tags": ["spell", "utility"],
+      "icon": "footprint",
+      "iconColors": ["#30c0a8"],
+      "cooldown": 25,
+      "gcd": 0,
+      "animation": "none",
+      "visuals": [
+        {
+          "effect": "smoke",
+          "when": "cast",
+          "colors": ["#b9a6e8", "#e8e4ff"],
+          "scale": 0.6,
+          "on": "caster",
+          "opacity": 0.4
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#b9a6e8", "#f4f2ff"],
+          "scale": 0.6,
+          "on": "caster"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "sleepwcl-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "sleepwcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "cleardcl",
+      "name": "Clear Dreams",
+      "level": 24,
+      "description": "Takes a magic effect or a disease off an ally.",
+      "target": "ally",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "dispel",
+          "affects": "target",
+          "dispels": ["magic", "disease"]
+        }
+      ],
+      "tags": ["spell", "utility"],
+      "icon": "holy-water",
+      "range": 120,
+      "cooldown": 8,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 4
+        }
+      ],
+      "animation": "castOnAlly",
+      "visuals": [
+        {
+          "effect": "glow",
+          "when": "cast",
+          "colors": ["#8fd6e0", "#d8ccf5"],
+          "scale": 0.25,
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#8fd6e0", "#f4f2ff"],
+          "scale": 0.5,
+          "direction": "up",
+          "gravity": -1.5,
+          "speed": 2,
+          "lifetime": 1.6,
+          "count": 7
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "cleardcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "cocooncl",
+      "name": "Cocoon",
+      "level": 28,
+      "description": "Wraps you in sleep: 60% less damage for 8 s, and you sink to the deepest Depth.",
+      "target": "self",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "scocoocl"
+        },
+        {
+          "type": "resource",
+          "affects": "self",
+          "resource": "depth",
+          "amount": 5
+        }
+      ],
+      "tags": ["spell", "defensive"],
+      "icon": "shield-echoes",
+      "iconColors": ["#3880e0", "#70b8f0"],
+      "cooldown": 120,
+      "gcd": 0,
+      "animation": "castSelf",
+      "visuals": [
+        {
+          "effect": "shield",
+          "when": "impact",
+          "colors": ["#b9a6e8", "#2b3a6b"],
+          "scale": 1.0,
+          "on": "caster",
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#b9a6e8", "#2b3a6b"],
+          "scale": 0.7,
+          "on": "caster"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "cocooncl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "nightvcl",
+      "name": "Night Veil",
+      "level": 32,
+      "description": "Draws night over you and allies within 40 ft: 15% less damage for 10 s.",
+      "target": "self",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "allies",
+          "status": "snightcl",
+          "radius": 120
+        }
+      ],
+      "tags": ["spell", "cooldown"],
+      "icon": "aura",
+      "iconColors": ["#3880e0", "#60a8f0"],
+      "cooldown": 180,
+      "gcd": 0,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 5
+        }
+      ],
+      "animation": "castBig",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": ["#2b3a6b", "#b9a6e8"],
+          "scale": 1.0,
+          "on": "caster",
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#2b3a6b", "#b9a6e8"],
+          "scale": 0.7,
+          "on": "caster"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "nightvcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "heavylcl",
+      "name": "Heavy Limbs",
+      "level": 35,
+      "description": "An enemy moves half as fast for 10 s, as in a dream.",
+      "target": "enemy",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "sheavycl"
+        }
+      ],
+      "tags": ["spell", "utility"],
+      "icon": "snail",
+      "iconColors": ["#9068e0"],
+      "range": 90,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 2
+        }
+      ],
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "swirl",
+          "when": "cast",
+          "colors": ["#22142e", "#4a2a6e"],
+          "scale": 0.25,
+          "opacity": 0.6
+        },
+        {
+          "effect": "smoke",
+          "when": "impact",
+          "colors": ["#22142e", "#9a4fa0"],
+          "scale": 0.5,
+          "direction": "up",
+          "gravity": -0.8,
+          "count": 5,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "heavylcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "trancecl",
+      "name": "Trance",
+      "level": 50,
+      "description": "Sink to the deepest Depth and channel for 6 s, getting back 30% of your mana.",
+      "target": "self",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "resource",
+          "affects": "self",
+          "resource": "depth",
+          "amount": 5
+        },
+        {
+          "type": "resource",
+          "affects": "self",
+          "resource": "mana",
+          "amount": {
+            "shareOf": {
+              "of": "maxResource",
+              "resource": "mana",
+              "share": 0.05
+            }
+          }
+        }
+      ],
+      "tags": ["spell", "cooldown"],
+      "icon": "meditation",
+      "iconColors": ["#d8a828"],
+      "cooldown": 180,
+      "channel": {
+        "duration": 6,
+        "ticks": 6
+      },
+      "animation": "castChannel",
+      "visuals": [
+        {
+          "effect": "motes",
+          "when": "channel",
+          "colors": ["#b9a6e8", "#e8e4ff"],
+          "scale": 0.8,
+          "on": "caster",
+          "rate": 6,
+          "duration": "cast",
+          "direction": "up",
+          "gravity": -0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "trancecl-channelLoop",
+          "when": "channel",
+          "loop": true,
+          "volume": 0.03,
+          "pitchVariation": 0.03
+        }
+      ]
+    },
+    {
+      "id": "fleetdcl",
+      "name": "Fleet Dream",
+      "level": 45,
+      "description": "You and allies within 30 ft move 30% faster for 6 s.",
+      "target": "self",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "allies",
+          "status": "sfleetcl",
+          "radius": 90
+        }
+      ],
+      "tags": ["spell", "utility"],
+      "icon": "wingfoot",
+      "iconColors": ["#48d8c8"],
+      "cooldown": 120,
+      "gcd": 0,
+      "animation": "shout",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": ["#e8e4ff", "#b9a6e8"],
+          "scale": 1.0,
+          "on": "caster",
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#e8e4ff", "#b9a6e8"],
+          "scale": 0.7,
+          "on": "caster"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "fleetdcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "plungecl",
+      "name": "Plunge",
+      "level": 60,
+      "description": "Drop at once to the deepest Depth.",
+      "target": "self",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "resource",
+          "affects": "self",
+          "resource": "depth",
+          "amount": 5
+        }
+      ],
+      "tags": ["spell", "utility", "depthTool"],
+      "icon": "orb-direction",
+      "iconColors": ["#e0b030"],
+      "cooldown": 45,
+      "gcd": 0,
+      "animation": "castSelf",
+      "visuals": [
+        {
+          "effect": "swirl",
+          "when": "impact",
+          "colors": ["#2b3a6b", "#b9a6e8"],
+          "scale": 1.0,
+          "on": "caster",
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#2b3a6b", "#b9a6e8"],
+          "scale": 0.7,
+          "on": "caster"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "plungecl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "surfaccl",
+      "name": "Surface",
+      "level": 60,
+      "description": "Snap awake at once, to Depth 0.",
+      "target": "self",
+      "school": "holy",
+      "effects": [
+        {
+          "type": "resource",
+          "affects": "self",
+          "resource": "depth",
+          "amount": -5
+        }
+      ],
+      "tags": ["spell", "utility", "depthTool"],
+      "icon": "forward-sun",
+      "iconColors": ["#f0d050"],
+      "cooldown": 45,
+      "gcd": 0,
+      "animation": "castSelf",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": ["#f0d48a", "#fffaf0"],
+          "scale": 1.0,
+          "on": "caster",
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#f0d48a", "#fffaf0"],
+          "scale": 0.7,
+          "on": "caster"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "surfaccl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "creepicl",
+      "name": "Creeping Dread",
+      "level": 10,
+      "description": "Dread that hurts over 18 s. When its bearer dies it creeps on to two enemies near it.",
+      "target": "enemy",
+      "school": "shadow",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "screepcl"
+        }
+      ],
+      "tags": ["spell", "rotation", "dot"],
+      "icon": "dread-skull",
+      "range": 120,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 3
+        }
+      ],
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "swirl",
+          "when": "cast",
+          "colors": ["#22142e", "#4a2a6e"],
+          "scale": 0.4,
+          "opacity": 0.6
+        },
+        {
+          "effect": "smoke",
+          "when": "impact",
+          "colors": ["#22142e", "#9a4fa0"],
+          "scale": 0.8,
+          "direction": "up",
+          "gravity": -0.8,
+          "count": 8,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "creepicl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "darkticl",
+      "name": "Dark Tide",
+      "level": 10,
+      "description": "For 12 s, damage over time you put on ticks 50% faster and hits 10% harder.",
+      "target": "self",
+      "school": "shadow",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sdarktcl"
+        },
+        {
+          "type": "resource",
+          "affects": "self",
+          "resource": "depth",
+          "amount": 1
+        }
+      ],
+      "tags": ["spell", "cooldown"],
+      "icon": "death-zone",
+      "iconColors": ["#e05828"],
+      "cooldown": 60,
+      "gcd": 0,
+      "animation": "castBig",
+      "visuals": [
+        {
+          "effect": "swirl",
+          "when": "impact",
+          "colors": ["#22142e", "#4a2a6e"],
+          "scale": 1.0,
+          "on": "caster",
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#22142e", "#4a2a6e"],
+          "scale": 0.7,
+          "on": "caster"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "darkticl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "whispecl",
+      "name": "Whispers",
+      "level": 14,
+      "description": "Whisper into an enemy's sleep for 3 s, hurting it each second. It sinks you a step deeper over the 3 s.",
+      "target": "enemy",
+      "school": "shadow",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "spellPower": 0.21
+          },
+          "school": "shadow"
+        },
+        {
+          "type": "resource",
+          "affects": "self",
+          "resource": "depth",
+          "amount": 0.34
+        }
+      ],
+      "tags": ["spell", "rotation"],
+      "icon": "screaming",
+      "range": 120,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 3
+        }
+      ],
+      "channel": {
+        "duration": 3,
+        "ticks": 3
+      },
+      "animation": "castChannel",
+      "visuals": [
+        {
+          "effect": "beam",
+          "when": "channel",
+          "colors": ["#22142e", "#9a4fa0"],
+          "scale": 0.5,
+          "opacity": 0.5,
+          "duration": "cast"
+        },
+        {
+          "effect": "smoke",
+          "when": "impact",
+          "colors": ["#4a2a6e", "#9a4fa0"],
+          "scale": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "whispecl-channelLoop",
+          "when": "channel",
+          "loop": true,
+          "volume": 0.03,
+          "pitchVariation": 0.03
+        }
+      ]
+    },
+    {
+      "id": "terrorcl",
+      "name": "Terror",
+      "level": 14,
+      "description": "Fills an enemy with terror for 8 s. Damage breaks it.",
+      "target": "enemy",
+      "school": "shadow",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "sterrocl"
+        }
+      ],
+      "tags": ["spell", "utility"],
+      "icon": "terror",
+      "iconColors": ["#b078f0"],
+      "range": 60,
+      "castTime": 1.5,
+      "cooldown": 30,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 4
+        }
+      ],
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "swirl",
+          "when": "cast",
+          "colors": ["#22142e", "#4a2a6e"],
+          "scale": 0.4,
+          "opacity": 0.6
+        },
+        {
+          "effect": "smoke",
+          "when": "impact",
+          "colors": ["#22142e", "#9a4fa0"],
+          "scale": 0.8,
+          "direction": "up",
+          "gravity": -0.8,
+          "count": 8,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "terrorcl-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "terrorcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "plaguecl",
+      "name": "Plague of Dreams",
+      "level": 20,
+      "description": "Spreads a plague of unease, a fifth of an Unease each, on up to 5 enemies within 36 ft of your target: for swarms. Only at Depth 0 to 2.",
+      "target": "enemy",
+      "school": "shadow",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "enemies",
+          "status": "sdrea5cl",
+          "around": "target",
+          "radius": 36,
+          "max": 5,
+          "when": [
+            {
+              "not": {
+                "state": "controlled",
+                "on": "target"
+              }
+            }
+          ]
+        }
+      ],
+      "tags": ["spell", "rotation", "dot"],
+      "icon": "poison-cloud",
+      "range": 120,
+      "castTime": 1.5,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 6
+        }
+      ],
+      "requires": [
+        {
+          "resource": "depth",
+          "below": 3
+        }
+      ],
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "smoke",
+          "when": "impact",
+          "colors": ["#22142e", "#4a2a6e"],
+          "scale": 1.4,
+          "radius": 10,
+          "count": 18,
+          "opacity": 0.5
+        },
+        {
+          "effect": "swirl",
+          "when": "cast",
+          "colors": ["#22142e", "#4a2a6e"],
+          "scale": 0.5
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "lullcl00-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "plaguecl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "nightmcl",
+      "name": "Nightmare Field",
+      "level": 30,
+      "description": "A field of bad dreams on the ground for 10 s, hurting each enemy in it a little every second: worth it on 6 or more.",
+      "target": "ground",
+      "school": "shadow",
+      "effects": [
+        {
+          "type": "effectArea",
+          "affects": "enemies",
+          "around": "ground",
+          "radius": 36,
+          "lasts": 10,
+          "every": 1,
+          "effect": {
+            "type": "damage",
+            "affects": "self",
+            "amount": {
+              "spellPower": 0.0105
+            },
+            "school": "shadow"
+          }
+        }
+      ],
+      "tags": ["spell", "cooldown"],
+      "icon": "death-zone",
+      "iconColors": ["#d84020", "#f08838"],
+      "range": 90,
+      "cooldown": 90,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 8
+        }
+      ],
+      "animation": "castGround",
+      "visuals": [
+        {
+          "effect": "decal",
+          "when": "impact",
+          "colors": ["#22142e", "#4a2a6e"],
+          "scale": 1.0,
+          "on": "ground",
+          "radius": 12,
+          "spin": 0.05,
+          "opacity": 0.5
+        },
+        {
+          "effect": "smoke",
+          "when": "impact",
+          "colors": ["#4a2a6e", "#9a4fa0"],
+          "scale": 1.5,
+          "on": "ground",
+          "radius": 10,
+          "count": 20,
+          "opacity": 0.4
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "nightmcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "feedoncl",
+      "name": "Feed on Fear",
+      "level": 34,
+      "description": "Feeds on an enemy's fear: shadow damage that heals you for all it does.",
+      "target": "enemy",
+      "school": "shadow",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "spellPower": 0.504
+          },
+          "school": "shadow",
+          "drain": 1.0
+        }
+      ],
+      "tags": ["spell", "defensive"],
+      "icon": "vampire-dracula",
+      "iconColors": ["#6098e0"],
+      "range": 90,
+      "cooldown": 20,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 4
+        }
+      ],
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "swirl",
+          "when": "cast",
+          "colors": ["#22142e", "#4a2a6e"],
+          "scale": 0.5,
+          "opacity": 0.6
+        },
+        {
+          "effect": "smoke",
+          "when": "flight",
+          "colors": ["#4a2a6e", "#9a4fa0"],
+          "scale": 0.5
+        },
+        {
+          "effect": "smoke",
+          "when": "impact",
+          "colors": ["#22142e", "#9a4fa0"],
+          "scale": 1.0,
+          "direction": "up",
+          "gravity": -0.8,
+          "count": 10,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "feedoncl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "wakin1cl",
+      "name": "Waking Nightmare",
+      "level": 40,
+      "description": "Your dread on the target breaks loose: 60% of what it has left hurts now, and a fifth of each of Unease and Creeping Dread leaps to up to 4 enemies near it. Only at Depth 0 to 2, so Nightmare surfaces to spread.",
+      "target": "enemy",
+      "school": "shadow",
+      "effects": [
+        {
+          "type": "consume",
+          "affects": "target",
+          "statuses": ["screepcl", "suneascl"],
+          "dealsLeft": 0.6,
+          "keeps": true
+        },
+        {
+          "type": "status",
+          "affects": "enemies",
+          "status": "sloos1cl",
+          "around": "target",
+          "radius": 45,
+          "max": 4,
+          "exceptTarget": true,
+          "when": [
+            {
+              "not": {
+                "state": "controlled",
+                "on": "target"
+              }
+            }
+          ]
+        },
+        {
+          "type": "status",
+          "affects": "enemies",
+          "status": "sloosecl",
+          "around": "target",
+          "radius": 45,
+          "max": 4,
+          "exceptTarget": true,
+          "when": [
+            {
+              "not": {
+                "state": "controlled",
+                "on": "target"
+              }
+            }
+          ]
+        }
+      ],
+      "tags": ["spell", "rotation", "keystone"],
+      "icon": "bleeding-eye",
+      "iconColors": ["#d8a020", "#f0d050"],
+      "range": 120,
+      "cooldown": 30,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 5
+        }
+      ],
+      "requires": [
+        {
+          "resource": "depth",
+          "below": 3
+        }
+      ],
+      "animation": "castBig",
+      "visuals": [
+        {
+          "effect": "shockwave",
+          "when": "impact",
+          "colors": ["#22142e", "#9a4fa0"],
+          "scale": 1.2
+        },
+        {
+          "effect": "smoke",
+          "when": "impact",
+          "colors": ["#4a2a6e", "#9a4fa0"],
+          "scale": 1.5,
+          "count": 24,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "wakin1cl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "sleeppcl",
+      "name": "Sleep Paralysis",
+      "level": 15,
+      "description": "Holds an enemy still for 4 s.",
+      "target": "enemy",
+      "school": "shadow",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "sslee1cl"
+        }
+      ],
+      "tags": ["spell", "utility"],
+      "icon": "sight-disabled",
+      "iconColors": ["#8860e0"],
+      "range": 60,
+      "cooldown": 45,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 3
+        }
+      ],
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "swirl",
+          "when": "cast",
+          "colors": ["#22142e", "#4a2a6e"],
+          "scale": 0.35,
+          "opacity": 0.6
+        },
+        {
+          "effect": "smoke",
+          "when": "impact",
+          "colors": ["#22142e", "#9a4fa0"],
+          "scale": 0.7,
+          "direction": "up",
+          "gravity": -0.8,
+          "count": 7,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "sleeppcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "gnawcl00",
+      "name": "Gnaw",
+      "level": 50,
+      "description": "A gnawing doubt: shadow damage that keeps your dread on the target 3 s longer.",
+      "target": "enemy",
+      "school": "shadow",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "spellPower": 0.378
+          },
+          "school": "shadow"
+        },
+        {
+          "type": "extend",
+          "affects": "target",
+          "statuses": ["screepcl", "suneascl", "sdespacl"],
+          "seconds": 3,
+          "maxShare": 1.5
+        }
+      ],
+      "tags": ["spell", "rotation"],
+      "icon": "broken-heart-zone",
+      "range": 120,
+      "castTime": 2,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 2
+        }
+      ],
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "swirl",
+          "when": "cast",
+          "colors": ["#22142e", "#4a2a6e"],
+          "scale": 0.4,
+          "opacity": 0.6
+        },
+        {
+          "effect": "smoke",
+          "when": "flight",
+          "colors": ["#4a2a6e", "#9a4fa0"],
+          "scale": 0.4
+        },
+        {
+          "effect": "smoke",
+          "when": "impact",
+          "colors": ["#22142e", "#9a4fa0"],
+          "scale": 0.8,
+          "direction": "up",
+          "gravity": -0.8,
+          "count": 8,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "gnawcl00-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "gnawcl00-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "despaicl",
+      "name": "Despair",
+      "level": 58,
+      "description": "A hit that grows with each of your dreads on the target, and leaves despair hurting it for 12 s.",
+      "target": "enemy",
+      "school": "shadow",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "spellPower": 0.252
+          },
+          "school": "shadow",
+          "perCount": {
+            "statusesFromMe": true,
+            "max": 4,
+            "add": 0.25
+          }
+        },
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "sdespacl"
+        }
+      ],
+      "tags": ["spell", "rotation", "dot"],
+      "icon": "tear-tracks",
+      "range": 120,
+      "castTime": 1.5,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 4
+        }
+      ],
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "swirl",
+          "when": "cast",
+          "colors": ["#22142e", "#4a2a6e"],
+          "scale": 0.45,
+          "opacity": 0.6
+        },
+        {
+          "effect": "smoke",
+          "when": "flight",
+          "colors": ["#4a2a6e", "#9a4fa0"],
+          "scale": 0.45
+        },
+        {
+          "effect": "smoke",
+          "when": "impact",
+          "colors": ["#22142e", "#9a4fa0"],
+          "scale": 0.9,
+          "direction": "up",
+          "gravity": -0.8,
+          "count": 9,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "lullcl00-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "despaicl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "forgetcl",
+      "name": "Forget",
+      "level": 10,
+      "description": "Instant: an ally forgets their hurt, healing all the health they lost in the last 5 s, up to 60% of their health. From Depth 3 it remembers 8 s.",
+      "target": "ally",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "heal",
+          "affects": "target",
+          "amount": {
+            "shareOf": {
+              "of": "recentHealthLost",
+              "on": "target",
+              "seconds": 5,
+              "share": 1.0,
+              "maxOfHealth": 0.6
+            }
+          },
+          "when": [
+            {
+              "resource": "depth",
+              "below": 3
+            }
+          ]
+        },
+        {
+          "type": "heal",
+          "affects": "target",
+          "amount": {
+            "shareOf": {
+              "of": "recentHealthLost",
+              "on": "target",
+              "seconds": 8,
+              "share": 1.0,
+              "maxOfHealth": 0.6
+            }
+          },
+          "when": [
+            {
+              "resource": "depth",
+              "above": 2.999
+            }
+          ]
+        }
+      ],
+      "tags": ["spell", "cooldown", "heal"],
+      "icon": "sands-of-time",
+      "iconColors": ["#48b860", "#a0d848"],
+      "range": 120,
+      "cooldown": 90,
+      "gcd": 1.5,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 9.45
+        }
+      ],
+      "animation": "castOnAlly",
+      "visuals": [
+        {
+          "effect": "glow",
+          "when": "cast",
+          "colors": ["#8fd6e0", "#d8ccf5"],
+          "scale": 0.6,
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#8fd6e0", "#f4f2ff"],
+          "scale": 1.2,
+          "direction": "up",
+          "gravity": -1.5,
+          "speed": 2,
+          "lifetime": 1.6,
+          "count": 16
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "forgetcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "notes": "The signature cooldown. It undoes recent harm by healing what the target lost less what was healed since; it cannot put back what killed them."
+    },
+    {
+      "id": "deeprecl",
+      "name": "Deep Rest",
+      "level": 10,
+      "description": "The main heal: a long, deep rest for you or an ally.",
+      "target": "ally",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "heal",
+          "affects": "target",
+          "amount": {
+            "spellPower": 1.764
+          }
+        }
+      ],
+      "tags": ["spell", "rotation", "heal"],
+      "icon": "heart-plus",
+      "iconColors": ["#48b858"],
+      "range": 120,
+      "castTime": 2.5,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 9.45
+        }
+      ],
+      "animation": "castOnAlly",
+      "visuals": [
+        {
+          "effect": "glow",
+          "when": "cast",
+          "colors": ["#8fd6e0", "#d8ccf5"],
+          "scale": 0.5,
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#8fd6e0", "#f4f2ff"],
+          "scale": 1.0,
+          "direction": "up",
+          "gravity": -1.5,
+          "speed": 2,
+          "lifetime": 1.6,
+          "count": 14
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "deeprecl-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "deeprecl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "levelCurve": [
+        [2, 0.44],
+        [5, 0.52],
+        [8, 0.61],
+        [10, 0.468],
+        [15, 0.654],
+        [20, 0.714],
+        [30, 0.654],
+        [40, 0.696],
+        [50, 0.75],
+        [60, 0.858]
+      ]
+    },
+    {
+      "id": "lullabcl",
+      "name": "Lullaby",
+      "level": 14,
+      "description": "Heals you or an ally over 15 s. You can cast it on the move.",
+      "target": "ally",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "slullacl"
+        }
+      ],
+      "tags": ["spell", "rotation", "heal", "hot"],
+      "icon": "regeneration",
+      "iconColors": ["#78d058"],
+      "range": 120,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 3.4
+        }
+      ],
+      "animation": "castOnAlly",
+      "visuals": [
+        {
+          "effect": "glow",
+          "when": "cast",
+          "colors": ["#8fd6e0", "#d8ccf5"],
+          "scale": 0.3,
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#8fd6e0", "#f4f2ff"],
+          "scale": 0.6,
+          "direction": "up",
+          "gravity": -1.5,
+          "speed": 2,
+          "lifetime": 1.6,
+          "count": 8
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "lullabcl-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "lullabcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "levelCurve": [
+        [2, 0.44],
+        [5, 0.52],
+        [8, 0.61],
+        [10, 0.468],
+        [15, 0.654],
+        [20, 0.714],
+        [30, 0.654],
+        [40, 0.696],
+        [50, 0.75],
+        [60, 0.858]
+      ]
+    },
+    {
+      "id": "borrowcl",
+      "name": "Borrowed Dread",
+      "level": 20,
+      "description": "A borrowed Creeping Dread: shadow damage over 18 s.",
+      "target": "enemy",
+      "school": "shadow",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "screepcl"
+        }
+      ],
+      "tags": ["spell", "rotation", "dot"],
+      "icon": "dread-skull",
+      "range": 120,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 3
+        }
+      ],
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "swirl",
+          "when": "cast",
+          "colors": ["#22142e", "#4a2a6e"],
+          "scale": 0.4,
+          "opacity": 0.6
+        },
+        {
+          "effect": "smoke",
+          "when": "impact",
+          "colors": ["#22142e", "#9a4fa0"],
+          "scale": 0.8,
+          "direction": "up",
+          "gravity": -0.8,
+          "count": 8,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "borrowcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "sleepecl",
+      "name": "Sleepers' Circle",
+      "level": 30,
+      "description": "Heals up to 5 injured allies within 30 ft of your target.",
+      "target": "ally",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "heal",
+          "affects": "allies",
+          "amount": {
+            "spellPower": 0.546
+          },
+          "around": "target",
+          "radius": 90,
+          "max": 5,
+          "prefers": "injured"
+        }
+      ],
+      "tags": ["spell", "rotation", "heal"],
+      "icon": "linked-rings",
+      "iconColors": ["#60c878"],
+      "range": 120,
+      "castTime": 2.5,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 8.8
+        }
+      ],
+      "animation": "castBig",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": ["#8fd6e0", "#d8ccf5"],
+          "scale": 1.4,
+          "fade": "out"
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#8fd6e0", "#f4f2ff"],
+          "scale": 1.4,
+          "radius": 10,
+          "direction": "up",
+          "gravity": -1.2,
+          "count": 24
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "sleepecl-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "sleepecl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "levelCurve": [
+        [2, 0.44],
+        [5, 0.52],
+        [8, 0.61],
+        [10, 0.468],
+        [15, 0.654],
+        [20, 0.714],
+        [30, 0.654],
+        [40, 0.696],
+        [50, 0.75],
+        [60, 0.858]
+      ]
+    },
+    {
+      "id": "holdthcl",
+      "name": "Hold the Dream",
+      "level": 34,
+      "description": "An ally takes 40% less damage for 8 s.",
+      "target": "ally",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "sholdtcl"
+        }
+      ],
+      "tags": ["spell", "defensive"],
+      "icon": "healing-shield",
+      "iconColors": ["#58a8f0"],
+      "range": 120,
+      "cooldown": 120,
+      "gcd": 0,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 3
+        }
+      ],
+      "animation": "castOnAlly",
+      "visuals": [
+        {
+          "effect": "glow",
+          "when": "cast",
+          "colors": ["#8fd6e0", "#d8ccf5"],
+          "scale": 0.45,
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#8fd6e0", "#f4f2ff"],
+          "scale": 0.9,
+          "direction": "up",
+          "gravity": -1.5,
+          "speed": 2,
+          "lifetime": 1.6,
+          "count": 12
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "holdthcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "undreacl",
+      "name": "Undreaming",
+      "level": 40,
+      "description": "You and allies within 120 ft half forget the last 8 s: each heals half the health they lost in that time, up to about a Deep Rest.",
+      "target": "self",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "heal",
+          "affects": "allies",
+          "amount": {
+            "shareOf": {
+              "of": "recentHealthLost",
+              "on": "target",
+              "seconds": 8,
+              "share": 0.5
+            },
+            "maximum": {
+              "spellPower": 1.764
+            }
+          },
+          "radius": 120
+        }
+      ],
+      "tags": ["spell", "cooldown", "heal", "keystone"],
+      "icon": "hourglass",
+      "iconColors": ["#40b050", "#98d848"],
+      "cooldown": 120,
+      "castTime": 1.5,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 10
+        }
+      ],
+      "animation": "castBig",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": ["#8fd6e0", "#d8ccf5"],
+          "scale": 1.0
+        },
+        {
+          "effect": "shockwave",
+          "when": "impact",
+          "colors": ["#8fd6e0", "#f4f2ff"],
+          "scale": 1.6,
+          "on": "caster"
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#8fd6e0", "#f4f2ff"],
+          "scale": 2.0,
+          "on": "caster",
+          "radius": 30,
+          "direction": "up",
+          "gravity": -1,
+          "count": 40
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "undreacl-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "undreacl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "levelCurve": [
+        [2, 0.44],
+        [5, 0.52],
+        [8, 0.61],
+        [10, 0.468],
+        [15, 0.654],
+        [20, 0.714],
+        [30, 0.654],
+        [40, 0.696],
+        [50, 0.75],
+        [60, 0.858]
+      ]
+    },
+    {
+      "id": "echoincl",
+      "name": "Echoing Dream",
+      "level": 46,
+      "description": "Heals an ally, and echoes on to up to 3 injured allies near them for 60% as much.",
+      "target": "ally",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "heal",
+          "affects": "target",
+          "amount": {
+            "spellPower": 0.756
+          }
+        },
+        {
+          "type": "heal",
+          "affects": "allies",
+          "amount": {
+            "spellPower": 0.4536
+          },
+          "around": "target",
+          "radius": 75,
+          "max": 3,
+          "prefers": "injured",
+          "exceptTarget": true
+        }
+      ],
+      "tags": ["spell", "rotation", "heal"],
+      "icon": "spiral-bloom",
+      "iconColors": ["#90d850"],
+      "range": 120,
+      "castTime": 2,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 7.4
+        }
+      ],
+      "animation": "castOnAlly",
+      "visuals": [
+        {
+          "effect": "glow",
+          "when": "cast",
+          "colors": ["#8fd6e0", "#d8ccf5"],
+          "scale": 0.55,
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#8fd6e0", "#f4f2ff"],
+          "scale": 1.1,
+          "direction": "up",
+          "gravity": -1.5,
+          "speed": 2,
+          "lifetime": 1.6,
+          "count": 15
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "soothecl-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "echoincl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "levelCurve": [
+        [2, 0.44],
+        [5, 0.52],
+        [8, 0.61],
+        [10, 0.468],
+        [15, 0.654],
+        [20, 0.714],
+        [30, 0.654],
+        [40, 0.696],
+        [50, 0.75],
+        [60, 0.858]
+      ]
+    },
+    {
+      "id": "revericl",
+      "name": "Reverie",
+      "level": 50,
+      "description": "For 15 s you heal 30% more and can cast while moving at any Depth.",
+      "target": "self",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "srevercl"
+        }
+      ],
+      "tags": ["spell", "cooldown"],
+      "icon": "heart-wings",
+      "iconColors": ["#70c850", "#a0d848"],
+      "cooldown": 120,
+      "gcd": 0,
+      "animation": "castBig",
+      "visuals": [
+        {
+          "effect": "glow",
+          "when": "impact",
+          "colors": ["#8fd6e0", "#d8ccf5"],
+          "scale": 1.0,
+          "on": "caster",
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#8fd6e0", "#d8ccf5"],
+          "scale": 0.7,
+          "on": "caster"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "revericl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "dreamtcl",
+      "name": "Dream Tether",
+      "level": 20,
+      "description": "Pulls an ally to your side.",
+      "target": "ally",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "move",
+          "affects": "target",
+          "kind": "pull"
+        }
+      ],
+      "tags": ["spell", "utility"],
+      "icon": "crossed-chains",
+      "iconColors": ["#20a898"],
+      "range": 90,
+      "cooldown": 60,
+      "gcd": 0,
+      "requires": [
+        {
+          "targetIs": "other"
+        }
+      ],
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "beam",
+          "when": "impact",
+          "colors": ["#8fd6e0", "#d8ccf5"],
+          "scale": 0.5,
+          "opacity": 0.5,
+          "duration": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "dreamtcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "poolofcl",
+      "name": "Pool of Sleep",
+      "level": 55,
+      "description": "A pool of sleep on the ground for 10 s that heals allies in it every 2 s.",
+      "target": "ground",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "effectArea",
+          "affects": "allies",
+          "around": "ground",
+          "radius": 36,
+          "lasts": 10,
+          "every": 2,
+          "effect": {
+            "type": "heal",
+            "affects": "self",
+            "amount": {
+              "spellPower": 0.189
+            }
+          }
+        }
+      ],
+      "tags": ["spell", "rotation", "heal"],
+      "icon": "water-drop",
+      "iconColors": ["#50c070"],
+      "range": 90,
+      "cooldown": 30,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 5.4
+        }
+      ],
+      "animation": "castGround",
+      "visuals": [
+        {
+          "effect": "decal",
+          "when": "impact",
+          "colors": ["#8fd6e0", "#d8ccf5"],
+          "scale": 1.0,
+          "on": "ground",
+          "radius": 12,
+          "spin": 0.03,
+          "opacity": 0.4
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#8fd6e0", "#f4f2ff"],
+          "scale": 1.4,
+          "on": "ground",
+          "radius": 10,
+          "direction": "up",
+          "gravity": -0.6,
+          "count": 20
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "poolofcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ],
+      "levelCurve": [
+        [2, 0.44],
+        [5, 0.52],
+        [8, 0.61],
+        [10, 0.468],
+        [15, 0.654],
+        [20, 0.714],
+        [30, 0.654],
+        [40, 0.696],
+        [50, 0.75],
+        [60, 0.858]
+      ]
+    },
+    {
+      "id": "glarecl0",
+      "name": "Glare",
+      "level": 10,
+      "description": "The heavy hit: a searing glare of morning that wakes you a step.",
+      "target": "enemy",
+      "school": "holy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "spellPower": 0.483
+          },
+          "school": "holy"
+        },
+        {
+          "type": "resource",
+          "affects": "self",
+          "resource": "depth",
+          "amount": -1
+        }
+      ],
+      "tags": ["spell", "rotation"],
+      "icon": "sun-radiations",
+      "range": 120,
+      "castTime": 2.5,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 5
+        }
+      ],
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": ["#f0d48a", "#fffaf0"],
+          "scale": 0.55,
+          "opacity": 0.5
+        },
+        {
+          "effect": "bolt",
+          "when": "flight",
+          "colors": ["#f2b8a0", "#f0d48a"],
+          "scale": 0.66,
+          "opacity": 0.7
+        },
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": ["#f0d48a", "#fffaf0"],
+          "scale": 0.8800000000000001,
+          "fade": "out"
+        },
+        {
+          "effect": "flare",
+          "when": "impact",
+          "colors": ["#f2b8a0", "#fffaf0"],
+          "scale": 0.55,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "glarecl0-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "glarecl0-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "insomncl",
+      "name": "Insomnia",
+      "level": 10,
+      "description": "Refuse to sleep: snap awake, and for 15 s do 20% more damage while being awake costs no extra mana.",
+      "target": "self",
+      "school": "holy",
+      "effects": [
+        {
+          "type": "resource",
+          "affects": "self",
+          "resource": "depth",
+          "amount": -5
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sinsomcl"
+        }
+      ],
+      "tags": ["spell", "cooldown"],
+      "icon": "tired-eye",
+      "iconColors": ["#f07830"],
+      "cooldown": 60,
+      "gcd": 0,
+      "animation": "castBig",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": ["#f0d48a", "#f2b8a0"],
+          "scale": 1.0,
+          "on": "caster",
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#f0d48a", "#f2b8a0"],
+          "scale": 0.7,
+          "on": "caster"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "insomncl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "watchfcl",
+      "name": "Watchfire",
+      "level": 14,
+      "description": "A watchfire that burns an enemy for 12 s, hotter while you're awake.",
+      "target": "enemy",
+      "school": "holy",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "target",
+          "status": "swatchcl"
+        }
+      ],
+      "tags": ["spell", "rotation", "dot"],
+      "icon": "candle-holder",
+      "range": 120,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 3
+        }
+      ],
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": ["#f0d48a", "#fffaf0"],
+          "scale": 0.3,
+          "opacity": 0.5
+        },
+        {
+          "effect": "bolt",
+          "when": "flight",
+          "colors": ["#f2b8a0", "#f0d48a"],
+          "scale": 0.36,
+          "opacity": 0.7
+        },
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": ["#f0d48a", "#fffaf0"],
+          "scale": 0.48,
+          "fade": "out"
+        },
+        {
+          "effect": "flare",
+          "when": "impact",
+          "colors": ["#f2b8a0", "#fffaf0"],
+          "scale": 0.3,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "watchfcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "startlcl",
+      "name": "Startle",
+      "level": 14,
+      "description": "A burst of light knocks enemies within 12 ft back 15 ft, and wakes you a step.",
+      "target": "self",
+      "school": "holy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "enemies",
+          "amount": {
+            "spellPower": 0.126
+          },
+          "radius": 36,
+          "school": "holy"
+        },
+        {
+          "type": "move",
+          "affects": "enemies",
+          "radius": 36,
+          "kind": "knockback",
+          "distance": 15,
+          "height": 3
+        },
+        {
+          "type": "resource",
+          "affects": "self",
+          "resource": "depth",
+          "amount": -1
+        }
+      ],
+      "tags": ["spell", "utility"],
+      "icon": "flash-grenade",
+      "iconColors": ["#b888f0"],
+      "cooldown": 25,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 4
+        }
+      ],
+      "animation": "shout",
+      "visuals": [
+        {
+          "effect": "shockwave",
+          "when": "impact",
+          "colors": ["#f0d48a", "#fffaf0"],
+          "scale": 1.0,
+          "on": "caster"
+        },
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": ["#f2b8a0", "#f0d48a"],
+          "scale": 1.2,
+          "on": "caster",
+          "fade": "out"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "startlcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "lanceocl",
+      "name": "Lance of Morning",
+      "level": 20,
+      "description": "Only while awake: an instant lance of light that hits hard.",
+      "target": "enemy",
+      "school": "holy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "spellPower": 0.42
+          },
+          "school": "holy"
+        }
+      ],
+      "tags": ["spell", "rotation"],
+      "icon": "sun-spear",
+      "range": 120,
+      "cooldown": 10,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 5
+        }
+      ],
+      "requires": [
+        {
+          "resource": "depth",
+          "below": 1
+        }
+      ],
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": ["#f0d48a", "#fffaf0"],
+          "scale": 0.5,
+          "opacity": 0.5
+        },
+        {
+          "effect": "bolt",
+          "when": "flight",
+          "colors": ["#f2b8a0", "#f0d48a"],
+          "scale": 0.6,
+          "opacity": 0.7
+        },
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": ["#f0d48a", "#fffaf0"],
+          "scale": 0.8,
+          "fade": "out"
+        },
+        {
+          "effect": "flare",
+          "when": "impact",
+          "colors": ["#f2b8a0", "#fffaf0"],
+          "scale": 0.5,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "lanceocl-release",
+          "when": "cast",
+          "volume": 0.05,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "lanceocl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "rayofwcl",
+      "name": "Ray of Waking",
+      "level": 30,
+      "description": "Channel a ray of light for 3 s, hurting an enemy each second, and wake a step as it starts.",
+      "target": "enemy",
+      "school": "holy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "target",
+          "amount": {
+            "spellPower": 0.189
+          },
+          "school": "holy"
+        },
+        {
+          "type": "resource",
+          "affects": "self",
+          "resource": "depth",
+          "amount": -0.34
+        }
+      ],
+      "tags": ["spell", "rotation"],
+      "icon": "sunbeams",
+      "range": 120,
+      "cooldown": 12,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 6
+        }
+      ],
+      "channel": {
+        "duration": 3,
+        "ticks": 3
+      },
+      "animation": "cast",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": ["#f0d48a", "#fffaf0"],
+          "scale": 0.5,
+          "opacity": 0.5
+        },
+        {
+          "effect": "beam",
+          "when": "channel",
+          "colors": ["#f2b8a0", "#f0d48a"],
+          "scale": 0.6,
+          "opacity": 0.7
+        },
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": ["#f0d48a", "#fffaf0"],
+          "scale": 0.8,
+          "fade": "out"
+        },
+        {
+          "effect": "flare",
+          "when": "impact",
+          "colors": ["#f2b8a0", "#fffaf0"],
+          "scale": 0.5,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "rayofwcl-channelLoop",
+          "when": "channel",
+          "loop": true,
+          "volume": 0.03,
+          "pitchVariation": 0.03
+        }
+      ]
+    },
+    {
+      "id": "keepwacl",
+      "name": "Keep Watch",
+      "level": 34,
+      "description": "For 8 s you take 30% less damage and can't be feared or put to sleep.",
+      "target": "self",
+      "school": "holy",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "skeepwcl"
+        }
+      ],
+      "tags": ["spell", "defensive"],
+      "icon": "eye-shield",
+      "iconColors": ["#4088e0"],
+      "cooldown": 90,
+      "gcd": 0,
+      "animation": "castSelf",
+      "visuals": [
+        {
+          "effect": "shield",
+          "when": "impact",
+          "colors": ["#f0d48a", "#f2b8a0"],
+          "scale": 1.0,
+          "on": "caster",
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#f0d48a", "#f2b8a0"],
+          "scale": 0.7,
+          "on": "caster"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "keepwacl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "unbrokcl",
+      "name": "Unbroken Vigil",
+      "level": 40,
+      "description": "For 20 s you have 10% haste, and do 15% more damage while at Depth 0 or 1.",
+      "target": "self",
+      "school": "holy",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sunbrocl"
+        }
+      ],
+      "tags": ["spell", "cooldown", "keystone"],
+      "icon": "spiked-halo",
+      "iconColors": ["#e85020", "#f08838"],
+      "cooldown": 120,
+      "gcd": 0,
+      "animation": "castBig",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": ["#f0d48a", "#fffaf0"],
+          "scale": 1.0,
+          "on": "caster",
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#f0d48a", "#fffaf0"],
+          "scale": 0.7,
+          "on": "caster"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "unbrokcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "dawnchcl",
+      "name": "Dawn Chorus",
+      "level": 46,
+      "description": "Light breaks over every enemy within 30 ft of your target, each for a fifth of a Glare: for swarms.",
+      "target": "enemy",
+      "school": "holy",
+      "effects": [
+        {
+          "type": "damage",
+          "affects": "enemies",
+          "amount": {
+            "spellPower": 0.1008
+          },
+          "around": "target",
+          "radius": 30,
+          "school": "holy"
+        }
+      ],
+      "tags": ["spell", "rotation"],
+      "icon": "heraldic-sun",
+      "range": 120,
+      "castTime": 2,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 6
+        }
+      ],
+      "animation": "castBig",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "cast",
+          "colors": ["#f0d48a", "#fffaf0"],
+          "scale": 0.65,
+          "opacity": 0.5
+        },
+        {
+          "effect": "bolt",
+          "when": "flight",
+          "colors": ["#f2b8a0", "#f0d48a"],
+          "scale": 0.78,
+          "opacity": 0.7
+        },
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": ["#f0d48a", "#fffaf0"],
+          "scale": 1.04,
+          "fade": "out"
+        },
+        {
+          "effect": "flare",
+          "when": "impact",
+          "colors": ["#f2b8a0", "#fffaf0"],
+          "scale": 0.65,
+          "opacity": 0.6
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "dawnchcl-windup",
+          "when": "cast",
+          "volume": 0.035,
+          "pitchVariation": 0.03
+        },
+        {
+          "sound": "dawnchcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "wakeupcl",
+      "name": "Wake Up",
+      "level": 50,
+      "description": "Spend all your Depth to wake fully, getting back 5% of your mana for each step.",
+      "target": "self",
+      "school": "holy",
+      "effects": [
+        {
+          "type": "resource",
+          "affects": "self",
+          "resource": "mana",
+          "amount": {
+            "perSpent": {
+              "shareOf": {
+                "of": "maxResource",
+                "resource": "mana",
+                "share": 0.05
+              }
+            }
+          }
+        }
+      ],
+      "tags": ["spell", "cooldown", "depthTool"],
+      "icon": "cross-flare",
+      "iconColors": ["#e8c040"],
+      "cooldown": 90,
+      "gcd": 0,
+      "cost": [
+        {
+          "resource": "depth",
+          "amount": 1,
+          "all": true
+        }
+      ],
+      "animation": "castSelf",
+      "visuals": [
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": ["#f0d48a", "#fffaf0"],
+          "scale": 1.0,
+          "on": "caster",
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#f0d48a", "#fffaf0"],
+          "scale": 0.7,
+          "on": "caster"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "wakeupcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "blindicl",
+      "name": "Blinding Dawn",
+      "level": 15,
+      "description": "Dazzles enemies within 12 ft for 4 s. Damage breaks it.",
+      "target": "self",
+      "school": "holy",
+      "effects": [
+        {
+          "type": "status",
+          "affects": "enemies",
+          "status": "sblindcl",
+          "radius": 36
+        }
+      ],
+      "tags": ["spell", "utility"],
+      "icon": "sun-radiations",
+      "iconColors": ["#c080f0"],
+      "cooldown": 60,
+      "cost": [
+        {
+          "resource": "mana",
+          "percent": 4
+        }
+      ],
+      "animation": "shout",
+      "visuals": [
+        {
+          "effect": "flare",
+          "when": "impact",
+          "colors": ["#f0d48a", "#fffaf0"],
+          "scale": 1.6,
+          "on": "caster"
+        },
+        {
+          "effect": "ring",
+          "when": "impact",
+          "colors": ["#f0d48a", "#fffaf0"],
+          "scale": 1.4,
+          "on": "caster",
+          "fade": "out"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "blindicl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    },
+    {
+      "id": "slipawcl",
+      "name": "Slip Away",
+      "level": 20,
+      "description": "Slip out of your foes' minds: they forget you, and you take 20% less damage for 4 s.",
+      "target": "self",
+      "school": "arcane",
+      "effects": [
+        {
+          "type": "threat",
+          "affects": "enemies",
+          "radius": 180,
+          "clear": true
+        },
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "sslippcl"
+        }
+      ],
+      "tags": ["spell", "defensive"],
+      "icon": "invisible",
+      "iconColors": ["#70b8f0"],
+      "cooldown": 60,
+      "gcd": 0,
+      "animation": "castSelf",
+      "visuals": [
+        {
+          "effect": "glow",
+          "when": "impact",
+          "colors": ["#b9a6e8", "#e8e4ff"],
+          "scale": 1.0,
+          "on": "caster",
+          "opacity": 0.5
+        },
+        {
+          "effect": "motes",
+          "when": "impact",
+          "colors": ["#b9a6e8", "#e8e4ff"],
+          "scale": 0.7,
+          "on": "caster"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "slipawcl-impact",
+          "when": "impact",
+          "volume": 0.06,
+          "pitchVariation": 0.05
+        }
+      ]
+    }
+  ],
+  "statuses": [
+    {
+      "id": "sdepthcl",
+      "name": "Depth",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "resourceRegen",
+          "resource": "mana",
+          "multiply": 0.25,
+          "when": [
+            {
+              "resource": "depth",
+              "below": 1
+            },
+            {
+              "inCombat": true
+            }
+          ]
+        },
+        {
+          "type": "modify",
+          "tag": "spell",
+          "change": "cost",
+          "resource": "mana",
+          "multiply": 1.3,
+          "when": [
+            {
+              "resource": "depth",
+              "below": 1
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "resourceRegen",
+          "resource": "mana",
+          "multiply": 0.6,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 0.999
+            },
+            {
+              "resource": "depth",
+              "below": 2
+            },
+            {
+              "inCombat": true
+            }
+          ]
+        },
+        {
+          "type": "modify",
+          "tag": "spell",
+          "change": "cost",
+          "resource": "mana",
+          "multiply": 1.15,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 0.999
+            },
+            {
+              "resource": "depth",
+              "below": 2
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "resourceRegen",
+          "resource": "mana",
+          "multiply": 1.5,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 2.999
+            },
+            {
+              "resource": "depth",
+              "below": 4
+            },
+            {
+              "inCombat": true
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "hit": "direct",
+          "multiply": 0.85,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 2.999
+            },
+            {
+              "resource": "depth",
+              "below": 4
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "healingDone",
+          "hit": "direct",
+          "multiply": 0.85,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 2.999
+            },
+            {
+              "resource": "depth",
+              "below": 4
+            }
+          ]
+        },
+        {
+          "type": "modify",
+          "tag": "spell",
+          "change": "castTime",
+          "multiply": 1.1,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 2.999
+            },
+            {
+              "resource": "depth",
+              "below": 4
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "resourceRegen",
+          "resource": "mana",
+          "multiply": 2.0,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 3.999
+            },
+            {
+              "resource": "depth",
+              "below": 5
+            },
+            {
+              "inCombat": true
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "hit": "direct",
+          "multiply": 0.72,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 3.999
+            },
+            {
+              "resource": "depth",
+              "below": 5
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "healingDone",
+          "hit": "direct",
+          "multiply": 0.72,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 3.999
+            },
+            {
+              "resource": "depth",
+              "below": 5
+            }
+          ]
+        },
+        {
+          "type": "modify",
+          "tag": "spell",
+          "change": "castTime",
+          "multiply": 1.2,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 3.999
+            },
+            {
+              "resource": "depth",
+              "below": 5
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "resourceRegen",
+          "resource": "mana",
+          "multiply": 2.5,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 4.999
+            },
+            {
+              "inCombat": true
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "hit": "direct",
+          "multiply": 0.6,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 4.999
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "healingDone",
+          "hit": "direct",
+          "multiply": 0.6,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 4.999
+            }
+          ]
+        },
+        {
+          "type": "modify",
+          "tag": "spell",
+          "change": "castTime",
+          "multiply": 1.3,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 4.999
+            }
+          ]
+        }
+      ],
+      "description": "How deep in the Dream you are. Awake (0) your spells cost more and mana barely comes back in a fight. Deeper, mana comes back faster, but casts slow and direct hits and heals weaken. Damage and healing over time keep their strength at any depth. Only your spells move you.",
+      "notes": "Steps: 0 Awake: regen x0.25, cost x1.3, direct x1, cast x1, 1 Wakeful: regen x0.6, cost x1.15, direct x1, cast x1, 2 Drowsing: regen x1.0, cost x1, direct x1, cast x1, 3 Dreaming: regen x1.5, cost x1, direct x0.85, cast x1.1, 4 Deep: regen x2.0, cost x1, direct x0.72, cast x1.2, 5 Fathomless: regen x2.5, cost x1, direct x0.6, cast x1.3. Mana regen changes only in combat, so refilling between fights stays at the usual 50 s."
+    },
+    {
+      "id": "ssleepcl",
+      "name": "Sleepwalking",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "tag": "spell",
+          "overrides": {
+            "castWhileMoving": true
+          },
+          "when": [
+            {
+              "resource": "depth",
+              "above": 3.999
+            }
+          ]
+        }
+      ],
+      "description": "At Depth 4 or deeper you can cast while moving."
+    },
+    {
+      "id": "swideacl",
+      "name": "Wide Awake",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "multiply": 1.15,
+          "when": [
+            {
+              "resource": "depth",
+              "below": 1
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "healingDone",
+          "multiply": 1.15,
+          "when": [
+            {
+              "resource": "depth",
+              "below": 1
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "multiply": 1.08,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 0.999
+            },
+            {
+              "resource": "depth",
+              "below": 2
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "healingDone",
+          "multiply": 1.08,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 0.999
+            },
+            {
+              "resource": "depth",
+              "below": 2
+            }
+          ]
+        }
+      ],
+      "description": "Awake, you do 15% more damage and healing, and 8% more at Depth 1."
+    },
+    {
+      "id": "sdreamcl",
+      "name": "Dreamsense: Deep",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "resourceRegen",
+          "resource": "mana",
+          "mastery": 2,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 4.999
+            }
+          ]
+        }
+      ],
+      "description": "You woke fully: at Fathomless in the next 20 s, mana comes back faster, more with mastery.",
+      "icon": "night-sleep",
+      "duration": 20
+    },
+    {
+      "id": "sdrea1cl",
+      "name": "Dreamsense: Bright",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "mastery": 1,
+          "when": [
+            {
+              "resource": "depth",
+              "below": 1
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "healingDone",
+          "mastery": 1,
+          "when": [
+            {
+              "resource": "depth",
+              "below": 1
+            }
+          ]
+        }
+      ],
+      "description": "You touched the deepest Dream: Awake in the next 20 s, you do more damage and healing, more with mastery.",
+      "icon": "sun",
+      "duration": 20
+    },
+    {
+      "id": "sdrea2cl",
+      "name": "Dreamsense",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "cast",
+          "tag": "spell",
+          "when": [
+            {
+              "resource": "depth",
+              "below": 1
+            }
+          ],
+          "effect": {
+            "type": "status",
+            "affects": "self",
+            "status": "sdreamcl"
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "cast",
+          "tag": "spell",
+          "when": [
+            {
+              "resource": "depth",
+              "above": 4.999
+            }
+          ],
+          "effect": {
+            "type": "status",
+            "affects": "self",
+            "status": "sdrea1cl"
+          }
+        }
+      ],
+      "notes": "Casting at Awake gives Deep, which helps only at Fathomless; casting at Fathomless gives Bright, which helps only Awake."
+    },
+    {
+      "id": "sbeendcl",
+      "name": "Been Deep",
+      "kind": "hidden",
+      "effects": [],
+      "notes": "You reached Depth 3 since you were last awake."
+    },
+    {
+      "id": "sdawncl0",
+      "name": "Dawn",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "haste",
+          "add": 10
+        }
+      ],
+      "description": "A Cleric surfaced: 10% haste.",
+      "icon": "sunrise",
+      "duration": 8
+    },
+    {
+      "id": "sdeeptcl",
+      "name": "Deep Tide",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 2,
+          "does": "heal",
+          "amount": {
+            "maxHealth": 0.03
+          }
+        }
+      ],
+      "description": "A Cleric reached the deepest Dream: healing 15% of your health over 10 s.",
+      "icon": "wave-crest",
+      "duration": 10
+    },
+    {
+      "id": "sdrea3cl",
+      "name": "Dream Tides",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "cast",
+          "tag": "spell",
+          "when": [
+            {
+              "resource": "depth",
+              "above": 2.999
+            }
+          ],
+          "effect": {
+            "type": "status",
+            "affects": "self",
+            "status": "sbeendcl"
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "cast",
+          "tag": "spell",
+          "cooldown": 30,
+          "when": [
+            {
+              "resource": "depth",
+              "below": 1
+            },
+            {
+              "status": "sbeendcl",
+              "on": "self"
+            }
+          ],
+          "effect": {
+            "type": "status",
+            "affects": "allies",
+            "status": "sdawncl0",
+            "radius": 120
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "cast",
+          "tag": "spell",
+          "when": [
+            {
+              "resource": "depth",
+              "below": 1
+            }
+          ],
+          "effect": {
+            "type": "consume",
+            "affects": "self",
+            "status": "sbeendcl"
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "cast",
+          "tag": "spell",
+          "cooldown": 45,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 4.999
+            }
+          ],
+          "effect": {
+            "type": "status",
+            "affects": "allies",
+            "status": "sdeeptcl",
+            "radius": 120
+          }
+        }
+      ],
+      "icon": "wave-crest",
+      "description": "Surfacing from Depth 3 or deeper gives you and allies within 120 ft 10% haste for 8 s, at most every 30 s. Reaching Fathomless heals you and them 15% of health over 10 s, at most every 45 s.",
+      "notes": "The group buff, earned by play. Each fires on a spell cast at that Depth."
+    },
+    {
+      "id": "suneascl",
+      "name": "Unease",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 3,
+          "does": "damage",
+          "school": "shadow",
+          "amount": {
+            "spellPower": 0.0504
+          }
+        }
+      ],
+      "description": "Taking shadow damage over time.",
+      "icon": "despair",
+      "duration": 15,
+      "dispel": "magic",
+      "stacking": "refresh",
+      "aura": {
+        "effect": "smoke",
+        "colors": ["#22142e", "#4a2a6e"],
+        "scale": 0.6,
+        "opacity": 0.25,
+        "duration": "status",
+        "count": 4
+      }
+    },
+    {
+      "id": "slullecl",
+      "name": "Lulled",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "control",
+          "control": "incapacitate"
+        }
+      ],
+      "description": "Asleep. Damage wakes it.",
+      "icon": "sleepy",
+      "iconColors": ["#a070e8"],
+      "duration": 20,
+      "dispel": "magic",
+      "breaksOn": ["damage"],
+      "tags": ["sleep"],
+      "aura": {
+        "effect": "motes",
+        "colors": ["#b9a6e8", "#e8e4ff"],
+        "scale": 0.6,
+        "opacity": 0.25,
+        "duration": "status",
+        "direction": "up",
+        "gravity": -0.5,
+        "rate": 3
+      }
+    },
+    {
+      "id": "sdrea4cl",
+      "name": "Dreamward",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "absorb",
+          "amount": {
+            "spellPower": 0.84
+          }
+        }
+      ],
+      "description": "Soaking up damage.",
+      "icon": "magic-shield",
+      "iconColors": ["#4890e8"],
+      "duration": 15,
+      "aura": {
+        "effect": "shield",
+        "colors": ["#b9a6e8", "#e8e4ff"],
+        "scale": 0.6,
+        "opacity": 0.25,
+        "duration": "status"
+      }
+    },
+    {
+      "id": "storpocl",
+      "name": "Torpor",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "attackSpeed",
+          "multiply": 0.9
+        }
+      ],
+      "description": "Attacking 10% slower.",
+      "icon": "spider-web",
+      "duration": 5,
+      "stacking": "refresh",
+      "dispel": "magic",
+      "aura": {
+        "effect": "motes",
+        "colors": ["#b9a6e8", "#e8e4ff"],
+        "scale": 0.6,
+        "opacity": 0.25,
+        "duration": "status",
+        "direction": "down",
+        "gravity": 0.3,
+        "rate": 2
+      }
+    },
+    {
+      "id": "stouchcl",
+      "name": "Touch of Torpor",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "trigger",
+          "on": "takeDamage",
+          "hit": "melee",
+          "effect": {
+            "type": "status",
+            "affects": "target",
+            "status": "storpocl"
+          }
+        }
+      ],
+      "description": "Whatever strikes you in melee attacks 10% slower for 5 s.",
+      "icon": "spider-web",
+      "iconColors": ["#5aa0e8"],
+      "duration": 1800,
+      "notes": "Brings cloth level with a leather caster in close: a 10% slower swing takes about as much off as leather armor over cloth."
+    },
+    {
+      "id": "scocoocl",
+      "name": "Cocoon",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 0.4
+        }
+      ],
+      "description": "Taking 60% less damage.",
+      "icon": "shield-echoes",
+      "iconColors": ["#3880e0", "#70b8f0"],
+      "duration": 8,
+      "aura": {
+        "effect": "shield",
+        "colors": ["#b9a6e8", "#2b3a6b"],
+        "scale": 0.6,
+        "opacity": 0.35,
+        "duration": "status"
+      }
+    },
+    {
+      "id": "snightcl",
+      "name": "Night Veil",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 0.85
+        }
+      ],
+      "description": "Taking 15% less damage.",
+      "icon": "aura",
+      "iconColors": ["#3880e0", "#60a8f0"],
+      "duration": 10,
+      "aura": {
+        "effect": "glow",
+        "colors": ["#2b3a6b", "#b9a6e8"],
+        "scale": 0.6,
+        "opacity": 0.2,
+        "duration": "status"
+      }
+    },
+    {
+      "id": "sheavycl",
+      "name": "Heavy Limbs",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "movementSpeed",
+          "multiply": 0.5
+        }
+      ],
+      "description": "Moving 50% slower.",
+      "icon": "snail",
+      "iconColors": ["#9068e0"],
+      "duration": 10,
+      "dispel": "magic"
+    },
+    {
+      "id": "sfleetcl",
+      "name": "Fleet Dream",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "movementSpeed",
+          "multiply": 1.3
+        }
+      ],
+      "description": "Moving 30% faster.",
+      "icon": "wingfoot",
+      "iconColors": ["#48d8c8"],
+      "duration": 6
+    },
+    {
+      "id": "screepcl",
+      "name": "Creeping Dread",
+      "kind": "debuff",
+      "icon": "dread-skull",
+      "duration": 18,
+      "dispel": "magic",
+      "stacking": "refresh",
+      "description": "Taking shadow damage over time. When it dies, the dread creeps to two enemies near it.",
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 3,
+          "does": "damage",
+          "school": "shadow",
+          "amount": {
+            "spellPower": 0.1386
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "holderDies",
+          "effect": {
+            "type": "castAbility",
+            "affects": "enemies",
+            "radius": 90,
+            "max": 2,
+            "ability": "creepicl",
+            "free": true,
+            "when": [
+              {
+                "not": {
+                  "state": "controlled",
+                  "on": "target"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "aura": {
+        "effect": "smoke",
+        "colors": ["#22142e", "#9a4fa0"],
+        "scale": 0.6,
+        "opacity": 0.25,
+        "duration": "status",
+        "count": 5
+      },
+      "notes": "holderDies never fires yet, so it does not spread. It is the spec's way to carry damage from one pull to the next."
+    },
+    {
+      "id": "sdarktcl",
+      "name": "Dark Tide",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "modify",
+          "tag": "dot",
+          "change": "tickRate",
+          "multiply": 1.5
+        },
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "hit": "periodic",
+          "multiply": 1.1
+        }
+      ],
+      "description": "Your damage over time ticks 50% faster and hits 10% harder.",
+      "icon": "death-zone",
+      "iconColors": ["#e05828"],
+      "duration": 12,
+      "aura": {
+        "effect": "smoke",
+        "colors": ["#22142e", "#4a2a6e"],
+        "scale": 0.6,
+        "opacity": 0.25,
+        "duration": "status",
+        "count": 6
+      }
+    },
+    {
+      "id": "sterrocl",
+      "name": "Terror",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "control",
+          "control": "fear"
+        }
+      ],
+      "description": "Terrified. Damage breaks it.",
+      "icon": "terror",
+      "iconColors": ["#b078f0"],
+      "duration": 8,
+      "dispel": "magic",
+      "aura": {
+        "effect": "smoke",
+        "colors": ["#22142e", "#9a4fa0"],
+        "scale": 0.6,
+        "opacity": 0.25,
+        "duration": "status",
+        "count": 4
+      }
+    },
+    {
+      "id": "sdrea5cl",
+      "name": "Dream Plague",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 3,
+          "does": "damage",
+          "school": "shadow",
+          "amount": {
+            "spellPower": 0.0101
+          }
+        }
+      ],
+      "description": "Taking a little shadow damage over time.",
+      "icon": "poison-cloud",
+      "duration": 15,
+      "dispel": "magic",
+      "stacking": "refresh",
+      "aura": {
+        "effect": "smoke",
+        "colors": ["#22142e", "#4a2a6e"],
+        "scale": 0.6,
+        "opacity": 0.25,
+        "duration": "status",
+        "count": 3
+      }
+    },
+    {
+      "id": "sloosecl",
+      "name": "Loosed Dread",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 3,
+          "does": "damage",
+          "school": "shadow",
+          "amount": {
+            "spellPower": 0.0277
+          }
+        }
+      ],
+      "description": "Taking a little shadow damage over time.",
+      "icon": "dread-skull",
+      "iconColors": ["#d8a020", "#f0d050"],
+      "duration": 18,
+      "dispel": "magic",
+      "stacking": "refresh",
+      "aura": {
+        "effect": "smoke",
+        "colors": ["#22142e", "#4a2a6e"],
+        "scale": 0.6,
+        "opacity": 0.25,
+        "duration": "status",
+        "count": 3
+      }
+    },
+    {
+      "id": "sloos1cl",
+      "name": "Loosed Unease",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 3,
+          "does": "damage",
+          "school": "shadow",
+          "amount": {
+            "spellPower": 0.0101
+          }
+        }
+      ],
+      "description": "Taking a little shadow damage over time.",
+      "icon": "despair",
+      "iconColors": ["#d8a020", "#f0d050"],
+      "duration": 15,
+      "dispel": "magic",
+      "stacking": "refresh",
+      "aura": {
+        "effect": "smoke",
+        "colors": ["#22142e", "#4a2a6e"],
+        "scale": 0.6,
+        "opacity": 0.25,
+        "duration": "status",
+        "count": 3
+      }
+    },
+    {
+      "id": "sslee1cl",
+      "name": "Sleep Paralysis",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "control",
+          "control": "stun"
+        }
+      ],
+      "description": "Stuck still.",
+      "icon": "sight-disabled",
+      "iconColors": ["#8860e0"],
+      "duration": 4
+    },
+    {
+      "id": "sdespacl",
+      "name": "Despair",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 2,
+          "does": "damage",
+          "school": "shadow",
+          "amount": {
+            "spellPower": 0.0504
+          }
+        }
+      ],
+      "description": "Taking shadow damage over time.",
+      "icon": "tear-tracks",
+      "duration": 12,
+      "dispel": "magic",
+      "stacking": "refresh"
+    },
+    {
+      "id": "pnightcl",
+      "name": "Nightmare",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "hit": "periodic",
+          "multiply": 1.15,
+          "param": "deep",
+          "when": [
+            {
+              "resource": "depth",
+              "above": 2.999
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "multiply": 1.0,
+          "param": "spec"
+        }
+      ],
+      "notes": "Lives deep: its damage over time does not weaken with Depth, and from Depth 3 it is stronger."
+    },
+    {
+      "id": "sstirrcl",
+      "name": "Stirred Dreams",
+      "kind": "buff",
+      "effects": [],
+      "description": "Your Bad Dreams hurt attackers much more, for each stack.",
+      "icon": "spiked-halo",
+      "duration": 5,
+      "stacking": "stack",
+      "maxStacks": 3,
+      "aura": {
+        "effect": "motes",
+        "colors": ["#8fd6e0", "#d8ccf5"],
+        "scale": 0.6,
+        "opacity": 0.25,
+        "duration": "status",
+        "rate": 2
+      }
+    },
+    {
+      "id": "slullacl",
+      "name": "Lullaby",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 3,
+          "does": "heal",
+          "amount": {
+            "spellPower": 0.1386
+          }
+        }
+      ],
+      "description": "Healing over time.",
+      "icon": "regeneration",
+      "iconColors": ["#78d058"],
+      "duration": 15,
+      "dispel": "magic",
+      "stacking": "refresh",
+      "aura": {
+        "effect": "motes",
+        "colors": ["#8fd6e0", "#d8ccf5"],
+        "scale": 0.6,
+        "opacity": 0.25,
+        "duration": "status",
+        "direction": "up",
+        "gravity": -0.4,
+        "rate": 2
+      }
+    },
+    {
+      "id": "sholdtcl",
+      "name": "Hold the Dream",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 0.6
+        }
+      ],
+      "description": "Taking 40% less damage.",
+      "icon": "healing-shield",
+      "iconColors": ["#58a8f0"],
+      "duration": 8,
+      "aura": {
+        "effect": "shield",
+        "colors": ["#8fd6e0", "#d8ccf5"],
+        "scale": 0.6,
+        "opacity": 0.3,
+        "duration": "status"
+      }
+    },
+    {
+      "id": "srevercl",
+      "name": "Reverie",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "healingDone",
+          "multiply": 1.3
+        },
+        {
+          "type": "modify",
+          "tag": "spell",
+          "overrides": {
+            "castWhileMoving": true
+          }
+        }
+      ],
+      "description": "Healing 30% more, and casting on the move.",
+      "icon": "heart-wings",
+      "iconColors": ["#70c850", "#a0d848"],
+      "duration": 15,
+      "aura": {
+        "effect": "glow",
+        "colors": ["#8fd6e0", "#d8ccf5"],
+        "scale": 0.6,
+        "opacity": 0.3,
+        "duration": "status"
+      }
+    },
+    {
+      "id": "pslumbcl",
+      "name": "Slumber",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "healingDone",
+          "multiply": 1.1
+        },
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "multiply": 0.72,
+          "param": "spec"
+        },
+        {
+          "type": "stat",
+          "stat": "healingDone",
+          "hit": "periodic",
+          "multiply": 1.15,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 2.999
+            }
+          ]
+        },
+        {
+          "type": "trigger",
+          "on": "takeDamage",
+          "hit": "melee",
+          "effect": {
+            "type": "damage",
+            "affects": "target",
+            "school": "arcane",
+            "amount": {
+              "spellPower": 0.0126
+            }
+          }
+        },
+        {
+          "type": "trigger",
+          "on": "takeDamage",
+          "hit": "melee",
+          "effect": {
+            "type": "damage",
+            "affects": "target",
+            "school": "arcane",
+            "amount": {
+              "spellPower": 0.0336
+            }
+          },
+          "when": [
+            {
+              "status": "sstirrcl",
+              "on": "self",
+              "stacks": 1
+            }
+          ]
+        },
+        {
+          "type": "trigger",
+          "on": "takeDamage",
+          "hit": "melee",
+          "effect": {
+            "type": "damage",
+            "affects": "target",
+            "school": "arcane",
+            "amount": {
+              "spellPower": 0.0336
+            }
+          },
+          "when": [
+            {
+              "status": "sstirrcl",
+              "on": "self",
+              "stacks": 2
+            }
+          ]
+        },
+        {
+          "type": "trigger",
+          "on": "takeDamage",
+          "hit": "melee",
+          "effect": {
+            "type": "damage",
+            "affects": "target",
+            "school": "arcane",
+            "amount": {
+              "spellPower": 0.0336
+            }
+          },
+          "when": [
+            {
+              "status": "sstirrcl",
+              "on": "self",
+              "stacks": 3
+            }
+          ]
+        },
+        {
+          "type": "trigger",
+          "on": "dealDamage",
+          "tag": "spell",
+          "hit": "main",
+          "effect": {
+            "type": "status",
+            "affects": "self",
+            "status": "sstirrcl"
+          }
+        }
+      ],
+      "notes": "Healing over time grows from Depth 3. Bad Dreams, its thorns: melee attackers take a little each hit, much more for each stack of Stirred Dreams that damaging spells give."
+    },
+    {
+      "id": "sinsomcl",
+      "name": "Insomnia",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "multiply": 1.2
+        },
+        {
+          "type": "modify",
+          "tag": "spell",
+          "change": "cost",
+          "resource": "mana",
+          "multiply": 0.77,
+          "when": [
+            {
+              "resource": "depth",
+              "below": 2
+            }
+          ]
+        }
+      ],
+      "description": "20% more damage, and being awake costs no extra mana.",
+      "icon": "tired-eye",
+      "iconColors": ["#f07830"],
+      "duration": 15,
+      "aura": {
+        "effect": "ring",
+        "colors": ["#f0d48a", "#f2b8a0"],
+        "scale": 0.6,
+        "opacity": 0.25,
+        "duration": "status"
+      }
+    },
+    {
+      "id": "swatchcl",
+      "name": "Watchfire",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 2,
+          "does": "damage",
+          "school": "holy",
+          "amount": {
+            "spellPower": 0.0588
+          }
+        }
+      ],
+      "description": "Burning in holy light.",
+      "icon": "candle-holder",
+      "duration": 12,
+      "dispel": "magic",
+      "stacking": "refresh",
+      "aura": {
+        "effect": "embers",
+        "colors": ["#f0d48a", "#f2b8a0"],
+        "scale": 0.6,
+        "opacity": 0.25,
+        "duration": "status",
+        "rate": 3
+      }
+    },
+    {
+      "id": "skeepwcl",
+      "name": "Keep Watch",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 0.7
+        },
+        {
+          "type": "immune",
+          "controls": ["fear", "sleep", "incapacitate"]
+        }
+      ],
+      "description": "Taking 30% less damage, and you can't be feared or put to sleep.",
+      "icon": "eye-shield",
+      "iconColors": ["#4088e0"],
+      "duration": 8,
+      "aura": {
+        "effect": "shield",
+        "colors": ["#f0d48a", "#f2b8a0"],
+        "scale": 0.6,
+        "opacity": 0.3,
+        "duration": "status"
+      }
+    },
+    {
+      "id": "sunbrocl",
+      "name": "Unbroken Vigil",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "multiply": 1.15,
+          "when": [
+            {
+              "resource": "depth",
+              "below": 2
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "haste",
+          "add": 10
+        }
+      ],
+      "description": "10% haste, and 15% more damage while at Depth 0 or 1.",
+      "icon": "spiked-halo",
+      "iconColors": ["#e85020", "#f08838"],
+      "duration": 20,
+      "aura": {
+        "effect": "ring",
+        "colors": ["#f0d48a", "#fffaf0"],
+        "scale": 0.6,
+        "opacity": 0.3,
+        "duration": "status"
+      }
+    },
+    {
+      "id": "sblindcl",
+      "name": "Blinding Dawn",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "control",
+          "control": "disorient"
+        }
+      ],
+      "description": "Dazzled. Damage breaks it.",
+      "icon": "sight-disabled",
+      "iconColors": ["#c080f0"],
+      "duration": 4
+    },
+    {
+      "id": "pvigilcl",
+      "name": "Vigil",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "statuses": ["swatchcl"],
+          "multiply": 1.3,
+          "when": [
+            {
+              "resource": "depth",
+              "below": 2
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "multiply": 0.85,
+          "param": "spec"
+        },
+        {
+          "type": "modify",
+          "tag": "spell",
+          "change": "cost",
+          "resource": "mana",
+          "multiply": 0.9,
+          "when": [
+            {
+              "resource": "depth",
+              "below": 2
+            }
+          ]
+        }
+      ],
+      "notes": "Burns near the surface: Watchfire hotter and the awake cost lighter at Depth 0 or 1."
+    },
+    {
+      "id": "sslippcl",
+      "name": "Slipped Away",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageTaken",
+          "multiply": 0.8
+        }
+      ],
+      "description": "Taking 20% less damage.",
+      "icon": "invisible",
+      "iconColors": ["#70b8f0"],
+      "duration": 4
+    },
+    {
+      "id": "sdriftcl",
+      "name": "Drifting",
+      "kind": "buff",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "movementSpeed",
+          "multiply": 1.3
+        }
+      ],
+      "description": "Moving 30% faster.",
+      "icon": "wingfoot",
+      "duration": 3
+    },
+    {
+      "id": "srootecl",
+      "name": "Rooted in Sleep",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "control",
+          "control": "root"
+        }
+      ],
+      "description": "Held in place.",
+      "icon": "snail",
+      "duration": 2
+    },
+    {
+      "id": "theavycl",
+      "name": "Heavy Eyes",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["slullecl"],
+          "change": "duration",
+          "add": 10
+        }
+      ]
+    },
+    {
+      "id": "tquickcl",
+      "name": "Quick Lull",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["lullcl00"],
+          "change": "castTime",
+          "add": -1.5
+        },
+        {
+          "type": "modify",
+          "abilities": ["lullcl00"],
+          "change": "cooldown",
+          "add": 15
+        }
+      ]
+    },
+    {
+      "id": "tfarlucl",
+      "name": "Far Lull",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["lullcl00"],
+          "change": "range",
+          "add": 30
+        }
+      ]
+    },
+    {
+      "id": "tdriftcl",
+      "name": "Drifting Step",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["sleepwcl"],
+          "change": "charges",
+          "add": 1
+        }
+      ]
+    },
+    {
+      "id": "tdrif1cl",
+      "name": "Drifting",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["sleepwcl"],
+          "addEffects": [
+            {
+              "type": "status",
+              "affects": "self",
+              "status": "sdriftcl"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tdreamcl",
+      "name": "Dream Stride",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["sleepwcl"],
+          "addEffects": [
+            {
+              "type": "dispel",
+              "affects": "self",
+              "dispels": ["root", "slow"],
+              "count": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ttidalcl",
+      "name": "Tidal",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["dreambcl"],
+          "addEffects": [
+            {
+              "type": "resource",
+              "affects": "self",
+              "resource": "depth",
+              "amount": 1
+            }
+          ]
+        },
+        {
+          "type": "modify",
+          "abilities": ["wakingcl"],
+          "addEffects": [
+            {
+              "type": "resource",
+              "affects": "self",
+              "resource": "depth",
+              "amount": -1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tanchocl",
+      "name": "Anchored",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "multiply": 1.1,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 1.999
+            },
+            {
+              "resource": "depth",
+              "below": 3
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "healingDone",
+          "multiply": 1.1,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 1.999
+            },
+            {
+              "resource": "depth",
+              "below": 3
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "multiply": 1.1,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 2.999
+            },
+            {
+              "resource": "depth",
+              "below": 4
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "healingDone",
+          "multiply": 1.1,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 2.999
+            },
+            {
+              "resource": "depth",
+              "below": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tlucidcl",
+      "name": "Lucid",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "hit": "direct",
+          "multiply": 1.085,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 2.999
+            },
+            {
+              "resource": "depth",
+              "below": 4
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "hit": "direct",
+          "multiply": 1.179,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 3.999
+            },
+            {
+              "resource": "depth",
+              "below": 5
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "damageDone",
+          "hit": "direct",
+          "multiply": 1.291,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 4.999
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "healingDone",
+          "hit": "direct",
+          "multiply": 1.085,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 2.999
+            },
+            {
+              "resource": "depth",
+              "below": 4
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "healingDone",
+          "hit": "direct",
+          "multiply": 1.179,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 3.999
+            },
+            {
+              "resource": "depth",
+              "below": 5
+            }
+          ]
+        },
+        {
+          "type": "stat",
+          "stat": "healingDone",
+          "hit": "direct",
+          "multiply": 1.291,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 4.999
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tdoublcl",
+      "name": "Doubled Dream slumber",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["soothecl"],
+          "addEffects": [
+            {
+              "type": "status",
+              "affects": "target",
+              "status": "slullacl"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tdoub1cl",
+      "name": "Doubled Dream nightmare",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["creepicl"],
+          "addEffects": [
+            {
+              "type": "status",
+              "affects": "target",
+              "status": "suneascl"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tdoub2cl",
+      "name": "Doubled Dream vigil",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["glarecl0"],
+          "addEffects": [
+            {
+              "type": "status",
+              "affects": "target",
+              "status": "swatchcl"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trestlcl",
+      "name": "Restless Hands slumber",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["deeprecl"],
+          "overrides": {
+            "extraTargets": {
+              "max": 1,
+              "radius": 30,
+              "share": 0.3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "trest1cl",
+      "name": "Restless Hands nightmare",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["whispecl"],
+          "overrides": {
+            "castWhileMoving": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "trest2cl",
+      "name": "Restless Hands vigil",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["lanceocl"],
+          "overrides": {
+            "requires": [
+              {
+                "resource": "depth",
+                "below": 2
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "tlongncl",
+      "name": "Long Night slumber",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["slullacl"],
+          "change": "tickRate",
+          "multiply": 1.3,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 2.999
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tlong1cl",
+      "name": "Long Night nightmare",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["darkticl"],
+          "addEffects": [
+            {
+              "type": "extend",
+              "affects": "enemies",
+              "holding": ["screepcl", "suneascl"],
+              "statuses": ["screepcl", "suneascl"],
+              "seconds": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tlong2cl",
+      "name": "Long Night vigil",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["sinsomcl"],
+          "change": "duration",
+          "add": 5
+        }
+      ]
+    },
+    {
+      "id": "squellcl",
+      "name": "Quelled",
+      "kind": "debuff",
+      "effects": [
+        {
+          "type": "control",
+          "control": "silence"
+        }
+      ],
+      "description": "Silenced.",
+      "icon": "silenced",
+      "duration": 3
+    },
+    {
+      "id": "tquietcl",
+      "name": "Quiet Mind",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["quellcl0"],
+          "addEffects": [
+            {
+              "type": "status",
+              "affects": "target",
+              "status": "squellcl"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tsoftfcl",
+      "name": "Soft Fall",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["cocooncl"],
+          "addEffects": [
+            {
+              "type": "heal",
+              "affects": "self",
+              "amount": {
+                "maxHealth": 0.2
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twakincl",
+      "name": "Waking Ward",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["sdrea4cl"],
+          "statusEffects": [
+            {
+              "type": "stat",
+              "stat": "movementSpeed",
+              "multiply": 1.2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tsteadcl",
+      "name": "Steadfast Dream slumber",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["holdthcl"],
+          "addEffects": [
+            {
+              "type": "status",
+              "affects": "self",
+              "status": "sslippcl"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tstea1cl",
+      "name": "Steadfast Dream nightmare",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["feedoncl"],
+          "addEffects": [
+            {
+              "type": "heal",
+              "affects": "self",
+              "amount": {
+                "shareOf": {
+                  "of": "effect",
+                  "share": 1.0
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tstea2cl",
+      "name": "Steadfast Dream vigil",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["keepwacl"],
+          "addEffects": [
+            {
+              "type": "heal",
+              "affects": "self",
+              "amount": {
+                "maxHealth": 0.15
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tlongdcl",
+      "name": "Long Dawn",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["sdawncl0"],
+          "change": "duration",
+          "add": 4
+        }
+      ]
+    },
+    {
+      "id": "tclearcl",
+      "name": "Clear Tide",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["sdrea3cl"],
+          "statusEffects": [
+            {
+              "type": "trigger",
+              "on": "cast",
+              "tag": "spell",
+              "cooldown": 45,
+              "when": [
+                {
+                  "resource": "depth",
+                  "above": 4.999
+                }
+              ],
+              "effect": {
+                "type": "dispel",
+                "affects": "allies",
+                "radius": 120,
+                "dispels": ["magic"],
+                "count": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tfleetcl",
+      "name": "Fleet Dawn",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "statuses": ["sdawncl0"],
+          "statusEffects": [
+            {
+              "type": "stat",
+              "stat": "movementSpeed",
+              "multiply": 1.15
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trestfcl",
+      "name": "Restful",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "resourceRegen",
+          "multiply": 1.5,
+          "resource": "mana",
+          "when": [
+            {
+              "inCombat": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tdrea1cl",
+      "name": "Dreamer's Thrift",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["dreambcl"],
+          "change": "cost",
+          "resource": "mana",
+          "multiply": 0,
+          "when": [
+            {
+              "resource": "depth",
+              "above": 3.999
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tsharpcl",
+      "name": "Sharp Light",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["wakingcl"],
+          "change": "damage",
+          "multiply": 1.3
+        }
+      ]
+    },
+    {
+      "id": "tmanydcl",
+      "name": "Many Dreams slumber",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["sleepecl"],
+          "change": "maxTargets",
+          "add": 1
+        }
+      ]
+    },
+    {
+      "id": "tmany1cl",
+      "name": "Many Dreams nightmare",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["plaguecl"],
+          "change": "maxTargets",
+          "add": 2
+        }
+      ]
+    },
+    {
+      "id": "tmany2cl",
+      "name": "Many Dreams vigil",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["dawnchcl"],
+          "change": "radius",
+          "add": 12
+        }
+      ]
+    },
+    {
+      "id": "tonedrcl",
+      "name": "One Dream slumber",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["deeprecl"],
+          "change": "healing",
+          "multiply": 1.15
+        }
+      ]
+    },
+    {
+      "id": "toned1cl",
+      "name": "One Dream nightmare",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["gnawcl00"],
+          "change": "damage",
+          "multiply": 1.25
+        }
+      ]
+    },
+    {
+      "id": "toned2cl",
+      "name": "One Dream vigil",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["glarecl0"],
+          "change": "damage",
+          "multiply": 1.15
+        }
+      ]
+    },
+    {
+      "id": "tturnicl",
+      "name": "Turning Tide",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["plungecl", "surfaccl"],
+          "overrides": {
+            "cooldownGroup": "depthTools"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sdeepecl",
+      "name": "Deeper Rest",
+      "kind": "hidden",
+      "effects": [
+        {
+          "type": "modify",
+          "abilities": ["soothecl", "deeprecl", "lullabcl", "sleepecl", "echoincl", "poolofcl"],
+          "change": "amount",
+          "multiply": 1.3333
+        },
+        {
+          "type": "modify",
+          "statuses": ["sdeeptcl", "slullacl"],
+          "change": "amount",
+          "multiply": 1.3333
+        },
+        {
+          "type": "modify",
+          "abilities": ["soothecl", "deeprecl", "lullabcl", "sleepecl", "echoincl", "poolofcl"],
+          "change": "cost",
+          "resource": "mana",
+          "multiply": 1.1
+        }
+      ],
+      "description": "Your heals heal a third more, and cost a tenth more.",
+      "notes": "A step up in healing at 20, where the healing rules lift the main heal from 30% to 40% of a tank, so a bar heals as many tanks at every level."
+    }
+  ],
+  "notes": "Stock Cleric. Design: docs/classes/cleric.md. Out of combat Depth falls back to 0, so each pull starts awake.",
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

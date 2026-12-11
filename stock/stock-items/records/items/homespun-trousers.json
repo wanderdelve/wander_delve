@@ -1,0 +1,16 @@
+{
+  "id": "homespun-trousers",
+  "name": "Homespun Trousers",
+  "slot": "legs",
+  "armorType": "cloth",
+  "colors": ["#7a6e5a", "#4e463a"],
+  "icon": "leg-armor",
+  "quality": "common",
+  "itemLevel": 50,
+  "requiredLevel": 5,
+  "price": 360,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "id": "venom-wyvern",
+  "name": "Venom Wyvern",
+  "family": "dragons",
+  "skinnable": true,
+  "creatureType": "dragonkin",
+  "look": {
+    "body": "wyvern",
+    "coloration": "venom",
+    "scale": 1.1
+  },
+  "reaction": "hostile",
+  "levels": [40, 54],
+  "attack": {
+    "speed": 1.6
+  },
+  "abilities": ["dragonkin/claw", "dragonkin/roar"],
+  "tags": ["melee"],
+  "resists": {
+    "fire": 25
+  },
+  "health": 0.85,
+  "damage": 1.15,
+  "armor": 0.8,
+  "notes": "Lives in: Jungle cliffs.",
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

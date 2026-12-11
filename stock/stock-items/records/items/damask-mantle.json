@@ -1,0 +1,16 @@
+{
+  "id": "damask-mantle",
+  "name": "Damask Mantle",
+  "slot": "shoulders",
+  "armorType": "cloth",
+  "colors": ["#2a4a5a", "#d0c090"],
+  "icon": "shoulder-armor",
+  "quality": "common",
+  "itemLevel": 225,
+  "requiredLevel": 40,
+  "price": 19000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

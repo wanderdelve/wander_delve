@@ -1,0 +1,16 @@
+{
+  "id": "tanned-jerkin",
+  "name": "Tanned Jerkin",
+  "slot": "chest",
+  "armorType": "leather",
+  "colors": ["#7a5232", "#4a301c"],
+  "icon": "armor-vest",
+  "quality": "common",
+  "itemLevel": 50,
+  "requiredLevel": 5,
+  "price": 360,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

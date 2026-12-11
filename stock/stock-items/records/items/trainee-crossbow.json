@@ -1,0 +1,14 @@
+{
+  "id": "trainee-crossbow",
+  "name": "Trainee's Crossbow",
+  "slot": "twoHand",
+  "weaponType": "crossbow",
+  "icon": "arrow-flights",
+  "quality": "common",
+  "itemLevel": 5,
+  "requiredLevel": 1,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

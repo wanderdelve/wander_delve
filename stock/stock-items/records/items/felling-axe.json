@@ -1,0 +1,15 @@
+{
+  "id": "felling-axe",
+  "name": "Felling Axe",
+  "slot": "twoHand",
+  "weaponType": "greataxe",
+  "icon": "crossed-axes",
+  "quality": "common",
+  "itemLevel": 15,
+  "requiredLevel": 1,
+  "price": 24,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "wool-cloak",
+  "name": "Wool Cloak",
+  "slot": "back",
+  "colors": ["#8a8578", "#5f5a4e"],
+  "icon": "cape",
+  "quality": "common",
+  "itemLevel": 25,
+  "requiredLevel": 1,
+  "price": 30,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

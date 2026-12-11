@@ -1,0 +1,15 @@
+{
+  "id": "militia-shield",
+  "name": "Militia Shield",
+  "slot": "offHand",
+  "weaponType": "shield",
+  "icon": "templar-shield",
+  "quality": "common",
+  "itemLevel": 50,
+  "requiredLevel": 5,
+  "price": 450,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

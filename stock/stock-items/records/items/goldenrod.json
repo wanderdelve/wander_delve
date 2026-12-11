@@ -1,0 +1,14 @@
+{
+  "id": "goldenrod",
+  "name": "Goldenrod",
+  "icon": "wheat",
+  "quality": "common",
+  "itemLevel": 260,
+  "description": "Brewed into potions.",
+  "price": 1000,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "id": "junk-tangled-chain",
+  "name": "Tangled Chain",
+  "icon": "linked-rings",
+  "quality": "poor",
+  "itemLevel": 5,
+  "price": 8,
+  "stack": 10,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

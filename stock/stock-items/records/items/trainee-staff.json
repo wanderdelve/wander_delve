@@ -1,0 +1,14 @@
+{
+  "id": "trainee-staff",
+  "name": "Trainee's Staff",
+  "slot": "twoHand",
+  "weaponType": "staff",
+  "icon": "wizard-staff",
+  "quality": "common",
+  "itemLevel": 5,
+  "requiredLevel": 1,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

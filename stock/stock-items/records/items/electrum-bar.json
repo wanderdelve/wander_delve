@@ -1,0 +1,14 @@
+{
+  "id": "electrum-bar",
+  "name": "Electrum Bar",
+  "icon": "weight",
+  "quality": "uncommon",
+  "itemLevel": 275,
+  "description": "Silver and gold, transmuted into one.",
+  "price": 6000,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

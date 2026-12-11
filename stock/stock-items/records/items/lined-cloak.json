@@ -1,0 +1,15 @@
+{
+  "id": "lined-cloak",
+  "name": "Lined Cloak",
+  "slot": "back",
+  "colors": ["#5a5040", "#2e2a20"],
+  "icon": "cape",
+  "quality": "common",
+  "itemLevel": 75,
+  "requiredLevel": 10,
+  "price": 680,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

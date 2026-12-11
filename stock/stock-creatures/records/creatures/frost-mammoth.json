@@ -1,0 +1,29 @@
+{
+  "id": "frost-mammoth",
+  "name": "Frost Mammoth",
+  "family": "pachyderms",
+  "skinnable": true,
+  "creatureType": "beast",
+  "look": {
+    "body": "mammoth",
+    "coloration": "frost",
+    "scale": 1.1
+  },
+  "classification": "elite",
+  "variants": 3,
+  "reaction": "neutral",
+  "levels": [50, 60],
+  "attack": {
+    "speed": 2.8
+  },
+  "abilities": ["beast/hide"],
+  "tags": ["melee"],
+  "health": 1.25,
+  "damage": 0.9,
+  "armor": 1.0,
+  "notes": "Lives in: Tundra, in herds.",
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

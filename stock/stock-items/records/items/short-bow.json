@@ -1,0 +1,15 @@
+{
+  "id": "short-bow",
+  "name": "Short Bow",
+  "slot": "twoHand",
+  "weaponType": "bow",
+  "icon": "bow-arrow",
+  "quality": "common",
+  "itemLevel": 15,
+  "requiredLevel": 1,
+  "price": 16,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

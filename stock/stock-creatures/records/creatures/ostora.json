@@ -1,0 +1,24 @@
+{
+  "id": "ostora",
+  "name": "Ostora",
+  "family": "ostora",
+  "creatureType": "beast",
+  "look": {
+    "body": "ostora"
+  },
+  "variants": 3,
+  "reaction": "neutral",
+  "levels": [10, 20],
+  "attack": {
+    "speed": 1.4
+  },
+  "abilities": ["beast/bite"],
+  "tags": ["melee"],
+  "health": 0.85,
+  "damage": 1.15,
+  "armor": 0.85,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

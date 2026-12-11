@@ -1,0 +1,15 @@
+{
+  "id": "kukri",
+  "name": "Kukri",
+  "slot": "oneHand",
+  "weaponType": "dagger",
+  "icon": "curvy-knife",
+  "quality": "common",
+  "itemLevel": 225,
+  "requiredLevel": 40,
+  "price": 44000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

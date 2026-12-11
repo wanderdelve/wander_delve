@@ -1,0 +1,16 @@
+{
+  "id": "tempered-pauldrons",
+  "name": "Tempered Pauldrons",
+  "slot": "shoulders",
+  "armorType": "plate",
+  "colors": ["#b0b6bc", "#5a4030"],
+  "icon": "shoulder-armor",
+  "quality": "common",
+  "itemLevel": 125,
+  "requiredLevel": 20,
+  "price": 3700,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

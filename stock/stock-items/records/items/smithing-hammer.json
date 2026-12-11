@@ -1,0 +1,13 @@
+{
+  "id": "smithing-hammer",
+  "name": "Smithing Hammer",
+  "icon": "thor-hammer",
+  "quality": "common",
+  "itemLevel": 5,
+  "description": "Needed to work metal at an anvil.",
+  "price": 80,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "id": "gnome",
+  "name": "Gnome",
+  "description": "The smallest folk, big-headed and bright-eyed, endlessly curious and clever with their hands.",
+  "body": "humanoid",
+  "look": {
+    "height": [2.8, 3.4],
+    "legs": [0.25, 0.35],
+    "head": [0.8, 0.95],
+    "faceLength": [0.4, 0.5],
+    "eyeSize": [0.8, 1],
+    "nose": ["large", "bulbous", "human"],
+    "ears": ["pointed", "long"]
+  },
+  "abilities": [
+    {
+      "id": "gnworkbn",
+      "name": "Pocket Workbench",
+      "level": 1,
+      "description": "Unfold a workbench: for a minute you craft as if beside any station. Only out of combat.",
+      "target": "self",
+      "cooldown": 120,
+      "gcd": 0,
+      "requires": [
+        {
+          "inCombat": false
+        }
+      ],
+      "icon": "spanner",
+      "animation": "castSelf",
+      "tags": ["utility"],
+      "effects": [
+        {
+          "type": "status",
+          "affects": "self",
+          "status": "gnbenchs"
+        }
+      ],
+      "sounds": [
+        {
+          "sound": "shimmer",
+          "when": "cast",
+          "volume": 0.04,
+          "pitchVariation": 0.1,
+          "pitch": 1.3
+        }
+      ]
+    }
+  ],
+  "statuses": [
+    {
+      "id": "gnbenchs",
+      "name": "Pocket Workbench",
+      "kind": "buff",
+      "icon": "spanner",
+      "duration": 60,
+      "description": "You craft as if beside any station.",
+      "effects": [
+        {
+          "type": "station"
+        }
+      ]
+    },
+    {
+      "id": "gnlightp",
+      "name": "Light-footed",
+      "kind": "buff",
+      "icon": "wingfoot",
+      "description": "Creatures notice you from 10% less far.",
+      "effects": [
+        {
+          "type": "stat",
+          "stat": "noticed",
+          "add": 0.1
+        }
+      ]
+    },
+    {
+      "id": "gntinkrp",
+      "name": "Tinker",
+      "kind": "buff",
+      "icon": "gears",
+      "description": "Engineering: 10 skill more for its recipes and gathering points, and a quarter quicker at it.",
+      "effects": [
+        {
+          "type": "knack",
+          "profession": "engineering",
+          "skill": 10,
+          "speed": 0.25
+        }
+      ]
+    }
+  ],
+  "passives": [
+    {
+      "status": "gnlightp",
+      "level": 1
+    },
+    {
+      "status": "gntinkrp",
+      "level": 1
+    }
+  ],
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

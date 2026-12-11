@@ -1,0 +1,16 @@
+{
+  "id": "jazerant-spaulders",
+  "name": "Jazerant Spaulders",
+  "slot": "shoulders",
+  "armorType": "chain",
+  "colors": ["#b0b4b8", "#6a5a3a"],
+  "icon": "shoulder-armor",
+  "quality": "common",
+  "itemLevel": 225,
+  "requiredLevel": 40,
+  "price": 19000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

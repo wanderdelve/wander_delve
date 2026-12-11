@@ -1,0 +1,16 @@
+{
+  "id": "hide-bracers",
+  "name": "Hide Bracers",
+  "slot": "wrists",
+  "armorType": "leather",
+  "colors": ["#6b4a2e", "#3f2b1a"],
+  "icon": "bracer",
+  "quality": "common",
+  "itemLevel": 15,
+  "requiredLevel": 1,
+  "price": 6,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

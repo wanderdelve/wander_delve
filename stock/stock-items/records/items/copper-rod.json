@@ -1,0 +1,14 @@
+{
+  "id": "copper-rod",
+  "name": "Copper Rod",
+  "icon": "wizard-staff",
+  "quality": "common",
+  "itemLevel": 50,
+  "description": "Sold by enchanters' suppliers, to rune.",
+  "price": 50,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

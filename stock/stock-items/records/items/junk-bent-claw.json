@@ -1,0 +1,13 @@
+{
+  "id": "junk-bent-claw",
+  "name": "Bent Claw",
+  "icon": "bird-claw",
+  "quality": "poor",
+  "itemLevel": 5,
+  "price": 4,
+  "stack": 10,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

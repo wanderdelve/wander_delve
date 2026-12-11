@@ -1,0 +1,16 @@
+{
+  "id": "forged-legplates",
+  "name": "Forged Legplates",
+  "slot": "legs",
+  "armorType": "plate",
+  "colors": ["#9aa0a6", "#3a3a40"],
+  "icon": "leg-armor",
+  "quality": "common",
+  "itemLevel": 100,
+  "requiredLevel": 15,
+  "price": 2600,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

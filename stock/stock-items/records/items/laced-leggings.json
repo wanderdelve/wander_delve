@@ -1,0 +1,16 @@
+{
+  "id": "laced-leggings",
+  "name": "Laced Leggings",
+  "slot": "legs",
+  "armorType": "leather",
+  "colors": ["#7a5a3a", "#2e1e10"],
+  "icon": "leg-armor",
+  "quality": "common",
+  "itemLevel": 125,
+  "requiredLevel": 20,
+  "price": 4900,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

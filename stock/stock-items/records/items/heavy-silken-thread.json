@@ -1,0 +1,14 @@
+{
+  "id": "heavy-silken-thread",
+  "name": "Heavy Silken Thread",
+  "icon": "sewing-string",
+  "quality": "common",
+  "itemLevel": 165,
+  "description": "Sews cloth into gear.",
+  "price": 300,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

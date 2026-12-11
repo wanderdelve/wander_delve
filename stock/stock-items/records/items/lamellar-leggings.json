@@ -1,0 +1,16 @@
+{
+  "id": "lamellar-leggings",
+  "name": "Lamellar Leggings",
+  "slot": "legs",
+  "armorType": "chain",
+  "colors": ["#7a8088", "#6a3a2a"],
+  "icon": "leg-armor",
+  "quality": "common",
+  "itemLevel": 125,
+  "requiredLevel": 20,
+  "price": 4900,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

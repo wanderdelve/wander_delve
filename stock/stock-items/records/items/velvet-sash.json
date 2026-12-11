@@ -1,0 +1,16 @@
+{
+  "id": "velvet-sash",
+  "name": "Velvet Sash",
+  "slot": "waist",
+  "armorType": "cloth",
+  "colors": ["#3a2a5a", "#8a6ab0"],
+  "icon": "belt-buckles",
+  "quality": "common",
+  "itemLevel": 175,
+  "requiredLevel": 30,
+  "price": 6400,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

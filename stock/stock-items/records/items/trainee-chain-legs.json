@@ -1,0 +1,14 @@
+{
+  "id": "trainee-chain-legs",
+  "name": "Trainee's Chain Leggings",
+  "slot": "legs",
+  "armorType": "chain",
+  "colors": ["#8b9096", "#5b5f66"],
+  "quality": "common",
+  "itemLevel": 5,
+  "requiredLevel": 1,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "splint-hauberk",
+  "name": "Splint Hauberk",
+  "slot": "chest",
+  "armorType": "chain",
+  "colors": ["#a0a4aa", "#3a3e46"],
+  "icon": "scale-mail",
+  "quality": "common",
+  "itemLevel": 175,
+  "requiredLevel": 30,
+  "price": 13000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

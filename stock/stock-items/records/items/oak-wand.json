@@ -1,0 +1,16 @@
+{
+  "id": "oak-wand",
+  "name": "Oak Wand",
+  "slot": "oneHand",
+  "weaponType": "wand",
+  "caster": true,
+  "icon": "crystal-wand",
+  "quality": "common",
+  "itemLevel": 15,
+  "requiredLevel": 1,
+  "price": 14,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

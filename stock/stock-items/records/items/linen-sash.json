@@ -1,0 +1,16 @@
+{
+  "id": "linen-sash",
+  "name": "Linen Sash",
+  "slot": "waist",
+  "armorType": "cloth",
+  "colors": ["#8a8578", "#5f5a4e"],
+  "icon": "belt-buckles",
+  "quality": "common",
+  "itemLevel": 20,
+  "requiredLevel": 1,
+  "price": 13,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

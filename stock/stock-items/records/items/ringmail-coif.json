@@ -1,0 +1,16 @@
+{
+  "id": "ringmail-coif",
+  "name": "Ringmail Coif",
+  "slot": "head",
+  "armorType": "chain",
+  "colors": ["#8b9096", "#5b5f66"],
+  "icon": "visored-helm",
+  "quality": "common",
+  "itemLevel": 25,
+  "requiredLevel": 1,
+  "price": 38,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

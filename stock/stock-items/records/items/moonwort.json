@@ -1,0 +1,14 @@
+{
+  "id": "moonwort",
+  "name": "Moonwort",
+  "icon": "clover",
+  "quality": "common",
+  "itemLevel": 270,
+  "description": "Brewed into potions.",
+  "price": 1200,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

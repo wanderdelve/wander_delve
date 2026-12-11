@@ -1,0 +1,15 @@
+{
+  "id": "oilskin-cloak",
+  "name": "Oilskin Cloak",
+  "slot": "back",
+  "colors": ["#3a4a3a", "#1e2a1e"],
+  "icon": "cape",
+  "quality": "common",
+  "itemLevel": 125,
+  "requiredLevel": 20,
+  "price": 2900,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

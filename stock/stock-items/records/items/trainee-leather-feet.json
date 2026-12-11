@@ -1,0 +1,15 @@
+{
+  "id": "trainee-leather-feet",
+  "name": "Trainee's Leather Boots",
+  "slot": "feet",
+  "armorType": "leather",
+  "colors": ["#6b4a2e", "#3f2b1a"],
+  "icon": "boot-stomp",
+  "quality": "common",
+  "itemLevel": 5,
+  "requiredLevel": 1,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

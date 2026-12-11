@@ -1,0 +1,16 @@
+{
+  "id": "linen-gloves",
+  "name": "Linen Gloves",
+  "slot": "hands",
+  "armorType": "cloth",
+  "colors": ["#8a8578", "#5f5a4e"],
+  "icon": "gloves",
+  "quality": "common",
+  "itemLevel": 30,
+  "requiredLevel": 1,
+  "price": 42,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

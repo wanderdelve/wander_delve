@@ -1,0 +1,13 @@
+{
+  "id": "diamond",
+  "name": "Diamond",
+  "icon": "cut-diamond",
+  "quality": "rare",
+  "itemLevel": 290,
+  "price": 15000,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "boar",
+  "name": "Boar",
+  "family": "boars",
+  "skinnable": true,
+  "creatureType": "beast",
+  "look": {
+    "body": "boar"
+  },
+  "variants": 3,
+  "reaction": "hostile",
+  "levels": [1, 10],
+  "attack": {
+    "speed": 2
+  },
+  "abilities": ["beast/bite"],
+  "tags": ["melee"],
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "id": "filler-cloth-feet",
+  "names": ["Worn Cloth Slippers", "Plain Cloth Slippers", "Sturdy Cloth Slippers", "Weathered Cloth Slippers"],
+  "slot": "feet",
+  "armorType": "cloth",
+  "colors": [
+    ["#4a3e7a", "#c8b070"],
+    ["#2a4a6a", "#d8d0c0"],
+    ["#7a2a2a", "#c8a040"]
+  ],
+  "icon": "boot-stomp",
+  "levels": [1, 100],
+  "qualities": {
+    "common": 7,
+    "uncommon": 2.5,
+    "rare": 0.5
+  },
+  "stats": {
+    "primary": 2,
+    "stamina": 2,
+    "secondary": 1
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

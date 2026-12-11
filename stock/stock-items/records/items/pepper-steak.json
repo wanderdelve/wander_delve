@@ -1,0 +1,60 @@
+{
+  "id": "pepper-steak",
+  "name": "Pepper Steak",
+  "icon": "sliced-bread",
+  "quality": "common",
+  "itemLevel": 175,
+  "requiredLevel": 35,
+  "price": 800,
+  "stack": 20,
+  "consumed": true,
+  "use": {
+    "name": "Eat",
+    "description": "Sit and eat, getting back 1300 health over 20 s. Out of combat only.",
+    "icon": "sliced-bread",
+    "target": "self",
+    "gcd": 0,
+    "requires": [
+      {
+        "inCombat": false
+      }
+    ],
+    "effects": [
+      {
+        "type": "status",
+        "affects": "self",
+        "status": "eating"
+      }
+    ],
+    "tags": ["food"]
+  },
+  "statuses": [
+    {
+      "id": "eating",
+      "name": "Eating",
+      "description": "You get back 1300 health over 20 s while you sit and eat. Moving, acting or taking damage stops it.",
+      "icon": "sliced-bread",
+      "kind": "buff",
+      "duration": 20,
+      "noCrit": true,
+      "group": "eating",
+      "pose": "sit",
+      "breaksOn": ["move", "damage", "action"],
+      "keptBy": {
+        "tags": ["food"]
+      },
+      "effects": [
+        {
+          "type": "periodic",
+          "every": 2,
+          "does": "heal",
+          "amount": 130
+        }
+      ]
+    }
+  ],
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

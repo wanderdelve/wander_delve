@@ -1,0 +1,16 @@
+{
+  "id": "woolen-mantle",
+  "name": "Woolen Mantle",
+  "slot": "shoulders",
+  "armorType": "cloth",
+  "colors": ["#5a6e8a", "#34405a"],
+  "icon": "shoulder-armor",
+  "quality": "common",
+  "itemLevel": 75,
+  "requiredLevel": 10,
+  "price": 850,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

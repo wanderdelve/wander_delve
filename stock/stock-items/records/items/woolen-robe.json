@@ -1,0 +1,16 @@
+{
+  "id": "woolen-robe",
+  "name": "Woolen Robe",
+  "slot": "chest",
+  "armorType": "cloth",
+  "colors": ["#5a6e8a", "#34405a"],
+  "icon": "robe",
+  "quality": "common",
+  "itemLevel": 75,
+  "requiredLevel": 10,
+  "price": 1100,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

@@ -43,6 +43,7 @@ The game's own data and the fixtures came from the client and the Go server in `
 | `data/stock/class-refs.json` | where a class names its parts, from the class schema | `game-server/internal/combat/classrefs.json` |
 | `schema/` | JSON Schemas for package records, assets and messages | `docs/schema/` |
 | `testdata/` | shared cases: structures, sight, solids and the old client's ground noise, cliffs and paint | `game-server/internal/worlds/testdata/` |
+| `stock/stock-items/`, `stock-creatures/`, `stock-system/` | the stock packages' sources: items, item templates and loot tables; creatures and kits; classes, origins and professions with their items. Their ids are `<package>:<id>`, and `the_stock_packages_compact_with_nothing_wrong` keeps them compacting | `data/stock/`, rewritten |
 | `testdata/packages/` | a package set for tests: the fixture World `fixture-world`, converted from the Go server's fixture world, with the stock biomes and structures and samples of the stock objects and trees it places | ours |
 | `crates/wanderdelve-rules/testdata/` | items, combat and schema-reference cases | `game-server/internal/{items,combat,schemarefs}/testdata/` |
 

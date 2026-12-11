@@ -1,0 +1,16 @@
+{
+  "id": "battered-helm",
+  "name": "Battered Helm",
+  "slot": "head",
+  "armorType": "plate",
+  "colors": ["#8c8f93", "#5a5d61"],
+  "icon": "visored-helm",
+  "quality": "common",
+  "itemLevel": 25,
+  "requiredLevel": 1,
+  "price": 38,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "tanned-shoulderpads",
+  "name": "Tanned Shoulderpads",
+  "slot": "shoulders",
+  "armorType": "leather",
+  "colors": ["#7a5232", "#4a301c"],
+  "icon": "shoulder-armor",
+  "quality": "common",
+  "itemLevel": 50,
+  "requiredLevel": 5,
+  "price": 270,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

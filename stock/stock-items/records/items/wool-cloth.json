@@ -1,0 +1,14 @@
+{
+  "id": "wool-cloth",
+  "name": "Wool Cloth",
+  "icon": "wool",
+  "quality": "common",
+  "itemLevel": 65,
+  "description": "Woven into bolts and bandages.",
+  "price": 35,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

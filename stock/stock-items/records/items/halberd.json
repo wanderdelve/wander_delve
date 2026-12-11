@@ -1,0 +1,15 @@
+{
+  "id": "halberd",
+  "name": "Halberd",
+  "slot": "twoHand",
+  "weaponType": "polearm",
+  "icon": "thrown-spear",
+  "quality": "common",
+  "itemLevel": 100,
+  "requiredLevel": 15,
+  "price": 5400,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

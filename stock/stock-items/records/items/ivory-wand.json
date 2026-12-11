@@ -1,0 +1,16 @@
+{
+  "id": "ivory-wand",
+  "name": "Ivory Wand",
+  "slot": "oneHand",
+  "weaponType": "wand",
+  "caster": true,
+  "icon": "crystal-wand",
+  "quality": "common",
+  "itemLevel": 175,
+  "requiredLevel": 30,
+  "price": 15000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

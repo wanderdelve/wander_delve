@@ -1,0 +1,16 @@
+{
+  "id": "linked-belt",
+  "name": "Linked Belt",
+  "slot": "waist",
+  "armorType": "chain",
+  "colors": ["#8a9098", "#50545c"],
+  "icon": "belt-buckles",
+  "quality": "common",
+  "itemLevel": 75,
+  "requiredLevel": 10,
+  "price": 570,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

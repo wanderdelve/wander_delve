@@ -1,0 +1,14 @@
+{
+  "id": "weathered-knapsack",
+  "name": "Weathered Knapsack",
+  "icon": "knapsack",
+  "quality": "common",
+  "itemLevel": 200,
+  "slots": 12,
+  "colors": ["#6a6a50", "#2a2a1a"],
+  "price": 100000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

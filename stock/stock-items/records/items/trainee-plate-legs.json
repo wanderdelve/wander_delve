@@ -1,0 +1,14 @@
+{
+  "id": "trainee-plate-legs",
+  "name": "Trainee's Plate Legguards",
+  "slot": "legs",
+  "armorType": "plate",
+  "colors": ["#a3a8ae", "#6c7076"],
+  "quality": "common",
+  "itemLevel": 5,
+  "requiredLevel": 1,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

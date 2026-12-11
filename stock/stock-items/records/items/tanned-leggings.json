@@ -1,0 +1,16 @@
+{
+  "id": "tanned-leggings",
+  "name": "Tanned Leggings",
+  "slot": "legs",
+  "armorType": "leather",
+  "colors": ["#7a5232", "#4a301c"],
+  "icon": "leg-armor",
+  "quality": "common",
+  "itemLevel": 50,
+  "requiredLevel": 5,
+  "price": 360,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

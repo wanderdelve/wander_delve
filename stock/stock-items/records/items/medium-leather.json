@@ -1,0 +1,14 @@
+{
+  "id": "medium-leather",
+  "name": "Medium Leather",
+  "icon": "animal-hide",
+  "quality": "common",
+  "itemLevel": 100,
+  "description": "Worked into leather and mail.",
+  "price": 40,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

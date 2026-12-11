@@ -1,0 +1,15 @@
+{
+  "id": "bladed-knuckles",
+  "name": "Bladed Knuckles",
+  "slot": "oneHand",
+  "weaponType": "fist",
+  "icon": "fist",
+  "quality": "common",
+  "itemLevel": 125,
+  "requiredLevel": 20,
+  "price": 8300,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

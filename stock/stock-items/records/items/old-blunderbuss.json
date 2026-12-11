@@ -1,0 +1,14 @@
+{
+  "id": "old-blunderbuss",
+  "name": "Old Blunderbuss",
+  "slot": "twoHand",
+  "weaponType": "gun",
+  "quality": "common",
+  "itemLevel": 35,
+  "requiredLevel": 1,
+  "price": 170,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

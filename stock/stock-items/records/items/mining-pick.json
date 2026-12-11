@@ -1,0 +1,13 @@
+{
+  "id": "mining-pick",
+  "name": "Mining Pick",
+  "icon": "war-pick",
+  "quality": "common",
+  "itemLevel": 5,
+  "description": "Needed to mine ore.",
+  "price": 80,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "yew-wand",
+  "name": "Yew Wand",
+  "slot": "oneHand",
+  "weaponType": "wand",
+  "caster": true,
+  "icon": "crystal-wand",
+  "quality": "common",
+  "itemLevel": 50,
+  "requiredLevel": 5,
+  "price": 430,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

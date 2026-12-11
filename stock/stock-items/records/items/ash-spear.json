@@ -1,0 +1,15 @@
+{
+  "id": "ash-spear",
+  "name": "Ash Spear",
+  "slot": "twoHand",
+  "weaponType": "polearm",
+  "icon": "thrown-spear",
+  "quality": "common",
+  "itemLevel": 35,
+  "requiredLevel": 1,
+  "price": 270,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

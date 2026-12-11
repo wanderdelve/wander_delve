@@ -1,0 +1,15 @@
+{
+  "id": "fowling-piece",
+  "name": "Fowling Piece",
+  "slot": "twoHand",
+  "weaponType": "gun",
+  "icon": "musket",
+  "quality": "common",
+  "itemLevel": 50,
+  "requiredLevel": 5,
+  "price": 480,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

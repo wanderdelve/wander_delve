@@ -1,0 +1,16 @@
+{
+  "id": "linked-spaulders",
+  "name": "Linked Spaulders",
+  "slot": "shoulders",
+  "armorType": "chain",
+  "colors": ["#8a9098", "#50545c"],
+  "icon": "shoulder-armor",
+  "quality": "common",
+  "itemLevel": 75,
+  "requiredLevel": 10,
+  "price": 850,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "slug": "stock-system",
+  "name": "Stock system",
+  "version": "0.1.0",
+  "format": 1,
+  "dependencies": [
+    {
+      "slug": "stock-items",
+      "version": "0.1.0"
+    },
+    {
+      "slug": "stock-objects",
+      "version": "0.3.0"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "id": "woven-sigil-cloth",
+  "name": "Woven Sigil Cloth",
+  "icon": "rolled-cloth",
+  "quality": "uncommon",
+  "itemLevel": 290,
+  "description": "Made by Tailoring for Enchanting.",
+  "price": 5000,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

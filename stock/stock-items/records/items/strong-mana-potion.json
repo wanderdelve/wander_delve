@@ -1,0 +1,33 @@
+{
+  "id": "strong-mana-potion",
+  "name": "Strong Mana Potion",
+  "icon": "holy-water",
+  "quality": "common",
+  "itemLevel": 90,
+  "requiredLevel": 18,
+  "price": 400,
+  "stack": 10,
+  "consumed": true,
+  "use": {
+    "name": "Strong Mana Potion",
+    "description": "Gives you back 2160 to 2880 mana. Potions share a 2 minute cooldown.",
+    "icon": "holy-water",
+    "target": "self",
+    "gcd": 0,
+    "cooldown": 120,
+    "cooldownGroup": "potion",
+    "noCrit": true,
+    "effects": [
+      {
+        "type": "resource",
+        "affects": "self",
+        "resource": "mana",
+        "amount": [2160, 2880]
+      }
+    ]
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

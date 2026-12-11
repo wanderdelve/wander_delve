@@ -1,0 +1,16 @@
+{
+  "id": "brocade-mantle",
+  "name": "Brocade Mantle",
+  "slot": "shoulders",
+  "armorType": "cloth",
+  "colors": ["#7a3a4a", "#c8a050"],
+  "icon": "shoulder-armor",
+  "quality": "common",
+  "itemLevel": 125,
+  "requiredLevel": 20,
+  "price": 3700,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

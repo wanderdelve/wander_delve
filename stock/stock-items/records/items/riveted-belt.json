@@ -1,0 +1,16 @@
+{
+  "id": "riveted-belt",
+  "name": "Riveted Belt",
+  "slot": "waist",
+  "armorType": "leather",
+  "colors": ["#5a3a22", "#a0a0a0"],
+  "icon": "belt-buckles",
+  "quality": "common",
+  "itemLevel": 100,
+  "requiredLevel": 15,
+  "price": 1300,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

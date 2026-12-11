@@ -1,0 +1,16 @@
+{
+  "id": "banded-belt",
+  "name": "Banded Belt",
+  "slot": "waist",
+  "armorType": "chain",
+  "colors": ["#9a8a70", "#5a5048"],
+  "icon": "belt-buckles",
+  "quality": "common",
+  "itemLevel": 100,
+  "requiredLevel": 15,
+  "price": 1300,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

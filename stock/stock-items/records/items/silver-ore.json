@@ -1,0 +1,14 @@
+{
+  "id": "silver-ore",
+  "name": "Silver Ore",
+  "icon": "rock",
+  "quality": "common",
+  "itemLevel": 75,
+  "description": "Smelted into bars.",
+  "price": 150,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

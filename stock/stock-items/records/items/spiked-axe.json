@@ -1,0 +1,15 @@
+{
+  "id": "spiked-axe",
+  "name": "Spiked Axe",
+  "slot": "oneHand",
+  "weaponType": "axe",
+  "icon": "battle-axe",
+  "quality": "common",
+  "itemLevel": 175,
+  "requiredLevel": 30,
+  "price": 22000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

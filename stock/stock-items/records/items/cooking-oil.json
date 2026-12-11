@@ -1,0 +1,14 @@
+{
+  "id": "cooking-oil",
+  "name": "Cooking Oil",
+  "icon": "olive",
+  "quality": "common",
+  "itemLevel": 5,
+  "description": "Vendors sell it to cooks.",
+  "price": 200,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

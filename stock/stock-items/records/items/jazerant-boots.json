@@ -1,0 +1,16 @@
+{
+  "id": "jazerant-boots",
+  "name": "Jazerant Boots",
+  "slot": "feet",
+  "armorType": "chain",
+  "colors": ["#b0b4b8", "#6a5a3a"],
+  "icon": "boots",
+  "quality": "common",
+  "itemLevel": 225,
+  "requiredLevel": 40,
+  "price": 19000,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

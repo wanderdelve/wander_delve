@@ -1,0 +1,14 @@
+{
+  "id": "burdock",
+  "name": "Burdock",
+  "icon": "thorny-vine",
+  "quality": "common",
+  "itemLevel": 15,
+  "description": "Brewed into potions.",
+  "price": 23,
+  "stack": 20,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

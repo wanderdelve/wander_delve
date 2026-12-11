@@ -1,0 +1,38 @@
+{
+  "id": "gnoll-archer",
+  "name": "Gnoll Archer",
+  "family": "gnolls",
+  "creatureType": "humanoid",
+  "look": {
+    "body": "gnoll",
+    "loadouts": [
+      {
+        "weapon": "bow",
+        "weaponStyle": "savage",
+        "armor": {
+          "chest": {
+            "type": "leather",
+            "style": "savage"
+          },
+          "hands": {
+            "type": "leather",
+            "style": "savage"
+          }
+        }
+      }
+    ]
+  },
+  "reaction": "hostile",
+  "levels": [10, 24],
+  "attack": {
+    "speed": 2.5,
+    "range": 90
+  },
+  "abilities": ["humanoid/shoot"],
+  "tags": ["archer"],
+  "armor": 0.92,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "id": "wyvern",
+  "name": "Wyvern",
+  "family": "dragons",
+  "skinnable": true,
+  "creatureType": "dragonkin",
+  "look": {
+    "body": "wyvern"
+  },
+  "reaction": "hostile",
+  "levels": [30, 44],
+  "attack": {
+    "speed": 2
+  },
+  "abilities": ["dragonkin/claw", "dragonkin/roar"],
+  "tags": ["melee"],
+  "resists": {
+    "fire": 25
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:48Z"
+  }
+}

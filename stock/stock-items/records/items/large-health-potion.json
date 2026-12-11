@@ -1,0 +1,32 @@
+{
+  "id": "large-health-potion",
+  "name": "Large Health Potion",
+  "icon": "heart-bottle",
+  "quality": "common",
+  "itemLevel": 60,
+  "requiredLevel": 12,
+  "price": 150,
+  "stack": 10,
+  "consumed": true,
+  "use": {
+    "name": "Large Health Potion",
+    "description": "Gives you back 130 to 170 health. Potions share a 2 minute cooldown.",
+    "icon": "heart-bottle",
+    "target": "self",
+    "gcd": 0,
+    "cooldown": 120,
+    "cooldownGroup": "potion",
+    "noCrit": true,
+    "effects": [
+      {
+        "type": "heal",
+        "affects": "self",
+        "amount": [130, 170]
+      }
+    ]
+  },
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}

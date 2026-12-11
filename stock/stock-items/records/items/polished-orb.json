@@ -1,0 +1,15 @@
+{
+  "id": "polished-orb",
+  "name": "Polished Orb",
+  "slot": "offHand",
+  "weaponType": "orb",
+  "icon": "crystal-ball",
+  "quality": "common",
+  "itemLevel": 50,
+  "requiredLevel": 5,
+  "price": 270,
+  "$written": {
+    "build": "unknown",
+    "at": "2026-12-11T16:41:47Z"
+  }
+}
