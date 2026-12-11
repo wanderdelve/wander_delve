@@ -164,10 +164,7 @@ pub fn biome_problems(set: &PackageSet, slug: &str) -> Vec<String> {
             listed
                 .into_iter()
                 .map(|l| {
-                    let field = |f: &str| l.meta.get(f).and_then(Value::as_str).map(str::to_string);
-                    let grouped = field("collection")
-                        .zip(field("set"))
-                        .map(|(c, s)| format!("{c}/{s}"));
+                    let grouped = wanderdelve_source::assets::set_name(&l.meta);
                     (l.id, grouped)
                 })
                 .collect()

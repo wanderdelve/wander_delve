@@ -107,6 +107,13 @@ pub fn list_top(folder: &Folder, kind: &str) -> Result<Vec<Listed>, Error> {
     listed(folder, kind, &files)
 }
 
+/// The variant set an object asset's metadata puts it in, `<collection>/<set>`, as biomes and
+/// placements name a set within its package; None for one in no set.
+pub fn set_name(meta: &Map<String, Value>) -> Option<String> {
+    let field = |f: &str| meta.get(f).and_then(Value::as_str);
+    Some(format!("{}/{}", field("collection")?, field("set")?))
+}
+
 /// Asset `id` of kind `kind`'s metadata, or None where the package hasn't got it: from beside its
 /// file in a package's source, from the records file in a release.
 pub fn meta(folder: &Folder, kind: &str, id: &str) -> Result<Option<Map<String, Value>>, Error> {
@@ -348,6 +355,14 @@ impl Assets {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_objects_set_is_named_by_its_collection_and_set() {
+        let named = meta(json!({"collection": "trees", "set": "great oak"}));
+        assert_eq!(set_name(&named).as_deref(), Some("trees/great oak"));
+        assert_eq!(set_name(&meta(json!({"collection": "trees"}))), None);
+        assert_eq!(set_name(&meta(json!({}))), None);
+    }
     use serde_json::json;
 
     fn meta(v: Value) -> Map<String, Value> {

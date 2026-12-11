@@ -74,10 +74,8 @@ impl Catalogue {
                 ..Package::new(member.manifest.clone())
             };
             for (id, asset) in package.assets.of("objects") {
-                let field = |f: &str| asset.meta.get(f).and_then(serde_json::Value::as_str);
-                if let (Some(collection), Some(set)) = (field("collection"), field("set")) {
-                    let name = format!("{}:{collection}/{set}", member.slug());
-                    let kinds = out.sets.entry(name).or_default();
+                if let Some(set) = wanderdelve_source::assets::set_name(&asset.meta) {
+                    let kinds = out.sets.entry(format!("{}:{set}", member.slug())).or_default();
                     kinds.push(format!("{}:{id}", member.slug()));
                     kinds.sort();
                 }
