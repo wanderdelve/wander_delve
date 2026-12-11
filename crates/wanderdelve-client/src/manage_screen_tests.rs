@@ -165,3 +165,55 @@ fn a_games_problem_reports_show_with_their_screenshots_and_are_marked_done() {
     harness.run_steps(2);
     assert!(harness.query_by_label("No screenshot.").is_some());
 }
+
+#[test]
+fn a_remote_game_where_you_are_an_admin_is_stopped_managed_and_started_from_manage() {
+    let far = tempfile::tempdir().unwrap();
+    game_in(far.path(), "theirs", "Theirs");
+    let folder = far.path().join("games/theirs");
+    crate::worlds_tests::players_in(&folder, &["Ada"]);
+    let server = testing::Server::of_game(&folder);
+    let (_data, shared) = fresh();
+    crate::servers::save(
+        &shared.folders.servers(),
+        &[crate::servers::Saved {
+            name: "Far away".into(),
+            address: server.addr.clone(),
+        }],
+    )
+    .unwrap();
+    let login = crate::keychain::Remembered {
+        name: "Nev".into(),
+        password: "secret1".into(),
+    };
+    shared.keychain.set(&server.addr, &login).unwrap();
+
+    let mut harness = testing::harness(App::new(ManageScreen::default(), shared));
+    testing::wait_until_shows(&mut harness, "Running · 0 playing");
+    assert!(harness.query_by_label("REMOTE (YOU'RE AN ADMIN)").is_some());
+    harness.get_by_label_contains("Far away").click();
+    testing::wait_for(&mut harness, "Stop now");
+    assert!(
+        harness.query_by_label("Users and characters").is_none(),
+        "not while it runs"
+    );
+    click(&mut harness, "Stop now");
+    testing::wait_for(&mut harness, "Start");
+
+    click(&mut harness, "Packages");
+    testing::wait_until_shows(&mut harness, "World small 0.1.0");
+    click(&mut harness, "Users and characters");
+    testing::wait_until_shows(&mut harness, "Ada");
+    harness.get_by_label_contains("Ada").click();
+    testing::wait_for(&mut harness, "Ban");
+    click(&mut harness, "Ban");
+    testing::wait_for(&mut harness, "Unban");
+    click(&mut harness, "Problem reports");
+    testing::wait_for(&mut harness, "No one has reported a problem.");
+
+    click(&mut harness, "Start");
+    testing::wait_for(&mut harness, "Stop now");
+    drop(harness);
+    let users = wanderdelve_server::manage::users(&folder);
+    assert!(users.is_err(), "it's running again");
+}

@@ -1,10 +1,12 @@
 //! Manage: the Games on this machine, each with its World and packages, its players and their
-//! problem reports, and making a new one.
+//! problem reports, and making a new one; and remote Games, those of saved servers where you're an
+//! admin, stopped and started from here, and managed as one here is while they're stopped.
 //! A running Game is shown, never changed.
 
 use egui::{RichText, Vec2};
 use wanderdelve_game::installed::Installed;
 
+use super::manage_remote::RemoteGames;
 use super::manage_target::Target;
 use crate::loading::{Fetched, Loading};
 use crate::manage::{self, GameRow};
@@ -18,6 +20,8 @@ enum Pane {
     Nothing,
     /// The Game in this folder.
     Game(std::path::PathBuf),
+    /// The remote Game of the server at this address.
+    Remote(String),
     /// Making a new Game.
     New,
 }
@@ -50,6 +54,13 @@ pub struct ManageScreen {
     worlds: Vec<Installed>,
     /// What went wrong last, shown under what was tried.
     problem: Option<String>,
+    remotes: RemoteGames,
+    /// The picked remote Game's state as last shown, its World and packages, how many seconds a
+    /// stop waits, and a stop or start being asked for.
+    remote_state: Option<wanderdelve_protocol::status::GameState>,
+    remote_game: Fetched<Result<wanderdelve_server::admin::GameShown, String>>,
+    stop_in: i64,
+    acting: Option<Loading<Result<wanderdelve_server::admin::Shown, String>>>,
 }
 
 impl Default for ManageScreen {
@@ -68,6 +79,11 @@ impl Default for ManageScreen {
             world: None,
             worlds: Vec::new(),
             problem: None,
+            remotes: RemoteGames::default(),
+            remote_state: None,
+            remote_game: Fetched::default(),
+            stop_in: wanderdelve_server::admin::STOP_IN,
+            acting: None,
         }
     }
 }
@@ -79,12 +95,14 @@ impl Screen for ManageScreen {
 
     fn returned(&mut self, _shared: &mut Shared) {
         self.games = None;
+        self.remotes.forget();
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
         if self.games.is_none() {
             self.games = Some(manage::games(shared.folders.root()));
         }
+        self.remotes.ask(ui.ctx(), shared);
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
                 ui.set_width(320.0);
@@ -97,6 +115,7 @@ impl Screen for ManageScreen {
                     ui.label(theme::muted("Pick a Game, or make a new one."));
                 }
                 Pane::Game(folder) => self.game_pane(ui, shared, &folder),
+                Pane::Remote(addr) => self.remote_pane(ui, &addr),
                 Pane::New => self.new_pane(ui, shared),
             });
         });
@@ -138,6 +157,38 @@ impl ManageScreen {
                 self.pane = Pane::Game(row.folder.clone());
                 self.problem = None;
                 self.forget_users();
+            }
+        }
+        let remotes: Vec<(String, String, String)> = self
+            .remotes
+            .listed()
+            .map(|g| (g.remote.addr.clone(), g.name.clone(), g.summary()))
+            .collect();
+        if !remotes.is_empty() {
+            ui.add_space(12.0);
+            ui.label(theme::section("Remote (you're an admin)"));
+        }
+        for (addr, name, summary) in remotes {
+            let picked = self.pane == Pane::Remote(addr.clone());
+            let mut text = RichText::new(&name).size(16.0);
+            if picked {
+                text = text.color(theme::ACCENT);
+            }
+            let mut button = egui::Button::new(text)
+                .right_text(theme::muted(summary))
+                .min_size(Vec2::new(ui.available_width(), 48.0));
+            if picked {
+                button = button
+                    .fill(theme::SELECTED)
+                    .stroke(egui::Stroke::new(1.0, theme::ACCENT));
+            }
+            if ui.add(button).clicked() {
+                self.pane = Pane::Remote(addr);
+                self.problem = None;
+                self.forget_users();
+                self.remote_state = None;
+                self.remote_game.forget();
+                self.acting = None;
             }
         }
         ui.add_space(12.0);
@@ -228,6 +279,135 @@ impl ManageScreen {
         if let Some(problem) = &self.problem {
             ui.add_space(8.0);
             ui.label(theme::muted(problem));
+        }
+    }
+
+    /// The remote Game of the server at `addr`: how it is, stopping and starting it, and while it's
+    /// stopped, the tabs a Game here has.
+    fn remote_pane(&mut self, ui: &mut egui::Ui, addr: &str) {
+        use wanderdelve_protocol::status::GameState;
+        if let Some(done) = self.acting.as_ref().and_then(Loading::take) {
+            self.acting = None;
+            self.problem = done.err();
+            self.remotes.ask_soon(addr);
+        }
+        let Some(game) = self.remotes.get(addr) else {
+            self.pane = Pane::Nothing;
+            return;
+        };
+        let (name, remote, shown) = (game.name.clone(), game.remote.clone(), game.shown.clone());
+        let trouble = game.problem.clone();
+        ui.label(theme::heading(&name, 30.0));
+        ui.label(theme::muted(format!("{addr} · as {}", remote.name())));
+        ui.add_space(12.0);
+        let Some(shown) = shown else {
+            ui.label(theme::muted("Asking how it is…"));
+            return;
+        };
+        if self.remote_state != Some(shown.state) {
+            // Its players and reports change as it runs, so they're read again.
+            self.remote_state = Some(shown.state);
+            self.forget_users();
+            self.remote_game.forget();
+        }
+        ui.label(wanderdelve_server::admin::said(&shown));
+        if let Some(trouble) = trouble {
+            ui.label(theme::muted(format!("It didn't answer last time: {trouble}")));
+        }
+        let busy = self.acting.is_some();
+        match shown.state {
+            GameState::Running => {
+                ui.horizontal(|ui| {
+                    let label = ui.label("Stop in");
+                    ui.add(
+                        egui::DragValue::new(&mut self.stop_in)
+                            .range(0..=3600)
+                            .suffix(" seconds"),
+                    )
+                    .labelled_by(label.id);
+                    let mut stop = None;
+                    if ui.add_enabled(!busy, egui::Button::new("Stop")).clicked() {
+                        stop = Some(self.stop_in);
+                    }
+                    if ui.add_enabled(!busy, egui::Button::new("Stop now")).clicked() {
+                        stop = Some(0);
+                    }
+                    if let Some(secs) = stop {
+                        let remote = remote.clone();
+                        self.acting = Some(Loading::start(ui.ctx(), move || remote.stop(secs)));
+                    }
+                });
+                ui.label(theme::muted(
+                    "Those playing are warned as it counts down. Manage changes a Game only while it's stopped.",
+                ));
+            }
+            GameState::Stopping => {
+                ui.label(theme::muted("Manage can change it once it's stopped."));
+            }
+            GameState::Starting => {}
+            GameState::Stopped => {
+                if ui.add_enabled(!busy, egui::Button::new("Start")).clicked() {
+                    let remote = remote.clone();
+                    self.acting = Some(Loading::start(ui.ctx(), move || remote.start()));
+                }
+                ui.add_space(12.0);
+                self.remote_tabs(ui, &remote);
+            }
+        }
+        if let Some(problem) = &self.problem {
+            ui.add_space(8.0);
+            ui.label(theme::muted(problem));
+        }
+    }
+
+    /// A stopped remote Game's tabs: its packages, its players and their problem reports.
+    fn remote_tabs(&mut self, ui: &mut egui::Ui, remote: &crate::remote_admin::Remote) {
+        ui.horizontal(|ui| {
+            ui.selectable_value(&mut self.tab, Tab::Packages, "Packages");
+            ui.selectable_value(&mut self.tab, Tab::Users, "Users and characters");
+            ui.selectable_value(&mut self.tab, Tab::Reports, "Problem reports");
+        });
+        ui.add_space(8.0);
+        let target = Target::Remote(remote.clone());
+        match self.tab {
+            Tab::Users => self.users_tab(ui, &target),
+            Tab::Reports => self.reports.ui(ui, &target),
+            Tab::Packages => {
+                let reading = remote.clone();
+                match self.remote_game.get(ui.ctx(), move || reading.game()) {
+                    None => {
+                        ui.label(theme::muted("Reading…"));
+                    }
+                    Some(Err(why)) => {
+                        ui.label(theme::muted(format!("Its packages don't read: {why}")));
+                    }
+                    Some(Ok(game)) => {
+                        ui.label(theme::section("Packages"));
+                        for (pin, have) in &game.packages {
+                            ui.horizontal(|ui| {
+                                if pin.slug == game.world {
+                                    ui.label(format!("World {} {}", pin.slug, pin.version));
+                                    if let Some(newer) = &game.newer_world {
+                                        ui.label(
+                                            RichText::new(format!("{newer} is installed"))
+                                                .color(theme::ACCENT),
+                                        );
+                                    }
+                                } else {
+                                    ui.label(format!("{} {}", pin.slug, pin.version));
+                                }
+                                if *have {
+                                    ui.label(theme::muted("installed"));
+                                } else {
+                                    ui.label(theme::muted(
+                                        "missing: put its zip in the server's packages folder",
+                                    ));
+                                }
+                            });
+                        }
+                    }
+                }
+            }
         }
     }
 
