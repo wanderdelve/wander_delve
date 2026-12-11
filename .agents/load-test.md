@@ -6,7 +6,7 @@ The target is 20 players on 1 vCPU. The server meets it: 20 bots settle at about
 
 ```sh
 cargo build --release -p wanderdelve-server
-target/release/wanderdelve-server load-test --world <folder|zip> --bots 20 --secs 90 --port <port>
+target/release/wanderdelve-server load-test --world <World package> --bots 20 --secs 90 --port <port>
 ```
 
 It makes a save file with a character for each bot, at `--level` (10 by default) and in the world's first class. It serves the world from that file in a child process on `--port`, which defaults to `DELVE_GAME_PORT`. Each bot is one of `wanderdelve-bots`' runners: it enters, wanders within 150 ft of the spawn, fights mobs within 120 ft with its class's abilities, and talks every 30 s. It finds its way by asking the server (`findPath`), as players' walk-to does. Once a second it reads the server's CPU time and memory from `ps`. `--server-log <file>` keeps the server's log, at the level `RUST_LOG` asks for.

@@ -34,11 +34,11 @@ cargo run -p wanderdelve-render -- views <World package> views.json --packages <
 
 ## Running the server
 
-Export the characters, import them into a save file, and serve the world's folder or zip:
+Export the characters, import them into a save file, and serve a World package's folder or release, with the packages it needs:
 
 ```sh
 cargo run -p wanderdelve-server -- import-characters characters.jsonl --saves tmp/saves.sqlite
-cargo run -p wanderdelve-server -- serve --world <folder|zip> --saves tmp/saves.sqlite --port <port>
+cargo run -p wanderdelve-server -- serve --world <World package> --packages <folder> --saves tmp/saves.sqlite --port <port>
 ```
 
 A World package plays the same way, from its source folder or its release zip. A Game plays with `serve --game games/<name> [--packages <folder>]`, its save in its folder and its packages by default in the `packages/` beside `games/`. Check a package and build its release with `cargo run --release -p wanderdelve-server -- compact <source folder> <out folder> [--packages <folder>]`: it prints every problem it finds, with where, and builds nothing till there are none. Turn a release back into its source with `cargo run --release -p wanderdelve-server -- unpack <release zip> <out folder>`.
