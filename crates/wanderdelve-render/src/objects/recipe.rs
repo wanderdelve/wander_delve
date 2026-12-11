@@ -105,6 +105,12 @@ pub struct Recipe {
     /// False for one you see through, which casts no shade.
     #[serde(default)]
     pub blocks_sight: Option<bool>,
+    /// The least and most each copy's size is times its placement's, [min, max].
+    #[serde(default)]
+    pub size: Option<[f64; 2]>,
+    /// Where it's grown as clutter, it lies along the ground's slope, not upright.
+    #[serde(default)]
+    pub lie: bool,
 }
 
 impl Recipe {

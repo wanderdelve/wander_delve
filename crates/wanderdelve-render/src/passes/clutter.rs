@@ -3,22 +3,24 @@
 //! own, each shape's pieces from every tile near gathered into one list as the camera moves
 //! GATHER_FT, leaving out those gone in the fade, and each drawn at once. From FADE_FROM of the
 //! radius out it gets sparser, each piece going at its own distance, and those left fainter and
-//! smaller; fainter is fewer of a piece's pixels drawn, dithered, so nothing needs sorting.
+//! smaller; fainter is fewer of a piece's pixels drawn, dithered, so nothing needs sorting. Its
+//! kinds are objects from the packages (`TileSource::object_recipe`), each built once as the
+//! objects pass builds it, a mesh for its plain pieces and one for each picture it wears.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use bytemuck::{Pod, Zeroable};
 use glam::{DQuat, DVec3};
 use wgpu::util::DeviceExt;
 
-use crate::clutter::KINDS;
 use crate::clutter::cells::{cell, near_water};
-use crate::clutter::place::{Clutter, tile_clutter};
-use crate::clutter::shapes::{FROND_H, FROND_W, frond_picture, variants};
+use crate::clutter::place::{Clutter, Look, tile_clutter};
 use crate::ground::loader::Shared;
 use crate::ground::tiles::within;
-use crate::passes::{Context, Pass, Prepare, halved, shader};
+use crate::passes::objects::{GpuRange, Wears, decode, parts};
+use crate::passes::{Context, Pass, Prepare, shader};
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
 use wanderdelve_ground::{CELL_FT, PLATE_FT, SLAB_REACH_FT, TILE_CELLS, TILE_FT};
 
@@ -31,34 +33,38 @@ pub const FADE_FROM: f32 = 0.55;
 /// What's drawn is gathered again when the camera's moved this far.
 const GATHER_FT: f32 = 40.0;
 
-/// One corner of a shape.
+/// One corner of a kind's mesh: where it is, which way it faces, where it is on its picture (below
+/// 0 for a mesh that wears none), its colour, and for a colour each piece picks from a range, its
+/// palette colour and where its ranges are in the pass's table and how many (0 for none).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Pod, Zeroable, PartialEq)]
 pub struct ClutterVertex {
     pub at: [f32; 3],
     pub normal: [f32; 3],
     pub uv: [f32; 2],
+    pub color: [f32; 3],
+    pub swatch: [u32; 3],
 }
 
-/// One piece: where it stands, its size, its turn (a quaternion, x, y, z, w), its colour,
-/// linear, its own number, 0 to 1, which picks where it goes in the fade, and when its tile was
-/// first drawn, in seconds on the frame's clock, from which it fades in.
+/// One piece: where it stands, its size, its turn (a quaternion, x, y, z, w), its own number, 0
+/// to 1, which picks where it goes in the fade, when its tile was first drawn, in seconds on the
+/// frame's clock, from which it fades in, and the number it picks its colours by.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Pod, Zeroable, PartialEq)]
 pub struct Piece {
     pub at: [f32; 3],
     pub scale: f32,
     pub turn: [f32; 4],
-    pub color: [f32; 3],
     pub own: f32,
     pub born: f32,
+    pub pick: u32,
 }
 
-/// A shape's variant, as pieces are sorted into them: the shape and which variant.
-pub type Slot = (&'static str, usize);
+/// Pieces by the kind of object each is.
+pub type Slots = BTreeMap<Arc<str>, Vec<Piece>>;
 
-/// Pieces by the shape variant each is drawn with.
-pub type Slots = BTreeMap<Slot, Vec<Piece>>;
+/// What a piece picks its colours by, as a placed object's own number is salted.
+const PICK_SALT: u32 = 0x1f83_d9ab;
 
 /// A piece's own number, 0 to 1, from where it stands, as the old client's `ownNumber`.
 pub fn own_number(x: f64, z: f64) -> f32 {
@@ -70,47 +76,38 @@ pub fn own_number(x: f64, z: f64) -> f32 {
     (f64::from(h as u32) / 4_294_967_296.0) as f32
 }
 
-/// An sRGB channel, linear.
-fn linear(c: f64) -> f32 {
-    (if c < 0.04045 {
-        c * 0.0773993808
-    } else {
-        (c * 0.9478672986 + 0.0521327014).powf(2.4)
-    }) as f32
-}
-
-/// The pieces of `instances`, by the shape variant each is drawn with.
-pub fn pieces(instances: &[Clutter]) -> BTreeMap<Slot, Vec<Piece>> {
-    let mut out: BTreeMap<Slot, Vec<Piece>> = BTreeMap::new();
-    let mut counts: HashMap<&str, usize> = HashMap::new();
+/// The pieces of `instances`, by the kind each is.
+pub fn pieces(instances: &[Clutter]) -> Slots {
+    let mut out = Slots::new();
     for item in instances {
-        let Some(kind) = KINDS.get(item.kind) else {
-            continue;
-        };
         let up = DVec3::from_array(item.normal);
         let turn = DQuat::from_rotation_arc(DVec3::Y, up) * DQuat::from_rotation_y(item.yaw);
-        for (p, part) in kind.parts.iter().enumerate() {
-            let Some(rgb) = item.colors[p] else {
-                continue;
-            };
-            let shape: &'static str = part.shape.as_str();
-            let many = *counts.entry(shape).or_insert_with(|| variants(shape).len());
-            if many == 0 {
-                continue;
-            }
-            // Each takes a variant from its turn, which is already random.
-            let v = (item.yaw * 1000.0).floor() as usize % many;
-            out.entry((shape, v)).or_default().push(Piece {
-                at: [item.x as f32, item.y as f32, item.z as f32],
-                scale: item.scale as f32,
-                turn: turn.as_quat().to_array(),
-                color: rgb.map(linear),
-                own: own_number(item.x, item.z),
-                born: 0.0,
-            });
-        }
+        let pick = wanderdelve_ground::own::own_roll(item.x, item.z, PICK_SALT);
+        out.entry(item.kind.clone()).or_default().push(Piece {
+            at: [item.x as f32, item.y as f32, item.z as f32],
+            scale: item.scale as f32,
+            turn: turn.as_quat().to_array(),
+            own: own_number(item.x, item.z),
+            born: 0.0,
+            pick: (pick * 4294967296.0) as u32,
+        });
     }
     out
+}
+
+/// What each kind a rule names grows as, from `source`'s objects: a variant set's kinds or the
+/// kind itself, with the first's size range and whether it lies along the ground.
+fn look_of(source: &Shared, kind: &str) -> Option<Arc<Look>> {
+    let mut variants: Vec<Arc<str>> = source.object_set(kind).into_iter().map(Arc::from).collect();
+    if variants.is_empty() && source.object_recipe(kind).is_some() {
+        variants.push(Arc::from(kind));
+    }
+    let first = source.object_recipe(variants.first()?)?;
+    Some(Arc::new(Look {
+        variants,
+        size: first.size.unwrap_or([1.0, 1.0]),
+        lie: first.lie,
+    }))
 }
 
 /// The slabs that may lie over tile `tile`: those of the plates it's in or near.
@@ -154,10 +151,19 @@ pub fn make(source: &Shared, tile: (i64, i64)) -> Vec<Clutter> {
         .as_ref()
         .map(|m| m.cells.iter().copied().collect())
         .unwrap_or_default();
+    let known: std::cell::RefCell<HashMap<String, Option<Arc<Look>>>> = Default::default();
+    let looks = |kind: &str| {
+        let mut known = known.borrow_mut();
+        known
+            .entry(kind.to_string())
+            .or_insert_with(|| look_of(source, kind))
+            .clone()
+    };
     let all = tile_clutter(
         tile.0,
         tile.1,
         &own.biomes,
+        &looks,
         |i, j| cell(&own, &near, i, j),
         |x, z| source.ground_height(x, z).unwrap_or(0.0),
     );
@@ -235,53 +241,114 @@ pub fn shows(own: f32, d: f32) -> bool {
     d < from + own * (RADIUS_FT - from)
 }
 
+/// A kind's mesh on the GPU: its corners and how many, and the picture it wears, if any.
+struct Mesh {
+    corners: wgpu::Buffer,
+    count: u32,
+    picture: Option<String>,
+}
+
 pub struct ClutterPass {
     pipeline: wgpu::RenderPipeline,
-    frond: wgpu::BindGroup,
+    picture_layout: wgpu::BindGroupLayout,
+    ranges_layout: wgpu::BindGroupLayout,
+    /// What a mesh that wears no picture is given: a white pixel.
+    plain: wgpu::BindGroup,
     worker: Option<Worker>,
-    /// Each shape variant's corners, and how many.
-    shapes: HashMap<Slot, (wgpu::Buffer, u32)>,
+    /// Each kind's meshes, none for a kind there's nothing to draw of.
+    kinds: HashMap<Arc<str>, Vec<Mesh>>,
+    /// The pictures they wear, by key, None for one that won't decode.
+    pictures: HashMap<String, Option<wgpu::BindGroup>>,
+    /// Every kind's colour ranges, and on the GPU.
+    ranges: Vec<GpuRange>,
+    ranges_group: wgpu::BindGroup,
     asked: HashSet<(i64, i64)>,
     tiles: HashMap<(i64, i64), Slots>,
-    /// Where it was gathered from, and each shape's pieces gathered, and how many.
+    /// Where it was gathered from, and each kind's pieces gathered, and how many.
     gathered: Option<(f32, f32)>,
-    drawn: Vec<(Slot, wgpu::Buffer, u32)>,
+    drawn: Vec<(Arc<str>, wgpu::Buffer, u32)>,
     near: Vec<(i64, i64)>,
+}
+
+/// A picture on the GPU, its levels from `levels`, `size` across, and a bind group for it.
+fn picture_group(
+    context: (&wgpu::Device, &wgpu::Queue),
+    layout: &wgpu::BindGroupLayout,
+    size: [u32; 2],
+    levels: &[Vec<u8>],
+) -> wgpu::BindGroup {
+    let (device, queue) = context;
+    let texture = device.create_texture_with_data(
+        queue,
+        &wgpu::TextureDescriptor {
+            label: Some("clutter picture"),
+            size: wgpu::Extent3d {
+                width: size[0],
+                height: size[1],
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: levels.len() as u32,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        },
+        wgpu::util::TextureDataOrder::MipMajor,
+        &levels.concat(),
+    );
+    let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("clutter picture"),
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        mipmap_filter: wgpu::MipmapFilterMode::Linear,
+        ..Default::default()
+    });
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("clutter picture"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&texture.create_view(&Default::default())),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::Sampler(&sampler),
+            },
+        ],
+    })
+}
+
+/// The colour ranges' table on the GPU; never empty, as a binding can't be.
+fn ranges_group(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    ranges: &[GpuRange],
+) -> wgpu::BindGroup {
+    let one = [GpuRange::default()];
+    let table = if ranges.is_empty() { &one[..] } else { ranges };
+    let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("clutter ranges"),
+        contents: bytemuck::cast_slice(table),
+        usage: wgpu::BufferUsages::STORAGE,
+    });
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("clutter ranges"),
+        layout,
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: buffer.as_entire_binding(),
+        }],
+    })
 }
 
 impl ClutterPass {
     pub fn new(context: &Context<'_>) -> ClutterPass {
         let device = context.device;
         let module = shader(context, "clutter", include_str!("clutter.wgsl"));
-        let levels = halved(&frond_picture(), FROND_W as usize, FROND_H as usize);
-        let texture = device.create_texture_with_data(
-            context.queue,
-            &wgpu::TextureDescriptor {
-                label: Some("frond"),
-                size: wgpu::Extent3d {
-                    width: FROND_W,
-                    height: FROND_H,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: levels.len() as u32,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::Rgba8UnormSrgb,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-                view_formats: &[],
-            },
-            wgpu::util::TextureDataOrder::MipMajor,
-            &levels.concat(),
-        );
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("frond"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::MipmapFilterMode::Linear,
-            ..Default::default()
-        });
-        let frond_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("frond"),
+        let picture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("clutter picture"),
             entries: &[
                 wgpu::BindGroupLayoutEntry {
                     binding: 0,
@@ -301,23 +368,27 @@ impl ClutterPass {
                 },
             ],
         });
-        let frond = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("frond"),
-            layout: &frond_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&texture.create_view(&Default::default())),
+        let ranges_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("clutter ranges"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
                 },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&sampler),
-                },
-            ],
+                count: None,
+            }],
         });
+        let plain = picture_group((device, context.queue), &picture_layout, [1, 1], &[vec![255; 4]]);
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("clutter"),
-            bind_group_layouts: &[Some(context.frame_layout), Some(&frond_layout)],
+            bind_group_layouts: &[
+                Some(context.frame_layout),
+                Some(&picture_layout),
+                Some(&ranges_layout),
+            ],
             immediate_size: 0,
         });
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -331,14 +402,15 @@ impl ClutterPass {
                     Some(wgpu::VertexBufferLayout {
                         array_stride: std::mem::size_of::<ClutterVertex>() as u64,
                         step_mode: wgpu::VertexStepMode::Vertex,
-                        attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2],
+                        attributes: &wgpu::vertex_attr_array![
+                            0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 9 => Float32x3, 10 => Uint32x3
+                        ],
                     }),
                     Some(wgpu::VertexBufferLayout {
                         array_stride: std::mem::size_of::<Piece>() as u64,
                         step_mode: wgpu::VertexStepMode::Instance,
                         attributes: &wgpu::vertex_attr_array![
-                            3 => Float32x3, 4 => Float32, 5 => Float32x4, 6 => Float32x3, 7 => Float32,
-                            8 => Float32
+                            3 => Float32x3, 4 => Float32, 5 => Float32x4, 7 => Float32, 8 => Float32, 6 => Uint32
                         ],
                     }),
                 ],
@@ -365,11 +437,17 @@ impl ClutterPass {
             multiview_mask: None,
             cache: None,
         });
+        let ranges_group = ranges_group(device, &ranges_layout, &[]);
         ClutterPass {
             pipeline,
-            frond,
+            picture_layout,
+            ranges_layout,
+            plain,
             worker: None,
-            shapes: HashMap::new(),
+            kinds: HashMap::new(),
+            pictures: HashMap::new(),
+            ranges: Vec::new(),
+            ranges_group,
             asked: HashSet::new(),
             tiles: HashMap::new(),
             gathered: None,
@@ -378,47 +456,101 @@ impl ClutterPass {
         }
     }
 
-    /// Each shape's pieces from every tile near that can show from (x, z), on the GPU.
-    fn gather(&mut self, device: &wgpu::Device, x: f32, z: f32) {
-        let mut all: BTreeMap<Slot, Vec<Piece>> = BTreeMap::new();
+    /// Kind `kind`'s meshes from `source`, its pictures put on the GPU and its colour ranges added
+    /// to the table; whether it added any ranges.
+    fn build(&mut self, gpu: (&wgpu::Device, &wgpu::Queue), source: &Shared, kind: &str) -> bool {
+        let Some(recipe) = source.object_recipe(kind) else {
+            self.kinds.insert(Arc::from(kind), Vec::new());
+            return false;
+        };
+        let (parts, _) = parts(source, kind, &recipe, None);
+        let mut meshes = Vec::new();
+        let mut added = false;
+        for part in parts {
+            let picture = match part.wears {
+                Wears::Plain => None,
+                Wears::Picture(key) => Some(key),
+                Wears::Overlay(_) => continue,
+            };
+            if let Some(key) = &picture
+                && !self.pictures.contains_key(key)
+            {
+                let group = source
+                    .object_picture(key)
+                    .and_then(|p| decode(key, &p))
+                    .map(|d| picture_group(gpu, &self.picture_layout, d.size, &d.levels));
+                self.pictures.insert(key.clone(), group);
+            }
+            let base = self.ranges.len() as u32;
+            added |= !part.ranges.is_empty();
+            self.ranges.extend(part.ranges);
+            let corners: Vec<ClutterVertex> = part
+                .corners
+                .iter()
+                .map(|c| ClutterVertex {
+                    at: c.at,
+                    normal: c.normal,
+                    uv: if picture.is_some() { c.uv } else { [-1.0; 2] },
+                    // Clutter's lit as it stands, without the shade objects take toward the ground.
+                    color: if c.swatch[2] > 0 { [1.0; 3] } else { c.color },
+                    swatch: if c.swatch[2] > 0 {
+                        [c.swatch[0], c.swatch[1] + base, c.swatch[2]]
+                    } else {
+                        [0; 3]
+                    },
+                })
+                .collect();
+            if corners.is_empty() {
+                continue;
+            }
+            meshes.push(Mesh {
+                corners: gpu.0.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("clutter kind"),
+                    contents: bytemuck::cast_slice(&corners),
+                    usage: wgpu::BufferUsages::VERTEX,
+                }),
+                count: corners.len() as u32,
+                picture,
+            });
+        }
+        self.kinds.insert(Arc::from(kind), meshes);
+        added
+    }
+
+    /// Each kind's pieces from every tile near that can show from (x, z), on the GPU.
+    fn gather(&mut self, gpu: (&wgpu::Device, &wgpu::Queue), x: f32, z: f32) {
+        let mut all: BTreeMap<Arc<str>, Vec<Piece>> = BTreeMap::new();
         let reach = RADIUS_FT + GATHER_FT;
         for tile in &self.near {
-            for (slot, pieces) in self.tiles.get(tile).into_iter().flatten() {
+            for (kind, pieces) in self.tiles.get(tile).into_iter().flatten() {
                 let kept = pieces.iter().filter(|p| {
                     let d = (p.at[0] - x).hypot(p.at[2] - z);
                     d <= reach && shows(p.own, d - GATHER_FT)
                 });
-                all.entry(*slot).or_default().extend(kept);
+                all.entry(kind.clone()).or_default().extend(kept);
             }
         }
-        for slot in all.keys() {
-            self.shapes.entry(*slot).or_insert_with(|| {
-                let shape = &variants(slot.0)[slot.1];
-                let corners: Vec<ClutterVertex> = (0..shape.positions.len())
-                    .map(|i| ClutterVertex {
-                        at: shape.positions[i],
-                        normal: shape.normals[i],
-                        uv: shape.uvs[i],
-                    })
-                    .collect();
-                let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                    label: Some("clutter shape"),
-                    contents: bytemuck::cast_slice(&corners),
-                    usage: wgpu::BufferUsages::VERTEX,
-                });
-                (buffer, corners.len() as u32)
-            });
+        if let Some(source) = self.worker.as_ref().map(|w| w.source.clone()) {
+            let mut added = false;
+            for kind in all.keys() {
+                if !self.kinds.contains_key(kind) {
+                    added |= self.build(gpu, &source, kind);
+                }
+            }
+            if added {
+                self.ranges_group = ranges_group(gpu.0, &self.ranges_layout, &self.ranges);
+            }
         }
         self.drawn = all
             .into_iter()
             .filter(|(_, pieces)| !pieces.is_empty())
-            .map(|(slot, pieces)| {
-                let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            .map(|(kind, pieces)| {
+                let buffer = gpu.0.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                     label: Some("clutter pieces"),
                     contents: bytemuck::cast_slice(&pieces),
                     usage: wgpu::BufferUsages::VERTEX,
                 });
-                (slot, buffer, pieces.len() as u32)
+                (kind, buffer, pieces.len() as u32)
             })
             .collect();
         self.gathered = Some((x, z));
@@ -445,6 +577,9 @@ impl Pass for ClutterPass {
             self.worker = Some(Worker::new(source.clone()));
             self.asked.clear();
             self.tiles.clear();
+            self.kinds.clear();
+            self.pictures.clear();
+            self.ranges.clear();
             self.gathered = None;
         }
         let worker = self.worker.as_ref().expect("just made");
@@ -469,7 +604,7 @@ impl Pass for ClutterPass {
             .gathered
             .is_none_or(|(x, z)| (x - at.x).hypot(z - at.z) > GATHER_FT);
         if changed || moved {
-            self.gather(&prepare.gpu.device, at.x, at.z);
+            self.gather((&prepare.gpu.device, &prepare.gpu.queue), at.x, at.z);
         }
     }
 
@@ -479,14 +614,21 @@ impl Pass for ClutterPass {
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
         pass.set_pipeline(&self.pipeline);
-        pass.set_bind_group(1, &self.frond, &[]);
-        for (slot, pieces, count) in &self.drawn {
-            let Some((shape, corners)) = self.shapes.get(slot) else {
-                continue;
-            };
-            pass.set_vertex_buffer(0, shape.slice(..));
-            pass.set_vertex_buffer(1, pieces.slice(..));
-            pass.draw(0..*corners, 0..*count);
+        pass.set_bind_group(2, &self.ranges_group, &[]);
+        for (kind, pieces, count) in &self.drawn {
+            for mesh in self.kinds.get(kind).into_iter().flatten() {
+                let picture = match &mesh.picture {
+                    None => &self.plain,
+                    Some(key) => match self.pictures.get(key) {
+                        Some(Some(group)) => group,
+                        _ => continue,
+                    },
+                };
+                pass.set_bind_group(1, picture, &[]);
+                pass.set_vertex_buffer(0, mesh.corners.slice(..));
+                pass.set_vertex_buffer(1, pieces.slice(..));
+                pass.draw(0..mesh.count, 0..*count);
+            }
         }
     }
 }

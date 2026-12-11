@@ -5,7 +5,7 @@ use std::sync::Arc;
 fn the_packages_object_definitions_are_read_once_and_kept() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../wanderdelve-render/testdata/objects");
     let first = crate::packages::catalogue(&crate::packages::set(&dir));
-    assert_eq!(first.recipes.len(), 82, "each by its package and as built:");
+    assert_eq!(first.recipes.len(), 120, "each by its package and as built:");
     assert!(first.recipes.contains_key("built:bfarm001"));
     assert!(first.recipes.contains_key("stock-objects:bfarm001"));
     let owned = first.owned_by("stock-objects");
@@ -36,7 +36,7 @@ fn a_worlds_own_objects_are_laid_over_the_packages() {
         &crate::packages::catalogue(&crate::packages::set(&dir))
     ));
     let both = crate::packages::catalogue_with(&crate::packages::set(&dir), Some(&files));
-    assert_eq!(both.recipes.len(), 83);
+    assert_eq!(both.recipes.len(), 121);
     assert!(both.recipes.contains_key("built:mine0001"));
     std::fs::write(world.path().join("objects/broken01.json"), "{").unwrap();
     let files = wanderdelve_world::files::Files::open(world.path()).unwrap();
@@ -44,7 +44,7 @@ fn a_worlds_own_objects_are_laid_over_the_packages() {
         crate::packages::catalogue_with(&crate::packages::set(&dir), Some(&files))
             .recipes
             .len(),
-        82,
+        120,
         "the packages' alone"
     );
 }

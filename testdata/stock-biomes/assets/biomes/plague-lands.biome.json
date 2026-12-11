@@ -36,32 +36,32 @@
   "clutter": {
     "ground": [
       {
-        "kind": "sickGrass",
+        "kind": "stock-objects:clutter/sick grass",
         "per": 0.5,
         "patches": 0.55
       },
       {
-        "kind": "sickCaps",
+        "kind": "stock-objects:clutter/sick caps",
         "per": 0.1,
         "patches": 0.3
       },
       {
-        "kind": "twig",
+        "kind": "stock-objects:clutter/twig",
         "per": 0.1
       },
       {
-        "kind": "pebble",
+        "kind": "stock-objects:clutter/pebble",
         "per": 0.1
       }
     ],
     "shore": [
       {
-        "kind": "sickCaps",
+        "kind": "stock-objects:clutter/sick caps",
         "per": 0.3,
         "patches": 0.4
       },
       {
-        "kind": "sickGrass",
+        "kind": "stock-objects:clutter/sick grass",
         "per": 0.5
       }
     ]

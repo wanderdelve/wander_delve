@@ -1,0 +1,55 @@
+{
+  "palette": [
+    {
+      "color": "#2f5422",
+      "ranges": [
+        {
+          "hue": [
+            90.0,
+            118.8
+          ],
+          "sat": [
+            35.0,
+            50.0
+          ],
+          "light": [
+            18.0,
+            28.0
+          ]
+        }
+      ]
+    }
+  ],
+  "pieces": [
+    {
+      "type": "sphere",
+      "size": [
+        1,
+        0.8,
+        1
+      ],
+      "at": [
+        0,
+        0.38,
+        0
+      ],
+      "color": 0
+    }
+  ],
+  "size": [
+    1.5,
+    2.8
+  ],
+  "lie": false,
+  "walkThrough": true,
+  "blocksSight": false,
+  "footprint": {
+    "open": 1
+  },
+  "height": 1,
+  "solid": {
+    "pieces": [],
+    "walkThrough": true,
+    "blocksSight": false
+  }
+}

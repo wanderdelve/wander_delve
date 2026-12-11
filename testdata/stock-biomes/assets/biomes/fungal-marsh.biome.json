@@ -36,29 +36,29 @@
   "clutter": {
     "ground": [
       {
-        "kind": "glowGrass",
+        "kind": "stock-objects:clutter/glow grass",
         "per": 0.35,
         "patches": 0.55
       },
       {
-        "kind": "glowCaps",
+        "kind": "stock-objects:clutter/glow caps",
         "per": 0.5,
         "patches": 0.5
       },
       {
-        "kind": "swampFern",
+        "kind": "stock-objects:clutter/swamp fern",
         "per": 0.15,
         "patches": 0.35
       }
     ],
     "shore": [
       {
-        "kind": "glowCaps",
+        "kind": "stock-objects:clutter/glow caps",
         "per": 0.7,
         "patches": 0.5
       },
       {
-        "kind": "glowGrass",
+        "kind": "stock-objects:clutter/glow grass",
         "per": 0.6
       }
     ]

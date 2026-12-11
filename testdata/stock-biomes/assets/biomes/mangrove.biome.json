@@ -36,28 +36,28 @@
   "clutter": {
     "ground": [
       {
-        "kind": "mudGrass",
+        "kind": "stock-objects:clutter/mud grass",
         "per": 0.5,
         "patches": 0.5
       },
       {
-        "kind": "swampFern",
+        "kind": "stock-objects:clutter/swamp fern",
         "per": 0.25,
         "patches": 0.45
       },
       {
-        "kind": "twig",
+        "kind": "stock-objects:clutter/twig",
         "per": 0.1
       }
     ],
     "shore": [
       {
-        "kind": "mudGrass",
+        "kind": "stock-objects:clutter/mud grass",
         "per": 0.8,
         "patches": 0.5
       },
       {
-        "kind": "twig",
+        "kind": "stock-objects:clutter/twig",
         "per": 0.2
       }
     ]

@@ -39,32 +39,32 @@
   "clutter": {
     "ground": [
       {
-        "kind": "snowClump",
+        "kind": "stock-objects:clutter/snow clump",
         "per": 0.35,
         "patches": 0.5
       },
       {
-        "kind": "twig",
+        "kind": "stock-objects:clutter/twig",
         "per": 0.06
       },
       {
-        "kind": "snowStone",
+        "kind": "stock-objects:clutter/snow stone",
         "per": 0.03
       },
       {
-        "kind": "frostGrass",
+        "kind": "stock-objects:clutter/frost grass",
         "per": 0.06,
         "patches": 0.2
       }
     ],
     "shore": [
       {
-        "kind": "snowClump",
+        "kind": "stock-objects:clutter/snow clump",
         "per": 0.5,
         "patches": 0.5
       },
       {
-        "kind": "snowStone",
+        "kind": "stock-objects:clutter/snow stone",
         "per": 0.1
       }
     ],

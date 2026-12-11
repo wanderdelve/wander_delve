@@ -1,8 +1,6 @@
-use super::place::{Cell, Water, tile_clutter};
+use super::place::{Cell, Look, Water, tile_clutter};
 
-/// The made-up tile the old client's tileClutter was run on (the cluster's
-/// `tmp/stock-packages/clutter.mjs`): every terrain in turn, slopes flat to steep, and water of
-/// each kind.
+/// A made-up tile: every terrain in turn, slopes flat to steep, and water of each kind.
 fn cell_at(i: usize, j: usize) -> Cell {
     let (fi, fj) = (i as f64, j as f64);
     let height = 10.0 + 6.0 * (fi * 0.3).sin() + 4.0 * (fj * 0.21).cos();
@@ -36,116 +34,97 @@ fn height_at(x: f64, z: f64) -> f64 {
     10.0 + 3.0 * (x * 0.05).sin() + 2.0 * (z * 0.07).cos()
 }
 
-#[test]
-fn clutter_grows_where_the_old_client_grows_it() {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/clutter/tile.json");
-    let theirs: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
-    let ours = tile_clutter(1, -2, &wanderdelve_ground::Biomes::stock(), cell_at, height_at);
-    assert_eq!(ours.len() as u64, theirs["count"].as_u64().unwrap());
-    let mut counts = std::collections::BTreeMap::<&str, u64>::new();
-    for c in &ours {
-        *counts.entry(c.kind).or_default() += 1;
-    }
-    for (kind, count) in theirs["counts"].as_object().unwrap() {
-        assert_eq!(
-            counts.get(kind.as_str()),
-            Some(&count.as_u64().unwrap()),
-            "{kind}"
-        );
-    }
-    let every = theirs["every"].as_u64().unwrap() as usize;
-    let close = |a: f64, b: &serde_json::Value, what: &str| {
-        assert!((a - b.as_f64().unwrap()).abs() < 1e-5, "{what}: {a} against {b}");
-    };
-    for (n, t) in theirs["instances"].as_array().unwrap().iter().enumerate() {
-        let c = &ours[n * every];
-        assert_eq!(c.kind, t[0].as_str().unwrap());
-        for (k, v) in [c.x, c.y, c.z, c.yaw, c.scale].into_iter().enumerate() {
-            close(v, &t[k + 1], c.kind);
-        }
-        for (k, v) in c.normal.into_iter().enumerate() {
-            close(v, &t[6][k], "normal");
-        }
-        let colors = t[7].as_array().unwrap();
-        assert_eq!(c.colors.len(), colors.len());
-        for (ours, theirs) in c.colors.iter().zip(colors) {
-            match ours {
-                Some(rgb) => (0..3).for_each(|k| close(rgb[k], &theirs[k], "colour")),
-                None => assert!(theirs.is_null(), "{}: a part left out", c.kind),
-            }
-        }
-    }
+/// What every kind a rule names grows as in these tests: two variants of each, 0.5 to 1.5 times
+/// as big, the pebbles lying along the ground.
+fn looks(kind: &str) -> Option<std::sync::Arc<Look>> {
+    kind.starts_with("stock-objects:clutter/").then(|| {
+        std::sync::Arc::new(Look {
+            variants: vec![format!("{kind}-1").into(), format!("{kind}-2").into()],
+            size: [0.5, 1.5],
+            lie: kind.ends_with("/pebble"),
+        })
+    })
 }
 
 #[test]
-fn every_kinds_shapes_are_made_about_a_foot_big() {
-    use super::shapes::variants;
-    for (name, kind) in super::KINDS.iter() {
-        for part in &kind.parts {
-            let shapes = variants(&part.shape);
-            assert!(!shapes.is_empty(), "{name}'s {}", part.shape);
-            for shape in shapes {
-                assert_eq!(shape.positions.len() % 3, 0);
-                assert_eq!(shape.normals.len(), shape.positions.len());
-                for (p, n) in shape.positions.iter().zip(&shape.normals) {
-                    assert!(p.iter().all(|v| v.abs() <= 1.2), "{}: {p:?}", part.shape);
-                    assert!(p[1] >= -0.6, "{} stands about on the ground: {p:?}", part.shape);
-                    let length = n.iter().map(|v| v * v).sum::<f32>().sqrt();
-                    // A blade's tip has no area, and no normal.
-                    assert!(
-                        (length - 1.0).abs() < 1e-4 || length == 0.0,
-                        "{}: normal {n:?}",
-                        part.shape
-                    );
-                }
-            }
+fn each_kind_a_rule_names_grows_as_one_of_its_variants_at_a_size_in_its_range() {
+    let ours = tile_clutter(
+        1,
+        -2,
+        &wanderdelve_ground::Biomes::stock(),
+        &looks,
+        cell_at,
+        height_at,
+    );
+    assert!(ours.len() > 1000, "{} pieces", ours.len());
+    let mut variants = std::collections::BTreeSet::new();
+    for c in &ours {
+        let (set, n) = c.kind.rsplit_once('-').unwrap();
+        assert!(looks(set).is_some(), "{} is one of a kind's variants", c.kind);
+        variants.insert(n.to_string());
+        assert!((0.5..=1.5).contains(&c.scale), "{}: {}", c.kind, c.scale);
+        if !set.ends_with("/pebble") {
+            assert_eq!(c.normal, [0.0, 1.0, 0.0], "{} stands upright", c.kind);
         }
     }
-    // Nine blades of two segments, two triangles each.
-    assert_eq!(variants("tuft")[0].positions.len(), 9 * 2 * 2 * 3);
-    assert_eq!(variants("fern").len(), 4);
-    let lily = &variants("lily")[0];
-    assert!(lily.normals.iter().all(|n| n[1] > 0.99), "a lily pad faces up");
-    let patch = &variants("patch")[0];
-    assert!(patch.normals.iter().all(|n| n[1] > 0.99), "a patch faces up");
-    // Vines are drawn upward, to hang as they're turned: a strand runs 1 ft up, and a loop hangs
-    // between two points 1 ft apart.
-    let extent = |shape: &super::shapes::Shape, k: usize| {
-        let v = shape.positions.iter().map(|p| p[k]);
-        (
-            v.clone().fold(f32::INFINITY, f32::min),
-            v.fold(f32::NEG_INFINITY, f32::max),
-        )
-    };
-    for strand in variants("vine") {
-        let (lo, hi) = extent(&strand, 1);
-        assert!(
-            lo > -0.1 && (0.95..1.1).contains(&hi),
-            "a strand runs from {lo} to {hi}"
-        );
-    }
-    let loops = variants("vineLoop");
-    assert_eq!(loops.len(), 3);
-    for (a, b) in loops.iter().zip(loops.iter().skip(1)) {
-        assert_ne!(a, b, "each variant is its own");
-    }
-    let (lo, hi) = extent(&loops[0], 0);
+    assert_eq!(
+        variants.into_iter().collect::<Vec<_>>(),
+        ["1", "2"],
+        "both variants grow"
+    );
     assert!(
-        (-0.6..-0.45).contains(&lo) && (0.45..0.6).contains(&hi),
-        "a loop spans {lo} to {hi}"
+        ours.iter()
+            .any(|c| c.kind.starts_with("stock-objects:clutter/pebble") && c.normal != [0.0, 1.0, 0.0]),
+        "pebbles lie along the slope"
+    );
+    let lilies: Vec<_> = ours
+        .iter()
+        .filter(|c| c.kind.starts_with("stock-objects:clutter/lily"))
+        .collect();
+    assert!(!lilies.is_empty());
+    assert!(
+        lilies.iter().all(|c| c.y != height_at(c.x, c.z)),
+        "lilies float on the water"
+    );
+    // It's the same every time.
+    assert_eq!(
+        ours,
+        tile_clutter(
+            1,
+            -2,
+            &wanderdelve_ground::Biomes::stock(),
+            &looks,
+            cell_at,
+            height_at
+        )
     );
 }
 
 #[test]
-fn the_frond_picture_has_a_stem_and_leaflets_on_clear() {
-    use super::shapes::{FROND_H, FROND_W, frond_picture};
-    let pixels = frond_picture();
-    let alpha = |x: u32, y: u32| pixels[((y * FROND_W + x) * 4 + 3) as usize];
-    assert_eq!(alpha(FROND_W / 2, FROND_H - 1), 255, "the stem's foot");
-    assert_eq!(alpha(0, 0), 0, "clear in the corner");
-    let covered = pixels.chunks(4).filter(|p| p[3] == 255).count() as f64;
-    let share = covered / f64::from(FROND_W * FROND_H);
-    assert!((0.2..0.8).contains(&share), "leaflets cover {share}");
+fn a_kind_with_no_object_grows_nothing() {
+    let none = |_: &str| None;
+    assert!(
+        tile_clutter(
+            1,
+            -2,
+            &wanderdelve_ground::Biomes::stock(),
+            &none,
+            cell_at,
+            height_at
+        )
+        .is_empty()
+    );
+    let pebbles = |kind: &str| looks(kind).filter(|_| kind.ends_with("/pebble"));
+    let grown = tile_clutter(
+        1,
+        -2,
+        &wanderdelve_ground::Biomes::stock(),
+        &pebbles,
+        cell_at,
+        height_at,
+    );
+    assert!(!grown.is_empty());
+    assert!(grown.iter().all(|c| c.kind.contains("/pebble-")));
 }
 
 /// A flat dry tile 10 ft up, all of terrain 0.

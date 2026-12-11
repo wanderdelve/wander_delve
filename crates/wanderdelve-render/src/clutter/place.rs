@@ -9,7 +9,6 @@ use std::sync::Arc;
 use serde::Deserialize;
 use wanderdelve_ground::{Biomes, CELL_FT, TILE_FT};
 
-use super::{ColorRange, KINDS};
 use crate::ground::cliffs::{hash2, value_noise};
 
 /// Cells this steep or steeper, in degrees, grow nothing.
@@ -26,19 +25,30 @@ const PATCH_FT: f64 = 60.0;
 const SEED: i32 = 0x636c_7574;
 const SEA: u8 = 0;
 
-/// One instance: its kind, where it stands, its turn about up, its size, which way is up for it,
-/// and each part's colour (linear RGB 0 to 1 as HSL makes it), None where it's left out.
+/// One instance: its kind of object, where it stands, its turn about up, its size, and which way
+/// is up for it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Clutter {
-    pub kind: &'static str,
+    pub kind: Arc<str>,
     pub x: f64,
     pub y: f64,
     pub z: f64,
     pub yaw: f64,
     pub scale: f64,
     pub normal: [f64; 3],
-    pub colors: Vec<Option<[f64; 3]>>,
 }
+
+/// What a rule's kind grows as: the kinds of object it's one of, a variant set's or its own, the
+/// least and most its size is, and whether it lies along the ground's slope.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Look {
+    pub variants: Vec<Arc<str>>,
+    pub size: [f64; 2],
+    pub lie: bool,
+}
+
+/// The lily pads, which float on the water.
+const LILY: &str = "stock-objects:clutter/lily";
 
 /// A cell's water, or the water near a dry cell.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -90,16 +100,30 @@ type WaterRule = (
 /// The rules by the water, each its place, the biome tags it's limited to, and whether it's a
 /// growing thing, which the barren biomes don't have.
 const WATER_RULES: [WaterRule; 10] = [
-    ("reeds", "stillEdge", 1.4, 0.6, &[], true),
-    ("reeds", "runningEdge", 0.5, 0.35, &[], true),
-    ("pebble", "bank", 1.5, 0.0, &[], false),
-    ("stone", "bank", 0.35, 0.0, &[], false),
-    ("pebble", "shore", 0.4, 0.0, &[], false),
-    ("pebble", "runningShallows", 1.0, 0.0, &[], false),
-    ("stone", "runningShallows", 0.3, 0.0, &[], false),
-    ("lily", "stillSurface", 0.3, 0.45, &[], true),
-    ("lily", "stillSurface", 0.5, 0.5, &["swamp"], false),
-    ("waterweed", "stillBed", 0.5, 0.4, &[], true),
+    ("stock-objects:clutter/reeds", "stillEdge", 1.4, 0.6, &[], true),
+    ("stock-objects:clutter/reeds", "runningEdge", 0.5, 0.35, &[], true),
+    ("stock-objects:clutter/pebble", "bank", 1.5, 0.0, &[], false),
+    ("stock-objects:clutter/stone", "bank", 0.35, 0.0, &[], false),
+    ("stock-objects:clutter/pebble", "shore", 0.4, 0.0, &[], false),
+    (
+        "stock-objects:clutter/pebble",
+        "runningShallows",
+        1.0,
+        0.0,
+        &[],
+        false,
+    ),
+    (
+        "stock-objects:clutter/stone",
+        "runningShallows",
+        0.3,
+        0.0,
+        &[],
+        false,
+    ),
+    (LILY, "stillSurface", 0.3, 0.45, &[], true),
+    (LILY, "stillSurface", 0.5, 0.5, &["swamp"], false),
+    ("stock-objects:clutter/waterweed", "stillBed", 0.5, 0.4, &[], true),
 ];
 
 #[derive(Deserialize, Default)]
@@ -266,20 +290,6 @@ pub fn fbm(x: f64, z: f64, seed: i32, wavelength: f64, octaves: u32) -> f64 {
     sum / norm
 }
 
-/// A colour picked from `choices` by `roll(0)`, then its hue, saturation and lightness by
-/// `roll(1)` to `roll(3)`.
-pub(crate) fn color_in(choices: &[ColorRange], roll: impl Fn(i32) -> f64) -> [f64; 3] {
-    let pick = ((roll(0) * choices.len() as f64).floor() as usize).min(choices.len() - 1);
-    let [hue, sat, light] = choices[pick];
-    let lerp = |[a, b]: [f64; 2], t: f64| a + (b - a) * t;
-    let (h, s, l) = (lerp(hue, roll(1)), lerp(sat, roll(2)), lerp(light, roll(3)));
-    let f = |m: f64| {
-        let k = (m + h * 12.0) % 12.0;
-        l - s * l.min(1.0 - l) * (k - 3.0).min(9.0 - k).clamp(-1.0, 1.0)
-    };
-    [f(0.0), f(8.0), f(4.0)]
-}
-
 /// Which way is up off the ground at (x, z), for what lies along it.
 fn ground_normal(height_at: &impl Fn(f64, f64) -> f64, x: f64, z: f64) -> [f64; 3] {
     let dx = height_at(x + 1.0, z) - height_at(x - 1.0, z);
@@ -288,12 +298,13 @@ fn ground_normal(height_at: &impl Fn(f64, f64) -> f64, x: f64, z: f64) -> [f64; 
     [-dx / length, 2.0 / length, -dz / length]
 }
 
-/// Tile (tx, tz)'s clutter. `cell_at(i, j)` gives cell (i, j), and `height_at(x, z)` the ground's
-/// height.
+/// Tile (tx, tz)'s clutter. `looks(kind)` gives what a rule's kind grows as, None for one there's
+/// nothing of, `cell_at(i, j)` gives cell (i, j), and `height_at(x, z)` the ground's height.
 pub fn tile_clutter(
     tx: i64,
     tz: i64,
     biomes: &Biomes,
+    looks: &dyn Fn(&str) -> Option<Arc<Look>>,
     cell_at: impl Fn(usize, usize) -> Cell,
     height_at: impl Fn(f64, f64) -> f64,
 ) -> Vec<Clutter> {
@@ -310,7 +321,7 @@ pub fn tile_clutter(
                 (tz * n as i64 + j as i64) as i32,
             );
             let mut add = |kind: &str, per: f64, patches: f64, r: i32| {
-                let Some((name, spec)) = KINDS.get_key_value(kind) else {
+                let Some(look) = looks(kind).filter(|l| !l.variants.is_empty()) else {
                     return;
                 };
                 let mut per = per * per_cell;
@@ -336,9 +347,10 @@ pub fn tile_clutter(
                 for m in 0..count {
                     let x = (f64::from(gi) + roll(m, 1)) * CELL_FT;
                     let z = (f64::from(gj) + roll(m, 2)) * CELL_FT;
-                    let floats = name == "lily";
+                    let floats = kind == LILY;
+                    let variant = (roll(m, 5) * look.variants.len() as f64) as usize;
                     out.push(Clutter {
-                        kind: name.as_str(),
+                        kind: look.variants[variant.min(look.variants.len() - 1)].clone(),
                         x,
                         y: match cell.water {
                             Some(w) if floats => w.level,
@@ -346,22 +358,12 @@ pub fn tile_clutter(
                         },
                         z,
                         yaw: roll(m, 3) * std::f64::consts::TAU,
-                        scale: spec.size[0] + (spec.size[1] - spec.size[0]) * roll(m, 4),
-                        normal: if spec.lie {
+                        scale: look.size[0] + (look.size[1] - look.size[0]) * roll(m, 4),
+                        normal: if look.lie {
                             ground_normal(&height_at, x, z)
                         } else {
                             [0.0, 1.0, 0.0]
                         },
-                        colors: spec
-                            .parts
-                            .iter()
-                            .enumerate()
-                            .map(|(p, part)| {
-                                let p = p as i32;
-                                let left_out = part.chance.is_some_and(|c| roll(m, 5 + p * 4) >= c);
-                                (!left_out).then(|| color_in(&part.colors, |s| roll(m, 6 + p * 4 + s)))
-                            })
-                            .collect(),
                     });
                 }
             };

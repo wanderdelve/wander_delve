@@ -35,36 +35,36 @@
   "clutter": {
     "ground": [
       {
-        "kind": "bigFern",
+        "kind": "stock-objects:clutter/big fern",
         "per": 0.35,
         "patches": 0.55
       },
       {
-        "kind": "fern",
+        "kind": "stock-objects:clutter/fern",
         "per": 0.5,
         "patches": 0.5
       },
       {
-        "kind": "shadeGrass",
+        "kind": "stock-objects:clutter/shade grass",
         "per": 0.5
       },
       {
-        "kind": "twig",
+        "kind": "stock-objects:clutter/twig",
         "per": 0.15
       },
       {
-        "kind": "mushrooms",
+        "kind": "stock-objects:clutter/mushrooms",
         "per": 0.05
       }
     ],
     "shore": [
       {
-        "kind": "bigFern",
+        "kind": "stock-objects:clutter/big fern",
         "per": 0.3,
         "patches": 0.5
       },
       {
-        "kind": "twig",
+        "kind": "stock-objects:clutter/twig",
         "per": 0.2
       }
     ]

@@ -31,20 +31,20 @@
   "clutter": {
     "ground": [
       {
-        "kind": "grass",
+        "kind": "stock-objects:clutter/grass",
         "per": 0.75
       },
       {
-        "kind": "flowers",
+        "kind": "stock-objects:clutter/flowers",
         "per": 0.5,
         "patches": 0.25
       },
       {
-        "kind": "pebble",
+        "kind": "stock-objects:clutter/pebble",
         "per": 0.1
       },
       {
-        "kind": "bush",
+        "kind": "stock-objects:clutter/bush",
         "per": 0.02
       }
     ],

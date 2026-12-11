@@ -37,36 +37,36 @@
   "clutter": {
     "ground": [
       {
-        "kind": "shoots",
+        "kind": "stock-objects:clutter/shoots",
         "per": 0.5,
         "patches": 0.5
       },
       {
-        "kind": "fern",
+        "kind": "stock-objects:clutter/fern",
         "per": 0.35,
         "patches": 0.45
       },
       {
-        "kind": "softGrass",
+        "kind": "stock-objects:clutter/soft grass",
         "per": 0.5
       },
       {
-        "kind": "pebble",
+        "kind": "stock-objects:clutter/pebble",
         "per": 0.08
       },
       {
-        "kind": "stone",
+        "kind": "stock-objects:clutter/stone",
         "per": 0.04
       }
     ],
     "shore": [
       {
-        "kind": "shoots",
+        "kind": "stock-objects:clutter/shoots",
         "per": 0.5,
         "patches": 0.5
       },
       {
-        "kind": "fern",
+        "kind": "stock-objects:clutter/fern",
         "per": 0.3,
         "patches": 0.4
       }

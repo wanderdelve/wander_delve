@@ -77,7 +77,7 @@ pub struct GpuRange {
 
 /// A kind's colour ranges, each palette colour's in turn, and where each colour's start among them
 /// and how many it has.
-fn range_table(recipe: &Recipe, params: &[String]) -> (Vec<GpuRange>, Vec<[u32; 2]>) {
+pub(crate) fn range_table(recipe: &Recipe, params: &[String]) -> (Vec<GpuRange>, Vec<[u32; 2]>) {
     let mut table = Vec::new();
     let mut slots = Vec::new();
     for ranges in recipe.ranges(params) {
@@ -92,7 +92,7 @@ fn range_table(recipe: &Recipe, params: &[String]) -> (Vec<GpuRange>, Vec<[u32; 
 }
 
 /// A corner's swatch: its palette colour and where its ranges are in `slots`, or none.
-fn swatch(palette: u32, slots: &[[u32; 2]]) -> [u32; 3] {
+pub(crate) fn swatch(palette: u32, slots: &[[u32; 2]]) -> [u32; 3] {
     match slots.get(palette as usize) {
         Some(&[first, count]) if palette != NO_RANGE => [palette, first, count],
         _ => [0; 3],
@@ -181,7 +181,7 @@ pub struct Kept {
 }
 
 /// A mesh's corners, as the pass draws them, their ranges where `slots` says.
-fn corners(mesh: &ObjectMesh, slots: &[[u32; 2]]) -> Vec<ObjectVertex> {
+pub(crate) fn corners(mesh: &ObjectMesh, slots: &[[u32; 2]]) -> Vec<ObjectVertex> {
     (0..mesh.positions.len())
         .map(|i| ObjectVertex {
             at: mesh.positions[i],
@@ -196,7 +196,7 @@ fn corners(mesh: &ObjectMesh, slots: &[[u32; 2]]) -> Vec<ObjectVertex> {
 }
 
 /// A pictured set's corners, as the pass draws them, their ranges where `slots` says.
-fn set_corners(set: &PictureSet, slots: &[[u32; 2]]) -> Vec<ObjectVertex> {
+pub(crate) fn set_corners(set: &PictureSet, slots: &[[u32; 2]]) -> Vec<ObjectVertex> {
     (0..set.positions.len())
         .map(|i| ObjectVertex {
             at: set.positions[i],
@@ -240,7 +240,12 @@ fn decal_corners(set: &DecalSet) -> Vec<ObjectVertex> {
 /// wears of the pictures `source` has, and one for each image tiled over it or laid on its faces
 /// and each sign's words; and those images and its signs' lettering, in its colours, with `looks`'
 /// colours and wording in place of its own where a placement gives them.
-fn parts(source: &Shared, kind: &str, recipe: &Recipe, looks: Option<&Looks>) -> (Vec<Part>, Vec<Decoded>) {
+pub(crate) fn parts(
+    source: &Shared,
+    kind: &str,
+    recipe: &Recipe,
+    looks: Option<&Looks>,
+) -> (Vec<Part>, Vec<Decoded>) {
     let none = BTreeMap::new();
     let (params, placed) = looks.map_or((&[][..], &none), |l| (&l.colors[..], &l.texts));
     let uses = |key: &str| source.object_picture(key).map(|p| p.use_);
@@ -325,7 +330,7 @@ fn parts(source: &Shared, kind: &str, recipe: &Recipe, looks: Option<&Looks>) ->
 }
 
 /// A picture's file decoded and halved down to a pixel, or None for one that won't decode.
-fn decode(key: &str, picture: &Picture) -> Option<Decoded> {
+pub(crate) fn decode(key: &str, picture: &Picture) -> Option<Decoded> {
     let rgba = match image::load_from_memory(&picture.bytes) {
         Ok(image) => image.to_rgba8(),
         Err(e) => {

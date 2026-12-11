@@ -36,12 +36,12 @@
     "ground": [],
     "shore": [
       {
-        "kind": "brightGrass",
+        "kind": "stock-objects:clutter/bright grass",
         "per": 0.6,
         "patches": 0.5
       },
       {
-        "kind": "sandGrass",
+        "kind": "stock-objects:clutter/sand grass",
         "per": 0.4,
         "patches": 0.4
       }
@@ -81,17 +81,17 @@
       "clutter": {
         "ground": [
           {
-            "kind": "pebble",
+            "kind": "stock-objects:clutter/pebble",
             "per": 0.2
           }
         ],
         "shore": [
           {
-            "kind": "sandStone",
+            "kind": "stock-objects:clutter/sand stone",
             "per": 0.3
           },
           {
-            "kind": "sandGrass",
+            "kind": "stock-objects:clutter/sand grass",
             "per": 0.2,
             "patches": 0.4
           }

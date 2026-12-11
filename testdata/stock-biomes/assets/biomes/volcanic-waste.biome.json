@@ -37,27 +37,27 @@
   "clutter": {
     "ground": [
       {
-        "kind": "ashPatch",
+        "kind": "stock-objects:clutter/ash patch",
         "per": 0.25,
         "patches": 0.45
       },
       {
-        "kind": "cinderStone",
+        "kind": "stock-objects:clutter/cinder stone",
         "per": 0.3
       },
       {
-        "kind": "ember",
+        "kind": "stock-objects:clutter/ember",
         "per": 0.08,
         "patches": 0.25
       }
     ],
     "shore": [
       {
-        "kind": "cinderStone",
+        "kind": "stock-objects:clutter/cinder stone",
         "per": 0.6
       },
       {
-        "kind": "ember",
+        "kind": "stock-objects:clutter/ember",
         "per": 0.2,
         "patches": 0.3
       }

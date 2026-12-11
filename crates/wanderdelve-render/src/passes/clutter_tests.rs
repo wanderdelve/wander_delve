@@ -23,37 +23,67 @@ fn pieces_thin_out_across_the_fade_each_at_its_own_distance() {
 }
 
 #[test]
-fn each_part_of_a_piece_goes_with_its_shape() {
-    let flowers = Clutter {
-        kind: "flowers",
+fn each_piece_goes_with_its_kind() {
+    let grass = Clutter {
+        kind: "stock-objects:clutter/grass-1".into(),
         x: 10.0,
         y: 2.0,
         z: 20.0,
         yaw: 1.0,
         scale: 0.8,
         normal: [0.0, 1.0, 0.0],
-        colors: vec![Some([0.2, 0.5, 0.2]), Some([1.0, 1.0, 1.0])],
+    };
+    let other = Clutter {
+        x: 11.0,
+        ..grass.clone()
     };
     let fern = Clutter {
-        kind: "fern",
-        yaw: 0.003,
-        colors: vec![Some([0.2, 0.5, 0.2])],
-        ..flowers.clone()
+        kind: "stock-objects:clutter/fern-3".into(),
+        ..grass.clone()
     };
-    let bloomless = Clutter {
-        colors: vec![Some([0.2, 0.5, 0.2]), None],
-        ..flowers.clone()
-    };
-    let slots = pieces(&[flowers, fern, bloomless]);
-    let keys: Vec<Slot> = slots.keys().copied().collect();
-    // A fern's variant is picked by its turn: floor(3) % 4.
-    assert_eq!(keys, [("blooms", 0), ("fern", 3), ("stems", 0)]);
-    assert_eq!(slots[&("stems", 0)].len(), 2);
-    assert_eq!(slots[&("blooms", 0)].len(), 1, "a part left out isn't drawn");
-    let bloom = slots[&("blooms", 0)][0];
+    let slots = pieces(&[grass, other, fern]);
+    let keys: Vec<&str> = slots.keys().map(|k| &**k).collect();
     assert_eq!(
-        (bloom.at, bloom.scale, bloom.color),
-        ([10.0, 2.0, 20.0], 0.8, [1.0, 1.0, 1.0])
+        keys,
+        ["stock-objects:clutter/fern-3", "stock-objects:clutter/grass-1"]
+    );
+    let grasses = &slots["stock-objects:clutter/grass-1"];
+    assert_eq!((grasses[0].at, grasses[0].scale), ([10.0, 2.0, 20.0], 0.8));
+    assert_ne!(grasses[0].pick, grasses[1].pick, "each picks its own colours");
+}
+
+/// `inner` with the objects test fixture's kinds, clutter among them.
+fn with_objects(inner: Shared) -> Shared {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/objects");
+    let set = wanderdelve_source::PackageSet::in_folder(&folder).unwrap();
+    std::sync::Arc::new(crate::objects::WithObjects {
+        inner,
+        catalogue: std::sync::Arc::new(crate::objects::Catalogue::read(&set).unwrap()),
+        grounds: Default::default(),
+    })
+}
+
+/// The test world's ground, with the objects test fixture's kinds.
+fn test_world() -> Shared {
+    let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
+    let files = std::sync::Arc::new(wanderdelve_world::files::Files::open(&world).unwrap());
+    with_objects(std::sync::Arc::new(
+        wanderdelve_ground::Ground::new(files, "main").with_biomes(wanderdelve_ground::Biomes::stock()),
+    ))
+}
+
+#[test]
+fn the_kinds_rules_name_grow_as_their_sets_objects() {
+    let grown = make(&test_world(), (0, 0));
+    let kinds: std::collections::BTreeSet<&str> = grown.iter().map(|c| &*c.kind).collect();
+    assert!(kinds.contains("stock-objects:clutter/fern-1"), "{kinds:?}");
+    assert!(
+        kinds.iter().all(|k| k.starts_with("stock-objects:clutter/")),
+        "{kinds:?}"
+    );
+    assert!(
+        kinds.iter().filter(|k| k.contains("/fern-")).count() > 1,
+        "fern grows as its variants"
     );
 }
 
@@ -71,11 +101,7 @@ fn a_tile_with_no_ground_grows_nothing() {
 
 #[test]
 fn the_test_worlds_ground_grows_clutter_but_not_in_cave_mouths_on_roads_or_under_slabs() {
-    let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
-    let files = std::sync::Arc::new(wanderdelve_world::files::Files::open(&world).unwrap());
-    let source: Shared = std::sync::Arc::new(
-        wanderdelve_ground::Ground::new(files, "main").with_biomes(wanderdelve_ground::Biomes::stock()),
-    );
+    let source = test_world();
     let grown = make(&source, (0, 0));
     assert!(grown.len() > 1000, "{} pieces", grown.len());
     assert!(
@@ -138,17 +164,14 @@ fn nothing_grows_where_a_structure_stands() {
     let world = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/world");
     let files = std::sync::Arc::new(wanderdelve_world::files::Files::open(&world).unwrap());
     let inside = |c: &&Clutter| (300.0..360.0).contains(&c.x) && (300.0..360.0).contains(&c.z);
-    let bare: Shared = std::sync::Arc::new(
-        wanderdelve_ground::Ground::new(files.clone(), "main")
-            .with_biomes(wanderdelve_ground::Biomes::stock()),
-    );
+    let bare = test_world();
     assert!(
         make(&bare, (0, 0)).iter().filter(inside).count() > 20,
         "it grows there with no house"
     );
-    let housed: Shared = std::sync::Arc::new(WithHouse(
+    let housed = with_objects(std::sync::Arc::new(WithHouse(
         wanderdelve_ground::Ground::new(files, "main").with_biomes(wanderdelve_ground::Biomes::stock()),
-    ));
+    )));
     let grown = make(&housed, (0, 0));
     assert_eq!(grown.iter().filter(inside).count(), 0);
     assert!(grown.len() > 1000, "it grows round the house");
@@ -157,7 +180,7 @@ fn nothing_grows_where_a_structure_stands() {
 #[test]
 fn a_tiles_pieces_fade_in_from_when_its_first_drawn_and_not_again() {
     let piece = Piece::default();
-    let slots = |n: usize| -> Slots { [(("pebble", 0), vec![piece; n])].into_iter().collect() };
+    let slots = |n: usize| -> Slots { [("pebble".into(), vec![piece; n])].into_iter().collect() };
     let mut first = slots(3);
     stamp(None, &mut first, Some(12.5));
     assert!(first.values().flatten().all(|p| p.born == 12.5));

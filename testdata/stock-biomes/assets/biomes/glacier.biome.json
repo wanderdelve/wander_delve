@@ -39,19 +39,19 @@
   "clutter": {
     "ground": [
       {
-        "kind": "iceShard",
+        "kind": "stock-objects:clutter/ice shard",
         "per": 0.08,
         "patches": 0.3
       },
       {
-        "kind": "snowClump",
+        "kind": "stock-objects:clutter/snow clump",
         "per": 0.1,
         "patches": 0.4
       }
     ],
     "shore": [
       {
-        "kind": "iceShard",
+        "kind": "stock-objects:clutter/ice shard",
         "per": 0.4,
         "patches": 0.5
       }

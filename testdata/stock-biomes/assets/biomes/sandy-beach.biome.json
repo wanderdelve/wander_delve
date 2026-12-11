@@ -38,39 +38,39 @@
   "clutter": {
     "ground": [
       {
-        "kind": "sandGrass",
+        "kind": "stock-objects:clutter/sand grass",
         "per": 0.15,
         "patches": 0.3
       },
       {
-        "kind": "shell",
+        "kind": "stock-objects:clutter/shell",
         "per": 0.2
       },
       {
-        "kind": "driftwood",
+        "kind": "stock-objects:clutter/driftwood",
         "per": 0.015
       },
       {
-        "kind": "pebble",
+        "kind": "stock-objects:clutter/pebble",
         "per": 0.06
       },
       {
-        "kind": "seaweed",
+        "kind": "stock-objects:clutter/seaweed",
         "per": 0.02,
         "patches": 0.2
       }
     ],
     "shore": [
       {
-        "kind": "shell",
+        "kind": "stock-objects:clutter/shell",
         "per": 0.4
       },
       {
-        "kind": "driftwood",
+        "kind": "stock-objects:clutter/driftwood",
         "per": 0.03
       },
       {
-        "kind": "seaweed",
+        "kind": "stock-objects:clutter/seaweed",
         "per": 0.05,
         "patches": 0.3
       }

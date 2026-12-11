@@ -38,18 +38,18 @@
   "clutter": {
     "ground": [
       {
-        "kind": "saltCrust",
+        "kind": "stock-objects:clutter/salt crust",
         "per": 0.4,
         "patches": 0.5
       },
       {
-        "kind": "pebble",
+        "kind": "stock-objects:clutter/pebble",
         "per": 0.03
       }
     ],
     "shore": [
       {
-        "kind": "saltCrust",
+        "kind": "stock-objects:clutter/salt crust",
         "per": 0.8,
         "patches": 0.5
       }

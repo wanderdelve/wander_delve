@@ -38,32 +38,32 @@
   "clutter": {
     "ground": [
       {
-        "kind": "silverTuft",
+        "kind": "stock-objects:clutter/silver tuft",
         "per": 0.6
       },
       {
-        "kind": "glowFlowers",
+        "kind": "stock-objects:clutter/glow flowers",
         "per": 0.3,
         "patches": 0.35
       },
       {
-        "kind": "duskFern",
+        "kind": "stock-objects:clutter/dusk fern",
         "per": 0.2,
         "patches": 0.35
       },
       {
-        "kind": "glowCaps",
+        "kind": "stock-objects:clutter/glow caps",
         "per": 0.04
       }
     ],
     "shore": [
       {
-        "kind": "glowFlowers",
+        "kind": "stock-objects:clutter/glow flowers",
         "per": 0.5,
         "patches": 0.4
       },
       {
-        "kind": "silverTuft",
+        "kind": "stock-objects:clutter/silver tuft",
         "per": 0.6
       }
     ]

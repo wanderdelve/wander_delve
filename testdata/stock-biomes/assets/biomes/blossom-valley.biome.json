@@ -33,32 +33,32 @@
   "clutter": {
     "ground": [
       {
-        "kind": "softGrass",
+        "kind": "stock-objects:clutter/soft grass",
         "per": 0.8
       },
       {
-        "kind": "petals",
+        "kind": "stock-objects:clutter/petals",
         "per": 0.6,
         "patches": 0.45
       },
       {
-        "kind": "pinkFlowers",
+        "kind": "stock-objects:clutter/pink flowers",
         "per": 0.4,
         "patches": 0.3
       },
       {
-        "kind": "pebble",
+        "kind": "stock-objects:clutter/pebble",
         "per": 0.05
       }
     ],
     "shore": [
       {
-        "kind": "petals",
+        "kind": "stock-objects:clutter/petals",
         "per": 0.5,
         "patches": 0.5
       },
       {
-        "kind": "softGrass",
+        "kind": "stock-objects:clutter/soft grass",
         "per": 1
       }
     ]

@@ -59,6 +59,10 @@
       "maxItems": 2,
       "description": "the least and most each placed copy's size is times its placement's, [min, max], picked by where it stands so it's the same every time; drawing, walking and sight all take it. Copies are as placed when absent"
     },
+    "lie": {
+      "const": true,
+      "description": "true for clutter that lies along the ground's slope where it grows, as a patch of leaves or a pebble does; it stands upright when absent"
+    },
     "colorVary": {
       "type": "number",
       "exclusiveMinimum": 0,

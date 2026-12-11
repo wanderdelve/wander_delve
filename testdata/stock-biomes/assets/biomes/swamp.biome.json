@@ -31,27 +31,27 @@
   "clutter": {
     "ground": [
       {
-        "kind": "swampFern",
+        "kind": "stock-objects:clutter/swamp fern",
         "per": 0.5,
         "patches": 0.5
       },
       {
-        "kind": "paleMushrooms",
+        "kind": "stock-objects:clutter/pale mushrooms",
         "per": 0.08
       },
       {
-        "kind": "shadeGrass",
+        "kind": "stock-objects:clutter/shade grass",
         "per": 0.4
       }
     ],
     "shore": [
       {
-        "kind": "swampFern",
+        "kind": "stock-objects:clutter/swamp fern",
         "per": 0.4,
         "patches": 0.5
       },
       {
-        "kind": "paleMushrooms",
+        "kind": "stock-objects:clutter/pale mushrooms",
         "per": 0.1
       }
     ]

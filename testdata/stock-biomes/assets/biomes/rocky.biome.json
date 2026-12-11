@@ -33,29 +33,29 @@
   "clutter": {
     "ground": [
       {
-        "kind": "pebble",
+        "kind": "stock-objects:clutter/pebble",
         "per": 0.8
       },
       {
-        "kind": "stone",
+        "kind": "stock-objects:clutter/stone",
         "per": 0.25
       },
       {
-        "kind": "dryGrass",
+        "kind": "stock-objects:clutter/dry grass",
         "per": 0.5
       },
       {
-        "kind": "thistle",
+        "kind": "stock-objects:clutter/thistle",
         "per": 0.05
       }
     ],
     "shore": [
       {
-        "kind": "stone",
+        "kind": "stock-objects:clutter/stone",
         "per": 0.3
       },
       {
-        "kind": "dryGrass",
+        "kind": "stock-objects:clutter/dry grass",
         "per": 0.3,
         "patches": 0.4
       }

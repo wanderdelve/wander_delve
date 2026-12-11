@@ -38,28 +38,28 @@
   "clutter": {
     "ground": [
       {
-        "kind": "lilacTuft",
+        "kind": "stock-objects:clutter/lilac tuft",
         "per": 0.6,
         "patches": 0.5
       },
       {
-        "kind": "crystalShard",
+        "kind": "stock-objects:clutter/crystal shard",
         "per": 0.2,
         "patches": 0.35
       },
       {
-        "kind": "pebble",
+        "kind": "stock-objects:clutter/pebble",
         "per": 0.1
       }
     ],
     "shore": [
       {
-        "kind": "crystalShard",
+        "kind": "stock-objects:clutter/crystal shard",
         "per": 0.5,
         "patches": 0.4
       },
       {
-        "kind": "lilacTuft",
+        "kind": "stock-objects:clutter/lilac tuft",
         "per": 0.4
       }
     ],
