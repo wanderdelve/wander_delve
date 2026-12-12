@@ -6,7 +6,7 @@
 bin/check
 ```
 
-It runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, then the tests with `cargo nextest run --all-targets`, as CI does on Linux, macOS and Windows. All of it has to pass before a commit. Nextest ([cargo-nextest](https://nexte.st), `cargo install cargo-nextest --locked`) runs every test however many fail, and stops any test past its limit (`.config/nextest.toml`), so a hung test fails rather than holding up the check. Unit tests sit beside the code; integration tests, those that run the whole app or real package ground, live in each crate's `tests/` and get a longer limit. `bin/check --unit` runs only the unit tests. `cargo test -p <crate>` runs one crate's tests.
+It runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, then the tests with `cargo nextest run --all-targets`, as CI does on Linux, macOS and Windows. All of it has to pass before a commit. Nextest ([cargo-nextest](https://nexte.st), `cargo install cargo-nextest --locked`) runs every test however many fail, and stops any test past its limit (`.config/nextest.toml`), so a hung test fails rather than holding up the check. Unit tests sit beside the code and are stopped at 10 s, though most take well under a second. Integration tests, those that run a server, the whole app or every one of the stock packages' things, live in each crate's `tests/`, one binary a crate (`tests/integration/main.rs`), and are stopped at 300 s. A test that needs a crate's test helpers gets them from its `testing` module, behind the crate's `testing` feature. `bin/check --unit` runs only the unit tests. `cargo test -p <crate>` runs one crate's tests.
 
 ## Running the app
 
