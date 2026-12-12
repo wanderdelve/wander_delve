@@ -59,11 +59,24 @@ pub fn drain(heights: &[f64], nx: usize, nz: usize, cell: f64, outlets: &[u8], r
     let mut from = vec![None; n];
     let mut seen = vec![false; n];
     let mut heap = Heap::with_capacity(n);
+    // Outlets with no other cell beside them, such as open sea, pass no water on, so they go
+    // first and only the rest are filled from.
+    let beside_land = |k: usize| {
+        let (i, j) = ((k % nx) as i64, (k / nx) as i64);
+        (0..8).any(|d| {
+            let (a, b) = (i + DI[d], j + DJ[d]);
+            a >= 0 && b >= 0 && a < nx as i64 && b < nz as i64 && outlets[b as usize * nx + a as usize] == 0
+        })
+    };
     for k in 0..n {
         if outlets[k] != 0 {
             seen[k] = true;
             filled[k] = heights[k];
-            heap.push(k, filled[k]);
+            if beside_land(k) {
+                heap.push(k, filled[k]);
+            } else {
+                order.push(k);
+            }
         }
     }
     while let Some(k) = heap.pop() {
