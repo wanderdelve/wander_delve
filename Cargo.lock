@@ -5615,11 +5615,14 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "image",
  "serde_json",
  "tempfile",
  "wanderdelve-ground",
+ "wanderdelve-render",
  "wanderdelve-server",
  "wanderdelve-source",
+ "wanderdelve-world",
 ]
 
 [[package]]

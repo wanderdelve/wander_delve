@@ -43,6 +43,43 @@ pub enum Command {
         #[arg(long, default_value = "packages")]
         packages: PathBuf,
     },
+    /// Draws views of a Land into PNGs, from a views file: a JSON list of cameras, each with `at`
+    /// ([x, z] on the ground or [x, y, z], feet), and `above`, `heading`, `tilt`, `fov` and
+    /// `name` if wanted. Prints the files written.
+    Render {
+        /// The package's source folder.
+        folder: PathBuf,
+        /// The views file.
+        views: PathBuf,
+        /// Where the pictures go.
+        #[arg(long)]
+        out: PathBuf,
+        /// The Land, by its key, when the package has more than one.
+        #[arg(long, value_name = "KEY")]
+        land: Option<String>,
+        /// The pictures' size, WIDTHxHEIGHT.
+        #[arg(long, default_value = "1280x720", value_parser = size)]
+        size: (u32, u32),
+        /// Leaves the fog out.
+        #[arg(long)]
+        no_fog: bool,
+        /// Draws the views at midnight, not midday.
+        #[arg(long)]
+        night: bool,
+        /// The installed packages it's drawn among: the newest of each it depends on.
+        #[arg(long, default_value = "packages")]
+        packages: PathBuf,
+    },
+}
+
+/// A size given as WIDTHxHEIGHT, in pixels.
+fn size(text: &str) -> Result<(u32, u32), String> {
+    let (w, h) = text.split_once('x').ok_or("give a size as WIDTHxHEIGHT")?;
+    let parse = |v: &str| v.parse::<u32>().ok().filter(|&v| v > 0);
+    Ok((
+        parse(w).ok_or("a width in pixels")?,
+        parse(h).ok_or("a height in pixels")?,
+    ))
 }
 
 /// What a command prints, and whether it found the package wanting, to exit 1.
@@ -70,7 +107,43 @@ pub fn run(cli: Cli) -> Result<Printed> {
             land,
         } => get(&folder, kind.as_deref(), id.as_deref(), land.as_deref()),
         Command::Validate { folder, packages } => validate(&folder, &packages),
+        Command::Render {
+            folder,
+            views,
+            out,
+            land,
+            size,
+            no_fog,
+            night,
+            packages,
+        } => {
+            let how = wanderdelve_render::views::Drawing {
+                size,
+                fogged: !no_fog,
+                night,
+            };
+            render(&folder, &views, &out, land.as_deref(), how, &packages)
+        }
     }
+}
+
+fn render(
+    path: &std::path::Path,
+    views: &std::path::Path,
+    out: &std::path::Path,
+    land: Option<&str>,
+    how: wanderdelve_render::views::Drawing,
+    packages: &std::path::Path,
+) -> Result<Printed> {
+    let key = land_key(&open(path)?, land)?;
+    let text =
+        std::fs::read_to_string(views).with_context(|| format!("couldn't read {}", views.display()))?;
+    let list = wanderdelve_render::views::read(&text).map_err(anyhow::Error::msg)?;
+    let world = wanderdelve_world::World::open_among(path, packages)
+        .with_context(|| format!("couldn't read {}", path.display()))?;
+    let gpu = wanderdelve_render::Gpu::headless()?;
+    let written = wanderdelve_render::views::draw(&gpu, &world, &key, &list, out, how)?;
+    Printed::json(&json!(written))
 }
 
 fn validate(path: &std::path::Path, packages: &std::path::Path) -> Result<Printed> {

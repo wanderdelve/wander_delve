@@ -139,3 +139,69 @@ fn validate_finds_nothing_wrong_with_a_whole_package() {
     );
     assert!(!printed.wanting);
 }
+
+#[test]
+fn render_refuses_a_land_the_package_hasnt_and_views_that_dont_read() {
+    let dir = package(&["main"]);
+    let at = dir.path().to_str().unwrap();
+    let views = dir.path().join("views.json");
+    std::fs::write(&views, r#"[{"at": [1]}]"#).unwrap();
+    let out = dir.path().join("out");
+    let (views, out) = (views.to_str().unwrap(), out.to_str().unwrap());
+    let unknown = delvedit(&["render", at, views, "--out", out, "--land", "north"]).unwrap_err();
+    assert!(unknown.to_string().contains("no Land north"), "{unknown}");
+    let unread = delvedit(&["render", at, views, "--out", out]).unwrap_err();
+    assert!(unread.to_string().contains("view 1 needs at"), "{unread}");
+    let sized = delvedit(&["render", at, views, "--out", out, "--size", "wide"]).unwrap_err();
+    assert!(sized.to_string().contains("WIDTHxHEIGHT"), "{sized}");
+}
+
+#[test]
+#[cfg(unix)]
+#[ignore = "needs a GPU"]
+fn render_draws_each_view_of_the_land_into_a_picture() {
+    let out = tempfile::tempdir().unwrap();
+    let views = out.path().join("views.json");
+    std::fs::write(
+        &views,
+        r#"[{"name": "over", "at": [100, 100], "above": 400, "tilt": -30}, {"at": [200, 50, 200]}]"#,
+    )
+    .unwrap();
+    let fixture = wanderdelve_source::testing::fixture_path();
+    // The test set and the stock packages, in one folder.
+    let packages = out.path().join("packages");
+    std::fs::create_dir(&packages).unwrap();
+    for from in [
+        wanderdelve_source::testing::folder(),
+        wanderdelve_source::testing::stock_folder(),
+    ] {
+        for entry in std::fs::read_dir(from).unwrap() {
+            let entry = entry.unwrap();
+            if entry.path().is_dir() {
+                std::os::unix::fs::symlink(entry.path(), packages.join(entry.file_name())).unwrap();
+            }
+        }
+    }
+    let drawn = delvedit(&[
+        "render",
+        fixture.to_str().unwrap(),
+        views.to_str().unwrap(),
+        "--out",
+        out.path().join("pictures").to_str().unwrap(),
+        "--size",
+        "64x32",
+        "--packages",
+        packages.to_str().unwrap(),
+    ])
+    .unwrap();
+    let files: Vec<std::path::PathBuf> = serde_json::from_value(drawn).unwrap();
+    assert_eq!(
+        files
+            .iter()
+            .map(|f| f.file_name().unwrap().to_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["over.png", "view-02.png"]
+    );
+    let picture = image::open(&files[0]).unwrap();
+    assert_eq!((picture.width(), picture.height()), (64, 32));
+}

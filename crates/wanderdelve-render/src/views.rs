@@ -86,3 +86,56 @@ impl View {
         }
     }
 }
+
+/// How views are drawn: the pictures' size, and whether with fog and at night.
+#[derive(Clone, Copy, Debug)]
+pub struct Drawing {
+    pub size: (u32, u32),
+    pub fogged: bool,
+    pub night: bool,
+}
+
+/// Draws each view of `world`'s continent `continent`, with its objects, into a PNG in `out`,
+/// on `gpu`: the files written, in the views' order.
+pub fn draw(
+    gpu: &crate::Gpu,
+    world: &wanderdelve_world::World,
+    continent: &str,
+    list: &[View],
+    out: &std::path::Path,
+    how: Drawing,
+) -> anyhow::Result<Vec<std::path::PathBuf>> {
+    use std::sync::Arc;
+
+    let ground = Arc::new(wanderdelve_ground::Ground::of(world.source.clone(), continent));
+    let height = |x: f64, z: f64| ground.height_at(x, z).ok().flatten().unwrap_or(EMPTY_FT);
+    std::fs::create_dir_all(out)?;
+    let mut renderer = crate::Renderer::new(gpu);
+    renderer.fogged = how.fogged;
+    if how.night {
+        use crate::day_night::{MIDNIGHT, sky_at};
+        renderer.sky = crate::sky::Sky::at(&sky_at(MIDNIGHT));
+    }
+    renderer.ground = Some({
+        let set = &world.source.set;
+        let catalogue = crate::objects::Catalogue::read(set)?.owned_by(&world.source.slug);
+        let grounds = crate::ground::textures::GroundTextures::read(set)?;
+        Arc::new(crate::objects::WithObjects {
+            inner: ground.clone(),
+            catalogue: Arc::new(catalogue),
+            grounds: Arc::new(grounds),
+        })
+    });
+    let (w, h) = how.size;
+    let picture = crate::Offscreen::new(gpu, w, h);
+    let mut written = Vec::new();
+    for (n, view) in list.iter().enumerate() {
+        let camera = view.camera(w as f32 / h as f32, height);
+        renderer.settle(gpu, &camera);
+        renderer.draw(gpu, &camera, &picture.view(), how.size);
+        let file = out.join(view.file_name(n));
+        picture.read(gpu).save(&file)?;
+        written.push(file);
+    }
+    Ok(written)
+}
