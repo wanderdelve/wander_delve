@@ -16,6 +16,7 @@
 
 pub mod droplets;
 pub mod eroder;
+pub mod flow;
 pub mod hydrology;
 pub mod noise;
 pub mod rock;

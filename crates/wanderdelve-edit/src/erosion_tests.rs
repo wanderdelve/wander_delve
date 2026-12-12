@@ -237,6 +237,12 @@ fn low_ground_the_sea_doesnt_cover_erodes_and_drains_on() {
         "dry ground under sea level erodes"
     );
     assert!(changed.iter().all(|&((gx, _), _)| gx >= 20), "the sea's left");
+    let flow = crate::erosion::flow::Flow::of(&ground).unwrap();
+    assert!(
+        flow.pits.iter().any(|([x, _], _)| (800.0..1120.0).contains(x)),
+        "the hollow pools and spills on: {:?}",
+        flow.pits
+    );
 }
 
 #[test]
@@ -383,4 +389,44 @@ fn valleys_carve_the_ground_smooth_and_leave_the_sea_floor() {
     );
     let ridge_top = |g: &Ground| (0..512).map(|gx| g.height(gx, 256).unwrap()).max().unwrap();
     assert!(ridge_top(&after) < ridge_top(&ground), "the ridge is worn");
+}
+
+#[test]
+fn flow_finds_basins_and_pits_and_draws_them_over_a_map() {
+    use crate::erosion::flow::Flow;
+    use crate::map::Area;
+    // A valley down the middle, falling north to the Land's edge, so its water gathers.
+    let mut ground = Ground::default();
+    ground.insert(0, 0, Chunk::flat(40));
+    for gz in 0..512i64 {
+        for gx in 0..512i64 {
+            let h = 40.0 + 0.4 * ((gx - 256) as f64).abs() + 0.2 * gz as f64;
+            ground.set_height(gx, gz, (h * 4.0) as i32);
+        }
+    }
+    // A hollow 20 ft deep and 160 ft across in its floor.
+    for gz in 300..320 {
+        for gx in 240..260 {
+            let h = ground.height(gx, gz).unwrap();
+            ground.set_height(gx, gz, h - 80);
+        }
+    }
+    let flow = Flow::of(&ground).unwrap();
+    assert!(flow.basins >= 1, "{} basins: the valley's", flow.basins);
+    let hollow = flow
+        .pits
+        .iter()
+        .find(|([x, z], _)| (1920.0..2080.0).contains(x) && (2400.0..2560.0).contains(z));
+    assert!(hollow.is_some_and(|&(_, depth)| depth > 10.0), "{:?}", flow.pits);
+    let area = Area {
+        from: [0.0, 0.0],
+        to: [4096.0, 4096.0],
+        ft_per_px: 16.0,
+    };
+    let mut picture = image::RgbaImage::from_pixel(256, 256, image::Rgba([100, 100, 100, 255]));
+    flow.draw(&mut picture, area);
+    let has = |c: [u8; 3]| picture.pixels().any(|p| p.0[..3] == c);
+    assert!(has([40, 90, 230]), "streams drawn");
+    assert!(has([220, 30, 30]), "the hollow's marked");
+    assert!(Flow::of(&Ground::default()).is_none());
 }

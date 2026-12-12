@@ -496,6 +496,53 @@ fn erode_wears_an_area_or_all_the_land_and_saves_it() {
 }
 
 #[test]
+fn map_draws_how_water_drains_when_asked() {
+    let dir = hills();
+    let at = dir.path().to_str().unwrap();
+    delvedit(&[
+        "raise",
+        at,
+        "--at",
+        "2000,2000",
+        "--radius",
+        "1500",
+        "--height",
+        "500",
+    ])
+    .unwrap();
+    let out = dir.path().join("flow.png");
+    let said = delvedit(&[
+        "map",
+        at,
+        "--from",
+        "0,0",
+        "--to",
+        "4000,4000",
+        "--ft-per-px",
+        "16",
+        "--out",
+        out.to_str().unwrap(),
+        "--flow",
+    ])
+    .unwrap();
+    assert!(said["basins"].is_u64(), "{said}");
+    assert!(said["pits"].is_u64(), "{said}");
+    assert!(out.exists());
+    let plain = delvedit(&[
+        "map",
+        at,
+        "--from",
+        "0,0",
+        "--to",
+        "400,400",
+        "--out",
+        out.to_str().unwrap(),
+    ])
+    .unwrap();
+    assert!(plain.get("basins").is_none(), "{plain}");
+}
+
+#[test]
 fn valleys_carve_an_area_or_all_the_land_and_save_it() {
     let dir = hills();
     let at = dir.path().to_str().unwrap();

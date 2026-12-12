@@ -97,6 +97,11 @@ pub enum Command {
         /// The Land, by its key, when the package has more than one.
         #[arg(long, value_name = "KEY")]
         land: Option<String>,
+        /// Draws how water drains the ground over it: each drainage basin tinted its own colour,
+        /// streams as blue lines, wider the more ground drains through them, and pits, where
+        /// water pools with no way out, as red dots.
+        #[arg(long)]
+        flow: bool,
     },
     /// Prints everything on a Land within a radius of a point as JSON, nearest first, as the game
     /// reads it: the ground there, the zones and locations the point is in, objects and trees,
@@ -451,11 +456,13 @@ pub fn run(cli: Cli) -> Result<Printed> {
             out,
             ft_per_px,
             land,
+            flow,
         } => map(
             &folder,
             crate::map::Area { from, to, ft_per_px },
             &out,
             land.as_deref(),
+            flow,
         ),
         Command::Details {
             folder,
@@ -702,26 +709,38 @@ fn map(
     area: crate::map::Area,
     out: &std::path::Path,
     land: Option<&str>,
+    flow: bool,
 ) -> Result<Printed> {
     let folder = open(path)?;
     let key = land_key(&folder, land)?;
     area.pixels().map_err(anyhow::Error::msg)?;
     let terrain = crate::terrain::Terrain::new(Land::read(&folder, &key)?.ground);
-    let map = crate::map::draw(
+    let mut map = crate::map::draw(
         area,
         |x, z| terrain.height_at(x, z),
         |x, z| terrain.water_at(x, z),
     )
     .map_err(anyhow::Error::msg)?;
+    let routed = flow
+        .then(|| terrain.read(crate::erosion::flow::Flow::of))
+        .flatten();
+    if let Some(routed) = &routed {
+        routed.draw(&mut map.picture, area);
+    }
     map.picture
         .save(out)
         .with_context(|| format!("couldn't write {}", out.display()))?;
-    Printed::json(&json!({
+    let mut said = json!({
         "file": out,
         "size": [map.picture.width(), map.picture.height()],
         "lowest": map.lowest,
         "highest": map.highest,
-    }))
+    });
+    if let Some(routed) = &routed {
+        said["basins"] = json!(routed.basins);
+        said["pits"] = json!(routed.pits.len());
+    }
+    Printed::json(&said)
 }
 
 fn render(
