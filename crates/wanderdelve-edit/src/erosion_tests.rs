@@ -444,6 +444,27 @@ fn flow_finds_basins_and_pits_and_draws_them_over_a_map() {
     assert!(has([40, 90, 230]), "streams drawn");
     assert!(has([220, 30, 30]), "the hollow's marked");
     assert!(Flow::of(&Ground::default()).is_none());
+
+    let near = flow.near(2048.0, 2048.0, 300.0, 2);
+    assert!(
+        near.basins
+            .iter()
+            .all(|&([x, z], _)| (x - 2048.0).abs() <= 340.0 && (z - 2048.0).abs() <= 340.0)
+    );
+    let cells = (600.0 / flow.cell_ft() / 2.0) as usize;
+    assert!(
+        near.basins.len() > cells * cells / 2,
+        "{} basin cells",
+        near.basins.len()
+    );
+    assert!(!near.streams.is_empty(), "the valley's stream runs through");
+    assert!(near.streams.iter().all(|s| (1.0..=10.0).contains(&s.2)));
+    assert!(near.pits.is_empty(), "the hollow's further off");
+    assert_eq!(flow.near(2000.0, 2480.0, 200.0, 1).pits.len(), 1);
+    assert!(
+        flow.near(-50_000.0, 0.0, 100.0, 1) == Default::default(),
+        "nothing off the Land"
+    );
 }
 
 #[test]

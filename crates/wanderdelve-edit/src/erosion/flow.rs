@@ -86,6 +86,46 @@ impl Flow {
         })
     }
 
+    /// What of it lies within `reach` feet of (x, z), for drawing over the ground: big basins'
+    /// cells, every `every`th each way, each by where it is and its basin; streams, each from a
+    /// cell to the one it drains to and how wide to draw it, 1 for the least; and pits.
+    pub fn near(&self, x: f64, z: f64, reach: f64, every: usize) -> Near {
+        let g = &self.grid;
+        let span = |at: f64, from: f64, n: usize| {
+            let lo = ((at - reach - from) / g.cell).floor().max(0.0) as usize;
+            let hi = (((at + reach - from) / g.cell).ceil().max(0.0) as usize).min(n.saturating_sub(1));
+            lo..=hi
+        };
+        let (columns, rows) = (span(x, g.x0, g.nx), span(z, g.z0, g.nz));
+        let mut near = Near::default();
+        for j in rows.clone() {
+            for i in columns.clone() {
+                let k = j * g.nx + i;
+                let basin = self.basin[k];
+                if basin != NONE && i % every == 0 && j % every == 0 {
+                    near.basins.push((g.place(k), basin));
+                }
+                let r = self.receiver[k];
+                if r != NONE && self.area[k] >= STREAM_SQFT {
+                    let width = (1.0 + 0.8 * (self.area[k] / STREAM_SQFT).log2()).min(10.0);
+                    near.streams.push((g.place(k), g.place(r as usize), width));
+                }
+            }
+        }
+        near.pits = self
+            .pits
+            .iter()
+            .filter(|(p, _)| (p[0] - x).abs() <= reach && (p[1] - z).abs() <= reach)
+            .map(|&(p, _)| p)
+            .collect();
+        near
+    }
+
+    /// How far apart its cells are, feet.
+    pub fn cell_ft(&self) -> f64 {
+        self.grid.cell
+    }
+
     /// Draws it over `picture`, the map of `area`: each big basin tinted its own colour, water where
     /// at least `STREAM_SQFT` drains as blue lines, wider the more drains, and each pit as a red
     /// dot.
@@ -138,8 +178,17 @@ impl Flow {
     }
 }
 
-/// A colour of its own for basin `id`, the hues spread round the wheel by the golden angle.
-fn hue(id: u32) -> [f64; 3] {
+/// What of a `Flow` lies near a place, x and z in feet (`Flow::near`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Near {
+    pub basins: Vec<([f64; 2], u32)>,
+    pub streams: Vec<([f64; 2], [f64; 2], f64)>,
+    pub pits: Vec<[f64; 2]>,
+}
+
+/// A colour of its own for basin `id`, 0 to 255, the hues spread round the wheel by the golden
+/// angle.
+pub fn hue(id: u32) -> [f64; 3] {
     let h = (f64::from(id) * 137.508) % 360.0 / 60.0;
     let x = 1.0 - (h % 2.0 - 1.0).abs();
     let [r, g, b] = match h as u32 {
