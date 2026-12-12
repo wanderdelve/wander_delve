@@ -5,6 +5,7 @@ pub mod bake;
 pub mod climate;
 pub mod kinds;
 pub mod land;
+pub mod paint;
 pub mod seeds;
 
 pub use seeds::*;

@@ -189,7 +189,7 @@ mod bake {
 
     use wanderdelve_source::land::{Chunk, Ground};
 
-    use crate::biomes::bake::{AUTOMATIC, Automatic, bake};
+    use crate::biomes::bake::{AUTOMATIC, Automatic};
     use crate::biomes::climate::{Area, Climate, climates};
     use crate::biomes::kinds::Kind;
 
@@ -218,6 +218,19 @@ mod bake {
             ]),
             ..Automatic::default()
         }
+    }
+
+    /// Bakes tiles from `from` to before `to`, giving the tiles that changed.
+    fn bake(g: &mut Ground, auto: &Automatic, from: (i64, i64), to: (i64, i64)) -> Vec<(i64, i64)> {
+        let mut tiles = Vec::new();
+        for ((gx, gz), t) in crate::biomes::bake::bake(g, auto, from, to) {
+            g.set_terrain(gx, gz, t);
+            let tile = (gx / 64, gz / 64);
+            if !tiles.contains(&tile) {
+                tiles.push(tile);
+            }
+        }
+        tiles
     }
 
     fn at(g: &Ground, x: f64, z: f64) -> u16 {
@@ -404,5 +417,126 @@ mod land {
         assert_eq!(auto.widths.get(&48), Some(&40.0));
         assert!(auto.sparse.contains(&1));
         assert_eq!(climate(&Map::new()), Climate::Temperate);
+    }
+}
+
+mod paint {
+    use wanderdelve_source::grid::Water;
+    use wanderdelve_source::land::{Chunk, Ground};
+
+    use crate::biomes::paint::{Only, Shape};
+
+    /// One flat chunk at 100 ft, with a bank at 45° from x 2,000 ft up to 200 ft.
+    fn ground() -> Ground {
+        let mut g = Ground::default();
+        g.insert(0, 0, Chunk::flat(400));
+        for gz in 0..=512 {
+            for gx in 250..=512 {
+                let h = 100.0 + ((gx as f64 * 8.0) - 2000.0).clamp(0.0, 100.0);
+                g.set_height(gx, gz, (h * 4.0) as i32);
+            }
+        }
+        g
+    }
+
+    #[test]
+    fn a_circle_covers_the_squares_with_their_middles_in_it() {
+        let g = ground();
+        let all = Only::default();
+        let got = Shape::Circle {
+            at: [64.0, 64.0],
+            radius: 50.0,
+        }
+        .squares(&g, &all)
+        .unwrap();
+        assert_eq!(got, [(0, 0), (1, 0), (0, 1), (1, 1)]);
+        let off = Shape::Circle {
+            at: [0.0, 0.0],
+            radius: 50.0,
+        }
+        .squares(&g, &all)
+        .unwrap();
+        assert_eq!(off, [(0, 0)], "off the ground isn't covered");
+        assert!(
+            Shape::Circle {
+                at: [0.0, 0.0],
+                radius: 0.0
+            }
+            .squares(&g, &all)
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn an_outline_covers_the_squares_inside_it() {
+        let g = ground();
+        let tri = Shape::Area(vec![[0.0, 0.0], [640.0, 0.0], [0.0, 640.0]]);
+        let got = tri.squares(&g, &Only::default()).unwrap();
+        assert!(got.contains(&(0, 0)) && got.contains(&(8, 0)) && !got.contains(&(9, 9)));
+        assert!(
+            Shape::Area(vec![[0.0, 0.0], [1.0, 1.0]])
+                .squares(&g, &Only::default())
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn a_fill_covers_what_is_painted_as_its_square_is_jumping_narrow_gaps() {
+        let mut g = ground();
+        for sx in 0..64 {
+            g.set_seed(sx, 10, 16);
+            g.set_seed(sx, 12, 16);
+        }
+        g.set_seed(5, 12, 32);
+        g.set_seed(6, 12, 32);
+        g.set_seed(5, 30, 16);
+        let got = Shape::Fill {
+            at: [100.0, 10.5 * 64.0],
+        }
+        .squares(&g, &Only::default())
+        .unwrap();
+        assert_eq!(got.len(), 64 * 2 - 2, "both rows, across the gaps between them");
+        assert!(!got.contains(&(5, 30)), "too far");
+        assert!(
+            Shape::Fill { at: [-10.0, 0.0] }
+                .squares(&g, &Only::default())
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn painting_keeps_to_the_ground_asked_for() {
+        let mut g = ground();
+        g.set_water(
+            3,
+            3,
+            Water {
+                kind: 3,
+                level: 500,
+                wet: 1,
+            },
+        );
+        let row = Shape::Area(vec![[0.0, 192.0], [4096.0, 192.0], [4096.0, 256.0], [0.0, 256.0]]);
+        let steep = Only {
+            slope: Some([35.0, 90.0]),
+            ..Only::default()
+        };
+        let got = row.squares(&g, &steep).unwrap();
+        assert!(!got.is_empty() && got.iter().all(|&(sx, _)| (31..=33).contains(&sx)));
+        let high = Only {
+            height: Some([150.0, 1000.0]),
+            ..Only::default()
+        };
+        assert!(row.squares(&g, &high).unwrap().iter().all(|&(sx, _)| sx >= 32));
+        let near = Only {
+            water: Some(100.0),
+            ..Only::default()
+        };
+        assert_eq!(row.squares(&g, &near).unwrap(), [(2, 3), (3, 3), (4, 3)]);
+        let far = Only {
+            water: Some(-100.0),
+            ..Only::default()
+        };
+        assert_eq!(row.squares(&g, &far).unwrap().len(), 61);
     }
 }

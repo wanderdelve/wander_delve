@@ -147,7 +147,7 @@ pub fn sort(ground: &Ground, (sx0, sz0): (i64, i64), (sx1, sz1): (i64, i64)) -> 
 
 /// A square's slope, degrees: the mean of four cells' round its middle, so one edge doesn't
 /// decide it.
-fn slope_deg(ground: &Ground, sx: i64, sz: i64) -> f64 {
+pub(crate) fn slope_deg(ground: &Ground, sx: i64, sz: i64) -> f64 {
     let mut sum = 0.0;
     for (di, dj) in [(2, 2), (5, 2), (2, 5), (5, 5)] {
         let (gx, gz) = (sx * SQUARE_CELLS + di, sz * SQUARE_CELLS + dj);

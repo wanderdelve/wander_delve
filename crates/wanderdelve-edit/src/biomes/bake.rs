@@ -49,15 +49,18 @@ impl Automatic {
     }
 }
 
-/// Works out again the terrain of the cells of tiles (tx0, tz0) to before (tx1, tz1), and writes
-/// it into `ground`. A cell keeps a sub-biome a tool wrote while its biome stays, unless it's a
-/// sparse one. Gives the tiles whose cells changed.
+/// A cell, (gx, gz), and the terrain it's to have.
+pub type CellTerrain = ((i64, i64), u16);
+
+/// Works out again the terrain of the cells of tiles (tx0, tz0) to before (tx1, tz1): each cell
+/// whose terrain is to change, and to what. A cell keeps a sub-biome a tool wrote while its biome
+/// stays, unless it's a sparse one.
 pub fn bake(
-    ground: &mut Ground,
+    ground: &Ground,
     auto: &Automatic,
     (tx0, tz0): (i64, i64),
     (tx1, tz1): (i64, i64),
-) -> Vec<(i64, i64)> {
+) -> Vec<CellTerrain> {
     let default = auto.climate.unwrap_or(Climate::Temperate);
     let painted = SeedMap::new(|_, _| 0, PAINTED, auto.widths.clone());
     let reach = (painted.reach() / 64.0).ceil() as i64 + 1;
@@ -125,7 +128,6 @@ pub fn bake(
                 }
             }
             limit_biomes(&mut cells, TILE_CELLS);
-            let mut any = false;
             for (k, &cell) in cells.iter().enumerate() {
                 let (gx, gz) = (gx0 + (k % TILE_CELLS) as i64, gz0 + (k / TILE_CELLS) as i64);
                 let Some(old) = ground.terrain(gx, gz) else {
@@ -134,12 +136,8 @@ pub fn bake(
                 let kept = old / 16 == cell / 16 && cell % 16 == 0 && !auto.sparse.contains(&old);
                 let new = if kept { old } else { cell };
                 if new != old {
-                    ground.set_terrain(gx, gz, new);
-                    any = true;
+                    changed.push(((gx, gz), new));
                 }
-            }
-            if any {
-                changed.push((tx, tz));
             }
         }
     }
