@@ -304,3 +304,10 @@ fn a_ridge_reads_from_json_with_its_sides_at_60_unless_given() {
     b.from_sides = Some([50.0, 55.0]);
     assert_eq!(op, along(vec![Peak::end([0.0, 0.0]), b, Peak::end([200.0, 0.0])]));
 }
+
+#[test]
+fn the_foot_is_rounded_into_the_ground_never_below_it() {
+    let mut g = ground(10);
+    let changed = run(&ridge(0.0, 0), &mut g);
+    assert!(changed.values().all(|&h| h > 10.0), "{changed:?}");
+}

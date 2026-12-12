@@ -313,7 +313,7 @@ fn lowest_near(ground: &Ground, lo: [f64; 2], hi: [f64; 2]) -> f64 {
 fn smooth_max(ground: f64, ridge: f64) -> f64 {
     let k = FOOT_FT;
     let h = (0.5 + 0.5 * (ridge - ground) / k).clamp(0.0, 1.0);
-    ground * (1.0 - h) + ridge * h + k * h * (1.0 - h) / 2.0
+    ground * (1.0 - h) + ridge * h + k * h * (1.0 - h)
 }
 
 /// How far down a crest is pulled `t` of the way along it, from 0 to 1: its `sections` joints
