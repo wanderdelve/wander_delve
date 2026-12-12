@@ -500,6 +500,10 @@ impl Pass for SlabPass {
             self.marks.clear();
             self.layers.clear();
         }
+        // Plates whose structures changed are made again; their old meshes draw till then.
+        for plate in source.plates_changed() {
+            self.asked.remove(&plate);
+        }
         let made: Vec<Made> = self.worker.as_ref().expect("just made").done.try_iter().collect();
         for mut made in made {
             let pictures: HashMap<String, Picture> = std::mem::take(&mut made.pictures).into_iter().collect();

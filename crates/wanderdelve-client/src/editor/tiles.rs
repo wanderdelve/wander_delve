@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use wanderdelve_edit::growing::Objects;
 use wanderdelve_edit::terrain::Terrain;
-use wanderdelve_ground::{Biomes, DrawnTile};
+use wanderdelve_ground::{Biomes, DrawnTile, Placement, Structure};
 use wanderdelve_render::ground::TileSource;
 use wanderdelve_render::ground::tiles::PlacedObject;
 use wanderdelve_render::objects::Catalogue;
@@ -69,6 +69,14 @@ impl TileSource for Tiles {
 
     fn objects_changed(&self) -> Vec<(i64, i64)> {
         self.terrain.take_changed_objects()
+    }
+
+    fn plates_changed(&self) -> Vec<(i64, i64)> {
+        self.terrain.take_changed_plates()
+    }
+
+    fn plate_structures(&self, px: i64, pz: i64) -> Vec<(Placement, Arc<Structure>)> {
+        self.terrain.plate_structures(px, pz)
     }
 
     fn ground_height(&self, x: f64, z: f64) -> Option<f64> {

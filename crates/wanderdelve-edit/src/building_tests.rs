@@ -186,3 +186,30 @@ fn objects_poking_into_a_structures_walls_are_found() {
         .unwrap();
     assert_eq!(editing.objects_inside(&hut).unwrap(), [in_wall]);
 }
+
+#[test]
+fn whatever_draws_the_ground_hears_of_structures_as_they_change() {
+    let (_dir, mut editing) = open();
+    let terrain = editing.terrain().clone();
+    terrain.take_changed_plates();
+    terrain.take_changed();
+    let a = editing.place_structure("cott0002", &[100.0, 200.0], 0.0).unwrap();
+    editing
+        .place_structure("cott0002", &[4200.0, 200.0], 0.0)
+        .unwrap();
+    assert_eq!(terrain.structures().len(), 2);
+    assert_eq!(terrain.take_changed_plates(), [(0, 0), (1, 0)]);
+    assert!(terrain.take_changed().contains(&(0, 0)), "the tiles under it");
+    let in_first = terrain.plate_structures(0, 0);
+    assert_eq!(in_first.len(), 1);
+    assert_eq!(in_first[0].0.id, a.id);
+    assert!(!in_first[0].0.tiles.is_empty());
+    editing
+        .move_structures(std::slice::from_ref(&a.id), &[10.0, 0.0], 0.0, None)
+        .unwrap();
+    assert_eq!(terrain.take_changed_plates(), [(0, 0)], "only the one moved");
+    editing.end_stroke();
+    editing.undo();
+    assert!(terrain.structures().is_empty());
+    assert_eq!(terrain.take_changed_plates(), [(0, 0), (1, 0)]);
+}

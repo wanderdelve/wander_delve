@@ -366,3 +366,60 @@ fn the_editor_raises_a_ridge_from_clicks_and_draws_its_handles() {
         selected.save(format!("{path}-ridge-screen.png")).unwrap();
     }
 }
+
+/// The editor's view of a flat Land, with a big walled barn placed ahead of the camera when asked.
+fn barn_view(
+    barn: bool,
+    renderer: &mut wanderdelve_render::Renderer,
+    gpu: &wanderdelve_render::Gpu,
+) -> image::RgbaImage {
+    let dir = tempfile::tempdir().unwrap();
+    let mut package = Package::new(Manifest::new("hills", "Hills"));
+    let ring = [[0, 0], [160, 0], [160, 100], [0, 100]];
+    let walls: Vec<_> = (0..4)
+        .map(|k| serde_json::json!({"from": ring[k], "to": ring[(k + 1) % 4]}))
+        .collect();
+    let structure = serde_json::json!({
+        "id": "barn0001", "version": 1, "name": "Barn", "ground": "ground",
+        "floors": [{"id": "ground", "y": 0, "height": 40, "areas": [ring], "walls": walls}],
+        "roofs": [{"outline": ring, "y": 40, "style": "gable", "pitch": 40, "overhang": 2, "ridge": 0}]
+    });
+    let serde_json::Value::Object(record) = structure else {
+        unreachable!()
+    };
+    package.records.insert("structures", "barn0001", record).unwrap();
+    let mut land = Land::new("main").unwrap();
+    land.ground.insert(0, 0, Chunk::flat(40));
+    package.lands.insert("main".into(), land);
+    package.write(dir.path()).unwrap();
+    let mut editing = Editing::open(dir.path(), None).unwrap();
+    if barn {
+        editing
+            .place_structure("barn0001", &[1970.0, 2900.0], 0.0)
+            .unwrap();
+        editing.end_stroke();
+    }
+    let mut app = App::new(Start::default(), fileless());
+    app.open(EditScreen::of(editing));
+    let mut harness = testing::harness(app);
+    harness.run();
+    draw(&mut harness, renderer, gpu)
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn the_editor_draws_the_structures_placed() {
+    let gpu = wanderdelve_render::Gpu::headless().unwrap();
+    let mut renderer = wanderdelve_render::Renderer::new(&gpu);
+    let bare = barn_view(false, &mut renderer, &gpu);
+    let built = barn_view(true, &mut renderer, &gpu);
+    if let Ok(path) = std::env::var("WANDERDELVE_SHOT") {
+        built.save(format!("{path}-barn.png")).unwrap();
+    }
+    let changed = built
+        .pixels()
+        .zip(bare.pixels())
+        .filter(|(a, b)| (0..3).any(|k| i16::from(a[k]).abs_diff(i16::from(b[k])) > 20))
+        .count();
+    assert!(changed > 2000, "the barn: {changed} pixels");
+}

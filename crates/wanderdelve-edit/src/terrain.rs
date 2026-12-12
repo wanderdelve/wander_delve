@@ -28,9 +28,16 @@ pub struct Terrain {
     changed: Mutex<BTreeSet<(i64, i64)>>,
     /// The same, for drawing what's placed on them, which hears of them apart from the ground.
     changed_objects: Mutex<BTreeSet<(i64, i64)>>,
+    /// The structures placed on it, each with its plan, for drawing.
+    structures: RwLock<Vec<DrawnStructure>>,
+    /// The 4096 ft plates whose structures changed, for drawing.
+    changed_plates: Mutex<BTreeSet<(i64, i64)>>,
     /// How many times it's been changed.
     edits: AtomicU64,
 }
+
+/// A structure placed on the ground, with its plan.
+pub type DrawnStructure = (wanderdelve_ground::Placement, Arc<wanderdelve_ground::Structure>);
 
 /// A cell too steep to walk: its northwest corner, and its corners' heights in feet, northwest,
 /// northeast, southwest and southeast.
@@ -48,6 +55,8 @@ impl Terrain {
             placed: RwLock::new(placed),
             changed: Mutex::new(BTreeSet::new()),
             changed_objects: Mutex::new(BTreeSet::new()),
+            structures: RwLock::new(Vec::new()),
+            changed_plates: Mutex::new(BTreeSet::new()),
             edits: AtomicU64::new(0),
         }
     }
@@ -137,6 +146,58 @@ impl Terrain {
     /// them again.
     pub fn take_changed_objects(&self) -> Vec<(i64, i64)> {
         std::mem::take(&mut *self.changed_objects.lock().expect("the editor's changed tiles"))
+            .into_iter()
+            .collect()
+    }
+
+    /// The structures placed, with their plans.
+    pub fn structures(&self) -> Vec<DrawnStructure> {
+        self.structures.read().expect("the editor's structures").clone()
+    }
+
+    /// The structures whose anchors are in 4096 ft plate (px, pz), with their plans.
+    pub fn plate_structures(&self, px: i64, pz: i64) -> Vec<DrawnStructure> {
+        let home = |v: f64| (v / wanderdelve_ground::PLATE_FT).floor() as i64;
+        let all = self.structures.read().expect("the editor's structures");
+        all.iter()
+            .filter(|(p, _)| (home(p.at[0]), home(p.at[2])) == (px, pz))
+            .cloned()
+            .collect()
+    }
+
+    /// Sets the structures placed to `now`, and the tiles of those that changed, as they were and
+    /// as they are, to be drawn again, with their plates.
+    pub fn set_structures(&self, now: Vec<DrawnStructure>) {
+        let mut all = self.structures.write().expect("the editor's structures");
+        let same = |a: &DrawnStructure, b: &DrawnStructure| a.0 == b.0 && Arc::ptr_eq(&a.1, &b.1);
+        let mut tiles = BTreeSet::new();
+        for s in all.iter().filter(|a| !now.iter().any(|b| same(a, b))) {
+            tiles.extend(s.0.tiles.iter().map(|t| (t[0], t[1])));
+        }
+        for s in now.iter().filter(|b| !all.iter().any(|a| same(a, b))) {
+            tiles.extend(s.0.tiles.iter().map(|t| (t[0], t[1])));
+        }
+        *all = now;
+        drop(all);
+        if tiles.is_empty() {
+            return;
+        }
+        let per = wanderdelve_ground::PLATE_TILES;
+        self.changed_plates
+            .lock()
+            .expect("the editor's changed plates")
+            .extend(
+                tiles
+                    .iter()
+                    .map(|&(tx, tz)| (tx.div_euclid(per), tz.div_euclid(per))),
+            );
+        self.edits.fetch_add(1, Ordering::Relaxed);
+        self.mark(tiles.into_iter().collect());
+    }
+
+    /// The 4096 ft plates whose structures changed since it was last asked, in order.
+    pub fn take_changed_plates(&self) -> Vec<(i64, i64)> {
+        std::mem::take(&mut *self.changed_plates.lock().expect("the editor's changed plates"))
             .into_iter()
             .collect()
     }

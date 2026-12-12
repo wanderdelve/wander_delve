@@ -74,6 +74,9 @@ impl Editing {
             self.bake_biomes()?;
             self.stroke = None;
         }
+        // Other packages' structures can be read now, and wear their looks.
+        self.plans = crate::building::Plans::default();
+        self.show_structures();
         Ok(())
     }
 

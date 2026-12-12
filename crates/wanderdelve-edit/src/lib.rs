@@ -106,7 +106,7 @@ impl Editing {
             .ok_or_else(|| format!("{} has no Land {land}", folder.display()))?;
         let ground = std::mem::take(&mut kept.ground);
         let placed = std::mem::take(&mut kept.placements);
-        Ok(Editing {
+        let mut editing = Editing {
             folder: folder.to_path_buf(),
             package,
             land,
@@ -116,7 +116,9 @@ impl Editing {
             surface: None,
             rows_changed: false,
             plans: building::Plans::default(),
-        })
+        };
+        editing.show_structures();
+        Ok(editing)
     }
 
     pub fn folder(&self) -> &Path {
@@ -279,6 +281,7 @@ impl Editing {
         self.terrain
             .edit_all(|ground, placed| history.undo(ground, placed, records));
         self.rows_changed = true;
+        self.show_structures();
     }
 
     /// Does again the latest stroke undone.
@@ -294,6 +297,7 @@ impl Editing {
         self.terrain
             .edit_all(|ground, placed| history.redo(ground, placed, records));
         self.rows_changed = true;
+        self.show_structures();
     }
 
     pub fn can_undo(&self) -> bool {

@@ -30,6 +30,12 @@ pub trait TileSource {
         Vec::new()
     }
 
+    /// The 4096 ft plates whose structures changed since it was last asked, for drawing their
+    /// slabs and structures again.
+    fn plates_changed(&self) -> Vec<(i64, i64)> {
+        Vec::new()
+    }
+
     /// Every platter of the continent, the ground from afar, by where each is.
     fn platters(&self) -> Platters {
         Vec::new()

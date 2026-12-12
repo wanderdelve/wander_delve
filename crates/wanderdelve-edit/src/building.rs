@@ -375,18 +375,6 @@ impl Editing {
                 }
             }
         }
-        let mut tiles = BTreeSet::new();
-        let all: Vec<(&StructurePlacement, Option<StructureCover>)> = gone
-            .iter()
-            .map(|p| (p, None))
-            .chain(now.iter().zip(covers))
-            .collect();
-        for (p, cover) in all {
-            tiles.extend(cover_tiles(cover.as_ref(), p.at));
-            if let Some(before) = self.structure_placement(&p.id) {
-                tiles.extend(cover_tiles(self.cover_of(&before).as_ref(), before.at));
-            }
-        }
         let rows: Vec<(String, Option<Map<String, Value>>)> = gone
             .iter()
             .map(|p| (p.id.clone(), None))
@@ -410,23 +398,30 @@ impl Editing {
                 .map_err(|e| e.to_string())?;
         }
         self.rows_changed = true;
-        self.terrain
-            .edit_all(|_, _| tiles.into_iter().map(|(tx, tz)| (tx * 64, tz * 64)).collect());
+        self.show_structures();
         Ok(())
     }
-}
 
-/// The 512 ft tiles a cover reaches, or the one its anchor's in without one.
-fn cover_tiles(cover: Option<&StructureCover>, at: [f64; 3]) -> Vec<(i64, i64)> {
-    let tile = |v: f64| (v / 512.0).floor() as i64;
-    let [x0, z0, x1, z1] = cover.map_or([at[0], at[2], at[0], at[2]], |c| c.bounds);
-    let mut out = Vec::new();
-    for tz in tile(z0)..=tile(z1) {
-        for tx in tile(x0)..=tile(x1) {
-            out.push((tx, tz));
+    /// Hands the structures placed, with their plans, to whatever draws the ground, which draws
+    /// those that changed again. One whose structure can't be read is left out.
+    pub fn show_structures(&mut self) {
+        let mut out = Vec::new();
+        for p in self.structures() {
+            let Ok(plan) = self.plan(&p.structure) else {
+                continue;
+            };
+            let tiles = place(Arc::new(prepare(&plan)), p.at, p.turn).tiles();
+            let drawn = wanderdelve_ground::Placement {
+                id: p.id,
+                structure: p.structure,
+                at: p.at,
+                turn: p.turn,
+                tiles,
+            };
+            out.push((drawn, plan));
         }
+        self.terrain.set_structures(out);
     }
-    out
 }
 
 /// `v` in quarter feet.

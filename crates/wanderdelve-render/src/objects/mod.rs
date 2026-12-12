@@ -156,6 +156,9 @@ impl TileSource for WithObjects {
     fn changed(&self) -> Vec<(i64, i64)> {
         self.inner.changed()
     }
+    fn plates_changed(&self) -> Vec<(i64, i64)> {
+        self.inner.plates_changed()
+    }
     fn objects_changed(&self) -> Vec<(i64, i64)> {
         self.inner.objects_changed()
     }
