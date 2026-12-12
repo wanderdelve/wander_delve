@@ -27,7 +27,7 @@ use wanderdelve_source::land::Ground;
 use wanderdelve_source::placements::CHUNK_FT;
 
 pub use eroder::Style;
-use eroder::{BREACH_FT, Eroder, Grid, breach_pits, hold_of};
+use eroder::{BREACH_FT, Eroder, Grid, Tuning, breach_pits, hold_of};
 
 /// How far in from an area's edge its change eases in over, feet.
 pub const FEATHER_FT: f64 = 200.0;
@@ -60,6 +60,36 @@ impl From<Shape> for Style {
         }
     }
 }
+
+/// Which erosion: the fine one, on 16 ft cells, worn by rain first, in a style; or the broad one,
+/// on `VALLEY_FT` cells, carving the main valleys and the ridges between them. The broad one
+/// gives the ground its own surface, softened, so the ground's smaller shapes go, and the fine one
+/// adds detail back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pass {
+    Erode(Style),
+    Valleys,
+}
+
+/// The cells the broad pass works on, feet.
+pub const VALLEY_FT: f64 = 128.0;
+/// The broad pass's steps unless it's told otherwise.
+pub const VALLEY_STEPS: u32 = 300;
+
+/// How the broad pass cuts: water cuts only where a million square feet drains, so only main
+/// valleys form; creep's strong and slopes gentler than the fine pass's, so they come out broad,
+/// about 1,000 to 3,000 ft across, with rounded ridges between.
+const VALLEY_TUNING: Tuning = Tuning {
+    k: 0.05,
+    channel_sqft: 1_000_000.0,
+    creep: 800.0,
+    hold_deg: 40.0,
+    top_deg: 50.0,
+    slide_deg: 40.0,
+    rough_ft: 20.0,
+};
+/// How many times the broad pass's ground is softened before it's laid, so its grid doesn't show.
+const VALLEY_SOFTENS: usize = 2;
 
 /// Why erosion over `area` (none for all the Land) for `steps` can't run, if it can't.
 pub fn check(area: Option<&[[f64; 2]]>, steps: u32) -> Result<(), String> {
@@ -170,6 +200,7 @@ pub struct Run {
     bounds: [f64; 4],
     coarse: Lattice,
     start: Vec<f64>,
+    smooth: bool,
     eroder: Option<Eroder>,
     steps: u32,
     done: u32,
@@ -185,6 +216,21 @@ impl Run {
         style: Style,
         steps: u32,
     ) -> Result<Option<Run>, String> {
+        Run::begin(ground, area, Pass::Erode(style), steps)
+    }
+
+    /// Readies the broad pass over the ring `area`, or all the Land's ground for none, for
+    /// `steps`.
+    pub fn valleys(ground: &Ground, area: Option<&[[f64; 2]]>, steps: u32) -> Result<Option<Run>, String> {
+        Run::begin(ground, area, Pass::Valleys, steps)
+    }
+
+    fn begin(
+        ground: &Ground,
+        area: Option<&[[f64; 2]]>,
+        pass: Pass,
+        steps: u32,
+    ) -> Result<Option<Run>, String> {
         check(area, steps)?;
         let Some(b) = bounds(ground, area) else {
             return Ok(None);
@@ -193,7 +239,11 @@ impl Run {
             Some(_) => (MARGIN * (b[2] - b[0]).max(b[3] - b[1])).min(MOST_MARGIN_FT),
             None => 0.0,
         };
-        let coarse = lattice(b, COARSE_FT, MOST_CELLS, margin, 1.0);
+        let cell = match pass {
+            Pass::Erode(_) => COARSE_FT,
+            Pass::Valleys => VALLEY_FT,
+        };
+        let coarse = lattice(b, cell, MOST_CELLS, margin, 1.0);
         let n = coarse.nx * coarse.nz;
         let heights: Vec<f64> = (0..n)
             .map(|k| {
@@ -221,17 +271,24 @@ impl Run {
             x0: coarse.x0,
             z0: coarse.z0,
         };
-        let hold = hold_of(&grid.heights, Some(&weight), style.top());
-        let worn = Grid {
-            heights: droplets::wear(&grid, &weight, &hold),
-            ..grid.clone()
+        let (worn, tuning) = match pass {
+            Pass::Erode(style) => {
+                let hold = hold_of(&grid.heights, Some(&weight), style.top());
+                let worn = Grid {
+                    heights: droplets::wear(&grid, &weight, &hold),
+                    ..grid.clone()
+                };
+                (worn, Tuning::from(style))
+            }
+            Pass::Valleys => (grid.clone(), VALLEY_TUNING),
         };
         Ok(Some(Run {
             area: area.map(<[[f64; 2]]>::to_vec),
             bounds: b,
             coarse,
             start: grid.heights,
-            eroder: Some(Eroder::new(worn, style, weight, outlets)),
+            smooth: pass == Pass::Valleys,
+            eroder: Some(Eroder::new(worn, tuning, weight, outlets)),
             steps,
             done: 0,
         }))
@@ -282,11 +339,22 @@ impl Run {
     /// The coarse `change` laid on `ground`'s corners inside the area, on dry ground, breaching
     /// what pits it leaves when `breach` says to.
     fn corners(&self, ground: &Ground, change: &[f64], breach: bool) -> Vec<(Corner, i32)> {
+        let after: Vec<f64>;
+        let change = if self.smooth {
+            let mut heights: Vec<f64> = change.iter().zip(&self.start).map(|(d, h)| d + h).collect();
+            for _ in 0..VALLEY_SOFTENS {
+                heights = soften(&heights, self.coarse.nx, self.coarse.nz);
+            }
+            after = heights;
+            &after[..]
+        } else {
+            change
+        };
         let b = self.bounds;
         let area = self.area.as_deref();
         let inside = |x: f64, z: f64| area.is_none_or(|p| in_ring(p, x, z));
         let fine = lattice(b, FINE_FT, MOST_FINE_CELLS, FINE_FT, 0.0);
-        let moved = laid(ground, &self.coarse, change, &fine, &inside, breach);
+        let moved = laid(ground, &self.coarse, change, self.smooth, &fine, &inside, breach);
         let read = |i: i64, j: i64| {
             let (i, j) = (
                 i.clamp(0, fine.nx as i64 - 1) as usize,
@@ -308,6 +376,7 @@ impl Run {
                 let (fu, fv) = (u - i as f64, v - j as f64);
                 let d = (read(i, j) * (1.0 - fu) + read(i + 1, j) * fu) * (1.0 - fv)
                     + (read(i, j + 1) * (1.0 - fu) + read(i + 1, j + 1) * fu) * fv;
+                let d = if self.smooth { d - f64::from(h) / 4.0 } else { d };
                 // Breaching on the fine lattice cuts right to the edge, so ease it in there too.
                 let d = d * area.map_or(1.0, |p| smooth(to_edge(p, x, z) / FEATHER_FT));
                 let after = (f64::from(h) + d * 4.0).round() as i32;
@@ -347,11 +416,11 @@ fn lattice(b: [f64; 4], mut cell: f64, most: usize, margin: f64, snap: f64) -> L
 pub fn heights(
     ground: &Ground,
     area: Option<&[[f64; 2]]>,
-    style: Style,
+    pass: Pass,
     steps: u32,
     progress: &mut dyn FnMut(f64) -> bool,
 ) -> Result<Option<Vec<(Corner, i32)>>, String> {
-    let Some(mut run) = Run::start(ground, area, style, steps)? else {
+    let Some(mut run) = Run::begin(ground, area, pass, steps)? else {
         return Ok(Some(Vec::new()));
     };
     loop {
@@ -367,14 +436,18 @@ pub fn heights(
     Ok(Some(out))
 }
 
-/// How far the ground on the `fine` lattice moves for the coarse `change`, inside the area. The
+/// How far the ground on the `fine` lattice moves for the coarse `change`, inside the area, or
+/// when `whole` the heights it takes. The
 /// coarse change is read between its cells smoothly (Catmull-Rom), so it bends rather than kinks,
-/// and laid on the ground's own heights; the pits that leaves no deeper than `BREACH_FT` are
-/// breached, each cut widened a cell each side so it reads on coarser grids too.
+/// and laid on the ground's own heights; or, when `whole`, `change` is the coarse heights
+/// themselves, and the ground takes them, smooth, losing its own detail. The pits that leaves no
+/// deeper than `BREACH_FT` are breached, each cut widened a cell each side so it reads on coarser
+/// grids too.
 fn laid(
     ground: &Ground,
     coarse: &Lattice,
     change: &[f64],
+    whole: bool,
     fine: &Lattice,
     inside: &dyn Fn(f64, f64) -> bool,
     breach: bool,
@@ -426,7 +499,7 @@ fn laid(
             } else {
                 0.0
             };
-            h[k] = now[k] + d;
+            h[k] = if within && whole { d } else { now[k] + d };
             w[k] = if within { 1.0 } else { 0.0 };
             if fine.edge(k) || h[k] < SEA_LEVEL_FT {
                 out[k] = 1;
@@ -434,7 +507,11 @@ fn laid(
         }
     }
     if !breach {
-        return h.iter().zip(&now).map(|(a, b)| a - b).collect();
+        return if whole {
+            h
+        } else {
+            h.iter().zip(&now).map(|(a, b)| a - b).collect()
+        };
     }
     let before = h.clone();
     breach_pits(&mut h, fx, fz, fine.cell, &w, &out, BREACH_FT);
@@ -451,5 +528,28 @@ fn laid(
             }
         }
     }
+    if whole {
+        return h;
+    }
     h.iter().zip(&now).map(|(a, b)| a - b).collect()
+}
+
+/// `values` on an `nx` by `nz` grid softened once, each the average round it weighted 1 2 1 each
+/// way.
+fn soften(values: &[f64], nx: usize, nz: usize) -> Vec<f64> {
+    let at = |i: usize, j: usize| values[j * nx + i];
+    let across: Vec<f64> = (0..nx * nz)
+        .map(|k| {
+            let (i, j) = (k % nx, k / nx);
+            (at(i.saturating_sub(1), j) + 2.0 * at(i, j) + at((i + 1).min(nx - 1), j)) / 4.0
+        })
+        .collect();
+    (0..nx * nz)
+        .map(|k| {
+            let (i, j) = (k % nx, k / nx);
+            let up = across[j.saturating_sub(1) * nx + i];
+            let down = across[(j + 1).min(nz - 1) * nx + i];
+            (up + 2.0 * across[k] + down) / 4.0
+        })
+        .collect()
 }

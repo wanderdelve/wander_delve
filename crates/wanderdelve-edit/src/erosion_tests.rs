@@ -8,7 +8,7 @@ use crate::erosion::eroder::{Eroder, Grid, Style, hold_of};
 use crate::erosion::hydrology::{basins, drain, drain_basin, edges};
 use crate::erosion::noise::{fbm, hash2};
 use crate::erosion::rock::{body_at, hardness};
-use crate::erosion::{self, in_ring, to_edge};
+use crate::erosion::{self, Pass, in_ring, to_edge};
 
 fn near(a: f64, b: f64) {
     assert!((a - b).abs() < 1e-6 * b.abs().max(1.0), "{a} vs {b}");
@@ -205,9 +205,15 @@ fn erosion_changes_only_the_area_and_leaves_the_sea_floor() {
         [2800.0, 2800.0],
         [1200.0, 2800.0],
     ];
-    let changed = erosion::heights(&ground, Some(&area), Style::Mountains, 20, &mut |_| true)
-        .unwrap()
-        .unwrap();
+    let changed = erosion::heights(
+        &ground,
+        Some(&area),
+        Pass::Erode(Style::Mountains),
+        20,
+        &mut |_| true,
+    )
+    .unwrap()
+    .unwrap();
     assert!(changed.len() > 1000, "{} changed", changed.len());
     for &((gx, gz), _) in &changed {
         let (x, z) = (gx as f64 * 8.0, gz as f64 * 8.0);
@@ -222,7 +228,7 @@ fn erosion_changes_only_the_area_and_leaves_the_sea_floor() {
         .count();
     assert_eq!(near_edge, 0, "the change eases in from the edge");
 
-    let whole = erosion::heights(&ground, None, Style::Hills, 5, &mut |_| true)
+    let whole = erosion::heights(&ground, None, Pass::Erode(Style::Hills), 5, &mut |_| true)
         .unwrap()
         .unwrap();
     assert!(whole.len() > 1000);
@@ -239,7 +245,7 @@ fn erosion_says_how_far_along_it_is_and_stops_when_asked() {
     let ground = land();
     let area = [[1200.0, 1200.0], [2000.0, 1200.0], [2000.0, 2000.0]];
     let mut heard = Vec::new();
-    let done = erosion::heights(&ground, Some(&area), Style::Mountains, 4, &mut |p| {
+    let done = erosion::heights(&ground, Some(&area), Pass::Erode(Style::Mountains), 4, &mut |p| {
         heard.push(p);
         true
     })
@@ -248,7 +254,10 @@ fn erosion_says_how_far_along_it_is_and_stops_when_asked() {
     assert_eq!(heard.first(), Some(&0.0));
     assert_eq!(heard.last(), Some(&1.0));
     assert!(heard.windows(2).all(|w| w[0] <= w[1]));
-    let stopped = erosion::heights(&ground, Some(&area), Style::Mountains, 4, &mut |p| p < 0.5).unwrap();
+    let stopped = erosion::heights(&ground, Some(&area), Pass::Erode(Style::Mountains), 4, &mut |p| {
+        p < 0.5
+    })
+    .unwrap();
     assert!(stopped.is_none());
     assert!(erosion::check(Some(&area[..2]), 4).is_err());
     assert!(erosion::check(None, 0).is_err());
@@ -279,9 +288,15 @@ fn a_run_steps_shows_the_ground_as_it_stands_and_finishes() {
     assert!(preview.len() > 1000, "{} previewed", preview.len());
     assert_ne!(preview, worn, "each step shows");
     let done = run.finish(&ground);
-    let whole = erosion::heights(&ground, Some(&area), Style::Mountains, 6, &mut |_| true)
-        .unwrap()
-        .unwrap();
+    let whole = erosion::heights(
+        &ground,
+        Some(&area),
+        Pass::Erode(Style::Mountains),
+        6,
+        &mut |_| true,
+    )
+    .unwrap()
+    .unwrap();
     assert_eq!(
         done, whole,
         "a run stepped by hand comes out as one run straight through"
@@ -291,4 +306,38 @@ fn a_run_steps_shows_the_ground_as_it_stands_and_finishes() {
             .unwrap()
             .is_none()
     );
+}
+
+#[test]
+fn valleys_carve_the_ground_smooth_and_leave_the_sea_floor() {
+    let mut ground = land();
+    // A sharp block 40 ft high and 48 ft across, far smaller than the broad pass's cells.
+    for gz in 200..206 {
+        for gx in 300..306 {
+            let h = ground.height(gx, gz).unwrap();
+            ground.set_height(gx, gz, h + 160);
+        }
+    }
+    let changed = erosion::heights(&ground, None, Pass::Valleys, 30, &mut |_| true)
+        .unwrap()
+        .unwrap();
+    let mut after = ground.clone();
+    for &((gx, gz), h) in &changed {
+        after.set_height(gx, gz, h);
+    }
+    let step = |g: &Ground| (g.height(303, 203).unwrap() - g.height(303, 210).unwrap()).abs();
+    assert!(step(&ground) >= 160);
+    assert!(
+        step(&after) < 60,
+        "most of the block is softened away: {} quarter feet",
+        step(&after)
+    );
+    assert!(
+        changed
+            .iter()
+            .all(|&((gx, gz), _)| ground.height(gx, gz).unwrap() >= 0),
+        "the sea floor's left"
+    );
+    let ridge_top = |g: &Ground| (0..512).map(|gx| g.height(gx, 256).unwrap()).max().unwrap();
+    assert!(ridge_top(&after) < ridge_top(&ground), "the ridge is worn");
 }

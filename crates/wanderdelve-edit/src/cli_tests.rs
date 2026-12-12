@@ -496,6 +496,46 @@ fn erode_wears_an_area_or_all_the_land_and_saves_it() {
 }
 
 #[test]
+fn valleys_carve_an_area_or_all_the_land_and_save_it() {
+    let dir = hills();
+    let at = dir.path().to_str().unwrap();
+    delvedit(&[
+        "raise",
+        at,
+        "--at",
+        "2000,2000",
+        "--radius",
+        "1500",
+        "--height",
+        "500",
+    ])
+    .unwrap();
+    let before = heights_at(dir.path(), &["2000,2400", "200,200"]);
+    let said = delvedit(&[
+        "valleys",
+        at,
+        "--area",
+        "800,800",
+        "--area",
+        "3200,800",
+        "--area",
+        "3200,3200",
+        "--area",
+        "800,3200",
+        "--amount",
+        "40",
+    ])
+    .unwrap();
+    assert!(said["changed"].as_u64().unwrap() > 1000, "{said}");
+    let after = heights_at(dir.path(), &["2000,2400", "200,200"]);
+    assert_ne!(after[0], before[0], "carved inside");
+    assert_eq!(after[1], before[1], "left outside");
+    let all = delvedit(&["valleys", at, "--all", "--amount", "5"]).unwrap();
+    assert!(all["changed"].as_u64().unwrap() > 0, "{all}");
+    assert!(delvedit(&["valleys", at]).is_err());
+}
+
+#[test]
 fn run_does_a_list_of_operations_or_none_of_them() {
     let dir = hills();
     let at = dir.path().to_str().unwrap();

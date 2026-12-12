@@ -225,8 +225,26 @@ pub enum Command {
         #[arg(long, value_enum, default_value_t = Shape::Mountains)]
         style: Shape,
     },
+    /// Carves the main valleys of an area of the Land, or all its dry ground, and the ridges
+    /// between them, as running water and creep would over a long time, on 128 ft cells, and
+    /// saves the Land. Run erode after it for the gullies and rills. The change eases in over
+    /// 200 ft inside the area's edge, and ground under sea level is left. Says how far along it
+    /// is as it goes.
+    Valleys {
+        #[command(flatten)]
+        land: OnLand,
+        /// A point round the area, X,Z in feet, in order. Give three or more, or --all.
+        #[arg(long = "area", value_parser = place, allow_hyphen_values = true, required_unless_present = "all", conflicts_with = "all")]
+        area: Vec<[f64; 2]>,
+        /// Carves all the Land's dry ground.
+        #[arg(long)]
+        all: bool,
+        /// How long it carves, in steps.
+        #[arg(long, default_value_t = crate::erosion::VALLEY_STEPS)]
+        amount: u32,
+    },
     /// Runs the operations in a JSON file in order and saves the Land once: a list of objects,
-    /// each with `op` (raise, lower, smooth, flatten, ramp, ridge, erode, fill or drain) and that command's
+    /// each with `op` (raise, lower, smooth, flatten, ramp, ridge, erode, valleys, fill or drain) and that command's
     /// options, such as {"op": "raise", "at": [100, 200], "radius": 80, "height": 20}. Prints the
     /// corners each changed.
     Run {
@@ -519,32 +537,23 @@ pub fn run(cli: Cli) -> Result<Printed> {
             all,
             amount,
             style,
-        } => {
-            let area = (!all).then_some(area);
-            crate::erosion::check(area.as_deref(), amount).map_err(anyhow::Error::msg)?;
-            let mut editing = editing(&land)?;
-            let mut said = -1;
-            let changes = editing
-                .terrain()
-                .read(|ground| {
-                    crate::erosion::heights(ground, area.as_deref(), style.into(), amount, &mut |p| {
-                        let now = (p * 20.0).floor() as i32;
-                        if now > said {
-                            said = now;
-                            eprintln!("eroding: {}%", now * 5);
-                        }
-                        true
-                    })
-                })
-                .map_err(anyhow::Error::msg)?
-                .unwrap_or_default();
-            let changed = editing.apply_changes(&crate::ops::Changes {
-                heights: changes,
-                ..Default::default()
-            });
-            editing.save().map_err(anyhow::Error::msg)?;
-            Printed::json(&json!({ "changed": changed }))
-        }
+        } => erode(
+            &land,
+            (!all).then_some(area),
+            crate::erosion::Pass::Erode(style.into()),
+            amount,
+        ),
+        Command::Valleys {
+            land,
+            area,
+            all,
+            amount,
+        } => erode(
+            &land,
+            (!all).then_some(area),
+            crate::erosion::Pass::Valleys,
+            amount,
+        ),
         Command::Run { land, ops } => {
             let text =
                 std::fs::read_to_string(&ops).with_context(|| format!("couldn't read {}", ops.display()))?;
@@ -565,6 +574,39 @@ pub fn run(cli: Cli) -> Result<Printed> {
 }
 
 /// Opens the Land to edit.
+/// Erodes `area` of the Land, or all of it, in `pass` for `amount` steps, saying how far along it
+/// is, and saves it.
+fn erode(
+    land: &OnLand,
+    area: Option<Vec<[f64; 2]>>,
+    pass: crate::erosion::Pass,
+    amount: u32,
+) -> anyhow::Result<Printed> {
+    crate::erosion::check(area.as_deref(), amount).map_err(anyhow::Error::msg)?;
+    let mut editing = editing(land)?;
+    let mut said = -1;
+    let changes = editing
+        .terrain()
+        .read(|ground| {
+            crate::erosion::heights(ground, area.as_deref(), pass, amount, &mut |p| {
+                let now = (p * 20.0).floor() as i32;
+                if now > said {
+                    said = now;
+                    eprintln!("eroding: {}%", now * 5);
+                }
+                true
+            })
+        })
+        .map_err(anyhow::Error::msg)?
+        .unwrap_or_default();
+    let changed = editing.apply_changes(&crate::ops::Changes {
+        heights: changes,
+        ..Default::default()
+    });
+    editing.save().map_err(anyhow::Error::msg)?;
+    Printed::json(&json!({ "changed": changed }))
+}
+
 fn editing(land: &OnLand) -> Result<crate::Editing> {
     let key = land_key(&open(&land.folder)?, land.key.as_deref())?;
     crate::Editing::open(&land.folder, Some(&key)).map_err(anyhow::Error::msg)

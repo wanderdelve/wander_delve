@@ -74,6 +74,14 @@ pub enum Op {
         #[serde(default = "erode_steps")]
         amount: u32,
     },
+    /// Carves the main valleys of the ring `area`, or all the Land's dry ground without one, for
+    /// `amount` steps, on coarse cells, softened (`erosion`).
+    Valleys {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        area: Option<Vec<[f64; 2]>>,
+        #[serde(default = "valley_steps")]
+        amount: u32,
+    },
     /// Raises a ridge along `points` (`ridge.rs`), `roughness` percent rough from `seed`.
     Ridge {
         points: Vec<Peak>,
@@ -90,6 +98,10 @@ fn half() -> f64 {
 
 fn erode_steps() -> u32 {
     erosion::eroder::STEPS
+}
+
+fn valley_steps() -> u32 {
+    erosion::VALLEY_STEPS
 }
 
 impl Op {
@@ -134,7 +146,9 @@ impl Op {
             Op::Ridge {
                 points, roughness, ..
             } => ridge::check(points, *roughness),
-            Op::Erode { area, amount, .. } => erosion::check(area.as_deref(), *amount),
+            Op::Erode { area, amount, .. } | Op::Valleys { area, amount } => {
+                erosion::check(area.as_deref(), *amount)
+            }
             Op::Ramp { from, to, width, .. } => {
                 reach(*width, "width")?;
                 let length = (to[0] - from[0]).hypot(to[1] - from[1]);
@@ -178,7 +192,23 @@ impl Op {
             return ridge::heights(ground, points, *roughness, *seed);
         }
         if let Op::Erode { area, style, amount } = self {
-            let done = erosion::heights(ground, area.as_deref(), (*style).into(), *amount, &mut |_| true)?;
+            let done = erosion::heights(
+                ground,
+                area.as_deref(),
+                erosion::Pass::Erode((*style).into()),
+                *amount,
+                &mut |_| true,
+            )?;
+            return Ok(done.unwrap_or_default());
+        }
+        if let Op::Valleys { area, amount } = self {
+            let done = erosion::heights(
+                ground,
+                area.as_deref(),
+                erosion::Pass::Valleys,
+                *amount,
+                &mut |_| true,
+            )?;
             return Ok(done.unwrap_or_default());
         }
         let feet = |gx: i64, gz: i64| ground.height(gx, gz).map(|h| f64::from(h) / 4.0);
@@ -232,7 +262,8 @@ impl Op {
                     }
                 }
             }
-            Op::Fill { .. } | Op::Drain { .. } | Op::Ridge { .. } | Op::Erode { .. } => {}
+            Op::Fill { .. } | Op::Drain { .. } | Op::Ridge { .. } | Op::Erode { .. } | Op::Valleys { .. } => {
+            }
             Op::Ramp {
                 from,
                 to,
