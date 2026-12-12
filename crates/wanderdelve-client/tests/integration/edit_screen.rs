@@ -30,6 +30,7 @@ fn draw(
 }
 
 #[test]
+#[ignore = "needs a GPU"]
 fn the_editor_draws_its_terrain_and_draws_it_again_as_it_changes() {
     let dir = tempfile::tempdir().unwrap();
     let mut package = Package::new(Manifest::new("hills", "Hills"));

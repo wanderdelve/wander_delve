@@ -18,6 +18,8 @@ It opens a window on the start screen. `RUST_LOG` sets how much it logs (`info` 
 
 The game's sounds come from the stock-sounds asset package, and its music from stock-music, its scores and boss tracks, and stock-soundfonts, the font they play through. The cluster keeps them in its `packages/` folder as release zips. Ground paint's textures come from stock-grounds: `cargo run --release -p wanderdelve-render --bin stock-grounds -- <sources> <folder>` builds it from the textures' CC0 sources, which the cluster keeps in `research/ground-textures/sources`.
 
+`--edit <folder>` opens the editor on the package source in that folder, at its only Land or the one `--land <key>` names. It shows the Land's terrain alone in 3D, to fly over with the keys it names, with Undo, Redo and Save, which writes only what changed. Play-test saves, then plays the Land in the app among the packages in the data folder's `packages/`, as a throwaway character standing under the camera, on a save file in memory.
+
 To look the screens over without a window, `cargo test -p wanderdelve-client -- --ignored pictures` draws each one on the GPU into `target/screens/`.
 
 Tests that draw on the GPU are ignored, since CI has none: run `cargo test -p wanderdelve-render -- --include-ignored` after changing the renderer. Tests that reach outside this machine, the real mDNS round trip and the OS keychain, are ignored too: run `cargo test -p wanderdelve-client -- --ignored lan_tests keychain` after changing them.
