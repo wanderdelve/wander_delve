@@ -106,6 +106,17 @@ pub trait TileSource {
         Vec::new()
     }
 
+    /// Objects shown but not placed, such as an editor's under the pointer, drawn wherever they
+    /// stand.
+    fn ghost_objects(&self) -> Vec<PlacedObject> {
+        Vec::new()
+    }
+
+    /// Whether the ghosts changed since it was last asked, to draw them again.
+    fn ghosts_changed(&self) -> bool {
+        false
+    }
+
     /// A kind of built object's definition, `<slug>:<id>`, or None for one it hasn't got.
     fn object_recipe(&self, _kind: &str) -> Option<Arc<crate::objects::recipe::Recipe>> {
         None

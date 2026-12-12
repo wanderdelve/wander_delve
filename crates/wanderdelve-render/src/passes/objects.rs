@@ -47,6 +47,8 @@ pub const LARGE_HEIGHT_FT: f64 = 10.0;
 const CAVE_LIGHT_UP_FT: f64 = 6.0;
 /// How much further than they're drawn tiles' objects are kept once made.
 const KEEP_FT: f32 = 400.0;
+/// What the objects' thread is asked for to make the ghosts, which are no tile's.
+const GHOSTS: (i64, i64) = (i64::MIN, i64::MIN);
 
 /// One corner of a kind's mesh.
 #[repr(C)]
@@ -378,7 +380,11 @@ pub fn make(source: &Shared, tile: (i64, i64), kept: &mut Kept) -> Made {
         caves,
     } = kept;
     let mut by_kind: HashMap<String, Vec<Copy>> = HashMap::new();
-    for placed in source.placed_objects(tile.0, tile.1) {
+    let placed = match tile {
+        GHOSTS => source.ghost_objects(),
+        (tx, tz) => source.placed_objects(tx, tz),
+    };
+    for placed in placed {
         let Some(recipe) = source.object_recipe(&placed.kind) else {
             continue;
         };
@@ -509,6 +515,11 @@ pub struct ObjectPass {
     tiles: HashMap<(i64, i64), Vec<KindCopies>>,
     drawn: Vec<(i64, i64)>,
     batches: Vec<Batch>,
+    /// The ghosts' copies of each kind, on the GPU, apart from the tiles' so they're quick to make
+    /// again as they move.
+    ghosts: Vec<Batch>,
+    /// The ghosts are being made again.
+    ghosts_asked: bool,
     /// The key of the light through the caves the batches hold.
     caves_key: u64,
 }
@@ -689,6 +700,8 @@ impl ObjectPass {
             tiles: HashMap::new(),
             drawn: Vec::new(),
             batches: Vec::new(),
+            ghosts: Vec::new(),
+            ghosts_asked: false,
             caves_key: 0,
         }
     }
@@ -768,18 +781,22 @@ impl ObjectPass {
                     .extend(copies.iter().map(|&copy| cave_lit(copy, caves)));
             }
         }
-        self.batches = all
-            .into_iter()
-            .map(|(kind, copies)| {
-                let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                    label: Some("object copies"),
-                    contents: bytemuck::cast_slice(&copies),
-                    usage: wgpu::BufferUsages::VERTEX,
-                });
-                (kind.to_string(), buffer, copies.len() as u32)
-            })
-            .collect();
+        self.batches = batches(device, all);
     }
+}
+
+/// Each kind's copies on the GPU.
+fn batches<'a>(device: &wgpu::Device, all: impl IntoIterator<Item = (&'a str, Vec<Copy>)>) -> Vec<Batch> {
+    all.into_iter()
+        .map(|(kind, copies)| {
+            let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("object copies"),
+                contents: bytemuck::cast_slice(&copies),
+                usage: wgpu::BufferUsages::VERTEX,
+            });
+            (kind.to_string(), buffer, copies.len() as u32)
+        })
+        .collect()
 }
 
 /// `copy`, lit by `caves` if it's in one.
@@ -811,6 +828,7 @@ impl Pass for ObjectPass {
             self.worker = None;
             self.drawn.clear();
             self.batches.clear();
+            self.ghosts.clear();
             return;
         };
         if !self
@@ -825,6 +843,7 @@ impl Pass for ObjectPass {
             self.asked.clear();
             self.tiles.clear();
             self.batches.clear();
+            self.ghosts.clear();
         }
         let worker = self.worker.as_ref().expect("just made");
         let device = &prepare.gpu.device;
@@ -856,6 +875,11 @@ impl Pass for ObjectPass {
                     .collect();
                 self.kinds.insert(kind, parts);
             }
+            if made.tile == GHOSTS {
+                self.ghosts_asked = false;
+                self.ghosts = batches(device, made.copies.iter().map(|(k, c)| (k.as_str(), c.clone())));
+                continue;
+            }
             changed |= self.drawn.contains(&made.tile);
             self.tiles.insert(made.tile, made.copies);
         }
@@ -873,6 +897,9 @@ impl Pass for ObjectPass {
                     self.asked.remove(&(tx + dx, tz + dz));
                 }
             }
+        }
+        if source.ghosts_changed() {
+            self.ghosts_asked = worker.ask.send(GHOSTS).is_ok();
         }
         let drawn = within(at.x, at.z, LARGE_FT);
         changed |= drawn != self.drawn;
@@ -900,7 +927,7 @@ impl Pass for ObjectPass {
     }
 
     fn busy(&self) -> bool {
-        self.drawn.iter().any(|t| !self.tiles.contains_key(t))
+        self.ghosts_asked || self.drawn.iter().any(|t| !self.tiles.contains_key(t))
     }
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
@@ -912,7 +939,7 @@ impl Pass for ObjectPass {
         {
             pass.set_pipeline(pipeline);
             pass.set_bind_group(2, &self.ranges_group, &[]);
-            for (kind, buffer, count) in &self.batches {
+            for (kind, buffer, count) in self.batches.iter().chain(&self.ghosts) {
                 for (wears, mesh, corners) in self.kinds.get(kind).into_iter().flatten() {
                     if wears.layer() != layer {
                         continue;

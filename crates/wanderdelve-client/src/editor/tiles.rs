@@ -1,7 +1,9 @@
 //! The editor's terrain as the renderer draws it: heights, still water, each cell's biome and the
 //! paint on it, and the trees and objects placed on it, with no caves, and the tiles it changed
-//! drawn again. An object whose kind no package has is drawn as a pink box.
+//! drawn again, and ghosts: objects shown but not placed, such as the one under the pointer. An
+//! object whose kind no package has is drawn as a pink box.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use wanderdelve_edit::growing::Objects;
@@ -13,6 +15,7 @@ use wanderdelve_render::objects::Catalogue;
 use wanderdelve_render::objects::images::Image;
 use wanderdelve_render::objects::pictures::Picture;
 use wanderdelve_render::objects::recipe::Recipe;
+use wanderdelve_source::placements::Placement as Placed;
 
 /// The kind a placement whose kind no package has is drawn as.
 pub const MISSING: &str = "~missing";
@@ -48,6 +51,9 @@ pub struct Tiles {
     biomes: Mutex<Arc<Biomes>>,
     /// What draws the trees and objects; none till the packages are read.
     drawn: Mutex<Option<Arc<Drawn>>>,
+    /// The objects shown but not placed, and whether they've changed since the renderer asked.
+    ghosts: Mutex<Vec<Placed>>,
+    ghosts_changed: AtomicBool,
 }
 
 impl Tiles {
@@ -56,6 +62,8 @@ impl Tiles {
             terrain,
             biomes: Mutex::new(Arc::new(Biomes::default())),
             drawn: Mutex::new(None),
+            ghosts: Mutex::new(Vec::new()),
+            ghosts_changed: AtomicBool::new(false),
         }
     }
 
@@ -63,6 +71,38 @@ impl Tiles {
     pub fn set_objects(&self, drawn: Drawn) {
         *self.drawn.lock().expect("the editor's objects") = Some(Arc::new(drawn));
         self.terrain.touch_all();
+    }
+
+    /// Shows `ghosts`, in place of those shown before.
+    pub fn set_ghosts(&self, ghosts: Vec<Placed>) {
+        let mut shown = self.ghosts.lock().expect("the editor's ghosts");
+        if *shown != ghosts {
+            *shown = ghosts;
+            self.ghosts_changed.store(true, Ordering::Relaxed);
+        }
+    }
+
+    /// What placement `p` is drawn as, None where it's off the ground.
+    fn drawn_as(&self, drawn: &Drawn, p: &Placed) -> Option<PlacedObject> {
+        let (slug, id) = wanderdelve_source::names::split(&drawn.slug, &p.kind);
+        let kind = format!("{slug}:{id}");
+        let y = match p.y() {
+            Some(y) => y,
+            None => self.terrain.height_at(p.x(), p.z())? + p.lift,
+        };
+        let (kind, height) = match drawn.catalogue.recipes.contains_key(&kind) {
+            true => (kind.clone(), drawn.objects.height(&kind)),
+            false => (MISSING.to_string(), MISSING_FT),
+        };
+        Some(PlacedObject {
+            height,
+            kind,
+            at: [p.x(), y, p.z()],
+            yaw: p.turn.to_radians(),
+            scale: p.scale,
+            looks: None,
+            night: None,
+        })
     }
 
     fn drawn(&self) -> Option<Arc<Drawn>> {
@@ -111,30 +151,19 @@ impl TileSource for Tiles {
             return Vec::new();
         };
         let placed = self.terrain.placed_in(tx, tz);
-        placed
-            .into_iter()
-            .filter_map(|p| {
-                let (slug, id) = wanderdelve_source::names::split(&drawn.slug, &p.kind);
-                let kind = format!("{slug}:{id}");
-                let y = match p.y() {
-                    Some(y) => y,
-                    None => self.terrain.height_at(p.x(), p.z())? + p.lift,
-                };
-                let (kind, height) = match drawn.catalogue.recipes.contains_key(&kind) {
-                    true => (kind.clone(), drawn.objects.height(&kind)),
-                    false => (MISSING.to_string(), MISSING_FT),
-                };
-                Some(PlacedObject {
-                    height,
-                    kind,
-                    at: [p.x(), y, p.z()],
-                    yaw: p.turn.to_radians(),
-                    scale: p.scale,
-                    looks: None,
-                    night: None,
-                })
-            })
-            .collect()
+        placed.iter().filter_map(|p| self.drawn_as(&drawn, p)).collect()
+    }
+
+    fn ghost_objects(&self) -> Vec<PlacedObject> {
+        let Some(drawn) = self.drawn() else {
+            return Vec::new();
+        };
+        let ghosts = self.ghosts.lock().expect("the editor's ghosts").clone();
+        ghosts.iter().filter_map(|p| self.drawn_as(&drawn, p)).collect()
+    }
+
+    fn ghosts_changed(&self) -> bool {
+        self.ghosts_changed.swap(false, Ordering::Relaxed)
     }
 
     fn object_recipe(&self, kind: &str) -> Option<Arc<Recipe>> {

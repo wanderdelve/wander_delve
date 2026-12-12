@@ -153,6 +153,12 @@ impl TileSource for WithObjects {
     fn placed_objects(&self, tx: i64, tz: i64) -> Vec<PlacedObject> {
         self.inner.placed_objects(tx, tz)
     }
+    fn ghost_objects(&self) -> Vec<PlacedObject> {
+        self.inner.ghost_objects()
+    }
+    fn ghosts_changed(&self) -> bool {
+        self.inner.ghosts_changed()
+    }
     fn changed(&self) -> Vec<(i64, i64)> {
         self.inner.changed()
     }

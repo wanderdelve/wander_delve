@@ -1859,3 +1859,55 @@ fn tufts_of_leafset_grass_stand_in_greens_of_their_own() {
         "no magenta"
     );
 }
+
+/// A flat lawn with nothing placed on it, and a red box shown as a ghost at (100, 100) while it's
+/// shown.
+struct GhostLawn(std::sync::atomic::AtomicBool);
+
+impl crate::ground::TileSource for GhostLawn {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        crate::ground::TileSource::tile(&Lawn, tx, tz)
+    }
+    fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
+        Some(0.0)
+    }
+    fn ghost_objects(&self) -> Vec<crate::ground::tiles::PlacedObject> {
+        vec![crate::ground::tiles::PlacedObject {
+            kind: "box".into(),
+            at: [100.0, 0.0, 100.0],
+            yaw: 0.0,
+            scale: 1.0,
+            height: 4.0,
+            looks: None,
+            night: None,
+        }]
+    }
+    fn ghosts_changed(&self) -> bool {
+        self.0.swap(false, std::sync::atomic::Ordering::Relaxed)
+    }
+    fn object_recipe(&self, kind: &str) -> Option<std::sync::Arc<crate::objects::recipe::Recipe>> {
+        let red = br##"{"palette": [{"color": "#ff0000"}], "pieces": [{"type": "box", "size": [8, 4, 8], "at": [0, 2, 0]}]}"##;
+        (kind == "box").then(|| std::sync::Arc::new(crate::objects::recipe::Recipe::parse(red).unwrap()))
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_ghost_shown_but_not_placed_is_drawn_where_it_stands() {
+    let gpu = Gpu::headless().unwrap();
+    let camera = Camera {
+        at: Vec3::new(100.0, 40.0, 100.0),
+        heading: 0.0,
+        tilt: -89.0,
+        fov: 60.0,
+        aspect: 1.0,
+    };
+    let mut renderer = Renderer::new(&gpu);
+    renderer.ground = Some(std::sync::Arc::new(GhostLawn(true.into())));
+    renderer.settle(&gpu, &camera);
+    let picture = Offscreen::new(&gpu, 128, 128);
+    renderer.draw(&gpu, &camera, &picture.view(), (128, 128));
+    let image = picture.read(&gpu);
+    let [r, g, b, _] = image.get_pixel(64, 64).0;
+    assert!(r > 120 && r > g + 60 && r > b + 60, "the middle is {r}, {g}, {b}");
+}

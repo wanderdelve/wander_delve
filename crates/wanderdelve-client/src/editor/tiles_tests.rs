@@ -136,3 +136,28 @@ fn it_draws_whats_placed_once_it_knows_the_objects_standing_on_the_ground_and_mi
         ("#ff40c0", "box")
     );
 }
+
+#[test]
+fn ghosts_are_drawn_where_they_stand_and_heard_of_when_they_change() {
+    use wanderdelve_source::placements::Placement;
+    let (_, tiles) = tiles();
+    tiles.set_objects(super::tiles::Drawn {
+        catalogue: Arc::default(),
+        objects: Arc::default(),
+        slug: "own".into(),
+    });
+    assert!(!tiles.ghosts_changed() && tiles.ghost_objects().is_empty());
+    let mut post = Placement::new("post", 30.0, 40.0);
+    post.lift = 2.0;
+    tiles.set_ghosts(vec![post.clone()]);
+    assert!(tiles.ghosts_changed());
+    assert!(!tiles.ghosts_changed(), "heard once");
+    let ghosts = tiles.ghost_objects();
+    assert_eq!(ghosts.len(), 1);
+    assert_eq!(ghosts[0].at, [30.0, 12.0, 40.0]);
+    assert!(tiles.placed_objects(0, 0).is_empty(), "shown, not placed");
+    tiles.set_ghosts(vec![post]);
+    assert!(!tiles.ghosts_changed(), "the same ghosts again");
+    tiles.set_ghosts(Vec::new());
+    assert!(tiles.ghosts_changed() && tiles.ghost_objects().is_empty());
+}
