@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::sync::{Mutex, RwLock};
 
-use wanderdelve_ground::{CELL_CORNERS, CELL_FT, TILE_CELLS};
+use wanderdelve_ground::{CELL_CORNERS, CELL_FT, TILE_CELLS, face_slope, splits_down};
 use wanderdelve_source::edit::Corner;
 use wanderdelve_source::grid::{CELLS, CORNERS, SMALL};
 
@@ -105,6 +105,21 @@ impl Terrain {
                 .get((j / SMALL_CELLS) * SMALL + i / SMALL_CELLS);
             let bit = (j % SMALL_CELLS) * SMALL_CELLS + i % SMALL_CELLS;
             (water.kind > 0 && water.wet >> bit & 1 == 1).then(|| f64::from(water.level) / 4.0)
+        })
+    }
+
+    /// How steep cell (gx, gz)'s steeper face is, degrees, measured on the face as the game
+    /// measures it, or None off the ground.
+    pub fn steepness(&self, gx: i64, gz: i64) -> Option<f64> {
+        self.read(|g| {
+            let h = |di: i64, dj: i64| g.height(gx + di, gz + dj).map(|h| f64::from(h) / 4.0);
+            let (nw, ne, sw, se) = (h(0, 0)?, h(1, 0)?, h(0, 1)?, h(1, 1)?);
+            let down = splits_down(gx, gz);
+            let slope = [(0.75, 0.25), (0.25, 0.75)]
+                .map(|(fu, fv)| face_slope(nw, ne, sw, se, fu, fv, CELL_FT, down))
+                .into_iter()
+                .fold(0.0, f64::max);
+            Some(slope.atan().to_degrees())
         })
     }
 

@@ -98,6 +98,7 @@ pub use caves::{
     BakeCrossing, BakeSpan, CAVE_ROCK, CaveBake, CaveBox, CaveEntrance, MOUTH_ROCK_FT, MouthRock, NetSpan,
 };
 pub use error::{Error, Result};
+pub use faces::{face_slope, splits_down};
 pub use kinds::KindEntry;
 pub use navsearch::{Entrance, Way, pull_taut};
 pub use placements::Looks;
@@ -128,7 +129,7 @@ use std::sync::Arc;
 use wanderdelve_world::source::Source;
 
 use cache::Cache;
-use faces::{face_height, face_slope, splits_down};
+use faces::face_height;
 use mouths::{PIECE_FT, TILE_PIECES, half_at, piece_face, triangle_corners};
 use navfurniture::NavShut;
 use navmesh::NavMesh;

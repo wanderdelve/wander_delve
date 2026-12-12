@@ -71,3 +71,31 @@ fn a_stroke_undoes_whole_and_saving_writes_what_changed() {
     );
     assert!(editing.can_undo(), "saving keeps what can be undone");
 }
+
+#[test]
+fn a_brush_runs_as_part_of_the_stroke_and_undoes_with_it() {
+    let dir = package(&["main"]);
+    let mut editing = Editing::open(dir.path(), None).unwrap();
+    let raise = crate::brushes::Op::Raise {
+        at: [800.0, 800.0],
+        radius: 40.0,
+        height: 10.0,
+    };
+    let changed = editing.apply(&raise).unwrap();
+    assert!(changed > 1);
+    editing.apply(&raise).unwrap();
+    assert_eq!(editing.terrain().height_at(800.0, 800.0), Some(30.0));
+    editing.end_stroke();
+    editing.undo();
+    assert_eq!(
+        editing.terrain().height_at(800.0, 800.0),
+        Some(10.0),
+        "both dabs go at once"
+    );
+    let refused = crate::brushes::Op::Raise {
+        at: [0.0, 0.0],
+        radius: 0.0,
+        height: 1.0,
+    };
+    assert!(editing.apply(&refused).is_err());
+}

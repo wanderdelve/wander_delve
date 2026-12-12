@@ -7,8 +7,11 @@ use std::path::PathBuf;
 use anyhow::{Context as _, Result, anyhow, bail};
 use clap::{Parser, Subcommand};
 use serde_json::{Map, Value, json};
+use wanderdelve_ground::CELL_FT;
 use wanderdelve_source::files::Folder;
 use wanderdelve_source::{Land, Manifest, Records};
+
+use crate::brushes::Op;
 
 /// The editor on the command line, on a package's source in a folder.
 #[derive(Parser, Debug)]
@@ -112,7 +115,129 @@ pub enum Command {
         #[arg(long, default_value = "packages")]
         packages: PathBuf,
     },
+    /// Raises the ground in a soft dome, HEIGHT feet at its middle, and saves the Land. Prints the
+    /// corners changed.
+    Raise {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        brush: Round,
+        /// Feet at the middle.
+        #[arg(long)]
+        height: f64,
+    },
+    /// Lowers the ground in a soft bowl, HEIGHT feet at its middle, and saves the Land.
+    Lower {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        brush: Round,
+        /// Feet at the middle.
+        #[arg(long)]
+        height: f64,
+    },
+    /// Evens out bumps, moving each corner SHARE of the way to the average round it, less toward
+    /// the edge, and saves the Land.
+    Smooth {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        brush: Round,
+        /// How far each corner moves toward the average, 0 to 1.
+        #[arg(long, default_value_t = 0.5)]
+        share: f64,
+    },
+    /// Brings the ground to TO feet, all the way over the inner half and less beyond, and saves
+    /// the Land.
+    Flatten {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        brush: Round,
+        /// The height, feet.
+        #[arg(long, allow_hyphen_values = true)]
+        to: f64,
+    },
+    /// Lays a straight slope WIDTH feet wide between two points, at the ground's heights there or
+    /// those given, fading into the ground over half its width more each side, and saves the Land.
+    Ramp {
+        #[command(flatten)]
+        land: OnLand,
+        /// Where it starts, X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        from: [f64; 2],
+        /// Where it ends, X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        to: [f64; 2],
+        /// How wide its straight part is, feet.
+        #[arg(long)]
+        width: f64,
+        /// Its height at the start, feet, in place of the ground's.
+        #[arg(long, allow_hyphen_values = true)]
+        from_height: Option<f64>,
+        /// Its height at the end, feet, in place of the ground's.
+        #[arg(long, allow_hyphen_values = true)]
+        to_height: Option<f64>,
+    },
+    /// Runs the brush operations in a JSON file in order and saves the Land once: a list of
+    /// objects, each with `op` (raise, lower, smooth, flatten or ramp) and that command's
+    /// options, such as {"op": "raise", "at": [100, 200], "radius": 80, "height": 20}. Prints the
+    /// corners each changed.
+    Run {
+        #[command(flatten)]
+        land: OnLand,
+        /// The operations file.
+        ops: PathBuf,
+    },
+    /// Looks at the ground without changing it.
+    #[command(subcommand)]
+    Check(Check),
 }
+
+/// What `check` looks at.
+#[derive(Subcommand, Debug)]
+pub enum Check {
+    /// Prints the cells within a radius steeper than the 50° characters can walk, steepest first,
+    /// each at its middle with its steeper face's slope in degrees.
+    Steepness {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        brush: Round,
+    },
+    /// Prints the ground's height, and any water's level, at each point.
+    Heights {
+        #[command(flatten)]
+        land: OnLand,
+        /// Points, each X,Z in feet.
+        #[arg(value_parser = place, allow_hyphen_values = true, required = true)]
+        points: Vec<[f64; 2]>,
+    },
+}
+
+/// A Land of a package's source.
+#[derive(clap::Args, Debug)]
+pub struct OnLand {
+    /// The package's source folder.
+    folder: PathBuf,
+    /// The Land, by its key, when the package has more than one.
+    #[arg(long = "land", value_name = "KEY")]
+    key: Option<String>,
+}
+
+/// A round brush's place and size.
+#[derive(clap::Args, Debug)]
+pub struct Round {
+    /// Its middle, X,Z in feet.
+    #[arg(long, value_parser = place, allow_hyphen_values = true)]
+    at: [f64; 2],
+    /// Its radius, feet: a mile at most.
+    #[arg(long)]
+    radius: f64,
+}
+
+/// The most cells `check steepness` lists.
+const MOST_STEEP: usize = 200;
 
 /// A place given as X,Z, in feet.
 fn place(text: &str) -> Result<[f64; 2], String> {
@@ -198,7 +323,143 @@ pub fn run(cli: Cli) -> Result<Printed> {
             land.as_deref(),
             &packages,
         ),
+        Command::Raise { land, brush, height } => brush_ops(
+            &land,
+            vec![Op::Raise {
+                at: brush.at,
+                radius: brush.radius,
+                height,
+            }],
+        ),
+        Command::Lower { land, brush, height } => brush_ops(
+            &land,
+            vec![Op::Lower {
+                at: brush.at,
+                radius: brush.radius,
+                height,
+            }],
+        ),
+        Command::Smooth { land, brush, share } => brush_ops(
+            &land,
+            vec![Op::Smooth {
+                at: brush.at,
+                radius: brush.radius,
+                share,
+            }],
+        ),
+        Command::Flatten { land, brush, to } => brush_ops(
+            &land,
+            vec![Op::Flatten {
+                at: brush.at,
+                radius: brush.radius,
+                to,
+            }],
+        ),
+        Command::Ramp {
+            land,
+            from,
+            to,
+            width,
+            from_height,
+            to_height,
+        } => brush_ops(
+            &land,
+            vec![Op::Ramp {
+                from,
+                to,
+                width,
+                from_height,
+                to_height,
+            }],
+        ),
+        Command::Run { land, ops } => {
+            let text =
+                std::fs::read_to_string(&ops).with_context(|| format!("couldn't read {}", ops.display()))?;
+            let list: Vec<Op> = serde_json::from_str(&text)
+                .with_context(|| format!("{} isn't a list of operations", ops.display()))?;
+            brush_ops(&land, list)
+        }
+        Command::Check(Check::Steepness { land, brush }) => steepness(&land, &brush),
+        Command::Check(Check::Heights { land, points }) => heights(&land, &points),
     }
+}
+
+/// Opens the Land to edit.
+fn editing(land: &OnLand) -> Result<crate::Editing> {
+    let key = land_key(&open(&land.folder)?, land.key.as_deref())?;
+    crate::Editing::open(&land.folder, Some(&key)).map_err(anyhow::Error::msg)
+}
+
+/// Runs brush operations `ops` on the Land in order, checking them all first, and saves it.
+fn brush_ops(land: &OnLand, ops: Vec<Op>) -> Result<Printed> {
+    for (n, op) in ops.iter().enumerate() {
+        op.check().map_err(|e| anyhow!("operation {}: {e}", n + 1))?;
+    }
+    let mut editing = editing(land)?;
+    let mut changed = Vec::new();
+    for (n, op) in ops.iter().enumerate() {
+        changed.push(
+            editing
+                .apply(op)
+                .map_err(|e| anyhow!("operation {}: {e}", n + 1))?,
+        );
+    }
+    editing.save().map_err(anyhow::Error::msg)?;
+    Printed::json(&match changed[..] {
+        [one] => json!({ "changed": one }),
+        _ => json!({ "changed": changed }),
+    })
+}
+
+fn steepness(land: &OnLand, brush: &Round) -> Result<Printed> {
+    let circle = crate::details::Circle {
+        at: brush.at,
+        radius: brush.radius,
+    };
+    circle.check().map_err(anyhow::Error::msg)?;
+    let editing = editing(land)?;
+    let terrain = editing.terrain();
+    let limit = 50.0;
+    let mut steep: Vec<([f64; 2], f64)> = circle
+        .cells(CELL_FT)
+        .filter_map(|(gx, gz)| {
+            let middle = [(gx as f64 + 0.5) * CELL_FT, (gz as f64 + 0.5) * CELL_FT];
+            let near = (middle[0] - brush.at[0]).hypot(middle[1] - brush.at[1]) <= brush.radius;
+            near.then(|| terrain.steepness(gx, gz).map(|d| (middle, d)))?
+        })
+        .filter(|&(_, d)| d > limit)
+        .collect();
+    steep.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let round = |v: f64| (v * 10.0).round() / 10.0;
+    let cells: Vec<Value> = steep
+        .iter()
+        .take(MOST_STEEP)
+        .map(|&(at, d)| json!({ "at": at, "degrees": round(d) }))
+        .collect();
+    Printed::json(&json!({
+        "limit": limit,
+        "too_steep": steep.len(),
+        "steepest": steep.first().map(|s| round(s.1)),
+        "cells": cells,
+        "more": steep.len().saturating_sub(MOST_STEEP),
+    }))
+}
+
+fn heights(land: &OnLand, points: &[[f64; 2]]) -> Result<Printed> {
+    let editing = editing(land)?;
+    let terrain = editing.terrain();
+    let round = |v: f64| (v * 100.0).round() / 100.0;
+    let found: Vec<Value> = points
+        .iter()
+        .map(|&[x, z]| {
+            json!({
+                "at": [x, z],
+                "height": terrain.height_at(x, z).map(round),
+                "water": terrain.water_at(x, z).map(round),
+            })
+        })
+        .collect();
+    Printed::json(&Value::Array(found))
 }
 
 fn details(

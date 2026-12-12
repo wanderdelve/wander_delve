@@ -75,3 +75,19 @@ fn its_water_is_the_level_over_each_wet_cell() {
     assert_eq!(t.water_at(1.0, 1.0), None);
     assert_eq!(t.water_at(-1.0, 1.0), None);
 }
+
+#[test]
+fn a_cells_steepness_is_its_steeper_face_in_degrees() {
+    let t = terrain();
+    assert_eq!(t.steepness(5, 5), Some(0.0));
+    // Its east edge up 8 ft: both its faces rise 8 ft over 8, 45°.
+    t.edit(|g| {
+        g.set_height(6, 5, 72);
+        g.set_height(6, 6, 72);
+        Vec::new()
+    });
+    assert!((t.steepness(5, 5).unwrap() - 45.0).abs() < 1e-9);
+    // One corner up 8 ft: the face under it rises along both its edges, 54.7°.
+    assert!((t.steepness(6, 4).unwrap() - 2f64.sqrt().atan().to_degrees()).abs() < 1e-9);
+    assert_eq!(t.steepness(-1, 0), None);
+}

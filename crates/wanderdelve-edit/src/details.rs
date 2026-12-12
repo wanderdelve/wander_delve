@@ -36,7 +36,7 @@ impl Circle {
     }
 
     /// The cells of size `size` ft it reaches, as (i, j).
-    pub(crate) fn cells(&self, size: f64) -> impl Iterator<Item = (i64, i64)> {
+    pub fn cells(&self, size: f64) -> impl Iterator<Item = (i64, i64)> {
         let span =
             |v: f64| ((v - self.radius) / size).floor() as i64..=((v + self.radius) / size).floor() as i64;
         let (xs, zs) = (span(self.at[0]), span(self.at[1]));

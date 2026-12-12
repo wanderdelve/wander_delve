@@ -2,6 +2,9 @@
 //! saved back to its folder only where it changed. The app's editor and `delvedit` both work
 //! through it.
 
+pub mod brushes;
+#[cfg(test)]
+mod brushes_tests;
 pub mod cli;
 #[cfg(test)]
 mod cli_tests;
@@ -98,6 +101,21 @@ impl Editing {
             stroke.set(ground, at, height);
             vec![at]
         });
+    }
+
+    /// Runs brush `op` as part of the stroke being made, starting one where none is; the corners
+    /// it changed.
+    pub fn apply(&mut self, op: &brushes::Op) -> Result<usize, String> {
+        let heights = self.terrain.read(|ground| op.heights(ground))?;
+        let stroke = self.stroke.get_or_insert_with(Stroke::default);
+        self.terrain.edit(|ground| {
+            heights
+                .iter()
+                .filter(|&&(at, h)| stroke.set(ground, at, h))
+                .map(|&(at, _)| at)
+                .collect()
+        });
+        Ok(heights.len())
     }
 
     /// Ends the stroke being made, keeping it to undo.

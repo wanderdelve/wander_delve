@@ -5616,6 +5616,7 @@ dependencies = [
  "anyhow",
  "clap",
  "image",
+ "serde",
  "serde_json",
  "tempfile",
  "wanderdelve-ground",

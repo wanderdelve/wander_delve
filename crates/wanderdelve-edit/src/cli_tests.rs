@@ -344,3 +344,130 @@ fn details_looks_no_farther_than_a_mile() {
     .unwrap_err();
     assert!(too_far.to_string().contains("a mile"), "{too_far}");
 }
+
+/// A package's source in a temp dir with one Land, `main`: a chunk of ground flat at 10 ft.
+fn hills() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let mut package = Package::new(Manifest::new("hills", "Hills"));
+    let mut land = Land::new("main").unwrap();
+    land.ground
+        .insert(0, 0, wanderdelve_source::land::Chunk::flat(40));
+    package.lands.insert("main".into(), land);
+    package.write(dir.path()).unwrap();
+    dir
+}
+
+/// The ground's heights at points of the Land in `dir`, as `check heights` says them.
+fn heights_at(dir: &std::path::Path, points: &[&str]) -> Vec<Value> {
+    let mut args = vec!["check", "heights", dir.to_str().unwrap()];
+    args.extend(points);
+    delvedit(&args)
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["height"].clone())
+        .collect()
+}
+
+#[test]
+fn each_brush_changes_the_ground_and_saves_it() {
+    let dir = hills();
+    let at = dir.path().to_str().unwrap();
+    let said = delvedit(&["raise", at, "--at", "800,800", "--radius", "80", "--height", "20"]).unwrap();
+    assert!(said["changed"].as_u64().unwrap() > 100, "{said}");
+    assert_eq!(
+        heights_at(dir.path(), &["800,800", "2000,2000"]),
+        [json!(30.0), json!(10.0)]
+    );
+
+    delvedit(&["lower", at, "--at", "800,800", "--radius", "80", "--height", "20"]).unwrap();
+    assert_eq!(heights_at(dir.path(), &["800,800"]), [json!(10.0)]);
+    delvedit(&["flatten", at, "--at", "1600,1600", "--radius", "80", "--to", "-5"]).unwrap();
+    assert_eq!(heights_at(dir.path(), &["1600,1600"]), [json!(-5.0)]);
+    delvedit(&[
+        "smooth",
+        at,
+        "--at",
+        "1600,1600",
+        "--radius",
+        "120",
+        "--share",
+        "1",
+    ])
+    .unwrap();
+    let smoothed = heights_at(dir.path(), &["1680,1600"])[0].as_f64().unwrap();
+    assert!(smoothed > -5.0 && smoothed < 10.0, "{smoothed}");
+    let ramp = [
+        "ramp",
+        at,
+        "--from",
+        "2400,800",
+        "--to",
+        "3200,800",
+        "--width",
+        "32",
+        "--to-height",
+        "110",
+    ];
+    delvedit(&ramp).unwrap();
+    assert_eq!(heights_at(dir.path(), &["2800,800"]), [json!(60.0)]);
+    let too_wide = delvedit(&["raise", at, "--at", "0,0", "--radius", "6000", "--height", "1"]).unwrap_err();
+    assert!(too_wide.to_string().contains("a mile"), "{too_wide}");
+}
+
+#[test]
+fn run_does_a_list_of_operations_or_none_of_them() {
+    let dir = hills();
+    let at = dir.path().to_str().unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let ops = elsewhere.path().join("ops.json");
+    std::fs::write(
+        &ops,
+        r#"[{"op": "raise", "at": [800, 800], "radius": 80, "height": 20},
+            {"op": "flatten", "at": [800, 800], "radius": 40, "to": 25}]"#,
+    )
+    .unwrap();
+    let said = delvedit(&["run", at, ops.to_str().unwrap()]).unwrap();
+    assert_eq!(said["changed"].as_array().unwrap().len(), 2);
+    assert_eq!(heights_at(dir.path(), &["800,800"]), [json!(25.0)]);
+
+    std::fs::write(
+        &ops,
+        r#"[{"op": "raise", "at": [800, 800], "radius": 80, "height": 20},
+            {"op": "smooth", "at": [800, 800], "radius": 40, "share": 2}]"#,
+    )
+    .unwrap();
+    let refused = delvedit(&["run", at, ops.to_str().unwrap()]).unwrap_err();
+    assert!(refused.to_string().contains("operation 2"), "{refused}");
+    assert_eq!(
+        heights_at(dir.path(), &["800,800"]),
+        [json!(25.0)],
+        "nothing done"
+    );
+    std::fs::write(&ops, r#"[{"op": "dig"}]"#).unwrap();
+    assert!(delvedit(&["run", at, ops.to_str().unwrap()]).is_err());
+}
+
+#[test]
+fn check_says_heights_and_finds_ground_too_steep_to_walk() {
+    let dir = hills();
+    let at = dir.path().to_str().unwrap();
+    let flat = delvedit(&["check", "steepness", at, "--at", "800,800", "--radius", "100"]).unwrap();
+    assert_eq!(
+        (flat["too_steep"].clone(), flat["steepest"].clone()),
+        (json!(0), Value::Null)
+    );
+    delvedit(&["raise", at, "--at", "800,800", "--radius", "40", "--height", "60"]).unwrap();
+    let steep = delvedit(&["check", "steepness", at, "--at", "800,800", "--radius", "100"]).unwrap();
+    let cells = steep["cells"].as_array().unwrap();
+    assert!(!cells.is_empty() && steep["too_steep"].as_u64().unwrap() as usize == cells.len());
+    assert!(cells.iter().all(|c| c["degrees"].as_f64().unwrap() > 50.0));
+    assert_eq!(steep["steepest"], cells[0]["degrees"]);
+
+    let said = delvedit(&["check", "heights", at, "800,800", "-8,0"]).unwrap();
+    assert_eq!(
+        said,
+        json!([{"at": [800.0, 800.0], "height": 70.0, "water": null}, {"at": [-8.0, 0.0], "height": null, "water": null}])
+    );
+}
