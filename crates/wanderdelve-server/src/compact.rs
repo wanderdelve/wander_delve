@@ -51,7 +51,13 @@ fn load(source: &Path, packages: &Path, package: &Package, problems: &mut Vec<St
         Ok(set) => Arc::new(set),
         Err(e) => return problems.push(e),
     };
-    problems.extend(wanderdelve_ground::biome_assets::biome_problems(&set, slug));
+    let biomes = wanderdelve_ground::biome_assets::biome_assets(&set).unwrap_or_else(|e| {
+        problems.push(format!("biomes: {e}"));
+        Vec::new()
+    });
+    problems.extend(wanderdelve_ground::biome_assets::biome_problems(
+        &set, slug, &biomes,
+    ));
     problems.extend(undeclared(package, &set));
     if !package.is_world() {
         problems.extend(changes(package));
@@ -62,26 +68,29 @@ fn load(source: &Path, packages: &Path, package: &Package, problems: &mut Vec<St
         (false, false) => Checks::Land,
         (false, true) => Checks::Assets,
     };
-    match wanderdelve_world::World::read_package(set.clone(), slug) {
+    let world_source = match wanderdelve_world::World::read_package(set.clone(), slug) {
         Ok(world) => {
             if checks == Checks::Whole {
                 problems.extend(playable(&world));
             }
             problems.extend(references(&world, package, checks));
+            Ok(world.source)
         }
-        Err(e) => problems.push(e.to_string()),
-    }
-    if package.lands.is_empty() {
-        return;
-    }
-    let source = match wanderdelve_world::source::Source::package(set.clone(), slug) {
-        Ok(source) => Arc::new(source),
-        Err(e) => return problems.push(e.to_string()),
+        Err(e) => Err(e.to_string()),
     };
-    let biomes = wanderdelve_ground::biome_assets::biome_assets(&set).unwrap_or_else(|e| {
-        problems.push(format!("biomes: {e}"));
-        Vec::new()
-    });
+    if package.lands.is_empty() {
+        return problems.extend(world_source.err());
+    }
+    // A World that didn't read is said so, and its Lands' ground is checked all the same.
+    let source = match world_source.or_else(|e| {
+        problems.push(e);
+        wanderdelve_world::source::Source::package(set.clone(), slug)
+            .map(Arc::new)
+            .map_err(|e| e.to_string())
+    }) {
+        Ok(source) => source,
+        Err(e) => return problems.push(e),
+    };
     for (key, land) in &package.lands {
         problems.extend(unknown_biomes(&set, &biomes, slug, key));
         let ground = wanderdelve_ground::Ground::of(source.clone(), key);
@@ -188,34 +197,24 @@ fn undeclared(package: &Package, set: &PackageSet) -> Vec<String> {
             || package.manifest.dependencies.iter().any(|d| d.slug == other)
     };
     let mut out = Vec::new();
-    let mut check = |dir: &str, records: &wanderdelve_source::Records| {
-        for kind in records.kinds() {
-            for (id, record) in records.of(kind) {
-                let named = std::cell::RefCell::new(Vec::new());
-                let mut record = serde_json::Value::Object(record.clone());
-                wanderdelve_world::references::rename(kind, &mut record, &|_, name| {
-                    named.borrow_mut().push(name.to_string());
-                    None
-                });
-                for name in named.into_inner() {
-                    if let Some(other) = wanderdelve_source::names::package_of(&name)
-                        && !known(other)
-                    {
-                        let problem = format!(
-                            "{dir}/{kind}/{id}.json names {name}, from {other}, which {slug} doesn't depend on"
-                        );
-                        if !out.contains(&problem) {
-                            out.push(problem);
-                        }
-                    }
+    each_record(package, |file, _, kind, record| {
+        let named = std::cell::RefCell::new(Vec::new());
+        let mut record = record.clone();
+        wanderdelve_world::references::rename(kind, &mut record, &|_, name| {
+            named.borrow_mut().push(name.to_string());
+            None
+        });
+        for name in named.into_inner() {
+            if let Some(other) = wanderdelve_source::names::package_of(&name)
+                && !known(other)
+            {
+                let problem = format!("{file} names {name}, from {other}, which {slug} doesn't depend on");
+                if !out.contains(&problem) {
+                    out.push(problem);
                 }
             }
         }
-    };
-    check("records", &package.records);
-    for (key, land) in &package.lands {
-        check(&format!("lands/{key}/records"), &land.records);
-    }
+    });
     for (key, land) in &package.lands {
         let mut first: std::collections::BTreeMap<&str, usize> = Default::default();
         for p in land.placements.all() {
@@ -252,7 +251,7 @@ enum Checks {
 fn references(world: &wanderdelve_world::World, package: &Package, checks: Checks) -> Vec<String> {
     use wanderdelve_world::references::missing;
     let mut out = Vec::new();
-    let mut check = |dir: &str, records: &wanderdelve_source::Records, land: Option<&str>| {
+    each_record(package, |file, land, kind, record| {
         let objects: std::collections::HashSet<&str> = land
             .and_then(|key| package.lands.get(key))
             .map(|l| l.placements.all().filter_map(|p| p.id.as_deref()).collect())
@@ -269,20 +268,29 @@ fn references(world: &wanderdelve_world::World, package: &Package, checks: Check
             "class" | "origin" | "profession" if checks != Checks::Whole => None,
             _ => world.has(kind, id, land),
         };
+        for problem in missing(kind, record, &has) {
+            out.push(format!("{file}: {problem}"));
+        }
+    });
+    out
+}
+
+/// Runs `each` on every record of the package, its own then each Land's, with its file, the
+/// Land it's in, its kind and the record.
+fn each_record(package: &Package, mut each: impl FnMut(&str, Option<&str>, &str, &serde_json::Value)) {
+    let lands = package
+        .lands
+        .iter()
+        .map(|(key, land)| (Some(key.as_str()), &land.records));
+    for (land, records) in std::iter::once((None, &package.records)).chain(lands) {
+        let dir = land.map_or("records".to_string(), |key| format!("lands/{key}/records"));
         for kind in records.kinds() {
             for (id, record) in records.of(kind) {
                 let record = serde_json::Value::Object(record.clone());
-                for problem in missing(kind, &record, &has) {
-                    out.push(format!("{dir}/{kind}/{id}.json: {problem}"));
-                }
+                each(&format!("{dir}/{kind}/{id}.json"), land, kind, &record);
             }
         }
-    };
-    check("records", &package.records, None);
-    for (key, land) in &package.lands {
-        check(&format!("lands/{key}/records"), &land.records, Some(key));
     }
-    out
 }
 
 /// The package at `source`, of manifest `manifest`, with the installed releases in `packages` it

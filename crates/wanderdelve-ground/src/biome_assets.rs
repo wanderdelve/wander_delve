@@ -140,14 +140,10 @@ pub fn land_biomes_among(
     Ok(palette_biomes(&palette.biomes, slug, all))
 }
 
-/// What package `slug`'s biomes name that `set` hasn't: biomes its sub-biomes borrow from, and
-/// objects its scatters place, `<package>:<id>` or `<package>:<collection>/<set>`, a bare name
-/// being its own. Each says which biome.
-pub fn biome_problems(set: &PackageSet, slug: &str) -> Vec<String> {
-    let all = match biome_assets(set) {
-        Ok(all) => all,
-        Err(e) => return vec![e],
-    };
+/// What package `slug`'s biomes, among `all` of `set`'s (`biome_assets`), name that `set`
+/// hasn't: biomes its sub-biomes borrow from, and objects its scatters place, `<package>:<id>` or
+/// `<package>:<collection>/<set>`, a bare name being its own. Each says which biome.
+pub fn biome_problems(set: &PackageSet, slug: &str, all: &[BiomeAsset]) -> Vec<String> {
     let mut out = Vec::new();
     let mut objects: HashMap<String, Vec<(String, Option<String>)>> = HashMap::new();
     let mut has_object = |package: &str, name: &str| -> bool {
