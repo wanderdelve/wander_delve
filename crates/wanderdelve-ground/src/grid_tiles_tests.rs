@@ -57,7 +57,10 @@ fn a_chunks_cells_make_its_tiles() {
     assert_eq!(p.chunks[0].looks, [7, 9]);
     assert_eq!(p.chunks[0].patches[0], 5);
     assert_eq!(p.chunks[0].weight(8, 8, 1), 15);
-    assert_eq!(p.chunks[1].looks, [0], "an unpainted chunk of a painted tile");
+    assert!(
+        p.chunks[1].looks.is_empty(),
+        "an unpainted chunk of a painted tile"
+    );
     assert_eq!(p.maps[&1][0..3], [1, 2, 3]);
     let t0 = &tiles[&0];
     assert!(t0.level.is_none() && t0.flow.is_none() && t0.paint.is_none());

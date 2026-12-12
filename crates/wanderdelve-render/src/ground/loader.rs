@@ -13,7 +13,7 @@ use crate::ground::TileSource;
 use crate::ground::cdlod::Bounds;
 use crate::ground::cliffs::{CliffFaces, cliff_faces, with_mouth};
 use crate::ground::colors;
-use crate::ground::features::paint_of;
+use crate::ground::features::{paint_of, with_features};
 use crate::ground::paint_maps::{self, PaintMaps};
 use crate::ground::water::{WaterVertex, water_surface};
 
@@ -104,16 +104,22 @@ impl<'a> Cache<'a> {
             return read;
         }
         let read = self.read(tile).map(|drawn| {
-            if drawn.paint.is_some() {
+            let unpainted =
+                |p: &wanderdelve_ground::paint::Paint| p.chunks.iter().any(|c| c.looks.is_empty());
+            if drawn.paint.as_ref().is_some_and(|p| !unpainted(p)) {
                 return drawn;
             }
             let around: Vec<Read> = (-1..=1)
                 .flat_map(|dj| (-1..=1).map(move |di| (di, dj)))
                 .map(|(di, dj)| self.read((tile.0 + di, tile.1 + dj)))
                 .collect();
-            let paint = paint_of(&drawn, |di, dj| {
+            let features = paint_of(&drawn, |di, dj| {
                 around[((dj + 1) * 3 + di + 1) as usize].as_deref()
             });
+            let paint = match &drawn.paint {
+                Some(own) => with_features(own, features),
+                None => features,
+            };
             Arc::new(DrawnTile {
                 paint: Some(paint),
                 ..(*drawn).clone()

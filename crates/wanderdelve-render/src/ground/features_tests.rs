@@ -154,3 +154,13 @@ fn flat_dry_ground_of_one_biome_is_one_look_a_chunk() {
         assert!(chunk.looks.len() <= 2, "{chunk:?}");
     }
 }
+
+#[test]
+fn chunks_no_one_painted_take_their_features_paint() {
+    use wanderdelve_ground::paint::Paint;
+    let mut own = Paint::plain(7);
+    own.chunks[3].looks.clear();
+    let painted = crate::ground::features::with_features(&own, Paint::plain(2));
+    assert_eq!(painted.chunks[3].looks, [2]);
+    assert_eq!(painted.chunks[2].looks, [7], "the rest stay");
+}

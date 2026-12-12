@@ -105,7 +105,8 @@ fn water(chunk: &Chunk, ti: usize, tj: usize, tile: &mut Tile) {
     tile.flow = flow;
 }
 
-/// The tile's paint, or None where none of its chunks is painted.
+/// The tile's paint, or None where none of its chunks is painted. A chunk no one painted has no
+/// looks.
 fn painted(chunk: &Chunk, ti: usize, tj: usize) -> Option<Paint> {
     let mut chunks = Vec::with_capacity(TILE_CHUNKS * TILE_CHUNKS);
     let mut any = false;
@@ -129,7 +130,7 @@ fn painted(chunk: &Chunk, ti: usize, tj: usize) -> Option<Paint> {
             w
         });
         chunks.push(paint::Chunk {
-            looks: if looks.is_empty() { vec![0] } else { looks },
+            looks,
             weights,
             patches: p.patches,
         });

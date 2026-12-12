@@ -361,3 +361,14 @@ pub fn paint_of<'a>(own: &DrawnTile, around: impl Fn(i64, i64) -> Option<&'a Dra
     });
     feature_paint(own, &near, &runs)
 }
+
+/// A tile's paint with its chunks no one painted, and their cells' blend maps, its features'.
+pub fn with_features(own: &Paint, features: Paint) -> Paint {
+    let mut paint = own.clone();
+    for (chunk, feature) in paint.chunks.iter_mut().zip(features.chunks) {
+        if chunk.looks.is_empty() {
+            *chunk = feature;
+        }
+    }
+    paint
+}

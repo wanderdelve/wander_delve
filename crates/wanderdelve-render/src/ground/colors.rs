@@ -34,8 +34,15 @@ fn to_byte(v: f32) -> u8 {
 
 /// A painted tile's cells' colours, `TILE_CELLS` × `TILE_CELLS` sRGB bytes in row order.
 pub fn painted(paint: &Paint) -> Vec<[u8; 3]> {
-    let mut out = vec![[0u8; 3]; TILE_CELLS * TILE_CELLS];
+    painted_over(paint, vec![[0u8; 3]; TILE_CELLS * TILE_CELLS])
+}
+
+/// As `painted`, over `under`, the colours the cells of chunks no one painted keep.
+pub fn painted_over(paint: &Paint, mut out: Vec<[u8; 3]>) -> Vec<[u8; 3]> {
     for (c, chunk) in paint.chunks.iter().enumerate() {
+        if chunk.looks.is_empty() {
+            continue;
+        }
         let (ci, cj) = ((c % CHUNKS) * CHUNK_CELLS, (c / CHUNKS) * CHUNK_CELLS);
         for j in 0..CHUNK_CELLS {
             for i in 0..CHUNK_CELLS {

@@ -24,3 +24,13 @@ fn unpainted_cells_take_their_biomes_look_for_flat_ground() {
         vec![LOOKS.rgb(0); 2]
     );
 }
+
+#[test]
+fn cells_of_chunks_no_one_painted_keep_the_colour_under_them() {
+    let mut paint = wanderdelve_ground::paint::Paint::plain(3);
+    paint.chunks[0].looks.clear();
+    let n = wanderdelve_ground::TILE_CELLS;
+    let colors = crate::ground::colors::painted_over(&paint, vec![[1, 2, 3]; n * n]);
+    assert_eq!(colors[0], [1, 2, 3]);
+    assert_ne!(colors[n * n - 1], [1, 2, 3]);
+}

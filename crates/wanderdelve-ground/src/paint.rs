@@ -21,7 +21,8 @@ const SPOT_COUNT: usize = SPOTS * SPOTS;
 /// One chunk's paint.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Chunk {
-    /// Its looks' ids, 1 to `LAYERS`, the base first.
+    /// Its looks' ids, 1 to `LAYERS`, the base first; none where it's to be drawn from its
+    /// features, as only a tile some of whose chunks are painted keeps.
     pub looks: Vec<u16>,
     /// Each point's weights for the looks over the base, 3 a point in row order, or None where
     /// every one is 0.
