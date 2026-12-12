@@ -13,12 +13,14 @@ fn ground(feet: i32) -> Ground {
     ground
 }
 
-/// A ridge from x 800 to 1600 along z 1000, 110 ft high.
+/// A ridge along z 1000 from its ends at x 400 and 2000, 110 ft high from x 800 to 1600.
 fn ridge(roughness: f64, seed: u64) -> Op {
     Op::Ridge {
         points: vec![
+            Peak::end([400.0, 1000.0]),
             Peak::new([800.0, 1000.0], 110.0),
             Peak::new([1600.0, 1000.0], 110.0),
+            Peak::end([2000.0, 1000.0]),
         ],
         roughness,
         seed,
@@ -52,7 +54,9 @@ fn a_ridge_falls_at_its_angle_each_side_until_it_meets_the_ground() {
     // 40 ft out at 60°: 110 - 40 tan 60° = 40.7.
     assert_eq!(at(&g, 1200.0, 960.0), 40.75);
     assert_eq!(at(&g, 1200.0, 1040.0), 40.75);
-    assert_eq!(at(&g, 1640.0, 1000.0), 40.75, "the end falls away as a cone");
+    assert_eq!(at(&g, 1800.0, 1000.0), 60.0, "halfway down to an end");
+    assert!(at(&g, 2000.0, 1000.0) <= 11.0, "an end, on the ground");
+    assert_eq!(at(&g, 2040.0, 1000.0), 10.0, "past it");
     assert_eq!(
         at(&g, 1200.0, 1080.0),
         10.0,
@@ -63,13 +67,15 @@ fn a_ridge_falls_at_its_angle_each_side_until_it_meets_the_ground() {
 #[test]
 fn each_side_falls_at_its_own_angle() {
     let mut g = ground(10);
-    let mut a = Peak::new([800.0, 1000.0], 110.0);
-    a.left = 30.0;
-    let mut b = a;
-    b.at = [1600.0, 1000.0];
+    let Op::Ridge { mut points, .. } = ridge(0.0, 0) else {
+        unreachable!()
+    };
+    for p in &mut points {
+        p.left = 30.0;
+    }
     run(
         &Op::Ridge {
-            points: vec![a, b],
+            points,
             roughness: 0.0,
             seed: 0,
         },
@@ -82,19 +88,25 @@ fn each_side_falls_at_its_own_angle() {
 
 #[test]
 fn higher_ground_wins_so_crossing_ridges_merge() {
-    let g = ground(200);
-    assert!(
-        ridge(0.0, 0).heights(&g).unwrap().is_empty(),
-        "below the ground, it's buried"
-    );
+    // A hill 200 ft high beside the crest, 30 ft off it, isn't cut down.
+    let mut g = ground(10);
+    for gz in 128..=140 {
+        for gx in 140..=160 {
+            g.set_height(gx, gz, 800);
+        }
+    }
+    run(&ridge(0.0, 0), &mut g);
+    assert_eq!(at(&g, 1200.0, 1040.0), 200.0);
 
     let mut g = ground(10);
     run(&ridge(0.0, 0), &mut g);
     run(
         &Op::Ridge {
             points: vec![
+                Peak::end([1200.0, 400.0]),
                 Peak::new([1200.0, 600.0], 110.0),
                 Peak::new([1200.0, 1400.0], 110.0),
+                Peak::end([1200.0, 1600.0]),
             ],
             roughness: 0.0,
             seed: 0,
@@ -161,46 +173,58 @@ fn noise_runs_smoothly_from_0_to_1() {
     assert_eq!(noise(3, 123.0), noise(3, 123.0));
 }
 
+/// A ridge along `points` with no roughness.
+fn along(points: Vec<Peak>) -> Op {
+    Op::Ridge {
+        points,
+        roughness: 0.0,
+        seed: 0,
+    }
+}
+
 #[test]
-fn a_ridge_needs_two_points_sensibly_apart_and_sensible_angles() {
-    let one = Op::Ridge {
-        points: vec![Peak::new([0.0, 0.0], 10.0)],
-        roughness: 0.0,
-        seed: 0,
-    };
-    assert!(one.check().unwrap_err().contains("two points"));
-    let far = Op::Ridge {
-        points: vec![Peak::new([0.0, 0.0], 10.0), Peak::new([6000.0, 0.0], 10.0)],
-        roughness: 0.0,
-        seed: 0,
-    };
+fn a_ridge_needs_ends_on_the_ground_peaks_above_it_and_sensible_angles() {
+    let (e, p) = (Peak::end, Peak::new);
+    let two = along(vec![e([0.0, 0.0]), e([100.0, 0.0])]);
+    assert!(two.check().unwrap_err().contains("three points"));
+    let raised = along(vec![p([0.0, 0.0], 50.0), p([100.0, 0.0], 50.0), e([200.0, 0.0])]);
+    assert!(raised.check().unwrap_err().contains("ends sit on the ground"));
+    let flat = along(vec![e([0.0, 0.0]), e([100.0, 0.0]), e([200.0, 0.0])]);
+    assert!(flat.check().unwrap_err().contains("a height"));
+    let far = along(vec![e([0.0, 0.0]), p([6000.0, 0.0], 50.0), e([6100.0, 0.0])]);
     assert!(far.check().unwrap_err().contains("a mile"));
-    let mut steep = Peak::new([0.0, 0.0], 10.0);
+    let mut steep = e([0.0, 0.0]);
     steep.right = 90.0;
-    let sheer = Op::Ridge {
-        points: vec![steep, Peak::new([100.0, 0.0], 10.0)],
-        roughness: 0.0,
-        seed: 0,
-    };
+    let sheer = along(vec![steep, p([100.0, 0.0], 50.0), e([200.0, 0.0])]);
     assert!(sheer.check().unwrap_err().contains("85°"));
     assert!(ridge(11.0, 0).check().unwrap_err().contains("roughness"));
+
+    let low = along(vec![
+        e([400.0, 400.0]),
+        p([800.0, 400.0], 5.0),
+        e([1200.0, 400.0]),
+    ]);
+    let said = low.heights(&ground(10)).unwrap_err();
+    assert!(
+        said.contains("point 2 is below the ground there, 10 ft"),
+        "{said}"
+    );
+    let off = along(vec![
+        e([-400.0, 400.0]),
+        p([800.0, 400.0], 50.0),
+        e([1200.0, 400.0]),
+    ]);
+    assert!(off.heights(&ground(10)).unwrap_err().contains("point 1 is off"));
 }
 
 #[test]
 fn a_ridge_reads_from_json_with_its_sides_at_60_unless_given() {
     let op: Op = serde_json::from_str(
-        r#"{"op": "ridge", "points": [{"at": [0, 0], "height": 50}, {"at": [100, 0], "height": 60, "left": 40, "right": 45}]}"#,
+        r#"{"op": "ridge", "points": [{"at": [0, 0]}, {"at": [100, 0], "height": 60, "left": 40, "right": 45}, {"at": [200, 0]}]}"#,
     )
     .unwrap();
     let mut b = Peak::new([100.0, 0.0], 60.0);
     b.left = 40.0;
     b.right = 45.0;
-    assert_eq!(
-        op,
-        Op::Ridge {
-            points: vec![Peak::new([0.0, 0.0], 50.0), b],
-            roughness: 0.0,
-            seed: 0,
-        }
-    );
+    assert_eq!(op, along(vec![Peak::end([0.0, 0.0]), b, Peak::end([200.0, 0.0])]));
 }

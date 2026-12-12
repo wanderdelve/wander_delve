@@ -181,14 +181,15 @@ pub enum Command {
         #[arg(long, allow_hyphen_values = true)]
         to_height: Option<f64>,
     },
-    /// Raises a ridge along two points or more and saves the Land. Each side falls at its angle
+    /// Raises a ridge along three points or more, its ends on the ground, and saves the Land. Each side falls at its angle
     /// until it meets the ground, and the higher ground wins where they meet, so crossing ridges
     /// merge. A spur is a ridge of its own that starts at a point of another.
     Ridge {
         #[command(flatten)]
         land: OnLand,
         /// A point of the crest in order, X,Z,HEIGHT in feet, with its sides' angles in degrees
-        /// as X,Z,HEIGHT,LEFT,RIGHT if not 60°. Give two or more.
+        /// as X,Z,HEIGHT,LEFT,RIGHT if not 60°. The first and last are its ends, on the ground,
+        /// given as X,Z or X,Z,,LEFT,RIGHT. Give three or more.
         #[arg(long = "point", value_parser = peak, allow_hyphen_values = true, required = true)]
         points: Vec<Peak>,
         /// How far the crest dips between points, up to 10 percent of its height above the
@@ -298,23 +299,32 @@ fn place(text: &str) -> Result<[f64; 2], String> {
     Ok([parse(x).ok_or("x in feet")?, parse(z).ok_or("z in feet")?])
 }
 
-/// A ridge's point given as X,Z,HEIGHT or X,Z,HEIGHT,LEFT,RIGHT.
+/// A ridge's point given as X,Z,HEIGHT, or X,Z at an end, with LEFT,RIGHT angles after if wanted,
+/// an end's height left empty: X,Z,,LEFT,RIGHT.
 fn peak(text: &str) -> Result<Peak, String> {
-    let parts: Vec<f64> = text
-        .split(',')
-        .map(|v| v.trim().parse::<f64>().ok().filter(|v| v.is_finite()))
-        .collect::<Option<_>>()
-        .ok_or("give a point as numbers, X,Z,HEIGHT")?;
-    match parts[..] {
-        [x, z, height] => Ok(Peak::new([x, z], height)),
-        [x, z, height, left, right] => Ok(Peak {
-            at: [x, z],
-            height,
-            left,
-            right,
-        }),
-        _ => Err("give a point as X,Z,HEIGHT or X,Z,HEIGHT,LEFT,RIGHT".into()),
+    let number = |v: &str| v.trim().parse::<f64>().ok().filter(|v| v.is_finite());
+    let parts: Vec<&str> = text.split(',').collect();
+    let wrong = || "give a point as X,Z,HEIGHT, or X,Z at an end, then LEFT,RIGHT if wanted".to_string();
+    if !matches!(parts.len(), 2 | 3 | 5) {
+        return Err(wrong());
     }
+    let at = [
+        number(parts[0]).ok_or_else(wrong)?,
+        number(parts[1]).ok_or_else(wrong)?,
+    ];
+    let height = match parts.get(2).map(|v| v.trim()) {
+        None | Some("") => None,
+        Some(v) => Some(number(v).ok_or_else(wrong)?),
+    };
+    let mut point = Peak {
+        height,
+        ..Peak::end(at)
+    };
+    if parts.len() == 5 {
+        point.left = number(parts[3]).ok_or_else(wrong)?;
+        point.right = number(parts[4]).ok_or_else(wrong)?;
+    }
+    Ok(point)
 }
 
 /// A size given as WIDTHxHEIGHT, in pixels.

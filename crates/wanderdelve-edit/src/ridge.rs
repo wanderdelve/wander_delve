@@ -1,12 +1,13 @@
 //! A ridge: a mountain crest along a line of points, each with its height above sea level and the
-//! angle each side falls at. The sides run down until they meet the ground, so on a hillside the
-//! uphill foot comes in closer than the downhill one, and the ends fall away as cones. Where the
+//! angle each side falls at. Its two ends sit on the ground, and every point between is above it.
+//! The sides run down until they meet the ground, so on a hillside the uphill foot comes in closer
+//! than the downhill one. Where the
 //! ridge meets higher ground, such as another ridge, the higher wins, so crossing ridges merge
 //! into one knot, and the foot is rounded into the ground over a few feet.
 //!
-//! Roughness pulls the crest down between points, and so its feet in, by up to that share of its
-//! height above the ground under it: never at a point, most toward a segment's middle, varying
-//! smoothly along it from a seed. A spur is a ridge of its own that starts at a point of another.
+//! Roughness notches the crest between points, every 25 to 100 ft, pulling it down, and so its
+//! feet in, by up to that share of its height above the ground under it: never at a point, most
+//! toward a segment's middle, the notches' pattern fixed by a seed. A spur is a ridge of its own that starts at a point of another.
 
 use serde::{Deserialize, Serialize};
 use wanderdelve_ground::CELL_FT;
@@ -31,8 +32,9 @@ const FOOT_FT: f64 = 4.0;
 pub struct Peak {
     /// Where, X,Z in feet.
     pub at: [f64; 2],
-    /// The crest's height, feet above sea level.
-    pub height: f64,
+    /// The crest's height, feet above sea level; none at the ends, which sit on the ground.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height: Option<f64>,
     /// The angle its left side falls at, looking along the ridge, degrees.
     #[serde(default = "side")]
     pub left: f64,
@@ -50,21 +52,45 @@ impl Peak {
     pub fn new(at: [f64; 2], height: f64) -> Peak {
         Peak {
             at,
-            height,
+            height: Some(height),
             left: SIDE_DEG,
             right: SIDE_DEG,
         }
     }
+
+    /// An end, on the ground, with sides at the usual angle.
+    pub fn end(at: [f64; 2]) -> Peak {
+        Peak {
+            height: None,
+            ..Peak::new(at, 0.0)
+        }
+    }
+}
+
+/// A point of the crest with its height worked out.
+#[derive(Clone, Copy, Debug)]
+struct Point {
+    at: [f64; 2],
+    height: f64,
+    left: f64,
+    right: f64,
 }
 
 /// Why a ridge along `points` can't be raised, if it can't.
 pub fn check(points: &[Peak], roughness: f64) -> Result<(), String> {
-    if points.len() < 2 {
-        return Err("give a ridge two points or more".into());
+    if points.len() < 3 {
+        return Err("give a ridge three points or more: an end on the ground, a peak, an end".into());
     }
-    for p in points {
-        if !p.at.iter().chain([&p.height]).all(|v| v.is_finite()) {
-            return Err("give each point a place and a height".into());
+    let last = points.len() - 1;
+    for (i, p) in points.iter().enumerate() {
+        let end = i == 0 || i == last;
+        match p.height {
+            Some(_) if end => return Err("the ends sit on the ground: leave out their heights".into()),
+            None if !end => return Err("give each point but the ends a height".into()),
+            _ => {}
+        }
+        if !p.at.iter().chain(p.height.as_ref()).all(|v| v.is_finite()) {
+            return Err("give each point a place and its height in feet".into());
         }
         for angle in [p.left, p.right] {
             if !(5.0..=85.0).contains(&angle) {
@@ -93,9 +119,31 @@ pub fn heights(
 ) -> Result<Vec<(Corner, i32)>, String> {
     check(points, roughness)?;
     let feet = |gx: i64, gz: i64| ground.height(gx, gz).map(|h| f64::from(h) / 4.0);
-    let crest = Crest::new(points, roughness / 100.0, seed, |at| {
-        feet((at[0] / CELL_FT).round() as i64, (at[1] / CELL_FT).round() as i64)
-    });
+    let under = |at: [f64; 2]| feet((at[0] / CELL_FT).round() as i64, (at[1] / CELL_FT).round() as i64);
+    let mut resolved = Vec::with_capacity(points.len());
+    for (i, p) in points.iter().enumerate() {
+        let Some(ground) = under(p.at) else {
+            return Err(format!("point {} is off the ground", i + 1));
+        };
+        let height = match p.height {
+            None => ground,
+            Some(h) if h > ground => h,
+            Some(_) => {
+                return Err(format!(
+                    "point {} is below the ground there, {ground} ft: raise it",
+                    i + 1
+                ));
+            }
+        };
+        resolved.push(Point {
+            at: p.at,
+            height,
+            left: p.left,
+            right: p.right,
+        });
+    }
+    let points = &resolved[..];
+    let crest = Crest::new(points, roughness / 100.0, seed, under);
 
     // How far out the sides can reach: from the highest point down to the lowest ground near it,
     // at the gentlest side.
@@ -130,7 +178,7 @@ pub fn heights(
 
 /// The ridge's crest, ready to give its surface's height anywhere.
 struct Crest<'a> {
-    points: &'a [Peak],
+    points: &'a [Point],
     /// Where along the crest each point is, feet.
     along: Vec<f64>,
     roughness: f64,
@@ -141,7 +189,7 @@ struct Crest<'a> {
 
 impl<'a> Crest<'a> {
     fn new(
-        points: &'a [Peak],
+        points: &'a [Point],
         roughness: f64,
         seed: u64,
         ground_at: impl Fn([f64; 2]) -> Option<f64> + 'a,
@@ -222,7 +270,7 @@ fn smooth_max(ground: f64, ridge: f64) -> f64 {
 
 /// Smooth noise along a crest from 0 to 1, by feet along it: a few octaves of value noise.
 pub fn noise(seed: u64, s: f64) -> f64 {
-    [(320.0, 0.5), (160.0, 0.3), (80.0, 0.2)]
+    [(100.0, 0.5), (50.0, 0.3), (25.0, 0.2)]
         .iter()
         .enumerate()
         .map(|(octave, &(wave, weight))| {
@@ -255,7 +303,7 @@ fn distance(a: [f64; 2], b: [f64; 2]) -> f64 {
 }
 
 /// The box round the points.
-fn bounds(points: &[Peak]) -> ([f64; 2], [f64; 2]) {
+fn bounds(points: &[Point]) -> ([f64; 2], [f64; 2]) {
     points
         .iter()
         .fold(([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]), |(lo, hi), p| {
