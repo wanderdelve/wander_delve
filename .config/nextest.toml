@@ -1,12 +1,18 @@
-# The test runner, cargo-nextest (bin/check and CI). A test that runs past 60 s is reported slow,
-# and one still running at 120 s is stopped and fails, so no test can hang a check.
+# The test runner, cargo-nextest (bin/check and CI). Unit tests sit beside the code; integration
+# tests, the whole app or real package ground, live in each crate's tests/. A test running past
+# its limit is stopped and fails, so no test can hang a check.
 [profile.default]
+# Unit tests: reported slow past 60 s, stopped at 120 s.
 slow-timeout = { period = "60s", terminate-after = 2 }
 # Every test runs, so one check reports every failure.
 fail-fast = false
 
-# Pathing and drawing over real ground take a minute or two each on a busy machine: they're
-# stopped at 300 s.
+# Integration tests: stopped at 300 s.
+[[profile.default.overrides]]
+filter = "kind(test)"
+slow-timeout = { period = "60s", terminate-after = 5 }
+
+# Pathing and drawing over real ground, till those tests move to tests/: stopped at 300 s.
 [[profile.default.overrides]]
 filter = "package(wanderdelve-nav) | package(wanderdelve-render)"
 slow-timeout = { period = "60s", terminate-after = 5 }

@@ -1,8 +1,13 @@
 #!/bin/sh
-# Checks the workspace as CI does: formatting, lints (warnings fail) and every test.
+# Checks the workspace as CI does: formatting, lints (warnings fail) and every test. With --unit,
+# only the unit tests run, the integration tests in each crate's tests/ left out.
 set -e
 cd "$(dirname "$0")/.."
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 # Each test under a time limit (.config/nextest.toml).
-cargo nextest run --all-targets
+if [ "$1" = "--unit" ]; then
+  cargo nextest run --all-targets -E 'not kind(test)'
+else
+  cargo nextest run --all-targets
+fi
