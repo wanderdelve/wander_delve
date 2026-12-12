@@ -88,14 +88,14 @@ impl Walker<'_> {
             }
         }
         if !n.refers.is_empty() {
+            // Only what a class holds is judged here: a sound, say, is a package's.
+            let Some(ids) = self.has.get(n.refers.as_str()) else {
+                return;
+            };
             let id = v.as_str().unwrap_or("");
             if id.is_empty() {
                 self.add(needs(&place, &n.refers));
-            } else if !self
-                .has
-                .get(n.refers.as_str())
-                .is_some_and(|ids| ids.contains(id))
-            {
+            } else if !ids.contains(id) {
                 self.add(format!(
                     "{place} points at {} {} this class doesn't have ({id}).",
                     article(&n.refers),
@@ -156,6 +156,14 @@ mod tests {
         )
         .unwrap();
         assert!(got.is_empty(), "a class with nothing missing: {got:?}");
+        let got = reference_problems(
+            r#"{"id":"ok","name":"Fine","abilities":[{"id":"a1","name":"Swing","sounds":[{"sound":"stock-sounds:whoosh","when":"launch"}]}]}"#,
+        )
+        .unwrap();
+        assert!(
+            got.is_empty(),
+            "a package's sound isn't the class's to have: {got:?}"
+        );
     }
 
     /// Fails when the class schema has changed since classrefs.json was written.
@@ -163,9 +171,14 @@ mod tests {
     fn class_refs_are_current() {
         let dir = format!("{}/../../schema", env!("CARGO_MANIFEST_DIR"));
         let m = schemarefs::compile(dir, "class.schema.json").unwrap();
+        if std::env::var_os("WRITE_CLASS_REFS").is_some() {
+            let path = format!("{}/../../data/stock/class-refs.json", env!("CARGO_MANIFEST_DIR"));
+            std::fs::write(path, m.json()).unwrap();
+            return;
+        }
         assert!(
             m.json() == CLASS_REFS_JSON,
-            "data/stock/class-refs.json is out of date with schema/class.schema.json: write schemarefs::compile's json() to it"
+            "data/stock/class-refs.json is out of date with schema/class.schema.json: run this test with WRITE_CLASS_REFS=1"
         );
     }
 }

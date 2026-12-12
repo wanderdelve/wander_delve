@@ -357,21 +357,112 @@ fn a_release_unpacks_into_a_source_that_compacts_to_it_again() {
     assert!(String::from_utf8_lossy(&refused.stderr).contains("isn't empty"));
 }
 
+/// A stock-sounds of a silent recording of each sound the packages under `stock` name, written to
+/// `to`.
+fn sounds_named(stock: &Path, to: &Path) -> PathBuf {
+    fn names(dir: &Path, into: &mut std::collections::BTreeSet<String>) {
+        for entry in std::fs::read_dir(dir).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                names(&path, into);
+            } else if path.extension().is_some_and(|e| e == "json") {
+                let text = std::fs::read_to_string(&path).unwrap();
+                for part in text.split("\"stock-sounds:").skip(1) {
+                    into.insert(part[..part.find('"').unwrap()].to_string());
+                }
+            }
+        }
+    }
+    let mut named = std::collections::BTreeSet::new();
+    names(stock, &mut named);
+    assert!(named.contains("whoosh"), "the stock packages name stock sounds");
+    let mut manifest = wanderdelve_source::Manifest::new("stock-sounds", "Stock sounds");
+    manifest.version = "0.1.1".parse().unwrap();
+    let mut package = wanderdelve_source::Package::new(manifest);
+    for (at, name) in named.into_iter().enumerate() {
+        let serde_json::Value::Object(meta) = serde_json::json!({"sound": name}) else {
+            unreachable!()
+        };
+        let asset = wanderdelve_source::assets::Asset {
+            meta,
+            file: format!("sound-{at}.mp3"),
+            bytes: Vec::new(),
+            written: None,
+        };
+        package
+            .assets
+            .insert("sounds", &format!("sound-{at}"), asset)
+            .unwrap();
+    }
+    package.write(to).unwrap();
+    to.to_path_buf()
+}
+
 #[test]
 fn the_stock_packages_compact_with_nothing_wrong() {
     let dir = tempfile::tempdir().unwrap();
     let packages = dir.path().join("packages");
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    // What they depend on, built from the test set's sample.
-    for slug in ["stock-objects", "stock-sounds"] {
-        wanderdelve_source::release::build(&repo.join("testdata/packages").join(slug))
-            .unwrap()
-            .write_to(&packages)
-            .unwrap();
-    }
+    // What they depend on: the test set's sample of the objects, and the sounds they name.
+    wanderdelve_source::release::build(&repo.join("testdata/packages/stock-objects"))
+        .unwrap()
+        .write_to(&packages)
+        .unwrap();
+    let sounds = sounds_named(&repo.join("stock"), &dir.path().join("stock-sounds"));
+    wanderdelve_source::release::build(&sounds)
+        .unwrap()
+        .write_to(&packages)
+        .unwrap();
     for slug in ["stock-items", "stock-creatures", "stock-system"] {
         let done = compact(&repo.join("stock").join(slug), &packages);
         assert_eq!(done.problems, Vec::<String>::new(), "{slug}");
         done.release.unwrap().write_to(&packages).unwrap();
     }
+}
+
+#[test]
+fn a_package_naming_a_sound_it_hasnt_got_or_by_a_bare_name_not_its_own_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let packages = dir.path().join("packages");
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let sounds = sounds_named(&repo.join("stock"), &dir.path().join("stock-sounds"));
+    wanderdelve_source::release::build(&sounds)
+        .unwrap()
+        .write_to(&packages)
+        .unwrap();
+    let mut manifest = wanderdelve_source::Manifest::new("classy", "Classy");
+    manifest.dependencies = vec![wanderdelve_source::manifest::Dependency {
+        slug: "stock-sounds".into(),
+        version: Some("0.1.1".parse().unwrap()),
+        hash: None,
+    }];
+    let mut package = wanderdelve_source::Package::new(manifest);
+    let serde_json::Value::Object(class) = serde_json::json!({
+        "id": "swinger",
+        "name": "Swinger",
+        "abilities": [{
+            "id": "swing",
+            "name": "Swing",
+            "sounds": [
+                {"sound": "stock-sounds:whoosh", "when": "launch"},
+                {"sound": "whoosh", "when": "impact"},
+                {"sound": "stock-sounds:no-such-sound", "when": "impact"}
+            ]
+        }]
+    }) else {
+        unreachable!()
+    };
+    package.records.insert("classes", "swinger", class).unwrap();
+    let src = dir.path().join("classy");
+    package.write(&src).unwrap();
+
+    let done = compact(&src, &packages);
+    assert!(done.release.is_none());
+    assert_eq!(
+        done.problems,
+        vec![
+            "records/classes/swinger.json: abilities[0].sounds[1].sound names asset:sounds whoosh, which isn't there",
+            "records/classes/swinger.json: abilities[0].sounds[2].sound names asset:sounds stock-sounds:no-such-sound, which isn't there",
+        ]
+    );
 }

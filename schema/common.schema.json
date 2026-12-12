@@ -1599,8 +1599,7 @@
       ],
       "properties": {
         "sound": {
-          "type": "string",
-          "description": "a stock sound, listed in client/src/abilities/stockSounds.json"
+          "$ref": "#/$defs/soundRef"
         },
         "when": {
           "enum": [
@@ -2098,7 +2097,7 @@
     "soundRef": {
       "x-refers": "asset:sounds",
       "type": "string",
-      "pattern": "^([a-z0-9]+(-[a-z0-9]+)*:)?[a-z0-9]+(-[a-z0-9]+)*$",
+      "pattern": "^([a-z0-9]+(-[a-z0-9]+)*:)?[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
       "description": "a sound: a package's as <package>:<name>, such as stock-sounds:whoosh, or one of the naming package's own by its name alone"
     },
     "scoreRef": {

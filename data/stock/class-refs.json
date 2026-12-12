@@ -375,6 +375,9 @@
           "items": {
             "ref": "common.schema.json#/$defs/soundCondition"
           }
+        },
+        "sound": {
+          "ref": "common.schema.json#/$defs/soundRef"
         }
       }
     },
@@ -392,6 +395,9 @@
           "refers": "status"
         }
       }
+    },
+    "common.schema.json#/$defs/soundRef": {
+      "refers": "asset:sounds"
     },
     "status.schema.json#": {
       "what": "A status",

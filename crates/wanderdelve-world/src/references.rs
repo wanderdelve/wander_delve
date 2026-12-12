@@ -12,7 +12,7 @@ use wanderdelve_rules::schemarefs::{self, Map};
 use crate::World;
 
 /// Each record kind whose records name things: its schema, and the part of it one record is.
-pub const KINDS: [(&str, &str, &str); 17] = [
+pub const KINDS: [(&str, &str, &str); 21] = [
     ("quests", "quests.schema.json", "/$defs/quest"),
     ("spawns", "spawns.schema.json", "/properties/placed/items"),
     (
@@ -34,6 +34,10 @@ pub const KINDS: [(&str, &str, &str); 17] = [
     ("placed-structures", "placed-structure.schema.json", ""),
     ("zones", "layout.schema.json", "/properties/zones/items"),
     ("locations", "layout.schema.json", "/properties/locations/items"),
+    ("classes", "class.schema.json", ""),
+    ("origins", "origin.schema.json", ""),
+    ("kits", "kit.schema.json", ""),
+    ("world", "world.schema.json", ""),
 ];
 
 const RECORD_REFS_JSON: &str = include_str!("record-refs.json");
@@ -104,7 +108,7 @@ impl World {
         };
         let member = world.set.get(slug)?;
         let listed = wanderdelve_source::assets::list(&member.folder, kind).ok()?;
-        Some(listed.iter().any(|l| l.id == id))
+        Some(listed.iter().any(|l| l.name(kind) == id))
     }
 }
 
@@ -115,7 +119,8 @@ mod tests {
 
     use wanderdelve_source::{Manifest, Package, PackageSet};
 
-    /// Writes package `slug` that's a World when `world` in `root`, with a sound asset `id` of its own.
+    /// Writes package `slug`, a World when `world`, in `root`, with a recording `<id>-1` of a sound
+    /// `id` of its own.
     fn package_with_sound(root: &Path, slug: &str, world: bool, id: &str) -> std::path::PathBuf {
         let mut package = Package::new(Manifest::new(slug, slug));
         if world {
@@ -124,13 +129,19 @@ mod tests {
             };
             package.records.insert("world", "settings", settings).unwrap();
         }
+        let serde_json::Value::Object(meta) = serde_json::json!({"sound": id}) else {
+            unreachable!()
+        };
         let asset = wanderdelve_source::assets::Asset {
-            meta: Default::default(),
-            file: format!("{id}.ogg"),
+            meta,
+            file: format!("{id}-1.ogg"),
             bytes: b"sound".to_vec(),
             written: None,
         };
-        package.assets.insert("sounds", id, asset).unwrap();
+        package
+            .assets
+            .insert("sounds", &format!("{id}-1"), asset)
+            .unwrap();
         let path = root.join(slug);
         package.write(&path).unwrap();
         path
@@ -152,6 +163,11 @@ mod tests {
             "bare is the World's own"
         );
         assert_eq!(world.has("asset:sounds", "stock-sounds:creak", None), Some(false));
+        assert_eq!(
+            world.has("asset:sounds", "stock-sounds:thud-1", None),
+            Some(false),
+            "a sound is named by what its recordings are of"
+        );
         assert_eq!(
             world.has("asset:sounds", "stock-music:thud", None),
             Some(false),

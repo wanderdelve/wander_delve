@@ -56,21 +56,20 @@ fn load(source: &Path, packages: &Path, package: &Package, problems: &mut Vec<St
     if !package.is_world() {
         problems.extend(changes(package));
     }
-    if package.is_world() {
-        match wanderdelve_world::World::read_package(set.clone(), slug) {
-            Ok(world) => {
+    // Any package is read as a World of its own would be, to check what it names.
+    let checks = match (package.is_world(), package.lands.is_empty()) {
+        (true, _) => Checks::Whole,
+        (false, false) => Checks::Land,
+        (false, true) => Checks::Assets,
+    };
+    match wanderdelve_world::World::read_package(set.clone(), slug) {
+        Ok(world) => {
+            if checks == Checks::Whole {
                 problems.extend(playable(&world));
-                problems.extend(references(&world, package, true));
             }
-            Err(e) => problems.push(e.to_string()),
+            problems.extend(references(&world, package, checks));
         }
-    } else if !package.lands.is_empty() {
-        // A Land package is read as a World of its own would be, to check what it names. What a
-        // World picks, its classes, origins and professions, it can't say of.
-        match wanderdelve_world::World::read_package(set.clone(), slug) {
-            Ok(world) => problems.extend(references(&world, package, false)),
-            Err(e) => problems.push(e.to_string()),
-        }
+        Err(e) => problems.push(e.to_string()),
     }
     if package.lands.is_empty() {
         return;
@@ -235,10 +234,22 @@ fn undeclared(package: &Package, set: &PackageSet) -> Vec<String> {
     out
 }
 
-/// What the package's records name that the World hasn't got, each saying which record and field.
-/// Unless `whole`, the World is the package alone, so what a World picks (classes, origins and
-/// professions) goes unchecked.
-fn references(world: &wanderdelve_world::World, package: &Package, whole: bool) -> Vec<String> {
+/// Which of what a package's records name the compactor checks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Checks {
+    /// A World's: everything.
+    Whole,
+    /// A Land package's, read as a World alone: all but what a World picks, its classes, origins
+    /// and professions.
+    Land,
+    /// Any other package's: the assets it names. Read alone it isn't a whole World, so its other
+    /// names can't be told of yet.
+    Assets,
+}
+
+/// What the package's records name that the World hasn't got, each saying which record and field,
+/// as far as `checks` goes.
+fn references(world: &wanderdelve_world::World, package: &Package, checks: Checks) -> Vec<String> {
     use wanderdelve_world::references::missing;
     let mut out = Vec::new();
     let mut check = |dir: &str, records: &wanderdelve_source::Records, land: Option<&str>| {
@@ -254,7 +265,8 @@ fn references(world: &wanderdelve_world::World, package: &Package, whole: bool) 
                     .get(other)
                     .map(|l| l.placements.all().any(|p| p.id.as_deref() == Some(id))),
             },
-            "class" | "origin" | "profession" if !whole => None,
+            _ if checks == Checks::Assets && !kind.starts_with("asset:") => None,
+            "class" | "origin" | "profession" if checks != Checks::Whole => None,
             _ => world.has(kind, id, land),
         };
         for kind in records.kinds() {

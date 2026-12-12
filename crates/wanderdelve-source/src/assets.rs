@@ -79,6 +79,18 @@ pub struct Listed {
     pub written: Option<Map<String, Value>>,
 }
 
+impl Listed {
+    /// What things name it by, kind `kind` being its own: a sound's recordings by the `sound`
+    /// their metadata says they're of, or by their own id where it says none; any other asset by
+    /// its id.
+    pub fn name(&self, kind: &str) -> &str {
+        match (kind, self.meta.get("sound").and_then(Value::as_str)) {
+            ("sounds", Some(sound)) => sound,
+            _ => &self.id,
+        }
+    }
+}
+
 /// The package's assets of kind `kind`, their metadata read and checked but not their files; none
 /// when it hasn't got the kind.
 pub fn list(folder: &Folder, kind: &str) -> Result<Vec<Listed>, Error> {
