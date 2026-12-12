@@ -731,6 +731,16 @@ impl PreparedStructure {
         found.into_iter().unzip()
     }
 
+    /// The lowest face of a ship's hull over (x, z), its inside, or None where there's no hull:
+    /// over it the water's kept out.
+    pub fn hull_floor(&self, x: f64, z: f64) -> Option<f64> {
+        let here = self.near(x, z, 0.0);
+        here.hulls
+            .iter()
+            .filter_map(|&k| self.hulls[k].top(x, z, f64::INFINITY))
+            .reduce(f64::min)
+    }
+
     /// How near the solids come to the upright line at (x, z) from ground to top, in feet across: 0
     /// inside one. sight lets glass through.
     fn gap_up(&self, x: f64, z: f64, ground: f64, top: f64, reach: f64, sight: bool) -> f64 {

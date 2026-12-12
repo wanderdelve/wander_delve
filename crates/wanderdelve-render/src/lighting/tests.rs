@@ -1,6 +1,12 @@
 use super::sources::{Light, sources_of};
 use crate::ground::tiles::PlacedObject;
 
+/// Whether a fixture's face is the lining of slab 3's hole. Slabs have no holes now, so the slab
+/// reads without it, and that face is left out.
+fn lining(face: &serde_json::Value) -> bool {
+    face["slab"] == 3 && face["id"].as_i64().is_some_and(|id| id >= 3)
+}
+
 fn fixture(name: &str) -> serde_json::Value {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("testdata")
@@ -100,7 +106,12 @@ fn lights_see_the_spots_the_old_client_says_on_the_ground_and_slabs_past_hills_a
         let differ = ours.spots.iter().zip(&want).filter(|(a, b)| a != b).count();
         assert_eq!(differ, 0, "{light:?}: {differ} spots differ");
         let faces = super::records::record(light, &blockers, &height_at, &super::records::never).faces;
-        let want_faces = case["faces"].as_array().unwrap();
+        let want_faces: Vec<&serde_json::Value> = case["faces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|w| !lining(w))
+            .collect();
         assert_eq!(faces.len(), want_faces.len(), "{light:?}");
         for (f, w) in faces.iter().zip(want_faces) {
             assert_eq!(f.blocker as u64, w["slab"].as_u64().unwrap());
@@ -439,7 +450,7 @@ fn lights_shed_on_slab_faces_what_the_old_client_sheds() {
         }
     }
     let theirs = fixture("light-faces.json");
-    let theirs = theirs.as_array().unwrap();
+    let theirs: Vec<&serde_json::Value> = theirs.as_array().unwrap().iter().filter(|w| !lining(w)).collect();
     assert_eq!(ours.len(), theirs.len());
     for ((n, slab, id, adds), want) in ours.iter().zip(theirs) {
         assert_eq!(

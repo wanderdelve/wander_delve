@@ -54,33 +54,6 @@ fn a_square_slab_is_a_box_wound_outward() {
 }
 
 #[test]
-fn a_hole_is_left_out_and_lined() {
-    let m = mesh(
-        json!({"at": [0, 0, 0], "turn": [0, 0, 0], "outline": [[0, 0], [10, 0], [10, 10], [0, 10]], "holes": [[[4, 4], [6, 4], [6, 6], [4, 6]]], "thickness": 1}),
-    );
-    wound_out(&m);
-    // Its top covers the square less the hole.
-    let area: f64 = m
-        .chunks(3)
-        .filter(|t| t[0].normal[1] > 0.99)
-        .map(|t| {
-            let (a, b, c) = (t[0].at, t[1].at, t[2].at);
-            (f64::from((b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])) / 2.0).abs()
-        })
-        .sum();
-    assert!((area - 96.0).abs() < 1e-6, "{area}");
-    // The hole's sides face into it.
-    let lining: Vec<_> = m
-        .iter()
-        .filter(|v| v.at[0] == 4.0 && v.normal[0].abs() > 0.99)
-        .collect();
-    assert!(
-        !lining.is_empty() && lining.iter().all(|v| v.normal[0] > 0.0),
-        "{lining:?}"
-    );
-}
-
-#[test]
 fn a_tilted_slab_faces_its_way() {
     let m = mesh(
         json!({"at": [0, 0, 0], "turn": [0, 0, 20], "outline": [[0, 0], [10, 0], [10, 10], [0, 10]], "thickness": 1}),
@@ -103,11 +76,10 @@ fn its_corners_are_laid_out_as_the_pass_reads_them() {
 #[test]
 fn a_slabs_corners_point_at_their_spots_on_their_faces_in_the_light_atlas() {
     use crate::lighting::atlas::face_key;
-    // 24 by 16 ft, 2 ft thick, with a hole: 4 by 3 spots on the top and underside.
+    // 24 by 16 ft, 2 ft thick: 4 by 3 spots on the top and underside.
     let slab = Slab::read(json!({
         "at": [0, 5, 0], "turn": [0, 0, 0], "thickness": 2,
-        "outline": [[0, 0], [24, 0], [24, 16], [0, 16]],
-        "holes": [[[4, 4], [8, 4], [8, 8], [4, 8]]]
+        "outline": [[0, 0], [24, 0], [24, 16], [0, 16]]
     }))
     .unwrap();
     let mut out = Vec::new();
@@ -119,11 +91,9 @@ fn a_slabs_corners_point_at_their_spots_on_their_faces_in_the_light_atlas() {
     let corner = |at: [f32; 3]| top.iter().find(|v| v.at == at).unwrap().spot;
     assert_eq!(corner([0.0, 5.0, 0.0]), [0.0, 0.0]);
     assert_eq!(corner([24.0, 5.0, 16.0]), [3.0, 2.0]);
-    assert_eq!(corner([8.0, 5.0, 4.0]), [1.0, 0.5]);
-    // The outline's sides and the hole's, each a ring: how far round, and how far down.
+    // The outline's sides, a ring: how far round, and how far down.
     let sides: Vec<&SlabVertex> = out.iter().filter(|v| v.normal[1].abs() < 0.5).collect();
-    assert!(sides.iter().all(|v| v.light == key(2) || v.light == key(3)));
-    assert!(sides.iter().any(|v| v.light == key(3)));
+    assert!(sides.iter().all(|v| v.light == key(2)));
     assert!(
         sides.iter().any(|v| v.spot[1] == 1.0),
         "2 ft thick: two rows of spots"

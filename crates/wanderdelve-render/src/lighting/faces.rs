@@ -240,13 +240,11 @@ pub fn slab_faces(slab: &Slab) -> Vec<Face> {
         },
     };
     let mut faces = vec![flat(0, 0.0, 1.0), flat(1, slab.thickness, -1.0)];
-    for (k, ring) in std::iter::once(&slab.outline).chain(&slab.holes).enumerate() {
-        faces.push(side_ring(slab, ring, k, n));
-    }
+    faces.push(side_ring(slab, &slab.outline, n));
     faces
 }
 
-fn side_ring(slab: &Slab, ring: &[[f64; 2]], k: usize, n: [f64; 3]) -> Face {
+fn side_ring(slab: &Slab, ring: &[[f64; 2]], n: [f64; 3]) -> Face {
     let points = slab.face(ring);
     let edges: Vec<([f64; 3], [f64; 3])> = (0..points.len())
         .map(|i| (points[i], points[(i + 1) % points.len()]))
@@ -260,7 +258,7 @@ fn side_ring(slab: &Slab, ring: &[[f64; 2]], k: usize, n: [f64; 3]) -> Face {
             turning[a] += c[a];
         }
     }
-    let sign = (if dot(turning, n) >= 0.0 { 1.0 } else { -1.0 }) * if k > 0 { -1.0 } else { 1.0 };
+    let sign = if dot(turning, n) >= 0.0 { 1.0 } else { -1.0 };
     let outs = edges
         .iter()
         .map(|(p, q)| {
@@ -272,7 +270,7 @@ fn side_ring(slab: &Slab, ring: &[[f64; 2]], k: usize, n: [f64; 3]) -> Face {
         .collect();
     let (nu, nv) = (cells_of(total), cells_of(slab.thickness));
     Face {
-        id: 2 + k as i32,
+        id: 2,
         nu,
         nv,
         shape: Shape::Ring {

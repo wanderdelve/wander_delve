@@ -31,7 +31,7 @@ pub struct Sample {
     /// The cell's biome, or "" off the tiles, and its tags.
     pub biome: String,
     pub biome_tags: Vec<String>,
-    /// The heights of hull slabs' top faces there: over them it's dry.
+    /// The heights of ships' hull floors there: over them it's dry.
     pub hulls: Vec<f64>,
     /// The heights of slabs', structures' and objects' faces there gentle enough for a character to
     /// stand on, and steep_footholds those steeper, that only a mob stands on.
@@ -53,7 +53,7 @@ pub struct Stand {
 
 impl Sample {
     /// The water's surface over feet at this height, or NaN where there's none: none over the
-    /// cell, or the feet are over a hull slab, inside it.
+    /// cell, or the feet are over a ship's hull floor, inside it.
     pub fn water_for(&self, feet: f64) -> f64 {
         if self.hulls.iter().any(|&h| h <= feet + HULL_SLACK_FT) {
             return f64::NAN;

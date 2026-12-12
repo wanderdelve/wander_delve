@@ -143,34 +143,24 @@ pub fn slab_mesh(
 fn triangles(slab: &Slab, add_triangle: &mut dyn FnMut([V3; 3], [[f64; 2]; 3], V3, usize)) {
     let n = slab.up();
     let down = scale(n, -slab.thickness);
-    let loops: Vec<&[[f64; 2]]> = std::iter::once(slab.outline.as_slice())
-        .chain(slab.holes.iter().map(Vec::as_slice))
-        .collect();
-    let tops: Vec<Vec<V3>> = loops.iter().map(|l| slab.face(l)).collect();
-    // The faces, holes left out: the triangles' corners count on through the holes' corners.
-    let flat: Vec<[f64; 2]> = loops.iter().flat_map(|l| l.iter().copied()).collect();
-    let top: Vec<V3> = tops.iter().flatten().copied().collect();
+    let flat: Vec<[f64; 2]> = slab.outline.clone();
+    let ring: Vec<V3> = slab.face(&flat);
+    let top = ring.clone();
     let bottom: Vec<V3> = top.iter().map(|&p| add(p, down)).collect();
     let coords: Vec<f64> = flat.iter().flat_map(|p| [p[0], p[1]]).collect();
-    let mut holes = Vec::new();
-    let mut start = slab.outline.len();
-    for hole in &slab.holes {
-        holes.push(start);
-        start += hole.len();
-    }
-    let triangles = earcutr::earcut(&coords, &holes, 2).unwrap_or_default();
+    let triangles = earcutr::earcut(&coords, &[], 2).unwrap_or_default();
     for t in triangles.as_chunks::<3>().0 {
         let uv = [flat[t[0]], flat[t[1]], flat[t[2]]];
         add_triangle([top[t[0]], top[t[1]], top[t[2]]], uv, n, 0);
         add_triangle([bottom[t[0]], bottom[t[1]], bottom[t[2]]], uv, scale(n, -1.0), 1);
     }
-    // The sides round the outline face out, and round each hole, into it.
-    for (k, ring) in tops.iter().enumerate() {
+    // The sides round the outline face out.
+    {
         let mut turning = [0.0; 3];
         for (i, &p) in ring.iter().enumerate() {
             turning = add(turning, cross(p, ring[(i + 1) % ring.len()]));
         }
-        let sign = (if dot(turning, n) >= 0.0 { 1.0 } else { -1.0 }) * if k > 0 { -1.0 } else { 1.0 };
+        let sign = if dot(turning, n) >= 0.0 { 1.0 } else { -1.0 };
         let mut along = 0.0;
         for (i, &p) in ring.iter().enumerate() {
             let q = ring[(i + 1) % ring.len()];
@@ -178,8 +168,8 @@ fn triangles(slab: &Slab, add_triangle: &mut dyn FnMut([V3; 3], [[f64; 2]; 3], V
             let facing = scale(cross(sub(q, p), n), sign);
             let (pb, qb) = (add(p, down), add(q, down));
             let (s0, s1, t) = (along, along + length, slab.thickness);
-            add_triangle([p, q, qb], [[s0, 0.0], [s1, 0.0], [s1, -t]], facing, 2 + k);
-            add_triangle([p, qb, pb], [[s0, 0.0], [s1, -t], [s0, -t]], facing, 2 + k);
+            add_triangle([p, q, qb], [[s0, 0.0], [s1, 0.0], [s1, -t]], facing, 2);
+            add_triangle([p, qb, pb], [[s0, 0.0], [s1, -t], [s0, -t]], facing, 2);
             along += length;
         }
     }

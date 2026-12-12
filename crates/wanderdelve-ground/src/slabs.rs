@@ -15,12 +15,7 @@ pub struct Slab {
     pub at: Vec3,
     pub turn: Vec3,
     pub outline: Vec<[f64; 2]>,
-    #[serde(default, deserialize_with = "null_is_empty")]
-    pub holes: Vec<Vec<[f64; 2]>>,
     pub thickness: f64,
-    /// Whether the space over the slab's top face is dry: no water there (hull_top).
-    #[serde(default)]
-    pub hull: bool,
     /// What it wears: a preset's name, or an object saying its colour and preset, pattern or tile.
     #[serde(default)]
     pub surface: serde_json::Value,
@@ -44,12 +39,6 @@ fn present<'de, D: serde::Deserializer<'de>>(
     d: D,
 ) -> std::result::Result<Option<serde_json::Value>, D::Error> {
     Ok(Some(serde_json::Value::deserialize(d)?))
-}
-
-fn null_is_empty<'de, D: serde::Deserializer<'de>, T: Deserialize<'de> + Default>(
-    d: D,
-) -> std::result::Result<T, D::Error> {
-    Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
 }
 
 /// A stretch of a line inside a slab, from and to along it; by_face when it comes out through the
@@ -98,25 +87,9 @@ impl Slab {
         x >= self.low[0] - by && x <= self.high[0] + by && z >= self.low[2] - by && z <= self.high[2] + by
     }
 
-    /// The height of a hull slab's top face over (x, z), inside its outline (holes don't let the
-    /// water in), or None for a slab that isn't a hull, misses, or stands near enough upright that
-    /// nothing's over it.
-    pub fn hull_top(&self, x: f64, z: f64) -> Option<f64> {
-        if !self.hull {
-            return None;
-        }
-        let n = turn_point([0.0, 1.0, 0.0], self.turn);
-        if n[1].abs() < 0.05 {
-            return None;
-        }
-        let y = self.at[1] - (n[0] * (x - self.at[0]) + n[2] * (z - self.at[2])) / n[1];
-        let p = self.local([x, y, z]);
-        in_polygon(&self.outline, [p[0], p[2]]).then_some(y)
-    }
-
     /// The tops of the slab you could stand on along the upright line through (x, z): where each
     /// stretch of the line inside it comes out through a face tilting no more than `steepest` (rise
-    /// over run). Heights in feet, lowest first. Holes go right through.
+    /// over run). Heights in feet, lowest first.
     pub fn footholds(&self, x: f64, z: f64, steepest: f64) -> Vec<f64> {
         self.foothold_slopes(x, z, steepest).0
     }
@@ -228,15 +201,15 @@ impl Slab {
     }
 
     pub(crate) fn rings(&self) -> impl Iterator<Item = &Vec<[f64; 2]>> {
-        std::iter::once(&self.outline).chain(&self.holes)
+        std::iter::once(&self.outline)
     }
 
-    /// Whether [u, v] is in the outline and none of the holes.
+    /// Whether [u, v] is in the outline.
     pub(crate) fn inside(&self, point: [f64; 2]) -> bool {
-        in_polygon(&self.outline, point) && !self.holes.iter().any(|h| in_polygon(h, point))
+        in_polygon(&self.outline, point)
     }
 
-    /// The edge of the outline or a hole nearest a point.
+    /// The edge of the outline nearest a point.
     fn nearest_edge(&self, point: [f64; 2]) -> ([f64; 2], [f64; 2]) {
         let mut near = f64::INFINITY;
         let mut best = ([0.0; 2], [0.0; 2]);
@@ -271,28 +244,9 @@ mod tests {
     }
 
     #[test]
-    fn hull_top() {
-        // A floor, and a side tipped 30° up out of the water, both hulls; and a floor that isn't.
-        let floor = slab(
-            r#"{"at":[0,-6,0],"turn":[0,0,0],"outline":[[0,0],[10,0],[10,20],[0,20]],"thickness":1,"hull":true}"#,
-        );
-        assert!((floor.hull_top(5.0, 5.0).unwrap() + 6.0).abs() < 1e-9);
-        assert_eq!(floor.hull_top(15.0, 5.0), None);
-        let side = slab(
-            r#"{"at":[0,-6,0],"turn":[0,0,30],"outline":[[0,0],[10,0],[10,20],[0,20]],"thickness":1,"hull":true}"#,
-        );
-        let want = -6.0 + 5.0 * (std::f64::consts::PI / 6.0).tan();
-        assert!((side.hull_top(5.0, 5.0).unwrap() - want).abs() < 1e-6);
-        let plain =
-            slab(r#"{"at":[0,-6,0],"turn":[0,0,0],"outline":[[0,0],[10,0],[10,20],[0,20]],"thickness":1}"#);
-        assert_eq!(plain.hull_top(5.0, 5.0), None);
-    }
-
-    #[test]
     fn stands_on_a_floor_and_stops_at_a_wall() {
-        let floor = slab(
-            r#"{"at":[0,10,0],"turn":[0,0,0],"outline":[[0,0],[10,0],[10,10],[0,10]],"holes":null,"thickness":1}"#,
-        );
+        let floor =
+            slab(r#"{"at":[0,10,0],"turn":[0,0,0],"outline":[[0,0],[10,0],[10,10],[0,10]],"thickness":1}"#);
         assert_eq!(floor.footholds(5.0, 5.0, 1.0), vec![10.0]);
         assert!(floor.footholds(15.0, 5.0, 1.0).is_empty());
         assert!(floor.enters([-2.0, 9.5, 5.0], [2.0, 9.5, 5.0]));

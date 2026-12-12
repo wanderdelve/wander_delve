@@ -127,35 +127,6 @@ fn a_slab_says_whats_wrong_with_it() {
 }
 
 #[test]
-fn holes_stay_inside_the_outline_and_apart() {
-    let door = vec![[2.0, 0.5], [5.0, 0.5], [5.0, 7.0], [2.0, 7.0]];
-    let window = vec![[10.0, 4.0], [13.0, 4.0], [13.0, 7.0], [10.0, 7.0]];
-    let holed = |holes: Vec<Vec<[f64; 2]>>| {
-        SlabShape {
-            holes: Some(holes),
-            ..wall()
-        }
-        .problems()
-    };
-    assert!(holed(vec![door.clone(), window]).is_empty());
-    assert_eq!(
-        holed(vec![vec![[2.0, -1.0], [5.0, -1.0], [5.0, 7.0], [2.0, 7.0]]]),
-        ["has hole 1 reaching outside its outline"]
-    );
-    assert_eq!(
-        holed(vec![
-            door.clone(),
-            vec![[4.0, 1.0], [8.0, 1.0], [8.0, 3.0], [4.0, 3.0]]
-        ]),
-        ["has hole 2 overlapping another"]
-    );
-    assert_eq!(
-        holed(vec![door, vec![[2.5, 1.0], [3.0, 1.0], [3.0, 2.0]]]),
-        ["has hole 2 overlapping another"]
-    );
-}
-
-#[test]
 fn ramps_are_slabs_through_their_corners() {
     let s = stuff(1.0, "stone");
     let ramps: [[Vec3; 4]; 5] = [

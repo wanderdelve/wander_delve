@@ -6,7 +6,7 @@
 
 use std::collections::HashMap;
 
-use wanderdelve_ground::{Placement, Slab, Structure, hull_facets};
+use wanderdelve_ground::{Placement, Structure, hull_facets};
 
 type Vec3 = [f64; 3];
 
@@ -97,25 +97,6 @@ fn lid(points: &[[f64; 2]], level: f64, out: &mut Vec<[f32; 3]>) {
     }
 }
 
-/// Hull slab `slab`'s lid, with `water_at` the water's level at a point, or None where it's dry.
-pub fn slab_lid(slab: &Slab, water_at: &dyn Fn(f64, f64) -> Option<f64>, out: &mut Vec<[f32; 3]>) {
-    if !slab.hull {
-        return;
-    }
-    let top = slab.face(&slab.outline);
-    let n = top.len() as f64;
-    let middle = top
-        .iter()
-        .fold([0.0, 0.0], |s, p| [s[0] + p[0] / n, s[1] + p[2] / n]);
-    let Some(level) = water_at(middle[0], middle[1]) else {
-        return;
-    };
-    let cut: Vec<[f64; 2]> = under(&top, level).iter().map(|p| [p[0], p[2]]).collect();
-    if !cut.is_empty() {
-        lid(&cut, level, out);
-    }
-}
-
 /// A placed ship's lid, its hull cut at the water's level over its anchor, turned and moved where
 /// it's placed.
 pub fn ship_lid(
@@ -164,25 +145,6 @@ mod tests {
             ]
         );
         assert!(under(&square, -1.0).is_empty());
-    }
-
-    #[test]
-    fn a_hull_slab_under_the_water_has_a_lid_over_and_under_it() {
-        let slab: Slab = Slab::read(serde_json::json!({
-            "at": [0, -3, 0], "turn": [0, 0, 0], "outline": [[0, 0], [10, 0], [10, 20], [0, 20]],
-            "thickness": 1, "hull": true
-        }))
-        .unwrap();
-        let mut out = Vec::new();
-        slab_lid(&slab, &|_, _| Some(0.0), &mut out);
-        assert_eq!(out.len(), 12);
-        assert!(out[..6].iter().all(|p| p[1] == 0.2) && out[6..].iter().all(|p| p[1] == -0.2));
-        out.clear();
-        slab_lid(&slab, &|_, _| None, &mut out);
-        let mut over = slab.clone();
-        over.at[1] = 3.0;
-        slab_lid(&over, &|_, _| Some(0.0), &mut out);
-        assert!(out.is_empty());
     }
 
     #[test]

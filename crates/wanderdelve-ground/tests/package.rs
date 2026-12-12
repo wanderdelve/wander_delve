@@ -414,6 +414,11 @@ fn a_package_worlds_structures_wear_the_themes_and_hulls_in_its_set() {
     let hull = s.hull.as_ref().unwrap();
     assert_eq!(wanderdelve_ground::hull_thickness(hull), 0.7);
     assert!(!wanderdelve_ground::hull_facets(hull).is_empty());
+    // Over the ship's hull the water's kept out; off it, it isn't.
+    let over = ground.at(100.0, 100.0).unwrap();
+    assert_eq!(over.hulls.len(), 1, "{:?}", over.hulls);
+    assert!(over.hulls[0] < 12.0);
+    assert!(ground.at(300.0, 300.0).unwrap().hulls.is_empty());
 
     let mut stock = s.as_ref().clone();
     stock.looks = None;

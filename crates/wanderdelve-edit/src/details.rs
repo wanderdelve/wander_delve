@@ -110,7 +110,6 @@ pub fn details(world: &World, land: &str, circle: Circle) -> Result<Value, Strin
                 slabs.push(json!({
                     "at": spot(sx, Some(s.at[1]), sz),
                     "thickness": round(s.thickness),
-                    "hull": s.hull,
                     "distance": far(sx, sz),
                 }));
             }

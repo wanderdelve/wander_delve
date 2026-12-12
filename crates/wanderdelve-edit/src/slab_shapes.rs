@@ -3,10 +3,9 @@
 //! be slabs, stairs, ramps, and the checks a slab must pass. Walls, roofs and hulls are structures'
 //! work, so these are the platforms, decks, docks and steps structures don't make.
 //!
-//! A slab is `{ at, turn, outline, holes, thickness, surface, kind, steps, risers, hull }`: `at` a
-//! point on its top face, `turn` [yaw, pitch, roll] degrees applied roll, pitch, yaw, `outline` its
-//! top face as [u, v] points from `at` before turning, `holes` right through it. Slabs already
-//! holding holes or a hull keep them, and are checked with them.
+//! A slab is `{ at, turn, outline, thickness, surface, kind, steps, risers }`: `at` a point on its
+//! top face, `turn` [yaw, pitch, roll] degrees applied roll, pitch, yaw, and `outline` its top face
+//! as [u, v] points from `at` before turning.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -16,11 +15,10 @@ use solidmesh_clipper::clipper6::{
 
 type Vec3 = [f64; 3];
 type Ring = Vec<[f64; 2]>;
-/// An outline and the holes in it.
+/// An outline and any holes Clipper leaves in it.
 pub type Polygon = Vec<Ring>;
 
 pub const MAX_CORNERS: usize = 32;
-pub const MAX_HOLES: usize = 16;
 pub const MAX_THICKNESS_FT: f64 = 16.0;
 pub const DEFAULT_THICKNESS_FT: f64 = 1.0;
 /// How far every corner of a slab is from its home corner, at most.
@@ -55,8 +53,6 @@ pub struct SlabShape {
     pub at: Vec3,
     pub turn: Vec3,
     pub outline: Ring,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub holes: Option<Vec<Ring>>,
     pub thickness: f64,
     #[serde(default)]
     pub surface: Value,
@@ -64,7 +60,7 @@ pub struct SlabShape {
     pub kind: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub steps: Option<u32>,
-    /// Its id, template, risers, hull and anything else, as they are.
+    /// Its id, template, risers and anything else, as they are.
     #[serde(flatten)]
     pub rest: Map<String, Value>,
 }
@@ -196,10 +192,6 @@ pub fn crosses(points: &[[f64; 2]]) -> bool {
     false
 }
 
-fn edges_touch(a: &[[f64; 2]], b: &[[f64; 2]]) -> bool {
-    (0..a.len()).any(|i| (0..b.len()).any(|j| touch(a[i], a[(i + 1) % a.len()], b[j], b[(j + 1) % b.len()])))
-}
-
 /// A ring as a Clipper path, wound counter-clockwise, or clockwise for a hole.
 fn path(ring: &[[f64; 2]], hole: bool) -> Path {
     let mut p: Path = ring
@@ -311,15 +303,11 @@ impl SlabShape {
         let [ax, ay, az] = self.at;
         let y = ay - (n[0] * (x - ax) + n[2] * (z - az)) / n[1];
         let [u, _, v] = self.unturned([x, y, z]);
-        if !in_polygon(&self.outline, [u, v]) || self.holes().iter().any(|h| in_polygon(h, [u, v])) {
+        if !in_polygon(&self.outline, [u, v]) {
             return None;
         }
         let bottom = y - self.thickness / n[1];
         Some([y.min(bottom), y.max(bottom)])
-    }
-
-    fn holes(&self) -> &[Ring] {
-        self.holes.as_deref().unwrap_or_default()
     }
 
     /// What's wrong with it, as messages; none when it's fine.
@@ -340,18 +328,12 @@ impl SlabShape {
         } else if area(o).abs() < 1e-6 {
             out.push("has an outline with no area".to_string());
         }
-        if out.is_empty() {
-            out.extend(self.hole_problems());
-        }
         if !(self.thickness > 0.0 && self.thickness <= MAX_THICKNESS_FT) {
             out.push(format!(
                 "needs a thickness over 0 and at most {MAX_THICKNESS_FT} ft"
             ));
         }
         out.extend(surface_problems(&self.surface));
-        if self.rest.get("hull").is_some_and(|h| h != &Value::Bool(true)) {
-            out.push("has hull, which can only be true".to_string());
-        }
         if out.is_empty() {
             out.extend(self.stair_problems());
         }
@@ -367,32 +349,6 @@ impl SlabShape {
             }
         }
         out
-    }
-
-    fn hole_problems(&self) -> Vec<String> {
-        let Some(holes) = &self.holes else {
-            return Vec::new();
-        };
-        if holes.len() > MAX_HOLES || holes.iter().any(|h| h.len() < 3 || h.len() > MAX_CORNERS) {
-            return vec![format!(
-                "needs holes as up to {MAX_HOLES} lists of 3 to {MAX_CORNERS} [u, v] points"
-            )];
-        }
-        for (n, hole) in holes.iter().enumerate() {
-            let name = format!("hole {}", n + 1);
-            if crosses(hole) || area(hole).abs() < 1e-6 {
-                return vec![format!("has {name} whose edges cross, or with no area")];
-            }
-            if !hole.iter().all(|&p| in_polygon(&self.outline, p)) || edges_touch(hole, &self.outline) {
-                return vec![format!("has {name} reaching outside its outline")];
-            }
-            for other in &holes[..n] {
-                if edges_touch(hole, other) || in_polygon(other, hole[0]) || in_polygon(hole, other[0]) {
-                    return vec![format!("has {name} overlapping another")];
-                }
-            }
-        }
-        Vec::new()
     }
 
     fn stair_problems(&self) -> Vec<String> {
@@ -411,9 +367,6 @@ impl SlabShape {
             return vec![
                 "is stairs, so needs an outline [[0, 0], [width, 0], [width, length], [0, length]]".into(),
             ];
-        }
-        if self.holes.is_some() {
-            return vec!["is stairs, so has no holes".into()];
         }
         if self.turn[2] != 0.0 || !(self.turn[1] < 0.0 && self.turn[1] >= -MAX_STAIR_DEG) {
             return vec![format!(
@@ -568,7 +521,6 @@ pub fn stair_slab(
         surface: stuff.surface.clone(),
         steps: Some(steps.unwrap_or_else(|| default_steps(rise))),
         rest,
-        ..SlabShape::default()
     })
 }
 
@@ -729,17 +681,13 @@ pub fn polygon_pieces(points: &[[f64; 2]], top: f64, stuff: &Stuff) -> Vec<SlabS
             let (sx, sz) = (x0 + u, z0 + v);
             let square = vec![vec![[sx, sz], [sx + du, sz], [sx + du, sz + dv], [sx, sz + dv]]];
             for p in clip(ClipType::Intersection, &[vec![ring.clone()]], &[square]) {
+                // A simple outline cut by a square leaves no holes: its outline is all there is.
                 let [ax, az] = p[0][0];
-                let local =
-                    |r: &Ring| -> Ring { r.iter().map(|q| [tidy(q[0] - ax), tidy(q[1] - az)]).collect() };
-                let mut rings = p.iter().map(local);
-                let outline = rings.next().unwrap_or_default();
-                let holes: Vec<Ring> = rings.collect();
+                let outline = p[0].iter().map(|q| [tidy(q[0] - ax), tidy(q[1] - az)]).collect();
                 out.push(SlabShape {
                     at: [tidy(ax), tidy(top), tidy(az)],
                     turn: [0.0; 3],
                     outline,
-                    holes: (!holes.is_empty()).then_some(holes),
                     thickness: stuff.thickness,
                     surface: stuff.surface.clone(),
                     ..SlabShape::default()

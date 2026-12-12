@@ -1,7 +1,7 @@
 //! Slabs by hand, as the old browser editor's slab tool made them (`client/src/create/slabTool.js`):
 //! drawing floors, polygons, ramps and stairs from slab_shapes, moving, changing and taking slabs
-//! away, each a change to the Land's slabs records in the stroke. Walls, roofs and hulls are
-//! structures' work. Slabs that can't be made are refused, saying why, and nothing changes.
+//! away, each a change to the Land's slabs records in the stroke. Walls, roofs, holes and hulls
+//! are structures' work. Slabs that can't be made are refused, saying why, and nothing changes.
 
 use std::collections::BTreeSet;
 
@@ -15,6 +15,10 @@ use crate::slab_shapes::{
     SlabShape, Stuff, polygon_pieces, ramp_slab, rectangle_pieces, stair_slab, turn_point,
 };
 use crate::templates::SLABS;
+
+/// What slabs no longer have, which the editor leaves out of any it changes: walls' doorways and
+/// boats' hulls are structures' now.
+pub const DROPPED: [&str; 2] = ["holes", "hull"];
 
 impl Identified for SlabShape {
     fn id(&self) -> &str {
@@ -92,6 +96,9 @@ impl Editing {
             .filter_map(|(id, r)| {
                 let mut s: SlabShape = serde_json::from_value(Value::Object(r.clone())).ok()?;
                 s.rest.insert("id".into(), Value::String(id.to_string()));
+                for gone in DROPPED {
+                    s.rest.remove(gone);
+                }
                 Some(s)
             })
             .collect()

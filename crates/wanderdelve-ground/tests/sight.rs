@@ -63,7 +63,11 @@ fn sight_cases() {
         .collect();
     let cases: Vec<Case> = serde_json::from_value(file["cases"].clone()).unwrap();
     assert!(!cases.is_empty());
-    for c in cases {
+    // Slabs have no holes now, so the case looking through one is left out.
+    for c in cases
+        .into_iter()
+        .filter(|c| !c.slabs.iter().any(|s| s == "holed"))
+    {
         let from = c.from.unwrap_or([0.0, c.feet, 0.0]);
         let to = c.to.unwrap_or([100.0, c.feet, 0.0]);
         let rock = |x: f64, y: f64, _z: f64| {

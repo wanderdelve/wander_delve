@@ -17,7 +17,7 @@ use crate::ground::noise::mips;
 use crate::lighting::atlas::face_key;
 use crate::passes::{Context, Pass, Prepare, shader};
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
-use crate::slabs::lids::{ship_lid, slab_lid};
+use crate::slabs::lids::ship_lid;
 use crate::slabs::mesh::{SlabVertex, slab_mesh};
 use crate::slabs::pictures::Picture;
 use crate::slabs::stairs::stairs_mesh;
@@ -123,7 +123,6 @@ fn make(
         (local as u32, feet)
     };
     for (index, slab) in source.plate_slabs(plate.0, plate.1).into_iter().enumerate() {
-        slab_lid(&slab, &water_at, &mut made.lids);
         let surface = Surface::read(&slab.surface);
         let treads = wearing(&surface, &mut made);
         if slab.kind.as_deref() == Some("stairs") {

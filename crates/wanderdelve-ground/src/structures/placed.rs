@@ -111,6 +111,13 @@ impl PlacedStructure {
         (tops, slopes)
     }
 
+    /// The lowest face of its hull, if it's a ship, over continent (x, z), in continent feet: over
+    /// it the water's kept out.
+    pub fn hull_floor(&self, x: f64, z: f64) -> Option<f64> {
+        let (lx, lz) = self.local(x, z);
+        self.prepared.hull_floor(lx, lz).map(|y| y + self.at[1])
+    }
+
     /// Whether it runs into an upright cylinder at continent (x, z).
     pub fn hits_trunk(&self, x: f64, z: f64, radius: f64, ground: f64, top: f64) -> bool {
         let (lx, lz) = self.local(x, z);

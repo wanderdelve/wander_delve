@@ -188,6 +188,9 @@ fn placed_slab(s: &Map<String, Value>, at: [f64; 3], turn: f64) -> Option<Map<St
     let (ax, ay, az) = (a.first()?.as_f64()?, a.get(1)?.as_f64()?, a.get(2)?.as_f64()?);
     let [x, z] = turner(at, turn)([ax, az]);
     let mut out = s.clone();
+    for gone in crate::slabs::DROPPED {
+        out.remove(gone);
+    }
     out.insert(
         "at".into(),
         serde_json::json!([round(x), round(ay + at[1]), round(z)]),

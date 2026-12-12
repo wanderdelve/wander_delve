@@ -67,12 +67,10 @@ pub(crate) fn mesh_reaches(m: &NavMesh, from: i32, to: i32) -> bool {
 #[test]
 fn deck() {
     let m = slab_mesh_of(&[
-        r#"{"at":[0,3,0],"turn":[0,0,0],"outline":[[0,0],[10,0],[10,20],[0,20]],"holes":[[[4,4],[6,4],[6,6],[4,6]]],"thickness":1}"#,
+        r#"{"at":[0,3,0],"turn":[0,0,0],"outline":[[0,0],[10,0],[10,20],[0,20]],"thickness":1}"#,
     ]);
     let h = mesh_height(&m, 2.0, 3.5, 15.0);
     assert!(near(h, 3.0), "the deck's top at {h}, want 3");
-    let h = mesh_height(&m, 5.0, 3.5, 5.0);
-    assert!(h.is_nan(), "a piece in the deck's hole, at {h}");
     let h = mesh_height(&m, 12.0, 3.5, 5.0);
     assert!(h.is_nan(), "a piece off the deck, at {h}");
     assert!(

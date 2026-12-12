@@ -237,8 +237,7 @@ pub(crate) fn walkable_faces(s: &Slab) -> Vec<SlabFace<'_>> {
         if (h == 0.0 && up[1] < least - 1e-9) || (h != 0.0 && -up[1] < least - 1e-9) {
             continue;
         }
-        let holes: Vec<_> = s.holes.iter().map(|hole| ring(hole, h)).collect();
-        if let Some(f) = face(Some(s), &ring(&s.outline, h), &holes) {
+        if let Some(f) = face(Some(s), &ring(&s.outline, h), &[]) {
             out.push(f);
         }
     }

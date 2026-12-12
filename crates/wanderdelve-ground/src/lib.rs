@@ -332,16 +332,14 @@ impl Ground {
                 }
             }
         };
-        let mut hulls = Vec::new();
         self.each_slab_near(x, z, 0.0, |slab| {
             let (tops, slopes) = slab.foothold_slopes(x, z, mob);
             hold(tops, slopes);
-            hulls.extend(slab.hull_top(x, z));
         })?;
-        s.hulls = hulls;
         for st in &under {
             let (tops, slopes) = st.foothold_slopes(x, z, mob);
             hold(tops, slopes);
+            s.hulls.extend(st.hull_floor(x, z));
         }
         // And objects' faces flat enough, a crate's top or a log's (solids.rs).
         self.each_solid_at(x, z, |solid| {
