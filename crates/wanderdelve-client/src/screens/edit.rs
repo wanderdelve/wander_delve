@@ -28,6 +28,8 @@ use crate::screens::playing::{PlayingScreen, Starter};
 use crate::solo::Host;
 use crate::{Shared, WorldView, theme};
 use wanderdelve_edit::Editing;
+use wanderdelve_edit::biomes::climate::{Area, Climate};
+use wanderdelve_edit::biomes::kinds::Kind as GroundKind;
 use wanderdelve_edit::erosion::flow::Flow;
 use wanderdelve_edit::erosion::job::{Job, Stage};
 use wanderdelve_edit::erosion::{Pass, Style};
@@ -95,6 +97,11 @@ pub struct EditScreen {
     flow_shown: Option<FlowShown>,
     /// The Biome tool: what it paints and how.
     biome: BiomeTool,
+    /// The Climates tool: the area being laid, the climate it's to have, and whether the picks
+    /// show.
+    climate_area: Polygon,
+    area_climate: Climate,
+    picks_open: bool,
 }
 
 /// The Flow tool's overlay, where it was made round and the edits of the flow it shows.
@@ -120,6 +127,37 @@ fn band(
         ui.add(egui::DragValue::new(lo).range(range.clone()));
         ui.label("to");
         ui.add(egui::DragValue::new(hi).range(range));
+    }
+}
+
+/// What a climate's called.
+fn climate_name(climate: Climate) -> &'static str {
+    match climate {
+        Climate::Cold => "Cold",
+        Climate::Temperate => "Temperate",
+        Climate::Hot => "Hot",
+        Climate::Dry => "Dry",
+    }
+}
+
+/// What a kind of ground's called.
+fn kind_label(kind: GroundKind) -> &'static str {
+    match kind {
+        GroundKind::Flat => "Flat",
+        GroundKind::Steep => "Steep",
+        GroundKind::Wet => "Wet",
+        GroundKind::Shore => "Shore",
+        GroundKind::High => "High",
+    }
+}
+
+/// The colour a climate's areas are outlined in.
+fn climate_colour(climate: Climate) -> egui::Color32 {
+    match climate {
+        Climate::Cold => egui::Color32::from_rgb(170, 210, 255),
+        Climate::Temperate => egui::Color32::from_rgb(150, 230, 140),
+        Climate::Hot => egui::Color32::from_rgb(255, 170, 110),
+        Climate::Dry => egui::Color32::from_rgb(235, 215, 140),
     }
 }
 
@@ -194,6 +232,9 @@ impl EditScreen {
             flowing: None,
             flow_shown: None,
             biome: BiomeTool::default(),
+            climate_area: Polygon::default(),
+            area_climate: Climate::Cold,
+            picks_open: false,
         }
     }
 
@@ -230,6 +271,9 @@ impl EditScreen {
             flowing: None,
             flow_shown: None,
             biome: BiomeTool::default(),
+            climate_area: Polygon::default(),
+            area_climate: Climate::Cold,
+            picks_open: false,
         };
         screen.opened_with(None);
         screen
@@ -502,6 +546,10 @@ impl EditScreen {
                 self.biome_tools(ui);
                 return;
             }
+            if self.brush.tool == Tool::Climate {
+                self.climate_tools(ui);
+                return;
+            }
             if self.brush.tool == Tool::Flow {
                 if self.flowing.is_some() {
                     ui.spinner();
@@ -748,6 +796,115 @@ impl EditScreen {
         }
     }
 
+    /// The Climates tool's settings: the Land's climate, its picks, the area being laid and the
+    /// climate it's to have, and the areas there are.
+    fn climate_tools(&mut self, ui: &mut egui::Ui) {
+        if let Some(problem) = &self.biome_problem {
+            ui.label(format!("The Land's biomes couldn't be read: {problem}"));
+            return;
+        }
+        let Some(editing) = &mut self.editing else {
+            return;
+        };
+        let mut climate = editing.climate();
+        egui::ComboBox::from_label("Land's climate")
+            .selected_text(climate_name(climate))
+            .show_ui(ui, |ui| {
+                for c in Climate::ALL {
+                    ui.selectable_value(&mut climate, c, climate_name(c));
+                }
+            });
+        if climate != editing.climate() {
+            self.problem = editing.set_climate(climate).err();
+        }
+        ui.toggle_value(&mut self.picks_open, "Biomes for each…")
+            .on_hover_text("Which biome each climate gives each kind of ground");
+        ui.separator();
+        egui::ComboBox::from_label("New area's climate")
+            .selected_text(climate_name(self.area_climate))
+            .show_ui(ui, |ui| {
+                for c in Climate::ALL {
+                    ui.selectable_value(&mut self.area_climate, c, climate_name(c));
+                }
+            });
+        if ui
+            .add_enabled(!self.climate_area.is_empty(), egui::Button::new("Clear points"))
+            .clicked()
+        {
+            self.climate_area.clear();
+        }
+        let ring = self.climate_area.ring();
+        let add = ui
+            .add_enabled(ring.is_some(), egui::Button::new("Add area"))
+            .on_disabled_hover_text("Click three points round the ground first");
+        if let (true, Some(ring)) = (add.clicked(), ring) {
+            let points = ring.iter().map(|p| (p[0], p[1])).collect();
+            let area = Area {
+                climate: self.area_climate,
+                points,
+            };
+            self.problem = editing.add_climate_area(area).err();
+            self.climate_area.clear();
+        }
+        for (id, area) in editing.climate_areas() {
+            let label = format!("Remove {id}, {}", climate_name(area.climate));
+            if ui.button(label).on_hover_text("Take this area away").clicked() {
+                self.problem = editing.remove_climate_area(&id).err();
+            }
+        }
+    }
+
+    /// The window of each climate's biome for each kind of ground, while it's open.
+    fn picks_window(&mut self, ctx: &egui::Context) {
+        let (true, Some(editing)) = (
+            self.picks_open && self.brush.tool == Tool::Climate,
+            &mut self.editing,
+        ) else {
+            return;
+        };
+        let mut open = true;
+        let mut chosen = None;
+        egui::Window::new("Biomes for each climate and kind of ground")
+            .open(&mut open)
+            .collapsible(false)
+            .show(ctx, |ui| {
+                egui::Grid::new("picks").striped(true).show(ui, |ui| {
+                    ui.label("");
+                    for kind in GroundKind::ALL {
+                        ui.label(kind_label(kind));
+                    }
+                    ui.end_row();
+                    for climate in Climate::ALL {
+                        ui.label(climate_name(climate));
+                        for kind in GroundKind::ALL {
+                            let picked = editing.picked(climate, kind);
+                            let shown = picked.as_deref().unwrap_or("as flat");
+                            let named = format!("{} {}", climate_name(climate), kind_label(kind));
+                            egui::ComboBox::from_id_salt((climate, kind))
+                                .selected_text(shown)
+                                .show_ui(ui, |ui| {
+                                    for name in editing.fitting_biomes(climate, kind) {
+                                        let on = picked.as_deref() == Some(name.as_str());
+                                        if ui.selectable_label(on, &name).clicked() {
+                                            chosen = Some((climate, kind, name));
+                                        }
+                                    }
+                                })
+                                .response
+                                .widget_info(|| {
+                                    egui::WidgetInfo::labeled(egui::Role::ComboBox, true, &named)
+                                });
+                        }
+                        ui.end_row();
+                    }
+                });
+            });
+        self.picks_open = open;
+        if let Some((climate, kind, name)) = chosen {
+            self.problem = editing.set_pick(climate, kind, &name).err();
+        }
+    }
+
     /// The keys the bar's buttons name.
     fn keys(&mut self, ui: &egui::Ui) {
         if ui.ctx().egui_wants_keyboard_input() || self.busy() {
@@ -913,6 +1070,24 @@ impl EditScreen {
                 _ => {}
             }
         }
+        if self.brush.tool == Tool::Climate {
+            let editing = self.editing.as_ref().expect("open");
+            let view = Seen {
+                camera: &camera,
+                rect,
+                editing,
+            };
+            let hit = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
+            match pointer.map(|p| [p.x, p.y]) {
+                Some(at) if pressed && response.hovered() => self.climate_area.press(&view, at, hit),
+                _ if released => self.climate_area.release(),
+                _ if down => self.climate_area.drag_to(hit),
+                _ if response.secondary_clicked() => {
+                    self.climate_area.take_last();
+                }
+                _ => {}
+            }
+        }
         if self.brush.tool == Tool::Biome && self.biome_problem.is_none() {
             let editing = self.editing.as_mut().expect("open");
             let here = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
@@ -947,6 +1122,7 @@ impl EditScreen {
         let editing = self.editing.as_mut().expect("open");
         if self.brush.tool != Tool::Ridge
             && self.brush.tool != Tool::Biome
+            && self.brush.tool != Tool::Climate
             && !self.brush.tool.erodes()
             && pressed
             && response.hovered()
@@ -1013,7 +1189,11 @@ impl EditScreen {
             let mesh = disc(radius, inner, 0.0, std::f32::consts::TAU, center, 0.0, &height);
             area(Arc::new(mesh), center + Vec3::Y * lift(center), 0.0, color, 0.85)
         };
-        let biome_ring = self.brush.tool != Tool::Biome || self.biome.how == How::Brush;
+        let biome_ring = match self.brush.tool {
+            Tool::Biome => self.biome.how == How::Brush,
+            Tool::Climate => false,
+            _ => true,
+        };
         let ringed =
             !matches!(self.brush.tool, Tool::Ridge | Tool::Flow) && !self.brush.tool.erodes() && biome_ring;
         if let Some(at) = cursor.filter(|_| ringed) {
@@ -1066,6 +1246,22 @@ impl EditScreen {
             self.biome
                 .area
                 .draw(ui.painter(), &view, to, egui::Color32::from_rgb(170, 240, 140));
+        }
+        if self.brush.tool == Tool::Climate {
+            let editing = self.editing.as_ref().expect("open");
+            let view = Seen {
+                camera: &camera,
+                rect,
+                editing,
+            };
+            for (_, area) in editing.climate_areas() {
+                let mut laid = Polygon::default();
+                laid.points = area.points.iter().map(|&(x, z)| [x, z]).collect();
+                laid.draw(ui.painter(), &view, None, climate_colour(area.climate));
+            }
+            let to = pointer.filter(|_| over);
+            self.climate_area
+                .draw(ui.painter(), &view, to, egui::Color32::WHITE);
         }
         let help: Vec<&str> = match self.brush.tool {
             Tool::Ridge => self.ridge.help().to_vec(),
@@ -1131,6 +1327,7 @@ impl Screen for EditScreen {
         self.opened(ui.ctx(), shared.folders.packages());
         self.show_biomes();
         self.take_job();
+        self.picks_window(ui.ctx());
         // Escape is Back, which asks first when there are changes not saved.
         let mut escaped = ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
         // Escape stops laying a ridge, or lets go of its point, before it's Back.
@@ -1145,6 +1342,9 @@ impl Screen for EditScreen {
             escaped = false;
         }
         if escaped && self.brush.tool == Tool::Biome && self.biome.area.take_last() {
+            escaped = false;
+        }
+        if escaped && self.brush.tool == Tool::Climate && self.climate_area.take_last() {
             escaped = false;
         }
         let mut nav = self.bar(ui, &shared.folders.packages());

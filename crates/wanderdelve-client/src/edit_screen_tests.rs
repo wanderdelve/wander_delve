@@ -487,3 +487,35 @@ fn the_biome_tool_fills_ground_with_a_biome_and_undoes_it() {
         "one undo took it back"
     );
 }
+
+#[test]
+fn the_climates_tool_adds_and_takes_away_areas_and_shows_the_picks() {
+    let (dir, installed) = with_biomes();
+    let hills = dir.path().join("hills");
+    let mut editing = Editing::open(&hills, None).unwrap();
+    editing.read_biomes(&[installed]).unwrap();
+    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
+    harness.run();
+    let at = middle(&harness);
+    click(&mut harness, "Climates");
+    wait_for(&mut harness, Tool::Climate.tip());
+    assert!(disabled(&harness, "Add area"));
+    for d in [
+        egui::vec2(-60.0, -40.0),
+        egui::vec2(60.0, -40.0),
+        egui::vec2(0.0, 60.0),
+    ] {
+        hold(&mut harness, at + d);
+    }
+    click(&mut harness, "Add area");
+    wait_for(&mut harness, "Remove climate1, Cold");
+    assert!(disabled(&harness, "Add area"), "the points are cleared");
+    click(&mut harness, "Remove climate1, Cold");
+    assert!(harness.query_by_label("Remove climate1, Cold").is_none());
+    click(&mut harness, "Biomes for each…");
+    wait_for(&mut harness, "Biomes for each climate and kind of ground");
+    assert!(
+        harness.query_by_label("Temperate Flat").is_some(),
+        "a list for each climate and kind"
+    );
+}
