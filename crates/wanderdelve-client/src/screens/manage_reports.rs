@@ -96,10 +96,7 @@ impl ReportsTab {
                 },
             );
         });
-        if let Some(problem) = &self.problem {
-            ui.add_space(8.0);
-            ui.label(theme::muted(problem));
-        }
+        super::manage_parts::problem(ui, &self.problem);
     }
 
     fn report_pane(&mut self, ui: &mut egui::Ui, target: &Target, report: &Report) {

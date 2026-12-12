@@ -8,7 +8,6 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use egui::RichText;
 use wanderdelve_server::admin::GameShown;
 
 use crate::loading::{Fetched, Loading};
@@ -69,14 +68,8 @@ impl PackagesTab {
         ui.label(theme::section("Packages"));
         for (pin, have) in &game.packages {
             ui.horizontal(|ui| {
-                if pin.slug == game.world {
-                    ui.label(format!("World {} {}", pin.slug, pin.version));
-                    if let Some(newer) = &game.newer_world {
-                        ui.label(RichText::new(format!("{newer} is installed")).color(theme::ACCENT));
-                    }
-                } else {
-                    ui.label(format!("{} {}", pin.slug, pin.version));
-                }
+                let newer = game.newer_world.as_deref();
+                super::manage_parts::package(ui, pin, pin.slug == game.world, newer);
                 if *have {
                     ui.label(theme::muted("installed"));
                     return;
@@ -104,10 +97,7 @@ impl PackagesTab {
                 }
             });
         }
-        if let Some(problem) = &self.problem {
-            ui.add_space(8.0);
-            ui.label(theme::muted(problem));
-        }
+        super::manage_parts::problem(ui, &self.problem);
     }
 }
 

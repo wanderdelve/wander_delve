@@ -6,6 +6,7 @@
 use egui::{RichText, Vec2};
 use wanderdelve_game::installed::Installed;
 
+use super::manage_parts as parts;
 use super::manage_remote::RemoteGames;
 use super::manage_target::Target;
 use crate::loading::{Fetched, Loading};
@@ -151,19 +152,7 @@ impl ManageScreen {
         }
         for row in &games {
             let picked = self.pane == Pane::Game(row.folder.clone());
-            let mut name = RichText::new(&row.name).size(16.0);
-            if picked {
-                name = name.color(theme::ACCENT);
-            }
-            let mut button = egui::Button::new(name)
-                .right_text(theme::muted(row.summary()))
-                .min_size(Vec2::new(ui.available_width(), 48.0));
-            if picked {
-                button = button
-                    .fill(theme::SELECTED)
-                    .stroke(egui::Stroke::new(1.0, theme::ACCENT));
-            }
-            if ui.add(button).clicked() {
+            if parts::game_button(ui, &row.name, row.summary(), picked).clicked() {
                 self.pane = Pane::Game(row.folder.clone());
                 self.problem = None;
                 self.forget_users();
@@ -180,19 +169,7 @@ impl ManageScreen {
         }
         for (addr, name, summary) in remotes {
             let picked = self.pane == Pane::Remote(addr.clone());
-            let mut text = RichText::new(&name).size(16.0);
-            if picked {
-                text = text.color(theme::ACCENT);
-            }
-            let mut button = egui::Button::new(text)
-                .right_text(theme::muted(summary))
-                .min_size(Vec2::new(ui.available_width(), 48.0));
-            if picked {
-                button = button
-                    .fill(theme::SELECTED)
-                    .stroke(egui::Stroke::new(1.0, theme::ACCENT));
-            }
-            if ui.add(button).clicked() {
+            if parts::game_button(ui, &name, summary, picked).clicked() {
                 self.pane = Pane::Remote(addr);
                 self.problem = None;
                 self.forget_users();
@@ -237,12 +214,7 @@ impl ManageScreen {
         }
         self.export_row(ui, shared, &row);
         ui.add_space(8.0);
-        ui.horizontal(|ui| {
-            ui.selectable_value(&mut self.tab, Tab::Packages, "Packages");
-            ui.selectable_value(&mut self.tab, Tab::Users, "Users and characters");
-            ui.selectable_value(&mut self.tab, Tab::Reports, "Problem reports");
-        });
-        ui.add_space(8.0);
+        self.tabs(ui);
         let target = Target::Local(folder.to_path_buf());
         if self.tab == Tab::Users {
             self.users_tab(ui, &target);
@@ -254,18 +226,12 @@ impl ManageScreen {
         }
         ui.label(theme::section("Packages"));
         let world = row.world().map(|p| p.slug.clone());
+        let newer = row.newer_world.as_ref().map(|v| v.to_string());
         for (pin, have) in &row.packages {
             ui.horizontal(|ui| {
-                let what = if Some(&pin.slug) == world.as_ref() {
-                    format!("World {} {}", pin.slug, pin.version)
-                } else {
-                    format!("{} {}", pin.slug, pin.version)
-                };
-                ui.label(what);
-                if Some(&pin.slug) == world.as_ref()
-                    && let Some(newer) = &row.newer_world
-                {
-                    ui.label(RichText::new(format!("{newer} is installed")).color(theme::ACCENT));
+                let is_world = Some(&pin.slug) == world.as_ref();
+                parts::package(ui, pin, is_world, newer.as_deref());
+                if is_world && let Some(newer) = &newer {
                     ui.add_enabled(false, egui::Button::new(format!("Upgrade to {newer}")))
                         .on_disabled_hover_text("Upgrading a Game isn't built yet.");
                 }
@@ -288,10 +254,17 @@ impl ManageScreen {
                 }
             });
         }
-        if let Some(problem) = &self.problem {
-            ui.add_space(8.0);
-            ui.label(theme::muted(problem));
-        }
+        parts::problem(ui, &self.problem);
+    }
+
+    /// A stopped Game's tabs, to pick between.
+    fn tabs(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.selectable_value(&mut self.tab, Tab::Packages, "Packages");
+            ui.selectable_value(&mut self.tab, Tab::Users, "Users and characters");
+            ui.selectable_value(&mut self.tab, Tab::Reports, "Problem reports");
+        });
+        ui.add_space(8.0);
     }
 
     /// Export…, which writes a stopped Game and its packages as one zip to move it to a server,
@@ -413,20 +386,12 @@ impl ManageScreen {
                 self.remote_tabs(ui, shared, &remote);
             }
         }
-        if let Some(problem) = &self.problem {
-            ui.add_space(8.0);
-            ui.label(theme::muted(problem));
-        }
+        parts::problem(ui, &self.problem);
     }
 
     /// A stopped remote Game's tabs: its packages, its players and their problem reports.
     fn remote_tabs(&mut self, ui: &mut egui::Ui, shared: &Shared, remote: &crate::remote_admin::Remote) {
-        ui.horizontal(|ui| {
-            ui.selectable_value(&mut self.tab, Tab::Packages, "Packages");
-            ui.selectable_value(&mut self.tab, Tab::Users, "Users and characters");
-            ui.selectable_value(&mut self.tab, Tab::Reports, "Problem reports");
-        });
-        ui.add_space(8.0);
+        self.tabs(ui);
         let target = Target::Remote(remote.clone());
         match self.tab {
             Tab::Users => self.users_tab(ui, &target),
@@ -475,10 +440,7 @@ impl ManageScreen {
                 Err(why) => self.problem = Some(why),
             }
         }
-        if let Some(problem) = &self.problem {
-            ui.add_space(8.0);
-            ui.label(theme::muted(problem));
-        }
+        parts::problem(ui, &self.problem);
     }
 
     fn forget_users(&mut self) {
@@ -572,10 +534,7 @@ impl ManageScreen {
                 self.player_pane(ui, target, player);
             });
         });
-        if let Some(problem) = &self.problem {
-            ui.add_space(8.0);
-            ui.label(theme::muted(problem));
-        }
+        parts::problem(ui, &self.problem);
     }
 
     /// How players join: Trusted or Open, with Open's shared password.
