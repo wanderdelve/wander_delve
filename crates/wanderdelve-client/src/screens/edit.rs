@@ -151,10 +151,13 @@ pub struct EditScreen {
     /// The objects last copied, and while they're being pasted, their turn.
     copied: Option<Copied>,
     pasting: Option<f64>,
+    /// The readable fields of the object picked, as they're typed.
+    draft: Option<settings::Draft>,
 }
 
 mod objects;
 mod pick;
+mod settings;
 
 /// The Flow tool's overlay, where it was made round and the edits of the flow it shows.
 struct FlowShown {
@@ -299,6 +302,7 @@ impl EditScreen {
             handles: Handles::default(),
             copied: None,
             pasting: None,
+            draft: None,
         }
     }
 
@@ -350,6 +354,7 @@ impl EditScreen {
             handles: Handles::default(),
             copied: None,
             pasting: None,
+            draft: None,
         };
         screen.opened_with(None);
         screen
@@ -1701,6 +1706,7 @@ impl Screen for EditScreen {
         }
         self.tools(ui);
         self.object_window(ui.ctx(), shared);
+        self.settings_window(ui.ctx());
         self.keys(ui);
         self.view(ui, shared);
         if self.leaving {

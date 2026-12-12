@@ -910,3 +910,76 @@ fn what_s_copied_pastes_a_click_each_till_escape() {
     click(&mut harness, "Undo (Ctrl+Z)");
     assert_eq!(saved(&mut harness, &dir).len(), 4, "each paste undoes alone");
 }
+
+#[test]
+fn one_object_picked_takes_a_label_text_blocking_and_its_height_each_to_undo() {
+    let (dir, mut harness, posts) = two_posts();
+    hold(&mut harness, posts[1]);
+    wait_for(&mut harness, "Picked object");
+    assert!(
+        harness
+            .query_by_label("Its kind isn't in any package, so it's drawn as a pink box")
+            .is_none()
+    );
+    harness.get_by_label("Label").click();
+    harness.run();
+    harness.get_by_label("Label").type_text("Old sign");
+    harness.run();
+    harness.key_press(egui::Key::Tab);
+    harness.run();
+    harness.get_by_label("Text to read, by clicking it").click();
+    harness.run();
+    harness
+        .get_by_label("Text to read, by clicking it")
+        .type_text("Road north");
+    harness.run();
+    harness.key_press(egui::Key::Tab);
+    harness.run();
+    click(&mut harness, "Look");
+    click(&mut harness, "wood");
+    click(&mut harness, "Blocks");
+    click(&mut harness, "Fully");
+    click(&mut harness, "Keep its height");
+    let p = saved(&mut harness, &dir)[1].clone();
+    let settings = p.settings.clone().unwrap();
+    assert_eq!(settings["label"], "Old sign");
+    assert_eq!(
+        (settings["text"].as_str(), settings["look"].as_str()),
+        (Some("Road north"), Some("wood"))
+    );
+    assert!(p.id.is_some(), "settings give it an id");
+    assert_eq!(p.blocking, Some(wanderdelve_source::placements::Blocking::Full));
+    assert_eq!(p.y(), Some(10.0), "kept at its height");
+    wait_for(&mut harness, &format!("Id {}", p.id.as_ref().unwrap()));
+    for _ in 0..3 {
+        click(&mut harness, "Undo (Ctrl+Z)");
+    }
+    let undone = saved(&mut harness, &dir)[1].clone();
+    let settings = undone.settings.clone().unwrap();
+    assert_eq!(
+        (settings["label"].as_str(), settings["text"].as_str()),
+        (Some("Old sign"), Some("Road north"))
+    );
+    assert!(settings.get("look").is_none() && undone.blocking.is_none() && undone.y().is_none());
+    click(&mut harness, "Undo (Ctrl+Z)");
+    click(&mut harness, "Undo (Ctrl+Z)");
+    assert!(
+        saved(&mut harness, &dir)[1].settings.is_none(),
+        "each run of typing undoes whole"
+    );
+}
+
+#[test]
+fn several_objects_picked_block_together() {
+    let (dir, mut harness, posts) = two_posts();
+    let corner = egui::vec2(40.0, 40.0);
+    drag(&mut harness, posts[0] - corner, posts[1] + corner);
+    wait_for(&mut harness, "2 objects picked");
+    click(&mut harness, "Blocks");
+    click(&mut harness, "Not at all");
+    let all = saved(&mut harness, &dir);
+    assert!(
+        all.iter()
+            .all(|p| p.blocking == Some(wanderdelve_source::placements::Blocking::None))
+    );
+}
