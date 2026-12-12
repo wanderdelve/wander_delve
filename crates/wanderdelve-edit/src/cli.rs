@@ -270,6 +270,9 @@ pub enum Command {
     /// Places structures, moves, turns and upgrades them, and takes them away.
     #[command(subcommand)]
     Structure(StructureCommand),
+    /// Lists templates, stamps them, and saves what's picked as one.
+    #[command(subcommand)]
+    Template(TemplateCommand),
     /// Paints biomes on the Land's 64 ft squares and works its cells' terrain out from them.
     #[command(subcommand)]
     Biome(BiomeCommand),
@@ -712,6 +715,67 @@ pub enum StructureCommand {
     },
 }
 
+/// What `template` does.
+#[derive(Subcommand, Debug)]
+pub enum TemplateCommand {
+    /// Lists the templates the package and those it's read among have. Changes nothing.
+    List {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+    },
+    /// Stamps a template, its anchor on the ground's mean under it or at a height of its own: its
+    /// slabs and objects copied in and its structures placed, all or none. Saves the Land and
+    /// prints what it placed.
+    Stamp {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+        /// The template: another package's, `<slug>:<id>`, or by bare id one of the package's.
+        #[arg(long)]
+        template: String,
+        /// Where its anchor stands, X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: [f64; 2],
+        /// A height of its own, feet, rather than on the ground.
+        #[arg(long, allow_hyphen_values = true)]
+        y: Option<f64>,
+        /// Degrees.
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+        turn: f64,
+    },
+    /// Saves what's picked as a template of the package's, written at once. Prints its id.
+    Save {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+        /// Its name.
+        #[arg(long)]
+        name: String,
+        /// The collection it's in.
+        #[arg(long)]
+        collection: Option<String>,
+        /// An object in it, X,Z: the one nearest, within 1 ft.
+        #[arg(long = "pick", value_parser = place, allow_hyphen_values = true)]
+        picks: Vec<[f64; 2]>,
+        /// A structure in it, by id.
+        #[arg(long = "structure")]
+        structures: Vec<String>,
+        /// A slab in it, by id.
+        #[arg(long = "slab")]
+        slabs: Vec<String>,
+        /// Keeps the ground's heights under it.
+        #[arg(long)]
+        with_ground: bool,
+        /// One of the package's templates it replaces, by id.
+        #[arg(long)]
+        replacing: Option<String>,
+    },
+}
+
 /// The objects `picks` name: each the one nearest it, within 1 ft.
 fn picked(
     editing: &crate::Editing,
@@ -1011,6 +1075,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Water(WaterCommand::Drain { land, at }) => brush_ops(&land, vec![Op::Drain { at }]),
         Command::Object(c) => object(c),
         Command::Structure(c) => structure(c),
+        Command::Template(c) => template(c),
         Command::Biome(BiomeCommand::Paint {
             on,
             biome,
@@ -1305,21 +1370,72 @@ fn object(command: ObjectCommand) -> Result<Printed> {
     }
 }
 
+/// The Land on `land` open, among the packages `among` names.
+fn opened_among(land: &OnLand, among: &Among) -> Result<crate::Editing> {
+    let mut editing = editing(land)?;
+    if let Some(packages) = &among.packages {
+        editing
+            .read_biomes(std::slice::from_ref(packages))
+            .map_err(anyhow::Error::msg)?;
+    }
+    Ok(editing)
+}
+
+/// Runs a `template` command.
+fn template(command: TemplateCommand) -> Result<Printed> {
+    let msg = anyhow::Error::msg;
+    match command {
+        TemplateCommand::List { land, among } => {
+            let editing = opened_among(&land, &among)?;
+            Printed::json(&serde_json::to_value(editing.templates().map_err(msg)?)?)
+        }
+        TemplateCommand::Stamp {
+            land,
+            among,
+            template,
+            at,
+            y,
+            turn,
+        } => {
+            let mut editing = opened_among(&land, &among)?;
+            let at = match y {
+                Some(y) => vec![at[0], y, at[1]],
+                None => at.to_vec(),
+            };
+            let stamped = editing.stamp_template(&template, &at, turn).map_err(msg)?;
+            editing.save().map_err(msg)?;
+            Printed::json(&serde_json::to_value(stamped)?)
+        }
+        TemplateCommand::Save {
+            land,
+            among,
+            name,
+            collection,
+            picks,
+            structures,
+            slabs,
+            with_ground,
+            replacing,
+        } => {
+            let mut editing = opened_among(&land, &among)?;
+            let objects = picked(&editing, &picks)?;
+            let mut t = editing
+                .capture_template(&name, &objects, &structures, &slabs, with_ground)
+                .map_err(msg)?;
+            t.collection = collection;
+            let id = editing.save_template(t, replacing.as_deref()).map_err(msg)?;
+            Printed::json(&json!({ "id": id }))
+        }
+    }
+}
+
 /// Runs a `structure` command.
 fn structure(command: StructureCommand) -> Result<Printed> {
     let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
         editing.save().map_err(anyhow::Error::msg)?;
         Printed::json(&out)
     };
-    let among = |land: &OnLand, among: &Among| -> Result<crate::Editing> {
-        let mut editing = editing(land)?;
-        if let Some(packages) = &among.packages {
-            editing
-                .read_biomes(std::slice::from_ref(packages))
-                .map_err(anyhow::Error::msg)?;
-        }
-        Ok(editing)
-    };
+    let among = opened_among;
     let msg = anyhow::Error::msg;
     match command {
         StructureCommand::Place {

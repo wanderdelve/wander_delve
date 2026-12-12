@@ -1003,3 +1003,50 @@ fn structure_places_finds_moves_upgrades_and_removes_structures() {
     let read = Package::read(dir.path()).unwrap();
     assert_eq!(read.lands["main"].records.of("placed-structures").count(), 0);
 }
+
+#[test]
+fn template_saves_what_is_picked_lists_it_and_stamps_it() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    for at in ["100,100", "116,100"] {
+        delvedit(&["object", "place", f, "--kind", "stock-objects:rock", "--at", at]).unwrap();
+    }
+    let saved = delvedit(&[
+        "template",
+        "save",
+        f,
+        "--name",
+        "Rocks",
+        "--collection",
+        "wild",
+        "--pick",
+        "100,100",
+        "--pick",
+        "116,100",
+    ])
+    .unwrap();
+    let id = saved["id"].as_str().unwrap().to_string();
+    let listed = delvedit(&["template", "list", f]).unwrap();
+    assert_eq!(listed[0]["id"], id.as_str());
+    assert_eq!(listed[0]["collection"], "wild");
+    let stamped = delvedit(&[
+        "template",
+        "stamp",
+        f,
+        "--template",
+        &id,
+        "--at",
+        "300,300",
+        "--turn",
+        "90",
+    ])
+    .unwrap();
+    assert_eq!(stamped["at"], json!([300.0, 10.0, 300.0]));
+    assert_eq!(stamped["objects"].as_array().unwrap().len(), 2);
+    assert!(
+        delvedit(&["template", "save", f, "--name", "None"]).is_err(),
+        "nothing picked"
+    );
+    let read = Package::read(dir.path()).unwrap();
+    assert_eq!(read.lands["main"].placements.all().count(), 4);
+}

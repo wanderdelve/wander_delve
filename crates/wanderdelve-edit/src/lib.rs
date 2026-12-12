@@ -50,6 +50,9 @@ mod scatter_tests;
 pub mod surface;
 #[cfg(test)]
 mod surface_tests;
+pub mod templates;
+#[cfg(test)]
+mod templates_tests;
 pub mod terrain;
 #[cfg(test)]
 mod terrain_tests;

@@ -45,6 +45,23 @@ pub struct StructurePlacement {
     pub template: Option<String>,
 }
 
+/// A record with an id of its own.
+pub(crate) trait Identified {
+    fn id(&self) -> &str;
+}
+
+impl Identified for StructurePlacement {
+    fn id(&self) -> &str {
+        &self.id
+    }
+}
+
+impl Identified for Map<String, Value> {
+    fn id(&self) -> &str {
+        self.get("id").and_then(Value::as_str).unwrap_or_default()
+    }
+}
+
 /// The structures' plans placed structures name, read as they're asked for.
 #[derive(Default)]
 pub struct Plans {
@@ -347,6 +364,17 @@ impl Editing {
     /// Stands `now` in the Land, in place of any with their ids, and takes `gone` away, in the
     /// stroke: refused, changing nothing, where one of `now` would overlap another standing.
     fn stand(&mut self, now: Vec<StructurePlacement>, gone: &[StructurePlacement]) -> Result<(), String> {
+        self.clash(&now, gone)?;
+        self.put_rows(KIND, &now, gone)
+    }
+
+    /// Why structures `now` can't stand, in place of any with their ids, with `gone` taken away:
+    /// one would overlap another standing, or one of the others, or its structure can't be read.
+    pub(crate) fn clash(
+        &mut self,
+        now: &[StructurePlacement],
+        gone: &[StructurePlacement],
+    ) -> Result<(), String> {
         let leaving: BTreeSet<&str> = now.iter().chain(gone).map(|p| p.id.as_str()).collect();
         let standing: Vec<StructurePlacement> = self
             .structures()
@@ -354,7 +382,7 @@ impl Editing {
             .filter(|p| !leaving.contains(p.id.as_str()))
             .collect();
         let mut covers = Vec::new();
-        for p in &now {
+        for p in now {
             self.plan(&p.structure)?;
             covers.push(self.cover_of(p));
         }
@@ -375,14 +403,25 @@ impl Editing {
                 }
             }
         }
+        Ok(())
+    }
+
+    /// Sets the Land's records of kind `kind` to `now`, in place of any with their ids, and takes
+    /// `gone` away, in the stroke, showing the structures as they then stand.
+    pub(crate) fn put_rows<T: Serialize + Identified>(
+        &mut self,
+        kind: &str,
+        now: &[T],
+        gone: &[T],
+    ) -> Result<(), String> {
         let rows: Vec<(String, Option<Map<String, Value>>)> = gone
             .iter()
-            .map(|p| (p.id.clone(), None))
+            .map(|p| (p.id().to_string(), None))
             .chain(now.iter().map(|p| {
                 let Ok(Value::Object(r)) = serde_json::to_value(p) else {
-                    unreachable!("a placement is an object")
+                    unreachable!("a record is an object")
                 };
-                (p.id.clone(), Some(r))
+                (p.id().to_string(), Some(r))
             }))
             .collect();
         let stroke = self.stroke.get_or_insert_with(Default::default);
@@ -394,7 +433,7 @@ impl Editing {
             .records;
         for (id, row) in rows {
             stroke
-                .set_row(records, KIND, &id, row)
+                .set_row(records, kind, &id, row)
                 .map_err(|e| e.to_string())?;
         }
         self.rows_changed = true;
@@ -439,7 +478,7 @@ fn own_name(slug: &str, id: &str) -> String {
 
 /// A new id for a structure placed at `at`, eight letters and digits from where it stands so it's
 /// the same each time, none of those `taken`, which it joins.
-fn new_id(structure: &str, at: [f64; 3], taken: &mut BTreeSet<String>) -> String {
+pub(crate) fn new_id(structure: &str, at: [f64; 3], taken: &mut BTreeSet<String>) -> String {
     const DIGITS: &[u8] = b"0123456789abcdefghijklmnopqrstuvwxyz";
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for b in format!("{structure}{at:?}").bytes() {
