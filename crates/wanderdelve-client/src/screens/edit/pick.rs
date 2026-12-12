@@ -9,12 +9,13 @@ use wanderdelve_source::placements::Placement;
 
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
+use crate::editor::handles::{Change, FREE_DEG};
 use crate::editor::pick::FARTHEST_FT;
 use crate::editor::selection::holds;
 use crate::editor::view::View;
 
-/// How far C and V turn what's picked, degrees.
-const TURN_KEY_DEG: f64 = 22.5;
+/// How far C and V turn what's picked, degrees, unless it turns freely.
+pub(super) const TURN_KEY_DEG: f64 = 22.5;
 /// How far the up and down arrows raise and lower it, ft.
 const RAISE_FT: f64 = 0.5;
 /// How far a drag goes before it moves anything, ft.
@@ -55,7 +56,7 @@ fn ray(camera: &Camera, rect: egui::Rect, p: egui::Pos2) -> Vec3 {
 }
 
 /// Where the way through `p` meets the level at height `y`, x and z in feet.
-fn on_level(camera: &Camera, rect: egui::Rect, p: egui::Pos2, y: f64) -> Option<[f64; 2]> {
+pub(super) fn on_level(camera: &Camera, rect: egui::Rect, p: egui::Pos2, y: f64) -> Option<[f64; 2]> {
     let way = ray(camera, rect, p);
     let t = (y as f32 - camera.at.y) / way.y;
     (t > 0.0 && t < FARTHEST_FT).then(|| {
@@ -98,6 +99,21 @@ impl EditScreen {
         let Some(at) = pointer.at else {
             return;
         };
+        if pointer.pressed && hovered && self.press_handle(camera, rect, at) {
+            return;
+        }
+        if self.handles.holding() {
+            if pointer.down {
+                self.drag_handle(camera, rect, at);
+            }
+            if pointer.released
+                && self.handles.release()
+                && let Some(editing) = &mut self.editing
+            {
+                editing.end_stroke();
+            }
+            return;
+        }
         if pointer.pressed && hovered {
             let hit = self.object_under(camera, rect, at, pointer.ground);
             let start = hit.as_ref().and_then(|p| self.foot(p));
@@ -149,6 +165,78 @@ impl EditScreen {
         }
     }
 
+    /// The middle of what's picked, where its handles are: x, y and z in feet.
+    pub(super) fn picked_middle(&self) -> Option<[f64; 3]> {
+        let feet: Vec<[f64; 3]> = self.pick.picked.iter().filter_map(|p| self.foot(p)).collect();
+        if feet.is_empty() {
+            return None;
+        }
+        let n = feet.len() as f64;
+        let sum = feet
+            .iter()
+            .fold([0.0; 3], |s, f| [s[0] + f[0], s[1] + f[1], s[2] + f[2]]);
+        Some(sum.map(|v| v / n))
+    }
+
+    /// A press at `at` on a handle takes it. Gives whether it did.
+    fn press_handle(&mut self, camera: &Camera, rect: egui::Rect, at: egui::Pos2) -> bool {
+        let (Some(middle), Some(editing)) = (self.picked_middle(), &self.editing) else {
+            return false;
+        };
+        let view = Seen {
+            camera,
+            rect,
+            editing,
+        };
+        self.handles.press(&view, middle, [at.x, at.y])
+    }
+
+    /// Moves or turns what's picked as the handle held is dragged to `at`, as one change to undo.
+    fn drag_handle(&mut self, camera: &Camera, rect: egui::Rect, at: egui::Pos2) {
+        let Some(editing) = &mut self.editing else {
+            return;
+        };
+        let change = {
+            let view = Seen {
+                camera,
+                rect,
+                editing,
+            };
+            self.handles.drag_to(&view, [at.x, at.y])
+        };
+        let done = match change {
+            Some(Change::Move([x, y, z])) => editing.move_objects(&self.pick.picked, [x, z], y, 0.0, None),
+            Some(Change::Turn(deg)) => editing.move_objects(&self.pick.picked, [0.0, 0.0], 0.0, deg, None),
+            None => return,
+        };
+        match done {
+            Ok(after) => self.pick.picked = after,
+            Err(e) => self.problem = Some(e),
+        }
+    }
+
+    /// The Pick tool's settings: how many are picked, and whether they turn freely.
+    pub(super) fn pick_tools(&mut self, ui: &mut egui::Ui) {
+        let n = self.pick.picked.len();
+        ui.label(match n {
+            0 => "Nothing picked".to_string(),
+            1 => "1 picked".to_string(),
+            n => format!("{n} picked"),
+        });
+        self.turn_tools(ui);
+    }
+
+    /// Whether things turn freely, by the ring and by C and V.
+    pub(super) fn turn_tools(&mut self, ui: &mut egui::Ui) {
+        ui.checkbox(&mut self.handles.free, "Turn freely")
+            .on_hover_text("Turn by 64ths of a turn rather than 22.5°");
+    }
+
+    /// How far C and V turn things, degrees.
+    pub(super) fn turn_step(&self) -> f64 {
+        if self.handles.free { FREE_DEG } else { TURN_KEY_DEG }
+    }
+
     /// Moves what's picked to follow the pointer at `at`, over the level it started at, in
     /// quarter feet, as one change to undo.
     fn drag_picked(&mut self, camera: &Camera, rect: egui::Rect, at: egui::Pos2) {
@@ -182,7 +270,7 @@ impl EditScreen {
     /// The Pick tool's keys: C and V turn what's picked about its middle, the up and down arrows
     /// raise and lower it, and Delete, Backspace or X take it away, each one change to undo.
     pub(super) fn pick_keys(&mut self, ui: &egui::Ui) {
-        if self.pick.is_empty() || self.moving.is_some() {
+        if self.pick.is_empty() || self.moving.is_some() || self.handles.holding() {
             return;
         }
         let (c, v, up, down, gone) = ui.input_mut(|i| {
@@ -195,10 +283,11 @@ impl EditScreen {
                 key(Key::Delete) | key(Key::Backspace) | key(Key::X),
             )
         });
+        let step = self.turn_step();
         let Some(editing) = &mut self.editing else {
             return;
         };
-        let turn = TURN_KEY_DEG * (f64::from(u8::from(c)) - f64::from(u8::from(v)));
+        let turn = step * (f64::from(u8::from(c)) - f64::from(u8::from(v)));
         let dy = RAISE_FT * (f64::from(u8::from(up)) - f64::from(u8::from(down)));
         let done = if gone {
             editing.remove_objects(&self.pick.picked).map(|_| {

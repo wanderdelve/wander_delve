@@ -9,6 +9,11 @@ pub trait View {
     fn ground(&self, at: [f64; 2]) -> f64;
     /// How many feet one point of the screen covers at x, z at height `y`.
     fn feet_per_point(&self, at: [f64; 2], y: f64) -> f64;
+    /// Where the way through `at` on the screen meets the level at height `y`, x and z in feet,
+    /// or None where it doesn't, or the view can't say.
+    fn on_level(&self, _at: [f32; 2], _y: f64) -> Option<[f64; 2]> {
+        None
+    }
 }
 
 /// How far apart two places on the screen are, points.

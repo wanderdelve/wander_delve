@@ -841,3 +841,31 @@ fn a_box_picks_every_object_in_it_and_shift_click_takes_one_back() {
     assert_eq!(left.len(), 1, "only the other taken away");
     assert_eq!(left[0].lift, 0.5);
 }
+
+#[test]
+fn an_arrow_handle_moves_whats_picked_along_it_and_turning_freely_turns_by_64ths() {
+    let (dir, mut harness, posts) = two_posts();
+    let before = saved(&mut harness, &dir);
+    hold(&mut harness, posts[1]);
+    wait_for(&mut harness, "1 picked");
+    // East's to the left, the view looking north.
+    let arrow = posts[1] - egui::vec2(30.0, 0.0);
+    drag(&mut harness, arrow, arrow - egui::vec2(40.0, 0.0));
+    let after = saved(&mut harness, &dir);
+    assert!(
+        after[1].x() > before[1].x(),
+        "{:?} to {:?}",
+        before[1].at,
+        after[1].at
+    );
+    assert_eq!((after[1].z(), after[1].turn), (before[1].z(), before[1].turn));
+    assert_eq!(after[0], before[0]);
+    click(&mut harness, "Undo (Ctrl+Z)");
+    assert_eq!(saved(&mut harness, &dir), before, "the drag undoes whole");
+    hold(&mut harness, posts[1]);
+    click(&mut harness, "Turn freely");
+    harness.key_press(egui::Key::V);
+    harness.run();
+    let turned = saved(&mut harness, &dir);
+    assert_eq!(turned[1].turn, (before[1].turn - 5.625).rem_euclid(360.0));
+}

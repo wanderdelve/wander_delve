@@ -18,6 +18,7 @@ use crate::editor::brush::{Brush, Tool, radii};
 use crate::editor::flow;
 use crate::editor::fly::{Fly, Moving};
 use crate::editor::grow_tool::{GrowTool, Over};
+use crate::editor::handles::Handles;
 use crate::editor::object_tool::ObjectTool;
 use crate::editor::paint_tool::PaintTool;
 use crate::editor::pick::ground_hit;
@@ -144,6 +145,8 @@ pub struct EditScreen {
     /// The Pick tool: the objects picked, and their dragging.
     pick: Selection<Placement>,
     moving: Option<pick::Moving>,
+    /// The handles that move and turn what's picked, and whether things turn freely.
+    handles: Handles,
 }
 
 mod objects;
@@ -289,6 +292,7 @@ impl EditScreen {
             grid: SnapGrid::default(),
             pick: Selection::default(),
             moving: None,
+            handles: Handles::default(),
         }
     }
 
@@ -337,6 +341,7 @@ impl EditScreen {
             grid: SnapGrid::default(),
             pick: Selection::default(),
             moving: None,
+            handles: Handles::default(),
         };
         screen.opened_with(None);
         screen
@@ -634,6 +639,10 @@ impl EditScreen {
             }
             if self.brush.tool == Tool::Object {
                 self.object_tools(ui);
+                return;
+            }
+            if self.brush.tool == Tool::Pick {
+                self.pick_tools(ui);
                 return;
             }
             if self.brush.tool == Tool::Flow {
@@ -1543,6 +1552,17 @@ impl EditScreen {
                 .draw(ui.painter(), &view, to, egui::Color32::from_rgb(120, 220, 120));
         }
         self.draw_pick_box(ui.painter());
+        if self.brush.tool == Tool::Pick
+            && let Some(middle) = self.picked_middle()
+        {
+            let editing = self.editing.as_ref().expect("open");
+            let view = Seen {
+                camera: &camera,
+                rect,
+                editing,
+            };
+            self.handles.draw(ui.painter(), &view, middle);
+        }
         self.object_strip(ui.ctx(), shared, rect);
         if let (true, Some(at)) = (self.brush.tool == Tool::Object && self.grid.on, cursor) {
             let editing = self.editing.as_ref().expect("open");
@@ -1707,6 +1727,10 @@ impl ridge_tool::View for Seen<'_> {
         let far = Vec3::new(at[0] as f32, y as f32, at[1] as f32).distance(self.camera.at);
         let half = (self.camera.fov / 2.0).to_radians().tan();
         f64::from(far * half * 2.0 / self.rect.height().max(1.0))
+    }
+
+    fn on_level(&self, at: [f32; 2], y: f64) -> Option<[f64; 2]> {
+        pick::on_level(self.camera, self.rect, egui::pos2(at[0], at[1]), y)
     }
 }
 

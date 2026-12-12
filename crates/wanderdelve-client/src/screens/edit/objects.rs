@@ -17,8 +17,6 @@ use crate::thumbnails::Wanted;
 /// How big the strip's thumbnails are, and the library's, points.
 const STRIP_PX: f32 = 56.0;
 const LIBRARY_PX: f32 = 72.0;
-/// How far C and V turn the next one, degrees.
-const TURN_KEY_DEG: f64 = 22.5;
 
 /// A button for a kind named `name`: its thumbnail `px` points square once it's drawn, its name
 /// till then, named for it either way.
@@ -132,6 +130,7 @@ impl EditScreen {
             tool.resized();
         }
         ui.checkbox(&mut tool.random_turn, "Turn at random");
+        self.turn_tools(ui);
         ui.separator();
         self.grid_tools(ui);
     }
@@ -206,11 +205,12 @@ impl EditScreen {
                 i.consume_key(Modifiers::NONE, Key::CloseBracket),
             )
         });
+        let step = self.turn_step();
         if c {
-            self.object.turn_by(TURN_KEY_DEG);
+            self.object.turn_by(step);
         }
         if v {
-            self.object.turn_by(-TURN_KEY_DEG);
+            self.object.turn_by(-step);
         }
         if less || more {
             self.object.grow(i32::from(more) - i32::from(less));
