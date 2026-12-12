@@ -86,6 +86,7 @@ pub mod synth;
 pub mod talk;
 pub mod targeting;
 pub mod theme;
+pub mod thumbnails;
 pub mod timeline;
 pub mod tips;
 pub mod ui_scale;
@@ -297,6 +298,8 @@ pub struct Shared {
     /// Set to have the window read back the next world's view it draws into `screenshot`.
     pub screenshot_wanted: bool,
     pub screenshot: Option<image::RgbaImage>,
+    /// Objects' thumbnails, which the window draws as they're asked for.
+    pub thumbnails: thumbnails::Thumbnails,
     /// The game's sound: the device's in the app, silent in tests.
     pub audio: audio::Audio,
 }
@@ -342,6 +345,7 @@ impl Shared {
             view_texture: None,
             screenshot_wanted: false,
             screenshot: None,
+            thumbnails: thumbnails::Thumbnails::default(),
             audio: audio::Audio::silent(),
         }
     }

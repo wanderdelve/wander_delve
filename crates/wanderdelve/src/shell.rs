@@ -55,6 +55,8 @@ struct Open {
     placed_for: Graphics,
     /// What draws the world's view, once a screen's asked for it.
     world: Option<WorldPicture>,
+    /// What draws objects' thumbnails, once a screen's asked for one.
+    thumbnailer: Option<wanderdelve_render::thumbnails::Thumbnailer>,
 }
 
 /// The renderer, and the picture it draws the world's view into for egui to show.
@@ -162,6 +164,7 @@ impl Open {
             pass_times: PassTimes::default(),
             placed_for: graphics,
             world: None,
+            thumbnailer: None,
         })
     }
 
@@ -202,6 +205,7 @@ impl Open {
                 ));
             }
         }
+        self.draw_thumbnails(app, egui);
         parts.world = world.elapsed();
 
         let shapes = egui.tessellate(output.shapes, output.pixels_per_point);
@@ -218,6 +222,36 @@ impl Open {
         frame_times::log(&parts, summary);
         if let Some(passes) = passes {
             tracing::info!(gpu_ms = passes, "passes");
+        }
+    }
+
+    /// Draws the thumbnails the screens asked for, as many as fit a few milliseconds, asking for
+    /// another frame while more wait.
+    fn draw_thumbnails(&mut self, app: &mut App, egui: &egui::Context) {
+        const BUDGET: Duration = Duration::from_millis(8);
+        const PX: u32 = 96;
+        let start = Instant::now();
+        let thumbnails = &mut app.shared_mut().thumbnails;
+        while start.elapsed() < BUDGET
+            && let Some(wanted) = thumbnails.take_next()
+        {
+            let gpu = &self.gpu.render;
+            let thumbnailer = self
+                .thumbnailer
+                .get_or_insert_with(|| wanderdelve_render::thumbnails::Thumbnailer::new(gpu, PX));
+            let picture = thumbnailer.draw(gpu, wanted.catalogue, &wanted.kind, wanted.height, wanted.reach);
+            let image =
+                egui::ColorImage::from_rgba_unmultiplied([PX as usize, PX as usize], picture.as_raw());
+            let texture = egui.load_texture(
+                format!("thumbnail {}", wanted.kind),
+                image,
+                egui::TextureOptions::LINEAR,
+            );
+            thumbnails.made(wanted.kind, texture);
+            egui.request_repaint();
+        }
+        if thumbnails.waiting() {
+            egui.request_repaint();
         }
     }
 

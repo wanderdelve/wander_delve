@@ -28,6 +28,7 @@ pub mod slabs;
 pub mod structures;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
+pub mod thumbnails;
 pub mod views;
 
 pub use camera::Camera;
