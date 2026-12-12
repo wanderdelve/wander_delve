@@ -19,10 +19,11 @@ pub enum Tool {
     Drain,
     Valleys,
     Erode,
+    Flow,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 10] = [
+    pub const ALL: [Tool; 11] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
@@ -33,6 +34,7 @@ impl Tool {
         Tool::Drain,
         Tool::Valleys,
         Tool::Erode,
+        Tool::Flow,
     ];
 
     pub fn name(self) -> &'static str {
@@ -47,6 +49,7 @@ impl Tool {
             Tool::Drain => "Drain water",
             Tool::Valleys => "Valleys",
             Tool::Erode => "Erode",
+            Tool::Flow => "Flow",
         }
     }
 
@@ -65,6 +68,7 @@ impl Tool {
                 "Click points round ground to carve its main valleys, or tick Whole Land, then Run"
             }
             Tool::Erode => "Click points round ground to wear gullies into it, or tick Whole Land, then Run",
+            Tool::Flow => "Shows where water runs: each basin tinted, streams wider as more joins, pits red",
         }
     }
 
@@ -72,7 +76,7 @@ impl Tool {
     pub fn clicks(self) -> bool {
         matches!(
             self,
-            Tool::Ramp | Tool::Ridge | Tool::Fill | Tool::Drain | Tool::Valleys | Tool::Erode
+            Tool::Ramp | Tool::Ridge | Tool::Fill | Tool::Drain | Tool::Valleys | Tool::Erode | Tool::Flow
         )
     }
 
@@ -151,7 +155,13 @@ impl Brush {
                 share: (self.strength * SMOOTH_PER_S * dt).min(1.0),
             }),
             Tool::Flatten => self.flat_to.map(|to| Op::Flatten { at, radius, to }),
-            Tool::Ramp | Tool::Ridge | Tool::Fill | Tool::Drain | Tool::Valleys | Tool::Erode => None,
+            Tool::Ramp
+            | Tool::Ridge
+            | Tool::Fill
+            | Tool::Drain
+            | Tool::Valleys
+            | Tool::Erode
+            | Tool::Flow => None,
         }
     }
 

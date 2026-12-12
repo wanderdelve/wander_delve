@@ -368,3 +368,36 @@ fn erosion_runs_over_points_laid_or_the_whole_land_and_undoes_whole() {
     click(&mut harness, "Save (Ctrl+S)");
     assert_eq!(shaped(&dir), raised, "one undo took back the erosion");
 }
+
+#[test]
+fn the_flow_tool_shows_where_water_runs_and_the_pits_it_fills() {
+    let dir = package();
+    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
+    wait_for(&mut harness, "Edit hills · main");
+    harness.run();
+    let at = middle(&harness);
+    click(&mut harness, "Lower");
+    for _ in 0..4 {
+        hold(&mut harness, at);
+    }
+    click(&mut harness, "Flow");
+    wait_for(&mut harness, Tool::Flow.tip());
+    testing::wait_until_shows(&mut harness, "1 pits");
+    harness.run();
+    let shapes = harness
+        .state()
+        .shared()
+        .view
+        .as_ref()
+        .unwrap()
+        .shapes
+        .clone()
+        .unwrap();
+    let red = shapes
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|s| s.look.color[0] > 0.8 && s.look.color[1] < 0.2 && s.look.color[3] > 0.8)
+        .count();
+    assert_eq!(red, 1, "the hollow's pit marked");
+}

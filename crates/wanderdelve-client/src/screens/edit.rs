@@ -14,6 +14,7 @@ use wanderdelve_render::shapes::{Shape, SharedShapes, area, disc};
 use wanderdelve_render::sky::Sky;
 
 use crate::editor::brush::{Brush, Tool, radii};
+use crate::editor::flow;
 use crate::editor::fly::{Fly, Moving};
 use crate::editor::pick::ground_hit;
 use crate::editor::polygon::Polygon;
@@ -26,6 +27,7 @@ use crate::screens::playing::{PlayingScreen, Starter};
 use crate::solo::Host;
 use crate::{Shared, WorldView, theme};
 use wanderdelve_edit::Editing;
+use wanderdelve_edit::erosion::flow::Flow;
 use wanderdelve_edit::erosion::job::{Job, Stage};
 use wanderdelve_edit::erosion::{Pass, Style};
 use wanderdelve_edit::water::Kind;
@@ -77,6 +79,18 @@ pub struct EditScreen {
     style: Style,
     /// Erosion running, till it's done.
     job: Option<Job>,
+    /// Where water runs, worked out for the terrain's edits it says, or being worked out; and
+    /// the Flow tool's overlay of it, as last made.
+    flow: Option<(u64, Arc<Flow>)>,
+    flowing: Option<Loading<(u64, Option<Flow>)>>,
+    flow_shown: Option<FlowShown>,
+}
+
+/// The Flow tool's overlay, where it was made round and the edits of the flow it shows.
+struct FlowShown {
+    shapes: Vec<Shape>,
+    around: [f64; 2],
+    edits: u64,
 }
 
 /// What a kind of water's called.
@@ -144,6 +158,9 @@ impl EditScreen {
             erode_steps: ERODE_STEPS,
             style: Style::Mountains,
             job: None,
+            flow: None,
+            flowing: None,
+            flow_shown: None,
         }
     }
 
@@ -174,6 +191,9 @@ impl EditScreen {
             erode_steps: ERODE_STEPS,
             style: Style::Mountains,
             job: None,
+            flow: None,
+            flowing: None,
+            flow_shown: None,
         };
         screen.opened_with(None);
         screen
@@ -267,6 +287,46 @@ impl EditScreen {
         } else {
             self.area.ring().map(Some)
         }
+    }
+
+    /// The Flow tool's overlay round `around`: where water runs is worked out again on a thread
+    /// of its own whenever the ground's changed, and the overlay's made again as it changes or
+    /// the view moves on.
+    fn flow_overlay(
+        &mut self,
+        ctx: &egui::Context,
+        terrain: &Arc<wanderdelve_edit::terrain::Terrain>,
+        around: [f64; 2],
+    ) -> Vec<Shape> {
+        if let Some((edits, flow)) = self.flowing.as_ref().and_then(Loading::take) {
+            self.flowing = None;
+            self.flow = flow.map(|f| (edits, Arc::new(f)));
+            self.flow_shown = None;
+        }
+        let edits = terrain.edits();
+        let stale = self.flow.as_ref().is_none_or(|(e, _)| *e != edits);
+        if stale && self.flowing.is_none() && !self.stroking && !self.busy() {
+            let terrain = terrain.clone();
+            self.flowing = Some(Loading::start(ctx, move || (edits, terrain.read(Flow::of))));
+        }
+        let Some((flow_edits, flow)) = &self.flow else {
+            return Vec::new();
+        };
+        let remake = self.flow_shown.as_ref().is_none_or(|s| {
+            let moved = (s.around[0] - around[0]).hypot(s.around[1] - around[1]) > flow::REACH_FT / 4.0;
+            moved || s.edits != *flow_edits
+        });
+        if remake {
+            self.flow_shown = Some(FlowShown {
+                shapes: flow::overlay(flow, terrain, around[0], around[1]),
+                around,
+                edits: *flow_edits,
+            });
+        }
+        self.flow_shown
+            .as_ref()
+            .map(|s| s.shapes.clone())
+            .unwrap_or_default()
     }
 
     /// Whether erosion's running, so nothing else may change the ground.
@@ -381,6 +441,21 @@ impl EditScreen {
         ui.horizontal_wrapped(|ui| {
             if self.brush.tool.erodes() {
                 self.erosion_tools(ui);
+                return;
+            }
+            if self.brush.tool == Tool::Flow {
+                if self.flowing.is_some() {
+                    ui.spinner();
+                    ui.label("Working out where water runs…");
+                } else if let Some((_, flow)) = &self.flow {
+                    ui.label(format!(
+                        "{} basins · {} pits 4 ft deep or more",
+                        flow.basins,
+                        flow.pits.len()
+                    ));
+                }
+                ui.checkbox(&mut self.show_steep, "Show ground too steep to walk");
+                ui.checkbox(&mut self.fogged, "Fog as in play");
                 return;
             }
             if self.brush.tool == Tool::Ridge {
@@ -724,12 +799,18 @@ impl EditScreen {
                 shapes.push(shape);
             }
         }
+        if self.brush.tool == Tool::Flow {
+            let look = middle.unwrap_or(camera.at);
+            let around = [f64::from(look.x), f64::from(look.z)];
+            shapes.extend(self.flow_overlay(ui.ctx(), &terrain, around));
+        }
         let ring = |center: Vec3, radius: f32, color: [f32; 3]| {
             let inner = (1.0 - RING_PX * ft_per_point / radius).clamp(0.5, 0.98);
             let mesh = disc(radius, inner, 0.0, std::f32::consts::TAU, center, 0.0, &height);
             area(Arc::new(mesh), center + Vec3::Y * lift(center), 0.0, color, 0.85)
         };
-        if let Some(at) = cursor.filter(|_| self.brush.tool != Tool::Ridge && !self.brush.tool.erodes()) {
+        let ringed = !matches!(self.brush.tool, Tool::Ridge | Tool::Flow) && !self.brush.tool.erodes();
+        if let Some(at) = cursor.filter(|_| ringed) {
             // Water fills from a point, so its tools mark the point, not a brush's size.
             let water = matches!(self.brush.tool, Tool::Fill | Tool::Drain);
             shapes.push(match water {

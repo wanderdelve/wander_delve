@@ -1,13 +1,16 @@
 //! The app's side of the editor: its camera (`fly`), its terrain as the renderer draws it
 //! (`tiles`), finding the ground under the cursor (`pick`), the ground brushes as the view runs
 //! them (`brush`), the ridge being shaped (`ridge`) and the tool's clicks and drags on it
-//! (`ridge_tool`), a polygon laid on the ground for tools that work on an area (`polygon`), what
-//! the tools on the screen need of the view (`view`), and the overlay over ground too steep to
-//! walk (`steep`). The editor's model is `wanderdelve_edit`'s.
+//! (`ridge_tool`), where water runs (`flow`), a polygon laid on the ground for tools that work on
+//! an area (`polygon`), what the tools on the screen need of the view (`view`), and the overlay
+//! over ground too steep to walk (`steep`). The editor's model is `wanderdelve_edit`'s.
 
 pub mod brush;
 #[cfg(test)]
 mod brush_tests;
+pub mod flow;
+#[cfg(test)]
+mod flow_tests;
 pub mod fly;
 #[cfg(test)]
 mod fly_tests;
