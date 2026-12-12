@@ -14,7 +14,7 @@ const SQUARE_FT: f64 = 64.0;
 pub const FILL_REACH: i64 = 2;
 /// The most squares a fill covers.
 pub const MOST_FILL: usize = 250_000;
-/// The most squares a circle or an outline covers, a mile and a half across.
+/// The most squares an outline covers, 12 miles across.
 const MOST_SQUARES: usize = 1_000_000;
 
 /// Where a biome's painted.
@@ -115,7 +115,7 @@ impl Shape {
                 let (x0, x1) = (xs.clone().fold(f64::MAX, f64::min), xs.fold(f64::MIN, f64::max));
                 let (z0, z1) = (zs.clone().fold(f64::MAX, f64::min), zs.fold(f64::MIN, f64::max));
                 if !boxed(x0, z0, x1, z1) {
-                    return Err("the area's too big: keep it within a mile and a half across".into());
+                    return Err("the area's too big: keep it within 12 miles across".into());
                 }
                 let ring: Vec<(f64, f64)> = points.iter().map(|p| (p[0], p[1])).collect();
                 let outline = super::climate::Area {
