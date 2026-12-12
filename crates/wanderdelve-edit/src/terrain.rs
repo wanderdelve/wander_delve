@@ -26,6 +26,8 @@ pub struct Terrain {
     /// The trees and objects placed on it.
     placed: RwLock<Placements>,
     changed: Mutex<BTreeSet<(i64, i64)>>,
+    /// The same, for drawing what's placed on them, which hears of them apart from the ground.
+    changed_objects: Mutex<BTreeSet<(i64, i64)>>,
     /// How many times it's been changed.
     edits: AtomicU64,
 }
@@ -45,6 +47,7 @@ impl Terrain {
             ground: RwLock::new(ground),
             placed: RwLock::new(placed),
             changed: Mutex::new(BTreeSet::new()),
+            changed_objects: Mutex::new(BTreeSet::new()),
             edits: AtomicU64::new(0),
         }
     }
@@ -54,13 +57,22 @@ impl Terrain {
     pub fn edit(&self, f: impl FnOnce(&mut Ground) -> Vec<Corner>) {
         let corners = f(&mut self.ground.write().expect("the editor's ground"));
         self.edits.fetch_add(1, Ordering::Relaxed);
-        let mut changed = self.changed.lock().expect("the editor's changed tiles");
         let cells = TILE_CELLS as i64;
-        changed.extend(
-            corners
-                .iter()
-                .map(|&(gx, gz)| (gx.div_euclid(cells), gz.div_euclid(cells))),
-        );
+        let tiles: Vec<_> = corners
+            .iter()
+            .map(|&(gx, gz)| (gx.div_euclid(cells), gz.div_euclid(cells)))
+            .collect();
+        self.mark(tiles);
+    }
+
+    fn mark(&self, tiles: Vec<(i64, i64)>) {
+        let mut objects = self.changed_objects.lock().expect("the editor's changed tiles");
+        objects.extend(tiles.iter().copied());
+        drop(objects);
+        self.changed
+            .lock()
+            .expect("the editor's changed tiles")
+            .extend(tiles);
     }
 
     /// Changes the ground and what's placed on it by `f`, which gives the corners it changed, so
@@ -117,6 +129,14 @@ impl Terrain {
     /// The tiles changed since it was last asked, in order.
     pub fn take_changed(&self) -> Vec<(i64, i64)> {
         std::mem::take(&mut *self.changed.lock().expect("the editor's changed tiles"))
+            .into_iter()
+            .collect()
+    }
+
+    /// The tiles changed since it was last asked this, in order, for drawing what's placed on
+    /// them again.
+    pub fn take_changed_objects(&self) -> Vec<(i64, i64)> {
+        std::mem::take(&mut *self.changed_objects.lock().expect("the editor's changed tiles"))
             .into_iter()
             .collect()
     }
@@ -241,10 +261,7 @@ impl Terrain {
                 .collect()
         });
         self.edits.fetch_add(1, Ordering::Relaxed);
-        self.changed
-            .lock()
-            .expect("the editor's changed tiles")
-            .extend(tiles);
+        self.mark(tiles);
     }
 
     /// Tile (tx, tz)'s water as the renderer takes it: each cell's surface in feet, NaN where

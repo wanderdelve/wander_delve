@@ -33,7 +33,7 @@ pub struct Surface {
     table: Option<std::sync::Arc<wanderdelve_ground::Biomes>>,
     /// The packages read, and their objects as filling with scatters knows them, once read.
     pub(crate) set: Option<PackageSet>,
-    pub(crate) objects: Option<crate::growing::Objects>,
+    pub(crate) objects: Option<std::sync::Arc<crate::growing::Objects>>,
 }
 
 /// A tile, (tx, tz).

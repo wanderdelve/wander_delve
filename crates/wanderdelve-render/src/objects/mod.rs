@@ -153,6 +153,12 @@ impl TileSource for WithObjects {
     fn placed_objects(&self, tx: i64, tz: i64) -> Vec<PlacedObject> {
         self.inner.placed_objects(tx, tz)
     }
+    fn changed(&self) -> Vec<(i64, i64)> {
+        self.inner.changed()
+    }
+    fn objects_changed(&self) -> Vec<(i64, i64)> {
+        self.inner.objects_changed()
+    }
     fn tile_things(&self, tx: i64, tz: i64) -> Vec<wanderdelve_ground::Thing> {
         self.inner.tile_things(tx, tz)
     }

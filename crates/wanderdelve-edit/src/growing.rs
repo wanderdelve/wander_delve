@@ -5,6 +5,7 @@
 //! stays. The seed picks the layout: the same area, biomes and seed give the same one.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::Arc;
 
 use wanderdelve_ground::{KindEntry, ObjectFootprint as Footprint};
 use wanderdelve_source::PackageSet;
@@ -44,6 +45,7 @@ pub struct Objects {
     sets: HashMap<String, Vec<String>>,
     set_of: HashMap<String, String>,
     footprints: HashMap<String, Footprint>,
+    heights: HashMap<String, f64>,
     trees: HashSet<String>,
 }
 
@@ -67,11 +69,11 @@ impl Objects {
                 }
                 let asset = wanderdelve_source::assets::read_one(&member.folder, "objects", &l.id)
                     .map_err(|e| e.to_string())?;
-                let footprint = asset
-                    .and_then(|a| serde_json::from_slice::<KindEntry>(&a.bytes).ok())
-                    .map(|k| k.footprint)
-                    .unwrap_or_default();
-                out.footprints.insert(kind, footprint);
+                let entry = asset.and_then(|a| serde_json::from_slice::<KindEntry>(&a.bytes).ok());
+                out.heights
+                    .insert(kind.clone(), entry.as_ref().map_or(0.0, |k| k.height));
+                out.footprints
+                    .insert(kind, entry.map(|k| k.footprint).unwrap_or_default());
             }
         }
         for kinds in out.sets.values_mut() {
@@ -100,6 +102,11 @@ impl Objects {
     /// How far kind `kind`'s footprint reaches at `scale`, or None for one no package has.
     pub fn reach(&self, kind: &str, scale: f64) -> Option<f64> {
         self.footprints.get(kind).map(|f| f.scaled(scale).reach())
+    }
+
+    /// Kind `kind`'s height at scale 1, or 0 for one no package has.
+    pub fn height(&self, kind: &str) -> f64 {
+        self.heights.get(kind).copied().unwrap_or(0.0)
     }
 
     pub fn is_tree(&self, kind: &str) -> bool {
@@ -162,13 +169,13 @@ impl Covered {
 
 impl Editing {
     /// The objects the packages have, read the first time they're asked for.
-    fn objects(&mut self) -> Result<&Objects, String> {
+    pub fn objects(&mut self) -> Result<Arc<Objects>, String> {
         let surface = self.surface()?;
         if surface.objects.is_none() {
             let set = surface.set.as_ref().ok_or("the packages haven't been read")?;
-            surface.objects = Some(Objects::read(set)?);
+            surface.objects = Some(Arc::new(Objects::read(set)?));
         }
-        Ok(surface.objects.as_ref().expect("just read"))
+        Ok(surface.objects.clone().expect("just read"))
     }
 
     /// The area `grow` covers.
@@ -277,11 +284,8 @@ impl Editing {
         let covered = self.covered(grow)?;
         let scattering = self.scattering()?;
         let slug = self.slug().to_string();
-        self.objects()?;
-        let objects = self.surface()?.objects.take().expect("read");
-        let result = self.grow_with(&covered, &scattering, &objects, &slug, seed, progress);
-        self.surface()?.objects = Some(objects);
-        result
+        let objects = self.objects()?;
+        self.grow_with(&covered, &scattering, &objects, &slug, seed, progress)
     }
 
     fn grow_with(
@@ -412,8 +416,7 @@ impl Editing {
             return Err("clearing's radius is 0 to 4 miles".into());
         }
         let slug = self.slug().to_string();
-        self.objects()?;
-        let objects = self.surface()?.objects.take().expect("read");
+        let objects = self.objects()?;
         let reach = if radius > 0.0 { radius } else { NEAREST_FT };
         let chunk = |v: f64| (v / PLACEMENT_CHUNK_FT).floor() as i32;
         let mut picked: Vec<((i32, i32), usize, f64)> = Vec::new();
@@ -431,7 +434,6 @@ impl Editing {
                 }
             }
         });
-        self.surface()?.objects = Some(objects);
         if radius == 0.0 {
             picked.sort_by(|a, b| a.2.total_cmp(&b.2));
             picked.truncate(1);

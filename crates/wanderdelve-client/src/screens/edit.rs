@@ -22,7 +22,7 @@ use crate::editor::pick::ground_hit;
 use crate::editor::polygon::Polygon;
 use crate::editor::ridge_tool::{self, Outcome, RidgeTool};
 use crate::editor::steep;
-use crate::editor::tiles::Tiles;
+use crate::editor::tiles::{Drawn, Tiles};
 use crate::loading::Loading;
 use crate::screen::{Nav, Screen};
 use crate::screens::playing::{PlayingScreen, Starter};
@@ -43,7 +43,25 @@ pub const HINT: &str =
     "Drag with the right button to look  ·  W A S D to fly  ·  Q down, E up  ·  scroll to go nearer";
 
 /// A Land opened, with why its biomes couldn't be read if they couldn't, or why it couldn't open.
-type Opened = Result<(Editing, Option<String>), String>;
+/// The Land opened, a problem reading its biomes, and what draws its trees and objects.
+type Opened = Result<(Editing, Option<String>, Option<Drawn>), String>;
+
+/// What draws the trees and objects placed on the Land being edited, from the packages in
+/// `packages`, or None, said, where they can't be read.
+fn drawn_objects(editing: &mut Editing, folder: &Path, packages: &Path) -> Option<Drawn> {
+    let mut read = || -> Result<Drawn, String> {
+        let set = wanderdelve_source::PackageSet::among(folder, &[packages.to_path_buf()])
+            .map_err(|e| e.to_string())?;
+        Ok(Drawn {
+            catalogue: crate::packages::catalogue(&set),
+            objects: editing.objects()?,
+            slug: editing.slug().to_string(),
+        })
+    };
+    read()
+        .map_err(|e| tracing::warn!("the Land's trees and objects aren't drawn: {e}"))
+        .ok()
+}
 
 /// The editor's screen.
 pub struct EditScreen {
@@ -250,7 +268,7 @@ impl EditScreen {
         let mut screen = EditScreen {
             title: String::new(),
             to_open: None,
-            opening: Some(Loading::done(Ok((editing, None)))),
+            opening: Some(Loading::done(Ok((editing, None, None)))),
             editing: None,
             tiles: None,
             fly: None,
@@ -299,8 +317,12 @@ impl EditScreen {
         if let (Some((ctx, packages)), Some((folder, land))) = (starting, self.to_open.take()) {
             self.opening = Some(Loading::start(ctx, move || {
                 let mut editing = Editing::open(&folder, land.as_deref())?;
-                let biomes = editing.read_biomes(&[packages]).err();
-                Ok((editing, biomes))
+                let biomes = editing.read_biomes(std::slice::from_ref(&packages)).err();
+                let drawn = biomes
+                    .is_none()
+                    .then(|| drawn_objects(&mut editing, &folder, &packages))
+                    .flatten();
+                Ok((editing, biomes, drawn))
             }));
         }
         let Some(done) = self.opening.as_ref().and_then(Loading::take) else {
@@ -308,14 +330,18 @@ impl EditScreen {
         };
         self.opening = None;
         match done {
-            Ok((editing, biome_problem)) => {
+            Ok((editing, biome_problem, drawn)) => {
                 self.biome_problem = biome_problem;
                 self.title = format!("Edit {} · {}", editing.slug(), editing.land());
                 let terrain = editing.terrain();
                 let bounds = terrain.bounds().unwrap_or([0.0; 4]);
                 let middle = ((bounds[0] + bounds[2]) / 2.0, (bounds[1] + bounds[3]) / 2.0);
                 self.fly = Some(Fly::over(bounds, terrain.height_at(middle.0, middle.1)));
-                self.tiles = Some(Arc::new(Tiles::of(terrain.clone())));
+                let tiles = Tiles::of(terrain.clone());
+                if let Some(drawn) = drawn {
+                    tiles.set_objects(drawn);
+                }
+                self.tiles = Some(Arc::new(tiles));
                 self.editing = Some(editing);
                 self.show_biomes();
             }

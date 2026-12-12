@@ -866,6 +866,14 @@ impl Pass for ObjectPass {
         self.tiles
             .retain(|&t, _| gap(t, at.x, at.z) <= LARGE_FT + KEEP_FT);
         self.asked.retain(|&t| gap(t, at.x, at.z) <= LARGE_FT + KEEP_FT);
+        // Tiles changed beside one moves what stands on its edge, so they're made again too.
+        for (tx, tz) in source.objects_changed() {
+            for dz in -1..=1 {
+                for dx in -1..=1 {
+                    self.asked.remove(&(tx + dx, tz + dz));
+                }
+            }
+        }
         let drawn = within(at.x, at.z, LARGE_FT);
         changed |= drawn != self.drawn;
         self.drawn = drawn;

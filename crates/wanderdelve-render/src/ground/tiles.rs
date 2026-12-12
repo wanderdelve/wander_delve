@@ -25,6 +25,11 @@ pub trait TileSource {
         Vec::new()
     }
 
+    /// The same, asked apart, for drawing the trees and objects on them again.
+    fn objects_changed(&self) -> Vec<(i64, i64)> {
+        Vec::new()
+    }
+
     /// Every platter of the continent, the ground from afar, by where each is.
     fn platters(&self) -> Platters {
         Vec::new()

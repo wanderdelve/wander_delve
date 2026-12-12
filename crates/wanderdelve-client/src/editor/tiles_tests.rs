@@ -25,6 +25,12 @@ fn its_tiles_are_the_terrains_heights_and_it_says_which_changed() {
     assert!(tile.paint.is_none() && tile.level.is_none() && tile.road.is_none());
     assert!(tiles.tile(8, 0).is_none());
     assert_eq!(tiles.changed(), [(1, 0)]);
+    assert!(tiles.changed().is_empty());
+    assert_eq!(
+        tiles.objects_changed(),
+        [(1, 0)],
+        "heard apart, to draw what stands there again"
+    );
     assert_eq!(tiles.ground_height(0.0, 0.0), Some(10.0));
 }
 
@@ -84,4 +90,35 @@ fn its_tiles_cells_are_the_terrains_biomes_drawn_again_when_they_change() {
     assert_eq!(tile.terrain[1], biomes.place(16));
     assert_eq!(tile.biomes.name(tile.terrain[1]), "forest");
     assert_eq!(tiles.changed().len(), 64, "every tile's drawn again");
+}
+
+#[test]
+fn it_draws_whats_placed_once_it_knows_the_objects_standing_on_the_ground() {
+    use wanderdelve_source::placements::{Placement, Placements};
+    let mut ground = Ground::default();
+    ground.insert(0, 0, Chunk::flat(40));
+    let mut placed = Placements::default();
+    let mut fir = Placement::new("fir", 600.0, 20.0);
+    fir.turn = 90.0;
+    fir.lift = 1.5;
+    placed.add(fir).unwrap();
+    placed.add(Placement::new("other:rock", 10.0, 10.0)).unwrap();
+    let terrain = Arc::new(Terrain::with(ground, placed));
+    let tiles = Tiles::of(terrain.clone());
+    assert!(
+        tiles.placed_objects(1, 0).is_empty(),
+        "nothing to draw them from yet"
+    );
+    tiles.set_objects(super::tiles::Drawn {
+        catalogue: Arc::default(),
+        objects: Arc::default(),
+        slug: "own".into(),
+    });
+    let drawn = tiles.placed_objects(1, 0);
+    assert_eq!(drawn.len(), 1);
+    assert_eq!(drawn[0].kind, "own:fir");
+    assert_eq!(drawn[0].at, [600.0, 11.5, 20.0]);
+    assert!((drawn[0].yaw - std::f64::consts::FRAC_PI_2).abs() < 1e-9);
+    assert_eq!(tiles.placed_objects(0, 0)[0].kind, "other:rock");
+    assert!(tiles.object_recipe("own:fir").is_none());
 }
