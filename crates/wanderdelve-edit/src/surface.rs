@@ -29,6 +29,8 @@ pub struct Surface {
     listed: bool,
     /// The tiles whose cells the stroke being made has to work out again when it ends.
     pending: Option<(Tile, Tile)>,
+    /// The biomes the cells' terrains name, as drawing takes them, while the list's unchanged.
+    table: Option<std::sync::Arc<wanderdelve_ground::Biomes>>,
 }
 
 /// A tile, (tx, tz).
@@ -58,6 +60,7 @@ impl Editing {
             assets,
             listed: false,
             pending: None,
+            table: None,
         });
         // A Land listing no biomes has cells that name none, so they're worked out from the start,
         // outside undo.
@@ -101,6 +104,47 @@ impl Editing {
         Some((table, surface.list.len()))
     }
 
+    /// The biomes the cells' terrains name, as drawing takes them; kept till the list changes.
+    pub(crate) fn drawn_biomes(&mut self) -> Result<std::sync::Arc<wanderdelve_ground::Biomes>, String> {
+        if let Some(table) = &self.surface()?.table {
+            return Ok(table.clone());
+        }
+        let (table, _) = self.biome_table().expect("the biomes are read");
+        let table = std::sync::Arc::new(table);
+        self.surface()?.table = Some(table.clone());
+        Ok(table)
+    }
+
+    /// The looks the biome of the cell at (x, z) gives its kinds of ground, by name, in the order
+    /// its definition gives them; none where it's not known.
+    pub fn biome_looks(&self, x: f64, z: f64) -> Vec<String> {
+        let Some(surface) = &self.surface else {
+            return Vec::new();
+        };
+        let cell = ((x / 8.0).floor() as i64, (z / 8.0).floor() as i64);
+        let Some(code) = self.terrain.read(|g| g.terrain(cell.0, cell.1)) else {
+            return Vec::new();
+        };
+        let Some(Some(name)) = surface.list.get(usize::from(code / 16)) else {
+            return Vec::new();
+        };
+        let Some(asset) = surface.assets.iter().find(|a| &a.name == name) else {
+            return Vec::new();
+        };
+        let mut out: Vec<String> = Vec::new();
+        let classes = asset.definition.get("ground").and_then(Value::as_object);
+        for class in classes.into_iter().flat_map(|c| c.values()) {
+            for key in ["look", "patch"] {
+                if let Some(look) = class.get(key).and_then(Value::as_str)
+                    && !out.iter().any(|l| l == look)
+                {
+                    out.push(look.to_string());
+                }
+            }
+        }
+        out
+    }
+
     /// How many biomes the Land lists, which grows as biomes are painted that it hadn't.
     pub fn biomes_listed(&self) -> usize {
         self.surface.as_ref().map_or(0, |s| s.list.len())
@@ -135,6 +179,7 @@ impl Editing {
             Some(p) => p,
             None => {
                 surface.list.push(Some(name.to_string()));
+                surface.table = None;
                 surface.listed = true;
                 surface.list.len() - 1
             }

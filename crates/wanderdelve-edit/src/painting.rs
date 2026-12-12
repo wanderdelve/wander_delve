@@ -134,7 +134,7 @@ impl Editing {
             return Err("paint's strength is over 0 and at most 1".into());
         }
         reach.check()?;
-        let biomes = self.paint_biomes()?;
+        let biomes = self.drawn_biomes()?;
         let b = reach.bounds();
         let (tx0, tz0) = ((b[0] / TILE_FT).floor() as i64, (b[1] / TILE_FT).floor() as i64);
         let (tx1, tz1) = ((b[2] / TILE_FT).floor() as i64, (b[3] / TILE_FT).floor() as i64);
@@ -147,14 +147,6 @@ impl Editing {
             }
         }
         Ok(changed)
-    }
-
-    /// The biomes the cells' terrains name, as features paint from them.
-    fn paint_biomes(&self) -> Result<Arc<Biomes>, String> {
-        let (table, _) = self
-            .biome_table()
-            .ok_or_else(|| "the biomes haven't been read".to_string())?;
-        Ok(Arc::new(table))
     }
 
     /// Tile (tx, tz)'s paint from its features, the water round it read from its neighbours.

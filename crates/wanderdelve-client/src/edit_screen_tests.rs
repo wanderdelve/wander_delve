@@ -519,3 +519,32 @@ fn the_climates_tool_adds_and_takes_away_areas_and_shows_the_picks() {
         "a list for each climate and kind"
     );
 }
+
+#[test]
+fn the_paint_tool_paints_a_look_while_held_and_undoes_it() {
+    let (dir, installed) = with_biomes();
+    let hills = dir.path().join("hills");
+    let mut editing = Editing::open(&hills, None).unwrap();
+    editing.read_biomes(&[installed]).unwrap();
+    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
+    harness.run();
+    let at = middle(&harness);
+    click(&mut harness, "Paint");
+    wait_for(&mut harness, Tool::Paint.tip());
+    harness.get_by_label("Look").click();
+    harness.run();
+    click(&mut harness, "rock");
+    hold(&mut harness, at);
+    click(&mut harness, "Save (Ctrl+S)");
+    let painted = |dir: &std::path::Path| {
+        let read = Package::read(dir).unwrap();
+        let g = &read.lands["main"].ground;
+        (0..64 * 64)
+            .filter(|n| !g.paint(n % 64, n / 64).unwrap().is_none())
+            .count()
+    };
+    assert!(painted(&hills) > 0, "painted where it was held");
+    click(&mut harness, "Undo (Ctrl+Z)");
+    click(&mut harness, "Save (Ctrl+S)");
+    assert_eq!(painted(&hills), 0, "one undo took it back");
+}

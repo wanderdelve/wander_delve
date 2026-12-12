@@ -22,10 +22,11 @@ pub enum Tool {
     Flow,
     Biome,
     Climate,
+    Paint,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 13] = [
+    pub const ALL: [Tool; 14] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
@@ -39,6 +40,7 @@ impl Tool {
         Tool::Flow,
         Tool::Biome,
         Tool::Climate,
+        Tool::Paint,
     ];
 
     pub fn name(self) -> &'static str {
@@ -56,6 +58,7 @@ impl Tool {
             Tool::Flow => "Flow",
             Tool::Biome => "Biomes",
             Tool::Climate => "Climates",
+            Tool::Paint => "Paint",
         }
     }
 
@@ -77,6 +80,7 @@ impl Tool {
             Tool::Flow => "Shows where water runs: each basin tinted, streams wider as more joins, pits red",
             Tool::Biome => "Paints biomes; ground with none takes its climate's for its kind of ground",
             Tool::Climate => "Click points round ground and Add area to give it another climate",
+            Tool::Paint => "Hold the left button to paint a look on the ground, or erase painting by hand",
         }
     }
 
@@ -171,7 +175,8 @@ impl Brush {
             | Tool::Erode
             | Tool::Flow
             | Tool::Biome
-            | Tool::Climate => None,
+            | Tool::Climate
+            | Tool::Paint => None,
         }
     }
 

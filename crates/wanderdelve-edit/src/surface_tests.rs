@@ -19,7 +19,12 @@ fn biomes(dir: &Path) {
     let biome = |id: &str, tags: &[&str], subs: serde_json::Value| {
         let meta = json!({"name": id, "file": format!("{id}.biome.json")});
         std::fs::write(root.join(format!("assets/biomes/{id}.json")), meta.to_string()).unwrap();
-        let def = json!({"name": id, "tags": tags, "color": "#808080", "ground": {}, "water": null,
+        let ground = match id {
+            "grass" => json!({"flat": {"look": "meadow", "patch": "dirt", "share": 0.2},
+                "slope": {"look": "meadow"}, "steep": {"look": "rock"}}),
+            _ => json!({}),
+        };
+        let def = json!({"name": id, "tags": tags, "color": "#808080", "ground": ground, "water": null,
             "clutter": [], "subBiomes": subs});
         std::fs::write(
             root.join(format!("assets/biomes/{id}.biome.json")),
@@ -225,4 +230,22 @@ fn a_brush_paints_squares_as_it_goes_and_their_cells_when_its_stroke_ends() {
     editing.undo();
     assert_eq!(terrain(&editing, 2048.0, 2048.0), before);
     assert_eq!(editing.terrain().read(|g| g.seed(32, 32)), Some(UNPAINTED));
+}
+
+#[test]
+fn a_cells_biome_says_the_looks_it_gives_its_ground() {
+    let (dir, installed) = package();
+    let editing = open(&dir, &installed);
+    let mut looks = editing.biome_looks(100.0, 100.0);
+    looks.sort();
+    assert_eq!(
+        looks,
+        ["dirt", "meadow", "rock"],
+        "temperate flat ground is grass"
+    );
+    assert_eq!(
+        editing.biome_looks(-100.0, 100.0),
+        Vec::<String>::new(),
+        "off the ground"
+    );
 }

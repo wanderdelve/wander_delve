@@ -4,6 +4,7 @@
 
 use wanderdelve_edit::biomes::paint::{Only, Shape};
 
+use super::dabs::Dabs;
 use super::polygon::Polygon;
 
 /// How the Biome tool paints.
@@ -53,8 +54,8 @@ pub struct BiomeTool {
     pub water: Option<f64>,
     /// The area it paints, laid as a polygon.
     pub area: Polygon,
-    /// Where the brush last painted while it's held.
-    last: Option<[f64; 2]>,
+    /// Where the brush paints while it's held.
+    dabs: Dabs,
 }
 
 impl Default for BiomeTool {
@@ -67,7 +68,7 @@ impl Default for BiomeTool {
             height: None,
             water: None,
             area: Polygon::default(),
-            last: None,
+            dabs: Dabs::default(),
         }
     }
 }
@@ -87,22 +88,14 @@ impl BiomeTool {
         self.biome.as_deref().map(|b| (b, self.sparse))
     }
 
-    /// The circle the brush paints with the button held over `at`, `radius` ft: one where it's
-    /// first pressed and then each time it's moved a third of its radius.
+    /// The circle the brush paints with the button held over `at`, `radius` ft, as `Dabs` says.
     pub fn dab(&mut self, at: [f64; 2], radius: f64) -> Option<Shape> {
-        let moved = self
-            .last
-            .is_none_or(|l| (l[0] - at[0]).hypot(l[1] - at[1]) >= radius / 3.0);
-        if !moved {
-            return None;
-        }
-        self.last = Some(at);
-        Some(Shape::Circle { at, radius })
+        self.dabs.dab(at, radius).then_some(Shape::Circle { at, radius })
     }
 
     /// The brush is let go.
     pub fn lift(&mut self) {
-        self.last = None;
+        self.dabs.lift();
     }
 
     /// The area laid, once it has three points.

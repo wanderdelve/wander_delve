@@ -17,6 +17,7 @@ use crate::editor::biome_tool::{BiomeTool, How};
 use crate::editor::brush::{Brush, Tool, radii};
 use crate::editor::flow;
 use crate::editor::fly::{Fly, Moving};
+use crate::editor::paint_tool::PaintTool;
 use crate::editor::pick::ground_hit;
 use crate::editor::polygon::Polygon;
 use crate::editor::ridge_tool::{self, Outcome, RidgeTool};
@@ -102,6 +103,10 @@ pub struct EditScreen {
     climate_area: Polygon,
     area_climate: Climate,
     picks_open: bool,
+    /// The Paint tool: the look it paints and how strongly.
+    paint: PaintTool,
+    /// The looks of the biome under the cursor, which the Paint tool lists first.
+    biome_looks: Vec<String>,
 }
 
 /// The Flow tool's overlay, where it was made round and the edits of the flow it shows.
@@ -235,6 +240,8 @@ impl EditScreen {
             climate_area: Polygon::default(),
             area_climate: Climate::Cold,
             picks_open: false,
+            paint: PaintTool::default(),
+            biome_looks: Vec::new(),
         }
     }
 
@@ -274,6 +281,8 @@ impl EditScreen {
             climate_area: Polygon::default(),
             area_climate: Climate::Cold,
             picks_open: false,
+            paint: PaintTool::default(),
+            biome_looks: Vec::new(),
         };
         screen.opened_with(None);
         screen
@@ -548,6 +557,10 @@ impl EditScreen {
             }
             if self.brush.tool == Tool::Climate {
                 self.climate_tools(ui);
+                return;
+            }
+            if self.brush.tool == Tool::Paint {
+                self.paint_tools(ui);
                 return;
             }
             if self.brush.tool == Tool::Flow {
@@ -854,6 +867,49 @@ impl EditScreen {
         }
     }
 
+    /// The Paint tool's settings: the look, the biome's under the cursor first, Erase, the brush's
+    /// size and its strength.
+    fn paint_tools(&mut self, ui: &mut egui::Ui) {
+        if let Some(problem) = &self.biome_problem {
+            ui.label(format!("The Land's biomes couldn't be read: {problem}"));
+            return;
+        }
+        let all = &wanderdelve_render::looks::LOOKS.names;
+        let choices = PaintTool::choices(&self.biome_looks, all);
+        let shown = self.paint.look.clone().unwrap_or_else(|| "Erase".into());
+        egui::ComboBox::from_label("Look")
+            .selected_text(shown)
+            .height(400.0)
+            .show_ui(ui, |ui| {
+                for (n, name) in choices.into_iter().enumerate() {
+                    if n == self.biome_looks.len() && n > 0 {
+                        ui.separator();
+                    }
+                    let shown = name.clone();
+                    ui.selectable_value(&mut self.paint.look, Some(name), shown);
+                }
+            })
+            .response
+            .on_hover_text("The biome's looks under the cursor come first");
+        let erasing = self.paint.look.is_none();
+        if ui
+            .add(egui::Button::selectable(erasing, "Erase"))
+            .on_hover_text("Takes painting by hand away, back to the looks the biome gives the ground")
+            .clicked()
+        {
+            self.paint.look = if erasing { Some("grass".into()) } else { None };
+        }
+        let (least, most) = radii(self.across);
+        ui.add(
+            egui::Slider::new(&mut self.brush.radius, least..=most)
+                .logarithmic(true)
+                .clamping(egui::SliderClamping::Never)
+                .fixed_decimals(0)
+                .text("Size (ft)"),
+        );
+        ui.add(egui::Slider::new(&mut self.paint.strength, 0.05..=1.0).text("Strength"));
+    }
+
     /// The window of each climate's biome for each kind of ground, while it's open.
     fn picks_window(&mut self, ctx: &egui::Context) {
         let (true, Some(editing)) = (
@@ -1088,6 +1144,35 @@ impl EditScreen {
                 _ => {}
             }
         }
+        if self.brush.tool == Tool::Paint && self.biome_problem.is_none() {
+            let editing = self.editing.as_mut().expect("open");
+            let here = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
+            if let Some(at) = here {
+                self.biome_looks = editing.biome_looks(at[0], at[1]);
+            }
+            if pressed && response.hovered() && here.is_some() {
+                self.stroking = true;
+            }
+            if self.stroking && down {
+                let look = self
+                    .paint
+                    .look
+                    .as_deref()
+                    .map(wanderdelve_edit::painting::look_id);
+                let dab = here.and_then(|at| self.paint.dab(at, self.brush.radius));
+                if let Some(dab) = dab {
+                    self.problem = match look.transpose() {
+                        Ok(look) => editing.paint_look(&dab, self.paint.strength, look).err(),
+                        Err(e) => Some(e),
+                    };
+                }
+                ui.ctx().request_repaint();
+            } else if self.stroking {
+                self.stroking = false;
+                self.paint.lift();
+                editing.end_stroke();
+            }
+        }
         if self.brush.tool == Tool::Biome && self.biome_problem.is_none() {
             let editing = self.editing.as_mut().expect("open");
             let here = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
@@ -1123,6 +1208,7 @@ impl EditScreen {
         if self.brush.tool != Tool::Ridge
             && self.brush.tool != Tool::Biome
             && self.brush.tool != Tool::Climate
+            && self.brush.tool != Tool::Paint
             && !self.brush.tool.erodes()
             && pressed
             && response.hovered()
@@ -1138,7 +1224,7 @@ impl EditScreen {
                 self.stroking = true;
             }
         }
-        if self.stroking && self.brush.tool != Tool::Biome {
+        if self.stroking && !matches!(self.brush.tool, Tool::Biome | Tool::Paint) {
             if down {
                 if let Some(op) = cursor.and_then(|at| self.brush.dab(feet(at), f64::from(dt))) {
                     self.problem = editing.apply(&op).err();
