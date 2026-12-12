@@ -153,3 +153,16 @@ fn clearing_takes_whats_near_trees_or_objects_or_the_nearest() {
             .is_err()
     );
 }
+
+#[test]
+fn a_planting_can_be_worked_on_another_thread() {
+    fn send<T: Send + 'static>(_: &T) {}
+    let (_dir, mut editing) = wooded();
+    let planting = editing.planting(&Grow::BiomeAt([2000.0, 2000.0]), 1).unwrap();
+    send(&planting);
+    let grown = std::thread::spawn(move || planting.work(&mut |_| {}))
+        .join()
+        .unwrap();
+    let (_, placed) = editing.plant(grown);
+    assert_eq!(self::placed(&editing).len(), placed);
+}

@@ -281,25 +281,70 @@ impl Editing {
         seed: i32,
         progress: &mut dyn FnMut(f64),
     ) -> Result<(usize, usize), String> {
-        let covered = self.covered(grow)?;
-        let scattering = self.scattering()?;
-        let slug = self.slug().to_string();
-        let objects = self.objects()?;
-        self.grow_with(&covered, &scattering, &objects, &slug, seed, progress)
+        let grown = self.planting(grow, seed)?.work(progress);
+        Ok(self.plant(grown))
     }
 
-    fn grow_with(
-        &mut self,
-        covered: &Covered,
-        scattering: &[(Biome, String)],
-        objects: &Objects,
-        slug: &str,
-        seed: i32,
-        progress: &mut dyn FnMut(f64),
-    ) -> Result<(usize, usize), String> {
+    /// The work of filling the area `grow` covers from `seed`, to do on another thread while the
+    /// Land's left unchanged, then `plant`.
+    pub fn planting(&mut self, grow: &Grow, seed: i32) -> Result<Planting, String> {
+        Ok(Planting {
+            covered: self.covered(grow)?,
+            scattering: self.scattering()?,
+            objects: self.objects()?,
+            slug: self.slug().to_string(),
+            terrain: self.terrain.clone(),
+            seed,
+        })
+    }
+
+    /// Places what a planting grew, in the stroke. Gives how many it cleared and how many it
+    /// placed.
+    pub fn plant(&mut self, grown: Grown) -> (usize, usize) {
+        let stroke = self.stroke.get_or_insert_with(Default::default);
+        self.terrain.edit_all(|_, placements| {
+            let mut corners = Vec::new();
+            for (at, now) in grown.changes {
+                stroke.set_placements(placements, at, now);
+                corners.extend(chunk_tiles(at));
+            }
+            corners
+        });
+        (grown.cleared, grown.placed)
+    }
+}
+
+/// The work of filling an area with what its biomes grow, which reads the Land and changes nothing.
+pub struct Planting {
+    covered: Covered,
+    scattering: Vec<(Biome, String)>,
+    objects: Arc<Objects>,
+    slug: String,
+    terrain: Arc<Terrain>,
+    seed: i32,
+}
+
+/// What a planting grew: each placement chunk it changes, with what stands there after, and how
+/// many it cleared and placed.
+pub struct Grown {
+    changes: Vec<((i32, i32), Vec<Placement>)>,
+    cleared: usize,
+    placed: usize,
+}
+
+impl Planting {
+    /// Works out what to place, saying how far it's got, 0 to 1, as it goes.
+    pub fn work(&self, progress: &mut dyn FnMut(f64)) -> Grown {
+        let Planting {
+            covered,
+            scattering,
+            objects,
+            slug,
+            terrain,
+            seed,
+        } = self;
         let [x0, z0, x1, z1] = covered.bounds;
-        let terrain = self.terrain.clone();
-        let biome_of = |x: f64, z: f64| Ground(&terrain).biome_at(x, z).0;
+        let biome_of = |x: f64, z: f64| Ground(terrain).biome_at(x, z).0;
         let goes = |p: &Placement| {
             !p.by_hand
                 && covered.holds(p.x(), p.z())
@@ -316,7 +361,7 @@ impl Editing {
             (chunk(x1 + MARGIN_FT), chunk(z1 + MARGIN_FT)),
         );
         let mut kept: BTreeMap<(i32, i32), Vec<Placement>> = BTreeMap::new();
-        self.terrain.read_placed(|placed| {
+        terrain.read_placed(|placed| {
             for cz in c0.1..=c1.1 {
                 for cx in c0.0..=c1.0 {
                     let here = placed.chunk(cx, cz);
@@ -335,7 +380,7 @@ impl Editing {
                 standing.push(([p.x(), p.z()], reach));
             }
         }
-        let grid = Grid::new(&Ground(&terrain), covered.bounds);
+        let grid = Grid::new(&Ground(terrain), covered.bounds);
         let inside = |x: f64, z: f64| covered.holds(x, z);
         let biomes: Vec<Biome> = scattering
             .iter()
@@ -350,7 +395,7 @@ impl Editing {
             let from = scattering
                 .iter()
                 .find(|(b, _)| b.scatters.iter().any(|s| s.objects.iter().any(|o| o == name)))
-                .map_or(slug, |(_, f)| f.as_str());
+                .map_or(slug.as_str(), |(_, f)| f.as_str());
             objects.kinds(from, name)
         };
         let reach = |kind: &str, scale: f64| objects.reach(kind, scale).unwrap_or(0.0);
@@ -367,7 +412,7 @@ impl Editing {
             reach: &reach,
             standing,
             allowed: &allowed,
-            seed,
+            seed: *seed,
         };
         let planned = plan(&fill, progress);
         let mut added: BTreeMap<(i32, i32), Vec<Placement>> = BTreeMap::new();
@@ -391,18 +436,15 @@ impl Editing {
             now.extend(more);
             changes.push((at, now));
         }
-        let stroke = self.stroke.get_or_insert_with(Default::default);
-        self.terrain.edit_all(|_, placements| {
-            let mut corners = Vec::new();
-            for (at, now) in changes {
-                stroke.set_placements(placements, at, now);
-                corners.extend(chunk_tiles(at));
-            }
-            corners
-        });
-        Ok((cleared, planned.len()))
+        Grown {
+            changes,
+            cleared,
+            placed: planned.len(),
+        }
     }
+}
 
+impl Editing {
     /// Takes away what stands within `radius` ft of `at`, measured to its middle, or with 0 the
     /// nearest within 4 ft; trees, other objects or both. Gives how many it took.
     pub fn clear_scatter(

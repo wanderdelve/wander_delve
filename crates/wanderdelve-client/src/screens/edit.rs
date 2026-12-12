@@ -17,6 +17,7 @@ use crate::editor::biome_tool::{BiomeTool, How};
 use crate::editor::brush::{Brush, Tool, radii};
 use crate::editor::flow;
 use crate::editor::fly::{Fly, Moving};
+use crate::editor::grow_tool::{GrowTool, Over};
 use crate::editor::paint_tool::PaintTool;
 use crate::editor::pick::ground_hit;
 use crate::editor::polygon::Polygon;
@@ -123,6 +124,8 @@ pub struct EditScreen {
     picks_open: bool,
     /// The Paint tool: the look it paints and how strongly.
     paint: PaintTool,
+    /// The Grow tool's area, what it grew last, and its growing.
+    grow: GrowTool,
     /// The looks of the biome under the cursor, which the Paint tool lists first.
     biome_looks: Vec<String>,
 }
@@ -259,6 +262,7 @@ impl EditScreen {
             area_climate: Climate::Cold,
             picks_open: false,
             paint: PaintTool::default(),
+            grow: GrowTool::default(),
             biome_looks: Vec::new(),
         }
     }
@@ -300,6 +304,7 @@ impl EditScreen {
             area_climate: Climate::Cold,
             picks_open: false,
             paint: PaintTool::default(),
+            grow: GrowTool::default(),
             biome_looks: Vec::new(),
         };
         screen.opened_with(None);
@@ -465,7 +470,7 @@ impl EditScreen {
 
     /// Whether erosion's running, so nothing else may change the ground.
     fn busy(&self) -> bool {
-        self.job.is_some()
+        self.job.is_some() || self.grow.progress().is_some()
     }
 
     fn save(&mut self) {
@@ -589,6 +594,10 @@ impl EditScreen {
                 self.paint_tools(ui);
                 return;
             }
+            if self.brush.tool == Tool::Grow {
+                self.grow_tools(ui);
+                return;
+            }
             if self.brush.tool == Tool::Flow {
                 if self.flowing.is_some() {
                     ui.spinner();
@@ -665,6 +674,7 @@ impl EditScreen {
         let tip = match self.brush.ramp_from {
             Some(_) => "Click where the ramp ends",
             None if self.brush.tool == Tool::Biome => self.biome.how.tip(),
+            None if self.brush.tool == Tool::Grow => self.grow.over.tip(),
             None => self.brush.tool.tip(),
         };
         ui.horizontal(|ui| {
@@ -890,6 +900,54 @@ impl EditScreen {
             if ui.button(label).on_hover_text("Take this area away").clicked() {
                 self.problem = editing.remove_climate_area(&id).err();
             }
+        }
+    }
+
+    /// The Grow tool's settings: an area or a biome's region, Grow and Regrow; or while it grows,
+    /// how far along it is.
+    fn grow_tools(&mut self, ui: &mut egui::Ui) {
+        if let Some(problem) = &self.biome_problem {
+            ui.label(format!("The Land's biomes couldn't be read: {problem}"));
+            return;
+        }
+        if let Some(progress) = self.grow.progress() {
+            ui.add(
+                egui::ProgressBar::new(progress as f32)
+                    .desired_width(240.0)
+                    .show_percentage(),
+            );
+            ui.label("Growing…");
+            return;
+        }
+        let Some(editing) = self.editing.as_mut() else {
+            return;
+        };
+        for over in Over::ALL {
+            ui.selectable_value(&mut self.grow.over, over, over.name());
+        }
+        if self.grow.over == Over::Area {
+            if ui
+                .add_enabled(!self.grow.area.is_empty(), egui::Button::new("Clear points"))
+                .clicked()
+            {
+                self.grow.area.clear();
+            }
+            let grow = ui
+                .add_enabled(self.grow.area.ring().is_some(), egui::Button::new("Grow"))
+                .on_hover_text("Fill the area with what its biomes grow, in place of what was grown there")
+                .on_disabled_hover_text("Click three points round the ground first");
+            if grow.clicked() {
+                self.problem = self.grow.grow_area(ui.ctx(), editing).err();
+            }
+        }
+        let regrow = ui
+            .add_enabled(self.grow.can_regrow(), egui::Button::new("Regrow"))
+            .on_hover_text("Grow the last area again another way");
+        if regrow.clicked() {
+            self.problem = self.grow.regrow(ui.ctx(), editing).err();
+        }
+        if let Some((cleared, placed)) = self.grow.done {
+            ui.label(theme::muted(format!("Cleared {cleared}, placed {placed}")));
         }
     }
 
@@ -1170,6 +1228,34 @@ impl EditScreen {
                 _ => {}
             }
         }
+        if self.brush.tool == Tool::Grow && self.biome_problem.is_none() && !self.busy() {
+            let editing = self.editing.as_mut().expect("open");
+            let hit = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
+            match self.grow.over {
+                Over::Area => {
+                    let view = Seen {
+                        camera: &camera,
+                        rect,
+                        editing,
+                    };
+                    match pointer.map(|p| [p.x, p.y]) {
+                        Some(at) if pressed && response.hovered() => self.grow.area.press(&view, at, hit),
+                        _ if released => self.grow.area.release(),
+                        _ if down => self.grow.area.drag_to(hit),
+                        _ if response.secondary_clicked() => {
+                            self.grow.area.take_last();
+                        }
+                        _ => {}
+                    }
+                }
+                Over::Region => {
+                    if let (true, true, Some(at)) = (pressed, response.hovered(), hit) {
+                        let grow = wanderdelve_edit::growing::Grow::BiomeAt(at);
+                        self.problem = self.grow.start(ui.ctx(), editing, grow, 1).err();
+                    }
+                }
+            }
+        }
         if self.brush.tool == Tool::Paint && self.biome_problem.is_none() {
             let editing = self.editing.as_mut().expect("open");
             let here = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
@@ -1235,6 +1321,7 @@ impl EditScreen {
             && self.brush.tool != Tool::Biome
             && self.brush.tool != Tool::Climate
             && self.brush.tool != Tool::Paint
+            && self.brush.tool != Tool::Grow
             && !self.brush.tool.erodes()
             && pressed
             && response.hovered()
@@ -1375,9 +1462,22 @@ impl EditScreen {
             self.climate_area
                 .draw(ui.painter(), &view, to, egui::Color32::WHITE);
         }
+        if self.brush.tool == Tool::Grow && self.grow.over == Over::Area {
+            let editing = self.editing.as_ref().expect("open");
+            let view = Seen {
+                camera: &camera,
+                rect,
+                editing,
+            };
+            let to = pointer.filter(|_| over && !self.busy());
+            self.grow
+                .area
+                .draw(ui.painter(), &view, to, egui::Color32::from_rgb(120, 220, 120));
+        }
         let help: Vec<&str> = match self.brush.tool {
             Tool::Ridge => self.ridge.help().to_vec(),
             Tool::Biome => vec![self.biome.how.tip()],
+            Tool::Grow => vec![self.grow.over.tip()],
             tool => vec![tool.tip()],
         };
         help_pane(ui.painter(), rect, self.brush.tool.name(), &help);
@@ -1439,6 +1539,9 @@ impl Screen for EditScreen {
         self.opened(ui.ctx(), shared.folders.packages());
         self.show_biomes();
         self.take_job();
+        if let Some(editing) = &mut self.editing {
+            self.grow.take(editing);
+        }
         self.picks_window(ui.ctx());
         // Escape is Back, which asks first when there are changes not saved.
         let mut escaped = ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
@@ -1457,6 +1560,9 @@ impl Screen for EditScreen {
             escaped = false;
         }
         if escaped && self.brush.tool == Tool::Climate && self.climate_area.take_last() {
+            escaped = false;
+        }
+        if escaped && self.brush.tool == Tool::Grow && self.grow.area.take_last() {
             escaped = false;
         }
         let mut nav = self.bar(ui, &shared.folders.packages());

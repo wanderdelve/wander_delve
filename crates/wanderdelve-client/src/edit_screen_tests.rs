@@ -6,7 +6,7 @@ use crate::App;
 use crate::editor::brush::Tool;
 use crate::screens::edit::{EditScreen, HINT};
 use crate::screens::start::Start;
-use crate::testing::{self, click, disabled, fileless, wait_for};
+use crate::testing::{self, click, disabled, fileless, wait_for, wait_until_shows};
 use wanderdelve_edit::Editing;
 
 /// A package's source folder in a temp dir, with Land `main`, one flat chunk.
@@ -547,4 +547,57 @@ fn the_paint_tool_paints_a_look_while_held_and_undoes_it() {
     click(&mut harness, "Undo (Ctrl+Z)");
     click(&mut harness, "Save (Ctrl+S)");
     assert_eq!(painted(&hills), 0, "one undo took it back");
+}
+
+#[test]
+fn the_grow_tool_grows_a_biomes_region_and_regrows_and_undoes_it() {
+    use serde_json::json;
+    let (dir, installed) = with_biomes();
+    let root = installed.join("bio/assets");
+    std::fs::create_dir_all(root.join("objects")).unwrap();
+    let meta = json!({"name": "fir", "file": "fir.object.json", "collection": "trees", "set": "fir"});
+    std::fs::write(root.join("objects/fir.json"), meta.to_string()).unwrap();
+    let def = json!({"footprint": {"circle": 2.0}, "height": 20});
+    std::fs::write(root.join("objects/fir.object.json"), def.to_string()).unwrap();
+    let woods = root.join("biomes/woods.biome.json");
+    let mut biome: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&woods).unwrap()).unwrap();
+    biome["scatters"] = json!([{"objects": ["bio:trees/fir"], "spacing": 60}]);
+    std::fs::write(&woods, biome.to_string()).unwrap();
+    let hills = dir.path().join("hills");
+    let mut editing = Editing::open(&hills, None).unwrap();
+    editing.read_biomes(&[installed]).unwrap();
+    editing
+        .paint_biome(
+            &wanderdelve_edit::biomes::paint::Shape::Fill { at: [10.0, 10.0] },
+            &Default::default(),
+            Some(("bio:woods", false)),
+        )
+        .unwrap();
+    editing.end_stroke();
+    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
+    harness.run();
+    let at = middle(&harness);
+    click(&mut harness, "Grow");
+    wait_for(&mut harness, "Click points round the ground, then Grow");
+    assert!(disabled(&harness, "Regrow"));
+    click(&mut harness, "Biome's region");
+    wait_for(&mut harness, "Click a biome to grow over its region");
+    hold(&mut harness, at);
+    wait_until_shows(&mut harness, "Cleared 0, placed");
+    click(&mut harness, "Save (Ctrl+S)");
+    let placed = |dir: &std::path::Path| {
+        let read = Package::read(dir).unwrap();
+        read.lands["main"].placements.all().cloned().collect::<Vec<_>>()
+    };
+    let first = placed(&hills);
+    assert!(first.len() > 1000, "{}", first.len());
+    click(&mut harness, "Regrow");
+    wait_until_shows(&mut harness, &format!("Cleared {}, placed", first.len()));
+    click(&mut harness, "Save (Ctrl+S)");
+    assert_ne!(placed(&hills), first, "grown another way");
+    click(&mut harness, "Undo (Ctrl+Z)");
+    click(&mut harness, "Undo (Ctrl+Z)");
+    click(&mut harness, "Save (Ctrl+S)");
+    assert!(placed(&hills).is_empty(), "each growing undoes whole");
 }
