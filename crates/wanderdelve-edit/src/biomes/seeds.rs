@@ -26,10 +26,27 @@ pub const TILE_BIOMES: usize = 4;
 /// A border's width where neither biome sets its own, feet.
 pub const DEFAULT_BORDER_FT: f64 = 400.0;
 
-/// The wobble's layers: wavelength and how far, feet, and octaves.
-const WOBBLE: [(f64, f64, u32); 2] = [(1600.0, 520.0, 3), (240.0, 60.0, 1)];
-/// How far the wobble moves a place at most, feet.
-pub const WOBBLE_FT: f64 = 580.0;
+/// How a seed map shapes its borders.
+#[derive(Debug, Clone, Copy)]
+pub struct Style {
+    /// The wobble's layers: wavelength and how far, feet, and octaves.
+    pub wobble: &'static [(f64, f64, u32)],
+    /// A border's width where neither biome sets its own, feet.
+    pub border: f64,
+}
+
+/// Biomes painted by hand: broad swings hide the squares, and borders are wide.
+pub const PAINTED: Style = Style {
+    wobble: &[(1600.0, 520.0, 3), (240.0, 60.0, 1)],
+    border: DEFAULT_BORDER_FT,
+};
+
+/// Biomes by the kind of ground: they stay on the ground they suit, moved only finely, and their
+/// borders are narrow.
+pub const BY_GROUND: Style = Style {
+    wobble: &[(240.0, 60.0, 1)],
+    border: 96.0,
+};
 /// The border's width varies by this much either way, over about this many feet.
 const NATURAL: (f64, f64) = (1500.0, 0.5);
 /// The mix noise's layers: wavelength and weight.
@@ -53,33 +70,35 @@ pub struct SeedMap<F> {
     seed: F,
     /// Biomes' own border widths, feet, by their own ground's code.
     widths: HashMap<u16, f64>,
+    style: Style,
     /// Half the widest border, at its widest.
     most_half: f64,
 }
 
 impl<F: Fn(i64, i64) -> u16> SeedMap<F> {
-    /// Cells from `seed`, square (sx, sz)'s code, with `widths`, the biomes' border widths in feet
-    /// by their own ground's code, DEFAULT_BORDER_FT for those not in it.
-    pub fn new(seed: F, widths: HashMap<u16, f64>) -> Self {
-        let widest = widths.values().copied().fold(DEFAULT_BORDER_FT, f64::max);
+    /// Cells from `seed`, square (sx, sz)'s code, in `style`, with `widths`, the biomes' border
+    /// widths in feet by their own ground's code, the style's for those not in it.
+    pub fn new(seed: F, style: Style, widths: HashMap<u16, f64>) -> Self {
+        let widest = widths.values().copied().fold(style.border, f64::max);
         let most_half = widest / 2.0 * (1.0 + NATURAL.1);
         SeedMap {
             seed,
             widths,
+            style,
             most_half,
         }
     }
 
     /// How far a seed reaches the cells, feet.
     pub fn reach(&self) -> f64 {
-        WOBBLE_FT + self.most_half
+        self.style.wobble.iter().map(|w| w.1).sum::<f64>() + self.most_half
     }
 
     /// The border's width between two biomes: the mean of their own.
     fn border(&self, a: u16, b: u16) -> f64 {
         let own = |c: u16| {
             let c = c - c % 16;
-            self.widths.get(&c).copied().unwrap_or(DEFAULT_BORDER_FT)
+            self.widths.get(&c).copied().unwrap_or(self.style.border)
         };
         (own(a) + own(b)) / 2.0
     }
@@ -95,7 +114,7 @@ impl<F: Fn(i64, i64) -> u16> SeedMap<F> {
 
     /// Each biome's share at (x, z), wobbled, over the border's width there.
     fn shares_at(&self, x: f64, z: f64) -> Shares {
-        let (qx, qz) = wobbled(x, z);
+        let (qx, qz) = wobbled(self.style.wobble, x, z);
         let near = self.shares(qx, qz, self.most_half, 2);
         if near.len() == 1 {
             return near;
@@ -149,6 +168,13 @@ impl<F: Fn(i64, i64) -> u16> SeedMap<F> {
     /// Tile (tx, tz)'s cells, row by row, kept to TILE_BIOMES biomes. A tile with one seed all
     /// round it, as far as anything reaches, is all that.
     pub fn tile(&self, tx: i64, tz: i64) -> Vec<u16> {
+        let mut cells = self.tile_unkept(tx, tz);
+        limit_biomes(&mut cells, TILE_CELLS);
+        cells
+    }
+
+    /// Tile (tx, tz)'s cells, row by row, as many biomes as come.
+    pub fn tile_unkept(&self, tx: i64, tz: i64) -> Vec<u16> {
         let reach = self.reach();
         let (x0, z0) = (tx as f64 * TILE_FT, tz as f64 * TILE_FT);
         let (i0, i1) = (
@@ -200,7 +226,6 @@ impl<F: Fn(i64, i64) -> u16> SeedMap<F> {
                 cells[j * TILE_CELLS + i] = pick(&shares, x, z);
             }
         }
-        limit_biomes(&mut cells, TILE_CELLS);
         cells
     }
 }
@@ -231,10 +256,10 @@ fn pick(shares: &Shares, x: f64, z: f64) -> u16 {
     order[order.len() - 1].0
 }
 
-/// Where (x, z) is looked up, moved by the wobble.
-pub fn wobbled(x: f64, z: f64) -> (f64, f64) {
+/// Where (x, z) is looked up, moved by `wobble`.
+pub fn wobbled(wobble: &[(f64, f64, u32)], x: f64, z: f64) -> (f64, f64) {
     let (mut dx, mut dz) = (0.0, 0.0);
-    for (k, &(wavelength, ft, octaves)) in WOBBLE.iter().enumerate() {
+    for (k, &(wavelength, ft, octaves)) in wobble.iter().enumerate() {
         let k = k as i32;
         dx += ft * fbm(x, z, SEED + 2 * k, wavelength, octaves);
         dz += ft * fbm(x, z, SEED + 2 * k + 1, wavelength, octaves);

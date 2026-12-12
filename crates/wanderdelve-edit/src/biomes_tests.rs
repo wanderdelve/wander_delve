@@ -22,7 +22,11 @@ fn layout(sx: i64, sz: i64) -> u16 {
 
 fn map() -> SeedMap<fn(i64, i64) -> u16> {
     // Sandy beach's borders are 40 ft; codes 48 to 63 are its terrains here.
-    SeedMap::new(layout as fn(i64, i64) -> u16, HashMap::from([(48, 40.0)]))
+    SeedMap::new(
+        layout as fn(i64, i64) -> u16,
+        PAINTED,
+        HashMap::from([(48, 40.0)]),
+    )
 }
 
 fn runs(cells: &[u16]) -> String {
@@ -177,5 +181,119 @@ mod kinds {
         let kinds = sort(&g, (0, 0), (64, 64));
         assert_eq!(kind(&kinds, 3500.0, 2000.0), Kind::High);
         assert_eq!(kind(&kinds, 500.0, 2000.0), Kind::Flat);
+    }
+}
+
+mod bake {
+    use std::collections::{HashMap, HashSet};
+
+    use wanderdelve_source::land::{Chunk, Ground};
+
+    use crate::biomes::bake::{AUTOMATIC, Automatic, bake};
+    use crate::biomes::climate::{Area, Climate, climates};
+    use crate::biomes::kinds::Kind;
+
+    /// One chunk nobody painted, falling gently west, with a bank at 45° from x 1,800 to 2,200 ft.
+    fn ground() -> Ground {
+        let mut chunk = Chunk::flat(0);
+        chunk.seeds = wanderdelve_source::land::Cells::One(AUTOMATIC, 64 * 64);
+        let mut g = Ground::default();
+        g.insert(0, 0, chunk);
+        for gz in 0..=512 {
+            for gx in 0..=512 {
+                let x = gx as f64 * 8.0;
+                let h = 50.0 + x * 0.025 + (x - 1800.0).clamp(0.0, 400.0);
+                g.set_height(gx, gz, (h * 4.0).round() as i32);
+            }
+        }
+        g
+    }
+
+    fn automatic() -> Automatic {
+        Automatic {
+            climate: Some(Climate::Temperate),
+            codes: HashMap::from([
+                ((Climate::Temperate, Kind::Flat), 16),
+                ((Climate::Temperate, Kind::Steep), 32),
+                ((Climate::Cold, Kind::Flat), 48),
+            ]),
+            ..Automatic::default()
+        }
+    }
+
+    fn at(g: &Ground, x: f64, z: f64) -> u16 {
+        g.terrain((x / 8.0) as i64, (z / 8.0) as i64).unwrap()
+    }
+
+    #[test]
+    fn unpainted_ground_takes_its_climates_biome_for_its_kind() {
+        let mut g = ground();
+        let changed = bake(&mut g, &automatic(), (0, 0), (8, 8));
+        assert_eq!(changed.len(), 64);
+        assert_eq!(at(&g, 2000.0, 2000.0), 32, "the bank");
+        assert_eq!(at(&g, 1000.0, 2000.0), 16);
+        assert!(
+            bake(&mut g, &automatic(), (0, 0), (8, 8)).is_empty(),
+            "the same again"
+        );
+    }
+
+    #[test]
+    fn a_climates_area_gives_its_own_biomes() {
+        let mut g = ground();
+        let mut auto = automatic();
+        let east = vec![
+            (2600.0, -100.0),
+            (5000.0, -100.0),
+            (5000.0, 5000.0),
+            (2600.0, 5000.0),
+        ];
+        auto.areas.push(Area {
+            climate: Climate::Cold,
+            points: east,
+        });
+        bake(&mut g, &auto, (0, 0), (8, 8));
+        assert_eq!(at(&g, 3800.0, 2000.0), 48);
+        assert_eq!(at(&g, 400.0, 2000.0), 16);
+        assert_eq!(at(&g, 2000.0, 2000.0), 32, "the bank, still temperate there");
+    }
+
+    #[test]
+    fn painted_squares_win_and_tools_sub_biomes_stay() {
+        let mut g = ground();
+        for sz in 0..20 {
+            for sx in 0..12 {
+                g.set_seed(sx, sz, 64);
+            }
+        }
+        g.set_terrain(50, 50, 65);
+        g.set_terrain(51, 50, 66);
+        let auto = Automatic {
+            sparse: HashSet::from([66]),
+            ..automatic()
+        };
+        bake(&mut g, &auto, (0, 0), (8, 8));
+        assert_eq!(at(&g, 300.0, 300.0), 64);
+        assert_eq!(g.terrain(50, 50), Some(65), "a tool's sub-biome");
+        assert_eq!(g.terrain(51, 50), Some(64), "sparse comes from the seeds");
+        assert_eq!(at(&g, 1000.0, 3500.0), 16);
+    }
+
+    #[test]
+    fn the_last_area_holding_a_square_gives_its_climate() {
+        let square = |x0: f64, x1: f64, c| Area {
+            climate: c,
+            points: vec![(x0, 0.0), (x1, 0.0), (x1, 640.0), (x0, 640.0)],
+        };
+        let areas = [
+            square(0.0, 640.0, Climate::Hot),
+            square(320.0, 640.0, Climate::Dry),
+        ];
+        let got = climates(&areas, Climate::Cold, (0, 0), (12, 1));
+        assert_eq!(got[0], Climate::Hot);
+        assert_eq!(got[7], Climate::Dry);
+        assert_eq!(got[11], Climate::Cold);
+        assert_eq!(Climate::named("dry"), Some(Climate::Dry));
+        assert_eq!(Climate::named("wet"), None);
     }
 }
