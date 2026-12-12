@@ -2,13 +2,14 @@
 //! dragged over the ground together, turned, raised, lowered and taken away by keys, each one
 //! change to undo, and rings under those picked.
 
-use egui::{Key, Modifiers};
+use egui::{Event, Key, Modifiers};
 use glam::Vec3;
 use wanderdelve_render::camera::Camera;
 use wanderdelve_source::placements::Placement;
 
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
+use crate::editor::copied::Copied;
 use crate::editor::handles::{Change, FREE_DEG};
 use crate::editor::pick::FARTHEST_FT;
 use crate::editor::selection::holds;
@@ -93,7 +94,14 @@ impl EditScreen {
 
     /// The Pick tool's clicks, drags and boxes over the view.
     pub(super) fn pick_input(&mut self, camera: &Camera, rect: egui::Rect, pointer: &Pointer, hovered: bool) {
+        if self.brush.tool != Tool::Pick {
+            self.pasting = None;
+        }
         if self.brush.tool != Tool::Pick || self.busy() {
+            return;
+        }
+        if self.pasting.is_some() {
+            self.paste_input(pointer, hovered);
             return;
         }
         let Some(at) = pointer.at else {
@@ -165,6 +173,62 @@ impl EditScreen {
         }
     }
 
+    /// While pasting, shows the copies over the ground under the pointer, on the grid where it's
+    /// on, and a click places them, as one change to undo.
+    fn paste_input(&mut self, pointer: &Pointer, hovered: bool) {
+        let (Some(turn), Some(copied), Some(editing)) = (self.pasting, &self.copied, &mut self.editing)
+        else {
+            return;
+        };
+        let anchor = pointer
+            .ground
+            .filter(|_| hovered || pointer.pressed)
+            .map(|g| self.grid.snap([f64::from(g.x), f64::from(g.z)]));
+        let copies = anchor
+            .and_then(|a| {
+                editing
+                    .terrain()
+                    .height_at(a[0], a[1])
+                    .map(|under| copied.at(a, turn, under))
+            })
+            .unwrap_or_default();
+        if let Some(tiles) = &self.tiles {
+            tiles.set_ghosts(copies.clone());
+        }
+        if !(pointer.pressed && hovered) || copies.is_empty() {
+            return;
+        }
+        match editing.place_objects(copies) {
+            Ok(_) => {
+                editing.end_stroke();
+                self.problem = None;
+            }
+            Err(e) => self.problem = Some(e),
+        }
+    }
+
+    /// Copies what's picked, or starts pasting what was copied, as the keys ask.
+    fn copy_and_paste(&mut self, ui: &egui::Ui) {
+        let (copy, paste) = ui.input_mut(|i| {
+            let copy = i.events.iter().any(|e| matches!(e, Event::Copy));
+            let paste = i.events.iter().any(|e| matches!(e, Event::Paste(_)));
+            (
+                copy | i.consume_key(Modifiers::COMMAND, Key::C),
+                paste | i.consume_key(Modifiers::COMMAND, Key::V),
+            )
+        });
+        if copy && let Some(editing) = &self.editing {
+            let terrain = editing.terrain();
+            if let Some(copied) = Copied::of(&self.pick.picked, |x, z| terrain.height_at(x, z)) {
+                self.copied = Some(copied);
+            }
+        }
+        if paste && self.copied.is_some() {
+            self.pasting = Some(0.0);
+            self.pick.clear();
+        }
+    }
+
     /// The middle of what's picked, where its handles are: x, y and z in feet.
     pub(super) fn picked_middle(&self) -> Option<[f64; 3]> {
         let feet: Vec<[f64; 3]> = self.pick.picked.iter().filter_map(|p| self.foot(p)).collect();
@@ -217,12 +281,28 @@ impl EditScreen {
 
     /// The Pick tool's settings: how many are picked, and whether they turn freely.
     pub(super) fn pick_tools(&mut self, ui: &mut egui::Ui) {
+        if let Some(copied) = &self.copied
+            && self.pasting.is_some()
+        {
+            let n = copied.pieces.len();
+            ui.label(format!("Pasting {n}: click to place, C and V turn, Escape stops"));
+            self.turn_tools(ui);
+            ui.separator();
+            self.grid_tools(ui);
+            return;
+        }
         let n = self.pick.picked.len();
         ui.label(match n {
             0 => "Nothing picked".to_string(),
             1 => "1 picked".to_string(),
             n => format!("{n} picked"),
         });
+        if n > 0 {
+            ui.label(egui::RichText::new("Ctrl+C copies").weak());
+        }
+        if self.copied.is_some() {
+            ui.label(egui::RichText::new("Ctrl+V pastes").weak());
+        }
         self.turn_tools(ui);
     }
 
@@ -270,6 +350,18 @@ impl EditScreen {
     /// The Pick tool's keys: C and V turn what's picked about its middle, the up and down arrows
     /// raise and lower it, and Delete, Backspace or X take it away, each one change to undo.
     pub(super) fn pick_keys(&mut self, ui: &egui::Ui) {
+        self.copy_and_paste(ui);
+        if let Some(turn) = &mut self.pasting {
+            let step = if self.handles.free { FREE_DEG } else { TURN_KEY_DEG };
+            let (c, v) = ui.input_mut(|i| {
+                (
+                    i.consume_key(Modifiers::NONE, Key::C),
+                    i.consume_key(Modifiers::NONE, Key::V),
+                )
+            });
+            *turn += step * (f64::from(u8::from(c)) - f64::from(u8::from(v)));
+            return;
+        }
         if self.pick.is_empty() || self.moving.is_some() || self.handles.holding() {
             return;
         }

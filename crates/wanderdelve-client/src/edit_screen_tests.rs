@@ -869,3 +869,44 @@ fn an_arrow_handle_moves_whats_picked_along_it_and_turning_freely_turns_by_64ths
     let turned = saved(&mut harness, &dir);
     assert_eq!(turned[1].turn, (before[1].turn - 5.625).rem_euclid(360.0));
 }
+
+#[test]
+fn what_s_copied_pastes_a_click_each_till_escape() {
+    let (dir, mut harness, posts) = two_posts();
+    let corner = egui::vec2(40.0, 40.0);
+    drag(&mut harness, posts[0] - corner, posts[1] + corner);
+    wait_for(&mut harness, "2 picked");
+    harness.event(egui::Event::Copy);
+    harness.run();
+    harness.event(egui::Event::Paste(String::new()));
+    harness.run();
+    wait_for(
+        &mut harness,
+        "Pasting 2: click to place, C and V turn, Escape stops",
+    );
+    let at = middle(&harness);
+    hold(&mut harness, at + egui::vec2(0.0, 80.0));
+    hold(&mut harness, at + egui::vec2(0.0, 140.0));
+    let all = saved(&mut harness, &dir);
+    assert_eq!(all.len(), 6);
+    assert!(all.iter().all(|p| p.by_hand));
+    // Each copy's two side by side, as far apart as the first two.
+    let mut rows = std::collections::BTreeMap::<i64, Vec<f64>>::new();
+    for p in &all {
+        rows.entry(p.z().round() as i64).or_default().push(p.x());
+    }
+    let spreads: Vec<f64> = rows.values().map(|xs| (xs[0] - xs[1]).abs()).collect();
+    assert_eq!(spreads.len(), 3, "{rows:?}");
+    assert!(
+        spreads.iter().all(|s| (s - spreads[0]).abs() < 0.01),
+        "{spreads:?}"
+    );
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    assert!(harness.query_by_label("Leave without saving?").is_none());
+    wait_for(&mut harness, "Nothing picked");
+    hold(&mut harness, at + egui::vec2(0.0, 200.0));
+    assert_eq!(saved(&mut harness, &dir).len(), 6, "Escape stopped pasting");
+    click(&mut harness, "Undo (Ctrl+Z)");
+    assert_eq!(saved(&mut harness, &dir).len(), 4, "each paste undoes alone");
+}

@@ -15,6 +15,7 @@ use wanderdelve_render::sky::Sky;
 
 use crate::editor::biome_tool::{BiomeTool, How};
 use crate::editor::brush::{Brush, Tool, radii};
+use crate::editor::copied::Copied;
 use crate::editor::flow;
 use crate::editor::fly::{Fly, Moving};
 use crate::editor::grow_tool::{GrowTool, Over};
@@ -147,6 +148,9 @@ pub struct EditScreen {
     moving: Option<pick::Moving>,
     /// The handles that move and turn what's picked, and whether things turn freely.
     handles: Handles,
+    /// The objects last copied, and while they're being pasted, their turn.
+    copied: Option<Copied>,
+    pasting: Option<f64>,
 }
 
 mod objects;
@@ -293,6 +297,8 @@ impl EditScreen {
             pick: Selection::default(),
             moving: None,
             handles: Handles::default(),
+            copied: None,
+            pasting: None,
         }
     }
 
@@ -342,6 +348,8 @@ impl EditScreen {
             pick: Selection::default(),
             moving: None,
             handles: Handles::default(),
+            copied: None,
+            pasting: None,
         };
         screen.opened_with(None);
         screen
@@ -1564,7 +1572,8 @@ impl EditScreen {
             self.handles.draw(ui.painter(), &view, middle);
         }
         self.object_strip(ui.ctx(), shared, rect);
-        if let (true, Some(at)) = (self.brush.tool == Tool::Object && self.grid.on, cursor) {
+        let snapping = self.brush.tool == Tool::Object || self.pasting.is_some();
+        if let (true, Some(at)) = (snapping && self.grid.on, cursor) {
             let editing = self.editing.as_ref().expect("open");
             let view = Seen {
                 camera: &camera,
@@ -1665,7 +1674,10 @@ impl Screen for EditScreen {
         if escaped && self.brush.tool == Tool::Grow && self.grow.area.take_last() {
             escaped = false;
         }
-        // Escape lets go of what's picked before it's Back.
+        // Escape stops pasting, then lets go of what's picked, before it's Back.
+        if escaped && self.brush.tool == Tool::Pick && self.pasting.take().is_some() {
+            escaped = false;
+        }
         if escaped && self.brush.tool == Tool::Pick && !self.pick.is_empty() {
             self.pick.clear();
             escaped = false;
