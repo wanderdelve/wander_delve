@@ -57,6 +57,20 @@ pub fn game(args: &GameArgs) -> Result<String, String> {
                 false => Err(admin::said(&shown)),
             }
         }
+        GameAction::Export { game, zip } => {
+            let folder = game_folder(root, game)?;
+            crate::export::write(&folder, &manage::packages_dir(root), zip)?;
+            Ok(format!("Wrote {} to {}.", game, zip.display()))
+        }
+        GameAction::Import { zip } => match crate::export::unpack(root, zip)? {
+            crate::export::Unpacked::New(folder) => {
+                Ok(format!("Imported it. {}", manage::row(root, &folder).summary()))
+            }
+            crate::export::Unpacked::There(folder) => Err(format!(
+                "{} is there already; it's left as it is",
+                folder.display()
+            )),
+        },
         GameAction::Supply { game, zip } => {
             let folder = game_folder(root, game)?;
             manage::supply(root, &folder, zip)?;

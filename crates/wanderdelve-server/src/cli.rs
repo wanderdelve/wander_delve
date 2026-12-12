@@ -199,6 +199,20 @@ pub enum GameAction {
         /// The Game's folder in `games/`.
         game: String,
     },
+    /// Writes a stopped Game as one zip, with every package it uses, to move it to another data
+    /// folder, such as a server's.
+    Export {
+        /// The Game's folder in `games/`.
+        game: String,
+        /// Where to write the zip.
+        zip: PathBuf,
+    },
+    /// Unpacks a Game's export into the data folder: its Game into `games/` and the packages it
+    /// uses into `packages/`. Refused if its Game's folder is there already.
+    Import {
+        /// The export's zip.
+        zip: PathBuf,
+    },
     /// Installs a release zip for one of a Game's missing packages.
     Supply {
         /// The Game's folder in `games/`.

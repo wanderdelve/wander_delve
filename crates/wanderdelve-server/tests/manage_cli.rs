@@ -331,3 +331,28 @@ fn only_a_player_with_a_password_is_made_an_admin() {
     manage::change(&folder, &Change::MakeAdmin(ada)).unwrap();
     assert!(manage::users(&folder).unwrap().players[0].admin);
 }
+
+#[test]
+fn game_export_and_import_move_a_stopped_game_to_another_data_folder() {
+    let here = tempfile::tempdir().unwrap();
+    game_in(here.path(), "mine", "Mine");
+    players_in(&here.path().join("games/mine"), &[("Ada", "stock-system:knight")]);
+    let zip = here.path().join("mine.zip");
+    let zip = zip.to_str().unwrap();
+    assert_eq!(
+        run(here.path(), &["game", "export", "mine", zip]).unwrap(),
+        format!("Wrote mine to {zip}.")
+    );
+    let there = tempfile::tempdir().unwrap();
+    assert_eq!(
+        run(there.path(), &["game", "import", zip]).unwrap(),
+        "Imported it. Stopped · small 0.1.0"
+    );
+    let again = run(there.path(), &["game", "import", zip]).unwrap_err();
+    assert!(again.contains("is there already"), "{again}");
+    assert!(
+        run(there.path(), &["players", "list", "mine"])
+            .unwrap()
+            .contains("Ada")
+    );
+}
