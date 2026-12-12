@@ -50,39 +50,45 @@ impl Remote {
         &self.who.name
     }
 
-    /// Asks `method path`, sending `body` as JSON if given: what it answered, or why not.
-    fn call<T: DeserializeOwned>(&self, method: &str, path: &str, body: Option<String>) -> Result<T, String> {
-        let (code, text) = net::ask(
+    /// Asks `method path` as its admin, sending `body` if given: the status code and what came
+    /// back.
+    fn ask(&self, method: &str, path: &str, body: Option<net::Body<'_>>) -> Result<(u16, Vec<u8>), String> {
+        let who = Some(&self.who);
+        net::ask_bytes(
             &self.addr,
             &self.pins,
             method,
             path,
-            Some(&self.who),
-            body.as_deref(),
-        )?;
-        if !(200..300).contains(&code) {
-            return Err(text);
+            who,
+            body,
+            net::MAX_ANSWER,
+            &|_| {},
+        )
+    }
+
+    /// What came back, read as JSON.
+    fn read<T: DeserializeOwned>(&self, bytes: &[u8]) -> Result<T, String> {
+        serde_json::from_slice(bytes).map_err(|e| format!("{} answered oddly: {e}", self.addr))
+    }
+
+    /// Asks `method path`, sending `json` if given: what it answered, or why not.
+    fn call<T: DeserializeOwned>(&self, method: &str, path: &str, json: Option<String>) -> Result<T, String> {
+        let body = json
+            .as_deref()
+            .map(|json| net::Body::new("application/json", json.as_bytes()));
+        match self.ask(method, path, body)? {
+            (200..300, bytes) => self.read(&bytes),
+            (_, why) => Err(said(&why)),
         }
-        serde_json::from_str(&text).map_err(|e| format!("{} answered oddly: {e}", self.addr))
     }
 
     /// The Game's state, or None where the login isn't an admin's there, or the server serves no
     /// Game to manage.
     pub fn state(&self) -> Result<Option<Shown>, String> {
-        let (code, text) = net::ask(
-            &self.addr,
-            &self.pins,
-            "GET",
-            "/admin/state",
-            Some(&self.who),
-            None,
-        )?;
-        match code {
-            200 => serde_json::from_str(&text)
-                .map(Some)
-                .map_err(|e| format!("{} answered oddly: {e}", self.addr)),
-            401 | 403 | 404 => Ok(None),
-            _ => Err(text),
+        match self.ask("GET", "/admin/state", None)? {
+            (200, bytes) => self.read(&bytes).map(Some),
+            (401 | 403 | 404, _) => Ok(None),
+            (_, why) => Err(said(&why)),
         }
     }
 
@@ -137,39 +143,23 @@ impl Remote {
             bytes: zip,
             sent,
         };
-        let (code, bytes) = net::ask_bytes(
-            &self.addr,
-            &self.pins,
-            "POST",
-            "/admin/packages",
-            Some(&self.who),
-            Some(body),
-            net::MAX_ANSWER,
-            &|_| {},
-        )?;
-        match code {
-            200..300 => Ok(()),
-            _ => Err(String::from_utf8_lossy(&bytes).into_owned()),
+        match self.ask("POST", "/admin/packages", Some(body))? {
+            (200..300, _) => Ok(()),
+            (_, why) => Err(said(&why)),
         }
     }
 
     /// A report's screenshot, a JPEG, if it has one.
     pub fn screenshot(&self, report: i64) -> Result<Option<Vec<u8>>, String> {
-        let path = format!("/admin/reports/{report}/screenshot");
-        let (code, bytes) = net::ask_bytes(
-            &self.addr,
-            &self.pins,
-            "GET",
-            &path,
-            Some(&self.who),
-            None,
-            net::MAX_ANSWER,
-            &|_| {},
-        )?;
-        match code {
-            200 => Ok(Some(bytes)),
-            404 => Ok(None),
-            _ => Err(String::from_utf8_lossy(&bytes).into_owned()),
+        match self.ask("GET", &format!("/admin/reports/{report}/screenshot"), None)? {
+            (200, jpeg) => Ok(Some(jpeg)),
+            (404, _) => Ok(None),
+            (_, why) => Err(said(&why)),
         }
     }
+}
+
+/// Why the server refused, as it said it.
+fn said(why: &[u8]) -> String {
+    String::from_utf8_lossy(why).into_owned()
 }
