@@ -1037,3 +1037,54 @@ async fn the_game_command_says_stops_and_starts_a_game_its_server_runs() {
     assert_eq!(said.unwrap_err(), "the Game is running");
     server.stop_game().await;
 }
+
+/// Sends `body` to the admin routes as raw bytes.
+async fn admin_bytes(addr: std::net::SocketAddr, path: &str, auth: &str, body: &[u8]) -> (u16, String) {
+    let mut conn = TcpStream::connect(addr).await.unwrap();
+    let head = format!(
+        "POST {path} HTTP/1.1\r\nHost: x\r\nAuthorization: {auth}\r\nContent-Type: application/zip\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    conn.write_all(head.as_bytes()).await.unwrap();
+    conn.write_all(body).await.unwrap();
+    let mut reply = String::new();
+    conn.read_to_string(&mut reply).await.unwrap();
+    let code = reply[9..12].parse().unwrap();
+    (code, reply.split_once("\r\n\r\n").unwrap().1.to_string())
+}
+
+#[tokio::test]
+async fn an_admin_supplies_a_stopped_games_missing_package_and_nothing_else() {
+    let dir = tempfile::tempdir().unwrap();
+    let (addr, server, game, _running) = admins_game(dir.path()).await;
+    let nev = basic("Nev", "secret1");
+    let world = dir
+        .path()
+        .join("packages")
+        .join(game.world_pin().unwrap().file_name());
+    let zip = std::fs::read(&world).unwrap();
+    let mut writable = std::fs::metadata(&world).unwrap().permissions();
+    #[allow(clippy::permissions_set_readonly_false)]
+    writable.set_readonly(false);
+    std::fs::set_permissions(&world, writable).unwrap();
+    std::fs::remove_file(&world).unwrap();
+
+    let (code, why) = admin_bytes(addr, "/admin/packages", &nev, &zip).await;
+    assert_eq!(code, 409, "not while it's running: {why}");
+    server.stop_in(0).await.unwrap();
+    let junk = vec![7u8; 3 << 20];
+    let (code, why) = admin_bytes(addr, "/admin/packages", &nev, &junk).await;
+    assert_eq!(
+        code, 409,
+        "past axum's usual 2 MB, and refused for what it is: {why}"
+    );
+    assert!(why.contains("isn't one of the packages"), "{why}");
+    let (code, _) = admin_bytes(addr, "/admin/packages", "Basic eA==", &zip).await;
+    assert_eq!(code, 401, "only an admin");
+
+    let (code, why) = admin_bytes(addr, "/admin/packages", &nev, &zip).await;
+    assert_eq!(code, 200, "{why}");
+    assert!(world.is_file());
+    let (_, shown) = admin(addr, "GET", "/admin/game", &nev).await;
+    assert_eq!(shown["packages"][0][1], true, "installed: {shown}");
+}

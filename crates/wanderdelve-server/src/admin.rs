@@ -229,6 +229,17 @@ async fn screenshot_route(State(server): State<Server>, UrlPath(id): UrlPath<i64
     }
 }
 
+/// The largest release an admin can supply.
+pub const MAX_RELEASE: usize = 256 << 20;
+
+/// Supplies a release, the body, for one of the stopped Game's missing packages.
+async fn supply_route(State(server): State<Server>, zip: axum::body::Bytes) -> Response {
+    on_game(&server, move |g| {
+        crate::manage::supply_release(&g.packages, &g.folder, &zip)
+    })
+    .await
+}
+
 /// The admin routes, unguarded.
 fn routes() -> Router<Server> {
     Router::new()
@@ -241,6 +252,10 @@ fn routes() -> Router<Server> {
         .route("/admin/change", post(change_route))
         .route("/admin/reports", get(reports_route))
         .route("/admin/reports/{id}/screenshot", get(screenshot_route))
+        .route(
+            "/admin/packages",
+            post(supply_route).layer(axum::extract::DefaultBodyLimit::max(MAX_RELEASE)),
+        )
 }
 
 /// The admin routes, taking only `token`.
