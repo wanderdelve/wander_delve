@@ -453,6 +453,49 @@ fn ridge_raises_a_crest_along_its_points_and_saves_it() {
 }
 
 #[test]
+fn erode_wears_an_area_or_all_the_land_and_saves_it() {
+    let dir = hills();
+    let at = dir.path().to_str().unwrap();
+    delvedit(&[
+        "raise",
+        at,
+        "--at",
+        "2000,2000",
+        "--radius",
+        "1200",
+        "--height",
+        "400",
+    ])
+    .unwrap();
+    let before = heights_at(dir.path(), &["2000,2300", "200,200"]);
+    let said = delvedit(&[
+        "erode",
+        at,
+        "--area",
+        "1000,1000",
+        "--area",
+        "3000,1000",
+        "--area",
+        "3000,3000",
+        "--area",
+        "1000,3000",
+        "--amount",
+        "20",
+    ])
+    .unwrap();
+    assert!(said["changed"].as_u64().unwrap() > 1000, "{said}");
+    let after = heights_at(dir.path(), &["2000,2300", "200,200"]);
+    assert_ne!(after[0], before[0], "worn inside");
+    assert_eq!(after[1], before[1], "left outside");
+    let all = delvedit(&["erode", at, "--all", "--amount", "5", "--style", "hills"]).unwrap();
+    assert!(all["changed"].as_u64().unwrap() > 0, "{all}");
+    let neither = delvedit(&["erode", at]).unwrap_err();
+    assert!(neither.to_string().contains("--area"), "{neither}");
+    let two = delvedit(&["erode", at, "--area", "0,0", "--area", "10,10"]).unwrap_err();
+    assert!(two.to_string().contains("three points"), "{two}");
+}
+
+#[test]
 fn run_does_a_list_of_operations_or_none_of_them() {
     let dir = hills();
     let at = dir.path().to_str().unwrap();

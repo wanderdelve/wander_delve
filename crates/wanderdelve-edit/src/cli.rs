@@ -11,6 +11,7 @@ use wanderdelve_ground::CELL_FT;
 use wanderdelve_source::files::Folder;
 use wanderdelve_source::{Land, Manifest, Records};
 
+use crate::erosion::Shape;
 use crate::ops::Op;
 use crate::ridge::Peak;
 use crate::water::Kind;
@@ -204,8 +205,28 @@ pub enum Command {
         #[arg(long, default_value_t = 0)]
         seed: u64,
     },
+    /// Erodes an area of the Land, or all its dry ground, as running water and creep would, in
+    /// rock of varying hardness, and saves the Land. Valleys cut and join downhill, with ridges
+    /// and spurs between them. The change eases in over 200 ft inside the area's edge, water from
+    /// round it counts, and ground under sea level is left. Says how far along it is as it goes.
+    Erode {
+        #[command(flatten)]
+        land: OnLand,
+        /// A point round the area, X,Z in feet, in order. Give three or more, or --all.
+        #[arg(long = "area", value_parser = place, allow_hyphen_values = true, required_unless_present = "all", conflicts_with = "all")]
+        area: Vec<[f64; 2]>,
+        /// Erodes all the Land's dry ground.
+        #[arg(long)]
+        all: bool,
+        /// How long it erodes, in steps.
+        #[arg(long, default_value_t = crate::erosion::eroder::STEPS)]
+        amount: u32,
+        /// Mountains' sharp crests, or hills' rounded ones.
+        #[arg(long, value_enum, default_value_t = Shape::Mountains)]
+        style: Shape,
+    },
     /// Runs the operations in a JSON file in order and saves the Land once: a list of objects,
-    /// each with `op` (raise, lower, smooth, flatten, ramp, ridge, fill or drain) and that command's
+    /// each with `op` (raise, lower, smooth, flatten, ramp, ridge, erode, fill or drain) and that command's
     /// options, such as {"op": "raise", "at": [100, 200], "radius": 80, "height": 20}. Prints the
     /// corners each changed.
     Run {
@@ -492,6 +513,38 @@ pub fn run(cli: Cli) -> Result<Printed> {
                 seed,
             }],
         ),
+        Command::Erode {
+            land,
+            area,
+            all,
+            amount,
+            style,
+        } => {
+            let area = (!all).then_some(area);
+            crate::erosion::check(area.as_deref(), amount).map_err(anyhow::Error::msg)?;
+            let mut editing = editing(&land)?;
+            let mut said = -1;
+            let changes = editing
+                .terrain()
+                .read(|ground| {
+                    crate::erosion::heights(ground, area.as_deref(), style.into(), amount, &mut |p| {
+                        let now = (p * 20.0).floor() as i32;
+                        if now > said {
+                            said = now;
+                            eprintln!("eroding: {}%", now * 5);
+                        }
+                        true
+                    })
+                })
+                .map_err(anyhow::Error::msg)?
+                .unwrap_or_default();
+            let changed = editing.apply_changes(&crate::ops::Changes {
+                heights: changes,
+                ..Default::default()
+            });
+            editing.save().map_err(anyhow::Error::msg)?;
+            Printed::json(&json!({ "changed": changed }))
+        }
         Command::Run { land, ops } => {
             let text =
                 std::fs::read_to_string(&ops).with_context(|| format!("couldn't read {}", ops.display()))?;

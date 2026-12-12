@@ -1,0 +1,363 @@
+//! Erodes a grid of ground heights as running water and creep would (the old editor's
+//! `v2/erosion.js`): stream-power erosion, k A^m S, cut where much ground drains and the ground
+//! falls steeply, and creep, which rounds the ground off as soil slides. Valleys cut and join
+//! downhill, with ridges and spurs between them, and pits are cut through at their spills.
+//!
+//! First the ground's roughened a few feet, so water running down an even slope bends. Each step
+//! routes water over the ground as it stands (`hydrology`), a diagonal's run drawn at random each
+//! step (Rho8), then cuts each cell toward the cell it drains to, from the outlets up, implicitly
+//! (Braun and Willett 2013): h = (h + F h_r) / (1 + F), F = k A^m / the distance. Softer rock
+//! (`rock`) is cut faster. Water only cuts where at least `CHANNEL_SQFT` drains. Then ground
+//! steeper than it holds slides back, and creep moves ground downhill, faster the nearer it is to
+//! the slide angle (Roering et al. 1999), so a valley's sides fall back to a V. Up a mountain's top
+//! half the steepest ground rises to `top` degrees at its peak, so its crest stands too steep to
+//! walk while its lower flanks stay walkable. Last, the tallest ground keeps its height, and pits
+//! no deeper than `BREACH_FT` are breached, as a lake's outlet cuts down (Lindsay 2016).
+//!
+//! `weight` says how much each cell may change: 0 for ground read only, which still passes its
+//! water along, to 1, easing the change in at an area's edge.
+
+use super::hydrology::{drain, pits};
+use super::noise::fbm;
+use super::rock::{Body, body_at, hardness};
+
+pub const K: f64 = 1e-2;
+pub const M: f64 = 0.5;
+/// Water cuts only where at least this much ground drains, square feet.
+pub const CHANNEL_SQFT: f64 = 20_000.0;
+pub const STEPS: u32 = 150;
+/// The angle creep holds ground under, degrees, and the steepest ground stands at all.
+pub const SLIDE_DEG: f64 = 40.0;
+pub const HOLD_DEG: f64 = 48.0;
+/// Where the steepest ground starts rising toward a peak's, the share of the way up.
+const STEEP_FROM: f64 = 0.5;
+pub const BREACH_FT: f64 = 40.0;
+const BREACHES: usize = 5;
+const ROUGH_FT: f64 = 6.0;
+const ROUGH_WAVE_FT: f64 = 512.0;
+const ROUGH_SEED: i32 = 0x0051_ed27;
+const NEAREST: f64 = 0.95;
+const SETTLES: usize = 20;
+
+/// How eroded ground's shaped: mountains' sharp crests, or hills' rounded ones.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Style {
+    #[default]
+    Mountains,
+    Hills,
+}
+
+impl Style {
+    /// How much creep moves ground a step, square feet.
+    pub fn creep(self) -> f64 {
+        match self {
+            Style::Mountains => 2.0,
+            Style::Hills => 20.0,
+        }
+    }
+
+    /// The steepest ground stands at a peak, degrees.
+    pub fn top(self) -> f64 {
+        match self {
+            Style::Mountains => 62.0,
+            Style::Hills => HOLD_DEG,
+        }
+    }
+}
+
+/// A grid of ground heights, row by row, with where its first cell is, feet.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Grid {
+    pub heights: Vec<f64>,
+    pub nx: usize,
+    pub nz: usize,
+    pub cell: f64,
+    pub x0: f64,
+    pub z0: f64,
+}
+
+impl Grid {
+    fn place(&self, k: usize) -> (f64, f64) {
+        (
+            self.x0 + (k % self.nx) as f64 * self.cell,
+            self.z0 + (k / self.nx) as f64 * self.cell,
+        )
+    }
+}
+
+/// Erosion under way, a step at a time.
+pub struct Eroder {
+    grid: Grid,
+    start: Vec<f64>,
+    weight: Vec<f64>,
+    outlets: Vec<u8>,
+    bodies: Vec<Body>,
+    hold: Vec<f64>,
+    critical: Vec<f64>,
+    creep: f64,
+    step: u32,
+}
+
+impl Eroder {
+    /// Starts eroding `grid` in `style`, each cell changing as much as `weight` says, water
+    /// leaving at `outlets`.
+    pub fn new(mut grid: Grid, style: Style, weight: Vec<f64>, outlets: Vec<u8>) -> Eroder {
+        let n = grid.nx * grid.nz;
+        let start = grid.heights.clone();
+        let bodies = (0..n)
+            .map(|k| {
+                let (x, z) = grid.place(k);
+                body_at(x, z)
+            })
+            .collect();
+        let hold = hold_of(&start, Some(&weight), style.top());
+        let critical = hold
+            .iter()
+            .map(|most| (most.atan() - (HOLD_DEG - SLIDE_DEG).to_radians()).tan().powi(2))
+            .collect();
+        for k in 0..n {
+            let (x, z) = grid.place(k);
+            grid.heights[k] += weight[k] * ROUGH_FT * fbm(x, z, ROUGH_SEED, ROUGH_WAVE_FT, 2);
+        }
+        Eroder {
+            grid,
+            start,
+            weight,
+            outlets,
+            bodies,
+            hold,
+            critical,
+            creep: style.creep(),
+            step: 0,
+        }
+    }
+
+    /// The heights as they stand.
+    pub fn heights(&self) -> &[f64] {
+        &self.grid.heights
+    }
+
+    /// One step more.
+    pub fn step(&mut self) {
+        self.step += 1;
+        let Grid { nx, nz, cell, .. } = self.grid;
+        let before = self.grid.heights.clone();
+        let drained = drain(&self.grid.heights, nx, nz, cell, &self.outlets, Some(self.step));
+        let diagonal = cell * std::f64::consts::SQRT_2;
+        for &i in &drained.order {
+            let Some(r) = drained.receiver[i] else { continue };
+            let h = &mut self.grid.heights;
+            if self.weight[i] == 0.0 || drained.area[i] < CHANNEL_SQFT || h[i] <= h[r] {
+                continue;
+            }
+            let (x, z) = (
+                self.grid.x0 + (i % nx) as f64 * cell,
+                self.grid.z0 + (i / nx) as f64 * cell,
+            );
+            let soft = 1.0 / hardness(x, h[i], z, &self.bodies[i]);
+            let run = if i % nx != r % nx && i / nx != r / nx {
+                diagonal
+            } else {
+                cell
+            };
+            let f = K * soft * drained.area[i].powf(M) / run;
+            h[i] = (h[i] + f * h[r]) / (1.0 + f);
+        }
+        slide_step(
+            &mut self.grid.heights,
+            &drained.order,
+            &self.weight,
+            nx,
+            nz,
+            cell,
+            &self.hold,
+        );
+        self.creep_step();
+        for (i, h) in self.grid.heights.iter_mut().enumerate() {
+            if self.weight[i] < 1.0 {
+                *h = before[i] + self.weight[i] * (*h - before[i]);
+            }
+        }
+    }
+
+    /// The heights eroded: the tallest ground keeping its height, shallow pits breached, and
+    /// what that leaves too steep slid back.
+    pub fn finish(mut self) -> Vec<f64> {
+        let Grid { nx, nz, cell, .. } = self.grid;
+        hold_peak(&mut self.grid.heights, &self.start, &self.weight);
+        breach_pits(
+            &mut self.grid.heights,
+            nx,
+            nz,
+            cell,
+            &self.weight,
+            &self.outlets,
+            BREACH_FT,
+        );
+        settle(&mut self.grid.heights, &self.weight, nx, nz, cell, &self.hold);
+        self.grid.heights
+    }
+
+    /// Creep, in as many smaller steps as keep it stable: each cell moves toward each of its four
+    /// neighbours by `creep` over the cell's area, times 1 / (1 - (S / Sc)^2), so slopes near the
+    /// slide angle move fast and gentle ones slowly. Outlets and read-only cells stay.
+    fn creep_step(&mut self) {
+        let Grid { nx, nz, cell, .. } = self.grid;
+        let rate = self.creep / (cell * cell);
+        let parts = (rate / (1.0 - NEAREST * NEAREST) / 0.2).ceil().max(1.0) as usize;
+        let each = rate / parts as f64;
+        let most = NEAREST * NEAREST;
+        let sc2: Vec<f64> = self.critical.iter().map(|c| c * cell * cell).collect();
+        let pull = |d: f64, a: usize, b: usize| d / (1.0 - most.min(2.0 * d * d / (sc2[a] + sc2[b])));
+        let h = &mut self.grid.heights;
+        let mut next = h.clone();
+        for _ in 0..parts {
+            next.copy_from_slice(h);
+            for j in 1..nz.saturating_sub(1) {
+                for i in 1..nx - 1 {
+                    let c = j * nx + i;
+                    if self.outlets[c] != 0 || self.weight[c] == 0.0 {
+                        continue;
+                    }
+                    let v = h[c];
+                    next[c] = v + each
+                        * (pull(h[c - 1] - v, c, c - 1)
+                            + pull(h[c + 1] - v, c, c + 1)
+                            + pull(h[c - nx] - v, c, c - nx)
+                            + pull(h[c + nx] - v, c, c + nx));
+                }
+            }
+            h.copy_from_slice(&next);
+        }
+    }
+}
+
+/// The steepest each cell may stand, rise over run: `HOLD_DEG`, rising from `STEEP_FROM` of the way
+/// up from the lowest to the tallest cell `weight` lets change all the way to `top` degrees at it,
+/// eased in and out, by where the cell stood before it was cut.
+pub fn hold_of(heights: &[f64], weight: Option<&[f64]>, top: f64) -> Vec<f64> {
+    let (mut base, mut peak) = (f64::INFINITY, f64::NEG_INFINITY);
+    for (i, &h) in heights.iter().enumerate() {
+        if weight.is_none_or(|w| w[i] == 1.0) {
+            base = base.min(h);
+            peak = peak.max(h);
+        }
+    }
+    let (low, high) = (HOLD_DEG.to_radians(), top.to_radians());
+    if peak.partial_cmp(&base) != Some(std::cmp::Ordering::Greater) || top == HOLD_DEG {
+        return vec![low.tan(); heights.len()];
+    }
+    heights
+        .iter()
+        .map(|&h| {
+            let t = (((h - base) / (peak - base) - STEEP_FROM) / (1.0 - STEEP_FROM)).clamp(0.0, 1.0);
+            (low + (high - low) * t * t * (3.0 - 2.0 * t)).tan()
+        })
+        .collect()
+}
+
+/// Lowers each cell that stands steeper than its `most` (rise over run) over any of its eight
+/// neighbours to that, in `order`, lowest first, so ground undercut by a valley slides back.
+pub fn slide_step(h: &mut [f64], order: &[usize], w: &[f64], nx: usize, nz: usize, cell: f64, most: &[f64]) {
+    for &c in order {
+        if w[c] == 0.0 {
+            continue;
+        }
+        let (side, corner) = (most[c] * cell, most[c] * cell * std::f64::consts::SQRT_2);
+        let (i, j) = ((c % nx) as i64, (c / nx) as i64);
+        let mut top = h[c];
+        for dj in -1..=1i64 {
+            for di in -1..=1i64 {
+                let (a, b) = (i + di, j + dj);
+                if (di == 0 && dj == 0) || a < 0 || a >= nx as i64 || b < 0 || b >= nz as i64 {
+                    continue;
+                }
+                let run = if di != 0 && dj != 0 { corner } else { side };
+                top = top.min(h[b as usize * nx + a as usize] + run);
+            }
+        }
+        h[c] = top;
+    }
+}
+
+/// Slides `h` back till no cell stands steeper than its `most`, lowest first, a pass at a time
+/// till nothing moves, then eases the slide in by `w`.
+pub fn settle(h: &mut [f64], w: &[f64], nx: usize, nz: usize, cell: f64, most: &[f64]) {
+    let mut order: Vec<usize> = (0..h.len()).collect();
+    order.sort_by(|&a, &b| h[a].total_cmp(&h[b]).then(a.cmp(&b)));
+    let start = h.to_vec();
+    let mut was = h.to_vec();
+    for _ in 0..SETTLES {
+        was.copy_from_slice(h);
+        slide_step(h, &order, w, nx, nz, cell, most);
+        if *h == *was {
+            break;
+        }
+    }
+    for i in 0..h.len() {
+        if w[i] < 1.0 {
+            h[i] = start[i] + w[i] * (h[i] - start[i]);
+        }
+    }
+}
+
+/// Breaches the pits no deeper than `deepest` ft: from each one's lowest cell along the way filling
+/// reached it, out through its spill, each cell on the way no lower than the lowest is cut to fall
+/// evenly to the first that is, or to an outlet lower. A pit whose way crosses read-only ground,
+/// or reaches an outlet no lower, is left.
+pub fn breach_pits(h: &mut [f64], nx: usize, nz: usize, cell: f64, w: &[f64], out: &[u8], deepest: f64) {
+    for _ in 0..BREACHES {
+        let drained = drain(h, nx, nz, cell, out, None);
+        let mut cut = 0;
+        for pit in pits(h, nx, nz, &drained) {
+            if pit.depth > deepest || w[pit.lowest] == 0.0 {
+                continue;
+            }
+            let floor = h[pit.lowest];
+            let mut way = Vec::new();
+            let mut c = drained.from[pit.lowest];
+            while let Some(k) = c {
+                if h[k] < floor || w[k] <= 0.0 || out[k] != 0 {
+                    break;
+                }
+                way.push(k);
+                c = drained.from[k];
+            }
+            let Some(end) = c.map(|k| h[k]).filter(|&e| e < floor) else {
+                continue;
+            };
+            let steps = way.len() as f64 + 1.0;
+            for (n, &k) in way.iter().enumerate() {
+                h[k] = h[k].min(floor + (end - floor) * (n as f64 + 1.0) / steps);
+            }
+            cut += 1;
+        }
+        if cut == 0 {
+            return;
+        }
+    }
+}
+
+/// Stretches the ground up from the lowest starting cell that may change, so the tallest of them
+/// stands as tall as it started, eased in as each cell's weight says.
+fn hold_peak(h: &mut [f64], start: &[f64], w: &[f64]) {
+    let (mut base, mut peak, mut now) = (f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+    for i in 0..h.len() {
+        if w[i] < 1.0 {
+            continue;
+        }
+        base = base.min(start[i]);
+        peak = peak.max(start[i]);
+        now = now.max(h[i]);
+    }
+    let above = |v: f64| v.partial_cmp(&base) == Some(std::cmp::Ordering::Greater);
+    if !above(now) || !above(peak) {
+        return;
+    }
+    let scale = (peak - base) / (now - base);
+    for i in 0..h.len() {
+        if w[i] > 0.0 {
+            h[i] += w[i] * (base + (h[i] - base) * scale - h[i]);
+        }
+    }
+}

@@ -1,5 +1,5 @@
 //! The operations on a Land's ground: the simple brushes, raise, lower, smooth, flatten and ramp,
-//! ridges (`ridge.rs`), and still water filled and drained (`water.rs`). `delvedit` runs them from the command line,
+//! ridges (`ridge.rs`), erosion (`erosion`), and still water filled and drained (`water.rs`). `delvedit` runs them from the command line,
 //! and the app's tools run the same ones.
 //!
 //! Each fades out toward its edge on a smoothstep curve, as terrain sculpting tools commonly do.
@@ -12,6 +12,7 @@ use wanderdelve_source::edit::{Corner, Square};
 use wanderdelve_source::grid::Water;
 use wanderdelve_source::land::Ground;
 
+use crate::erosion::{self, Shape};
 use crate::ridge::{self, Peak};
 use crate::water::{self, Kind};
 
@@ -63,6 +64,16 @@ pub enum Op {
     },
     /// Takes away the water joined to `at`.
     Drain { at: [f64; 2] },
+    /// Erodes the ring `area`, or all the Land's dry ground without one, as running water and creep
+    /// would, for `amount` steps (`erosion`).
+    Erode {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        area: Option<Vec<[f64; 2]>>,
+        #[serde(default)]
+        style: Shape,
+        #[serde(default = "erode_steps")]
+        amount: u32,
+    },
     /// Raises a ridge along `points` (`ridge.rs`), `roughness` percent rough from `seed`.
     Ridge {
         points: Vec<Peak>,
@@ -75,6 +86,10 @@ pub enum Op {
 
 fn half() -> f64 {
     0.5
+}
+
+fn erode_steps() -> u32 {
+    erosion::eroder::STEPS
 }
 
 impl Op {
@@ -119,6 +134,7 @@ impl Op {
             Op::Ridge {
                 points, roughness, ..
             } => ridge::check(points, *roughness),
+            Op::Erode { area, amount, .. } => erosion::check(area.as_deref(), *amount),
             Op::Ramp { from, to, width, .. } => {
                 reach(*width, "width")?;
                 let length = (to[0] - from[0]).hypot(to[1] - from[1]);
@@ -160,6 +176,10 @@ impl Op {
         } = self
         {
             return ridge::heights(ground, points, *roughness, *seed);
+        }
+        if let Op::Erode { area, style, amount } = self {
+            let done = erosion::heights(ground, area.as_deref(), (*style).into(), *amount, &mut |_| true)?;
+            return Ok(done.unwrap_or_default());
         }
         let feet = |gx: i64, gz: i64| ground.height(gx, gz).map(|h| f64::from(h) / 4.0);
         let mut out = Vec::new();
@@ -212,7 +232,7 @@ impl Op {
                     }
                 }
             }
-            Op::Fill { .. } | Op::Drain { .. } | Op::Ridge { .. } => {}
+            Op::Fill { .. } | Op::Drain { .. } | Op::Ridge { .. } | Op::Erode { .. } => {}
             Op::Ramp {
                 from,
                 to,

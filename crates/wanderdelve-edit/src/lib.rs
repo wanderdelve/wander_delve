@@ -8,6 +8,9 @@ mod cli_tests;
 pub mod details;
 #[cfg(test)]
 mod details_tests;
+pub mod erosion;
+#[cfg(test)]
+mod erosion_tests;
 #[cfg(test)]
 mod lib_tests;
 pub mod map;
@@ -113,6 +116,12 @@ impl Editing {
     /// and cells of water it changed.
     pub fn apply(&mut self, op: &ops::Op) -> Result<usize, String> {
         let changes = self.terrain.read(|ground| op.changes(ground))?;
+        Ok(self.apply_changes(&changes))
+    }
+
+    /// Makes `changes` as part of the stroke being made, starting one where none is; how many
+    /// corners and cells of water it changed.
+    pub fn apply_changes(&mut self, changes: &ops::Changes) -> usize {
         let cells: u32 = self.terrain.read(|ground| {
             changes
                 .water
@@ -135,7 +144,7 @@ impl Editing {
             }
             changed
         });
-        Ok(changes.heights.len() + cells as usize)
+        changes.heights.len() + cells as usize
     }
 
     /// Takes back the stroke being made and runs `op` in its place, or none: so a tool can keep

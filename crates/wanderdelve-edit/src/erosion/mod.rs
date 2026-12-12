@@ -1,0 +1,377 @@
+//! Erosion over an area of a Land, or all of it (the old editor's `create/erodeArea.js`): the
+//! ground worn by drops of rain (`droplets`), then cut by running water and rounded by creep
+//! (`eroder`), in rock of varying hardness (`rock`). The drops go first, so the rills they wear
+//! lead the valleys rather than the grid's lines.
+//!
+//! It works on a coarse grid, 16 ft a cell or coarser, as far as `MOST_CELLS` takes, reaching half
+//! the area's size past it, 2,000 ft at most, so water running in from round it counts. Only the
+//! area changes, its change easing in over `FEATHER_FT` inside its edge. Water leaves at the grid's
+//! edge and into the sea, and ground under sea level is left as it is. The coarse change is laid
+//! on the ground smoothly on a finer grid, so the ground's own detail stays, and the pits that
+//! leaves are breached there.
+
+pub mod droplets;
+pub mod eroder;
+pub mod hydrology;
+pub mod noise;
+pub mod rock;
+
+use serde::{Deserialize, Serialize};
+use wanderdelve_ground::CELL_FT;
+use wanderdelve_source::edit::Corner;
+use wanderdelve_source::land::Ground;
+use wanderdelve_source::placements::CHUNK_FT;
+
+pub use eroder::Style;
+use eroder::{BREACH_FT, Eroder, Grid, breach_pits, hold_of};
+
+/// How far in from an area's edge its change eases in over, feet.
+pub const FEATHER_FT: f64 = 200.0;
+/// The most steps a run takes.
+pub const MOST_STEPS: u32 = 1000;
+const COARSE_FT: f64 = 16.0;
+const MOST_CELLS: usize = 1_000_000;
+const MARGIN: f64 = 0.5;
+const MOST_MARGIN_FT: f64 = 2000.0;
+const FINE_FT: f64 = CELL_FT;
+const MOST_FINE_CELLS: usize = 16_000_000;
+const SEA_LEVEL_FT: f64 = 0.0;
+/// The ground off the Land's edge, for erosion: the sea floor.
+const OFF_FT: f64 = -100.0;
+
+/// How the style's named in files and on the command line.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
+#[serde(rename_all = "snake_case")]
+pub enum Shape {
+    #[default]
+    Mountains,
+    Hills,
+}
+
+impl From<Shape> for Style {
+    fn from(s: Shape) -> Style {
+        match s {
+            Shape::Mountains => Style::Mountains,
+            Shape::Hills => Style::Hills,
+        }
+    }
+}
+
+/// Why erosion over `area` (none for all the Land) for `steps` can't run, if it can't.
+pub fn check(area: Option<&[[f64; 2]]>, steps: u32) -> Result<(), String> {
+    if let Some(points) = area {
+        if points.len() < 3 {
+            return Err("give an area three points or more round it".into());
+        }
+        if !points.iter().flatten().all(|v| v.is_finite()) {
+            return Err("give each of the area's points as X,Z in feet".into());
+        }
+    }
+    if !(1..=MOST_STEPS).contains(&steps) {
+        return Err(format!("give an amount from 1 to {MOST_STEPS} steps"));
+    }
+    Ok(())
+}
+
+/// A lattice of places, `nx` by `nz`, `cell` ft apart from (x0, z0).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Lattice {
+    nx: usize,
+    nz: usize,
+    cell: f64,
+    x0: f64,
+    z0: f64,
+}
+
+impl Lattice {
+    fn place(&self, k: usize) -> [f64; 2] {
+        [
+            self.x0 + (k % self.nx) as f64 * self.cell,
+            self.z0 + (k / self.nx) as f64 * self.cell,
+        ]
+    }
+
+    fn edge(&self, k: usize) -> bool {
+        let (i, j) = (k % self.nx, k / self.nx);
+        i == 0 || j == 0 || i == self.nx - 1 || j == self.nz - 1
+    }
+}
+
+/// The ground's height at (x, z), feet, read between its corners; the sea floor off it.
+fn height_at(ground: &Ground, x: f64, z: f64) -> f64 {
+    let (u, v) = (x / CELL_FT, z / CELL_FT);
+    let (i, j) = (u.floor() as i64, v.floor() as i64);
+    let (fu, fv) = (u - i as f64, v - j as f64);
+    let at = |a, b| ground.height(a, b).map_or(OFF_FT, |h| f64::from(h) / 4.0);
+    let (nw, ne, sw, se) = (at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1));
+    (nw * (1.0 - fu) + ne * fu) * (1.0 - fv) + (sw * (1.0 - fu) + se * fu) * fv
+}
+
+/// Whether (x, z) is inside the ring `points`.
+pub fn in_ring(points: &[[f64; 2]], x: f64, z: f64) -> bool {
+    let mut inside = false;
+    let mut j = points.len() - 1;
+    for i in 0..points.len() {
+        let (a, b) = (points[i], points[j]);
+        if (a[1] > z) != (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0] {
+            inside = !inside;
+        }
+        j = i;
+    }
+    inside
+}
+
+/// How far (x, z) is from the ring `points`' nearest edge, feet.
+pub fn to_edge(points: &[[f64; 2]], x: f64, z: f64) -> f64 {
+    let mut best = f64::INFINITY;
+    for i in 0..points.len() {
+        let (a, b) = (points[i], points[(i + 1) % points.len()]);
+        let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
+        let length2 = dx * dx + dz * dz;
+        let t = if length2 > 0.0 {
+            (((x - a[0]) * dx + (z - a[1]) * dz) / length2).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        best = best.min((x - a[0] - dx * t).hypot(z - a[1] - dz * t));
+    }
+    best
+}
+
+fn smooth(t: f64) -> f64 {
+    let t = t.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// The box of the area, or of all the Land's ground.
+fn bounds(ground: &Ground, area: Option<&[[f64; 2]]>) -> Option<[f64; 4]> {
+    let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+    let mut grow = |x: f64, z: f64| {
+        b = [b[0].min(x), b[1].min(z), b[2].max(x), b[3].max(z)];
+    };
+    match area {
+        Some(points) => points.iter().for_each(|p| grow(p[0], p[1])),
+        None => ground.chunks().for_each(|(cx, cz)| {
+            grow(f64::from(cx) * CHUNK_FT, f64::from(cz) * CHUNK_FT);
+            grow(f64::from(cx + 1) * CHUNK_FT, f64::from(cz + 1) * CHUNK_FT);
+        }),
+    }
+    b[0].is_finite().then_some(b)
+}
+
+/// The heights erosion gives the corners it changes, quarter feet: over the ring `area`, or all
+/// the Land's ground for none, in `style`, for `steps`. `progress` hears how far along it is, 0
+/// to 1, and stops it by returning false, when it gives back None.
+pub fn heights(
+    ground: &Ground,
+    area: Option<&[[f64; 2]]>,
+    style: Style,
+    steps: u32,
+    progress: &mut dyn FnMut(f64) -> bool,
+) -> Result<Option<Vec<(Corner, i32)>>, String> {
+    check(area, steps)?;
+    let Some(b) = bounds(ground, area) else {
+        return Ok(Some(Vec::new()));
+    };
+    let inside = |x: f64, z: f64| area.is_none_or(|p| in_ring(p, x, z));
+    let margin = match area {
+        Some(_) => (MARGIN * (b[2] - b[0]).max(b[3] - b[1])).min(MOST_MARGIN_FT),
+        None => 0.0,
+    };
+    let lattice = |mut cell: f64, most: usize, margin: f64| loop {
+        let x0 = ((b[0] - margin) / cell).floor() * cell;
+        let z0 = ((b[1] - margin) / cell).floor() * cell;
+        let nx = ((b[2] + margin - x0) / cell).ceil() as usize + 1;
+        let nz = ((b[3] + margin - z0) / cell).ceil() as usize + 1;
+        if nx * nz <= most {
+            break Lattice { nx, nz, cell, x0, z0 };
+        }
+        cell *= 2.0;
+    };
+
+    // The coarse grid, its weights and outlets.
+    let coarse = lattice(COARSE_FT, MOST_CELLS, margin);
+    let n = coarse.nx * coarse.nz;
+    let heights: Vec<f64> = (0..n)
+        .map(|k| {
+            let [x, z] = coarse.place(k);
+            height_at(ground, x, z)
+        })
+        .collect();
+    let mut weight = vec![0.0; n];
+    let mut outlets = vec![0u8; n];
+    for k in 0..n {
+        let [x, z] = coarse.place(k);
+        let sea = heights[k] < SEA_LEVEL_FT;
+        if coarse.edge(k) || sea {
+            outlets[k] = 1;
+        }
+        if !sea && inside(x, z) {
+            weight[k] = match area {
+                Some(p) => smooth(to_edge(p, x, z) / FEATHER_FT),
+                None => 1.0,
+            };
+        }
+    }
+    let grid = Grid {
+        heights,
+        nx: coarse.nx,
+        nz: coarse.nz,
+        cell: coarse.cell,
+        x0: coarse.x0,
+        z0: coarse.z0,
+    };
+    let hold = hold_of(&grid.heights, Some(&weight), style.top());
+    let worn = Grid {
+        heights: droplets::wear(&grid, &weight, &hold),
+        ..grid.clone()
+    };
+    let mut eroder = Eroder::new(worn, style, weight, outlets);
+    for step in 0..steps {
+        if !progress(f64::from(step) / f64::from(steps + 1)) {
+            return Ok(None);
+        }
+        eroder.step();
+    }
+    let after = eroder.finish();
+    if !progress(f64::from(steps) / f64::from(steps + 1)) {
+        return Ok(None);
+    }
+    let change: Vec<f64> = after.iter().zip(&grid.heights).map(|(a, b)| a - b).collect();
+
+    // Laid on the ground on a fine lattice.
+    let fine = {
+        let mut cell = FINE_FT;
+        loop {
+            let nx = ((b[2] - b[0]) / cell).ceil() as usize + 3;
+            let nz = ((b[3] - b[1]) / cell).ceil() as usize + 3;
+            if nx * nz <= MOST_FINE_CELLS {
+                break Lattice {
+                    nx,
+                    nz,
+                    cell,
+                    x0: b[0] - cell,
+                    z0: b[1] - cell,
+                };
+            }
+            cell *= 2.0;
+        }
+    };
+    let moved = laid(ground, &coarse, &change, &fine, &inside);
+
+    // Each corner inside, on dry ground, moved as the fine lattice reads between its cells.
+    let read = |i: i64, j: i64| {
+        let (i, j) = (
+            i.clamp(0, fine.nx as i64 - 1) as usize,
+            j.clamp(0, fine.nz as i64 - 1) as usize,
+        );
+        moved[j * fine.nx + i]
+    };
+    let mut out = Vec::new();
+    let span = |a: f64, b: f64| (a / CELL_FT).floor() as i64..=(b / CELL_FT).ceil() as i64;
+    for gz in span(b[1], b[3]) {
+        for gx in span(b[0], b[2]) {
+            let (x, z) = (gx as f64 * CELL_FT, gz as f64 * CELL_FT);
+            let Some(h) = ground.height(gx, gz) else { continue };
+            if f64::from(h) / 4.0 < SEA_LEVEL_FT || !inside(x, z) {
+                continue;
+            }
+            let (u, v) = ((x - fine.x0) / fine.cell, (z - fine.z0) / fine.cell);
+            let (i, j) = (u.floor() as i64, v.floor() as i64);
+            let (fu, fv) = (u - i as f64, v - j as f64);
+            let d = (read(i, j) * (1.0 - fu) + read(i + 1, j) * fu) * (1.0 - fv)
+                + (read(i, j + 1) * (1.0 - fu) + read(i + 1, j + 1) * fu) * fv;
+            // Breaching on the fine lattice cuts right to the edge, so ease it in there too.
+            let d = d * area.map_or(1.0, |p| smooth(to_edge(p, x, z) / FEATHER_FT));
+            let after = (f64::from(h) + d * 4.0).round() as i32;
+            if after != h {
+                out.push(((gx, gz), after));
+            }
+        }
+    }
+    progress(1.0);
+    Ok(Some(out))
+}
+
+/// How far the ground on the `fine` lattice moves for the coarse `change`, inside the area. The
+/// coarse change is read between its cells smoothly (Catmull-Rom), so it bends rather than kinks,
+/// and laid on the ground's own heights; the pits that leaves no deeper than `BREACH_FT` are
+/// breached, each cut widened a cell each side so it reads on coarser grids too.
+fn laid(
+    ground: &Ground,
+    coarse: &Lattice,
+    change: &[f64],
+    fine: &Lattice,
+    inside: &dyn Fn(f64, f64) -> bool,
+) -> Vec<f64> {
+    let at = |i: i64, j: i64| {
+        let (i, j) = (
+            i.clamp(0, coarse.nx as i64 - 1) as usize,
+            j.clamp(0, coarse.nz as i64 - 1) as usize,
+        );
+        change[j * coarse.nx + i]
+    };
+    let spline = |a: f64, b: f64, c: f64, d: f64, t: f64| {
+        b + 0.5 * t * (c - a + t * (2.0 * a - 5.0 * b + 4.0 * c - d + t * (3.0 * (b - c) + d - a)))
+    };
+    let (fx, fz) = (fine.nx, fine.nz);
+    let mut rows = vec![0.0; coarse.nz * fx];
+    for r in 0..coarse.nz {
+        for i in 0..fx {
+            let u = (fine.x0 + i as f64 * fine.cell - coarse.x0) / coarse.cell;
+            let c = u.floor() as i64;
+            let r = r as i64;
+            rows[r as usize * fx + i] =
+                spline(at(c - 1, r), at(c, r), at(c + 1, r), at(c + 2, r), u - c as f64);
+        }
+    }
+    let column = |r: i64, i: usize| rows[r.clamp(0, coarse.nz as i64 - 1) as usize * fx + i];
+    let n = fx * fz;
+    let mut now = vec![0.0; n];
+    let mut h = vec![0.0; n];
+    let mut w = vec![0.0; n];
+    let mut out = vec![0u8; n];
+    for j in 0..fz {
+        let z = fine.z0 + j as f64 * fine.cell;
+        let v = (z - coarse.z0) / coarse.cell;
+        let r = v.floor() as i64;
+        for i in 0..fx {
+            let x = fine.x0 + i as f64 * fine.cell;
+            let k = j * fx + i;
+            now[k] = height_at(ground, x, z);
+            let within = inside(x, z) && now[k] >= SEA_LEVEL_FT;
+            let d = if within {
+                spline(
+                    column(r - 1, i),
+                    column(r, i),
+                    column(r + 1, i),
+                    column(r + 2, i),
+                    v - r as f64,
+                )
+            } else {
+                0.0
+            };
+            h[k] = now[k] + d;
+            w[k] = if within { 1.0 } else { 0.0 };
+            if fine.edge(k) || h[k] < SEA_LEVEL_FT {
+                out[k] = 1;
+            }
+        }
+    }
+    let before = h.clone();
+    breach_pits(&mut h, fx, fz, fine.cell, &w, &out, BREACH_FT);
+    // Widen each cut a cell each side.
+    let cut: Vec<usize> = (0..n).filter(|&k| h[k] < before[k]).collect();
+    for k in cut {
+        let (i, j) = (k % fx, k / fx);
+        for b in j.saturating_sub(1)..=(j + 1).min(fz - 1) {
+            for a in i.saturating_sub(1)..=(i + 1).min(fx - 1) {
+                let m = b * fx + a;
+                if w[m] > 0.0 {
+                    h[m] = h[m].min(h[k]);
+                }
+            }
+        }
+    }
+    h.iter().zip(&now).map(|(a, b)| a - b).collect()
+}
