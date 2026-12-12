@@ -718,3 +718,126 @@ fn placing_snaps_to_the_grid_when_its_on() {
         assert_eq!((p.x() % 4.0, p.z() % 4.0), (0.0, 0.0), "{:?}", p.at);
     }
 }
+
+/// Drags with the left button from `from` to `to`, a few steps along the way.
+fn drag(harness: &mut egui_kittest::Harness<'_, App>, from: egui::Pos2, to: egui::Pos2) {
+    harness.event(egui::Event::PointerMoved(from));
+    harness.run_steps(2);
+    harness.event(button(from, true));
+    harness.run_steps(2);
+    for n in 1..=4 {
+        harness.event(egui::Event::PointerMoved(from + (to - from) * (n as f32 / 4.0)));
+        harness.run_steps(2);
+    }
+    harness.event(button(to, false));
+    harness.run_steps(2);
+}
+
+/// The screen with two posts placed by the Object tool, 120 points apart either side of the
+/// view's middle, and the Pick tool chosen; and where they are.
+fn two_posts() -> (
+    tempfile::TempDir,
+    egui_kittest::Harness<'static, App>,
+    [egui::Pos2; 2],
+) {
+    let (dir, editing) = with_objects();
+    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
+    harness.run();
+    let at = middle(&harness);
+    let posts = [at - egui::vec2(120.0, 0.0), at + egui::vec2(120.0, 0.0)];
+    click(&mut harness, "Object");
+    click(&mut harness, "Library…");
+    click(&mut harness, "bio: props");
+    click(&mut harness, "post");
+    for p in posts {
+        hold(&mut harness, p);
+    }
+    click(&mut harness, "Pick");
+    (dir, harness, posts)
+}
+
+fn saved(
+    harness: &mut egui_kittest::Harness<'_, App>,
+    dir: &tempfile::TempDir,
+) -> Vec<wanderdelve_source::placements::Placement> {
+    click(harness, "Save (Ctrl+S)");
+    let mut all = placed(&dir.path().join("hills"));
+    // Left to right on the screen, which looks north, toward z.
+    all.sort_by(|a, b| b.x().total_cmp(&a.x()));
+    all
+}
+
+#[test]
+fn the_pick_tool_turns_raises_and_takes_away_what_a_click_picks_each_to_undo() {
+    let (dir, mut harness, posts) = two_posts();
+    let before = saved(&mut harness, &dir);
+    assert_eq!(before.len(), 2);
+    hold(&mut harness, posts[1]);
+    harness.key_press(egui::Key::C);
+    harness.key_press(egui::Key::ArrowUp);
+    harness.key_press(egui::Key::ArrowUp);
+    harness.run();
+    let after = saved(&mut harness, &dir);
+    assert_eq!(after[0], before[0], "only the one picked");
+    assert_eq!(after[1].turn, (before[1].turn + 22.5) % 360.0);
+    assert_eq!(after[1].lift, 1.0);
+    assert_eq!(after[1].at, before[1].at, "turned about its own middle");
+    harness.key_press(egui::Key::Delete);
+    harness.run();
+    assert_eq!(saved(&mut harness, &dir).len(), 1);
+    click(&mut harness, "Undo (Ctrl+Z)");
+    assert_eq!(
+        saved(&mut harness, &dir)[1].lift,
+        1.0,
+        "taking it away undoes alone"
+    );
+    click(&mut harness, "Undo (Ctrl+Z)");
+    assert_eq!(saved(&mut harness, &dir)[1].lift, 0.5, "each raise undoes alone");
+}
+
+#[test]
+fn dragging_a_picked_object_moves_it_over_the_ground_as_one_change() {
+    let (dir, mut harness, posts) = two_posts();
+    let before = saved(&mut harness, &dir);
+    drag(&mut harness, posts[0], posts[0] + egui::vec2(0.0, 60.0));
+    let after = saved(&mut harness, &dir);
+    assert_ne!(after[0].at, before[0].at);
+    assert_eq!(after[1], before[1]);
+    assert_eq!(after[0].x() % 0.25, 0.0);
+    click(&mut harness, "Undo (Ctrl+Z)");
+    assert_eq!(saved(&mut harness, &dir), before, "the whole drag undoes at once");
+}
+
+#[test]
+fn a_box_picks_every_object_in_it_and_shift_click_takes_one_back() {
+    let (dir, mut harness, posts) = two_posts();
+    let corner = egui::vec2(40.0, 40.0);
+    drag(&mut harness, posts[0] - corner, posts[1] + corner);
+    harness.key_press(egui::Key::ArrowUp);
+    harness.run();
+    assert!(
+        saved(&mut harness, &dir).iter().all(|p| p.lift == 0.5),
+        "both raised"
+    );
+    harness.event(egui::Event::Key {
+        key: egui::Key::Escape,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Default::default(),
+    });
+    harness.run();
+    assert!(
+        harness.query_by_label("Leave without saving?").is_none(),
+        "Escape lets go first"
+    );
+    drag(&mut harness, posts[0] - corner, posts[1] + corner);
+    harness.event(egui::Event::ModifiersChanged(egui::Modifiers::SHIFT));
+    hold(&mut harness, posts[0]);
+    harness.event(egui::Event::ModifiersChanged(egui::Modifiers::NONE));
+    harness.key_press(egui::Key::Delete);
+    harness.run();
+    let left = saved(&mut harness, &dir);
+    assert_eq!(left.len(), 1, "only the other taken away");
+    assert_eq!(left[0].lift, 0.5);
+}

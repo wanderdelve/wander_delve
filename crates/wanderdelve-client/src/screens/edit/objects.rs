@@ -62,27 +62,43 @@ impl EditScreen {
         })
     }
 
-    /// The Object tool's settings: the kinds used last, the library, the size or its range, and
-    /// turning at random.
-    pub(super) fn object_tools(&mut self, ui: &mut egui::Ui, shared: &mut Shared) {
+    /// The strip of kinds used last, along the top of the view, whose rectangle is `view`.
+    pub(super) fn object_strip(&mut self, ctx: &egui::Context, shared: &mut Shared, view: egui::Rect) {
+        if self.brush.tool != Tool::Object {
+            return;
+        }
         let Some(objects) = self.placeable() else {
-            ui.label("The packages' objects couldn't be read, so there's nothing to place");
             return;
         };
         let armed_set = self.object.kind.as_deref().map(|k| match objects.variants(k) {
             [] => vec![k.to_string()],
             set => set.to_vec(),
         });
-        if self.object.recent.is_empty() {
-            ui.label(egui::RichText::new("None used yet").weak());
-        }
-        for kind in self.object.recent.clone() {
-            let lit = armed_set.as_ref().is_some_and(|set| set.contains(&kind));
-            let name = objects.name(&kind).to_string();
-            let thumb = self.thumb(shared, &objects, &kind);
-            if kind_button(ui, thumb, &name, STRIP_PX, lit).clicked() {
-                self.object.arm(&kind);
-            }
+        egui::Area::new(egui::Id::unique("recent objects"))
+            .fixed_pos(view.left_top() + egui::vec2(8.0, 8.0))
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    if self.object.recent.is_empty() {
+                        ui.label(egui::RichText::new("None used yet").weak());
+                    }
+                    for kind in self.object.recent.clone() {
+                        let lit = armed_set.as_ref().is_some_and(|set| set.contains(&kind));
+                        let name = objects.name(&kind).to_string();
+                        let thumb = self.thumb(shared, &objects, &kind);
+                        if kind_button(ui, thumb, &name, STRIP_PX, lit).clicked() {
+                            self.object.arm(&kind);
+                        }
+                    }
+                });
+            });
+    }
+
+    /// The Object tool's settings: the library, the size or its range, turning at random, and the
+    /// grid.
+    pub(super) fn object_tools(&mut self, ui: &mut egui::Ui) {
+        if self.placeable().is_none() {
+            ui.label("The packages' objects couldn't be read, so there's nothing to place");
+            return;
         }
         ui.toggle_value(&mut self.object.library_open, "Library…")
             .on_hover_text("Every object the packages have, by collection");

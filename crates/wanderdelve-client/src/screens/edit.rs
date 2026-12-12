@@ -23,6 +23,7 @@ use crate::editor::paint_tool::PaintTool;
 use crate::editor::pick::ground_hit;
 use crate::editor::polygon::Polygon;
 use crate::editor::ridge_tool::{self, Outcome, RidgeTool};
+use crate::editor::selection::Selection;
 use crate::editor::snap::SnapGrid;
 use crate::editor::steep;
 use crate::editor::tiles::{Drawn, Tiles};
@@ -41,6 +42,7 @@ use wanderdelve_edit::growing::Objects;
 use wanderdelve_edit::water::Kind;
 use wanderdelve_render::camera::Camera;
 use wanderdelve_render::objects::Catalogue;
+use wanderdelve_source::placements::Placement;
 use wanderdelve_world::World;
 
 /// What the view tells you of flying it.
@@ -139,9 +141,13 @@ pub struct EditScreen {
     catalogue: Option<Arc<Catalogue>>,
     /// The grid placing snaps to.
     grid: SnapGrid,
+    /// The Pick tool: the objects picked, and their dragging.
+    pick: Selection<Placement>,
+    moving: Option<pick::Moving>,
 }
 
 mod objects;
+mod pick;
 
 /// The Flow tool's overlay, where it was made round and the edits of the flow it shows.
 struct FlowShown {
@@ -281,6 +287,8 @@ impl EditScreen {
             objects: None,
             catalogue: None,
             grid: SnapGrid::default(),
+            pick: Selection::default(),
+            moving: None,
         }
     }
 
@@ -327,6 +335,8 @@ impl EditScreen {
             objects: None,
             catalogue: None,
             grid: SnapGrid::default(),
+            pick: Selection::default(),
+            moving: None,
         };
         screen.opened_with(None);
         screen
@@ -527,6 +537,7 @@ impl EditScreen {
                 .clicked()
             {
                 self.harden();
+                self.pick.clear();
                 self.editing.as_mut().expect("open").undo();
             }
             if ui
@@ -534,6 +545,7 @@ impl EditScreen {
                 .clicked()
             {
                 self.harden();
+                self.pick.clear();
                 self.editing.as_mut().expect("open").redo();
             }
             if ui
@@ -578,7 +590,7 @@ impl EditScreen {
 
     /// The rows of ground tools: which tool, then its settings, such as the brush's size and
     /// strength, and the steepness overlay.
-    fn tools(&mut self, ui: &mut egui::Ui, shared: &mut Shared) {
+    fn tools(&mut self, ui: &mut egui::Ui) {
         if self.editing.is_none() {
             return;
         }
@@ -621,7 +633,7 @@ impl EditScreen {
                 return;
             }
             if self.brush.tool == Tool::Object {
-                self.object_tools(ui, shared);
+                self.object_tools(ui);
                 return;
             }
             if self.brush.tool == Tool::Flow {
@@ -1086,6 +1098,7 @@ impl EditScreen {
         });
         if redo || undo {
             self.harden();
+            self.pick.clear();
         }
         if let Some(editing) = &mut self.editing {
             if redo {
@@ -1099,6 +1112,9 @@ impl EditScreen {
         }
         if self.brush.tool == Tool::Object {
             self.object_keys(ui);
+        }
+        if self.brush.tool == Tool::Pick {
+            self.pick_keys(ui);
         }
     }
 
@@ -1122,14 +1138,20 @@ impl EditScreen {
             fly.turn(d.x, d.y);
         }
         let dt = ui.input(|i| i.stable_dt).min(0.1);
+        let picking = self.brush.tool == Tool::Pick;
         if !ui.ctx().egui_wants_keyboard_input() {
             let moving = ui.input(|i| {
                 let axis = |plus: &[Key], minus: &[Key]| {
                     let down = |keys: &[Key]| keys.iter().any(|&k| i.key_down(k));
                     f32::from(u8::from(down(plus))) - f32::from(u8::from(down(minus)))
                 };
+                // The Pick tool's up and down arrows raise and lower what's picked.
+                let (ahead, back): (&[Key], &[Key]) = match picking {
+                    true => (&[Key::W], &[Key::S]),
+                    false => (&[Key::W, Key::ArrowUp], &[Key::S, Key::ArrowDown]),
+                };
                 Moving {
-                    forward: axis(&[Key::W, Key::ArrowUp], &[Key::S, Key::ArrowDown]),
+                    forward: axis(ahead, back),
                     right: axis(&[Key::D, Key::ArrowRight], &[Key::A, Key::ArrowLeft]),
                     up: axis(&[Key::E], &[Key::Q]),
                 }
@@ -1347,6 +1369,15 @@ impl EditScreen {
         }
         let hit = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
         self.place_object(hit, pressed && response.hovered());
+        let input = pick::Pointer {
+            at: pointer,
+            ground: cursor,
+            pressed,
+            down,
+            released,
+            add: ui.input(|i| i.modifiers.shift),
+        };
+        self.pick_input(&camera, rect, &input, response.hovered());
         let editing = self.editing.as_mut().expect("open");
         if self.brush.tool != Tool::Ridge
             && self.brush.tool != Tool::Biome
@@ -1441,6 +1472,9 @@ impl EditScreen {
             let r = (self.brush.radius / 2.0) as f32;
             shapes.push(ring(Vec3::new(x as f32, y as f32, z as f32), r, [1.0, 0.85, 0.2]));
         }
+        for (at, r) in self.picked_rings() {
+            shapes.push(ring(at, r, [1.0, 0.88, 0.4]));
+        }
         *self.shapes.lock().expect("the editor's shapes") = shapes;
 
         ui.painter().rect_filled(rect, 0.0, theme::PANEL);
@@ -1508,7 +1542,9 @@ impl EditScreen {
                 .area
                 .draw(ui.painter(), &view, to, egui::Color32::from_rgb(120, 220, 120));
         }
-        if let (true, Some(at)) = (self.brush.tool.places() && self.grid.on, cursor) {
+        self.draw_pick_box(ui.painter());
+        self.object_strip(ui.ctx(), shared, rect);
+        if let (true, Some(at)) = (self.brush.tool == Tool::Object && self.grid.on, cursor) {
             let editing = self.editing.as_ref().expect("open");
             let view = Seen {
                 camera: &camera,
@@ -1609,6 +1645,11 @@ impl Screen for EditScreen {
         if escaped && self.brush.tool == Tool::Grow && self.grow.area.take_last() {
             escaped = false;
         }
+        // Escape lets go of what's picked before it's Back.
+        if escaped && self.brush.tool == Tool::Pick && !self.pick.is_empty() {
+            self.pick.clear();
+            escaped = false;
+        }
         let mut nav = self.bar(ui, &shared.folders.packages());
         if escaped {
             if self.editing.as_ref().is_some_and(Editing::changed) {
@@ -1626,7 +1667,7 @@ impl Screen for EditScreen {
                 ui.label("Opening the Land…");
             });
         }
-        self.tools(ui, shared);
+        self.tools(ui);
         self.object_window(ui.ctx(), shared);
         self.keys(ui);
         self.view(ui, shared);
