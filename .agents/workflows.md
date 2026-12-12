@@ -50,11 +50,15 @@ wanderdelve-server game list                              # each Game, running o
 wanderdelve-server game new "Our world" --world <slug or release zip>
 wanderdelve-server game show <game>                       # a Game's pinned packages, installed or missing
 wanderdelve-server game supply <game> <release zip>       # installs one of its missing packages
+wanderdelve-server game export <game> <zip>               # the Game and every package it uses, as one zip
+wanderdelve-server game import <zip>                      # unpacks an export, never over a Game that's there
 wanderdelve-server game warm <game>                       # makes every plate's navmesh into the cache, so play never waits
 wanderdelve-server game state <game>                      # running, stopping, stopped or starting, on its server
 wanderdelve-server game stop <game> [--in <secs>]         # warns everyone playing (60 s by default), then stops it
 wanderdelve-server game start <game>                      # reads it afresh and runs it again
 ```
+
+To move a Game to a server, export it (Manage's Export…, or `game export`), copy the zip over, and run `serve --export <zip> [--root <data folder>]`. The first run unpacks it into the data folder and serves it. Later runs serve the Game it unpacked as it is, so a restart keeps its save. The export leaves out what belongs to the machine it came from: the Game's lock, its `admin.json` and the app's `you.toml`. Its save carries the Game's admins and its TLS certificate.
 
 A Game's server keeps listening while its Game's stopped, and lets go of the Game's lock, so the commands above and Manage can change it. Starting reads the Game and its packages again. `stop` and `start` reach the server through admin routes it serves to its own machine alone, on a port and with a token it writes into the Game's `admin.json`, which only the folder's owner can read. SIGTERM and Ctrl-C still end the server itself. Over TLS, the server's own port serves the same routes to the Game's admins (`players admin`), who log in with their name and password whatever the Game's joining mode. After 5 failed logins in a row a name waits 30 seconds before its next try, doubling with each failure up to 15 minutes. While the Game's stopped, those routes also manage it as the app's Manage does a Game on its machine, and take a release of up to 256 MB for one of its missing packages (`POST /admin/packages`), checked by its hash as any install is, and the app's Manage lists a saved server's Game where your remembered login is an admin's. A player who gives their right password but isn't an admin hears so, and isn't made to wait. With `--no-tls` admins manage only from the server's own machine.
 
