@@ -174,6 +174,11 @@ pub const NEEDS_PASSWORD: &str = "an admin logs in with a password, and they hav
 /// take turns, rather than one finding the Game locked by another and taking it as running.
 static MANAGING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+/// Takes this process's turn with Games' locks, as every call here does.
+pub(crate) fn turn() -> std::sync::MutexGuard<'static, ()> {
+    MANAGING.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// The Game at `folder`'s save file, opened while the Game's locked, so it isn't running.
 fn with_saves<T>(
     folder: &Path,

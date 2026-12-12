@@ -431,6 +431,14 @@ impl Saves {
         Self::setup(Connection::open(path)?)
     }
 
+    /// Copies the whole save file to `path`, as one file however much of it is still in its
+    /// write-ahead log. `path` mustn't be there yet.
+    pub fn copy_to(&self, path: &Path) -> Result<()> {
+        self.conn
+            .execute("VACUUM INTO ?1", [path.to_string_lossy().as_ref()])?;
+        Ok(())
+    }
+
     /// A save file in memory, for tests.
     pub fn in_memory() -> Result<Self> {
         Self::setup(Connection::open_in_memory()?)
