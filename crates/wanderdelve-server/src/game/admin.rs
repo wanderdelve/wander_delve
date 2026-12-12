@@ -5,7 +5,7 @@
 
 use wanderdelve_protocol::messages::{InspectedFromServer, ServerMessage};
 use wanderdelve_rules::items::{EQUIPMENT_SLOTS, OFF_HANDS, ONE_HANDED, TWO_HANDED};
-use wanderdelve_world::{PLACE_SPREAD_FT, SPAWN_SPREAD_FT};
+use wanderdelve_world::SPAWN_SPREAD_FT;
 
 use super::Game;
 use super::home::NO_SPAWN_TEXT;
@@ -222,10 +222,7 @@ impl Game {
     }
 
     fn teleport_command(&mut self, id: i64, args: &[&str]) -> Result<(), String> {
-        let Some((home, spawn, here)) = self
-            .player(id)
-            .map(|p| (p.home.clone(), p.spawn.clone(), p.continent.clone()))
-        else {
+        let Some((spawn, here)) = self.player(id).map(|p| (p.spawn.clone(), p.continent.clone())) else {
             return Ok(());
         };
         // Places of the world spread those arriving round them; a place by its numbers is exact.
@@ -235,16 +232,8 @@ impl Game {
                 (c, at[0], at[1], SPAWN_SPREAD_FT)
             }
             [w] if w.eq_ignore_ascii_case("home") => {
-                let inn = self
-                    .world
-                    .placed
-                    .iter()
-                    .find(|p| p.innkeeper && !home.is_empty() && p.id == home);
-                match (inn, spawn) {
-                    (Some(inn), _) => (inn.continent.clone(), inn.at.0[0], inn.at.0[2], PLACE_SPREAD_FT),
-                    (None, Some((c, at))) => (c, at[0], at[1], SPAWN_SPREAD_FT),
-                    (None, None) => return Err(NO_SPAWN_TEXT.into()),
-                }
+                let (c, x, z, within, _) = self.home_or_spawn(id).ok_or(NO_SPAWN_TEXT)?;
+                (c, x, z, within)
             }
             [x, z] | [x, z, _] => {
                 let (Ok(x), Ok(z)) = (x.parse::<f64>(), z.parse::<f64>()) else {

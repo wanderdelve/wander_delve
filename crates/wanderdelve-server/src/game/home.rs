@@ -68,28 +68,36 @@ impl Game {
         }
     }
 
-    /// Takes a player to its home innkeeper, or its origin's spawn when it has none or the world
-    /// no longer has it. With neither, it stays put and is told.
-    pub(super) fn go_home(&mut self, id: i64) {
-        let Some((home, spawn)) = self.player(id).map(|p| (p.home.clone(), p.spawn.clone())) else {
-            return;
-        };
-        let (continent, x, z, within, name) = match (self.innkeeper(&home), spawn) {
-            (Some(inn), _) => (
+    /// Where player `id` goes home to: its home innkeeper, or its origin's spawn when it has none
+    /// or the world no longer has it, as a continent, x and z, how far round it arrivals spread,
+    /// and whether it's the home. None with neither, or no such player.
+    pub(super) fn home_or_spawn(&self, id: i64) -> Option<(String, f64, f64, f64, bool)> {
+        let p = self.player(id)?;
+        match (self.innkeeper(&p.home), &p.spawn) {
+            (Some(inn), _) => Some((
                 inn.continent.clone(),
                 inn.at.0[0],
                 inn.at.0[2],
                 PLACE_SPREAD_FT,
-                "your home",
-            ),
-            (None, Some((continent, at))) => (
-                continent,
-                at[0],
-                at[1],
-                SPAWN_SPREAD_FT,
-                "where you first came into the world",
-            ),
-            (None, None) => return self.answer(id, "status", NO_SPAWN_TEXT),
+                true,
+            )),
+            (None, Some((continent, at))) => Some((continent.clone(), at[0], at[1], SPAWN_SPREAD_FT, false)),
+            (None, None) => None,
+        }
+    }
+
+    /// Takes a player to its home innkeeper, or its origin's spawn when it has none or the world
+    /// no longer has it. With neither, it stays put and is told.
+    pub(super) fn go_home(&mut self, id: i64) {
+        if self.player(id).is_none() {
+            return;
+        }
+        let Some((continent, x, z, within, home)) = self.home_or_spawn(id) else {
+            return self.answer(id, "status", NO_SPAWN_TEXT);
+        };
+        let name = match home {
+            true => "your home",
+            false => "where you first came into the world",
         };
         let at = self.arriving(&continent, x, z, within);
         self.combat.teleport(id, &continent, at);
