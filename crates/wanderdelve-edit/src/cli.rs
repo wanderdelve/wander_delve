@@ -70,6 +70,35 @@ pub enum Command {
         #[arg(long, default_value = "packages")]
         packages: PathBuf,
     },
+    /// Draws a top-down map of an area of a Land into a PNG: its ground coloured by height, low
+    /// green to high white, and hill-shaded, lit from the northwest. Prints the file, its size,
+    /// and the lowest and highest ground in it.
+    Map {
+        /// The package's source folder.
+        folder: PathBuf,
+        /// The area's northwest corner, X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        from: [f64; 2],
+        /// The area's southeast corner, X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        to: [f64; 2],
+        /// The picture.
+        #[arg(long)]
+        out: PathBuf,
+        /// Feet a pixel.
+        #[arg(long, default_value_t = 8.0)]
+        ft_per_px: f64,
+        /// The Land, by its key, when the package has more than one.
+        #[arg(long, value_name = "KEY")]
+        land: Option<String>,
+    },
+}
+
+/// A place given as X,Z, in feet.
+fn place(text: &str) -> Result<[f64; 2], String> {
+    let (x, z) = text.split_once(',').ok_or("give a place as X,Z")?;
+    let parse = |v: &str| v.trim().parse::<f64>().ok().filter(|v| v.is_finite());
+    Ok([parse(x).ok_or("x in feet")?, parse(z).ok_or("z in feet")?])
 }
 
 /// A size given as WIDTHxHEIGHT, in pixels.
@@ -124,7 +153,47 @@ pub fn run(cli: Cli) -> Result<Printed> {
             };
             render(&folder, &views, &out, land.as_deref(), how, &packages)
         }
+        Command::Map {
+            folder,
+            from,
+            to,
+            out,
+            ft_per_px,
+            land,
+        } => map(
+            &folder,
+            crate::map::Area { from, to, ft_per_px },
+            &out,
+            land.as_deref(),
+        ),
     }
+}
+
+fn map(
+    path: &std::path::Path,
+    area: crate::map::Area,
+    out: &std::path::Path,
+    land: Option<&str>,
+) -> Result<Printed> {
+    let folder = open(path)?;
+    let key = land_key(&folder, land)?;
+    area.pixels().map_err(anyhow::Error::msg)?;
+    let terrain = crate::terrain::Terrain::new(Land::read(&folder, &key)?.ground);
+    let map = crate::map::draw(
+        area,
+        |x, z| terrain.height_at(x, z),
+        |x, z| terrain.water_at(x, z),
+    )
+    .map_err(anyhow::Error::msg)?;
+    map.picture
+        .save(out)
+        .with_context(|| format!("couldn't write {}", out.display()))?;
+    Printed::json(&json!({
+        "file": out,
+        "size": [map.picture.width(), map.picture.height()],
+        "lowest": map.lowest,
+        "highest": map.highest,
+    }))
 }
 
 fn render(

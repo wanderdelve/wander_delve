@@ -205,3 +205,64 @@ fn render_draws_each_view_of_the_land_into_a_picture() {
     let picture = image::open(&files[0]).unwrap();
     assert_eq!((picture.width(), picture.height()), (64, 32));
 }
+
+#[test]
+fn map_draws_an_area_of_the_land_and_says_its_heights() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut package = Package::new(Manifest::new("hills", "Hills"));
+    let mut land = Land::new("main").unwrap();
+    land.ground
+        .insert(0, 0, wanderdelve_source::land::Chunk::flat(40));
+    for (gx, gz) in [(5, 5), (6, 5), (5, 6), (6, 6)] {
+        land.ground.set_height(gx, gz, 400);
+    }
+    package.lands.insert("main".into(), land);
+    package.write(dir.path()).unwrap();
+    let out = dir.path().join("map.png");
+    let at = dir.path().to_str().unwrap();
+    let said = delvedit(&[
+        "map",
+        at,
+        "--from",
+        "0,0",
+        "--to",
+        "160,80",
+        "--out",
+        out.to_str().unwrap(),
+    ])
+    .unwrap();
+    assert_eq!(said["size"], json!([20, 10]));
+    assert_eq!(said["lowest"], json!(10.0));
+    assert!(said["highest"].as_f64().unwrap() > 50.0);
+    let picture = image::open(&out).unwrap();
+    assert_eq!((picture.width(), picture.height()), (20, 10));
+
+    let backwards = delvedit(&[
+        "map",
+        at,
+        "--from",
+        "160,80",
+        "--to",
+        "0,0",
+        "--out",
+        out.to_str().unwrap(),
+    ])
+    .unwrap_err();
+    assert!(backwards.to_string().contains("east and south"), "{backwards}");
+    let west = delvedit(&[
+        "map",
+        at,
+        "--from",
+        "-80,-80",
+        "--to",
+        "8,8",
+        "--out",
+        out.to_str().unwrap(),
+    ])
+    .unwrap();
+    assert_eq!(
+        west["size"],
+        json!([11, 11]),
+        "a corner west and north of the origin is fine"
+    );
+}

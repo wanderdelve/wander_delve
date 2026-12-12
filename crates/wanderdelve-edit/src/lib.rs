@@ -7,6 +7,9 @@ pub mod cli;
 mod cli_tests;
 #[cfg(test)]
 mod lib_tests;
+pub mod map;
+#[cfg(test)]
+mod map_tests;
 pub mod terrain;
 #[cfg(test)]
 mod terrain_tests;

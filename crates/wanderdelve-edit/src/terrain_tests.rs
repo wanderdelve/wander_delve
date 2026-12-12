@@ -47,3 +47,31 @@ fn its_height_between_corners_is_their_blend() {
     assert_eq!(t.height_at(-4.0, 0.0), None);
     assert_eq!(t.bounds(), Some([0.0, 0.0, 4096.0, 4096.0]));
 }
+
+#[test]
+fn its_water_is_the_level_over_each_wet_cell() {
+    let t = terrain();
+    t.edit(|g| {
+        g.change(0, 0, wanderdelve_source::grid::Layer::Water, |c| {
+            // The 64 ft chunk at (1, 0) holds water 30 ft up over its cell (2, 3).
+            let wet = 1 << (3 * 8 + 2);
+            c.water.set(
+                1,
+                wanderdelve_source::grid::Water {
+                    kind: 2,
+                    level: 120,
+                    wet,
+                },
+            );
+        });
+        Vec::new()
+    });
+    assert_eq!(t.water_at(64.0 + 2.0 * 8.0 + 1.0, 3.0 * 8.0 + 1.0), Some(30.0));
+    assert_eq!(
+        t.water_at(64.0 + 3.0 * 8.0 + 1.0, 3.0 * 8.0 + 1.0),
+        None,
+        "the next cell is dry"
+    );
+    assert_eq!(t.water_at(1.0, 1.0), None);
+    assert_eq!(t.water_at(-1.0, 1.0), None);
+}

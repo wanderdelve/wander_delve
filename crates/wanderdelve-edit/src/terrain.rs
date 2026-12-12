@@ -6,7 +6,10 @@ use std::sync::{Mutex, RwLock};
 
 use wanderdelve_ground::{CELL_CORNERS, CELL_FT, TILE_CELLS};
 use wanderdelve_source::edit::Corner;
-use wanderdelve_source::grid::{CELLS, CORNERS};
+use wanderdelve_source::grid::{CELLS, CORNERS, SMALL};
+
+/// The cells a 64 ft water chunk is a side.
+const SMALL_CELLS: usize = CELLS / SMALL;
 use wanderdelve_source::land::Ground;
 
 /// A Land's ground, shared between the editor and drawing.
@@ -84,6 +87,25 @@ impl Terrain {
             }
         }
         Some(heights)
+    }
+
+    /// The water's level over (x, z) in feet, or None where it's dry or off the ground.
+    pub fn water_at(&self, x: f64, z: f64) -> Option<f64> {
+        let (gx, gz) = ((x / CELL_FT).floor() as i64, (z / CELL_FT).floor() as i64);
+        let n = CELLS as i64;
+        let (cx, cz) = (
+            i32::try_from(gx.div_euclid(n)).ok()?,
+            i32::try_from(gz.div_euclid(n)).ok()?,
+        );
+        let (i, j) = (gx.rem_euclid(n) as usize, gz.rem_euclid(n) as usize);
+        self.read(|g| {
+            let water = g
+                .chunk(cx, cz)?
+                .water
+                .get((j / SMALL_CELLS) * SMALL + i / SMALL_CELLS);
+            let bit = (j % SMALL_CELLS) * SMALL_CELLS + i % SMALL_CELLS;
+            (water.kind > 0 && water.wet >> bit & 1 == 1).then(|| f64::from(water.level) / 4.0)
+        })
     }
 
     /// The ground's height at (x, z) in feet, blended between the corners round it, or None off
