@@ -285,6 +285,7 @@ fn starter(serve: &Serve) -> wanderdelve_server::server::Starter {
 }
 
 async fn run(mut serve: Serve) -> anyhow::Result<()> {
+    let reached_at = serve.reached_at().map_err(anyhow::Error::msg)?;
     if let Some(zip) = serve.export.take() {
         let folder = wanderdelve_server::export::ready(&serve.root, &zip).map_err(anyhow::Error::msg)?;
         serve.game = Some(folder);
@@ -324,7 +325,8 @@ async fn run(mut serve: Serve) -> anyhow::Result<()> {
     let server = match &serve.game {
         Some(folder) => server.in_game(folder.clone(), packages),
         None => server,
-    };
+    }
+    .reached_at(reached_at);
     // Admins log in from elsewhere only over TLS, as their password comes with each request.
     let server = if serve.game.is_some() && tls.is_some() {
         tracing::info!("admins can log in on this port");

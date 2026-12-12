@@ -56,6 +56,8 @@ pub struct Server {
     pub(crate) game: Option<GameFolders>,
     /// It serves the admin routes on its own port too, to its Game's admins.
     pub(crate) admin_logins: bool,
+    /// Where friends reach it, host:port, for its invites.
+    address: Option<String>,
 }
 
 /// Where a served Game is: its folder, and the packages folder it loads from.
@@ -80,6 +82,7 @@ impl Server {
             starter: None,
             game: None,
             admin_logins: false,
+            address: None,
         }
     }
 
@@ -97,6 +100,17 @@ impl Server {
     pub fn in_game(mut self, folder: std::path::PathBuf, packages: std::path::PathBuf) -> Server {
         self.game = Some(GameFolders { folder, packages });
         self
+    }
+
+    /// It's reached by friends at `address`, host:port, as its invites say.
+    pub fn reached_at(mut self, address: Option<String>) -> Server {
+        self.address = address;
+        self
+    }
+
+    /// Where friends reach it, host:port, if it was told.
+    pub fn address(&self) -> Option<&str> {
+        self.address.as_deref()
     }
 
     /// Where its Game is, if it serves one.

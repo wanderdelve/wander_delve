@@ -339,6 +339,10 @@ pub struct Serve {
     /// The port players connect to.
     #[arg(long, env = "DELVE_GAME_PORT", default_value_t = 8090)]
     pub port: u16,
+    /// The name friends reach the server by, such as play.example.com or an IP address, for the
+    /// invites it makes. Needed to serve a Game over TLS.
+    #[arg(long, env = "DELVE_HOSTNAME")]
+    pub hostname: Option<String>,
     /// The address to listen on. Only this machine by default: while logins are trusted (see
     /// `logins`), anyone who can reach the server can play as anyone.
     #[arg(long, default_value = "127.0.0.1")]
@@ -371,9 +375,54 @@ pub struct Serve {
     pub no_downloads: bool,
 }
 
+impl Serve {
+    /// Where friends reach it, as host:port: needed to serve a Game over TLS, where invites are
+    /// made, and refused when it's missing there.
+    pub fn reached_at(&self) -> Result<Option<String>, String> {
+        let game = self.game.is_some() || self.export.is_some();
+        match self.hostname.as_deref().map(str::trim).filter(|h| !h.is_empty()) {
+            Some(host) => Ok(Some(format!("{host}:{}", self.port))),
+            None if game && !self.no_tls => Err(
+                "serving a Game over TLS needs the name friends reach it by: give --hostname or DELVE_HOSTNAME".into(),
+            ),
+            None => Ok(None),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_game_served_over_tls_needs_its_hostname() {
+        let serve = |args: &[&str]| {
+            let Command::Serve(serve) = parse(args).unwrap().command else {
+                panic!("not serve")
+            };
+            serve.reached_at()
+        };
+        assert!(
+            serve(&["serve", "--game", "g"])
+                .unwrap_err()
+                .contains("--hostname")
+        );
+        assert!(serve(&["serve", "--export", "e.zip"]).is_err());
+        assert_eq!(
+            serve(&[
+                "serve",
+                "--game",
+                "g",
+                "--hostname",
+                "play.example.com",
+                "--port",
+                "5001"
+            ]),
+            Ok(Some("play.example.com:5001".into()))
+        );
+        assert_eq!(serve(&["serve", "--game", "g", "--no-tls"]), Ok(None));
+        assert_eq!(serve(&["serve", "--world", "w", "--saves", "s"]), Ok(None));
+    }
 
     fn parse(args: &[&str]) -> Result<Cli, clap::Error> {
         Cli::try_parse_from(std::iter::once("wanderdelve-server").chain(args.iter().copied()))
