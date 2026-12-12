@@ -29,6 +29,7 @@ use serde::{Deserialize, Serialize};
 use tokio::net::TcpListener;
 use wanderdelve_protocol::status::GameState;
 
+use crate::auth::AdminRefused;
 use crate::server::Server;
 
 /// The file in a Game's folder that says how to reach its server's admin routes.
@@ -157,20 +158,30 @@ pub struct GameShown {
 #[derive(Clone, Copy, Debug)]
 struct LoggedIn(i64);
 
-/// Runs `work` on the served Game's folders off the async threads, answering with its JSON, or
-/// with why it was refused: 409, as a running Game is, or 404 for a server that serves none.
-async fn on_game<T: Serialize + Send + 'static>(
+/// Runs `work` on the served Game's folders off the async threads, answering with `answer` of
+/// what it gives, or with why it was refused: 409, as a running Game is, or 404 for a server that
+/// serves none.
+async fn on_game_as<T: Send + 'static>(
     server: &Server,
     work: impl FnOnce(&crate::server::GameFolders) -> Result<T, String> + Send + 'static,
+    answer: impl FnOnce(T) -> Response,
 ) -> Response {
     let Some(game) = server.game_folders().cloned() else {
         return (StatusCode::NOT_FOUND, "this server doesn't serve a Game").into_response();
     };
     match tokio::task::spawn_blocking(move || work(&game)).await {
-        Ok(Ok(done)) => Json(done).into_response(),
+        Ok(Ok(done)) => answer(done),
         Ok(Err(why)) => refused(why),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     }
+}
+
+/// As `on_game_as`, answering with what `work` gives as JSON.
+async fn on_game<T: Serialize + Send + 'static>(
+    server: &Server,
+    work: impl FnOnce(&crate::server::GameFolders) -> Result<T, String> + Send + 'static,
+) -> Response {
+    on_game_as(server, work, |done| Json(done).into_response()).await
 }
 
 async fn game_route(State(server): State<Server>) -> Response {
@@ -217,16 +228,12 @@ async fn reports_route(State(server): State<Server>) -> Response {
 
 /// A report's screenshot, a JPEG, or 404 for one without.
 async fn screenshot_route(State(server): State<Server>, UrlPath(id): UrlPath<i64>) -> Response {
-    let Some(game) = server.game_folders().cloned() else {
-        return (StatusCode::NOT_FOUND, "this server doesn't serve a Game").into_response();
-    };
-    let shot = tokio::task::spawn_blocking(move || crate::manage::report_screenshot(&game.folder, id)).await;
-    match shot {
-        Ok(Ok(Some(jpeg))) => ([(header::CONTENT_TYPE, "image/jpeg")], jpeg).into_response(),
-        Ok(Ok(None)) => (StatusCode::NOT_FOUND, "it has no screenshot").into_response(),
-        Ok(Err(why)) => refused(why),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
-    }
+    let shot = move |g: &crate::server::GameFolders| crate::manage::report_screenshot(&g.folder, id);
+    on_game_as(&server, shot, |jpeg| match jpeg {
+        Some(jpeg) => ([(header::CONTENT_TYPE, "image/jpeg")], jpeg).into_response(),
+        None => (StatusCode::NOT_FOUND, "it has no screenshot").into_response(),
+    })
+    .await
 }
 
 /// An invite just made: the link to hand a friend, which only this shows.
@@ -369,15 +376,13 @@ async fn admin_login(State(logins): State<Arc<Logins>>, mut request: Request, ne
     let checking = logins.clone();
     let name = who.name.clone();
     let checked = tokio::task::spawn_blocking(move || {
-        use crate::auth::AdminRefused;
         let failed = |e: String| AdminRefused::Failed(e);
         let game = wanderdelve_game::Game::read(&checking.folder).map_err(|e| failed(e.to_string()))?;
         let saves = wanderdelve_saves::Saves::open(game.save()).map_err(|e| failed(e.to_string()))?;
         crate::auth::admin_log_in(&saves, &who)
     })
     .await
-    .unwrap_or_else(|e| Err(crate::auth::AdminRefused::Failed(e.to_string())));
-    use crate::auth::AdminRefused;
+    .unwrap_or_else(|e| Err(AdminRefused::Failed(e.to_string())));
     match checked {
         Ok(id) => {
             throttle().passed(&name);
