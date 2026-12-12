@@ -70,6 +70,35 @@ impl Style {
     }
 }
 
+/// How an erosion cuts and rounds: how fast water cuts (`k`), how much ground must drain for it to
+/// (`channel_sqft`), how much creep moves a step, square feet (`creep`), the steepest ground stands
+/// low down and at a peak (`hold_deg`, `top_deg`), the angle creep holds it under (`slide_deg`),
+/// and how far it's roughened first (`rough_ft`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tuning {
+    pub k: f64,
+    pub channel_sqft: f64,
+    pub creep: f64,
+    pub hold_deg: f64,
+    pub top_deg: f64,
+    pub slide_deg: f64,
+    pub rough_ft: f64,
+}
+
+impl From<Style> for Tuning {
+    fn from(style: Style) -> Tuning {
+        Tuning {
+            k: K,
+            channel_sqft: CHANNEL_SQFT,
+            creep: style.creep(),
+            hold_deg: HOLD_DEG,
+            top_deg: style.top(),
+            slide_deg: SLIDE_DEG,
+            rough_ft: ROUGH_FT,
+        }
+    }
+}
+
 /// A grid of ground heights, row by row, with where its first cell is, feet.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Grid {
@@ -99,7 +128,7 @@ pub struct Eroder {
     bodies: Vec<Body>,
     hold: Vec<f64>,
     critical: Vec<f64>,
-    creep: f64,
+    tuning: Tuning,
     step: u32,
     basins: Basins,
     batches: Vec<Vec<u32>>,
@@ -107,9 +136,10 @@ pub struct Eroder {
 }
 
 impl Eroder {
-    /// Starts eroding `grid` in `style`, each cell changing as much as `weight` says, water
-    /// leaving at `outlets`.
-    pub fn new(mut grid: Grid, style: Style, weight: Vec<f64>, outlets: Vec<u8>) -> Eroder {
+    /// Starts eroding `grid` as `tuning` says, or a style's tuning, each cell changing as much as
+    /// `weight` says, water leaving at `outlets`.
+    pub fn new(mut grid: Grid, tuning: impl Into<Tuning>, weight: Vec<f64>, outlets: Vec<u8>) -> Eroder {
+        let tuning = tuning.into();
         let n = grid.nx * grid.nz;
         let start = grid.heights.clone();
         let bodies = (0..n)
@@ -118,14 +148,18 @@ impl Eroder {
                 body_at(x, z)
             })
             .collect();
-        let hold = hold_of(&start, Some(&weight), style.top());
+        let hold = hold_between(&start, Some(&weight), tuning.hold_deg, tuning.top_deg);
         let critical = hold
             .iter()
-            .map(|most| (most.atan() - (HOLD_DEG - SLIDE_DEG).to_radians()).tan().powi(2))
+            .map(|most| {
+                (most.atan() - (tuning.hold_deg - tuning.slide_deg).to_radians())
+                    .tan()
+                    .powi(2)
+            })
             .collect();
         for k in 0..n {
             let (x, z) = grid.place(k);
-            grid.heights[k] += weight[k] * ROUGH_FT * fbm(x, z, ROUGH_SEED, ROUGH_WAVE_FT, 2);
+            grid.heights[k] += weight[k] * tuning.rough_ft * fbm(x, z, ROUGH_SEED, ROUGH_WAVE_FT, 2);
         }
         Eroder {
             grid,
@@ -135,7 +169,7 @@ impl Eroder {
             bodies,
             hold,
             critical,
-            creep: style.creep(),
+            tuning,
             step: 0,
             basins: Basins {
                 label: Vec::new(),
@@ -214,7 +248,11 @@ impl Eroder {
         for &i in &drained.order {
             let (i, r) = (i as usize, drained.receiver[i as usize]);
             let c = cells[i];
-            if r == NONE || self.weight[c] == 0.0 || drained.area[i] < CHANNEL_SQFT || h[i] <= h[r as usize] {
+            if r == NONE
+                || self.weight[c] == 0.0
+                || drained.area[i] < self.tuning.channel_sqft
+                || h[i] <= h[r as usize]
+            {
                 continue;
             }
             let r = r as usize;
@@ -225,7 +263,7 @@ impl Eroder {
             } else {
                 cell
             };
-            let f = K * soft * drained.area[i].powf(M) / run;
+            let f = self.tuning.k * soft * drained.area[i].powf(M) / run;
             h[i] = (h[i] + f * h[r]) / (1.0 + f);
         }
         // Ground undercut slides back, lowest first.
@@ -281,7 +319,7 @@ impl Eroder {
     /// slide angle move fast and gentle ones slowly. Outlets and read-only cells stay.
     fn creep_step(&mut self) {
         let Grid { nx, nz, cell, .. } = self.grid;
-        let rate = self.creep / (cell * cell);
+        let rate = self.tuning.creep / (cell * cell);
         let parts = (rate / (1.0 - NEAREST * NEAREST) / 0.2).ceil().max(1.0) as usize;
         let each = rate / parts as f64;
         let most = NEAREST * NEAREST;
@@ -342,6 +380,11 @@ fn batches(basins: &Basins, workers: usize) -> Vec<Vec<u32>> {
 /// up from the lowest to the tallest cell `weight` lets change all the way to `top` degrees at it,
 /// eased in and out, by where the cell stood before it was cut.
 pub fn hold_of(heights: &[f64], weight: Option<&[f64]>, top: f64) -> Vec<f64> {
+    hold_between(heights, weight, HOLD_DEG, top)
+}
+
+/// As `hold_of`, from `low` degrees rather than `HOLD_DEG`.
+pub fn hold_between(heights: &[f64], weight: Option<&[f64]>, low: f64, top: f64) -> Vec<f64> {
     let (mut base, mut peak) = (f64::INFINITY, f64::NEG_INFINITY);
     for (i, &h) in heights.iter().enumerate() {
         if weight.is_none_or(|w| w[i] == 1.0) {
@@ -349,8 +392,8 @@ pub fn hold_of(heights: &[f64], weight: Option<&[f64]>, top: f64) -> Vec<f64> {
             peak = peak.max(h);
         }
     }
-    let (low, high) = (HOLD_DEG.to_radians(), top.to_radians());
-    if peak.partial_cmp(&base) != Some(std::cmp::Ordering::Greater) || top == HOLD_DEG {
+    let (low, high, flat) = (low.to_radians(), top.to_radians(), top == low);
+    if peak.partial_cmp(&base) != Some(std::cmp::Ordering::Greater) || flat {
         return vec![low.tan(); heights.len()];
     }
     heights
