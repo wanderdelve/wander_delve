@@ -27,9 +27,9 @@
 //! water along, to 1, easing the change in at an area's edge.
 
 use super::hydrology::{Basins, NONE, basins, drain, drain_basin, pits};
-use super::noise::fbm;
 use super::rock::{Body, body_at, hardness, wavy_hardness};
 use super::weather::Storm;
+use crate::noise::fbm;
 
 pub const K: f64 = 1e-2;
 pub const M: f64 = 0.5;

@@ -19,7 +19,6 @@ pub mod eroder;
 pub mod flow;
 pub mod hydrology;
 pub mod job;
-pub mod noise;
 pub mod rock;
 pub mod weather;
 
@@ -32,9 +31,9 @@ use crate::ops::Changes;
 use wanderdelve_source::land::Ground;
 use wanderdelve_source::placements::CHUNK_FT;
 
+use crate::noise::fbm;
 pub use eroder::Style;
 use eroder::{BREACH_FT, Eroder, Grid, Tuning, breach_pits, hold_of};
-use noise::fbm;
 
 /// How far in from an area's edge its change eases in over, feet.
 pub const FEATHER_FT: f64 = 200.0;

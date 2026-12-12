@@ -6,7 +6,7 @@
 //! Rivers carry the rain gathered upstream, rather than plain ground. All of it's fixed by the
 //! step's number, so a run comes out the same every time.
 
-use super::noise::{fbm, hash2};
+use crate::noise::{fbm, hash2};
 
 const SEED: i32 = 0x2f31;
 /// The strongest a storm is, times the average.

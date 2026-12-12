@@ -6,7 +6,7 @@
 //! has its own hardness, and layers 20 to 80 ft thick that alternate harder and softer with
 //! height, tilted a little its own way, so cutting down through it leaves benches and ledges.
 
-use super::noise::{fbm, hash2};
+use crate::noise::{fbm, hash2};
 
 const SEED: i32 = 0x7c0c_4b1d;
 /// About how far apart bodies' middles are, feet.

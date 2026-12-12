@@ -9,7 +9,7 @@
 //! outlets in, lowest first, each cell reached stands at least `EPS` over the one it was reached
 //! from, so the filled surface falls all the way to an outlet, through pits and across flats.
 
-use super::noise::{Mulberry, hash2};
+use crate::noise::{Mulberry, hash2};
 
 /// How much higher each filled cell stands than the one it was reached from, feet.
 /// Seeds the draws of where water wanders.

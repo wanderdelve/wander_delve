@@ -9,7 +9,7 @@
 //! climbs. Then gully walls left steeper than they hold slide back, eased in by `weight`.
 
 use super::eroder::{Grid, settle};
-use super::noise::Mulberry;
+use crate::noise::Mulberry;
 
 const DROPS_PER_CELL: f64 = 0.5;
 const SCALE_FT: f64 = 500.0;

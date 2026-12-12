@@ -2,6 +2,9 @@
 //! saved back to its folder only where it changed. The app's editor and `delvedit` both work
 //! through it.
 
+pub mod biomes;
+#[cfg(test)]
+mod biomes_tests;
 pub mod cli;
 #[cfg(test)]
 mod cli_tests;
@@ -16,6 +19,7 @@ mod lib_tests;
 pub mod map;
 #[cfg(test)]
 mod map_tests;
+pub mod noise;
 pub mod ops;
 #[cfg(test)]
 mod ops_tests;

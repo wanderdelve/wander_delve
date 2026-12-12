@@ -1,5 +1,6 @@
 //! Seeded value noise over the ground, by feet, from 32-bit integer hashing alone, as the old
-//! browser editor's `world/noise.js` makes it, so erosion and rock come out as they did there.
+//! browser editor's `world/noise.js` makes it, so erosion, rock and biomes come out as they did
+//! there.
 
 /// A number from 0 to 1 for integer lattice point (ix, iz), fixed by `seed`.
 pub fn hash2(ix: i32, iz: i32, seed: i32) -> f64 {

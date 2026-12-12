@@ -8,10 +8,10 @@ use crate::erosion::droplets::wear;
 use crate::erosion::eroder::{Eroder, Grid, Style, Tuning, hold_of, rock_hold, wetted};
 use crate::erosion::hydrology::{Basins, basins, drain, drain_basin, edges};
 use crate::erosion::job::{Job, Stage, show};
-use crate::erosion::noise::{fbm, hash2};
 use crate::erosion::rock::{LAYER_CONTRAST, body_at, hardness, wavy_hardness};
 use crate::erosion::weather;
 use crate::erosion::{self, Pass, in_ring, to_edge};
+use crate::noise::{fbm, hash2};
 use crate::terrain::Terrain;
 
 fn near(a: f64, b: f64) {
