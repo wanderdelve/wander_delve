@@ -1,0 +1,73 @@
+use wanderdelve_source::land::{Chunk, Land};
+use wanderdelve_source::{Manifest, Package};
+
+use super::Editing;
+
+/// A package's source folder in a temp dir, with Lands `lands`, each one flat chunk at 10 ft.
+fn package(lands: &[&str]) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let mut package = Package::new(Manifest::new("hills", "Hills"));
+    for key in lands {
+        let mut land = Land::new(key).unwrap();
+        land.ground.insert(0, 0, Chunk::flat(40));
+        package.lands.insert(key.to_string(), land);
+    }
+    package.write(dir.path()).unwrap();
+    dir
+}
+
+#[test]
+fn a_package_opens_at_its_only_land_or_the_one_named() {
+    let one = package(&["main"]);
+    let editing = Editing::open(one.path(), None).unwrap();
+    assert_eq!((editing.slug(), editing.land()), ("hills", "main"));
+    assert_eq!(editing.terrain().bounds(), Some([0.0, 0.0, 4096.0, 4096.0]));
+
+    let two = package(&["east", "west"]);
+    let refused = Editing::open(two.path(), None).err().unwrap();
+    assert!(refused.contains("more than one Land"), "{refused}");
+    assert_eq!(Editing::open(two.path(), Some("west")).unwrap().land(), "west");
+    assert!(Editing::open(two.path(), Some("north")).is_err());
+    assert!(Editing::open(package(&[]).path(), None).is_err());
+}
+
+#[test]
+fn a_stroke_undoes_whole_and_saving_writes_what_changed() {
+    let dir = package(&["main"]);
+    let mut editing = Editing::open(dir.path(), None).unwrap();
+    assert!(!editing.changed() && !editing.can_undo());
+
+    editing.set_height((10, 10), 80);
+    editing.set_height((11, 10), 80);
+    editing.end_stroke();
+    editing.set_height((10, 10), 120);
+    assert!(editing.changed() && editing.can_undo());
+    editing.undo();
+    let height = |e: &Editing, gx, gz| e.terrain().read(|g| g.height(gx, gz));
+    assert_eq!(
+        height(&editing, 10, 10),
+        Some(80),
+        "the open stroke ends and is undone"
+    );
+    editing.undo();
+    assert_eq!(
+        (height(&editing, 10, 10), height(&editing, 11, 10)),
+        (Some(40), Some(40))
+    );
+    editing.redo();
+    assert!(editing.can_redo());
+
+    editing.save().unwrap();
+    assert!(!editing.changed());
+    let read = Package::read(dir.path()).unwrap();
+    let ground = &read.lands["main"].ground;
+    assert_eq!(
+        (
+            ground.height(10, 10),
+            ground.height(11, 10),
+            ground.height(12, 10)
+        ),
+        (Some(80), Some(80), Some(40))
+    );
+    assert!(editing.can_undo(), "saving keeps what can be undone");
+}

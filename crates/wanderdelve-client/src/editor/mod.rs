@@ -1,0 +1,143 @@
+//! The editor: a package's source, opened to change one of its Lands, with undo, saved back to
+//! its folder only where it changed.
+
+pub mod terrain;
+#[cfg(test)]
+mod terrain_tests;
+#[cfg(test)]
+mod tests;
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use wanderdelve_source::Package;
+use wanderdelve_source::edit::{Corner, History, Stroke};
+use wanderdelve_source::land::Ground;
+
+use terrain::Terrain;
+
+/// A package's Land open to edit: the package as its source folder has it, the Land's ground
+/// shared with drawing (`Terrain`), and what's been done to it.
+pub struct Editing {
+    folder: PathBuf,
+    package: Package,
+    land: String,
+    terrain: Arc<Terrain>,
+    history: History,
+    /// The stroke a tool is making, kept in the history when it ends.
+    stroke: Option<Stroke>,
+}
+
+impl Editing {
+    /// Opens Land `land` of the package in source folder `folder`, or its only Land where `land`
+    /// is None.
+    pub fn open(folder: &Path, land: Option<&str>) -> Result<Editing, String> {
+        let mut package = Package::read(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+        let land = match land {
+            Some(key) => key.to_string(),
+            None => {
+                let mut keys = package.lands.keys();
+                match (keys.next(), keys.next()) {
+                    (Some(key), None) => key.clone(),
+                    (None, _) => return Err(format!("{} has no Land", folder.display())),
+                    _ => return Err(format!("{} has more than one Land: say which", folder.display())),
+                }
+            }
+        };
+        let ground = std::mem::take(
+            &mut package
+                .lands
+                .get_mut(&land)
+                .ok_or_else(|| format!("{} has no Land {land}", folder.display()))?
+                .ground,
+        );
+        Ok(Editing {
+            folder: folder.to_path_buf(),
+            package,
+            land,
+            terrain: Arc::new(Terrain::new(ground)),
+            history: History::default(),
+            stroke: None,
+        })
+    }
+
+    pub fn folder(&self) -> &Path {
+        &self.folder
+    }
+
+    /// The package's slug.
+    pub fn slug(&self) -> &str {
+        &self.package.manifest.slug
+    }
+
+    /// The key of the Land being edited.
+    pub fn land(&self) -> &str {
+        &self.land
+    }
+
+    /// The Land's ground, as drawing reads it.
+    pub fn terrain(&self) -> &Arc<Terrain> {
+        &self.terrain
+    }
+
+    /// Sets corner `at`'s height, quarter feet, as part of the stroke being made, starting one
+    /// where none is.
+    pub fn set_height(&mut self, at: Corner, height: i32) {
+        let stroke = self.stroke.get_or_insert_with(Stroke::default);
+        self.terrain.edit(|ground| {
+            stroke.set(ground, at, height);
+            vec![at]
+        });
+    }
+
+    /// Ends the stroke being made, keeping it to undo.
+    pub fn end_stroke(&mut self) {
+        if let Some(stroke) = self.stroke.take() {
+            self.history.push(stroke);
+        }
+    }
+
+    /// Takes back the latest stroke.
+    pub fn undo(&mut self) {
+        self.end_stroke();
+        let history = &mut self.history;
+        self.terrain.edit(|ground| history.undo(ground));
+    }
+
+    /// Does again the latest stroke undone.
+    pub fn redo(&mut self) {
+        self.end_stroke();
+        let history = &mut self.history;
+        self.terrain.edit(|ground| history.redo(ground));
+    }
+
+    pub fn can_undo(&self) -> bool {
+        self.history.can_undo() || self.stroke.is_some()
+    }
+
+    pub fn can_redo(&self) -> bool {
+        self.history.can_redo()
+    }
+
+    /// Whether anything's changed since it was opened or saved.
+    pub fn changed(&self) -> bool {
+        self.terrain.read(Ground::changed)
+    }
+
+    /// Saves what changed to the package's folder.
+    pub fn save(&mut self) -> Result<(), String> {
+        self.end_stroke();
+        let folder = wanderdelve_source::files::Folder::open(&self.folder).map_err(|e| e.to_string())?;
+        let land = self
+            .package
+            .lands
+            .get_mut(&self.land)
+            .expect("the Land being edited");
+        self.terrain.with_ground(|ground| {
+            std::mem::swap(&mut land.ground, ground);
+            let written = land.write(&folder);
+            std::mem::swap(&mut land.ground, ground);
+            written.map_err(|e| e.to_string())
+        })
+    }
+}

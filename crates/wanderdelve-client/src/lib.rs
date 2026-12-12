@@ -14,6 +14,7 @@ pub mod chat_filter;
 pub mod combat_text;
 pub mod cursors;
 pub mod death;
+pub mod editor;
 pub mod folders;
 pub mod footsteps;
 pub mod grid;
