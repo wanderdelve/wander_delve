@@ -1,5 +1,5 @@
-//! The editor's terrain as the renderer draws it: heights alone, with no paint, water, objects or
-//! caves, and the tiles it changed drawn again.
+//! The editor's terrain as the renderer draws it: heights and still water, with no paint, objects
+//! or caves, and the tiles it changed drawn again.
 
 use std::sync::Arc;
 
@@ -24,12 +24,17 @@ impl Tiles {
 
 impl TileSource for Tiles {
     fn tile(&self, tx: i64, tz: i64) -> Option<DrawnTile> {
+        let heights = self.terrain.tile_heights(tx, tz)?;
+        let (level, kind) = match self.terrain.tile_water(tx, tz) {
+            Some((level, kind)) => (Some(level), kind),
+            None => (None, Vec::new()),
+        };
         Some(DrawnTile {
             biomes: self.biomes.clone(),
-            heights: self.terrain.tile_heights(tx, tz)?,
+            heights,
             terrain: vec![0; TILE_CELLS * TILE_CELLS],
-            level: None,
-            kind: Vec::new(),
+            level,
+            kind,
             flow: None,
             paint: None,
             mouth: None,

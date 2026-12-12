@@ -14,7 +14,7 @@ fn tiles() -> (Arc<Terrain>, Tiles) {
 }
 
 #[test]
-fn its_tiles_are_the_terrains_heights_alone_and_it_says_which_changed() {
+fn its_tiles_are_the_terrains_heights_and_it_says_which_changed() {
     let (terrain, tiles) = tiles();
     terrain.edit(|g| {
         g.set_height(65, 1, 100);
@@ -26,6 +26,28 @@ fn its_tiles_are_the_terrains_heights_alone_and_it_says_which_changed() {
     assert!(tiles.tile(8, 0).is_none());
     assert_eq!(tiles.changed(), [(1, 0)]);
     assert_eq!(tiles.ground_height(0.0, 0.0), Some(10.0));
+}
+
+#[test]
+fn its_tiles_carry_the_terrains_still_water() {
+    let (terrain, tiles) = tiles();
+    terrain.edit(|g| {
+        g.set_water(
+            0,
+            0,
+            wanderdelve_source::grid::Water {
+                kind: 2,
+                level: 60,
+                wet: 1,
+            },
+        );
+        vec![(0, 0)]
+    });
+    let tile = tiles.tile(0, 0).unwrap();
+    let level = tile.level.expect("water");
+    assert_eq!((level[0], tile.kind[0]), (15.0, 1), "a lake at 15 ft");
+    assert!(level[1].is_nan());
+    assert!(tiles.tile(1, 0).unwrap().level.is_none());
 }
 
 #[test]

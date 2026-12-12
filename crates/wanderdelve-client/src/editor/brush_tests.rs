@@ -77,3 +77,29 @@ fn a_ramp_takes_two_clicks_and_choosing_a_tool_forgets_a_half_made_one() {
     let mut raise = Brush::default();
     assert_eq!(raise.click([0.0, 0.0, 0.0]), None);
 }
+
+#[test]
+fn water_fills_at_the_level_set_and_drains_with_a_click() {
+    let mut brush = Brush {
+        tool: Tool::Fill,
+        ..Brush::default()
+    };
+    assert!(Tool::Fill.clicks() && Tool::Drain.clicks() && Tool::Ramp.clicks() && !Tool::Raise.clicks());
+    assert_eq!(brush.click([10.0, 5.0, 20.0]), None, "no level yet");
+    brush.level = Some(12.0);
+    brush.kind = wanderdelve_edit::water::Kind::Pond;
+    assert_eq!(
+        brush.click([10.0, 5.0, 20.0]),
+        Some(Op::Fill {
+            at: [10.0, 20.0],
+            level: 12.0,
+            kind: wanderdelve_edit::water::Kind::Pond
+        })
+    );
+    assert_eq!(brush.dab([10.0, 5.0, 20.0], 0.1), None);
+    brush.pick(Tool::Drain);
+    assert_eq!(
+        brush.click([10.0, 5.0, 20.0]),
+        Some(Op::Drain { at: [10.0, 20.0] })
+    );
+}

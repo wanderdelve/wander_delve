@@ -236,3 +236,52 @@ fn the_editor_draws_the_brush_and_ground_too_steep_to_walk_in_red() {
         .count();
     assert!(ring > 100, "the brush's ring: {ring} pixels");
 }
+
+#[test]
+#[ignore = "needs a GPU"]
+fn the_editor_draws_still_water_and_takes_it_away_on_undo() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut package = Package::new(Manifest::new("hills", "Hills"));
+    let mut land = Land::new("main").unwrap();
+    land.ground.insert(0, 0, Chunk::flat(40));
+    package.lands.insert("main".into(), land);
+    package.write(dir.path()).unwrap();
+
+    let mut editing = Editing::open(dir.path(), None).unwrap();
+    use wanderdelve_edit::ops::Op;
+    editing
+        .apply(&Op::Lower {
+            at: [2048.0, 3000.0],
+            radius: 300.0,
+            height: 40.0,
+        })
+        .unwrap();
+    editing.end_stroke();
+    let fill = Op::Fill {
+        at: [2048.0, 3000.0],
+        level: 5.0,
+        kind: wanderdelve_edit::water::Kind::Lake,
+    };
+    editing.apply(&fill).unwrap();
+    editing.end_stroke();
+    let mut app = App::new(Start::default(), fileless());
+    app.open(EditScreen::of(editing));
+    let mut harness = testing::harness(app);
+    harness.run();
+    let gpu = wanderdelve_render::Gpu::headless().unwrap();
+    let mut renderer = wanderdelve_render::Renderer::new(&gpu);
+    let wet = draw(&mut harness, &mut renderer, &gpu);
+    harness.get_by_label("Undo (Ctrl+Z)").click();
+    harness.run();
+    let dry = draw(&mut harness, &mut renderer, &gpu);
+    if let Ok(path) = std::env::var("WANDERDELVE_SHOT") {
+        wet.save(format!("{path}-lake.png")).unwrap();
+        dry.save(format!("{path}-dry.png")).unwrap();
+    }
+    let bluer = wet
+        .pixels()
+        .zip(dry.pixels())
+        .filter(|(w, d)| i16::from(w[2]) > i16::from(d[2]) + 20)
+        .count();
+    assert!(bluer > 2000, "the lake shows: {bluer} pixels bluer");
+}

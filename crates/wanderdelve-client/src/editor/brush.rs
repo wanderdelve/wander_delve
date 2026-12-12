@@ -1,8 +1,9 @@
-//! The ground brushes as the editor's view runs them: which tool, its size in feet and its
-//! strength, each frame's dab while the button's held, and a ramp's two clicks. The operations
-//! are `wanderdelve_edit::ops`'.
+//! The ground tools as the editor's view runs them: which tool, its size in feet and its strength,
+//! each frame's dab while the button's held, a ramp's two clicks, and water filled or drained by a
+//! click. The operations are `wanderdelve_edit::ops`'.
 
 use wanderdelve_edit::ops::{MOST_FT, Op};
+use wanderdelve_edit::water::Kind;
 use wanderdelve_ground::CELL_FT;
 
 /// A ground tool.
@@ -13,10 +14,20 @@ pub enum Tool {
     Smooth,
     Flatten,
     Ramp,
+    Fill,
+    Drain,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 5] = [Tool::Raise, Tool::Lower, Tool::Smooth, Tool::Flatten, Tool::Ramp];
+    pub const ALL: [Tool; 7] = [
+        Tool::Raise,
+        Tool::Lower,
+        Tool::Smooth,
+        Tool::Flatten,
+        Tool::Ramp,
+        Tool::Fill,
+        Tool::Drain,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -25,6 +36,8 @@ impl Tool {
             Tool::Smooth => "Smooth",
             Tool::Flatten => "Flatten",
             Tool::Ramp => "Ramp",
+            Tool::Fill => "Fill water",
+            Tool::Drain => "Drain water",
         }
     }
 
@@ -36,7 +49,14 @@ impl Tool {
             Tool::Smooth => "Hold the left button to even out bumps",
             Tool::Flatten => "Hold the left button to flatten to the height where you started",
             Tool::Ramp => "Click where a ramp starts, then where it ends: it's as wide as the brush",
+            Tool::Fill => "Click to flood still water at the level set, out over the ground below it",
+            Tool::Drain => "Click water to take it away",
         }
+    }
+
+    /// Whether it works by clicks rather than while the button's held.
+    pub fn clicks(self) -> bool {
+        matches!(self, Tool::Ramp | Tool::Fill | Tool::Drain)
     }
 }
 
@@ -50,6 +70,10 @@ pub struct Brush {
     pub flat_to: Option<f64>,
     /// Where a ramp starts, once clicked: x, y, z in feet.
     pub ramp_from: Option<[f64; 3]>,
+    /// The level water's filled to, feet, once set.
+    pub level: Option<f64>,
+    /// The kind of water filled.
+    pub kind: Kind,
 }
 
 impl Default for Brush {
@@ -60,6 +84,8 @@ impl Default for Brush {
             strength: 0.5,
             flat_to: None,
             ramp_from: None,
+            level: None,
+            kind: Kind::Lake,
         }
     }
 }
@@ -103,15 +129,25 @@ impl Brush {
                 share: (self.strength * SMOOTH_PER_S * dt).min(1.0),
             }),
             Tool::Flatten => self.flat_to.map(|to| Op::Flatten { at, radius, to }),
-            Tool::Ramp => None,
+            Tool::Ramp | Tool::Fill | Tool::Drain => None,
         }
     }
 
-    /// A click at `at` with the ramp: the first marks its start, the second gives the ramp from
-    /// there, as wide as the brush's radius, so with its fading sides it's the brush across.
+    /// What a click at `at` does. With the ramp, the first marks its start, the second gives the
+    /// ramp from there, as wide as the brush's radius, so with its fading sides it's the brush
+    /// across. Water fills from there at the level set, or drains what's there.
     pub fn click(&mut self, at: [f64; 3]) -> Option<Op> {
-        if self.tool != Tool::Ramp {
-            return None;
+        match self.tool {
+            Tool::Fill => {
+                return self.level.map(|level| Op::Fill {
+                    at: [at[0], at[2]],
+                    level,
+                    kind: self.kind,
+                });
+            }
+            Tool::Drain => return Some(Op::Drain { at: [at[0], at[2]] }),
+            Tool::Ramp => {}
+            _ => return None,
         }
         let Some(from) = self.ramp_from.take() else {
             self.ramp_from = Some(at);

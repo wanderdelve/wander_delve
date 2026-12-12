@@ -236,3 +236,53 @@ fn a_ramp_takes_two_clicks_and_steep_ground_shows_red() {
     harness.run();
     assert_eq!(shapes.lock().unwrap().len(), 1, "the overlay hidden");
 }
+
+#[test]
+fn water_fills_from_a_click_at_the_level_set_and_drains_with_another() {
+    let dir = package();
+    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
+    wait_for(&mut harness, "Edit hills · main");
+    harness.run();
+    let at = middle(&harness);
+    click(&mut harness, "Lower");
+    for _ in 0..4 {
+        hold(&mut harness, at);
+    }
+    harness.event(egui::Event::PointerMoved(at));
+    harness.run();
+    assert!(harness.query_by_label_contains("Ground here").is_some());
+
+    click(&mut harness, "Fill water");
+    wait_for(&mut harness, Tool::Fill.tip());
+    // The level starts 10 ft over the ground in the middle of the view: over the flat ground
+    // round the hollow, so it would spill; set it just under that ground instead.
+    let level = harness.get_by_label_contains("Level");
+    level.click();
+    harness.run();
+    harness.get_by_label_contains("Level").type_text("9");
+    harness.key_press(egui::Key::Enter);
+    harness.run();
+    hold(&mut harness, at);
+    harness.event(egui::Event::PointerMoved(at));
+    harness.run();
+    assert!(
+        harness.query_by_label_contains("water 9.0 ft").is_some(),
+        "filled"
+    );
+
+    click(&mut harness, "Drain water");
+    hold(&mut harness, at);
+    harness.event(egui::Event::PointerMoved(at));
+    harness.run();
+    assert!(
+        harness.query_by_label_contains("water 9.0 ft").is_none(),
+        "drained"
+    );
+    click(&mut harness, "Undo (Ctrl+Z)");
+    harness.event(egui::Event::PointerMoved(at));
+    harness.run();
+    assert!(
+        harness.query_by_label_contains("water 9.0 ft").is_some(),
+        "the drain undone"
+    );
+}

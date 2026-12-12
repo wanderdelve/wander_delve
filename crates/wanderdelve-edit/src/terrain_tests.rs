@@ -116,3 +116,28 @@ fn it_finds_the_cells_too_steep_in_an_area_and_counts_its_edits() {
     assert_eq!(steep[0].1, [10.0, 10.0, 10.0, 100.0]);
     assert!(t.too_steep(-5, -5, -1, -1, 50.0).is_empty(), "off the ground");
 }
+
+#[test]
+fn a_tiles_water_is_each_wet_cells_level_and_type() {
+    let t = terrain();
+    assert_eq!(t.tile_water(0, 0), None, "dry");
+    t.edit(|g| {
+        // Square (9, 1) is in tile (1, 0): its cell (2, 3) wet, a pond at 30 ft.
+        g.set_water(
+            9,
+            1,
+            wanderdelve_source::grid::Water {
+                kind: 3,
+                level: 120,
+                wet: 1 << (3 * 8 + 2),
+            },
+        );
+        Vec::new()
+    });
+    let (level, kind) = t.tile_water(1, 0).unwrap();
+    let cell = (8 + 3) * 64 + 8 + 2;
+    assert_eq!((level[cell], kind[cell]), (30.0, 2));
+    assert_eq!(level.iter().filter(|l| !l.is_nan()).count(), 1);
+    assert_eq!(t.tile_water(0, 0), None);
+    assert_eq!(t.tile_water(-1, 0), None);
+}

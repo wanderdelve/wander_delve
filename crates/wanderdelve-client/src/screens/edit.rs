@@ -22,6 +22,7 @@ use crate::screens::playing::{PlayingScreen, Starter};
 use crate::solo::Host;
 use crate::{Shared, WorldView, theme};
 use wanderdelve_edit::Editing;
+use wanderdelve_edit::water::Kind;
 use wanderdelve_world::World;
 
 /// What the view tells you of flying it.
@@ -55,6 +56,18 @@ pub struct EditScreen {
     steep: Option<Steep>,
     /// What's drawn over the ground: the brush and the overlay.
     shapes: SharedShapes,
+    /// The ground under the cursor last frame, x, y and z in feet, and any water's level there.
+    under: Option<[f64; 3]>,
+    under_water: Option<f64>,
+}
+
+/// What a kind of water's called.
+fn kind_name(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Lake => "Lake",
+        Kind::Pond => "Pond",
+        Kind::Swamp => "Swamp",
+    }
 }
 
 /// The overlay over ground too steep to walk, as last made.
@@ -91,6 +104,8 @@ impl EditScreen {
             fogged: false,
             steep: None,
             shapes: Arc::new(Mutex::new(Vec::new())),
+            under: None,
+            under_water: None,
         }
     }
 
@@ -112,6 +127,8 @@ impl EditScreen {
             fogged: false,
             steep: None,
             shapes: Arc::new(Mutex::new(Vec::new())),
+            under: None,
+            under_water: None,
         };
         screen.opened_with(None);
         screen
@@ -229,7 +246,7 @@ impl EditScreen {
         if self.editing.is_none() {
             return;
         }
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             for tool in Tool::ALL {
                 let chosen = ui
                     .selectable_label(self.brush.tool == tool, tool.name())
@@ -247,7 +264,29 @@ impl EditScreen {
                     .fixed_decimals(0)
                     .text("Size (ft)"),
             );
-            ui.add(egui::Slider::new(&mut self.brush.strength, 0.05..=1.0).text("Strength"));
+            if self.brush.tool == Tool::Fill {
+                let mut level = self.brush.level.unwrap_or_default();
+                let changed = ui
+                    .add(
+                        egui::DragValue::new(&mut level)
+                            .speed(0.5)
+                            .suffix(" ft")
+                            .prefix("Level "),
+                    )
+                    .changed();
+                if changed {
+                    self.brush.level = Some(level);
+                }
+                egui::ComboBox::from_label("Kind")
+                    .selected_text(kind_name(self.brush.kind))
+                    .show_ui(ui, |ui| {
+                        for kind in [Kind::Lake, Kind::Pond, Kind::Swamp] {
+                            ui.selectable_value(&mut self.brush.kind, kind, kind_name(kind));
+                        }
+                    });
+            } else {
+                ui.add(egui::Slider::new(&mut self.brush.strength, 0.05..=1.0).text("Strength"));
+            }
             ui.checkbox(&mut self.show_steep, "Show ground too steep to walk");
             ui.checkbox(&mut self.fogged, "Fog as in play");
         });
@@ -255,7 +294,17 @@ impl EditScreen {
             Some(_) => "Click where the ramp ends",
             None => self.brush.tool.tip(),
         };
-        ui.label(theme::muted(tip));
+        ui.horizontal(|ui| {
+            ui.label(theme::muted(tip));
+            if let Some([_, ground, _]) = self.under {
+                ui.add_space(16.0);
+                let water = self
+                    .under_water
+                    .map(|w| format!(" · water {w:.1} ft"))
+                    .unwrap_or_default();
+                ui.label(theme::muted(format!("Ground here {ground:.1} ft{water}")));
+            }
+        });
     }
 
     /// The keys the bar's buttons name.
@@ -346,13 +395,21 @@ impl EditScreen {
             self.across = 2.0 * far * half;
         }
         let feet = |p: Vec3| [f64::from(p.x), f64::from(p.y), f64::from(p.z)];
+        self.under = cursor.map(feet);
+        self.under_water = cursor.and_then(|p| terrain.water_at(f64::from(p.x), f64::from(p.z)));
+        // Water's level starts 10 ft over the ground in the middle of the view.
+        if self.brush.level.is_none()
+            && let Some(seen) = middle
+        {
+            self.brush.level = Some((f64::from(seen.y) + 10.0).round());
+        }
         let (pressed, down) = ui.input(|i| (i.pointer.primary_pressed(), i.pointer.primary_down()));
         let editing = self.editing.as_mut().expect("open");
         if pressed
             && response.hovered()
             && let Some(at) = cursor
         {
-            if self.brush.tool == Tool::Ramp {
+            if self.brush.tool.clicks() {
                 if let Some(op) = self.brush.click(feet(at)) {
                     self.problem = editing.apply(&op).err();
                     editing.end_stroke();
@@ -409,7 +466,12 @@ impl EditScreen {
             area(Arc::new(mesh), center + Vec3::Y * lift(center), 0.0, color, 0.85)
         };
         if let Some(at) = cursor {
-            shapes.push(ring(at, self.brush.radius as f32, [1.0, 1.0, 1.0]));
+            // Water fills from a point, so its tools mark the point, not a brush's size.
+            let water = matches!(self.brush.tool, Tool::Fill | Tool::Drain);
+            shapes.push(match water {
+                true => ring(at, ft_per_point * 10.0, [0.4, 0.75, 1.0]),
+                false => ring(at, self.brush.radius as f32, [1.0, 1.0, 1.0]),
+            });
         }
         if let Some([x, y, z]) = self.brush.ramp_from {
             let r = (self.brush.radius / 2.0) as f32;

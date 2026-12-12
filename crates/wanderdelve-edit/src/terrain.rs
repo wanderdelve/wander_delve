@@ -103,6 +103,40 @@ impl Terrain {
         Some(heights)
     }
 
+    /// Tile (tx, tz)'s water as the renderer takes it: each cell's surface in feet, NaN where
+    /// it's dry, and its type (`wanderdelve_ground::WATER_TYPES`), row by row; None where the
+    /// tile's dry or off the ground.
+    pub fn tile_water(&self, tx: i64, tz: i64) -> Option<(Vec<f32>, Vec<u8>)> {
+        let per = (TILE_CELLS / SMALL_CELLS) as i64;
+        let cells = TILE_CELLS * TILE_CELLS;
+        let (mut level, mut kind) = (vec![f32::NAN; cells], vec![0u8; cells]);
+        let mut any = false;
+        self.read(|g| {
+            for sj in 0..per {
+                for si in 0..per {
+                    let Some(w) = g.water(tx * per + si, tz * per + sj) else {
+                        continue;
+                    };
+                    if w.kind == 0 || w.wet == 0 {
+                        continue;
+                    }
+                    any = true;
+                    for k in 0..SMALL_CELLS * SMALL_CELLS {
+                        if w.wet >> k & 1 == 1 {
+                            let (ci, cj) = (k % SMALL_CELLS, k / SMALL_CELLS);
+                            let cell = (sj as usize * SMALL_CELLS + cj) * TILE_CELLS
+                                + si as usize * SMALL_CELLS
+                                + ci;
+                            level[cell] = w.level as f32 / 4.0;
+                            kind[cell] = w.kind - 1;
+                        }
+                    }
+                }
+            }
+        });
+        any.then_some((level, kind))
+    }
+
     /// The water's level over (x, z) in feet, or None where it's dry or off the ground.
     pub fn water_at(&self, x: f64, z: f64) -> Option<f64> {
         let (gx, gz) = ((x / CELL_FT).floor() as i64, (z / CELL_FT).floor() as i64);
