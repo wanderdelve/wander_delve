@@ -3,7 +3,7 @@
 //! out. They may meet at an edge; overlapping by more than OVERLAP_SQFT is too much. Two that both
 //! say `overlaps`, such as a wall's pieces, may overlap each other.
 
-use solidmesh_clipper::clipper6::{Paths, area};
+use solidmesh_clipper::clipper6::{IntPoint, Paths, area, orientation, point_in_polygon};
 
 use super::foundations::outline_points;
 use super::plan::Structure;
@@ -19,6 +19,23 @@ pub struct Cover {
     pub bounds: [f64; 4],
     /// It may overlap others that may.
     pub overlaps: bool,
+}
+
+impl Cover {
+    /// Whether (x, z) is on the ground it covers: inside its outlines and out of their holes.
+    pub fn contains(&self, x: f64, z: f64) -> bool {
+        if x < self.bounds[0] || x > self.bounds[2] || z < self.bounds[1] || z > self.bounds[3] {
+            return false;
+        }
+        let pt = IntPoint::new((x * NAV_SCALE).round() as i64, (z * NAV_SCALE).round() as i64);
+        let wound: i32 = self
+            .paths
+            .iter()
+            .filter(|p| point_in_polygon(pt, p) != 0)
+            .map(|p| if orientation(p) { 1 } else { -1 })
+            .sum();
+        wound > 0
+    }
 }
 
 /// The ground structure `s` covers placed with its anchor at `at` and turned `turn` degrees, or
@@ -102,6 +119,7 @@ mod tests {
         let ring = cover(&square(40.0, true, false), [-10.0, 0.0, -10.0], 0.0).unwrap();
         let small = cover(&square(10.0, false, false), [5.0, 0.0, 5.0], 0.0).unwrap();
         assert_eq!(overlap(&ring, &small), 0.0);
+        assert!(ring.contains(-5.0, 0.0) && !ring.contains(10.0, 10.0) && !ring.contains(40.0, 0.0));
         let walls = square(20.0, false, true);
         let (w1, w2) = (
             cover(&walls, [0.0; 3], 0.0).unwrap(),

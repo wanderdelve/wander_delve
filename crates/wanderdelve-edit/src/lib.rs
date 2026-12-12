@@ -5,6 +5,9 @@
 pub mod biomes;
 #[cfg(test)]
 mod biomes_tests;
+pub mod building;
+#[cfg(test)]
+mod building_tests;
 pub mod cli;
 #[cfg(test)]
 mod cli_tests;
@@ -75,6 +78,10 @@ pub struct Editing {
     stroke: Option<Stroke>,
     /// The Land's biomes, once read.
     surface: Option<surface::Surface>,
+    /// Whether the Land's records have changed since it was opened or saved.
+    rows_changed: bool,
+    /// The structures' plans placed structures name, read as they're asked for.
+    plans: building::Plans,
 }
 
 impl Editing {
@@ -107,6 +114,8 @@ impl Editing {
             history: History::default(),
             stroke: None,
             surface: None,
+            rows_changed: false,
+            plans: building::Plans::default(),
         })
     }
 
@@ -261,16 +270,30 @@ impl Editing {
     pub fn undo(&mut self) {
         self.end_stroke();
         let history = &mut self.history;
+        let records = &mut self
+            .package
+            .lands
+            .get_mut(&self.land)
+            .expect("the Land being edited")
+            .records;
         self.terrain
-            .edit_all(|ground, placed| history.undo(ground, placed));
+            .edit_all(|ground, placed| history.undo(ground, placed, records));
+        self.rows_changed = true;
     }
 
     /// Does again the latest stroke undone.
     pub fn redo(&mut self) {
         self.end_stroke();
         let history = &mut self.history;
+        let records = &mut self
+            .package
+            .lands
+            .get_mut(&self.land)
+            .expect("the Land being edited")
+            .records;
         self.terrain
-            .edit_all(|ground, placed| history.redo(ground, placed));
+            .edit_all(|ground, placed| history.redo(ground, placed, records));
+        self.rows_changed = true;
     }
 
     pub fn can_undo(&self) -> bool {
@@ -283,7 +306,7 @@ impl Editing {
 
     /// Whether anything's changed since it was opened or saved.
     pub fn changed(&self) -> bool {
-        self.terrain.read(Ground::changed) || self.terrain.read_placed(|p| p.changed())
+        self.terrain.read(Ground::changed) || self.terrain.read_placed(|p| p.changed()) || self.rows_changed
     }
 
     /// Saves what changed to the package's folder.
@@ -303,6 +326,8 @@ impl Editing {
             std::mem::swap(&mut land.placements, placed);
             written.map_err(|e| e.to_string())
         })?;
-        self.save_biomes(&folder)
+        self.save_biomes(&folder)?;
+        self.rows_changed = false;
+        Ok(())
     }
 }

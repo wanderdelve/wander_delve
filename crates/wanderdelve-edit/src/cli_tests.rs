@@ -930,3 +930,76 @@ fn object_places_lists_moves_changes_and_removes_objects_by_hand() {
     let read = Package::read(dir.path()).unwrap();
     assert!(read.lands["main"].placements.is_empty());
 }
+
+#[test]
+fn structure_places_finds_moves_upgrades_and_removes_structures() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/structures.json");
+    let file: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let records = dir.path().join("records/structures");
+    std::fs::create_dir_all(&records).unwrap();
+    let mut cottage = file["structures"]["cottage"].clone();
+    cottage["id"] = json!("cott0002");
+    std::fs::write(records.join("cott0002.json"), cottage.to_string()).unwrap();
+    cottage["id"] = json!("cott0001");
+    cottage["revisionOf"] = json!("cott0002");
+    cottage["revision"] = json!(1);
+    std::fs::write(records.join("cott0001.json"), cottage.to_string()).unwrap();
+    let placed = delvedit(&[
+        "structure",
+        "place",
+        f,
+        "--structure",
+        "cott0001",
+        "--at",
+        "100,200",
+    ])
+    .unwrap();
+    assert_eq!(placed["placed"]["at"], json!([100.0, 10.0, 200.0]));
+    assert_eq!(placed["objectsInside"], json!([]));
+    let id = placed["placed"]["id"].as_str().unwrap().to_string();
+    let clash = [
+        "structure",
+        "place",
+        f,
+        "--structure",
+        "cott0002",
+        "--at",
+        "110,210",
+    ];
+    assert!(delvedit(&clash).is_err(), "overlapping");
+    let near = delvedit(&["structure", "near", f, "--at", "100,201"]).unwrap();
+    assert_eq!(near[0]["id"], id.as_str());
+    let covering = delvedit(&["structure", "near", f, "--at", "110,210", "--covering"]).unwrap();
+    assert_eq!(covering.as_array().unwrap().len(), 1);
+    let moved = delvedit(&[
+        "structure",
+        "move",
+        f,
+        "--id",
+        &id,
+        "--by",
+        "10,-5",
+        "--up",
+        "1",
+        "--turn",
+        "90",
+    ])
+    .unwrap();
+    assert_eq!(moved[0]["at"], json!([110.0, 11.0, 195.0]));
+    assert_eq!(moved[0]["turn"], 90.0);
+    let up = delvedit(&["structure", "upgrade", f, "--id", &id]).unwrap();
+    assert_eq!(up[0]["structure"], "cott0002");
+    assert_eq!(
+        delvedit(&["structure", "inside", f, "--id", &id]).unwrap(),
+        json!([])
+    );
+    assert!(delvedit(&["structure", "remove", f, "--id", "nothing0"]).is_err());
+    assert_eq!(
+        delvedit(&["structure", "remove", f, "--id", &id]).unwrap()["count"],
+        1
+    );
+    let read = Package::read(dir.path()).unwrap();
+    assert_eq!(read.lands["main"].records.of("placed-structures").count(), 0);
+}

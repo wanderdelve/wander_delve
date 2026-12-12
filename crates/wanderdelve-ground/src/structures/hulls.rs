@@ -48,6 +48,17 @@ pub fn hull_thickness(h: &StructureHull) -> f64 {
     h.shape().map_or(0.0, |s| s.thickness)
 }
 
+/// How far under its anchor a hull's keel reaches, ft, a negative number: none for a shape this
+/// game hasn't got.
+pub fn hull_keel(h: &StructureHull) -> f64 {
+    hull_stations(h)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|p| p[1])
+        .fold(0.0, f64::min)
+}
+
 /// A hull's stations at its scale, held to its shape's bounds, each point [x, y, half-width] leaning
 /// with its station's rake.
 fn hull_stations(h: &StructureHull) -> Option<Vec<Vec<Vec3>>> {
@@ -266,5 +277,26 @@ mod tests {
                 .cloned(),
         };
         assert_eq!(hull_facets(&hull).len(), CARRACK_FACETS);
+    }
+}
+
+#[cfg(test)]
+mod keel_tests {
+    use super::{StructureHull, hull_keel};
+    use crate::structures::StructureLooks;
+
+    fn hull(shape: &str, scale: f64) -> StructureHull {
+        StructureHull {
+            shape: shape.to_string(),
+            scale: Some(scale),
+            found: StructureLooks::stock().hulls.get(shape).cloned(),
+        }
+    }
+
+    #[test]
+    fn a_hulls_keel_reaches_under_its_anchor_by_its_scale() {
+        assert_eq!(hull_keel(&hull("carrack", 1.0)), -14.0);
+        assert!((hull_keel(&hull("carrack", 1.5)) + 21.0).abs() < 1e-9);
+        assert_eq!(hull_keel(&hull("nothing", 1.0)), 0.0);
     }
 }

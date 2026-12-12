@@ -11,6 +11,8 @@ use std::collections::BTreeMap;
 use crate::grid::{CELLS, SMALL, Water};
 use crate::land::{Ground, SquarePaint};
 use crate::placements::{Placement, Placements};
+use crate::records::Records;
+use serde_json::{Map, Value};
 
 /// A corner, (gx, gz), from the Land's origin.
 pub type Corner = (i64, i64);
@@ -83,7 +85,12 @@ pub struct Stroke {
     paint: BTreeMap<Square, (SquarePaint, SquarePaint)>,
     /// Each 4096 ft chunk's placements it changed, before and after.
     placed: BTreeMap<(i32, i32), (Vec<Placement>, Vec<Placement>)>,
+    /// The Land's records it changed, by kind and id, before and after; None where there was none.
+    rows: BTreeMap<(String, String), Row>,
 }
+
+/// A record a stroke changed, before and after; None where there was none.
+type Row = (Option<Map<String, Value>>, Option<Map<String, Value>>);
 
 impl Stroke {
     /// Sets corner `at`'s height on `ground`, keeping what it was the first time the stroke
@@ -160,6 +167,49 @@ impl Stroke {
         self.placed.entry(at).or_insert_with(|| (before, Vec::new())).1 = now;
     }
 
+    /// Sets record `id` of kind `kind` in `records` to `now`, or takes it away with None, keeping
+    /// what it was the first time the stroke changes it.
+    pub fn set_row(
+        &mut self,
+        records: &mut Records,
+        kind: &str,
+        id: &str,
+        now: Option<Map<String, Value>>,
+    ) -> Result<(), crate::Error> {
+        let before = records.get(kind, id).cloned();
+        match &now {
+            Some(r) => records.insert(kind, id, r.clone())?,
+            None => drop(records.remove(kind, id)),
+        }
+        self.rows
+            .entry((kind.to_string(), id.to_string()))
+            .or_insert_with(|| (before, None))
+            .1 = now;
+        Ok(())
+    }
+
+    /// Whether it changed any records.
+    pub fn rows(&self) -> bool {
+        self.rows.values().any(|(b, a)| b != a)
+    }
+
+    /// The records it changed, by kind and id, with what they were before and after.
+    pub fn changed_rows(&self) -> impl Iterator<Item = (&(String, String), &Row)> {
+        self.rows.iter().filter(|(_, r)| r.0 != r.1)
+    }
+
+    /// Puts each record it set back as it was before, or with `after` as it left it.
+    pub fn put_rows(&self, records: &mut Records, after: bool) {
+        for ((kind, id), (before, now)) in self.changed_rows() {
+            match if after { now } else { before } {
+                Some(r) => {
+                    let _ = records.insert(kind, id, r.clone());
+                }
+                None => drop(records.remove(kind, id)),
+            }
+        }
+    }
+
     /// Whether it changed any placements.
     pub fn placed(&self) -> bool {
         self.placed.values().any(|(b, a)| b != a)
@@ -222,6 +272,7 @@ impl Stroke {
             && self.water.values().all(|(before, after)| before == after)
             && self.paint.values().all(|(before, after)| before == after)
             && !self.placed()
+            && !self.rows()
     }
 
     /// The corners from and to which it changed heights or water, a square's water by its
@@ -320,24 +371,36 @@ impl History {
 
     /// Takes back the latest stroke done: the corners it changed, or none when there's nothing to
     /// undo.
-    pub fn undo(&mut self, ground: &mut Ground, placements: &mut Placements) -> Vec<Corner> {
+    pub fn undo(
+        &mut self,
+        ground: &mut Ground,
+        placements: &mut Placements,
+        records: &mut Records,
+    ) -> Vec<Corner> {
         let Some(stroke) = self.done.pop() else {
             return Vec::new();
         };
         let mut changed = stroke.undo(ground);
         changed.extend(stroke.put_placed(placements, false));
+        stroke.put_rows(records, false);
         self.undone.push(stroke);
         changed
     }
 
     /// Does again the latest stroke undone: the corners it changed, or none when there's nothing
     /// to redo.
-    pub fn redo(&mut self, ground: &mut Ground, placements: &mut Placements) -> Vec<Corner> {
+    pub fn redo(
+        &mut self,
+        ground: &mut Ground,
+        placements: &mut Placements,
+        records: &mut Records,
+    ) -> Vec<Corner> {
         let Some(stroke) = self.undone.pop() else {
             return Vec::new();
         };
         let mut changed = stroke.redo(ground);
         changed.extend(stroke.put_placed(placements, true));
+        stroke.put_rows(records, true);
         self.done.push(stroke);
         changed
     }
@@ -447,13 +510,13 @@ mod tests {
         assert!(s.placed() && !s.is_empty());
         let mut h = History::default();
         h.push(s);
-        let changed = h.undo(&mut g, &mut placements);
+        let changed = h.undo(&mut g, &mut placements, &mut Records::default());
         assert!(placements.is_empty());
         assert!(
             changed.contains(&(0, 0)) && changed.contains(&(448, 448)),
             "its chunk's tiles"
         );
-        h.redo(&mut g, &mut placements);
+        h.redo(&mut g, &mut placements, &mut Records::default());
         assert_eq!(placements.chunk(0, 0), [tree]);
     }
 
@@ -493,14 +556,26 @@ mod tests {
         second.set(&mut g, (1, 1), 120);
         h.push(second);
 
-        assert_eq!(h.undo(&mut g, &mut Placements::default()), vec![(1, 1)]);
+        assert_eq!(
+            h.undo(&mut g, &mut Placements::default(), &mut Records::default()),
+            vec![(1, 1)]
+        );
         assert_eq!((g.height(1, 1), g.height(2, 1)), (Some(80), Some(80)));
-        assert_eq!(h.undo(&mut g, &mut Placements::default()), vec![(1, 1), (2, 1)]);
+        assert_eq!(
+            h.undo(&mut g, &mut Placements::default(), &mut Records::default()),
+            vec![(1, 1), (2, 1)]
+        );
         assert_eq!((g.height(1, 1), g.height(2, 1)), (Some(40), Some(40)));
         assert!(!h.can_undo());
-        assert!(h.undo(&mut g, &mut Placements::default()).is_empty());
+        assert!(
+            h.undo(&mut g, &mut Placements::default(), &mut Records::default())
+                .is_empty()
+        );
 
-        assert_eq!(h.redo(&mut g, &mut Placements::default()), vec![(1, 1), (2, 1)]);
+        assert_eq!(
+            h.redo(&mut g, &mut Placements::default(), &mut Records::default()),
+            vec![(1, 1), (2, 1)]
+        );
         assert_eq!(g.height(1, 1), Some(80));
         assert!(h.can_redo());
     }
@@ -512,7 +587,7 @@ mod tests {
         let mut s = Stroke::default();
         s.set(&mut g, (1, 1), 80);
         h.push(s);
-        h.undo(&mut g, &mut Placements::default());
+        h.undo(&mut g, &mut Placements::default(), &mut Records::default());
 
         let mut back = Stroke::default();
         back.set(&mut g, (5, 5), 90);
@@ -538,7 +613,7 @@ mod tests {
         let mut s = Stroke::default();
         s.set(&mut g, edge, 200);
         h.push(s);
-        h.undo(&mut g, &mut Placements::default());
+        h.undo(&mut g, &mut Placements::default(), &mut Records::default());
         for (cx, i) in [(0, crate::grid::CELLS), (1, 0)] {
             let c = g.chunk(cx, 0).unwrap();
             assert_eq!(*c.heights.get(7 * crate::grid::CORNERS + i), 40, "chunk {cx}");
@@ -556,9 +631,17 @@ mod tests {
             }
         }
         h.push(s);
-        assert_eq!(h.undo(&mut g, &mut Placements::default()).len(), 680 * 4);
+        assert_eq!(
+            h.undo(&mut g, &mut Placements::default(), &mut Records::default())
+                .len(),
+            680 * 4
+        );
         assert!((20..700).all(|gx| g.height(gx, 32) == Some(40)));
-        assert_eq!(h.redo(&mut g, &mut Placements::default()).len(), 680 * 4);
+        assert_eq!(
+            h.redo(&mut g, &mut Placements::default(), &mut Records::default())
+                .len(),
+            680 * 4
+        );
         assert_eq!(g.height(699, 200), Some(99));
     }
 
@@ -577,12 +660,12 @@ mod tests {
         assert_eq!(g.water(9, 1), Some(lake));
         h.push(s);
         assert_eq!(
-            h.undo(&mut g, &mut Placements::default()),
+            h.undo(&mut g, &mut Placements::default(), &mut Records::default()),
             [(72, 8)],
             "the square's northwest corner"
         );
         assert_eq!(g.water(9, 1), Some(Water::default()));
-        h.redo(&mut g, &mut Placements::default());
+        h.redo(&mut g, &mut Placements::default(), &mut Records::default());
         assert_eq!(g.water(9, 1), Some(lake));
 
         let mut back = Stroke::default();

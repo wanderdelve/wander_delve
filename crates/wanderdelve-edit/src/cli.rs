@@ -267,6 +267,9 @@ pub enum Command {
     /// Places objects by hand and changes them.
     #[command(subcommand)]
     Object(ObjectCommand),
+    /// Places structures, moves, turns and upgrades them, and takes them away.
+    #[command(subcommand)]
+    Structure(StructureCommand),
     /// Paints biomes on the Land's 64 ft squares and works its cells' terrain out from them.
     #[command(subcommand)]
     Biome(BiomeCommand),
@@ -605,6 +608,110 @@ pub enum ObjectCommand {
     },
 }
 
+/// The packages a structure command reads other packages' structures and objects among.
+#[derive(clap::Args, Debug)]
+pub struct Among {
+    /// The installed packages: needed for another package's structures, and to look for objects
+    /// poking into walls.
+    #[arg(long)]
+    packages: Option<PathBuf>,
+}
+
+/// What `structure` does. A structure is picked by its id.
+#[derive(Subcommand, Debug)]
+pub enum StructureCommand {
+    /// Places a structure, its anchor on the ground or at a height of its own, and saves the Land.
+    /// Refused where it would overlap another. Prints it as placed, with the objects poking into
+    /// its walls.
+    Place {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+        /// The structure: another package's, `<slug>:<id>`, or by bare id one of the package's.
+        #[arg(long)]
+        structure: String,
+        /// Where its anchor stands, X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: [f64; 2],
+        /// A height of its own, feet, rather than on the ground (or a ship's on the water).
+        #[arg(long, allow_hyphen_values = true)]
+        y: Option<f64>,
+        /// Degrees.
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+        turn: f64,
+    },
+    /// Lists the structures whose anchors are within a radius of a point, nearest first, or with
+    /// --covering, those whose floors cover the point. Changes nothing.
+    Near {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+        /// X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: [f64; 2],
+        /// Feet.
+        #[arg(long, default_value_t = 100.0)]
+        radius: f64,
+        /// Those whose floors cover the point instead, the latest placed first.
+        #[arg(long)]
+        covering: bool,
+    },
+    /// Moves structures and turns them together about their middle, and saves the Land. Refused
+    /// where one would overlap another. Prints them as they stand after.
+    Move {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+        /// A structure to move, by id. Give one or more.
+        #[arg(long = "id", required = true)]
+        ids: Vec<String>,
+        /// How far, DX,DZ in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true, default_value = "0,0")]
+        by: [f64; 2],
+        /// How far up, feet.
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+        up: f64,
+        /// Degrees to turn them.
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+        turn: f64,
+        /// What they turn about, X,Z, rather than the middle of their anchors.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        about: Option<[f64; 2]>,
+    },
+    /// Puts structures on an older version of their structure on the latest, where they stood,
+    /// and saves the Land. Prints those it upgraded.
+    Upgrade {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+        /// A structure to upgrade, by id. Give one or more.
+        #[arg(long = "id", required = true)]
+        ids: Vec<String>,
+    },
+    /// Lists the objects poking into a structure's walls, floors or roofs. Changes nothing.
+    Inside {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+        /// The structure, by id.
+        #[arg(long)]
+        id: String,
+    },
+    /// Takes structures away, and saves the Land. Prints how many.
+    Remove {
+        #[command(flatten)]
+        land: OnLand,
+        /// A structure to take away, by id. Give one or more.
+        #[arg(long = "id", required = true)]
+        ids: Vec<String>,
+    },
+}
+
 /// The objects `picks` name: each the one nearest it, within 1 ft.
 fn picked(
     editing: &crate::Editing,
@@ -903,6 +1010,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         }) => brush_ops(&land, vec![Op::Fill { at, level, kind }]),
         Command::Water(WaterCommand::Drain { land, at }) => brush_ops(&land, vec![Op::Drain { at }]),
         Command::Object(c) => object(c),
+        Command::Structure(c) => structure(c),
         Command::Biome(BiomeCommand::Paint {
             on,
             biome,
@@ -1193,6 +1301,89 @@ fn object(command: ObjectCommand) -> Result<Printed> {
             let picked = picked(&editing, &picks)?;
             let count = editing.remove_objects(&picked).map_err(anyhow::Error::msg)?;
             saved(editing, json!({ "count": count }))
+        }
+    }
+}
+
+/// Runs a `structure` command.
+fn structure(command: StructureCommand) -> Result<Printed> {
+    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
+        editing.save().map_err(anyhow::Error::msg)?;
+        Printed::json(&out)
+    };
+    let among = |land: &OnLand, among: &Among| -> Result<crate::Editing> {
+        let mut editing = editing(land)?;
+        if let Some(packages) = &among.packages {
+            editing
+                .read_biomes(std::slice::from_ref(packages))
+                .map_err(anyhow::Error::msg)?;
+        }
+        Ok(editing)
+    };
+    let msg = anyhow::Error::msg;
+    match command {
+        StructureCommand::Place {
+            land,
+            among: a,
+            structure,
+            at,
+            y,
+            turn,
+        } => {
+            let mut editing = among(&land, &a)?;
+            let at = match y {
+                Some(y) => vec![at[0], y, at[1]],
+                None => at.to_vec(),
+            };
+            let placed = editing.place_structure(&structure, &at, turn).map_err(msg)?;
+            let inside = editing.objects_inside(&placed).map_err(msg)?;
+            saved(editing, json!({ "placed": placed, "objectsInside": inside }))
+        }
+        StructureCommand::Near {
+            land,
+            among: a,
+            at,
+            radius,
+            covering,
+        } => {
+            let mut editing = among(&land, &a)?;
+            let found = match covering {
+                true => editing.structures_at(at[0], at[1]),
+                false => editing.structures_near(at, radius),
+            };
+            Printed::json(&serde_json::to_value(found)?)
+        }
+        StructureCommand::Move {
+            land,
+            among: a,
+            ids,
+            by,
+            up,
+            turn,
+            about,
+        } => {
+            let mut editing = among(&land, &a)?;
+            let moved = editing
+                .move_structures(&ids, &[by[0], up, by[1]], turn, about)
+                .map_err(msg)?;
+            saved(editing, serde_json::to_value(moved)?)
+        }
+        StructureCommand::Upgrade { land, among: a, ids } => {
+            let mut editing = among(&land, &a)?;
+            let up = editing.upgrade_structures(&ids).map_err(msg)?;
+            saved(editing, serde_json::to_value(up)?)
+        }
+        StructureCommand::Inside { land, among: a, id } => {
+            let mut editing = among(&land, &a)?;
+            let p = editing
+                .structure_placement(&id)
+                .ok_or_else(|| anyhow!("there's no structure placed with id {id}"))?;
+            Printed::json(&serde_json::to_value(editing.objects_inside(&p).map_err(msg)?)?)
+        }
+        StructureCommand::Remove { land, ids } => {
+            let mut editing = editing(&land)?;
+            editing.remove_structures(&ids).map_err(msg)?;
+            saved(editing, json!({ "count": ids.len() }))
         }
     }
 }
