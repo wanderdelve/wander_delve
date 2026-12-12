@@ -1,8 +1,7 @@
 //! Slabs by hand, as the old browser editor's slab tool made them (`client/src/create/slabTool.js`):
-//! drawing floors, walls, rooms, roofs and the rest from slab_shapes, cutting doorways and windows,
-//! raising walls to roofs, moving, changing and taking slabs away, each a change to the Land's slabs
-//! records in the stroke. A new floor fits inside the walls it runs into, and floors a new wall runs
-//! into fit round it. Slabs that can't be made are refused, saying why, and nothing changes.
+//! drawing floors, polygons, ramps and stairs from slab_shapes, moving, changing and taking slabs
+//! away, each a change to the Land's slabs records in the stroke. Walls, roofs and hulls are
+//! structures' work. Slabs that can't be made are refused, saying why, and nothing changes.
 
 use std::collections::BTreeSet;
 
@@ -13,16 +12,9 @@ use wanderdelve_ground::Slab;
 use crate::Editing;
 use crate::building::{Identified, new_id};
 use crate::slab_shapes::{
-    REACH_FT, Roof, SlabShape, Stuff, face_slab, fit_floor, floor_slab, polygon_pieces, raise_wall,
-    ramp_slab, rectangle_pieces, roof_pieces, room_pieces, stair_slab, triangle_slab, turn_point,
-    wall_pieces,
+    SlabShape, Stuff, polygon_pieces, ramp_slab, rectangle_pieces, stair_slab, turn_point,
 };
 use crate::templates::SLABS;
-
-/// How far apart two slabs' home corners can be for one to reach the other.
-const NEAR_FT: f64 = 2.0 * REACH_FT;
-/// How far apart the points a wall's foot is looked for along are, ft.
-const FOOT_STEP_FT: f64 = 2.0;
 
 impl Identified for SlabShape {
     fn id(&self) -> &str {
@@ -39,36 +31,6 @@ pub enum Draw {
     Floor { a: [f64; 3], b: [f64; 3], yaw: f64 },
     /// A level floor over `points`, [x, z] in order round it, its top at `top`.
     Polygon { points: Vec<[f64; 2]>, top: f64 },
-    /// A wall from `from` to `to`, `height` over from's level, its foot on the lowest ground under it.
-    Wall {
-        from: [f64; 3],
-        to: [f64; 3],
-        height: f64,
-    },
-    /// A floor with a wall round each edge, and a roof over it if there's one.
-    Room {
-        a: [f64; 3],
-        b: [f64; 3],
-        yaw: f64,
-        height: f64,
-        #[serde(default)]
-        roof: Option<Roof>,
-    },
-    /// A roof over the rectangle from `a` to `b`, its eaves at a's level.
-    Roof {
-        a: [f64; 3],
-        b: [f64; 3],
-        yaw: f64,
-        roof: Roof,
-    },
-    /// A slab through three corners, facing up, or toward `toward` when it stands upright.
-    Triangle {
-        a: [f64; 3],
-        b: [f64; 3],
-        c: [f64; 3],
-        #[serde(default = "upward")]
-        toward: [f64; 3],
-    },
     /// A ramp: its bottom edge a to b, its top edge c to d.
     Ramp {
         a: [f64; 3],
@@ -88,12 +50,6 @@ pub enum Draw {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         risers: Option<Value>,
     },
-    /// A slab standing up along its first two corners through the rest, as a gable end.
-    Face { corners: Vec<[f64; 3]> },
-}
-
-fn upward() -> [f64; 3] {
-    [0.0, 1.0, 0.0]
 }
 
 /// A change to slabs: any of these, each left as it is where it's None.
@@ -103,33 +59,9 @@ pub struct SlabChange {
     pub thickness: Option<f64>,
     #[serde(default)]
     pub surface: Option<Value>,
-    /// Whether it keeps the water out over it.
-    #[serde(default)]
-    pub hull: Option<bool>,
     /// Its whole turn, [yaw, pitch, roll].
     #[serde(default)]
     pub turn: Option<[f64; 3]>,
-}
-
-/// Walls raised to roofs, and why the others couldn't be.
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
-pub struct Raised {
-    pub raised: Vec<SlabShape>,
-    /// [id, why] for each wall left as it was.
-    pub problems: Vec<[String; 2]>,
-}
-
-/// Whether a slab stands upright.
-fn upright(s: &SlabShape) -> bool {
-    s.up()[1].abs() < 0.05
-}
-
-fn highest(points: &[[f64; 3]]) -> f64 {
-    points.iter().map(|p| p[1]).fold(f64::MIN, f64::max)
-}
-
-fn lowest(points: &[[f64; 3]]) -> f64 {
-    points.iter().map(|p| p[1]).fold(f64::MAX, f64::min)
 }
 
 /// A slab's first problem, as "would ..." for a message.
@@ -200,49 +132,13 @@ impl Editing {
         near.into_iter().map(|(_, s)| s).collect()
     }
 
-    /// The lowest ground under a line, to a quarter foot down, and no higher than its start.
-    pub fn foot_under(&self, from: [f64; 3], to: [f64; 3]) -> f64 {
-        let (dx, dz) = (to[0] - from[0], to[2] - from[2]);
-        let length = dx.hypot(dz);
-        let mut foot = from[1];
-        let mut s = 0.0;
-        while s <= length {
-            let t = if length > 0.0 { s / length } else { 0.0 };
-            if let Some(h) = self.terrain.height_at(from[0] + dx * t, from[2] + dz * t) {
-                foot = foot.min(h);
-            }
-            s += FOOT_STEP_FT;
-        }
-        (foot * 4.0).floor() / 4.0
-    }
-
-    /// The slabs `draw` makes of `stuff`, changing nothing: what drawing it would add before
-    /// floors fit to walls. Some may have problems, for showing red.
+    /// The slabs `draw` makes of `stuff`, changing nothing. Some may have problems, for showing
+    /// red.
     pub fn draw_pieces(&self, draw: &Draw, stuff: &Stuff) -> Vec<SlabShape> {
         let one = |s: Option<SlabShape>| s.into_iter().collect::<Vec<_>>();
         match draw {
             Draw::Floor { a, b, yaw } => rectangle_pieces(*a, *b, *yaw, stuff),
             Draw::Polygon { points, top } => polygon_pieces(points, *top, stuff),
-            Draw::Wall { from, to, height } => {
-                wall_pieces(*from, *to, self.foot_under(*from, *to), *height, stuff)
-            }
-            Draw::Room {
-                a,
-                b,
-                yaw,
-                height,
-                roof,
-            } => room_pieces(
-                *a,
-                *b,
-                *yaw,
-                *height,
-                stuff,
-                &|p, q| self.foot_under(p, q),
-                roof.as_ref(),
-            ),
-            Draw::Roof { a, b, yaw, roof } => roof_pieces(*a, *b, *yaw, roof, stuff),
-            Draw::Triangle { a, b, c, toward } => one(triangle_slab(*a, *b, *c, stuff, *toward)),
             Draw::Ramp { a, b, c, d } => one(ramp_slab(*a, *b, *c, *d, stuff)),
             Draw::Stairs {
                 a,
@@ -252,34 +148,21 @@ impl Editing {
                 steps,
                 risers,
             } => one(stair_slab(*a, *b, *run, *rise, stuff, risers.clone(), *steps)),
-            Draw::Face { corners } => one(face_slab(corners, stuff).or_else(|| floor_slab(corners, stuff))),
         }
     }
 
-    /// Draws `draw` in slabs of `stuff`, hulls keeping the water out over them where `hull`
-    /// says, all in the stroke. Floors fit inside the walls they run into, and the walls under a
-    /// new roof rise to it. Refused, changing nothing, where one would be no good. Gives the
-    /// slabs added, as they ended up.
-    pub fn draw_slabs(&mut self, draw: &Draw, stuff: &Stuff, hull: bool) -> Result<Vec<SlabShape>, String> {
-        let mut pieces = self.draw_pieces(draw, stuff);
+    /// Draws `draw` in slabs of `stuff`, in the stroke. Refused, changing nothing, where one
+    /// would be no good. Gives the slabs added.
+    pub fn draw_slabs(&mut self, draw: &Draw, stuff: &Stuff) -> Result<Vec<SlabShape>, String> {
+        let pieces = self.draw_pieces(draw, stuff);
         if pieces.is_empty() {
             return Err("that makes no slab: its corners are too close together or in a line".into());
         }
-        if hull {
-            for p in &mut pieces {
-                p.rest.insert("hull".into(), Value::Bool(true));
-            }
-        }
-        let added = self.add_slabs(pieces)?;
-        if matches!(draw, Draw::Roof { .. }) {
-            self.raise_under(&added)?;
-        }
-        Ok(added)
+        self.add_slabs(pieces)
     }
 
-    /// Adds `slabs`, each given a new id, in the stroke: floors among them fit inside the walls
-    /// they run into, and floors standing fit round walls among them. Refused, changing nothing,
-    /// where one would be no good. Gives the slabs added, a fitted floor's pieces in its place.
+    /// Adds `slabs`, each given a new id, in the stroke. Refused, changing nothing, where one
+    /// would be no good. Gives them as added.
     pub fn add_slabs(&mut self, slabs: Vec<SlabShape>) -> Result<Vec<SlabShape>, String> {
         for (n, s) in slabs.iter().enumerate() {
             if let Some(p) = problem(s) {
@@ -287,7 +170,7 @@ impl Editing {
             }
         }
         let mut taken: BTreeSet<String> = self.slabs().iter().map(|s| s.id().to_string()).collect();
-        let fresh: Vec<SlabShape> = slabs
+        let added: Vec<SlabShape> = slabs
             .into_iter()
             .map(|mut s| {
                 s.rest
@@ -295,48 +178,7 @@ impl Editing {
                 s
             })
             .collect();
-        let standing = self.slabs();
-        let mut gone = Vec::new();
-        let mut now = Vec::new();
-        // Old floors near a new wall fit round it.
-        for floor in &standing {
-            let walls: Vec<SlabShape> = fresh.iter().filter(|w| near(w, floor)).cloned().collect();
-            if walls.is_empty() {
-                continue;
-            }
-            if let Some(pieces) = fit_floor(floor, &walls) {
-                gone.push(floor.clone());
-                now.extend(pieces.into_iter().enumerate().map(|(k, mut p)| {
-                    if k > 0 {
-                        p.rest
-                            .insert("id".into(), Value::String(new_id("slab", p.at, &mut taken)));
-                    }
-                    p
-                }));
-            }
-        }
-        // New floors fit inside the walls near them, old or new.
-        let mut added = Vec::new();
-        for (n, floor) in fresh.iter().enumerate() {
-            let walls: Vec<SlabShape> = standing
-                .iter()
-                .chain(fresh.iter().enumerate().filter(|(k, _)| *k != n).map(|(_, s)| s))
-                .filter(|w| near(w, floor))
-                .cloned()
-                .collect();
-            match fit_floor(floor, &walls) {
-                Some(pieces) => added.extend(pieces.into_iter().enumerate().map(|(k, mut p)| {
-                    if k > 0 {
-                        p.rest
-                            .insert("id".into(), Value::String(new_id("slab", p.at, &mut taken)));
-                    }
-                    p
-                })),
-                None => added.push(floor.clone()),
-            }
-        }
-        now.extend(added.iter().cloned());
-        self.put_rows(SLABS, &now, &gone)?;
+        self.put_rows(SLABS, &added, &[])?;
         Ok(added)
     }
 
@@ -407,15 +249,6 @@ impl Editing {
                 if let Some(turn) = change.turn {
                     s.turn = turn;
                 }
-                match change.hull {
-                    Some(true) => {
-                        s.rest.insert("hull".into(), Value::Bool(true));
-                    }
-                    Some(false) => {
-                        s.rest.remove("hull");
-                    }
-                    None => {}
-                }
                 s
             })
             .collect();
@@ -429,91 +262,6 @@ impl Editing {
         self.put_slabs(&[], &gone)
     }
 
-    /// Cuts `hole`, [u, v] points across its top face, out of slab `id`: a hole inside it, a notch
-    /// where it reaches its edge, or pieces where it goes right across. Gives what's left, the
-    /// first piece keeping its id.
-    pub fn cut_slab(&mut self, id: &str, hole: &[[f64; 2]]) -> Result<Vec<SlabShape>, String> {
-        let [slab] = self
-            .picked_slabs(&[id.to_string()])?
-            .try_into()
-            .expect("one slab");
-        let pieces = slab.cut(&[hole.to_vec()]);
-        if pieces.is_empty() {
-            return Err("that cut would leave nothing of it".into());
-        }
-        if let Some(p) = pieces.iter().find_map(problem) {
-            return Err(format!(
-                "that cut would leave a slab that {}",
-                p.trim_start_matches("would ")
-            ));
-        }
-        let mut taken: BTreeSet<String> = self.slabs().iter().map(|s| s.id().to_string()).collect();
-        let pieces: Vec<SlabShape> = pieces
-            .into_iter()
-            .enumerate()
-            .map(|(k, mut p)| {
-                if k > 0 {
-                    p.rest
-                        .insert("id".into(), Value::String(new_id("slab", p.at, &mut taken)));
-                }
-                p
-            })
-            .collect();
-        self.put_slabs(&pieces, &[])?;
-        Ok(pieces)
-    }
-
-    /// Takes every hole out of the slabs with ids `ids`.
-    pub fn clear_holes(&mut self, ids: &[String]) -> Result<Vec<SlabShape>, String> {
-        let cleared: Vec<SlabShape> = self
-            .picked_slabs(ids)?
-            .into_iter()
-            .map(|mut s| {
-                s.holes = None;
-                s
-            })
-            .collect();
-        self.put_slabs(&cleared, &[])?;
-        Ok(cleared)
-    }
-
-    /// Raises or cuts down each wall among the slabs with ids `ids` to meet the roofs among them:
-    /// those whose highest corner is over a wall's lowest top. A wall that can't be stays as it
-    /// was, saying why. Too few roofs or walls is refused.
-    pub fn raise_walls(&mut self, ids: &[String]) -> Result<Raised, String> {
-        let picked = self.picked_slabs(ids)?;
-        let (walls, roofs): (Vec<SlabShape>, Vec<SlabShape>) = picked.into_iter().partition(upright);
-        let lowest_top = walls.iter().map(|w| lowest(&w.top())).fold(f64::MAX, f64::min);
-        let roofs: Vec<SlabShape> = roofs
-            .into_iter()
-            .filter(|r| highest(&r.top()) > lowest_top)
-            .collect();
-        if walls.is_empty() || roofs.is_empty() {
-            return Err("pick walls and a roof over them to raise them to".into());
-        }
-        let mut out = Raised::default();
-        for wall in walls {
-            match raise_wall(&wall, &roofs, false) {
-                Ok(raised) => out.raised.push(raised),
-                Err(why) => out.problems.push([wall.id().to_string(), why]),
-            }
-        }
-        self.put_slabs(&out.raised, &[])?;
-        Ok(out)
-    }
-
-    /// Raises the walls near new roofs `roofs` to meet them: those reaching their lowest edge.
-    fn raise_under(&mut self, roofs: &[SlabShape]) -> Result<(), String> {
-        let eaves = roofs.iter().map(|r| lowest(&r.bottom())).fold(f64::MAX, f64::min);
-        let raised: Vec<SlabShape> = self
-            .slabs()
-            .into_iter()
-            .filter(|w| upright(w) && highest(&w.top()) >= eaves - 0.5 && roofs.iter().any(|r| near(w, r)))
-            .filter_map(|w| raise_wall(&w, roofs, false).ok())
-            .collect();
-        self.put_slabs(&raised, &[])
-    }
-
     /// Hands the slabs to whatever draws the ground, which draws those that changed again. One
     /// the game can't read is left out.
     pub fn show_slabs(&mut self) {
@@ -524,10 +272,4 @@ impl Editing {
             .collect();
         self.terrain.set_slabs(slabs);
     }
-}
-
-/// Whether two slabs are near enough that one might reach the other.
-fn near(a: &SlabShape, b: &SlabShape) -> bool {
-    let (p, q) = (a.home(), b.home());
-    (p[0] - q[0]).hypot(p[2] - q[2]) <= NEAR_FT
 }

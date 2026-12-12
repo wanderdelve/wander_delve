@@ -432,34 +432,25 @@ fn the_editor_draws_the_slabs_drawn() {
     let mut renderer = wanderdelve_render::Renderer::new(&gpu);
     let bare = barn_view(None, &mut renderer, &gpu);
     let room: fn(&mut Editing) = |e| {
-        let roof = wanderdelve_edit::slab_shapes::Roof {
-            style: "gable".into(),
-            pitch: 35.0,
-            overhang: 2.0,
-            ridge: None,
-            rising: None,
-        };
-        let draw = wanderdelve_edit::slabs::Draw::Room {
-            a: [1970.0, 10.0, 2900.0],
-            b: [2130.0, 10.0, 3000.0],
+        let deck = wanderdelve_edit::slabs::Draw::Floor {
+            a: [1970.0, 30.0, 2900.0],
+            b: [2130.0, 30.0, 3000.0],
             yaw: 0.0,
-            height: 20.0,
-            roof: Some(roof),
         };
         let stuff = wanderdelve_edit::slab_shapes::Stuff {
-            thickness: 1.0,
+            thickness: 2.0,
             surface: serde_json::json!("brick"),
         };
-        e.draw_slabs(&draw, &stuff, false).unwrap();
+        e.draw_slabs(&deck, &stuff).unwrap();
     };
     let built = barn_view(Some(room), &mut renderer, &gpu);
     if let Ok(path) = std::env::var("WANDERDELVE_SHOT") {
-        built.save(format!("{path}-room.png")).unwrap();
+        built.save(format!("{path}-deck.png")).unwrap();
     }
     let changed = built
         .pixels()
         .zip(bare.pixels())
         .filter(|(a, b)| (0..3).any(|k| i16::from(a[k]).abs_diff(i16::from(b[k])) > 20))
         .count();
-    assert!(changed > 1000, "the room: {changed} pixels");
+    assert!(changed > 1000, "the deck: {changed} pixels");
 }
