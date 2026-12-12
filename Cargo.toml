@@ -22,3 +22,11 @@ opt-level = 3
 
 [profile.dev.package.blake2]
 opt-level = 3
+
+# Our code a little optimized and every dependency fully, so tests and dev builds run near full
+# speed while our own crates still build quickly.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
