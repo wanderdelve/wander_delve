@@ -43,6 +43,9 @@ pub struct ManageScreen {
     characters: Fetched<Result<Vec<wanderdelve_saves::ManagedCharacter>, String>>,
     /// A change being made, till it's made.
     changing: Option<Loading<Result<(), String>>>,
+    /// An invite being made on a remote Game, and the link of the last one made, shown once.
+    inviting: Option<Loading<Result<String, String>>>,
+    invite_link: Option<String>,
     /// A shared password being set to open the Game, while it's being set.
     opening: Option<String>,
     reports: super::manage_reports::ReportsTab,
@@ -74,6 +77,8 @@ impl Default for ManageScreen {
             player: None,
             characters: Fetched::default(),
             changing: None,
+            inviting: None,
+            invite_link: None,
             opening: None,
             reports: Default::default(),
             games: None,
@@ -481,6 +486,8 @@ impl ManageScreen {
         self.player = None;
         self.characters.forget();
         self.changing = None;
+        self.inviting = None;
+        self.invite_link = None;
         self.opening = None;
         self.reports.forget();
     }
@@ -517,6 +524,7 @@ impl ManageScreen {
             }
         };
         self.joining(ui, target, &users);
+        self.invites(ui, target, &users);
         ui.add_space(12.0);
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
@@ -571,6 +579,75 @@ impl ManageScreen {
     }
 
     /// How players join: Trusted or Open, with Open's shared password.
+    /// A By invite Game's invites: each with who claimed it, or Revoke; and Make invite, on a
+    /// remote Game, whose server knows where friends reach it.
+    fn invites(&mut self, ui: &mut egui::Ui, target: &Target, users: &manage::Users) {
+        use wanderdelve_protocol::login::Mode;
+        if let Some(done) = self.inviting.as_ref().and_then(Loading::take) {
+            self.inviting = None;
+            match done {
+                Ok(link) => self.invite_link = Some(link),
+                Err(why) => self.problem = Some(why),
+            }
+            self.users.forget();
+        }
+        if users.mode != Mode::Invite {
+            return;
+        }
+        ui.add_space(8.0);
+        ui.label(theme::section("Invites"));
+        for invite in &users.invites {
+            ui.horizontal(|ui| {
+                let made = invite.made_at.get(..10).unwrap_or(&invite.made_at);
+                ui.label(format!("Made {made}"));
+                match &invite.claimed_by {
+                    Some(name) => {
+                        ui.label(theme::muted(format!("claimed by {name}")));
+                    }
+                    None => {
+                        ui.label(theme::muted("not claimed"));
+                        if ui.button("Revoke").clicked() {
+                            self.make(ui.ctx(), target, manage::Change::RevokeInvite(invite.id));
+                        }
+                    }
+                }
+            });
+        }
+        let remote = match target {
+            Target::Remote(remote) => Some(remote.clone()),
+            Target::Local(_) => None,
+        };
+        let idle = self.inviting.is_none();
+        let make = ui
+            .add_enabled(remote.is_some() && idle, egui::Button::new("Make invite"))
+            .on_disabled_hover_text(if remote.is_some() {
+                "Making one…"
+            } else {
+                "Invites are made on the server that runs the Game, so their links say where it is."
+            });
+        if make.clicked()
+            && let Some(remote) = remote
+        {
+            self.problem = None;
+            self.invite_link = None;
+            self.inviting = Some(Loading::start(ui.ctx(), move || remote.invite()));
+        }
+        if let Some(link) = self.invite_link.clone() {
+            ui.label(theme::muted(
+                "Hand this to a friend. It's shown only now: its code is their password once they join.",
+            ));
+            ui.horizontal(|ui| {
+                let mut shown = link.clone();
+                let label = ui.label("Invite link");
+                ui.add(egui::TextEdit::singleline(&mut shown).desired_width(420.0))
+                    .labelled_by(label.id);
+                if ui.button("Copy").clicked() {
+                    ui.ctx().copy_text(link);
+                }
+            });
+        }
+    }
+
     fn joining(&mut self, ui: &mut egui::Ui, target: &Target, users: &manage::Users) {
         use wanderdelve_protocol::login::Mode;
         ui.horizontal(|ui| {
@@ -581,6 +658,9 @@ impl ManageScreen {
                     if self.opening.is_none() && ui.button("Open it…").clicked() {
                         self.opening = Some(wanderdelve_server::auth::passphrase().unwrap_or_default());
                     }
+                    if ui.button("Make it by invite").clicked() {
+                        self.make(ui.ctx(), target, manage::Change::ByInvite);
+                    }
                 }
                 Mode::Open => {
                     ui.label("Open, newcomers give the shared password");
@@ -589,6 +669,9 @@ impl ManageScreen {
                     }
                     if self.opening.is_none() && ui.button("New shared password…").clicked() {
                         self.opening = Some(wanderdelve_server::auth::passphrase().unwrap_or_default());
+                    }
+                    if ui.button("Make it by invite").clicked() {
+                        self.make(ui.ctx(), target, manage::Change::ByInvite);
                     }
                 }
                 Mode::Invite => {

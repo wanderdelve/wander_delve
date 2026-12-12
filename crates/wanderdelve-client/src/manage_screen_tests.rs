@@ -185,20 +185,7 @@ fn a_remote_game_where_you_are_an_admin_is_stopped_managed_and_started_from_mana
     let folder = far.path().join("games/theirs");
     crate::worlds_tests::players_in(&folder, &["Ada"]);
     let server = testing::Server::of_game(&folder);
-    let (_data, shared) = fresh();
-    crate::servers::save(
-        &shared.folders.servers(),
-        &[crate::servers::Saved {
-            name: "Far away".into(),
-            address: server.addr.clone(),
-        }],
-    )
-    .unwrap();
-    let login = crate::keychain::Remembered {
-        name: "Nev".into(),
-        password: "secret1".into(),
-    };
-    shared.keychain.set(&server.addr, &login).unwrap();
+    let (_data, shared) = saved_as_admin(&server);
 
     let mut harness = testing::harness(App::new(ManageScreen::default(), shared));
     testing::wait_until_shows(&mut harness, "Running · 0 playing");
@@ -241,21 +228,8 @@ fn a_stopped_remote_games_missing_package_is_uploaded_from_this_apps_own() {
     let far = tempfile::tempdir().unwrap();
     let world = game_in(far.path(), "theirs", "Theirs");
     let server = testing::Server::of_game(&far.path().join("games/theirs"));
-    let (_data, shared) = fresh();
+    let (_data, shared) = saved_as_admin(&server);
     let ours = shared.folders.packages();
-    crate::servers::save(
-        &shared.folders.servers(),
-        &[crate::servers::Saved {
-            name: "Far away".into(),
-            address: server.addr.clone(),
-        }],
-    )
-    .unwrap();
-    let login = crate::keychain::Remembered {
-        name: "Nev".into(),
-        password: "secret1".into(),
-    };
-    shared.keychain.set(&server.addr, &login).unwrap();
     let mut harness = testing::harness(App::new(ManageScreen::default(), shared));
     testing::wait_until_shows(&mut harness, "Far away");
     pick(&mut harness, "Far away");
@@ -289,4 +263,71 @@ fn click_when_ready(harness: &mut egui_kittest::Harness<'_, App>, label: &str) {
 fn pick(harness: &mut egui_kittest::Harness<'_, App>, text: &str) {
     harness.query_all_by_label_contains(text).next().unwrap().click();
     harness.run();
+}
+
+/// A fresh app that has `server` saved as Far away, and remembers Nev's login there, an admin's.
+fn saved_as_admin(server: &testing::Server) -> (tempfile::TempDir, crate::Shared) {
+    let (data, shared) = fresh();
+    crate::servers::save(
+        &shared.folders.servers(),
+        &[crate::servers::Saved {
+            name: "Far away".into(),
+            address: server.addr.clone(),
+        }],
+    )
+    .unwrap();
+    let login = crate::keychain::Remembered {
+        name: "Nev".into(),
+        password: "secret1".into(),
+    };
+    shared.keychain.set(&server.addr, &login).unwrap();
+    (data, shared)
+}
+
+#[test]
+fn a_stopped_remote_game_is_made_by_invite_and_its_invites_made_and_revoked() {
+    let far = tempfile::tempdir().unwrap();
+    game_in(far.path(), "theirs", "Theirs");
+    let server = testing::Server::of_game(&far.path().join("games/theirs"));
+    let (_data, shared) = saved_as_admin(&server);
+    let mut harness = testing::harness(App::new(ManageScreen::default(), shared));
+    testing::wait_until_shows(&mut harness, "Far away");
+    pick(&mut harness, "Far away");
+    click_when_ready(&mut harness, "Stop now");
+    click_when_ready(&mut harness, "Users and characters");
+    click_when_ready(&mut harness, "Make it by invite");
+    testing::wait_for(&mut harness, "INVITES");
+    click_when_ready(&mut harness, "Make invite");
+    testing::wait_for(&mut harness, "Copy");
+    let link = harness
+        .query_all_by(|node| node.value().is_some_and(|v| v.starts_with("wanderdelve://")))
+        .next()
+        .and_then(|node| node.value())
+        .expect("the link shows");
+    assert!(
+        link.starts_with(&format!("wanderdelve://{}/invite/", server.addr)),
+        "{link}"
+    );
+    testing::wait_until_shows(&mut harness, "not claimed");
+    click(&mut harness, "Revoke");
+    testing::wait_until(&mut harness, "not claimed", "went", |h| {
+        h.query_by_label_contains("not claimed").is_none()
+    });
+}
+
+#[test]
+fn a_game_here_by_invite_lists_its_invites_but_makes_none() {
+    let (data, shared) = fresh();
+    game_in(data.path(), "mine", "Mine");
+    let folder = data.path().join("games/mine");
+    wanderdelve_server::manage::change(&folder, &wanderdelve_server::manage::Change::ByInvite).unwrap();
+    wanderdelve_server::manage::make_invite(&folder).unwrap();
+    let mut harness = testing::harness(App::new(ManageScreen::with_game(folder), shared));
+    click(&mut harness, "Users and characters");
+    testing::wait_until_shows(&mut harness, "not claimed");
+    assert!(
+        testing::disabled(&harness, "Make invite"),
+        "its server makes them"
+    );
+    assert!(harness.query_by_label("Revoke").is_some());
 }
