@@ -154,10 +154,30 @@ impl Stroke {
         self.paint.iter().filter(|(_, p)| p.0 != p.1).map(|(&at, _)| at)
     }
 
-    /// The squares whose seeds or water it changed.
-    pub fn resurfaced(&self) -> impl Iterator<Item = Square> + '_ {
-        let seeds = self.seeds.iter().filter(|(_, s)| s.0 != s.1).map(|(&at, _)| at);
-        seeds.chain(self.water.iter().filter(|(_, w)| w.0 != w.1).map(|(&at, _)| at))
+    /// Whether it changed cell `at`'s terrain.
+    pub fn retextured(&self, at: Corner) -> bool {
+        let (key, k) = block_of(at);
+        self.terrain
+            .get(&key)
+            .is_some_and(|b| b.is_set(k) && b.before[k] != b.after[k])
+    }
+
+    /// Whether it changed square `at`'s water.
+    pub fn watered(&self, at: Square) -> bool {
+        self.water.get(&at).is_some_and(|w| w.0 != w.1)
+    }
+
+    /// The corners from and to which it changed anything but paint, which paint by hand might
+    /// be left over from; None where it changed nothing else.
+    pub fn reshaped(&self) -> Option<(Corner, Corner)> {
+        let terrain = self
+            .terrains()
+            .filter(|(_, b, a)| b != a)
+            .map(|((x, z), _, _)| ((x, z), (x + 1, z + 1)));
+        let shaped = self.shaped();
+        terrain
+            .chain(shaped)
+            .reduce(|(a0, a1), (b0, b1)| ((a0.0.min(b0.0), a0.1.min(b0.1)), (a1.0.max(b1.0), a1.1.max(b1.1))))
     }
 
     /// Whether it changed nothing: every corner and square it set is back as it was.
@@ -347,7 +367,7 @@ mod tests {
     }
 
     #[test]
-    fn a_stroke_takes_back_paint_and_says_where_it_painted_and_resurfaced() {
+    fn a_stroke_takes_back_paint_and_says_where_it_painted_and_reshaped() {
         let mut g = ground();
         let mut s = Stroke::default();
         let mut painted = SquarePaint::none();
@@ -355,9 +375,21 @@ mod tests {
         painted.blends.insert(0, [2; 16]);
         assert!(s.set_paint(&mut g, (70, 1), painted.clone()));
         assert!(!s.set_paint(&mut g, (-1, 1), painted.clone()), "off the ground");
-        s.set_seed(&mut g, (5, 5), 16);
         assert_eq!(s.painted().collect::<Vec<_>>(), [(70, 1)]);
-        assert_eq!(s.resurfaced().collect::<Vec<_>>(), [(5, 5)]);
+        assert_eq!(s.reshaped(), None, "paint alone");
+        s.set_terrain(&mut g, (30, 30), 16);
+        s.set_water(
+            &mut g,
+            (2, 2),
+            Water {
+                kind: 1,
+                wet: 1,
+                level: 40,
+            },
+        );
+        assert!(s.retextured((30, 30)) && !s.retextured((30, 31)));
+        assert!(s.watered((2, 2)) && !s.watered((2, 3)));
+        assert_eq!(s.reshaped(), Some(((16, 16), (31, 31))));
         assert!(!s.is_empty());
         s.undo(&mut g);
         assert_eq!(g.paint(70, 1), Some(SquarePaint::none()));

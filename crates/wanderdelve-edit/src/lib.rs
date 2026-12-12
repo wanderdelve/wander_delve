@@ -29,6 +29,9 @@ mod ops_tests;
 pub mod painting;
 #[cfg(test)]
 mod painting_tests;
+pub mod repaint;
+#[cfg(test)]
+mod repaint_tests;
 pub mod ridge;
 #[cfg(test)]
 mod ridge_tests;
@@ -240,6 +243,7 @@ impl Editing {
     /// it are worked out again first, in it, so unpainted ground's biomes follow the ground.
     pub fn end_stroke(&mut self) {
         self.follow_ground();
+        self.repaint_changed();
         if let Some(stroke) = self.stroke.take() {
             self.history.push(stroke);
         }
