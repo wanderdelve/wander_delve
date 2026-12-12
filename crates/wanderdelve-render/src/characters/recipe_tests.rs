@@ -1,6 +1,5 @@
 use serde_json::Value;
 
-use super::bodies::{Bodies, BodyDef};
 use super::math::{hash_at, hypot, js_round, to_int32};
 use super::recipe::resolve_recipe_value;
 
@@ -12,26 +11,7 @@ pub(super) fn fixture(name: &str) -> Value {
     serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
 }
 
-/// The sample bodies the fixtures use, from testdata/characters/bodies.
-pub(super) fn sample_bodies() -> Bodies {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/characters/bodies");
-    let mut bodies = Bodies::new();
-    for entry in std::fs::read_dir(dir).unwrap() {
-        let path = entry.unwrap().path();
-        let name = path
-            .file_name()
-            .unwrap()
-            .to_str()
-            .unwrap()
-            .trim_end_matches(".body.json")
-            .to_string();
-        bodies.insert(
-            name,
-            BodyDef::parse(&std::fs::read_to_string(&path).unwrap()).unwrap(),
-        );
-    }
-    bodies
-}
+pub(super) use crate::testing::sample_bodies;
 
 /// A fixture number, NaN where the old client's was not a number (null in JSON).
 pub(super) fn num(v: &Value) -> f64 {

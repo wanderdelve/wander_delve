@@ -5,32 +5,12 @@
 
 use serde_json::Value;
 
-use super::super::bodies::{Bodies, BodyDef};
 use super::super::look::Look;
 use super::super::recipe::resolve_recipe_value;
-use super::super::recipe_tests::{close, fixture, lcg, near, num, sample_bodies, sum};
+use super::super::recipe_tests::{close, fixture, lcg, near, num, sum};
 use super::{clip, clip_names, mesh, native_height, rig_of, roles};
 
-/// The sample bodies and every creature body, from testdata/characters.
-pub(in super::super) fn creature_bodies() -> Bodies {
-    let mut bodies = sample_bodies();
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/characters/creatures");
-    for entry in std::fs::read_dir(dir).unwrap() {
-        let path = entry.unwrap().path();
-        let name = path
-            .file_name()
-            .unwrap()
-            .to_str()
-            .unwrap()
-            .trim_end_matches(".body.json")
-            .to_string();
-        bodies.insert(
-            name,
-            BodyDef::parse(&std::fs::read_to_string(&path).unwrap()).unwrap(),
-        );
-    }
-    bodies
-}
+pub(in super::super) use crate::testing::creature_bodies;
 
 /// Holds the frames of the fixture's cases on `skeletons` to the old client's, panicking with
 /// every difference.

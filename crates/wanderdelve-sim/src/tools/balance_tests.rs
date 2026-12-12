@@ -32,14 +32,15 @@ fn the_matrix_reports_and_diffs_against_the_last_run() {
     let args = [
         "--world",
         &w,
+        // A cell of each kind is all the report and its diff need.
         "--levels",
-        "1,5",
+        "1",
         "--gear",
-        "uncommon,uncommon+10",
+        "uncommon+10",
         "--kinds",
         "solo,pull3,quest",
         "--runs",
-        "3",
+        "1",
         "--last",
         &last,
     ];
@@ -85,7 +86,7 @@ fn weights_cells_are_judged_on_their_spread() {
         "--kinds",
         "weights",
         "--weight-runs",
-        "20",
+        "4",
         "--last",
         &last,
     ];

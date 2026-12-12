@@ -38,7 +38,12 @@ wanderdelve-source = { version = "0.1.0", path = "../wanderdelve-source" }
 wanderdelve-world = { version = "0.1.0", path = "../wanderdelve-world" }
 wgpu = "30.0.2"
 
+[features]
+# Test helpers, public for the integration tests in tests/.
+testing = []
+
 [dev-dependencies]
+wanderdelve-render = { path = ".", features = ["testing"] }
 wanderdelve-ground = { path = "../wanderdelve-ground", features = ["testing"] }
 naga = { version = "30.0.2", features = ["wgsl-in"] }
 tempfile = "3.27.0"
