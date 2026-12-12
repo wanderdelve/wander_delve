@@ -118,27 +118,103 @@ impl Editing {
 
     /// Places `p` by hand, its place in quarter feet, its turn in 64ths of a turn: on the ground,
     /// which it must be over, unless it has a height of its own. Gives it as placed.
-    pub fn place_object(&mut self, mut p: Placement) -> Result<Placement, String> {
-        p.by_hand = true;
-        p.at = p.at.iter().map(|&v| quarter(v)).collect();
-        p.turn = turn_of(p.turn);
-        p.lift = quarter(p.lift);
-        if p.y().is_none() && self.terrain.height_at(p.x(), p.z()).is_none() {
-            return Err("there's no ground there to stand it on".into());
-        }
-        p.check()?;
-        if let Some(s) = &p.settings
-            && let Some(problem) = settings_problem(s)
-        {
-            return Err(problem);
-        }
-        let at = p.chunk();
-        let mut now = self
-            .terrain
-            .read_placed(|placed| placed.chunk(at.0, at.1).to_vec());
-        now.push(p.clone());
-        self.put(BTreeMap::from([(at, now)]));
+    pub fn place_object(&mut self, p: Placement) -> Result<Placement, String> {
+        let [p] = self.place_objects(vec![p])?.try_into().expect("one placed");
         Ok(p)
+    }
+
+    /// Places each of `list` as `place_object` does, all or none, as pasting does. Gives them as
+    /// placed. Those with settings get ids of their own, none the same as another's.
+    pub fn place_objects(&mut self, list: Vec<Placement>) -> Result<Vec<Placement>, String> {
+        let mut taken: BTreeSet<String> = self
+            .terrain
+            .read_placed(|placed| placed.all().filter_map(|p| p.id.clone()).collect());
+        let mut out = Vec::new();
+        let mut changes: BTreeMap<(i32, i32), Vec<Placement>> = BTreeMap::new();
+        for mut p in list {
+            p.by_hand = true;
+            p.at = p.at.iter().map(|&v| quarter(v)).collect();
+            p.turn = turn_of(p.turn);
+            p.lift = quarter(p.lift);
+            if p.y().is_none() && self.terrain.height_at(p.x(), p.z()).is_none() {
+                return Err(format!(
+                    "there's no ground at {},{} to stand {} on",
+                    p.x(),
+                    p.z(),
+                    p.kind
+                ));
+            }
+            if let Some(s) = &p.settings {
+                if let Some(problem) = settings_problem(s) {
+                    return Err(problem);
+                }
+                match &p.id {
+                    Some(id) if !taken.contains(id) => {
+                        taken.insert(id.clone());
+                    }
+                    _ => p.id = Some(new_id(&p, &mut taken)),
+                }
+            }
+            p.check().map_err(|e| format!("{}: {e}", p.kind))?;
+            let at = p.chunk();
+            changes
+                .entry(at)
+                .or_insert_with(|| {
+                    self.terrain
+                        .read_placed(|placed| placed.chunk(at.0, at.1).to_vec())
+                })
+                .push(p.clone());
+            out.push(p);
+        }
+        self.put(changes);
+        Ok(out)
+    }
+
+    /// The object the ray from `from` along `along` meets first, within `within` lengths of
+    /// `along`, as an upright cylinder its footprint's reach round and its height tall (those the
+    /// packages haven't got 1 ft round and 4 ft tall); and how far along it meets it, in lengths
+    /// of `along`.
+    pub fn object_hit(&mut self, from: [f64; 3], along: [f64; 3], within: f64) -> Option<(Placement, f64)> {
+        let objects = self.objects().ok();
+        let slug = self.slug().to_string();
+        let flat = along[0].hypot(along[2]);
+        // The objects near the ray's line on the ground, every 64 ft along it.
+        let steps = (within * flat / 64.0).ceil().max(1.0) as usize;
+        let mut near: Vec<Placement> = Vec::new();
+        for n in 0..=steps {
+            let t = within * n as f64 / steps as f64;
+            for p in self.objects_near([from[0] + along[0] * t, from[2] + along[2] * t], 64.0) {
+                if !near.contains(&p) {
+                    near.push(p);
+                }
+            }
+        }
+        let mut best: Option<(Placement, f64)> = None;
+        for p in near {
+            let (s, id) = wanderdelve_source::names::split(&slug, &p.kind);
+            let kind = format!("{s}:{id}");
+            let sized = objects
+                .as_ref()
+                .and_then(|o| o.reach(&kind, p.scale).map(|r| (r, o.height(&kind))));
+            let (reach, height) = match sized {
+                Some((r, h)) => (r.max(0.5), (h * p.scale).max(1.0)),
+                None => (1.0, 4.0),
+            };
+            let foot = match p.y() {
+                Some(y) => y,
+                None => match self.terrain.height_at(p.x(), p.z()) {
+                    Some(g) => g + p.lift,
+                    None => continue,
+                },
+            };
+            let Some(t) = cylinder_hit(from, along, [p.x(), foot, p.z()], reach, height) else {
+                continue;
+            };
+            if t <= within && best.as_ref().is_none_or(|b| t < b.1) {
+                best = Some((p, t));
+            }
+        }
+        best
     }
 
     /// Moves the objects `picked` by [dx, dz] and `dy` ft up, those on the ground by their lift,
@@ -391,4 +467,37 @@ fn new_id(p: &Placement, taken: &mut BTreeSet<String>) -> String {
         }
         h = h.wrapping_mul(0x0100_0000_01b3).wrapping_add(1);
     }
+}
+
+/// How far along the ray from `from` along `along` it first meets the upright cylinder `reach` ft
+/// round its foot's middle `foot` and `height` tall, through its side or its top, in lengths of
+/// `along`; None where it misses it, or meets it only behind.
+fn cylinder_hit(from: [f64; 3], along: [f64; 3], foot: [f64; 3], reach: f64, height: f64) -> Option<f64> {
+    let (ox, oz) = (from[0] - foot[0], from[2] - foot[2]);
+    let a = along[0] * along[0] + along[2] * along[2];
+    let b = 2.0 * (ox * along[0] + oz * along[2]);
+    let c = ox * ox + oz * oz - reach * reach;
+    let (top, low) = (foot[1] + height, foot[1]);
+    let at_height = |y: f64| (along[1].abs() > 1e-12).then(|| (y - from[1]) / along[1]);
+    // The stretch of the ray inside the cylinder's round, seen from above.
+    let (t0, t1) = if a < 1e-12 {
+        if c > 0.0 {
+            return None;
+        }
+        (f64::NEG_INFINITY, f64::INFINITY)
+    } else {
+        let d = b * b - 4.0 * a * c;
+        if d < 0.0 {
+            return None;
+        }
+        ((-b - d.sqrt()) / (2.0 * a), (-b + d.sqrt()) / (2.0 * a))
+    };
+    // ...and the stretch between its foot and top.
+    let (h0, h1) = match (at_height(low), at_height(top)) {
+        (Some(l), Some(t)) => (l.min(t), l.max(t)),
+        _ if (low..=top).contains(&from[1]) => (f64::NEG_INFINITY, f64::INFINITY),
+        _ => return None,
+    };
+    let (enter, leave) = (t0.max(h0).max(0.0), t1.min(h1));
+    (enter <= leave).then_some(enter)
 }

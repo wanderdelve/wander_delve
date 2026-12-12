@@ -164,3 +164,64 @@ fn objects_are_found_near_a_point_and_taken_away() {
     assert_eq!(editing.remove_objects(&[a, b]).unwrap(), 2);
     assert_eq!(all(&editing).len(), 1);
 }
+
+#[test]
+fn a_group_is_placed_whole_or_not_at_all_with_ids_of_its_own() {
+    let (_dir, mut editing) = open();
+    let mut signed = rock(100.0, 100.0);
+    signed.id = Some("objsame1".into());
+    signed.settings = Some(json!({"text": "Hi"}).as_object().unwrap().clone());
+    let first = editing.place_objects(vec![signed.clone()]).unwrap();
+    assert_eq!(first[0].id.as_deref(), Some("objsame1"));
+    let pasted = editing
+        .place_objects(vec![
+            Placement {
+                at: vec![120.0, 100.0],
+                ..signed.clone()
+            },
+            rock(130.0, 100.0),
+        ])
+        .unwrap();
+    assert_ne!(
+        pasted[0].id.as_deref(),
+        Some("objsame1"),
+        "a copy gets its own id"
+    );
+    assert_eq!(all(&editing).len(), 3);
+    assert!(
+        editing
+            .place_objects(vec![rock(140.0, 100.0), rock(9000.0, 0.0)])
+            .is_err()
+    );
+    assert_eq!(all(&editing).len(), 3, "none of a group that can't all go");
+}
+
+#[test]
+fn the_object_a_ray_meets_first_is_found() {
+    let (_dir, mut editing) = open();
+    let near = editing.place_object(rock(100.0, 100.0)).unwrap();
+    let far = editing.place_object(rock(200.0, 100.0)).unwrap();
+    // From the west at head height, looking east along z = 100: the nearer rock first.
+    let (hit, t) = editing
+        .object_hit([0.0, 12.0, 100.0], [1.0, 0.0, 0.0], 1000.0)
+        .unwrap();
+    assert_eq!(hit, near);
+    assert!((t - 99.0).abs() < 1e-9, "{t}");
+    // Straight down onto the far one's top.
+    let (hit, t) = editing
+        .object_hit([200.0, 50.0, 100.0], [0.0, -1.0, 0.0], 1000.0)
+        .unwrap();
+    assert_eq!((hit, t), (far, 36.0));
+    assert!(
+        editing
+            .object_hit([0.0, 12.0, 300.0], [1.0, 0.0, 0.0], 1000.0)
+            .is_none(),
+        "misses both"
+    );
+    assert!(
+        editing
+            .object_hit([0.0, 50.0, 100.0], [1.0, 0.0, 0.0], 1000.0)
+            .is_none(),
+        "over them"
+    );
+}
