@@ -76,7 +76,7 @@ fn a_stroke_undoes_whole_and_saving_writes_what_changed() {
 fn a_brush_runs_as_part_of_the_stroke_and_undoes_with_it() {
     let dir = package(&["main"]);
     let mut editing = Editing::open(dir.path(), None).unwrap();
-    let raise = crate::brushes::Op::Raise {
+    let raise = crate::ops::Op::Raise {
         at: [800.0, 800.0],
         radius: 40.0,
         height: 10.0,
@@ -92,10 +92,42 @@ fn a_brush_runs_as_part_of_the_stroke_and_undoes_with_it() {
         Some(10.0),
         "both dabs go at once"
     );
-    let refused = crate::brushes::Op::Raise {
+    let refused = crate::ops::Op::Raise {
         at: [0.0, 0.0],
         radius: 0.0,
         height: 1.0,
     };
     assert!(editing.apply(&refused).is_err());
+}
+
+#[test]
+fn water_runs_as_part_of_the_stroke_and_undoes_with_it() {
+    let dir = package(&["main"]);
+    let mut editing = Editing::open(dir.path(), None).unwrap();
+    editing
+        .apply(&crate::ops::Op::Lower {
+            at: [800.0, 800.0],
+            radius: 80.0,
+            height: 30.0,
+        })
+        .unwrap();
+    editing.end_stroke();
+    let fill = crate::ops::Op::Fill {
+        at: [800.0, 800.0],
+        level: 0.0,
+        kind: crate::water::Kind::Lake,
+    };
+    assert!(editing.apply(&fill).unwrap() > 20);
+    editing.end_stroke();
+    assert_eq!(editing.terrain().water_at(800.0, 800.0), Some(0.0));
+    assert!(
+        editing.terrain().take_changed().contains(&(1, 1)),
+        "its tile is drawn again"
+    );
+    editing.undo();
+    assert_eq!(editing.terrain().water_at(800.0, 800.0), None);
+    assert!(
+        editing.terrain().height_at(800.0, 800.0).unwrap() < 0.0,
+        "the ground stays lowered"
+    );
 }

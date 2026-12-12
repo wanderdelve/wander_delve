@@ -11,7 +11,8 @@ use wanderdelve_ground::CELL_FT;
 use wanderdelve_source::files::Folder;
 use wanderdelve_source::{Land, Manifest, Records};
 
-use crate::brushes::Op;
+use crate::ops::Op;
+use crate::water::Kind;
 
 /// The editor on the command line, on a package's source in a folder.
 #[derive(Parser, Debug)]
@@ -179,8 +180,8 @@ pub enum Command {
         #[arg(long, allow_hyphen_values = true)]
         to_height: Option<f64>,
     },
-    /// Runs the brush operations in a JSON file in order and saves the Land once: a list of
-    /// objects, each with `op` (raise, lower, smooth, flatten or ramp) and that command's
+    /// Runs the operations in a JSON file in order and saves the Land once: a list of objects,
+    /// each with `op` (raise, lower, smooth, flatten, ramp, fill or drain) and that command's
     /// options, such as {"op": "raise", "at": [100, 200], "radius": 80, "height": 20}. Prints the
     /// corners each changed.
     Run {
@@ -189,9 +190,41 @@ pub enum Command {
         /// The operations file.
         ops: PathBuf,
     },
+    /// Fills and drains still water: lakes, ponds and swamps.
+    #[command(subcommand)]
+    Water(WaterCommand),
     /// Looks at the ground without changing it.
     #[command(subcommand)]
     Check(Check),
+}
+
+/// What `water` does.
+#[derive(Subcommand, Debug)]
+pub enum WaterCommand {
+    /// Floods still water at LEVEL feet out from a point, over each cell joined to it whose lowest
+    /// corner is under the level, and saves the Land. Refuses water that would spill off the
+    /// ground, spread more than a mile, or share a 64 ft square with water at another level.
+    /// Prints the cells changed.
+    Fill {
+        #[command(flatten)]
+        land: OnLand,
+        /// Where it starts, X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: [f64; 2],
+        /// Its surface, feet.
+        #[arg(long, allow_hyphen_values = true)]
+        level: f64,
+        #[arg(long, value_enum, default_value_t)]
+        kind: Kind,
+    },
+    /// Takes away the water joined to a point, and saves the Land.
+    Drain {
+        #[command(flatten)]
+        land: OnLand,
+        /// A point in the water, X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: [f64; 2],
+    },
 }
 
 /// What `check` looks at.
@@ -379,6 +412,13 @@ pub fn run(cli: Cli) -> Result<Printed> {
                 .with_context(|| format!("{} isn't a list of operations", ops.display()))?;
             brush_ops(&land, list)
         }
+        Command::Water(WaterCommand::Fill {
+            land,
+            at,
+            level,
+            kind,
+        }) => brush_ops(&land, vec![Op::Fill { at, level, kind }]),
+        Command::Water(WaterCommand::Drain { land, at }) => brush_ops(&land, vec![Op::Drain { at }]),
         Command::Check(Check::Steepness { land, brush }) => steepness(&land, &brush),
         Command::Check(Check::Heights { land, points }) => heights(&land, &points),
     }

@@ -2,9 +2,6 @@
 //! saved back to its folder only where it changed. The app's editor and `delvedit` both work
 //! through it.
 
-pub mod brushes;
-#[cfg(test)]
-mod brushes_tests;
 pub mod cli;
 #[cfg(test)]
 mod cli_tests;
@@ -16,15 +13,21 @@ mod lib_tests;
 pub mod map;
 #[cfg(test)]
 mod map_tests;
+pub mod ops;
+#[cfg(test)]
+mod ops_tests;
 pub mod terrain;
 #[cfg(test)]
 mod terrain_tests;
+pub mod water;
+#[cfg(test)]
+mod water_tests;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use wanderdelve_source::Package;
-use wanderdelve_source::edit::{Corner, History, Stroke};
+use wanderdelve_source::edit::{Corner, History, SQUARE_CELLS, Stroke};
 use wanderdelve_source::land::Ground;
 
 use terrain::Terrain;
@@ -103,19 +106,33 @@ impl Editing {
         });
     }
 
-    /// Runs brush `op` as part of the stroke being made, starting one where none is; the corners
-    /// it changed.
-    pub fn apply(&mut self, op: &brushes::Op) -> Result<usize, String> {
-        let heights = self.terrain.read(|ground| op.heights(ground))?;
+    /// Runs `op` as part of the stroke being made, starting one where none is; how many corners
+    /// and cells of water it changed.
+    pub fn apply(&mut self, op: &ops::Op) -> Result<usize, String> {
+        let changes = self.terrain.read(|ground| op.changes(ground))?;
+        let cells: u32 = self.terrain.read(|ground| {
+            changes
+                .water
+                .iter()
+                .map(|&((sx, sz), w)| (ground.water(sx, sz).unwrap_or_default().wet ^ w.wet).count_ones())
+                .sum()
+        });
         let stroke = self.stroke.get_or_insert_with(Stroke::default);
         self.terrain.edit(|ground| {
-            heights
+            let mut changed: Vec<_> = changes
+                .heights
                 .iter()
                 .filter(|&&(at, h)| stroke.set(ground, at, h))
                 .map(|&(at, _)| at)
-                .collect()
+                .collect();
+            for &((sx, sz), w) in &changes.water {
+                if stroke.set_water(ground, (sx, sz), w) {
+                    changed.push((sx * SQUARE_CELLS, sz * SQUARE_CELLS));
+                }
+            }
+            changed
         });
-        Ok(heights.len())
+        Ok(changes.heights.len() + cells as usize)
     }
 
     /// Ends the stroke being made, keeping it to undo.

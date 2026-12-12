@@ -1,5 +1,6 @@
-//! The simple ground brushes, as operations on a Land's ground: raise, lower, smooth, flatten and
-//! ramp. `delvedit` runs them from the command line, and the app's brushes run the same ones.
+//! The operations on a Land's ground: the simple brushes, raise, lower, smooth, flatten and ramp,
+//! and still water filled and drained (`water.rs`). `delvedit` runs them from the command line,
+//! and the app's tools run the same ones.
 //!
 //! Each fades out toward its edge on a smoothstep curve, as terrain sculpting tools commonly do.
 //! Raise and lower fade across their whole radius, so they make a dome. Flatten and ramp hold full
@@ -7,13 +8,23 @@
 
 use serde::{Deserialize, Serialize};
 use wanderdelve_ground::CELL_FT;
-use wanderdelve_source::edit::Corner;
+use wanderdelve_source::edit::{Corner, Square};
+use wanderdelve_source::grid::Water;
 use wanderdelve_source::land::Ground;
+
+use crate::water::{self, Kind};
 
 /// The farthest a brush reaches: a mile.
 pub const MOST_FT: f64 = 5280.0;
 
-/// One brush operation, as a list of them in a JSON file has it, `op` naming which.
+/// What an operation changes: corners' heights in quarter feet, and squares' water.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Changes {
+    pub heights: Vec<(Corner, i32)>,
+    pub water: Vec<(Square, Water)>,
+}
+
+/// One operation, as a list of them in a JSON file has it, `op` naming which.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Op {
@@ -42,6 +53,15 @@ pub enum Op {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         to_height: Option<f64>,
     },
+    /// Floods still water at `level` feet out from `at` over the ground below it.
+    Fill {
+        at: [f64; 2],
+        level: f64,
+        #[serde(default)]
+        kind: Kind,
+    },
+    /// Takes away the water joined to `at`.
+    Drain { at: [f64; 2] },
 }
 
 fn half() -> f64 {
@@ -80,6 +100,13 @@ impl Op {
                 }
                 Ok(())
             }
+            Op::Fill { level, .. } => {
+                if !level.is_finite() {
+                    return Err("give the water's level in feet".into());
+                }
+                Ok(())
+            }
+            Op::Drain { .. } => Ok(()),
             Op::Ramp { from, to, width, .. } => {
                 reach(*width, "width")?;
                 let length = (to[0] - from[0]).hypot(to[1] - from[1]);
@@ -91,7 +118,27 @@ impl Op {
         }
     }
 
-    /// The heights it gives the corners it changes, quarter feet, on `ground` as it is.
+    /// What it changes on `ground` as it is.
+    pub fn changes(&self, ground: &Ground) -> Result<Changes, String> {
+        self.check()?;
+        Ok(match *self {
+            Op::Fill { at, level, kind } => Changes {
+                water: water::fill(ground, at, level, kind)?,
+                ..Changes::default()
+            },
+            Op::Drain { at } => Changes {
+                water: water::drain(ground, at)?,
+                ..Changes::default()
+            },
+            _ => Changes {
+                heights: self.heights(ground)?,
+                ..Changes::default()
+            },
+        })
+    }
+
+    /// The heights it gives the corners it changes, quarter feet, on `ground` as it is; none for
+    /// water.
     pub fn heights(&self, ground: &Ground) -> Result<Vec<(Corner, i32)>, String> {
         self.check()?;
         let feet = |gx: i64, gz: i64| ground.height(gx, gz).map(|h| f64::from(h) / 4.0);
@@ -145,6 +192,7 @@ impl Op {
                     }
                 }
             }
+            Op::Fill { .. } | Op::Drain { .. } => {}
             Op::Ramp {
                 from,
                 to,

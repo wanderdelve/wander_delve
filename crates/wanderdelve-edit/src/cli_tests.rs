@@ -471,3 +471,38 @@ fn check_says_heights_and_finds_ground_too_steep_to_walk() {
         json!([{"at": [800.0, 800.0], "height": 70.0, "water": null}, {"at": [-8.0, 0.0], "height": null, "water": null}])
     );
 }
+
+#[test]
+fn water_fills_a_basin_drains_it_and_undoes_nothing_it_was_refused() {
+    let dir = hills();
+    let at = dir.path().to_str().unwrap();
+    delvedit(&["lower", at, "--at", "800,800", "--radius", "80", "--height", "30"]).unwrap();
+    let filled = delvedit(&[
+        "water", "fill", at, "--at", "800,800", "--level", "0", "--kind", "pond",
+    ])
+    .unwrap();
+    assert!(filled["changed"].as_u64().unwrap() > 20, "{filled}");
+    let said = delvedit(&["check", "heights", at, "800,800", "2000,2000"]).unwrap();
+    assert_eq!(
+        (said[0]["water"].clone(), said[1]["water"].clone()),
+        (json!(0.0), Value::Null)
+    );
+    let spill = delvedit(&["water", "fill", at, "--at", "2000,2000", "--level", "50"]).unwrap_err();
+    assert!(spill.to_string().contains("spill"), "{spill}");
+
+    let elsewhere = tempfile::tempdir().unwrap();
+    let ops = elsewhere.path().join("ops.json");
+    std::fs::write(
+        &ops,
+        r#"[{"op": "drain", "at": [800, 800]}, {"op": "fill", "at": [800, 800], "level": -2}]"#,
+    )
+    .unwrap();
+    delvedit(&["run", at, ops.to_str().unwrap()]).unwrap();
+    let said = delvedit(&["check", "heights", at, "800,800"]).unwrap();
+    assert_eq!(said[0]["water"], json!(-2.0), "drained, then filled lower");
+    delvedit(&["water", "drain", at, "--at", "800,800"]).unwrap();
+    assert_eq!(
+        delvedit(&["check", "heights", at, "800,800"]).unwrap()[0]["water"],
+        Value::Null
+    );
+}

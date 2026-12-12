@@ -1,4 +1,4 @@
-use wanderdelve_edit::brushes::Op;
+use wanderdelve_edit::ops::Op;
 
 use super::brush::{Brush, Tool, radii};
 

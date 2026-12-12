@@ -1,8 +1,8 @@
 //! The ground brushes as the editor's view runs them: which tool, its size in feet and its
 //! strength, each frame's dab while the button's held, and a ramp's two clicks. The operations
-//! are `wanderdelve_edit::brushes`'.
+//! are `wanderdelve_edit::ops`'.
 
-use wanderdelve_edit::brushes::{MOST_FT, Op};
+use wanderdelve_edit::ops::{MOST_FT, Op};
 use wanderdelve_ground::CELL_FT;
 
 /// A ground tool.

@@ -196,6 +196,24 @@ impl Ground {
         self.change(cx, cz, Layer::Terrain, |c| c.terrain.set(cell(i, j), terrain))
     }
 
+    /// The water of 64 ft square (sx, sz), counted from the Land's origin, or None off the ground.
+    pub fn water(&self, sx: i64, sz: i64) -> Option<Water> {
+        let ((cx, cz), (i, j)) = split_square(sx, sz);
+        Some(*self.chunks.get(&(cx, cz))?.water.get(square(i, j)))
+    }
+
+    /// Sets 64 ft square (sx, sz)'s water; false off the ground.
+    pub fn set_water(&mut self, sx: i64, sz: i64, water: Water) -> bool {
+        let ((cx, cz), (i, j)) = split_square(sx, sz);
+        let Some(chunk) = self.chunks.get(&(cx, cz)) else {
+            return false;
+        };
+        if *chunk.water.get(square(i, j)) == water {
+            return true;
+        }
+        self.change(cx, cz, Layer::Water, |c| c.water.set(square(i, j), water))
+    }
+
     /// Changes chunk (cx, cz) by `f`, marking `layer` changed; false when there's no such chunk.
     /// Use it for paint, seeds, water, blend maps and flows, which go by 64 ft chunk.
     pub fn change(&mut self, cx: i32, cz: i32, layer: Layer, f: impl FnOnce(&mut Chunk)) -> bool {
@@ -383,6 +401,17 @@ fn split(gx: i64, gz: i64) -> ((i32, i32), (i64, i64)) {
     let n = CELLS as i64;
     let chunk = |g: i64| i32::try_from(g.div_euclid(n)).unwrap_or(if g < 0 { i32::MIN } else { i32::MAX });
     ((chunk(gx), chunk(gz)), (gx.rem_euclid(n), gz.rem_euclid(n)))
+}
+
+/// A 64 ft square's chunk and where it is in it.
+fn split_square(sx: i64, sz: i64) -> ((i32, i32), (i64, i64)) {
+    let n = SMALL as i64;
+    let chunk = |s: i64| i32::try_from(s.div_euclid(n)).unwrap_or(if s < 0 { i32::MIN } else { i32::MAX });
+    ((chunk(sx), chunk(sz)), (sx.rem_euclid(n), sz.rem_euclid(n)))
+}
+
+fn square(i: i64, j: i64) -> usize {
+    j as usize * SMALL + i as usize
 }
 
 fn corner(i: i64, j: i64) -> usize {

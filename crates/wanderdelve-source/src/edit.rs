@@ -1,20 +1,29 @@
-//! Changing a Land's ground with undo: each change is a stroke, the heights it changed before and
-//! after, and a history keeps the strokes done and undone.
+//! Changing a Land's ground with undo: each change is a stroke, the heights and water it changed
+//! before and after, and a history keeps the strokes done and undone.
 //!
-//! Heights are by corner, quarter feet, as `Ground` keeps them. A stroke is built as a tool works,
-//! a frame at a time, and kept whole when it ends, so undo takes back the whole stroke.
+//! Heights are by corner, quarter feet, and water by 64 ft square, as `Ground` keeps them. A
+//! stroke is built as a tool works, a frame at a time, and kept whole when it ends, so undo takes
+//! back the whole stroke.
 
 use std::collections::BTreeMap;
 
+use crate::grid::{CELLS, SMALL, Water};
 use crate::land::Ground;
 
 /// A corner, (gx, gz), from the Land's origin.
 pub type Corner = (i64, i64);
 
-/// The heights a stroke changed: each corner's height before it and after it.
+/// A 64 ft square, (sx, sz), from the Land's origin.
+pub type Square = (i64, i64);
+
+/// The cells a 64 ft square is a side.
+pub const SQUARE_CELLS: i64 = (CELLS / SMALL) as i64;
+
+/// What a stroke changed: each corner's height and each square's water, before it and after it.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Stroke {
     heights: BTreeMap<Corner, (i32, i32)>,
+    water: BTreeMap<Square, (Water, Water)>,
 }
 
 impl Stroke {
@@ -29,9 +38,21 @@ impl Stroke {
         true
     }
 
-    /// Whether it changed nothing: every corner it set is back as it was.
+    /// Sets square `at`'s water on `ground`, keeping what it was the first time the stroke
+    /// changes it; false off the ground.
+    pub fn set_water(&mut self, ground: &mut Ground, at: Square, water: Water) -> bool {
+        let Some(before) = ground.water(at.0, at.1) else {
+            return false;
+        };
+        ground.set_water(at.0, at.1, water);
+        self.water.entry(at).or_insert((before, water)).1 = water;
+        true
+    }
+
+    /// Whether it changed nothing: every corner and square it set is back as it was.
     pub fn is_empty(&self) -> bool {
         self.heights.values().all(|(before, after)| before == after)
+            && self.water.values().all(|(before, after)| before == after)
     }
 
     /// The corners it set, in order.
@@ -39,25 +60,33 @@ impl Stroke {
         self.heights.keys().copied()
     }
 
-    /// Puts each corner it set back as it was before; the corners changed.
+    /// Puts each corner and square it set back as it was before; the corners changed, a square
+    /// by its northwest corner.
     fn undo(&self, ground: &mut Ground) -> Vec<Corner> {
-        self.put(ground, |&(before, _)| before)
+        self.put(ground, false)
     }
 
-    /// Puts each corner it set as it left it; the corners changed.
+    /// Puts each corner and square it set as it left it; the corners changed.
     fn redo(&self, ground: &mut Ground) -> Vec<Corner> {
-        self.put(ground, |&(_, after)| after)
+        self.put(ground, true)
     }
 
-    fn put(&self, ground: &mut Ground, height: impl Fn(&(i32, i32)) -> i32) -> Vec<Corner> {
-        self.heights
+    fn put(&self, ground: &mut Ground, after: bool) -> Vec<Corner> {
+        let pick = |pair: (i32, i32)| if after { pair.1 } else { pair.0 };
+        let mut changed: Vec<Corner> = self
+            .heights
             .iter()
             .filter(|(_, h)| h.0 != h.1)
-            .map(|(&at, h)| {
-                ground.set_height(at.0, at.1, height(h));
+            .map(|(&at, &h)| {
+                ground.set_height(at.0, at.1, pick(h));
                 at
             })
-            .collect()
+            .collect();
+        for (&(sx, sz), &(before, now)) in self.water.iter().filter(|(_, w)| w.0 != w.1) {
+            ground.set_water(sx, sz, if after { now } else { before });
+            changed.push((sx * SQUARE_CELLS, sz * SQUARE_CELLS));
+        }
+        changed
     }
 }
 
@@ -195,5 +224,30 @@ mod tests {
             let c = g.chunk(cx, 0).unwrap();
             assert_eq!(*c.heights.get(7 * crate::grid::CORNERS + i), 40, "chunk {cx}");
         }
+    }
+
+    #[test]
+    fn a_stroke_undoes_and_redoes_the_water_it_changed_too() {
+        let mut g = ground();
+        let mut h = History::default();
+        let mut s = Stroke::default();
+        let lake = Water {
+            kind: 2,
+            level: 60,
+            wet: 0b11,
+        };
+        assert!(s.set_water(&mut g, (9, 1), lake));
+        assert!(!s.set_water(&mut g, (-1, 0), lake), "off the ground");
+        assert_eq!(g.water(9, 1), Some(lake));
+        h.push(s);
+        assert_eq!(h.undo(&mut g), [(72, 8)], "the square's northwest corner");
+        assert_eq!(g.water(9, 1), Some(Water::default()));
+        h.redo(&mut g);
+        assert_eq!(g.water(9, 1), Some(lake));
+
+        let mut back = Stroke::default();
+        back.set_water(&mut g, (9, 1), Water { kind: 3, ..lake });
+        back.set_water(&mut g, (9, 1), lake);
+        assert!(back.is_empty(), "set back as it was");
     }
 }

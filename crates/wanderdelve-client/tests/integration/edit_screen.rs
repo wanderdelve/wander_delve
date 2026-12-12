@@ -184,12 +184,12 @@ fn the_editor_draws_the_brush_and_ground_too_steep_to_walk_in_red() {
 
     let mut editing = Editing::open(dir.path(), None).unwrap();
     // A steep-sided knoll ahead of the camera, and a gentle hill beside it.
-    let knoll = wanderdelve_edit::brushes::Op::Raise {
+    let knoll = wanderdelve_edit::ops::Op::Raise {
         at: [2048.0, 3000.0],
         radius: 120.0,
         height: 200.0,
     };
-    let hill = wanderdelve_edit::brushes::Op::Raise {
+    let hill = wanderdelve_edit::ops::Op::Raise {
         at: [2400.0, 3000.0],
         radius: 200.0,
         height: 40.0,

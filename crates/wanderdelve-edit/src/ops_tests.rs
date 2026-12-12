@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use wanderdelve_source::edit::Corner;
 use wanderdelve_source::land::{Chunk, Ground};
 
-use crate::brushes::{Op, fade};
+use crate::ops::{Op, fade};
 
 /// One chunk of ground, flat at 10 ft.
 fn ground() -> Ground {
