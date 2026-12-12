@@ -223,3 +223,49 @@ fn warming_a_game_keeps_every_plates_mesh_in_its_cache() {
             .contains("running")
     );
 }
+
+#[test]
+fn a_stopped_games_invites_are_made_listed_and_revoked_till_claimed() {
+    use wanderdelve_protocol::login::{Credentials, Mode};
+    let dir = tempfile::tempdir().unwrap();
+    game_in(dir.path(), "mine", "Mine");
+    let folder = dir.path().join("games/mine");
+    manage::change(&folder, &manage::Change::ByInvite).unwrap();
+    let kept = manage::make_invite(&folder).unwrap();
+    let claimed = manage::make_invite(&folder).unwrap();
+    let users = manage::users(&folder).unwrap();
+    assert_eq!(users.mode, Mode::Invite);
+    assert_eq!(users.invites.len(), 2);
+    assert!(users.invites.iter().all(|i| i.claimed_by.is_none()));
+    {
+        let game = wanderdelve_game::Game::read(&folder).unwrap();
+        let saves = wanderdelve_saves::Saves::open(game.save()).unwrap();
+        let ada = Credentials {
+            name: "Ada".into(),
+            password: claimed.clone(),
+            ..Default::default()
+        };
+        wanderdelve_server::auth::log_in(&saves, &ada).unwrap();
+    }
+    let invites = manage::users(&folder).unwrap().invites;
+    let (first, second) = (invites[0].id, invites[1].id);
+    assert_eq!(invites[1].claimed_by.as_deref(), Some("Ada"));
+    assert_eq!(
+        manage::change(&folder, &manage::Change::RevokeInvite(second)).unwrap_err(),
+        manage::CLAIMED
+    );
+    manage::change(&folder, &manage::Change::RevokeInvite(first)).unwrap();
+    let left = manage::users(&folder).unwrap().invites;
+    assert_eq!(left.len(), 1, "the unclaimed one's gone");
+    let game = wanderdelve_game::Game::read(&folder).unwrap();
+    let saves = wanderdelve_saves::Saves::open(game.save()).unwrap();
+    let bob = Credentials {
+        name: "Bob".into(),
+        password: kept,
+        ..Default::default()
+    };
+    assert!(
+        wanderdelve_server::auth::log_in(&saves, &bob).is_err(),
+        "a revoked code lets no one in"
+    );
+}

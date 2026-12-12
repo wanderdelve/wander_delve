@@ -135,11 +135,19 @@ pub fn supply_release(packages: &Path, folder: &Path, bytes: &[u8]) -> Result<()
         .map_err(|e| e.to_string())
 }
 
-/// A stopped Game's players, as its save file has them, and how they join.
+/// A stopped Game's players, as its save file has them, how they join, and its invites.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Users {
     pub mode: wanderdelve_protocol::login::Mode,
     pub players: Vec<wanderdelve_saves::PlayerRow>,
+    pub invites: Vec<wanderdelve_saves::InviteRow>,
+}
+
+/// Makes an invite for the stopped Game at `folder`: its code, which only this shows, as the
+/// save keeps only its hash.
+pub fn make_invite(folder: &Path) -> Result<String, String> {
+    let now = crate::stamps::now();
+    with_saves(folder, |saves| crate::auth::invite(saves, &now))
 }
 
 /// A change Manage makes to a stopped Game's players and characters.
@@ -162,10 +170,17 @@ pub enum Change {
     Trusted,
     /// Newcomers join with this shared password, then their own.
     Open(String),
+    /// Newcomers join with an invite's code, which is their password after that.
+    ByInvite,
+    /// Takes back an invite no one has claimed.
+    RevokeInvite(i64),
     /// Marks a problem report done, or not done again.
     ReportDone(i64),
     ReportOpen(i64),
 }
+
+/// Why a claimed invite can't be taken back.
+pub const CLAIMED: &str = "that invite's been claimed: ban its player to keep them out";
 
 /// Why a player without a password can't be made an admin.
 pub const NEEDS_PASSWORD: &str = "an admin logs in with a password, and they haven't set one yet";
@@ -197,6 +212,7 @@ pub fn users(folder: &Path) -> Result<Users, String> {
         Ok(Users {
             mode: crate::auth::mode(saves)?,
             players: saves.players().map_err(|e| e.to_string())?,
+            invites: saves.invites().map_err(|e| e.to_string())?,
         })
     })
 }
@@ -256,6 +272,14 @@ pub fn change(folder: &Path, change: &Change) -> Result<(), String> {
             Change::Open(shared) => {
                 return crate::auth::set_mode(saves, wanderdelve_protocol::login::Mode::Open, Some(shared));
             }
+            Change::ByInvite => {
+                return crate::auth::set_mode(saves, wanderdelve_protocol::login::Mode::Invite, None);
+            }
+            Change::RevokeInvite(id) => match saves.revoke_invite(*id) {
+                Ok(true) => Ok(()),
+                Ok(false) => return Err(CLAIMED.into()),
+                Err(e) => Err(e),
+            },
         };
         done.map_err(|e| e.to_string())
     })

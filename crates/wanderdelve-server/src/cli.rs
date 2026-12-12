@@ -125,15 +125,23 @@ pub enum PlayersAction {
     },
     /// Stops a player being an admin of the Game.
     Unadmin(GamePlayer),
+    /// Takes back an invite no one has claimed, by its number in `list`.
+    RevokeInvite {
+        /// The Game's folder in `games/`.
+        game: String,
+        /// The invite's number.
+        invite: i64,
+    },
     /// Deletes a character: it can't be played till it's restored.
     DeleteCharacter(GameCharacter),
     RestoreCharacter(GameCharacter),
-    /// Sets how players join: trusted, by name alone; or open, newcomers giving a shared
-    /// password, then their own.
+    /// Sets how players join: trusted, by name alone; open, newcomers giving a shared password,
+    /// then their own; or invite, newcomers joining with an invite's code (the `invite` command
+    /// makes them, and a server's admins in Manage).
     Joining {
         /// The Game's folder in `games/`.
         game: String,
-        #[arg(value_parser = ["trusted", "open"])]
+        #[arg(value_parser = ["trusted", "open", "invite"])]
         mode: String,
         /// An open Game's shared password; one is made up and printed if it's not given.
         #[arg(long, env = "WANDERDELVE_SHARED_PASSWORD", hide_env_values = true)]

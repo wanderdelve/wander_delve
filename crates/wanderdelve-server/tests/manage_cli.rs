@@ -264,7 +264,7 @@ fn players_joining_opens_a_game_with_a_shared_password_and_trusts_it_again() {
         run(root, &["players", "joining", "mine", "trusted"]).unwrap(),
         "Anyone joins by name alone now."
     );
-    assert!(run(root, &["players", "joining", "mine", "invite"]).is_err());
+    assert!(run(root, &["players", "joining", "mine", "nobody"]).is_err());
 }
 
 #[test]
@@ -354,5 +354,30 @@ fn game_export_and_import_move_a_stopped_game_to_another_data_folder() {
         run(there.path(), &["players", "list", "mine"])
             .unwrap()
             .contains("Ada")
+    );
+}
+
+#[test]
+fn players_joining_invite_lists_and_revokes_invites() {
+    let dir = tempfile::tempdir().unwrap();
+    game_in(dir.path(), "mine", "Mine");
+    let folder = dir.path().join("games/mine");
+    assert_eq!(
+        run(dir.path(), &["players", "joining", "mine", "invite"]).unwrap(),
+        "Newcomers join with an invite's code now."
+    );
+    wanderdelve_server::manage::make_invite(&folder).unwrap();
+    let listed = run(dir.path(), &["players", "list", "mine"]).unwrap();
+    assert!(listed.starts_with("Joining: by invite"), "{listed}");
+    assert!(listed.ends_with(" · not claimed"), "{listed}");
+    assert!(listed.contains("Invite 1 · made "), "{listed}");
+    assert_eq!(
+        run(dir.path(), &["players", "revoke-invite", "mine", "1"]).unwrap(),
+        "Took back invite 1."
+    );
+    assert!(
+        !run(dir.path(), &["players", "list", "mine"])
+            .unwrap()
+            .contains("Invite")
     );
 }

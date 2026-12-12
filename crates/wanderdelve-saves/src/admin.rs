@@ -6,6 +6,14 @@ use rusqlite::{OptionalExtension, params};
 
 use crate::{Result, Saves};
 
+/// An invite as Manage lists it: when it was made, and who claimed it, if anyone has.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct InviteRow {
+    pub id: i64,
+    pub made_at: String,
+    pub claimed_by: Option<String>,
+}
+
 /// A player as Manage lists them.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PlayerRow {
@@ -48,6 +56,30 @@ pub enum Barred {
 }
 
 impl Saves {
+    /// Every invite, oldest first, with who claimed each.
+    pub fn invites(&self) -> Result<Vec<InviteRow>> {
+        let mut q = self.conn.prepare(
+            "SELECT i.id, i.made_at, p.name FROM invites i
+             LEFT JOIN players p ON p.id = i.player_id ORDER BY i.id",
+        )?;
+        let rows = q.query_map([], |r| {
+            Ok(InviteRow {
+                id: r.get(0)?,
+                made_at: r.get(1)?,
+                claimed_by: r.get(2)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Takes back an invite no one has claimed. Says whether it did: a claimed one stays.
+    pub fn revoke_invite(&self, id: i64) -> Result<bool> {
+        let gone = self
+            .conn
+            .execute("DELETE FROM invites WHERE id = ?1 AND player_id IS NULL", [id])?;
+        Ok(gone == 1)
+    }
+
     /// Every player, by name.
     pub fn players(&self) -> Result<Vec<PlayerRow>> {
         let mut q = self.conn.prepare(

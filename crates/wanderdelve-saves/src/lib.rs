@@ -16,7 +16,7 @@ mod reports;
 mod social;
 mod spots;
 
-pub use admin::{Barred, ManagedCharacter, PlayerRow};
+pub use admin::{Barred, InviteRow, ManagedCharacter, PlayerRow};
 pub use listing::{Listed, ReadOnly};
 pub use mail::KeptLetter;
 pub use reports::Report;

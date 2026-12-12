@@ -216,6 +216,10 @@ pub fn players(args: &PlayersArgs) -> Result<String, String> {
         PlayersAction::Unadmin(p) => on_player(p, Change::Unadmin, "isn't an admin now"),
         PlayersAction::DeleteCharacter(c) => on_character(c, Change::DeleteCharacter, "is deleted"),
         PlayersAction::RestoreCharacter(c) => on_character(c, Change::RestoreCharacter, "is restored"),
+        PlayersAction::RevokeInvite { game, invite } => {
+            manage::change(&game_folder(root, game)?, &Change::RevokeInvite(*invite))?;
+            Ok(format!("Took back invite {invite}."))
+        }
         PlayersAction::Joining {
             game,
             mode,
@@ -225,6 +229,10 @@ pub fn players(args: &PlayersArgs) -> Result<String, String> {
             if mode == "trusted" {
                 manage::change(&folder, &Change::Trusted)?;
                 return Ok("Anyone joins by name alone now.".into());
+            }
+            if mode == "invite" {
+                manage::change(&folder, &Change::ByInvite)?;
+                return Ok("Newcomers join with an invite's code now.".into());
             }
             let (shared, made_up) = match shared_password {
                 Some(given) => (given.clone(), false),
@@ -269,6 +277,18 @@ fn list_players(folder: &Path) -> Result<String, String> {
         if !p.has_password {
             out.push_str(" · no password");
         }
+    }
+    for invite in &users.invites {
+        let made = invite.made_at.get(..10).unwrap_or(&invite.made_at);
+        let held = match &invite.claimed_by {
+            Some(name) => format!("claimed by {name}"),
+            None => "not claimed".into(),
+        };
+        out.push_str(&format!(
+            "
+Invite {} · made {made} · {held}",
+            invite.id
+        ));
     }
     Ok(out)
 }
