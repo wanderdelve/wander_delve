@@ -30,7 +30,7 @@ pub struct BiomeAsset {
 pub fn biome_assets(set: &PackageSet) -> Result<Vec<BiomeAsset>, String> {
     let mut out = Vec::new();
     for m in set.members() {
-        let assets = set.assets(m.slug(), &[KIND]).map_err(|e| e.to_string())?;
+        let assets = Assets::read_kinds(&m.folder, &[KIND]).map_err(|e| format!("{}: {e}", m.slug()))?;
         out.extend(package_biomes(m.slug(), &assets)?);
     }
     Ok(out)
@@ -110,11 +110,11 @@ pub(crate) fn palette_biomes(
 /// A Land's `biomes.json`: the biomes its cells store, by name, each at the place cells store it
 /// by; null for a place no biome is at.
 #[derive(serde::Deserialize)]
-struct LandBiomes {
-    biomes: Vec<Option<String>>,
+pub(crate) struct LandBiomes {
+    pub(crate) biomes: Vec<Option<String>>,
 }
 
-/// The table of Land `land`'s biomes, in World package `slug` in `folder`, found among `set`'s
+/// The table of Land `land`'s biomes, in package `slug` in `folder`, found among `set`'s
 /// packages, and the names it lists that none has. A Land without a `biomes.json` has none.
 pub fn land_biomes(
     folder: &Folder,

@@ -274,13 +274,12 @@ fn read_profession(
     id: &str,
     change: Option<serde_json::Map<String, Value>>,
 ) -> Result<Profession, String> {
-    let (mut p, change) = if id.contains(':') {
-        let (slug, own, mut v) = source
-            .others_records("professions")
-            .into_iter()
-            .find(|(slug, own, _)| source.as_seen(slug, own) == id)
+    let (mut p, change) = if let Some(slug) = wanderdelve_source::names::package_of(id) {
+        let own = wanderdelve_source::names::own_id(id);
+        let mut v = source
+            .other_record(slug, "professions", own)
             .ok_or_else(|| format!("no package has {id}"))?;
-        source.own_parts_seen(slug, &own, &mut v);
+        source.own_parts_seen(slug, own, &mut v);
         let p: Profession = serde_json::from_value(v).map_err(|e| format!("{id}: {e}"))?;
         (p, change)
     } else {

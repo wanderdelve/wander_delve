@@ -227,6 +227,15 @@ impl Texts {
         self.kinds.keys().map(String::as_str)
     }
 
+    /// A kind's records' ids, in order, without reading the records.
+    pub fn ids(&self, kind: &str) -> impl Iterator<Item = &str> {
+        self.kinds
+            .get(kind)
+            .into_iter()
+            .flatten()
+            .map(|(id, _)| id.as_str())
+    }
+
     /// Its records, read, their stamps from `written` by kind and id: one without a stamp there
     /// has none, and is written without one while it's the same.
     pub(crate) fn records(&self, written: &BTreeMap<(String, String), Map<String, Value>>) -> Records {

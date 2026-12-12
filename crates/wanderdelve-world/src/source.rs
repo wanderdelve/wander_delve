@@ -166,6 +166,24 @@ impl Source {
             .collect()
     }
 
+    /// Package `slug`'s record `id` of kind `kind`, as `others_records` gives it; none where the
+    /// World isn't played among that package or it hasn't the record.
+    pub fn other_record(&self, slug: &str, kind: &str, id: &str) -> Option<Value> {
+        let (_, texts) = self.others.iter().find(|(s, _)| s == slug)?;
+        let mut v = Value::Object(texts.get(kind, id)?);
+        self.sounds_seen(slug, &mut v);
+        Some(v)
+    }
+
+    /// The ids of the other packages' records of kind `kind`, each with its package's slug, in
+    /// `others_records`' order, without reading the records.
+    pub fn others_ids(&self, kind: &str) -> Vec<(&str, &str)> {
+        self.others
+            .iter()
+            .flat_map(|(slug, texts)| texts.ids(kind).map(move |id| (slug.as_str(), id)))
+            .collect()
+    }
+
     /// Names each sound that `v`, from package `from`, plays in a `sounds` list as the World names
     /// it (as_seen): a bare name is `from`'s own sound, so it becomes `<from>:<name>`.
     pub(crate) fn sounds_seen(&self, from: &str, v: &mut Value) {

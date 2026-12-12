@@ -192,12 +192,8 @@ static STOCK: std::sync::LazyLock<Arc<Biomes>> = std::sync::LazyLock::new(|| {
     let folder = Folder::open(&packages.join("stock-biomes")).expect("the stock-biomes test copy");
     let assets = Assets::read_kinds(&folder, &[crate::biome_assets::KIND]).expect("its biomes");
     let all = crate::biome_assets::package_biomes("stock-biomes", &assets).expect("its biomes read");
-    #[derive(Deserialize)]
-    struct Listed {
-        biomes: Vec<Option<String>>,
-    }
     let listed = std::fs::read(packages.join("fixture-world/lands/main/biomes.json")).expect("its list");
-    let listed: Listed = serde_json::from_slice(&listed).expect("its list reads");
+    let listed: crate::biome_assets::LandBiomes = serde_json::from_slice(&listed).expect("its list reads");
     Arc::new(crate::biome_assets::palette_biomes(&listed.biomes, "stock-biomes", &all).0)
 });
 

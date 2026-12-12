@@ -407,9 +407,9 @@ impl World {
         let bare = source.records("world").is_empty();
         let classes = info.classes.unwrap_or_else(|| match bare {
             true => source
-                .others_records("classes")
-                .iter()
-                .map(|(slug, id, _)| source.as_seen(slug, id))
+                .others_ids("classes")
+                .into_iter()
+                .map(|(slug, id)| source.as_seen(slug, id))
                 .collect(),
             false => Vec::new(),
         });
