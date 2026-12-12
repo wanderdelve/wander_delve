@@ -79,6 +79,27 @@ pub struct Chunk {
     pub flows: BTreeMap<u32, Flows>,
 }
 
+/// A 64 ft square's paint, and its cells' blend maps by their place in it, row by row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SquarePaint {
+    pub paint: Paint,
+    pub blends: BTreeMap<u8, Blend>,
+}
+
+impl SquarePaint {
+    /// Not painted: drawn from its features.
+    pub fn none() -> SquarePaint {
+        SquarePaint {
+            paint: Paint::none(),
+            blends: BTreeMap::new(),
+        }
+    }
+
+    pub fn is_none(&self) -> bool {
+        self.paint.looks[0] == Paint::NONE
+    }
+}
+
 /// A seed square nobody painted a biome on, whose biome comes from the Land's climate and the
 /// kind of ground it is.
 pub const UNPAINTED: u16 = 0xFFFF;
@@ -235,6 +256,37 @@ impl Ground {
             return true;
         }
         self.change(cx, cz, Layer::Seeds, |c| c.seeds.set(square(i, j), seed))
+    }
+
+    /// 64 ft square (sx, sz)'s paint and its cells' blend maps, or None off the ground.
+    pub fn paint(&self, sx: i64, sz: i64) -> Option<SquarePaint> {
+        let ((cx, cz), (i, j)) = split_square(sx, sz);
+        let chunk = self.chunks.get(&(cx, cz))?;
+        let blends = square_cells(i, j)
+            .enumerate()
+            .filter_map(|(n, c)| chunk.blends.get(&c).map(|b| (n as u8, *b)))
+            .collect();
+        Some(SquarePaint {
+            paint: chunk.paint.get(square(i, j)).clone(),
+            blends,
+        })
+    }
+
+    /// Sets 64 ft square (sx, sz)'s paint and its cells' blend maps; false off the ground.
+    pub fn set_paint(&mut self, sx: i64, sz: i64, paint: &SquarePaint) -> bool {
+        if self.paint(sx, sz).as_ref() == Some(paint) {
+            return true;
+        }
+        let ((cx, cz), (i, j)) = split_square(sx, sz);
+        self.change(cx, cz, Layer::Paint, |c| {
+            c.paint.set(square(i, j), paint.paint.clone());
+            for (n, cell) in square_cells(i, j).enumerate() {
+                match paint.blends.get(&(n as u8)) {
+                    Some(b) => c.blends.insert(cell, *b),
+                    None => c.blends.remove(&cell),
+                };
+            }
+        })
     }
 
     /// Changes chunk (cx, cz) by `f`, marking `layer` changed; false when there's no such chunk.
@@ -431,6 +483,12 @@ fn split_square(sx: i64, sz: i64) -> ((i32, i32), (i64, i64)) {
     let n = SMALL as i64;
     let chunk = |s: i64| i32::try_from(s.div_euclid(n)).unwrap_or(if s < 0 { i32::MIN } else { i32::MAX });
     ((chunk(sx), chunk(sz)), (sx.rem_euclid(n), sz.rem_euclid(n)))
+}
+
+/// The cells of square (i, j) of a chunk, by their index in the chunk, row by row.
+fn square_cells(i: i64, j: i64) -> impl Iterator<Item = u32> {
+    let side = (CELLS / SMALL) as i64;
+    (0..side * side).map(move |n| cell(i * side + n % side, j * side + n / side) as u32)
 }
 
 fn square(i: i64, j: i64) -> usize {
@@ -668,6 +726,30 @@ mod tests {
         )
         .unwrap();
         assert!(crate::placements::Placements::read_chunk(&f, "isle", 1, 0).is_err());
+    }
+
+    #[test]
+    fn paints_squares_with_their_blend_maps() {
+        let mut ground = two_chunks();
+        ground.dirty.clear();
+        assert_eq!(ground.paint(10, 3), Some(SquarePaint::none()));
+        let mut painted = SquarePaint::none();
+        painted.paint.looks[0] = 4;
+        painted.blends.insert(9, [1; 16]);
+        assert!(ground.set_paint(10, 3, &painted));
+        assert_eq!(ground.paint(10, 3), Some(painted.clone()));
+        let chunk = ground.chunk(0, 0).unwrap();
+        assert_eq!(
+            chunk.blends.get(&((3 * 8 + 1) * CELLS as u32 + 10 * 8 + 1)),
+            Some(&[1; 16])
+        );
+        assert!(ground.dirty.contains(&(0, 0, Layer::Paint as u8)));
+        assert!(ground.set_paint(10, 3, &SquarePaint::none()));
+        assert!(
+            ground.chunk(0, 0).unwrap().blends.is_empty(),
+            "its blend maps went with it"
+        );
+        assert!(!ground.set_paint(-65, 0, &painted));
     }
 
     #[test]

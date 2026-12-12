@@ -1,5 +1,5 @@
-//! Changing a Land's ground with undo: each change is a stroke, the heights, terrain, seeds and
-//! water it changed before and after, and a history keeps the strokes done and undone.
+//! Changing a Land's ground with undo: each change is a stroke, the heights, terrain, seeds,
+//! water and paint it changed before and after, and a history keeps the strokes done and undone.
 //!
 //! Heights are by corner, quarter feet, terrain by cell, and seeds and water by 64 ft square, as
 //! `Ground` keeps them. A
@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 
 use crate::grid::{CELLS, SMALL, Water};
-use crate::land::Ground;
+use crate::land::{Ground, SquarePaint};
 
 /// A corner, (gx, gz), from the Land's origin.
 pub type Corner = (i64, i64);
@@ -79,6 +79,7 @@ pub struct Stroke {
     terrain: BTreeMap<(i64, i64), Block<u16>>,
     seeds: BTreeMap<Square, (u16, u16)>,
     water: BTreeMap<Square, (Water, Water)>,
+    paint: BTreeMap<Square, (SquarePaint, SquarePaint)>,
 }
 
 impl Stroke {
@@ -136,12 +137,36 @@ impl Stroke {
         true
     }
 
+    /// Sets square `at`'s paint on `ground`, keeping what it was the first time the stroke
+    /// changes it; false off the ground.
+    pub fn set_paint(&mut self, ground: &mut Ground, at: Square, paint: SquarePaint) -> bool {
+        let Some(before) = ground.paint(at.0, at.1) else {
+            return false;
+        };
+        ground.set_paint(at.0, at.1, &paint);
+        let kept = self.paint.entry(at).or_insert_with(|| (before, paint.clone()));
+        kept.1 = paint;
+        true
+    }
+
+    /// The squares whose paint it changed.
+    pub fn painted(&self) -> impl Iterator<Item = Square> + '_ {
+        self.paint.iter().filter(|(_, p)| p.0 != p.1).map(|(&at, _)| at)
+    }
+
+    /// The squares whose seeds or water it changed.
+    pub fn resurfaced(&self) -> impl Iterator<Item = Square> + '_ {
+        let seeds = self.seeds.iter().filter(|(_, s)| s.0 != s.1).map(|(&at, _)| at);
+        seeds.chain(self.water.iter().filter(|(_, w)| w.0 != w.1).map(|(&at, _)| at))
+    }
+
     /// Whether it changed nothing: every corner and square it set is back as it was.
     pub fn is_empty(&self) -> bool {
         self.pairs().all(|(_, before, after)| before == after)
             && self.terrains().all(|(_, before, after)| before == after)
             && self.seeds.values().all(|(before, after)| before == after)
             && self.water.values().all(|(before, after)| before == after)
+            && self.paint.values().all(|(before, after)| before == after)
     }
 
     /// The corners from and to which it changed heights or water, a square's water by its
@@ -210,6 +235,10 @@ impl Stroke {
         }
         for (&(sx, sz), &(before, now)) in self.water.iter().filter(|(_, w)| w.0 != w.1) {
             ground.set_water(sx, sz, if after { now } else { before });
+            changed.push((sx * SQUARE_CELLS, sz * SQUARE_CELLS));
+        }
+        for (&(sx, sz), (before, now)) in self.paint.iter().filter(|(_, p)| p.0 != p.1) {
+            ground.set_paint(sx, sz, if after { now } else { before });
             changed.push((sx * SQUARE_CELLS, sz * SQUARE_CELLS));
         }
         changed
@@ -315,6 +344,25 @@ mod tests {
             },
         );
         assert_eq!(s.shaped(), Some(((3, 0), (24, 9))));
+    }
+
+    #[test]
+    fn a_stroke_takes_back_paint_and_says_where_it_painted_and_resurfaced() {
+        let mut g = ground();
+        let mut s = Stroke::default();
+        let mut painted = SquarePaint::none();
+        painted.paint.looks[0] = 3;
+        painted.blends.insert(0, [2; 16]);
+        assert!(s.set_paint(&mut g, (70, 1), painted.clone()));
+        assert!(!s.set_paint(&mut g, (-1, 1), painted.clone()), "off the ground");
+        s.set_seed(&mut g, (5, 5), 16);
+        assert_eq!(s.painted().collect::<Vec<_>>(), [(70, 1)]);
+        assert_eq!(s.resurfaced().collect::<Vec<_>>(), [(5, 5)]);
+        assert!(!s.is_empty());
+        s.undo(&mut g);
+        assert_eq!(g.paint(70, 1), Some(SquarePaint::none()));
+        s.redo(&mut g);
+        assert_eq!(g.paint(70, 1), Some(painted));
     }
 
     #[test]
