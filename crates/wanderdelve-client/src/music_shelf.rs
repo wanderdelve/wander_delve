@@ -1,4 +1,4 @@
-//! The scores and soundfonts in the asset packages, each named with its package as
+//! The scores and soundfonts in the packages, each named with its package as
 //! `<package>:<name>`: a score's `assets/scores/<name>.json` names its `score.json`, its pieces
 //! beside it in `assets/scores/<name>/`, and a font's `assets/soundfonts/<name>.json` names its
 //! SF2. A font is big, so it's read on a thread of its own the first time a score asks for it.

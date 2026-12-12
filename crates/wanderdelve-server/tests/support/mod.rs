@@ -25,7 +25,7 @@ pub fn players_in(game: &Path, players: &[(&str, &str)]) {
     }
 }
 
-/// A package World of these settings, as world.json had them without its version and continents,
+/// A World of these settings, without its version and continents,
 /// these Lands, empty but for their records, and these records, as `put_records` puts them: the
 /// temp dir it's written in, which goes when it's dropped, and the World, read.
 pub fn package_world(

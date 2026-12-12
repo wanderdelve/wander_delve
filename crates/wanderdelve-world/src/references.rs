@@ -53,8 +53,8 @@ pub fn compile(dir: &std::path::Path) -> wanderdelve_rules::Result<BTreeMap<Stri
         .collect()
 }
 
-/// What record `record`, that's a World when `world`, names that isn't there, a sentence each saying which
-/// field; `has` says whether a thing is, as `World::has` does.
+/// What record `record` of kind `kind` names that isn't there, a sentence each saying which field;
+/// `has` says whether a thing is, as `World::has` does.
 pub fn missing(kind: &str, record: &Value, has: &dyn Fn(&str, &str) -> Option<bool>) -> Vec<String> {
     match RECORD_REFS.get(kind) {
         Some(map) => schemarefs::missing(map, record, has),
@@ -71,7 +71,7 @@ pub fn rename(kind: &str, record: &mut Value, rename: &dyn Fn(&str, &str) -> Opt
 }
 
 impl World {
-    /// Whether the world has a thing that's a World when `world` (as the schemas' `x-refers` name kinds) by id
+    /// Whether the World has a thing of kind `kind` (as the schemas' `x-refers` name kinds) by id
     /// `id`, named from Land `land`, or None for a kind it can't say of.
     pub fn has(&self, kind: &str, id: &str, land: Option<&str>) -> Option<bool> {
         Some(match kind {
@@ -98,7 +98,7 @@ impl World {
         })
     }
 
-    /// Whether a package World has an asset that's a World when `world` by id `id`, as the World names it:
+    /// Whether the World has an asset of kind `kind` named `id`, as the World names it:
     /// `<slug>:<id>` in package `<slug>` of its set, a bare id among its own. None where its
     /// package or its list of assets doesn't read.
     pub fn has_asset(&self, kind: &str, id: &str) -> Option<bool> {

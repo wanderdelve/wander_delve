@@ -95,7 +95,7 @@ impl Catalogue {
     }
 
     /// This catalogue with package `slug`'s objects known by bare id too, as that package names
-    /// its own: a package World's catalogue.
+    /// its own: a World's catalogue.
     pub fn owned_by(&self, slug: &str) -> Catalogue {
         let mut out = self.clone();
         let prefix = format!("{slug}:");

@@ -203,8 +203,8 @@ impl PackageSet {
     }
 
     /// What's wrong with the set as a whole: two packages of one slug, or a dependency missing or
-    /// in a version that doesn't meet it. An asset package pinned by hash is checked by slug alone, since a source folder
-    /// has no zip to hash.
+    /// in a version that doesn't meet it. A package pinned by hash is checked by slug alone, since a
+    /// source folder has no zip to hash.
     fn check(&self) -> Result<(), Error> {
         let mut problems = Vec::new();
         for pair in self.members.windows(2) {

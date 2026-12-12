@@ -404,7 +404,7 @@ fn a_package_worlds_structures_wear_the_themes_and_hulls_in_its_set() {
 
     let placed = ground.plate_structures(0, 0).unwrap();
     let s = &placed[0].1;
-    let looks = s.looks.expect("a package World's structure has its looks");
+    let looks = s.looks.expect("a World's structure has its looks");
     assert!(looks.themes.contains_key("stock-structures:keep"));
     assert!(looks.openings.contains_key("stock-structures:arch"));
     assert_eq!(s.floor_thickness(&Default::default()), 1.5);

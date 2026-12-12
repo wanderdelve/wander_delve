@@ -1,4 +1,4 @@
-//! A package World's records name objects each by the key its ground knows them by, `<slug>:<id>`,
+//! A World's records name objects each by the key its ground knows them by, `<slug>:<id>`,
 //! so a quest, a node or an item finds the placed objects it means however each names it.
 
 use std::collections::BTreeMap;

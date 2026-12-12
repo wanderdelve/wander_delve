@@ -175,12 +175,12 @@ pub struct Ground {
     plates: Cache<(i64, i64), Option<Arc<Plate>>>,
     /// The platters read, None where there's no file.
     platters: Cache<(i64, i64), Option<Arc<platter::Platter>>>,
-    /// A package World's object kinds, as placements and records name them, by the key each is
+    /// A World's object kinds, as placements and records name them, by the key each is
     /// known by (`object_key`).
     object_keys: Cache<String, Option<String>>,
-    /// A package World's objects by key: their sizes and solids, and their tags.
+    /// A World's objects by key: their sizes and solids, and their tags.
     objects: Cache<String, Option<fill::PackageObject>>,
-    /// A package World's structure looks, read the first time a structure is.
+    /// A World's structure looks, read the first time a structure is.
     looks: std::sync::OnceLock<&'static StructureLooks>,
     /// What stands in each tile (fill.rs), by tile.
     filled: Cache<(i64, i64), Arc<ThingBins>>,

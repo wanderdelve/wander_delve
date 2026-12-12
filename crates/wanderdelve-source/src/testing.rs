@@ -1,5 +1,5 @@
 //! The test package set: `testdata/packages`, the fixture World `fixture-world` and the stock
-//! asset packages it depends on, whole or as samples, with the stock items, creatures and System
+//! packages it depends on, whole or as samples, with the stock items, creatures and System
 //! from `stock/`, for tests to play as they are or with the World changed.
 
 use std::path::PathBuf;
@@ -54,7 +54,7 @@ pub fn world(slug: &str) -> Package {
     Package::read(&folder().join(slug)).expect("a World of the test set")
 }
 
-/// The folders of the test set's asset packages.
+/// The folders of the test set's packages other than its Worlds.
 pub fn others() -> Vec<PathBuf> {
     let set = PackageSet::open(&paths()).expect("the test package set");
     set.members()

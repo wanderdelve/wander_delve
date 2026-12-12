@@ -34,7 +34,7 @@ pub struct Theme {
     pub door: String,
     pub window: String,
     pub scatter: Scatter,
-    /// The looks a package World's theme came from, whose opening styles its openings wear.
+    /// The looks a World's theme came from, whose opening styles its openings wear.
     #[serde(skip)]
     pub looks: Option<&'static StructureLooks>,
 }

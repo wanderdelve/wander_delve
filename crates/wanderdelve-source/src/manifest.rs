@@ -43,8 +43,8 @@ pub struct Holds {
     pub assets: Vec<String>,
 }
 
-/// A package this one builds on: by slug and the lowest version it works with, or an asset package
-/// pinned by its zip's hash.
+/// A package this one builds on: by slug and the lowest version it works with, or pinned by its
+/// zip's hash.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Dependency {

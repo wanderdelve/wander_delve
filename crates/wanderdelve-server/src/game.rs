@@ -1274,7 +1274,7 @@ pub(crate) mod tests {
         package_world(&settings, &["main", "isle"], &[("classes", "frst0001", FROST)])
     }
 
-    /// A package World of these settings, these Lands, empty but for
+    /// A World of these settings, these Lands, empty but for
     /// their records, and these records, each its kind, id and JSON. A kind `<land>/<kind>` is
     /// Land `<land>`'s, such as `main/spawns`. It reads its records as it opens, so its folder
     /// can go after, and its ground has none of its own.

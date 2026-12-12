@@ -367,7 +367,7 @@ fn needed(needs: &[wanderdelve_source::Dependency]) -> Vec<&'static Release> {
     out
 }
 
-/// The test package set's asset packages as releases, built once, each depending on exactly the
+/// The test package set's packages other than its Worlds as releases, built once, each depending on exactly the
 /// others' releases.
 pub fn asset_releases() -> &'static [Release] {
     static BUILT: std::sync::OnceLock<Vec<Release>> = std::sync::OnceLock::new();
@@ -454,7 +454,7 @@ fn copy(from: &Path, to: &Path) {
     }
 }
 
-/// Installs World `world` and the test package set's asset packages as releases in folder
+/// Installs World `world` and the test package set's packages other than its Worlds as releases in folder
 /// `packages`, as a server hands them out: the World's release's path there.
 pub fn install_releases(packages: &Path, world: &mut Package) -> PathBuf {
     let installed = wanderdelve_game::installed::Packages::new(packages);
@@ -464,7 +464,7 @@ pub fn install_releases(packages: &Path, world: &mut Package) -> PathBuf {
     installed.install(&world_release(world).bytes, None).unwrap()
 }
 
-/// Installs World `world` and the test package set's asset packages in data folder `root`'s
+/// Installs World `world` and the test package set's packages other than its Worlds in data folder `root`'s
 /// `packages/`, and makes a Game called `name` of it in its `games/<folder>`: the Game's folder.
 /// Its id among your worlds is `games/<folder>`.
 pub fn game_of(root: &Path, folder: &str, name: &str, world: &mut Package) -> PathBuf {

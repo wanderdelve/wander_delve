@@ -88,7 +88,7 @@ impl Config {
 static WORLDS_READ: Mutex<BTreeMap<PathBuf, Arc<World>>> = Mutex::new(BTreeMap::new());
 
 /// The folders of packages a world is read among: the one `DELVE_PACKAGES` names, or else this
-/// repo's stock items, creatures and System and the test set's asset packages.
+/// repo's stock items, creatures and System and the test set's packages.
 fn package_folders() -> Vec<PathBuf> {
     match std::env::var_os("DELVE_PACKAGES") {
         Some(dir) => vec![PathBuf::from(dir)],

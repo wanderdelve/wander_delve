@@ -13,7 +13,7 @@ pub(crate) fn set() -> Arc<PackageSet> {
     testing::fixture_set()
 }
 
-/// The test package set's asset packages, without its Worlds.
+/// The test package set's packages, without its Worlds.
 pub(crate) fn assets() -> PackageSet {
     PackageSet::open(&testing::others()).unwrap()
 }

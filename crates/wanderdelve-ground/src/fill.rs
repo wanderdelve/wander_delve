@@ -15,7 +15,7 @@ use crate::{EMPTY_FT, Ground, Result, STEP_FT, TILE_FT, max_climb};
 /// How tall a walker is, for what's in their way.
 pub const HEAD_FT: f64 = 6.0;
 
-/// A package World's object: its size and solid, as its definition keeps them, and its tags.
+/// A World's object: its size and solid, as its definition keeps them, and its tags.
 pub(crate) type PackageObject = (Arc<KindEntry>, Arc<Vec<String>>);
 
 impl Ground {
@@ -30,7 +30,7 @@ impl Ground {
     }
 
     /// The key object kind `kind` is known by here, as `object_key` gives it, or the kind as it
-    /// is for an object a package World hasn't: what its placements are told apart by.
+    /// is for an object a World hasn't: what its placements are told apart by.
     pub fn kind_key(&self, kind: &str) -> String {
         self.object_key(kind).unwrap_or_else(|| kind.to_string())
     }

@@ -87,7 +87,7 @@ struct Named {
 }
 
 impl Places {
-    /// The scores places name on `continent`, from the World.s settings and Lands.
+    /// The scores places name on `continent`, from the World's settings and Lands.
     pub fn read(source: &Source, continent: &str) -> Places {
         let world: WorldJson = serde_json::from_value(source.settings()).unwrap_or_default();
         let lists = source.land_lists(continent, &[("zones", "zones"), ("locations", "locations")]);

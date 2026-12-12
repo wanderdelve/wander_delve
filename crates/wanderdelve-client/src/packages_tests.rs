@@ -4,12 +4,12 @@ use std::sync::Arc;
 use wanderdelve_source::PackageSet;
 use wanderdelve_source::testing;
 
-/// The test package set's asset packages, without its Worlds.
+/// The test package set's packages, without its Worlds.
 fn assets() -> PackageSet {
     PackageSet::open(&testing::others()).unwrap()
 }
 
-/// How many recipes the test package set's asset packages have: each object by its package.
+/// How many recipes the test package set's packages other than its Worlds have: each object by its package.
 const RECIPES: usize = 186;
 
 #[test]

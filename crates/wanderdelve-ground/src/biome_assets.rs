@@ -1,5 +1,5 @@
 //! Biomes from packages: each package's `biomes` assets, a definition each, named `<slug>:<id>`.
-//! A World package's Land lists the biomes its cells store, by name, in
+//! A package's Land lists the biomes its cells store, by name, in
 //! `lands/<land>/biomes.json`: a cell stores a biome as its place in that list.
 
 use std::collections::HashMap;

@@ -105,7 +105,7 @@ fn places() -> Package {
 }
 
 /// World `world` written into a temp dir that goes when the first is dropped, its score hearth's
-/// piece beside it, and played as a package World.
+/// piece beside it, and played as a World.
 fn played(world: &mut Package) -> (tempfile::TempDir, Source) {
     let (dir, path, set) = testing::set_with(world);
     write(&path, "assets/scores/hearth/a.mid", &note_midi(2));
