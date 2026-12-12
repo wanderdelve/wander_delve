@@ -16,6 +16,9 @@ pub mod erosion;
 mod erosion_tests;
 #[cfg(test)]
 mod lib_tests;
+pub mod looks;
+#[cfg(test)]
+mod looks_tests;
 pub mod map;
 #[cfg(test)]
 mod map_tests;
