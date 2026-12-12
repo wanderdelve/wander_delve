@@ -24,7 +24,12 @@
         "type": "string",
         "minLength": 1
       },
-      "description": "words many biomes can share, which professions' themes and catches and clutter rules name"
+      "description": "words many biomes can share, which professions' themes and catches and clutter rules name. A biome tagged with a kind of ground (flat, steep, wet, shore, high) and a climate (cold, temperate, hot, dry) can be what a Land gives ground nobody painted of that kind in that climate"
+    },
+    "border": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "how wide its borders with other biomes are, in feet, 400 if left out; a pair's is the mean of theirs. Narrow for a biome that forms strips, such as a beach"
     },
     "color": {
       "$ref": "#/$defs/color",

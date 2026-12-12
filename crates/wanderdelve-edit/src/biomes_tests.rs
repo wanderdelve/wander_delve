@@ -297,3 +297,113 @@ mod bake {
         assert_eq!(Climate::named("wet"), None);
     }
 }
+
+mod land {
+    use serde_json::{Map, Value, json};
+    use wanderdelve_ground::biome_assets::BiomeAsset;
+    use wanderdelve_source::records::Records;
+
+    use crate::biomes::climate::{Area, Climate};
+    use crate::biomes::kinds::Kind;
+    use crate::biomes::land::*;
+
+    fn asset(name: &str, tags: &[&str], more: Value) -> BiomeAsset {
+        let mut definition = json!({"name": name, "tags": tags});
+        definition
+            .as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        BiomeAsset {
+            name: format!("stock-biomes:{name}"),
+            definition,
+        }
+    }
+
+    fn assets() -> Vec<BiomeAsset> {
+        vec![
+            asset("plains", &["plains", "flat", "temperate"], json!({})),
+            asset("meadow", &["flat", "temperate"], json!({})),
+            asset("rocky", &["steep", "temperate", "cold"], json!({})),
+            asset("snowfield", &["flat", "cold"], json!({})),
+            asset("sandy-beach", &["shore", "hot"], json!({"border": 40})),
+            asset(
+                "forest",
+                &["forest"],
+                json!({"subBiomes": [{"id": 1, "name": "sparse"}]}),
+            ),
+        ]
+    }
+
+    #[test]
+    fn picks_once_among_the_biomes_tagged_for_each_climate_and_kind() {
+        let mut settings = Map::new();
+        assert!(pick_missing(&mut settings, "main", &assets()));
+        let flat = pick(&settings, Climate::Temperate, Kind::Flat).unwrap();
+        assert!(["stock-biomes:plains", "stock-biomes:meadow"].contains(&flat));
+        assert_eq!(
+            pick(&settings, Climate::Cold, Kind::Steep),
+            Some("stock-biomes:rocky")
+        );
+        assert_eq!(pick(&settings, Climate::Hot, Kind::Flat), None, "nothing fits");
+        let kept = settings.clone();
+        assert!(
+            !pick_missing(&mut settings, "main", &assets()),
+            "nothing more to pick"
+        );
+        assert_eq!(settings, kept);
+        set_pick(
+            &mut settings,
+            Climate::Temperate,
+            Kind::Flat,
+            "stock-biomes:meadow",
+        );
+        assert_eq!(
+            pick(&settings, Climate::Temperate, Kind::Flat),
+            Some("stock-biomes:meadow")
+        );
+    }
+
+    #[test]
+    fn works_out_codes_widths_and_sparse_terrains_from_the_list() {
+        let mut settings = Map::new();
+        settings.insert("climate".into(), json!("cold"));
+        set_pick(&mut settings, Climate::Cold, Kind::Flat, "stock-biomes:snowfield");
+        set_pick(
+            &mut settings,
+            Climate::Hot,
+            Kind::Shore,
+            "stock-biomes:sandy-beach",
+        );
+        let mut records = Records::default();
+        let area = Area {
+            climate: Climate::Hot,
+            points: vec![(0.0, 0.0), (10.0, 0.0), (0.0, 10.0)],
+        };
+        records.insert(AREAS, "climate1", area_record(&area)).unwrap();
+        records
+            .insert(
+                AREAS,
+                "climate2",
+                Map::from_iter([("climate".into(), json!("wet"))]),
+            )
+            .unwrap();
+        let mut list = vec![
+            Some("stock-biomes:forest".to_string()),
+            None,
+            Some("stock-biomes:snowfield".to_string()),
+        ];
+        let auto = automatic(&settings, &records, &mut list, &assets());
+        assert_eq!(auto.climate, Some(Climate::Cold));
+        assert_eq!(auto.areas, [area], "a record that isn't an area is passed over");
+        assert_eq!(auto.codes[&(Climate::Cold, Kind::Flat)], 32);
+        assert_eq!(
+            auto.codes[&(Climate::Hot, Kind::Shore)],
+            48,
+            "put at the list's end"
+        );
+        assert_eq!(list.len(), 4);
+        assert_eq!(auto.widths.get(&48), Some(&40.0));
+        assert!(auto.sparse.contains(&1));
+        assert_eq!(climate(&Map::new()), Climate::Temperate);
+    }
+}
