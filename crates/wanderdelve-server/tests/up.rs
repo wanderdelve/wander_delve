@@ -119,19 +119,21 @@ async fn a_character_enters_by_name_and_sees_another_come() {
     assert_eq!(welcome["you"]["name"], "Ada");
     // The world has no plates, so it's all sea: the spawn swims, a swimming depth under the surface.
     assert_eq!(welcome["you"]["at"], serde_json::json!([10.0, -4.5, 20.0]));
-    assert_eq!(next(&mut ada).await["type"], "snapshot");
-    assert_eq!(next(&mut ada).await["type"], "inventory");
+    // Past welcome, ticks send more, such as breath at sea, so each read waits for its kind.
+    next_of(&mut ada, &["snapshot"]).await;
+    next_of(&mut ada, &["inventory"]).await;
 
     let mut bob = connect(server.addr, "Bob").await;
     assert_eq!(next(&mut bob).await["type"], "welcome");
-    assert_eq!(next(&mut bob).await["characters"][0]["name"], "Ada");
-    assert_eq!(next(&mut bob).await["type"], "inventory");
-    assert_eq!(next(&mut ada).await["character"]["name"], "Bob");
+    let snapshot = next_of(&mut bob, &["snapshot"]).await;
+    assert_eq!(snapshot["characters"][0]["name"], "Ada");
+    next_of(&mut bob, &["inventory"]).await;
+    assert_eq!(next_of(&mut ada, &["appear"]).await["character"]["name"], "Bob");
 
     bob.send(Message::Text(r#"{"type":"ping"}"#.into()))
         .await
         .unwrap();
-    assert_eq!(next(&mut bob).await["type"], "pong");
+    next_of(&mut bob, &["pong"]).await;
 }
 
 #[tokio::test]
@@ -144,14 +146,12 @@ async fn refuses_a_name_it_doesnt_know_and_drops_a_bad_message() {
     assert_eq!(next(&mut nobody).await["type"], "<closed>");
 
     let mut ada = connect(server.addr, "Ada").await;
-    for _ in ["welcome", "snapshot", "inventory"] {
-        next(&mut ada).await;
-    }
+    next_of(&mut ada, &["inventory"]).await;
     ada.send(Message::Text(r#"{"type":"nonsense"}"#.into()))
         .await
         .unwrap();
-    assert_eq!(next(&mut ada).await["message"], "bad message");
-    assert_eq!(next(&mut ada).await["type"], "<closed>");
+    assert_eq!(next_of(&mut ada, &["error"]).await["message"], "bad message");
+    next_of(&mut ada, &["<closed>"]).await;
 }
 
 /// A world whose humans can be knights, and nothing else.
