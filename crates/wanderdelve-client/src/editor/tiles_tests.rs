@@ -68,3 +68,20 @@ fn drawing_makes_its_tiles_ready() {
     assert!(loaded[0].ready.is_some());
     assert!(loaded[1].ready.is_none());
 }
+
+#[test]
+fn its_tiles_cells_are_the_terrains_biomes_drawn_again_when_they_change() {
+    let (terrain, tiles) = tiles();
+    terrain.edit(|g| {
+        g.set_terrain(1, 0, 16);
+        vec![(1, 0)]
+    });
+    tiles.changed();
+    assert_eq!(tiles.tile(0, 0).unwrap().terrain[1], 0, "no biomes read yet");
+    let biomes = wanderdelve_ground::Biomes::stock();
+    tiles.set_biomes((*biomes).clone());
+    let tile = tiles.tile(0, 0).unwrap();
+    assert_eq!(tile.terrain[1], biomes.place(16));
+    assert_eq!(tile.biomes.name(tile.terrain[1]), "forest");
+    assert_eq!(tiles.changed().len(), 64, "every tile's drawn again");
+}

@@ -103,6 +103,43 @@ impl Terrain {
         Some(heights)
     }
 
+    /// Tile (tx, tz)'s cells' terrain codes, `TILE_CELLS` a side, row by row, or None off the
+    /// ground.
+    pub fn tile_terrain(&self, tx: i64, tz: i64) -> Option<Vec<u16>> {
+        let per = (CELLS / TILE_CELLS) as i64;
+        let (cx, cz) = (tx.div_euclid(per), tz.div_euclid(per));
+        let (ti, tj) = (tx.rem_euclid(per) as usize, tz.rem_euclid(per) as usize);
+        let ground = self.ground.read().expect("the editor's ground");
+        let chunk = ground.chunk(i32::try_from(cx).ok()?, i32::try_from(cz).ok()?)?;
+        let (gi, gj) = (ti * TILE_CELLS, tj * TILE_CELLS);
+        let mut cells = Vec::with_capacity(TILE_CELLS * TILE_CELLS);
+        for j in 0..TILE_CELLS {
+            for i in 0..TILE_CELLS {
+                cells.push(*chunk.terrain.get((gj + j) * CELLS + gi + i));
+            }
+        }
+        Some(cells)
+    }
+
+    /// Marks every tile changed, so all are drawn again, as when what the cells' terrains mean
+    /// has changed.
+    pub fn touch_all(&self) {
+        let per = (CELLS / TILE_CELLS) as i64;
+        let tiles: Vec<(i64, i64)> = self.read(|g| {
+            g.chunks()
+                .flat_map(|(cx, cz)| {
+                    let (x0, z0) = (i64::from(cx) * per, i64::from(cz) * per);
+                    (0..per).flat_map(move |j| (0..per).map(move |i| (x0 + i, z0 + j)))
+                })
+                .collect()
+        });
+        self.edits.fetch_add(1, Ordering::Relaxed);
+        self.changed
+            .lock()
+            .expect("the editor's changed tiles")
+            .extend(tiles);
+    }
+
     /// Tile (tx, tz)'s water as the renderer takes it: each cell's surface in feet, NaN where
     /// it's dry, and its type (`wanderdelve_ground::WATER_TYPES`), row by row; None where the
     /// tile's dry or off the ground.

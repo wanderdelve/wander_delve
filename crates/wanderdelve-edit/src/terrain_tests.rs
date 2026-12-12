@@ -141,3 +141,20 @@ fn a_tiles_water_is_each_wet_cells_level_and_type() {
     assert_eq!(t.tile_water(0, 0), None);
     assert_eq!(t.tile_water(-1, 0), None);
 }
+
+#[test]
+fn its_tiles_cells_are_the_grounds_terrain_and_all_can_be_drawn_again() {
+    let t = terrain();
+    t.edit(|g| {
+        g.set_terrain(65, 2, 48);
+        vec![(65, 2)]
+    });
+    t.take_changed();
+    let cells = t.tile_terrain(1, 0).unwrap();
+    assert_eq!((cells[2 * 64 + 1], cells[0]), (48, 0));
+    assert!(t.tile_terrain(8, 0).is_none());
+    let edits = t.edits();
+    t.touch_all();
+    assert_eq!(t.take_changed().len(), 64);
+    assert!(t.edits() > edits);
+}

@@ -1,24 +1,31 @@
-//! The editor's terrain as the renderer draws it: heights and still water, with no paint, objects
-//! or caves, and the tiles it changed drawn again.
+//! The editor's terrain as the renderer draws it: heights, still water and each cell's biome, with
+//! no paint, objects or caves, and the tiles it changed drawn again.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use wanderdelve_edit::terrain::Terrain;
-use wanderdelve_ground::{Biomes, DrawnTile, TILE_CELLS};
+use wanderdelve_ground::{Biomes, DrawnTile};
 use wanderdelve_render::ground::TileSource;
 
 /// The editor's terrain, as a source of tiles to draw.
 pub struct Tiles {
     terrain: Arc<Terrain>,
-    biomes: Arc<Biomes>,
+    /// The Land's biomes, which its cells' terrains name; none till they're read.
+    biomes: Mutex<Arc<Biomes>>,
 }
 
 impl Tiles {
     pub fn of(terrain: Arc<Terrain>) -> Tiles {
         Tiles {
             terrain,
-            biomes: Arc::new(Biomes::default()),
+            biomes: Mutex::new(Arc::new(Biomes::default())),
         }
+    }
+
+    /// Draws the cells' terrains as the biomes `biomes` lists them, every tile again.
+    pub fn set_biomes(&self, biomes: Biomes) {
+        *self.biomes.lock().expect("the editor's biomes") = Arc::new(biomes);
+        self.terrain.touch_all();
     }
 }
 
@@ -29,10 +36,12 @@ impl TileSource for Tiles {
             Some((level, kind)) => (Some(level), kind),
             None => (None, Vec::new()),
         };
+        let biomes = self.biomes.lock().expect("the editor's biomes").clone();
+        let codes = self.terrain.tile_terrain(tx, tz)?;
         Some(DrawnTile {
-            biomes: self.biomes.clone(),
+            terrain: codes.iter().map(|&c| biomes.place(c)).collect(),
+            biomes,
             heights,
-            terrain: vec![0; TILE_CELLS * TILE_CELLS],
             level,
             kind,
             flow: None,

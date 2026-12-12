@@ -81,6 +81,20 @@ impl Editing {
         assets.iter().map(|a| a.name.clone()).collect()
     }
 
+    /// The table of the Land's biomes, as drawing takes it, and how many it lists, which grows as
+    /// biomes are painted that it hadn't; None till the biomes are read.
+    pub fn biome_table(&self) -> Option<(wanderdelve_ground::Biomes, usize)> {
+        let surface = self.surface.as_ref()?;
+        let table =
+            wanderdelve_ground::biome_assets::palette_biomes(&surface.list, self.slug(), &surface.assets).0;
+        Some((table, surface.list.len()))
+    }
+
+    /// How many biomes the Land lists, which grows as biomes are painted that it hadn't.
+    pub fn biomes_listed(&self) -> usize {
+        self.surface.as_ref().map_or(0, |s| s.list.len())
+    }
+
     /// The biomes that fit `climate` and `kind`, by name.
     pub fn fitting_biomes(&self, climate: Climate, kind: Kind) -> Vec<String> {
         let assets = self.surface.as_ref().map(|s| &s.assets[..]).unwrap_or_default();

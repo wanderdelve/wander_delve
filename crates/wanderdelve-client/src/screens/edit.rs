@@ -38,18 +38,26 @@ use wanderdelve_world::World;
 pub const HINT: &str =
     "Drag with the right button to look  ·  W A S D to fly  ·  Q down, E up  ·  scroll to go nearer";
 
+/// A Land opened, with why its biomes couldn't be read if they couldn't, or why it couldn't open.
+type Opened = Result<(Editing, Option<String>), String>;
+
 /// The editor's screen.
 pub struct EditScreen {
     title: String,
     /// The package's folder and which Land, till it's asked for.
     to_open: Option<(PathBuf, Option<String>)>,
-    opening: Option<Loading<Result<Editing, String>>>,
+    opening: Option<Loading<Opened>>,
     editing: Option<Editing>,
     /// The Land's terrain as the view draws it, the same each frame so it's read once.
     tiles: Option<Arc<Tiles>>,
     fly: Option<Fly>,
     /// Why it couldn't open the Land, or save it.
     problem: Option<String>,
+    /// Why the Land's biomes couldn't be read, so the biome tools can't work.
+    biome_problem: Option<String>,
+    /// How many biomes the view's table of them lists, to make it again as painting adds more;
+    /// None till it's made.
+    listed: Option<usize>,
     /// Asking whether to leave with changes not saved.
     leaving: bool,
     brush: Brush,
@@ -141,6 +149,8 @@ impl EditScreen {
             tiles: None,
             fly: None,
             problem: None,
+            biome_problem: None,
+            listed: None,
             leaving: false,
             brush: Brush::default(),
             stroking: false,
@@ -169,11 +179,13 @@ impl EditScreen {
         let mut screen = EditScreen {
             title: String::new(),
             to_open: None,
-            opening: Some(Loading::done(Ok(editing))),
+            opening: Some(Loading::done(Ok((editing, None)))),
             editing: None,
             tiles: None,
             fly: None,
             problem: None,
+            biome_problem: None,
+            listed: None,
             leaving: false,
             brush: Brush::default(),
             stroking: false,
@@ -199,17 +211,19 @@ impl EditScreen {
         screen
     }
 
-    /// Takes the Land once it's open.
-    fn opened(&mut self, ctx: &egui::Context) {
-        self.opened_with(Some(ctx));
+    /// Takes the Land once it's open, its biomes read from the packages in `packages`.
+    fn opened(&mut self, ctx: &egui::Context, packages: PathBuf) {
+        self.opened_with(Some((ctx, packages)));
     }
 
-    /// Starts opening the Land, with `ctx` to wake the window when it's done, or takes it once
-    /// it's open.
-    fn opened_with(&mut self, ctx: Option<&egui::Context>) {
-        if let (Some(ctx), Some((folder, land))) = (ctx, self.to_open.take()) {
+    /// Starts opening the Land, with a context to wake the window when it's done and the
+    /// packages its biomes are read from, or takes it once it's open.
+    fn opened_with(&mut self, starting: Option<(&egui::Context, PathBuf)>) {
+        if let (Some((ctx, packages)), Some((folder, land))) = (starting, self.to_open.take()) {
             self.opening = Some(Loading::start(ctx, move || {
-                Editing::open(&folder, land.as_deref())
+                let mut editing = Editing::open(&folder, land.as_deref())?;
+                let biomes = editing.read_biomes(&[packages]).err();
+                Ok((editing, biomes))
             }));
         }
         let Some(done) = self.opening.as_ref().and_then(Loading::take) else {
@@ -217,7 +231,8 @@ impl EditScreen {
         };
         self.opening = None;
         match done {
-            Ok(editing) => {
+            Ok((editing, biome_problem)) => {
+                self.biome_problem = biome_problem;
                 self.title = format!("Edit {} · {}", editing.slug(), editing.land());
                 let terrain = editing.terrain();
                 let bounds = terrain.bounds().unwrap_or([0.0; 4]);
@@ -225,8 +240,24 @@ impl EditScreen {
                 self.fly = Some(Fly::over(bounds, terrain.height_at(middle.0, middle.1)));
                 self.tiles = Some(Arc::new(Tiles::of(terrain.clone())));
                 self.editing = Some(editing);
+                self.show_biomes();
             }
             Err(e) => self.problem = Some(e),
+        }
+    }
+
+    /// Draws the cells as the Land's biomes list them, once they're read and whenever painting
+    /// lists more.
+    fn show_biomes(&mut self) {
+        let (Some(editing), Some(tiles)) = (&self.editing, &self.tiles) else {
+            return;
+        };
+        if self.listed == Some(editing.biomes_listed()) {
+            return;
+        }
+        if let Some((table, listed)) = editing.biome_table() {
+            tiles.set_biomes(table);
+            self.listed = Some(listed);
         }
     }
 
@@ -909,7 +940,8 @@ impl Screen for EditScreen {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
-        self.opened(ui.ctx());
+        self.opened(ui.ctx(), shared.folders.packages());
+        self.show_biomes();
         self.take_job();
         // Escape is Back, which asks first when there are changes not saved.
         let mut escaped = ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
