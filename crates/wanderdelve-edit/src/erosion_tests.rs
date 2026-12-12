@@ -253,3 +253,42 @@ fn erosion_says_how_far_along_it_is_and_stops_when_asked() {
     assert!(erosion::check(Some(&area[..2]), 4).is_err());
     assert!(erosion::check(None, 0).is_err());
 }
+
+#[test]
+fn a_run_steps_shows_the_ground_as_it_stands_and_finishes() {
+    let ground = land();
+    let area = [
+        [1200.0, 1200.0],
+        [2800.0, 1200.0],
+        [2800.0, 2800.0],
+        [1200.0, 2800.0],
+    ];
+    let mut run = erosion::Run::start(&ground, Some(&area), Style::Mountains, 6)
+        .unwrap()
+        .unwrap();
+    assert_eq!(run.progress(), 0.0);
+    let worn = run.preview(&ground);
+    assert!(!worn.is_empty(), "the rain's worn it before a step");
+    let mut steps = 0;
+    while run.step() {
+        steps += 1;
+    }
+    assert_eq!(steps, 6);
+    assert!(run.progress() < 1.0, "finishing is still to come");
+    let preview = run.preview(&ground);
+    assert!(preview.len() > 1000, "{} previewed", preview.len());
+    assert_ne!(preview, worn, "each step shows");
+    let done = run.finish(&ground);
+    let whole = erosion::heights(&ground, Some(&area), Style::Mountains, 6, &mut |_| true)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        done, whole,
+        "a run stepped by hand comes out as one run straight through"
+    );
+    assert!(
+        erosion::Run::start(&Ground::default(), None, Style::Hills, 6)
+            .unwrap()
+            .is_none()
+    );
+}
