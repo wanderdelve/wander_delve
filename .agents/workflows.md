@@ -20,7 +20,7 @@ The game's sounds come from the stock-sounds asset package, and its music from s
 
 `--edit <folder>` opens the editor on the package source in that folder, at its only Land or the one `--land <key>` names. It shows the Land's terrain alone in 3D, to fly over with the keys it names, with Undo, Redo and Save, which writes only what changed. Play-test saves, then plays the Land in the app among the packages in the data folder's `packages/`, as a throwaway character standing under the camera, on a save file in memory.
 
-`delvedit` is the editor on the command line, on package source in a folder; `cargo run -p wanderdelve-edit --bin delvedit -- --help` lists its commands. `get <folder> [kind] [id] [--land KEY]` prints what the package holds as JSON: the kinds it and its Lands hold, a kind's ids, a record, its manifest (`package`) or a Land's settings (`land`).
+`delvedit` is the editor on the command line, on package source in a folder; `cargo run -p wanderdelve-edit --bin delvedit -- --help` lists its commands. `get <folder> [kind] [id] [--land KEY]` prints what the package holds as JSON: the kinds it and its Lands hold, a kind's ids, a record, its manifest (`package`) or a Land's settings (`land`). `validate <folder> [--packages <folder>]` checks it as the compactor does and prints its problems, exiting 1 when there are any.
 
 To look the screens over without a window, `cargo test -p wanderdelve-client -- --ignored pictures` draws each one on the GPU into `target/screens/`.
 

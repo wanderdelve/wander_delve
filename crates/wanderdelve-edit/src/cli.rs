@@ -34,10 +34,34 @@ pub enum Command {
         #[arg(long, value_name = "KEY")]
         land: Option<String>,
     },
+    /// Checks the package as the compactor does, among the installed packages it needs, and
+    /// prints every problem, each saying where. Exits 1 when there are any.
+    Validate {
+        /// The package's source folder.
+        folder: PathBuf,
+        /// The installed packages it's checked among: the newest of each it depends on.
+        #[arg(long, default_value = "packages")]
+        packages: PathBuf,
+    },
+}
+
+/// What a command prints, and whether it found the package wanting, to exit 1.
+pub struct Printed {
+    pub text: String,
+    pub wanting: bool,
+}
+
+impl Printed {
+    fn json(value: &Value) -> Result<Printed> {
+        Ok(Printed {
+            text: serde_json::to_string_pretty(value)?,
+            wanting: false,
+        })
+    }
 }
 
 /// Runs a command: what it prints.
-pub fn run(cli: Cli) -> Result<String> {
+pub fn run(cli: Cli) -> Result<Printed> {
     match cli.command {
         Command::Get {
             folder,
@@ -45,7 +69,16 @@ pub fn run(cli: Cli) -> Result<String> {
             id,
             land,
         } => get(&folder, kind.as_deref(), id.as_deref(), land.as_deref()),
+        Command::Validate { folder, packages } => validate(&folder, &packages),
     }
+}
+
+fn validate(path: &std::path::Path, packages: &std::path::Path) -> Result<Printed> {
+    open(path)?;
+    let problems = wanderdelve_server::compact::compact(path, packages).problems;
+    let mut printed = Printed::json(&json!({ "problems": problems }))?;
+    printed.wanting = !problems.is_empty();
+    Ok(printed)
 }
 
 /// The package source in `folder`, which has to be one.
@@ -70,7 +103,7 @@ fn land_key(folder: &Folder, land: Option<&str>) -> Result<String> {
     }
 }
 
-fn get(path: &std::path::Path, kind: Option<&str>, id: Option<&str>, land: Option<&str>) -> Result<String> {
+fn get(path: &std::path::Path, kind: Option<&str>, id: Option<&str>, land: Option<&str>) -> Result<Printed> {
     let folder = open(path)?;
     let found = match kind {
         None => {
@@ -100,5 +133,5 @@ fn get(path: &std::path::Path, kind: Option<&str>, id: Option<&str>, land: Optio
             }
         }
     };
-    Ok(serde_json::to_string_pretty(&found)?)
+    Printed::json(&found)
 }

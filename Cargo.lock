@@ -5618,6 +5618,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "wanderdelve-ground",
+ "wanderdelve-server",
  "wanderdelve-source",
 ]
 

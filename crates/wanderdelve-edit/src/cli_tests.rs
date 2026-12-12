@@ -33,7 +33,7 @@ fn package(lands: &[&str]) -> tempfile::TempDir {
 /// What delvedit prints for `args`, read as JSON.
 fn delvedit(args: &[&str]) -> anyhow::Result<Value> {
     let cli = Cli::try_parse_from(std::iter::once("delvedit").chain(args.iter().copied()))?;
-    Ok(serde_json::from_str(&run(cli)?)?)
+    Ok(serde_json::from_str(&run(cli)?.text)?)
 }
 
 #[test]
@@ -88,4 +88,54 @@ fn a_folder_that_isnt_a_package_is_refused() {
     let dir = tempfile::tempdir().unwrap();
     let refused = delvedit(&["get", dir.path().to_str().unwrap()]).unwrap_err();
     assert!(refused.to_string().contains("isn't a package"), "{refused}");
+}
+
+#[test]
+fn validate_gives_the_compactors_problems_and_says_the_package_is_wanting() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut package = Package::new(Manifest::new("loose", "Loose"));
+    let table = json!({"id": "pocket", "name": "Pocket", "bands": [{"from": 1, "pools": [{"chance": 1, "items": ["marble"]}]}]});
+    package
+        .records
+        .insert("loot-tables", "pocket", table.as_object().unwrap().clone())
+        .unwrap();
+    package.write(dir.path()).unwrap();
+    let packages = tempfile::tempdir().unwrap();
+    let at = dir.path().to_str().unwrap();
+    let cli = Cli::try_parse_from([
+        "delvedit",
+        "validate",
+        at,
+        "--packages",
+        packages.path().to_str().unwrap(),
+    ])
+    .unwrap();
+    let printed = run(cli).unwrap();
+    let problems: Value = serde_json::from_str(&printed.text).unwrap();
+    let expected = wanderdelve_server::compact::compact(dir.path(), packages.path()).problems;
+    assert!(expected.iter().any(|p| p.contains("marble")), "{expected:?}");
+    assert_eq!(problems, json!({ "problems": expected }));
+    assert!(printed.wanting);
+}
+
+#[test]
+fn validate_finds_nothing_wrong_with_a_whole_package() {
+    let packages = tempfile::tempdir().unwrap();
+    let cli = Cli::try_parse_from([
+        "delvedit",
+        "validate",
+        wanderdelve_source::testing::folder()
+            .join("stock-sounds")
+            .to_str()
+            .unwrap(),
+        "--packages",
+        packages.path().to_str().unwrap(),
+    ])
+    .unwrap();
+    let printed = run(cli).unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(&printed.text).unwrap(),
+        json!({ "problems": [] })
+    );
+    assert!(!printed.wanting);
 }
