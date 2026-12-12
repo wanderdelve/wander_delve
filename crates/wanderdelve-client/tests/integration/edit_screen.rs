@@ -1,10 +1,10 @@
 //! The editor's view drawn on the GPU: its terrain, and the terrain again as it's changed.
 
 use wanderdelve_client::App;
-use wanderdelve_client::editor::Editing;
 use wanderdelve_client::screens::edit::EditScreen;
 use wanderdelve_client::screens::start::Start;
 use wanderdelve_client::testing::{self, fileless};
+use wanderdelve_edit::Editing;
 use wanderdelve_source::land::{Chunk, Land};
 use wanderdelve_source::{Manifest, Package};
 

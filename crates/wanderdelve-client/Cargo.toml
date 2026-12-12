@@ -34,6 +34,7 @@ tracing = "0.1.44"
 tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
 
 wanderdelve-bots = { version = "0.1.0", path = "../wanderdelve-bots" }
+wanderdelve-edit = { version = "0.1.0", path = "../wanderdelve-edit" }
 wanderdelve-game = { version = "0.1.0", path = "../wanderdelve-game" }
 wanderdelve-ground = { version = "0.1.0", path = "../wanderdelve-ground" }
 wanderdelve-nav = { version = "0.1.0", path = "../wanderdelve-nav" }

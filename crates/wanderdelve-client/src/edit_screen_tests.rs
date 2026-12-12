@@ -3,10 +3,10 @@ use wanderdelve_source::land::{Chunk, Land};
 use wanderdelve_source::{Manifest, Package};
 
 use crate::App;
-use crate::editor::Editing;
 use crate::screens::edit::{EditScreen, HINT};
 use crate::screens::start::Start;
 use crate::testing::{self, click, disabled, fileless, wait_for};
+use wanderdelve_edit::Editing;
 
 /// A package's source folder in a temp dir, with Land `main`, one flat chunk.
 fn package() -> tempfile::TempDir {

@@ -1,12 +1,10 @@
-//! A Land's ground as the editor holds it, drawn as terrain alone: its heights, with no paint,
-//! water, objects or caves. Drawing reads it on its own thread while the editor changes it, and
-//! hears which tiles changed (`TileSource::changed`).
+//! A Land's ground as the editor holds it, shared with whatever draws it: the app's view reads
+//! it on its own thread while the editor changes it, and hears which tiles changed.
 
 use std::collections::BTreeSet;
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Mutex, RwLock};
 
-use wanderdelve_ground::{Biomes, CELL_CORNERS, CELL_FT, DrawnTile, TILE_CELLS};
-use wanderdelve_render::ground::TileSource;
+use wanderdelve_ground::{CELL_CORNERS, CELL_FT, TILE_CELLS};
 use wanderdelve_source::edit::Corner;
 use wanderdelve_source::grid::{CELLS, CORNERS};
 use wanderdelve_source::land::Ground;
@@ -15,7 +13,6 @@ use wanderdelve_source::land::Ground;
 pub struct Terrain {
     ground: RwLock<Ground>,
     changed: Mutex<BTreeSet<(i64, i64)>>,
-    biomes: Arc<Biomes>,
 }
 
 impl Terrain {
@@ -23,7 +20,6 @@ impl Terrain {
         Terrain {
             ground: RwLock::new(ground),
             changed: Mutex::new(BTreeSet::new()),
-            biomes: Arc::new(Biomes::default()),
         }
     }
 
@@ -51,6 +47,13 @@ impl Terrain {
         f(&mut self.ground.write().expect("the editor's ground"))
     }
 
+    /// The tiles changed since it was last asked, in order.
+    pub fn take_changed(&self) -> Vec<(i64, i64)> {
+        std::mem::take(&mut *self.changed.lock().expect("the editor's changed tiles"))
+            .into_iter()
+            .collect()
+    }
+
     /// Where the ground is, in feet: its chunks' west, north, east and south edges, or None for
     /// ground with no chunks.
     pub fn bounds(&self) -> Option<[f64; 4]> {
@@ -64,10 +67,10 @@ impl Terrain {
             Some([west, north, east, south].map(|e| f64::from(e) * size))
         })
     }
-}
 
-impl TileSource for Terrain {
-    fn tile(&self, tx: i64, tz: i64) -> Option<DrawnTile> {
+    /// Tile (tx, tz)'s corner heights in feet, `CELL_CORNERS` a side, row by row, or None off the
+    /// ground.
+    pub fn tile_heights(&self, tx: i64, tz: i64) -> Option<Vec<f32>> {
         let per = (CELLS / TILE_CELLS) as i64;
         let (cx, cz) = (tx.div_euclid(per), tz.div_euclid(per));
         let (ti, tj) = (tx.rem_euclid(per) as usize, tz.rem_euclid(per) as usize);
@@ -80,26 +83,12 @@ impl TileSource for Terrain {
                 heights.push(*chunk.heights.get((gj + j) * CORNERS + gi + i) as f32 / 4.0);
             }
         }
-        Some(DrawnTile {
-            biomes: self.biomes.clone(),
-            heights,
-            terrain: vec![0; TILE_CELLS * TILE_CELLS],
-            level: None,
-            kind: Vec::new(),
-            flow: None,
-            paint: None,
-            mouth: None,
-            road: None,
-        })
+        Some(heights)
     }
 
-    fn changed(&self) -> Vec<(i64, i64)> {
-        std::mem::take(&mut *self.changed.lock().expect("the editor's changed tiles"))
-            .into_iter()
-            .collect()
-    }
-
-    fn ground_height(&self, x: f64, z: f64) -> Option<f64> {
+    /// The ground's height at (x, z) in feet, blended between the corners round it, or None off
+    /// the ground.
+    pub fn height_at(&self, x: f64, z: f64) -> Option<f64> {
         let (gx, gz) = (x / CELL_FT, z / CELL_FT);
         let (i, j) = (gx.floor(), gz.floor());
         let (fx, fz) = (gx - i, gz - j);

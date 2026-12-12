@@ -4,16 +4,18 @@
 use std::path::{Path, PathBuf};
 
 use egui::{Key, Modifiers, PointerButton};
-use wanderdelve_render::ground::TileSource;
+use std::sync::Arc;
+
 use wanderdelve_render::sky::Sky;
 
-use crate::editor::Editing;
 use crate::editor::fly::{Fly, Moving};
+use crate::editor::tiles::Tiles;
 use crate::loading::Loading;
 use crate::screen::{Nav, Screen};
 use crate::screens::playing::{PlayingScreen, Starter};
 use crate::solo::Host;
 use crate::{Shared, WorldView, theme};
+use wanderdelve_edit::Editing;
 use wanderdelve_world::World;
 
 /// What the view tells you of flying it.
@@ -27,6 +29,8 @@ pub struct EditScreen {
     to_open: Option<(PathBuf, Option<String>)>,
     opening: Option<Loading<Result<Editing, String>>>,
     editing: Option<Editing>,
+    /// The Land's terrain as the view draws it, the same each frame so it's read once.
+    tiles: Option<Arc<Tiles>>,
     fly: Option<Fly>,
     /// Why it couldn't open the Land, or save it.
     problem: Option<String>,
@@ -43,6 +47,7 @@ impl EditScreen {
             to_open: Some((folder.to_path_buf(), land)),
             opening: None,
             editing: None,
+            tiles: None,
             fly: None,
             problem: None,
             leaving: false,
@@ -56,6 +61,7 @@ impl EditScreen {
             to_open: None,
             opening: Some(Loading::done(Ok(editing))),
             editing: None,
+            tiles: None,
             fly: None,
             problem: None,
             leaving: false,
@@ -87,7 +93,8 @@ impl EditScreen {
                 let terrain = editing.terrain();
                 let bounds = terrain.bounds().unwrap_or([0.0; 4]);
                 let middle = ((bounds[0] + bounds[2]) / 2.0, (bounds[1] + bounds[3]) / 2.0);
-                self.fly = Some(Fly::over(bounds, terrain.ground_height(middle.0, middle.1)));
+                self.fly = Some(Fly::over(bounds, terrain.height_at(middle.0, middle.1)));
+                self.tiles = Some(Arc::new(Tiles::of(terrain.clone())));
                 self.editing = Some(editing);
             }
             Err(e) => self.problem = Some(e),
@@ -160,7 +167,7 @@ impl EditScreen {
         let folder = editing.folder().to_path_buf();
         let land = editing.land().to_string();
         let (x, z) = (f64::from(fly.at.x), f64::from(fly.at.z));
-        let y = editing.terrain().ground_height(x, z).unwrap_or(0.0);
+        let y = editing.terrain().height_at(x, z).unwrap_or(0.0);
         let packages = packages.to_path_buf();
         let start: Starter = Box::new(move || {
             let world =
@@ -206,7 +213,7 @@ impl EditScreen {
         let terrain = editing.terrain().clone();
         let below = |fly: &Fly| {
             terrain
-                .ground_height(f64::from(fly.at.x), f64::from(fly.at.z))
+                .height_at(f64::from(fly.at.x), f64::from(fly.at.z))
                 .map(|h| h as f32)
         };
         if response.dragged_by(PointerButton::Secondary) {
@@ -250,7 +257,10 @@ impl EditScreen {
             size: ((rect.width() * scale) as u32, (rect.height() * scale) as u32),
             camera: fly.camera(rect.width() / rect.height().max(1.0)),
             sky: Sky::day(),
-            ground: Some(terrain),
+            ground: self
+                .tiles
+                .clone()
+                .map(|t| t as wanderdelve_render::ground::loader::Shared),
             particles: None,
             shapes: None,
             figures: None,

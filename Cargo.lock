@@ -5569,6 +5569,7 @@ dependencies = [
  "tungstenite 0.30.0",
  "wanderdelve-bots",
  "wanderdelve-client",
+ "wanderdelve-edit",
  "wanderdelve-game",
  "wanderdelve-ground",
  "wanderdelve-nav",
@@ -5606,6 +5607,18 @@ dependencies = [
  "wanderdelve-rules",
  "wanderdelve-source",
  "wanderdelve-world",
+]
+
+[[package]]
+name = "wanderdelve-edit"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "serde_json",
+ "tempfile",
+ "wanderdelve-ground",
+ "wanderdelve-source",
 ]
 
 [[package]]
