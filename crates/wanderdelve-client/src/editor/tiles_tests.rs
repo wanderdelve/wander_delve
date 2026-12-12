@@ -4,7 +4,7 @@ use wanderdelve_edit::terrain::Terrain;
 use wanderdelve_render::ground::TileSource;
 use wanderdelve_source::land::{Chunk, Ground};
 
-use super::tiles::Tiles;
+use super::tiles::{MISSING, Tiles};
 
 fn tiles() -> (Arc<Terrain>, Tiles) {
     let mut ground = Ground::default();
@@ -93,7 +93,7 @@ fn its_tiles_cells_are_the_terrains_biomes_drawn_again_when_they_change() {
 }
 
 #[test]
-fn it_draws_whats_placed_once_it_knows_the_objects_standing_on_the_ground() {
+fn it_draws_whats_placed_once_it_knows_the_objects_standing_on_the_ground_and_missing_kinds_as_pink_boxes() {
     use wanderdelve_source::placements::{Placement, Placements};
     let mut ground = Ground::default();
     ground.insert(0, 0, Chunk::flat(40));
@@ -109,8 +109,12 @@ fn it_draws_whats_placed_once_it_knows_the_objects_standing_on_the_ground() {
         tiles.placed_objects(1, 0).is_empty(),
         "nothing to draw them from yet"
     );
+    let mut catalogue = wanderdelve_render::objects::Catalogue::default();
+    let fir = br##"{"palette": [{"color": "#204020"}], "pieces": []}"##;
+    let fir = wanderdelve_render::objects::recipe::Recipe::parse(fir).unwrap();
+    catalogue.recipes.insert("own:fir".into(), Arc::new(fir));
     tiles.set_objects(super::tiles::Drawn {
-        catalogue: Arc::default(),
+        catalogue: Arc::new(catalogue),
         objects: Arc::default(),
         slug: "own".into(),
     });
@@ -119,6 +123,16 @@ fn it_draws_whats_placed_once_it_knows_the_objects_standing_on_the_ground() {
     assert_eq!(drawn[0].kind, "own:fir");
     assert_eq!(drawn[0].at, [600.0, 11.5, 20.0]);
     assert!((drawn[0].yaw - std::f64::consts::FRAC_PI_2).abs() < 1e-9);
-    assert_eq!(tiles.placed_objects(0, 0)[0].kind, "other:rock");
-    assert!(tiles.object_recipe("own:fir").is_none());
+    assert!(tiles.object_recipe("own:fir").is_some());
+    let rock = &tiles.placed_objects(0, 0)[0];
+    assert_eq!(
+        (rock.kind.as_str(), rock.height),
+        (MISSING, 2.0),
+        "no package has it"
+    );
+    let pink = tiles.object_recipe(MISSING).expect("a box");
+    assert_eq!(
+        (pink.palette[0].color.as_str(), pink.pieces[0].kind.as_str()),
+        ("#ff40c0", "box")
+    );
 }

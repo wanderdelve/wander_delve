@@ -1,6 +1,6 @@
 //! The editor's terrain as the renderer draws it: heights, still water, each cell's biome and the
 //! paint on it, and the trees and objects placed on it, with no caves, and the tiles it changed
-//! drawn again.
+//! drawn again. An object whose kind no package has is drawn as a pink box.
 
 use std::sync::{Arc, Mutex};
 
@@ -13,6 +13,25 @@ use wanderdelve_render::objects::Catalogue;
 use wanderdelve_render::objects::images::Image;
 use wanderdelve_render::objects::pictures::Picture;
 use wanderdelve_render::objects::recipe::Recipe;
+
+/// The kind a placement whose kind no package has is drawn as.
+pub const MISSING: &str = "~missing";
+/// How big the box a missing kind's drawn as is, ft.
+const MISSING_FT: f64 = 2.0;
+
+/// The pink box a missing kind's drawn as, standing on its foot.
+fn missing_box() -> Arc<Recipe> {
+    static BOX: std::sync::OnceLock<Arc<Recipe>> = std::sync::OnceLock::new();
+    BOX.get_or_init(|| {
+        let half = MISSING_FT / 2.0;
+        let json = serde_json::json!({
+            "palette": [{ "color": "#ff40c0" }],
+            "pieces": [{ "type": "box", "size": [MISSING_FT, MISSING_FT, MISSING_FT], "at": [0.0, half, 0.0] }],
+        });
+        Arc::new(serde_json::from_value(json).expect("the missing kind's box"))
+    })
+    .clone()
+}
 
 /// What the trees and objects are drawn from: their definitions, their kinds' heights, and the
 /// package whose bare ids the placements use.
@@ -101,8 +120,12 @@ impl TileSource for Tiles {
                     Some(y) => y,
                     None => self.terrain.height_at(p.x(), p.z())? + p.lift,
                 };
+                let (kind, height) = match drawn.catalogue.recipes.contains_key(&kind) {
+                    true => (kind.clone(), drawn.objects.height(&kind)),
+                    false => (MISSING.to_string(), MISSING_FT),
+                };
                 Some(PlacedObject {
-                    height: drawn.objects.height(&kind),
+                    height,
                     kind,
                     at: [p.x(), y, p.z()],
                     yaw: p.turn.to_radians(),
@@ -115,6 +138,9 @@ impl TileSource for Tiles {
     }
 
     fn object_recipe(&self, kind: &str) -> Option<Arc<Recipe>> {
+        if kind == MISSING {
+            return Some(missing_box());
+        }
         self.drawn()?.catalogue.recipes.get(kind).cloned()
     }
 
