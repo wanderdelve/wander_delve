@@ -601,3 +601,95 @@ fn the_grow_tool_grows_a_biomes_region_and_regrows_and_undoes_it() {
     click(&mut harness, "Save (Ctrl+S)");
     assert!(placed(&hills).is_empty(), "each growing undoes whole");
 }
+
+/// Package `hills` needing `bio`, as `with_biomes` makes them, `bio` with a post in its props and
+/// a variant set of two firs in its trees, opened with its packages read.
+fn with_objects() -> (tempfile::TempDir, Editing) {
+    use serde_json::json;
+    let (dir, installed) = with_biomes();
+    let root = installed.join("bio/assets/objects");
+    std::fs::create_dir_all(&root).unwrap();
+    let objects = [
+        ("post", json!({"name": "post", "collection": "props"})),
+        (
+            "fir1",
+            json!({"name": "fir 1", "collection": "trees", "set": "fir"}),
+        ),
+        (
+            "fir2",
+            json!({"name": "fir 2", "collection": "trees", "set": "fir"}),
+        ),
+    ];
+    for (id, mut meta) in objects {
+        meta["file"] = json!(format!("{id}.object.json"));
+        std::fs::write(root.join(format!("{id}.json")), meta.to_string()).unwrap();
+        let def = json!({"footprint": {"circle": 1.0}, "height": 6});
+        std::fs::write(root.join(format!("{id}.object.json")), def.to_string()).unwrap();
+    }
+    let mut editing = Editing::open(&dir.path().join("hills"), None).unwrap();
+    editing.read_biomes(&[installed]).unwrap();
+    (dir, editing)
+}
+
+/// What's placed on the Land as it's saved.
+fn placed(dir: &std::path::Path) -> Vec<wanderdelve_source::placements::Placement> {
+    let read = Package::read(dir).unwrap();
+    read.lands["main"].placements.all().cloned().collect()
+}
+
+#[test]
+fn the_object_tool_places_a_kind_from_the_library_a_click_each_and_undoes_each() {
+    let (dir, editing) = with_objects();
+    let hills = dir.path().join("hills");
+    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
+    harness.run();
+    let at = middle(&harness);
+    click(&mut harness, "Object");
+    wait_for(&mut harness, "None used yet");
+    harness.get_by_label("Turn at random").click();
+    click(&mut harness, "Library…");
+    click(&mut harness, "bio: props");
+    click(&mut harness, "post");
+    harness.run();
+    assert!(
+        harness.query_by_label("bio: props").is_none(),
+        "choosing closes the library"
+    );
+    hold(&mut harness, at);
+    hold(&mut harness, at + egui::vec2(40.0, 0.0));
+    click(&mut harness, "Save (Ctrl+S)");
+    let posts = placed(&hills);
+    assert_eq!(posts.len(), 2);
+    assert!(
+        posts
+            .iter()
+            .all(|p| p.kind == "bio:post" && p.by_hand && p.scale == 1.0)
+    );
+    assert!(harness.query_by_label("None used yet").is_none());
+    assert!(harness.query_by_label("post").is_some(), "in the strip");
+    click(&mut harness, "Undo (Ctrl+Z)");
+    click(&mut harness, "Save (Ctrl+S)");
+    assert_eq!(placed(&hills).len(), 1, "each placing undoes alone");
+}
+
+#[test]
+fn a_variant_set_places_another_of_its_variants_after_each_at_the_size_the_keys_set() {
+    let (dir, editing) = with_objects();
+    let hills = dir.path().join("hills");
+    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
+    harness.run();
+    let at = middle(&harness);
+    click(&mut harness, "Object");
+    click(&mut harness, "Library…");
+    click(&mut harness, "bio: trees");
+    click(&mut harness, "fir");
+    harness.key_press(egui::Key::CloseBracket);
+    for n in 0..4 {
+        hold(&mut harness, at + egui::vec2(30.0 * n as f32, 0.0));
+    }
+    click(&mut harness, "Save (Ctrl+S)");
+    let kinds: Vec<String> = placed(&hills).into_iter().map(|p| p.kind).collect();
+    assert_eq!(kinds.len(), 4);
+    assert!(placed(&hills).iter().all(|p| p.scale == 1.16), "] grows them");
+    assert!(kinds.contains(&"bio:fir1".to_string()) && kinds.contains(&"bio:fir2".to_string()));
+}

@@ -24,10 +24,11 @@ pub enum Tool {
     Climate,
     Paint,
     Grow,
+    Object,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 15] = [
+    pub const ALL: [Tool; 16] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
@@ -43,6 +44,7 @@ impl Tool {
         Tool::Climate,
         Tool::Paint,
         Tool::Grow,
+        Tool::Object,
     ];
 
     pub fn name(self) -> &'static str {
@@ -62,6 +64,7 @@ impl Tool {
             Tool::Climate => "Climates",
             Tool::Paint => "Paint",
             Tool::Grow => "Grow",
+            Tool::Object => "Object",
         }
     }
 
@@ -85,6 +88,7 @@ impl Tool {
             Tool::Climate => "Click points round ground and Add area to give it another climate",
             Tool::Paint => "Hold the left button to paint a look on the ground, or erase painting by hand",
             Tool::Grow => "Fills an area, or a biome's region, with the trees and objects its biomes grow",
+            Tool::Object => "Click to place the object chosen  ·  C and V turn it  ·  [ and ] size it",
         }
     }
 
@@ -94,6 +98,11 @@ impl Tool {
             self,
             Tool::Ramp | Tool::Ridge | Tool::Fill | Tool::Drain | Tool::Valleys | Tool::Erode | Tool::Flow
         )
+    }
+
+    /// Whether it places or picks objects, not shaping the ground.
+    pub fn places(self) -> bool {
+        matches!(self, Tool::Object)
     }
 
     /// Whether it erodes an area, laid by clicks round it.
@@ -181,7 +190,8 @@ impl Brush {
             | Tool::Biome
             | Tool::Climate
             | Tool::Paint
-            | Tool::Grow => None,
+            | Tool::Grow
+            | Tool::Object => None,
         }
     }
 

@@ -8,6 +8,8 @@ use wanderdelve_source::placements::{Placement, TURN_STEP};
 pub const RECENT: usize = 12;
 /// The least and most size it places at.
 pub const SIZES: (f64, f64) = (0.25, 5.0);
+/// How much `[` and `]` shrink and grow the size, as a factor.
+pub const SIZE_STEP: f64 = 1.16;
 
 /// The Object tool's state.
 pub struct ObjectTool {
@@ -24,6 +26,8 @@ pub struct ObjectTool {
     pub random_turn: bool,
     /// The next one's turn, degrees.
     pub turn: f64,
+    /// The next one's size, rolled ahead so the ghost shows it.
+    next: f64,
     /// Whether the library's open.
     pub library_open: bool,
     rolls: u64,
@@ -39,6 +43,7 @@ impl Default for ObjectTool {
             scale_to: 1.2,
             random_turn: true,
             turn: 0.0,
+            next: 1.0,
             library_open: false,
             rolls: 0x9e37_79b9_7f4a_7c15,
         };
@@ -61,9 +66,24 @@ impl ObjectTool {
         (self.roll() * 64.0).floor() * TURN_STEP
     }
 
-    /// Chooses kind `kind` to place.
+    /// Chooses kind `kind` to place, at its own size, as the old editor did.
     pub fn arm(&mut self, kind: &str) {
         self.kind = Some(kind.to_string());
+        (self.scale, self.vary) = (1.0, false);
+        self.resized();
+    }
+
+    /// Rolls the next one's size again, after the size or its range changed.
+    pub fn resized(&mut self) {
+        self.next = self.size();
+    }
+
+    /// Grows the size, and the range's other end, by `steps` steps, shrinking for fewer than 0.
+    pub fn grow(&mut self, steps: i32) {
+        let by = SIZE_STEP.powi(steps);
+        self.scale = (self.scale * by).clamp(SIZES.0, SIZES.1);
+        self.scale_to = (self.scale_to * by).clamp(SIZES.0, SIZES.1);
+        self.resized();
     }
 
     /// Turns the next one by `deg` degrees.
@@ -83,16 +103,16 @@ impl ObjectTool {
         ((size * 100.0).round() / 100.0).clamp(SIZES.0, SIZES.1)
     }
 
-    /// What a click at [x, z] places, its kind named as package `own` names it, or None with no
-    /// kind chosen.
-    pub fn placement(&mut self, at: [f64; 2], own: &str) -> Option<Placement> {
+    /// What a click at [x, z] places, as the ghost under the pointer shows it, its kind named as
+    /// package `own` names it, or None with no kind chosen.
+    pub fn placement(&self, at: [f64; 2], own: &str) -> Option<Placement> {
         let kind = self.kind.clone()?;
         let named = kind
             .strip_prefix(own)
             .and_then(|k| k.strip_prefix(':'))
             .unwrap_or(&kind);
         let mut p = Placement::new(named, at[0], at[1]);
-        p.scale = self.size();
+        p.scale = self.next;
         p.turn = self.turn;
         Some(p)
     }
@@ -116,5 +136,6 @@ impl ObjectTool {
         if self.random_turn {
             self.turn = self.rolled_turn();
         }
+        self.resized();
     }
 }

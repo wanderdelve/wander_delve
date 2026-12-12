@@ -18,6 +18,7 @@ use crate::editor::brush::{Brush, Tool, radii};
 use crate::editor::flow;
 use crate::editor::fly::{Fly, Moving};
 use crate::editor::grow_tool::{GrowTool, Over};
+use crate::editor::object_tool::ObjectTool;
 use crate::editor::paint_tool::PaintTool;
 use crate::editor::pick::ground_hit;
 use crate::editor::polygon::Polygon;
@@ -35,8 +36,10 @@ use wanderdelve_edit::biomes::kinds::Kind as GroundKind;
 use wanderdelve_edit::erosion::flow::Flow;
 use wanderdelve_edit::erosion::job::{Job, Stage};
 use wanderdelve_edit::erosion::{Pass, Style};
+use wanderdelve_edit::growing::Objects;
 use wanderdelve_edit::water::Kind;
 use wanderdelve_render::camera::Camera;
+use wanderdelve_render::objects::Catalogue;
 use wanderdelve_world::World;
 
 /// What the view tells you of flying it.
@@ -128,7 +131,14 @@ pub struct EditScreen {
     grow: GrowTool,
     /// The looks of the biome under the cursor, which the Paint tool lists first.
     biome_looks: Vec<String>,
+    /// The Object tool: what it places and how.
+    object: ObjectTool,
+    /// The objects the packages have, once read, and what draws them, for their thumbnails.
+    objects: Option<Arc<Objects>>,
+    catalogue: Option<Arc<Catalogue>>,
 }
+
+mod objects;
 
 /// The Flow tool's overlay, where it was made round and the edits of the flow it shows.
 struct FlowShown {
@@ -264,6 +274,9 @@ impl EditScreen {
             paint: PaintTool::default(),
             grow: GrowTool::default(),
             biome_looks: Vec::new(),
+            object: ObjectTool::default(),
+            objects: None,
+            catalogue: None,
         }
     }
 
@@ -306,6 +319,9 @@ impl EditScreen {
             paint: PaintTool::default(),
             grow: GrowTool::default(),
             biome_looks: Vec::new(),
+            object: ObjectTool::default(),
+            objects: None,
+            catalogue: None,
         };
         screen.opened_with(None);
         screen
@@ -344,6 +360,7 @@ impl EditScreen {
                 self.fly = Some(Fly::over(bounds, terrain.height_at(middle.0, middle.1)));
                 let tiles = Tiles::of(terrain.clone());
                 if let Some(drawn) = drawn {
+                    self.catalogue = Some(drawn.catalogue.clone());
                     tiles.set_objects(drawn);
                 }
                 self.tiles = Some(Arc::new(tiles));
@@ -556,7 +573,7 @@ impl EditScreen {
 
     /// The rows of ground tools: which tool, then its settings, such as the brush's size and
     /// strength, and the steepness overlay.
-    fn tools(&mut self, ui: &mut egui::Ui) {
+    fn tools(&mut self, ui: &mut egui::Ui, shared: &mut Shared) {
         if self.editing.is_none() {
             return;
         }
@@ -596,6 +613,10 @@ impl EditScreen {
             }
             if self.brush.tool == Tool::Grow {
                 self.grow_tools(ui);
+                return;
+            }
+            if self.brush.tool == Tool::Object {
+                self.object_tools(ui, shared);
                 return;
             }
             if self.brush.tool == Tool::Flow {
@@ -1071,6 +1092,9 @@ impl EditScreen {
         if save {
             self.save();
         }
+        if self.brush.tool == Tool::Object {
+            self.object_keys(ui);
+        }
     }
 
     /// The terrain in 3D, flown over, filling what's left of the screen.
@@ -1316,12 +1340,15 @@ impl EditScreen {
                 How::Area => {}
             }
         }
+        let hit = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
+        self.place_object(hit, pressed && response.hovered());
         let editing = self.editing.as_mut().expect("open");
         if self.brush.tool != Tool::Ridge
             && self.brush.tool != Tool::Biome
             && self.brush.tool != Tool::Climate
             && self.brush.tool != Tool::Paint
             && self.brush.tool != Tool::Grow
+            && !self.brush.tool.places()
             && !self.brush.tool.erodes()
             && pressed
             && response.hovered()
@@ -1393,8 +1420,10 @@ impl EditScreen {
             Tool::Climate => false,
             _ => true,
         };
-        let ringed =
-            !matches!(self.brush.tool, Tool::Ridge | Tool::Flow) && !self.brush.tool.erodes() && biome_ring;
+        let ringed = !matches!(self.brush.tool, Tool::Ridge | Tool::Flow)
+            && !self.brush.tool.erodes()
+            && !self.brush.tool.places()
+            && biome_ring;
         if let Some(at) = cursor.filter(|_| ringed) {
             // Water fills from a point, so its tools mark the point, not a brush's size.
             let water = matches!(self.brush.tool, Tool::Fill | Tool::Drain);
@@ -1582,7 +1611,8 @@ impl Screen for EditScreen {
                 ui.label("Opening the Land…");
             });
         }
-        self.tools(ui);
+        self.tools(ui, shared);
+        self.object_window(ui.ctx(), shared);
         self.keys(ui);
         self.view(ui, shared);
         if self.leaving {

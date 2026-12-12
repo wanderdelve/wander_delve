@@ -1,4 +1,4 @@
-use super::object_tool::{ObjectTool, RECENT};
+use super::object_tool::{ObjectTool, RECENT, SIZES};
 
 #[test]
 fn nothing_is_placed_till_a_kind_is_chosen_and_its_own_packages_kinds_go_by_bare_id() {
@@ -41,6 +41,7 @@ fn sizes_roll_within_the_range_and_turns_at_random_in_64ths() {
     let mut tool = ObjectTool::default();
     tool.arm("s:rock");
     (tool.vary, tool.scale, tool.scale_to) = (true, 0.5, 2.0);
+    tool.resized();
     let mut sizes = Vec::new();
     let mut turns = std::collections::BTreeSet::new();
     for _ in 0..50 {
@@ -60,4 +61,27 @@ fn sizes_roll_within_the_range_and_turns_at_random_in_64ths() {
     tool.turn = 350.0;
     tool.turn_by(22.5);
     assert_eq!(tool.turn, 12.5);
+}
+
+#[test]
+fn the_ghost_shows_the_size_placed_next_and_arming_starts_at_the_kinds_own_size() {
+    let mut tool = ObjectTool::default();
+    tool.arm("s:rock");
+    (tool.vary, tool.scale, tool.scale_to) = (true, 0.5, 4.0);
+    tool.resized();
+    for _ in 0..10 {
+        let ghost = tool.placement([0.0, 0.0], "s").unwrap();
+        assert_eq!(tool.placement([5.0, 5.0], "s").unwrap().scale, ghost.scale);
+        tool.placed(&[]);
+    }
+    tool.arm("s:post");
+    assert_eq!((tool.scale, tool.vary), (1.0, false));
+    assert_eq!(tool.placement([0.0, 0.0], "s").unwrap().scale, 1.0);
+    tool.grow(1);
+    assert_eq!(tool.placement([0.0, 0.0], "s").unwrap().scale, 1.16);
+    tool.grow(-100);
+    assert_eq!(
+        (tool.scale, tool.placement([0.0, 0.0], "s").unwrap().scale),
+        (SIZES.0, SIZES.0)
+    );
 }
