@@ -33,6 +33,7 @@ use wanderdelve_source::placements::CHUNK_FT;
 
 pub use eroder::Style;
 use eroder::{BREACH_FT, Eroder, Grid, Tuning, breach_pits, hold_of};
+use noise::fbm;
 
 /// How far in from an area's edge its change eases in over, feet.
 pub const FEATHER_FT: f64 = 200.0;
@@ -589,6 +590,11 @@ pub fn changes(
 /// themselves, and the ground takes them, smooth, losing its own detail. The pits that leaves no
 /// deeper than `BREACH_FT` are breached, each cut widened a cell each side so it reads on coarser
 /// grids too.
+/// How far the broad pass's surface is pushed about as it's laid, feet, and over how far.
+const WARP_FT: f64 = 220.0;
+const WARP_WAVE_FT: f64 = 1800.0;
+const WARP_SEED: i32 = 0x3a11;
+
 fn laid(
     ground: &Ground,
     coarse: &Lattice,
@@ -635,7 +641,16 @@ fn laid(
             now[k] = height_at(ground, x, z);
             let sea = sea_at(ground, x, z);
             let within = inside(x, z) && !sea;
-            let d = if within {
+            let d = if within && whole {
+                // The broad pass's surface is read from a place pushed about by noise, so its
+                // valleys, which run straight along its lattice, wind.
+                let wx = x + WARP_FT * fbm(x, z, WARP_SEED, WARP_WAVE_FT, 2);
+                let wz = z + WARP_FT * fbm(x, z, WARP_SEED + 1, WARP_WAVE_FT, 2);
+                let (u, v) = ((wx - coarse.x0) / coarse.cell, (wz - coarse.z0) / coarse.cell);
+                let (c, r) = (u.floor() as i64, v.floor() as i64);
+                let row = |r: i64| spline(at(c - 1, r), at(c, r), at(c + 1, r), at(c + 2, r), u - c as f64);
+                spline(row(r - 1), row(r), row(r + 1), row(r + 2), v - r as f64)
+            } else if within {
                 spline(
                     column(r - 1, i),
                     column(r, i),
