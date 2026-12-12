@@ -354,8 +354,8 @@ fn name_as_seen(fields: &mut Map<String, Value>, seen: &dyn Fn(&str) -> String) 
     }
 }
 
-/// The world's records of kind `kind` whose ids have no folders in them, in order of id.
-/// As `top`, of every package the World is played among (`Source::all_records`).
+/// The records of kind `kind` of every package the World is played among (`Source::all_records`)
+/// whose own ids have no folders in them.
 fn every(source: &Source, kind: &str) -> Vec<(String, Value)> {
     source
         .all_records(kind)
@@ -364,6 +364,7 @@ fn every(source: &Source, kind: &str) -> Vec<(String, Value)> {
         .collect()
 }
 
+/// The World's own records of kind `kind` whose ids have no folders in them, in order of id.
 fn top(source: &Source, kind: &str) -> Vec<(String, Value)> {
     source
         .records(kind)

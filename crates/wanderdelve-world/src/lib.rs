@@ -274,19 +274,18 @@ struct Settings {
 impl World {
     /// Reads the World package in a folder or release zip, alone: one that needs no other package.
     pub fn open(path: &Path) -> Result<Self, Error> {
-        if !wanderdelve_source::files::is_package(path) {
-            return Err(Error::Package(format!("{} isn't a package", path.display())));
-        }
-        let set = wanderdelve_source::PackageSet::open(&[path.to_path_buf()])
-            .map_err(|e| Error::Package(e.to_string()))?;
-        let slug = set.members()[0].slug().to_string();
-        Self::read_package(Arc::new(set), &slug)
+        Self::open_in(path, &[])
     }
 
     /// Reads the world at `path` as `open` does, a World package among the packages in folder
     /// `packages` it needs (`PackageSet::among`): the newest of each that meets what's needed. No
     /// other package there is played.
     pub fn open_among(path: &Path, packages: &Path) -> Result<Self, Error> {
+        Self::open_in(path, &[packages.to_path_buf()])
+    }
+
+    /// Reads the World package at `path` among what it needs of the packages in folders `dirs`.
+    fn open_in(path: &Path, dirs: &[std::path::PathBuf]) -> Result<Self, Error> {
         if !wanderdelve_source::files::is_package(path) {
             return Err(Error::Package(format!("{} isn't a package", path.display())));
         }
@@ -295,7 +294,7 @@ impl World {
             &wanderdelve_source::files::Folder::open(path).map_err(package)?,
         )
         .map_err(package)?;
-        let set = wanderdelve_source::PackageSet::among(path, &[packages.to_path_buf()]).map_err(package)?;
+        let set = wanderdelve_source::PackageSet::among(path, dirs).map_err(package)?;
         Self::read_package(Arc::new(set), &own.slug)
     }
 
