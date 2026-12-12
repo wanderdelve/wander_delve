@@ -22,15 +22,18 @@ use crate::biomes::seeds::{BY_GROUND, PAINTED, SeedMap};
 #[derive(Debug, Default)]
 pub struct Surface {
     /// The Land's `biomes.json`: the biomes its cells keep, by place.
-    list: Vec<Option<String>>,
+    pub(crate) list: Vec<Option<String>>,
     /// Every biome its packages have.
-    assets: Vec<BiomeAsset>,
+    pub(crate) assets: Vec<BiomeAsset>,
     /// Whether the list's changed since it was read or saved.
     listed: bool,
     /// The tiles whose cells the stroke being made has to work out again when it ends.
     pending: Option<(Tile, Tile)>,
     /// The biomes the cells' terrains name, as drawing takes them, while the list's unchanged.
     table: Option<std::sync::Arc<wanderdelve_ground::Biomes>>,
+    /// The packages read, and their objects as filling with scatters knows them, once read.
+    pub(crate) set: Option<PackageSet>,
+    pub(crate) objects: Option<crate::growing::Objects>,
 }
 
 /// A tile, (tx, tz).
@@ -61,6 +64,8 @@ impl Editing {
             listed: false,
             pending: None,
             table: None,
+            set: Some(set),
+            objects: None,
         });
         // A Land listing no biomes has cells that name none, so they're worked out from the start,
         // outside undo.
@@ -83,7 +88,7 @@ impl Editing {
         &self.package.lands[&self.land]
     }
 
-    fn surface(&mut self) -> Result<&mut Surface, String> {
+    pub(crate) fn surface(&mut self) -> Result<&mut Surface, String> {
         self.surface
             .as_mut()
             .ok_or_else(|| "the biomes haven't been read".to_string())

@@ -1,0 +1,481 @@
+//! Filling an area with what its biomes grow, and clearing what's placed, with undo, as the old
+//! browser editor did (`client/src/model/scatterOps.js`). A fill covers an outline, or the region
+//! of the biome at a point: the 64 ft chunks whose middles are that biome joined to the one there,
+//! across gaps of a chunk. What the editor placed in the area goes first; what was placed by hand
+//! stays. The seed picks the layout: the same area, biomes and seed give the same one.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+use wanderdelve_ground::{KindEntry, ObjectFootprint as Footprint};
+use wanderdelve_source::PackageSet;
+use wanderdelve_source::placements::Placement;
+
+use crate::Editing;
+use crate::biomes::climate::{Area as Outline, Climate};
+use crate::scatter::{Area, Biome, Fill, Grid, Land, Scatter, plan};
+use crate::terrain::Terrain;
+
+/// The most chunks a biome's region takes, 64 tiles' worth.
+const REGION_CHUNKS: usize = 65536;
+/// Round the area, what stands is kept clear of.
+const MARGIN_FT: f64 = 64.0;
+/// With no radius, clearing takes the nearest within this.
+const NEAREST_FT: f64 = 4.0;
+/// The widest a fill goes, ft: 4 miles.
+const MOST_FT: f64 = 21120.0;
+const CHUNK_FT: f64 = 64.0;
+const PLACEMENT_CHUNK_FT: f64 = 4096.0;
+/// Degrees in a 64th of a turn.
+const TURN_STEP: f64 = 5.625;
+
+/// Where a fill grows.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Grow {
+    /// Inside an outline of three points or more.
+    Outline(Vec<[f64; 2]>),
+    /// Over the region of the biome at a point.
+    BiomeAt([f64; 2]),
+}
+
+/// The objects the packages have, as a fill places them: each variant set's kinds, each kind's
+/// set and footprint, and which are trees. Kinds are `<slug>:<id>`.
+#[derive(Debug, Default)]
+pub struct Objects {
+    sets: HashMap<String, Vec<String>>,
+    set_of: HashMap<String, String>,
+    footprints: HashMap<String, Footprint>,
+    trees: HashSet<String>,
+}
+
+impl Objects {
+    /// The objects in `set`'s packages.
+    pub fn read(set: &PackageSet) -> Result<Objects, String> {
+        let mut out = Objects::default();
+        for member in set.members() {
+            let slug = member.slug();
+            let listed =
+                wanderdelve_source::assets::list(&member.folder, "objects").map_err(|e| e.to_string())?;
+            for l in listed {
+                let kind = format!("{slug}:{}", l.id);
+                if let Some(name) = wanderdelve_source::assets::set_name(&l.meta) {
+                    let key = format!("{slug}:{name}");
+                    out.sets.entry(key.clone()).or_default().push(kind.clone());
+                    out.set_of.insert(kind.clone(), key);
+                }
+                if l.meta.get("collection").and_then(|c| c.as_str()) == Some("trees") {
+                    out.trees.insert(kind.clone());
+                }
+                let asset = wanderdelve_source::assets::read_one(&member.folder, "objects", &l.id)
+                    .map_err(|e| e.to_string())?;
+                let footprint = asset
+                    .and_then(|a| serde_json::from_slice::<KindEntry>(&a.bytes).ok())
+                    .map(|k| k.footprint)
+                    .unwrap_or_default();
+                out.footprints.insert(kind, footprint);
+            }
+        }
+        for kinds in out.sets.values_mut() {
+            kinds.sort();
+        }
+        Ok(out)
+    }
+
+    /// The kinds scatter object `name` stands for, in package `from`'s naming: a variant set's,
+    /// or an object's whole set's; none where it names nothing.
+    pub fn kinds(&self, from: &str, name: &str) -> Vec<String> {
+        let (slug, own) = wanderdelve_source::names::split(from, name);
+        let key = format!("{slug}:{own}");
+        if let Some(kinds) = self.sets.get(&key) {
+            return kinds.clone();
+        }
+        if !self.footprints.contains_key(&key) {
+            return Vec::new();
+        }
+        match self.set_of.get(&key) {
+            Some(set) => self.sets[set].clone(),
+            None => vec![key],
+        }
+    }
+
+    /// How far kind `kind`'s footprint reaches at `scale`, or None for one no package has.
+    pub fn reach(&self, kind: &str, scale: f64) -> Option<f64> {
+        self.footprints.get(kind).map(|f| f.scaled(scale).reach())
+    }
+
+    pub fn is_tree(&self, kind: &str) -> bool {
+        self.trees.contains(kind)
+    }
+}
+
+/// The ground as a fill reads it.
+struct Ground<'a>(&'a Terrain);
+
+impl Land for Ground<'_> {
+    fn height_at(&self, x: f64, z: f64) -> Option<f64> {
+        self.0.height_at(x, z)
+    }
+
+    fn slope_at(&self, x: f64, z: f64) -> f64 {
+        let (gx, gz) = ((x / 8.0).floor() as i64, (z / 8.0).floor() as i64);
+        self.0.read(|g| {
+            let h = |a: i64, b: i64| g.height(gx + a, gz + b).map(|h| f64::from(h) / 4.0);
+            let (Some(nw), Some(ne), Some(sw), Some(se)) = (h(0, 0), h(1, 0), h(0, 1), h(1, 1)) else {
+                return 0.0;
+            };
+            let dx = (ne - nw + se - sw) / 16.0;
+            let dz = (sw - nw + se - ne) / 16.0;
+            dx.hypot(dz).atan().to_degrees()
+        })
+    }
+
+    fn biome_at(&self, x: f64, z: f64) -> (usize, u8) {
+        let code = self
+            .0
+            .read(|g| g.terrain((x / 8.0).floor() as i64, (z / 8.0).floor() as i64))
+            .unwrap_or(0);
+        (usize::from(code / 16), (code % 16) as u8)
+    }
+
+    fn water_at(&self, x: f64, z: f64) -> Option<f64> {
+        self.0.water_at(x, z)
+    }
+}
+
+/// The area a fill covers: its bounds, which places it holds, and the biome it keeps to.
+struct Covered {
+    bounds: [f64; 4],
+    outline: Option<Outline>,
+    chunks: HashSet<(i64, i64)>,
+    biome: Option<usize>,
+}
+
+impl Covered {
+    fn holds(&self, x: f64, z: f64) -> bool {
+        match &self.outline {
+            Some(o) => o.holds(x, z),
+            None => self
+                .chunks
+                .contains(&((x / CHUNK_FT).floor() as i64, (z / CHUNK_FT).floor() as i64)),
+        }
+    }
+}
+
+impl Editing {
+    /// The objects the packages have, read the first time they're asked for.
+    fn objects(&mut self) -> Result<&Objects, String> {
+        let surface = self.surface()?;
+        if surface.objects.is_none() {
+            let set = surface.set.as_ref().ok_or("the packages haven't been read")?;
+            surface.objects = Some(Objects::read(set)?);
+        }
+        Ok(surface.objects.as_ref().expect("just read"))
+    }
+
+    /// The area `grow` covers.
+    fn covered(&self, grow: &Grow) -> Result<Covered, String> {
+        let biome_at = |x: f64, z: f64| {
+            self.terrain
+                .read(|g| g.terrain((x / 8.0).floor() as i64, (z / 8.0).floor() as i64))
+                .map(|c| usize::from(c / 16))
+        };
+        let covered = match grow {
+            Grow::Outline(points) => {
+                if points.len() < 3 {
+                    return Err("a fill's outline takes 3 points or more".into());
+                }
+                let bounds = points
+                    .iter()
+                    .fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, p| {
+                        [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[0]), b[3].max(p[1])]
+                    });
+                Covered {
+                    bounds,
+                    outline: Some(Outline {
+                        climate: Climate::Temperate,
+                        points: points.iter().map(|p| (p[0], p[1])).collect(),
+                    }),
+                    chunks: HashSet::new(),
+                    biome: None,
+                }
+            }
+            Grow::BiomeAt([x, z]) => {
+                let biome = biome_at(*x, *z).ok_or("there's no ground there to fill")?;
+                let of =
+                    |ci: i64, cj: i64| biome_at((ci as f64 + 0.5) * CHUNK_FT, (cj as f64 + 0.5) * CHUNK_FT);
+                let start = ((x / CHUNK_FT).floor() as i64, (z / CHUNK_FT).floor() as i64);
+                let mut chunks = HashSet::from([start]);
+                let mut front = vec![start];
+                let mut b = [start.0, start.1, start.0, start.1];
+                while let Some((a, c)) = front.pop() {
+                    if chunks.len() >= REGION_CHUNKS {
+                        break;
+                    }
+                    for dj in -2..=2 {
+                        for di in -2..=2 {
+                            let at = (a + di, c + dj);
+                            if chunks.contains(&at) || of(at.0, at.1) != Some(biome) {
+                                continue;
+                            }
+                            chunks.insert(at);
+                            front.push(at);
+                            b = [b[0].min(at.0), b[1].min(at.1), b[2].max(at.0), b[3].max(at.1)];
+                        }
+                    }
+                }
+                Covered {
+                    bounds: [
+                        b[0] as f64 * CHUNK_FT,
+                        b[1] as f64 * CHUNK_FT,
+                        (b[2] + 1) as f64 * CHUNK_FT,
+                        (b[3] + 1) as f64 * CHUNK_FT,
+                    ],
+                    outline: None,
+                    chunks,
+                    biome: Some(biome),
+                }
+            }
+        };
+        let b = covered.bounds;
+        if b[2] - b[0] > MOST_FT || b[3] - b[1] > MOST_FT {
+            return Err("that's too big to fill at once: keep it within 4 miles across".into());
+        }
+        Ok(covered)
+    }
+
+    /// Each biome on the Land's list with its scatters, by its place there, and its package.
+    fn scattering(&mut self) -> Result<Vec<(Biome, String)>, String> {
+        let surface = self.surface()?;
+        let mut out = Vec::new();
+        for (id, name) in surface.list.iter().enumerate() {
+            let Some(name) = name else { continue };
+            let Some(asset) = surface.assets.iter().find(|a| &a.name == name) else {
+                continue;
+            };
+            let scatters: Vec<Scatter> = match asset.definition.get("scatters") {
+                Some(v) => {
+                    serde_json::from_value(v.clone()).map_err(|e| format!("{name}'s scatters: {e}"))?
+                }
+                None => Vec::new(),
+            };
+            let from = wanderdelve_source::names::package_of(name)
+                .unwrap_or_default()
+                .to_string();
+            out.push((Biome { id, scatters }, from));
+        }
+        Ok(out)
+    }
+
+    /// Fills the area `grow` covers with what its biomes grow, from `seed`, saying how far it's
+    /// got, 0 to 1, as it goes: what the editor placed there before goes first. Gives how many it
+    /// cleared and how many it placed.
+    pub fn grow(
+        &mut self,
+        grow: &Grow,
+        seed: i32,
+        progress: &mut dyn FnMut(f64),
+    ) -> Result<(usize, usize), String> {
+        let covered = self.covered(grow)?;
+        let scattering = self.scattering()?;
+        let slug = self.slug().to_string();
+        self.objects()?;
+        let objects = self.surface()?.objects.take().expect("read");
+        let result = self.grow_with(&covered, &scattering, &objects, &slug, seed, progress);
+        self.surface()?.objects = Some(objects);
+        result
+    }
+
+    fn grow_with(
+        &mut self,
+        covered: &Covered,
+        scattering: &[(Biome, String)],
+        objects: &Objects,
+        slug: &str,
+        seed: i32,
+        progress: &mut dyn FnMut(f64),
+    ) -> Result<(usize, usize), String> {
+        let [x0, z0, x1, z1] = covered.bounds;
+        let terrain = self.terrain.clone();
+        let biome_of = |x: f64, z: f64| Ground(&terrain).biome_at(x, z).0;
+        let goes = |p: &Placement| {
+            !p.by_hand
+                && covered.holds(p.x(), p.z())
+                && covered.biome.is_none_or(|b| biome_of(p.x(), p.z()) == b)
+        };
+        let key_of = |kind: &str| {
+            let (s, id) = wanderdelve_source::names::split(slug, kind);
+            format!("{s}:{id}")
+        };
+        // The placement chunks round the area, and what stands in them that stays.
+        let chunk = |v: f64| (v / PLACEMENT_CHUNK_FT).floor() as i32;
+        let (c0, c1) = (
+            (chunk(x0 - MARGIN_FT), chunk(z0 - MARGIN_FT)),
+            (chunk(x1 + MARGIN_FT), chunk(z1 + MARGIN_FT)),
+        );
+        let mut kept: BTreeMap<(i32, i32), Vec<Placement>> = BTreeMap::new();
+        self.terrain.read_placed(|placed| {
+            for cz in c0.1..=c1.1 {
+                for cx in c0.0..=c1.0 {
+                    let here = placed.chunk(cx, cz);
+                    if !here.is_empty() {
+                        kept.insert((cx, cz), here.to_vec());
+                    }
+                }
+            }
+        });
+        let mut standing = Vec::new();
+        let mut cleared = 0;
+        for p in kept.values().flatten() {
+            if goes(p) {
+                cleared += 1;
+            } else if let Some(reach) = objects.reach(&key_of(&p.kind), p.scale) {
+                standing.push(([p.x(), p.z()], reach));
+            }
+        }
+        let grid = Grid::new(&Ground(&terrain), covered.bounds);
+        let inside = |x: f64, z: f64| covered.holds(x, z);
+        let biomes: Vec<Biome> = scattering
+            .iter()
+            .map(|(b, _)| Biome {
+                id: b.id,
+                scatters: b.scatters.clone(),
+            })
+            .collect();
+        let kinds = |name: &str| -> Vec<String> {
+            // A scatter names objects in its biome's package's naming; any biome's will do to
+            // find the set, as names with a package say it.
+            let from = scattering
+                .iter()
+                .find(|(b, _)| b.scatters.iter().any(|s| s.objects.iter().any(|o| o == name)))
+                .map_or(slug, |(_, f)| f.as_str());
+            objects.kinds(from, name)
+        };
+        let reach = |kind: &str, scale: f64| objects.reach(kind, scale).unwrap_or(0.0);
+        let allowed = |_: &str, x: f64, z: f64, _: f64| terrain.height_at(x, z).is_some();
+        let fill = Fill {
+            area: Area {
+                bounds: covered.bounds,
+                inside: &inside,
+                biomes: covered.biome.map(|b| vec![b]),
+            },
+            grid: &grid,
+            biomes: &biomes,
+            kinds: &kinds,
+            reach: &reach,
+            standing,
+            allowed: &allowed,
+            seed,
+        };
+        let planned = plan(&fill, progress);
+        let mut added: BTreeMap<(i32, i32), Vec<Placement>> = BTreeMap::new();
+        for p in &planned {
+            let placement = placed(&p.kind, p.at, p.yaw, p.scale);
+            added.entry(placement.chunk()).or_default().push(placement);
+        }
+        let mut changes: Vec<((i32, i32), Vec<Placement>)> = Vec::new();
+        for at in kept
+            .keys()
+            .chain(added.keys())
+            .copied()
+            .collect::<std::collections::BTreeSet<_>>()
+        {
+            let before = kept.get(&at).map_or(&[][..], Vec::as_slice);
+            let mut now: Vec<Placement> = before.iter().filter(|p| !goes(p)).cloned().collect();
+            let more = added.remove(&at).unwrap_or_default();
+            if now.len() == before.len() && more.is_empty() {
+                continue;
+            }
+            now.extend(more);
+            changes.push((at, now));
+        }
+        let stroke = self.stroke.get_or_insert_with(Default::default);
+        self.terrain.edit_all(|_, placements| {
+            let mut corners = Vec::new();
+            for (at, now) in changes {
+                stroke.set_placements(placements, at, now);
+                corners.extend(chunk_tiles(at));
+            }
+            corners
+        });
+        Ok((cleared, planned.len()))
+    }
+
+    /// Takes away what stands within `radius` ft of `at`, measured to its middle, or with 0 the
+    /// nearest within 4 ft; trees, other objects or both. Gives how many it took.
+    pub fn clear_scatter(
+        &mut self,
+        at: [f64; 2],
+        radius: f64,
+        trees: bool,
+        others: bool,
+    ) -> Result<usize, String> {
+        if !(0.0..=MOST_FT).contains(&radius) {
+            return Err("clearing's radius is 0 to 4 miles".into());
+        }
+        let slug = self.slug().to_string();
+        self.objects()?;
+        let objects = self.surface()?.objects.take().expect("read");
+        let reach = if radius > 0.0 { radius } else { NEAREST_FT };
+        let chunk = |v: f64| (v / PLACEMENT_CHUNK_FT).floor() as i32;
+        let mut picked: Vec<((i32, i32), usize, f64)> = Vec::new();
+        self.terrain.read_placed(|placed| {
+            for cz in chunk(at[1] - reach)..=chunk(at[1] + reach) {
+                for cx in chunk(at[0] - reach)..=chunk(at[0] + reach) {
+                    for (i, p) in placed.chunk(cx, cz).iter().enumerate() {
+                        let d = (p.x() - at[0]).hypot(p.z() - at[1]);
+                        let (s, id) = wanderdelve_source::names::split(&slug, &p.kind);
+                        let tree = objects.is_tree(&format!("{s}:{id}"));
+                        if d <= reach && p.y().is_none() && if tree { trees } else { others } {
+                            picked.push(((cx, cz), i, d));
+                        }
+                    }
+                }
+            }
+        });
+        self.surface()?.objects = Some(objects);
+        if radius == 0.0 {
+            picked.sort_by(|a, b| a.2.total_cmp(&b.2));
+            picked.truncate(1);
+        }
+        let mut gone: BTreeMap<(i32, i32), HashSet<usize>> = BTreeMap::new();
+        for (c, i, _) in &picked {
+            gone.entry(*c).or_default().insert(*i);
+        }
+        let stroke = self.stroke.get_or_insert_with(Default::default);
+        self.terrain.edit_all(|_, placements| {
+            let mut corners = Vec::new();
+            for (c, out) in gone {
+                let left = placements
+                    .chunk(c.0, c.1)
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| !out.contains(i))
+                    .map(|(_, p)| p.clone())
+                    .collect();
+                stroke.set_placements(placements, c, left);
+                corners.extend(chunk_tiles(c));
+            }
+            corners
+        });
+        Ok(picked.len())
+    }
+}
+
+/// A placement of `kind` the editor placed, its place in quarter feet, rounded down so it stays in
+/// the cell it was planned in, its turn in 64ths of a turn and its scale in hundredths.
+fn placed(kind: &str, at: [f64; 2], yaw: f64, scale: f64) -> Placement {
+    let quarter = |v: f64| (v * 4.0).floor() / 4.0;
+    let mut p = Placement::new(kind, quarter(at[0]), quarter(at[1]));
+    p.turn = ((yaw.to_degrees() / TURN_STEP).round() as i64).rem_euclid(64) as f64 * TURN_STEP;
+    p.scale = ((scale * 100.0).round() / 100.0).clamp(0.25, 5.0);
+    p
+}
+
+/// A corner of each tile of placement chunk `c`, so they're drawn again.
+fn chunk_tiles(c: (i32, i32)) -> impl Iterator<Item = (i64, i64)> {
+    (0..64).map(move |t| {
+        (
+            i64::from(c.0) * 512 + (t % 8) * 64,
+            i64::from(c.1) * 512 + (t / 8) * 64,
+        )
+    })
+}

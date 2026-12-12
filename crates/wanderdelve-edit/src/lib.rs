@@ -14,6 +14,9 @@ mod details_tests;
 pub mod erosion;
 #[cfg(test)]
 mod erosion_tests;
+pub mod growing;
+#[cfg(test)]
+mod growing_tests;
 #[cfg(test)]
 mod lib_tests;
 pub mod looks;

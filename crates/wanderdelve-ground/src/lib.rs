@@ -120,7 +120,7 @@ pub use structures::{
     StructureConnection, StructureFloor, StructureHull, StructureLight, StructureObject, StructureOpening,
     StructureRoof, StructureRoom, StructureWall, Thing, WallPaint, place, prepare,
 };
-pub use things::Blocking;
+pub use things::{Blocking, Footprint as ObjectFootprint};
 
 use std::any::Any;
 use std::collections::HashMap;

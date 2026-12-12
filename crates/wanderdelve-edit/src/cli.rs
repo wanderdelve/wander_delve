@@ -300,6 +300,42 @@ pub enum Command {
         #[arg(long)]
         fade: Option<f64>,
     },
+    /// Fills an outline, or the region of the biome at a point, with what its biomes grow, their
+    /// scatters, and saves the Land. What the editor placed there before goes; what was placed by
+    /// hand stays. The same area, biomes and seed give the same layout. Prints how many it cleared
+    /// and placed.
+    Fill {
+        #[command(flatten)]
+        on: Surfaced,
+        /// A point round an outline, X,Z in feet, in order. Give three or more.
+        #[arg(long = "area", value_parser = place, allow_hyphen_values = true, required_unless_present = "biome_at", conflicts_with = "biome_at")]
+        area: Vec<[f64; 2]>,
+        /// A point in the biome whose region to fill: the 64 ft chunks of it joined to the one
+        /// there, across gaps of a chunk. X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        biome_at: Option<[f64; 2]>,
+        /// Picks the layout.
+        #[arg(long, default_value_t = 1, allow_hyphen_values = true)]
+        seed: i32,
+    },
+    /// Takes away the trees and objects standing within a radius of a point, measured to their
+    /// middles, or with no radius the nearest within 4 ft, and saves the Land. Prints how many.
+    ClearScatter {
+        #[command(flatten)]
+        on: Surfaced,
+        /// X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: [f64; 2],
+        /// Feet.
+        #[arg(long, default_value_t = 0.0)]
+        radius: f64,
+        /// Only trees.
+        #[arg(long, conflicts_with = "objects_only")]
+        trees_only: bool,
+        /// Only objects that aren't trees.
+        #[arg(long)]
+        objects_only: bool,
+    },
     /// Looks at the ground without changing it.
     #[command(subcommand)]
     Check(Check),
@@ -800,6 +836,44 @@ pub fn run(cli: Cli) -> Result<Printed> {
             Printed::json(&json!({ "changed": changed }))
         }
         Command::Climate(c) => climate(c),
+        Command::Fill {
+            on,
+            area,
+            biome_at,
+            seed,
+        } => {
+            let grow = match biome_at {
+                Some(at) => crate::growing::Grow::BiomeAt(at),
+                None => crate::growing::Grow::Outline(area),
+            };
+            let mut editing = surfaced(&on)?;
+            let mut said = -1;
+            let (cleared, placed) = editing
+                .grow(&grow, seed, &mut |p| {
+                    let now = (p * 10.0).floor() as i32;
+                    if now > said {
+                        said = now;
+                        eprintln!("filling: {}%", now * 10);
+                    }
+                })
+                .map_err(anyhow::Error::msg)?;
+            editing.save().map_err(anyhow::Error::msg)?;
+            Printed::json(&json!({ "cleared": cleared, "placed": placed }))
+        }
+        Command::ClearScatter {
+            on,
+            at,
+            radius,
+            trees_only,
+            objects_only,
+        } => {
+            let mut editing = surfaced(&on)?;
+            let count = editing
+                .clear_scatter(at, radius, !objects_only, !trees_only)
+                .map_err(anyhow::Error::msg)?;
+            editing.save().map_err(anyhow::Error::msg)?;
+            Printed::json(&json!({ "count": count }))
+        }
         Command::Paint {
             on,
             look,

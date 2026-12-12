@@ -828,3 +828,57 @@ fn paint_paints_a_look_and_erases_it_and_says_how_many_tiles() {
     let shapeless = ["paint", hills, "--look", "rock", "--packages", installed];
     assert!(delvedit(&shapeless).is_err());
 }
+
+#[test]
+fn fill_grows_a_biomes_scatters_and_clear_scatter_takes_them_away() {
+    let (dir, installed) = crate::surface_tests::package();
+    crate::growing_tests::objects(&installed);
+    let hills = dir.path().join("hills");
+    let (hills, installed) = (hills.to_str().unwrap(), installed.to_str().unwrap());
+    let paint = [
+        "biome",
+        "paint",
+        hills,
+        "--biome",
+        "bio:woods",
+        "--fill",
+        "10,10",
+        "--packages",
+        installed,
+    ];
+    delvedit(&paint).unwrap();
+    let fill = [
+        "fill",
+        hills,
+        "--biome-at",
+        "2000,2000",
+        "--seed",
+        "3",
+        "--packages",
+        installed,
+    ];
+    let out = delvedit(&fill).unwrap();
+    let placed = out["placed"].as_u64().unwrap();
+    assert!(placed > 1000, "{out}");
+    assert_eq!(
+        delvedit(&fill).unwrap()["cleared"],
+        placed,
+        "the same again in its place"
+    );
+    let read = Package::read(std::path::Path::new(hills)).unwrap();
+    assert_eq!(read.lands["main"].placements.len() as u64, placed);
+    let clear = [
+        "clear-scatter",
+        hills,
+        "--at",
+        "2000,2000",
+        "--radius",
+        "300",
+        "--trees-only",
+        "--packages",
+        installed,
+    ];
+    assert!(delvedit(&clear).unwrap()["count"].as_u64().unwrap() > 10);
+    let neither = ["fill", hills, "--packages", installed];
+    assert!(delvedit(&neither).is_err());
+}
