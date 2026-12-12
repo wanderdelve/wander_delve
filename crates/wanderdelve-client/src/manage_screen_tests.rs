@@ -45,11 +45,7 @@ fn a_running_game_is_shown_but_not_changed_and_a_missing_package_asks_for_its_zi
     assert!(harness.query_by_label_contains("It's running").is_some());
     drop(running);
 
-    let mut writable = std::fs::metadata(&world).unwrap().permissions();
-    #[allow(clippy::permissions_set_readonly_false)]
-    writable.set_readonly(false);
-    std::fs::set_permissions(&world, writable).unwrap();
-    std::fs::remove_file(&world).unwrap();
+    wanderdelve_game::testing::take_away(&world);
     // Coming back to Manage reads the Games again.
     let mut harness = testing::harness(App::new(ManageScreen::default(), fresh_at(data.path())));
     harness.get_by_label_contains("Mine ").click();
@@ -235,7 +231,7 @@ fn a_stopped_remote_games_missing_package_is_uploaded_from_this_apps_own() {
     pick(&mut harness, "Far away");
     click_when_ready(&mut harness, "Stop now");
     testing::wait_for(&mut harness, "Start");
-    let zip = crate::remote_admin_tests::take_away(&world);
+    let zip = wanderdelve_game::testing::take_away(&world);
 
     pick(&mut harness, "Far away");
     click_when_ready(&mut harness, "Packages");

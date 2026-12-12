@@ -47,12 +47,7 @@ fn a_missing_package_is_supplied_by_its_zip_but_not_while_the_game_runs() {
     let dir = tempfile::tempdir().unwrap();
     let world = game_in(dir.path(), "mine", "Mine");
     let kept = dir.path().join("kept.zip");
-    std::fs::copy(&world, &kept).unwrap();
-    let mut writable = std::fs::metadata(&world).unwrap().permissions();
-    #[allow(clippy::permissions_set_readonly_false)]
-    writable.set_readonly(false);
-    std::fs::set_permissions(&world, writable).unwrap();
-    std::fs::remove_file(&world).unwrap();
+    std::fs::write(&kept, wanderdelve_game::testing::take_away(&world)).unwrap();
     let folder = dir.path().join("games/mine");
     assert_eq!(manage::row(dir.path(), &folder).missing(), 1);
 

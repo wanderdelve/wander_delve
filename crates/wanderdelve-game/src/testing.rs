@@ -27,3 +27,15 @@ pub fn small_game(root: &Path, folder: &str, name: &str, cover: Option<&[u8]>) -
         .unwrap();
     world
 }
+
+/// Takes the installed release at `release` away, though releases are made read-only, so the Game
+/// made from it misses it: its bytes, to supply again.
+pub fn take_away(release: &Path) -> Vec<u8> {
+    let bytes = std::fs::read(release).unwrap();
+    let mut writable = std::fs::metadata(release).unwrap().permissions();
+    #[allow(clippy::permissions_set_readonly_false)]
+    writable.set_readonly(false);
+    std::fs::set_permissions(release, writable).unwrap();
+    std::fs::remove_file(release).unwrap();
+    bytes
+}

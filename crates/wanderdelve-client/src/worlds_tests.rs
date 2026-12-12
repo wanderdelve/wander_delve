@@ -182,11 +182,7 @@ fn play_lists_the_games() {
     );
 
     // A Game whose World isn't installed says so.
-    let mut writable = std::fs::metadata(&world).unwrap().permissions();
-    #[allow(clippy::permissions_set_readonly_false)]
-    writable.set_readonly(false);
-    std::fs::set_permissions(&world, writable).unwrap();
-    std::fs::remove_file(&world).unwrap();
+    wanderdelve_game::testing::take_away(&world);
     let list = worlds.list();
     assert!(list[0].problem.is_some());
     assert!(worlds.details("games/mine").is_err());

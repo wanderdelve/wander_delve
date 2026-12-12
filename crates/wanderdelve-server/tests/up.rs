@@ -731,18 +731,37 @@ async fn a_game_lets_go_of_its_lock_as_it_stops_and_takes_it_again_as_it_starts(
 /// What the admin routes at `addr` answer `method path` with `auth` as its Authorization: the
 /// status code and body.
 async fn admin(addr: std::net::SocketAddr, method: &str, path: &str, auth: &str) -> (u16, serde_json::Value) {
+    as_json(admin_request(addr, method, path, auth, None).await)
+}
+
+/// Asks the admin routes at `addr` `method path` with Authorization `auth`, sending `body` of its
+/// content type if given: the status code and what came back.
+async fn admin_request(
+    addr: std::net::SocketAddr,
+    method: &str,
+    path: &str,
+    auth: &str,
+    body: Option<(&str, &[u8])>,
+) -> (u16, String) {
     let mut conn = TcpStream::connect(addr).await.unwrap();
-    let request = format!(
-        "{method} {path} HTTP/1.1\r\nHost: x\r\nAuthorization: {auth}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    let (kind, bytes) = body.unwrap_or(("text/plain", b""));
+    let head = format!(
+        "{method} {path} HTTP/1.1\r\nHost: x\r\nAuthorization: {auth}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        bytes.len()
     );
-    conn.write_all(request.as_bytes()).await.unwrap();
+    conn.write_all(head.as_bytes()).await.unwrap();
+    conn.write_all(bytes).await.unwrap();
     let mut reply = String::new();
     conn.read_to_string(&mut reply).await.unwrap();
     let code = reply[9..12].parse().unwrap();
-    let (_, body) = reply.split_once("\r\n\r\n").unwrap();
+    (code, reply.split_once("\r\n\r\n").unwrap().1.to_string())
+}
+
+/// An answer's body as JSON, or as a string where it isn't.
+fn as_json((code, body): (u16, String)) -> (u16, serde_json::Value) {
     (
         code,
-        serde_json::from_str(body).unwrap_or_else(|_| serde_json::json!(body)),
+        serde_json::from_str(&body).unwrap_or_else(|_| serde_json::json!(body)),
     )
 }
 
@@ -993,19 +1012,15 @@ async fn admin_with(
     auth: &str,
     body: &str,
 ) -> (u16, serde_json::Value) {
-    let mut conn = TcpStream::connect(addr).await.unwrap();
-    let request = format!(
-        "{method} {path} HTTP/1.1\r\nHost: x\r\nAuthorization: {auth}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-        body.len()
-    );
-    conn.write_all(request.as_bytes()).await.unwrap();
-    let mut reply = String::new();
-    conn.read_to_string(&mut reply).await.unwrap();
-    let code = reply[9..12].parse().unwrap();
-    let (_, body) = reply.split_once("\r\n\r\n").unwrap();
-    (
-        code,
-        serde_json::from_str(body).unwrap_or_else(|_| serde_json::json!(body)),
+    as_json(
+        admin_request(
+            addr,
+            method,
+            path,
+            auth,
+            Some(("application/json", body.as_bytes())),
+        )
+        .await,
     )
 }
 
@@ -1052,19 +1067,9 @@ async fn the_game_command_says_stops_and_starts_a_game_its_server_runs() {
     server.stop_game().await;
 }
 
-/// Sends `body` to the admin routes as raw bytes.
+/// Sends `body` to the admin routes as a zip.
 async fn admin_bytes(addr: std::net::SocketAddr, path: &str, auth: &str, body: &[u8]) -> (u16, String) {
-    let mut conn = TcpStream::connect(addr).await.unwrap();
-    let head = format!(
-        "POST {path} HTTP/1.1\r\nHost: x\r\nAuthorization: {auth}\r\nContent-Type: application/zip\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-        body.len()
-    );
-    conn.write_all(head.as_bytes()).await.unwrap();
-    conn.write_all(body).await.unwrap();
-    let mut reply = String::new();
-    conn.read_to_string(&mut reply).await.unwrap();
-    let code = reply[9..12].parse().unwrap();
-    (code, reply.split_once("\r\n\r\n").unwrap().1.to_string())
+    admin_request(addr, "POST", path, auth, Some(("application/zip", body))).await
 }
 
 #[tokio::test]
@@ -1076,12 +1081,7 @@ async fn an_admin_supplies_a_stopped_games_missing_package_and_nothing_else() {
         .path()
         .join("packages")
         .join(game.world_pin().unwrap().file_name());
-    let zip = std::fs::read(&world).unwrap();
-    let mut writable = std::fs::metadata(&world).unwrap().permissions();
-    #[allow(clippy::permissions_set_readonly_false)]
-    writable.set_readonly(false);
-    std::fs::set_permissions(&world, writable).unwrap();
-    std::fs::remove_file(&world).unwrap();
+    let zip = wanderdelve_game::testing::take_away(&world);
 
     let (code, why) = admin_bytes(addr, "/admin/packages", &nev, &zip).await;
     assert_eq!(code, 409, "not while it's running: {why}");

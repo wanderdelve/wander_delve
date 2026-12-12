@@ -69,12 +69,7 @@ fn game_supply_installs_a_missing_package_while_the_game_is_stopped() {
     let root = dir.path();
     let world = game_in(root, "mine", "Mine");
     let kept = root.join("kept.zip");
-    std::fs::copy(&world, &kept).unwrap();
-    let mut writable = std::fs::metadata(&world).unwrap().permissions();
-    #[allow(clippy::permissions_set_readonly_false)]
-    writable.set_readonly(false);
-    std::fs::set_permissions(&world, writable).unwrap();
-    std::fs::remove_file(&world).unwrap();
+    std::fs::write(&kept, wanderdelve_game::testing::take_away(&world)).unwrap();
     assert!(
         run(root, &["game", "list"])
             .unwrap()
