@@ -3,12 +3,13 @@
 //! (`eroder`), in rock of varying hardness (`rock`). The drops go first, so the rills they wear
 //! lead the valleys rather than the grid's lines.
 //!
-//! It works on a coarse grid, 16 ft a cell or coarser, as far as `MOST_CELLS` takes, reaching half
-//! the area's size past it, 2,000 ft at most, so water running in from round it counts. Only the
-//! area changes, its change easing in over `FEATHER_FT` inside its edge. Water leaves at the grid's
-//! edge and into the sea, and ground under sea level is left as it is. The coarse change is laid
-//! on the ground smoothly on a finer grid, so the ground's own detail stays, and the pits that
-//! leaves are breached there.
+//! It works on a grid of 16 ft cells, coarser only past `MOST_CELLS`, which holds a whole
+//! continent about 70,000 by 40,000 ft. The grid reaches half the area's size past it, 2,000 ft
+//! at most, so water running in from round it counts. Only the area changes, its change easing
+//! in over `FEATHER_FT` inside its edge. Water leaves at the grid's edge and into the sea, and
+//! ground under sea level is left as it is. The grid's change is laid on the ground smoothly on a
+//! finer grid where it fits, so the ground's own detail stays, and the pits that leaves are
+//! breached there.
 //!
 //! A `Run` takes it a step at a time, so a window can show how far along it is and the ground as
 //! it stands, and stop it.
@@ -33,7 +34,7 @@ pub const FEATHER_FT: f64 = 200.0;
 /// The most steps a run takes.
 pub const MOST_STEPS: u32 = 1000;
 const COARSE_FT: f64 = 16.0;
-const MOST_CELLS: usize = 1_000_000;
+const MOST_CELLS: usize = 12_000_000;
 const MARGIN: f64 = 0.5;
 const MOST_MARGIN_FT: f64 = 2000.0;
 const FINE_FT: f64 = CELL_FT;
