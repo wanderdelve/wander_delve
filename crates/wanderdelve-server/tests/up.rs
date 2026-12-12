@@ -1093,7 +1093,9 @@ async fn an_admin_supplies_a_stopped_games_missing_package_and_nothing_else() {
         "past axum's usual 2 MB, and refused for what it is: {why}"
     );
     assert!(why.contains("isn't one of the packages"), "{why}");
-    let (code, _) = admin_bytes(addr, "/admin/packages", "Basic eA==", &zip).await;
+    // A login that's refused is answered before the body's read, and the connection closed, so
+    // a big body might reset it before the answer's read: a small one shows the refusal.
+    let (code, _) = admin_bytes(addr, "/admin/packages", "Basic eA==", b"x").await;
     assert_eq!(code, 401, "only an admin");
 
     let (code, why) = admin_bytes(addr, "/admin/packages", &nev, &zip).await;
