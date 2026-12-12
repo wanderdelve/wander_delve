@@ -65,3 +65,33 @@ fn an_admin_stops_a_remote_game_manages_it_and_starts_it_again() {
     nev.start().unwrap();
     until(&nev, GameState::Running);
 }
+
+/// Takes away the release at `zip`, which packages are made read-only: its bytes.
+pub fn take_away(zip: &std::path::Path) -> Vec<u8> {
+    let bytes = std::fs::read(zip).unwrap();
+    let mut writable = std::fs::metadata(zip).unwrap().permissions();
+    #[allow(clippy::permissions_set_readonly_false)]
+    writable.set_readonly(false);
+    std::fs::set_permissions(zip, writable).unwrap();
+    std::fs::remove_file(zip).unwrap();
+    bytes
+}
+
+#[test]
+fn an_admin_supplies_a_stopped_remote_games_missing_package() {
+    let dir = tempfile::tempdir().unwrap();
+    let world = game_in(dir.path(), "mine", "Mine");
+    let server = Server::of_game(&dir.path().join("games/mine"));
+    let nev = as_who(&server, "Nev", "secret1");
+    nev.stop(0).unwrap();
+    until(&nev, GameState::Stopped);
+    let zip = take_away(&world);
+    assert!(!nev.game().unwrap().packages[0].1);
+
+    assert!(nev.supply(b"not a zip", &|_| {}).is_err());
+    let sent = std::sync::atomic::AtomicU64::new(0);
+    nev.supply(&zip, &|n| sent.store(n, std::sync::atomic::Ordering::Relaxed))
+        .unwrap();
+    assert_eq!(sent.into_inner(), zip.len() as u64, "it told how much went");
+    assert!(nev.game().unwrap().packages[0].1, "installed");
+}

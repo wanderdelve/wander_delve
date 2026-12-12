@@ -122,6 +122,30 @@ impl Remote {
         self.call("GET", "/admin/reports", None)
     }
 
+    /// Supplies release `zip` for one of its missing packages, telling `sent` how many bytes have
+    /// gone so far. Refused while it's running, and for a release it doesn't pin.
+    pub fn supply(&self, zip: &[u8], sent: &dyn Fn(u64)) -> Result<(), String> {
+        let body = net::Body {
+            kind: "application/zip",
+            bytes: zip,
+            sent,
+        };
+        let (code, bytes) = net::ask_bytes(
+            &self.addr,
+            &self.pins,
+            "POST",
+            "/admin/packages",
+            Some(&self.who),
+            Some(body),
+            net::MAX_ANSWER,
+            &|_| {},
+        )?;
+        match code {
+            200..300 => Ok(()),
+            _ => Err(String::from_utf8_lossy(&bytes).into_owned()),
+        }
+    }
+
     /// A report's screenshot, a JPEG, if it has one.
     pub fn screenshot(&self, report: i64) -> Result<Option<Vec<u8>>, String> {
         let path = format!("/admin/reports/{report}/screenshot");

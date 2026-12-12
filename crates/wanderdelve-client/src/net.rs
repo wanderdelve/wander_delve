@@ -284,8 +284,26 @@ pub(crate) fn ask(
     who: Option<&Credentials>,
     body: Option<&str>,
 ) -> Result<(u16, String), String> {
+    let body = body.map(|json| Body::new("application/json", json.as_bytes()));
     let (code, bytes) = ask_bytes(addr, pins, method, path, who, body, MAX_ANSWER, &|_| {})?;
     Ok((code, String::from_utf8_lossy(&bytes).into_owned()))
+}
+
+/// What a request sends: its type, its bytes, and who to tell how many have gone so far.
+pub(crate) struct Body<'a> {
+    pub kind: &'a str,
+    pub bytes: &'a [u8],
+    pub sent: &'a dyn Fn(u64),
+}
+
+impl<'a> Body<'a> {
+    pub fn new(kind: &'a str, bytes: &'a [u8]) -> Body<'a> {
+        Body {
+            kind,
+            bytes,
+            sent: &|_| {},
+        }
+    }
 }
 
 /// The most an answer may hold, but a download.
@@ -303,7 +321,7 @@ pub(crate) fn ask_bytes(
     method: &str,
     path: &str,
     who: Option<&Credentials>,
-    body: Option<&str>,
+    body: Option<Body<'_>>,
     max: u64,
     got: &dyn Fn(u64),
 ) -> Result<(u16, Vec<u8>), String> {
@@ -312,16 +330,24 @@ pub(crate) fn ask_bytes(
     for (name, value) in who.map(login_headers).into_iter().flatten() {
         request.push_str(&format!("{name}: {value}\r\n"));
     }
-    if let Some(body) = body {
+    if let Some(body) = &body {
         request.push_str(&format!(
-            "Content-Type: application/json\r\nContent-Length: {}\r\n",
-            body.len()
+            "Content-Type: {}\r\nContent-Length: {}\r\n",
+            body.kind,
+            body.bytes.len()
         ));
     }
     request.push_str("\r\n");
-    request.push_str(body.unwrap_or_default());
     let lost = |e: std::io::Error| format!("lost {addr}: {e}");
     tls.write_all(request.as_bytes()).map_err(lost)?;
+    if let Some(body) = &body {
+        let mut sent = 0;
+        for piece in body.bytes.chunks(64 << 10) {
+            tls.write_all(piece).map_err(lost)?;
+            sent += piece.len() as u64;
+            (body.sent)(sent);
+        }
+    }
     tls.flush().map_err(lost)?;
     let mut reply = Vec::new();
     let mut chunk = vec![0; 64 << 10];
