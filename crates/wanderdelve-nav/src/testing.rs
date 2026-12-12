@@ -2,7 +2,7 @@
 //! where you are, ground with slabs, stairs and a dock, and the test package set's Worlds
 //! (`wanderdelve_source::testing`), copied into a temp dir and changed, with objects placed by hand.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
@@ -13,7 +13,8 @@ use wanderdelve_source::{Package, Placement, testing};
 use wanderdelve_world::source::Source;
 
 use crate::ground::{Keeper, KeptThing, MeshGround, NavGround, StrideGround, StructureGround, Wrap};
-use crate::pathing::reaches;
+use crate::moves::horizontal;
+use crate::pathing::{reaches, walk_line};
 
 /// A sample of ground at a height, with water at another, NaN for none.
 pub fn sample(ground: f64, water: f64) -> Sample {
@@ -577,4 +578,125 @@ pub fn decks_world(gap: f64) -> (TestWorld, f64) {
         );
     });
     (w, top)
+}
+
+// Stock templates, placed as /create places them (placedTemplate), and walked.
+
+/// On gentle ground, clear of the plate world's own slabs and caves.
+pub const TEMPLATE_ANCHOR: [f64; 2] = [290.0, 470.0];
+
+/// The slabs of stock-structures' template with this id, as written.
+pub fn stock_template(id: &str) -> Vec<Value> {
+    let path = testdata(&format!(
+        "packages/stock-structures/assets/templates/{id}.structure.json"
+    ));
+    let template: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    template["slabs"].as_array().cloned().unwrap_or_default()
+}
+
+/// The plate world with a stock template's slabs placed at TEMPLATE_ANCHOR, on the ground there,
+/// turned by `turn` degrees, as placedTemplate places them; and where it's anchored.
+pub fn template_world(id: &str, turn: f64) -> (StrideGround<TestWorld>, [f64; 3]) {
+    let anchor = ground_at(&mesh_world(), TEMPLATE_ANCHOR[0], TEMPLATE_ANCHOR[1]);
+    let r = turn.to_radians();
+    let (c, s) = (r.cos(), r.sin());
+    let mut placed = Vec::new();
+    for (i, mut slab) in stock_template(id).into_iter().enumerate() {
+        let at: Vec<f64> = slab["at"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_f64().unwrap())
+            .collect();
+        let spin: Vec<f64> = slab["turn"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_f64().unwrap())
+            .collect();
+        let (u, y, v) = (at[0], at[1], at[2]);
+        slab["id"] = json!(format!("tmpl{i:04}"));
+        slab["at"] = json!([
+            anchor[0] + u * c + v * s,
+            anchor[1] + y,
+            anchor[2] - u * s + v * c
+        ]);
+        slab["turn"] = json!([spin[0] + turn, spin[1], spin[2]]);
+        placed.push(slab);
+    }
+    let w = plate_world_with(|world| {
+        for slab in placed {
+            add_slab(world, slab);
+        }
+    });
+    (
+        StrideGround {
+            ground: w,
+            stride: 3.0,
+            radius: 1.5,
+            mob: false,
+        },
+        anchor,
+    )
+}
+
+/// How far apart a flood fill's places are.
+pub const FLOOD_FT: f64 = 1.0;
+
+/// Every place a walker gets to from `from` by steps FLOOD_FT across, each as walk_line walks it,
+/// within `within` of `around`.
+pub fn flood(g: &dyn NavGround, from: [f64; 3], around: [f64; 3], within: f64) -> Vec<[f64; 3]> {
+    let key = |p: [f64; 3]| {
+        (
+            ((p[0] - from[0]) / FLOOD_FT).round() as i64,
+            ((p[2] - from[2]) / FLOOD_FT).round() as i64,
+            (p[1] / 0.5).round() as i64,
+        )
+    };
+    let mut seen = HashSet::from([key(from)]);
+    let (mut todo, mut out) = (vec![from], vec![from]);
+    while let Some(at) = todo.pop() {
+        for dx in [-1.0, 0.0, 1.0] {
+            for dz in [-1.0, 0.0, 1.0] {
+                let next = [at[0] + dx * FLOOD_FT, at[1], at[2] + dz * FLOOD_FT];
+                if dx == 0.0 && dz == 0.0 || horizontal(next, around) > within {
+                    continue;
+                }
+                let (end, ok, _) = walk_line(g, at, next);
+                if ok && seen.insert(key(end)) {
+                    todo.push(end);
+                    out.push(end);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Whether the pieces under `at` hold a body `radius` round it, not just its feet, as on the top of
+/// a post.
+pub fn room_on(g: &dyn NavGround, at: [f64; 3], radius: f64) -> bool {
+    let mut inner = g;
+    while let Some((wrapped, _)) = inner.wraps() {
+        inner = wrapped;
+    }
+    let Some(m) = inner.meshes() else {
+        return false;
+    };
+    let on = |x: f64, z: f64| {
+        let Ok(Some(s)) = m.mesh_at(x, at[1], z) else {
+            return false;
+        };
+        m.mesh_floor(s, x, z)
+            .is_ok_and(|floor| (floor - at[1]).abs() <= 0.5)
+    };
+    [
+        [0.0, 0.0],
+        [radius, 0.0],
+        [-radius, 0.0],
+        [0.0, radius],
+        [0.0, -radius],
+    ]
+    .iter()
+    .all(|d| on(at[0] + d[0], at[2] + d[1]))
 }

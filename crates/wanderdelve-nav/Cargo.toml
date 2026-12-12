@@ -23,6 +23,7 @@ wanderdelve-source = { path = "../wanderdelve-source", optional = true }
 testing = ["dep:wanderdelve-world", "dep:serde_json", "dep:tempfile", "dep:wanderdelve-source", "wanderdelve-source/testing"]
 
 [dev-dependencies]
+wanderdelve-nav = { path = ".", features = ["testing"] }
 wanderdelve-source = { path = "../wanderdelve-source", features = ["testing"] }
 wanderdelve-world = { path = "../wanderdelve-world" }
 serde_json = "1.0.157"
