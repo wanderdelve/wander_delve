@@ -86,16 +86,19 @@ pub fn set(dir: &std::path::Path) -> wanderdelve_source::PackageSet {
 #[test]
 fn the_library_holds_each_packages_sounds_and_reads_them_as_theyre_wanted() {
     let dir = packages();
-    let mut library = Library::of(&set(dir.path()));
+    let mut library = Library::of(&set(dir.path()), None);
     assert_eq!(library.len(), 4);
-    assert_eq!(library.recordings("whoosh").len(), 2, "the first package's");
+    assert!(
+        library.recordings("whoosh").is_empty(),
+        "no World, so no bare names"
+    );
     assert_eq!(library.recordings("stock-sounds:whoosh").len(), 2);
     assert_eq!(library.recordings("zz-more:whoosh").len(), 1);
     assert!(library.recordings("stock-trees:whoosh").is_empty());
-    assert_eq!(library.recordings("lone").len(), 1);
-    assert!(library.recordings("broken").is_empty());
-    assert!(library.recordings("nothing").is_empty());
-    assert!(Library::of(&set(&dir.path().join("none"))).is_empty());
+    assert_eq!(library.recordings("stock-sounds:lone").len(), 1);
+    assert!(library.recordings("stock-sounds:broken").is_empty());
+    assert!(library.recordings("stock-sounds:nothing").is_empty());
+    assert!(Library::of(&set(&dir.path().join("none")), None).is_empty());
 }
 
 #[test]
@@ -120,16 +123,16 @@ fn sounds_play_on_a_device_and_not_in_silence() {
         ..Default::default()
     })
     .unwrap();
-    audio.library = Library::of(&set(dir.path()));
-    assert!(audio.play(Bus::Effects, &Sound::named("whoosh")));
-    assert!(!audio.play(Bus::Effects, &Sound::named("nothing")));
+    audio.library = Library::of(&set(dir.path()), None);
+    assert!(audio.play(Bus::Effects, &Sound::named("stock-sounds:whoosh")));
+    assert!(!audio.play(Bus::Effects, &Sound::named("stock-sounds:nothing")));
     let mut silent = Audio::<MockBackend>::silent();
-    silent.library = Library::of(&set(dir.path()));
-    assert!(!silent.play(Bus::Effects, &Sound::named("whoosh")));
+    silent.library = Library::of(&set(dir.path()), None);
+    assert!(!silent.play(Bus::Effects, &Sound::named("stock-sounds:whoosh")));
 }
 
 #[test]
-fn a_bare_name_is_a_worlds_own_sound_before_another_packages() {
+fn a_bare_name_is_the_worlds_own_sound_and_never_another_packages() {
     let dir = packages();
     let world = dir.path().join("zzz-world");
     std::fs::create_dir_all(world.join("assets/sounds")).unwrap();
@@ -148,8 +151,11 @@ fn a_bare_name_is_a_worlds_own_sound_before_another_packages() {
         )
         .unwrap();
     }
-    let mut library = Library::of(&set(dir.path()));
+    let mut library = Library::of(&set(dir.path()), Some("zzz-world"));
     assert_eq!(library.recordings("whoosh").len(), 3, "the World's own");
     assert_eq!(library.recordings("stock-sounds:whoosh").len(), 2);
-    assert_eq!(library.recordings("lone").len(), 1, "one the World hasn't got");
+    assert!(
+        library.recordings("lone").is_empty(),
+        "one the World hasn't got isn't another package's"
+    );
 }

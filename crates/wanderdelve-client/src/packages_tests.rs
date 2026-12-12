@@ -59,11 +59,17 @@ fn a_package_worlds_play_draws_from_exactly_its_own_set() {
 fn sounds_and_music_are_read_again_only_for_another_set() {
     let mut audio = crate::audio::Audio::silent();
     let set = testing::fixture_set();
-    crate::packages::hear_from(&mut audio, &set);
-    assert_eq!(audio.heard_from.len(), set.len());
-    audio.heard_from.push("marked".into());
-    crate::packages::hear_from(&mut audio, &wanderdelve_source::PackageSet::default());
-    assert!(audio.heard_from.is_empty(), "another set, read again");
+    crate::packages::hear_from(&mut audio, &set, None);
+    assert_eq!(audio.heard_from.0.len(), set.len());
+    audio.heard_from.0.push("marked".into());
+    crate::packages::hear_from(&mut audio, &wanderdelve_source::PackageSet::default(), None);
+    assert!(audio.heard_from.0.is_empty(), "another set, read again");
+    crate::packages::hear_from(&mut audio, &wanderdelve_source::PackageSet::default(), Some("w"));
+    assert_eq!(
+        audio.heard_from.1.as_deref(),
+        Some("w"),
+        "another World, read again"
+    );
 }
 
 #[test]

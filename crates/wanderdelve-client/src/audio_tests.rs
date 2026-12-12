@@ -74,15 +74,15 @@ fn sounds_fade_past_a_dozen_feet_and_come_from_their_side() {
 #[test]
 fn a_sound_too_far_off_to_hear_isnt_played() {
     let mut audio = Audio::<MockBackend>::silent();
-    let sound = crate::sounds::Sound::named("whoosh");
+    let sound = crate::sounds::Sound::named("stock-sounds:whoosh");
     assert!(!audio.play_at(Bus::Effects, &sound, [1000.0, 0.0, 0.0]));
-    assert_eq!(audio.asked(), ["whoosh"]);
+    assert_eq!(audio.asked(), ["stock-sounds:whoosh"]);
     audio.hear_from(crate::audio::Ears {
         at: [0.0; 3],
         right: [1.0, 0.0],
     });
     assert!(!audio.play_at(Bus::Effects, &sound, [1000.0, 0.0, 0.0]));
-    assert_eq!(audio.asked(), ["whoosh"]);
+    assert_eq!(audio.asked(), ["stock-sounds:whoosh"]);
 }
 
 #[test]
@@ -95,14 +95,14 @@ fn no_more_than_two_dozen_play_and_yours_go_last() {
         ..Default::default()
     })
     .unwrap();
-    audio.library = Library::of(&crate::sounds_tests::set(dir.path()));
+    audio.library = Library::of(&crate::sounds_tests::set(dir.path()), None);
     let theirs = How {
         at: Some([0.0; 3]),
         ..How::default()
     };
     let quiet = Sound {
         volume: 0.1,
-        ..Sound::named("whoosh")
+        ..Sound::named("stock-sounds:whoosh")
     };
     for _ in 0..MOST_VOICES {
         assert!(audio.start(Bus::Effects, &quiet, theirs));
@@ -110,7 +110,7 @@ fn no_more_than_two_dozen_play_and_yours_go_last() {
     assert_eq!(audio.voices(), MOST_VOICES);
     // Another as quiet doesn't push in; a louder one, or yours, does.
     assert!(!audio.start(Bus::Effects, &quiet, theirs));
-    assert!(audio.start(Bus::Effects, &Sound::named("whoosh"), theirs));
+    assert!(audio.start(Bus::Effects, &Sound::named("stock-sounds:whoosh"), theirs));
     let mine = How { mine: true, ..theirs };
     assert!(audio.start(Bus::Effects, &quiet, mine));
     assert_eq!(audio.voices(), MOST_VOICES);
@@ -122,7 +122,7 @@ fn no_more_than_two_dozen_play_and_yours_go_last() {
         held_by: Some(7),
         ..theirs
     };
-    assert!(audio.start(Bus::Effects, &Sound::named("whoosh"), held));
+    assert!(audio.start(Bus::Effects, &Sound::named("stock-sounds:whoosh"), held));
     audio.hush(7);
     assert_eq!(audio.voices(), MOST_VOICES - 1);
 }

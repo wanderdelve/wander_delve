@@ -118,19 +118,19 @@ pub fn kit(set: &PackageSet) -> Arc<Kit> {
     kept(&KEPT, set, "characters", Kit::read)
 }
 
-/// Has `audio` play sounds and music from set `set`, reading them again only when it's another
-/// set than the one they're from.
-pub fn hear_from(audio: &mut crate::audio::Audio, set: &PackageSet) {
-    let key = key(set);
+/// Has `audio` play sounds and music from set `set`, as World `world` names them, reading them
+/// again only when it's another set or World than the ones they're from.
+pub fn hear_from(audio: &mut crate::audio::Audio, set: &PackageSet, world: Option<&str>) {
+    let key = (key(set), world.map(str::to_string));
     if audio.heard_from == key {
         return;
     }
-    audio.library = crate::sounds::Library::of(set);
+    audio.library = crate::sounds::Library::of(set, world);
     audio.scores = crate::music_shelf::Shelf::of(set);
     tracing::info!(
         sounds = audio.library.len(),
         scores = audio.scores.len(),
-        packages = key.len(),
+        packages = key.0.len(),
         "sounds and music"
     );
     audio.heard_from = key;

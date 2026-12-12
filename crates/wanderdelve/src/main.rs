@@ -82,6 +82,7 @@ fn main() -> anyhow::Result<()> {
     wanderdelve_client::packages::hear_from(
         &mut shared.audio,
         &wanderdelve_client::packages::pool(&packages),
+        None,
     );
     shared.server = args.server;
     shared.password = args.password.unwrap_or_default();

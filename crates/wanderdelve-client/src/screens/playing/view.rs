@@ -419,7 +419,8 @@ impl Session {
             self.source.as_deref(),
             &crate::packages::folder(&shared.folders.packages()),
         );
-        crate::packages::hear_from(&mut shared.audio, &packages);
+        let world = self.source.as_deref().map(|s| s.slug.as_str());
+        crate::packages::hear_from(&mut shared.audio, &packages, world);
         let kit = crate::packages::kit(&packages);
         let figures = {
             let units = crate::cast::units(&self.scene, walking);
