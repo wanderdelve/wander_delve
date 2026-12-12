@@ -273,6 +273,10 @@ pub enum Command {
     /// Lists templates, stamps them, and saves what's picked as one.
     #[command(subcommand)]
     Template(TemplateCommand),
+    /// Draws slabs (floors, walls, rooms, roofs, stairs and more), cuts holes, raises walls to
+    /// roofs, and moves, changes and removes slabs.
+    #[command(subcommand)]
+    Slab(SlabCommand),
     /// Paints biomes on the Land's 64 ft squares and works its cells' terrain out from them.
     #[command(subcommand)]
     Biome(BiomeCommand),
@@ -715,6 +719,145 @@ pub enum StructureCommand {
     },
 }
 
+/// What `slab` does. A slab is picked by its id.
+#[derive(Subcommand, Debug)]
+pub enum SlabCommand {
+    /// Draws a shape in slabs and saves the Land. Floors fit inside the walls they run into, and
+    /// walls under a new roof rise to it. Refused, saying why, where a slab would be no good.
+    /// Prints the slabs added.
+    Draw {
+        #[command(flatten)]
+        land: OnLand,
+        /// The shape, as JSON: {"shape": "floor", "a": [x, y, z], "b": [x, y, z], "yaw": 0}; or
+        /// polygon {points, top}, wall {from, to, height}, room {a, b, yaw, height, roof?}, roof
+        /// {a, b, yaw, roof: {style, pitch, overhang}}, triangle {a, b, c}, ramp {a, b, c, d},
+        /// stairs {a, b, run, rise, steps?, risers?} or face {corners}.
+        #[arg(long)]
+        shape: String,
+        /// A preset's name, or a surface as JSON: {"color": "#rrggbb", "preset"|"pattern"|"tile": ...}.
+        #[arg(long, value_parser = surface)]
+        surface: Value,
+        /// Feet.
+        #[arg(long, default_value_t = crate::slab_shapes::DEFAULT_THICKNESS_FT)]
+        thickness: f64,
+        /// Keeps the water out over them, as a boat's hull.
+        #[arg(long)]
+        hull: bool,
+    },
+    /// Lists the slabs with a corner within a radius of a point, nearest first, or with --over,
+    /// those over or under the point, highest first. Changes nothing.
+    Near {
+        #[command(flatten)]
+        land: OnLand,
+        /// X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: [f64; 2],
+        /// Feet.
+        #[arg(long, default_value_t = 50.0)]
+        radius: f64,
+        /// Those over or under the point instead.
+        #[arg(long)]
+        over: bool,
+    },
+    /// Moves slabs and turns them together about the middle of their `at`s, and saves the Land.
+    /// Prints them as moved.
+    Move {
+        #[command(flatten)]
+        land: OnLand,
+        /// A slab to move, by id. Give one or more.
+        #[arg(long = "id", required = true)]
+        ids: Vec<String>,
+        /// How far, DX,DZ in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true, default_value = "0,0")]
+        by: [f64; 2],
+        /// How far up, feet.
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+        up: f64,
+        /// Degrees to turn them.
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+        turn: f64,
+    },
+    /// Changes slabs' thickness, surface, hull or whole turn, and saves the Land. Prints them as
+    /// changed.
+    Change {
+        #[command(flatten)]
+        land: OnLand,
+        /// A slab to change, by id. Give one or more.
+        #[arg(long = "id", required = true)]
+        ids: Vec<String>,
+        /// Feet.
+        #[arg(long)]
+        thickness: Option<f64>,
+        /// A preset's name, or a surface as JSON.
+        #[arg(long, value_parser = surface)]
+        surface: Option<Value>,
+        /// Whether they keep the water out over them.
+        #[arg(long)]
+        hull: Option<bool>,
+        /// YAW,PITCH,ROLL in degrees.
+        #[arg(long, value_parser = turn3, allow_hyphen_values = true)]
+        turn: Option<[f64; 3]>,
+    },
+    /// Cuts a hole out of a slab: a hole inside it, a notch where it reaches the edge, or pieces
+    /// where it goes right across. Saves the Land and prints what's left.
+    Cut {
+        #[command(flatten)]
+        land: OnLand,
+        /// The slab, by id.
+        #[arg(long)]
+        id: String,
+        /// The hole, as JSON [[u, v], ...] in feet across the slab's top face from its `at`.
+        #[arg(long, allow_hyphen_values = true)]
+        hole: String,
+    },
+    /// Takes every hole out of slabs, and saves the Land.
+    ClearHoles {
+        #[command(flatten)]
+        land: OnLand,
+        /// A slab, by id. Give one or more.
+        #[arg(long = "id", required = true)]
+        ids: Vec<String>,
+    },
+    /// Raises or cuts down the walls among slabs to meet the roofs among them, and saves the
+    /// Land. Prints the walls raised and why the others couldn't be.
+    Raise {
+        #[command(flatten)]
+        land: OnLand,
+        /// A wall or a roof, by id. Give them all.
+        #[arg(long = "id", required = true)]
+        ids: Vec<String>,
+    },
+    /// Takes slabs away, and saves the Land. Prints how many.
+    Remove {
+        #[command(flatten)]
+        land: OnLand,
+        /// A slab to take away, by id. Give one or more.
+        #[arg(long = "id", required = true)]
+        ids: Vec<String>,
+    },
+}
+
+/// A surface given as a preset's name or as JSON.
+fn surface(text: &str) -> Result<Value, String> {
+    if text.trim_start().starts_with('{') {
+        serde_json::from_str(text).map_err(|e| format!("a surface as JSON: {e}"))
+    } else {
+        Ok(Value::String(text.to_string()))
+    }
+}
+
+/// A turn given as YAW,PITCH,ROLL.
+fn turn3(text: &str) -> Result<[f64; 3], String> {
+    let parts: Vec<f64> = text
+        .split(',')
+        .map(|v| v.trim().parse::<f64>().ok().filter(|v| v.is_finite()))
+        .collect::<Option<_>>()
+        .ok_or("give a turn as YAW,PITCH,ROLL in degrees")?;
+    parts
+        .try_into()
+        .map_err(|_| "give a turn as YAW,PITCH,ROLL in degrees".to_string())
+}
+
 /// What `template` does.
 #[derive(Subcommand, Debug)]
 pub enum TemplateCommand {
@@ -1076,6 +1219,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Object(c) => object(c),
         Command::Structure(c) => structure(c),
         Command::Template(c) => template(c),
+        Command::Slab(c) => slab(c),
         Command::Biome(BiomeCommand::Paint {
             on,
             biome,
@@ -1425,6 +1569,93 @@ fn template(command: TemplateCommand) -> Result<Printed> {
             t.collection = collection;
             let id = editing.save_template(t, replacing.as_deref()).map_err(msg)?;
             Printed::json(&json!({ "id": id }))
+        }
+    }
+}
+
+/// Runs a `slab` command.
+fn slab(command: SlabCommand) -> Result<Printed> {
+    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
+        editing.save().map_err(anyhow::Error::msg)?;
+        Printed::json(&out)
+    };
+    let msg = anyhow::Error::msg;
+    match command {
+        SlabCommand::Draw {
+            land,
+            shape,
+            surface,
+            thickness,
+            hull,
+        } => {
+            let draw: crate::slabs::Draw = serde_json::from_str(&shape).context("--shape")?;
+            let stuff = crate::slab_shapes::Stuff { thickness, surface };
+            let mut editing = editing(&land)?;
+            let added = editing.draw_slabs(&draw, &stuff, hull).map_err(msg)?;
+            saved(editing, serde_json::to_value(added)?)
+        }
+        SlabCommand::Near {
+            land,
+            at,
+            radius,
+            over,
+        } => {
+            let editing = editing(&land)?;
+            let found = match over {
+                true => editing.slabs_at(at[0], at[1]),
+                false => editing.slabs_near(at, radius),
+            };
+            Printed::json(&serde_json::to_value(found)?)
+        }
+        SlabCommand::Move {
+            land,
+            ids,
+            by,
+            up,
+            turn,
+        } => {
+            let mut editing = editing(&land)?;
+            let moved = editing.move_slabs(&ids, [by[0], up, by[1]], turn).map_err(msg)?;
+            saved(editing, serde_json::to_value(moved)?)
+        }
+        SlabCommand::Change {
+            land,
+            ids,
+            thickness,
+            surface,
+            hull,
+            turn,
+        } => {
+            let mut editing = editing(&land)?;
+            let change = crate::slabs::SlabChange {
+                thickness,
+                surface,
+                hull,
+                turn,
+            };
+            let changed = editing.change_slabs(&ids, &change).map_err(msg)?;
+            saved(editing, serde_json::to_value(changed)?)
+        }
+        SlabCommand::Cut { land, id, hole } => {
+            let hole: Vec<[f64; 2]> = serde_json::from_str(&hole).context("--hole")?;
+            let mut editing = editing(&land)?;
+            let left = editing.cut_slab(&id, &hole).map_err(msg)?;
+            saved(editing, serde_json::to_value(left)?)
+        }
+        SlabCommand::ClearHoles { land, ids } => {
+            let mut editing = editing(&land)?;
+            let cleared = editing.clear_holes(&ids).map_err(msg)?;
+            saved(editing, serde_json::to_value(cleared)?)
+        }
+        SlabCommand::Raise { land, ids } => {
+            let mut editing = editing(&land)?;
+            let raised = editing.raise_walls(&ids).map_err(msg)?;
+            saved(editing, serde_json::to_value(raised)?)
+        }
+        SlabCommand::Remove { land, ids } => {
+            let mut editing = editing(&land)?;
+            editing.remove_slabs(&ids).map_err(msg)?;
+            saved(editing, json!({ "count": ids.len() }))
         }
     }
 }

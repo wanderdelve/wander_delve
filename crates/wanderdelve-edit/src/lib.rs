@@ -50,6 +50,9 @@ mod scatter_tests;
 pub mod slab_shapes;
 #[cfg(test)]
 mod slab_shapes_tests;
+pub mod slabs;
+#[cfg(test)]
+mod slabs_tests;
 pub mod surface;
 #[cfg(test)]
 mod surface_tests;

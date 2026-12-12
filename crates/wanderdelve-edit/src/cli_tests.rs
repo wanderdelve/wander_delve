@@ -1050,3 +1050,69 @@ fn template_saves_what_is_picked_lists_it_and_stamps_it() {
     let read = Package::read(dir.path()).unwrap();
     assert_eq!(read.lands["main"].placements.all().count(), 4);
 }
+
+#[test]
+fn slab_draws_cuts_raises_moves_changes_and_removes_slabs() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    let wall = r#"{"shape": "wall", "from": [100, 10, 100], "to": [120, 10, 100], "height": 10}"#;
+    let drawn = delvedit(&["slab", "draw", f, "--shape", wall, "--surface", "brick"]).unwrap();
+    let id = drawn[0]["id"].as_str().unwrap().to_string();
+    assert_eq!(drawn[0]["turn"], json!([0.0, -90.0, 0.0]));
+    let lava = [
+        "slab",
+        "draw",
+        f,
+        "--shape",
+        wall,
+        "--surface",
+        r##"{"color": "#fff"}"##,
+    ];
+    assert!(delvedit(&lava).is_err(), "no such surface");
+    let cut = delvedit(&[
+        "slab",
+        "cut",
+        f,
+        "--id",
+        &id,
+        "--hole",
+        "[[2, -1], [5, -1], [5, 7], [2, 7]]",
+    ])
+    .unwrap();
+    assert_eq!(cut[0]["id"], id.as_str());
+    let roof = r#"{"shape": "polygon", "points": [[95, 95], [125, 95], [125, 105], [95, 105]], "top": 30}"#;
+    let roof = delvedit(&[
+        "slab",
+        "draw",
+        f,
+        "--shape",
+        roof,
+        "--surface",
+        "thatch",
+        "--thickness",
+        "1",
+    ])
+    .unwrap();
+    let roof_id = roof[0]["id"].as_str().unwrap();
+    let raised = delvedit(&["slab", "raise", f, "--id", &id, "--id", roof_id]).unwrap();
+    assert_eq!(raised["raised"].as_array().unwrap().len(), 1);
+    let near = delvedit(&["slab", "near", f, "--at", "100,100"]).unwrap();
+    assert_eq!(near[0]["id"], id.as_str());
+    let over = delvedit(&["slab", "near", f, "--at", "110,100", "--over"]).unwrap();
+    assert_eq!(over[0]["id"], roof_id);
+    let moved = delvedit(&["slab", "move", f, "--id", &id, "--by", "0,-5", "--up", "1"]).unwrap();
+    assert_eq!(moved[0]["at"], json!([100.0, 11.0, 95.0]));
+    let changed = delvedit(&[
+        "slab", "change", f, "--id", &id, "--hull", "true", "--turn", "10,-90,0",
+    ])
+    .unwrap();
+    assert_eq!(changed[0]["hull"], true);
+    assert_eq!(changed[0]["turn"], json!([10.0, -90.0, 0.0]));
+    delvedit(&["slab", "clear-holes", f, "--id", &id]).unwrap();
+    assert_eq!(
+        delvedit(&["slab", "remove", f, "--id", &id, "--id", roof_id]).unwrap()["count"],
+        2
+    );
+    let read = Package::read(dir.path()).unwrap();
+    assert_eq!(read.lands["main"].records.of("slabs").count(), 0);
+}
