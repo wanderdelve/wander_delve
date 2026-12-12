@@ -23,7 +23,10 @@ pub mod rock;
 
 use serde::{Deserialize, Serialize};
 use wanderdelve_ground::CELL_FT;
-use wanderdelve_source::edit::{Corner, SQUARE_CELLS};
+use wanderdelve_source::edit::{Corner, SQUARE_CELLS, Square};
+use wanderdelve_source::grid::Water;
+
+use crate::ops::Changes;
 use wanderdelve_source::land::Ground;
 use wanderdelve_source::placements::CHUNK_FT;
 
@@ -148,6 +151,104 @@ fn sea_at(ground: &Ground, x: f64, z: f64) -> bool {
 /// The kind of water that's sea.
 const SEA: u8 = 1;
 
+/// The level most of the sea's water in the box `b` stands at, quarter feet; none without sea.
+pub(crate) fn sea_level(ground: &Ground, b: [f64; 4]) -> Option<i32> {
+    let square = SQUARE_CELLS as f64 * CELL_FT;
+    let mut counts = std::collections::BTreeMap::new();
+    for sz in (b[1] / square).floor() as i64..=(b[3] / square).ceil() as i64 {
+        for sx in (b[0] / square).floor() as i64..=(b[2] / square).ceil() as i64 {
+            if let Some(w) = ground.water(sx, sz).filter(|w| w.kind == SEA && w.wet != 0) {
+                *counts.entry(w.level).or_insert(0usize) += 1;
+            }
+        }
+    }
+    counts
+        .into_iter()
+        .max_by_key(|&(level, n)| (n, -level))
+        .map(|(level, _)| level)
+}
+
+/// The sea's water spreading over the cells that `changed` heights, quarter feet, row by row,
+/// bring under
+/// `level` from over it, and that the sea reaches through such cells, side to side: each 64 ft
+/// square it reaches, sea at its own level if it had some, else at `level`. Ground that was already
+/// under the level stays as it was, and so does a square holding other water.
+pub(crate) fn sea_spread(ground: &Ground, level: i32, changed: &[(Corner, i32)]) -> Vec<(Square, Water)> {
+    use std::collections::{BTreeMap, HashSet};
+    // `changed` runs row by row, so a corner's found by halves.
+    debug_assert!(
+        changed
+            .windows(2)
+            .all(|w| (w[0].0.1, w[0].0.0) < (w[1].0.1, w[1].0.0))
+    );
+    let before = |gx: i64, gz: i64| ground.height(gx, gz);
+    let now = |gx: i64, gz: i64| match changed.binary_search_by_key(&(gz, gx), |&((x, z), _)| (z, x)) {
+        Ok(k) => Some(changed[k].1),
+        Err(_) => before(gx, gz),
+    };
+    let corners = |gx: i64, gz: i64, h: &dyn Fn(i64, i64) -> Option<i32>| -> Option<i64> {
+        let all = [h(gx, gz)?, h(gx + 1, gz)?, h(gx, gz + 1)?, h(gx + 1, gz + 1)?];
+        Some(all.iter().map(|&v| i64::from(v)).sum())
+    };
+    let water_of = |gx: i64, gz: i64| {
+        let (sx, sz) = (gx.div_euclid(SQUARE_CELLS), gz.div_euclid(SQUARE_CELLS));
+        let bit = gz.rem_euclid(SQUARE_CELLS) * SQUARE_CELLS + gx.rem_euclid(SQUARE_CELLS);
+        ground.water(sx, sz).map(|w| (w, w.wet >> bit & 1 == 1))
+    };
+    let is_sea = |gx: i64, gz: i64| water_of(gx, gz).is_some_and(|(w, wet)| w.kind == SEA && wet);
+    let line = 4 * i64::from(level);
+    // The cells, by their northwest corner, that the change brings under the level.
+    let mut cut = HashSet::new();
+    for &((gx, gz), h) in changed {
+        if h >= level {
+            continue;
+        }
+        for (cx, cz) in [(gx - 1, gz - 1), (gx, gz - 1), (gx - 1, gz), (gx, gz)] {
+            let under = corners(cx, cz, &now).is_some_and(|v| v < line)
+                && corners(cx, cz, &before).is_some_and(|v| v >= line)
+                && water_of(cx, cz).is_some_and(|(w, _)| w.kind == 0 || w.kind == SEA)
+                && !is_sea(cx, cz);
+            if under {
+                cut.insert((cx, cz));
+            }
+        }
+    }
+    let beside = |(x, z): (i64, i64)| [(x - 1, z), (x + 1, z), (x, z - 1), (x, z + 1)];
+    let mut queue: Vec<(i64, i64)> = cut
+        .iter()
+        .copied()
+        .filter(|&c| beside(c).into_iter().any(|(x, z)| is_sea(x, z)))
+        .collect();
+    let mut reached: HashSet<(i64, i64)> = queue.iter().copied().collect();
+    while let Some(c) = queue.pop() {
+        for n in beside(c) {
+            if cut.contains(&n) && reached.insert(n) {
+                queue.push(n);
+            }
+        }
+    }
+    let mut wet: BTreeMap<Square, u64> = BTreeMap::new();
+    for (gx, gz) in reached {
+        let bit = gz.rem_euclid(SQUARE_CELLS) * SQUARE_CELLS + gx.rem_euclid(SQUARE_CELLS);
+        *wet.entry((gx.div_euclid(SQUARE_CELLS), gz.div_euclid(SQUARE_CELLS)))
+            .or_insert(0) |= 1 << bit;
+    }
+    wet.into_iter()
+        .filter_map(|((sx, sz), bits)| {
+            let was = ground.water(sx, sz)?;
+            let level = if was.kind == SEA { was.level } else { level };
+            Some((
+                (sx, sz),
+                Water {
+                    kind: SEA,
+                    level,
+                    wet: was.wet | bits,
+                },
+            ))
+        })
+        .collect()
+}
+
 /// The ground's height at (x, z), feet, read between its corners; the sea floor off it.
 fn height_at(ground: &Ground, x: f64, z: f64) -> f64 {
     let (u, v) = (x / CELL_FT, z / CELL_FT);
@@ -218,6 +319,9 @@ pub struct Run {
     coarse: Lattice,
     start: Vec<f64>,
     smooth: bool,
+    /// The sea's level, quarter feet, and the coarse cells that are sea; none without sea.
+    sea_level: Option<i32>,
+    sea: Vec<u8>,
     eroder: Option<Eroder>,
     steps: u32,
     done: u32,
@@ -270,9 +374,11 @@ impl Run {
             .collect();
         let mut weight = vec![0.0; n];
         let mut outlets = vec![0u8; n];
+        let mut seas = vec![0u8; n];
         for k in 0..n {
             let [x, z] = coarse.place(k);
             let sea = sea_at(ground, x, z);
+            seas[k] = u8::from(sea);
             if coarse.edge(k) || sea {
                 outlets[k] = 1;
             }
@@ -305,6 +411,8 @@ impl Run {
             coarse,
             start: grid.heights,
             smooth: pass == Pass::Valleys,
+            sea_level: sea_level(ground, b),
+            sea: seas,
             eroder: Some(Eroder::new(worn, tuning, weight, outlets)),
             steps,
             done: 0,
@@ -321,6 +429,12 @@ impl Run {
         let Some(eroder) = self.eroder.as_mut().filter(|_| self.done < self.steps) else {
             return false;
         };
+        if let Some(level) = self
+            .sea_level
+            .filter(|_| self.done.is_multiple_of(eroder::RECOUNT))
+        {
+            eroder.flood_below(f64::from(level) / 4.0, &mut self.sea);
+        }
         eroder.step();
         self.done += 1;
         true
@@ -343,14 +457,20 @@ impl Run {
 
     /// The heights it gives the corners it changes, quarter feet, laid on `ground` as it was when
     /// it started: the tallest ground keeping its height, shallow pits breached, and the change
-    /// eased in at the area's edge.
-    pub fn finish(mut self, ground: &Ground) -> Vec<(Corner, i32)> {
+    /// eased in at the area's edge; and the sea, over the ground it left under the sea's level
+    /// that the sea reaches.
+    pub fn finish(mut self, ground: &Ground) -> Changes {
         let Some(eroder) = self.eroder.take() else {
-            return Vec::new();
+            return Changes::default();
         };
         let after = eroder.finish();
         let change: Vec<f64> = after.iter().zip(&self.start).map(|(a, b)| a - b).collect();
-        self.corners(ground, &change, true)
+        let heights = self.corners(ground, &change, true);
+        let water = match self.sea_level {
+            Some(level) => sea_spread(ground, level, &heights),
+            None => Vec::new(),
+        };
+        Changes { heights, water }
     }
 
     /// The coarse `change` laid on `ground`'s corners inside the area, on dry ground, breaching
@@ -359,6 +479,13 @@ impl Run {
         let after: Vec<f64>;
         let change = if self.smooth {
             let mut heights: Vec<f64> = change.iter().zip(&self.start).map(|(d, h)| d + h).collect();
+            // The sea floor's read at the sea's level, so softening doesn't drag the shore under it.
+            let level = f64::from(self.sea_level.unwrap_or(0)) / 4.0;
+            for (h, &sea) in heights.iter_mut().zip(&self.sea) {
+                if sea != 0 {
+                    *h = h.max(level);
+                }
+            }
             for _ in 0..VALLEY_SOFTENS {
                 heights = soften(&heights, self.coarse.nx, self.coarse.nz);
             }
@@ -427,18 +554,18 @@ fn lattice(b: [f64; 4], mut cell: f64, most: usize, margin: f64, snap: f64) -> L
     }
 }
 
-/// The heights erosion gives the corners it changes, quarter feet: over the ring `area`, or all
-/// the Land's ground for none, in `style`, for `steps`. `progress` hears how far along it is, 0
+/// What erosion changes, the corners' heights in quarter feet and the sea's water: over the ring
+/// `area`, or all the Land's ground for none, in `pass`, for `steps`. `progress` hears how far along it is, 0
 /// to 1, and stops it by returning false, when it gives back None.
-pub fn heights(
+pub fn changes(
     ground: &Ground,
     area: Option<&[[f64; 2]]>,
     pass: Pass,
     steps: u32,
     progress: &mut dyn FnMut(f64) -> bool,
-) -> Result<Option<Vec<(Corner, i32)>>, String> {
+) -> Result<Option<Changes>, String> {
     let Some(mut run) = Run::begin(ground, area, pass, steps)? else {
-        return Ok(Some(Vec::new()));
+        return Ok(Some(Changes::default()));
     };
     loop {
         if !progress(run.progress()) {

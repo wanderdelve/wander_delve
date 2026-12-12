@@ -227,9 +227,10 @@ fn low_ground_the_sea_doesnt_cover_erodes_and_drains_on() {
     }
     let dry_low = |g: &Ground| (100..140).all(|gx| g.height(gx, 100).unwrap() < 0);
     assert!(dry_low(&ground));
-    let changed = erosion::heights(&ground, None, Pass::Erode(Style::Hills), 10, &mut |_| true)
+    let changed = erosion::changes(&ground, None, Pass::Erode(Style::Hills), 10, &mut |_| true)
         .unwrap()
-        .unwrap();
+        .unwrap()
+        .heights;
     assert!(
         changed
             .iter()
@@ -254,7 +255,7 @@ fn erosion_changes_only_the_area_and_leaves_the_sea_floor() {
         [2800.0, 2800.0],
         [1200.0, 2800.0],
     ];
-    let changed = erosion::heights(
+    let changed = erosion::changes(
         &ground,
         Some(&area),
         Pass::Erode(Style::Mountains),
@@ -262,7 +263,8 @@ fn erosion_changes_only_the_area_and_leaves_the_sea_floor() {
         &mut |_| true,
     )
     .unwrap()
-    .unwrap();
+    .unwrap()
+    .heights;
     assert!(changed.len() > 1000, "{} changed", changed.len());
     for &((gx, gz), _) in &changed {
         let (x, z) = (gx as f64 * 8.0, gz as f64 * 8.0);
@@ -277,9 +279,10 @@ fn erosion_changes_only_the_area_and_leaves_the_sea_floor() {
         .count();
     assert_eq!(near_edge, 0, "the change eases in from the edge");
 
-    let whole = erosion::heights(&ground, None, Pass::Erode(Style::Hills), 5, &mut |_| true)
+    let whole = erosion::changes(&ground, None, Pass::Erode(Style::Hills), 5, &mut |_| true)
         .unwrap()
-        .unwrap();
+        .unwrap()
+        .heights;
     assert!(whole.len() > 1000);
     assert!(
         whole
@@ -294,7 +297,7 @@ fn erosion_says_how_far_along_it_is_and_stops_when_asked() {
     let ground = land();
     let area = [[1200.0, 1200.0], [2000.0, 1200.0], [2000.0, 2000.0]];
     let mut heard = Vec::new();
-    let done = erosion::heights(&ground, Some(&area), Pass::Erode(Style::Mountains), 4, &mut |p| {
+    let done = erosion::changes(&ground, Some(&area), Pass::Erode(Style::Mountains), 4, &mut |p| {
         heard.push(p);
         true
     })
@@ -303,7 +306,7 @@ fn erosion_says_how_far_along_it_is_and_stops_when_asked() {
     assert_eq!(heard.first(), Some(&0.0));
     assert_eq!(heard.last(), Some(&1.0));
     assert!(heard.windows(2).all(|w| w[0] <= w[1]));
-    let stopped = erosion::heights(&ground, Some(&area), Pass::Erode(Style::Mountains), 4, &mut |p| {
+    let stopped = erosion::changes(&ground, Some(&area), Pass::Erode(Style::Mountains), 4, &mut |p| {
         p < 0.5
     })
     .unwrap();
@@ -337,7 +340,7 @@ fn a_run_steps_shows_the_ground_as_it_stands_and_finishes() {
     assert!(preview.len() > 1000, "{} previewed", preview.len());
     assert_ne!(preview, worn, "each step shows");
     let done = run.finish(&ground);
-    let whole = erosion::heights(
+    let whole = erosion::changes(
         &ground,
         Some(&area),
         Pass::Erode(Style::Mountains),
@@ -367,9 +370,10 @@ fn valleys_carve_the_ground_smooth_and_leave_the_sea_floor() {
             ground.set_height(gx, gz, h + 160);
         }
     }
-    let changed = erosion::heights(&ground, None, Pass::Valleys, 30, &mut |_| true)
+    let changed = erosion::changes(&ground, None, Pass::Valleys, 30, &mut |_| true)
         .unwrap()
-        .unwrap();
+        .unwrap()
+        .heights;
     let mut after = ground.clone();
     for &((gx, gz), h) in &changed {
         after.set_height(gx, gz, h);
@@ -429,4 +433,78 @@ fn flow_finds_basins_and_pits_and_draws_them_over_a_map() {
     assert!(has([40, 90, 230]), "streams drawn");
     assert!(has([220, 30, 30]), "the hollow's marked");
     assert!(Flow::of(&Ground::default()).is_none());
+}
+
+#[test]
+fn the_sea_spreads_over_ground_cut_under_its_level_that_it_reaches() {
+    // A dry hollow 10 ft under sea level behind a bank 2 ft over it, beside the sea.
+    let mut ground = land();
+    for gz in 100..200i64 {
+        for gx in 20..60i64 {
+            let h = if gx < 24 { 2.0 } else { -10.0 };
+            ground.set_height(gx, gz, (h * 4.0) as i32);
+        }
+    }
+    let b = [0.0, 0.0, 4096.0, 4096.0];
+    assert_eq!(erosion::sea_level(&ground, b), Some(0));
+    assert!(
+        erosion::sea_spread(&ground, 0, &[]).is_empty(),
+        "the bank holds the sea out"
+    );
+    // Cut a gap through the bank, row by row as erosion gives its changes.
+    let gap: Vec<_> = (140..=150i64)
+        .flat_map(|gz| (20..=24i64).map(move |gx| ((gx, gz), -8)))
+        .collect();
+    let water = erosion::sea_spread(&ground, 0, &gap);
+    let wet = |gx: i64, gz: i64| {
+        water.iter().any(|&((sx, sz), w)| {
+            sx == gx / 8 && sz == gz / 8 && w.kind == 1 && w.wet >> ((gz % 8) * 8 + gx % 8) & 1 == 1
+        })
+    };
+    assert!(wet(22, 145), "the gap floods");
+    assert!(
+        !wet(40, 120),
+        "the hollow behind it was dry ground under the sea's level, and stays"
+    );
+    assert!(!wet(22, 120), "the bank stays dry");
+    assert!(!wet(100, 300), "and the ground over sea level");
+}
+
+#[test]
+fn ground_eroded_under_the_sea_becomes_sea_and_stops_changing() {
+    let (g, outlets) = islands();
+    let n = g.nx * g.nz;
+    let weight: Vec<f64> = g
+        .heights
+        .iter()
+        .map(|&h| if h < 0.0 { 0.0 } else { 1.0 })
+        .collect();
+    let mut sea: Vec<u8> = g.heights.iter().map(|&h| u8::from(h < 0.0)).collect();
+    let mut eroder = Eroder::new(g.clone(), Style::Hills, weight, outlets);
+    for _ in 0..30 {
+        eroder.step();
+    }
+    // The sea's level a foot over the lowest ground cut under where it started.
+    let now = eroder.heights().to_vec();
+    let level = (0..n)
+        .filter(|&k| sea[k] == 0 && now[k] < g.heights[k] - 1.0)
+        .map(|k| now[k] + 1.0)
+        .fold(f64::INFINITY, f64::min);
+    let low_ground: Vec<usize> = (0..n).filter(|&k| sea[k] == 0 && g.heights[k] < level).collect();
+    eroder.flood_below(level, &mut sea);
+    let flooded: Vec<usize> = (0..n).filter(|&k| sea[k] == 1 && g.heights[k] >= 0.0).collect();
+    assert!(!flooded.is_empty(), "under {level} ft");
+    assert!(
+        flooded.iter().all(|&k| g.heights[k] >= level),
+        "ground that started under the level stays"
+    );
+    assert!(low_ground.iter().all(|&k| sea[k] == 0));
+    for _ in 0..5 {
+        eroder.step();
+    }
+    let h = eroder.finish();
+    assert!(
+        flooded.iter().all(|&k| h[k] == now[k]),
+        "flooded ground stays as it was"
+    );
 }

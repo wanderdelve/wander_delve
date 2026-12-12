@@ -163,6 +163,9 @@ impl Op {
     /// What it changes on `ground` as it is.
     pub fn changes(&self, ground: &Ground) -> Result<Changes, String> {
         self.check()?;
+        if let Some(done) = self.erosion(ground) {
+            return done;
+        }
         Ok(match *self {
             Op::Fill { at, level, kind } => Changes {
                 water: water::fill(ground, at, level, kind)?,
@@ -179,6 +182,19 @@ impl Op {
         })
     }
 
+    /// What an erosion changes on `ground`, or None for any other operation.
+    fn erosion(&self, ground: &Ground) -> Option<Result<Changes, String>> {
+        let (area, pass, amount) = match self {
+            Op::Erode { area, style, amount } => (area, erosion::Pass::Erode((*style).into()), *amount),
+            Op::Valleys { area, amount } => (area, erosion::Pass::Valleys, *amount),
+            _ => return None,
+        };
+        Some(
+            erosion::changes(ground, area.as_deref(), pass, amount, &mut |_| true)
+                .map(Option::unwrap_or_default),
+        )
+    }
+
     /// The heights it gives the corners it changes, quarter feet, on `ground` as it is; none for
     /// water.
     pub fn heights(&self, ground: &Ground) -> Result<Vec<(Corner, i32)>, String> {
@@ -191,25 +207,8 @@ impl Op {
         {
             return ridge::heights(ground, points, *roughness, *seed);
         }
-        if let Op::Erode { area, style, amount } = self {
-            let done = erosion::heights(
-                ground,
-                area.as_deref(),
-                erosion::Pass::Erode((*style).into()),
-                *amount,
-                &mut |_| true,
-            )?;
-            return Ok(done.unwrap_or_default());
-        }
-        if let Op::Valleys { area, amount } = self {
-            let done = erosion::heights(
-                ground,
-                area.as_deref(),
-                erosion::Pass::Valleys,
-                *amount,
-                &mut |_| true,
-            )?;
-            return Ok(done.unwrap_or_default());
+        if let Some(done) = self.erosion(ground) {
+            return Ok(done?.heights);
         }
         let feet = |gx: i64, gz: i64| ground.height(gx, gz).map(|h| f64::from(h) / 4.0);
         let mut out = Vec::new();

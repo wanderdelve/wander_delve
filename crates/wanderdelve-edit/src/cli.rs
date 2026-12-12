@@ -595,7 +595,7 @@ fn erode(
     let changes = editing
         .terrain()
         .read(|ground| {
-            crate::erosion::heights(ground, area.as_deref(), pass, amount, &mut |p| {
+            crate::erosion::changes(ground, area.as_deref(), pass, amount, &mut |p| {
                 let now = (p * 20.0).floor() as i32;
                 if now > said {
                     said = now;
@@ -606,10 +606,7 @@ fn erode(
         })
         .map_err(anyhow::Error::msg)?
         .unwrap_or_default();
-    let changed = editing.apply_changes(&crate::ops::Changes {
-        heights: changes,
-        ..Default::default()
-    });
+    let changed = editing.apply_changes(&changes);
     editing.save().map_err(anyhow::Error::msg)?;
     Printed::json(&json!({ "changed": changed }))
 }

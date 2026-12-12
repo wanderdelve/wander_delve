@@ -42,7 +42,7 @@ const ROUGH_SEED: i32 = 0x0051_ed27;
 const NEAREST: f64 = 0.95;
 const SETTLES: usize = 20;
 /// How many steps the basins hold before they're found again.
-const RECOUNT: u32 = 10;
+pub const RECOUNT: u32 = 10;
 
 /// How eroded ground's shaped: mountains' sharp crests, or hills' rounded ones.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -184,6 +184,36 @@ impl Eroder {
     /// The heights as they stand.
     pub fn heights(&self) -> &[f64] {
         &self.grid.heights
+    }
+
+    /// Makes each cell cut under `level` ft, from over it, joined to the cells `sea` marks through
+    /// such cells, sea too: an outlet that changes no more, so ground cut under the sea's level
+    /// that the sea reaches becomes sea. Ground that started under it stays ground. Marks them in
+    /// `sea`.
+    pub fn flood_below(&mut self, level: f64, sea: &mut [u8]) {
+        let Grid { nx, nz, .. } = self.grid;
+        let h = &self.grid.heights;
+        let mut queue: Vec<usize> = (0..sea.len()).filter(|&k| sea[k] != 0).collect();
+        while let Some(k) = queue.pop() {
+            let (i, j) = (k % nx, k / nx);
+            for (a, b) in [
+                (i.wrapping_sub(1), j),
+                (i + 1, j),
+                (i, j.wrapping_sub(1)),
+                (i, j + 1),
+            ] {
+                if a >= nx || b >= nz {
+                    continue;
+                }
+                let m = b * nx + a;
+                if sea[m] == 0 && h[m] < level && self.start[m] >= level {
+                    sea[m] = 1;
+                    self.outlets[m] = 1;
+                    self.weight[m] = 0.0;
+                    queue.push(m);
+                }
+            }
+        }
     }
 
     /// Splits the work across `workers` threads; the heights come out the same however many.
