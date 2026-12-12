@@ -308,13 +308,15 @@ impl Server {
             let runtime = tokio::runtime::Runtime::new().unwrap();
             runtime.block_on(async move {
                 let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-                addr_tx.send(listener.local_addr().unwrap()).unwrap();
+                let addr = listener.local_addr().unwrap();
+                addr_tx.send(addr).unwrap();
                 let listener = wanderdelve_server::tls::TlsListener::new(listener, tls).unwrap();
                 let (state, lock) = start().unwrap();
                 let packages = wanderdelve_game::Game::read(&folder).unwrap().default_packages();
                 let server = wanderdelve_server::server::Server::of_game(state, lock, Arc::new(start))
                     .in_game(folder, packages)
-                    .with_admin_logins();
+                    .with_admin_logins()
+                    .reached_at(Some(addr.to_string()));
                 server_tx.send(server.clone()).unwrap();
                 wanderdelve_server::serve(listener, server, async {
                     let _ = stopped.await;

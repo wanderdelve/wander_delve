@@ -117,6 +117,13 @@ impl Remote {
         self.call("POST", "/admin/change", Some(body))
     }
 
+    /// Makes an invite: the link to hand a friend, which only this shows. Refused while it's
+    /// running.
+    pub fn invite(&self) -> Result<String, String> {
+        let made: wanderdelve_server::admin::InviteMade = self.call("POST", "/admin/invites", None)?;
+        Ok(made.link)
+    }
+
     /// Its problem reports. Refused while it's running.
     pub fn reports(&self) -> Result<Vec<Report>, String> {
         self.call("GET", "/admin/reports", None)

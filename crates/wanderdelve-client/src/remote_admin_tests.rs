@@ -95,3 +95,21 @@ fn an_admin_supplies_a_stopped_remote_games_missing_package() {
     assert_eq!(sent.into_inner(), zip.len() as u64, "it told how much went");
     assert!(nev.game().unwrap().packages[0].1, "installed");
 }
+
+#[test]
+fn an_admin_makes_an_invite_to_a_stopped_remote_game() {
+    let dir = tempfile::tempdir().unwrap();
+    game_in(dir.path(), "mine", "Mine");
+    let server = Server::of_game(&dir.path().join("games/mine"));
+    let nev = as_who(&server, "Nev", "secret1");
+    assert!(nev.invite().unwrap_err().contains("running"));
+    nev.stop(0).unwrap();
+    until(&nev, GameState::Stopped);
+    nev.change(&Change::ByInvite).unwrap();
+    let link = nev.invite().unwrap();
+    let invite = crate::servers::Invite::parse(&link).expect("Join takes it");
+    assert_eq!(invite.address, server.addr);
+    let users = nev.users().unwrap();
+    assert_eq!(users.invites.len(), 1);
+    assert_eq!(users.invites[0].claimed_by, None);
+}

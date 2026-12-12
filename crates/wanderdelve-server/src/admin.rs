@@ -229,6 +229,25 @@ async fn screenshot_route(State(server): State<Server>, UrlPath(id): UrlPath<i64
     }
 }
 
+/// An invite just made: the link to hand a friend, which only this shows.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct InviteMade {
+    pub link: String,
+}
+
+/// Makes an invite to the stopped Game, for a server told where friends reach it.
+async fn invite_route(State(server): State<Server>) -> Response {
+    let Some(address) = server.address().map(str::to_string) else {
+        return refused(
+            "this server wasn't given its --hostname, so its invites can't say where it is".into(),
+        );
+    };
+    on_game(&server, move |g| {
+        crate::manage::make_invite_link(&g.folder, &address).map(|link| InviteMade { link })
+    })
+    .await
+}
+
 /// The largest release an admin can supply.
 pub const MAX_RELEASE: usize = 256 << 20;
 
@@ -251,6 +270,7 @@ fn routes() -> Router<Server> {
         .route("/admin/players/{id}/characters", get(characters_route))
         .route("/admin/change", post(change_route))
         .route("/admin/reports", get(reports_route))
+        .route("/admin/invites", post(invite_route))
         .route("/admin/reports/{id}/screenshot", get(screenshot_route))
         .route(
             "/admin/packages",

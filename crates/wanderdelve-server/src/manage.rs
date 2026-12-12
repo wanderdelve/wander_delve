@@ -150,6 +150,17 @@ pub fn make_invite(folder: &Path) -> Result<String, String> {
     with_saves(folder, |saves| crate::auth::invite(saves, &now))
 }
 
+/// Makes an invite for the stopped Game at `folder`, served at `address`, host:port: the link to
+/// hand a friend, with its code and the server's certificate's fingerprint.
+pub fn make_invite_link(folder: &Path, address: &str) -> Result<String, String> {
+    let now = crate::stamps::now();
+    with_saves(folder, |saves| {
+        let code = crate::auth::invite(saves, &now)?;
+        let identity = crate::tls::identity(saves)?;
+        Ok(crate::auth::invite_link(address, &code, &identity.fingerprint()))
+    })
+}
+
 /// A change Manage makes to a stopped Game's players and characters.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]

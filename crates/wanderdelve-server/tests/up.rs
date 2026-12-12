@@ -832,6 +832,19 @@ async fn admins_game(
     wanderdelve_game::Game,
     Server,
 ) {
+    admins_game_at(dir, Some("play.example.com:443")).await
+}
+
+/// As `admins_game`, its server reached by friends at `address`.
+async fn admins_game_at(
+    dir: &std::path::Path,
+    address: Option<&str>,
+) -> (
+    std::net::SocketAddr,
+    wanderdelve_server::server::Server,
+    wanderdelve_game::Game,
+    Server,
+) {
     support::game_in(dir, "mine", "Mine");
     let folder = dir.join("games/mine");
     wanderdelve_server::manage::make_admin(&folder, "Nev", Some("secret1")).unwrap();
@@ -843,7 +856,8 @@ async fn admins_game(
         starter(dir, &game, Default::default()),
     )
     .in_game(folder, dir.join("packages"))
-    .with_admin_logins();
+    .with_admin_logins()
+    .reached_at(address.map(str::to_string));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(wanderdelve_server::serve_until(
@@ -1087,4 +1101,44 @@ async fn an_admin_supplies_a_stopped_games_missing_package_and_nothing_else() {
     assert!(world.is_file());
     let (_, shown) = admin(addr, "GET", "/admin/game", &nev).await;
     assert_eq!(shown["packages"][0][1], true, "installed: {shown}");
+}
+
+#[tokio::test]
+async fn an_admin_makes_an_invite_whose_link_says_where_the_server_is() {
+    let dir = tempfile::tempdir().unwrap();
+    let (addr, server, _game, _running) = admins_game(dir.path()).await;
+    let nev = basic("Nev", "secret1");
+    let (code, why) = admin(addr, "POST", "/admin/invites", &nev).await;
+    assert_eq!(code, 409, "not while it's running: {why}");
+
+    server.stop_in(0).await.unwrap();
+    let folder = dir.path().join("games/mine");
+    wanderdelve_server::manage::change(&folder, &wanderdelve_server::manage::Change::ByInvite).unwrap();
+    let (code, made) = admin(addr, "POST", "/admin/invites", &nev).await;
+    assert_eq!(code, 200, "{made}");
+    let link = made["link"].as_str().unwrap();
+    let rest = link
+        .strip_prefix("wanderdelve://play.example.com:443/invite/")
+        .expect(link);
+    let (invite, fingerprint) = rest.split_once("?fingerprint=").unwrap();
+    assert!(!fingerprint.is_empty());
+
+    let game = wanderdelve_game::Game::read(&folder).unwrap();
+    let saves = wanderdelve_saves::Saves::open(game.save()).unwrap();
+    let ada = wanderdelve_protocol::login::Credentials {
+        name: "Ada".into(),
+        password: invite.into(),
+        ..Default::default()
+    };
+    wanderdelve_server::auth::log_in(&saves, &ada).expect("the link's code lets a friend in");
+}
+
+#[tokio::test]
+async fn a_server_not_told_its_hostname_makes_no_invites() {
+    let dir = tempfile::tempdir().unwrap();
+    let (addr, server, _game, _running) = admins_game_at(dir.path(), None).await;
+    server.stop_in(0).await.unwrap();
+    let (code, why) = admin(addr, "POST", "/admin/invites", &basic("Nev", "secret1")).await;
+    assert_eq!(code, 409);
+    assert!(why.as_str().unwrap().contains("--hostname"), "{why}");
 }
