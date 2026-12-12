@@ -20,6 +20,7 @@ pub mod flow;
 pub mod hydrology;
 pub mod noise;
 pub mod rock;
+pub mod weather;
 
 use serde::{Deserialize, Serialize};
 use wanderdelve_ground::CELL_FT;
@@ -90,6 +91,7 @@ const VALLEY_TUNING: Tuning = Tuning {
     top_deg: 50.0,
     slide_deg: 40.0,
     rough_ft: 20.0,
+    varied: false,
 };
 /// How many times the broad pass's ground is softened before it's laid, so its grid doesn't show.
 const VALLEY_SOFTENS: usize = 2;

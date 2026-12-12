@@ -17,17 +17,24 @@
 //! walk while its lower flanks stay walkable. Last, the tallest ground keeps its height, and pits
 //! no deeper than `BREACH_FT` are breached, as a lake's outlet cuts down (Lindsay 2016).
 //!
+//! With `varied` weather and rock, each step's a storm (`weather`): its strength drawn, mostly weak
+//! and now and then several times the average, raining in patches, and rivers carry the rain
+//! gathered upstream. Wet ground slides at a lower angle, and creep feels storms a little. Rock's
+//! hardness varies over patches a few hundred feet across too, and its layers are thicker, tilted
+//! and folded (`rock::wavy_hardness`). Hard rock stands steeper, up to cliffs, and creeps slower.
+//!
 //! `weight` says how much each cell may change: 0 for ground read only, which still passes its
 //! water along, to 1, easing the change in at an area's edge.
 
 use super::hydrology::{Basins, NONE, basins, drain, drain_basin, pits};
 use super::noise::fbm;
-use super::rock::{Body, body_at, hardness};
+use super::rock::{Body, body_at, hardness, wavy_hardness};
+use super::weather::Storm;
 
 pub const K: f64 = 1e-2;
 pub const M: f64 = 0.5;
 /// Water cuts only where at least this much ground drains, square feet.
-pub const CHANNEL_SQFT: f64 = 20_000.0;
+pub const CHANNEL_SQFT: f64 = 60_000.0;
 pub const STEPS: u32 = 150;
 /// The angle creep holds ground under, degrees, and the steepest ground stands at all.
 pub const SLIDE_DEG: f64 = 40.0;
@@ -43,6 +50,25 @@ const NEAREST: f64 = 0.95;
 const SETTLES: usize = 20;
 /// How many steps the basins hold before they're found again.
 pub const RECOUNT: u32 = 10;
+/// Rock's hardness also varies over patches about this far across, times from 1 / `LOCAL_SPREAD`
+/// to `LOCAL_SPREAD`, on top of its bodies' and layers', so hard knobs stand in hard bodies.
+const LOCAL_FT: f64 = 500.0;
+const LOCAL_SPREAD: f64 = 2.0;
+const LOCAL_SEED: i32 = 0x6b17;
+/// The steepest the softest and hardest rock stand, degrees, and the hardness at each end.
+const SOFT_HOLD_DEG: f64 = 34.0;
+const HARD_HOLD_DEG: f64 = 70.0;
+const SOFT_ROCK: f64 = 0.25;
+const HARD_ROCK: f64 = 6.0;
+/// How much each cell's steepest slope is jittered, degrees, and over how far, so cliff faces
+/// break up rather than lining up with the grid.
+const JITTER_DEG: f64 = 6.0;
+const JITTER_FT: f64 = 48.0;
+const JITTER_SEED: i32 = 0x1e77;
+/// How much lower than it holds dry ground stands where a storm's rain is heaviest, degrees.
+const WET_SLIDE_DEG: f64 = 6.0;
+/// How much of a storm's strength creep feels: 0 none, 1 all.
+const CREEP_STORMINESS: f64 = 0.25;
 
 /// How eroded ground's shaped: mountains' sharp crests, or hills' rounded ones.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -73,7 +99,9 @@ impl Style {
 /// How an erosion cuts and rounds: how fast water cuts (`k`), how much ground must drain for it to
 /// (`channel_sqft`), how much creep moves a step, square feet (`creep`), the steepest ground stands
 /// low down and at a peak (`hold_deg`, `top_deg`), the angle creep holds it under (`slide_deg`),
-/// and how far it's roughened first (`rough_ft`).
+/// how far it's roughened first (`rough_ft`), and whether the weather and the rock vary
+/// (`varied`): storms of their own strength, raining on some places more than others, and rock
+/// whose hardness also sets how steep it stands and how fast it creeps.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Tuning {
     pub k: f64,
@@ -83,6 +111,7 @@ pub struct Tuning {
     pub top_deg: f64,
     pub slide_deg: f64,
     pub rough_ft: f64,
+    pub varied: bool,
 }
 
 impl From<Style> for Tuning {
@@ -95,6 +124,7 @@ impl From<Style> for Tuning {
             top_deg: style.top(),
             slide_deg: SLIDE_DEG,
             rough_ft: ROUGH_FT,
+            varied: true,
         }
     }
 }
@@ -128,6 +158,9 @@ pub struct Eroder {
     bodies: Vec<Body>,
     hold: Vec<f64>,
     critical: Vec<f64>,
+    /// How much harder each cell's rock is than its body's, and how fast it creeps, times the most.
+    local: Vec<f32>,
+    creeps: Vec<f32>,
     tuning: Tuning,
     step: u32,
     basins: Basins,
@@ -142,13 +175,33 @@ impl Eroder {
         let tuning = tuning.into();
         let n = grid.nx * grid.nz;
         let start = grid.heights.clone();
-        let bodies = (0..n)
+        let bodies: Vec<Body> = (0..n)
             .map(|k| {
                 let (x, z) = grid.place(k);
                 body_at(x, z)
             })
             .collect();
-        let hold = hold_between(&start, Some(&weight), tuning.hold_deg, tuning.top_deg);
+        let local: Vec<f32> = (0..n)
+            .map(|k| {
+                let (x, z) = grid.place(k);
+                if tuning.varied {
+                    LOCAL_SPREAD.powf(fbm(x, z, LOCAL_SEED, LOCAL_FT, 3)) as f32
+                } else {
+                    1.0
+                }
+            })
+            .collect();
+        let mut hold = hold_between(&start, Some(&weight), tuning.hold_deg, tuning.top_deg);
+        let mut creeps = vec![1.0f32; n];
+        if tuning.varied {
+            for k in 0..n {
+                let (x, z) = grid.place(k);
+                let rock = wavy_hardness(x, start[k], z, &bodies[k]) * f64::from(local[k]);
+                let jitter = JITTER_DEG * fbm(x, z, JITTER_SEED, JITTER_FT, 2);
+                hold[k] = rock_hold(hold[k], rock, jitter);
+                creeps[k] = (1.0 / rock).min(1.0) as f32;
+            }
+        }
         let critical = hold
             .iter()
             .map(|most| {
@@ -169,6 +222,8 @@ impl Eroder {
             bodies,
             hold,
             critical,
+            local,
+            creeps,
             tuning,
             step: 0,
             basins: Basins {
@@ -230,10 +285,17 @@ impl Eroder {
             self.basins = basins(&drained);
             self.batches = batches(&self.basins, self.workers);
         }
+        let storm = if self.tuning.varied {
+            let Grid { x0, z0, .. } = self.grid;
+            Storm::of(self.step, x0, z0, nx as f64 * cell, nz as f64 * cell)
+        } else {
+            Storm::even()
+        };
         let before = std::mem::take(&mut self.grid.heights);
         let done: Vec<Vec<(u32, Vec<f64>)>> = std::thread::scope(|scope| {
             let this = &*self;
             let before = &before;
+            let storm = &storm;
             let running: Vec<_> = this
                 .batches
                 .iter()
@@ -241,7 +303,7 @@ impl Eroder {
                     scope.spawn(move || {
                         batch
                             .iter()
-                            .map(|&id| (id, this.erode_basin(id, before)))
+                            .map(|&id| (id, this.erode_basin(id, before, storm)))
                             .collect()
                     })
                 })
@@ -257,7 +319,7 @@ impl Eroder {
                 self.grid.heights[c] = h;
             }
         }
-        self.creep_step();
+        self.creep_step(1.0 + CREEP_STORMINESS * (storm.strength - 1.0));
         for (i, h) in self.grid.heights.iter_mut().enumerate() {
             if self.weight[i] < 1.0 {
                 *h = before[i] + self.weight[i] * (*h - before[i]);
@@ -267,7 +329,7 @@ impl Eroder {
 
     /// Basin `id`'s heights after a step's cutting and sliding, in its cells' order, from the
     /// heights `before` it; ground over its divide is read as it stood before.
-    fn erode_basin(&self, id: u32, before: &[f64]) -> Vec<f64> {
+    fn erode_basin(&self, id: u32, before: &[f64], storm: &Storm) -> Vec<f64> {
         let Grid {
             nx, nz, cell, x0, z0, ..
         } = self.grid;
@@ -275,6 +337,22 @@ impl Eroder {
         let mut h: Vec<f64> = cells.iter().map(|&c| before[c]).collect();
         let drained = drain_basin(&h, &self.basins, id, nx, nz, cell, self.step);
         let diagonal = cell * std::f64::consts::SQRT_2;
+        let place = |c: usize| (x0 + (c % nx) as f64 * cell, z0 + (c / nx) as f64 * cell);
+        let rain: Vec<f64> = cells
+            .iter()
+            .map(|&c| {
+                let (x, z) = place(c);
+                storm.rain(x, z)
+            })
+            .collect();
+        // The rain gathered through each cell, square feet of ground times the rain on it.
+        let mut water: Vec<f64> = rain.iter().map(|r| r * cell * cell).collect();
+        for &i in drained.order.iter().rev() {
+            let r = drained.receiver[i as usize];
+            if r != NONE {
+                water[r as usize] += water[i as usize];
+            }
+        }
         for &i in &drained.order {
             let (i, r) = (i as usize, drained.receiver[i as usize]);
             let c = cells[i];
@@ -286,14 +364,19 @@ impl Eroder {
                 continue;
             }
             let r = r as usize;
-            let (x, z) = (x0 + (c % nx) as f64 * cell, z0 + (c / nx) as f64 * cell);
-            let soft = 1.0 / hardness(x, h[i], z, &self.bodies[c]);
+            let (x, z) = place(c);
+            let rock = if self.tuning.varied {
+                wavy_hardness(x, h[i], z, &self.bodies[c])
+            } else {
+                hardness(x, h[i], z, &self.bodies[c])
+            };
+            let soft = 1.0 / (rock * f64::from(self.local[c]));
             let run = if c % nx != cells[r] % nx && c / nx != cells[r] / nx {
                 diagonal
             } else {
                 cell
             };
-            let f = self.tuning.k * soft * drained.area[i].powf(M) / run;
+            let f = self.tuning.k * soft * water[i].powf(M) / run;
             h[i] = (h[i] + f * h[r]) / (1.0 + f);
         }
         // Ground undercut slides back, lowest first.
@@ -303,7 +386,12 @@ impl Eroder {
             if self.weight[c] == 0.0 {
                 continue;
             }
-            let (side, corner) = (self.hold[c] * cell, self.hold[c] * diagonal);
+            let most = if self.tuning.varied {
+                wetted(self.hold[c], rain[i])
+            } else {
+                self.hold[c]
+            };
+            let (side, corner) = (most * cell, most * diagonal);
             let (ci, cj) = ((c % nx) as i64, (c / nx) as i64);
             let mut top = h[i];
             for dj in -1..=1i64 {
@@ -347,14 +435,18 @@ impl Eroder {
     /// Creep, in as many smaller steps as keep it stable: each cell moves toward each of its four
     /// neighbours by `creep` over the cell's area, times 1 / (1 - (S / Sc)^2), so slopes near the
     /// slide angle move fast and gentle ones slowly. Outlets and read-only cells stay.
-    fn creep_step(&mut self) {
+    fn creep_step(&mut self, storm: f64) {
         let Grid { nx, nz, cell, .. } = self.grid;
-        let rate = self.tuning.creep / (cell * cell);
+        let rate = storm * self.tuning.creep / (cell * cell);
         let parts = (rate / (1.0 - NEAREST * NEAREST) / 0.2).ceil().max(1.0) as usize;
         let each = rate / parts as f64;
         let most = NEAREST * NEAREST;
         let sc2: Vec<f64> = self.critical.iter().map(|c| c * cell * cell).collect();
-        let pull = |d: f64, a: usize, b: usize| d / (1.0 - most.min(2.0 * d * d / (sc2[a] + sc2[b])));
+        let creeps = &self.creeps;
+        let pull = |d: f64, a: usize, b: usize| {
+            let slow = 0.5 * f64::from(creeps[a] + creeps[b]);
+            slow * d / (1.0 - most.min(2.0 * d * d / (sc2[a] + sc2[b])))
+        };
         let (outlets, weight) = (&self.outlets, &self.weight);
         let h = &mut self.grid.heights;
         let mut next = h.clone();
@@ -390,6 +482,29 @@ impl Eroder {
             h.copy_from_slice(&next);
         }
     }
+}
+
+/// The steepest rock of `rock` hardness stands, rise over run, from `hold`, what ground of
+/// average rock holds: down toward `SOFT_HOLD_DEG` in soft rock, up toward `HARD_HOLD_DEG` in
+/// hard, evenly by the hardness's ratio, then `jitter` degrees steeper.
+pub(crate) fn rock_hold(hold: f64, rock: f64, jitter: f64) -> f64 {
+    let deg = hold.atan().to_degrees();
+    let deg = if rock >= 1.0 {
+        let t = (rock.ln() / HARD_ROCK.ln()).min(1.0);
+        deg + (HARD_HOLD_DEG - deg).max(0.0) * t
+    } else {
+        let t = (rock.ln() / SOFT_ROCK.ln()).min(1.0);
+        deg - (deg - SOFT_HOLD_DEG).max(0.0) * t
+    };
+    (deg + jitter).clamp(5.0, HARD_HOLD_DEG).to_radians().tan()
+}
+
+/// The steepest ground that holds `hold` stands while rain `rain` times the average soaks it,
+/// rise over run: wet ground slides at a lower angle.
+pub(crate) fn wetted(hold: f64, rain: f64) -> f64 {
+    let t = ((rain - 1.0) / 3.0).clamp(0.0, 1.0);
+    let less = (WET_SLIDE_DEG * t).to_radians().tan();
+    ((hold - less) / (1.0 + hold * less)).max(0.05)
 }
 
 /// The basins shared out among `workers`, biggest first, each to the one with least so far.

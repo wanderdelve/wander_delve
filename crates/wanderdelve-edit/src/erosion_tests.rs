@@ -5,10 +5,11 @@ use wanderdelve_source::grid::Water;
 use wanderdelve_source::land::{Chunk, Ground};
 
 use crate::erosion::droplets::wear;
-use crate::erosion::eroder::{Eroder, Grid, Style, hold_of};
+use crate::erosion::eroder::{Eroder, Grid, Style, Tuning, hold_of, rock_hold, wetted};
 use crate::erosion::hydrology::{basins, drain, drain_basin, edges};
 use crate::erosion::noise::{fbm, hash2};
-use crate::erosion::rock::{body_at, hardness};
+use crate::erosion::rock::{LAYER_CONTRAST, body_at, hardness, wavy_hardness};
+use crate::erosion::weather;
 use crate::erosion::{self, Pass, in_ring, to_edge};
 
 fn near(a: f64, b: f64) {
@@ -65,7 +66,15 @@ fn water_drains_as_the_old_editor_drained_it() {
 fn erosion_cuts_as_the_old_editor_cut() {
     let g = hill();
     let n = g.nx * g.nz;
-    let mut eroder = Eroder::new(g.clone(), Style::Mountains, vec![1.0; n], edges(g.nx, g.nz));
+    let mut eroder = Eroder::new(
+        g.clone(),
+        Tuning {
+            varied: false,
+            ..Style::Mountains.into()
+        },
+        vec![1.0; n],
+        edges(g.nx, g.nz),
+    );
     for _ in 0..10 {
         eroder.step();
     }
@@ -507,4 +516,65 @@ fn ground_eroded_under_the_sea_becomes_sea_and_stops_changing() {
         flooded.iter().all(|&k| h[k] == now[k]),
         "flooded ground stays as it was"
     );
+}
+
+#[test]
+fn storms_are_mostly_weak_now_and_then_strong_and_rain_in_patches() {
+    let strengths: Vec<f64> = (0..2000).map(weather::strength).collect();
+    let mean = strengths.iter().sum::<f64>() / strengths.len() as f64;
+    assert!((0.9..1.1).contains(&mean), "{mean}");
+    assert!(strengths.iter().filter(|&&s| s < 1.0).count() > 1100);
+    assert!(strengths.iter().any(|&s| s > 3.0));
+    assert!(strengths.iter().all(|&s| (0.0..=6.0).contains(&s)));
+    assert_eq!(weather::strength(17), weather::strength(17));
+
+    let storm = weather::Storm::of(5, 0.0, 0.0, 30_000.0, 30_000.0);
+    let rain: Vec<f64> = (0..30)
+        .map(|k| storm.rain(1000.0 * k as f64, 15_000.0) / storm.strength)
+        .collect();
+    let (least, most) = rain
+        .iter()
+        .fold((f64::MAX, 0.0f64), |(a, b), &r| (a.min(r), b.max(r)));
+    assert!(most > 1.4 * least, "{least} {most}");
+    assert_ne!(
+        storm.rain(9000.0, 9000.0),
+        weather::Storm::of(6, 0.0, 0.0, 30_000.0, 30_000.0).rain(9000.0, 9000.0)
+    );
+    assert_eq!(weather::Storm::even().rain(1234.0, -99.0), 1.0);
+}
+
+#[test]
+fn hard_rock_stands_steeper_than_soft_and_wet_ground_slides_lower() {
+    let deg = |t: f64| t.atan().to_degrees();
+    let hold = 45f64.to_radians().tan();
+    assert!((deg(rock_hold(hold, 1.0, 0.0)) - 45.0).abs() < 1e-9);
+    assert!(deg(rock_hold(hold, 6.0, 0.0)) > 69.0);
+    assert!(deg(rock_hold(hold, 0.25, 0.0)) < 35.0);
+    assert!(deg(rock_hold(hold, 2.0, 0.0)) > 50.0);
+    assert!(deg(rock_hold(hold, 1.0, 3.0)) > 47.9);
+    assert_eq!(wetted(hold, 1.0), hold);
+    assert!(deg(wetted(hold, 4.0)) < 40.0);
+}
+
+#[test]
+fn folded_rock_layers_tilt_so_hardness_changes_along_a_level() {
+    let changes = |x0: f64, z0: f64| {
+        let mut flips = 0;
+        let mut last = None;
+        for k in 0..400 {
+            let (x, z) = (x0 + 10.0 * k as f64, z0);
+            let h = wavy_hardness(x, 300.0, z, &body_at(x, z));
+            if last.is_some_and(|l| l != h) {
+                flips += 1;
+            }
+            last = Some(h);
+        }
+        flips
+    };
+    let total: usize = (0..20).map(|k| changes(0.0, 5000.0 * k as f64)).sum();
+    assert!(total > 40, "{total}");
+    let b = body_at(5000.0, -12000.0);
+    let h = wavy_hardness(5000.0, 300.0, -12000.0, &b);
+    let contrast = LAYER_CONTRAST.sqrt();
+    assert!((h - b.hardness * contrast).abs() < 1e-9 || (h - b.hardness / contrast).abs() < 1e-9);
 }
