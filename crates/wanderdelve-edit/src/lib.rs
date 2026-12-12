@@ -35,6 +35,9 @@ mod repaint_tests;
 pub mod ridge;
 #[cfg(test)]
 mod ridge_tests;
+pub mod scatter;
+#[cfg(test)]
+mod scatter_tests;
 pub mod surface;
 #[cfg(test)]
 mod surface_tests;
