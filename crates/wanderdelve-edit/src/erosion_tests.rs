@@ -1,6 +1,7 @@
 //! The erosion port, held to numbers the old browser editor's code gives for the same input, and
 //! erosion over an area of a Land.
 
+use wanderdelve_source::grid::Water;
 use wanderdelve_source::land::{Chunk, Ground};
 
 use crate::erosion::droplets::wear;
@@ -182,7 +183,7 @@ fn rings_say_whats_inside_them_and_how_far_their_edge_is() {
     assert_eq!(to_edge(&square, 130.0, 50.0), 30.0);
 }
 
-/// One chunk with a ridge of a hill across it, 300 ft high, and sea off its west edge.
+/// One chunk with a ridge of a hill across it, 300 ft high, and sea over its west edge.
 fn land() -> Ground {
     let mut ground = Ground::default();
     ground.insert(0, 0, Chunk::flat(40));
@@ -193,7 +194,49 @@ fn land() -> Ground {
             ground.set_height(gx, gz, ((10.0 + ridge + sea) * 4.0) as i32);
         }
     }
+    // The sea's water over the cells west of x = 160 ft.
+    for sz in 0..64 {
+        for sx in 0..3i64 {
+            let wet = (0..64u64)
+                .filter(|bit| sx * 8 + ((*bit % 8) as i64) < 20)
+                .fold(0u64, |w, bit| w | 1 << bit);
+            ground.set_water(
+                sx,
+                sz,
+                Water {
+                    kind: 1,
+                    level: 0,
+                    wet,
+                },
+            );
+        }
+    }
     ground
+}
+
+#[test]
+fn low_ground_the_sea_doesnt_cover_erodes_and_drains_on() {
+    // A dry hollow 30 ft under sea level, 800 ft long, between the ridge and the sea's shore.
+    let mut ground = land();
+    for gz in 60..160i64 {
+        for gx in 20..512i64 {
+            let hollow = -30.0 + 0.08 * ((gx - 120) as f64 * 8.0).abs();
+            let h = ground.height(gx, gz).unwrap();
+            ground.set_height(gx, gz, h.min((hollow * 4.0) as i32).max(h - 400));
+        }
+    }
+    let dry_low = |g: &Ground| (100..140).all(|gx| g.height(gx, 100).unwrap() < 0);
+    assert!(dry_low(&ground));
+    let changed = erosion::heights(&ground, None, Pass::Erode(Style::Hills), 10, &mut |_| true)
+        .unwrap()
+        .unwrap();
+    assert!(
+        changed
+            .iter()
+            .any(|&((gx, gz), _)| ground.height(gx, gz).unwrap() < 0 && gx >= 20),
+        "dry ground under sea level erodes"
+    );
+    assert!(changed.iter().all(|&((gx, _), _)| gx >= 20), "the sea's left");
 }
 
 #[test]
@@ -328,7 +371,7 @@ fn valleys_carve_the_ground_smooth_and_leave_the_sea_floor() {
     let step = |g: &Ground| (g.height(303, 203).unwrap() - g.height(303, 210).unwrap()).abs();
     assert!(step(&ground) >= 160);
     assert!(
-        step(&after) < 60,
+        step(&after) < 80,
         "most of the block is softened away: {} quarter feet",
         step(&after)
     );

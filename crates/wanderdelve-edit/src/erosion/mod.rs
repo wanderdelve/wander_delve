@@ -7,7 +7,7 @@
 //! continent about 70,000 by 40,000 ft. The grid reaches half the area's size past it, 2,000 ft
 //! at most, so water running in from round it counts. Only the area changes, its change easing
 //! in over `FEATHER_FT` inside its edge. Water leaves at the grid's edge and into the sea, and
-//! ground under sea level is left as it is. The grid's change is laid on the ground smoothly on a
+//! the sea is left as it is. The grid's change is laid on the ground smoothly on a
 //! finer grid where it fits, so the ground's own detail stays, and the pits that leaves are
 //! breached there.
 //!
@@ -22,7 +22,7 @@ pub mod rock;
 
 use serde::{Deserialize, Serialize};
 use wanderdelve_ground::CELL_FT;
-use wanderdelve_source::edit::Corner;
+use wanderdelve_source::edit::{Corner, SQUARE_CELLS};
 use wanderdelve_source::land::Ground;
 use wanderdelve_source::placements::CHUNK_FT;
 
@@ -39,7 +39,6 @@ const MARGIN: f64 = 0.5;
 const MOST_MARGIN_FT: f64 = 2000.0;
 const FINE_FT: f64 = CELL_FT;
 const MOST_FINE_CELLS: usize = 16_000_000;
-const SEA_LEVEL_FT: f64 = 0.0;
 /// The ground off the Land's edge, for erosion: the sea floor.
 const OFF_FT: f64 = -100.0;
 
@@ -130,6 +129,23 @@ impl Lattice {
         i == 0 || j == 0 || i == self.nx - 1 || j == self.nz - 1
     }
 }
+
+/// Whether (x, z) is sea: under the ground's sea water, or off the Land. Low ground the sea doesn't
+/// cover is ground like any other, where water pools in pits and spills on.
+fn sea_at(ground: &Ground, x: f64, z: f64) -> bool {
+    let (gx, gz) = ((x / CELL_FT).floor() as i64, (z / CELL_FT).floor() as i64);
+    if ground.height(gx, gz).is_none() {
+        return true;
+    }
+    let (sx, sz) = (gx.div_euclid(SQUARE_CELLS), gz.div_euclid(SQUARE_CELLS));
+    let bit = gz.rem_euclid(SQUARE_CELLS) * SQUARE_CELLS + gx.rem_euclid(SQUARE_CELLS);
+    ground
+        .water(sx, sz)
+        .is_some_and(|w| w.kind == SEA && w.wet >> bit & 1 == 1)
+}
+
+/// The kind of water that's sea.
+const SEA: u8 = 1;
 
 /// The ground's height at (x, z), feet, read between its corners; the sea floor off it.
 fn height_at(ground: &Ground, x: f64, z: f64) -> f64 {
@@ -255,7 +271,7 @@ impl Run {
         let mut outlets = vec![0u8; n];
         for k in 0..n {
             let [x, z] = coarse.place(k);
-            let sea = heights[k] < SEA_LEVEL_FT;
+            let sea = sea_at(ground, x, z);
             if coarse.edge(k) || sea {
                 outlets[k] = 1;
             }
@@ -368,7 +384,7 @@ impl Run {
             for gx in span(b[0], b[2]) {
                 let (x, z) = (gx as f64 * CELL_FT, gz as f64 * CELL_FT);
                 let Some(h) = ground.height(gx, gz) else { continue };
-                if f64::from(h) / 4.0 < SEA_LEVEL_FT || !inside(x, z) {
+                if sea_at(ground, x, z) || !inside(x, z) {
                     continue;
                 }
                 let (u, v) = ((x - fine.x0) / fine.cell, (z - fine.z0) / fine.cell);
@@ -487,7 +503,8 @@ fn laid(
             let x = fine.x0 + i as f64 * fine.cell;
             let k = j * fx + i;
             now[k] = height_at(ground, x, z);
-            let within = inside(x, z) && now[k] >= SEA_LEVEL_FT;
+            let sea = sea_at(ground, x, z);
+            let within = inside(x, z) && !sea;
             let d = if within {
                 spline(
                     column(r - 1, i),
@@ -501,7 +518,7 @@ fn laid(
             };
             h[k] = if within && whole { d } else { now[k] + d };
             w[k] = if within { 1.0 } else { 0.0 };
-            if fine.edge(k) || h[k] < SEA_LEVEL_FT {
+            if fine.edge(k) || sea {
                 out[k] = 1;
             }
         }

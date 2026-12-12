@@ -208,7 +208,7 @@ pub enum Command {
     /// Erodes an area of the Land, or all its dry ground, as running water and creep would, in
     /// rock of varying hardness, and saves the Land. Valleys cut and join downhill, with ridges
     /// and spurs between them. The change eases in over 200 ft inside the area's edge, water from
-    /// round it counts, and ground under sea level is left. Says how far along it is as it goes.
+    /// round it counts, and the sea is left. Says how far along it is as it goes.
     Erode {
         #[command(flatten)]
         land: OnLand,
@@ -228,7 +228,7 @@ pub enum Command {
     /// Carves the main valleys of an area of the Land, or all its dry ground, and the ridges
     /// between them, as running water and creep would over a long time, on 128 ft cells, and
     /// saves the Land. Run erode after it for the gullies and rills. The change eases in over
-    /// 200 ft inside the area's edge, and ground under sea level is left. Says how far along it
+    /// 200 ft inside the area's edge, and the sea is left. Says how far along it
     /// is as it goes.
     Valleys {
         #[command(flatten)]
