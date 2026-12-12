@@ -23,6 +23,7 @@ use crate::editor::paint_tool::PaintTool;
 use crate::editor::pick::ground_hit;
 use crate::editor::polygon::Polygon;
 use crate::editor::ridge_tool::{self, Outcome, RidgeTool};
+use crate::editor::snap::SnapGrid;
 use crate::editor::steep;
 use crate::editor::tiles::{Drawn, Tiles};
 use crate::loading::Loading;
@@ -136,6 +137,8 @@ pub struct EditScreen {
     /// The objects the packages have, once read, and what draws them, for their thumbnails.
     objects: Option<Arc<Objects>>,
     catalogue: Option<Arc<Catalogue>>,
+    /// The grid placing snaps to.
+    grid: SnapGrid,
 }
 
 mod objects;
@@ -277,6 +280,7 @@ impl EditScreen {
             object: ObjectTool::default(),
             objects: None,
             catalogue: None,
+            grid: SnapGrid::default(),
         }
     }
 
@@ -322,6 +326,7 @@ impl EditScreen {
             object: ObjectTool::default(),
             objects: None,
             catalogue: None,
+            grid: SnapGrid::default(),
         };
         screen.opened_with(None);
         screen
@@ -1502,6 +1507,16 @@ impl EditScreen {
             self.grow
                 .area
                 .draw(ui.painter(), &view, to, egui::Color32::from_rgb(120, 220, 120));
+        }
+        if let (true, Some(at)) = (self.brush.tool.places() && self.grid.on, cursor) {
+            let editing = self.editing.as_ref().expect("open");
+            let view = Seen {
+                camera: &camera,
+                rect,
+                editing,
+            };
+            let around = self.grid.snap([f64::from(at.x), f64::from(at.z)]);
+            self.grid.draw(ui.painter(), &view, around);
         }
         let help: Vec<&str> = match self.brush.tool {
             Tool::Ridge => self.ridge.help().to_vec(),

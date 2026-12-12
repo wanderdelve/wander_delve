@@ -693,3 +693,28 @@ fn a_variant_set_places_another_of_its_variants_after_each_at_the_size_the_keys_
     assert!(placed(&hills).iter().all(|p| p.scale == 1.16), "] grows them");
     assert!(kinds.contains(&"bio:fir1".to_string()) && kinds.contains(&"bio:fir2".to_string()));
 }
+
+#[test]
+fn placing_snaps_to_the_grid_when_its_on() {
+    let (dir, editing) = with_objects();
+    let hills = dir.path().join("hills");
+    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
+    harness.run();
+    let at = middle(&harness);
+    click(&mut harness, "Object");
+    click(&mut harness, "Library…");
+    click(&mut harness, "bio: props");
+    click(&mut harness, "post");
+    click(&mut harness, "Snap to grid");
+    click(&mut harness, "Grid");
+    click(&mut harness, "4 ft");
+    for n in 0..3 {
+        hold(&mut harness, at + egui::vec2(13.0 * n as f32, 7.0 * n as f32));
+    }
+    click(&mut harness, "Save (Ctrl+S)");
+    let posts = placed(&hills);
+    assert_eq!(posts.len(), 3);
+    for p in posts {
+        assert_eq!((p.x() % 4.0, p.z() % 4.0), (0.0, 0.0), "{:?}", p.at);
+    }
+}

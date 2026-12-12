@@ -11,6 +11,7 @@ use super::EditScreen;
 use crate::Shared;
 use crate::editor::brush::Tool;
 use crate::editor::object_tool::SIZES;
+use crate::editor::snap::{self, size_name};
 use crate::thumbnails::Wanted;
 
 /// How big the strip's thumbnails are, and the library's, points.
@@ -115,6 +116,22 @@ impl EditScreen {
             tool.resized();
         }
         ui.checkbox(&mut tool.random_turn, "Turn at random");
+        ui.separator();
+        self.grid_tools(ui);
+    }
+
+    /// The grid's settings: whether placing snaps to it, and its size.
+    pub(super) fn grid_tools(&mut self, ui: &mut egui::Ui) {
+        ui.checkbox(&mut self.grid.on, "Snap to grid");
+        ui.add_enabled_ui(self.grid.on, |ui| {
+            egui::ComboBox::from_label("Grid")
+                .selected_text(size_name(self.grid.size))
+                .show_ui(ui, |ui| {
+                    for size in snap::SIZES {
+                        ui.selectable_value(&mut self.grid.size, size, size_name(size));
+                    }
+                });
+        });
     }
 
     /// The library: each package's collections, each kind or variant set a tile; choosing one
@@ -195,7 +212,7 @@ impl EditScreen {
             .unwrap_or_default();
         let ghost = hit
             .filter(|_| usable)
-            .and_then(|at| self.object.placement(at, &own));
+            .and_then(|at| self.object.placement(self.grid.snap(at), &own));
         if let Some(tiles) = &self.tiles {
             tiles.set_ghosts(ghost.clone().into_iter().collect());
         }
