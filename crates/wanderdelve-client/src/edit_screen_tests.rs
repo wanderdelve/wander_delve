@@ -329,3 +329,42 @@ fn the_ridge_tool_lays_points_by_clicks_raises_a_ridge_and_undoes_it_whole() {
     click(&mut harness, "Save (Ctrl+S)");
     assert!(shaped(&dir).is_empty(), "the ridge undone whole");
 }
+
+#[test]
+fn erosion_runs_over_points_laid_or_the_whole_land_and_undoes_whole() {
+    let dir = package();
+    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
+    wait_for(&mut harness, "Edit hills · main");
+    harness.run();
+    let at = middle(&harness);
+    hold(&mut harness, at);
+    click(&mut harness, "Save (Ctrl+S)");
+    let raised = shaped(&dir);
+    assert!(!raised.is_empty());
+
+    click(&mut harness, "Erode");
+    wait_for(&mut harness, Tool::Erode.tip());
+    assert!(disabled(&harness, "Run"), "no area yet");
+    for d in [egui::vec2(-60.0, -40.0), egui::vec2(60.0, -40.0)] {
+        hold(&mut harness, at + d);
+    }
+    assert!(disabled(&harness, "Run"), "two points make no ring");
+    hold(&mut harness, at + egui::vec2(0.0, 60.0));
+    assert!(!disabled(&harness, "Run"));
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    assert!(disabled(&harness, "Run"), "Escape took back the last point");
+    assert!(harness.query_by_label("Leave without saving?").is_none());
+
+    click(&mut harness, "Whole Land");
+    click(&mut harness, "Run");
+    assert!(harness.query_by_label("Stop").is_some() || harness.query_by_label("Run").is_some());
+    testing::wait_for_enabled(&mut harness, "Run");
+    click(&mut harness, "Save (Ctrl+S)");
+    let worn = shaped(&dir);
+    assert_ne!(worn, raised, "erosion wore the dome");
+
+    click(&mut harness, "Undo (Ctrl+Z)");
+    click(&mut harness, "Save (Ctrl+S)");
+    assert_eq!(shaped(&dir), raised, "one undo took back the erosion");
+}

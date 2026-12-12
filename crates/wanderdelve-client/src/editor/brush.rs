@@ -17,10 +17,12 @@ pub enum Tool {
     Ridge,
     Fill,
     Drain,
+    Valleys,
+    Erode,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 8] = [
+    pub const ALL: [Tool; 10] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
@@ -29,6 +31,8 @@ impl Tool {
         Tool::Ridge,
         Tool::Fill,
         Tool::Drain,
+        Tool::Valleys,
+        Tool::Erode,
     ];
 
     pub fn name(self) -> &'static str {
@@ -41,6 +45,8 @@ impl Tool {
             Tool::Ridge => "Ridge",
             Tool::Fill => "Fill water",
             Tool::Drain => "Drain water",
+            Tool::Valleys => "Valleys",
+            Tool::Erode => "Erode",
         }
     }
 
@@ -55,12 +61,24 @@ impl Tool {
             Tool::Ridge => "Click points along a mountain ridge, then shape it with its handles",
             Tool::Fill => "Click to flood still water at the level set, out over the ground below it",
             Tool::Drain => "Click water to take it away",
+            Tool::Valleys => {
+                "Click points round ground to carve its main valleys, or tick Whole Land, then Run"
+            }
+            Tool::Erode => "Click points round ground to wear gullies into it, or tick Whole Land, then Run",
         }
     }
 
     /// Whether it works by clicks rather than while the button's held.
     pub fn clicks(self) -> bool {
-        matches!(self, Tool::Ramp | Tool::Ridge | Tool::Fill | Tool::Drain)
+        matches!(
+            self,
+            Tool::Ramp | Tool::Ridge | Tool::Fill | Tool::Drain | Tool::Valleys | Tool::Erode
+        )
+    }
+
+    /// Whether it erodes an area, laid by clicks round it.
+    pub fn erodes(self) -> bool {
+        matches!(self, Tool::Valleys | Tool::Erode)
     }
 }
 
@@ -133,7 +151,7 @@ impl Brush {
                 share: (self.strength * SMOOTH_PER_S * dt).min(1.0),
             }),
             Tool::Flatten => self.flat_to.map(|to| Op::Flatten { at, radius, to }),
-            Tool::Ramp | Tool::Ridge | Tool::Fill | Tool::Drain => None,
+            Tool::Ramp | Tool::Ridge | Tool::Fill | Tool::Drain | Tool::Valleys | Tool::Erode => None,
         }
     }
 

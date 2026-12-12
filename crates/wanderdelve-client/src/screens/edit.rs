@@ -1,6 +1,7 @@
-//! The editor's screen: a Land's terrain in 3D, flown over and shaped with the ground brushes and
-//! the ridge tool, with ground too steep to walk shown red, a pane saying how the tool works, undo,
-//! redo and saving, and play-testing it in the app.
+//! The editor's screen: a Land's terrain in 3D, flown over and shaped with the ground brushes, the
+//! ridge tool and erosion, with ground too steep to walk shown red, a pane saying how the tool
+//! works, undo, redo and saving, and play-testing it in the app. Erosion runs on a thread of its
+//! own, the ground shown as it goes, and nothing else changes the ground till it's done.
 //! Leaving with changes not saved asks first.
 
 use std::path::{Path, PathBuf};
@@ -12,6 +13,7 @@ use glam::Vec3;
 use wanderdelve_render::shapes::{Shape, SharedShapes, area, disc};
 use wanderdelve_render::sky::Sky;
 
+use crate::editor::area::Area;
 use crate::editor::brush::{Brush, Tool, radii};
 use crate::editor::fly::{Fly, Moving};
 use crate::editor::pick::ground_hit;
@@ -24,6 +26,8 @@ use crate::screens::playing::{PlayingScreen, Starter};
 use crate::solo::Host;
 use crate::{Shared, WorldView, theme};
 use wanderdelve_edit::Editing;
+use wanderdelve_edit::erosion::job::{Job, Stage};
+use wanderdelve_edit::erosion::{Pass, Style};
 use wanderdelve_edit::water::Kind;
 use wanderdelve_render::camera::Camera;
 use wanderdelve_world::World;
@@ -64,6 +68,13 @@ pub struct EditScreen {
     under_water: Option<f64>,
     /// The ridge being shaped, live till the tool's left.
     ridge: RidgeTool,
+    /// The erosion tools' area, how many steps each runs, and Erode's style.
+    area: Area,
+    valley_steps: u32,
+    erode_steps: u32,
+    style: Style,
+    /// Erosion running, till it's done.
+    job: Option<Job>,
 }
 
 /// What a kind of water's called.
@@ -89,6 +100,19 @@ const RING_PX: f32 = 3.0;
 /// How often the overlay's made again while the ground's changing, seconds.
 const STEEP_EVERY_S: f64 = 0.25;
 
+/// How many steps Valleys and Erode run unless changed, and the most either may.
+const VALLEY_STEPS: u32 = 300;
+const ERODE_STEPS: u32 = 150;
+const MOST_STEPS: u32 = 1000;
+
+/// What a style's called.
+fn style_name(style: Style) -> &'static str {
+    match style {
+        Style::Mountains => "Mountains",
+        Style::Hills => "Hills",
+    }
+}
+
 impl EditScreen {
     /// Opens Land `land` of the package in source folder `folder`, or its only Land, off the
     /// window's thread once it shows.
@@ -112,6 +136,11 @@ impl EditScreen {
             under: None,
             under_water: None,
             ridge: RidgeTool::default(),
+            area: Area::default(),
+            valley_steps: VALLEY_STEPS,
+            erode_steps: ERODE_STEPS,
+            style: Style::Mountains,
+            job: None,
         }
     }
 
@@ -136,6 +165,11 @@ impl EditScreen {
             under: None,
             under_water: None,
             ridge: RidgeTool::default(),
+            area: Area::default(),
+            valley_steps: VALLEY_STEPS,
+            erode_steps: ERODE_STEPS,
+            style: Style::Mountains,
+            job: None,
         };
         screen.opened_with(None);
         screen
@@ -196,6 +230,36 @@ impl EditScreen {
         }
     }
 
+    /// Starts the erosion tool's run over its area, waking the window as it goes.
+    fn run(&mut self, ctx: &egui::Context) {
+        let (Some(editing), Some(area), None) = (&mut self.editing, self.area.ring(), &self.job) else {
+            return;
+        };
+        let (pass, steps) = match self.brush.tool {
+            Tool::Valleys => (Pass::Valleys, self.valley_steps),
+            _ => (Pass::Erode(self.style), self.erode_steps),
+        };
+        let ctx = ctx.clone();
+        self.job = Some(editing.erode(area, pass, steps, Box::new(move || ctx.request_repaint())));
+    }
+
+    /// Takes the run once it's done, keeping what it did to undo.
+    fn take_job(&mut self) {
+        if !self.job.as_ref().is_some_and(Job::is_done) {
+            return;
+        }
+        let (Some(job), Some(editing)) = (self.job.take(), &mut self.editing) else {
+            return;
+        };
+        self.problem = editing.finish_job(job).err();
+        self.area.clear();
+    }
+
+    /// Whether erosion's running, so nothing else may change the ground.
+    fn busy(&self) -> bool {
+        self.job.is_some()
+    }
+
     fn save(&mut self) {
         self.harden();
         if let Some(editing) = &mut self.editing {
@@ -208,7 +272,8 @@ impl EditScreen {
         let mut nav = Nav::Stay;
         ui.horizontal(|ui| {
             let changed = self.editing.as_ref().is_some_and(Editing::changed);
-            if ui.button("‹ Back").clicked() {
+            let busy = self.busy();
+            if ui.add_enabled(!busy, egui::Button::new("‹ Back")).clicked() {
                 if changed {
                     self.leaving = true;
                 } else {
@@ -221,7 +286,7 @@ impl EditScreen {
             let Some(editing) = &self.editing else {
                 return;
             };
-            let (can_undo, can_redo) = (editing.can_undo(), editing.can_redo());
+            let (can_undo, can_redo) = (editing.can_undo() && !busy, editing.can_redo() && !busy);
             if ui
                 .add_enabled(can_undo, egui::Button::new("Undo (Ctrl+Z)"))
                 .clicked()
@@ -237,7 +302,7 @@ impl EditScreen {
                 self.editing.as_mut().expect("open").redo();
             }
             if ui
-                .add_enabled(changed, egui::Button::new("Save (Ctrl+S)"))
+                .add_enabled(changed && !busy, egui::Button::new("Save (Ctrl+S)"))
                 .clicked()
             {
                 self.save();
@@ -249,7 +314,7 @@ impl EditScreen {
             } else {
                 "Play-test"
             };
-            if ui.button(label).clicked() {
+            if ui.add_enabled(!busy, egui::Button::new(label)).clicked() {
                 nav = self.play_test(packages);
             }
         });
@@ -276,22 +341,34 @@ impl EditScreen {
         Nav::open(PlayingScreen::hosted(&self.title, Host::tester(), start))
     }
 
-    /// The row of ground tools: which brush, its size and strength, and the steepness overlay.
+    /// The rows of ground tools: which tool, then its settings, such as the brush's size and
+    /// strength, and the steepness overlay.
     fn tools(&mut self, ui: &mut egui::Ui) {
         if self.editing.is_none() {
             return;
         }
+        let busy = self.busy();
         ui.horizontal_wrapped(|ui| {
             for tool in Tool::ALL {
                 let chosen = ui
-                    .selectable_label(self.brush.tool == tool, tool.name())
+                    .add_enabled(
+                        !busy,
+                        egui::Button::selectable(self.brush.tool == tool, tool.name()),
+                    )
                     .on_hover_text(tool.tip());
                 if chosen.clicked() && self.brush.tool != tool {
                     self.harden();
                     self.brush.pick(tool);
                 }
             }
-            ui.add_space(16.0);
+        });
+        // The tool's settings on a row of their own, so the view's the same size whatever tool
+        // while they fit on one line.
+        ui.horizontal_wrapped(|ui| {
+            if self.brush.tool.erodes() {
+                self.erosion_tools(ui);
+                return;
+            }
             if self.brush.tool == Tool::Ridge {
                 let mut roughness = self.ridge.ridge.roughness;
                 let rough = ui.add(egui::Slider::new(&mut roughness, 0.0..=10.0).text("Roughness (%)"));
@@ -367,9 +444,70 @@ impl EditScreen {
         });
     }
 
+    /// The erosion tools' settings: the whole Land or the points laid, how much, Erode's style,
+    /// and Run; or while it runs, how far along it is and Stop.
+    fn erosion_tools(&mut self, ui: &mut egui::Ui) {
+        if let Some(job) = &self.job {
+            let status = job.status();
+            let doing = match status.stage {
+                Stage::Reading => "Reading the ground…",
+                Stage::Eroding => "Eroding…",
+                Stage::Finishing | Stage::Done => "Finishing…",
+            };
+            ui.add(
+                egui::ProgressBar::new(status.progress as f32)
+                    .desired_width(240.0)
+                    .show_percentage(),
+            );
+            ui.label(doing);
+            if ui
+                .button("Stop")
+                .on_hover_text("Stop and put the ground back")
+                .clicked()
+            {
+                job.stop();
+            }
+            return;
+        }
+        ui.checkbox(&mut self.area.whole, "Whole Land");
+        let steps = match self.brush.tool {
+            Tool::Valleys => &mut self.valley_steps,
+            _ => &mut self.erode_steps,
+        };
+        ui.add(
+            egui::Slider::new(steps, 10..=MOST_STEPS)
+                .logarithmic(true)
+                .text("Amount"),
+        );
+        if self.brush.tool == Tool::Erode {
+            egui::ComboBox::from_label("Style")
+                .selected_text(style_name(self.style))
+                .show_ui(ui, |ui| {
+                    for style in [Style::Mountains, Style::Hills] {
+                        ui.selectable_value(&mut self.style, style, style_name(style));
+                    }
+                });
+        }
+        if ui
+            .add_enabled(!self.area.points.is_empty(), egui::Button::new("Clear points"))
+            .clicked()
+        {
+            self.area.clear();
+        }
+        let ready = self.area.ring().is_some();
+        let run = ui
+            .add_enabled(ready, egui::Button::new("Run"))
+            .on_disabled_hover_text("Click three points round the ground first, or tick Whole Land");
+        if run.clicked() {
+            self.run(ui.ctx());
+        }
+        ui.checkbox(&mut self.show_steep, "Show ground too steep to walk");
+        ui.checkbox(&mut self.fogged, "Fog as in play");
+    }
+
     /// The keys the bar's buttons name.
     fn keys(&mut self, ui: &egui::Ui) {
-        if ui.ctx().egui_wants_keyboard_input() {
+        if ui.ctx().egui_wants_keyboard_input() || self.busy() {
             return;
         }
         let shift = Modifiers::COMMAND | Modifiers::SHIFT;
@@ -496,8 +634,19 @@ impl EditScreen {
             };
             self.raise_ridge(outcome);
         }
+        if self.brush.tool.erodes() && !self.busy() {
+            if pressed
+                && response.hovered()
+                && let Some(at) = cursor
+            {
+                self.area.click([f64::from(at.x), f64::from(at.z)]);
+            } else if response.secondary_clicked() {
+                self.area.take_last();
+            }
+        }
         let editing = self.editing.as_mut().expect("open");
         if self.brush.tool != Tool::Ridge
+            && !self.brush.tool.erodes()
             && pressed
             && response.hovered()
             && let Some(at) = cursor
@@ -558,7 +707,7 @@ impl EditScreen {
             let mesh = disc(radius, inner, 0.0, std::f32::consts::TAU, center, 0.0, &height);
             area(Arc::new(mesh), center + Vec3::Y * lift(center), 0.0, color, 0.85)
         };
-        if let Some(at) = cursor.filter(|_| self.brush.tool != Tool::Ridge) {
+        if let Some(at) = cursor.filter(|_| self.brush.tool != Tool::Ridge && !self.brush.tool.erodes()) {
             // Water fills from a point, so its tools mark the point, not a brush's size.
             let water = matches!(self.brush.tool, Tool::Fill | Tool::Drain);
             shapes.push(match water {
@@ -585,6 +734,16 @@ impl EditScreen {
                 editing,
             };
             draw_ridge(ui.painter(), &self.ridge, &view, pointer.filter(|_| over));
+        }
+        if self.brush.tool.erodes() && !self.area.whole {
+            let editing = self.editing.as_ref().expect("open");
+            let view = Seen {
+                camera: &camera,
+                rect,
+                editing,
+            };
+            let to = pointer.filter(|_| over && self.job.is_none());
+            draw_area(ui.painter(), &self.area, &view, to);
         }
         let help: Vec<&str> = match self.brush.tool {
             Tool::Ridge => self.ridge.help().to_vec(),
@@ -647,6 +806,7 @@ impl Screen for EditScreen {
 
     fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
         self.opened(ui.ctx());
+        self.take_job();
         // Escape is Back, which asks first when there are changes not saved.
         let mut escaped = ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
         // Escape stops laying a ridge, or lets go of its point, before it's Back.
@@ -654,6 +814,11 @@ impl Screen for EditScreen {
             let (stopped, outcome) = self.ridge.stop();
             self.raise_ridge(outcome);
             escaped = !stopped;
+        }
+        // Escape takes back the erosion tools' last point before it's Back, and does nothing while
+        // erosion runs.
+        if escaped && self.brush.tool.erodes() && (self.busy() || self.area.take_last()) {
+            escaped = false;
         }
         let mut nav = self.bar(ui, &shared.folders.packages());
         if escaped {
@@ -791,6 +956,37 @@ fn draw_ridge(painter: &egui::Painter, tool: &RidgeTool, view: &Seen, pointer: O
             egui::FontId::proportional(12.0),
             egui::Color32::WHITE,
         );
+    }
+}
+
+/// The erosion tools' points over the view, joined into a ring, with a line from the last to the
+/// pointer, `to`, while it's over the view.
+fn draw_area(painter: &egui::Painter, area: &Area, view: &Seen, to: Option<egui::Pos2>) {
+    use ridge_tool::View as _;
+    let on_screen: Vec<Option<egui::Pos2>> = area
+        .points
+        .iter()
+        .map(|&p| view.screen(p, view.ground(p)).map(|s| egui::pos2(s[0], s[1])))
+        .collect();
+    let edge = egui::Stroke::new(2.0, egui::Color32::from_rgb(140, 220, 255));
+    let n = on_screen.len();
+    for i in 0..n {
+        if i + 1 == n && n < 3 {
+            break;
+        }
+        if let (Some(a), Some(b)) = (on_screen[i], on_screen[(i + 1) % n]) {
+            painter.line_segment([a, b], edge);
+        }
+    }
+    if let (Some(Some(last)), Some(to)) = (on_screen.last(), to) {
+        painter.line_segment(
+            [*last, to],
+            egui::Stroke::new(1.5, egui::Color32::from_white_alpha(160)),
+        );
+    }
+    let dark = egui::Stroke::new(1.5, egui::Color32::from_black_alpha(200));
+    for p in on_screen.into_iter().flatten() {
+        painter.circle(p, 5.0, egui::Color32::from_rgb(140, 220, 255), dark);
     }
 }
 

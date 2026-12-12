@@ -845,3 +845,44 @@ fn pictures_of_manage() {
         },
     );
 }
+
+#[test]
+#[ignore = "needs a GPU; run by hand to look the screens over"]
+fn pictures_of_the_editors_erosion_tools() {
+    use wanderdelve_source::land::{Chunk, Land};
+    use wanderdelve_source::{Manifest, Package};
+
+    let land_dir = tempfile::tempdir().unwrap();
+    let mut package = Package::new(Manifest::new("hills", "Hills"));
+    let mut land = Land::new("main").unwrap();
+    land.ground.insert(0, 0, Chunk::flat(40));
+    package.lands.insert("main".into(), land);
+    package.write(land_dir.path()).unwrap();
+    let (_dir, shared) = fresh();
+    let screen = crate::screens::edit::EditScreen::open(land_dir.path(), None);
+    picture("editor-erode", screen, shared, |h| {
+        crate::testing::wait_for(h, "Edit hills · main");
+        click(h, "Erode");
+        let under = h.get_by_label(crate::screens::edit::HINT).rect().bottom();
+        let middle = egui::pos2(640.0, (under + 800.0) / 2.0);
+        for d in [
+            egui::vec2(-200.0, -100.0),
+            egui::vec2(200.0, -120.0),
+            egui::vec2(120.0, 150.0),
+        ] {
+            let at = middle + d;
+            h.event(egui::Event::PointerMoved(at));
+            h.run();
+            for pressed in [true, false] {
+                h.event(egui::Event::PointerButton {
+                    pos: at,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Default::default(),
+                });
+                h.run();
+            }
+        }
+        h.event(egui::Event::PointerMoved(middle + egui::vec2(-150.0, 120.0)));
+    });
+}
