@@ -230,3 +230,58 @@ fn a_remote_game_where_you_are_an_admin_is_stopped_managed_and_started_from_mana
     let users = wanderdelve_server::manage::users(&folder);
     assert!(users.is_err(), "it's running again");
 }
+
+#[test]
+fn a_stopped_remote_games_missing_package_is_uploaded_from_this_apps_own() {
+    let far = tempfile::tempdir().unwrap();
+    let world = game_in(far.path(), "theirs", "Theirs");
+    let server = testing::Server::of_game(&far.path().join("games/theirs"));
+    let (_data, shared) = fresh();
+    let ours = shared.folders.packages();
+    crate::servers::save(
+        &shared.folders.servers(),
+        &[crate::servers::Saved {
+            name: "Far away".into(),
+            address: server.addr.clone(),
+        }],
+    )
+    .unwrap();
+    let login = crate::keychain::Remembered {
+        name: "Nev".into(),
+        password: "secret1".into(),
+    };
+    shared.keychain.set(&server.addr, &login).unwrap();
+    let mut harness = testing::harness(App::new(ManageScreen::default(), shared));
+    testing::wait_until_shows(&mut harness, "Far away");
+    pick(&mut harness, "Far away");
+    click_when_ready(&mut harness, "Stop now");
+    testing::wait_for(&mut harness, "Start");
+    let zip = crate::remote_admin_tests::take_away(&world);
+
+    pick(&mut harness, "Far away");
+    click_when_ready(&mut harness, "Packages");
+    testing::wait_for(&mut harness, "This app hasn't got it to send.");
+    std::fs::create_dir_all(&ours).unwrap();
+    std::fs::write(ours.join(world.file_name().unwrap()), &zip).unwrap();
+    pick(&mut harness, "Far away");
+    click_when_ready(&mut harness, "Packages");
+    click_when_ready(&mut harness, "Upload");
+    testing::wait_for(&mut harness, "installed");
+    assert!(world.is_file(), "it's in their packages");
+}
+
+/// Clicks `label` once it shows.
+fn click_when_ready(harness: &mut egui_kittest::Harness<'_, App>, label: &str) {
+    testing::wait_for_enabled_button(harness, label);
+    harness
+        .get_by_role_and_label(egui::accesskit::Role::Button, label)
+        .click();
+    harness.run();
+}
+
+/// Clicks the first of what's labelled with `text`: in Manage, its row in the list, before any
+/// pane's heading.
+fn pick(harness: &mut egui_kittest::Harness<'_, App>, text: &str) {
+    harness.query_all_by_label_contains(text).next().unwrap().click();
+    harness.run();
+}

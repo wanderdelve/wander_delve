@@ -58,7 +58,7 @@ pub struct ManageScreen {
     /// The picked remote Game's state as last shown, its World and packages, how many seconds a
     /// stop waits, and a stop or start being asked for.
     remote_state: Option<wanderdelve_protocol::status::GameState>,
-    remote_game: Fetched<Result<wanderdelve_server::admin::GameShown, String>>,
+    remote_packages: super::manage_remote_packages::PackagesTab,
     stop_in: i64,
     acting: Option<Loading<Result<wanderdelve_server::admin::Shown, String>>>,
 }
@@ -81,7 +81,7 @@ impl Default for ManageScreen {
             problem: None,
             remotes: RemoteGames::default(),
             remote_state: None,
-            remote_game: Fetched::default(),
+            remote_packages: Default::default(),
             stop_in: wanderdelve_server::admin::STOP_IN,
             acting: None,
         }
@@ -115,7 +115,7 @@ impl Screen for ManageScreen {
                     ui.label(theme::muted("Pick a Game, or make a new one."));
                 }
                 Pane::Game(folder) => self.game_pane(ui, shared, &folder),
-                Pane::Remote(addr) => self.remote_pane(ui, &addr),
+                Pane::Remote(addr) => self.remote_pane(ui, shared, &addr),
                 Pane::New => self.new_pane(ui, shared),
             });
         });
@@ -187,7 +187,7 @@ impl ManageScreen {
                 self.problem = None;
                 self.forget_users();
                 self.remote_state = None;
-                self.remote_game.forget();
+                self.remote_packages.forget();
                 self.acting = None;
             }
         }
@@ -284,7 +284,7 @@ impl ManageScreen {
 
     /// The remote Game of the server at `addr`: how it is, stopping and starting it, and while it's
     /// stopped, the tabs a Game here has.
-    fn remote_pane(&mut self, ui: &mut egui::Ui, addr: &str) {
+    fn remote_pane(&mut self, ui: &mut egui::Ui, shared: &Shared, addr: &str) {
         use wanderdelve_protocol::status::GameState;
         if let Some(done) = self.acting.as_ref().and_then(Loading::take) {
             self.acting = None;
@@ -308,7 +308,7 @@ impl ManageScreen {
             // Its players and reports change as it runs, so they're read again.
             self.remote_state = Some(shown.state);
             self.forget_users();
-            self.remote_game.forget();
+            self.remote_packages.forget();
         }
         ui.label(wanderdelve_server::admin::said(&shown));
         if let Some(trouble) = trouble {
@@ -351,7 +351,7 @@ impl ManageScreen {
                     self.acting = Some(Loading::start(ui.ctx(), move || remote.start()));
                 }
                 ui.add_space(12.0);
-                self.remote_tabs(ui, &remote);
+                self.remote_tabs(ui, shared, &remote);
             }
         }
         if let Some(problem) = &self.problem {
@@ -361,7 +361,7 @@ impl ManageScreen {
     }
 
     /// A stopped remote Game's tabs: its packages, its players and their problem reports.
-    fn remote_tabs(&mut self, ui: &mut egui::Ui, remote: &crate::remote_admin::Remote) {
+    fn remote_tabs(&mut self, ui: &mut egui::Ui, shared: &Shared, remote: &crate::remote_admin::Remote) {
         ui.horizontal(|ui| {
             ui.selectable_value(&mut self.tab, Tab::Packages, "Packages");
             ui.selectable_value(&mut self.tab, Tab::Users, "Users and characters");
@@ -372,42 +372,7 @@ impl ManageScreen {
         match self.tab {
             Tab::Users => self.users_tab(ui, &target),
             Tab::Reports => self.reports.ui(ui, &target),
-            Tab::Packages => {
-                let reading = remote.clone();
-                match self.remote_game.get(ui.ctx(), move || reading.game()) {
-                    None => {
-                        ui.label(theme::muted("Reading…"));
-                    }
-                    Some(Err(why)) => {
-                        ui.label(theme::muted(format!("Its packages don't read: {why}")));
-                    }
-                    Some(Ok(game)) => {
-                        ui.label(theme::section("Packages"));
-                        for (pin, have) in &game.packages {
-                            ui.horizontal(|ui| {
-                                if pin.slug == game.world {
-                                    ui.label(format!("World {} {}", pin.slug, pin.version));
-                                    if let Some(newer) = &game.newer_world {
-                                        ui.label(
-                                            RichText::new(format!("{newer} is installed"))
-                                                .color(theme::ACCENT),
-                                        );
-                                    }
-                                } else {
-                                    ui.label(format!("{} {}", pin.slug, pin.version));
-                                }
-                                if *have {
-                                    ui.label(theme::muted("installed"));
-                                } else {
-                                    ui.label(theme::muted(
-                                        "missing: put its zip in the server's packages folder",
-                                    ));
-                                }
-                            });
-                        }
-                    }
-                }
-            }
+            Tab::Packages => self.remote_packages.ui(ui, remote, shared.folders.packages()),
         }
     }
 
