@@ -98,7 +98,7 @@ fn a_package_world_answers_in_records_in_order_of_id() {
     assert!(package.land_records("main", "roads").is_empty());
     assert!(package.land_records("elsewhere", "quests").is_empty());
     assert_eq!(
-        package.settings().unwrap().unwrap(),
+        package.settings(),
         json!({"name": "Small", "levelCap": 20, "version": 2, "continents": [{"key": "main", "name": "Main"}]})
     );
     assert_eq!(package.asset("lore/a.md").as_deref(), Some(&b"lore"[..]));
@@ -159,7 +159,7 @@ fn a_world_opens_from_a_release_zip_as_from_its_package() {
         zipped.land_records("main", "quests"),
         folder.land_records("main", "quests")
     );
-    assert_eq!(zipped.settings().unwrap(), folder.settings().unwrap());
+    assert_eq!(zipped.settings(), folder.settings());
     assert_eq!(zipped.asset("lore/a.md").as_deref(), Some(&b"lore"[..]));
     let (score, dir) = zipped.score("vale").unwrap();
     assert_eq!(
@@ -303,7 +303,7 @@ fn a_world_is_played_on_the_lands_of_the_packages_it_needs_each_named_by_its_pac
     let set = Arc::new(PackageSet::in_folder(dir.path()).unwrap());
     let source = Source::package(set, "small").unwrap();
     assert_eq!(
-        source.settings().unwrap().unwrap()["continents"],
+        source.settings()["continents"],
         json!([{"key": "isles:north", "name": "North Isle"}, {"key": "main", "name": "Main"}])
     );
     let land = source.land("isles:north").unwrap();
@@ -427,7 +427,7 @@ fn a_land_package_brings_its_own_npcs_dialogues_factions_graveyards_and_scores()
         ("isles:gy1", "isles:north")
     );
     assert_eq!(
-        world.source.settings().unwrap().unwrap()["continents"][0]["score"],
+        world.source.settings()["continents"][0]["score"],
         "isles:isle-song"
     );
 }

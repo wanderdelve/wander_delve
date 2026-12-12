@@ -333,8 +333,8 @@ pub fn roads_of(source: &wanderdelve_world::source::Source, continent: &str) -> 
 
 /// Where new characters start on `continent`, from the world's origins, [x, z] in feet.
 pub fn spawns_of(source: &wanderdelve_world::source::Source, continent: &str) -> Vec<[f64; 2]> {
-    let info: Option<serde_json::Value> = source.settings().ok().flatten();
-    let Some(origins) = info.as_ref().and_then(|i| i["origins"].as_array()) else {
+    let info = source.settings();
+    let Some(origins) = info["origins"].as_array() else {
         return Vec::new();
     };
     origins

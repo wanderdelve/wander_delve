@@ -1,7 +1,7 @@
-//! A world as the game reads it, from its folder or a world.zip (`files`). Read once and never
-//! changed, so the server shares it by `Arc`.
+//! A World as the game reads it, from its package and the packages it's played among (`source`).
+//! Read once and never changed, so the server shares it by `Arc`.
 //!
-//! So far this reads world.json's continents, the origins characters are made as, with where each
+//! It reads the World's settings: its continents, the origins characters are made as, with where each
 //! starts, its training dummies and graveyards, the world's classes and origins (`classes`), its
 //! creatures, kinds of NPC, kits and the mobs placed on its continents (`creatures`, `kits`,
 //! `bodies`), and its items, loot tables and what its professions add to loot (`items`,
@@ -63,7 +63,7 @@ pub enum Error {
 /// The highest level the game has; a world's level cap is at most this.
 pub const MAX_LEVEL: i64 = 60;
 
-/// The hour UTC daily quests open again, when world.json doesn't say.
+/// The hour UTC daily quests open again, when the settings don't say.
 pub const DEFAULT_DAILY_RESET: u32 = 10;
 
 /// How near an innkeeper with no rest area of its own you rest, in feet.
@@ -73,13 +73,13 @@ pub const INN_RADIUS_FT: f64 = 15.0;
 #[derive(Clone)]
 pub struct World {
     pub name: String,
-    /// The continents' keys, in world.json's order.
+    /// The continents' keys, in the settings' order.
     pub continents: Vec<Continent>,
-    /// The origins the world offers, in world.json's order. Spawns on continents the world hasn't
+    /// The origins the world offers, in the settings' order. Spawns on continents the world hasn't
     /// got are left out.
     pub origins: Vec<OfferedOrigin>,
     pub level_cap: i64,
-    /// The training dummies, in world.json's order.
+    /// The training dummies, in the settings' order.
     pub dummies: Vec<Dummy>,
     /// Its own classes, then the other packages' it lists, each with what every class has.
     pub classes: Vec<Arc<Class>>,
@@ -92,9 +92,9 @@ pub struct World {
     /// Its creatures, its own and the stock ones, and its kinds of NPC, each in order of id.
     pub creatures: Vec<Arc<Creature>>,
     pub npcs: Vec<Arc<Creature>>,
-    /// The mobs and NPCs placed by hand, continent by continent in world.json's order.
+    /// The mobs and NPCs placed by hand, continent by continent in the settings' order.
     pub placed: Vec<Placed>,
-    /// Where ghosts go, each with a spirit healer, in world.json's order.
+    /// Where ghosts go, each with a spirit healer, in the settings' order.
     pub graveyards: Vec<Graveyard>,
     /// Its items and templates, its own collections and its professions' before the stock ones.
     pub items: Arc<Library>,
@@ -123,7 +123,7 @@ pub struct World {
     pub locations: BTreeMap<String, Vec<zones::Location>>,
     /// Each continent's gathering points, by continent.
     pub gathering: BTreeMap<String, gathering::Gathering>,
-    /// The hour UTC daily quests open again: world.json's dailyReset, or 10.
+    /// The hour UTC daily quests open again: the settings' dailyReset, or 10.
     pub daily_reset: u32,
     /// Its achievements, its own and the stock ones it doesn't turn off.
     pub achievements: achievements::Achievements,
@@ -197,7 +197,7 @@ pub struct OfferedOrigin {
     pub classes: Vec<String>,
 }
 
-/// A world's origins: those it offers, in world.json's order, and every one its packages have, by
+/// A world's origins: those it offers, in the settings' order, and every one its packages have, by
 /// id.
 #[derive(Debug, Clone, Default)]
 pub struct Origins {
@@ -242,7 +242,7 @@ pub struct Spawn {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct WorldJson {
+struct Settings {
     #[serde(default)]
     version: i64,
     #[serde(default)]
@@ -300,10 +300,10 @@ impl World {
     }
 
     /// Just the classes of the world in `files`, as `read` reads them, for what shows their
-    /// abilities and statuses by name: none where its world.json doesn't read.
+    /// abilities and statuses by name: none where its settings don't read.
     pub fn classes_in(source: &Source) -> Vec<Arc<Class>> {
-        match world_json(source) {
-            Ok(Some(info)) => classes::read_classes(source, &info.classes.unwrap_or_default()),
+        match settings_of(source) {
+            Ok(info) => classes::read_classes(source, &info.classes.unwrap_or_default()),
             _ => Vec::new(),
         }
     }
@@ -329,8 +329,8 @@ impl World {
     /// The origins a world offers and every one there is, read from its files alone, for a client that reads
     /// a character's class as the server does without opening the whole world.
     pub fn origins_in(source: &Source) -> Origins {
-        let offered = match world_json(source) {
-            Ok(Some(info)) => info.origins.unwrap_or_default(),
+        let offered = match settings_of(source) {
+            Ok(info) => info.origins.unwrap_or_default(),
             _ => Vec::new(),
         };
         Origins {
@@ -343,7 +343,7 @@ impl World {
     /// (`creatures/<id>` and `items/<id>`), for what reads more of them than the game plays, such
     /// as how their abilities and statuses look.
     pub fn caster_jsons_in(source: &Source) -> Vec<serde_json::Value> {
-        let Ok(Some(info)) = world_json(source) else {
+        let Ok(info) = settings_of(source) else {
             return Vec::new();
         };
         let mut professions = professions::read_professions(source, &info.professions.unwrap_or_default());
@@ -362,7 +362,7 @@ impl World {
     /// more of them than the game plays, such as how their abilities look. Those it can't read are
     /// left out.
     pub fn origin_jsons_in(source: &Source) -> Vec<serde_json::Value> {
-        let Ok(Some(info)) = world_json(source) else {
+        let Ok(info) = settings_of(source) else {
             return Vec::new();
         };
         let mut all = classes::origin_jsons(source);
@@ -376,7 +376,7 @@ impl World {
     /// The JSON of each of the world's classes, as `classes_in` reads them, for what reads more
     /// of them than the game plays, such as how abilities look. Those that aren't JSON are left out.
     pub fn class_jsons_in(source: &Source) -> Vec<serde_json::Value> {
-        let Ok(Some(info)) = world_json(source) else {
+        let Ok(info) = settings_of(source) else {
             return Vec::new();
         };
         classes::class_sources(source, &info.classes.unwrap_or_default())
@@ -388,8 +388,7 @@ impl World {
     /// Reads World package `slug` of `set`.
     pub fn read_package(set: Arc<wanderdelve_source::PackageSet>, slug: &str) -> Result<Self, Error> {
         let source = Arc::new(Source::package(set, slug).map_err(|e| Error::Package(e.to_string()))?);
-        let info: WorldJson =
-            world_json(&source)?.ok_or_else(|| Error::Package("it has no settings".into()))?;
+        let info = settings_of(&source)?;
         if info.version != 2 {
             return Err(Error::Version(info.version));
         }
@@ -686,14 +685,9 @@ fn find<'a>(list: &'a [Arc<Creature>], id: &str) -> Option<&'a Arc<Creature>> {
 #[cfg(test)]
 mod creatures_tests;
 
-/// The world's world.json, as its source has it.
-fn world_json(source: &Source) -> Result<Option<WorldJson>, Error> {
-    match source.settings()? {
-        Some(v) => Ok(Some(
-            serde_json::from_value(v).map_err(|e| Error::Json("world.json".into(), e))?,
-        )),
-        None => Ok(None),
-    }
+/// The World's settings, as its source has them.
+fn settings_of(source: &Source) -> Result<Settings, Error> {
+    serde_json::from_value(source.settings()).map_err(|e| Error::Json("settings".into(), e))
 }
 
 #[cfg(test)]
@@ -850,7 +844,7 @@ mod tests {
     }
 
     #[test]
-    fn reads_world_json() {
+    fn reads_settings_of() {
         let w = world(TWO_ORIGINS);
         assert_eq!(w.name, "Test");
         assert_eq!(w.level_cap, MAX_LEVEL);
@@ -1001,7 +995,7 @@ mod tests {
         assert!(matches!(World::open(&path), Err(Error::Version(1))));
 
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("world.json"), r#"{"version": 2}"#).unwrap();
+        std::fs::write(dir.path().join("settings.json"), r#"{"version": 2}"#).unwrap();
         assert!(matches!(World::open(dir.path()), Err(Error::Package(..))));
     }
 }

@@ -18,11 +18,11 @@ impl Ground {
         })
     }
 
-    /// The plan of the structure with the id, read from structures/<id>.json the first time it's
-    /// asked for, or None for one the world hasn't got or can't read.
+    /// The plan of the structure with the id, its record read the first time it's asked for, or
+    /// None for one the world hasn't got or can't read.
     pub(crate) fn plan(&self, id: &str) -> Result<Option<Arc<Structure>>> {
         self.plans.get(&id.to_string(), || {
-            let Ok(Some(data)) = self.source.named(&format!("structures/{id}.json")) else {
+            let Some(data) = self.source.record("structures", id) else {
                 return Ok(None);
             };
             let Ok(mut s) = serde_json::from_value::<Structure>(data) else {

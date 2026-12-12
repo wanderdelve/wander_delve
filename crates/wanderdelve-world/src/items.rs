@@ -1,5 +1,5 @@
 //! A world's items, templates and loot tables (worlds/items.go, loottables.go): the world's own
-//! collections that world.json lists, its professions' items as collections by the profession's
+//! collections that its settings list, its professions' items as collections by the profession's
 //! id, and every other package's items, templates and loot tables, named `<slug>:<id>`, such as
 //! `stock-items:oat-cake`. A bare id is always the world's own.
 
@@ -56,7 +56,7 @@ fn named<T>(list: Vec<Option<T>>, id: fn(&T) -> &str) -> Vec<T> {
         .collect()
 }
 
-/// The world's items and templates, from the collection files world.json lists by id, each folder
+/// The world's items and templates, from the collection files its settings list by id, each folder
 /// of its own items no collection names as a collection of the folder's name, and the
 /// professions' collections, alphabetically, and then the other packages'. It leaves out a collection
 /// whose id or file it can't read, one with a profession's id, and items and templates with no id

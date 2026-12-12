@@ -87,14 +87,9 @@ struct Named {
 }
 
 impl Places {
-    /// The scores places name on `continent`, from the world's files.
+    /// The scores places name on `continent`, from the World.s settings and Lands.
     pub fn read(source: &Source, continent: &str) -> Places {
-        let world: WorldJson = source
-            .settings()
-            .ok()
-            .flatten()
-            .and_then(|v| serde_json::from_value(v).ok())
-            .unwrap_or_default();
+        let world: WorldJson = serde_json::from_value(source.settings()).unwrap_or_default();
         let lists = source.land_lists(continent, &[("zones", "zones"), ("locations", "locations")]);
         let layout: LayoutJson = serde_json::from_value(lists).unwrap_or_default();
         let (_, locations) = wanderdelve_world::World::zones_in(source, continent);

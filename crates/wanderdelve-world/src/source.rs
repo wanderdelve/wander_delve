@@ -117,8 +117,8 @@ impl Source {
         Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
     }
 
-    /// The world's settings, its continents the Lands, each with its continent's key.
-    pub fn settings(&self) -> Result<Option<Value>, crate::Error> {
+    /// The World's settings, its continents the Lands, each with its continent's key.
+    pub fn settings(&self) -> Value {
         let mut out = self.settings.clone();
         out.entry("version").or_insert(Value::from(2));
         let continents = self
@@ -138,7 +138,7 @@ impl Source {
             })
             .collect();
         out.insert("continents".into(), Value::Array(continents));
-        Ok(Some(Value::Object(out)))
+        Value::Object(out)
     }
 
     /// The game's records of kind `kind`, each with its id, in order of id. What doesn't read is
@@ -252,15 +252,6 @@ impl Source {
             None if from == self.slug || id.is_empty() => id.to_string(),
             None => wanderdelve_source::names::qualify(from, id),
         }
-    }
-
-    /// The record a world.json field names by its file today, such as `professions/mine.json`,
-    /// record `mine` of kind `professions`; none where there isn't one.
-    pub fn named(&self, path: &str) -> Result<Option<Value>, String> {
-        let Some((kind, id)) = path.strip_suffix(".json").and_then(|p| p.split_once('/')) else {
-            return Ok(None);
-        };
-        Ok(self.record(kind, id))
     }
 
     /// Record `id` of kind `kind` as the World names it: its own by a bare id, or another

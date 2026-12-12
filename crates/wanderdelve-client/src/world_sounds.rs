@@ -27,8 +27,7 @@ impl WorldSounds {
     /// one stock without a World.
     pub fn of(source: Option<&Source>) -> WorldSounds {
         source
-            .and_then(|s| s.settings().ok().flatten())
-            .and_then(|v| v.get("sounds").cloned())
+            .and_then(|s| s.settings().get("sounds").cloned())
             .and_then(|v| {
                 serde_json::from_value(v)
                     .inspect_err(|e| tracing::warn!("the World's sounds don't read: {e}"))
