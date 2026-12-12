@@ -12,7 +12,7 @@ use wanderdelve_source::release::Release;
 use crate::{App, Folders, Options, Shared};
 
 /// The test window's size, a laptop's.
-const SIZE: egui::Vec2 = egui::vec2(1280.0, 800.0);
+pub const SIZE: egui::Vec2 = egui::vec2(1280.0, 800.0);
 
 /// The app in a test window, in the game's look.
 pub fn harness(app: App) -> Harness<'static, App> {

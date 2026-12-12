@@ -242,6 +242,7 @@ impl Open {
         });
         world.renderer.settings = graphics.detail;
         world.renderer.sky = view.sky;
+        world.renderer.fogged = view.fogged;
         let same = match (&world.renderer.ground, &view.ground) {
             (Some(drawn), Some(asked)) => Arc::ptr_eq(drawn, asked),
             (drawn, asked) => drawn.is_none() && asked.is_none(),

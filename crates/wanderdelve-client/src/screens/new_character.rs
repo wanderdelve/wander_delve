@@ -333,6 +333,7 @@ impl LookStep {
             size,
             camera: camera_on(tall, rect.width() / rect.height()),
             sky: Sky::day(),
+            fogged: true,
             ground: None,
             figures: Some(self.figures.clone()),
             particles: None,

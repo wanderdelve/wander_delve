@@ -2,9 +2,10 @@
 //! it on its own thread while the editor changes it, and hears which tiles changed.
 
 use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, RwLock};
 
-use wanderdelve_ground::{CELL_CORNERS, CELL_FT, TILE_CELLS, face_slope, splits_down};
+use wanderdelve_ground::{CELL_CORNERS, CELL_FT, TILE_CELLS, face_height, face_slope, splits_down};
 use wanderdelve_source::edit::Corner;
 use wanderdelve_source::grid::{CELLS, CORNERS, SMALL};
 
@@ -16,13 +17,20 @@ use wanderdelve_source::land::Ground;
 pub struct Terrain {
     ground: RwLock<Ground>,
     changed: Mutex<BTreeSet<(i64, i64)>>,
+    /// How many times it's been changed.
+    edits: AtomicU64,
 }
+
+/// A cell too steep to walk: its northwest corner, and its corners' heights in feet, northwest,
+/// northeast, southwest and southeast.
+pub type SteepCell = ((i64, i64), [f64; 4]);
 
 impl Terrain {
     pub fn new(ground: Ground) -> Terrain {
         Terrain {
             ground: RwLock::new(ground),
             changed: Mutex::new(BTreeSet::new()),
+            edits: AtomicU64::new(0),
         }
     }
 
@@ -30,6 +38,7 @@ impl Terrain {
     /// again.
     pub fn edit(&self, f: impl FnOnce(&mut Ground) -> Vec<Corner>) {
         let corners = f(&mut self.ground.write().expect("the editor's ground"));
+        self.edits.fetch_add(1, Ordering::Relaxed);
         let mut changed = self.changed.lock().expect("the editor's changed tiles");
         let cells = TILE_CELLS as i64;
         changed.extend(
@@ -37,6 +46,11 @@ impl Terrain {
                 .iter()
                 .map(|&(gx, gz)| (gx.div_euclid(cells), gz.div_euclid(cells))),
         );
+    }
+
+    /// How many times it's been changed: a new number means the ground may be different.
+    pub fn edits(&self) -> u64 {
+        self.edits.load(Ordering::Relaxed)
     }
 
     /// What `f` gives of the ground as it is.
@@ -111,31 +125,54 @@ impl Terrain {
     /// How steep cell (gx, gz)'s steeper face is, degrees, measured on the face as the game
     /// measures it, or None off the ground.
     pub fn steepness(&self, gx: i64, gz: i64) -> Option<f64> {
+        self.read(|g| Some(steepness(gx, gz, corners(g, gx, gz)?)))
+    }
+
+    /// The cells from (west, north) to (east, south), inclusive, steeper than `limit` degrees.
+    pub fn too_steep(&self, west: i64, north: i64, east: i64, south: i64, limit: f64) -> Vec<SteepCell> {
         self.read(|g| {
-            let h = |di: i64, dj: i64| g.height(gx + di, gz + dj).map(|h| f64::from(h) / 4.0);
-            let (nw, ne, sw, se) = (h(0, 0)?, h(1, 0)?, h(0, 1)?, h(1, 1)?);
-            let down = splits_down(gx, gz);
-            let slope = [(0.75, 0.25), (0.25, 0.75)]
-                .map(|(fu, fv)| face_slope(nw, ne, sw, se, fu, fv, CELL_FT, down))
-                .into_iter()
-                .fold(0.0, f64::max);
-            Some(slope.atan().to_degrees())
+            let mut out = Vec::new();
+            for gz in north..=south {
+                for gx in west..=east {
+                    if let Some(c) = corners(g, gx, gz)
+                        && steepness(gx, gz, c) > limit
+                    {
+                        out.push(((gx, gz), c));
+                    }
+                }
+            }
+            out
         })
     }
 
-    /// The ground's height at (x, z) in feet, blended between the corners round it, or None off
-    /// the ground.
+    /// The ground's height at (x, z) in feet, on the face of its cell it's over, as the game has
+    /// it, or None off the ground.
     pub fn height_at(&self, x: f64, z: f64) -> Option<f64> {
         let (gx, gz) = (x / CELL_FT, z / CELL_FT);
         let (i, j) = (gx.floor(), gz.floor());
-        let (fx, fz) = (gx - i, gz - j);
+        let (fu, fv) = (gx - i, gz - j);
         let (i, j) = (i as i64, j as i64);
         self.read(|g| {
-            let h = |di: i64, dj: i64| g.height(i + di, j + dj).map(|h| f64::from(h) / 4.0);
-            let (a, b, c, d) = (h(0, 0)?, h(1, 0)?, h(0, 1)?, h(1, 1)?);
-            let north = a + (b - a) * fx;
-            let south = c + (d - c) * fx;
-            Some(north + (south - north) * fz)
+            let [nw, ne, sw, se] = corners(g, i, j)?;
+            Some(face_height(nw, ne, sw, se, fu, fv, splits_down(i, j)))
         })
     }
+}
+
+/// Cell (gx, gz)'s corners' heights in feet, northwest, northeast, southwest and southeast, or None
+/// off the ground.
+fn corners(g: &Ground, gx: i64, gz: i64) -> Option<[f64; 4]> {
+    let h = |di: i64, dj: i64| g.height(gx + di, gz + dj).map(|h| f64::from(h) / 4.0);
+    Some([h(0, 0)?, h(1, 0)?, h(0, 1)?, h(1, 1)?])
+}
+
+/// How steep cell (gx, gz), with corners `[nw, ne, sw, se]`, is on its steeper face, degrees.
+fn steepness(gx: i64, gz: i64, [nw, ne, sw, se]: [f64; 4]) -> f64 {
+    let down = splits_down(gx, gz);
+    [(0.75, 0.25), (0.25, 0.75)]
+        .map(|(fu, fv)| face_slope(nw, ne, sw, se, fu, fv, CELL_FT, down))
+        .into_iter()
+        .fold(0.0, f64::max)
+        .atan()
+        .to_degrees()
 }

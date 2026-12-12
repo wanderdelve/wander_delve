@@ -308,6 +308,8 @@ pub struct WorldView {
     pub camera: wanderdelve_render::Camera,
     /// The sky at this moment.
     pub sky: wanderdelve_render::sky::Sky,
+    /// Whether far things fade into fog, as they do in play.
+    pub fogged: bool,
     /// The ground with what's on it, or None for none, as behind a character being made.
     pub ground: Option<wanderdelve_render::ground::loader::Shared>,
     /// Ability effects' particles, if any.

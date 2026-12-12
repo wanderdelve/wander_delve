@@ -3,6 +3,7 @@ use wanderdelve_source::land::{Chunk, Land};
 use wanderdelve_source::{Manifest, Package};
 
 use crate::App;
+use crate::editor::brush::Tool;
 use crate::screens::edit::{EditScreen, HINT};
 use crate::screens::start::Start;
 use crate::testing::{self, click, disabled, fileless, wait_for};
@@ -110,4 +111,128 @@ fn leaving_without_saving_leaves_the_folder_as_it_was() {
     assert!(harness.query_by_label("Edit hills · main").is_none());
     let read = Package::read(dir.path()).unwrap();
     assert_eq!(read.lands["main"].ground.height(10, 10), Some(40));
+}
+
+/// A press of the left button at `at`, or its release.
+fn button(at: egui::Pos2, pressed: bool) -> egui::Event {
+    egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: Default::default(),
+    }
+}
+
+/// Holds the left button down at `at` for a few frames.
+fn hold(harness: &mut egui_kittest::Harness<'_, App>, at: egui::Pos2) {
+    harness.event(egui::Event::PointerMoved(at));
+    harness.run_steps(2);
+    harness.event(button(at, true));
+    harness.run_steps(6);
+    harness.event(button(at, false));
+    harness.run_steps(2);
+}
+
+/// The middle of the view, under the tools.
+fn middle(harness: &egui_kittest::Harness<'_, App>) -> egui::Pos2 {
+    let under = harness.get_by_label(HINT).rect().bottom();
+    let size = testing::SIZE;
+    egui::pos2(size.x / 2.0, (under + size.y) / 2.0)
+}
+
+/// The heights the Land's saved with that aren't its flat 10 ft.
+fn shaped(dir: &tempfile::TempDir) -> Vec<i32> {
+    let read = Package::read(dir.path()).unwrap();
+    let ground = &read.lands["main"].ground;
+    (0..=512)
+        .flat_map(|j| (0..=512).map(move |i| (i, j)))
+        .filter_map(|(i, j)| ground.height(i, j))
+        .filter(|&h| h != 40)
+        .collect()
+}
+
+#[test]
+fn holding_a_brush_on_the_ground_shapes_it_as_one_stroke_and_shows_where_it_is() {
+    let dir = package();
+    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
+    wait_for(&mut harness, "Edit hills · main");
+    harness.run();
+    assert!(harness.query_by_label(Tool::Raise.tip()).is_some());
+    let at = middle(&harness);
+    harness.event(egui::Event::PointerMoved(at));
+    harness.run();
+    let shapes = harness
+        .state()
+        .shared()
+        .view
+        .as_ref()
+        .unwrap()
+        .shapes
+        .clone()
+        .unwrap();
+    assert_eq!(shapes.lock().unwrap().len(), 1, "the brush's ring");
+
+    hold(&mut harness, at);
+    assert!(!disabled(&harness, "Undo (Ctrl+Z)"));
+    click(&mut harness, "Save (Ctrl+S)");
+    let raised = shaped(&dir);
+    assert!(
+        !raised.is_empty() && raised.iter().all(|&h| h > 40),
+        "{} raised",
+        raised.len()
+    );
+
+    click(&mut harness, "Lower");
+    wait_for(&mut harness, Tool::Lower.tip());
+    hold(&mut harness, at);
+    click(&mut harness, "Undo (Ctrl+Z)");
+    click(&mut harness, "Save (Ctrl+S)");
+    assert_eq!(shaped(&dir), raised, "undo took back the whole stroke");
+}
+
+#[test]
+fn a_ramp_takes_two_clicks_and_steep_ground_shows_red() {
+    let dir = package();
+    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
+    wait_for(&mut harness, "Edit hills · main");
+    harness.run();
+    click(&mut harness, "Ramp");
+    let at = middle(&harness);
+    hold(&mut harness, at);
+    wait_for(&mut harness, "Click where the ramp ends");
+    let shapes = harness
+        .state()
+        .shared()
+        .view
+        .as_ref()
+        .unwrap()
+        .shapes
+        .clone()
+        .unwrap();
+    assert_eq!(
+        shapes.lock().unwrap().len(),
+        2,
+        "the brush and where the ramp starts"
+    );
+    hold(&mut harness, at + egui::vec2(0.0, -40.0));
+    assert!(harness.query_by_label("Click where the ramp ends").is_none());
+    click(&mut harness, "Save (Ctrl+S)");
+    assert!(shaped(&dir).is_empty(), "flat ground ramps flat");
+
+    // Raise hard in one spot, and the overlay shows the steep sides.
+    click(&mut harness, "Raise");
+    let mut editing_steep = false;
+    for _ in 0..8 {
+        hold(&mut harness, at);
+        harness.run_steps(20);
+        if shapes.lock().unwrap().len() >= 2 {
+            editing_steep = true;
+            break;
+        }
+    }
+    assert!(editing_steep, "the overlay over steep ground");
+    click(&mut harness, "Show ground too steep to walk");
+    harness.event(egui::Event::PointerMoved(at));
+    harness.run();
+    assert_eq!(shapes.lock().unwrap().len(), 1, "the overlay hidden");
 }

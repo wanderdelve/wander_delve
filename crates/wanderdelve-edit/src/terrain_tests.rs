@@ -36,7 +36,7 @@ fn it_says_once_which_tiles_changed() {
 }
 
 #[test]
-fn its_height_between_corners_is_their_blend() {
+fn its_height_between_corners_is_on_the_face_its_over_as_the_game_has_it() {
     let t = terrain();
     t.edit(|g| {
         g.set_height(1, 0, 80);
@@ -44,6 +44,10 @@ fn its_height_between_corners_is_their_blend() {
     });
     assert_eq!(t.height_at(4.0, 0.0), Some(15.0));
     assert_eq!(t.height_at(0.0, 0.0), Some(10.0));
+    // Cell (0, 0) splits from its northwest corner to its southeast, so its middle is on that
+    // diagonal, at 10 ft, not lifted by the northeast corner as a blend of all four would be.
+    assert_eq!(t.height_at(4.0, 4.0), Some(10.0));
+    assert_eq!(t.height_at(6.0, 2.0), Some(15.0));
     assert_eq!(t.height_at(-4.0, 0.0), None);
     assert_eq!(t.bounds(), Some([0.0, 0.0, 4096.0, 4096.0]));
 }
@@ -90,4 +94,25 @@ fn a_cells_steepness_is_its_steeper_face_in_degrees() {
     // One corner up 8 ft: the face under it rises along both its edges, 54.7°.
     assert!((t.steepness(6, 4).unwrap() - 2f64.sqrt().atan().to_degrees()).abs() < 1e-9);
     assert_eq!(t.steepness(-1, 0), None);
+}
+
+#[test]
+fn it_finds_the_cells_too_steep_in_an_area_and_counts_its_edits() {
+    let t = terrain();
+    assert_eq!(t.edits(), 0);
+    assert!(t.too_steep(0, 0, 20, 20, 50.0).is_empty());
+    t.edit(|g| {
+        g.set_height(10, 10, 400);
+        Vec::new()
+    });
+    assert_eq!(t.edits(), 1);
+    let steep = t.too_steep(0, 0, 20, 20, 50.0);
+    let cells: Vec<_> = steep.iter().map(|c| c.0).collect();
+    assert_eq!(
+        cells,
+        [(9, 9), (10, 9), (9, 10), (10, 10)],
+        "the four round the raised corner"
+    );
+    assert_eq!(steep[0].1, [10.0, 10.0, 10.0, 100.0]);
+    assert!(t.too_steep(-5, -5, -1, -1, 50.0).is_empty(), "off the ground");
 }

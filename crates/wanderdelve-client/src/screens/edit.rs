@@ -1,14 +1,20 @@
-//! The editor's screen: a Land's terrain in 3D, flown over, with undo, redo and saving, and
-//! play-testing it in the app. Leaving with changes not saved asks first.
+//! The editor's screen: a Land's terrain in 3D, flown over and shaped with the ground brushes,
+//! with ground too steep to walk shown red, undo, redo and saving, and play-testing it in the app.
+//! Leaving with changes not saved asks first.
 
 use std::path::{Path, PathBuf};
 
 use egui::{Key, Modifiers, PointerButton};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
+use glam::Vec3;
+use wanderdelve_render::shapes::{Shape, SharedShapes, area, disc};
 use wanderdelve_render::sky::Sky;
 
+use crate::editor::brush::{Brush, Tool, radii};
 use crate::editor::fly::{Fly, Moving};
+use crate::editor::pick::ground_hit;
+use crate::editor::steep;
 use crate::editor::tiles::Tiles;
 use crate::loading::Loading;
 use crate::screen::{Nav, Screen};
@@ -36,7 +42,34 @@ pub struct EditScreen {
     problem: Option<String>,
     /// Asking whether to leave with changes not saved.
     leaving: bool,
+    brush: Brush,
+    /// A brush stroke is being made, the left button held since it started.
+    stroking: bool,
+    /// How wide the ground the screen shows is where the brush is, feet, for the brush's sizes.
+    across: f64,
+    show_steep: bool,
+    /// Whether the view's fogged as in play: clearer without, for shaping far ground.
+    fogged: bool,
+    /// The overlay over steep ground, where it was made round and the terrain's edits it shows,
+    /// and when it was made.
+    steep: Option<Steep>,
+    /// What's drawn over the ground: the brush and the overlay.
+    shapes: SharedShapes,
 }
+
+/// The overlay over ground too steep to walk, as last made.
+struct Steep {
+    shape: Option<Shape>,
+    around: [f64; 2],
+    edits: u64,
+    made: f64,
+}
+
+/// How wide the brush's ring is on the screen, points.
+const RING_PX: f32 = 3.0;
+
+/// How often the overlay's made again while the ground's changing, seconds.
+const STEEP_EVERY_S: f64 = 0.25;
 
 impl EditScreen {
     /// Opens Land `land` of the package in source folder `folder`, or its only Land, off the
@@ -51,6 +84,13 @@ impl EditScreen {
             fly: None,
             problem: None,
             leaving: false,
+            brush: Brush::default(),
+            stroking: false,
+            across: 1500.0,
+            show_steep: true,
+            fogged: false,
+            steep: None,
+            shapes: Arc::new(Mutex::new(Vec::new())),
         }
     }
 
@@ -65,6 +105,13 @@ impl EditScreen {
             fly: None,
             problem: None,
             leaving: false,
+            brush: Brush::default(),
+            stroking: false,
+            across: 1500.0,
+            show_steep: true,
+            fogged: false,
+            steep: None,
+            shapes: Arc::new(Mutex::new(Vec::new())),
         };
         screen.opened_with(None);
         screen
@@ -177,6 +224,40 @@ impl EditScreen {
         Nav::open(PlayingScreen::hosted(&self.title, Host::tester(), start))
     }
 
+    /// The row of ground tools: which brush, its size and strength, and the steepness overlay.
+    fn tools(&mut self, ui: &mut egui::Ui) {
+        if self.editing.is_none() {
+            return;
+        }
+        ui.horizontal(|ui| {
+            for tool in Tool::ALL {
+                let chosen = ui
+                    .selectable_label(self.brush.tool == tool, tool.name())
+                    .on_hover_text(tool.tip());
+                if chosen.clicked() {
+                    self.brush.pick(tool);
+                }
+            }
+            ui.add_space(16.0);
+            let (least, most) = radii(self.across);
+            ui.add(
+                egui::Slider::new(&mut self.brush.radius, least..=most)
+                    .logarithmic(true)
+                    .clamping(egui::SliderClamping::Never)
+                    .fixed_decimals(0)
+                    .text("Size (ft)"),
+            );
+            ui.add(egui::Slider::new(&mut self.brush.strength, 0.05..=1.0).text("Strength"));
+            ui.checkbox(&mut self.show_steep, "Show ground too steep to walk");
+            ui.checkbox(&mut self.fogged, "Fog as in play");
+        });
+        let tip = match self.brush.ramp_from {
+            Some(_) => "Click where the ramp ends",
+            None => self.brush.tool.tip(),
+        };
+        ui.label(theme::muted(tip));
+    }
+
     /// The keys the bar's buttons name.
     fn keys(&mut self, ui: &egui::Ui) {
         if ui.ctx().egui_wants_keyboard_input() {
@@ -211,6 +292,7 @@ impl EditScreen {
         let rect = ui.available_rect_before_wrap();
         let response = ui.allocate_rect(rect, egui::Sense::click_and_drag());
         let terrain = editing.terrain().clone();
+        let height = |x: f32, z: f32| terrain.height_at(f64::from(x), f64::from(z)).map(|h| h as f32);
         let below = |fly: &Fly| {
             terrain
                 .height_at(f64::from(fly.at.x), f64::from(fly.at.z))
@@ -247,6 +329,94 @@ impl EditScreen {
             }
         }
 
+        let aspect = rect.width() / rect.height().max(1.0);
+        let camera = fly.camera(aspect);
+        let pick = |p: egui::Pos2| {
+            let x = (p.x - rect.left()) / rect.width() * 2.0 - 1.0;
+            let y = 1.0 - (p.y - rect.top()) / rect.height() * 2.0;
+            ground_hit(camera.at, camera.ray(x, y), height)
+        };
+        let pointer = ui.input(|i| i.pointer.latest_pos());
+        let over = response.hovered() || self.stroking;
+        let cursor = pointer.filter(|_| over).and_then(pick);
+        let middle = pick(rect.center());
+        if let Some(seen) = cursor.or(middle) {
+            let far = f64::from(seen.distance(camera.at));
+            let half = f64::from((camera.fov / 2.0).to_radians().tan() * aspect);
+            self.across = 2.0 * far * half;
+        }
+        let feet = |p: Vec3| [f64::from(p.x), f64::from(p.y), f64::from(p.z)];
+        let (pressed, down) = ui.input(|i| (i.pointer.primary_pressed(), i.pointer.primary_down()));
+        let editing = self.editing.as_mut().expect("open");
+        if pressed
+            && response.hovered()
+            && let Some(at) = cursor
+        {
+            if self.brush.tool == Tool::Ramp {
+                if let Some(op) = self.brush.click(feet(at)) {
+                    self.problem = editing.apply(&op).err();
+                    editing.end_stroke();
+                }
+            } else {
+                self.brush.start(feet(at));
+                self.stroking = true;
+            }
+        }
+        if self.stroking {
+            if down {
+                if let Some(op) = cursor.and_then(|at| self.brush.dab(feet(at), f64::from(dt))) {
+                    self.problem = editing.apply(&op).err();
+                }
+                ui.ctx().request_repaint();
+            } else {
+                self.stroking = false;
+                editing.end_stroke();
+            }
+        }
+
+        // Rings RING_PX points wide on the screen, whatever their size.
+        let ft_per_point = self.across as f32 / rect.width().max(1.0);
+        // What's laid on the ground is lifted about a point's worth of feet at its distance, to
+        // stay over far ground the renderer draws coarser.
+        let half_fov = (camera.fov / 2.0).to_radians().tan();
+        let lift = |at: Vec3| at.distance(camera.at) * half_fov * 2.0 / rect.height().max(1.0);
+        let mut shapes = Vec::new();
+        if self.show_steep {
+            let look = middle.unwrap_or(camera.at);
+            let around = [f64::from(look.x), f64::from(look.z)];
+            let now = ui.input(|i| i.time);
+            let edits = terrain.edits();
+            let stale = self.steep.as_ref().is_none_or(|s| {
+                let moved = (s.around[0] - around[0]).hypot(s.around[1] - around[1]) > steep::REACH_FT / 4.0;
+                moved || (s.edits != edits && (!self.stroking || now - s.made > STEEP_EVERY_S))
+            });
+            if stale {
+                self.steep = Some(Steep {
+                    shape: steep::overlay(&terrain, around[0], around[1]),
+                    around,
+                    edits,
+                    made: now,
+                });
+            }
+            if let Some(mut shape) = self.steep.as_ref().and_then(|s| s.shape.clone()) {
+                shape.look.model[3][1] += lift(look);
+                shapes.push(shape);
+            }
+        }
+        let ring = |center: Vec3, radius: f32, color: [f32; 3]| {
+            let inner = (1.0 - RING_PX * ft_per_point / radius).clamp(0.5, 0.98);
+            let mesh = disc(radius, inner, 0.0, std::f32::consts::TAU, center, 0.0, &height);
+            area(Arc::new(mesh), center + Vec3::Y * lift(center), 0.0, color, 0.85)
+        };
+        if let Some(at) = cursor {
+            shapes.push(ring(at, self.brush.radius as f32, [1.0, 1.0, 1.0]));
+        }
+        if let Some([x, y, z]) = self.brush.ramp_from {
+            let r = (self.brush.radius / 2.0) as f32;
+            shapes.push(ring(Vec3::new(x as f32, y as f32, z as f32), r, [1.0, 0.85, 0.2]));
+        }
+        *self.shapes.lock().expect("the editor's shapes") = shapes;
+
         ui.painter().rect_filled(rect, 0.0, theme::PANEL);
         if let Some(id) = shared.view_texture {
             let whole = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
@@ -255,14 +425,15 @@ impl EditScreen {
         let scale = ui.ctx().pixels_per_point();
         shared.view = Some(WorldView {
             size: ((rect.width() * scale) as u32, (rect.height() * scale) as u32),
-            camera: fly.camera(rect.width() / rect.height().max(1.0)),
+            camera,
             sky: Sky::day(),
+            fogged: self.fogged,
             ground: self
                 .tiles
                 .clone()
                 .map(|t| t as wanderdelve_render::ground::loader::Shared),
             particles: None,
-            shapes: None,
+            shapes: Some(self.shapes.clone()),
             figures: None,
         });
     }
@@ -326,6 +497,7 @@ impl Screen for EditScreen {
                 ui.label("Opening the Land…");
             });
         }
+        self.tools(ui);
         self.keys(ui);
         self.view(ui, shared);
         if self.leaving {

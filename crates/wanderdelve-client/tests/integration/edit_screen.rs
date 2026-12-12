@@ -1,5 +1,6 @@
 //! The editor's view drawn on the GPU: its terrain, and the terrain again as it's changed.
 
+use egui_kittest::kittest::Queryable;
 use wanderdelve_client::App;
 use wanderdelve_client::screens::edit::EditScreen;
 use wanderdelve_client::screens::start::Start;
@@ -22,7 +23,9 @@ fn draw(
         .take()
         .expect("a view asked for");
     renderer.ground = view.ground.clone();
+    renderer.shapes = view.shapes.clone();
     renderer.sky = view.sky;
+    renderer.fogged = view.fogged;
     renderer.settle(gpu, &view.camera);
     let picture = wanderdelve_render::Offscreen::new(gpu, view.size.0, view.size.1);
     renderer.draw(gpu, &view.camera, &picture.view(), view.size);
@@ -167,4 +170,69 @@ fn copy(from: &std::path::Path, to: &std::path::Path) {
             std::fs::copy(entry.path(), target).unwrap();
         }
     }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn the_editor_draws_the_brush_and_ground_too_steep_to_walk_in_red() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut package = Package::new(Manifest::new("hills", "Hills"));
+    let mut land = Land::new("main").unwrap();
+    land.ground.insert(0, 0, Chunk::flat(40));
+    package.lands.insert("main".into(), land);
+    package.write(dir.path()).unwrap();
+
+    let mut editing = Editing::open(dir.path(), None).unwrap();
+    // A steep-sided knoll ahead of the camera, and a gentle hill beside it.
+    let knoll = wanderdelve_edit::brushes::Op::Raise {
+        at: [2048.0, 3000.0],
+        radius: 120.0,
+        height: 200.0,
+    };
+    let hill = wanderdelve_edit::brushes::Op::Raise {
+        at: [2400.0, 3000.0],
+        radius: 200.0,
+        height: 40.0,
+    };
+    editing.apply(&knoll).unwrap();
+    editing.apply(&hill).unwrap();
+    editing.end_stroke();
+    let mut app = App::new(Start::default(), fileless());
+    app.open(EditScreen::of(editing));
+    let mut harness = testing::harness(app);
+    harness.run();
+    let size = testing::SIZE;
+    harness.event(egui::Event::PointerMoved(egui::pos2(size.x * 0.35, size.y * 0.7)));
+    harness.run();
+    let gpu = wanderdelve_render::Gpu::headless().unwrap();
+    let mut renderer = wanderdelve_render::Renderer::new(&gpu);
+    let picture = draw(&mut harness, &mut renderer, &gpu);
+    if let Ok(path) = std::env::var("WANDERDELVE_SHOT") {
+        picture.save(format!("{path}-brush.png")).unwrap();
+    }
+    harness.get_by_label("Show ground too steep to walk").click();
+    harness.run();
+    harness.event(egui::Event::PointerMoved(egui::pos2(size.x * 0.35, size.y * 0.7)));
+    harness.run();
+    let plain = draw(&mut harness, &mut renderer, &gpu);
+    if let Ok(path) = std::env::var("WANDERDELVE_SHOT") {
+        plain.save(format!("{path}-plain.png")).unwrap();
+    }
+    // Fogged, as far off as it is, but redder with the overlay than without it.
+    let red = picture
+        .pixels()
+        .zip(plain.pixels())
+        .filter(|(on, off)| i16::from(on[0]) > i16::from(off[0]) + 15 && on[1] <= off[1])
+        .count();
+    assert!(red > 500, "the knoll's steep sides show red: {red} pixels");
+    // With the cursor up on the bar, off the ground, there's no ring.
+    harness.event(egui::Event::PointerMoved(egui::pos2(size.x * 0.9, 4.0)));
+    harness.run();
+    let bare = draw(&mut harness, &mut renderer, &gpu);
+    let ring = plain
+        .pixels()
+        .zip(bare.pixels())
+        .filter(|(on, off)| (0..3).all(|k| i16::from(on[k]) > i16::from(off[k]) + 20))
+        .count();
+    assert!(ring > 100, "the brush's ring: {ring} pixels");
 }
