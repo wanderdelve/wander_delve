@@ -94,6 +94,7 @@ pub mod volume_view;
 pub mod walk_to;
 pub mod walker;
 pub mod walking;
+pub mod world_sounds;
 pub mod worlds;
 
 #[cfg(test)]
@@ -248,6 +249,8 @@ mod vendor_tests;
 mod walk_to_tests;
 #[cfg(test)]
 mod walker_tests;
+#[cfg(test)]
+mod world_sounds_tests;
 #[cfg(test)]
 mod worlds_tests;
 

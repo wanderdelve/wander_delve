@@ -46,13 +46,13 @@ pub struct Step {
 }
 
 impl Step {
-    /// How it sounds.
-    pub fn sound(&self) -> Sound {
+    /// How it sounds, a step of sound `footstep`.
+    pub fn sound(&self, footstep: &str) -> Sound {
         Sound {
             volume: VOLUME * if self.mine { 1.0 } else { THEIRS } * if self.landing { LANDING } else { 1.0 },
             pitch: if self.landing { 0.9 } else { 1.0 },
             pitch_variation: 0.04,
-            ..Sound::named("footstep")
+            ..Sound::named(footstep)
         }
     }
 }

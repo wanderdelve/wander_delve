@@ -1,7 +1,8 @@
-//! The interface's sounds, built into the app, quiet and from nowhere: a click for its buttons, a page turning as a
-//! window opens and a book shutting as one closes, and a soft "no" for the server's errors. What
-//! one press sets off plays once, at its most telling: a button that opens a window turns the
-//! page without the click. Screens ask for one with [`ask`], and the app plays them.
+//! The interface's sounds, built into the app, quiet and from nowhere: a click for its buttons, a
+//! page turning as a window opens and a book shutting as one closes, and a soft "no" for the
+//! server's errors. What one press sets off plays once, at its most telling: a button that opens a
+//! window turns the page without the click. Screens ask for one with [`ask`], and the app plays
+//! them.
 
 use std::time::{Duration, Instant};
 

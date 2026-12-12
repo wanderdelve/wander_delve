@@ -250,8 +250,8 @@ impl Stage {
     }
 
     /// Starts playing a plain swing, one that isn't an ability, as the server says someone swung
-    /// at `target`: an attack, with its trail and a whoosh.
-    pub fn swung(&mut self, caster: i64, target: i64, scene: &Scene) {
+    /// at `target`: an attack, with its trail and sound `swing`.
+    pub fn swung(&mut self, caster: i64, target: i64, scene: &Scene, swing: &str) {
         let look = AbilityLook {
             id: "swing".into(),
             name: "swing".into(),
@@ -263,7 +263,7 @@ impl Stage {
                 sound: crate::sounds::Sound {
                     volume: 0.5,
                     pitch_variation: 0.08,
-                    ..crate::sounds::Sound::named("whoosh")
+                    ..crate::sounds::Sound::named(swing)
                 },
                 when: "launch".into(),
                 on: None,

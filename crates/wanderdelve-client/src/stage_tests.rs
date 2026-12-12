@@ -439,7 +439,7 @@ fn a_plain_swing_whooshes_and_leaves_a_trail() {
     let mut scene = scene();
     let mut stage = Stage::default();
     scene.advance(5.0);
-    stage.swung(2, 1, &scene);
+    stage.swung(2, 1, &scene, "whoosh");
     stage.frame(&scene);
     let whoosh = &stage.heard[0];
     assert_eq!(whoosh.sound.sound, "whoosh");

@@ -2095,6 +2095,12 @@
         }
       ]
     },
+    "soundRef": {
+      "x-refers": "asset:sounds",
+      "type": "string",
+      "pattern": "^([a-z0-9]+(-[a-z0-9]+)*:)?[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "a sound: a package's as <package>:<name>, such as stock-sounds:whoosh, or one of the naming package's own by its name alone"
+    },
     "scoreRef": {
       "x-refers": "asset:scores",
       "type": "string",

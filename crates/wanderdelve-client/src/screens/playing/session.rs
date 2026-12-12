@@ -108,6 +108,8 @@ pub(super) struct Session {
     pub(super) windows_open: usize,
     /// Everyone's steps, for their sounds.
     pub(super) footsteps: crate::footsteps::Footsteps,
+    /// The sounds the World plays for footsteps and plain swings.
+    pub(super) sounds: crate::world_sounds::WorldSounds,
     /// The score for where you are.
     pub(super) music: crate::music_places::Music,
     /// The stingers heard since the last frame.
@@ -123,6 +125,7 @@ impl Session {
         source: Option<Arc<Source>>,
         host: Option<Host>,
     ) -> Session {
+        let sounds = crate::world_sounds::WorldSounds::of(source.as_deref());
         let dialogues = source
             .as_ref()
             .map(|s| wanderdelve_world::World::dialogues_in(s))
@@ -194,6 +197,7 @@ impl Session {
             erred: false,
             windows_open: 0,
             footsteps: crate::footsteps::Footsteps::default(),
+            sounds,
             music: crate::music_places::Music::default(),
             stingers: Vec::new(),
             record_windows: crate::records_view::RecordWindows::default(),
@@ -253,7 +257,7 @@ impl Session {
         match message {
             ServerMessage::Used(m) => self.stage.used(m, &self.looks, &self.scene),
             ServerMessage::Stopped(m) => self.stage.stopped(m.id, self.scene.now()),
-            ServerMessage::Swung(m) => self.stage.swung(m.id, m.target, &self.scene),
+            ServerMessage::Swung(m) => self.stage.swung(m.id, m.target, &self.scene, &self.sounds.swing),
             ServerMessage::AbilityNumbers(m) => {
                 self.numbers.heard(&m.ability, &m.numbers, self.scene.now());
             }

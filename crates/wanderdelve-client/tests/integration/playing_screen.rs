@@ -1015,7 +1015,7 @@ fn your_feet_step_as_you_walk() {
             .audio
             .asked()
             .iter()
-            .filter(|s| **s == "footstep")
+            .filter(|s| **s == "stock-sounds:footstep")
             .count()
     };
     assert_eq!(steps(&harness), 0);

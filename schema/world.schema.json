@@ -250,6 +250,21 @@
         "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
       }
     },
+    "sounds": {
+      "description": "the sounds played without an ability asking for them. One it doesn't name is stock-sounds'",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "footstep": {
+          "$ref": "common.schema.json#/$defs/soundRef",
+          "description": "a foot coming down, stock-sounds:footstep by default"
+        },
+        "swing": {
+          "$ref": "common.schema.json#/$defs/soundRef",
+          "description": "a plain swing at someone, one that isn't an ability, stock-sounds:whoosh by default"
+        }
+      }
+    },
     "soundfonts": {
       "description": "The world's own soundfonts, by the name scores ask for, such as orchestral: each a folder split into a file per instrument (script/music/soundfonts.mjs split), a path in the world or a URL that allows cross-origin loading. Over a stock font of the same name, the world's instruments win and stock plays the rest.",
       "type": "object",

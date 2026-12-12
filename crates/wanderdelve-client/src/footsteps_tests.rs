@@ -60,7 +60,7 @@ fn coming_down_from_the_air_lands_louder_and_lower() {
     let landed = feet.frame(0.1, &[body(2, 0.0, true)]);
     assert_eq!(landed.len(), 1);
     assert!(landed[0].landing && !landed[0].mine);
-    let sound = landed[0].sound();
+    let sound = landed[0].sound("footstep");
     assert_eq!(sound.sound, "footstep");
     assert!(sound.volume > VOLUME * THEIRS && sound.pitch < 1.0);
     // A hop too short to show isn't a landing.
@@ -77,8 +77,8 @@ fn yours_are_louder_than_others_and_the_gone_are_forgotten() {
         let x = 7.5 * dt * k as f64;
         steps.extend(feet.frame(dt, &[body(1, x, true), body(2, x, true)]));
     }
-    let mine = steps.iter().find(|s| s.mine).unwrap().sound();
-    let theirs = steps.iter().find(|s| !s.mine).unwrap().sound();
+    let mine = steps.iter().find(|s| s.mine).unwrap().sound("footstep");
+    let theirs = steps.iter().find(|s| !s.mine).unwrap().sound("footstep");
     assert_eq!(mine.volume, VOLUME);
     assert!(theirs.volume < mine.volume);
     // Gone and back, they start afresh rather than stepping from where they were.

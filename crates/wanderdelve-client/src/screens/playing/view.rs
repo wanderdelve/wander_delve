@@ -365,7 +365,11 @@ impl Session {
                 mine: step.mine,
                 ..Default::default()
             };
-            shared.audio.start(crate::audio::Bus::Effects, &step.sound(), how);
+            shared.audio.start(
+                crate::audio::Bus::Effects,
+                &step.sound(&self.sounds.footstep),
+                how,
+            );
         }
         self.stage.auras(&self.scene, &self.looks);
         self.stage.frame(&self.scene);
