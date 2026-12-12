@@ -246,11 +246,11 @@ impl Source {
     /// another package's becomes `<from>:<id>`; `<slug>:<id>` stays, but the World's own slug comes
     /// off, so the World's own things are always bare.
     pub fn as_seen(&self, from: &str, id: &str) -> String {
-        match id.split_once(':') {
-            Some((slug, rest)) if slug == self.slug => rest.to_string(),
+        match wanderdelve_source::names::package_of(id) {
+            Some(slug) if slug == self.slug => wanderdelve_source::names::own_id(id).to_string(),
             Some(_) => id.to_string(),
             None if from == self.slug || id.is_empty() => id.to_string(),
-            None => format!("{from}:{id}"),
+            None => wanderdelve_source::names::qualify(from, id),
         }
     }
 
@@ -266,9 +266,7 @@ impl Source {
     /// Record `id` of kind `kind` as the World names it: its own by a bare id, or another
     /// package's, `<slug>:<id>`, named as the World names things (`seen`).
     pub fn record(&self, kind: &str, id: &str) -> Option<Value> {
-        let Some((slug, own)) = id.split_once(':') else {
-            return self.records.get(kind, id).map(Value::Object);
-        };
+        let (slug, own) = wanderdelve_source::names::split(&self.slug, id);
         if slug == self.slug {
             return self.records.get(kind, own).map(Value::Object);
         }

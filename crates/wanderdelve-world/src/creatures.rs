@@ -360,11 +360,7 @@ fn every(source: &Source, kind: &str) -> Vec<(String, Value)> {
     source
         .all_records(kind)
         .into_iter()
-        .filter(|(id, _)| {
-            !id.rsplit_once(':')
-                .map_or(id.as_str(), |(_, own)| own)
-                .contains('/')
-        })
+        .filter(|(id, _)| !wanderdelve_source::names::own_id(id).contains('/'))
         .collect()
 }
 

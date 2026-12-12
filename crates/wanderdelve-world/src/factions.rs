@@ -137,7 +137,7 @@ fn start_points<'de, D: Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
 /// Whether `id` is a faction's: 8 lowercase letters and digits, after `<slug>:` for another
 /// package's.
 fn faction_id(id: &str) -> bool {
-    let id = id.rsplit_once(':').map_or(id, |(_, own)| own);
+    let id = wanderdelve_source::names::own_id(id);
     id.len() == 8 && id.bytes().all(|b| b.is_ascii_digit() || b.is_ascii_lowercase())
 }
 

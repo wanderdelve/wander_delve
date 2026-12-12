@@ -198,7 +198,7 @@ fn undeclared(package: &Package, set: &PackageSet) -> Vec<String> {
                     None
                 });
                 for name in named.into_inner() {
-                    if let Some((other, _)) = name.split_once(':')
+                    if let Some(other) = wanderdelve_source::names::package_of(&name)
                         && !known(other)
                     {
                         let problem = format!(
@@ -219,7 +219,7 @@ fn undeclared(package: &Package, set: &PackageSet) -> Vec<String> {
     for (key, land) in &package.lands {
         let mut first: std::collections::BTreeMap<&str, usize> = Default::default();
         for p in land.placements.all() {
-            if let Some((other, _)) = p.kind.split_once(':')
+            if let Some(other) = wanderdelve_source::names::package_of(&p.kind)
                 && !known(other)
             {
                 *first.entry(other).or_default() += 1;

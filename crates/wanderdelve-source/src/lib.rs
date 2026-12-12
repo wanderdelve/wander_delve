@@ -9,6 +9,7 @@ pub mod files;
 pub mod grid;
 pub mod land;
 pub mod manifest;
+pub mod names;
 pub mod package;
 pub mod placements;
 pub mod records;

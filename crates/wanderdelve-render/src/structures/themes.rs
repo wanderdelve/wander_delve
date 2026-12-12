@@ -233,10 +233,10 @@ pub fn theme_in(looks: Option<&'static StructureLooks>, id: &str) -> &'static Th
             plain_theme().clone()
         });
         theme.looks = Some(looks);
-        if let Some((slug, _)) = id.split_once(':') {
+        if let Some(slug) = wanderdelve_source::names::package_of(id) {
             for style in [&mut theme.door, &mut theme.window] {
-                if !style.is_empty() && !style.contains(':') {
-                    *style = format!("{slug}:{style}");
+                if !style.is_empty() {
+                    *style = wanderdelve_source::names::qualify(slug, style);
                 }
             }
         }

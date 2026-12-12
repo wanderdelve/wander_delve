@@ -52,10 +52,8 @@ pub fn package_biomes(slug: &str, assets: &Assets) -> Result<Vec<BiomeAsset>, St
         }
         for sub in subs(fields) {
             for field in BORROWS {
-                if let Some(Value::String(other)) = sub.get_mut(field)
-                    && !other.contains(':')
-                {
-                    *other = format!("{slug}:{other}");
+                if let Some(Value::String(other)) = sub.get_mut(field) {
+                    *other = wanderdelve_source::names::qualify(slug, other);
                 }
             }
         }
@@ -82,10 +80,7 @@ pub(crate) fn palette_biomes(
     all: &[BiomeAsset],
 ) -> (Biomes, Vec<String>) {
     let by_name: HashMap<&str, &BiomeAsset> = all.iter().map(|b| (b.name.as_str(), b)).collect();
-    let full = |name: &str| match name.contains(':') {
-        true => name.to_string(),
-        false => format!("{from}:{name}"),
-    };
+    let full = |name: &str| wanderdelve_source::names::qualify(from, name);
     let mut chosen: Vec<(usize, &BiomeAsset)> = Vec::new();
     let mut missing = Vec::new();
     for (k, name) in palette.iter().enumerate() {
@@ -186,7 +181,7 @@ pub fn biome_problems(set: &PackageSet, slug: &str) -> Vec<String> {
         let scatters = b.definition["scatters"].as_array().into_iter().flatten();
         for object in scatters.flat_map(|s| s["objects"].as_array().into_iter().flatten()) {
             let Some(object) = object.as_str() else { continue };
-            let (package, name) = object.split_once(':').unwrap_or((slug, object));
+            let (package, name) = wanderdelve_source::names::split(slug, object);
             if !has_object(package, name) {
                 out.push(format!("{file}: a scatter places {object}, which no package has"));
             }
@@ -197,7 +192,7 @@ pub fn biome_problems(set: &PackageSet, slug: &str) -> Vec<String> {
             let Some(kind) = rule["kind"].as_str() else {
                 continue;
             };
-            let (package, name) = kind.split_once(':').unwrap_or((slug, kind));
+            let (package, name) = wanderdelve_source::names::split(slug, kind);
             if !has_object(package, name) {
                 out.push(format!("{file}: clutter grows {kind}, which no package has"));
             }

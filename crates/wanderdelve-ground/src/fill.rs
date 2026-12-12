@@ -43,9 +43,10 @@ impl Ground {
             return Ok(None);
         };
         self.objects.get(&key, || {
-            let Some((slug, id)) = key.split_once(':') else {
+            let Some(slug) = wanderdelve_source::names::package_of(&key) else {
                 return Ok(None);
             };
+            let id = wanderdelve_source::names::own_id(&key);
             let Some(member) = world.set.get(slug) else {
                 return Ok(None);
             };

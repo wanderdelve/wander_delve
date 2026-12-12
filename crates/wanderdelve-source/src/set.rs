@@ -281,9 +281,9 @@ impl PackageSet {
     /// Which package's thing `id` is, as package `from` names it, and its id there: `<slug>:<id>`
     /// is package `<slug>`'s, which has to be in the set, and a bare id `from`'s own.
     pub fn resolve<'a>(&self, from: &'a str, id: &'a str) -> Result<(&'a str, &'a str), Error> {
-        match id.split_once(':') {
-            Some((slug, rest)) if self.get(slug).is_some() => Ok((slug, rest)),
-            Some((slug, _)) => Err(Error::Invalid(
+        match crate::names::package_of(id) {
+            Some(slug) if self.get(slug).is_some() => Ok((slug, crate::names::own_id(id))),
+            Some(slug) => Err(Error::Invalid(
                 format!("{from}: {id}"),
                 format!("there's no package {slug} here"),
             )),
