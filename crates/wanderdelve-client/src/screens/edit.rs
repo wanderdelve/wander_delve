@@ -1,5 +1,5 @@
-//! The editor's screen: a Land's terrain in 3D, flown over, with undo, redo and saving. Leaving
-//! with changes not saved asks first.
+//! The editor's screen: a Land's terrain in 3D, flown over, with undo, redo and saving, and
+//! play-testing it in the app. Leaving with changes not saved asks first.
 
 use std::path::{Path, PathBuf};
 
@@ -11,7 +11,10 @@ use crate::editor::Editing;
 use crate::editor::fly::{Fly, Moving};
 use crate::loading::Loading;
 use crate::screen::{Nav, Screen};
+use crate::screens::playing::{PlayingScreen, Starter};
+use crate::solo::Host;
 use crate::{Shared, WorldView, theme};
+use wanderdelve_world::World;
 
 /// What the view tells you of flying it.
 pub const HINT: &str =
@@ -98,7 +101,7 @@ impl EditScreen {
     }
 
     /// The row over the view: Back, Undo, Redo, Save, and what's not saved.
-    fn bar(&mut self, ui: &mut egui::Ui) -> Nav {
+    fn bar(&mut self, ui: &mut egui::Ui, packages: &Path) -> Nav {
         let mut nav = Nav::Stay;
         ui.horizontal(|ui| {
             let changed = self.editing.as_ref().is_some_and(Editing::changed);
@@ -134,8 +137,37 @@ impl EditScreen {
                 self.save();
             }
             ui.label(if changed { "Not saved" } else { "Saved" });
+            ui.add_space(24.0);
+            let label = if changed {
+                "Save and play-test"
+            } else {
+                "Play-test"
+            };
+            if ui.button(label).clicked() {
+                nav = self.play_test(packages);
+            }
         });
         nav
+    }
+
+    /// Saves the Land, then plays it in the app among the packages in `packages`, standing under
+    /// the camera.
+    fn play_test(&mut self, packages: &Path) -> Nav {
+        self.save();
+        let (Some(editing), Some(fly), None) = (&self.editing, &self.fly, &self.problem) else {
+            return Nav::Stay;
+        };
+        let folder = editing.folder().to_path_buf();
+        let land = editing.land().to_string();
+        let (x, z) = (f64::from(fly.at.x), f64::from(fly.at.z));
+        let y = editing.terrain().ground_height(x, z).unwrap_or(0.0);
+        let packages = packages.to_path_buf();
+        let start: Starter = Box::new(move || {
+            let world =
+                World::open_among(&folder, &packages).map_err(|e| format!("couldn't read the Land: {e}"))?;
+            Host::play_test(world, &land, [x, y, z])
+        });
+        Nav::open(PlayingScreen::hosted(&self.title, Host::tester(), start))
     }
 
     /// The keys the bar's buttons name.
@@ -267,7 +299,7 @@ impl Screen for EditScreen {
         self.opened(ui.ctx());
         // Escape is Back, which asks first when there are changes not saved.
         let escaped = ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
-        let mut nav = self.bar(ui);
+        let mut nav = self.bar(ui, &shared.folders.packages());
         if escaped {
             if self.editing.as_ref().is_some_and(Editing::changed) {
                 self.leaving = true;

@@ -17,12 +17,17 @@ use wanderdelve_world::World;
 
 use crate::net::{Connection, Far, Heard, Login};
 
+/// The player a play-test's character is, and its id, the first in a save file of its own.
+pub const TESTER: &str = "Tester";
+const TESTER_ID: i64 = 1;
+
 /// The game server, running in the app. Dropping it stops the game, saving everyone.
 pub struct Host {
     runtime: Option<tokio::runtime::Runtime>,
     state: AppState,
-    /// The save file, which opening to the network sets up for logins.
-    saves: PathBuf,
+    /// The save file, which opening to the network sets up for logins; none for a play-test's,
+    /// kept in memory.
+    saves: Option<PathBuf>,
     /// A Game's lock, held while it runs.
     _running: Option<wanderdelve_game::Running>,
 }
@@ -80,9 +85,71 @@ impl Host {
         Ok(Host {
             runtime: Some(runtime),
             state,
-            saves: path,
+            saves: Some(path),
             _running: running,
         })
+    }
+
+    /// Plays `world` to try it out, as the editor does: on a save file in memory, where the one
+    /// character, the player `TESTER`'s, stands at `at` (feet) on `continent`, of the World's first
+    /// origin and the first class that origin can take. Log in as `Host::tester`.
+    pub fn play_test(world: World, continent: &str, at: [f64; 3]) -> Result<Host, String> {
+        let saves =
+            wanderdelve_saves::Saves::in_memory().map_err(|e| format!("couldn't make a save file: {e}"))?;
+        let origin = world
+            .origins
+            .first()
+            .map(|o| o.origin.clone())
+            .unwrap_or_default();
+        let class = world
+            .classes
+            .iter()
+            .find(|c| world.allows(&origin, &c.id))
+            .map(|c| c.id.clone())
+            .unwrap_or_default();
+        let new = NewCharacter {
+            player: TESTER.into(),
+            origin,
+            class,
+            look: serde_json::Map::new(),
+        };
+        let id = saves
+            .create_character(&new)
+            .map_err(|e| format!("couldn't make a character: {e}"))?;
+        let at = wanderdelve_protocol::rails::Position {
+            continent: continent.to_string(),
+            at,
+            yaw: 0.0,
+        };
+        saves
+            .save_position(id, &at)
+            .map_err(|e| format!("couldn't place the character: {e}"))?;
+        if id != TESTER_ID {
+            return Err(format!("the play-test's character is {id}, not {TESTER_ID}"));
+        }
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .thread_name("play-test")
+            .enable_all()
+            .build()
+            .map_err(|e| format!("couldn't start the server: {e}"))?;
+        let mut about = About::of(&world, "");
+        about.downloads = false;
+        let state = AppState::start_about(Arc::new(world), saves, &Default::default(), about);
+        Ok(Host {
+            runtime: Some(runtime),
+            state,
+            saves: None,
+            _running: None,
+        })
+    }
+
+    /// How a play-test's character logs in.
+    pub fn tester() -> Login {
+        Login::Player {
+            name: TESTER.into(),
+            character: TESTER_ID,
+        }
     }
 
     /// Opens the game to the local network as `name`, on `port` (any free one if it's 0), for
@@ -92,8 +159,11 @@ impl Host {
         let Some(runtime) = &self.runtime else {
             return Err("the server has stopped".into());
         };
-        let saves = wanderdelve_saves::Saves::open(&self.saves)
-            .map_err(|e| format!("couldn't open the save file: {e}"))?;
+        let Some(saves) = &self.saves else {
+            return Err("a play-test can't open to the network".into());
+        };
+        let saves =
+            wanderdelve_saves::Saves::open(saves).map_err(|e| format!("couldn't open the save file: {e}"))?;
         auth::lock_players(&saves)?;
         auth::set_mode(&saves, Mode::Open, Some(password))?;
         let identity = tls::identity(&saves)?;

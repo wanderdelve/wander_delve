@@ -35,7 +35,12 @@ pub struct PlayingScreen {
     /// The World's cover, shown while it starts, and its texture once made.
     splash: Option<Arc<[u8]>>,
     splash_texture: Option<Option<egui::TextureHandle>>,
+    /// What starts the game in the app, when it isn't one of your worlds: a play-test's.
+    starter: Option<Starter>,
 }
+
+/// Starts a game in the app, off the window's thread.
+pub type Starter = Box<dyn FnOnce() -> Result<crate::solo::Host, String> + Send>;
 
 impl PlayingScreen {
     /// Plays as `login` in your world `world`, on the server at `addr`, logging in as `logs_in` if
@@ -55,6 +60,14 @@ impl PlayingScreen {
         PlayingScreen::on(None, world, login, None)
     }
 
+    /// Plays as `login` on the game `start` starts in the app, as a play-test does. It isn't
+    /// started again once it ends.
+    pub fn hosted(title: &str, login: Login, start: Starter) -> PlayingScreen {
+        let mut screen = PlayingScreen::on(None, title, login, None);
+        screen.starter = Some(start);
+        screen
+    }
+
     /// Plays as `login` in your world `world`, on the server at `addr` or alone, not started yet.
     fn on(addr: Option<String>, world: &str, login: Login, logs_in: Option<Credentials>) -> PlayingScreen {
         PlayingScreen {
@@ -66,6 +79,7 @@ impl PlayingScreen {
             reconnecting: None,
             splash: None,
             splash_texture: None,
+            starter: None,
         }
     }
 }

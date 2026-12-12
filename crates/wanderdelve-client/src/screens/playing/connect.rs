@@ -47,6 +47,10 @@ pub(super) struct Checked {
 
 impl PlayingScreen {
     fn start(&mut self, ctx: &egui::Context, shared: &Shared) {
+        if let Some(start) = self.starter.take() {
+            self.stage = Stage::Starting(Loading::start(ctx, start));
+            return;
+        }
         let Some(addr) = self.addr.clone() else {
             let files = shared.worlds.files(&self.world);
             self.stage = Stage::Starting(Loading::start(ctx, move || {

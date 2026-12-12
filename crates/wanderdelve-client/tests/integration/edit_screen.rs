@@ -83,3 +83,87 @@ fn the_editor_draws_its_terrain_and_draws_it_again_as_it_changes() {
         "the hill is drawn: {differ} pixels changed"
     );
 }
+
+/// Where you stand in play, as the world's view says.
+fn where_you_are(harness: &egui_kittest::Harness<'static, App>) -> Option<[f64; 3]> {
+    use egui_kittest::kittest::{NodeT, Queryable};
+    let view = harness.query_by_label("World view")?;
+    let label = view.accesskit_node().value()?;
+    let parts: Vec<f64> = label
+        .split(", ")
+        .map(|part| part.split(' ').nth(1).unwrap().parse().unwrap())
+        .collect();
+    Some([parts[0], parts[1], parts[2]])
+}
+
+#[test]
+fn play_test_saves_the_land_and_plays_it_standing_under_the_camera() {
+    use egui_kittest::kittest::Queryable;
+    let (data, shared) = testing::fresh();
+    let installed = wanderdelve_game::installed::Packages::new(shared.folders.packages());
+    for release in testing::asset_releases() {
+        installed.install(&release.bytes, None).unwrap();
+    }
+    let source = tempfile::tempdir().unwrap();
+    copy(&wanderdelve_source::testing::fixture_path(), source.path());
+    let mut editing = Editing::open(source.path(), Some("main")).unwrap();
+    let [west, north, ..] = editing.terrain().bounds().expect("its ground");
+    let corner = ((west / 8.0) as i64 + 3, (north / 8.0) as i64 + 3);
+    editing.set_height(corner, 999);
+
+    let mut app = App::new(Start::default(), shared);
+    app.open(EditScreen::of(editing));
+    let mut harness = testing::harness(app);
+    harness.run();
+    let camera = harness
+        .state()
+        .shared()
+        .view
+        .as_ref()
+        .expect("the editor's view")
+        .camera
+        .at;
+    // The next screen spins while it starts, so this runs a frame, not till still.
+    harness.get_by_label("Save and play-test").click();
+    harness.step();
+    let read = Package::read(source.path()).unwrap();
+    assert_eq!(
+        read.lands["main"].ground.height(corner.0, corner.1),
+        Some(999),
+        "saved first"
+    );
+
+    let began = std::time::Instant::now();
+    let at = loop {
+        assert!(began.elapsed() < testing::WAIT, "never entered the play-test");
+        if let Some(at) = where_you_are(&harness) {
+            break at;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        harness.step();
+    };
+    assert!(
+        (at[0] - f64::from(camera.x)).abs() < 1.0,
+        "{at:?} under {camera:?}"
+    );
+    assert!(
+        (at[2] - f64::from(camera.z)).abs() < 1.0,
+        "{at:?} under {camera:?}"
+    );
+    assert!(harness.query_by_label("Save and play-test").is_none());
+    drop(data);
+}
+
+/// Copies folder `from` into `to`, whole.
+fn copy(from: &std::path::Path, to: &std::path::Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy(&entry.path(), &target);
+        } else {
+            std::fs::copy(entry.path(), target).unwrap();
+        }
+    }
+}
