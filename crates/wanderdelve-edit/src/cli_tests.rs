@@ -168,20 +168,7 @@ fn render_draws_each_view_of_the_land_into_a_picture() {
     )
     .unwrap();
     let fixture = wanderdelve_source::testing::fixture_path();
-    // The test set and the stock packages, in one folder.
-    let packages = out.path().join("packages");
-    std::fs::create_dir(&packages).unwrap();
-    for from in [
-        wanderdelve_source::testing::folder(),
-        wanderdelve_source::testing::stock_folder(),
-    ] {
-        for entry in std::fs::read_dir(from).unwrap() {
-            let entry = entry.unwrap();
-            if entry.path().is_dir() {
-                std::os::unix::fs::symlink(entry.path(), packages.join(entry.file_name())).unwrap();
-            }
-        }
-    }
+    let packages = test_packages(out.path());
     let drawn = delvedit(&[
         "render",
         fixture.to_str().unwrap(),
@@ -265,4 +252,95 @@ fn map_draws_an_area_of_the_land_and_says_its_heights() {
         json!([11, 11]),
         "a corner west and north of the origin is fine"
     );
+}
+
+/// The test set and the stock packages, in one folder in `dir`.
+#[cfg(unix)]
+fn test_packages(dir: &std::path::Path) -> std::path::PathBuf {
+    let packages = dir.join("packages");
+    std::fs::create_dir(&packages).unwrap();
+    for from in [
+        wanderdelve_source::testing::folder(),
+        wanderdelve_source::testing::stock_folder(),
+    ] {
+        for entry in std::fs::read_dir(from).unwrap() {
+            let entry = entry.unwrap();
+            if entry.path().is_dir() {
+                std::os::unix::fs::symlink(entry.path(), packages.join(entry.file_name())).unwrap();
+            }
+        }
+    }
+    packages
+}
+
+#[test]
+#[cfg(unix)]
+fn details_lists_what_is_near_a_point_nearest_first() {
+    let dir = tempfile::tempdir().unwrap();
+    let packages = test_packages(dir.path());
+    let fixture = wanderdelve_source::testing::fixture_path();
+    let (fixture, packages) = (fixture.to_str().unwrap(), packages.to_str().unwrap());
+    let whole = delvedit(&[
+        "details",
+        fixture,
+        "--at",
+        "0,0",
+        "--radius",
+        "5280",
+        "--packages",
+        packages,
+    ])
+    .unwrap();
+    assert_eq!(whole["land"], "main");
+    assert!(whole["ground"]["height"].is_number(), "{}", whole["ground"]);
+    const PLACED: [&str; 4] = ["things", "creatures", "slabs", "cave_entrances"];
+    for key in PLACED.iter().chain(&["records"]) {
+        let distances: Vec<f64> = whole[*key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["distance"].as_f64().unwrap())
+            .collect();
+        assert!(
+            distances.windows(2).all(|w| w[0] <= w[1]),
+            "{key} nearest first: {distances:?}"
+        );
+        assert!(distances.iter().all(|&d| d <= 5280.0), "{key} within the radius");
+    }
+
+    // Round the first thing found, a small circle holds it and nothing farther than its radius.
+    let first = PLACED
+        .iter()
+        .find_map(|k| whole[*k].as_array().unwrap().first().cloned())
+        .expect("something near");
+    let spot = format!("{},{}", first["at"][0], first["at"][2]);
+    let near = delvedit(&[
+        "details",
+        fixture,
+        "--at",
+        &spot,
+        "--radius",
+        "20",
+        "--packages",
+        packages,
+    ])
+    .unwrap();
+    let all: Vec<&Value> = PLACED.iter().flat_map(|k| near[*k].as_array().unwrap()).collect();
+    assert!(!all.is_empty());
+    assert!(all.iter().all(|t| t["distance"].as_f64().unwrap() <= 20.0));
+}
+
+#[test]
+fn details_looks_no_farther_than_a_mile() {
+    let dir = package(&["main"]);
+    let too_far = delvedit(&[
+        "details",
+        dir.path().to_str().unwrap(),
+        "--at",
+        "0,0",
+        "--radius",
+        "6000",
+    ])
+    .unwrap_err();
+    assert!(too_far.to_string().contains("a mile"), "{too_far}");
 }

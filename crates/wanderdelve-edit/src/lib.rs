@@ -5,6 +5,9 @@
 pub mod cli;
 #[cfg(test)]
 mod cli_tests;
+pub mod details;
+#[cfg(test)]
+mod details_tests;
 #[cfg(test)]
 mod lib_tests;
 pub mod map;

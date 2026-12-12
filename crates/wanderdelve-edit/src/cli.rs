@@ -92,6 +92,26 @@ pub enum Command {
         #[arg(long, value_name = "KEY")]
         land: Option<String>,
     },
+    /// Prints everything on a Land within a radius of a point as JSON, nearest first, as the game
+    /// reads it: the ground there, the zones and locations the point is in, objects and trees,
+    /// structures and slabs, creatures and NPCs, gathering points, graveyards and spawns, cave
+    /// entrances, and the other records that are somewhere, such as hubs, camps and spawn areas.
+    Details {
+        /// The package's source folder.
+        folder: PathBuf,
+        /// The point, X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: [f64; 2],
+        /// How far round it to look, feet: a mile at most.
+        #[arg(long)]
+        radius: f64,
+        /// The Land, by its key, when the package has more than one.
+        #[arg(long, value_name = "KEY")]
+        land: Option<String>,
+        /// The installed packages it's read among: the newest of each it depends on.
+        #[arg(long, default_value = "packages")]
+        packages: PathBuf,
+    },
 }
 
 /// A place given as X,Z, in feet.
@@ -166,7 +186,32 @@ pub fn run(cli: Cli) -> Result<Printed> {
             &out,
             land.as_deref(),
         ),
+        Command::Details {
+            folder,
+            at,
+            radius,
+            land,
+            packages,
+        } => details(
+            &folder,
+            crate::details::Circle { at, radius },
+            land.as_deref(),
+            &packages,
+        ),
     }
+}
+
+fn details(
+    path: &std::path::Path,
+    circle: crate::details::Circle,
+    land: Option<&str>,
+    packages: &std::path::Path,
+) -> Result<Printed> {
+    let key = land_key(&open(path)?, land)?;
+    circle.check().map_err(anyhow::Error::msg)?;
+    let world = wanderdelve_world::World::open_among(path, packages)
+        .with_context(|| format!("couldn't read {}", path.display()))?;
+    Printed::json(&crate::details::details(&world, &key, circle).map_err(anyhow::Error::msg)?)
 }
 
 fn map(
