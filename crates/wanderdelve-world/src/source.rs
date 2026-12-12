@@ -272,11 +272,30 @@ impl Source {
         }
         let (_, texts) = self.others.iter().find(|(s, _)| s == slug)?;
         let mut v = Value::Object(texts.get(kind, own)?);
-        self.seen(slug, kind, &mut v);
+        self.other_seen(slug, kind, &mut v);
+        Some(v)
+    }
+
+    /// Package `slug`'s record `v` of kind `kind` as the World sees it: what it names named as the
+    /// World names things (`seen`), and its own id `<slug>:<id>`.
+    fn other_seen(&self, slug: &str, kind: &str, v: &mut Value) {
+        self.seen(slug, kind, v);
         if let Some(Value::String(field)) = v.get_mut("id") {
             *field = self.as_seen(slug, field);
         }
-        Some(v)
+    }
+
+    /// Names what package `slug`'s record `id` names of its own parts, each `<id>/<name>` as the
+    /// record's package has it, as the World names it: `<slug>:<id>/<name>`. A kit's abilities and
+    /// a profession's items are such parts.
+    pub(crate) fn own_parts_seen(&self, slug: &str, id: &str, v: &mut Value) {
+        let own = format!("{id}/");
+        match v {
+            Value::String(s) if s.starts_with(&own) => *s = self.as_seen(slug, s),
+            Value::Array(list) => list.iter_mut().for_each(|v| self.own_parts_seen(slug, id, v)),
+            Value::Object(map) => map.values_mut().for_each(|v| self.own_parts_seen(slug, id, v)),
+            _ => {}
+        }
     }
 
     /// The records of kind `kind` of every package the World is played among: its own, by their
@@ -289,10 +308,7 @@ impl Source {
             if v.get(OVERRIDES).is_some() {
                 continue;
             }
-            self.seen(slug, kind, &mut v);
-            if let Some(Value::String(field)) = v.get_mut("id") {
-                *field = self.as_seen(slug, field);
-            }
+            self.other_seen(slug, kind, &mut v);
             out.push((self.as_seen(slug, &id), v));
         }
         out

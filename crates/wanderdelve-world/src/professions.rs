@@ -274,21 +274,13 @@ fn read_profession(
     id: &str,
     change: Option<serde_json::Map<String, Value>>,
 ) -> Result<Profession, String> {
-    fn seen(v: &mut Value, own: &str, slug: &str, source: &Source) {
-        match v {
-            Value::String(s) if s.starts_with(own) => *s = source.as_seen(slug, s),
-            Value::Array(list) => list.iter_mut().for_each(|v| seen(v, own, slug, source)),
-            Value::Object(map) => map.values_mut().for_each(|v| seen(v, own, slug, source)),
-            _ => {}
-        }
-    }
     let (mut p, change) = if id.contains(':') {
         let (slug, own, mut v) = source
             .others_records("professions")
             .into_iter()
             .find(|(slug, own, _)| source.as_seen(slug, own) == id)
             .ok_or_else(|| format!("no package has {id}"))?;
-        seen(&mut v, &format!("{own}/"), slug, source);
+        source.own_parts_seen(slug, &own, &mut v);
         let p: Profession = serde_json::from_value(v).map_err(|e| format!("{id}: {e}"))?;
         (p, change)
     } else {

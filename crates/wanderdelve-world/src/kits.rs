@@ -89,21 +89,13 @@ fn kit_id_ok(id: &str) -> bool {
 /// The other packages' kits, each as the World names it, `<slug>:<id>`, with what it names of its
 /// own, `<id>/<name>`, named so too. One whose id isn't its file's name is left out.
 fn others(source: &Source) -> Vec<(String, Value)> {
-    fn seen(v: &mut Value, own: &str, slug: &str, source: &Source) {
-        match v {
-            Value::String(s) if s.starts_with(own) => *s = source.as_seen(slug, s),
-            Value::Array(list) => list.iter_mut().for_each(|v| seen(v, own, slug, source)),
-            Value::Object(map) => map.values_mut().for_each(|v| seen(v, own, slug, source)),
-            _ => {}
-        }
-    }
     let mut out = Vec::new();
     for (slug, id, mut v) in source.others_records("kits") {
         if v["id"].as_str() != Some(id.as_str()) || !kit_id_ok(&id) {
             tracing::warn!("worlds: skipping {slug}'s kit {id}: its id has to be its name, {id}");
             continue;
         }
-        seen(&mut v, &format!("{id}/"), slug, source);
+        source.own_parts_seen(slug, &id, &mut v);
         let key = source.as_seen(slug, &id);
         v["id"] = Value::String(key.clone());
         out.push((key, v));
