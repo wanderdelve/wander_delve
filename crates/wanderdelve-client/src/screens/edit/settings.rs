@@ -8,13 +8,17 @@ use wanderdelve_source::placements::Blocking;
 
 use super::EditScreen;
 use crate::editor::brush::Tool;
+use crate::editor::object_loot::{
+    DEFAULT_REFILL_HOURS, Item, Loot, secret_of, secret_problems, secret_settings,
+};
 use crate::editor::object_settings::{LOOKS, Readable, night, night_change};
 use crate::editor::object_tool::SIZES;
 
-/// The readable fields being typed in, for the object standing where it does.
+/// The readable and loot fields being typed in, for the object standing where it does.
 pub(super) struct Draft {
     at: (String, Vec<f64>),
     readable: Readable,
+    loot: Option<Loot>,
 }
 
 /// What a blocking's called, or its kind's.
@@ -37,6 +41,7 @@ impl EditScreen {
             Ok(after) => {
                 self.pick.picked = after;
                 self.problem = None;
+                self.typed |= !done;
             }
             Err(e) => self.problem = Some(e),
         }
@@ -49,6 +54,7 @@ impl EditScreen {
     pub(super) fn settings_window(&mut self, ctx: &egui::Context) {
         if self.brush.tool != Tool::Pick || self.pick.is_empty() || self.pasting.is_some() {
             // Typing cut off as the window goes is still one change to undo.
+            self.typing = None;
             if self.draft.take().is_some()
                 && let Some(editing) = &mut self.editing
             {
@@ -56,21 +62,44 @@ impl EditScreen {
             }
             return;
         }
+        // A run of typing ends as the field typed in loses the keyboard.
+        let focused = ctx.memory(|m| m.focused());
+        if let Some(id) = self.typing
+            && focused != Some(id)
+        {
+            self.typing = None;
+            if let Some(editing) = &mut self.editing {
+                editing.end_stroke();
+            }
+        }
         let title = match self.pick.picked.len() {
             1 => "Picked object".to_string(),
             n => format!("{n} objects picked"),
         };
+        let Some(view) = self.view_rect else {
+            return;
+        };
         egui::Window::new("Picked")
             .title_bar(false)
-            .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-12.0, 160.0))
             .resizable(false)
+            .constrain_to(view)
+            .pivot(egui::Align2::RIGHT_TOP)
+            .fixed_pos(view.right_top() + egui::vec2(-12.0, 12.0))
             .show(ctx, |ui| {
-                ui.strong(title);
-                if self.pick.picked.len() == 1 {
-                    self.one_settings(ui);
-                }
-                self.blocking_setting(ui);
+                egui::ScrollArea::vertical()
+                    .max_height(view.height() - 60.0)
+                    .show(ui, |ui| {
+                        ui.strong(title);
+                        if self.pick.picked.len() == 1 {
+                            self.one_settings(ui);
+                        } else {
+                            self.blocking_setting(ui);
+                        }
+                    });
             });
+        if std::mem::take(&mut self.typed) {
+            self.typing = ctx.memory(|m| m.focused());
+        }
     }
 
     /// How what's picked blocks: as its kind, not at all, near the ground or fully.
@@ -150,7 +179,7 @@ impl EditScreen {
         {
             editing.end_stroke();
         }
-        self.readable_settings(ui, &p);
+        self.blocking_setting(ui);
         let kinds_night = self
             .catalogue
             .as_ref()
@@ -179,6 +208,12 @@ impl EditScreen {
             };
             self.change_picked(&change, true);
         }
+        self.readable_settings(ui, &p);
+        let has_loot = p.settings.as_ref().is_some_and(|s| s.contains_key("loot"));
+        egui::CollapsingHeader::new("Loot")
+            .default_open(has_loot)
+            .show(ui, |ui| self.loot_settings(ui));
+        self.secret_settings(ui);
     }
 
     /// One object's label and the text read by clicking it, typed in a draft kept while it's
@@ -189,6 +224,7 @@ impl EditScreen {
             self.draft = Some(Draft {
                 at,
                 readable: Readable::of(p.settings.as_ref()),
+                loot: Loot::of(p.settings.as_ref().and_then(|s| s.get("loot"))),
             });
         }
         let draft = &mut self.draft.as_mut().expect("just made").readable;
@@ -204,37 +240,43 @@ impl EditScreen {
                     .labelled_by(label.id),
             );
         });
-        let text = ui.label("Text to read, by clicking it");
-        typed(
-            ui.add(
-                egui::TextEdit::multiline(&mut draft.text)
-                    .desired_rows(4)
-                    .hint_text("# heading, *emphasis*, a blank line between paragraphs, --- between pages"),
-            )
-            .labelled_by(text.id),
-        );
         let mut picked = false;
-        ui.horizontal(|ui| {
-            egui::ComboBox::from_label("Look")
-                .selected_text(draft.look.clone())
-                .show_ui(ui, |ui| {
-                    for look in LOOKS {
-                        picked |= ui
-                            .selectable_value(&mut draft.look, look.to_string(), look)
-                            .clicked();
-                    }
+        egui::CollapsingHeader::new("Text to read")
+            .default_open(!draft.text.is_empty())
+            .show(ui, |ui| {
+                let text = ui.label("Text to read, by clicking it");
+                typed(
+                    ui.add(
+                        egui::TextEdit::multiline(&mut draft.text)
+                            .desired_rows(4)
+                            .hint_text(
+                                "# heading, *emphasis*, a blank line between paragraphs, --- between pages",
+                            ),
+                    )
+                    .labelled_by(text.id),
+                );
+                ui.horizontal(|ui| {
+                    egui::ComboBox::from_label("Look")
+                        .selected_text(draft.look.clone())
+                        .show_ui(ui, |ui| {
+                            for look in LOOKS {
+                                picked |= ui
+                                    .selectable_value(&mut draft.look, look.to_string(), look)
+                                    .clicked();
+                            }
+                        });
+                    picked |= ui
+                        .checkbox(&mut draft.in_library, "Keep in the Library")
+                        .changed();
                 });
-            picked |= ui
-                .checkbox(&mut draft.in_library, "Keep in the Library")
-                .changed();
-        });
-        ui.horizontal(|ui| {
-            let set = ui.label("Set");
-            typed(
-                ui.add(egui::TextEdit::singleline(&mut draft.set).hint_text("none"))
-                    .labelled_by(set.id),
-            );
-        });
+                ui.horizontal(|ui| {
+                    let set = ui.label("Set");
+                    typed(
+                        ui.add(egui::TextEdit::singleline(&mut draft.set).hint_text("none"))
+                            .labelled_by(set.id),
+                    );
+                });
+            });
         if changed || picked {
             let change = Change {
                 settings: Some(draft.settings()),
@@ -247,6 +289,177 @@ impl EditScreen {
             && let Some(editing) = &mut self.editing
         {
             editing.end_stroke();
+        }
+    }
+
+    /// One object's loot: whether players can loot it, its table, level, how long it takes to
+    /// fill again or that it fills once, and the items it always has a chance of. What's typed
+    /// wrong isn't kept till it's put right.
+    fn loot_settings(&mut self, ui: &mut egui::Ui) {
+        let Some(draft) = self.draft.as_mut() else {
+            return;
+        };
+        let mut on = draft.loot.is_some();
+        let (mut changed, mut done) = (false, false);
+        if ui.checkbox(&mut on, "Players can loot it").changed() {
+            draft.loot = on.then(Loot::new);
+            (changed, done) = (true, true);
+        }
+        let mut clicked = false;
+        if let Some(loot) = &mut draft.loot {
+            let mut typed = |r: egui::Response| {
+                changed |= r.changed();
+                done |= r.lost_focus();
+            };
+            ui.horizontal(|ui| {
+                if loot.own_table.is_some() {
+                    ui.label("Its own table, from its file");
+                } else {
+                    let label = ui.label("Table");
+                    typed(
+                        ui.add(egui::TextEdit::singleline(&mut loot.table).hint_text("none, its items only"))
+                            .labelled_by(label.id),
+                    );
+                }
+                let label = ui.label("Level");
+                typed(
+                    ui.add(
+                        egui::TextEdit::singleline(&mut loot.level)
+                            .desired_width(60.0)
+                            .hint_text("zone's middle"),
+                    )
+                    .labelled_by(label.id),
+                );
+            });
+            ui.horizontal(|ui| {
+                let label = ui.label("Fills again after");
+                let hint = format!("{DEFAULT_REFILL_HOURS}");
+                typed(
+                    ui.add_enabled(
+                        !loot.once,
+                        egui::TextEdit::singleline(&mut loot.hours)
+                            .desired_width(50.0)
+                            .hint_text(hint),
+                    )
+                    .labelled_by(label.id),
+                );
+                ui.label("hours");
+                if ui.checkbox(&mut loot.once, "Only once").changed() {
+                    clicked = true;
+                }
+            });
+            ui.label("Items it always has a chance of, whatever its table rolls");
+            let mut gone = None;
+            for (n, item) in loot.items.iter_mut().enumerate() {
+                ui.horizontal(|ui| {
+                    let label = ui.label("Item");
+                    typed(
+                        ui.add(egui::TextEdit::singleline(&mut item.item).desired_width(140.0))
+                            .labelled_by(label.id),
+                    );
+                    let label = ui.label("chance");
+                    typed(
+                        ui.add(
+                            egui::TextEdit::singleline(&mut item.chance)
+                                .desired_width(40.0)
+                                .hint_text("1"),
+                        )
+                        .labelled_by(label.id),
+                    );
+                    let label = ui.label("count");
+                    typed(
+                        ui.add(
+                            egui::TextEdit::singleline(&mut item.least)
+                                .desired_width(30.0)
+                                .hint_text("1"),
+                        )
+                        .labelled_by(label.id),
+                    );
+                    let label = ui.label("to");
+                    typed(
+                        ui.add(egui::TextEdit::singleline(&mut item.most).desired_width(30.0))
+                            .labelled_by(label.id),
+                    );
+                    if ui.button("Remove").clicked() {
+                        gone = Some(n);
+                    }
+                });
+            }
+            if let Some(n) = gone {
+                loot.items.remove(n);
+                clicked = true;
+            }
+            if ui.button("Add an item").clicked() {
+                loot.items.push(Item::default());
+                clicked = true;
+            }
+            let problems = loot.problems();
+            if !problems.is_empty() {
+                ui.label(
+                    egui::RichText::new(format!("{}: not kept till it's put right", problems.join("; ")))
+                        .color(ui.visuals().error_fg_color),
+                );
+            }
+        }
+        changed |= clicked;
+        done |= clicked;
+        if !changed && !done {
+            return;
+        }
+        let value = match &draft.loot {
+            None => Some(serde_json::Value::Null),
+            Some(loot) => loot.value(),
+        };
+        if let Some(value) = value.filter(|_| changed) {
+            let mut settings = serde_json::Map::new();
+            settings.insert("loot".into(), value);
+            let change = Change {
+                settings: Some(settings),
+                ..Change::default()
+            };
+            self.change_picked(&change, done);
+        } else if done && let Some(editing) = &mut self.editing {
+            editing.end_stroke();
+        }
+    }
+
+    /// Whether one object with loot or text to read is a secret, and counted in its zone if it
+    /// is: making it one keeps its loot to a secret's rules.
+    fn secret_settings(&mut self, ui: &mut egui::Ui) {
+        let p = &self.pick.picked[0];
+        let settings = p.settings.as_ref();
+        let secret = secret_of(settings);
+        let has = |key: &str| settings.is_some_and(|s| s.contains_key(key));
+        if secret.is_none() && !has("loot") && !has("text") {
+            return;
+        }
+        let mut on = secret.is_some();
+        let mut counted = secret.unwrap_or(true);
+        let mut changed = ui
+            .checkbox(&mut on, "It's a secret")
+            .on_hover_text(
+                "Found by looking round its scene, once by each character, and listed in Secrets found",
+            )
+            .changed();
+        if on {
+            changed |= ui
+                .checkbox(&mut counted, "Counted in its zone")
+                .on_hover_text("Counted toward its zone's found N of M")
+                .changed();
+        }
+        for problem in secret_problems(settings) {
+            let red = ui.visuals().error_fg_color;
+            ui.label(egui::RichText::new(problem).color(red));
+        }
+        if changed {
+            let loot = Loot::of(settings.and_then(|s| s.get("loot")));
+            let change = Change {
+                settings: Some(secret_settings(on.then_some(counted), loot.as_ref())),
+                ..Change::default()
+            };
+            self.change_picked(&change, true);
+            // Its loot may have changed to keep a secret's rules.
+            self.draft = None;
         }
     }
 }

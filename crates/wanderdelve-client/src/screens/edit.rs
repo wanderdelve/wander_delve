@@ -153,6 +153,12 @@ pub struct EditScreen {
     pasting: Option<f64>,
     /// The readable fields of the object picked, as they're typed.
     draft: Option<settings::Draft>,
+    /// The field being typed in, whose typing is one change to undo till it loses the
+    /// keyboard, and whether a change was typed this frame.
+    typing: Option<egui::Id>,
+    typed: bool,
+    /// Where the view was on the screen last frame, for windows kept over it.
+    view_rect: Option<egui::Rect>,
 }
 
 mod objects;
@@ -303,6 +309,9 @@ impl EditScreen {
             copied: None,
             pasting: None,
             draft: None,
+            typing: None,
+            typed: false,
+            view_rect: None,
         }
     }
 
@@ -355,6 +364,9 @@ impl EditScreen {
             copied: None,
             pasting: None,
             draft: None,
+            typing: None,
+            typed: false,
+            view_rect: None,
         };
         screen.opened_with(None);
         screen
@@ -1147,6 +1159,7 @@ impl EditScreen {
         };
         ui.label(theme::muted(HINT));
         let rect = ui.available_rect_before_wrap();
+        self.view_rect = Some(rect);
         let response = ui.allocate_rect(rect, egui::Sense::click_and_drag());
         let terrain = editing.terrain().clone();
         let height = |x: f32, z: f32| terrain.height_at(f64::from(x), f64::from(z)).map(|h| h as f32);

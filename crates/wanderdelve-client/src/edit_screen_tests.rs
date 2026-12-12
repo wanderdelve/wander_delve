@@ -927,6 +927,7 @@ fn one_object_picked_takes_a_label_text_blocking_and_its_height_each_to_undo() {
     harness.run();
     harness.key_press(egui::Key::Tab);
     harness.run();
+    click_in_pane(&mut harness, "Text to read");
     harness.get_by_label("Text to read, by clicking it").click();
     harness.run();
     harness
@@ -935,11 +936,11 @@ fn one_object_picked_takes_a_label_text_blocking_and_its_height_each_to_undo() {
     harness.run();
     harness.key_press(egui::Key::Tab);
     harness.run();
-    click(&mut harness, "Look");
+    click_in_pane(&mut harness, "Look");
     click(&mut harness, "wood");
-    click(&mut harness, "Blocks");
+    click_in_pane(&mut harness, "Blocks");
     click(&mut harness, "Fully");
-    click(&mut harness, "Keep its height");
+    click_in_pane(&mut harness, "Keep its height");
     let p = saved(&mut harness, &dir)[1].clone();
     let settings = p.settings.clone().unwrap();
     assert_eq!(settings["label"], "Old sign");
@@ -975,11 +976,71 @@ fn several_objects_picked_block_together() {
     let corner = egui::vec2(40.0, 40.0);
     drag(&mut harness, posts[0] - corner, posts[1] + corner);
     wait_for(&mut harness, "2 objects picked");
-    click(&mut harness, "Blocks");
+    click_in_pane(&mut harness, "Blocks");
     click(&mut harness, "Not at all");
     let all = saved(&mut harness, &dir);
     assert!(
         all.iter()
             .all(|p| p.blocking == Some(wanderdelve_source::placements::Blocking::None))
     );
+}
+
+/// Clicks what's labelled `label` in the Pick tool's window, scrolled to first.
+fn click_in_pane(harness: &mut egui_kittest::Harness<'_, App>, label: &str) {
+    harness.get_by_label(label).scroll_to_me();
+    harness.run();
+    click(harness, label);
+}
+
+/// Types `text` into the field labelled `label`, scrolled to first, then leaves it.
+fn type_into(harness: &mut egui_kittest::Harness<'_, App>, label: &str, text: &str) {
+    harness.get_by_label(label).scroll_to_me();
+    harness.run();
+    harness.get_by_label(label).click();
+    harness.run();
+    harness.get_by_label(label).type_text(text);
+    harness.run();
+    harness.key_press(egui::Key::Tab);
+    harness.run();
+}
+
+#[test]
+fn one_object_picked_takes_loot_and_a_secret_keeps_its_loot_to_a_secrets_rules() {
+    use serde_json::json;
+    let (dir, mut harness, posts) = two_posts();
+    hold(&mut harness, posts[1]);
+    wait_for(&mut harness, "Picked object");
+    assert!(
+        harness.query_by_label("It's a secret").is_none(),
+        "nothing to find yet"
+    );
+    click_in_pane(&mut harness, "Loot");
+    click_in_pane(&mut harness, "Players can loot it");
+    type_into(&mut harness, "Level", "3");
+    click_in_pane(&mut harness, "Add an item");
+    wait_for(
+        &mut harness,
+        "each item needs naming: not kept till it's put right",
+    );
+    type_into(&mut harness, "Item", "bread");
+    type_into(&mut harness, "to", "2");
+    let p = saved(&mut harness, &dir)[1].clone();
+    let loot = &p.settings.as_ref().unwrap()["loot"];
+    assert_eq!(
+        *loot,
+        json!({"table": "stock/crate", "level": 3, "items": [{"item": "bread", "count": [1, 2]}]})
+    );
+    click_in_pane(&mut harness, "It's a secret");
+    click_in_pane(&mut harness, "Counted in its zone");
+    let p = saved(&mut harness, &dir)[1].clone();
+    let settings = p.settings.unwrap();
+    assert_eq!(settings["secret"], "uncounted");
+    assert_eq!(
+        settings["loot"],
+        json!({"refill": "never", "items": [{"item": "bread"}]})
+    );
+    click_in_pane(&mut harness, "Players can loot it");
+    let settings = saved(&mut harness, &dir)[1].settings.clone().unwrap();
+    assert!(settings.get("loot").is_none());
+    wait_for(&mut harness, "a secret needs loot, text to read or both");
 }
