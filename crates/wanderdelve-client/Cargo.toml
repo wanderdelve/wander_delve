@@ -42,11 +42,18 @@ wanderdelve-render = { version = "0.1.0", path = "../wanderdelve-render" }
 wanderdelve-rules = { version = "0.1.0", path = "../wanderdelve-rules" }
 wanderdelve-saves = { version = "0.1.0", path = "../wanderdelve-saves" }
 wanderdelve-source = { version = "0.1.0", path = "../wanderdelve-source" }
+egui_kittest = { version = "0.38.0", features = ["wgpu", "snapshot"], optional = true }
+tempfile = { version = "3.27.0", optional = true }
 wanderdelve-server = { version = "0.1.0", path = "../wanderdelve-server" }
 wanderdelve-world = { version = "0.1.0", path = "../wanderdelve-world" }
 rfd = "0.18.0"
 
+[features]
+# Test helpers, public for the integration tests in tests/.
+testing = ["dep:egui_kittest", "dep:tempfile", "wanderdelve-source/testing", "wanderdelve-game/testing"]
+
 [dev-dependencies]
+wanderdelve-client = { path = ".", features = ["testing"] }
 wanderdelve-game = { version = "0.1.0", path = "../wanderdelve-game", features = ["testing"] }
 egui_kittest = { version = "0.38.0", features = ["wgpu", "snapshot"] }
 wanderdelve-source = { path = "../wanderdelve-source", features = ["testing"] }

@@ -191,8 +191,6 @@ mod pictures_tests;
 #[cfg(test)]
 mod play_screen_tests;
 #[cfg(test)]
-mod playing_screen_tests;
-#[cfg(test)]
 mod problem_reports_tests;
 #[cfg(test)]
 mod professions_tests;
@@ -238,8 +236,8 @@ pub(crate) mod synth_tests;
 mod talk_tests;
 #[cfg(test)]
 mod targeting_tests;
-#[cfg(test)]
-mod testing;
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 #[cfg(test)]
 mod timeline_tests;
 #[cfg(test)]

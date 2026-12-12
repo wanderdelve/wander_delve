@@ -5568,6 +5568,7 @@ dependencies = [
  "tracing",
  "tungstenite 0.30.0",
  "wanderdelve-bots",
+ "wanderdelve-client",
  "wanderdelve-game",
  "wanderdelve-ground",
  "wanderdelve-nav",

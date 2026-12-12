@@ -8,13 +8,13 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use wanderdelve_protocol::create::NewCharacter;
 use wanderdelve_saves::Saves;
 
-use crate::App;
-use crate::net::Login;
-use crate::screens::join::JoinScreen;
-use crate::screens::play::PlayScreen;
-use crate::screens::playing::PlayingScreen;
-use crate::testing::{self, Server, click, fresh, wait_for, wait_for_enabled};
-use crate::worlds::{AppWorlds, Worlds};
+use wanderdelve_client::App;
+use wanderdelve_client::net::Login;
+use wanderdelve_client::screens::join::JoinScreen;
+use wanderdelve_client::screens::play::PlayScreen;
+use wanderdelve_client::screens::playing::PlayingScreen;
+use wanderdelve_client::testing::{self, Server, click, fresh, wait_for, wait_for_enabled};
+use wanderdelve_client::worlds::{AppWorlds, Worlds};
 use wanderdelve_source::Package;
 
 /// The fixture World's Game's id among your worlds.
@@ -101,7 +101,7 @@ fn open_the_menu(harness: &mut Harness<'static, App>) {
 
 /// Joins the server `shared` names as Nev, giving `password` if it asks, till it lists Nev's
 /// characters there.
-fn join_as_nev(shared: crate::Shared, password: &str) -> Harness<'static, App> {
+fn join_as_nev(shared: wanderdelve_client::Shared, password: &str) -> Harness<'static, App> {
     let mut harness = testing::harness(App::new(JoinScreen::default(), shared));
     wait_for(&mut harness, "Name");
     let name = harness.get_by_label("Name");
@@ -518,8 +518,8 @@ fn the_social_window_keeps_allies_and_a_party_invite_is_answered() {
     harness.get_by_label("Enter").click();
     harness.step();
     run_until(&mut harness, "entered", entered);
-    let pins = Arc::new(crate::pins::Pins::default());
-    let ada = crate::net::connect(&server.addr, &pins, &Login::Named("Ada".into()), None, || {});
+    let pins = Arc::new(wanderdelve_client::pins::Pins::default());
+    let ada = wanderdelve_client::net::connect(&server.addr, &pins, &Login::Named("Ada".into()), None, || {});
 
     // O opens Social, on Friends; Allies adds Ada by name.
     harness.key_press(egui::Key::O);
@@ -637,10 +637,14 @@ fn alone_you_drag_an_ability_from_the_spellbook_onto_your_bars_and_they_keep() {
     let tile = name.min + egui::vec2(-28.0, 12.0);
     // The bars' first slot, along the foot of the view.
     let view = harness.get_by_label("World view").rect();
-    let slot = crate::hud::slot_rect(view, 0, 0).center();
+    let slot = wanderdelve_client::hud::slot_rect(view, 0, 0).center();
     drag(&mut harness, tile, slot);
     // Then along the bar to its last slot, which was empty, so the first empties.
-    drag(&mut harness, slot, crate::hud::slot_rect(view, 0, 11).center());
+    drag(
+        &mut harness,
+        slot,
+        wanderdelve_client::hud::slot_rect(view, 0, 11).center(),
+    );
     leave(&mut harness);
 
     let saved = Saves::open(worlds.saves(FIXTURE).unwrap())
@@ -1033,7 +1037,7 @@ fn abilities_sound_as_theyre_used() {
     drag(
         &mut harness,
         name.min + egui::vec2(-28.0, 12.0),
-        crate::hud::slot_rect(view, 0, 0).center(),
+        wanderdelve_client::hud::slot_rect(view, 0, 0).center(),
     );
     harness.key_press(egui::Key::P);
     harness.key_press(egui::Key::Num1);
@@ -1055,7 +1059,7 @@ fn the_play_menu_mutes_a_volume_and_keeps_it() {
         h.state().shared().options.audio.master_muted
     });
     run_until(&mut harness, "saved", |_| {
-        crate::Options::load(&dir.path().join("options.toml"))
+        wanderdelve_client::Options::load(&dir.path().join("options.toml"))
             .options
             .audio
             .master_muted
