@@ -19,10 +19,44 @@ pub type Square = (i64, i64);
 /// The cells a 64 ft square is a side.
 pub const SQUARE_CELLS: i64 = (CELLS / SMALL) as i64;
 
+/// The corners a side of a block of a stroke's heights.
+const BLOCK: i64 = 32;
+const BLOCK_CORNERS: usize = (BLOCK * BLOCK) as usize;
+
+/// The heights a stroke set in a block of corners, `BLOCK` a side, before it and after it, dense,
+/// so a stroke over a whole Land stays small.
+#[derive(Debug, Clone, PartialEq)]
+struct Block {
+    before: Box<[i32]>,
+    after: Box<[i32]>,
+    set: [u64; BLOCK_CORNERS / 64],
+}
+
+impl Block {
+    fn new() -> Block {
+        Block {
+            before: vec![0; BLOCK_CORNERS].into(),
+            after: vec![0; BLOCK_CORNERS].into(),
+            set: [0; BLOCK_CORNERS / 64],
+        }
+    }
+
+    fn is_set(&self, k: usize) -> bool {
+        self.set[k / 64] & (1 << (k % 64)) != 0
+    }
+}
+
+/// The block corner `at` is in, and where in it, column by column.
+fn block_of(at: Corner) -> ((i64, i64), usize) {
+    let (bx, bz) = (at.0.div_euclid(BLOCK), at.1.div_euclid(BLOCK));
+    let k = (at.0 - bx * BLOCK) * BLOCK + (at.1 - bz * BLOCK);
+    ((bx, bz), k as usize)
+}
+
 /// What a stroke changed: each corner's height and each square's water, before it and after it.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Stroke {
-    heights: BTreeMap<Corner, (i32, i32)>,
+    heights: BTreeMap<(i64, i64), Block>,
     water: BTreeMap<Square, (Water, Water)>,
 }
 
@@ -34,7 +68,13 @@ impl Stroke {
             return false;
         };
         ground.set_height(at.0, at.1, height);
-        self.heights.entry(at).or_insert((before, height)).1 = height;
+        let (key, k) = block_of(at);
+        let block = self.heights.entry(key).or_insert_with(Block::new);
+        if !block.is_set(k) {
+            block.set[k / 64] |= 1 << (k % 64);
+            block.before[k] = before;
+        }
+        block.after[k] = height;
         true
     }
 
@@ -51,18 +91,27 @@ impl Stroke {
 
     /// Whether it changed nothing: every corner and square it set is back as it was.
     pub fn is_empty(&self) -> bool {
-        self.heights.values().all(|(before, after)| before == after)
+        self.pairs().all(|(_, before, after)| before == after)
             && self.water.values().all(|(before, after)| before == after)
     }
 
     /// Corner `at`'s height before it, quarter feet, if it set it.
     pub fn before(&self, at: Corner) -> Option<i32> {
-        self.heights.get(&at).map(|h| h.0)
+        let (key, k) = block_of(at);
+        self.heights
+            .get(&key)
+            .filter(|b| b.is_set(k))
+            .map(|b| b.before[k])
     }
 
-    /// The corners it set, in order.
-    pub fn corners(&self) -> impl Iterator<Item = Corner> + '_ {
-        self.heights.keys().copied()
+    /// The corners it set, a block at a time, each with its height before and after.
+    fn pairs(&self) -> impl Iterator<Item = (Corner, i32, i32)> + '_ {
+        self.heights.iter().flat_map(|(&(bx, bz), block)| {
+            (0..BLOCK_CORNERS).filter(|&k| block.is_set(k)).map(move |k| {
+                let at = (bx * BLOCK + k as i64 / BLOCK, bz * BLOCK + k as i64 % BLOCK);
+                (at, block.before[k], block.after[k])
+            })
+        })
     }
 
     /// Puts each corner and square it set back as it was before; the corners changed, a square
@@ -77,13 +126,11 @@ impl Stroke {
     }
 
     fn put(&self, ground: &mut Ground, after: bool) -> Vec<Corner> {
-        let pick = |pair: (i32, i32)| if after { pair.1 } else { pair.0 };
         let mut changed: Vec<Corner> = self
-            .heights
-            .iter()
-            .filter(|(_, h)| h.0 != h.1)
-            .map(|(&at, &h)| {
-                ground.set_height(at.0, at.1, pick(h));
+            .pairs()
+            .filter(|(_, before, now)| before != now)
+            .map(|(at, before, now)| {
+                ground.set_height(at.0, at.1, if after { now } else { before });
                 at
             })
             .collect();
@@ -164,7 +211,9 @@ mod tests {
         assert!(s.set(&mut g, (3, 4), 60));
         assert!(!s.set(&mut g, (-1, 0), 60), "off the ground");
         assert_eq!(g.height(3, 4), Some(60));
-        assert_eq!(s.heights, BTreeMap::from([((3, 4), (40, 60))]));
+        assert_eq!(s.pairs().collect::<Vec<_>>(), [((3, 4), 40, 60)]);
+        assert_eq!(s.before((3, 4)), Some(40));
+        assert_eq!(s.before((3, 5)), None);
     }
 
     #[test]
@@ -229,6 +278,23 @@ mod tests {
             let c = g.chunk(cx, 0).unwrap();
             assert_eq!(*c.heights.get(7 * crate::grid::CORNERS + i), 40, "chunk {cx}");
         }
+    }
+
+    #[test]
+    fn a_stroke_over_many_blocks_undoes_every_corner_it_set() {
+        let mut g = ground();
+        let mut h = History::default();
+        let mut s = Stroke::default();
+        for gx in 20..700 {
+            for gz in [0, 31, 32, 200] {
+                s.set(&mut g, (gx, gz), 99);
+            }
+        }
+        h.push(s);
+        assert_eq!(h.undo(&mut g).len(), 680 * 4);
+        assert!((20..700).all(|gx| g.height(gx, 32) == Some(40)));
+        assert_eq!(h.redo(&mut g).len(), 680 * 4);
+        assert_eq!(g.height(699, 200), Some(99));
     }
 
     #[test]
