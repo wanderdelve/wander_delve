@@ -421,13 +421,14 @@ pub fn breach_pits(h: &mut [f64], nx: usize, nz: usize, cell: f64, w: &[f64], ou
             }
             let floor = h[pit.lowest];
             let mut way = Vec::new();
-            let mut c = drained.from[pit.lowest];
+            let to = |c: u32| (c != NONE).then_some(c as usize);
+            let mut c = to(drained.from[pit.lowest]);
             while let Some(k) = c {
                 if h[k] < floor || w[k] <= 0.0 || out[k] != 0 {
                     break;
                 }
                 way.push(k);
-                c = drained.from[k];
+                c = to(drained.from[k]);
             }
             let Some(end) = c.map(|k| h[k]).filter(|&e| e < floor) else {
                 continue;

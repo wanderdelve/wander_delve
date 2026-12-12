@@ -56,8 +56,8 @@ fn water_drains_as_the_old_editor_drained_it() {
     let d = drain(&g.heights, g.nx, g.nz, g.cell, &edges(g.nx, g.nz), None);
     near(d.area[15 * 40 + 5], 1280.0);
     near(d.area[3 * 40 + 20], 2816.0);
-    assert_eq!(d.receiver[15 * 40 + 5], Some(644));
-    assert_eq!(d.receiver[10 * 40 + 30], Some(431));
+    assert_eq!(d.receiver[15 * 40 + 5], 644);
+    assert_eq!(d.receiver[10 * 40 + 30], 431);
 }
 
 #[test]

@@ -38,12 +38,12 @@ pub struct Drained {
     /// Each cell's height with its pit filled.
     pub filled: Vec<f64>,
     /// The cells, outlets first, each after the cell it drains to.
-    pub order: Vec<usize>,
-    /// The cell each was reached from in filling, or none for an outlet.
-    pub from: Vec<Option<usize>>,
-    /// The neighbour of eight each drains to, the steepest fall on the filled surface; none for an
-    /// outlet.
-    pub receiver: Vec<Option<usize>>,
+    pub order: Vec<u32>,
+    /// The cell each was reached from in filling, or `NONE` for an outlet.
+    pub from: Vec<u32>,
+    /// The neighbour of eight each drains to, the steepest fall on the filled surface; `NONE` for
+    /// an outlet.
+    pub receiver: Vec<u32>,
     /// The ground draining through each, its own cell's included, square feet.
     pub area: Vec<f64>,
 }
@@ -56,7 +56,7 @@ pub fn drain(heights: &[f64], nx: usize, nz: usize, cell: f64, outlets: &[u8], r
     let n = nx * nz;
     let mut filled = vec![0.0; n];
     let mut order = Vec::with_capacity(n);
-    let mut from = vec![None; n];
+    let mut from = vec![NONE; n];
     let mut seen = vec![false; n];
     let mut heap = Heap::with_capacity(n);
     // Outlets with no other cell beside them, such as open sea, pass no water on, so they go
@@ -75,12 +75,12 @@ pub fn drain(heights: &[f64], nx: usize, nz: usize, cell: f64, outlets: &[u8], r
             if beside_land(k) {
                 heap.push(k, filled[k]);
             } else {
-                order.push(k);
+                order.push(k as u32);
             }
         }
     }
     while let Some(k) = heap.pop() {
-        order.push(k);
+        order.push(k as u32);
         let (i, j) = ((k % nx) as i64, (k / nx) as i64);
         for d in 0..8 {
             let (a, b) = (i + DI[d], j + DJ[d]);
@@ -92,7 +92,7 @@ pub fn drain(heights: &[f64], nx: usize, nz: usize, cell: f64, outlets: &[u8], r
                 continue;
             }
             seen[m] = true;
-            from[m] = Some(k);
+            from[m] = k as u32;
             filled[m] = heights[m].max(filled[k] + EPS);
             heap.push(m, filled[m]);
         }
@@ -100,8 +100,9 @@ pub fn drain(heights: &[f64], nx: usize, nz: usize, cell: f64, outlets: &[u8], r
     let receiver = receivers(&filled, nx, nz, outlets, rho8);
     let mut area = vec![cell * cell; n];
     for &k in order.iter().rev() {
-        if let Some(r) = receiver[k] {
-            area[r] += area[k];
+        let r = receiver[k as usize];
+        if r != NONE {
+            area[r as usize] += area[k as usize];
         }
     }
     Drained {
@@ -113,8 +114,8 @@ pub fn drain(heights: &[f64], nx: usize, nz: usize, cell: f64, outlets: &[u8], r
     }
 }
 
-fn receivers(filled: &[f64], nx: usize, nz: usize, outlets: &[u8], rho8: Option<u32>) -> Vec<Option<usize>> {
-    let mut receiver = vec![None; nx * nz];
+fn receivers(filled: &[f64], nx: usize, nz: usize, outlets: &[u8], rho8: Option<u32>) -> Vec<u32> {
+    let mut receiver = vec![NONE; nx * nz];
     let mut random =
         rho8.map(|s| Mulberry::new(0x9e37_79b9 ^ (s as i32).wrapping_mul(0x85eb_ca6b_u32 as i32) as u32));
     let mut run = [
@@ -136,7 +137,7 @@ fn receivers(filled: &[f64], nx: usize, nz: usize, outlets: &[u8], rho8: Option<
             let r = 2.0 - random.draw();
             run[4..].fill(r);
         }
-        let (mut best, mut steepest) = (None, 0.0);
+        let (mut best, mut steepest) = (NONE, 0.0);
         for d in 0..8 {
             let (a, b) = (i + DI[d], j + DJ[d]);
             if a < 0 || b < 0 || a >= nx as i64 || b >= nz as i64 {
@@ -145,7 +146,7 @@ fn receivers(filled: &[f64], nx: usize, nz: usize, outlets: &[u8], rho8: Option<
             let m = b as usize * nx + a as usize;
             let fall = (filled[k] - filled[m]) / run[d];
             if fall > steepest {
-                best = Some(m);
+                best = m as u32;
                 steepest = fall;
             }
         }
@@ -174,13 +175,16 @@ pub fn basins(drained: &Drained) -> Basins {
     let mut root = vec![0usize; n];
     let mut size = vec![0u32; n];
     for &k in &drained.order {
-        root[k] = drained.from[k].map_or(k, |f| root[f]);
+        let k = k as usize;
+        let f = drained.from[k];
+        root[k] = if f == NONE { k } else { root[f as usize] };
         size[root[k]] += 1;
     }
     let mut label = vec![NONE; n];
     let mut slot = vec![0u32; n];
     let mut cells: Vec<Vec<usize>> = Vec::new();
     for &k in &drained.order {
+        let k = k as usize;
         let r = root[k];
         if size[r] < 2 {
             continue;
@@ -299,6 +303,7 @@ pub fn pits(heights: &[f64], nx: usize, nz: usize, drained: &Drained) -> Vec<Pit
     let under = |k: usize| drained.filled[k] - heights[k] > POOL_FT;
     let mut stack = Vec::new();
     for &k in &drained.order {
+        let k = k as usize;
         if label[k] != usize::MAX || !under(k) {
             continue;
         }
@@ -338,7 +343,7 @@ pub fn pits(heights: &[f64], nx: usize, nz: usize, drained: &Drained) -> Vec<Pit
 /// A binary min-heap of cells by their heights, ties going to the lower cell, so filling's the
 /// same every time.
 struct Heap {
-    keys: Vec<usize>,
+    keys: Vec<u32>,
     values: Vec<f64>,
 }
 
@@ -350,11 +355,12 @@ impl Heap {
         }
     }
 
-    fn below(v: f64, k: usize, w: f64, l: usize) -> bool {
+    fn below(v: f64, k: u32, w: f64, l: u32) -> bool {
         v < w || (v == w && k < l)
     }
 
     fn push(&mut self, key: usize, value: f64) {
+        let key = key as u32;
         self.keys.push(key);
         self.values.push(value);
         let mut n = self.keys.len() - 1;
@@ -372,7 +378,7 @@ impl Heap {
     }
 
     fn pop(&mut self) -> Option<usize> {
-        let top = *self.keys.first()?;
+        let top = *self.keys.first()? as usize;
         let key = self.keys.pop().expect("one");
         let value = self.values.pop().expect("one");
         let size = self.keys.len();
