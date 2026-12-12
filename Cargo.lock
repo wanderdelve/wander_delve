@@ -5618,6 +5618,7 @@ dependencies = [
  "image",
  "serde",
  "serde_json",
+ "solidmesh-clipper",
  "tempfile",
  "wanderdelve-ground",
  "wanderdelve-render",

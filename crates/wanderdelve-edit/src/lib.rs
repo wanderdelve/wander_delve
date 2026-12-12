@@ -47,6 +47,9 @@ mod ridge_tests;
 pub mod scatter;
 #[cfg(test)]
 mod scatter_tests;
+pub mod slab_shapes;
+#[cfg(test)]
+mod slab_shapes_tests;
 pub mod surface;
 #[cfg(test)]
 mod surface_tests;
