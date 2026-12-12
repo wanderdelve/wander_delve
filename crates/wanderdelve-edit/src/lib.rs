@@ -197,6 +197,29 @@ impl Editing {
             .map(|h| f64::from(h) / 4.0)
     }
 
+    /// Starts `pass` for `steps` over the ring `area`, or all the Land's ground for none, on a
+    /// thread of its own, ending the stroke being made first. Nothing else may change the ground
+    /// till it's given to `finish_job`. `wake` is called when there's something new to show.
+    pub fn erode(
+        &mut self,
+        area: Option<Vec<[f64; 2]>>,
+        pass: erosion::Pass,
+        steps: u32,
+        wake: Box<dyn Fn() + Send>,
+    ) -> erosion::job::Job {
+        self.end_stroke();
+        erosion::job::Job::start(self.terrain.clone(), area, pass, steps, wake)
+    }
+
+    /// Waits for `job` to end and keeps what it did to undo, as one stroke.
+    pub fn finish_job(&mut self, job: erosion::job::Job) -> Result<(), String> {
+        let stroke = job.finish()?;
+        if !stroke.is_empty() {
+            self.history.push(stroke);
+        }
+        Ok(())
+    }
+
     /// Ends the stroke being made, keeping it to undo.
     pub fn end_stroke(&mut self) {
         if let Some(stroke) = self.stroke.take() {

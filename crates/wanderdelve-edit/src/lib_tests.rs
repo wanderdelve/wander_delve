@@ -168,3 +168,27 @@ fn a_tool_replaces_its_stroke_from_the_ground_before_it_and_undoes_it_whole() {
     assert_eq!(height(&editing, 100, 100), Some(40));
     assert!(editing.can_redo(), "nothing left to keep, so the redo stays");
 }
+
+#[test]
+fn erosion_in_the_background_ends_as_one_undo_step() {
+    let dir = package(&["main"]);
+    let mut editing = Editing::open(dir.path(), None).unwrap();
+    editing.set_height((10, 10), 400);
+    let job = editing.erode(
+        None,
+        crate::erosion::Pass::Erode(crate::erosion::Style::Hills),
+        5,
+        Box::new(|| {}),
+    );
+    editing.finish_job(job).unwrap();
+    let height = |e: &Editing| e.terrain().read(|g| g.height(10, 10));
+    assert!(height(&editing) < Some(400), "the spike wears down");
+    editing.undo();
+    assert_eq!(
+        height(&editing),
+        Some(400),
+        "one undo takes back the erosion alone"
+    );
+    editing.undo();
+    assert_eq!(height(&editing), Some(40));
+}

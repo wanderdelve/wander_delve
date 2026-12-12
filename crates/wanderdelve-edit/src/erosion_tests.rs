@@ -7,10 +7,12 @@ use wanderdelve_source::land::{Chunk, Ground};
 use crate::erosion::droplets::wear;
 use crate::erosion::eroder::{Eroder, Grid, Style, Tuning, hold_of, rock_hold, wetted};
 use crate::erosion::hydrology::{Basins, basins, drain, drain_basin, edges};
+use crate::erosion::job::{Job, Stage, show};
 use crate::erosion::noise::{fbm, hash2};
 use crate::erosion::rock::{LAYER_CONTRAST, body_at, hardness, wavy_hardness};
 use crate::erosion::weather;
 use crate::erosion::{self, Pass, in_ring, to_edge};
+use crate::terrain::Terrain;
 
 fn near(a: f64, b: f64) {
     assert!((a - b).abs() < 1e-6 * b.abs().max(1.0), "{a} vs {b}");
@@ -628,4 +630,81 @@ fn wandering_water_follows_a_slope_off_the_grids_eight_ways() {
         "straight {straight}°"
     );
     assert!(ways >= 3, "{ways} ways");
+}
+
+#[test]
+fn a_job_erodes_as_a_run_does_and_ends_as_one_stroke() {
+    let terrain = std::sync::Arc::new(Terrain::new(land()));
+    let job = Job::start(
+        terrain.clone(),
+        None,
+        Pass::Erode(Style::Hills),
+        20,
+        Box::new(|| {}),
+    );
+    let stroke = job.finish().unwrap();
+    assert!(!stroke.is_empty());
+
+    let mut expected = land();
+    let changes = erosion::changes(&expected, None, Pass::Erode(Style::Hills), 20, &mut |_| true)
+        .unwrap()
+        .unwrap();
+    for &((gx, gz), h) in &changes.heights {
+        expected.set_height(gx, gz, h);
+    }
+    for &((sx, sz), w) in &changes.water {
+        expected.set_water(sx, sz, w);
+    }
+    let heights = |g: &Ground| -> Vec<Option<i32>> {
+        (0..=512)
+            .flat_map(|gz| (0..=512).map(move |gx| (gx, gz)))
+            .map(|(gx, gz)| g.height(gx, gz))
+            .collect()
+    };
+    assert_eq!(terrain.read(heights), heights(&expected));
+    terrain.edit(|ground| stroke.undo(ground));
+    assert_eq!(
+        terrain.read(heights),
+        heights(&land()),
+        "its stroke undoes it all"
+    );
+}
+
+#[test]
+fn a_stopped_job_puts_the_ground_back_and_leaves_nothing_to_undo() {
+    let terrain = std::sync::Arc::new(Terrain::new(land()));
+    let job = Job::start(
+        terrain.clone(),
+        None,
+        Pass::Erode(Style::Hills),
+        1000,
+        Box::new(|| {}),
+    );
+    while job.status().stage == Stage::Reading {
+        std::thread::yield_now();
+    }
+    job.stop();
+    let stroke = job.finish().unwrap();
+    assert!(stroke.is_empty());
+    let start = land();
+    let same =
+        terrain.read(|g| (0..=512).all(|gz| (0..=512).all(|gx| g.height(gx, gz) == start.height(gx, gz))));
+    assert!(same, "the ground's as it was");
+}
+
+#[test]
+fn showing_the_ground_again_puts_back_corners_no_longer_changed() {
+    let start = land();
+    let terrain = Terrain::new(land());
+    let mut stroke = wanderdelve_source::edit::Stroke::default();
+    let first = vec![((30, 5), 400), ((31, 5), 401), ((30, 6), 402)];
+    show(&terrain, &mut stroke, &start, &[], &first);
+    let second = vec![((31, 5), 500)];
+    show(&terrain, &mut stroke, &start, &first, &second);
+    let at = |gx, gz| terrain.read(|g| g.height(gx, gz));
+    assert_eq!(at(31, 5), Some(500));
+    assert_eq!(at(30, 5), start.height(30, 5));
+    assert_eq!(at(30, 6), start.height(30, 6));
+    terrain.edit(|ground| stroke.undo(ground));
+    assert_eq!(at(31, 5), start.height(31, 5));
 }
