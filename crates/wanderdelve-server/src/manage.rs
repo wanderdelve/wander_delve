@@ -127,12 +127,11 @@ pub fn supply(root: &Path, folder: &Path, zip: &Path) -> Result<(), String> {
 /// Installs release `bytes` into packages folder `packages` for one of the Game at `folder`'s
 /// missing packages, checked by its hash and as any release is. Refused while it's running.
 pub fn supply_release(packages: &Path, folder: &Path, bytes: &[u8]) -> Result<(), String> {
-    let _turn = MANAGING.lock().unwrap_or_else(|e| e.into_inner());
-    let mut game = Game::read(folder).map_err(|e| e.to_string())?;
-    let _running = game.lock().map_err(|e| e.to_string())?;
-    game.supply(&Packages::new(packages), bytes)
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+    with_stopped(folder, |game| {
+        game.supply(&Packages::new(packages), bytes)
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    })
 }
 
 /// A stopped Game's players, as its save file has them, how they join, and its invites.
@@ -205,16 +204,27 @@ pub(crate) fn turn() -> std::sync::MutexGuard<'static, ()> {
     MANAGING.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// The Game at `folder`, read and locked, so it isn't running, for as long as `then` takes, in
+/// this process's turn.
+pub(crate) fn with_stopped<T>(
+    folder: &Path,
+    then: impl FnOnce(&mut Game) -> Result<T, String>,
+) -> Result<T, String> {
+    let _turn = turn();
+    let mut game = Game::read(folder).map_err(|e| e.to_string())?;
+    let _running = game.lock().map_err(|e| e.to_string())?;
+    then(&mut game)
+}
+
 /// The Game at `folder`'s save file, opened while the Game's locked, so it isn't running.
 fn with_saves<T>(
     folder: &Path,
     then: impl FnOnce(&wanderdelve_saves::Saves) -> Result<T, String>,
 ) -> Result<T, String> {
-    let _turn = MANAGING.lock().unwrap_or_else(|e| e.into_inner());
-    let game = Game::read(folder).map_err(|e| e.to_string())?;
-    let _running = game.lock().map_err(|e| e.to_string())?;
-    let saves = wanderdelve_saves::Saves::open(game.save()).map_err(|e| e.to_string())?;
-    then(&saves)
+    with_stopped(folder, |game| {
+        let saves = wanderdelve_saves::Saves::open(game.save()).map_err(|e| e.to_string())?;
+        then(&saves)
+    })
 }
 
 /// The Game at `folder`'s players and how they join. Refused while it's running.
@@ -399,22 +409,22 @@ pub fn clean_cache(root: &Path) -> std::io::Result<wanderdelve_ground::derived::
 /// server never waits on one: what's slowest the first time a place is played. Tells `progress`
 /// each continent's plates made, of how many. Refused while it's running.
 pub fn warm(folder: &Path, progress: &(dyn Fn(&str, usize, usize) + Sync)) -> Result<usize, String> {
-    let game = Game::read(folder).map_err(|e| e.to_string())?;
-    let _running = game.lock().map_err(|e| e.to_string())?;
-    let world = game.load(&game.default_packages()).map_err(|e| e.to_string())?;
-    let (cache, key) = derived_of(&game);
-    let mut plates = 0;
-    for continent in &world.continents {
-        let ground = wanderdelve_ground::Ground::of(world.source.clone(), &continent.key);
-        ground.keep_derived(cache.clone(), key.clone());
-        let made = std::sync::atomic::AtomicUsize::new(0);
-        ground
-            .make_every_mesh(&|done, of| {
-                made.store(of, std::sync::atomic::Ordering::Relaxed);
-                progress(&continent.key, done, of);
-            })
-            .map_err(|e| format!("{}: {e}", continent.key))?;
-        plates += made.into_inner();
-    }
-    Ok(plates)
+    with_stopped(folder, |game| {
+        let world = game.load(&game.default_packages()).map_err(|e| e.to_string())?;
+        let (cache, key) = derived_of(game);
+        let mut plates = 0;
+        for continent in &world.continents {
+            let ground = wanderdelve_ground::Ground::of(world.source.clone(), &continent.key);
+            ground.keep_derived(cache.clone(), key.clone());
+            let made = std::sync::atomic::AtomicUsize::new(0);
+            ground
+                .make_every_mesh(&|done, of| {
+                    made.store(of, std::sync::atomic::Ordering::Relaxed);
+                    progress(&continent.key, done, of);
+                })
+                .map_err(|e| format!("{}: {e}", continent.key))?;
+            plates += made.into_inner();
+        }
+        Ok(plates)
+    })
 }

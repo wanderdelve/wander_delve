@@ -26,9 +26,11 @@ const MAX_GAME_FILE: u64 = 1 << 20;
 /// Writes the stopped Game at `folder`, with its packages from packages folder `packages`, as an
 /// export at `out`, replacing what's there. Refused while it's running or missing a package.
 pub fn write(folder: &Path, packages: &Path, out: &Path) -> Result<(), String> {
-    let _turn = crate::manage::turn();
-    let game = Game::read(folder).map_err(|e| e.to_string())?;
-    let _running = game.lock().map_err(|e| e.to_string())?;
+    crate::manage::with_stopped(folder, |game| write_stopped(game, folder, packages, out))
+}
+
+/// Writes stopped Game `game`, in `folder`, as `write` does.
+fn write_stopped(game: &Game, folder: &Path, packages: &Path, out: &Path) -> Result<(), String> {
     let releases = game.releases(packages).map_err(|e| e.to_string())?;
     let name = folder_name(folder)?;
     let part = out.with_extension("zip.part");
