@@ -5,6 +5,7 @@
 
 pub mod assets;
 pub mod caves;
+pub mod edit;
 pub mod files;
 pub mod grid;
 pub mod land;
