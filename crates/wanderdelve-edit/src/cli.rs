@@ -311,7 +311,7 @@ pub enum Command {
         #[arg(long = "area", value_parser = place, allow_hyphen_values = true, required_unless_present = "biome_at", conflicts_with = "biome_at")]
         area: Vec<[f64; 2]>,
         /// A point in the biome whose region to fill: the 64 ft chunks of it joined to the one
-        /// there, across gaps of a chunk. X,Z in feet.
+        /// there, across gaps of a chunk, as far as 4 miles across round it. X,Z in feet.
         #[arg(long, value_parser = place, allow_hyphen_values = true)]
         biome_at: Option<[f64; 2]>,
         /// Picks the layout.

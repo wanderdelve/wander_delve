@@ -1,8 +1,9 @@
 //! Filling an area with what its biomes grow, and clearing what's placed, with undo, as the old
 //! browser editor did (`client/src/model/scatterOps.js`). A fill covers an outline, or the region
 //! of the biome at a point: the 64 ft chunks whose middles are that biome joined to the one there,
-//! across gaps of a chunk. What the editor placed in the area goes first; what was placed by hand
-//! stays. The seed picks the layout: the same area, biomes and seed give the same one.
+//! across gaps of a chunk, as far as 4 miles across round it. What the editor placed in the area
+//! goes first; what was placed by hand stays. The seed picks the layout: the same area, biomes and
+//! seed give the same one.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
@@ -16,8 +17,6 @@ use crate::biomes::climate::{Area as Outline, Climate};
 use crate::scatter::{Area, Biome, Fill, Grid, Land, Scatter, plan};
 use crate::terrain::Terrain;
 
-/// The most chunks a biome's region takes, 64 tiles' worth.
-const REGION_CHUNKS: usize = 65536;
 /// Round the area, what stands is kept clear of.
 const MARGIN_FT: f64 = 64.0;
 /// With no radius, clearing takes the nearest within this.
@@ -211,20 +210,24 @@ impl Editing {
                     |ci: i64, cj: i64| biome_at((ci as f64 + 0.5) * CHUNK_FT, (cj as f64 + 0.5) * CHUNK_FT);
                 let start = ((x / CHUNK_FT).floor() as i64, (z / CHUNK_FT).floor() as i64);
                 let mut chunks = HashSet::from([start]);
-                let mut front = vec![start];
+                let mut front = std::collections::VecDeque::from([start]);
                 let mut b = [start.0, start.1, start.0, start.1];
-                while let Some((a, c)) = front.pop() {
-                    if chunks.len() >= REGION_CHUNKS {
-                        break;
-                    }
+                while let Some((a, c)) = front.pop_front() {
                     for dj in -2..=2 {
                         for di in -2..=2 {
                             let at = (a + di, c + dj);
                             if chunks.contains(&at) || of(at.0, at.1) != Some(biome) {
                                 continue;
                             }
+                            // Kept within the widest a fill goes, round where it starts.
+                            let wide = |lo: i64, hi: i64, v: i64| {
+                                (hi.max(v) - lo.min(v) + 1) as f64 * CHUNK_FT > MOST_FT
+                            };
+                            if wide(b[0], b[2], at.0) || wide(b[1], b[3], at.1) {
+                                continue;
+                            }
                             chunks.insert(at);
-                            front.push(at);
+                            front.push_back(at);
                             b = [b[0].min(at.0), b[1].min(at.1), b[2].max(at.0), b[3].max(at.1)];
                         }
                     }
