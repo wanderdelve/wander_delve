@@ -67,8 +67,8 @@
             }
           },
           "ability": {
-            "description": "The ability with its defaults in place, as ability.schema.json has it, without its id.",
-            "type": "object"
+            "$ref": "ability.schema.json",
+            "description": "The ability with its defaults in place, as ability.schema.json has it, without its id."
           }
         }
       }

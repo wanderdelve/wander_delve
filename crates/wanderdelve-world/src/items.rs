@@ -115,6 +115,12 @@ pub(crate) fn read_items(
         lib.add_items(&id, list);
     }
     lib.add_others(others(source, "items", |it: &mut Item| &mut it.id));
+    // A package with no World record keeps its items and templates as records, as other packages
+    // see them. Read alone, those are its own, by their bare ids.
+    let alone = source.records("world").is_empty();
+    if alone {
+        lib.add_others(own_records(source, "items", |it: &mut Item| &mut it.id));
+    }
     for (id, path) in each_collection(template_collections) {
         let read = source
             .asset(path)
@@ -127,7 +133,35 @@ pub(crate) fn read_items(
         }
     }
     lib.add_other_templates(others(source, "item-templates", |t: &mut Template| &mut t.id));
+    if alone {
+        lib.add_other_templates(own_records(source, "item-templates", |t: &mut Template| {
+            &mut t.id
+        }));
+    }
     lib
+}
+
+/// The package's own records of kind `kind` whose ids have no folders in them, as `T`, each with
+/// its id by `id`, leaving out any that don't read.
+fn own_records<T: serde::de::DeserializeOwned>(
+    source: &Source,
+    kind: &str,
+    id: fn(&mut T) -> &mut String,
+) -> Vec<T> {
+    let mut out = Vec::new();
+    for (rid, v) in source.own_records(kind) {
+        if rid.contains('/') {
+            continue;
+        }
+        match serde_json::from_value::<T>(v) {
+            Ok(mut t) => {
+                *id(&mut t) = rid;
+                out.push(t);
+            }
+            Err(e) => tracing::warn!("worlds: skipping {kind} {rid}: {e}"),
+        }
+    }
+    out
 }
 
 /// A world's collections, by id, leaving out those whose id can't be one.

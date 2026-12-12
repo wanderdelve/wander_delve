@@ -63,10 +63,9 @@ fn load(source: &Path, packages: &Path, package: &Package, problems: &mut Vec<St
         problems.extend(changes(package));
     }
     // Any package is read as a World of its own would be, to check what it names.
-    let checks = match (package.is_world(), package.lands.is_empty()) {
-        (true, _) => Checks::Whole,
-        (false, false) => Checks::Land,
-        (false, true) => Checks::Assets,
+    let checks = match package.is_world() {
+        true => Checks::Whole,
+        false => Checks::Alone,
     };
     let world_source = match wanderdelve_world::World::read_package(set.clone(), slug) {
         Ok(world) => {
@@ -238,12 +237,9 @@ fn undeclared(package: &Package, set: &PackageSet) -> Vec<String> {
 enum Checks {
     /// A World's: everything.
     Whole,
-    /// A Land package's, read as a World alone: all but what a World picks, its classes, origins
-    /// and professions.
-    Land,
-    /// Any other package's: the assets it names. Read alone it isn't a whole World, so its other
-    /// names can't be told of yet.
-    Assets,
+    /// Any other package's, read as a World alone: all but what a World picks, its classes,
+    /// origins and professions.
+    Alone,
 }
 
 /// What the package's records name that the World hasn't got, each saying which record and field,
@@ -264,7 +260,6 @@ fn references(world: &wanderdelve_world::World, package: &Package, checks: Check
                     .get(other)
                     .map(|l| l.placements.all().any(|p| p.id.as_deref() == Some(id))),
             },
-            _ if checks == Checks::Assets && !kind.starts_with("asset:") => None,
             "class" | "origin" | "profession" if checks != Checks::Whole => None,
             _ => world.has(kind, id, land),
         };

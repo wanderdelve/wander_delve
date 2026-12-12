@@ -466,3 +466,67 @@ fn a_package_naming_a_sound_it_hasnt_got_or_by_a_bare_name_not_its_own_is_refuse
         ]
     );
 }
+
+#[test]
+fn a_package_that_isnt_a_world_or_a_land_has_everything_it_names_checked() {
+    let dir = tempfile::tempdir().unwrap();
+    let packages = dir.path().join("packages");
+    std::fs::create_dir_all(&packages).unwrap();
+    let mut package = wanderdelve_source::Package::new(wanderdelve_source::Manifest::new("loose", "Loose"));
+    let record = |v: serde_json::Value| match v {
+        serde_json::Value::Object(m) => m,
+        _ => unreachable!(),
+    };
+    package
+        .records
+        .insert(
+            "items",
+            "pebble",
+            record(serde_json::json!({"id": "pebble", "name": "Pebble"})),
+        )
+        .unwrap();
+    package
+        .records
+        .insert(
+            "loot-tables",
+            "pocket",
+            record(serde_json::json!({
+                "id": "pocket",
+                "name": "Pocket",
+                "bands": [{"from": 1, "pools": [{"chance": 1, "items": ["pebble", "marble"]}]}]
+            })),
+        )
+        .unwrap();
+    package
+        .records
+        .insert(
+            "kits",
+            "pests",
+            record(serde_json::json!({
+                "id": "pests",
+                "abilities": [{
+                    "id": "nip",
+                    "ability": {
+                        "name": "Nip",
+                        "target": "enemy",
+                        "effects": [],
+                        "sounds": [{"sound": "squeak", "when": "impact"}]
+                    }
+                }]
+            })),
+        )
+        .unwrap();
+    let src = dir.path().join("loose");
+    package.write(&src).unwrap();
+
+    let done = compact(&src, &packages);
+    assert!(done.release.is_none());
+    assert_eq!(
+        done.problems,
+        vec![
+            "records/kits/pests.json: abilities[0].ability.sounds[0].sound names asset:sounds squeak, which isn't there",
+            "records/loot-tables/pocket.json: bands[0].pools[0].items[1] names item marble, which isn't there",
+        ],
+        "its own pebble is there"
+    );
+}

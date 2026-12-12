@@ -401,8 +401,8 @@ impl World {
         } else {
             MAX_LEVEL
         };
-        // A package with no World record, such as a Land read alone, has every class and
-        // profession its packages have, each profession by its own id.
+        // A package with no World record, such as a Land or a System read alone, has every class
+        // and profession its packages have and its own, each profession by its own id.
         let bare = source.records("world").is_empty();
         let classes = info.classes.unwrap_or_else(|| match bare {
             true => source
@@ -420,6 +420,12 @@ impl World {
                 .iter()
                 .filter(|(_, _, v)| v.get(source::OVERRIDES).is_none())
                 .map(|(slug, id, _)| (id.clone(), source.as_seen(slug, id)))
+                .chain(
+                    source
+                        .own_records("professions")
+                        .into_iter()
+                        .map(|(id, _)| (id.clone(), id)),
+                )
                 .collect(),
             false => BTreeMap::new(),
         });
@@ -481,7 +487,9 @@ impl World {
         let mut quests = quests::read_quests(&source, &keys);
         objectkinds::key_object_kinds(&source, &mut professions, &mut library, &mut quests);
         let gathering = gathering::read_gathering(&source, &keys, &professions);
-        {
+        // A package read alone isn't a world with vendors and creatures to give what recipes use,
+        // so it keeps every recipe.
+        if !bare {
             let creature = |id: &str| find(&creatures, id).map(|c| c.as_ref());
             let givers = recipesources::Givers {
                 placed: &placed,
