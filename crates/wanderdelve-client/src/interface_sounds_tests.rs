@@ -19,6 +19,16 @@ fn each_cue_plays_its_sound_quietly() {
 }
 
 #[test]
+fn the_interfaces_sounds_are_built_in_and_each_reads() {
+    for cue in [Cue::Click, Cue::Open, Cue::Close, Cue::Error] {
+        let sound = cue.sound();
+        assert!(sound.built_in, "{cue:?}");
+        assert_eq!(crate::sounds::built_in(&sound.sound).len(), 1, "{cue:?}");
+    }
+    assert!(crate::sounds::built_in("whoosh").is_empty());
+}
+
+#[test]
 fn windows_opening_turn_a_page_and_closing_shut_a_book() {
     assert_eq!(Cue::windows(0, 1), Some(Cue::Open));
     assert_eq!(Cue::windows(2, 1), Some(Cue::Close));

@@ -33,6 +33,10 @@ pub struct Sound {
     pub pitch: f64,
     #[serde(default)]
     pub pitch_variation: f64,
+    /// One of the interface's own sounds, built into the app, not a package's: no record can ask
+    /// for one.
+    #[serde(skip)]
+    pub built_in: bool,
 }
 
 fn one() -> f64 {
@@ -47,6 +51,15 @@ impl Sound {
             volume: 1.0,
             pitch: 1.0,
             pitch_variation: 0.0,
+            built_in: false,
+        }
+    }
+
+    /// The interface's own sound `name`, built into the app, as it is.
+    pub fn built_in(name: &str) -> Sound {
+        Sound {
+            built_in: true,
+            ..Sound::named(name)
         }
     }
 
@@ -54,6 +67,42 @@ impl Sound {
     pub fn pitch_at(&self, roll: f64) -> f64 {
         (self.pitch * (1.0 + self.pitch_variation * roll.clamp(-1.0, 1.0))).max(0.01)
     }
+}
+
+/// The interface's own sounds, built into the app, by name.
+const BUILT_IN: [(&str, &[u8]); 4] = [
+    (
+        "ui-click",
+        include_bytes!("../../../data/stock/interface/ui-click.mp3"),
+    ),
+    (
+        "ui-open",
+        include_bytes!("../../../data/stock/interface/ui-open.mp3"),
+    ),
+    (
+        "ui-close",
+        include_bytes!("../../../data/stock/interface/ui-close.mp3"),
+    ),
+    (
+        "ui-error",
+        include_bytes!("../../../data/stock/interface/ui-error.mp3"),
+    ),
+];
+
+/// The recording of the interface's own sound `name`: none for a name it hasn't got.
+pub fn built_in(name: &str) -> &'static [StaticSoundData] {
+    static READ: std::sync::OnceLock<HashMap<&'static str, StaticSoundData>> = std::sync::OnceLock::new();
+    let read = READ.get_or_init(|| {
+        BUILT_IN
+            .iter()
+            .map(|(name, bytes)| {
+                let data = StaticSoundData::from_cursor(std::io::Cursor::new(bytes.to_vec()))
+                    .expect("the interface's sounds read");
+                (*name, data)
+            })
+            .collect()
+    });
+    read.get(name).map_or(&[], std::slice::from_ref)
 }
 
 /// The sounds the packages hold, by `<package>:<name>`.

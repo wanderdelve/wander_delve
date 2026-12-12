@@ -12,6 +12,18 @@ The repeating textures beside it, like `data/stock/effects/energy.png`, are ours
 
 **Source:** [Particle Pack](https://kenney.nl/assets/particle-pack) by Kenney, scaled down and made grayscale. Its filter templates are credited to Indigo Ray, Craig Nisbet, Zoltan Erdokovy, Heliagon, ThreeDee, Killst4r and Tim2501. The `shard` cell is ours. CC0 doesn't require credit, so this is a courtesy.
 
+## The interface's sounds
+
+**Where:** `data/stock/interface/ui-*.mp3`, each trimmed, filtered above 150 Hz and evened out in loudness
+
+**License:** [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+
+**Source:** on Freesound:
+- `ui-click`: [Button Tick](https://freesound.org/s/268108/) by NenadSimic
+- `ui-open`: [Page Turn 2](https://freesound.org/s/737005/) by redagee
+- `ui-close`: [Closing book](https://freesound.org/s/221910/) by Huminaatio
+- `ui-error`: [UI_Cancel](https://freesound.org/s/565133/) by unfa
+
 ## Holes in objects
 
 **Where:** `crates/wanderdelve-render/src/objects/csg.rs`

@@ -1,4 +1,4 @@
-//! The interface's sounds, quiet and from nowhere: a click for its buttons, a page turning as a
+//! The interface's sounds, built into the app, quiet and from nowhere: a click for its buttons, a page turning as a
 //! window opens and a book shutting as one closes, and a soft "no" for the server's errors. What
 //! one press sets off plays once, at its most telling: a button that opens a window turns the
 //! page without the click. Screens ask for one with [`ask`], and the app plays them.
@@ -20,7 +20,7 @@ pub enum Cue {
 pub const TOGETHER: Duration = Duration::from_millis(30);
 
 impl Cue {
-    /// The stock sound it plays, as loud as it plays it.
+    /// The interface's own sound it plays, built into the app, as loud as it plays it.
     pub fn sound(self) -> Sound {
         let (name, volume) = match self {
             Cue::Click => ("ui-click", 0.15),
@@ -30,7 +30,7 @@ impl Cue {
         };
         Sound {
             volume,
-            ..Sound::named(name)
+            ..Sound::built_in(name)
         }
     }
 

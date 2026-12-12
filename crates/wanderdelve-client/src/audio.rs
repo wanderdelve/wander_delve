@@ -289,7 +289,10 @@ impl<B: Backend> Audio<B> {
             let mut dropped = self.voices.swap_remove(least);
             dropped.handle.stop(fade());
         }
-        let recordings = self.library.recordings(&sound.sound);
+        let recordings = match sound.built_in {
+            true => crate::sounds::built_in(&sound.sound),
+            false => self.library.recordings(&sound.sound),
+        };
         if recordings.is_empty() {
             return false;
         }
