@@ -84,18 +84,17 @@ impl Editing {
                 }
             }
         };
-        let ground = std::mem::take(
-            &mut package
-                .lands
-                .get_mut(&land)
-                .ok_or_else(|| format!("{} has no Land {land}", folder.display()))?
-                .ground,
-        );
+        let kept = package
+            .lands
+            .get_mut(&land)
+            .ok_or_else(|| format!("{} has no Land {land}", folder.display()))?;
+        let ground = std::mem::take(&mut kept.ground);
+        let placed = std::mem::take(&mut kept.placements);
         Ok(Editing {
             folder: folder.to_path_buf(),
             package,
             land,
-            terrain: Arc::new(Terrain::new(ground)),
+            terrain: Arc::new(Terrain::with(ground, placed)),
             history: History::default(),
             stroke: None,
             surface: None,
@@ -253,14 +252,16 @@ impl Editing {
     pub fn undo(&mut self) {
         self.end_stroke();
         let history = &mut self.history;
-        self.terrain.edit(|ground| history.undo(ground));
+        self.terrain
+            .edit_all(|ground, placed| history.undo(ground, placed));
     }
 
     /// Does again the latest stroke undone.
     pub fn redo(&mut self) {
         self.end_stroke();
         let history = &mut self.history;
-        self.terrain.edit(|ground| history.redo(ground));
+        self.terrain
+            .edit_all(|ground, placed| history.redo(ground, placed));
     }
 
     pub fn can_undo(&self) -> bool {
@@ -273,7 +274,7 @@ impl Editing {
 
     /// Whether anything's changed since it was opened or saved.
     pub fn changed(&self) -> bool {
-        self.terrain.read(Ground::changed)
+        self.terrain.read(Ground::changed) || self.terrain.read_placed(|p| p.changed())
     }
 
     /// Saves what changed to the package's folder.
@@ -285,10 +286,12 @@ impl Editing {
             .lands
             .get_mut(&self.land)
             .expect("the Land being edited");
-        self.terrain.with_ground(|ground| {
+        self.terrain.with_ground(|ground, placed| {
             std::mem::swap(&mut land.ground, ground);
+            std::mem::swap(&mut land.placements, placed);
             let written = land.write(&folder);
             std::mem::swap(&mut land.ground, ground);
+            std::mem::swap(&mut land.placements, placed);
             written.map_err(|e| e.to_string())
         })?;
         self.save_biomes(&folder)

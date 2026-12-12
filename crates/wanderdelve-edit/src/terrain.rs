@@ -15,6 +15,7 @@ use wanderdelve_source::grid::{CELLS, CORNERS, SMALL};
 /// The cells a 64 ft water chunk is a side.
 const SMALL_CELLS: usize = CELLS / SMALL;
 use wanderdelve_source::land::{Ground, SquarePaint};
+use wanderdelve_source::placements::{Placement, Placements};
 
 /// 64 ft squares a tile's side.
 pub const TILE_SQUARES: i64 = (TILE_CELLS / CHUNK_CELLS) as i64;
@@ -22,6 +23,8 @@ pub const TILE_SQUARES: i64 = (TILE_CELLS / CHUNK_CELLS) as i64;
 /// A Land's ground, shared between the editor and drawing.
 pub struct Terrain {
     ground: RwLock<Ground>,
+    /// The trees and objects placed on it.
+    placed: RwLock<Placements>,
     changed: Mutex<BTreeSet<(i64, i64)>>,
     /// How many times it's been changed.
     edits: AtomicU64,
@@ -33,8 +36,14 @@ pub type SteepCell = ((i64, i64), [f64; 4]);
 
 impl Terrain {
     pub fn new(ground: Ground) -> Terrain {
+        Terrain::with(ground, Placements::default())
+    }
+
+    /// The ground with what's placed on it.
+    pub fn with(ground: Ground, placed: Placements) -> Terrain {
         Terrain {
             ground: RwLock::new(ground),
+            placed: RwLock::new(placed),
             changed: Mutex::new(BTreeSet::new()),
             edits: AtomicU64::new(0),
         }
@@ -54,6 +63,37 @@ impl Terrain {
         );
     }
 
+    /// Changes the ground and what's placed on it by `f`, which gives the corners it changed, so
+    /// their tiles are drawn again.
+    pub fn edit_all(&self, f: impl FnOnce(&mut Ground, &mut Placements) -> Vec<Corner>) {
+        let mut placed = self.placed.write().expect("the editor's placements");
+        self.edit(|ground| f(ground, &mut placed));
+    }
+
+    /// What `f` gives of what's placed on the ground.
+    pub fn read_placed<T>(&self, f: impl FnOnce(&Placements) -> T) -> T {
+        f(&self.placed.read().expect("the editor's placements"))
+    }
+
+    /// What's placed in tile (tx, tz).
+    pub fn placed_in(&self, tx: i64, tz: i64) -> Vec<Placement> {
+        let (x0, z0) = (tx as f64 * 512.0, tz as f64 * 512.0);
+        let per = (CELLS / TILE_CELLS) as i64;
+        let (Ok(cx), Ok(cz)) = (
+            i32::try_from(tx.div_euclid(per)),
+            i32::try_from(tz.div_euclid(per)),
+        ) else {
+            return Vec::new();
+        };
+        self.read_placed(|p| {
+            p.chunk(cx, cz)
+                .iter()
+                .filter(|p| p.x() >= x0 && p.x() < x0 + 512.0 && p.z() >= z0 && p.z() < z0 + 512.0)
+                .cloned()
+                .collect()
+        })
+    }
+
     /// How many times it's been changed: a new number means the ground may be different.
     pub fn edits(&self) -> u64 {
         self.edits.load(Ordering::Relaxed)
@@ -66,8 +106,12 @@ impl Terrain {
 
     /// What `f` gives of the ground, changing it but drawing nothing again: for saving, which
     /// changes what's to be written and not the heights.
-    pub(crate) fn with_ground<T>(&self, f: impl FnOnce(&mut Ground) -> T) -> T {
-        f(&mut self.ground.write().expect("the editor's ground"))
+    pub(crate) fn with_ground<T>(&self, f: impl FnOnce(&mut Ground, &mut Placements) -> T) -> T {
+        let mut placed = self.placed.write().expect("the editor's placements");
+        f(
+            &mut self.ground.write().expect("the editor's ground"),
+            &mut placed,
+        )
     }
 
     /// The tiles changed since it was last asked, in order.

@@ -192,3 +192,22 @@ fn erosion_in_the_background_ends_as_one_undo_step() {
     editing.undo();
     assert_eq!(height(&editing), Some(40));
 }
+
+#[test]
+fn whats_placed_is_kept_by_tile_and_saved_with_the_ground() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut package = Package::new(Manifest::new("hills", "Hills"));
+    let mut land = Land::new("main").unwrap();
+    land.ground.insert(0, 0, Chunk::flat(40));
+    let tree = wanderdelve_source::placements::Placement::new("stock-trees:oak", 600.0, 100.0);
+    land.placements.add(tree.clone()).unwrap();
+    package.lands.insert("main".into(), land);
+    package.write(dir.path()).unwrap();
+    let mut editing = Editing::open(dir.path(), None).unwrap();
+    assert_eq!(editing.terrain().placed_in(1, 0), std::slice::from_ref(&tree));
+    assert!(editing.terrain().placed_in(0, 0).is_empty());
+    editing.set_height((10, 10), 80);
+    editing.save().unwrap();
+    let read = Package::read(dir.path()).unwrap();
+    assert_eq!(read.lands["main"].placements.chunk(0, 0), [tree]);
+}
