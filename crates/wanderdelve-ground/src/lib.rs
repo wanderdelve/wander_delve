@@ -116,6 +116,9 @@ pub use structures::{
     wall_height,
 };
 pub use structures::{
+    Cover as StructureCover, OVERLAP_SQFT, cover as structure_cover, overlap as structure_overlap,
+};
+pub use structures::{
     Footprint, OpeningDoor, PlacedStructure, Placement, Plinth, PreparedStructure, Stilts, Structure,
     StructureConnection, StructureFloor, StructureHull, StructureLight, StructureObject, StructureOpening,
     StructureRoof, StructureRoom, StructureWall, Thing, WallPaint, place, prepare,

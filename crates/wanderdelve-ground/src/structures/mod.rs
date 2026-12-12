@@ -9,6 +9,7 @@ mod ground;
 mod hulls;
 mod looks;
 mod navmesh;
+mod overlap;
 mod placed;
 mod plan;
 mod roofs;
@@ -21,6 +22,7 @@ pub use foundations::{
 };
 pub use hulls::{StructureHull, hull_facets, hull_thickness};
 pub use looks::StructureLooks;
+pub use overlap::{Cover, OVERLAP_SQFT, cover, overlap};
 pub use placed::{PlacedStructure, Placement, place};
 pub use plan::{
     Footprint, OpeningDoor, Plinth, Stilts, Structure, StructureConnection, StructureFloor, StructureLight,

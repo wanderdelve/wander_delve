@@ -30,6 +30,13 @@ pub struct Structure {
     pub connections: Vec<StructureConnection>,
     #[serde(deserialize_with = "null_default")]
     pub roofs: Vec<StructureRoof>,
+    /// It may overlap other placed structures that say so too, as a wall's pieces do.
+    pub overlaps: bool,
+    /// The structure it's an older version of, kept for what uses it; empty for the latest.
+    #[serde(rename = "revisionOf")]
+    pub revision_of: String,
+    /// Where the latest version's anchor is, [x, y, z] in this one's feet.
+    pub shift: Option<[f64; 3]>,
     /// The structure looks its themes, opening styles and hull name (`wear`); None for one read
     /// without any, which wears plain and has no hull.
     #[serde(skip)]
