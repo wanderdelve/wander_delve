@@ -285,3 +285,84 @@ fn the_editor_draws_still_water_and_takes_it_away_on_undo() {
         .count();
     assert!(bluer > 2000, "the lake shows: {bluer} pixels bluer");
 }
+
+/// A click of the left button at `at`, held a few frames.
+fn click_at(harness: &mut egui_kittest::Harness<'static, App>, at: egui::Pos2) {
+    let button = |pressed| egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: Default::default(),
+    };
+    harness.event(egui::Event::PointerMoved(at));
+    harness.run_steps(2);
+    harness.event(button(true));
+    harness.run_steps(3);
+    harness.event(button(false));
+    harness.run_steps(2);
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn the_editor_raises_a_ridge_from_clicks_and_draws_its_handles() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut package = Package::new(Manifest::new("hills", "Hills"));
+    let mut land = Land::new("main").unwrap();
+    land.ground.insert(0, 0, Chunk::flat(40));
+    package.lands.insert("main".into(), land);
+    package.write(dir.path()).unwrap();
+
+    let mut app = App::new(Start::default(), fileless());
+    app.open(EditScreen::open(dir.path(), None));
+    let mut harness = testing::harness(app);
+    testing::wait_for(&mut harness, "Edit hills · main");
+    harness.run();
+    let gpu = wanderdelve_render::Gpu::headless().unwrap();
+    let mut renderer = wanderdelve_render::Renderer::new(&gpu);
+    let flat = draw(&mut harness, &mut renderer, &gpu);
+
+    testing::click(&mut harness, "Ridge");
+    let under = harness
+        .get_by_label(wanderdelve_client::screens::edit::HINT)
+        .rect()
+        .bottom();
+    let middle = egui::pos2(testing::SIZE.x / 2.0, (under + testing::SIZE.y) / 2.0 + 60.0);
+    for d in [
+        egui::vec2(-260.0, 40.0),
+        egui::vec2(-90.0, -10.0),
+        egui::vec2(90.0, 0.0),
+        egui::vec2(260.0, 50.0),
+    ] {
+        click_at(&mut harness, middle + d);
+    }
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    let ridged = draw(&mut harness, &mut renderer, &gpu);
+    // Click a crest where the screen draws it, nearest the middle, to add a point there and
+    // select it, showing its handles.
+    let screen = harness.render().expect("the GPU draws the screen");
+    let scale = screen.width() as f32 / testing::SIZE.x;
+    let on_crest = screen
+        .enumerate_pixels()
+        .filter(|(_, _, p)| p[0] > 245 && (220..=240).contains(&p[1]) && (150..=170).contains(&p[2]))
+        .map(|(x, y, _)| egui::pos2(x as f32 / scale, y as f32 / scale))
+        .min_by(|a, b| a.distance(middle).total_cmp(&b.distance(middle)))
+        .expect("the crests drawn");
+    click_at(&mut harness, on_crest);
+    let selected = harness.render().expect("the GPU draws the screen");
+    let handles = selected
+        .pixels()
+        .filter(|p| p[0] > 245 && (200..=215).contains(&p[1]) && p[2] < 60)
+        .count();
+    assert!(handles > 50, "the side handles show: {handles} pixels");
+    let changed = flat
+        .pixels()
+        .zip(ridged.pixels())
+        .filter(|(a, b)| a.0 != b.0)
+        .count();
+    assert!(changed > 5000, "the ridge shows: {changed} pixels changed");
+    if let Ok(path) = std::env::var("WANDERDELVE_SHOT") {
+        ridged.save(format!("{path}-ridge.png")).unwrap();
+        selected.save(format!("{path}-ridge-screen.png")).unwrap();
+    }
+}

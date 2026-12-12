@@ -286,3 +286,46 @@ fn water_fills_from_a_click_at_the_level_set_and_drains_with_another() {
         "the drain undone"
     );
 }
+
+#[test]
+fn the_ridge_tool_lays_points_by_clicks_raises_a_ridge_and_undoes_it_whole() {
+    let dir = package();
+    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
+    wait_for(&mut harness, "Edit hills · main");
+    harness.run();
+    click(&mut harness, "Ridge");
+    wait_for(&mut harness, Tool::Ridge.tip());
+    let at = middle(&harness);
+    for dx in [-80.0, 0.0, 80.0] {
+        hold(&mut harness, at + egui::vec2(dx, 0.0));
+    }
+    assert!(
+        !disabled(&harness, "Undo (Ctrl+Z)"),
+        "raised as the third point went down"
+    );
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    assert!(
+        harness.query_by_label("Leave without saving?").is_none(),
+        "Escape stopped laying points"
+    );
+    assert!(!disabled(&harness, "Done"));
+
+    click(&mut harness, "Save (Ctrl+S)");
+    let raised = shaped(&dir);
+    assert!(
+        raised.len() > 100 && raised.iter().all(|&h| h > 40),
+        "{} raised: {:?}",
+        raised.len(),
+        raised.iter().filter(|&&h| h < 40).take(20).collect::<Vec<_>>()
+    );
+    assert!(
+        raised.iter().any(|&h| h >= 4 * 100),
+        "a peak 100 ft over the ground"
+    );
+    assert!(disabled(&harness, "Done"), "saving left it as plain ground");
+
+    click(&mut harness, "Undo (Ctrl+Z)");
+    click(&mut harness, "Save (Ctrl+S)");
+    assert!(shaped(&dir).is_empty(), "the ridge undone whole");
+}

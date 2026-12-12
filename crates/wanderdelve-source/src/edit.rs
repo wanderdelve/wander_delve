@@ -55,6 +55,11 @@ impl Stroke {
             && self.water.values().all(|(before, after)| before == after)
     }
 
+    /// Corner `at`'s height before it, quarter feet, if it set it.
+    pub fn before(&self, at: Corner) -> Option<i32> {
+        self.heights.get(&at).map(|h| h.0)
+    }
+
     /// The corners it set, in order.
     pub fn corners(&self) -> impl Iterator<Item = Corner> + '_ {
         self.heights.keys().copied()
@@ -62,12 +67,12 @@ impl Stroke {
 
     /// Puts each corner and square it set back as it was before; the corners changed, a square
     /// by its northwest corner.
-    fn undo(&self, ground: &mut Ground) -> Vec<Corner> {
+    pub fn undo(&self, ground: &mut Ground) -> Vec<Corner> {
         self.put(ground, false)
     }
 
     /// Puts each corner and square it set as it left it; the corners changed.
-    fn redo(&self, ground: &mut Ground) -> Vec<Corner> {
+    pub fn redo(&self, ground: &mut Ground) -> Vec<Corner> {
         self.put(ground, true)
     }
 

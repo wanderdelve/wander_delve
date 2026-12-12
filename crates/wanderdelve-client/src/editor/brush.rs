@@ -14,17 +14,19 @@ pub enum Tool {
     Smooth,
     Flatten,
     Ramp,
+    Ridge,
     Fill,
     Drain,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 7] = [
+    pub const ALL: [Tool; 8] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
         Tool::Flatten,
         Tool::Ramp,
+        Tool::Ridge,
         Tool::Fill,
         Tool::Drain,
     ];
@@ -36,6 +38,7 @@ impl Tool {
             Tool::Smooth => "Smooth",
             Tool::Flatten => "Flatten",
             Tool::Ramp => "Ramp",
+            Tool::Ridge => "Ridge",
             Tool::Fill => "Fill water",
             Tool::Drain => "Drain water",
         }
@@ -49,6 +52,7 @@ impl Tool {
             Tool::Smooth => "Hold the left button to even out bumps",
             Tool::Flatten => "Hold the left button to flatten to the height where you started",
             Tool::Ramp => "Click where a ramp starts, then where it ends: it's as wide as the brush",
+            Tool::Ridge => "Click points along a mountain ridge, then shape it with its handles",
             Tool::Fill => "Click to flood still water at the level set, out over the ground below it",
             Tool::Drain => "Click water to take it away",
         }
@@ -56,7 +60,7 @@ impl Tool {
 
     /// Whether it works by clicks rather than while the button's held.
     pub fn clicks(self) -> bool {
-        matches!(self, Tool::Ramp | Tool::Fill | Tool::Drain)
+        matches!(self, Tool::Ramp | Tool::Ridge | Tool::Fill | Tool::Drain)
     }
 }
 
@@ -129,7 +133,7 @@ impl Brush {
                 share: (self.strength * SMOOTH_PER_S * dt).min(1.0),
             }),
             Tool::Flatten => self.flat_to.map(|to| Op::Flatten { at, radius, to }),
-            Tool::Ramp | Tool::Fill | Tool::Drain => None,
+            Tool::Ramp | Tool::Ridge | Tool::Fill | Tool::Drain => None,
         }
     }
 

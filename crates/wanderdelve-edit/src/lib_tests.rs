@@ -131,3 +131,40 @@ fn water_runs_as_part_of_the_stroke_and_undoes_with_it() {
         "the ground stays lowered"
     );
 }
+
+#[test]
+fn a_tool_replaces_its_stroke_from_the_ground_before_it_and_undoes_it_whole() {
+    use crate::ops::Op;
+    let dir = package(&["main"]);
+    let mut editing = Editing::open(dir.path(), None).unwrap();
+    let height = |e: &Editing, gx, gz| e.terrain().read(|g| g.height(gx, gz));
+    let raise = |x: f64| Op::Raise {
+        at: [x, 800.0],
+        radius: 40.0,
+        height: 20.0,
+    };
+    editing.replace_stroke(Some(&raise(800.0))).unwrap();
+    assert_eq!(height(&editing, 100, 100), Some(120));
+    assert_eq!(editing.height_before_stroke(800.0, 800.0), Some(10.0));
+    editing.replace_stroke(Some(&raise(1200.0))).unwrap();
+    assert_eq!(height(&editing, 100, 100), Some(40), "the first taken back");
+    assert_eq!(height(&editing, 150, 100), Some(120), "not raised twice");
+
+    let bad = Op::Raise {
+        at: [0.0, 0.0],
+        radius: 9000.0,
+        height: 1.0,
+    };
+    assert!(editing.replace_stroke(Some(&bad)).is_err());
+    assert_eq!(height(&editing, 150, 100), Some(120), "left as it was");
+
+    editing.end_stroke();
+    editing.undo();
+    assert_eq!(height(&editing, 150, 100), Some(40));
+    assert!(!editing.can_undo());
+
+    editing.replace_stroke(Some(&raise(800.0))).unwrap();
+    editing.replace_stroke(None).unwrap();
+    assert_eq!(height(&editing, 100, 100), Some(40));
+    assert!(editing.can_redo(), "nothing left to keep, so the redo stays");
+}

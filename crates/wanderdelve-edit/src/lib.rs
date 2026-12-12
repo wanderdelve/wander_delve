@@ -138,6 +138,56 @@ impl Editing {
         Ok(changes.heights.len() + cells as usize)
     }
 
+    /// Takes back the stroke being made and runs `op` in its place, or none: so a tool can keep
+    /// changing what it made, each time from the ground as it was before. How many corners and
+    /// cells of water it changed; on a problem, the stroke's left as it was.
+    pub fn replace_stroke(&mut self, op: Option<&ops::Op>) -> Result<usize, String> {
+        let old = self.stroke.take().unwrap_or_default();
+        let mut result = Ok(0);
+        let mut stroke = Stroke::default();
+        self.terrain.edit(|ground| {
+            let mut changed = old.undo(ground);
+            let changes = match op.map(|op| op.changes(ground)).transpose() {
+                Ok(changes) => changes.unwrap_or_default(),
+                Err(e) => {
+                    old.redo(ground);
+                    result = Err(e);
+                    stroke = old.clone();
+                    return changed;
+                }
+            };
+            for &(at, h) in &changes.heights {
+                if stroke.set(ground, at, h) {
+                    changed.push(at);
+                }
+            }
+            for &((sx, sz), w) in &changes.water {
+                if stroke.set_water(ground, (sx, sz), w) {
+                    changed.push((sx * SQUARE_CELLS, sz * SQUARE_CELLS));
+                }
+            }
+            result = Ok(changes.heights.len() + changes.water.len());
+            changed
+        });
+        if !stroke.is_empty() {
+            self.stroke = Some(stroke);
+        }
+        result
+    }
+
+    /// The ground's height at the corner nearest (x, z) before the stroke being made, feet, or
+    /// None off the ground.
+    pub fn height_before_stroke(&self, x: f64, z: f64) -> Option<f64> {
+        let at = (
+            (x / wanderdelve_ground::CELL_FT).round() as i64,
+            (z / wanderdelve_ground::CELL_FT).round() as i64,
+        );
+        let before = self.stroke.as_ref().and_then(|s| s.before(at));
+        before
+            .or_else(|| self.terrain.read(|g| g.height(at.0, at.1)))
+            .map(|h| f64::from(h) / 4.0)
+    }
+
     /// Ends the stroke being made, keeping it to undo.
     pub fn end_stroke(&mut self) {
         if let Some(stroke) = self.stroke.take() {

@@ -1,5 +1,6 @@
-//! The editor's screen: a Land's terrain in 3D, flown over and shaped with the ground brushes,
-//! with ground too steep to walk shown red, undo, redo and saving, and play-testing it in the app.
+//! The editor's screen: a Land's terrain in 3D, flown over and shaped with the ground brushes and
+//! the ridge tool, with ground too steep to walk shown red, a pane saying how the tool works, undo,
+//! redo and saving, and play-testing it in the app.
 //! Leaving with changes not saved asks first.
 
 use std::path::{Path, PathBuf};
@@ -14,6 +15,7 @@ use wanderdelve_render::sky::Sky;
 use crate::editor::brush::{Brush, Tool, radii};
 use crate::editor::fly::{Fly, Moving};
 use crate::editor::pick::ground_hit;
+use crate::editor::ridge_tool::{self, Outcome, RidgeTool};
 use crate::editor::steep;
 use crate::editor::tiles::Tiles;
 use crate::loading::Loading;
@@ -23,6 +25,7 @@ use crate::solo::Host;
 use crate::{Shared, WorldView, theme};
 use wanderdelve_edit::Editing;
 use wanderdelve_edit::water::Kind;
+use wanderdelve_render::camera::Camera;
 use wanderdelve_world::World;
 
 /// What the view tells you of flying it.
@@ -59,6 +62,8 @@ pub struct EditScreen {
     /// The ground under the cursor last frame, x, y and z in feet, and any water's level there.
     under: Option<[f64; 3]>,
     under_water: Option<f64>,
+    /// The ridge being shaped, live till the tool's left.
+    ridge: RidgeTool,
 }
 
 /// What a kind of water's called.
@@ -106,6 +111,7 @@ impl EditScreen {
             shapes: Arc::new(Mutex::new(Vec::new())),
             under: None,
             under_water: None,
+            ridge: RidgeTool::default(),
         }
     }
 
@@ -129,6 +135,7 @@ impl EditScreen {
             shapes: Arc::new(Mutex::new(Vec::new())),
             under: None,
             under_water: None,
+            ridge: RidgeTool::default(),
         };
         screen.opened_with(None);
         screen
@@ -165,7 +172,32 @@ impl EditScreen {
         }
     }
 
+    /// Leaves the ridge being shaped as plain ground, its stroke kept to undo.
+    fn harden(&mut self) {
+        if self.ridge.active() {
+            if let Some(editing) = &mut self.editing {
+                editing.end_stroke();
+            }
+            self.ridge.finish();
+        }
+    }
+
+    /// Raises the ridge again after it changed, or takes it away when it has no peak.
+    fn raise_ridge(&mut self, outcome: Outcome) {
+        let Some(editing) = &mut self.editing else {
+            return;
+        };
+        match outcome {
+            Outcome::Nothing => {}
+            Outcome::NewRidge => editing.end_stroke(),
+            Outcome::Changed => {
+                self.problem = editing.replace_stroke(self.ridge.ridge.op().as_ref()).err();
+            }
+        }
+    }
+
     fn save(&mut self) {
+        self.harden();
         if let Some(editing) = &mut self.editing {
             self.problem = editing.save().err();
         }
@@ -186,20 +218,23 @@ impl EditScreen {
             ui.add_space(12.0);
             ui.label(theme::heading(&self.title, 22.0));
             ui.add_space(24.0);
-            let Some(editing) = &mut self.editing else {
+            let Some(editing) = &self.editing else {
                 return;
             };
+            let (can_undo, can_redo) = (editing.can_undo(), editing.can_redo());
             if ui
-                .add_enabled(editing.can_undo(), egui::Button::new("Undo (Ctrl+Z)"))
+                .add_enabled(can_undo, egui::Button::new("Undo (Ctrl+Z)"))
                 .clicked()
             {
-                editing.undo();
+                self.harden();
+                self.editing.as_mut().expect("open").undo();
             }
             if ui
-                .add_enabled(editing.can_redo(), egui::Button::new("Redo (Ctrl+Shift+Z)"))
+                .add_enabled(can_redo, egui::Button::new("Redo (Ctrl+Shift+Z)"))
                 .clicked()
             {
-                editing.redo();
+                self.harden();
+                self.editing.as_mut().expect("open").redo();
             }
             if ui
                 .add_enabled(changed, egui::Button::new("Save (Ctrl+S)"))
@@ -251,11 +286,36 @@ impl EditScreen {
                 let chosen = ui
                     .selectable_label(self.brush.tool == tool, tool.name())
                     .on_hover_text(tool.tip());
-                if chosen.clicked() {
+                if chosen.clicked() && self.brush.tool != tool {
+                    self.harden();
                     self.brush.pick(tool);
                 }
             }
             ui.add_space(16.0);
+            if self.brush.tool == Tool::Ridge {
+                let mut roughness = self.ridge.ridge.roughness;
+                let rough = ui.add(egui::Slider::new(&mut roughness, 0.0..=10.0).text("Roughness (%)"));
+                let reroll = ui
+                    .button("New pattern")
+                    .on_hover_text("Jag the crests another way");
+                if rough.changed() || reroll.clicked() {
+                    self.ridge.ridge.roughness = roughness;
+                    if reroll.clicked() {
+                        self.ridge.ridge.seed += 1;
+                    }
+                    self.raise_ridge(Outcome::Changed);
+                }
+                if ui
+                    .add_enabled(self.ridge.active(), egui::Button::new("Done"))
+                    .on_hover_text("Leave the ridge as plain ground")
+                    .clicked()
+                {
+                    self.harden();
+                }
+                ui.checkbox(&mut self.show_steep, "Show ground too steep to walk");
+                ui.checkbox(&mut self.fogged, "Fog as in play");
+                return;
+            }
             let (least, most) = radii(self.across);
             ui.add(
                 egui::Slider::new(&mut self.brush.radius, least..=most)
@@ -320,6 +380,9 @@ impl EditScreen {
                 i.consume_key(Modifiers::COMMAND, Key::S),
             )
         });
+        if redo || undo {
+            self.harden();
+        }
         if let Some(editing) = &mut self.editing {
             if redo {
                 editing.redo();
@@ -403,9 +466,39 @@ impl EditScreen {
         {
             self.brush.level = Some((f64::from(seen.y) + 10.0).round());
         }
-        let (pressed, down) = ui.input(|i| (i.pointer.primary_pressed(), i.pointer.primary_down()));
+        let (pressed, down, released) = ui.input(|i| {
+            (
+                i.pointer.primary_pressed(),
+                i.pointer.primary_down(),
+                i.pointer.primary_released(),
+            )
+        });
+        if self.brush.tool == Tool::Ridge {
+            let outcome = {
+                let editing = self.editing.as_ref().expect("open");
+                let view = Seen {
+                    camera: &camera,
+                    rect,
+                    editing,
+                };
+                let hit = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
+                let at = pointer.map(|p| [p.x, p.y]);
+                match at {
+                    Some(at) if pressed && response.hovered() => self.ridge.press(&view, at, hit),
+                    Some(at) if released => self.ridge.release(&view, at),
+                    Some(at) if down => {
+                        self.ridge.drag_to(&view, at, hit);
+                        Outcome::Nothing
+                    }
+                    _ if response.secondary_clicked() => self.ridge.stop().1,
+                    _ => Outcome::Nothing,
+                }
+            };
+            self.raise_ridge(outcome);
+        }
         let editing = self.editing.as_mut().expect("open");
-        if pressed
+        if self.brush.tool != Tool::Ridge
+            && pressed
             && response.hovered()
             && let Some(at) = cursor
         {
@@ -465,7 +558,7 @@ impl EditScreen {
             let mesh = disc(radius, inner, 0.0, std::f32::consts::TAU, center, 0.0, &height);
             area(Arc::new(mesh), center + Vec3::Y * lift(center), 0.0, color, 0.85)
         };
-        if let Some(at) = cursor {
+        if let Some(at) = cursor.filter(|_| self.brush.tool != Tool::Ridge) {
             // Water fills from a point, so its tools mark the point, not a brush's size.
             let water = matches!(self.brush.tool, Tool::Fill | Tool::Drain);
             shapes.push(match water {
@@ -484,6 +577,20 @@ impl EditScreen {
             let whole = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
             ui.painter().image(id, rect, whole, egui::Color32::WHITE);
         }
+        if self.brush.tool == Tool::Ridge {
+            let editing = self.editing.as_ref().expect("open");
+            let view = Seen {
+                camera: &camera,
+                rect,
+                editing,
+            };
+            draw_ridge(ui.painter(), &self.ridge, &view, pointer.filter(|_| over));
+        }
+        let help: Vec<&str> = match self.brush.tool {
+            Tool::Ridge => self.ridge.help().to_vec(),
+            tool => vec![tool.tip()],
+        };
+        help_pane(ui.painter(), rect, self.brush.tool.name(), &help);
         let scale = ui.ctx().pixels_per_point();
         shared.view = Some(WorldView {
             size: ((rect.width() * scale) as u32, (rect.height() * scale) as u32),
@@ -541,7 +648,13 @@ impl Screen for EditScreen {
     fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) -> Nav {
         self.opened(ui.ctx());
         // Escape is Back, which asks first when there are changes not saved.
-        let escaped = ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
+        let mut escaped = ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
+        // Escape stops laying a ridge, or lets go of its point, before it's Back.
+        if escaped && self.brush.tool == Tool::Ridge {
+            let (stopped, outcome) = self.ridge.stop();
+            self.raise_ridge(outcome);
+            escaped = !stopped;
+        }
         let mut nav = self.bar(ui, &shared.folders.packages());
         if escaped {
             if self.editing.as_ref().is_some_and(Editing::changed) {
@@ -570,4 +683,129 @@ impl Screen for EditScreen {
         }
         nav
     }
+}
+
+/// The view as the ridge tool sees it.
+struct Seen<'a> {
+    camera: &'a Camera,
+    rect: egui::Rect,
+    editing: &'a Editing,
+}
+
+impl ridge_tool::View for Seen<'_> {
+    fn screen(&self, at: [f64; 2], y: f64) -> Option<[f32; 2]> {
+        let p = self
+            .camera
+            .to_screen(Vec3::new(at[0] as f32, y as f32, at[1] as f32))?;
+        Some([
+            self.rect.left() + (p.x + 1.0) / 2.0 * self.rect.width(),
+            self.rect.top() + (1.0 - p.y) / 2.0 * self.rect.height(),
+        ])
+    }
+
+    fn ground(&self, at: [f64; 2]) -> f64 {
+        self.editing.height_before_stroke(at[0], at[1]).unwrap_or(0.0)
+    }
+
+    fn feet_per_point(&self, at: [f64; 2], y: f64) -> f64 {
+        let far = Vec3::new(at[0] as f32, y as f32, at[1] as f32).distance(self.camera.at);
+        let half = (self.camera.fov / 2.0).to_radians().tan();
+        f64::from(far * half * 2.0 / self.rect.height().max(1.0))
+    }
+}
+
+/// The ridge over the view: its crests, its points, the one selected with its ring and handles,
+/// and while points are laid, a line from the last to the pointer.
+fn draw_ridge(painter: &egui::Painter, tool: &RidgeTool, view: &Seen, pointer: Option<egui::Pos2>) {
+    use ridge_tool::View as _;
+    let pos = |p: [f32; 2]| egui::pos2(p[0], p[1]);
+    let ridge = &tool.ridge;
+    let crest = egui::Stroke::new(2.0, egui::Color32::from_rgb(255, 230, 160));
+    for c in &ridge.crests {
+        if let (Some(a), Some(b)) = (tool.point_on_screen(view, c.a), tool.point_on_screen(view, c.b)) {
+            painter.line_segment([pos(a), pos(b)], crest);
+        }
+    }
+    if let (Some(Some(last)), Some(to)) = (tool.drawing, pointer)
+        && let Some(from) = tool.point_on_screen(view, last)
+    {
+        painter.line_segment(
+            [pos(from), to],
+            egui::Stroke::new(1.5, egui::Color32::from_white_alpha(160)),
+        );
+    }
+    let dark = egui::Stroke::new(1.5, egui::Color32::from_black_alpha(200));
+    for i in 0..ridge.nodes.len() {
+        let Some(p) = tool.point_on_screen(view, i) else {
+            continue;
+        };
+        let fill = if tool.selected == Some(i) {
+            egui::Color32::from_rgb(255, 200, 60)
+        } else if ridge.is_end(i) {
+            egui::Color32::from_rgb(170, 200, 255)
+        } else {
+            egui::Color32::WHITE
+        };
+        painter.circle(pos(p), 6.0, fill, dark);
+    }
+    if let Some((_, p)) = tool.ring(view) {
+        painter.circle_stroke(
+            pos(p),
+            ridge_tool::RING_PX,
+            egui::Stroke::new(3.0, egui::Color32::WHITE),
+        );
+    }
+    if let Some((i, h)) = tool.height_handle(view)
+        && let Some(p) = tool.point_on_screen(view, i)
+    {
+        painter.line_segment([pos(p), pos(h)], egui::Stroke::new(1.5, egui::Color32::WHITE));
+        painter.rect(
+            egui::Rect::from_center_size(pos(h), egui::vec2(10.0, 10.0)),
+            1.0,
+            egui::Color32::WHITE,
+            dark,
+            egui::StrokeKind::Middle,
+        );
+        painter.text(
+            pos(h) + egui::vec2(9.0, 0.0),
+            egui::Align2::LEFT_CENTER,
+            format!("{:.0} ft", ridge.height(i)),
+            egui::FontId::proportional(12.0),
+            egui::Color32::WHITE,
+        );
+    }
+    for (c, i, side, p) in tool.side_handles(view) {
+        let (spot, h) = ridge.handle_spot(c, i);
+        if let Some(top) = view.screen(spot, h) {
+            painter.line_segment(
+                [pos(top), pos(p)],
+                egui::Stroke::new(1.0, egui::Color32::from_white_alpha(140)),
+            );
+        }
+        let angle = ridge.sides_at(c, i)[side as usize];
+        painter.circle(pos(p), 5.0, egui::Color32::from_rgb(255, 210, 40), dark);
+        painter.text(
+            pos(p) + egui::vec2(8.0, -8.0),
+            egui::Align2::LEFT_BOTTOM,
+            format!("{angle:.0}°"),
+            egui::FontId::proportional(12.0),
+            egui::Color32::WHITE,
+        );
+    }
+}
+
+/// A small pane in the view's lower right saying how the tool works.
+fn help_pane(painter: &egui::Painter, rect: egui::Rect, title: &str, lines: &[&str]) {
+    let font = egui::FontId::proportional(13.0);
+    let text = format!("{title}\n{}", lines.join("\n"));
+    let galley = painter.layout(text, font, egui::Color32::WHITE, 360.0);
+    let pad = egui::vec2(10.0, 8.0);
+    let size = galley.size() + pad * 2.0;
+    let at = rect.right_bottom() - size - egui::vec2(12.0, 12.0);
+    painter.rect_filled(
+        egui::Rect::from_min_size(at, size),
+        6.0,
+        egui::Color32::from_black_alpha(170),
+    );
+    painter.galley(at + pad, galley, egui::Color32::WHITE);
 }
