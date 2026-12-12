@@ -284,8 +284,8 @@ impl World {
     }
 
     /// Reads the world at `path` as `open` does, a World package among the packages in folder
-    /// `packages` (`PackageSet::in_folder`), so the ones it depends on are there: the newest of
-    /// each, other than itself.
+    /// `packages` it needs (`PackageSet::among`): the newest of each that meets what's needed. No
+    /// other package there is played.
     pub fn open_among(path: &Path, packages: &Path) -> Result<Self, Error> {
         if !wanderdelve_source::files::is_package(path) {
             return Err(Error::Package(format!("{} isn't a package", path.display())));
@@ -295,16 +295,7 @@ impl World {
             &wanderdelve_source::files::Folder::open(path).map_err(package)?,
         )
         .map_err(package)?;
-        let others = wanderdelve_source::PackageSet::in_folder(packages).map_err(package)?;
-        let mut paths = vec![path.to_path_buf()];
-        paths.extend(
-            others
-                .members()
-                .iter()
-                .filter(|m| m.slug() != own.slug)
-                .map(|m| m.folder.root().to_path_buf()),
-        );
-        let set = wanderdelve_source::PackageSet::open(&paths).map_err(package)?;
+        let set = wanderdelve_source::PackageSet::among(path, &[packages.to_path_buf()]).map_err(package)?;
         Self::read_package(Arc::new(set), &own.slug)
     }
 

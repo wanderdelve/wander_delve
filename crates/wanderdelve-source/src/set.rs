@@ -131,6 +131,29 @@ pub fn choose(candidates: Vec<(Manifest, PathBuf)>, needs: Option<&[Dependency]>
     kept.iter().map(|s| versions[s][chosen[s]].1.clone()).collect()
 }
 
+/// Each package in folder `dir`, a folder with a package.json or a release zip, with its manifest,
+/// in order of path. None when the folder isn't there.
+fn candidates_in(dir: &Path) -> Result<Vec<(Manifest, PathBuf)>, Error> {
+    let mut found: Vec<PathBuf> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            p.join(MANIFEST).is_file()
+                || p.extension().is_some_and(|e| e == "zip") && crate::files::is_package(p)
+        })
+        .collect();
+    found.sort();
+    let mut candidates = Vec::new();
+    for path in found {
+        let manifest = Manifest::read(&Folder::open(&path)?)
+            .map_err(|e| Error::Invalid(path.display().to_string(), e.to_string()))?;
+        candidates.push((manifest, path));
+    }
+    Ok(candidates)
+}
+
 /// Packages played together, in order of slug.
 #[derive(Debug, Clone, Default)]
 pub struct PackageSet {
@@ -142,24 +165,26 @@ impl PackageSet {
     /// one version of each package where it has several (`choose`). A package needing what no
     /// version here meets is left out. None when the folder isn't there.
     pub fn in_folder(dir: &Path) -> Result<PackageSet, Error> {
-        let mut found: Vec<PathBuf> = std::fs::read_dir(dir)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| {
-                p.join(MANIFEST).is_file()
-                    || p.extension().is_some_and(|e| e == "zip") && crate::files::is_package(p)
-            })
-            .collect();
-        found.sort();
+        PackageSet::open(&choose(candidates_in(dir)?, None))
+    }
+
+    /// The packages package `own`, a folder or release zip, is played among: itself, and from
+    /// folders `dirs` what it needs and what that needs in turn, one version of each (`choose`).
+    /// No other package in them is.
+    pub fn among(own: &Path, dirs: &[PathBuf]) -> Result<PackageSet, Error> {
+        let manifest = Manifest::read(&Folder::open(own)?)
+            .map_err(|e| Error::Invalid(own.display().to_string(), e.to_string()))?;
         let mut candidates = Vec::new();
-        for path in found {
-            let manifest = Manifest::read(&Folder::open(&path)?)
-                .map_err(|e| Error::Invalid(path.display().to_string(), e.to_string()))?;
-            candidates.push((manifest, path));
+        for dir in dirs {
+            candidates.extend(
+                candidates_in(dir)?
+                    .into_iter()
+                    .filter(|(m, _)| m.slug != manifest.slug),
+            );
         }
-        PackageSet::open(&choose(candidates, None))
+        let mut paths = choose(candidates, Some(&manifest.dependencies));
+        paths.push(own.to_path_buf());
+        PackageSet::open(&paths)
     }
 
     /// The packages in folders `paths`, checked together.
@@ -360,6 +385,50 @@ mod tests {
             slugs,
             ["stock-fonts", "stock-sounds"],
             "and stock-music is left out"
+        );
+    }
+
+    #[test]
+    fn a_package_is_played_among_only_what_it_needs_from_the_folders() {
+        let dir = tempfile::tempdir().unwrap();
+        let shelf = dir.path().join("packages");
+        package_at(
+            &shelf,
+            "system",
+            "stock-system",
+            "0.2.0",
+            vec![needs("stock-items", 1)],
+        );
+        package_at(&shelf, "items-1", "stock-items", "0.1.0", vec![]);
+        package_at(&shelf, "items-2", "stock-items", "0.2.0", vec![]);
+        package_at(&shelf, "music", "stock-music", "0.1.0", vec![]);
+        package_at(
+            &shelf,
+            "other",
+            "other-world",
+            "0.1.0",
+            vec![needs("stock-music", 1)],
+        );
+        package_at(&shelf, "mine-old", "mine", "0.0.1", vec![]);
+        let own = package_at(
+            dir.path(),
+            "mine",
+            "mine",
+            "0.1.0",
+            vec![needs("stock-system", 2)],
+        );
+
+        let set = PackageSet::among(&own, &[shelf]).unwrap();
+        let slugs: Vec<_> = set.members().iter().map(Member::slug).collect();
+        assert_eq!(slugs, ["mine", "stock-items", "stock-system"]);
+        assert_eq!(
+            set.get("mine").unwrap().folder.root(),
+            own.canonicalize().unwrap()
+        );
+        assert_eq!(
+            set.get("stock-items").unwrap().manifest.version.to_string(),
+            "0.1.0",
+            "the newest that meets what's needed"
         );
     }
 

@@ -99,20 +99,9 @@ fn package_folders() -> Vec<PathBuf> {
     }
 }
 
-/// The world at `path`, read among the package folders in `package_folders` other than Worlds.
+/// The world at `path`, read among what it needs of the packages in `package_folders`.
 fn read_among(path: &Path) -> Result<World, String> {
-    let mut paths = vec![path.to_path_buf()];
-    for dir in package_folders() {
-        let mut found: Vec<PathBuf> = std::fs::read_dir(&dir)
-            .map_err(|e| format!("{}: {e}", dir.display()))?
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| p.join("package.json").is_file() && !p.join("records/world").is_dir())
-            .collect();
-        found.sort();
-        paths.extend(found);
-    }
-    let set = wanderdelve_source::PackageSet::open(&paths).map_err(|e| e.to_string())?;
+    let set = wanderdelve_source::PackageSet::among(path, &package_folders()).map_err(|e| e.to_string())?;
     let folder = wanderdelve_source::files::Folder::open(path).map_err(|e| e.to_string())?;
     let slug = wanderdelve_source::Manifest::read(&folder)
         .map_err(|e| e.to_string())?
