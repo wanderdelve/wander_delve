@@ -284,7 +284,11 @@ fn starter(serve: &Serve) -> wanderdelve_server::server::Starter {
     })
 }
 
-async fn run(serve: Serve) -> anyhow::Result<()> {
+async fn run(mut serve: Serve) -> anyhow::Result<()> {
+    if let Some(zip) = serve.export.take() {
+        let folder = wanderdelve_server::export::ready(&serve.root, &zip).map_err(anyhow::Error::msg)?;
+        serve.game = Some(folder);
+    }
     let serving = world_of(&serve)?;
     let shown = serving.shown.clone();
     let packages = serving.packages_dir.clone();

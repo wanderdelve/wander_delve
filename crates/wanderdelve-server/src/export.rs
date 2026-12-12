@@ -133,6 +133,24 @@ pub fn unpack(root: &Path, zip: &Path) -> Result<Unpacked, String> {
     made.map(|()| Unpacked::New(folder))
 }
 
+/// The folder of the Game in the export at `zip`, once it's in data folder `root`: unpacked the
+/// first time, and left as it is after that, so a server run on an export again keeps its save.
+pub fn ready(root: &Path, zip: &Path) -> Result<PathBuf, String> {
+    match unpack(root, zip)? {
+        Unpacked::New(folder) => {
+            tracing::info!(game = %folder.display(), "unpacked the Game's export");
+            Ok(folder)
+        }
+        Unpacked::There(folder) => {
+            tracing::info!(
+                game = %folder.display(),
+                "the export's Game is there already, so it's run as it is, not unpacked again"
+            );
+            Ok(folder)
+        }
+    }
+}
+
 /// An export's entries, by their index in the zip.
 struct Entries {
     /// The Game's folder name.

@@ -121,3 +121,49 @@ fn an_export_holds_only_its_games_parts_and_the_releases_it_pins() {
     ]);
     assert!(why.contains("isn't one of the packages"), "{why}");
 }
+
+#[test]
+fn serve_runs_an_export_unpacking_it_only_the_first_time() {
+    use clap::Parser;
+    use wanderdelve_server::cli::{Cli, Command};
+    let parsed = Cli::try_parse_from([
+        "wanderdelve-server",
+        "serve",
+        "--export",
+        "mine.zip",
+        "--root",
+        "/srv",
+    ])
+    .unwrap();
+    let Command::Serve(serve) = parsed.command else {
+        panic!("serve");
+    };
+    assert_eq!(
+        (serve.export.unwrap(), serve.root),
+        ("mine.zip".into(), "/srv".into())
+    );
+    assert!(
+        Cli::try_parse_from(["wanderdelve-server", "serve", "--export", "a.zip", "--game", "b"]).is_err()
+    );
+
+    let here = tempfile::tempdir().unwrap();
+    game_in(here.path(), "mine", "Mine");
+    players_in(&here.path().join("games/mine"), &[("Ada", "stock-system:knight")]);
+    let out = here.path().join("mine.zip");
+    export::write(
+        &here.path().join("games/mine"),
+        &here.path().join("packages"),
+        &out,
+    )
+    .unwrap();
+    let there = tempfile::tempdir().unwrap();
+    let folder = export::ready(there.path(), &out).unwrap();
+    assert_eq!(folder, there.path().join("games/mine"));
+    let ada = manage::users(&folder).unwrap().players[0].id;
+    manage::change(&folder, &manage::Change::Ban(ada)).unwrap();
+    assert_eq!(export::ready(there.path(), &out).unwrap(), folder);
+    assert!(
+        manage::users(&folder).unwrap().players[0].banned_at.is_some(),
+        "run again, it keeps what changed since"
+    );
+}

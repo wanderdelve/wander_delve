@@ -318,13 +318,20 @@ pub struct Serve {
     /// The Game to run: its folder, with its game.toml and its save.sqlite.
     #[arg(long, conflicts_with_all = ["world", "saves"])]
     pub game: Option<PathBuf>,
+    /// Instead, a Game's export to run: unpacked into `--root` the first time, and after that
+    /// the Game it unpacked is run as it is, whatever the zip holds.
+    #[arg(long, conflicts_with_all = ["game", "world", "saves", "packages"])]
+    pub export: Option<PathBuf>,
+    /// With `--export`, the data folder it's unpacked into, holding `games/` and `packages/`.
+    #[arg(long, requires = "export", default_value = ".")]
+    pub root: PathBuf,
     /// Where the Game's packages are; by default the `packages/` beside the `games/` it's in. With
     /// a World package, where the packages it needs are.
     #[arg(long)]
     pub packages: Option<PathBuf>,
     /// Instead of a Game, a World package's folder or release.
     /// For trying out a world as it's made.
-    #[arg(long, required_unless_present = "game", requires = "saves")]
+    #[arg(long, required_unless_present_any = ["game", "export"], requires = "saves")]
     pub world: Option<PathBuf>,
     /// With `--world`, the SQLite save file, made if there's none.
     #[arg(long, requires = "world")]
