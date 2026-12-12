@@ -3,14 +3,14 @@ use std::time::{Duration, Instant};
 use wanderdelve_protocol::rails::Character;
 use wanderdelve_saves::Saves;
 
-use crate::net::{Heard, Login};
-use crate::scene::Scene;
-use crate::solo::Host;
+use wanderdelve_client::net::{Heard, Login};
+use wanderdelve_client::scene::Scene;
+use wanderdelve_client::solo::Host;
 
 /// The fixture World (`wanderdelve_source::testing`) as a Game in folder `dir`: the Game's folder
 /// and its save file.
 fn fixture_game(dir: &std::path::Path) -> (std::path::PathBuf, std::path::PathBuf) {
-    let game = crate::testing::game_of(
+    let game = wanderdelve_client::testing::game_of(
         dir,
         "fixture",
         "Fixture",
@@ -75,8 +75,8 @@ fn opening_to_lan_lets_friends_in_with_its_password_but_not_as_you() {
     let lan = host.open_to_lan("Nev's game", "letmein1", 0).unwrap();
     let port = lan.addresses[0].rsplit(':').next().unwrap();
     let addr = format!("127.0.0.1:{port}");
-    let pins = Arc::new(crate::pins::Pins::default());
-    let (status, _) = crate::net::status(&addr, &pins).unwrap();
+    let pins = Arc::new(wanderdelve_client::pins::Pins::default());
+    let (status, _) = wanderdelve_client::net::status(&addr, &pins).unwrap();
     assert_eq!(status.name, "Nev's game");
     assert_eq!(status.login, Mode::Open);
     assert!(
@@ -96,15 +96,15 @@ fn opening_to_lan_lets_friends_in_with_its_password_but_not_as_you() {
         shared: "letmein1".into(),
     };
     assert_eq!(
-        crate::net::characters(&addr, &pins, "Sam", Some(&login("Sam"))),
+        wanderdelve_client::net::characters(&addr, &pins, "Sam", Some(&login("Sam"))),
         Ok(Vec::new())
     );
-    assert!(crate::net::characters(&addr, &pins, "Nev", Some(&login("Nev"))).is_err());
+    assert!(wanderdelve_client::net::characters(&addr, &pins, "Nev", Some(&login("Nev"))).is_err());
 
     // Closing stops listening; the game goes on.
     drop(lan);
     let deadline = Instant::now() + Duration::from_secs(5);
-    while crate::net::status(&addr, &pins).is_ok() {
+    while wanderdelve_client::net::status(&addr, &pins).is_ok() {
         assert!(Instant::now() < deadline, "still listening");
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -121,7 +121,7 @@ fn opening_to_lan_lets_friends_in_with_its_password_but_not_as_you() {
 #[test]
 fn the_app_runs_a_game_from_its_folder() {
     let dir = tempfile::tempdir().unwrap();
-    crate::worlds_tests::game_in(dir.path(), "mine", "My game");
+    wanderdelve_client::testing::game_in(dir.path(), "mine", "My game");
     let game = dir.path().join("games/mine");
     let host = Host::start(&game, &game.join("save.sqlite")).unwrap();
     assert_eq!(host.world().name, "Small world");

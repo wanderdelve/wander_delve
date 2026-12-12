@@ -1,18 +1,10 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use wanderdelve_protocol::rails::Character;
 use wanderdelve_saves::Saves;
 
+pub use crate::testing::{game_in, newer_small, release_of, tiny_png};
 use crate::worlds::{AppWorlds, CharacterEntry, Worlds};
-
-/// A PNG two pixels square.
-pub fn tiny_png() -> Vec<u8> {
-    let mut bytes = Vec::new();
-    image::RgbaImage::from_pixel(2, 2, image::Rgba([200, 150, 60, 255]))
-        .write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png)
-        .unwrap();
-    bytes
-}
 
 /// The worlds in data folder `root`: its Games, and the packages installed beside them.
 fn worlds_in(root: &Path) -> AppWorlds {
@@ -86,22 +78,6 @@ fn your_characters_come_from_the_games_save_file() {
     assert_eq!(worlds.characters("games/mine", " "), Ok(Vec::new()));
 }
 
-/// The release of a package `slug`, built under `dir`: a small World when `world`, else an empty
-/// package.
-pub fn release_of(dir: &Path, slug: &str, world: bool) -> wanderdelve_source::release::Release {
-    use wanderdelve_source::{Manifest, Package};
-    let mut package = Package::new(Manifest::new(slug, slug));
-    if world {
-        let serde_json::Value::Object(settings) = serde_json::json!({"name": "Small world"}) else {
-            unreachable!()
-        };
-        package.records.insert("world", "settings", settings).unwrap();
-    }
-    let src = dir.join("src").join(slug);
-    package.write(&src).unwrap();
-    wanderdelve_source::release::build(&src).unwrap()
-}
-
 #[test]
 fn installed_world_releases_are_found_by_their_release_hash() {
     let dir = tempfile::tempdir().unwrap();
@@ -139,12 +115,6 @@ fn an_installed_world_release_offers_characters_from_the_packages_it_needs() {
     assert_eq!(details.origins[0].id, "stock-system:human");
 }
 
-/// A Game called `name` in `root/games/<folder>`, of a World release installed in
-/// `root/packages` with a cover.
-pub fn game_in(root: &Path, folder: &str, name: &str) -> PathBuf {
-    wanderdelve_game::testing::small_game(root, folder, name, Some(&tiny_png()))
-}
-
 /// Gives the Game in `folder` a character for each of `players`, a human of no class.
 pub fn players_in(folder: &Path, players: &[&str]) {
     let saves = wanderdelve_saves::Saves::open(folder.join("save.sqlite")).unwrap();
@@ -157,19 +127,6 @@ pub fn players_in(folder: &Path, players: &[&str]) {
             })
             .unwrap();
     }
-}
-
-/// Installs version 0.2.0 of the small World `game_in` makes Games of, in `root/packages/`.
-pub fn newer_small(root: &Path) {
-    use wanderdelve_source::{Manifest, Package};
-    let mut manifest = Manifest::new("small", "Small");
-    manifest.version = "0.2.0".parse().unwrap();
-    let src = root.join("src/small-newer");
-    Package::new(manifest).write(&src).unwrap();
-    let release = wanderdelve_source::release::build(&src).unwrap();
-    wanderdelve_game::installed::Packages::new(root.join("packages"))
-        .install(&release.bytes, None)
-        .unwrap();
 }
 
 #[test]

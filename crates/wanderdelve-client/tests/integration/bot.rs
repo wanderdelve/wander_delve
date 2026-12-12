@@ -1,9 +1,9 @@
 use clap::Parser;
 use wanderdelve_bots::{Log, distance};
 
-use crate::bot::{Args, run};
-use crate::folders::Folders;
-use crate::testing::Server;
+use wanderdelve_client::bot::{Args, run};
+use wanderdelve_client::folders::Folders;
+use wanderdelve_client::testing::Server;
 
 fn args(server: &Server, more: &[&str]) -> Args {
     let mut all = vec!["wanderdelve-bot", "--server", &server.addr, "--player", "Nev"];
@@ -16,7 +16,7 @@ fn a_bot_walks_your_character_on_a_server_with_the_world_you_have() {
     let dir = tempfile::tempdir().unwrap();
     let folders = Folders::at(dir.path().join("data"));
     let mut world = wanderdelve_source::testing::fixture();
-    crate::testing::install_releases(&folders.packages(), &mut world);
+    wanderdelve_client::testing::install_releases(&folders.packages(), &mut world);
     let server = Server::of_world(&mut world);
     // From the fixture's spawn, at (256, 51.2).
     let route = r#"{"to": [[266, 51.2]]}"#;

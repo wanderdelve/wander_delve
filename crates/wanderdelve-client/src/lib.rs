@@ -48,6 +48,8 @@ pub mod music;
 pub mod music_places;
 pub mod music_shelf;
 pub mod net;
+#[cfg(test)]
+mod net_tests;
 pub mod objects;
 pub mod objects_view;
 pub mod options;
@@ -102,8 +104,6 @@ mod arrange_tests;
 mod audio_tests;
 #[cfg(test)]
 mod bars_tests;
-#[cfg(test)]
-mod bot_tests;
 #[cfg(test)]
 mod bubbles_tests;
 #[cfg(test)]
@@ -169,8 +169,6 @@ mod music_places_tests;
 #[cfg(test)]
 mod music_tests;
 #[cfg(test)]
-mod net_tests;
-#[cfg(test)]
 mod new_character_tests;
 #[cfg(test)]
 mod objects_tests;
@@ -218,8 +216,6 @@ mod scene_tests;
 mod servers_tests;
 #[cfg(test)]
 mod social_tests;
-#[cfg(test)]
-mod solo_tests;
 #[cfg(test)]
 mod sound_conditions_tests;
 #[cfg(test)]
