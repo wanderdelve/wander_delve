@@ -1,13 +1,16 @@
-//! A ridge: a mountain crest along a line of points, each with its height above sea level and the
-//! angle each side falls at. Its two ends sit on the ground, and every point between is above it.
+//! A ridge: a tree of mountain crests joining points, each with its height above sea level and
+//! the angles its sides fall at. Each point joins one before it, the one just before unless it
+//! says, so a plain ridge is a line of points and a branch is a point joining an earlier one, three
+//! crests at most meeting at a point, as a binary tree branches. Its
+//! ends, the points only one other joins, sit on the ground, and every other point is above it.
 //! The sides run down until they meet the ground, so on a hillside the uphill foot comes in closer
-//! than the downhill one. Where the
-//! ridge meets higher ground, such as another ridge, the higher wins, so crossing ridges merge
-//! into one knot, and the foot is rounded into the ground over a few feet.
+//! than the downhill one. Where the ridge meets higher ground, such as another ridge, the higher
+//! wins, so crossing ridges merge into one knot, and the foot is rounded into the ground over a
+//! few feet.
 //!
-//! Roughness notches the crest between points, every 25 to 100 ft, pulling it down, and so its
-//! feet in, by up to that share of its height above the ground under it: never at a point, most
-//! toward a segment's middle, the notches' pattern fixed by a seed. A spur is a ridge of its own that starts at a point of another.
+//! Roughness makes each crest a jagged line: split into sections near 200 ft long, each joint
+//! between them pulled down, and so its feet in, by a random share of the crest's height above the
+//! ground there up to the roughness, never at a point, the pattern fixed by a seed.
 
 use serde::{Deserialize, Serialize};
 use wanderdelve_ground::CELL_FT;
@@ -19,6 +22,9 @@ use crate::ops::MOST_FT;
 
 /// The angle a ridge's sides fall at unless given, degrees.
 pub const SIDE_DEG: f64 = 60.0;
+
+/// How long a crest's sections are as near as can be, for roughness, feet.
+pub const SECTION_FT: f64 = 200.0;
 
 /// The most roughness, a percent.
 pub const MOST_ROUGH: f64 = 10.0;
@@ -41,6 +47,9 @@ pub struct Peak {
     /// The angle its right side falls at, degrees.
     #[serde(default = "side")]
     pub right: f64,
+    /// The point it joins, counting from 1, if not the one before it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub joins: Option<usize>,
 }
 
 fn side() -> f64 {
@@ -55,6 +64,7 @@ impl Peak {
             height: Some(height),
             left: SIDE_DEG,
             right: SIDE_DEG,
+            joins: None,
         }
     }
 
@@ -76,17 +86,58 @@ struct Point {
     right: f64,
 }
 
+/// The pairs of points joined, each a point and the one it joins, by index; or why they can't be.
+pub fn links(points: &[Peak]) -> Result<Vec<(usize, usize)>, String> {
+    let mut out = Vec::with_capacity(points.len().saturating_sub(1));
+    for (i, p) in points.iter().enumerate() {
+        match (i, p.joins) {
+            (0, Some(_)) => return Err("the first point joins none".into()),
+            (0, None) => {}
+            (_, None) => out.push((i - 1, i)),
+            (_, Some(j)) if (1..=i).contains(&j) => out.push((j - 1, i)),
+            (_, Some(_)) => {
+                return Err(format!("point {} joins a point before it: 1 to {i}", i + 1));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// The most crests that meet at a point: one in and two out, as a binary tree branches.
+pub const MOST_CRESTS: usize = 3;
+
+/// Whether each point is an end, which only one other joins; or why they can't be joined so.
+pub fn ends(points: &[Peak]) -> Result<Vec<bool>, String> {
+    let mut joined = vec![0; points.len()];
+    for (a, b) in links(points)? {
+        joined[a] += 1;
+        joined[b] += 1;
+    }
+    if let Some(i) = joined.iter().position(|&n| n > MOST_CRESTS) {
+        return Err(format!(
+            "{} crests meet at point {}: {MOST_CRESTS} at most",
+            joined[i],
+            i + 1
+        ));
+    }
+    Ok(joined.into_iter().map(|n| n <= 1).collect())
+}
+
 /// Why a ridge along `points` can't be raised, if it can't.
 pub fn check(points: &[Peak], roughness: f64) -> Result<(), String> {
     if points.len() < 3 {
         return Err("give a ridge three points or more: an end on the ground, a peak, an end".into());
     }
-    let last = points.len() - 1;
+    let ends = ends(points)?;
     for (i, p) in points.iter().enumerate() {
-        let end = i == 0 || i == last;
         match p.height {
-            Some(_) if end => return Err("the ends sit on the ground: leave out their heights".into()),
-            None if !end => return Err("give each point but the ends a height".into()),
+            Some(_) if ends[i] => {
+                return Err(format!(
+                    "point {} is an end, on the ground: leave out its height",
+                    i + 1
+                ));
+            }
+            None if !ends[i] => return Err(format!("give point {} a height", i + 1)),
             _ => {}
         }
         if !p.at.iter().chain(p.height.as_ref()).all(|v| v.is_finite()) {
@@ -98,10 +149,10 @@ pub fn check(points: &[Peak], roughness: f64) -> Result<(), String> {
             }
         }
     }
-    for pair in points.windows(2) {
-        let length = distance(pair[0].at, pair[1].at);
+    for (a, b) in links(points)? {
+        let length = distance(points[a].at, points[b].at);
         if !(CELL_FT..=MOST_FT).contains(&length) {
-            return Err(format!("points are {CELL_FT} ft to a mile apart"));
+            return Err(format!("joined points are {CELL_FT} ft to a mile apart"));
         }
     }
     if !(0.0..=MOST_ROUGH).contains(&roughness) {
@@ -142,8 +193,15 @@ pub fn heights(
             right: p.right,
         });
     }
+    let links = links(points)?;
     let points = &resolved[..];
-    let crest = Crest::new(points, roughness / 100.0, seed, under);
+    let crest = Crest {
+        points,
+        links,
+        roughness: roughness / 100.0,
+        seed,
+        ground_at: Box::new(under),
+    };
 
     // How far out the sides can reach: from the highest point down to the lowest ground near it,
     // at the gentlest side.
@@ -176,43 +234,23 @@ pub fn heights(
     Ok(out)
 }
 
-/// The ridge's crest, ready to give its surface's height anywhere.
+/// The ridge's crests, ready to give their surface's height anywhere.
 struct Crest<'a> {
     points: &'a [Point],
-    /// Where along the crest each point is, feet.
-    along: Vec<f64>,
+    links: Vec<(usize, usize)>,
     roughness: f64,
     seed: u64,
-    /// The ground's height at the crest, by where along it, for roughness.
+    /// The ground's height at a place, for roughness.
     ground_at: Box<dyn Fn([f64; 2]) -> Option<f64> + 'a>,
 }
 
-impl<'a> Crest<'a> {
-    fn new(
-        points: &'a [Point],
-        roughness: f64,
-        seed: u64,
-        ground_at: impl Fn([f64; 2]) -> Option<f64> + 'a,
-    ) -> Self {
-        let mut along = vec![0.0];
-        for pair in points.windows(2) {
-            along.push(along.last().unwrap() + distance(pair[0].at, pair[1].at));
-        }
-        Crest {
-            points,
-            along,
-            roughness,
-            seed,
-            ground_at: Box::new(ground_at),
-        }
-    }
-
+impl Crest<'_> {
     /// The ridge's height over `at`, the highest of its segments' there, or none when it's too
     /// low to matter anywhere near.
     fn surface(&self, at: [f64; 2]) -> Option<f64> {
         let mut best: Option<f64> = None;
-        for (i, pair) in self.points.windows(2).enumerate() {
-            let (a, b) = (pair[0], pair[1]);
+        for (i, &(a, b)) in self.links.iter().enumerate() {
+            let (a, b) = (self.points[a], self.points[b]);
             let (dx, dz) = (b.at[0] - a.at[0], b.at[1] - a.at[1]);
             let length2 = dx * dx + dz * dz;
             let t = (((at[0] - a.at[0]) * dx + (at[1] - a.at[1]) * dz) / length2).clamp(0.0, 1.0);
@@ -230,9 +268,9 @@ impl<'a> Crest<'a> {
             let angle = right + (left - right) * (leftness + 1.0) / 2.0;
             let mut top = a.height + (b.height - a.height) * t;
             if self.roughness > 0.0 {
-                let s = self.along[i] + t * (self.along[i + 1] - self.along[i]);
+                let sections = (length2.sqrt() / SECTION_FT).round().max(1.0) as usize;
                 let rise = (self.ground_at)(on).map_or(0.0, |g| (top - g).max(0.0));
-                top -= rise * self.roughness * (std::f64::consts::PI * t).sin() * noise(self.seed, s);
+                top -= rise * self.roughness * jag(self.seed, i, sections, t);
             }
             let h = top - off * angle.to_radians().tan();
             best = Some(best.map_or(h, |b: f64| b.max(h)));
@@ -268,25 +306,23 @@ fn smooth_max(ground: f64, ridge: f64) -> f64 {
     ground * (1.0 - h) + ridge * h + k * h * (1.0 - h) / 2.0
 }
 
-/// Smooth noise along a crest from 0 to 1, by feet along it: a few octaves of value noise.
-pub fn noise(seed: u64, s: f64) -> f64 {
-    [(100.0, 0.5), (50.0, 0.3), (25.0, 0.2)]
-        .iter()
-        .enumerate()
-        .map(|(octave, &(wave, weight))| {
-            let x = s / wave;
-            let i = x.floor();
-            let f = x - i;
-            let f = f * f * (3.0 - 2.0 * f);
-            let at = |n: f64| {
-                unit(
-                    seed ^ (octave as u64 + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15),
-                    n as i64,
-                )
-            };
-            weight * (at(i) + (at(i + 1.0) - at(i)) * f)
-        })
-        .sum()
+/// How far down a crest is pulled `t` of the way along it, from 0 to 1: its `sections` joints
+/// each a random share, fixed by `seed` and which crest it is, `link`, none at its ends, and
+/// straight between.
+pub fn jag(seed: u64, link: usize, sections: usize, t: f64) -> f64 {
+    let x = t.clamp(0.0, 1.0) * sections as f64;
+    let k = (x.floor() as usize).min(sections - 1);
+    let joint = |k: usize| {
+        if k == 0 || k == sections {
+            0.0
+        } else {
+            unit(
+                seed ^ (link as u64 + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15),
+                k as i64,
+            )
+        }
+    };
+    joint(k) + (joint(k + 1) - joint(k)) * (x - k as f64)
 }
 
 /// A number from 0 to 1 for `n`, fixed by `seed`.

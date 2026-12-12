@@ -4,7 +4,7 @@ use wanderdelve_source::edit::Corner;
 use wanderdelve_source::land::{Chunk, Ground};
 
 use crate::ops::Op;
-use crate::ridge::{Peak, noise};
+use crate::ridge::{Peak, jag};
 
 /// One chunk of ground, flat at `feet`.
 fn ground(feet: i32) -> Ground {
@@ -146,7 +146,7 @@ fn on_a_hillside_the_uphill_foot_comes_in_closer() {
 }
 
 #[test]
-fn roughness_dips_the_crest_between_points_and_never_at_them() {
+fn roughness_makes_the_crest_jagged_between_points_and_never_at_them() {
     let mut smooth = ground(10);
     run(&ridge(0.0, 0), &mut smooth);
     let mut rough = ground(10);
@@ -159,6 +159,9 @@ fn roughness_dips_the_crest_between_points_and_never_at_them() {
         .collect();
     assert!(dips.iter().all(|&d| (0.0..=10.0).contains(&d)), "{dips:?}");
     assert!(dips.iter().any(|&d| d > 2.0), "{dips:?}");
+    // 800 ft in sections of 200, so joints at x 1000, 1200 and 1400, straight between.
+    let dip = |x: f64| at(&smooth, x, 1000.0) - at(&rough, x, 1000.0);
+    assert!((dip(1100.0) - (dip(1000.0) + dip(1200.0)) / 2.0).abs() <= 0.5);
 
     let mut other = ground(10);
     run(&ridge(10.0, 8), &mut other);
@@ -166,11 +169,59 @@ fn roughness_dips_the_crest_between_points_and_never_at_them() {
 }
 
 #[test]
-fn noise_runs_smoothly_from_0_to_1() {
-    let values: Vec<f64> = (0..2000).map(|s| noise(3, f64::from(s))).collect();
-    assert!(values.iter().all(|v| (0.0..=1.0).contains(v)));
-    assert!(values.windows(2).all(|w| (w[0] - w[1]).abs() < 0.05));
-    assert_eq!(noise(3, 123.0), noise(3, 123.0));
+fn a_jag_is_nothing_at_the_ends_and_straight_between_random_joints() {
+    assert_eq!(jag(3, 0, 4, 0.0), 0.0);
+    assert_eq!(jag(3, 0, 4, 1.0), 0.0);
+    assert_eq!(jag(3, 0, 1, 0.5), 0.0, "one section has no joints");
+    let joints: Vec<f64> = [0.25, 0.5, 0.75].iter().map(|&t| jag(3, 0, 4, t)).collect();
+    assert!(joints.iter().all(|j| (0.0..1.0).contains(j)), "{joints:?}");
+    assert!((jag(3, 0, 4, 0.375) - (joints[0] + joints[1]) / 2.0).abs() < 1e-9);
+    assert_ne!(jag(3, 1, 4, 0.25), joints[0], "each crest its own");
+    assert_ne!(jag(4, 0, 4, 0.25), joints[0], "each seed its own");
+}
+
+#[test]
+fn a_ridge_branches_where_a_point_joins_an_earlier_one() {
+    let mut branch = Peak::end([1200.0, 1800.0]);
+    branch.joins = Some(2);
+    let mut g = ground(10);
+    run(
+        &along(vec![
+            Peak::end([400.0, 1000.0]),
+            Peak::new([1200.0, 1000.0], 110.0),
+            Peak::end([2000.0, 1000.0]),
+            branch,
+        ]),
+        &mut g,
+    );
+    assert_eq!(at(&g, 1200.0, 1000.0), 110.0);
+    assert_eq!(at(&g, 800.0, 1000.0), 60.0, "along the line");
+    assert_eq!(at(&g, 1200.0, 1400.0), 60.0, "along the branch");
+
+    let mut fourth = Peak::end([1200.0, 200.0]);
+    fourth.joins = Some(2);
+    let mut both = branch;
+    both.joins = Some(2);
+    let four = along(vec![
+        Peak::end([400.0, 1000.0]),
+        Peak::new([1200.0, 1000.0], 110.0),
+        Peak::end([2000.0, 1000.0]),
+        both,
+        fourth,
+    ]);
+    assert!(
+        four.check()
+            .unwrap_err()
+            .contains("4 crests meet at point 2: 3 at most")
+    );
+    let mut later = Peak::end([0.0, 0.0]);
+    later.joins = Some(5);
+    let ahead = along(vec![
+        Peak::end([400.0, 1000.0]),
+        Peak::new([800.0, 1000.0], 50.0),
+        later,
+    ]);
+    assert!(ahead.check().unwrap_err().contains("joins a point before it"));
 }
 
 /// A ridge along `points` with no roughness.
@@ -188,9 +239,14 @@ fn a_ridge_needs_ends_on_the_ground_peaks_above_it_and_sensible_angles() {
     let two = along(vec![e([0.0, 0.0]), e([100.0, 0.0])]);
     assert!(two.check().unwrap_err().contains("three points"));
     let raised = along(vec![p([0.0, 0.0], 50.0), p([100.0, 0.0], 50.0), e([200.0, 0.0])]);
-    assert!(raised.check().unwrap_err().contains("ends sit on the ground"));
+    assert!(
+        raised
+            .check()
+            .unwrap_err()
+            .contains("point 1 is an end, on the ground")
+    );
     let flat = along(vec![e([0.0, 0.0]), e([100.0, 0.0]), e([200.0, 0.0])]);
-    assert!(flat.check().unwrap_err().contains("a height"));
+    assert!(flat.check().unwrap_err().contains("give point 2 a height"));
     let far = along(vec![e([0.0, 0.0]), p([6000.0, 0.0], 50.0), e([6100.0, 0.0])]);
     assert!(far.check().unwrap_err().contains("a mile"));
     let mut steep = e([0.0, 0.0]);

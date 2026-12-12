@@ -181,19 +181,22 @@ pub enum Command {
         #[arg(long, allow_hyphen_values = true)]
         to_height: Option<f64>,
     },
-    /// Raises a ridge along three points or more, its ends on the ground, and saves the Land. Each side falls at its angle
+    /// Raises a ridge along three points or more, branching where they say, its ends on the
+    /// ground, and saves the Land. Each side falls at its angle
     /// until it meets the ground, and the higher ground wins where they meet, so crossing ridges
     /// merge. A spur is a ridge of its own that starts at a point of another.
     Ridge {
         #[command(flatten)]
         land: OnLand,
         /// A point of the crest in order, X,Z,HEIGHT in feet, with its sides' angles in degrees
-        /// as X,Z,HEIGHT,LEFT,RIGHT if not 60°. The first and last are its ends, on the ground,
-        /// given as X,Z or X,Z,,LEFT,RIGHT. Give three or more.
+        /// as X,Z,HEIGHT,LEFT,RIGHT if not 60°. Each joins the point before it, or point N with
+        /// :N after, so a ridge can branch, three crests at most meeting at a point. Its ends, the
+        /// points only one other joins, sit on the ground: give them as X,Z or X,Z,,LEFT,RIGHT.
+        /// Give three or more.
         #[arg(long = "point", value_parser = peak, allow_hyphen_values = true, required = true)]
         points: Vec<Peak>,
-        /// How far the crest dips between points, up to 10 percent of its height above the
-        /// ground.
+        /// How jagged the crest is: each joint of its sections near 200 ft long pulled down by up
+        /// to this percent of its height above the ground, 10 at most.
         #[arg(long, default_value_t = 0.0)]
         roughness: f64,
         /// Picks the dips' pattern.
@@ -300,8 +303,20 @@ fn place(text: &str) -> Result<[f64; 2], String> {
 }
 
 /// A ridge's point given as X,Z,HEIGHT, or X,Z at an end, with LEFT,RIGHT angles after if wanted,
-/// an end's height left empty: X,Z,,LEFT,RIGHT.
+/// an end's height left empty: X,Z,,LEFT,RIGHT; and :N after for the point it joins, if not the
+/// one before.
 fn peak(text: &str) -> Result<Peak, String> {
+    let (text, joins) = match text.split_once(':') {
+        Some((point, n)) => (
+            point,
+            Some(
+                n.trim()
+                    .parse::<usize>()
+                    .map_err(|_| "give the point it joins as :N, from 1")?,
+            ),
+        ),
+        None => (text, None),
+    };
     let number = |v: &str| v.trim().parse::<f64>().ok().filter(|v| v.is_finite());
     let parts: Vec<&str> = text.split(',').collect();
     let wrong = || "give a point as X,Z,HEIGHT, or X,Z at an end, then LEFT,RIGHT if wanted".to_string();
@@ -318,6 +333,7 @@ fn peak(text: &str) -> Result<Peak, String> {
     };
     let mut point = Peak {
         height,
+        joins,
         ..Peak::end(at)
     };
     if parts.len() == 5 {

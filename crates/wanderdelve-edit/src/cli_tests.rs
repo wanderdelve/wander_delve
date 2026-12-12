@@ -431,6 +431,8 @@ fn ridge_raises_a_crest_along_its_points_and_saves_it() {
         "1600,1000,110,30,60",
         "--point",
         "2000,1000,,30,60",
+        "--point",
+        "1200,1400:3",
         "--roughness",
         "5",
         "--seed",
@@ -442,6 +444,8 @@ fn ridge_raises_a_crest_along_its_points_and_saves_it() {
         heights_at(dir.path(), &["800,1000", "1600,1000", "800,1200"]),
         [json!(110.0), json!(110.0), json!(10.0)]
     );
+    let branch = heights_at(dir.path(), &["1400,1200"])[0].as_f64().unwrap();
+    assert!(branch > 40.0, "the branch from point 3: {branch}");
     let one = delvedit(&["ridge", at, "--point", "800,1000,110"]).unwrap_err();
     assert!(one.to_string().contains("three points"), "{one}");
     let bad = delvedit(&["ridge", at, "--point", "800,1000,1,2"]).unwrap_err();
