@@ -264,6 +264,9 @@ pub enum Command {
     /// Fills and drains still water: lakes, ponds and swamps.
     #[command(subcommand)]
     Water(WaterCommand),
+    /// Places objects by hand and changes them.
+    #[command(subcommand)]
+    Object(ObjectCommand),
     /// Paints biomes on the Land's 64 ft squares and works its cells' terrain out from them.
     #[command(subcommand)]
     Biome(BiomeCommand),
@@ -519,6 +522,104 @@ pub struct Surfaced {
     /// The installed packages it's read among: the newest of each it depends on.
     #[arg(long, default_value = "packages")]
     packages: PathBuf,
+}
+
+/// What `object` does. A pick is X,Z, the object whose middle is nearest it, within 1 ft.
+#[derive(Subcommand, Debug)]
+pub enum ObjectCommand {
+    /// Places an object by hand, on the ground or at a height of its own, and saves the Land.
+    /// Prints it as placed.
+    Place {
+        #[command(flatten)]
+        land: OnLand,
+        /// Its kind: another package's object, `<slug>:<id>`, or by bare id one of the package's.
+        #[arg(long)]
+        kind: String,
+        /// Where it stands, X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: [f64; 2],
+        /// A height of its own, feet, rather than on the ground.
+        #[arg(long, allow_hyphen_values = true)]
+        y: Option<f64>,
+        /// Degrees, kept to 64ths of a turn.
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+        turn: f64,
+        /// A factor of its kind's size, a quarter to 5.
+        #[arg(long, default_value_t = 1.0)]
+        scale: f64,
+        /// On the ground, how far over it, -8 to 7.75 ft.
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+        lift: f64,
+    },
+    /// Lists the objects within a radius of a point, nearest first. Changes nothing.
+    Near {
+        #[command(flatten)]
+        land: OnLand,
+        /// X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: [f64; 2],
+        /// Feet.
+        #[arg(long, default_value_t = 50.0)]
+        radius: f64,
+    },
+    /// Moves objects and turns them together about their middle, and saves the Land. Prints them
+    /// as they stand after.
+    Move {
+        #[command(flatten)]
+        land: OnLand,
+        /// An object to move, X,Z. Give one or more.
+        #[arg(long = "pick", value_parser = place, allow_hyphen_values = true, required = true)]
+        picks: Vec<[f64; 2]>,
+        /// How far, DX,DZ in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true, default_value = "0,0")]
+        by: [f64; 2],
+        /// How far up, feet: on the ground, its lift.
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+        up: f64,
+        /// Degrees to turn them, kept to 64ths of a turn.
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+        turn: f64,
+        /// What they turn about, X,Z, rather than their middle.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        about: Option<[f64; 2]>,
+    },
+    /// Changes objects, and saves the Land. Prints them as they stand after.
+    Change {
+        #[command(flatten)]
+        land: OnLand,
+        /// An object to change, X,Z. Give one or more.
+        #[arg(long = "pick", value_parser = place, allow_hyphen_values = true, required = true)]
+        picks: Vec<[f64; 2]>,
+        /// The change, as JSON: any of `scale`, `lift`, `blocking` (none, low, full or as-kind),
+        /// `night` (true, false or as-kind), `keepHeight` and `settings`, whose `label`, `text`,
+        /// `look`, `inLibrary`, `set`, `loot` and `secret` are set, or taken away by null.
+        change: String,
+    },
+    /// Takes objects away, and saves the Land. Prints how many.
+    Remove {
+        #[command(flatten)]
+        land: OnLand,
+        /// An object to take away, X,Z. Give one or more.
+        #[arg(long = "pick", value_parser = place, allow_hyphen_values = true, required = true)]
+        picks: Vec<[f64; 2]>,
+    },
+}
+
+/// The objects `picks` name: each the one nearest it, within 1 ft.
+fn picked(
+    editing: &crate::Editing,
+    picks: &[[f64; 2]],
+) -> Result<Vec<wanderdelve_source::placements::Placement>> {
+    let mut out: Vec<wanderdelve_source::placements::Placement> = Vec::new();
+    for at in picks {
+        let near = editing.objects_near(*at, 1.0);
+        let p = near
+            .into_iter()
+            .find(|p| !out.contains(p))
+            .ok_or_else(|| anyhow!("there's no object within 1 ft of {},{}", at[0], at[1]))?;
+        out.push(p);
+    }
+    Ok(out)
 }
 
 /// What `check` looks at.
@@ -801,6 +902,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
             kind,
         }) => brush_ops(&land, vec![Op::Fill { at, level, kind }]),
         Command::Water(WaterCommand::Drain { land, at }) => brush_ops(&land, vec![Op::Drain { at }]),
+        Command::Object(c) => object(c),
         Command::Biome(BiomeCommand::Paint {
             on,
             biome,
@@ -1027,6 +1129,70 @@ fn climate(command: ClimateCommand) -> Result<Printed> {
             let mut editing = surfaced(&on)?;
             editing.remove_climate_area(&id).map_err(anyhow::Error::msg)?;
             saved(editing, json!({ "removed": id }))
+        }
+    }
+}
+
+/// Runs an `object` command.
+fn object(command: ObjectCommand) -> Result<Printed> {
+    use wanderdelve_source::placements::Placement;
+    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
+        editing.save().map_err(anyhow::Error::msg)?;
+        Printed::json(&out)
+    };
+    match command {
+        ObjectCommand::Place {
+            land,
+            kind,
+            at,
+            y,
+            turn,
+            scale,
+            lift,
+        } => {
+            let mut editing = editing(&land)?;
+            let mut p = Placement::new(&kind, at[0], at[1]);
+            if let Some(y) = y {
+                p.at = vec![at[0], y, at[1]];
+            }
+            (p.turn, p.scale, p.lift) = (turn, scale, lift);
+            let placed = editing.place_object(p).map_err(anyhow::Error::msg)?;
+            saved(editing, serde_json::to_value(placed)?)
+        }
+        ObjectCommand::Near { land, at, radius } => {
+            let editing = editing(&land)?;
+            Printed::json(&serde_json::to_value(editing.objects_near(at, radius))?)
+        }
+        ObjectCommand::Move {
+            land,
+            picks,
+            by,
+            up,
+            turn,
+            about,
+        } => {
+            let mut editing = editing(&land)?;
+            let picked = picked(&editing, &picks)?;
+            let moved = editing
+                .move_objects(&picked, by, up, turn, about)
+                .map_err(anyhow::Error::msg)?;
+            saved(editing, serde_json::to_value(moved)?)
+        }
+        ObjectCommand::Change { land, picks, change } => {
+            let change: crate::placing::Change =
+                serde_json::from_str(&change).context("the change isn't one")?;
+            let mut editing = editing(&land)?;
+            let picked = picked(&editing, &picks)?;
+            let changed = editing
+                .change_objects(&picked, &change)
+                .map_err(anyhow::Error::msg)?;
+            saved(editing, serde_json::to_value(changed)?)
+        }
+        ObjectCommand::Remove { land, picks } => {
+            let mut editing = editing(&land)?;
+            let picked = picked(&editing, &picks)?;
+            let count = editing.remove_objects(&picked).map_err(anyhow::Error::msg)?;
+            saved(editing, json!({ "count": count }))
         }
     }
 }

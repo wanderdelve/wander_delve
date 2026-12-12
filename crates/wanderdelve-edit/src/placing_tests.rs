@@ -1,0 +1,166 @@
+use serde_json::json;
+use wanderdelve_source::land::{Chunk, Land};
+use wanderdelve_source::placements::{Blocking, Placement};
+use wanderdelve_source::{Manifest, Package};
+
+use crate::Editing;
+use crate::placing::{Change, OwnOr};
+
+/// A Land of two flat chunks side by side at 10 ft, open.
+fn open() -> (tempfile::TempDir, Editing) {
+    let dir = tempfile::tempdir().unwrap();
+    let mut package = Package::new(Manifest::new("hills", "Hills"));
+    let mut land = Land::new("main").unwrap();
+    land.ground.insert(0, 0, Chunk::flat(40));
+    land.ground.insert(1, 0, Chunk::flat(40));
+    package.lands.insert("main".into(), land);
+    package.write(dir.path()).unwrap();
+    let editing = Editing::open(dir.path(), None).unwrap();
+    (dir, editing)
+}
+
+fn all(editing: &Editing) -> Vec<Placement> {
+    editing.terrain().read_placed(|p| p.all().cloned().collect())
+}
+
+fn rock(x: f64, z: f64) -> Placement {
+    Placement::new("stock-objects:rock", x, z)
+}
+
+#[test]
+fn an_object_placed_by_hand_is_kept_to_quarter_feet_and_64ths_and_undoes() {
+    let (dir, mut editing) = open();
+    let mut p = rock(100.1, 200.3);
+    p.turn = 14.0;
+    let placed = editing.place_object(p).unwrap();
+    assert_eq!(placed.at, [100.0, 200.25]);
+    assert_eq!(placed.turn, 11.25);
+    assert!(placed.by_hand);
+    assert_eq!(all(&editing), std::slice::from_ref(&placed));
+    assert!(
+        editing.place_object(rock(9000.0, 100.0)).is_err(),
+        "off the ground"
+    );
+    editing.end_stroke();
+    editing.save().unwrap();
+    let read = Package::read(dir.path()).unwrap();
+    assert_eq!(read.lands["main"].placements.all().collect::<Vec<_>>(), [&placed]);
+    editing.undo();
+    assert!(all(&editing).is_empty());
+}
+
+#[test]
+fn objects_move_and_turn_together_about_their_middle_across_chunks() {
+    let (_dir, mut editing) = open();
+    let a = editing.place_object(rock(4000.0, 100.0)).unwrap();
+    let b = editing.place_object(rock(4020.0, 100.0)).unwrap();
+    let moved = editing
+        .move_objects(&[a, b], [100.0, 0.0], 1.5, 90.0, None)
+        .unwrap();
+    // A quarter turn about (4010, 100): the pair stands north and south of it, then 100 ft east.
+    assert_eq!(moved[0].at, [4110.0, 110.0]);
+    assert_eq!(moved[1].at, [4110.0, 90.0]);
+    assert_eq!((moved[0].turn, moved[0].lift), (90.0, 1.5));
+    assert_eq!(moved[0].chunk(), (1, 0));
+    let mut now = all(&editing);
+    now.sort_by(|a, b| a.order(b));
+    assert_eq!(now, [moved[1].clone(), moved[0].clone()]);
+    let stale = rock(4000.0, 100.0);
+    assert!(
+        editing
+            .move_objects(&[stale], [1.0, 0.0], 0.0, 0.0, None)
+            .is_err(),
+        "not there any more"
+    );
+}
+
+#[test]
+fn changes_set_size_blocking_light_height_and_settings_with_an_id() {
+    let (_dir, mut editing) = open();
+    let p = editing.place_object(rock(100.0, 100.0)).unwrap();
+    let change = Change {
+        scale: Some(1.5),
+        lift: Some(2.0),
+        blocking: Some(OwnOr::Own(Blocking::Low)),
+        night: Some(OwnOr::Own(true)),
+        settings: Some(
+            json!({"label": "A sign", "text": "Hello", "secret": "uncounted"})
+                .as_object()
+                .unwrap()
+                .clone(),
+        ),
+        ..Change::default()
+    };
+    let [p] = editing.change_objects(&[p], &change).unwrap().try_into().unwrap();
+    assert_eq!((p.scale, p.lift, p.blocking), (1.5, 2.0, Some(Blocking::Low)));
+    assert!(
+        p.id.as_deref()
+            .is_some_and(|id| id.starts_with("obj") && id.len() == 8)
+    );
+    let s = p.settings.clone().unwrap();
+    assert_eq!(s["light"]["night"], true);
+    assert_eq!(s["text"], "Hello");
+    let kept = Change {
+        keep_height: Some(true),
+        ..Change::default()
+    };
+    let [p] = editing.change_objects(&[p], &kept).unwrap().try_into().unwrap();
+    assert_eq!((p.at.clone(), p.lift), (vec![100.0, 12.0, 100.0], 0.0));
+    let plain = Change {
+        keep_height: Some(false),
+        blocking: Some(OwnOr::AsKind),
+        night: Some(OwnOr::AsKind),
+        settings: Some(
+            json!({"label": null, "text": null, "secret": null})
+                .as_object()
+                .unwrap()
+                .clone(),
+        ),
+        ..Change::default()
+    };
+    let [p] = editing.change_objects(&[p], &plain).unwrap().try_into().unwrap();
+    assert_eq!(
+        (p.at.clone(), p.lift, p.blocking),
+        (vec![100.0, 100.0], 2.0, None)
+    );
+    assert!(p.settings.is_none() && p.id.is_none(), "no settings, no id");
+    let bad = |settings: serde_json::Value| Change {
+        settings: Some(settings.as_object().unwrap().clone()),
+        ..Change::default()
+    };
+    assert!(
+        editing
+            .change_objects(std::slice::from_ref(&p), &bad(json!({"colour": "red"})))
+            .is_err()
+    );
+    assert!(
+        editing
+            .change_objects(
+                std::slice::from_ref(&p),
+                &bad(json!({"loot": {"refill": "soon"}}))
+            )
+            .is_err()
+    );
+    assert!(
+        editing
+            .change_objects(
+                &[p],
+                &Change {
+                    scale: Some(9.0),
+                    ..Change::default()
+                }
+            )
+            .is_err()
+    );
+}
+
+#[test]
+fn objects_are_found_near_a_point_and_taken_away() {
+    let (_dir, mut editing) = open();
+    let a = editing.place_object(rock(100.0, 100.0)).unwrap();
+    let b = editing.place_object(rock(103.0, 100.0)).unwrap();
+    editing.place_object(rock(300.0, 100.0)).unwrap();
+    assert_eq!(editing.objects_near([102.5, 100.0], 10.0), [b.clone(), a.clone()]);
+    assert_eq!(editing.remove_objects(&[a, b]).unwrap(), 2);
+    assert_eq!(all(&editing).len(), 1);
+}

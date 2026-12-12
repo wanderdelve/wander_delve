@@ -32,6 +32,9 @@ mod ops_tests;
 pub mod painting;
 #[cfg(test)]
 mod painting_tests;
+pub mod placing;
+#[cfg(test)]
+mod placing_tests;
 pub mod repaint;
 #[cfg(test)]
 mod repaint_tests;

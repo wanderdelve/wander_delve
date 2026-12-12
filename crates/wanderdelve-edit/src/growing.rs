@@ -518,7 +518,7 @@ fn placed(kind: &str, at: [f64; 2], yaw: f64, scale: f64) -> Placement {
 }
 
 /// A corner of each tile of placement chunk `c`, so they're drawn again.
-fn chunk_tiles(c: (i32, i32)) -> impl Iterator<Item = (i64, i64)> {
+pub(crate) fn chunk_tiles(c: (i32, i32)) -> impl Iterator<Item = (i64, i64)> {
     (0..64).map(move |t| {
         (
             i64::from(c.0) * 512 + (t % 8) * 64,

@@ -882,3 +882,51 @@ fn fill_grows_a_biomes_scatters_and_clear_scatter_takes_them_away() {
     let neither = ["fill", hills, "--packages", installed];
     assert!(delvedit(&neither).is_err());
 }
+
+#[test]
+fn object_places_lists_moves_changes_and_removes_objects_by_hand() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    let placed = delvedit(&[
+        "object",
+        "place",
+        f,
+        "--kind",
+        "stock-objects:rock",
+        "--at",
+        "100,200",
+        "--turn",
+        "45",
+    ])
+    .unwrap();
+    assert_eq!(placed["at"], json!([100.0, 200.0]));
+    assert_eq!(placed["byHand"], true);
+    let near = delvedit(&["object", "near", f, "--at", "100,201"]).unwrap();
+    assert_eq!(near.as_array().unwrap().len(), 1);
+    let moved = delvedit(&[
+        "object", "move", f, "--pick", "100,200", "--by", "10,-5", "--up", "1",
+    ])
+    .unwrap();
+    assert_eq!(moved[0]["at"], json!([110.0, 195.0]));
+    assert_eq!(moved[0]["lift"], 1.0);
+    let changed = delvedit(&[
+        "object",
+        "change",
+        f,
+        "--pick",
+        "110,195",
+        r#"{"settings": {"text": "Hi"}}"#,
+    ])
+    .unwrap();
+    assert!(changed[0]["id"].as_str().unwrap().starts_with("obj"));
+    assert!(
+        delvedit(&["object", "remove", f, "--pick", "0,0"]).is_err(),
+        "nothing there"
+    );
+    assert_eq!(
+        delvedit(&["object", "remove", f, "--pick", "110,195"]).unwrap()["count"],
+        1
+    );
+    let read = Package::read(dir.path()).unwrap();
+    assert!(read.lands["main"].placements.is_empty());
+}
