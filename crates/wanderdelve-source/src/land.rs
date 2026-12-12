@@ -79,15 +79,19 @@ pub struct Chunk {
     pub flows: BTreeMap<u32, Flows>,
 }
 
+/// A seed square nobody painted a biome on, whose biome comes from the Land's climate and the
+/// kind of ground it is.
+pub const UNPAINTED: u16 = 0xFFFF;
+
 impl Chunk {
-    /// Flat ground at `height` quarter feet, terrain and seeds 0, not painted, dry.
+    /// Flat ground at `height` quarter feet, terrain 0, no biome painted, no paint, dry.
     pub fn flat(height: i32) -> Self {
         Chunk {
             heights: Cells::One(height, CORNERS * CORNERS),
             terrain: Cells::One(0, CELLS * CELLS),
             paint: Cells::One(Paint::none(), SMALL * SMALL),
             blends: BTreeMap::new(),
-            seeds: Cells::One(0, SMALL * SMALL),
+            seeds: Cells::One(UNPAINTED, SMALL * SMALL),
             water: Cells::One(Water::default(), SMALL * SMALL),
             flows: BTreeMap::new(),
         }
@@ -670,7 +674,7 @@ mod tests {
     fn paints_seeds_by_square() {
         let mut ground = two_chunks();
         ground.dirty.clear();
-        assert_eq!(ground.seed(10, 3), Some(0));
+        assert_eq!(ground.seed(10, 3), Some(UNPAINTED));
         assert!(ground.set_seed(10, 3, 17 * 16));
         assert_eq!(ground.seed(10, 3), Some(17 * 16));
         assert!(ground.dirty.contains(&(0, 0, Layer::Seeds as u8)));

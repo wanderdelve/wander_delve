@@ -1,7 +1,8 @@
-//! Changing a Land's ground with undo: each change is a stroke, the heights and water it changed
-//! before and after, and a history keeps the strokes done and undone.
+//! Changing a Land's ground with undo: each change is a stroke, the heights, terrain, seeds and
+//! water it changed before and after, and a history keeps the strokes done and undone.
 //!
-//! Heights are by corner, quarter feet, and water by 64 ft square, as `Ground` keeps them. A
+//! Heights are by corner, quarter feet, terrain by cell, and seeds and water by 64 ft square, as
+//! `Ground` keeps them. A
 //! stroke is built as a tool works, a frame at a time, and kept whole when it ends, so undo takes
 //! back the whole stroke.
 
@@ -23,22 +24,39 @@ pub const SQUARE_CELLS: i64 = (CELLS / SMALL) as i64;
 const BLOCK: i64 = 32;
 const BLOCK_CORNERS: usize = (BLOCK * BLOCK) as usize;
 
-/// The heights a stroke set in a block of corners, `BLOCK` a side, before it and after it, dense,
-/// so a stroke over a whole Land stays small.
+/// The heights or terrains a stroke set in a block of corners or cells, `BLOCK` a side, before it
+/// and after it, dense, so a stroke over a whole Land stays small.
 #[derive(Debug, Clone, PartialEq)]
-struct Block {
-    before: Box<[i32]>,
-    after: Box<[i32]>,
+struct Block<T> {
+    before: Box<[T]>,
+    after: Box<[T]>,
     set: [u64; BLOCK_CORNERS / 64],
 }
 
-impl Block {
-    fn new() -> Block {
+impl<T: Copy + Default + PartialEq> Block<T> {
+    fn new() -> Block<T> {
         Block {
-            before: vec![0; BLOCK_CORNERS].into(),
-            after: vec![0; BLOCK_CORNERS].into(),
+            before: vec![T::default(); BLOCK_CORNERS].into(),
+            after: vec![T::default(); BLOCK_CORNERS].into(),
             set: [0; BLOCK_CORNERS / 64],
         }
+    }
+
+    /// Keeps `before` the first time place `k` is set, and `after` each time.
+    fn keep(&mut self, k: usize, before: T, after: T) {
+        if !self.is_set(k) {
+            self.set[k / 64] |= 1 << (k % 64);
+            self.before[k] = before;
+        }
+        self.after[k] = after;
+    }
+
+    /// The places it set, each with its value before and after.
+    fn pairs(&self, (bx, bz): (i64, i64)) -> impl Iterator<Item = (Corner, T, T)> + '_ {
+        (0..BLOCK_CORNERS).filter(|&k| self.is_set(k)).map(move |k| {
+            let at = (bx * BLOCK + k as i64 / BLOCK, bz * BLOCK + k as i64 % BLOCK);
+            (at, self.before[k], self.after[k])
+        })
     }
 
     fn is_set(&self, k: usize) -> bool {
@@ -53,10 +71,13 @@ fn block_of(at: Corner) -> ((i64, i64), usize) {
     ((bx, bz), k as usize)
 }
 
-/// What a stroke changed: each corner's height and each square's water, before it and after it.
+/// What a stroke changed: each corner's height, each cell's terrain, and each square's seed and
+/// water, before it and after it.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Stroke {
-    heights: BTreeMap<(i64, i64), Block>,
+    heights: BTreeMap<(i64, i64), Block<i32>>,
+    terrain: BTreeMap<(i64, i64), Block<u16>>,
+    seeds: BTreeMap<Square, (u16, u16)>,
     water: BTreeMap<Square, (Water, Water)>,
 }
 
@@ -69,12 +90,38 @@ impl Stroke {
         };
         ground.set_height(at.0, at.1, height);
         let (key, k) = block_of(at);
-        let block = self.heights.entry(key).or_insert_with(Block::new);
-        if !block.is_set(k) {
-            block.set[k / 64] |= 1 << (k % 64);
-            block.before[k] = before;
+        self.heights
+            .entry(key)
+            .or_insert_with(Block::new)
+            .keep(k, before, height);
+        true
+    }
+
+    /// Sets cell `at`'s terrain on `ground`, keeping what it was the first time the stroke changes
+    /// it; false off the ground.
+    pub fn set_terrain(&mut self, ground: &mut Ground, at: Corner, terrain: u16) -> bool {
+        let Some(before) = ground.terrain(at.0, at.1) else {
+            return false;
+        };
+        if before != terrain {
+            ground.set_terrain(at.0, at.1, terrain);
         }
-        block.after[k] = height;
+        let (key, k) = block_of(at);
+        self.terrain
+            .entry(key)
+            .or_insert_with(Block::new)
+            .keep(k, before, terrain);
+        true
+    }
+
+    /// Paints square `at` with `seed` on `ground`, keeping what it was the first time the stroke
+    /// changes it; false off the ground.
+    pub fn set_seed(&mut self, ground: &mut Ground, at: Square, seed: u16) -> bool {
+        let Some(before) = ground.seed(at.0, at.1) else {
+            return false;
+        };
+        ground.set_seed(at.0, at.1, seed);
+        self.seeds.entry(at).or_insert((before, seed)).1 = seed;
         true
     }
 
@@ -92,6 +139,8 @@ impl Stroke {
     /// Whether it changed nothing: every corner and square it set is back as it was.
     pub fn is_empty(&self) -> bool {
         self.pairs().all(|(_, before, after)| before == after)
+            && self.terrains().all(|(_, before, after)| before == after)
+            && self.seeds.values().all(|(before, after)| before == after)
             && self.water.values().all(|(before, after)| before == after)
     }
 
@@ -106,12 +155,12 @@ impl Stroke {
 
     /// The corners it set, a block at a time, each with its height before and after.
     fn pairs(&self) -> impl Iterator<Item = (Corner, i32, i32)> + '_ {
-        self.heights.iter().flat_map(|(&(bx, bz), block)| {
-            (0..BLOCK_CORNERS).filter(|&k| block.is_set(k)).map(move |k| {
-                let at = (bx * BLOCK + k as i64 / BLOCK, bz * BLOCK + k as i64 % BLOCK);
-                (at, block.before[k], block.after[k])
-            })
-        })
+        self.heights.iter().flat_map(|(&key, block)| block.pairs(key))
+    }
+
+    /// The cells whose terrain it set, a block at a time, each with its terrain before and after.
+    fn terrains(&self) -> impl Iterator<Item = (Corner, u16, u16)> + '_ {
+        self.terrain.iter().flat_map(|(&key, block)| block.pairs(key))
     }
 
     /// Puts each corner and square it set back as it was before; the corners changed, a square
@@ -134,6 +183,14 @@ impl Stroke {
                 at
             })
             .collect();
+        for (at, before, now) in self.terrains().filter(|(_, before, now)| before != now) {
+            ground.set_terrain(at.0, at.1, if after { now } else { before });
+            changed.push(at);
+        }
+        for (&(sx, sz), &(before, now)) in self.seeds.iter().filter(|(_, s)| s.0 != s.1) {
+            ground.set_seed(sx, sz, if after { now } else { before });
+            changed.push((sx * SQUARE_CELLS, sz * SQUARE_CELLS));
+        }
         for (&(sx, sz), &(before, now)) in self.water.iter().filter(|(_, w)| w.0 != w.1) {
             ground.set_water(sx, sz, if after { now } else { before });
             changed.push((sx * SQUARE_CELLS, sz * SQUARE_CELLS));
@@ -214,6 +271,30 @@ mod tests {
         assert_eq!(s.pairs().collect::<Vec<_>>(), [((3, 4), 40, 60)]);
         assert_eq!(s.before((3, 4)), Some(40));
         assert_eq!(s.before((3, 5)), None);
+    }
+
+    #[test]
+    fn a_stroke_takes_back_terrain_and_seeds() {
+        let mut g = ground();
+        let mut s = Stroke::default();
+        assert!(s.set_terrain(&mut g, (600, 7), 32));
+        assert!(s.set_terrain(&mut g, (600, 7), 48));
+        assert!(s.set_seed(&mut g, (70, 1), 16));
+        assert!(!s.set_terrain(&mut g, (-1, 0), 16), "off the ground");
+        assert!(!s.set_seed(&mut g, (-1, 0), 16), "off the ground");
+        assert_eq!((g.terrain(600, 7), g.seed(70, 1)), (Some(48), Some(16)));
+        assert!(!s.is_empty());
+        assert_eq!(s.undo(&mut g), vec![(600, 7), (560, 8)]);
+        assert_eq!(
+            (g.terrain(600, 7), g.seed(70, 1)),
+            (Some(0), Some(crate::land::UNPAINTED))
+        );
+        s.redo(&mut g);
+        assert_eq!((g.terrain(600, 7), g.seed(70, 1)), (Some(48), Some(16)));
+        let mut back = Stroke::default();
+        back.set_terrain(&mut g, (600, 7), 48);
+        back.set_seed(&mut g, (70, 1), 16);
+        assert!(back.is_empty(), "set as they were");
     }
 
     #[test]

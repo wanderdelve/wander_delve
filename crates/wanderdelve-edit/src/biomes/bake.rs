@@ -17,7 +17,7 @@ use super::kinds::{Kind, sort};
 use super::seeds::{BY_GROUND, PAINTED, SeedMap, limit_biomes};
 
 /// A square nobody painted, whose biome comes from its climate and ground.
-pub const AUTOMATIC: u16 = 0xFFFF;
+pub const AUTOMATIC: u16 = wanderdelve_source::land::UNPAINTED;
 /// Where the first pass marks a cell its climate's, the climate's place added.
 const CLIMATE_MARK: u16 = 0xFFF0;
 /// A tile's side, squares.

@@ -195,10 +195,9 @@ mod bake {
 
     /// One chunk nobody painted, falling gently west, with a bank at 45° from x 1,800 to 2,200 ft.
     fn ground() -> Ground {
-        let mut chunk = Chunk::flat(0);
-        chunk.seeds = wanderdelve_source::land::Cells::One(AUTOMATIC, 64 * 64);
         let mut g = Ground::default();
-        g.insert(0, 0, chunk);
+        g.insert(0, 0, Chunk::flat(0));
+        assert_eq!(g.seed(0, 0), Some(AUTOMATIC));
         for gz in 0..=512 {
             for gx in 0..=512 {
                 let x = gx as f64 * 8.0;
