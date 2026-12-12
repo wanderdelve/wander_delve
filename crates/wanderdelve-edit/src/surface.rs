@@ -16,7 +16,7 @@ use crate::biomes::climate::{Area, Climate};
 use crate::biomes::kinds::Kind;
 use crate::biomes::land as kept;
 use crate::biomes::paint::{Only, Shape};
-use crate::biomes::seeds::{PAINTED, SeedMap};
+use crate::biomes::seeds::{BY_GROUND, PAINTED, SeedMap};
 
 /// What the editor knows of the Land's biomes.
 #[derive(Debug, Default)]
@@ -156,6 +156,27 @@ impl Editing {
             self.bake_tiles(&auto, from, to);
         }
         Ok(squares.len())
+    }
+
+    /// Works out again the cells round where the stroke being made shaped the ground, as part of
+    /// it, when the biomes have been read.
+    pub(crate) fn follow_ground(&mut self) {
+        if self.surface.is_none() {
+            return;
+        }
+        let Some((from, to)) = self.stroke.as_ref().and_then(|s| s.shaped()) else {
+            return;
+        };
+        let Ok(auto) = self.automatic() else {
+            return;
+        };
+        let reach = SeedMap::new(|_, _| 0, BY_GROUND, auto.widths.clone()).reach() + 64.0;
+        let tile = |corner: i64, by: f64| {
+            ((corner as f64 * wanderdelve_ground::CELL_FT + by) / wanderdelve_ground::TILE_FT).floor() as i64
+        };
+        let first = (tile(from.0, -reach), tile(from.1, -reach));
+        let last = (tile(to.0, reach) + 1, tile(to.1, reach) + 1);
+        self.bake_tiles(&auto, first, last);
     }
 
     /// Works out again the terrain of every cell of the Land, as part of the stroke being made.

@@ -224,14 +224,16 @@ impl Editing {
     /// Waits for `job` to end and keeps what it did to undo, as one stroke.
     pub fn finish_job(&mut self, job: erosion::job::Job) -> Result<(), String> {
         let stroke = job.finish()?;
-        if !stroke.is_empty() {
-            self.history.push(stroke);
-        }
+        self.end_stroke();
+        self.stroke = Some(stroke);
+        self.end_stroke();
         Ok(())
     }
 
-    /// Ends the stroke being made, keeping it to undo.
+    /// Ends the stroke being made, keeping it to undo. Where it shaped the ground, the cells round
+    /// it are worked out again first, in it, so unpainted ground's biomes follow the ground.
     pub fn end_stroke(&mut self) {
+        self.follow_ground();
         if let Some(stroke) = self.stroke.take() {
             self.history.push(stroke);
         }

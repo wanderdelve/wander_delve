@@ -179,3 +179,25 @@ fn climates_and_their_areas_change_unpainted_ground() {
         "{land}"
     );
 }
+
+#[test]
+fn unpainted_ground_follows_the_ground_as_a_stroke_shapes_it() {
+    let (dir, installed) = package();
+    let mut editing = open(&dir, &installed);
+    let crag = editing.biome_code("bio:crag", false).unwrap();
+    assert_ne!(terrain(&editing, 2000.0, 2000.0), crag);
+    // A bank at 45°, 800 ft across.
+    for gz in 200..=300 {
+        for gx in 200..=300 {
+            editing.set_height((gx, gz), 40 + (gx as i32 - 200) * 32);
+        }
+    }
+    editing.end_stroke();
+    assert_eq!(terrain(&editing, 2000.0, 2000.0), crag);
+    editing.undo();
+    assert_ne!(
+        terrain(&editing, 2000.0, 2000.0),
+        crag,
+        "the cells undo with the ground"
+    );
+}

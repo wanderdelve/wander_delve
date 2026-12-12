@@ -144,6 +144,23 @@ impl Stroke {
             && self.water.values().all(|(before, after)| before == after)
     }
 
+    /// The corners from and to which it changed heights or water, a square's water by its
+    /// corners; None where it changed neither.
+    pub fn shaped(&self) -> Option<(Corner, Corner)> {
+        let heights = self.pairs().filter(|(_, b, a)| b != a).map(|(at, _, _)| (at, at));
+        let water = self
+            .water
+            .iter()
+            .filter(|(_, w)| w.0 != w.1)
+            .map(|(&(sx, sz), _)| {
+                let at = (sx * SQUARE_CELLS, sz * SQUARE_CELLS);
+                (at, (at.0 + SQUARE_CELLS, at.1 + SQUARE_CELLS))
+            });
+        heights
+            .chain(water)
+            .reduce(|(a0, a1), (b0, b1)| ((a0.0.min(b0.0), a0.1.min(b0.1)), (a1.0.max(b1.0), a1.1.max(b1.1))))
+    }
+
     /// Corner `at`'s height before it, quarter feet, if it set it.
     pub fn before(&self, at: Corner) -> Option<i32> {
         let (key, k) = block_of(at);
@@ -271,6 +288,33 @@ mod tests {
         assert_eq!(s.pairs().collect::<Vec<_>>(), [((3, 4), 40, 60)]);
         assert_eq!(s.before((3, 4)), Some(40));
         assert_eq!(s.before((3, 5)), None);
+    }
+
+    #[test]
+    fn a_stroke_says_where_it_shaped_the_ground() {
+        let mut g = ground();
+        let mut s = Stroke::default();
+        assert_eq!(s.shaped(), None);
+        s.set_terrain(&mut g, (5, 5), 16);
+        assert_eq!(s.shaped(), None, "terrain doesn't shape it");
+        s.set(&mut g, (3, 9), 60);
+        s.set(&mut g, (7, 2), 60);
+        s.set(&mut g, (100, 100), 40);
+        assert_eq!(
+            s.shaped(),
+            Some(((3, 2), (7, 9))),
+            "a corner set as it was isn't counted"
+        );
+        s.set_water(
+            &mut g,
+            (2, 0),
+            Water {
+                kind: 2,
+                level: 50,
+                wet: 1,
+            },
+        );
+        assert_eq!(s.shaped(), Some(((3, 0), (24, 9))));
     }
 
     #[test]
