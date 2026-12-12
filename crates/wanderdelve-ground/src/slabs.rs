@@ -10,7 +10,7 @@ use crate::geom::{Vec3, add3, crossing, in_polygon, sub3, turn_point};
 pub const SLAB_REACH_FT: f64 = 256.0;
 
 /// A slab as a placed file holds it.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Slab {
     pub at: Vec3,
     pub turn: Vec3,

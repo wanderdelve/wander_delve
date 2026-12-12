@@ -30,7 +30,9 @@ pub struct Terrain {
     changed_objects: Mutex<BTreeSet<(i64, i64)>>,
     /// The structures placed on it, each with its plan, for drawing.
     structures: RwLock<Vec<DrawnStructure>>,
-    /// The 4096 ft plates whose structures changed, for drawing.
+    /// The slabs on it, for drawing.
+    slabs: RwLock<Vec<wanderdelve_ground::Slab>>,
+    /// The 4096 ft plates whose structures or slabs changed, for drawing.
     changed_plates: Mutex<BTreeSet<(i64, i64)>>,
     /// How many times it's been changed.
     edits: AtomicU64,
@@ -56,6 +58,7 @@ impl Terrain {
             changed: Mutex::new(BTreeSet::new()),
             changed_objects: Mutex::new(BTreeSet::new()),
             structures: RwLock::new(Vec::new()),
+            slabs: RwLock::new(Vec::new()),
             changed_plates: Mutex::new(BTreeSet::new()),
             edits: AtomicU64::new(0),
         }
@@ -195,7 +198,60 @@ impl Terrain {
         self.mark(tiles.into_iter().collect());
     }
 
-    /// The 4096 ft plates whose structures changed since it was last asked, in order.
+    /// The slabs whose `at`s are in 4096 ft plate (px, pz), as the ground sorts them.
+    pub fn plate_slabs(&self, px: i64, pz: i64) -> Vec<wanderdelve_ground::Slab> {
+        let home = |v: f64| (v / wanderdelve_ground::PLATE_FT).floor() as i64;
+        let all = self.slabs.read().expect("the editor's slabs");
+        all.iter()
+            .filter(|s| (home(s.at[0]), home(s.at[2])) == (px, pz))
+            .cloned()
+            .collect()
+    }
+
+    /// Sets the slabs to `now`, and the plates of those that changed, as they were and as they
+    /// are, to be drawn again, with the tiles under them.
+    pub fn set_slabs(&self, now: Vec<wanderdelve_ground::Slab>) {
+        let mut all = self.slabs.write().expect("the editor's slabs");
+        let home = |v: f64| (v / wanderdelve_ground::PLATE_FT).floor() as i64;
+        let tile = |v: f64| (v / wanderdelve_ground::TILE_FT).floor() as i64;
+        let mut plates = BTreeSet::new();
+        let mut tiles = BTreeSet::new();
+        let changed = all
+            .iter()
+            .filter(|a| !now.contains(a))
+            .chain(now.iter().filter(|b| !all.contains(b)));
+        for s in changed {
+            plates.insert((home(s.at[0]), home(s.at[2])));
+            let corners = s.face(&s.outline);
+            let (x0, x1) = corners
+                .iter()
+                .fold((f64::MAX, f64::MIN), |(a, b), p| (a.min(p[0]), b.max(p[0])));
+            let (z0, z1) = corners
+                .iter()
+                .fold((f64::MAX, f64::MIN), |(a, b), p| (a.min(p[2]), b.max(p[2])));
+            for tz in tile(z0)..=tile(z1) {
+                for tx in tile(x0)..=tile(x1) {
+                    tiles.insert((tx, tz));
+                }
+            }
+        }
+        *all = now;
+        drop(all);
+        if plates.is_empty() {
+            return;
+        }
+        self.changed_plates
+            .lock()
+            .expect("the editor's changed plates")
+            .extend(plates);
+        self.edits.fetch_add(1, Ordering::Relaxed);
+        self.changed_objects
+            .lock()
+            .expect("the editor's changed tiles")
+            .extend(tiles);
+    }
+
+    /// The 4096 ft plates whose structures or slabs changed since it was last asked, in order.
     pub fn take_changed_plates(&self) -> Vec<(i64, i64)> {
         std::mem::take(&mut *self.changed_plates.lock().expect("the editor's changed plates"))
             .into_iter()

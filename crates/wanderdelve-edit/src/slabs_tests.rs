@@ -351,3 +351,32 @@ fn picked_walls_rise_to_a_picked_roof_or_say_why_not() {
     );
     assert_eq!(raised.problems[0][0], far.id());
 }
+
+#[test]
+fn the_slabs_are_handed_to_whatever_draws_them_as_they_change() {
+    let (_dir, mut editing) = open();
+    let terrain = editing.terrain().clone();
+    terrain.take_changed_plates();
+    let floor = Draw::Floor {
+        a: [100.0, 10.0, 100.0],
+        b: [120.0, 10.0, 120.0],
+        yaw: 0.0,
+    };
+    let [f] = editing
+        .draw_slabs(&floor, &brick(), false)
+        .unwrap()
+        .try_into()
+        .unwrap();
+    assert_eq!(terrain.plate_slabs(0, 0).len(), 1);
+    assert_eq!(terrain.take_changed_plates(), [(0, 0)]);
+    editing
+        .move_slabs(&[f.id().to_string()], [4096.0, 0.0, 0.0], 0.0)
+        .unwrap();
+    assert!(terrain.plate_slabs(0, 0).is_empty());
+    assert_eq!(terrain.plate_slabs(1, 0).len(), 1);
+    assert_eq!(terrain.take_changed_plates(), [(0, 0), (1, 0)]);
+    editing.end_stroke();
+    editing.undo();
+    assert_eq!(terrain.plate_slabs(0, 0).len(), 0, "the whole stroke undoes");
+    assert!(terrain.take_changed_plates().contains(&(1, 0)));
+}

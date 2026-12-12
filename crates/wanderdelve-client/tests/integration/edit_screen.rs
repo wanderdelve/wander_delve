@@ -369,7 +369,7 @@ fn the_editor_raises_a_ridge_from_clicks_and_draws_its_handles() {
 
 /// The editor's view of a flat Land, with a big walled barn placed ahead of the camera when asked.
 fn barn_view(
-    barn: bool,
+    build: Option<fn(&mut Editing)>,
     renderer: &mut wanderdelve_render::Renderer,
     gpu: &wanderdelve_render::Gpu,
 ) -> image::RgbaImage {
@@ -393,10 +393,8 @@ fn barn_view(
     package.lands.insert("main".into(), land);
     package.write(dir.path()).unwrap();
     let mut editing = Editing::open(dir.path(), None).unwrap();
-    if barn {
-        editing
-            .place_structure("barn0001", &[1970.0, 2900.0], 0.0)
-            .unwrap();
+    if let Some(build) = build {
+        build(&mut editing);
         editing.end_stroke();
     }
     let mut app = App::new(Start::default(), fileless());
@@ -411,8 +409,11 @@ fn barn_view(
 fn the_editor_draws_the_structures_placed() {
     let gpu = wanderdelve_render::Gpu::headless().unwrap();
     let mut renderer = wanderdelve_render::Renderer::new(&gpu);
-    let bare = barn_view(false, &mut renderer, &gpu);
-    let built = barn_view(true, &mut renderer, &gpu);
+    let bare = barn_view(None, &mut renderer, &gpu);
+    let barn: fn(&mut Editing) = |e| {
+        e.place_structure("barn0001", &[1970.0, 2900.0], 0.0).unwrap();
+    };
+    let built = barn_view(Some(barn), &mut renderer, &gpu);
     if let Ok(path) = std::env::var("WANDERDELVE_SHOT") {
         built.save(format!("{path}-barn.png")).unwrap();
     }
@@ -422,4 +423,43 @@ fn the_editor_draws_the_structures_placed() {
         .filter(|(a, b)| (0..3).any(|k| i16::from(a[k]).abs_diff(i16::from(b[k])) > 20))
         .count();
     assert!(changed > 2000, "the barn: {changed} pixels");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn the_editor_draws_the_slabs_drawn() {
+    let gpu = wanderdelve_render::Gpu::headless().unwrap();
+    let mut renderer = wanderdelve_render::Renderer::new(&gpu);
+    let bare = barn_view(None, &mut renderer, &gpu);
+    let room: fn(&mut Editing) = |e| {
+        let roof = wanderdelve_edit::slab_shapes::Roof {
+            style: "gable".into(),
+            pitch: 35.0,
+            overhang: 2.0,
+            ridge: None,
+            rising: None,
+        };
+        let draw = wanderdelve_edit::slabs::Draw::Room {
+            a: [1970.0, 10.0, 2900.0],
+            b: [2130.0, 10.0, 3000.0],
+            yaw: 0.0,
+            height: 20.0,
+            roof: Some(roof),
+        };
+        let stuff = wanderdelve_edit::slab_shapes::Stuff {
+            thickness: 1.0,
+            surface: serde_json::json!("brick"),
+        };
+        e.draw_slabs(&draw, &stuff, false).unwrap();
+    };
+    let built = barn_view(Some(room), &mut renderer, &gpu);
+    if let Ok(path) = std::env::var("WANDERDELVE_SHOT") {
+        built.save(format!("{path}-room.png")).unwrap();
+    }
+    let changed = built
+        .pixels()
+        .zip(bare.pixels())
+        .filter(|(a, b)| (0..3).any(|k| i16::from(a[k]).abs_diff(i16::from(b[k])) > 20))
+        .count();
+    assert!(changed > 1000, "the room: {changed} pixels");
 }

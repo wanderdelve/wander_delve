@@ -127,6 +127,7 @@ impl Editing {
             plans: building::Plans::default(),
         };
         editing.show_structures();
+        editing.show_slabs();
         Ok(editing)
     }
 
@@ -291,6 +292,7 @@ impl Editing {
             .edit_all(|ground, placed| history.undo(ground, placed, records));
         self.rows_changed = true;
         self.show_structures();
+        self.show_slabs();
     }
 
     /// Does again the latest stroke undone.
@@ -307,6 +309,7 @@ impl Editing {
             .edit_all(|ground, placed| history.redo(ground, placed, records));
         self.rows_changed = true;
         self.show_structures();
+        self.show_slabs();
     }
 
     pub fn can_undo(&self) -> bool {

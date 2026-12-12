@@ -337,7 +337,6 @@ impl Editing {
         }
         now.extend(added.iter().cloned());
         self.put_rows(SLABS, &now, &gone)?;
-        self.show_slabs();
         Ok(added)
     }
 
@@ -362,9 +361,7 @@ impl Editing {
                 return Err(format!("slab {} {p}", s.id()));
             }
         }
-        self.put_rows(SLABS, now, gone)?;
-        self.show_slabs();
-        Ok(())
+        self.put_rows(SLABS, now, gone)
     }
 
     /// Moves the slabs with ids `ids` by `by`, [dx, dy, dz], turning them `turn` degrees together
@@ -517,8 +514,16 @@ impl Editing {
         self.put_slabs(&raised, &[])
     }
 
-    /// Hands the slabs to whatever draws the ground, which draws those that changed again.
-    pub fn show_slabs(&mut self) {}
+    /// Hands the slabs to whatever draws the ground, which draws those that changed again. One
+    /// the game can't read is left out.
+    pub fn show_slabs(&mut self) {
+        let slabs = self
+            .slabs()
+            .into_iter()
+            .filter_map(|s| Slab::read(serde_json::to_value(s).ok()?).ok())
+            .collect();
+        self.terrain.set_slabs(slabs);
+    }
 }
 
 /// Whether two slabs are near enough that one might reach the other.

@@ -438,6 +438,7 @@ impl Editing {
         }
         self.rows_changed = true;
         self.show_structures();
+        self.show_slabs();
         Ok(())
     }
 

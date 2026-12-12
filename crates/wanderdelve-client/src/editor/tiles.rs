@@ -79,6 +79,10 @@ impl TileSource for Tiles {
         self.terrain.plate_structures(px, pz)
     }
 
+    fn plate_slabs(&self, px: i64, pz: i64) -> Vec<wanderdelve_ground::Slab> {
+        self.terrain.plate_slabs(px, pz)
+    }
+
     fn ground_height(&self, x: f64, z: f64) -> Option<f64> {
         self.terrain.height_at(x, z)
     }
