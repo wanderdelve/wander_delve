@@ -166,3 +166,21 @@ fn a_planting_can_be_worked_on_another_thread() {
     let (_, placed) = editing.plant(grown);
     assert_eq!(self::placed(&editing).len(), placed);
 }
+
+#[test]
+fn the_objects_make_a_library_of_shelves_a_variant_set_one_tile() {
+    let (_dir, mut editing) = wooded();
+    let objects = editing.objects().unwrap();
+    let library = objects.library();
+    let names: Vec<(&str, &str)> = library
+        .iter()
+        .map(|s| (s.package.as_str(), s.name.as_str()))
+        .collect();
+    assert_eq!(names, [("bio", "stones"), ("bio", "trees")]);
+    assert_eq!(library[1].tiles.len(), 1);
+    assert_eq!(library[1].tiles[0].name, "fir");
+    assert_eq!(library[1].tiles[0].kinds, ["bio:fir1", "bio:fir2"]);
+    assert_eq!(library[0].tiles[0].name, "rock");
+    assert_eq!(objects.variants("bio:fir1"), ["bio:fir1", "bio:fir2"]);
+    assert!(objects.variants("bio:rock").is_empty());
+}

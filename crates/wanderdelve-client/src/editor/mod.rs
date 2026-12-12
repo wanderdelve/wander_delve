@@ -3,7 +3,7 @@
 //! them (`brush`), the ridge being shaped (`ridge`) and the tool's clicks and drags on it
 //! (`ridge_tool`), where water runs (`flow`), a polygon laid on the ground for tools that work on
 //! an area (`polygon`), what the tools on the screen need of the view (`view`), and the overlay
-//! over ground too steep to walk (`steep`), the Biome tool (`biome_tool`), the Paint tool (`paint_tool`), the Grow tool (`grow_tool`), and where brushes held down dab
+//! over ground too steep to walk (`steep`), the Biome tool (`biome_tool`), the Paint tool (`paint_tool`), the Grow tool (`grow_tool`), the Object tool (`object_tool`), and where brushes held down dab
 //! (`dabs`). The editor's model is `wanderdelve_edit`'s.
 
 pub mod biome_tool;
@@ -20,6 +20,9 @@ pub mod fly;
 #[cfg(test)]
 mod fly_tests;
 pub mod grow_tool;
+pub mod object_tool;
+#[cfg(test)]
+mod object_tool_tests;
 pub mod paint_tool;
 #[cfg(test)]
 mod paint_tool_tests;

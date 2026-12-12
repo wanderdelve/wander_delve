@@ -46,6 +46,25 @@ pub struct Objects {
     footprints: HashMap<String, Footprint>,
     heights: HashMap<String, f64>,
     trees: HashSet<String>,
+    /// Each kind's name and collection, `<slug>:<collection>`, as its metadata gives them.
+    names: HashMap<String, String>,
+    collection_of: HashMap<String, String>,
+}
+
+/// A collection of objects as a library shows it: its name, its package, and its tiles in order
+/// of name.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Shelf {
+    pub name: String,
+    pub package: String,
+    pub tiles: Vec<Tile>,
+}
+
+/// A tile on a library's shelf: one object, or a variant set's kinds, under one name.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tile {
+    pub name: String,
+    pub kinds: Vec<String>,
 }
 
 impl Objects {
@@ -63,9 +82,18 @@ impl Objects {
                     out.sets.entry(key.clone()).or_default().push(kind.clone());
                     out.set_of.insert(kind.clone(), key);
                 }
-                if l.meta.get("collection").and_then(|c| c.as_str()) == Some("trees") {
+                let collection = l
+                    .meta
+                    .get("collection")
+                    .and_then(|c| c.as_str())
+                    .unwrap_or("other");
+                if collection == "trees" {
                     out.trees.insert(kind.clone());
                 }
+                out.collection_of
+                    .insert(kind.clone(), format!("{slug}:{collection}"));
+                let name = l.meta.get("name").and_then(|n| n.as_str()).unwrap_or(&l.id);
+                out.names.insert(kind.clone(), name.to_string());
                 let asset = wanderdelve_source::assets::read_one(&member.folder, "objects", &l.id)
                     .map_err(|e| e.to_string())?;
                 let entry = asset.and_then(|a| serde_json::from_slice::<KindEntry>(&a.bytes).ok());
@@ -110,6 +138,49 @@ impl Objects {
 
     pub fn is_tree(&self, kind: &str) -> bool {
         self.trees.contains(kind)
+    }
+
+    /// Kind `kind`'s name, or the kind itself for one no package has.
+    pub fn name<'a>(&'a self, kind: &'a str) -> &'a str {
+        self.names.get(kind).map_or(kind, String::as_str)
+    }
+
+    /// The other kinds in kind `kind`'s variant set, if it's in one.
+    pub fn variants(&self, kind: &str) -> &[String] {
+        self.set_of.get(kind).map_or(&[], |set| self.sets[set].as_slice())
+    }
+
+    /// The objects as a library shows them: each package's collections in order, each variant set
+    /// one tile named for its set.
+    pub fn library(&self) -> Vec<Shelf> {
+        let mut shelves: std::collections::BTreeMap<&str, Vec<Tile>> = Default::default();
+        let mut seen = HashSet::new();
+        for (kind, collection) in &self.collection_of {
+            let tile = match self.set_of.get(kind) {
+                Some(set) if seen.insert(set.clone()) => Tile {
+                    name: set.rsplit('/').next().unwrap_or(set).to_string(),
+                    kinds: self.sets[set].clone(),
+                },
+                Some(_) => continue,
+                None => Tile {
+                    name: self.name(kind).to_string(),
+                    kinds: vec![kind.clone()],
+                },
+            };
+            shelves.entry(collection).or_default().push(tile);
+        }
+        shelves
+            .into_iter()
+            .map(|(key, mut tiles)| {
+                tiles.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.kinds.cmp(&b.kinds)));
+                let (package, name) = key.split_once(':').unwrap_or(("", key));
+                Shelf {
+                    name: name.to_string(),
+                    package: package.to_string(),
+                    tiles,
+                }
+            })
+            .collect()
     }
 }
 
