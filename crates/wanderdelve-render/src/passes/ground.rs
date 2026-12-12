@@ -5,7 +5,7 @@ use wanderdelve_ground::{TILE_CELLS, TILE_FT};
 use wgpu::util::DeviceExt;
 
 use crate::ground::cdlod::{self, Bounds, Frustum, Node, Ranges};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use crate::budget::Part;
 use crate::ground::cliffs::{CellReach, CliffVertex, NOT_BROKEN};
@@ -102,6 +102,8 @@ pub struct GroundPass {
     holes_at: [f32; 4],
     /// A tile read but not yet uploaded, for want of time.
     held: Option<Loaded>,
+    /// The tiles changed, each with the generation from which a read of it is fresh.
+    fresh_from: HashMap<(i64, i64), u64>,
     part: Option<Part>,
 }
 
@@ -472,6 +474,7 @@ impl GroundPass {
             nodes: Vec::new(),
             loader: None,
             held: None,
+            fresh_from: HashMap::new(),
             part: None,
         }
     }
@@ -571,9 +574,23 @@ impl Pass for GroundPass {
             self.slots = Slots::new(capacity);
             self.bounds = vec![None; capacity as usize];
             self.held = None;
+            self.fresh_from.clear();
         }
         self.paint.take(prepare.gpu, source.ground_textures());
         let loader = self.loader.as_ref().expect("just made");
+        let changed = source.changed();
+        if !changed.is_empty() {
+            let generation = loader.forget(&changed);
+            let around: HashSet<_> = changed
+                .iter()
+                .flat_map(|&(tx, tz)| (-1..=1).flat_map(move |dz| (-1..=1).map(move |dx| (tx + dx, tz + dz))))
+                .collect();
+            let around: Vec<_> = around.into_iter().collect();
+            self.slots.changed(&around);
+            for tile in around {
+                self.fresh_from.insert(tile, generation);
+            }
+        }
         let at = prepare.camera.at;
         let wanted = within(at.x, at.z, prepare.settings.sight_ft);
         loader.want(&self.slots.update(&wanted));
@@ -586,6 +603,12 @@ impl Pass for GroundPass {
             if !wanted.contains(&loaded.tile) {
                 continue;
             }
+            if let Some(&fresh) = self.fresh_from.get(&loaded.tile) {
+                if loaded.generation < fresh {
+                    continue;
+                }
+                self.fresh_from.remove(&loaded.tile);
+            }
             if !turn.more() {
                 self.held = Some(loaded);
                 break;
@@ -593,7 +616,7 @@ impl Pass for GroundPass {
             match loaded.ready {
                 None => self.slots.missing(loaded.tile),
                 Some(ready) => {
-                    if let Some(slot) = self.slots.take(loaded.tile) {
+                    if let Some(slot) = self.slots.place(loaded.tile) {
                         let arrays = Arrays {
                             heights: &self.heights,
                             colors: &self.colors,

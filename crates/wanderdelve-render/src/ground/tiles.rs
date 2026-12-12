@@ -19,6 +19,12 @@ pub trait TileSource {
     /// Tile (tx, tz) as drawing needs it, or None where there's no tile.
     fn tile(&self, tx: i64, tz: i64) -> Option<DrawnTile>;
 
+    /// The tiles changed since it was last asked, to draw again: an editor's, as it's edited. A
+    /// source that never changes has none.
+    fn changed(&self) -> Vec<(i64, i64)> {
+        Vec::new()
+    }
+
     /// Every platter of the continent, the ground from afar, by where each is.
     fn platters(&self) -> Platters {
         Vec::new()
@@ -308,12 +314,14 @@ pub fn within(x: f32, z: f32, sight_ft: f32) -> Vec<(i64, i64)> {
     out.into_iter().map(|(_, tile)| tile).collect()
 }
 
-/// The slots tiles are kept in, and the tiles known to be missing.
+/// The slots tiles are kept in, the tiles known to be missing, and those kept that have changed
+/// and are to be read again.
 pub struct Slots {
     capacity: u32,
     by_tile: HashMap<(i64, i64), u32>,
     free: Vec<u32>,
     absent: HashSet<(i64, i64)>,
+    stale: HashSet<(i64, i64)>,
 }
 
 impl Slots {
@@ -323,11 +331,13 @@ impl Slots {
             by_tile: HashMap::new(),
             free: (0..capacity).rev().collect(),
             absent: HashSet::new(),
+            stale: HashSet::new(),
         }
     }
 
-    /// Lets go of every tile not in `wanted`, and gives those in it not yet kept or known missing,
-    /// as many as there are free slots, in `wanted`'s order.
+    /// Lets go of every tile not in `wanted`, and gives those in it to read: those kept that have
+    /// changed, then those not yet kept or known missing, as many as there are free slots, each in
+    /// `wanted`'s order.
     pub fn update(&mut self, wanted: &[(i64, i64)]) -> Vec<(i64, i64)> {
         let keep: HashSet<_> = wanted.iter().copied().collect();
         let gone: Vec<_> = self
@@ -342,12 +352,34 @@ impl Slots {
             }
         }
         self.absent.retain(|tile| keep.contains(tile));
-        wanted
+        self.stale.retain(|tile| self.by_tile.contains_key(tile));
+        let stale = wanted.iter().filter(|tile| self.stale.contains(tile));
+        let new = wanted
             .iter()
             .filter(|tile| !self.by_tile.contains_key(tile) && !self.absent.contains(tile))
-            .take(self.free.len())
-            .copied()
-            .collect()
+            .take(self.free.len());
+        stale.chain(new).copied().collect()
+    }
+
+    /// Notes that these tiles have changed: those kept are read again into the slots they have,
+    /// drawn as they were till then, and those known missing are asked for again.
+    pub fn changed(&mut self, tiles: &[(i64, i64)]) {
+        for tile in tiles {
+            self.absent.remove(tile);
+            if self.by_tile.contains_key(tile) {
+                self.stale.insert(*tile);
+            }
+        }
+    }
+
+    /// The slot for tile `tile` read: the one it has, read again, or a free one, or none if every
+    /// slot's taken.
+    pub fn place(&mut self, tile: (i64, i64)) -> Option<u32> {
+        if let Some(&slot) = self.by_tile.get(&tile) {
+            self.stale.remove(&tile);
+            return Some(slot);
+        }
+        self.take(tile)
     }
 
     /// Gives tile a slot, or none if every slot's taken.
@@ -357,8 +389,13 @@ impl Slots {
         Some(slot)
     }
 
-    /// Notes that tile has no ground, so it isn't asked for again while it's wanted.
+    /// Notes that tile has no ground, so it isn't asked for again while it's wanted. One kept that
+    /// has none now lets its slot go.
     pub fn missing(&mut self, tile: (i64, i64)) {
+        if let Some(slot) = self.by_tile.remove(&tile) {
+            self.free.push(slot);
+        }
+        self.stale.remove(&tile);
         self.absent.insert(tile);
     }
 

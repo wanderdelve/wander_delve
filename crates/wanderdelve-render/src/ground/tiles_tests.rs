@@ -50,3 +50,38 @@ fn a_placed_objects_height_is_its_kinds_which_its_scale_scales_once() {
         );
     }
 }
+
+#[test]
+fn a_kept_tile_that_changed_is_read_again_into_its_own_slot() {
+    let mut slots = Slots::new(2);
+    let wanted = [(0, 0), (1, 0), (2, 0)];
+    slots.update(&wanted);
+    assert_eq!(slots.take((0, 0)), Some(0));
+    assert_eq!(slots.take((1, 0)), Some(1));
+    assert_eq!(slots.update(&wanted), Vec::<(i64, i64)>::new(), "no slot is free");
+
+    slots.changed(&[(1, 0), (9, 9)]);
+    assert_eq!(
+        slots.update(&wanted),
+        [(1, 0)],
+        "read again though no slot is free"
+    );
+    assert_eq!(slots.place((1, 0)), Some(1));
+    assert_eq!(slots.update(&wanted), Vec::<(i64, i64)>::new());
+}
+
+#[test]
+fn a_tile_known_missing_that_changed_is_asked_for_and_one_kept_gone_lets_its_slot_go() {
+    let mut slots = Slots::new(2);
+    let wanted = [(0, 0), (1, 0)];
+    slots.update(&wanted);
+    assert_eq!(slots.take((0, 0)), Some(0));
+    slots.missing((1, 0));
+    assert_eq!(slots.update(&wanted), Vec::<(i64, i64)>::new());
+
+    slots.changed(&[(0, 0), (1, 0)]);
+    assert_eq!(slots.update(&wanted), [(0, 0), (1, 0)]);
+    slots.missing((0, 0));
+    assert_eq!(slots.kept().count(), 0);
+    assert_eq!(slots.place((1, 0)), Some(0));
+}

@@ -114,3 +114,59 @@ fn unpainted_tiles_take_paint_from_their_features_the_sea_off_the_tiles_making_s
     assert_ne!(rgb(0, 30), rgb(30, 30));
     assert_eq!(rgb(30, 30), rgb(40, 50));
 }
+
+/// Flat ground whose heights can be changed, by tile.
+#[derive(Default)]
+struct Changing {
+    heights: Mutex<std::collections::HashMap<(i64, i64), f32>>,
+}
+
+impl TileSource for Changing {
+    fn tile(&self, tx: i64, tz: i64) -> Option<DrawnTile> {
+        let h = *self.heights.lock().unwrap().get(&(tx, tz)).unwrap_or(&0.0);
+        Some(DrawnTile {
+            biomes: wanderdelve_ground::Biomes::stock(),
+            heights: vec![h; CELL_CORNERS * CELL_CORNERS],
+            terrain: vec![0; TILE_CELLS * TILE_CELLS],
+            level: None,
+            kind: Vec::new(),
+            flow: None,
+            paint: None,
+            mouth: None,
+            road: None,
+        })
+    }
+}
+
+#[test]
+fn a_tile_forgotten_is_read_afresh_and_its_neighbours_with_it() {
+    let source = Arc::new(Changing::default());
+    let loader = Loader::new(source.clone());
+    loader.want(&[(0, 0), (1, 0)]);
+    let first = drain(&loader);
+    assert!(first.iter().all(|l| l.generation == 0));
+
+    source.heights.lock().unwrap().insert((0, 0), 5.0);
+    let fresh = loader.forget(&[(0, 0)]);
+    assert_eq!(fresh, 1);
+    loader.want(&[(0, 0), (1, 0)]);
+    let again = drain(&loader);
+    assert!(again.iter().all(|l| l.generation >= fresh));
+    let own = again
+        .iter()
+        .find(|l| l.tile == (0, 0))
+        .unwrap()
+        .ready
+        .as_ref()
+        .unwrap();
+    assert_eq!(own.heights[crate::ground::loader::BORDERED + 1], 5.0);
+    let east = again
+        .iter()
+        .find(|l| l.tile == (1, 0))
+        .unwrap()
+        .ready
+        .as_ref()
+        .unwrap();
+    // Its border to the west is the changed tile's edge.
+    assert_eq!(east.heights[crate::ground::loader::BORDERED], 5.0);
+}

@@ -79,6 +79,15 @@ impl<'a> Cache<'a> {
         }
     }
 
+    /// Lets go of these tiles' reads.
+    fn forget(&mut self, tiles: &HashSet<(i64, i64)>) {
+        if tiles.is_empty() {
+            return;
+        }
+        self.tiles.retain(|(t, _)| !tiles.contains(t));
+        self.painted.retain(|(t, _)| !tiles.contains(t));
+    }
+
     /// A tile as the source has it.
     fn read(&mut self, tile: (i64, i64)) -> Read {
         if let Some(read) = kept(&mut self.tiles, tile) {
@@ -189,6 +198,8 @@ pub fn bordered<'a>(heights: &[f32], around: impl Fn(i64, i64) -> Option<&'a [f3
 pub struct Loaded {
     pub tile: (i64, i64),
     pub ready: Option<Ready>,
+    /// How many times tiles had been forgotten when it was read (`Loader::forget`).
+    pub generation: u64,
 }
 
 /// Where a source and its tiles share their work.
@@ -201,6 +212,10 @@ struct Queue {
     reading: HashSet<(i64, i64)>,
     /// How many tiles read haven't been taken yet.
     waiting: usize,
+    /// Tiles changed, whose reads the worker lets go of before it reads another.
+    forgotten: HashSet<(i64, i64)>,
+    /// How many times tiles have been forgotten.
+    generation: u64,
     stop: bool,
 }
 
@@ -248,6 +263,22 @@ impl Loader {
         wake.notify_one();
     }
 
+    /// Forgets these tiles as read, since they've changed, so they're read afresh when next
+    /// wanted, and their neighbours too, whose edges and paint are joined to them. Gives the
+    /// generation from which a tile read is fresh: one read before it is out of date.
+    pub fn forget(&self, tiles: &[(i64, i64)]) -> u64 {
+        let mut queue = self.queue.0.lock().expect("the ground's queue");
+        for &(tx, tz) in tiles {
+            for dz in -1..=1 {
+                for dx in -1..=1 {
+                    queue.forgotten.insert((tx + dx, tz + dz));
+                }
+            }
+        }
+        queue.generation += 1;
+        queue.generation
+    }
+
     /// A tile read, if one's done.
     pub fn next(&self) -> Option<Loaded> {
         let loaded = self.done.try_recv().ok()?;
@@ -279,7 +310,7 @@ fn work(source: &dyn TileSource, queue: &(Mutex<Queue>, Condvar), done: &Sender<
     let (lock, wake) = queue;
     let mut cache = Cache::new(source);
     loop {
-        let tile = {
+        let (tile, generation) = {
             let mut queue = lock.lock().expect("the ground's queue");
             loop {
                 if queue.stop {
@@ -287,7 +318,9 @@ fn work(source: &dyn TileSource, queue: &(Mutex<Queue>, Condvar), done: &Sender<
                 }
                 if let Some(tile) = queue.wanted.pop_front() {
                     queue.reading.insert(tile);
-                    break tile;
+                    let forgotten = std::mem::take(&mut queue.forgotten);
+                    cache.forget(&forgotten);
+                    break (tile, queue.generation);
                 }
                 queue = wake.wait(queue).expect("the ground's queue");
             }
@@ -296,7 +329,11 @@ fn work(source: &dyn TileSource, queue: &(Mutex<Queue>, Condvar), done: &Sender<
         // Counted as waiting before it's sent, and sent before it's no longer reading, so a loader
         // that's not busy has nothing to come and nothing left untaken.
         lock.lock().expect("the ground's queue").waiting += 1;
-        let sent = done.send(Loaded { tile, ready });
+        let sent = done.send(Loaded {
+            tile,
+            ready,
+            generation,
+        });
         lock.lock().expect("the ground's queue").reading.remove(&tile);
         if sent.is_err() {
             return;
