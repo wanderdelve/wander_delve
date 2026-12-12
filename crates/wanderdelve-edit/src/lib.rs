@@ -26,6 +26,9 @@ mod ops_tests;
 pub mod ridge;
 #[cfg(test)]
 mod ridge_tests;
+pub mod surface;
+#[cfg(test)]
+mod surface_tests;
 pub mod terrain;
 #[cfg(test)]
 mod terrain_tests;
@@ -52,6 +55,8 @@ pub struct Editing {
     history: History,
     /// The stroke a tool is making, kept in the history when it ends.
     stroke: Option<Stroke>,
+    /// The Land's biomes, once read.
+    surface: Option<surface::Surface>,
 }
 
 impl Editing {
@@ -84,6 +89,7 @@ impl Editing {
             terrain: Arc::new(Terrain::new(ground)),
             history: History::default(),
             stroke: None,
+            surface: None,
         })
     }
 
@@ -272,6 +278,7 @@ impl Editing {
             let written = land.write(&folder);
             std::mem::swap(&mut land.ground, ground);
             written.map_err(|e| e.to_string())
-        })
+        })?;
+        self.save_biomes(&folder)
     }
 }

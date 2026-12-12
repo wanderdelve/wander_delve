@@ -1,0 +1,181 @@
+use std::path::{Path, PathBuf};
+
+use serde_json::json;
+use wanderdelve_source::land::{Chunk, Land, UNPAINTED};
+use wanderdelve_source::manifest::Dependency;
+use wanderdelve_source::{Manifest, Package};
+
+use super::Editing;
+use crate::biomes::climate::{Area, Climate};
+use crate::biomes::kinds::Kind;
+use crate::biomes::paint::{Only, Shape};
+
+/// A package of biomes, "bio", in `dir`, each with the tags given.
+fn biomes(dir: &Path) {
+    let root = dir.join("bio");
+    std::fs::create_dir_all(root.join("assets/biomes")).unwrap();
+    let manifest = json!({"slug": "bio", "name": "Bio", "version": "1.0.0", "format": 1});
+    std::fs::write(root.join("package.json"), manifest.to_string()).unwrap();
+    let biome = |id: &str, tags: &[&str], subs: serde_json::Value| {
+        let meta = json!({"name": id, "file": format!("{id}.biome.json")});
+        std::fs::write(root.join(format!("assets/biomes/{id}.json")), meta.to_string()).unwrap();
+        let def = json!({"name": id, "tags": tags, "color": "#808080", "ground": {}, "water": null,
+            "clutter": [], "subBiomes": subs});
+        std::fs::write(
+            root.join(format!("assets/biomes/{id}.biome.json")),
+            def.to_string(),
+        )
+        .unwrap();
+    };
+    biome("grass", &["flat", "temperate"], json!([]));
+    biome("crag", &["steep", "temperate"], json!([]));
+    biome("snow", &["flat", "cold"], json!([]));
+    biome("woods", &["woods"], json!([{"id": 1, "name": "sparse"}]));
+}
+
+/// A Land package needing "bio", one flat chunk at 10 ft with nothing painted, and the folder its
+/// packages are installed in.
+fn package() -> (tempfile::TempDir, PathBuf) {
+    let dir = tempfile::tempdir().unwrap();
+    let installed = dir.path().join("installed");
+    biomes(&installed);
+    let mut manifest = Manifest::new("hills", "Hills");
+    manifest.dependencies.push(Dependency {
+        slug: "bio".into(),
+        version: Some("1.0.0".parse().unwrap()),
+        hash: None,
+    });
+    let mut package = Package::new(manifest);
+    let mut land = Land::new("main").unwrap();
+    land.ground.insert(0, 0, Chunk::flat(40));
+    package.lands.insert("main".into(), land);
+    package.write(&dir.path().join("hills")).unwrap();
+    (dir, installed)
+}
+
+/// The Land open to edit, its biomes read and its cells baked.
+fn open(dir: &tempfile::TempDir, installed: &Path) -> Editing {
+    let mut editing = Editing::open(&dir.path().join("hills"), None).unwrap();
+    editing.read_biomes(&[installed.to_path_buf()]).unwrap();
+    editing.bake_biomes().unwrap();
+    editing.end_stroke();
+    editing
+}
+
+fn terrain(editing: &Editing, x: f64, z: f64) -> u16 {
+    editing
+        .terrain()
+        .read(|g| g.terrain((x / 8.0) as i64, (z / 8.0) as i64))
+        .unwrap()
+}
+
+#[test]
+fn reading_the_biomes_picks_each_climates_and_bakes_unpainted_ground_with_them() {
+    let (dir, installed) = package();
+    let mut editing = Editing::open(&dir.path().join("hills"), None).unwrap();
+    editing.read_biomes(std::slice::from_ref(&installed)).unwrap();
+    assert_eq!(
+        editing.picked(Climate::Temperate, Kind::Flat).as_deref(),
+        Some("bio:grass")
+    );
+    assert_eq!(
+        editing.picked(Climate::Cold, Kind::Flat).as_deref(),
+        Some("bio:snow")
+    );
+    assert_eq!(editing.climate(), Climate::Temperate);
+    assert_eq!(
+        editing.fitting_biomes(Climate::Temperate, Kind::Steep),
+        ["bio:crag"]
+    );
+    assert_eq!(editing.biome_names().len(), 4);
+    assert_eq!(
+        editing.bake_biomes().unwrap(),
+        512 * 512,
+        "every cell was 0, the first listed"
+    );
+    let grass = editing.biome_code("bio:grass", false).unwrap();
+    assert_eq!(terrain(&editing, 100.0, 100.0), grass);
+    assert_ne!(grass, 0, "climates are listed in order, cold's first");
+    editing.save().unwrap();
+    let list = std::fs::read_to_string(dir.path().join("hills/lands/main/biomes.json")).unwrap();
+    assert!(list.contains("bio:grass") && list.contains("bio:crag"), "{list}");
+}
+
+#[test]
+fn painting_a_biome_bakes_the_cells_round_it_and_undoes_whole() {
+    let (dir, installed) = package();
+    let mut editing = open(&dir, &installed);
+    let circle = Shape::Circle {
+        at: [2048.0, 2048.0],
+        radius: 600.0,
+    };
+    let painted = editing
+        .paint_biome(&circle, &Only::default(), Some(("bio:woods", false)))
+        .unwrap();
+    assert!(painted > 250);
+    let woods = editing.biome_code("bio:woods", false).unwrap();
+    assert_eq!(terrain(&editing, 2048.0, 2048.0), woods);
+    assert_ne!(terrain(&editing, 200.0, 200.0), woods);
+    editing.undo();
+    assert_ne!(terrain(&editing, 2048.0, 2048.0), woods);
+    assert_eq!(editing.terrain().read(|g| g.seed(32, 32)), Some(UNPAINTED));
+    editing.redo();
+    let sparse = Shape::Circle {
+        at: [2048.0, 2048.0],
+        radius: 450.0,
+    };
+    editing
+        .paint_biome(&sparse, &Only::default(), Some(("bio:woods", true)))
+        .unwrap();
+    assert_eq!(terrain(&editing, 2048.0, 2048.0), woods + 1);
+    editing.paint_biome(&circle, &Only::default(), None).unwrap();
+    assert_ne!(
+        terrain(&editing, 2048.0, 2048.0) / 16,
+        woods / 16,
+        "erased back to its climate's"
+    );
+    assert!(
+        editing
+            .paint_biome(&circle, &Only::default(), Some(("bio:moss", false)))
+            .is_err()
+    );
+    assert!(
+        editing.biome_code("bio:grass", true).is_err(),
+        "grass has no sparse ground"
+    );
+}
+
+#[test]
+fn climates_and_their_areas_change_unpainted_ground() {
+    let (dir, installed) = package();
+    let mut editing = open(&dir, &installed);
+    let snow = editing.biome_code("bio:snow", false).unwrap();
+    let east = Area {
+        climate: Climate::Cold,
+        points: vec![
+            (3000.0, -500.0),
+            (5000.0, -500.0),
+            (5000.0, 5000.0),
+            (3000.0, 5000.0),
+        ],
+    };
+    let id = editing.add_climate_area(east).unwrap();
+    assert_eq!(terrain(&editing, 3900.0, 2048.0), snow);
+    assert_ne!(terrain(&editing, 500.0, 2048.0), snow);
+    assert_eq!(editing.climate_areas().len(), 1);
+    editing.remove_climate_area(&id).unwrap();
+    assert_ne!(terrain(&editing, 3900.0, 2048.0), snow);
+    assert!(editing.remove_climate_area(&id).is_err());
+    editing.set_climate(Climate::Cold).unwrap();
+    assert_eq!(terrain(&editing, 500.0, 2048.0), snow);
+    editing.set_pick(Climate::Cold, Kind::Flat, "bio:woods").unwrap();
+    let woods = editing.biome_code("bio:woods", false).unwrap();
+    assert_eq!(terrain(&editing, 500.0, 2048.0), woods);
+    assert!(editing.set_pick(Climate::Cold, Kind::Flat, "bio:moss").is_err());
+    editing.save().unwrap();
+    let land = std::fs::read_to_string(dir.path().join("hills/lands/main/land.json")).unwrap();
+    assert!(
+        land.contains("\"climate\": \"cold\"") && land.contains("bio:woods"),
+        "{land}"
+    );
+}

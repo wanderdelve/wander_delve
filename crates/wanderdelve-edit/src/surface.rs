@@ -1,0 +1,325 @@
+//! The Land's biomes as the editor changes them: painting biomes on squares, its climates and
+//! their picks, and working its cells' terrain out again from them, each with undo.
+
+use std::path::PathBuf;
+
+use serde_json::{Value, json};
+use wanderdelve_ground::biome_assets::{BiomeAsset, biome_assets};
+use wanderdelve_source::PackageSet;
+use wanderdelve_source::edit::{SQUARE_CELLS, Square};
+use wanderdelve_source::files::Folder;
+use wanderdelve_source::land::{Land, UNPAINTED};
+
+use crate::Editing;
+use crate::biomes::bake::{Automatic, bake};
+use crate::biomes::climate::{Area, Climate};
+use crate::biomes::kinds::Kind;
+use crate::biomes::land as kept;
+use crate::biomes::paint::{Only, Shape};
+use crate::biomes::seeds::{PAINTED, SeedMap};
+
+/// What the editor knows of the Land's biomes.
+#[derive(Debug, Default)]
+pub struct Surface {
+    /// The Land's `biomes.json`: the biomes its cells keep, by place.
+    list: Vec<Option<String>>,
+    /// Every biome its packages have.
+    assets: Vec<BiomeAsset>,
+    /// Whether the list's changed since it was read or saved.
+    listed: bool,
+}
+
+/// A tile, (tx, tz).
+type Tile = (i64, i64);
+
+impl Editing {
+    /// Reads the biomes the package is played among, from the installed packages in folders
+    /// `packages`, and its Land's list, and picks a biome for each climate and kind of ground
+    /// that has none.
+    pub fn read_biomes(&mut self, packages: &[PathBuf]) -> Result<(), String> {
+        let set = PackageSet::among(&self.folder, packages).map_err(|e| e.to_string())?;
+        let assets = biome_assets(&set)?;
+        let folder = Folder::open(&self.folder).map_err(|e| e.to_string())?;
+        let path = format!("lands/{}/biomes.json", self.land);
+        let list = match folder.read(&path).map_err(|e| e.to_string())? {
+            Some(bytes) => {
+                let value: Value = serde_json::from_slice(&bytes).map_err(|e| format!("{path}: {e}"))?;
+                serde_json::from_value(value["biomes"].clone()).map_err(|e| format!("{path}: {e}"))?
+            }
+            None => Vec::new(),
+        };
+        let key = self.land.clone();
+        kept::pick_missing(&mut self.land_mut().settings, &key, &assets);
+        self.surface = Some(Surface {
+            list,
+            assets,
+            listed: false,
+        });
+        Ok(())
+    }
+
+    fn land_mut(&mut self) -> &mut Land {
+        self.package
+            .lands
+            .get_mut(&self.land)
+            .expect("the Land being edited")
+    }
+
+    fn land_ref(&self) -> &Land {
+        &self.package.lands[&self.land]
+    }
+
+    fn surface(&mut self) -> Result<&mut Surface, String> {
+        self.surface
+            .as_mut()
+            .ok_or_else(|| "the biomes haven't been read".to_string())
+    }
+
+    /// The biomes the package is played among, by name.
+    pub fn biome_names(&self) -> Vec<String> {
+        let assets = self.surface.as_ref().map(|s| &s.assets[..]).unwrap_or_default();
+        assets.iter().map(|a| a.name.clone()).collect()
+    }
+
+    /// The biomes that fit `climate` and `kind`, by name.
+    pub fn fitting_biomes(&self, climate: Climate, kind: Kind) -> Vec<String> {
+        let assets = self.surface.as_ref().map(|s| &s.assets[..]).unwrap_or_default();
+        kept::fitting(assets, climate, kind)
+            .into_iter()
+            .map(String::from)
+            .collect()
+    }
+
+    /// Biome `name`'s terrain code, its sparse ground's if `sparse`, putting it on the Land's list
+    /// if it isn't.
+    pub fn biome_code(&mut self, name: &str, sparse: bool) -> Result<u16, String> {
+        let surface = self.surface()?;
+        let Some(asset) = surface.assets.iter().find(|a| a.name == name) else {
+            return Err(format!("no package here has biome {name}"));
+        };
+        let sub = if sparse {
+            let subs = asset.definition.get("subBiomes").and_then(Value::as_array);
+            let id = subs.into_iter().flatten().find_map(|s| {
+                (s.get("name").and_then(Value::as_str) == Some("sparse")).then(|| s.get("id")?.as_u64())?
+            });
+            id.ok_or_else(|| format!("{name} has no sparse ground"))? as u16
+        } else {
+            0
+        };
+        let place = match surface.list.iter().position(|n| n.as_deref() == Some(name)) {
+            Some(p) => p,
+            None => {
+                surface.list.push(Some(name.to_string()));
+                surface.listed = true;
+                surface.list.len() - 1
+            }
+        };
+        Ok((place * 16) as u16 + sub)
+    }
+
+    /// What ground nobody painted takes, as the Land has it now.
+    pub fn automatic(&mut self) -> Result<Automatic, String> {
+        let land = &self.package.lands[&self.land];
+        let surface = self.surface.as_mut().ok_or("the biomes haven't been read")?;
+        let before = surface.list.len();
+        let auto = kept::automatic(&land.settings, &land.records, &mut surface.list, &surface.assets);
+        surface.listed |= surface.list.len() != before;
+        Ok(auto)
+    }
+
+    /// Paints biome `biome` on the squares `shape` covers that `only` allows, or, for None, takes
+    /// away what's painted there, as part of the stroke being made, and works the cells round
+    /// them out again. How many squares it painted.
+    pub fn paint_biome(
+        &mut self,
+        shape: &Shape,
+        only: &Only,
+        biome: Option<(&str, bool)>,
+    ) -> Result<usize, String> {
+        let squares = self.terrain.read(|ground| shape.squares(ground, only))?;
+        let code = match biome {
+            Some((name, sparse)) => self.biome_code(name, sparse)?,
+            None => UNPAINTED,
+        };
+        let auto = self.automatic()?;
+        let stroke = self.stroke.get_or_insert_with(Default::default);
+        self.terrain.edit(|ground| {
+            let mut changed = Vec::new();
+            for &(sx, sz) in &squares {
+                if ground.seed(sx, sz) != Some(code) && stroke.set_seed(ground, (sx, sz), code) {
+                    changed.push((sx * SQUARE_CELLS, sz * SQUARE_CELLS));
+                }
+            }
+            changed
+        });
+        if let Some((from, to)) = reached(&squares) {
+            self.bake_tiles(&auto, from, to);
+        }
+        Ok(squares.len())
+    }
+
+    /// Works out again the terrain of every cell of the Land, as part of the stroke being made.
+    /// How many cells changed.
+    pub fn bake_biomes(&mut self) -> Result<usize, String> {
+        let auto = self.automatic()?;
+        let chunks: Vec<(i32, i32)> = self.terrain.read(|g| g.chunks().collect());
+        let tiles = (wanderdelve_source::grid::CELLS / wanderdelve_ground::TILE_CELLS) as i64;
+        let mut changed = 0;
+        for (cx, cz) in chunks {
+            let from = (i64::from(cx) * tiles, i64::from(cz) * tiles);
+            changed += self.bake_tiles(&auto, from, (from.0 + tiles, from.1 + tiles));
+        }
+        Ok(changed)
+    }
+
+    /// Works out again the terrain of tiles `from` to before `to`, as part of the stroke being
+    /// made; how many cells changed.
+    fn bake_tiles(&mut self, auto: &Automatic, from: Tile, to: Tile) -> usize {
+        let changes = self.terrain.read(|ground| bake(ground, auto, from, to));
+        let stroke = self.stroke.get_or_insert_with(Default::default);
+        self.terrain.edit(|ground| {
+            changes
+                .iter()
+                .filter(|&&(at, t)| stroke.set_terrain(ground, at, t))
+                .map(|&(at, _)| at)
+                .collect()
+        });
+        changes.len()
+    }
+
+    /// The Land's climate where no area says another.
+    pub fn climate(&self) -> Climate {
+        kept::climate(&self.land_ref().settings)
+    }
+
+    /// The biome picked for `climate` and `kind`, by name.
+    pub fn picked(&self, climate: Climate, kind: Kind) -> Option<String> {
+        kept::pick(&self.land_ref().settings, climate, kind).map(String::from)
+    }
+
+    /// The Land's climate areas, by id.
+    pub fn climate_areas(&self) -> Vec<(String, Area)> {
+        let records = &self.land_ref().records;
+        records
+            .of(kept::AREAS)
+            .filter_map(|(id, r)| {
+                let mut one = wanderdelve_source::records::Records::default();
+                one.insert(kept::AREAS, id, r.clone()).ok()?;
+                kept::areas(&one).pop().map(|a| (id.to_string(), a))
+            })
+            .collect()
+    }
+
+    /// Sets the Land's climate where no area says another, and works its cells out again. Undo
+    /// doesn't take back a change to climates.
+    pub fn set_climate(&mut self, climate: Climate) -> Result<usize, String> {
+        self.land_mut()
+            .settings
+            .insert("climate".into(), json!(climate.name()));
+        self.rebake_for_climates()
+    }
+
+    /// Picks `biome` for `climate` and `kind`, and works the Land's cells out again. Undo doesn't
+    /// take back a change to climates.
+    pub fn set_pick(&mut self, climate: Climate, kind: Kind, biome: &str) -> Result<usize, String> {
+        if !self.biome_names().iter().any(|n| n == biome) {
+            return Err(format!("no package here has biome {biome}"));
+        }
+        kept::set_pick(&mut self.land_mut().settings, climate, kind, biome);
+        self.rebake_for_climates()
+    }
+
+    /// Works the Land's cells out again after its climates changed, outside undo, since undo
+    /// doesn't take back the climates.
+    fn rebake_for_climates(&mut self) -> Result<usize, String> {
+        self.end_stroke();
+        let changed = self.bake_biomes();
+        self.stroke = None;
+        changed
+    }
+
+    /// Adds a climate area, and works the cells round it out again; its id.
+    pub fn add_climate_area(&mut self, area: Area) -> Result<String, String> {
+        if area.points.len() < 3 {
+            return Err("give three points or more round the area".into());
+        }
+        let records = &self.land_ref().records;
+        let id = (1..)
+            .map(|n| format!("climate{n}"))
+            .find(|id| records.get(kept::AREAS, id).is_none())
+            .expect("a free id");
+        let record = kept::area_record(&area);
+        self.land_mut()
+            .records
+            .insert(kept::AREAS, &id, record)
+            .map_err(|e| e.to_string())?;
+        self.bake_area(&area)?;
+        Ok(id)
+    }
+
+    /// Takes away climate area `id`, and works the cells round it out again.
+    pub fn remove_climate_area(&mut self, id: &str) -> Result<(), String> {
+        let Some(area) = self
+            .climate_areas()
+            .into_iter()
+            .find(|(i, _)| i == id)
+            .map(|(_, a)| a)
+        else {
+            return Err(format!("the Land has no climate area {id}"));
+        };
+        self.land_mut().records.remove(kept::AREAS, id);
+        self.bake_area(&area)?;
+        Ok(())
+    }
+
+    /// Works out again the cells within reach of `area`, outside undo, since undo doesn't take
+    /// back the climates.
+    fn bake_area(&mut self, area: &Area) -> Result<(), String> {
+        self.end_stroke();
+        let auto = self.automatic()?;
+        let squares: Vec<Square> = area
+            .points
+            .iter()
+            .map(|&(x, z)| ((x / 64.0).floor() as i64, (z / 64.0).floor() as i64))
+            .collect();
+        if let Some((from, to)) = reached(&squares) {
+            self.bake_tiles(&auto, from, to);
+        }
+        self.stroke = None;
+        Ok(())
+    }
+
+    /// Writes the Land's biome list, if it's changed.
+    pub(crate) fn save_biomes(&mut self, folder: &Folder) -> Result<(), String> {
+        let path = format!("lands/{}/biomes.json", self.land);
+        let Some(surface) = self.surface.as_mut().filter(|s| s.listed) else {
+            return Ok(());
+        };
+        let text = wanderdelve_source::pretty(&json!({ "biomes": surface.list }));
+        folder.write(&path, &text).map_err(|e| e.to_string())?;
+        surface.listed = false;
+        Ok(())
+    }
+}
+
+/// The tiles the cells of `squares`' bounds and those within a painted seed's reach are in, from
+/// and to before; None for no squares.
+fn reached(squares: &[Square]) -> Option<(Tile, Tile)> {
+    let reach = SeedMap::new(|_, _| 0, PAINTED, Default::default()).reach();
+    let (x0, z0) = squares
+        .iter()
+        .fold((i64::MAX, i64::MAX), |(x, z), s| (x.min(s.0), z.min(s.1)));
+    let (x1, z1) = squares
+        .iter()
+        .fold((i64::MIN, i64::MIN), |(x, z), s| (x.max(s.0), z.max(s.1)));
+    if squares.is_empty() {
+        return None;
+    }
+    let tile = |ft: f64| (ft / wanderdelve_ground::TILE_FT).floor() as i64;
+    let from = (tile(x0 as f64 * 64.0 - reach), tile(z0 as f64 * 64.0 - reach));
+    let to = (
+        tile((x1 + 1) as f64 * 64.0 + reach) + 1,
+        tile((z1 + 1) as f64 * 64.0 + reach) + 1,
+    );
+    Some((from, to))
+}
