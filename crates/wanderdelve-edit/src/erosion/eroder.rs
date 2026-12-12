@@ -335,7 +335,7 @@ impl Eroder {
         } = self.grid;
         let cells = &self.basins.cells[id as usize];
         let mut h: Vec<f64> = cells.iter().map(|&c| before[c]).collect();
-        let drained = drain_basin(&h, &self.basins, id, nx, nz, cell, self.step);
+        let drained = drain_basin(&h, &self.basins, id, nx, nz, cell, self.step, self.tuning.varied);
         let diagonal = cell * std::f64::consts::SQRT_2;
         let place = |c: usize| (x0 + (c % nx) as f64 * cell, z0 + (c / nx) as f64 * cell);
         let rain: Vec<f64> = cells

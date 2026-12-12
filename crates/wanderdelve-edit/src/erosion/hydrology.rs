@@ -12,6 +12,9 @@
 use super::noise::{Mulberry, hash2};
 
 /// How much higher each filled cell stands than the one it was reached from, feet.
+/// Seeds the draws of where water wanders.
+const WANDER_SEED: i32 = 0x5bd1;
+
 pub const EPS: f64 = 1e-8;
 /// Ground filled deeper than this, feet, is under a pit's water.
 pub const POOL_FT: f64 = 0.01;
@@ -214,7 +217,11 @@ pub struct BasinDrained {
 
 /// Drains basin `id` of `basins` alone, as `drain` does the whole grid, `heights` its cells'
 /// heights in its order, `cell` ft across. A diagonal's run is drawn for each cell and `step`
-/// (Rho8), by its place rather than in turn, so the basins can drain in any order.
+/// (Rho8), by its place rather than in turn, so the basins can drain in any order. With `wander`,
+/// each cell drains instead to one of the neighbours lower than it, drawn for it and `step`, the
+/// likelier the steeper the fall to it (by its square), so water's way follows the slope's true
+/// direction on average, rather than running straight along the grid's eight.
+#[allow(clippy::too_many_arguments)]
 pub fn drain_basin(
     heights: &[f64],
     basins: &Basins,
@@ -223,6 +230,7 @@ pub fn drain_basin(
     nz: usize,
     cell: f64,
     step: u32,
+    wander: bool,
 ) -> BasinDrained {
     let cells = &basins.cells[id as usize];
     let n = cells.len();
@@ -268,6 +276,27 @@ pub fn drain_basin(
             }
         }
         receiver[k] = best;
+        if wander {
+            let mut lower = [(NONE, 0.0f64); 8];
+            let mut total = 0.0;
+            for (d, slot) in lower.iter_mut().enumerate() {
+                let Some(m) = beside(c, d) else { continue };
+                let run = if d < 4 { 1.0 } else { std::f64::consts::SQRT_2 };
+                let fall = (filled[k] - filled[m]) / run;
+                if fall > 0.0 {
+                    *slot = (m as u32, fall * fall);
+                    total += fall * fall;
+                }
+            }
+            let mut pick = hash2((c % nx) as i32, (c / nx) as i32, step as i32 ^ WANDER_SEED) * total;
+            for &(m, w) in lower.iter().filter(|(_, w)| *w > 0.0) {
+                receiver[k] = m;
+                pick -= w;
+                if pick <= 0.0 {
+                    break;
+                }
+            }
+        }
     }
     let mut area = vec![cell * cell; n];
     for &k in order.iter().rev() {

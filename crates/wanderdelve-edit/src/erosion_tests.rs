@@ -6,7 +6,7 @@ use wanderdelve_source::land::{Chunk, Ground};
 
 use crate::erosion::droplets::wear;
 use crate::erosion::eroder::{Eroder, Grid, Style, Tuning, hold_of, rock_hold, wetted};
-use crate::erosion::hydrology::{basins, drain, drain_basin, edges};
+use crate::erosion::hydrology::{Basins, basins, drain, drain_basin, edges};
 use crate::erosion::noise::{fbm, hash2};
 use crate::erosion::rock::{LAYER_CONTRAST, body_at, hardness, wavy_hardness};
 use crate::erosion::weather;
@@ -129,7 +129,7 @@ fn basins_part_the_land_by_where_its_water_leaves() {
             assert_eq!((b.label[c], b.slot[c]), (id as u32, n as u32));
         }
         let heights: Vec<f64> = cells.iter().map(|&c| g.heights[c]).collect();
-        let alone = drain_basin(&heights, &b, id as u32, g.nx, g.nz, g.cell, 1);
+        let alone = drain_basin(&heights, &b, id as u32, g.nx, g.nz, g.cell, 1, false);
         assert_eq!(alone.order[0], 0);
         assert_eq!(
             alone.area[0],
@@ -577,4 +577,55 @@ fn folded_rock_layers_tilt_so_hardness_changes_along_a_level() {
     let h = wavy_hardness(5000.0, 300.0, -12000.0, &b);
     let contrast = LAYER_CONTRAST.sqrt();
     assert!((h - b.hardness * contrast).abs() < 1e-9 || (h - b.hardness / contrast).abs() < 1e-9);
+}
+
+#[test]
+fn wandering_water_follows_a_slope_off_the_grids_eight_ways() {
+    // A plane falling 25° round from +x, one basin leaving by its lowest corner.
+    let (nx, nz, cell) = (60usize, 60usize, 16.0);
+    let toward = 25f64.to_radians();
+    let heights: Vec<f64> = (0..nx * nz)
+        .map(|k| -(((k % nx) as f64) * toward.cos() + ((k / nx) as f64) * toward.sin()) * cell * 0.2)
+        .collect();
+    let mut cells: Vec<usize> = (0..nx * nz).rev().collect();
+    cells.sort_by(|&a, &c| heights[a].total_cmp(&heights[c]));
+    let mut slot = vec![0u32; nx * nz];
+    for (n, &c) in cells.iter().enumerate() {
+        slot[c] = n as u32;
+    }
+    let b = Basins {
+        label: vec![0; nx * nz],
+        slot,
+        cells: vec![cells],
+    };
+    let mean_angle = |wander: bool| {
+        let (mut sx, mut sz, mut ways) = (0.0, 0.0, std::collections::HashSet::new());
+        for (id, cells) in b.cells.iter().enumerate() {
+            let h: Vec<f64> = cells.iter().map(|&c| heights[c]).collect();
+            let d = drain_basin(&h, &b, id as u32, nx, nz, cell, 3, wander);
+            for (i, &r) in d.receiver.iter().enumerate() {
+                if r == u32::MAX {
+                    continue;
+                }
+                let (c, m) = (cells[i], cells[r as usize]);
+                let (dx, dz) = (
+                    (m % nx) as f64 - (c % nx) as f64,
+                    (m / nx) as f64 - (c / nx) as f64,
+                );
+                ways.insert((dx as i64, dz as i64));
+                let len = dx.hypot(dz);
+                sx += dx / len;
+                sz += dz / len;
+            }
+        }
+        (sz.atan2(sx).to_degrees(), ways.len())
+    };
+    let (straight, _) = mean_angle(false);
+    let (wandering, ways) = mean_angle(true);
+    assert!((wandering - 25.0).abs() < 4.0, "wandering {wandering}°");
+    assert!(
+        (straight - 25.0).abs() > (wandering - 25.0).abs(),
+        "straight {straight}°"
+    );
+    assert!(ways >= 3, "{ways} ways");
 }
