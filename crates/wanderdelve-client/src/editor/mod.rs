@@ -1,6 +1,9 @@
 //! The editor: a package's source, opened to change one of its Lands, with undo, saved back to
 //! its folder only where it changed.
 
+pub mod fly;
+#[cfg(test)]
+mod fly_tests;
 pub mod terrain;
 #[cfg(test)]
 mod terrain_tests;

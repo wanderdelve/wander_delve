@@ -1,6 +1,7 @@
 //! The app's screens, one module each.
 
 pub mod characters;
+pub mod edit;
 pub mod join;
 pub mod manage;
 pub mod manage_parts;

@@ -13,6 +13,7 @@ use tracing_appender::non_blocking::WorkerGuard;
 use tracing_appender::rolling::{RollingFileAppender, Rotation};
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::prelude::*;
+use wanderdelve_client::screens::edit::EditScreen;
 use wanderdelve_client::screens::start::Start;
 use wanderdelve_client::{App, Folders, Options, Shared};
 
@@ -36,6 +37,15 @@ struct Args {
     /// in on Join.
     #[arg(long, env = "WANDERDELVE_SHARED_PASSWORD", hide_env_values = true)]
     shared_password: Option<String>,
+
+    /// Opens the editor on the package source in this folder, at its only Land or the one
+    /// `--land` names.
+    #[arg(long, value_name = "FOLDER")]
+    edit: Option<PathBuf>,
+
+    /// The Land to edit, by its key, when the package has more than one.
+    #[arg(long, value_name = "KEY", requires = "edit")]
+    land: Option<String>,
 }
 
 impl Args {
@@ -87,7 +97,11 @@ fn main() -> anyhow::Result<()> {
     shared.server = args.server;
     shared.password = args.password.unwrap_or_default();
     shared.shared_password = args.shared_password.unwrap_or_default();
-    shell::run(App::new(Start::default(), shared))
+    let mut app = App::new(Start::default(), shared);
+    if let Some(folder) = args.edit {
+        app.open(EditScreen::open(&folder, args.land));
+    }
+    shell::run(app)
 }
 
 /// Logs to the terminal and to a file a day in the logs folder, keeping a week of them, and keeps

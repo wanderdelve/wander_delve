@@ -27,6 +27,11 @@ impl App {
         }
     }
 
+    /// Opens `screen` over those showing, as a screen's Nav::Open does.
+    pub fn open(&mut self, screen: impl Screen + 'static) {
+        self.stack.push(Box::new(screen));
+    }
+
     /// Draws the top screen, and goes where it says. Escape is Back on every screen but the first.
     pub fn ui(&mut self, ui: &mut egui::Ui) {
         // A screen asks for the world's view afresh each frame it shows it.

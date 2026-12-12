@@ -1,0 +1,101 @@
+//! The editor's camera, flown freely over the ground: turned by dragging, moved by keys, and
+//! faster the higher it is.
+
+use glam::Vec3;
+use wanderdelve_render::Camera;
+
+/// How far the camera stays above the ground, in feet.
+const ABOVE_FT: f32 = 6.0;
+/// Degrees turned per point dragged.
+const TURN_PER_POINT: f32 = 0.25;
+/// How fast it flies, per foot above the ground, each second, and its least and most.
+const SPEED_PER_FT: f32 = 1.5;
+const SLOWEST: f32 = 40.0;
+const FASTEST: f32 = 6000.0;
+
+/// Where the camera is and which way it looks: heading and tilt in degrees, as `Camera` has them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Fly {
+    pub at: Vec3,
+    pub heading: f32,
+    pub tilt: f32,
+}
+
+/// Which way to fly this frame: each of forward, right and up from -1 to 1.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Moving {
+    pub forward: f32,
+    pub right: f32,
+    pub up: f32,
+}
+
+impl Fly {
+    /// Over the middle of `bounds` (west, north, east, south, feet), high enough to see much of
+    /// it, looking north-ish and down.
+    pub fn over(bounds: [f64; 4], ground: Option<f64>) -> Fly {
+        let [west, north, east, south] = bounds.map(|b| b as f32);
+        let (x, z) = ((west + east) / 2.0, (north + south) / 2.0);
+        let y = ground.unwrap_or(0.0) as f32 + 800.0;
+        Fly {
+            at: Vec3::new(x, y, z),
+            heading: 0.0,
+            tilt: -35.0,
+        }
+    }
+
+    /// Turns it by a drag of (dx, dy) points: right turns right, down looks down.
+    pub fn turn(&mut self, dx: f32, dy: f32) {
+        self.heading = (self.heading - dx * TURN_PER_POINT).rem_euclid(360.0);
+        self.tilt = (self.tilt - dy * TURN_PER_POINT).clamp(-89.0, 89.0);
+    }
+
+    /// Flat forward, the way it heads.
+    fn ahead(&self) -> Vec3 {
+        let h = self.heading.to_radians();
+        Vec3::new(h.sin(), 0.0, h.cos())
+    }
+
+    /// To its right.
+    fn right(&self) -> Vec3 {
+        self.ahead().cross(Vec3::Y)
+    }
+
+    /// How fast it flies at height `above` feet over the ground, feet a second.
+    pub fn speed(above: f32) -> f32 {
+        (above * SPEED_PER_FT).clamp(SLOWEST, FASTEST)
+    }
+
+    /// Flies it `moving` for `dt` seconds over ground at height `ground` beneath it, keeping it
+    /// above the ground.
+    pub fn fly(&mut self, moving: Moving, dt: f32, ground: Option<f32>) {
+        let above = ground.map_or(800.0, |g| self.at.y - g);
+        let step = Fly::speed(above) * dt;
+        self.at += (self.ahead() * moving.forward + self.right() * moving.right + Vec3::Y * moving.up) * step;
+        self.keep_above(ground);
+    }
+
+    /// Moves it along the way it looks by a scroll of `scrolled` points, further the higher it is.
+    pub fn scroll(&mut self, scrolled: f32, ground: Option<f32>) {
+        let above = ground.map_or(800.0, |g| self.at.y - g);
+        let camera = self.camera(1.0);
+        self.at += camera.forward() * scrolled * Fly::speed(above) * 0.004;
+        self.keep_above(ground);
+    }
+
+    fn keep_above(&mut self, ground: Option<f32>) {
+        if let Some(g) = ground {
+            self.at.y = self.at.y.max(g + ABOVE_FT);
+        }
+    }
+
+    /// The camera, for a picture `aspect` wide over high.
+    pub fn camera(&self, aspect: f32) -> Camera {
+        Camera {
+            at: self.at,
+            heading: self.heading,
+            tilt: self.tilt,
+            fov: 60.0,
+            aspect,
+        }
+    }
+}

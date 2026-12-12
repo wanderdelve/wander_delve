@@ -119,6 +119,8 @@ mod cursors_tests;
 #[cfg(test)]
 mod death_tests;
 #[cfg(test)]
+mod edit_screen_tests;
+#[cfg(test)]
 mod folders_tests;
 #[cfg(test)]
 mod footsteps_tests;
