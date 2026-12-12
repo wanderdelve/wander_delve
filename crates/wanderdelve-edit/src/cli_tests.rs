@@ -797,3 +797,34 @@ fn climate_shows_sets_picks_and_draws_areas() {
     assert!(on(&["climate", "remove", "--id", &id]).is_err());
     assert_eq!(on(&["climate", "show"]).unwrap()["areas"], json!([]));
 }
+
+#[test]
+fn paint_paints_a_look_and_erases_it_and_says_how_many_tiles() {
+    let (dir, installed) = crate::surface_tests::package();
+    let hills = dir.path().join("hills");
+    let (hills, installed) = (hills.to_str().unwrap(), installed.to_str().unwrap());
+    let circle = ["--at", "1300,1300", "--radius", "100", "--packages", installed];
+    let mut args = vec!["paint", hills, "--look", "rock", "--strength", "0.5"];
+    args.extend(circle);
+    assert_eq!(delvedit(&args).unwrap()["changed"], 1);
+    let read = Package::read(std::path::Path::new(hills)).unwrap();
+    assert_ne!(
+        read.lands["main"].ground.paint(20, 20).unwrap().paint.looks[0],
+        0xFFFF
+    );
+    let mut args = vec!["paint", hills, "--erase", "--fade", "0"];
+    args.extend(circle);
+    assert_eq!(delvedit(&args).unwrap()["changed"], 1);
+    let read = Package::read(std::path::Path::new(hills)).unwrap();
+    assert!(read.lands["main"].ground.paint(20, 20).unwrap().is_none());
+    let mut args = vec!["paint", hills, "--look", "nothing"];
+    args.extend(circle);
+    assert!(
+        delvedit(&args)
+            .unwrap_err()
+            .to_string()
+            .contains("no look nothing")
+    );
+    let shapeless = ["paint", hills, "--look", "rock", "--packages", installed];
+    assert!(delvedit(&shapeless).is_err());
+}

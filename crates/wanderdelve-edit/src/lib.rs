@@ -26,6 +26,9 @@ pub mod noise;
 pub mod ops;
 #[cfg(test)]
 mod ops_tests;
+pub mod painting;
+#[cfg(test)]
+mod painting_tests;
 pub mod ridge;
 #[cfg(test)]
 mod ridge_tests;

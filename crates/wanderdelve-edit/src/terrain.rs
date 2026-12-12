@@ -3,15 +3,21 @@
 
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 
-use wanderdelve_ground::{CELL_CORNERS, CELL_FT, TILE_CELLS, face_height, face_slope, splits_down};
+use wanderdelve_ground::paint::{self, POINTS, Paint, SPOTS};
+use wanderdelve_ground::{
+    Biomes, CELL_CORNERS, CELL_FT, CHUNK_CELLS, DrawnTile, TILE_CELLS, face_height, face_slope, splits_down,
+};
 use wanderdelve_source::edit::Corner;
 use wanderdelve_source::grid::{CELLS, CORNERS, SMALL};
 
 /// The cells a 64 ft water chunk is a side.
 const SMALL_CELLS: usize = CELLS / SMALL;
-use wanderdelve_source::land::Ground;
+use wanderdelve_source::land::{Ground, SquarePaint};
+
+/// 64 ft squares a tile's side.
+pub const TILE_SQUARES: i64 = (TILE_CELLS / CHUNK_CELLS) as i64;
 
 /// A Land's ground, shared between the editor and drawing.
 pub struct Terrain {
@@ -119,6 +125,63 @@ impl Terrain {
             }
         }
         Some(cells)
+    }
+
+    /// Tile (tx, tz) as the renderer draws it, its cells' terrains as `biomes` lists them, and
+    /// its paint where any of it's painted; None off the ground.
+    pub fn drawn_tile(&self, tx: i64, tz: i64, biomes: Arc<Biomes>) -> Option<DrawnTile> {
+        let heights = self.tile_heights(tx, tz)?;
+        let (level, kind) = match self.tile_water(tx, tz) {
+            Some((level, kind)) => (Some(level), kind),
+            None => (None, Vec::new()),
+        };
+        let codes = self.tile_terrain(tx, tz)?;
+        Some(DrawnTile {
+            terrain: codes.iter().map(|&c| biomes.place(c)).collect(),
+            biomes,
+            heights,
+            level,
+            kind,
+            flow: None,
+            paint: self.tile_paint(tx, tz),
+            mouth: None,
+            road: None,
+        })
+    }
+
+    /// Tile (tx, tz)'s paint, a chunk no one painted having no looks; None where none of it's
+    /// painted or it's off the ground.
+    pub fn tile_paint(&self, tx: i64, tz: i64) -> Option<Paint> {
+        let squares: Vec<SquarePaint> = self.read(|g| {
+            (0..TILE_SQUARES * TILE_SQUARES)
+                .map(|c| {
+                    g.paint(
+                        tx * TILE_SQUARES + c % TILE_SQUARES,
+                        tz * TILE_SQUARES + c / TILE_SQUARES,
+                    )
+                })
+                .collect::<Option<_>>()
+        })?;
+        if squares.iter().all(SquarePaint::is_none) {
+            return None;
+        }
+        let mut out = Paint {
+            chunks: Vec::with_capacity(squares.len()),
+            maps: Default::default(),
+        };
+        for (c, square) in squares.iter().enumerate() {
+            out.chunks.push(chunk_of(square));
+            for (&n, blend) in &square.blends {
+                let mut map = [0u8; SPOTS * SPOTS * 3];
+                for (s, &v) in blend.iter().enumerate() {
+                    map[s * 3] = (v & 15) as u8;
+                    map[s * 3 + 1] = ((v >> 4) & 15) as u8;
+                    map[s * 3 + 2] = (v >> 8) as u8;
+                }
+                out.maps.insert(cell_of(c, usize::from(n)), map);
+            }
+        }
+        Some(out)
     }
 
     /// Marks every tile changed, so all are drawn again, as when what the cells' terrains mean
@@ -246,4 +309,63 @@ fn steepness(gx: i64, gz: i64, [nw, ne, sw, se]: [f64; 4]) -> f64 {
         .fold(0.0, f64::max)
         .atan()
         .to_degrees()
+}
+
+/// The cell of a tile that cell `n` of its chunk `c` is, by their places, row by row.
+pub fn cell_of(c: usize, n: usize) -> usize {
+    let side = TILE_SQUARES as usize;
+    let (ci, cj) = ((c % side) * CHUNK_CELLS, (c / side) * CHUNK_CELLS);
+    (cj + n / CHUNK_CELLS) * TILE_CELLS + ci + n % CHUNK_CELLS
+}
+
+/// A square's paint as a tile's chunk: no looks where it's not painted.
+pub fn chunk_of(square: &SquarePaint) -> paint::Chunk {
+    let p = &square.paint;
+    let looks: Vec<u16> = p
+        .looks
+        .iter()
+        .copied()
+        .take_while(|&l| l != wanderdelve_source::grid::Paint::NONE)
+        .collect();
+    let over = looks.len().saturating_sub(1);
+    let weights = (over > 0).then(|| {
+        let mut w = vec![0u8; POINTS * POINTS * 3];
+        for layer in 0..over {
+            for point in 0..POINTS * POINTS {
+                w[point * 3 + layer] = p.weights[layer][point];
+            }
+        }
+        w
+    });
+    paint::Chunk {
+        looks,
+        weights,
+        patches: p.patches,
+    }
+}
+
+/// A tile's chunk as a square's paint, with `maps`, its cells' blend maps by their place in it.
+pub fn square_of(
+    chunk: &paint::Chunk,
+    maps: impl Iterator<Item = (u8, [u8; SPOTS * SPOTS * 3])>,
+) -> SquarePaint {
+    let mut out = SquarePaint::none();
+    for (l, &look) in chunk.looks.iter().enumerate() {
+        out.paint.looks[l] = look;
+    }
+    out.paint.patches = chunk.patches;
+    if let Some(w) = &chunk.weights {
+        for layer in 0..chunk.looks.len().saturating_sub(1) {
+            for point in 0..POINTS * POINTS {
+                out.paint.weights[layer][point] = w[point * 3 + layer];
+            }
+        }
+    }
+    for (n, map) in maps {
+        let blend = std::array::from_fn(|s| {
+            u16::from(map[s * 3]) | u16::from(map[s * 3 + 1]) << 4 | u16::from(map[s * 3 + 2]) << 8
+        });
+        out.blends.insert(n, blend);
+    }
+    out
 }

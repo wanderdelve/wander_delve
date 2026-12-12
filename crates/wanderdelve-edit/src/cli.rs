@@ -270,6 +270,36 @@ pub enum Command {
     /// Sets the Land's climates, which give ground nobody painted its biomes.
     #[command(subcommand)]
     Climate(ClimateCommand),
+    /// Paints a look on the ground, such as grass or rock, or with --erase takes painting by hand
+    /// away, in a circle or an outline, STRENGTH of the way and easing out over FADE feet inside
+    /// the edge, and saves the Land. Ground nobody painted shows the look its biome gives its kind
+    /// of ground. Prints the tiles changed.
+    Paint {
+        #[command(flatten)]
+        on: Surfaced,
+        /// The look, by name in grounds.json, such as grass, rock or sand.
+        #[arg(long, required_unless_present = "erase", conflicts_with = "erase")]
+        look: Option<String>,
+        /// Moves the ground back to the looks its biome gives it.
+        #[arg(long)]
+        erase: bool,
+        /// The middle of a circle, X,Z in feet, with --radius.
+        #[arg(long, value_parser = place, allow_hyphen_values = true, requires = "radius", conflicts_with = "area")]
+        at: Option<[f64; 2]>,
+        /// The circle's radius, feet.
+        #[arg(long)]
+        radius: Option<f64>,
+        /// A point round an outline, X,Z in feet, in order. Give three or more.
+        #[arg(long = "area", value_parser = place, allow_hyphen_values = true)]
+        area: Vec<[f64; 2]>,
+        /// How much of the way it goes, over 0 and at most 1.
+        #[arg(long, default_value_t = 1.0)]
+        strength: f64,
+        /// Feet inside the edge it eases out over: a quarter of a circle's radius, or none for an
+        /// outline, unless given.
+        #[arg(long)]
+        fade: Option<f64>,
+    },
     /// Looks at the ground without changing it.
     #[command(subcommand)]
     Check(Check),
@@ -770,6 +800,39 @@ pub fn run(cli: Cli) -> Result<Printed> {
             Printed::json(&json!({ "changed": changed }))
         }
         Command::Climate(c) => climate(c),
+        Command::Paint {
+            on,
+            look,
+            erase,
+            at,
+            radius,
+            area,
+            strength,
+            fade,
+        } => {
+            let reach = match (at, radius) {
+                (Some(at), Some(radius)) => crate::painting::Reach::Circle {
+                    at,
+                    radius,
+                    fade: fade.unwrap_or(radius / 4.0),
+                },
+                _ if !area.is_empty() => crate::painting::Reach::Area {
+                    points: area,
+                    fade: fade.unwrap_or(0.0),
+                },
+                _ => bail!("give --at and --radius, or --area three times or more"),
+            };
+            let look = match (erase, look) {
+                (false, Some(name)) => Some(crate::painting::look_id(&name).map_err(anyhow::Error::msg)?),
+                _ => None,
+            };
+            let mut editing = surfaced(&on)?;
+            let changed = editing
+                .paint_look(&reach, strength, look)
+                .map_err(anyhow::Error::msg)?;
+            editing.save().map_err(anyhow::Error::msg)?;
+            Printed::json(&json!({ "changed": changed }))
+        }
         Command::Check(Check::Steepness { land, brush }) => steepness(&land, &brush),
         Command::Check(Check::Heights { land, points }) => heights(&land, &points),
     }

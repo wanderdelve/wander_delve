@@ -1,5 +1,5 @@
-//! The editor's terrain as the renderer draws it: heights, still water and each cell's biome, with
-//! no paint, objects or caves, and the tiles it changed drawn again.
+//! The editor's terrain as the renderer draws it: heights, still water, each cell's biome and the
+//! paint on it, with no objects or caves, and the tiles it changed drawn again.
 
 use std::sync::{Arc, Mutex};
 
@@ -31,24 +31,8 @@ impl Tiles {
 
 impl TileSource for Tiles {
     fn tile(&self, tx: i64, tz: i64) -> Option<DrawnTile> {
-        let heights = self.terrain.tile_heights(tx, tz)?;
-        let (level, kind) = match self.terrain.tile_water(tx, tz) {
-            Some((level, kind)) => (Some(level), kind),
-            None => (None, Vec::new()),
-        };
         let biomes = self.biomes.lock().expect("the editor's biomes").clone();
-        let codes = self.terrain.tile_terrain(tx, tz)?;
-        Some(DrawnTile {
-            terrain: codes.iter().map(|&c| biomes.place(c)).collect(),
-            biomes,
-            heights,
-            level,
-            kind,
-            flow: None,
-            paint: None,
-            mouth: None,
-            road: None,
-        })
+        self.terrain.drawn_tile(tx, tz, biomes)
     }
 
     fn changed(&self) -> Vec<(i64, i64)> {
