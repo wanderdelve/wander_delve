@@ -1,7 +1,7 @@
-//! A ridge: a tree of mountain crests joining points, each with its height above sea level and
-//! the angles its sides fall at. Each point joins one before it, the one just before unless it
-//! says, so a plain ridge is a line of points and a branch is a point joining an earlier one, three
-//! crests at most meeting at a point, as a binary tree branches. Its
+//! A ridge: a tree of mountain crests joining points, each point with its height above sea level.
+//! Each point joins one before it, the one just before unless it says, so a plain ridge is a line
+//! of points and a branch is a point joining an earlier one, three crests at most meeting at a
+//! point, as a binary tree branches. Each crest's sides fall at angles given at both its ends. Its
 //! ends, the points only one other joins, sit on the ground, and every other point is above it.
 //! The sides run down until they meet the ground, so on a hillside the uphill foot comes in closer
 //! than the downhill one. Where the ridge meets higher ground, such as another ridge, the higher
@@ -41,34 +41,37 @@ pub struct Peak {
     /// The crest's height, feet above sea level; none at the ends, which sit on the ground.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub height: Option<f64>,
-    /// The angle its left side falls at, looking along the ridge, degrees.
-    #[serde(default = "side")]
-    pub left: f64,
-    /// The angle its right side falls at, degrees.
-    #[serde(default = "side")]
-    pub right: f64,
+    /// The angles, degrees, the left and right sides of its crest fall at here, looking along it
+    /// from the point it joins; 60° each unless given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sides: Option<[f64; 2]>,
+    /// The angles its crest's sides fall at the other end, where it joins.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_sides: Option<[f64; 2]>,
     /// The point it joins, counting from 1, if not the one before it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub joins: Option<usize>,
 }
 
-fn side() -> f64 {
-    SIDE_DEG
-}
-
 impl Peak {
-    /// A point at `height` with sides at the usual angle.
+    /// A point at `height`, its crest's sides at the usual angle.
     pub fn new(at: [f64; 2], height: f64) -> Peak {
         Peak {
             at,
             height: Some(height),
-            left: SIDE_DEG,
-            right: SIDE_DEG,
+            sides: None,
+            from_sides: None,
             joins: None,
         }
     }
 
-    /// An end, on the ground, with sides at the usual angle.
+    /// The angles its crest's sides fall at, at its end and where it joins: (here, there).
+    pub fn angles(&self) -> ([f64; 2], [f64; 2]) {
+        let usual = [SIDE_DEG; 2];
+        (self.sides.unwrap_or(usual), self.from_sides.unwrap_or(usual))
+    }
+
+    /// An end, on the ground, its crest's sides at the usual angle.
     pub fn end(at: [f64; 2]) -> Peak {
         Peak {
             height: None,
@@ -82,8 +85,6 @@ impl Peak {
 struct Point {
     at: [f64; 2],
     height: f64,
-    left: f64,
-    right: f64,
 }
 
 /// The pairs of points joined, each a point and the one it joins, by index; or why they can't be.
@@ -143,10 +144,12 @@ pub fn check(points: &[Peak], roughness: f64) -> Result<(), String> {
         if !p.at.iter().chain(p.height.as_ref()).all(|v| v.is_finite()) {
             return Err("give each point a place and its height in feet".into());
         }
-        for angle in [p.left, p.right] {
-            if !(5.0..=85.0).contains(&angle) {
-                return Err("give each side an angle from 5° to 85°".into());
-            }
+        if i == 0 && (p.sides.is_some() || p.from_sides.is_some()) {
+            return Err("the first point has no crest of its own to give sides".into());
+        }
+        let (here, there) = p.angles();
+        if !here.iter().chain(&there).all(|a| (5.0..=85.0).contains(a)) {
+            return Err("give each side an angle from 5° to 85°".into());
         }
     }
     for (a, b) in links(points)? {
@@ -186,18 +189,28 @@ pub fn heights(
                 ));
             }
         };
-        resolved.push(Point {
-            at: p.at,
-            height,
-            left: p.left,
-            right: p.right,
-        });
+        resolved.push(Point { at: p.at, height });
     }
     let links = links(points)?;
+    // Each crest's angles, (where it joins, its end), by the point at its end.
+    let sides: Vec<([f64; 2], [f64; 2])> = links
+        .iter()
+        .map(|&(_, b)| {
+            let (here, there) = points[b].angles();
+            (there, here)
+        })
+        .collect();
+    let gentlest = sides
+        .iter()
+        .flat_map(|(a, b)| a.iter().chain(b))
+        .fold(90.0f64, |m, &a| m.min(a))
+        .to_radians()
+        .tan();
     let points = &resolved[..];
     let crest = Crest {
         points,
         links,
+        sides,
         roughness: roughness / 100.0,
         seed,
         ground_at: Box::new(under),
@@ -208,12 +221,6 @@ pub fn heights(
     let (lo, hi) = bounds(points);
     let lowest = lowest_near(ground, lo, hi);
     let top = points.iter().map(|p| p.height).fold(f64::NEG_INFINITY, f64::max);
-    let gentlest = points
-        .iter()
-        .flat_map(|p| [p.left, p.right])
-        .fold(90.0, f64::min)
-        .to_radians()
-        .tan();
     let reach = if lowest.is_finite() {
         ((top - lowest).max(0.0) / gentlest + FOOT_FT).min(MOST_FT)
     } else {
@@ -238,6 +245,8 @@ pub fn heights(
 struct Crest<'a> {
     points: &'a [Point],
     links: Vec<(usize, usize)>,
+    /// Each crest's sides' angles, [left, right], where it joins and at its end.
+    sides: Vec<([f64; 2], [f64; 2])>,
     roughness: f64,
     seed: u64,
     /// The ground's height at a place, for roughness.
@@ -264,7 +273,8 @@ impl Crest<'_> {
             } else {
                 0.0
             };
-            let (left, right) = (a.left + (b.left - a.left) * t, a.right + (b.right - a.right) * t);
+            let (from, to) = self.sides[i];
+            let (left, right) = (from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t);
             let angle = right + (left - right) * (leftness + 1.0) / 2.0;
             let mut top = a.height + (b.height - a.height) * t;
             if self.roughness > 0.0 {

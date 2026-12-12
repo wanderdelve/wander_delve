@@ -70,8 +70,9 @@ fn each_side_falls_at_its_own_angle() {
     let Op::Ridge { mut points, .. } = ridge(0.0, 0) else {
         unreachable!()
     };
-    for p in &mut points {
-        p.left = 30.0;
+    for p in points.iter_mut().skip(1) {
+        p.sides = Some([30.0, 60.0]);
+        p.from_sides = Some([30.0, 60.0]);
     }
     run(
         &Op::Ridge {
@@ -84,6 +85,21 @@ fn each_side_falls_at_its_own_angle() {
     // Looking east, the left is north: 110 - 40 tan 30° = 86.9.
     assert_eq!(at(&g, 1200.0, 960.0), 87.0);
     assert_eq!(at(&g, 1200.0, 1040.0), 40.75);
+}
+
+#[test]
+fn a_crests_sides_turn_from_the_angles_at_one_end_to_those_at_the_other() {
+    let Op::Ridge { mut points, .. } = ridge(0.0, 0) else {
+        unreachable!()
+    };
+    points[2].from_sides = Some([30.0, 60.0]);
+    let mut g = ground(10);
+    run(&along(points), &mut g);
+    // A quarter of the way along, 37.5°: 110 - 40 tan 37.5° = 79.3.
+    assert_eq!(at(&g, 1000.0, 960.0), 79.25);
+    // Three quarters, 52.5°: 110 - 40 tan 52.5° = 57.9.
+    assert_eq!(at(&g, 1400.0, 960.0), 57.75);
+    assert_eq!(at(&g, 1200.0, 1040.0), 40.75, "the right side at 60° all along");
 }
 
 #[test]
@@ -249,10 +265,14 @@ fn a_ridge_needs_ends_on_the_ground_peaks_above_it_and_sensible_angles() {
     assert!(flat.check().unwrap_err().contains("give point 2 a height"));
     let far = along(vec![e([0.0, 0.0]), p([6000.0, 0.0], 50.0), e([6100.0, 0.0])]);
     assert!(far.check().unwrap_err().contains("a mile"));
-    let mut steep = e([0.0, 0.0]);
-    steep.right = 90.0;
-    let sheer = along(vec![steep, p([100.0, 0.0], 50.0), e([200.0, 0.0])]);
+    let mut steep = p([100.0, 0.0], 50.0);
+    steep.from_sides = Some([60.0, 90.0]);
+    let sheer = along(vec![e([0.0, 0.0]), steep, e([200.0, 0.0])]);
     assert!(sheer.check().unwrap_err().contains("85°"));
+    let mut first = e([0.0, 0.0]);
+    first.sides = Some([40.0, 40.0]);
+    let sided = along(vec![first, p([100.0, 0.0], 50.0), e([200.0, 0.0])]);
+    assert!(sided.check().unwrap_err().contains("no crest of its own"));
     assert!(ridge(11.0, 0).check().unwrap_err().contains("roughness"));
 
     let low = along(vec![
@@ -276,11 +296,11 @@ fn a_ridge_needs_ends_on_the_ground_peaks_above_it_and_sensible_angles() {
 #[test]
 fn a_ridge_reads_from_json_with_its_sides_at_60_unless_given() {
     let op: Op = serde_json::from_str(
-        r#"{"op": "ridge", "points": [{"at": [0, 0]}, {"at": [100, 0], "height": 60, "left": 40, "right": 45}, {"at": [200, 0]}]}"#,
+        r#"{"op": "ridge", "points": [{"at": [0, 0]}, {"at": [100, 0], "height": 60, "sides": [40, 45], "from_sides": [50, 55]}, {"at": [200, 0]}]}"#,
     )
     .unwrap();
     let mut b = Peak::new([100.0, 0.0], 60.0);
-    b.left = 40.0;
-    b.right = 45.0;
+    b.sides = Some([40.0, 45.0]);
+    b.from_sides = Some([50.0, 55.0]);
     assert_eq!(op, along(vec![Peak::end([0.0, 0.0]), b, Peak::end([200.0, 0.0])]));
 }

@@ -188,8 +188,9 @@ pub enum Command {
     Ridge {
         #[command(flatten)]
         land: OnLand,
-        /// A point of the crest in order, X,Z,HEIGHT in feet, with its sides' angles in degrees
-        /// as X,Z,HEIGHT,LEFT,RIGHT if not 60°. Each joins the point before it, or point N with
+        /// A point of the crest in order, X,Z,HEIGHT in feet, then if not 60° the angles in
+        /// degrees its crest's sides fall at here, LEFT,RIGHT looking along it from the point it
+        /// joins, and at that point, FROM_LEFT,FROM_RIGHT. Each joins the point before it, or point N with
         /// :N after, so a ridge can branch, three crests at most meeting at a point. Its ends, the
         /// points only one other joins, sit on the ground: give them as X,Z or X,Z,,LEFT,RIGHT.
         /// Give three or more.
@@ -302,9 +303,9 @@ fn place(text: &str) -> Result<[f64; 2], String> {
     Ok([parse(x).ok_or("x in feet")?, parse(z).ok_or("z in feet")?])
 }
 
-/// A ridge's point given as X,Z,HEIGHT, or X,Z at an end, with LEFT,RIGHT angles after if wanted,
-/// an end's height left empty: X,Z,,LEFT,RIGHT; and :N after for the point it joins, if not the
-/// one before.
+/// A ridge's point given as X,Z,HEIGHT, or X,Z at an end; then if wanted LEFT,RIGHT, the angles
+/// its crest's sides fall at here, and FROM_LEFT,FROM_RIGHT, where it joins, an end's height left
+/// empty: X,Z,,LEFT,RIGHT; and :N after for the point it joins, if not the one before.
 fn peak(text: &str) -> Result<Peak, String> {
     let (text, joins) = match text.split_once(':') {
         Some((point, n)) => (
@@ -319,8 +320,11 @@ fn peak(text: &str) -> Result<Peak, String> {
     };
     let number = |v: &str| v.trim().parse::<f64>().ok().filter(|v| v.is_finite());
     let parts: Vec<&str> = text.split(',').collect();
-    let wrong = || "give a point as X,Z,HEIGHT, or X,Z at an end, then LEFT,RIGHT if wanted".to_string();
-    if !matches!(parts.len(), 2 | 3 | 5) {
+    let wrong = || {
+        "give a point as X,Z,HEIGHT, or X,Z at an end, then LEFT,RIGHT and FROM_LEFT,FROM_RIGHT if wanted"
+            .to_string()
+    };
+    if !matches!(parts.len(), 2 | 3 | 5 | 7) {
         return Err(wrong());
     }
     let at = [
@@ -331,16 +335,22 @@ fn peak(text: &str) -> Result<Peak, String> {
         None | Some("") => None,
         Some(v) => Some(number(v).ok_or_else(wrong)?),
     };
-    let mut point = Peak {
+    let pair = |i: usize| -> Result<Option<[f64; 2]>, String> {
+        if parts.len() <= i {
+            return Ok(None);
+        }
+        Ok(Some([
+            number(parts[i]).ok_or_else(wrong)?,
+            number(parts[i + 1]).ok_or_else(wrong)?,
+        ]))
+    };
+    Ok(Peak {
         height,
         joins,
+        sides: pair(3)?,
+        from_sides: pair(5)?,
         ..Peak::end(at)
-    };
-    if parts.len() == 5 {
-        point.left = number(parts[3]).ok_or_else(wrong)?;
-        point.right = number(parts[4]).ok_or_else(wrong)?;
-    }
-    Ok(point)
+    })
 }
 
 /// A size given as WIDTHxHEIGHT, in pixels.
