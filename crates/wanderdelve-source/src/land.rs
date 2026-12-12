@@ -214,6 +214,25 @@ impl Ground {
         self.change(cx, cz, Layer::Water, |c| c.water.set(square(i, j), water))
     }
 
+    /// The biome painted on 64 ft square (sx, sz), counted from the Land's origin, or None off the
+    /// ground.
+    pub fn seed(&self, sx: i64, sz: i64) -> Option<u16> {
+        let ((cx, cz), (i, j)) = split_square(sx, sz);
+        Some(*self.chunks.get(&(cx, cz))?.seeds.get(square(i, j)))
+    }
+
+    /// Paints 64 ft square (sx, sz) with `seed`; false off the ground.
+    pub fn set_seed(&mut self, sx: i64, sz: i64, seed: u16) -> bool {
+        let ((cx, cz), (i, j)) = split_square(sx, sz);
+        let Some(chunk) = self.chunks.get(&(cx, cz)) else {
+            return false;
+        };
+        if *chunk.seeds.get(square(i, j)) == seed {
+            return true;
+        }
+        self.change(cx, cz, Layer::Seeds, |c| c.seeds.set(square(i, j), seed))
+    }
+
     /// Changes chunk (cx, cz) by `f`, marking `layer` changed; false when there's no such chunk.
     /// Use it for paint, seeds, water, blend maps and flows, which go by 64 ft chunk.
     pub fn change(&mut self, cx: i32, cz: i32, layer: Layer, f: impl FnOnce(&mut Chunk)) -> bool {
@@ -645,6 +664,21 @@ mod tests {
         )
         .unwrap();
         assert!(crate::placements::Placements::read_chunk(&f, "isle", 1, 0).is_err());
+    }
+
+    #[test]
+    fn paints_seeds_by_square() {
+        let mut ground = two_chunks();
+        ground.dirty.clear();
+        assert_eq!(ground.seed(10, 3), Some(0));
+        assert!(ground.set_seed(10, 3, 17 * 16));
+        assert_eq!(ground.seed(10, 3), Some(17 * 16));
+        assert!(ground.dirty.contains(&(0, 0, Layer::Seeds as u8)));
+        ground.dirty.clear();
+        assert!(ground.set_seed(10, 3, 17 * 16), "the same seed again");
+        assert!(!ground.changed(), "changes nothing");
+        assert!(!ground.set_seed(-65, 0, 16));
+        assert_eq!(ground.seed(0, 64), None);
     }
 
     #[test]
