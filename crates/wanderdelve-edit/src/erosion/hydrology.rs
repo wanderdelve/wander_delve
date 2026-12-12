@@ -9,7 +9,7 @@
 //! outlets in, lowest first, each cell reached stands at least `EPS` over the one it was reached
 //! from, so the filled surface falls all the way to an outlet, through pits and across flats.
 
-use super::noise::Mulberry;
+use super::noise::{Mulberry, hash2};
 
 /// How much higher each filled cell stands than the one it was reached from, feet.
 pub const EPS: f64 = 1e-8;
@@ -152,6 +152,131 @@ fn receivers(filled: &[f64], nx: usize, nz: usize, outlets: &[u8], rho8: Option<
         receiver[k] = best;
     }
     receiver
+}
+
+/// No basin: an outlet nothing drains to.
+pub const NONE: u32 = u32::MAX;
+
+/// The grid parted by where its water leaves: each basin is the cells filling reached from one
+/// outlet, so no water crosses from one to another, and each can be drained on its own.
+pub struct Basins {
+    /// Each cell's basin, or `NONE`.
+    pub label: Vec<u32>,
+    /// Where each cell is in its basin's cells.
+    pub slot: Vec<u32>,
+    /// Each basin's cells in the order filling reached them, its outlet first.
+    pub cells: Vec<Vec<usize>>,
+}
+
+/// The basins of the grid `drained`, numbered in the order filling reached their outlets.
+pub fn basins(drained: &Drained) -> Basins {
+    let n = drained.filled.len();
+    let mut root = vec![0usize; n];
+    let mut size = vec![0u32; n];
+    for &k in &drained.order {
+        root[k] = drained.from[k].map_or(k, |f| root[f]);
+        size[root[k]] += 1;
+    }
+    let mut label = vec![NONE; n];
+    let mut slot = vec![0u32; n];
+    let mut cells: Vec<Vec<usize>> = Vec::new();
+    for &k in &drained.order {
+        let r = root[k];
+        if size[r] < 2 {
+            continue;
+        }
+        if r == k {
+            label[k] = cells.len() as u32;
+            cells.push(Vec::with_capacity(size[r] as usize));
+        } else {
+            label[k] = label[r];
+        }
+        let basin = &mut cells[label[k] as usize];
+        slot[k] = basin.len() as u32;
+        basin.push(k);
+    }
+    Basins { label, slot, cells }
+}
+
+/// One basin drained, by where its cells are in its list.
+pub struct BasinDrained {
+    /// Its cells, its outlet first, each after the cell it drains to.
+    pub order: Vec<u32>,
+    /// The cell each drains to, or `NONE` for the outlet.
+    pub receiver: Vec<u32>,
+    /// The ground draining through each, its own cell's included, square feet.
+    pub area: Vec<f64>,
+}
+
+/// Drains basin `id` of `basins` alone, as `drain` does the whole grid, `heights` its cells'
+/// heights in its order, `cell` ft across. A diagonal's run is drawn for each cell and `step`
+/// (Rho8), by its place rather than in turn, so the basins can drain in any order.
+pub fn drain_basin(
+    heights: &[f64],
+    basins: &Basins,
+    id: u32,
+    nx: usize,
+    nz: usize,
+    cell: f64,
+    step: u32,
+) -> BasinDrained {
+    let cells = &basins.cells[id as usize];
+    let n = cells.len();
+    let mut filled = vec![0.0; n];
+    let mut seen = vec![false; n];
+    let mut order = Vec::with_capacity(n);
+    let mut heap = Heap::with_capacity(n);
+    let beside = |c: usize, d: usize| {
+        let (a, b) = ((c % nx) as i64 + DI[d], (c / nx) as i64 + DJ[d]);
+        if a < 0 || b < 0 || a >= nx as i64 || b >= nz as i64 {
+            return None;
+        }
+        let m = b as usize * nx + a as usize;
+        (basins.label[m] == id).then(|| basins.slot[m] as usize)
+    };
+    seen[0] = true;
+    filled[0] = heights[0];
+    heap.push(0, filled[0]);
+    while let Some(k) = heap.pop() {
+        order.push(k as u32);
+        for d in 0..8 {
+            let Some(m) = beside(cells[k], d) else { continue };
+            if seen[m] {
+                continue;
+            }
+            seen[m] = true;
+            filled[m] = heights[m].max(filled[k] + EPS);
+            heap.push(m, filled[m]);
+        }
+    }
+    let mut receiver = vec![NONE; n];
+    for k in 1..n {
+        let c = cells[k];
+        let diagonal = 1.0 + hash2((c % nx) as i32, (c / nx) as i32, step as i32);
+        let (mut best, mut steepest) = (NONE, 0.0);
+        for d in 0..8 {
+            let Some(m) = beside(c, d) else { continue };
+            let run = if d < 4 { 1.0 } else { diagonal };
+            let fall = (filled[k] - filled[m]) / run;
+            if fall > steepest {
+                best = m as u32;
+                steepest = fall;
+            }
+        }
+        receiver[k] = best;
+    }
+    let mut area = vec![cell * cell; n];
+    for &k in order.iter().rev() {
+        let r = receiver[k as usize];
+        if r != NONE {
+            area[r as usize] += area[k as usize];
+        }
+    }
+    BasinDrained {
+        order,
+        receiver,
+        area,
+    }
 }
 
 /// A pit, filled deeper than `POOL_FT` somewhere.

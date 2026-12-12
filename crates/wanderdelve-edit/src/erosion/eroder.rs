@@ -3,9 +3,12 @@
 //! falls steeply, and creep, which rounds the ground off as soil slides. Valleys cut and join
 //! downhill, with ridges and spurs between them, and pits are cut through at their spills.
 //!
-//! First the ground's roughened a few feet, so water running down an even slope bends. Each step
-//! routes water over the ground as it stands (`hydrology`), a diagonal's run drawn at random each
-//! step (Rho8), then cuts each cell toward the cell it drains to, from the outlets up, implicitly
+//! First the ground's roughened a few feet, so water running down an even slope bends. Every
+//! `RECOUNT` steps the ground's parted into basins by where its water leaves (`hydrology`), and
+//! each step works on each basin alone, on as many threads as there are, reading the ground over
+//! its divides as it stood at the step's start, so it comes out the same however many share it.
+//! Each step routes water over the ground as it stands, a diagonal's run drawn at random each step
+//! (Rho8), then cuts each cell toward the cell it drains to, from the outlets up, implicitly
 //! (Braun and Willett 2013): h = (h + F h_r) / (1 + F), F = k A^m / the distance. Softer rock
 //! (`rock`) is cut faster. Water only cuts where at least `CHANNEL_SQFT` drains. Then ground
 //! steeper than it holds slides back, and creep moves ground downhill, faster the nearer it is to
@@ -17,7 +20,7 @@
 //! `weight` says how much each cell may change: 0 for ground read only, which still passes its
 //! water along, to 1, easing the change in at an area's edge.
 
-use super::hydrology::{drain, pits};
+use super::hydrology::{Basins, NONE, basins, drain, drain_basin, pits};
 use super::noise::fbm;
 use super::rock::{Body, body_at, hardness};
 
@@ -38,6 +41,8 @@ const ROUGH_WAVE_FT: f64 = 512.0;
 const ROUGH_SEED: i32 = 0x0051_ed27;
 const NEAREST: f64 = 0.95;
 const SETTLES: usize = 20;
+/// How many steps the basins hold before they're found again.
+const RECOUNT: u32 = 10;
 
 /// How eroded ground's shaped: mountains' sharp crests, or hills' rounded ones.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -96,6 +101,9 @@ pub struct Eroder {
     critical: Vec<f64>,
     creep: f64,
     step: u32,
+    basins: Basins,
+    batches: Vec<Vec<u32>>,
+    workers: usize,
 }
 
 impl Eroder {
@@ -129,6 +137,13 @@ impl Eroder {
             critical,
             creep: style.creep(),
             step: 0,
+            basins: Basins {
+                label: Vec::new(),
+                slot: Vec::new(),
+                cells: Vec::new(),
+            },
+            batches: Vec::new(),
+            workers: std::thread::available_parallelism().map_or(1, |n| n.get()),
         }
     }
 
@@ -137,25 +152,75 @@ impl Eroder {
         &self.grid.heights
     }
 
+    /// Splits the work across `workers` threads; the heights come out the same however many.
+    pub fn set_workers(&mut self, workers: usize) {
+        self.workers = workers.max(1);
+    }
+
     /// One step more.
     pub fn step(&mut self) {
         self.step += 1;
         let Grid { nx, nz, cell, .. } = self.grid;
-        let before = self.grid.heights.clone();
-        let drained = drain(&self.grid.heights, nx, nz, cell, &self.outlets, Some(self.step));
+        if (self.step - 1).is_multiple_of(RECOUNT) {
+            let drained = drain(&self.grid.heights, nx, nz, cell, &self.outlets, None);
+            self.basins = basins(&drained);
+            self.batches = batches(&self.basins, self.workers);
+        }
+        let before = std::mem::take(&mut self.grid.heights);
+        let done: Vec<Vec<(u32, Vec<f64>)>> = std::thread::scope(|scope| {
+            let this = &*self;
+            let before = &before;
+            let running: Vec<_> = this
+                .batches
+                .iter()
+                .map(|batch| {
+                    scope.spawn(move || {
+                        batch
+                            .iter()
+                            .map(|&id| (id, this.erode_basin(id, before)))
+                            .collect()
+                    })
+                })
+                .collect();
+            running
+                .into_iter()
+                .map(|r| r.join().expect("a basin erodes"))
+                .collect()
+        });
+        self.grid.heights = before.clone();
+        for (id, heights) in done.into_iter().flatten() {
+            for (&c, h) in self.basins.cells[id as usize].iter().zip(heights) {
+                self.grid.heights[c] = h;
+            }
+        }
+        self.creep_step();
+        for (i, h) in self.grid.heights.iter_mut().enumerate() {
+            if self.weight[i] < 1.0 {
+                *h = before[i] + self.weight[i] * (*h - before[i]);
+            }
+        }
+    }
+
+    /// Basin `id`'s heights after a step's cutting and sliding, in its cells' order, from the
+    /// heights `before` it; ground over its divide is read as it stood before.
+    fn erode_basin(&self, id: u32, before: &[f64]) -> Vec<f64> {
+        let Grid {
+            nx, nz, cell, x0, z0, ..
+        } = self.grid;
+        let cells = &self.basins.cells[id as usize];
+        let mut h: Vec<f64> = cells.iter().map(|&c| before[c]).collect();
+        let drained = drain_basin(&h, &self.basins, id, nx, nz, cell, self.step);
         let diagonal = cell * std::f64::consts::SQRT_2;
         for &i in &drained.order {
-            let Some(r) = drained.receiver[i] else { continue };
-            let h = &mut self.grid.heights;
-            if self.weight[i] == 0.0 || drained.area[i] < CHANNEL_SQFT || h[i] <= h[r] {
+            let (i, r) = (i as usize, drained.receiver[i as usize]);
+            let c = cells[i];
+            if r == NONE || self.weight[c] == 0.0 || drained.area[i] < CHANNEL_SQFT || h[i] <= h[r as usize] {
                 continue;
             }
-            let (x, z) = (
-                self.grid.x0 + (i % nx) as f64 * cell,
-                self.grid.z0 + (i / nx) as f64 * cell,
-            );
-            let soft = 1.0 / hardness(x, h[i], z, &self.bodies[i]);
-            let run = if i % nx != r % nx && i / nx != r / nx {
+            let r = r as usize;
+            let (x, z) = (x0 + (c % nx) as f64 * cell, z0 + (c / nx) as f64 * cell);
+            let soft = 1.0 / hardness(x, h[i], z, &self.bodies[c]);
+            let run = if c % nx != cells[r] % nx && c / nx != cells[r] / nx {
                 diagonal
             } else {
                 cell
@@ -163,21 +228,34 @@ impl Eroder {
             let f = K * soft * drained.area[i].powf(M) / run;
             h[i] = (h[i] + f * h[r]) / (1.0 + f);
         }
-        slide_step(
-            &mut self.grid.heights,
-            &drained.order,
-            &self.weight,
-            nx,
-            nz,
-            cell,
-            &self.hold,
-        );
-        self.creep_step();
-        for (i, h) in self.grid.heights.iter_mut().enumerate() {
-            if self.weight[i] < 1.0 {
-                *h = before[i] + self.weight[i] * (*h - before[i]);
+        // Ground undercut slides back, lowest first.
+        for &i in &drained.order {
+            let i = i as usize;
+            let c = cells[i];
+            if self.weight[c] == 0.0 {
+                continue;
             }
+            let (side, corner) = (self.hold[c] * cell, self.hold[c] * diagonal);
+            let (ci, cj) = ((c % nx) as i64, (c / nx) as i64);
+            let mut top = h[i];
+            for dj in -1..=1i64 {
+                for di in -1..=1i64 {
+                    let (a, b) = (ci + di, cj + dj);
+                    if (di == 0 && dj == 0) || a < 0 || a >= nx as i64 || b < 0 || b >= nz as i64 {
+                        continue;
+                    }
+                    let m = b as usize * nx + a as usize;
+                    let there = if self.basins.label[m] == id {
+                        h[self.basins.slot[m] as usize]
+                    } else {
+                        before[m]
+                    };
+                    top = top.min(there + if di != 0 && dj != 0 { corner } else { side });
+                }
+            }
+            h[i] = top;
         }
+        h
     }
 
     /// The heights eroded: the tallest ground keeping its height, shallow pits breached, and
@@ -209,27 +287,55 @@ impl Eroder {
         let most = NEAREST * NEAREST;
         let sc2: Vec<f64> = self.critical.iter().map(|c| c * cell * cell).collect();
         let pull = |d: f64, a: usize, b: usize| d / (1.0 - most.min(2.0 * d * d / (sc2[a] + sc2[b])));
+        let (outlets, weight) = (&self.outlets, &self.weight);
         let h = &mut self.grid.heights;
         let mut next = h.clone();
+        let rows = nz.div_ceil(self.workers).max(1);
         for _ in 0..parts {
-            next.copy_from_slice(h);
-            for j in 1..nz.saturating_sub(1) {
-                for i in 1..nx - 1 {
-                    let c = j * nx + i;
-                    if self.outlets[c] != 0 || self.weight[c] == 0.0 {
-                        continue;
-                    }
-                    let v = h[c];
-                    next[c] = v + each
-                        * (pull(h[c - 1] - v, c, c - 1)
-                            + pull(h[c + 1] - v, c, c + 1)
-                            + pull(h[c - nx] - v, c, c - nx)
-                            + pull(h[c + nx] - v, c, c + nx));
+            let now = &*h;
+            std::thread::scope(|scope| {
+                for (band, out) in next.chunks_mut(rows * nx).enumerate() {
+                    scope.spawn(move || {
+                        for (k, slot) in out.iter_mut().enumerate() {
+                            let c = band * rows * nx + k;
+                            let (i, j) = (c % nx, c / nx);
+                            let v = now[c];
+                            if i == 0
+                                || j == 0
+                                || i == nx - 1
+                                || j == nz - 1
+                                || outlets[c] != 0
+                                || weight[c] == 0.0
+                            {
+                                *slot = v;
+                                continue;
+                            }
+                            *slot = v + each
+                                * (pull(now[c - 1] - v, c, c - 1)
+                                    + pull(now[c + 1] - v, c, c + 1)
+                                    + pull(now[c - nx] - v, c, c - nx)
+                                    + pull(now[c + nx] - v, c, c + nx));
+                        }
+                    });
                 }
-            }
+            });
             h.copy_from_slice(&next);
         }
     }
+}
+
+/// The basins shared out among `workers`, biggest first, each to the one with least so far.
+fn batches(basins: &Basins, workers: usize) -> Vec<Vec<u32>> {
+    let mut ids: Vec<u32> = (0..basins.cells.len() as u32).collect();
+    ids.sort_by_key(|&id| std::cmp::Reverse(basins.cells[id as usize].len()));
+    let mut out = vec![Vec::new(); workers];
+    let mut load = vec![0usize; workers];
+    for id in ids {
+        let least = (0..workers).min_by_key(|&w| load[w]).expect("a worker");
+        load[least] += basins.cells[id as usize].len();
+        out[least].push(id);
+    }
+    out
 }
 
 /// The steepest each cell may stand, rise over run: `HOLD_DEG`, rising from `STEEP_FROM` of the way

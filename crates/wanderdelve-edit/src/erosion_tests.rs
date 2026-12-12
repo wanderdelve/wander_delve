@@ -5,7 +5,7 @@ use wanderdelve_source::land::{Chunk, Ground};
 
 use crate::erosion::droplets::wear;
 use crate::erosion::eroder::{Eroder, Grid, Style, hold_of};
-use crate::erosion::hydrology::{drain, edges};
+use crate::erosion::hydrology::{basins, drain, drain_basin, edges};
 use crate::erosion::noise::{fbm, hash2};
 use crate::erosion::rock::{body_at, hardness};
 use crate::erosion::{self, in_ring, to_edge};
@@ -73,6 +73,91 @@ fn erosion_cuts_as_the_old_editor_cut() {
     near(h[15 * 40 + 10], 143.38107491580018);
     near(h[20 * 40 + 25], 157.7391657397593);
     near(h.iter().sum(), 144699.2202611917);
+}
+
+/// Two hills in a sea, 60 by 40 cells of 16 ft, so water leaves by many outlets.
+fn islands() -> (Grid, Vec<u8>) {
+    let (nx, nz) = (60, 40);
+    let mut heights = vec![0.0; nx * nz];
+    for j in 0..nz {
+        for i in 0..nx {
+            let (fi, fj) = (i as f64, j as f64);
+            let a = 160.0 - 9.0 * (fi - 18.0).hypot(fj - 20.0);
+            let b = 220.0 - 8.0 * (fi - 42.0).hypot(fj - 18.0);
+            heights[j * nx + i] = a.max(b).max(-20.0) + 2.0 * (fi * 0.9).sin() * (fj * 1.7).cos();
+        }
+    }
+    let outlets = heights
+        .iter()
+        .enumerate()
+        .map(|(k, &h)| {
+            u8::from(h < 0.0 || k % nx == 0 || k / nx == 0 || k % nx == nx - 1 || k / nx == nz - 1)
+        })
+        .collect();
+    let grid = Grid {
+        heights,
+        nx,
+        nz,
+        cell: 16.0,
+        x0: 0.0,
+        z0: 0.0,
+    };
+    (grid, outlets)
+}
+
+#[test]
+fn basins_part_the_land_by_where_its_water_leaves() {
+    let (g, outlets) = islands();
+    let d = drain(&g.heights, g.nx, g.nz, g.cell, &outlets, None);
+    let b = basins(&d);
+    assert!(b.cells.len() > 10, "{} basins", b.cells.len());
+    let mut counted = 0;
+    for (id, cells) in b.cells.iter().enumerate() {
+        assert_eq!(outlets[cells[0]], 1, "a basin starts at its outlet");
+        assert!(cells[1..].iter().all(|&c| outlets[c] == 0));
+        for (n, &c) in cells.iter().enumerate() {
+            assert_eq!((b.label[c], b.slot[c]), (id as u32, n as u32));
+        }
+        let heights: Vec<f64> = cells.iter().map(|&c| g.heights[c]).collect();
+        let alone = drain_basin(&heights, &b, id as u32, g.nx, g.nz, g.cell, 1);
+        assert_eq!(alone.order[0], 0);
+        assert_eq!(
+            alone.area[0],
+            cells.len() as f64 * 256.0,
+            "all its water leaves by its outlet"
+        );
+        counted += cells.len();
+    }
+    let land = (0..g.nx * g.nz).filter(|&k| outlets[k] == 0).count();
+    assert_eq!(counted, land + b.cells.len(), "every land cell's in a basin");
+}
+
+#[test]
+fn erosion_comes_out_the_same_however_many_threads_share_it() {
+    let (g, outlets) = islands();
+    let n = g.nx * g.nz;
+    let weight: Vec<f64> = g
+        .heights
+        .iter()
+        .map(|&h| if h < 0.0 { 0.0 } else { 1.0 })
+        .collect();
+    let run = |workers| {
+        let mut eroder = Eroder::new(g.clone(), Style::Hills, weight.clone(), outlets.clone());
+        eroder.set_workers(workers);
+        for _ in 0..25 {
+            eroder.step();
+        }
+        eroder.finish()
+    };
+    let one = run(1);
+    assert_eq!(one, run(5));
+    assert!(one.iter().zip(&g.heights).any(|(a, b)| a < &(b - 1.0)), "it cuts");
+    assert!(
+        (0..n)
+            .filter(|&k| weight[k] == 0.0)
+            .all(|k| one[k] == g.heights[k]),
+        "the sea floor stays"
+    );
 }
 
 #[test]
