@@ -5,6 +5,8 @@
 //! it, and each of its crests' side handles dragged in or out to steepen or soften that side.
 
 use super::ridge::{Ridge, Side};
+pub use super::view::View;
+use super::view::distance;
 
 /// How near a handle the pointer has to be to take it, points.
 pub const HANDLE_PX: f32 = 8.0;
@@ -16,17 +18,6 @@ pub const HEIGHT_PX: f32 = 32.0;
 const CREST_PX: f32 = 6.0;
 /// How far the pointer moves before a press on a point drags it, points.
 const DRAG_PX: f32 = 3.0;
-
-/// What the tool needs of the view: where places show on the screen, the ground there before the
-/// ridge, and how many feet a point covers at a place.
-pub trait View {
-    /// Where x, z at height `y` shows on the screen, points; None behind the camera.
-    fn screen(&self, at: [f64; 2], y: f64) -> Option<[f32; 2]>;
-    /// The ground's height before the ridge, feet.
-    fn ground(&self, at: [f64; 2]) -> f64;
-    /// How many feet one point of the screen covers at x, z at height `y`.
-    fn feet_per_point(&self, at: [f64; 2], y: f64) -> f64;
-}
 
 /// What a press, drag or release did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,10 +49,6 @@ pub struct RidgeTool {
     pub drawing: Option<Option<usize>>,
     pub selected: Option<usize>,
     drag: Option<Drag>,
-}
-
-fn distance(a: [f32; 2], b: [f32; 2]) -> f32 {
-    (a[0] - b[0]).hypot(a[1] - b[1])
 }
 
 impl RidgeTool {

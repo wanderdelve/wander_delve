@@ -13,10 +13,10 @@ use glam::Vec3;
 use wanderdelve_render::shapes::{Shape, SharedShapes, area, disc};
 use wanderdelve_render::sky::Sky;
 
-use crate::editor::area::Area;
 use crate::editor::brush::{Brush, Tool, radii};
 use crate::editor::fly::{Fly, Moving};
 use crate::editor::pick::ground_hit;
+use crate::editor::polygon::Polygon;
 use crate::editor::ridge_tool::{self, Outcome, RidgeTool};
 use crate::editor::steep;
 use crate::editor::tiles::Tiles;
@@ -68,8 +68,10 @@ pub struct EditScreen {
     under_water: Option<f64>,
     /// The ridge being shaped, live till the tool's left.
     ridge: RidgeTool,
-    /// The erosion tools' area, how many steps each runs, and Erode's style.
-    area: Area,
+    /// The erosion tools' area, laid as a polygon or the whole Land, how many steps each runs,
+    /// and Erode's style.
+    area: Polygon,
+    whole: bool,
     valley_steps: u32,
     erode_steps: u32,
     style: Style,
@@ -136,7 +138,8 @@ impl EditScreen {
             under: None,
             under_water: None,
             ridge: RidgeTool::default(),
-            area: Area::default(),
+            area: Polygon::default(),
+            whole: false,
             valley_steps: VALLEY_STEPS,
             erode_steps: ERODE_STEPS,
             style: Style::Mountains,
@@ -165,7 +168,8 @@ impl EditScreen {
             under: None,
             under_water: None,
             ridge: RidgeTool::default(),
-            area: Area::default(),
+            area: Polygon::default(),
+            whole: false,
             valley_steps: VALLEY_STEPS,
             erode_steps: ERODE_STEPS,
             style: Style::Mountains,
@@ -232,7 +236,8 @@ impl EditScreen {
 
     /// Starts the erosion tool's run over its area, waking the window as it goes.
     fn run(&mut self, ctx: &egui::Context) {
-        let (Some(editing), Some(area), None) = (&mut self.editing, self.area.ring(), &self.job) else {
+        let area = self.erosion_area();
+        let (Some(editing), Some(area), None) = (&mut self.editing, area, &self.job) else {
             return;
         };
         let (pass, steps) = match self.brush.tool {
@@ -253,6 +258,15 @@ impl EditScreen {
         };
         self.problem = editing.finish_job(job).err();
         self.area.clear();
+    }
+
+    /// The ring the erosion tools work on, None for the whole Land; nothing till it's laid.
+    fn erosion_area(&self) -> Option<Option<Vec<[f64; 2]>>> {
+        if self.whole {
+            Some(None)
+        } else {
+            self.area.ring().map(Some)
+        }
     }
 
     /// Whether erosion's running, so nothing else may change the ground.
@@ -469,7 +483,7 @@ impl EditScreen {
             }
             return;
         }
-        ui.checkbox(&mut self.area.whole, "Whole Land");
+        ui.checkbox(&mut self.whole, "Whole Land");
         let steps = match self.brush.tool {
             Tool::Valleys => &mut self.valley_steps,
             _ => &mut self.erode_steps,
@@ -489,12 +503,12 @@ impl EditScreen {
                 });
         }
         if ui
-            .add_enabled(!self.area.points.is_empty(), egui::Button::new("Clear points"))
+            .add_enabled(!self.area.is_empty(), egui::Button::new("Clear points"))
             .clicked()
         {
             self.area.clear();
         }
-        let ready = self.area.ring().is_some();
+        let ready = self.erosion_area().is_some();
         let run = ui
             .add_enabled(ready, egui::Button::new("Run"))
             .on_disabled_hover_text("Click three points round the ground first, or tick Whole Land");
@@ -634,14 +648,22 @@ impl EditScreen {
             };
             self.raise_ridge(outcome);
         }
-        if self.brush.tool.erodes() && !self.busy() {
-            if pressed
-                && response.hovered()
-                && let Some(at) = cursor
-            {
-                self.area.click([f64::from(at.x), f64::from(at.z)]);
-            } else if response.secondary_clicked() {
-                self.area.take_last();
+        if self.brush.tool.erodes() && !self.whole && !self.busy() {
+            let editing = self.editing.as_ref().expect("open");
+            let view = Seen {
+                camera: &camera,
+                rect,
+                editing,
+            };
+            let hit = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
+            match pointer.map(|p| [p.x, p.y]) {
+                Some(at) if pressed && response.hovered() => self.area.press(&view, at, hit),
+                _ if released => self.area.release(),
+                _ if down => self.area.drag_to(hit),
+                _ if response.secondary_clicked() => {
+                    self.area.take_last();
+                }
+                _ => {}
             }
         }
         let editing = self.editing.as_mut().expect("open");
@@ -735,7 +757,7 @@ impl EditScreen {
             };
             draw_ridge(ui.painter(), &self.ridge, &view, pointer.filter(|_| over));
         }
-        if self.brush.tool.erodes() && !self.area.whole {
+        if self.brush.tool.erodes() && !self.whole {
             let editing = self.editing.as_ref().expect("open");
             let view = Seen {
                 camera: &camera,
@@ -743,7 +765,8 @@ impl EditScreen {
                 editing,
             };
             let to = pointer.filter(|_| over && self.job.is_none());
-            draw_area(ui.painter(), &self.area, &view, to);
+            self.area
+                .draw(ui.painter(), &view, to, egui::Color32::from_rgb(140, 220, 255));
         }
         let help: Vec<&str> = match self.brush.tool {
             Tool::Ridge => self.ridge.help().to_vec(),
@@ -956,37 +979,6 @@ fn draw_ridge(painter: &egui::Painter, tool: &RidgeTool, view: &Seen, pointer: O
             egui::FontId::proportional(12.0),
             egui::Color32::WHITE,
         );
-    }
-}
-
-/// The erosion tools' points over the view, joined into a ring, with a line from the last to the
-/// pointer, `to`, while it's over the view.
-fn draw_area(painter: &egui::Painter, area: &Area, view: &Seen, to: Option<egui::Pos2>) {
-    use ridge_tool::View as _;
-    let on_screen: Vec<Option<egui::Pos2>> = area
-        .points
-        .iter()
-        .map(|&p| view.screen(p, view.ground(p)).map(|s| egui::pos2(s[0], s[1])))
-        .collect();
-    let edge = egui::Stroke::new(2.0, egui::Color32::from_rgb(140, 220, 255));
-    let n = on_screen.len();
-    for i in 0..n {
-        if i + 1 == n && n < 3 {
-            break;
-        }
-        if let (Some(a), Some(b)) = (on_screen[i], on_screen[(i + 1) % n]) {
-            painter.line_segment([a, b], edge);
-        }
-    }
-    if let (Some(Some(last)), Some(to)) = (on_screen.last(), to) {
-        painter.line_segment(
-            [*last, to],
-            egui::Stroke::new(1.5, egui::Color32::from_white_alpha(160)),
-        );
-    }
-    let dark = egui::Stroke::new(1.5, egui::Color32::from_black_alpha(200));
-    for p in on_screen.into_iter().flatten() {
-        painter.circle(p, 5.0, egui::Color32::from_rgb(140, 220, 255), dark);
     }
 }
 
