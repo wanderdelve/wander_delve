@@ -672,3 +672,123 @@ fn water_fills_a_basin_drains_it_and_undoes_nothing_it_was_refused() {
         Value::Null
     );
 }
+
+#[test]
+fn biome_paint_and_bake_change_the_lands_cells_and_say_how_many() {
+    let (dir, installed) = crate::surface_tests::package();
+    let hills = dir.path().join("hills");
+    let (hills, installed) = (hills.to_str().unwrap(), installed.to_str().unwrap());
+    let baked = delvedit(&["biome", "bake", hills, "--packages", installed]).unwrap();
+    assert_eq!(baked["changed"], 512 * 512);
+    let circle = ["--at", "2048,2048", "--radius", "300", "--packages", installed];
+    let mut args = vec!["biome", "paint", hills, "--biome", "bio:woods", "--sparse"];
+    args.extend(circle);
+    assert!(delvedit(&args).unwrap()["painted"].as_u64().unwrap() > 60);
+    let mut args = vec!["biome", "paint", hills, "--erase", "--slope", "0,10"];
+    args.extend(circle);
+    assert!(delvedit(&args).unwrap()["painted"].as_u64().unwrap() > 60);
+    let fill = [
+        "biome",
+        "paint",
+        hills,
+        "--biome",
+        "bio:crag",
+        "--fill",
+        "100,100",
+        "--packages",
+        installed,
+    ];
+    assert_eq!(delvedit(&fill).unwrap()["painted"], 64 * 64);
+    let mut both = vec![
+        "biome", "paint", hills, "--biome", "bio:crag", "--fill", "1,1", "--area", "1,1",
+    ];
+    both.extend(["--packages", installed]);
+    assert!(delvedit(&both).is_err(), "one shape at a time");
+    let none = [
+        "biome",
+        "paint",
+        hills,
+        "--biome",
+        "bio:crag",
+        "--packages",
+        installed,
+    ];
+    assert!(delvedit(&none).is_err(), "no shape");
+    let near = [
+        "biome",
+        "paint",
+        hills,
+        "--biome",
+        "bio:crag",
+        "--near-water",
+        "5",
+        "--far-from-water",
+        "9",
+    ];
+    assert!(delvedit(&near).is_err());
+}
+
+#[test]
+fn climate_shows_sets_picks_and_draws_areas() {
+    let (dir, installed) = crate::surface_tests::package();
+    let hills = dir.path().join("hills");
+    let (hills, installed) = (hills.to_str().unwrap(), installed.to_str().unwrap());
+    let on = |args: &[&str]| {
+        let mut all: Vec<&str> = args.to_vec();
+        all.extend([hills, "--packages", installed]);
+        delvedit(&all)
+    };
+    let shown = on(&["climate", "show"]).unwrap();
+    assert_eq!(shown["climate"], "temperate");
+    assert_eq!(shown["picks"]["temperate"]["flat"]["biome"], "bio:grass");
+    assert_eq!(
+        shown["picks"]["cold"]["steep"],
+        json!({"biome": null, "fits": []})
+    );
+    on(&["climate", "set", "--climate", "cold"]).unwrap();
+    on(&[
+        "climate",
+        "pick",
+        "--climate",
+        "cold",
+        "--kind",
+        "steep",
+        "--biome",
+        "bio:crag",
+    ])
+    .unwrap();
+    assert!(
+        on(&[
+            "climate",
+            "pick",
+            "--climate",
+            "cold",
+            "--kind",
+            "wet",
+            "--biome",
+            "bio:moss"
+        ])
+        .is_err()
+    );
+    let made = on(&[
+        "climate",
+        "area",
+        "--climate",
+        "hot",
+        "--area",
+        "0,0",
+        "--area",
+        "900,0",
+        "--area",
+        "0,900",
+    ]);
+    let id = made.unwrap()["id"].as_str().unwrap().to_string();
+    let shown = on(&["climate", "show"]).unwrap();
+    assert_eq!(shown["climate"], "cold");
+    assert_eq!(shown["picks"]["cold"]["steep"]["biome"], "bio:crag");
+    assert_eq!(shown["areas"][0]["id"], id.as_str());
+    assert_eq!(shown["areas"][0]["points"][1], json!([900.0, 0.0]));
+    on(&["climate", "remove", "--id", &id]).unwrap();
+    assert!(on(&["climate", "remove", "--id", &id]).is_err());
+    assert_eq!(on(&["climate", "show"]).unwrap()["areas"], json!([]));
+}

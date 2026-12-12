@@ -35,7 +35,7 @@ fn biomes(dir: &Path) {
 
 /// A Land package needing "bio", one flat chunk at 10 ft with nothing painted, and the folder its
 /// packages are installed in.
-fn package() -> (tempfile::TempDir, PathBuf) {
+pub(crate) fn package() -> (tempfile::TempDir, PathBuf) {
     let dir = tempfile::tempdir().unwrap();
     let installed = dir.path().join("installed");
     biomes(&installed);

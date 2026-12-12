@@ -11,6 +11,9 @@ use wanderdelve_ground::CELL_FT;
 use wanderdelve_source::files::Folder;
 use wanderdelve_source::{Land, Manifest, Records};
 
+use crate::biomes::climate::{Area, Climate};
+use crate::biomes::kinds::Kind as GroundKind;
+use crate::biomes::paint::{Only, Shape as Painted};
 use crate::erosion::Shape;
 use crate::ops::Op;
 use crate::ridge::Peak;
@@ -261,6 +264,12 @@ pub enum Command {
     /// Fills and drains still water: lakes, ponds and swamps.
     #[command(subcommand)]
     Water(WaterCommand),
+    /// Paints biomes on the Land's 64 ft squares and works its cells' terrain out from them.
+    #[command(subcommand)]
+    Biome(BiomeCommand),
+    /// Sets the Land's climates, which give ground nobody painted its biomes.
+    #[command(subcommand)]
+    Climate(ClimateCommand),
     /// Looks at the ground without changing it.
     #[command(subcommand)]
     Check(Check),
@@ -293,6 +302,157 @@ pub enum WaterCommand {
         #[arg(long, value_parser = place, allow_hyphen_values = true)]
         at: [f64; 2],
     },
+}
+
+/// What `biome` does.
+#[derive(Subcommand, Debug)]
+pub enum BiomeCommand {
+    /// Paints a biome, or with --erase none, on the squares in a circle, an outline or a fill,
+    /// keeping to ground of a slope, height or nearness to water if asked, works the cells within
+    /// reach out again, and saves the Land. Ground with no biome painted takes its climate's
+    /// biome for its kind of ground. Prints the squares painted.
+    Paint {
+        #[command(flatten)]
+        on: Surfaced,
+        /// The biome, by name, such as stock-biomes:forest.
+        #[arg(long, required_unless_present = "erase", conflicts_with = "erase")]
+        biome: Option<String>,
+        /// Takes away what's painted, so the ground takes its climate's biome.
+        #[arg(long)]
+        erase: bool,
+        /// Paints the biome's sparse ground, with fewer trees.
+        #[arg(long)]
+        sparse: bool,
+        /// The middle of a circle, X,Z in feet, with --radius.
+        #[arg(long, value_parser = place, allow_hyphen_values = true, requires = "radius", conflicts_with_all = ["area", "fill"])]
+        at: Option<[f64; 2]>,
+        /// The circle's radius, feet: a mile at most.
+        #[arg(long)]
+        radius: Option<f64>,
+        /// A point round an outline, X,Z in feet, in order. Give three or more.
+        #[arg(long = "area", value_parser = place, allow_hyphen_values = true, conflicts_with = "fill")]
+        area: Vec<[f64; 2]>,
+        /// Fills from the square at X,Z over those painted as it is, jumping gaps of a square or two.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        fill: Option<[f64; 2]>,
+        /// Only ground this steep, MIN,MAX in degrees.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        slope: Option<[f64; 2]>,
+        /// Only ground this high, MIN,MAX in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        height: Option<[f64; 2]>,
+        /// Only ground within this many feet of water.
+        #[arg(long, conflicts_with = "far_from_water")]
+        near_water: Option<f64>,
+        /// Only ground farther than this many feet from water.
+        #[arg(long)]
+        far_from_water: Option<f64>,
+    },
+    /// Works every cell's terrain out again from the biomes painted and the climates, and saves
+    /// the Land. Prints the cells changed.
+    Bake {
+        #[command(flatten)]
+        on: Surfaced,
+    },
+}
+
+/// What `climate` does.
+#[derive(Subcommand, Debug)]
+pub enum ClimateCommand {
+    /// Prints the Land's climate, its areas of other climates, and each climate's biome for each
+    /// kind of ground with the biomes that would fit.
+    Show {
+        #[command(flatten)]
+        on: Surfaced,
+    },
+    /// Sets the Land's climate where no area says another, and saves it.
+    Set {
+        #[command(flatten)]
+        on: Surfaced,
+        #[arg(long, value_enum)]
+        climate: ClimateName,
+    },
+    /// Sets a climate's biome for a kind of ground, and saves the Land.
+    Pick {
+        #[command(flatten)]
+        on: Surfaced,
+        #[arg(long, value_enum)]
+        climate: ClimateName,
+        #[arg(long, value_enum)]
+        kind: KindName,
+        /// The biome, by name, such as stock-biomes:taiga.
+        #[arg(long)]
+        biome: String,
+    },
+    /// Adds an area of a climate, and saves the Land. Prints its id.
+    Area {
+        #[command(flatten)]
+        on: Surfaced,
+        #[arg(long, value_enum)]
+        climate: ClimateName,
+        /// A point round the area, X,Z in feet, in order. Give three or more.
+        #[arg(long = "area", value_parser = place, allow_hyphen_values = true, required = true)]
+        area: Vec<[f64; 2]>,
+    },
+    /// Takes away a climate area by its id, and saves the Land.
+    Remove {
+        #[command(flatten)]
+        on: Surfaced,
+        #[arg(long)]
+        id: String,
+    },
+}
+
+/// A climate, as the command line names it.
+#[derive(clap::ValueEnum, Clone, Copy, Debug)]
+pub enum ClimateName {
+    Cold,
+    Temperate,
+    Hot,
+    Dry,
+}
+
+impl From<ClimateName> for Climate {
+    fn from(c: ClimateName) -> Climate {
+        match c {
+            ClimateName::Cold => Climate::Cold,
+            ClimateName::Temperate => Climate::Temperate,
+            ClimateName::Hot => Climate::Hot,
+            ClimateName::Dry => Climate::Dry,
+        }
+    }
+}
+
+/// A kind of ground, as the command line names it.
+#[derive(clap::ValueEnum, Clone, Copy, Debug)]
+pub enum KindName {
+    Flat,
+    Steep,
+    Wet,
+    Shore,
+    High,
+}
+
+impl From<KindName> for GroundKind {
+    fn from(k: KindName) -> GroundKind {
+        match k {
+            KindName::Flat => GroundKind::Flat,
+            KindName::Steep => GroundKind::Steep,
+            KindName::Wet => GroundKind::Wet,
+            KindName::Shore => GroundKind::Shore,
+            KindName::High => GroundKind::High,
+        }
+    }
+}
+
+/// A Land whose biomes are read from the installed packages.
+#[derive(clap::Args, Debug)]
+pub struct Surfaced {
+    #[command(flatten)]
+    land: OnLand,
+    /// The installed packages it's read among: the newest of each it depends on.
+    #[arg(long, default_value = "packages")]
+    packages: PathBuf,
 }
 
 /// What `check` looks at.
@@ -575,6 +735,41 @@ pub fn run(cli: Cli) -> Result<Printed> {
             kind,
         }) => brush_ops(&land, vec![Op::Fill { at, level, kind }]),
         Command::Water(WaterCommand::Drain { land, at }) => brush_ops(&land, vec![Op::Drain { at }]),
+        Command::Biome(BiomeCommand::Paint {
+            on,
+            biome,
+            erase,
+            sparse,
+            at,
+            radius,
+            area,
+            fill,
+            slope,
+            height,
+            near_water,
+            far_from_water,
+        }) => {
+            let shape = match (at, radius, fill) {
+                (Some(at), Some(radius), _) => Painted::Circle { at, radius },
+                (_, _, Some(at)) => Painted::Fill { at },
+                _ if !area.is_empty() => Painted::Area(area),
+                _ => bail!("give --at and --radius, --area three times or more, or --fill"),
+            };
+            let only = Only {
+                slope,
+                height,
+                water: near_water.or(far_from_water.map(|ft| -ft)),
+            };
+            let biome = (!erase).then_some(biome).flatten();
+            paint_biome(&on, &shape, &only, biome.as_deref().map(|b| (b, sparse)))
+        }
+        Command::Biome(BiomeCommand::Bake { on }) => {
+            let mut editing = surfaced(&on)?;
+            let changed = editing.bake_biomes().map_err(anyhow::Error::msg)?;
+            editing.save().map_err(anyhow::Error::msg)?;
+            Printed::json(&json!({ "changed": changed }))
+        }
+        Command::Climate(c) => climate(c),
         Command::Check(Check::Steepness { land, brush }) => steepness(&land, &brush),
         Command::Check(Check::Heights { land, points }) => heights(&land, &points),
     }
@@ -609,6 +804,94 @@ fn erode(
     let changed = editing.apply_changes(&changes);
     editing.save().map_err(anyhow::Error::msg)?;
     Printed::json(&json!({ "changed": changed }))
+}
+
+/// Opens the Land to edit with its biomes read.
+fn surfaced(on: &Surfaced) -> Result<crate::Editing> {
+    let mut editing = editing(&on.land)?;
+    editing
+        .read_biomes(std::slice::from_ref(&on.packages))
+        .map_err(anyhow::Error::msg)?;
+    Ok(editing)
+}
+
+fn paint_biome(on: &Surfaced, shape: &Painted, only: &Only, biome: Option<(&str, bool)>) -> Result<Printed> {
+    shape.check().map_err(anyhow::Error::msg)?;
+    let mut editing = surfaced(on)?;
+    let painted = editing
+        .paint_biome(shape, only, biome)
+        .map_err(anyhow::Error::msg)?;
+    editing.save().map_err(anyhow::Error::msg)?;
+    Printed::json(&json!({ "painted": painted }))
+}
+
+fn climate(command: ClimateCommand) -> Result<Printed> {
+    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
+        editing.save().map_err(anyhow::Error::msg)?;
+        Printed::json(&out)
+    };
+    match command {
+        ClimateCommand::Show { on } => {
+            let mut editing = surfaced(&on)?;
+            let mut picks = Map::new();
+            for c in Climate::ALL {
+                let mut kinds = Map::new();
+                for k in GroundKind::ALL {
+                    let fits = editing.fitting_biomes(c, k);
+                    kinds.insert(
+                        k.name().into(),
+                        json!({"biome": editing.picked(c, k), "fits": fits}),
+                    );
+                }
+                picks.insert(c.name().into(), Value::Object(kinds));
+            }
+            let areas: Vec<Value> = editing
+                .climate_areas()
+                .into_iter()
+                .map(|(id, a)| {
+                    let points: Vec<[f64; 2]> = a.points.iter().map(|&(x, z)| [x, z]).collect();
+                    json!({"id": id, "climate": a.climate.name(), "points": points})
+                })
+                .collect();
+            let out = json!({"climate": editing.climate().name(), "areas": areas, "picks": picks});
+            // Showing picks what nothing had, so keep those picks.
+            editing.save().map_err(anyhow::Error::msg)?;
+            Printed::json(&out)
+        }
+        ClimateCommand::Set { on, climate } => {
+            let mut editing = surfaced(&on)?;
+            let changed = editing.set_climate(climate.into()).map_err(anyhow::Error::msg)?;
+            saved(editing, json!({ "changed": changed }))
+        }
+        ClimateCommand::Pick {
+            on,
+            climate,
+            kind,
+            biome,
+        } => {
+            let mut editing = surfaced(&on)?;
+            let changed = editing
+                .set_pick(climate.into(), kind.into(), &biome)
+                .map_err(anyhow::Error::msg)?;
+            saved(editing, json!({ "changed": changed }))
+        }
+        ClimateCommand::Area { on, climate, area } => {
+            let mut editing = surfaced(&on)?;
+            let points = area.iter().map(|p| (p[0], p[1])).collect();
+            let id = editing
+                .add_climate_area(Area {
+                    climate: climate.into(),
+                    points,
+                })
+                .map_err(anyhow::Error::msg)?;
+            saved(editing, json!({ "id": id }))
+        }
+        ClimateCommand::Remove { on, id } => {
+            let mut editing = surfaced(&on)?;
+            editing.remove_climate_area(&id).map_err(anyhow::Error::msg)?;
+            saved(editing, json!({ "removed": id }))
+        }
+    }
 }
 
 fn editing(land: &OnLand) -> Result<crate::Editing> {
