@@ -90,9 +90,10 @@ fn reading_the_biomes_picks_each_climates_and_bakes_unpainted_ground_with_them()
     assert_eq!(editing.biome_names().len(), 4);
     assert_eq!(
         editing.bake_biomes().unwrap(),
-        512 * 512,
-        "every cell was 0, the first listed"
+        0,
+        "a Land listing none is worked out on reading"
     );
+    assert!(!editing.can_undo(), "outside undo");
     let grass = editing.biome_code("bio:grass", false).unwrap();
     assert_eq!(terrain(&editing, 100.0, 100.0), grass);
     assert_ne!(grass, 0, "climates are listed in order, cold's first");
@@ -200,4 +201,28 @@ fn unpainted_ground_follows_the_ground_as_a_stroke_shapes_it() {
         crag,
         "the cells undo with the ground"
     );
+}
+
+#[test]
+fn a_brush_paints_squares_as_it_goes_and_their_cells_when_its_stroke_ends() {
+    let (dir, installed) = package();
+    let mut editing = open(&dir, &installed);
+    let before = terrain(&editing, 2048.0, 2048.0);
+    for x in [1900.0, 2048.0, 2200.0] {
+        let dab = Shape::Circle {
+            at: [x, 2048.0],
+            radius: 400.0,
+        };
+        editing
+            .paint_biome_later(&dab, &Only::default(), Some(("bio:woods", false)))
+            .unwrap();
+    }
+    let woods = editing.biome_code("bio:woods", false).unwrap();
+    assert_eq!(editing.terrain().read(|g| g.seed(32, 32)), Some(woods));
+    assert_eq!(terrain(&editing, 2048.0, 2048.0), before, "not yet");
+    editing.end_stroke();
+    assert_eq!(terrain(&editing, 2048.0, 2048.0), woods);
+    editing.undo();
+    assert_eq!(terrain(&editing, 2048.0, 2048.0), before);
+    assert_eq!(editing.terrain().read(|g| g.seed(32, 32)), Some(UNPAINTED));
 }

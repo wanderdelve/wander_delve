@@ -27,6 +27,8 @@ pub struct Surface {
     assets: Vec<BiomeAsset>,
     /// Whether the list's changed since it was read or saved.
     listed: bool,
+    /// The tiles whose cells the stroke being made has to work out again when it ends.
+    pending: Option<(Tile, Tile)>,
 }
 
 /// A tile, (tx, tz).
@@ -35,7 +37,7 @@ type Tile = (i64, i64);
 impl Editing {
     /// Reads the biomes the package is played among, from the installed packages in folders
     /// `packages`, and its Land's list, and picks a biome for each climate and kind of ground
-    /// that has none.
+    /// that has none. A Land listing no biomes has its cells worked out.
     pub fn read_biomes(&mut self, packages: &[PathBuf]) -> Result<(), String> {
         let set = PackageSet::among(&self.folder, packages).map_err(|e| e.to_string())?;
         let assets = biome_assets(&set)?;
@@ -50,11 +52,20 @@ impl Editing {
         };
         let key = self.land.clone();
         kept::pick_missing(&mut self.land_mut().settings, &key, &assets);
+        let unlisted = list.is_empty();
         self.surface = Some(Surface {
             list,
             assets,
             listed: false,
+            pending: None,
         });
+        // A Land listing no biomes has cells that name none, so they're worked out from the start,
+        // outside undo.
+        if unlisted {
+            self.end_stroke();
+            self.bake_biomes()?;
+            self.stroke = None;
+        }
         Ok(())
     }
 
@@ -150,12 +161,24 @@ impl Editing {
         only: &Only,
         biome: Option<(&str, bool)>,
     ) -> Result<usize, String> {
+        let painted = self.paint_biome_later(shape, only, biome)?;
+        self.bake_pending()?;
+        Ok(painted)
+    }
+
+    /// As `paint_biome`, but the cells round the squares are worked out when the stroke ends, so
+    /// a brush can paint as it moves.
+    pub fn paint_biome_later(
+        &mut self,
+        shape: &Shape,
+        only: &Only,
+        biome: Option<(&str, bool)>,
+    ) -> Result<usize, String> {
         let squares = self.terrain.read(|ground| shape.squares(ground, only))?;
         let code = match biome {
             Some((name, sparse)) => self.biome_code(name, sparse)?,
             None => UNPAINTED,
         };
-        let auto = self.automatic()?;
         let stroke = self.stroke.get_or_insert_with(Default::default);
         self.terrain.edit(|ground| {
             let mut changed = Vec::new();
@@ -167,15 +190,29 @@ impl Editing {
             changed
         });
         if let Some((from, to)) = reached(&squares) {
-            self.bake_tiles(&auto, from, to);
+            let surface = self.surface()?;
+            surface.pending = Some(match surface.pending {
+                Some((a, b)) => ((a.0.min(from.0), a.1.min(from.1)), (b.0.max(to.0), b.1.max(to.1))),
+                None => (from, to),
+            });
         }
         Ok(squares.len())
+    }
+
+    /// Works out the cells round the squares painted since they were last worked out.
+    fn bake_pending(&mut self) -> Result<(), String> {
+        let Some((from, to)) = self.surface()?.pending.take() else {
+            return Ok(());
+        };
+        let auto = self.automatic()?;
+        self.bake_tiles(&auto, from, to);
+        Ok(())
     }
 
     /// Works out again the cells round where the stroke being made shaped the ground, as part of
     /// it, when the biomes have been read.
     pub(crate) fn follow_ground(&mut self) {
-        if self.surface.is_none() {
+        if self.surface.is_none() || self.bake_pending().is_err() {
             return;
         }
         let Some((from, to)) = self.stroke.as_ref().and_then(|s| s.shaped()) else {
@@ -211,6 +248,9 @@ impl Editing {
     /// made; how many cells changed.
     fn bake_tiles(&mut self, auto: &Automatic, from: Tile, to: Tile) -> usize {
         let changes = self.terrain.read(|ground| bake(ground, auto, from, to));
+        if changes.is_empty() {
+            return 0;
+        }
         let stroke = self.stroke.get_or_insert_with(Default::default);
         self.terrain.edit(|ground| {
             changes

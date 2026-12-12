@@ -13,6 +13,7 @@ use glam::Vec3;
 use wanderdelve_render::shapes::{Shape, SharedShapes, area, disc};
 use wanderdelve_render::sky::Sky;
 
+use crate::editor::biome_tool::{BiomeTool, How};
 use crate::editor::brush::{Brush, Tool, radii};
 use crate::editor::flow;
 use crate::editor::fly::{Fly, Moving};
@@ -92,6 +93,8 @@ pub struct EditScreen {
     flow: Option<(u64, Arc<Flow>)>,
     flowing: Option<Loading<(u64, Option<Flow>)>>,
     flow_shown: Option<FlowShown>,
+    /// The Biome tool: what it paints and how.
+    biome: BiomeTool,
 }
 
 /// The Flow tool's overlay, where it was made round and the edits of the flow it shows.
@@ -99,6 +102,25 @@ struct FlowShown {
     shapes: Vec<Shape>,
     around: [f64; 2],
     edits: u64,
+}
+
+/// A checkbox for a band of values, from and to, `start` when it's ticked, each within `range`.
+fn band(
+    ui: &mut egui::Ui,
+    label: &str,
+    band: &mut Option<[f64; 2]>,
+    start: [f64; 2],
+    range: std::ops::RangeInclusive<f64>,
+) {
+    let mut on = band.is_some();
+    if ui.checkbox(&mut on, label).changed() {
+        *band = on.then_some(start);
+    }
+    if let Some([lo, hi]) = band {
+        ui.add(egui::DragValue::new(lo).range(range.clone()));
+        ui.label("to");
+        ui.add(egui::DragValue::new(hi).range(range));
+    }
 }
 
 /// What a kind of water's called.
@@ -171,6 +193,7 @@ impl EditScreen {
             flow: None,
             flowing: None,
             flow_shown: None,
+            biome: BiomeTool::default(),
         }
     }
 
@@ -206,6 +229,7 @@ impl EditScreen {
             flow: None,
             flowing: None,
             flow_shown: None,
+            biome: BiomeTool::default(),
         };
         screen.opened_with(None);
         screen
@@ -474,6 +498,10 @@ impl EditScreen {
                 self.erosion_tools(ui);
                 return;
             }
+            if self.brush.tool == Tool::Biome {
+                self.biome_tools(ui);
+                return;
+            }
             if self.brush.tool == Tool::Flow {
                 if self.flowing.is_some() {
                     ui.spinner();
@@ -549,6 +577,7 @@ impl EditScreen {
         });
         let tip = match self.brush.ramp_from {
             Some(_) => "Click where the ramp ends",
+            None if self.brush.tool == Tool::Biome => self.biome.how.tip(),
             None => self.brush.tool.tip(),
         };
         ui.horizontal(|ui| {
@@ -623,6 +652,100 @@ impl EditScreen {
         }
         ui.checkbox(&mut self.show_steep, "Show ground too steep to walk");
         ui.checkbox(&mut self.fogged, "Fog as in play");
+    }
+
+    /// The Biome tool's settings: the biome, sparse, how it paints, and the ground it keeps to.
+    fn biome_tools(&mut self, ui: &mut egui::Ui) {
+        if let Some(problem) = &self.biome_problem {
+            ui.label(format!("The Land's biomes couldn't be read: {problem}"));
+            return;
+        }
+        let names = self
+            .editing
+            .as_ref()
+            .map(Editing::biome_names)
+            .unwrap_or_default();
+        let none = "None: the climate's";
+        egui::ComboBox::from_label("Biome")
+            .selected_text(self.biome.biome.as_deref().unwrap_or(none))
+            .show_ui(ui, |ui| {
+                ui.selectable_value(&mut self.biome.biome, None, none);
+                for name in names {
+                    let shown = name.clone();
+                    ui.selectable_value(&mut self.biome.biome, Some(name), shown);
+                }
+            });
+        ui.add_enabled(
+            self.biome.biome.is_some(),
+            egui::Checkbox::new(&mut self.biome.sparse, "Sparse"),
+        )
+        .on_hover_text("Fewer trees");
+        for how in How::ALL {
+            if ui
+                .add(egui::Button::selectable(self.biome.how == how, how.name()))
+                .on_hover_text(how.tip())
+                .clicked()
+            {
+                self.biome.how = how;
+            }
+        }
+        match self.biome.how {
+            How::Brush => {
+                let (least, most) = radii(self.across);
+                ui.add(
+                    egui::Slider::new(&mut self.brush.radius, least..=most)
+                        .logarithmic(true)
+                        .clamping(egui::SliderClamping::Never)
+                        .fixed_decimals(0)
+                        .text("Size (ft)"),
+                );
+            }
+            How::Area => {
+                if ui
+                    .add_enabled(!self.biome.area.is_empty(), egui::Button::new("Clear points"))
+                    .clicked()
+                {
+                    self.biome.area.clear();
+                }
+                let shape = self.biome.area_shape();
+                let paint = ui
+                    .add_enabled(shape.is_some(), egui::Button::new("Paint"))
+                    .on_disabled_hover_text("Click three points round the ground first");
+                if let (true, Some(shape), Some(editing)) = (paint.clicked(), shape, &mut self.editing) {
+                    let only = self.biome.only();
+                    self.problem = editing.paint_biome(&shape, &only, self.biome.painted()).err();
+                    editing.end_stroke();
+                    self.biome.area.clear();
+                }
+            }
+            How::Fill => {}
+        }
+        ui.separator();
+        ui.label("Only where");
+        band(ui, "Slope (°)", &mut self.biome.slope, [0.0, 35.0], 0.0..=90.0);
+        band(
+            ui,
+            "Height (ft)",
+            &mut self.biome.height,
+            [0.0, 500.0],
+            -1000.0..=20000.0,
+        );
+        let mut near = self.biome.water.is_some();
+        if ui.checkbox(&mut near, "Water").changed() {
+            self.biome.water = near.then_some(100.0);
+        }
+        if let Some(water) = &mut self.biome.water {
+            let mut within = *water >= 0.0;
+            let mut ft = water.abs();
+            egui::ComboBox::from_id_salt("water")
+                .selected_text(if within { "within" } else { "beyond" })
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut within, true, "within");
+                    ui.selectable_value(&mut within, false, "beyond");
+                });
+            ui.add(egui::DragValue::new(&mut ft).range(1.0..=5280.0).suffix(" ft"));
+            *water = if within { ft } else { -ft };
+        }
     }
 
     /// The keys the bar's buttons name.
@@ -772,8 +895,58 @@ impl EditScreen {
                 _ => {}
             }
         }
+        if self.brush.tool == Tool::Biome && self.biome.how == How::Area {
+            let editing = self.editing.as_ref().expect("open");
+            let view = Seen {
+                camera: &camera,
+                rect,
+                editing,
+            };
+            let hit = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
+            match pointer.map(|p| [p.x, p.y]) {
+                Some(at) if pressed && response.hovered() => self.biome.area.press(&view, at, hit),
+                _ if released => self.biome.area.release(),
+                _ if down => self.biome.area.drag_to(hit),
+                _ if response.secondary_clicked() => {
+                    self.biome.area.take_last();
+                }
+                _ => {}
+            }
+        }
+        if self.brush.tool == Tool::Biome && self.biome_problem.is_none() {
+            let editing = self.editing.as_mut().expect("open");
+            let here = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
+            let only = self.biome.only();
+            match self.biome.how {
+                How::Fill => {
+                    if let (true, true, Some(at)) = (pressed, response.hovered(), here) {
+                        let fill = wanderdelve_edit::biomes::paint::Shape::Fill { at };
+                        self.problem = editing.paint_biome(&fill, &only, self.biome.painted()).err();
+                        editing.end_stroke();
+                    }
+                }
+                How::Brush => {
+                    if pressed && response.hovered() && here.is_some() {
+                        self.stroking = true;
+                    }
+                    if self.stroking && down {
+                        let dab = here.and_then(|at| self.biome.dab(at, self.brush.radius));
+                        if let Some(dab) = dab {
+                            self.problem = editing.paint_biome_later(&dab, &only, self.biome.painted()).err();
+                        }
+                        ui.ctx().request_repaint();
+                    } else if self.stroking {
+                        self.stroking = false;
+                        self.biome.lift();
+                        editing.end_stroke();
+                    }
+                }
+                How::Area => {}
+            }
+        }
         let editing = self.editing.as_mut().expect("open");
         if self.brush.tool != Tool::Ridge
+            && self.brush.tool != Tool::Biome
             && !self.brush.tool.erodes()
             && pressed
             && response.hovered()
@@ -789,7 +962,7 @@ impl EditScreen {
                 self.stroking = true;
             }
         }
-        if self.stroking {
+        if self.stroking && self.brush.tool != Tool::Biome {
             if down {
                 if let Some(op) = cursor.and_then(|at| self.brush.dab(feet(at), f64::from(dt))) {
                     self.problem = editing.apply(&op).err();
@@ -840,7 +1013,9 @@ impl EditScreen {
             let mesh = disc(radius, inner, 0.0, std::f32::consts::TAU, center, 0.0, &height);
             area(Arc::new(mesh), center + Vec3::Y * lift(center), 0.0, color, 0.85)
         };
-        let ringed = !matches!(self.brush.tool, Tool::Ridge | Tool::Flow) && !self.brush.tool.erodes();
+        let biome_ring = self.brush.tool != Tool::Biome || self.biome.how == How::Brush;
+        let ringed =
+            !matches!(self.brush.tool, Tool::Ridge | Tool::Flow) && !self.brush.tool.erodes() && biome_ring;
         if let Some(at) = cursor.filter(|_| ringed) {
             // Water fills from a point, so its tools mark the point, not a brush's size.
             let water = matches!(self.brush.tool, Tool::Fill | Tool::Drain);
@@ -880,8 +1055,21 @@ impl EditScreen {
             self.area
                 .draw(ui.painter(), &view, to, egui::Color32::from_rgb(140, 220, 255));
         }
+        if self.brush.tool == Tool::Biome && self.biome.how == How::Area {
+            let editing = self.editing.as_ref().expect("open");
+            let view = Seen {
+                camera: &camera,
+                rect,
+                editing,
+            };
+            let to = pointer.filter(|_| over);
+            self.biome
+                .area
+                .draw(ui.painter(), &view, to, egui::Color32::from_rgb(170, 240, 140));
+        }
         let help: Vec<&str> = match self.brush.tool {
             Tool::Ridge => self.ridge.help().to_vec(),
+            Tool::Biome => vec![self.biome.how.tip()],
             tool => vec![tool.tip()],
         };
         help_pane(ui.painter(), rect, self.brush.tool.name(), &help);
@@ -954,6 +1142,9 @@ impl Screen for EditScreen {
         // Escape takes back the erosion tools' last point before it's Back, and does nothing while
         // erosion runs.
         if escaped && self.brush.tool.erodes() && (self.busy() || self.area.take_last()) {
+            escaped = false;
+        }
+        if escaped && self.brush.tool == Tool::Biome && self.biome.area.take_last() {
             escaped = false;
         }
         let mut nav = self.bar(ui, &shared.folders.packages());

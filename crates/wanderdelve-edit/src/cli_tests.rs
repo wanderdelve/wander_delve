@@ -679,7 +679,12 @@ fn biome_paint_and_bake_change_the_lands_cells_and_say_how_many() {
     let hills = dir.path().join("hills");
     let (hills, installed) = (hills.to_str().unwrap(), installed.to_str().unwrap());
     let baked = delvedit(&["biome", "bake", hills, "--packages", installed]).unwrap();
-    assert_eq!(baked["changed"], 512 * 512);
+    assert_eq!(
+        baked["changed"], 0,
+        "reading a Land that listed no biomes worked its cells out"
+    );
+    let list = std::fs::read_to_string(dir.path().join("hills/lands/main/biomes.json")).unwrap();
+    assert!(list.contains("bio:grass"), "and saving listed them: {list}");
     let circle = ["--at", "2048,2048", "--radius", "300", "--packages", installed];
     let mut args = vec!["biome", "paint", hills, "--biome", "bio:woods", "--sparse"];
     args.extend(circle);

@@ -401,3 +401,89 @@ fn the_flow_tool_shows_where_water_runs_and_the_pits_it_fills() {
         .count();
     assert_eq!(red, 1, "the hollow's pit marked");
 }
+
+/// Package `hills` needing a package of biomes, `bio`, both in a temp dir, and the folder the
+/// biomes are installed in.
+fn with_biomes() -> (tempfile::TempDir, std::path::PathBuf) {
+    use serde_json::json;
+    let dir = tempfile::tempdir().unwrap();
+    let installed = dir.path().join("installed");
+    let root = installed.join("bio");
+    std::fs::create_dir_all(root.join("assets/biomes")).unwrap();
+    let manifest = json!({"slug": "bio", "name": "Bio", "version": "1.0.0", "format": 1});
+    std::fs::write(root.join("package.json"), manifest.to_string()).unwrap();
+    for (id, tags) in [("grass", ["flat", "temperate"]), ("woods", ["woods", "green"])] {
+        let meta = json!({"name": id, "file": format!("{id}.biome.json")});
+        std::fs::write(root.join(format!("assets/biomes/{id}.json")), meta.to_string()).unwrap();
+        let def = json!({"name": id, "tags": tags, "color": "#808080", "ground": {}, "water": null,
+            "clutter": [], "subBiomes": []});
+        std::fs::write(
+            root.join(format!("assets/biomes/{id}.biome.json")),
+            def.to_string(),
+        )
+        .unwrap();
+    }
+    let mut manifest = Manifest::new("hills", "Hills");
+    manifest
+        .dependencies
+        .push(wanderdelve_source::manifest::Dependency {
+            slug: "bio".into(),
+            version: Some("1.0.0".parse().unwrap()),
+            hash: None,
+        });
+    let mut package = Package::new(manifest);
+    let mut land = Land::new("main").unwrap();
+    land.ground.insert(0, 0, Chunk::flat(40));
+    package.lands.insert("main".into(), land);
+    package.write(&dir.path().join("hills")).unwrap();
+    (dir, installed)
+}
+
+#[test]
+fn the_biome_tool_fills_ground_with_a_biome_and_undoes_it() {
+    let (dir, installed) = with_biomes();
+    let hills = dir.path().join("hills");
+    let mut editing = Editing::open(&hills, None).unwrap();
+    editing.read_biomes(&[installed]).unwrap();
+    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
+    harness.run();
+    let at = middle(&harness);
+    click(&mut harness, "Biomes");
+    wait_for(&mut harness, "Biome");
+    harness.get_by_label("Biome").click();
+    harness.run();
+    click(&mut harness, "bio:woods");
+    click(&mut harness, "Fill");
+    wait_for(
+        &mut harness,
+        "Click to paint over the ground painted as it is there",
+    );
+    hold(&mut harness, at);
+    click(&mut harness, "Save (Ctrl+S)");
+    let seeds = |dir: &std::path::Path| {
+        let read = Package::read(dir).unwrap();
+        let g = &read.lands["main"].ground;
+        (g.seed(0, 0), g.seed(63, 63), g.terrain(256, 256))
+    };
+    let list = std::fs::read_to_string(hills.join("lands/main/biomes.json")).unwrap();
+    let list: serde_json::Value = serde_json::from_str(&list).unwrap();
+    let place = list["biomes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|n| n == "bio:woods");
+    let woods = place.expect("woods listed") as u16 * 16;
+    assert_eq!(
+        seeds(&hills),
+        (Some(woods), Some(woods), Some(woods)),
+        "the whole chunk"
+    );
+    click(&mut harness, "Undo (Ctrl+Z)");
+    click(&mut harness, "Save (Ctrl+S)");
+    let (a, _, _) = seeds(&hills);
+    assert_eq!(
+        a,
+        Some(wanderdelve_source::land::UNPAINTED),
+        "one undo took it back"
+    );
+}
