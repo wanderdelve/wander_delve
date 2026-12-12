@@ -1,5 +1,5 @@
 //! The operations on a Land's ground: the simple brushes, raise, lower, smooth, flatten and ramp,
-//! and still water filled and drained (`water.rs`). `delvedit` runs them from the command line,
+//! ridges (`ridge.rs`), and still water filled and drained (`water.rs`). `delvedit` runs them from the command line,
 //! and the app's tools run the same ones.
 //!
 //! Each fades out toward its edge on a smoothstep curve, as terrain sculpting tools commonly do.
@@ -12,6 +12,7 @@ use wanderdelve_source::edit::{Corner, Square};
 use wanderdelve_source::grid::Water;
 use wanderdelve_source::land::Ground;
 
+use crate::ridge::{self, Peak};
 use crate::water::{self, Kind};
 
 /// The farthest a brush reaches: a mile.
@@ -62,6 +63,14 @@ pub enum Op {
     },
     /// Takes away the water joined to `at`.
     Drain { at: [f64; 2] },
+    /// Raises a ridge along `points` (`ridge.rs`), `roughness` percent rough from `seed`.
+    Ridge {
+        points: Vec<Peak>,
+        #[serde(default)]
+        roughness: f64,
+        #[serde(default)]
+        seed: u64,
+    },
 }
 
 fn half() -> f64 {
@@ -107,6 +116,9 @@ impl Op {
                 Ok(())
             }
             Op::Drain { .. } => Ok(()),
+            Op::Ridge {
+                points, roughness, ..
+            } => ridge::check(points, *roughness),
             Op::Ramp { from, to, width, .. } => {
                 reach(*width, "width")?;
                 let length = (to[0] - from[0]).hypot(to[1] - from[1]);
@@ -141,6 +153,14 @@ impl Op {
     /// water.
     pub fn heights(&self, ground: &Ground) -> Result<Vec<(Corner, i32)>, String> {
         self.check()?;
+        if let Op::Ridge {
+            points,
+            roughness,
+            seed,
+        } = self
+        {
+            return ridge::heights(ground, points, *roughness, *seed);
+        }
         let feet = |gx: i64, gz: i64| ground.height(gx, gz).map(|h| f64::from(h) / 4.0);
         let mut out = Vec::new();
         let mut put = |at: Corner, before: f64, after: f64| {
@@ -192,7 +212,7 @@ impl Op {
                     }
                 }
             }
-            Op::Fill { .. } | Op::Drain { .. } => {}
+            Op::Fill { .. } | Op::Drain { .. } | Op::Ridge { .. } => {}
             Op::Ramp {
                 from,
                 to,

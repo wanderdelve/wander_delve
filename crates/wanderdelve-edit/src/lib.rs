@@ -16,6 +16,9 @@ mod map_tests;
 pub mod ops;
 #[cfg(test)]
 mod ops_tests;
+pub mod ridge;
+#[cfg(test)]
+mod ridge_tests;
 pub mod terrain;
 #[cfg(test)]
 mod terrain_tests;

@@ -417,6 +417,34 @@ fn each_brush_changes_the_ground_and_saves_it() {
 }
 
 #[test]
+fn ridge_raises_a_crest_along_its_points_and_saves_it() {
+    let dir = hills();
+    let at = dir.path().to_str().unwrap();
+    let said = delvedit(&[
+        "ridge",
+        at,
+        "--point",
+        "800,1000,110",
+        "--point",
+        "1600,1000,110,30,60",
+        "--roughness",
+        "5",
+        "--seed",
+        "2",
+    ])
+    .unwrap();
+    assert!(said["changed"].as_u64().unwrap() > 1000, "{said}");
+    assert_eq!(
+        heights_at(dir.path(), &["800,1000", "1600,1000", "800,1200"]),
+        [json!(110.0), json!(110.0), json!(10.0)]
+    );
+    let one = delvedit(&["ridge", at, "--point", "800,1000,110"]).unwrap_err();
+    assert!(one.to_string().contains("two points"), "{one}");
+    let bad = delvedit(&["ridge", at, "--point", "800,1000"]).unwrap_err();
+    assert!(bad.to_string().contains("X,Z,HEIGHT"), "{bad}");
+}
+
+#[test]
 fn run_does_a_list_of_operations_or_none_of_them() {
     let dir = hills();
     let at = dir.path().to_str().unwrap();

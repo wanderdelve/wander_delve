@@ -12,6 +12,7 @@ use wanderdelve_source::files::Folder;
 use wanderdelve_source::{Land, Manifest, Records};
 
 use crate::ops::Op;
+use crate::ridge::Peak;
 use crate::water::Kind;
 
 /// The editor on the command line, on a package's source in a folder.
@@ -180,8 +181,26 @@ pub enum Command {
         #[arg(long, allow_hyphen_values = true)]
         to_height: Option<f64>,
     },
+    /// Raises a ridge along two points or more and saves the Land. Each side falls at its angle
+    /// until it meets the ground, and the higher ground wins where they meet, so crossing ridges
+    /// merge. A spur is a ridge of its own that starts at a point of another.
+    Ridge {
+        #[command(flatten)]
+        land: OnLand,
+        /// A point of the crest in order, X,Z,HEIGHT in feet, with its sides' angles in degrees
+        /// as X,Z,HEIGHT,LEFT,RIGHT if not 60°. Give two or more.
+        #[arg(long = "point", value_parser = peak, allow_hyphen_values = true, required = true)]
+        points: Vec<Peak>,
+        /// How far the crest dips between points, up to 10 percent of its height above the
+        /// ground.
+        #[arg(long, default_value_t = 0.0)]
+        roughness: f64,
+        /// Picks the dips' pattern.
+        #[arg(long, default_value_t = 0)]
+        seed: u64,
+    },
     /// Runs the operations in a JSON file in order and saves the Land once: a list of objects,
-    /// each with `op` (raise, lower, smooth, flatten, ramp, fill or drain) and that command's
+    /// each with `op` (raise, lower, smooth, flatten, ramp, ridge, fill or drain) and that command's
     /// options, such as {"op": "raise", "at": [100, 200], "radius": 80, "height": 20}. Prints the
     /// corners each changed.
     Run {
@@ -277,6 +296,25 @@ fn place(text: &str) -> Result<[f64; 2], String> {
     let (x, z) = text.split_once(',').ok_or("give a place as X,Z")?;
     let parse = |v: &str| v.trim().parse::<f64>().ok().filter(|v| v.is_finite());
     Ok([parse(x).ok_or("x in feet")?, parse(z).ok_or("z in feet")?])
+}
+
+/// A ridge's point given as X,Z,HEIGHT or X,Z,HEIGHT,LEFT,RIGHT.
+fn peak(text: &str) -> Result<Peak, String> {
+    let parts: Vec<f64> = text
+        .split(',')
+        .map(|v| v.trim().parse::<f64>().ok().filter(|v| v.is_finite()))
+        .collect::<Option<_>>()
+        .ok_or("give a point as numbers, X,Z,HEIGHT")?;
+    match parts[..] {
+        [x, z, height] => Ok(Peak::new([x, z], height)),
+        [x, z, height, left, right] => Ok(Peak {
+            at: [x, z],
+            height,
+            left,
+            right,
+        }),
+        _ => Err("give a point as X,Z,HEIGHT or X,Z,HEIGHT,LEFT,RIGHT".into()),
+    }
 }
 
 /// A size given as WIDTHxHEIGHT, in pixels.
@@ -403,6 +441,19 @@ pub fn run(cli: Cli) -> Result<Printed> {
                 width,
                 from_height,
                 to_height,
+            }],
+        ),
+        Command::Ridge {
+            land,
+            points,
+            roughness,
+            seed,
+        } => brush_ops(
+            &land,
+            vec![Op::Ridge {
+                points,
+                roughness,
+                seed,
             }],
         ),
         Command::Run { land, ops } => {
