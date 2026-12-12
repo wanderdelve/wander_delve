@@ -56,6 +56,10 @@ fn a_running_game_is_shown_but_not_changed_and_a_missing_package_asks_for_its_zi
     harness.run();
     assert!(harness.query_by_label("missing").is_some());
     assert!(harness.query_by_label("Supply zip…").is_some());
+    assert!(
+        testing::disabled(&harness, "Export…"),
+        "not without every package"
+    );
 }
 
 #[test]
@@ -79,6 +83,7 @@ fn the_users_tab_bans_a_player_and_deletes_a_character() {
     let mut harness = testing::harness(App::new(ManageScreen::default(), shared));
     harness.get_by_label_contains("Mine ").click();
     harness.run();
+    assert!(!testing::disabled(&harness, "Export…"), "a stopped Game exports");
     click(&mut harness, "Users and characters");
     testing::wait_until_shows(&mut harness, "Trusted");
     assert!(harness.query_by_label_contains("admin · 1 character").is_some());

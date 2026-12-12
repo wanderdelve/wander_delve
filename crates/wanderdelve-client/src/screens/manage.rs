@@ -55,6 +55,9 @@ pub struct ManageScreen {
     /// What went wrong last, shown under what was tried.
     problem: Option<String>,
     remotes: RemoteGames,
+    /// An export being written, and where the last one went.
+    exporting: Option<Loading<Result<std::path::PathBuf, String>>>,
+    exported: Option<std::path::PathBuf>,
     /// The picked remote Game's state as last shown, its World and packages, how many seconds a
     /// stop waits, and a stop or start being asked for.
     remote_state: Option<wanderdelve_protocol::status::GameState>,
@@ -80,6 +83,8 @@ impl Default for ManageScreen {
             worlds: Vec::new(),
             problem: None,
             remotes: RemoteGames::default(),
+            exporting: None,
+            exported: None,
             remote_state: None,
             remote_packages: Default::default(),
             stop_in: wanderdelve_server::admin::STOP_IN,
@@ -225,6 +230,8 @@ impl ManageScreen {
             ui.label("It's running. Manage never changes a running Game: stop it first.");
             return;
         }
+        self.export_row(ui, shared, &row);
+        ui.add_space(8.0);
         ui.horizontal(|ui| {
             ui.selectable_value(&mut self.tab, Tab::Packages, "Packages");
             ui.selectable_value(&mut self.tab, Tab::Users, "Users and characters");
@@ -279,6 +286,53 @@ impl ManageScreen {
         if let Some(problem) = &self.problem {
             ui.add_space(8.0);
             ui.label(theme::muted(problem));
+        }
+    }
+
+    /// Export…, which writes a stopped Game and its packages as one zip to move it to a server,
+    /// and how the last export went.
+    fn export_row(&mut self, ui: &mut egui::Ui, shared: &Shared, row: &manage::GameRow) {
+        if let Some(done) = self.exporting.as_ref().and_then(Loading::take) {
+            self.exporting = None;
+            match done {
+                Ok(out) => self.exported = Some(out),
+                Err(why) => self.problem = Some(why),
+            }
+        }
+        ui.horizontal(|ui| {
+            if self.exporting.is_some() {
+                ui.spinner();
+                ui.label(theme::muted("Exporting…"));
+                return;
+            }
+            let ready = row.missing() == 0;
+            let export = ui
+                .add_enabled(ready, egui::Button::new("Export…"))
+                .on_disabled_hover_text("It's missing a package, so it can't be exported whole.");
+            ui.label(theme::muted(
+                "One zip of the Game and its packages, for a server to run with serve --export.",
+            ));
+            if !export.clicked() {
+                return;
+            }
+            let file = row.folder.file_name().map(|n| n.to_string_lossy().into_owned());
+            let Some(out) = rfd::FileDialog::new()
+                .set_title(format!("Export {}", row.name))
+                .set_file_name(format!("{}.zip", file.unwrap_or_default()))
+                .add_filter("Game export", &["zip"])
+                .save_file()
+            else {
+                return;
+            };
+            self.problem = None;
+            self.exported = None;
+            let (folder, packages) = (row.folder.clone(), shared.folders.packages());
+            self.exporting = Some(Loading::start(ui.ctx(), move || {
+                wanderdelve_server::export::write(&folder, &packages, &out).map(|()| out)
+            }));
+        });
+        if let Some(out) = &self.exported {
+            ui.label(theme::muted(format!("Exported to {}.", out.display())));
         }
     }
 
