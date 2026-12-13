@@ -190,8 +190,13 @@ pub struct Continent {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct OfferedOrigin {
     pub origin: String,
+    /// Where its characters can start, from the Lands' arrivals it names, or else the places the
+    /// settings give it.
     #[serde(default)]
     pub spawns: Vec<Spawn>,
+    /// The arrivals it starts characters at, by id, another package's Land's as `<slug>:<id>`.
+    #[serde(default)]
+    pub arrivals: Vec<String>,
     /// The classes its characters can take; every class when empty.
     #[serde(default)]
     pub classes: Vec<String>,
@@ -231,13 +236,69 @@ pub const SPAWN_SPREAD_FT: f64 = 20.0;
 /// How far from a graveyard or a home characters arriving at it land.
 pub const PLACE_SPREAD_FT: f64 = 12.0;
 
-/// Where characters start: a continent, a place on it, in feet, `[x, z]`, and the way they face.
+/// Where characters start: a continent, a place on it, in feet, `[x, z]`, the way they face, and
+/// its name, if it has one.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Spawn {
     pub continent: String,
     pub at: [f64; 2],
     #[serde(default)]
     pub yaw: f64,
+    #[serde(default)]
+    pub name: String,
+}
+
+/// The arrivals each Land keeps in its `arrivals` records, `{id, name, at, yaw}`, by id as the
+/// World sees it: another package's Land's as `<slug>:<id>`. One that doesn't read is left out.
+fn land_arrivals(source: &Source) -> BTreeMap<String, Spawn> {
+    #[derive(Deserialize)]
+    struct Kept {
+        #[serde(default)]
+        name: String,
+        at: [f64; 2],
+        #[serde(default)]
+        yaw: f64,
+    }
+    let mut out = BTreeMap::new();
+    for land in &source.lands {
+        for (id, v) in source.land_records(&land.continent, "arrivals") {
+            match serde_json::from_value::<Kept>(v) {
+                Ok(a) => {
+                    let spawn = Spawn {
+                        continent: land.continent.clone(),
+                        at: a.at,
+                        yaw: a.yaw,
+                        name: a.name,
+                    };
+                    out.insert(source.as_seen(&land.slug, &id), spawn);
+                }
+                Err(e) => tracing::warn!("worlds: skipping {}'s arrival {id}: {e}", land.continent),
+            }
+        }
+    }
+    out
+}
+
+/// Gives each origin that names arrivals those arrivals as where its characters start, in the
+/// order it names them, leaving out any there isn't.
+fn arrive(source: &Source, origins: &mut [OfferedOrigin]) {
+    if origins.iter().all(|o| o.arrivals.is_empty()) {
+        return;
+    }
+    let arrivals = land_arrivals(source);
+    for o in origins.iter_mut().filter(|o| !o.arrivals.is_empty()) {
+        o.spawns = o
+            .arrivals
+            .iter()
+            .filter_map(|id| {
+                let found = arrivals.get(id).cloned();
+                if found.is_none() {
+                    tracing::warn!("worlds: origin {} names an arrival there isn't: {id}", o.origin);
+                }
+                found
+            })
+            .collect();
+    }
 }
 
 #[derive(Deserialize)]
@@ -326,10 +387,11 @@ impl World {
     /// The origins a world offers and every one there is, read from its files alone, for a client that reads
     /// a character's class as the server does without opening the whole world.
     pub fn origins_in(source: &Source) -> Origins {
-        let offered = match settings_of(source) {
+        let mut offered = match settings_of(source) {
             Ok(info) => info.origins.unwrap_or_default(),
             _ => Vec::new(),
         };
+        arrive(source, &mut offered);
         Origins {
             offered,
             all: classes::read_origins(source),
@@ -390,6 +452,7 @@ impl World {
             return Err(Error::Version(info.version));
         }
         let mut origins = info.origins.unwrap_or_default();
+        arrive(&source, &mut origins);
         for o in &mut origins {
             o.spawns
                 .retain(|s| info.continents.iter().any(|c| c.key == s.continent));
@@ -941,6 +1004,47 @@ mod tests {
         let w = World::read_package(set, "bare").unwrap();
         assert!(w.class("stock-system:knight").is_some());
         assert!(w.professions.contains_key("mining"));
+    }
+
+    #[test]
+    fn origins_start_at_the_arrivals_they_pick_from_the_lands() {
+        let w = TestWorld::new(
+            r#"{"origins": [
+                {"origin": "stock-system:human", "arrivals": ["dock", "gate", "gone"],
+                 "spawns": [{"continent": "main", "at": [1, 2]}]},
+                {"origin": "stock-system:elf", "spawns": [{"continent": "main", "at": [3, 4]}]}]}"#,
+            &["main", "isle"],
+        )
+        .land(
+            "main",
+            "arrivals",
+            r#"[{"id": "gate", "name": "North Gate", "at": [10, 20], "yaw": 90}]"#,
+        )
+        .land(
+            "isle",
+            "arrivals",
+            r#"[{"id": "dock", "at": [5, 6]}, {"id": "cove", "at": [7, 8]}]"#,
+        )
+        .open();
+        let human = &w.origins[0].spawns;
+        let picked: Vec<(&str, [f64; 2], &str)> = human
+            .iter()
+            .map(|s| (s.continent.as_str(), s.at, s.name.as_str()))
+            .collect();
+        assert_eq!(
+            picked,
+            [("isle", [5.0, 6.0], ""), ("main", [10.0, 20.0], "North Gate")]
+        );
+        assert_eq!(human[1].yaw, 90.0);
+        assert_eq!(
+            w.spawn_of("stock-system:human", Some(1)).unwrap().name,
+            "North Gate"
+        );
+        assert_eq!(
+            w.origins[1].spawns[0].at,
+            [3.0, 4.0],
+            "one naming none keeps its own places"
+        );
     }
 
     #[test]

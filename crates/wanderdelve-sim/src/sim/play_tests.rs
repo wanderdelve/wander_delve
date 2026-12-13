@@ -265,7 +265,9 @@ fn a_bot_walks_round_a_wall_and_in_by_the_door() {
             continent: ARENA.into(),
             at: [60.0, 0.0],
             yaw: 0.0,
+            name: String::new(),
         }],
+        arrivals: Vec::new(),
         classes: Vec::new(),
     }];
     let ground: Arc<dyn NavGround> = Arc::new(Walled);

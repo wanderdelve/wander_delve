@@ -109,7 +109,9 @@ impl Setup {
                 continent: ARENA.into(),
                 at: [at[0], at[2]],
                 yaw: 0.0,
+                name: String::new(),
             }],
+            arrivals: Vec::new(),
             classes: Vec::new(),
         }];
         w.dummies.clear();

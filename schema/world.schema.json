@@ -60,12 +60,23 @@
     },
     "origins": {
       "type": "array",
-      "description": "version 2: the origins characters can be made as here, stock or the world's own (origins/<id>.json), in the order character making shows them, each with where its characters start. A world needs at least one, and each at least one spawn; a character made before characters had an origin starts at the first origin's first spawn",
+      "description": "version 2: the origins characters can be made as here, stock or the world's own (origins/<id>.json), in the order character making shows them, each with where its characters start. A world needs at least one, and each at least one arrival or spawn; a character made before characters had an origin starts at the first origin's first spawn",
       "items": {
         "type": "object",
         "required": [
-          "origin",
-          "spawns"
+          "origin"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "arrivals"
+            ]
+          },
+          {
+            "required": [
+              "spawns"
+            ]
+          }
         ],
         "properties": {
           "origin": {
@@ -82,9 +93,18 @@
             },
             "uniqueItems": true
           },
+          "arrivals": {
+            "type": "array",
+            "description": "where its characters start: arrivals the Lands keep, by id, another package's Land's as <package>:<id>, in the order character making shows them; in place of spawns",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
           "spawns": {
             "type": "array",
-            "description": "where its characters start, set in /create",
+            "description": "where its characters start, when it names no arrivals",
             "items": {
               "type": "object",
               "required": [
