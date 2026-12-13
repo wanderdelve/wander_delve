@@ -295,6 +295,9 @@ pub enum Command {
     /// Adds, changes and removes the package's items, and works out their stats from their budget.
     #[command(subcommand)]
     Item(ItemCommand),
+    /// Edits the World's professions: its own, and its changes to other packages'.
+    #[command(subcommand)]
+    Profession(ProfessionCommand),
     /// Edits the package's origins, and which the World offers, with their classes and arrivals.
     #[command(subcommand)]
     Origin(OriginCommand),
@@ -1194,6 +1197,101 @@ pub enum ItemCommand {
         ids: Vec<String>,
         #[arg(long)]
         anyway: bool,
+    },
+}
+
+/// What `profession` does. A profession is picked by the name the World lists it under, or by
+/// its id for one of the package's own it doesn't list.
+#[derive(Subcommand, Debug)]
+pub enum ProfessionCommand {
+    /// Lists the World's professions and the package's own. Changes nothing.
+    List {
+        #[command(flatten)]
+        on: OnPackage,
+    },
+    /// Prints a profession as the World makes it, and what's wrong with it. Changes nothing.
+    Show {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        name: String,
+    },
+    /// Adds a profession of the package's own, listed in the World, and saves the package.
+    Add {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        name: String,
+    },
+    /// Changes a profession's own fields, as JSON: name, kind, icon, description, ranks, needs,
+    /// gathers and notes; another package's, only its notes. Saves the package.
+    Change {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        name: String,
+        #[arg(long)]
+        fields: String,
+    },
+    /// Sets an entry, given as JSON with its id, in one of a profession's lists: recipes, items,
+    /// nodes, corpses, catches or drops. Saves the package.
+    PutEntry {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        name: String,
+        #[arg(long)]
+        list: String,
+        #[arg(long)]
+        entry: String,
+    },
+    /// Adds a new entry to a list, or a copy of one with --copy, and saves the package. Prints its
+    /// id.
+    AddEntry {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        name: String,
+        #[arg(long)]
+        list: String,
+        /// The id of the entry to copy.
+        #[arg(long)]
+        copy: Option<String>,
+    },
+    /// Takes an entry away, and saves the package.
+    RemoveEntry {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        name: String,
+        #[arg(long)]
+        list: String,
+        #[arg(long)]
+        id: String,
+    },
+    /// Lists a profession in the World under a name, and saves the package.
+    ListIn {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        name: String,
+        /// The package's own by id, or another's as <package>:<id>.
+        #[arg(long)]
+        id: String,
+    },
+    /// Stops the World listing a profession, and saves the package.
+    Unlist {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        name: String,
+    },
+    /// Takes a profession of the package's own away, and its listing, and saves the package.
+    Remove {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
     },
 }
 
@@ -2300,6 +2398,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Graveyard(c) => graveyard(c),
         Command::Road(c) => road(c),
         Command::Zone(c) => zone(c),
+        Command::Profession(c) => profession(c),
         Command::Origin(c) => origin(c),
         Command::Faction(c) => faction(c),
         Command::Dialogue(c) => dialogue(c),
@@ -2938,6 +3037,77 @@ fn when_given(text: &str) -> Result<Option<Map<String, Value>>> {
 fn choice_index(n: usize) -> Result<usize> {
     n.checked_sub(1)
         .ok_or_else(|| anyhow!("choices are numbered from 1"))
+}
+
+/// Runs a `profession` command.
+fn profession(command: ProfessionCommand) -> Result<Printed> {
+    let msg = anyhow::Error::msg;
+    match command {
+        ProfessionCommand::List { on } => Printed::json(&serde_json::to_value(catalog(&on)?.professions())?),
+        ProfessionCommand::Show { on, name } => {
+            let mut c = catalog(&on)?;
+            let problems = c.check_profession(&name).map_err(msg)?;
+            Printed::json(&json!({ "profession": c.profession(&name).map_err(msg)?, "problems": problems }))
+        }
+        ProfessionCommand::Add { on, name } => {
+            let mut c = catalog(&on)?;
+            let id = c.add_profession(&name).map_err(msg)?;
+            catalog_saved(c, json!({ "id": id }))
+        }
+        ProfessionCommand::Change { on, name, fields } => {
+            let fields = json_object(&fields, "fields")?;
+            let mut c = catalog(&on)?;
+            c.change_profession(&name, &fields).map_err(msg)?;
+            catalog_saved(c, json!({ "changed": name }))
+        }
+        ProfessionCommand::PutEntry {
+            on,
+            name,
+            list,
+            entry,
+        } => {
+            let entry = Value::Object(json_object(&entry, "the entry")?);
+            let mut c = catalog(&on)?;
+            c.put_entry(&name, &list, &entry).map_err(msg)?;
+            catalog_saved(c, json!({ "put": entry["id"] }))
+        }
+        ProfessionCommand::AddEntry { on, name, list, copy } => {
+            let mut c = catalog(&on)?;
+            let base = match copy {
+                Some(id) => Some(
+                    c.profession(&name)
+                        .map_err(msg)?
+                        .get(&list)
+                        .and_then(Value::as_array)
+                        .and_then(|l| l.iter().find(|e| e["id"] == json!(id)).cloned())
+                        .ok_or_else(|| anyhow!("{name} has no {list} entry {id}"))?,
+                ),
+                None => None,
+            };
+            let id = c.add_entry(&name, &list, base.as_ref()).map_err(msg)?;
+            catalog_saved(c, json!({ "id": id }))
+        }
+        ProfessionCommand::RemoveEntry { on, name, list, id } => {
+            let mut c = catalog(&on)?;
+            c.remove_entry(&name, &list, &id).map_err(msg)?;
+            catalog_saved(c, json!({ "removed": id }))
+        }
+        ProfessionCommand::ListIn { on, name, id } => {
+            let mut c = catalog(&on)?;
+            c.list_profession(&name, &id).map_err(msg)?;
+            catalog_saved(c, json!({ "listed": name }))
+        }
+        ProfessionCommand::Unlist { on, name } => {
+            let mut c = catalog(&on)?;
+            c.unlist_profession(&name).map_err(msg)?;
+            catalog_saved(c, json!({ "unlisted": name }))
+        }
+        ProfessionCommand::Remove { on, id } => {
+            let mut c = catalog(&on)?;
+            c.remove_profession(&id).map_err(msg)?;
+            catalog_saved(c, json!({ "removed": id }))
+        }
+    }
 }
 
 /// Runs an `origin` command.

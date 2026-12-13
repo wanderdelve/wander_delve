@@ -1695,3 +1695,67 @@ fn origin_adds_and_changes_origins() {
     assert_eq!(delvedit(&["origin", "bodies", f]).unwrap()[0], "humanoid");
     delvedit(&["origin", "remove", f, "--id", &id]).unwrap();
 }
+
+#[test]
+fn profession_adds_entries_to_a_package_s_own_profession() {
+    let dir = package(&[]);
+    let f = dir.path().to_str().unwrap();
+    let id = delvedit(&["profession", "add", f, "--name", "Weaving"]).unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let item = delvedit(&["profession", "add-entry", f, "--name", &id, "--list", "items"]).unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let recipe = format!(
+        r#"{{"id": "cloth", "learn": 1, "gray": 30, "reagents": [], "makes": {{"item": "{id}/{item}"}}}}"#
+    );
+    delvedit(&[
+        "profession",
+        "put-entry",
+        f,
+        "--name",
+        &id,
+        "--list",
+        "recipes",
+        "--entry",
+        &recipe,
+    ])
+    .unwrap();
+    let shown = delvedit(&["profession", "show", f, "--name", &id]).unwrap();
+    assert_eq!(shown["problems"], json!([]));
+    assert_eq!(
+        delvedit(&[
+            "profession",
+            "add-entry",
+            f,
+            "--name",
+            &id,
+            "--list",
+            "recipes",
+            "--copy",
+            "cloth"
+        ])
+        .unwrap()["id"],
+        "cloth-copy"
+    );
+    delvedit(&[
+        "profession",
+        "remove-entry",
+        f,
+        "--name",
+        &id,
+        "--list",
+        "recipes",
+        "--id",
+        "cloth-copy",
+    ])
+    .unwrap();
+    assert_eq!(
+        delvedit(&["profession", "list", f]).unwrap()[0]["listed"],
+        true,
+        "listed in the World"
+    );
+    delvedit(&["profession", "remove", f, "--id", &id]).unwrap();
+}
