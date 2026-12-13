@@ -17,6 +17,9 @@ pub mod death;
 pub mod editor;
 pub mod folders;
 pub mod footsteps;
+pub mod form;
+#[cfg(test)]
+mod form_tests;
 pub mod grid;
 pub mod grid_spots;
 pub mod grid_spots_view;
