@@ -14,6 +14,7 @@ mod dialogues;
 mod factions;
 mod items;
 mod loot;
+mod origins;
 
 /// Words in the red problems show in.
 fn red(text: impl Into<String>) -> egui::RichText {
@@ -27,10 +28,11 @@ enum Tab {
     Loot,
     Dialogues,
     Factions,
+    Origins,
 }
 
 impl Tab {
-    const ALL: [Tab; 4] = [Tab::Items, Tab::Loot, Tab::Dialogues, Tab::Factions];
+    const ALL: [Tab; 5] = [Tab::Items, Tab::Loot, Tab::Dialogues, Tab::Factions, Tab::Origins];
 
     fn name(self) -> &'static str {
         match self {
@@ -38,6 +40,7 @@ impl Tab {
             Tab::Loot => "Loot tables",
             Tab::Dialogues => "Dialogue",
             Tab::Factions => "Factions",
+            Tab::Origins => "Origins",
         }
     }
 }
@@ -56,6 +59,7 @@ pub struct RecordsScreen {
     loot: loot::Loot,
     dialogues: dialogues::Dialogues,
     factions: factions::Factions,
+    origins: origins::Origins,
 }
 
 impl RecordsScreen {
@@ -78,6 +82,7 @@ impl RecordsScreen {
             loot: Default::default(),
             dialogues: Default::default(),
             factions: Default::default(),
+            origins: Default::default(),
         }
     }
 
@@ -264,6 +269,7 @@ impl Screen for RecordsScreen {
             Tab::Loot => self.loot_tab(ui),
             Tab::Dialogues => self.dialogue_tab(ui),
             Tab::Factions => self.faction_tab(ui),
+            Tab::Origins => self.origin_tab(ui),
         }
         if self.leaving {
             let asked = self.ask_to_leave(ui.ctx());

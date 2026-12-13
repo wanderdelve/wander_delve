@@ -315,3 +315,71 @@ fn a_faction_is_added_set_linked_closes_an_area_and_asks_before_going_if_named()
     press(&mut harness, "Add link");
     wait_until_shows(&mut harness, "there's no other faction to link to");
 }
+
+#[test]
+fn an_origin_is_added_offered_with_its_classes_and_arrivals_and_asks_before_going_if_offered() {
+    let dir = package();
+    let mut read = Package::read(dir.path()).unwrap();
+    let object = |v: Value| v.as_object().unwrap().clone();
+    let r = &mut read.records;
+    r.insert(
+        "world",
+        "settings",
+        object(json!({"origins": [{"origin": "sleeper", "arrivals": ["dock"]}]})),
+    )
+    .unwrap();
+    r.insert(
+        "origins",
+        "sleeper",
+        object(json!({"id": "sleeper", "name": "Sleeper", "body": "humanoid"})),
+    )
+    .unwrap();
+    r.insert(
+        "classes",
+        "knight",
+        object(json!({"id": "knight", "name": "Knight"})),
+    )
+    .unwrap();
+    let land = &mut read.lands.get_mut("main").unwrap().records;
+    for (id, name) in [("dock", "Dock"), ("gate", "Gate")] {
+        let a = json!({"id": id, "name": name, "at": [10, 10], "yaw": 0});
+        land.insert("arrivals", id, object(a)).unwrap();
+    }
+    read.write(dir.path()).unwrap();
+    let mut harness = opened(&dir);
+    click(&mut harness, "Origins");
+    retype(&mut harness, "New origin", "Wanderer");
+    click(&mut harness, "Add origin");
+    retype(&mut harness, "Description", "Walked in from the hills.");
+    press(&mut harness, "Offer it");
+    wait_until_shows(&mut harness, "Offered 2 of 2");
+    press(&mut harness, "Offer it earlier");
+    press(&mut harness, "Opens every class");
+    press(&mut harness, "Gate, main");
+    let world = &saved(&mut harness, &dir, "world")[0];
+    let origins = saved(&mut harness, &dir, "origins");
+    let wanderer = origins.iter().find(|o| o["name"] == "Wanderer").unwrap();
+    assert_eq!(wanderer["description"], json!("Walked in from the hills."));
+    assert_eq!(
+        world["origins"][0],
+        json!({"origin": wanderer["id"], "classes": ["knight"], "arrivals": ["dock", "gate"]})
+    );
+
+    press(&mut harness, "Withdraw offer");
+    assert_eq!(
+        saved(&mut harness, &dir, "world")[0]["origins"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    press(&mut harness, "Offer it");
+    press(&mut harness, "Remove origin");
+    wait_until_shows(&mut harness, "The World offers it.");
+    click(&mut harness, "Remove anyway");
+    assert_eq!(saved(&mut harness, &dir, "origins").len(), 1);
+    assert_eq!(
+        saved(&mut harness, &dir, "world")[0]["origins"],
+        json!([{"origin": "sleeper", "arrivals": ["dock"]}])
+    );
+}
