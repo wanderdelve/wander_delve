@@ -654,6 +654,14 @@ pub enum StructureCommand {
         #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         turn: f64,
     },
+    /// Lists the structures there are to place: the latest version of each in the package and
+    /// those it reads, by collection, a variant set's structures together. Changes nothing.
+    Library {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+    },
     /// Lists the structures whose anchors are within a radius of a point, nearest first, or with
     /// --covering, those whose floors cover the point. Changes nothing.
     Near {
@@ -2000,6 +2008,23 @@ fn structure(command: StructureCommand) -> Result<Printed> {
             let placed = editing.place_structure(&structure, &at, turn).map_err(msg)?;
             let inside = editing.objects_inside(&placed).map_err(msg)?;
             saved(editing, json!({ "placed": placed, "objectsInside": inside }))
+        }
+        StructureCommand::Library { land, among: a } => {
+            let mut editing = among(&land, &a)?;
+            let shelves: Vec<Value> = editing
+                .structure_library()
+                .map_err(msg)?
+                .into_iter()
+                .map(|s| {
+                    let tiles: Vec<Value> = s
+                        .tiles
+                        .into_iter()
+                        .map(|t| json!({ "name": t.name, "structures": t.kinds }))
+                        .collect();
+                    json!({ "package": s.package, "collection": s.name, "tiles": tiles })
+                })
+                .collect();
+            Printed::json(&Value::Array(shelves))
         }
         StructureCommand::Near {
             land,

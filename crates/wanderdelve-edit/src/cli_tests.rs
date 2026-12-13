@@ -946,6 +946,11 @@ fn structure_places_finds_moves_upgrades_and_removes_structures() {
     cottage["revisionOf"] = json!("cott0002");
     cottage["revision"] = json!(1);
     std::fs::write(records.join("cott0001.json"), cottage.to_string()).unwrap();
+    assert_eq!(
+        delvedit(&["structure", "library", f]).unwrap()[0]["tiles"],
+        json!([{"name": cottage["name"], "structures": ["cott0002"]}]),
+        "the latest version only"
+    );
     let placed = delvedit(&[
         "structure",
         "place",
