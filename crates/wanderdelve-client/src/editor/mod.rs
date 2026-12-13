@@ -59,6 +59,9 @@ mod snap_tests;
 pub mod steep;
 #[cfg(test)]
 mod steep_tests;
+pub mod structure_tool;
+#[cfg(test)]
+mod structure_tool_tests;
 pub mod tiles;
 #[cfg(test)]
 mod tiles_tests;

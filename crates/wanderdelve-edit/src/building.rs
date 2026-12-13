@@ -370,11 +370,8 @@ impl Editing {
 
     /// Why structures `now` can't stand, in place of any with their ids, with `gone` taken away:
     /// one would overlap another standing, or one of the others, or its structure can't be read.
-    pub(crate) fn clash(
-        &mut self,
-        now: &[StructurePlacement],
-        gone: &[StructurePlacement],
-    ) -> Result<(), String> {
+    /// The editor asks it of a ghost before it's placed.
+    pub fn clash(&mut self, now: &[StructurePlacement], gone: &[StructurePlacement]) -> Result<(), String> {
         let leaving: BTreeSet<&str> = now.iter().chain(gone).map(|p| p.id.as_str()).collect();
         let standing: Vec<StructurePlacement> = self
             .structures()

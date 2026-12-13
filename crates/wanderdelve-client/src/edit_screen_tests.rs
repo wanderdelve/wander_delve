@@ -1044,3 +1044,81 @@ fn one_object_picked_takes_loot_and_a_secret_keeps_its_loot_to_a_secrets_rules()
     assert!(settings.get("loot").is_none());
     wait_for(&mut harness, "a secret needs loot, text to read or both");
 }
+
+/// The Land open with its biomes read, and a farm collection of the test cottage in two variants,
+/// cott0001 and cott0002.
+fn with_structures() -> (tempfile::TempDir, Editing) {
+    use serde_json::json;
+    let (dir, installed) = with_biomes();
+    let hills = dir.path().join("hills");
+    let records = hills.join("records");
+    std::fs::create_dir_all(records.join("structures")).unwrap();
+    std::fs::create_dir_all(records.join("structure-collections")).unwrap();
+    std::fs::write(
+        records.join("structure-collections/farm0000.json"),
+        json!({"id": "farm0000", "name": "farm"}).to_string(),
+    )
+    .unwrap();
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/structures.json");
+    let file: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    for id in ["cott0001", "cott0002"] {
+        let mut cottage = file["structures"]["cottage"].clone();
+        cottage["id"] = json!(id);
+        cottage["collection"] = json!("farm0000");
+        cottage["variantSet"] = json!("cottage");
+        std::fs::write(records.join(format!("structures/{id}.json")), cottage.to_string()).unwrap();
+    }
+    let mut editing = Editing::open(&hills, None).unwrap();
+    editing.read_biomes(&[installed]).unwrap();
+    (dir, editing)
+}
+
+/// The structures placed on the Land as it's saved.
+fn structures_saved(
+    harness: &mut egui_kittest::Harness<'_, App>,
+    dir: &tempfile::TempDir,
+) -> Vec<serde_json::Map<String, serde_json::Value>> {
+    click(harness, "Save (Ctrl+S)");
+    let read = Package::read(&dir.path().join("hills")).unwrap();
+    read.lands["main"]
+        .records
+        .of("placed-structures")
+        .map(|(_, r)| r.clone())
+        .collect()
+}
+
+#[test]
+fn the_structure_tool_places_a_structure_from_the_library_and_refuses_overlaps() {
+    let (dir, editing) = with_structures();
+    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
+    harness.run();
+    let at = middle(&harness);
+    click(&mut harness, "Structure");
+    wait_for(&mut harness, "Choose a structure to place");
+    click(&mut harness, "Library…");
+    click(&mut harness, "hills: farm");
+    click(&mut harness, "cottage");
+    wait_for(&mut harness, "Placing cottage");
+    harness.key_press(egui::Key::C);
+    hold(&mut harness, at);
+    let placed = structures_saved(&mut harness, &dir);
+    assert_eq!(placed.len(), 1);
+    let first = &placed[0];
+    assert_eq!(first["turn"], 337.5, "turned by C, as objects turn");
+    let anchor = |r: &serde_json::Map<String, serde_json::Value>| -> [f64; 2] {
+        [r["at"][0].as_f64().unwrap(), r["at"][2].as_f64().unwrap()]
+    };
+    assert!(anchor(first).iter().all(|v| v % 4.0 == 0.0), "on the grid");
+    hold(&mut harness, at + egui::vec2(4.0, 0.0));
+    assert!(harness.query_by_label_contains(") would overlap").is_some());
+    assert_eq!(structures_saved(&mut harness, &dir).len(), 1, "refused");
+    hold(&mut harness, at + egui::vec2(160.0, 0.0));
+    let placed = structures_saved(&mut harness, &dir);
+    assert_eq!(placed.len(), 2);
+    let kinds: std::collections::BTreeSet<&str> =
+        placed.iter().map(|r| r["structure"].as_str().unwrap()).collect();
+    assert_eq!(kinds.len(), 2, "the variant set takes turns: {kinds:?}");
+    assert!(harness.query_by_label("cottage").is_some(), "in the strip");
+    click(&mut harness, "Undo (Ctrl+Z)");
+    assert_eq!(structures_saved(&mut harness, &dir).len(), 1, "each one undoes");
+}
