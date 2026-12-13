@@ -63,6 +63,9 @@ mod steep_tests;
 pub mod structure_tool;
 #[cfg(test)]
 mod structure_tool_tests;
+pub mod template_tool;
+#[cfg(test)]
+mod template_tool_tests;
 pub mod tiles;
 #[cfg(test)]
 mod tiles_tests;

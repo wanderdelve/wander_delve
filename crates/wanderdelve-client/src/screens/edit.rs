@@ -30,6 +30,7 @@ use crate::editor::selection::Selection;
 use crate::editor::snap::SnapGrid;
 use crate::editor::steep;
 use crate::editor::structure_tool::StructureTool;
+use crate::editor::template_tool::TemplateTool;
 use crate::editor::tiles::{Drawn, Tiles};
 use crate::loading::Loading;
 use crate::screen::{Nav, Screen};
@@ -147,6 +148,12 @@ pub struct EditScreen {
     structure: StructureTool,
     shelves: Option<Vec<wanderdelve_edit::growing::Shelf>>,
     structure_ghost: Option<structures::Shown>,
+    /// The Template tool: what it stamps and how, and its ghost as shown last.
+    template: TemplateTool,
+    template_ghost: Option<templates::Shown>,
+    /// The ghosts the tools show this frame, handed to what draws them once it's done.
+    ghosts: Vec<wanderdelve_source::placements::Placement>,
+    ghost_structures: Vec<wanderdelve_render::ground::tiles::GhostStructure>,
     /// The grid placing snaps to.
     grid: SnapGrid,
     /// The Pick tool: the objects picked, and their dragging.
@@ -175,6 +182,7 @@ mod objects;
 mod pick;
 mod settings;
 mod structures;
+mod templates;
 
 /// The Flow tool's overlay, where it was made round and the edits of the flow it shows.
 struct FlowShown {
@@ -316,6 +324,10 @@ impl EditScreen {
             structure: StructureTool::default(),
             shelves: None,
             structure_ghost: None,
+            template: TemplateTool::default(),
+            template_ghost: None,
+            ghosts: Vec::new(),
+            ghost_structures: Vec::new(),
             grid: SnapGrid::default(),
             pick: Selection::default(),
             reaches: Default::default(),
@@ -376,6 +388,10 @@ impl EditScreen {
             structure: StructureTool::default(),
             shelves: None,
             structure_ghost: None,
+            template: TemplateTool::default(),
+            template_ghost: None,
+            ghosts: Vec::new(),
+            ghost_structures: Vec::new(),
             grid: SnapGrid::default(),
             pick: Selection::default(),
             reaches: Default::default(),
@@ -689,6 +705,10 @@ impl EditScreen {
             }
             if self.brush.tool == Tool::Structure {
                 self.structure_tools(ui);
+                return;
+            }
+            if self.brush.tool == Tool::Template {
+                self.template_tools(ui);
                 return;
             }
             if self.brush.tool == Tool::Pick {
@@ -1160,6 +1180,7 @@ impl EditScreen {
             self.pick.clear();
             // What the ghost would overlap, and what pokes into what's picked, may have changed.
             self.structure_ghost = None;
+            self.template_ghost = None;
             self.inside = None;
         }
         if let Some(editing) = &mut self.editing {
@@ -1177,6 +1198,9 @@ impl EditScreen {
         }
         if self.brush.tool == Tool::Structure {
             self.structure_keys(ui);
+        }
+        if self.brush.tool == Tool::Template {
+            self.template_keys(ui);
         }
         if self.brush.tool == Tool::Pick {
             self.pick_keys(ui);
@@ -1434,8 +1458,11 @@ impl EditScreen {
             }
         }
         let hit = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
+        self.ghosts.clear();
+        self.ghost_structures.clear();
         self.place_object(hit, pressed && response.hovered());
         self.place_structure(hit, pressed && response.hovered());
+        self.place_template(hit, pressed && response.hovered());
         let input = pick::Pointer {
             at: pointer,
             ground: cursor,
@@ -1445,6 +1472,10 @@ impl EditScreen {
             add: ui.input(|i| i.modifiers.shift),
         };
         self.pick_input(&camera, rect, &input, response.hovered());
+        if let Some(tiles) = &self.tiles {
+            tiles.set_ghosts(std::mem::take(&mut self.ghosts));
+            tiles.set_ghost_structures(std::mem::take(&mut self.ghost_structures));
+        }
         let editing = self.editing.as_mut().expect("open");
         if self.brush.tool != Tool::Ridge
             && self.brush.tool != Tool::Biome
@@ -1626,6 +1657,7 @@ impl EditScreen {
         }
         self.object_strip(ui.ctx(), shared, rect);
         self.structure_strip(ui.ctx(), rect);
+        self.template_strip(ui.ctx(), rect);
         let snapping = self.brush.tool == Tool::Object || self.pasting.is_some();
         if let (true, Some(at)) = (snapping && self.grid.on, cursor) {
             let editing = self.editing.as_ref().expect("open");
@@ -1756,6 +1788,7 @@ impl Screen for EditScreen {
         self.tools(ui);
         self.object_window(ui.ctx(), shared);
         self.structure_window(ui.ctx());
+        self.template_window(ui.ctx());
         self.settings_window(ui.ctx());
         self.keys(ui);
         self.view(ui, shared);

@@ -144,9 +144,6 @@ impl EditScreen {
             (hit, self.structure.kind.clone(), usable, self.editing.as_mut())
         else {
             self.structure_ghost = None;
-            if let Some(tiles) = &self.tiles {
-                tiles.set_ghost_structures(Vec::new());
-            }
             return;
         };
         let [x, z] = StructureTool::anchor(at);
@@ -157,9 +154,6 @@ impl EditScreen {
         });
         let Some((plan, at)) = ghost else {
             self.structure_ghost = None;
-            if let Some(tiles) = &self.tiles {
-                tiles.set_ghost_structures(Vec::new());
-            }
             return;
         };
         let moved = self
@@ -183,8 +177,8 @@ impl EditScreen {
             });
         }
         let clash = self.structure_ghost.as_ref().is_some_and(|s| s.clash);
-        if let Some(tiles) = &self.tiles {
-            tiles.set_ghost_structures(vec![GhostStructure {
+        {
+            self.ghost_structures.push(GhostStructure {
                 placement: wanderdelve_ground::Placement {
                     id: String::new(),
                     structure: kind.clone(),
@@ -194,7 +188,7 @@ impl EditScreen {
                 },
                 plan,
                 clash,
-            }]);
+            });
         }
         if !click {
             return;

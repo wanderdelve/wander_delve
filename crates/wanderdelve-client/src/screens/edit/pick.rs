@@ -208,9 +208,7 @@ impl EditScreen {
                     .map(|under| copied.at(a, turn, under))
             })
             .unwrap_or_default();
-        if let Some(tiles) = &self.tiles {
-            tiles.set_ghosts(copies.clone());
-        }
+        self.ghosts.extend(copies.iter().cloned());
         if !(pointer.pressed && hovered) || copies.is_empty() {
             return;
         }

@@ -26,11 +26,12 @@ pub enum Tool {
     Grow,
     Object,
     Structure,
+    Template,
     Pick,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 18] = [
+    pub const ALL: [Tool; 19] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
@@ -48,6 +49,7 @@ impl Tool {
         Tool::Grow,
         Tool::Object,
         Tool::Structure,
+        Tool::Template,
         Tool::Pick,
     ];
 
@@ -70,6 +72,7 @@ impl Tool {
             Tool::Grow => "Grow",
             Tool::Object => "Object",
             Tool::Structure => "Structure",
+            Tool::Template => "Template",
             Tool::Pick => "Pick",
         }
     }
@@ -95,6 +98,9 @@ impl Tool {
             Tool::Paint => "Hold the left button to paint a look on the ground, or erase painting by hand",
             Tool::Grow => "Fills an area, or a biome's region, with the trees and objects its biomes grow",
             Tool::Object => "Click to place the object chosen  ·  C and V turn it  ·  [ and ] size it",
+            Tool::Template => {
+                "Click to stamp the template chosen, on a 4 ft grid  ·  C and V turn it  ·  red where a structure would overlap another"
+            }
             Tool::Structure => {
                 "Click to place the structure chosen, on a 4 ft grid  ·  C and V turn it  ·  red where it would overlap another"
             }
@@ -114,7 +120,7 @@ impl Tool {
 
     /// Whether it places or picks objects, not shaping the ground.
     pub fn places(self) -> bool {
-        matches!(self, Tool::Object | Tool::Structure | Tool::Pick)
+        matches!(self, Tool::Object | Tool::Structure | Tool::Template | Tool::Pick)
     }
 
     /// Whether it erodes an area, laid by clicks round it.
@@ -205,6 +211,7 @@ impl Brush {
             | Tool::Grow
             | Tool::Object
             | Tool::Structure
+            | Tool::Template
             | Tool::Pick => None,
         }
     }

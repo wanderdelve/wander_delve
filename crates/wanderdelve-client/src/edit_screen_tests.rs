@@ -1226,3 +1226,46 @@ fn a_structure_picked_shows_objects_in_its_walls_and_upgrades_to_its_latest_vers
     click(&mut harness, "Undo (Ctrl+Z)");
     assert_eq!(structures_saved(&mut harness, &dir)[0]["structure"], "cott0000");
 }
+
+/// Writes a template of the package's own, a cottage with a post beside it, into `hills`.
+fn farmstead(hills: &std::path::Path) {
+    use serde_json::json;
+    let root = hills.join("assets/templates");
+    std::fs::create_dir_all(&root).unwrap();
+    let meta = json!({"name": "Farmstead", "collection": "farm", "file": "farm0001.structure.json"});
+    std::fs::write(root.join("farm0001.json"), meta.to_string()).unwrap();
+    let t = json!({"id": "farm0001", "name": "Farmstead", "slabs": [],
+        "objects": [{"type": "bio:post", "at": [-8, 0], "yaw": 0, "scale": 1}],
+        "structures": [{"structure": "cott0001", "at": [0, 0, 0], "turn": 0}]});
+    std::fs::write(root.join("farm0001.structure.json"), t.to_string()).unwrap();
+}
+
+#[test]
+fn the_template_tool_stamps_a_template_whole_from_the_library_and_refuses_overlaps() {
+    let (dir, _) = with_structures();
+    let hills = dir.path().join("hills");
+    farmstead(&hills);
+    // Opened again, to read the template.
+    let mut editing = Editing::open(&hills, None).unwrap();
+    editing.read_biomes(&[dir.path().join("installed")]).unwrap();
+    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
+    harness.run();
+    let at = middle(&harness);
+    click(&mut harness, "Template");
+    wait_for(&mut harness, "Choose a template to stamp");
+    click(&mut harness, "Library…");
+    click(&mut harness, "hills: farm");
+    click(&mut harness, "Farmstead");
+    wait_for(&mut harness, "Stamping Farmstead");
+    hold(&mut harness, at);
+    assert_eq!(structures_saved(&mut harness, &dir).len(), 1);
+    assert_eq!(placed(&hills).len(), 1, "its post");
+    hold(&mut harness, at + egui::vec2(2.0, 0.0));
+    assert!(harness.query_by_label_contains(") would overlap").is_some());
+    assert_eq!(structures_saved(&mut harness, &dir).len(), 1, "refused whole");
+    assert_eq!(placed(&hills).len(), 1);
+    assert!(harness.query_by_label("Farmstead").is_some(), "in the strip");
+    click(&mut harness, "Undo (Ctrl+Z)");
+    assert!(structures_saved(&mut harness, &dir).is_empty());
+    assert!(placed(&hills).is_empty(), "undone whole");
+}

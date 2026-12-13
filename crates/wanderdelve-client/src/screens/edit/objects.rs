@@ -229,9 +229,7 @@ impl EditScreen {
         let ghost = hit
             .filter(|_| usable)
             .and_then(|at| self.object.placement(self.grid.snap(at), &own));
-        if let Some(tiles) = &self.tiles {
-            tiles.set_ghosts(ghost.clone().into_iter().collect());
-        }
+        self.ghosts.extend(ghost.clone());
         let (true, Some(p), Some(editing)) = (click, ghost, self.editing.as_mut()) else {
             return;
         };
