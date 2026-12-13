@@ -371,6 +371,9 @@ impl EditScreen {
                 changes.insert("vendor".into(), vendor);
             }
         }
+        if !u.is_npc() {
+            self.unit_spawn_area(ui, u, &mut changes);
+        }
         if !changes.is_empty() {
             self.change_unit(&u.id, &changes);
         }
@@ -383,6 +386,48 @@ impl EditScreen {
         ui.separator();
         if ui.button("Remove").clicked() {
             self.remove_unit(&u.id);
+        }
+    }
+
+    /// The spawn area a mob belongs to, picked from a list: none, or one of the Land's.
+    fn unit_spawn_area(&mut self, ui: &mut egui::Ui, u: &Unit, changes: &mut Map<String, Value>) {
+        let Some(editing) = &self.editing else {
+            return;
+        };
+        let areas: Vec<(String, String)> = editing
+            .spawn_areas()
+            .into_iter()
+            .map(|a| {
+                let name = if a.name.is_empty() { a.id.clone() } else { a.name };
+                (a.id, name)
+            })
+            .collect();
+        let now = words(u, "spawnArea");
+        let mut picked = now.clone();
+        let shown = areas
+            .iter()
+            .find(|(id, _)| *id == now)
+            .map_or("none", |(_, n)| n.as_str());
+        ui.horizontal(|ui| {
+            let label = ui.label("Spawn area");
+            egui::ComboBox::from_id_salt("unit spawn area")
+                .selected_text(shown)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut picked, String::new(), "none");
+                    for (id, name) in &areas {
+                        ui.selectable_value(&mut picked, id.clone(), name);
+                    }
+                })
+                .response
+                .labelled_by(label.id);
+        });
+        if picked != now {
+            let value = if picked.is_empty() {
+                Value::Null
+            } else {
+                json!(picked)
+            };
+            changes.insert("spawnArea".into(), value);
         }
     }
 

@@ -2142,3 +2142,81 @@ fn mobs_and_npcs_are_placed_set_patrolled_listed_and_taken_away() {
     assert_eq!(spawns.len(), 1);
     assert_eq!(spawns[0]["creature"], "wolf");
 }
+
+#[test]
+fn spawn_areas_are_drawn_spawn_scatter_let_mobs_go_and_are_removed() {
+    use serde_json::json;
+    let dir = with_kinds();
+    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
+    wait_for(&mut harness, "Edit hills · main");
+    click(&mut harness, "Spawn areas");
+    wait_for(&mut harness, "No spawn areas yet");
+    click(&mut harness, "Draw area");
+    let m = middle(&harness);
+    for (x, y) in [(-150.0, -100.0), (150.0, -100.0), (150.0, 100.0), (-150.0, 100.0)] {
+        hold(&mut harness, m + egui::vec2(x, y));
+    }
+    click(&mut harness, "Keep area");
+    wait_for(&mut harness, "Picked spawn area");
+    retype(&mut harness, "Name", "Den");
+    click_in_pane(&mut harness, "Add spawn");
+    let areas = records_saved(&mut harness, &dir, "spawn-areas");
+    assert_eq!(
+        (&areas[0]["name"], &areas[0]["spawns"][0]["creature"]),
+        (&json!("Den"), &json!("wolf"))
+    );
+    assert_eq!(
+        areas[0]["spawns"][0]["levels"],
+        json!(2),
+        "at the creature's lowest"
+    );
+    let points: Vec<[f64; 2]> = serde_json::from_value(areas[0]["points"].clone()).unwrap();
+    let n = wanderdelve_edit::spawn_areas::mobs_for(4.0, &points);
+    assert!(n > 1, "{n}");
+    wait_until_shows(&mut harness, &format!("Gives {n} mobs"));
+
+    click_in_pane(&mut harness, "Scatter mobs");
+    let spawns = records_saved(&mut harness, &dir, "spawns");
+    assert_eq!(spawns.len(), n);
+    let id = areas[0]["id"].clone();
+    assert!(spawns.iter().all(|s| s["spawnArea"] == id));
+    click_in_pane(&mut harness, "Scatter again…");
+    wait_until_shows(&mut harness, &format!("in place of its {n} mobs"));
+    click(&mut harness, "Cancel");
+    click_in_pane(&mut harness, "Reshape");
+    drag(
+        &mut harness,
+        m + egui::vec2(150.0, 100.0),
+        m + egui::vec2(220.0, 100.0),
+    );
+    click(&mut harness, "Keep outline");
+    let reshaped = records_saved(&mut harness, &dir, "spawn-areas");
+    assert_ne!(reshaped[0]["points"], areas[0]["points"]);
+    assert_eq!(
+        reshaped[0]["points"].as_array().unwrap().len(),
+        4,
+        "a corner moved, none added"
+    );
+
+    click(&mut harness, "Mobs and NPCs");
+    click(&mut harness, "List…");
+    harness.query_all_by_label("Wolf · 2").next().unwrap().click();
+    harness.run();
+    click_in_pane(&mut harness, "Spawn area");
+    click(&mut harness, "none");
+    let spawns = records_saved(&mut harness, &dir, "spawns");
+    assert_eq!(
+        spawns.iter().filter(|s| s["spawnArea"] == id).count(),
+        n - 1,
+        "one let go"
+    );
+
+    click(&mut harness, "Spawn areas");
+    hold(&mut harness, m);
+    click_in_pane(&mut harness, "Remove area…");
+    click(&mut harness, "Remove it, leave its mobs");
+    assert!(records_saved(&mut harness, &dir, "spawn-areas").is_empty());
+    let spawns = records_saved(&mut harness, &dir, "spawns");
+    assert_eq!(spawns.len(), n);
+    assert!(spawns.iter().all(|s| s.get("spawnArea").is_none()));
+}

@@ -37,11 +37,12 @@ pub enum Tool {
     LevelRoad,
     Place,
     Unit,
+    SpawnArea,
     Pick,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 29] = [
+    pub const ALL: [Tool; 30] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
@@ -70,6 +71,7 @@ impl Tool {
         Tool::LevelRoad,
         Tool::Place,
         Tool::Unit,
+        Tool::SpawnArea,
         Tool::Pick,
     ];
 
@@ -103,6 +105,7 @@ impl Tool {
             Tool::LevelRoad => "Level road",
             Tool::Place => "Places",
             Tool::Unit => "Mobs and NPCs",
+            Tool::SpawnArea => "Spawn areas",
             Tool::Pick => "Pick",
         }
     }
@@ -157,6 +160,9 @@ impl Tool {
             Tool::Place => {
                 "Click the ground to place a hub, dungeon or camp, or one to pick it  ·  drag to move  ·  Delete takes away"
             }
+            Tool::SpawnArea => {
+                "Draw area, then click its corners  ·  click in one to pick it  ·  Escape takes back a corner"
+            }
             Tool::Unit => {
                 "Click the ground to place the kind chosen, or one to pick it  ·  drag it to move, its handle to face  ·  Delete takes away"
             }
@@ -190,6 +196,7 @@ impl Tool {
                 | Tool::Road
                 | Tool::Place
                 | Tool::Unit
+                | Tool::SpawnArea
                 | Tool::Pick
         )
     }
@@ -293,6 +300,7 @@ impl Brush {
             | Tool::LevelRoad
             | Tool::Place
             | Tool::Unit
+            | Tool::SpawnArea
             | Tool::Pick => None,
         }
     }
