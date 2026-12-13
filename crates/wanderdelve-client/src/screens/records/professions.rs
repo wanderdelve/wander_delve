@@ -7,7 +7,9 @@ use serde_json::{Map, Value, json};
 use wanderdelve_edit::catalog_professions::ENTRY_LISTS;
 
 use super::items::combo;
+use super::profession_fields::{Lists, entry_fields, gathering_fields};
 use super::{RecordsScreen, red};
+use crate::form;
 
 /// The Professions tab's state.
 #[derive(Default)]
@@ -18,6 +20,8 @@ pub(super) struct Professions {
     list: usize,
     /// The name an unlisted one's to be listed under.
     listing: String,
+    /// The entry opened to edit: its list and id.
+    open: Option<(String, String)>,
 }
 
 /// A line saying what an entry is, its id and the name or item it gives.
@@ -87,7 +91,7 @@ impl RecordsScreen {
                     .clicked()
                 {
                     self.professions.picked = Some(r.name);
-                    self.json = None;
+                    self.professions.open = None;
                     self.typing = None;
                 }
             }
@@ -163,24 +167,20 @@ impl RecordsScreen {
                     let kinds = [("primary", "primary"), ("secondary", "secondary")].into_iter();
                     combo(ui, "Kind", &s("kind"), kinds, |k| set = Some(("kind", json!(k))));
                     ui.end_row();
-                    for (key, label) in [("needs", "Needs"), ("gathers", "Gathers")] {
-                        let now = p.get(key).map(Value::to_string).unwrap_or_default();
-                        if let Some(t) = self.field(ui, fid(key), label, &now, "as JSON") {
-                            match t.trim() {
-                                "" => set = Some((key, Value::Null)),
-                                t => match serde_json::from_str::<Value>(t) {
-                                    Ok(v) => set = Some((key, v)),
-                                    Err(e) => {
-                                        self.problem =
-                                            Some(format!("{} isn't JSON: {e}", label.to_lowercase()))
-                                    }
-                                },
-                            }
-                        }
-                        ui.end_row();
-                    }
                 }
             });
+        let lists = self.profession_lists(&name, &p);
+        if own {
+            let mut held = p.clone();
+            let fid = egui::Id::unique(("profession gathering", name.clone()));
+            if form::draw(ui, fid, &gathering_fields(&lists), &mut held) {
+                for key in ["gathers", "needs"] {
+                    if held.get(key) != p.get(key) && set.is_none() {
+                        set = Some((key, held.get(key).cloned().unwrap_or(Value::Null)));
+                    }
+                }
+            }
+        }
         if own {
             self.profession_ranks(ui, &p, &mut set);
         }
@@ -189,7 +189,7 @@ impl RecordsScreen {
             return;
         }
         ui.separator();
-        self.profession_entries(ui, &name, &p);
+        self.profession_entries(ui, &name, &p, &lists);
         ui.separator();
         self.profession_listing(ui, &name, &id, own, listed);
     }
@@ -255,15 +255,65 @@ impl RecordsScreen {
         }
     }
 
-    /// Its entries, a list at a time: each a line, opened to edit whole, copied or taken away.
-    fn profession_entries(&mut self, ui: &mut egui::Ui, name: &str, p: &Map<String, Value>) {
+    /// What its forms pick from.
+    fn profession_lists(&mut self, name: &str, p: &Map<String, Value>) -> Lists {
+        let Ok(c) = &mut self.catalog else {
+            return Lists::default();
+        };
+        let pairs = |list: Vec<(String, String)>| form::owned(list);
+        let items = pairs(
+            c.nameable("items")
+                .into_iter()
+                .map(|n| (n.id.clone(), format!("{} ({})", n.name, n.id)))
+                .collect(),
+        );
+        let professions = pairs(
+            c.professions()
+                .into_iter()
+                .filter(|r| r.listed && r.name != name)
+                .map(|r| (r.name.clone(), r.title))
+                .collect(),
+        );
+        let factions = pairs(c.factions().into_iter().map(|f| (f.id, f.name)).collect());
+        let ids = |list: &str| -> Vec<(String, String)> {
+            p.get(list)
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|e| {
+                    let id = e.get("id")?.as_str()?.to_string();
+                    let shown = e
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .filter(|n| !n.is_empty())
+                        .unwrap_or(&id)
+                        .to_string();
+                    Some((id, shown))
+                })
+                .collect()
+        };
+        let recipes = ids("recipes")
+            .into_iter()
+            .map(|(id, shown)| (format!("{name}/{id}"), shown))
+            .collect();
+        Lists {
+            items,
+            professions,
+            factions,
+            recipes: pairs(recipes),
+            nodes: pairs(ids("nodes")),
+        }
+    }
+
+    /// Its entries, a list at a time: each a line, opened to edit in a form, copied or taken away.
+    fn profession_entries(&mut self, ui: &mut egui::Ui, name: &str, p: &Map<String, Value>, lists: &Lists) {
         ui.horizontal(|ui| {
             for (n, (list, _)) in ENTRY_LISTS.iter().enumerate() {
                 let count = p.get(*list).and_then(Value::as_array).map_or(0, Vec::len);
                 let label = format!("{list} ({count})");
                 if ui.selectable_label(self.professions.list == n, label).clicked() {
                     self.professions.list = n;
-                    self.json = None;
+                    self.professions.open = None;
                 }
             }
         });
@@ -276,11 +326,20 @@ impl RecordsScreen {
                 .and_then(Value::as_str)
                 .unwrap_or_default()
                 .to_string();
-            let open = self.json_open(list, &id);
+            let open = self
+                .professions
+                .open
+                .as_ref()
+                .is_some_and(|(l, i)| l == list && *i == id);
             ui.horizontal(|ui| {
                 ui.label(summary(e));
-                if !open && ui.small_button(format!("Edit {id}")).clicked() {
-                    self.open_json(list, &id, e);
+                let toggle = if open {
+                    format!("Close {id}")
+                } else {
+                    format!("Edit {id}")
+                };
+                if ui.small_button(toggle).clicked() {
+                    self.professions.open = (!open).then(|| (list.to_string(), id.clone()));
                 }
                 if ui.small_button(format!("Copy {id}")).clicked()
                     && let Ok(c) = &mut self.catalog
@@ -293,20 +352,24 @@ impl RecordsScreen {
                     done = Some(c.remove_entry(name, list, &id));
                 }
             });
-            if let Some(v) = self.json_box(ui, list, &id)
-                && let Ok(c) = &mut self.catalog
-            {
-                let put = c.put_entry(name, list, &v);
-                if put.is_ok() {
-                    self.json = None;
+            if open {
+                let mut entry = e.as_object().cloned().unwrap_or_default();
+                let fields = entry_fields(list, lists, &entry);
+                let fid = egui::Id::unique(("profession entry", name.to_string(), list, id.clone()));
+                let changed = ui
+                    .indent(fid, |ui| form::draw(ui, fid, &fields, &mut entry))
+                    .inner;
+                if changed && let Ok(c) = &mut self.catalog {
+                    done = Some(c.put_entry(name, list, &Value::Object(entry)));
                 }
-                done = Some(put);
             }
         }
         if ui.button(format!("Add {one}")).clicked()
             && let Ok(c) = &mut self.catalog
         {
-            done = Some(c.add_entry(name, list, None).map(drop));
+            done = Some(c.add_entry(name, list, None).map(|id| {
+                self.professions.open = Some((list.to_string(), id));
+            }));
         }
         if let Some(done) = done {
             self.finish(done);

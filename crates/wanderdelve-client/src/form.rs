@@ -114,6 +114,10 @@ pub enum Kind {
         after: String,
         min: Option<f64>,
     },
+    /// A [least, most], both set or neither.
+    Range {
+        min: Option<f64>,
+    },
     /// An amount as the game data has it: a number, a [min, max], or parts. Its rarer parts fold
     /// away.
     Amount(Option<Fields>),
@@ -217,6 +221,11 @@ pub fn number_or(key: &str, word: Value, after: &str) -> Field {
             min: None,
         },
     )
+}
+
+/// A [least, most] range of whole numbers.
+pub fn range(key: &str) -> Field {
+    field(key, Kind::Range { min: None })
 }
 
 /// An amount, with `more` its rarer parts.
@@ -353,7 +362,9 @@ impl Field {
 
     pub fn min(mut self, at_least: f64) -> Field {
         match &mut self.kind {
-            Kind::Number { min, .. } | Kind::NumberOr { min, .. } => *min = Some(at_least),
+            Kind::Number { min, .. } | Kind::NumberOr { min, .. } | Kind::Range { min } => {
+                *min = Some(at_least)
+            }
             _ => {}
         }
         self
@@ -850,6 +861,27 @@ fn draw_field(ui: &mut egui::Ui, id: Id, f: &Field, value: &mut Obj) -> bool {
                     };
                     if colors.get(k).is_some() && ui.small_button("×").on_hover_text(tip).clicked() {
                         set_key(value, &f.key, Value::Array(colors[..k].to_vec()));
+                        changed = true;
+                    }
+                }
+            }
+            Kind::Range { min } => {
+                let held = now
+                    .as_ref()
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default();
+                let mut ends = [held.first().cloned(), held.get(1).cloned()];
+                for (n, words) in ["least", "most"].into_iter().enumerate() {
+                    let shown = ui.label(crate::theme::muted(words));
+                    if let Some(x) = typed_number(ui, id.with(words), shown.id, ends[n].as_ref(), "") {
+                        ends[n] = x.map(|x| number_value(min.map_or(x, |m| x.max(m)).round()));
+                        let [a, b] = ends.clone();
+                        let v = match (a.clone().or(b.clone()), b.or(a)) {
+                            (Some(a), Some(b)) => json!([a, b]),
+                            _ => Value::Null,
+                        };
+                        set_key(value, &f.key, v);
                         changed = true;
                     }
                 }

@@ -476,6 +476,9 @@ fn a_profession_is_added_set_ranked_given_entries_listed_and_removed() {
     retype(&mut harness, "Description", "Cloth from thread.");
     press(&mut harness, "Kind");
     click(&mut harness, "secondary");
+    press(&mut harness, "Gathers");
+    press(&mut harness, "From");
+    click(&mut harness, "water");
     retype(&mut harness, "Rank 1 up to", "80");
     press(&mut harness, "Add rank");
     press(&mut harness, "Add recipe");
@@ -484,20 +487,36 @@ fn a_profession_is_added_set_ranked_given_entries_listed_and_removed() {
         (&p["description"], &p["kind"]),
         (&json!("Cloth from thread."), &json!("secondary"))
     );
+    assert_eq!(p["gathers"], json!({"from": "water"}));
     assert_eq!(
         (p["ranks"][0]["max"].clone(), p["ranks"].as_array().unwrap().len()),
         (json!(80), 5)
     );
     let recipe = p["recipes"][0]["id"].as_str().unwrap().to_string();
 
-    press(&mut harness, &format!("Edit {recipe}"));
-    let mut edited = p["recipes"][0].clone();
-    edited["gray"] = json!(55);
-    retype(&mut harness, &format!("{recipe} as JSON"), &edited.to_string());
-    press(&mut harness, &format!("Keep {recipe}"));
+    // A new recipe opens in its form.
+    retype_last(&mut harness, "Name", "Bolt of linen");
+    retype(&mut harness, "Gray", "55");
+    press(&mut harness, "Item");
+    press_last(&mut harness, "Bread (bread)");
+    press(&mut harness, "Add reagent");
+    press_last(&mut harness, "Item");
+    press_last(&mut harness, "Bread (bread)");
+    retype_last(&mut harness, "Count", "3");
+    let p = saved(&mut harness, &dir, "professions")[0].clone();
+    let made = &p["recipes"][0];
+    assert_eq!(
+        (&made["gray"], &made["makes"], &made["reagents"]),
+        (
+            &json!(55),
+            &json!({"item": "bread"}),
+            &json!([{"item": "bread", "count": 3}])
+        )
+    );
+    press(&mut harness, &format!("Close {recipe}"));
+    assert!(harness.query_by_label("Gray").is_none(), "it closes");
     press(&mut harness, &format!("Copy {recipe}"));
     let p = saved(&mut harness, &dir, "professions")[0].clone();
-    assert_eq!(p["recipes"][0]["gray"], json!(55));
     assert_eq!(p["recipes"].as_array().unwrap().len(), 2);
     press(&mut harness, &format!("Take away {recipe}"));
     assert_eq!(
@@ -506,6 +525,19 @@ fn a_profession_is_added_set_ranked_given_entries_listed_and_removed() {
             .unwrap()
             .len(),
         1
+    );
+
+    press(&mut harness, "items (0)");
+    press(&mut harness, "Add item");
+    retype_last(&mut harness, "Name", "Linen");
+    press(&mut harness, "Teaches");
+    press_last(&mut harness, "Bolt of linen");
+    let p = saved(&mut harness, &dir, "professions")[0].clone();
+    let linen = &p["items"][0];
+    assert_eq!(linen["name"], json!("Linen"));
+    assert!(
+        linen["teaches"].as_str().unwrap().starts_with("weaving/"),
+        "{linen}"
     );
 
     press(&mut harness, "Unlist from the World");

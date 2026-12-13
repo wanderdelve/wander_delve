@@ -18,6 +18,7 @@ mod fields;
 mod items;
 mod loot;
 mod origins;
+mod profession_fields;
 mod professions;
 
 /// Words in the red problems show in.
