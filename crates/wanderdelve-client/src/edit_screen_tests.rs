@@ -1045,8 +1045,8 @@ fn one_object_picked_takes_loot_and_a_secret_keeps_its_loot_to_a_secrets_rules()
     wait_for(&mut harness, "a secret needs loot, text to read or both");
 }
 
-/// The Land open with its biomes read, and a farm collection of the test cottage in two variants,
-/// cott0001 and cott0002.
+/// The Land open with its biomes read, a farm collection of the test cottage in two variants,
+/// cott0001 and cott0002, an older version of cott0001, cott0000, 2 ft west of it, and a post.
 fn with_structures() -> (tempfile::TempDir, Editing) {
     use serde_json::json;
     let (dir, installed) = with_biomes();
@@ -1068,6 +1068,18 @@ fn with_structures() -> (tempfile::TempDir, Editing) {
         cottage["variantSet"] = json!("cottage");
         std::fs::write(records.join(format!("structures/{id}.json")), cottage.to_string()).unwrap();
     }
+    let mut older = file["structures"]["cottage"].clone();
+    older["id"] = json!("cott0000");
+    older["revisionOf"] = json!("cott0001");
+    older["revision"] = json!(1);
+    older["shift"] = json!([2, 0, 0]);
+    std::fs::write(records.join("structures/cott0000.json"), older.to_string()).unwrap();
+    let objects = installed.join("bio/assets/objects");
+    std::fs::create_dir_all(&objects).unwrap();
+    let meta = json!({"name": "post", "collection": "props", "file": "post.object.json"});
+    std::fs::write(objects.join("post.json"), meta.to_string()).unwrap();
+    let def = json!({"footprint": {"circle": 1.0}, "height": 6});
+    std::fs::write(objects.join("post.object.json"), def.to_string()).unwrap();
     let mut editing = Editing::open(&hills, None).unwrap();
     editing.read_biomes(&[installed]).unwrap();
     (dir, editing)
@@ -1171,4 +1183,46 @@ fn the_pick_tool_picks_a_structure_turns_raises_drags_and_takes_it_away_each_to_
         before,
         "the drag undoes whole"
     );
+}
+
+#[test]
+fn a_structure_picked_shows_objects_in_its_walls_and_upgrades_to_its_latest_version() {
+    let (dir, mut editing) = with_structures();
+    // Where the view's middle meets the ground, as the Structure tool puts it.
+    editing
+        .place_structure("cott0000", &[2048.0, 3128.0], 0.0)
+        .unwrap();
+    editing
+        .place_object(wanderdelve_source::placements::Placement::new(
+            "bio:post", 2048.0, 3140.0,
+        ))
+        .unwrap();
+    editing.end_stroke();
+    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
+    harness.run();
+    let at = middle(&harness);
+    click(&mut harness, "Pick");
+    hold(&mut harness, at + egui::vec2(-5.0, -2.0));
+    wait_for(&mut harness, "Picked structure");
+    assert!(
+        harness
+            .query_by_label("On an older version of its structure")
+            .is_some()
+    );
+    assert!(
+        harness
+            .query_by_label_contains("An object pokes into its walls")
+            .is_some()
+    );
+    click(&mut harness, "Upgrade");
+    let up = structures_saved(&mut harness, &dir);
+    assert_eq!(up[0]["structure"], "cott0001");
+    assert_eq!(up[0]["at"][0], 2050.0, "moved by its shift");
+    assert!(
+        harness
+            .query_by_label("On an older version of its structure")
+            .is_none()
+    );
+    click(&mut harness, "Undo (Ctrl+Z)");
+    assert_eq!(structures_saved(&mut harness, &dir)[0]["structure"], "cott0000");
 }

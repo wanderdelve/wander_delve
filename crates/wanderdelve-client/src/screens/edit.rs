@@ -153,6 +153,8 @@ pub struct EditScreen {
     pick: Selection<Picked>,
     /// How far each structure picked reaches from its anchor, by structure, for its ring.
     reaches: std::collections::HashMap<String, f64>,
+    /// The objects poking into the structures picked, and what was picked when they were found.
+    inside: Option<(Vec<Picked>, Vec<wanderdelve_source::placements::Placement>)>,
     moving: Option<pick::Moving>,
     /// The handles that move and turn what's picked, and whether things turn freely.
     handles: Handles,
@@ -317,6 +319,7 @@ impl EditScreen {
             grid: SnapGrid::default(),
             pick: Selection::default(),
             reaches: Default::default(),
+            inside: None,
             moving: None,
             handles: Handles::default(),
             copied: None,
@@ -376,6 +379,7 @@ impl EditScreen {
             grid: SnapGrid::default(),
             pick: Selection::default(),
             reaches: Default::default(),
+            inside: None,
             moving: None,
             handles: Handles::default(),
             copied: None,
@@ -1154,8 +1158,9 @@ impl EditScreen {
         if redo || undo {
             self.harden();
             self.pick.clear();
-            // What the ghost would overlap may have changed.
+            // What the ghost would overlap, and what pokes into what's picked, may have changed.
             self.structure_ghost = None;
+            self.inside = None;
         }
         if let Some(editing) = &mut self.editing {
             if redo {
@@ -1536,6 +1541,9 @@ impl EditScreen {
         }
         for (at, r) in self.picked_rings() {
             shapes.push(ring(at, r, [1.0, 0.88, 0.4]));
+        }
+        for (at, r) in self.inside_rings() {
+            shapes.push(ring(at, r, [0.88, 0.25, 0.23]));
         }
         *self.shapes.lock().expect("the editor's shapes") = shapes;
 

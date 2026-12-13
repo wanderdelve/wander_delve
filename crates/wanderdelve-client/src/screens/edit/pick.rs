@@ -500,6 +500,20 @@ impl EditScreen {
         Some(reach)
     }
 
+    /// Rings round the objects poking into the structures picked, to show red.
+    pub(super) fn inside_rings(&mut self) -> Vec<(Vec3, f32)> {
+        if self.brush.tool != Tool::Pick || picked::structure_ids(&self.pick.picked).is_empty() {
+            return Vec::new();
+        }
+        self.objects_inside()
+            .into_iter()
+            .filter_map(|p| {
+                let [x, y, z] = self.foot(&Picked::Object(p))?;
+                Some((Vec3::new(x as f32, y as f32, z as f32), 1.5))
+            })
+            .collect()
+    }
+
     /// The box being dragged, over the view.
     pub(super) fn draw_pick_box(&self, painter: &egui::Painter) {
         if self.brush.tool != Tool::Pick {

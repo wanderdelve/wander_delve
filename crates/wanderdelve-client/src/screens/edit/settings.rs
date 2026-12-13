@@ -3,8 +3,9 @@
 //! keeps its height; for several, how they block. Each change is one to undo, a run of typing or
 //! a slider's drag as one.
 
+use wanderdelve_edit::building::StructurePlacement;
 use wanderdelve_edit::placing::{Change, OwnOr};
-use wanderdelve_source::placements::Blocking;
+use wanderdelve_source::placements::{Blocking, Placement};
 
 use super::EditScreen;
 use crate::editor::brush::Tool;
@@ -13,7 +14,8 @@ use crate::editor::object_loot::{
 };
 use crate::editor::object_settings::{LOOKS, Readable, night, night_change};
 use crate::editor::object_tool::SIZES;
-use crate::editor::picked;
+use crate::editor::picked::{self, Picked};
+use crate::editor::structure_tool::chosen_of;
 
 /// The readable and loot fields being typed in, for the object standing where it does.
 pub(super) struct Draft {
@@ -53,8 +55,7 @@ impl EditScreen {
 
     /// The window of settings for what's picked, while anything is.
     pub(super) fn settings_window(&mut self, ctx: &egui::Context) {
-        let structures = self.pick.picked.iter().any(|p| p.structure().is_some());
-        if self.brush.tool != Tool::Pick || self.pick.is_empty() || self.pasting.is_some() || structures {
+        if self.brush.tool != Tool::Pick || self.pick.is_empty() || self.pasting.is_some() {
             // Typing cut off as the window goes is still one change to undo.
             self.typing = None;
             if self.draft.take().is_some()
@@ -74,9 +75,14 @@ impl EditScreen {
                 editing.end_stroke();
             }
         }
-        let title = match self.pick.picked.len() {
-            1 => "Picked object".to_string(),
-            n => format!("{n} objects picked"),
+        let structures = picked::structures(&self.pick.picked);
+        let objects = self.pick.picked.len() - structures.len();
+        let title = match (objects, structures.len()) {
+            (1, 0) => "Picked object".to_string(),
+            (n, 0) => format!("{n} objects picked"),
+            (0, 1) => "Picked structure".to_string(),
+            (0, n) => format!("{n} structures picked"),
+            (o, s) => format!("{} picked: {o} objects, {s} structures", o + s),
         };
         let Some(view) = self.view_rect else {
             return;
@@ -92,7 +98,13 @@ impl EditScreen {
                     .max_height(view.height() - 60.0)
                     .show(ui, |ui| {
                         ui.strong(title);
-                        if self.pick.picked.len() == 1 {
+                        if !structures.is_empty() {
+                            self.structure_settings(ui, &structures);
+                            if objects > 0 {
+                                ui.separator();
+                                self.blocking_setting(ui);
+                            }
+                        } else if objects == 1 {
                             self.one_settings(ui);
                         } else {
                             self.blocking_setting(ui);
@@ -102,6 +114,94 @@ impl EditScreen {
         if std::mem::take(&mut self.typed) {
             self.typing = ctx.memory(|m| m.focused());
         }
+    }
+
+    /// The structures picked: one's name and id, upgrading those on an older version of their
+    /// structure, and the objects poking into them, ringed red.
+    fn structure_settings(&mut self, ui: &mut egui::Ui, structures: &[StructurePlacement]) {
+        if let [one] = structures {
+            let name = self
+                .shelves
+                .as_ref()
+                .and_then(|shelves| {
+                    chosen_of(shelves)
+                        .find(|c| c.kinds.contains(&one.structure))
+                        .map(|c| c.name)
+                })
+                .unwrap_or_else(|| one.structure.clone());
+            ui.label(name);
+            ui.label(format!("Id {}", one.id));
+        }
+        let Some(editing) = &mut self.editing else {
+            return;
+        };
+        let older: Vec<String> = structures
+            .iter()
+            .filter(|s| {
+                editing
+                    .plan(&s.structure)
+                    .is_ok_and(|p| !p.revision_of.is_empty())
+            })
+            .map(|s| s.id.clone())
+            .collect();
+        if !older.is_empty() {
+            ui.horizontal(|ui| {
+                ui.label(match (structures.len(), older.len()) {
+                    (1, _) => "On an older version of its structure".to_string(),
+                    (_, 1) => "1 is on an older version of its structure".to_string(),
+                    (_, n) => format!("{n} are on older versions of their structures"),
+                });
+                let up = ui
+                    .button("Upgrade")
+                    .on_hover_text("Puts it on the latest version, standing where it did");
+                if up.clicked() {
+                    match editing.upgrade_structures(&older) {
+                        Ok(after) => {
+                            editing.end_stroke();
+                            for p in &mut self.pick.picked {
+                                if let Picked::Structure(s) = p
+                                    && let Some(new) = after.iter().find(|a| a.id == s.id)
+                                {
+                                    *s = new.clone();
+                                }
+                            }
+                            self.problem = None;
+                        }
+                        Err(e) => self.problem = Some(e),
+                    }
+                }
+            });
+        }
+        let inside = self.objects_inside().len();
+        if inside > 0 {
+            let text = match inside {
+                1 => "An object pokes into its walls, floors or roofs, ringed red".to_string(),
+                n => format!("{n} objects poke into its walls, floors or roofs, ringed red"),
+            };
+            ui.colored_label(ui.visuals().warn_fg_color, text);
+        }
+    }
+
+    /// The objects poking into the structures picked, worked out again as what's picked changes.
+    pub(super) fn objects_inside(&mut self) -> Vec<Placement> {
+        if let Some((of, inside)) = &self.inside
+            && *of == self.pick.picked
+        {
+            return inside.clone();
+        }
+        let Some(editing) = &mut self.editing else {
+            return Vec::new();
+        };
+        let mut inside: Vec<Placement> = Vec::new();
+        for s in picked::structures(&self.pick.picked) {
+            for o in editing.objects_inside(&s).unwrap_or_default() {
+                if !inside.contains(&o) {
+                    inside.push(o);
+                }
+            }
+        }
+        self.inside = Some((self.pick.picked.clone(), inside.clone()));
+        inside
     }
 
     /// How what's picked blocks: as its kind, not at all, near the ground or fully.
