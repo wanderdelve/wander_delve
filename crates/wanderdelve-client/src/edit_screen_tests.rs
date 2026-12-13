@@ -1700,3 +1700,100 @@ fn an_arrival_faces_where_its_handle_s_dragged() {
     let off = (yaw + std::f64::consts::FRAC_PI_2).rem_euclid(std::f64::consts::TAU);
     assert!(off.min(std::f64::consts::TAU - off) < 0.3, "faces -x: {yaw}");
 }
+
+/// The Land with its biomes read, herbalism among its professions, gathering Sage and Burdock
+/// from nodes, and a zone Glen of levels 1-4 round its middle.
+fn with_herbs() -> (tempfile::TempDir, Editing) {
+    use serde_json::json;
+    let (dir, installed) = with_biomes();
+    let hills = dir.path().join("hills");
+    let mut package = Package::read(&hills).unwrap();
+    let herbalism = json!({"id": "herbalism", "name": "Herbalism", "kind": "primary",
+        "gathers": {"from": "node"},
+        "nodes": [{"id": "sage", "name": "Sage", "level": 1}, {"id": "burdock", "name": "Burdock", "level": 3}]});
+    let serde_json::Value::Object(herbalism) = herbalism else {
+        unreachable!("an object")
+    };
+    package
+        .records
+        .insert("professions", "herbalism", herbalism)
+        .unwrap();
+    package.write(&hills).unwrap();
+    let mut editing = Editing::open(&hills, None).unwrap();
+    editing.read_biomes(&[installed]).unwrap();
+    let square = [
+        [1536.0, 2560.0],
+        [2560.0, 2560.0],
+        [2560.0, 3584.0],
+        [1536.0, 3584.0],
+    ];
+    let zone = editing.add_zone("Glen", &square).unwrap().zone.id;
+    let levels = wanderdelve_edit::zones::ZoneChange {
+        levels: Some(Some([1, 4])),
+        ..Default::default()
+    };
+    editing.change_zone(&zone, &levels).unwrap();
+    editing.end_stroke();
+    (dir, editing)
+}
+
+/// The gathering points saved: how many, and how many of them placed by hand.
+fn gather_saved(harness: &mut egui_kittest::Harness<'_, App>, dir: &tempfile::TempDir) -> (usize, usize) {
+    click(harness, "Save (Ctrl+S)");
+    let read = Package::read(&dir.path().join("hills")).unwrap();
+    let points: Vec<_> = read.lands["main"].records.of("gathering-points").collect();
+    let hand = points.iter().filter(|(_, r)| r.get("filled").is_none()).count();
+    (points.len(), hand)
+}
+
+#[test]
+fn gathering_points_are_placed_and_taken_away_by_a_click_and_a_zone_filled_and_cleared() {
+    let (dir, editing) = with_herbs();
+    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
+    harness.run();
+    click(&mut harness, "Gathering");
+    wait_until_shows(&mut harness, "Glen, Herbalism: ");
+    let at = middle(&harness) + egui::vec2(-80.0, 30.0);
+    hold(&mut harness, at);
+    assert_eq!(gather_saved(&mut harness, &dir), (1, 1));
+    hold(&mut harness, at);
+    assert_eq!(
+        gather_saved(&mut harness, &dir),
+        (0, 0),
+        "a click on one takes it away"
+    );
+    hold(&mut harness, at);
+    click(&mut harness, "Fill");
+    wait_until_shows(&mut harness, "Filled Glen with Herbalism");
+    let (points, hand) = gather_saved(&mut harness, &dir);
+    assert!(points > 1 && hand == 1, "{points} points, {hand} by hand");
+    click(&mut harness, "Clear…");
+    click(&mut harness, "Only filled ones");
+    assert_eq!(
+        gather_saved(&mut harness, &dir),
+        (1, 1),
+        "the one placed by hand stays"
+    );
+    click(&mut harness, "Undo (Ctrl+Z)");
+    assert_eq!(gather_saved(&mut harness, &dir).0, points);
+}
+
+#[test]
+fn the_gathering_tool_says_when_the_world_gathers_from_no_nodes() {
+    let (dir, installed) = with_biomes();
+    let mut editing = Editing::open(&dir.path().join("hills"), None).unwrap();
+    editing.read_biomes(&[installed]).unwrap();
+    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
+    harness.run();
+    click(&mut harness, "Gathering");
+    wait_until_shows(
+        &mut harness,
+        "The world has no profession that gathers from nodes.",
+    );
+    let at = middle(&harness);
+    hold(&mut harness, at);
+    let said = harness
+        .query_all_by_label_contains("The world has no profession that gathers from nodes.")
+        .count();
+    assert_eq!(said, 2, "a click says so too");
+}

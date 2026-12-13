@@ -30,11 +30,12 @@ pub enum Tool {
     Slab,
     Graveyard,
     Arrival,
+    Gather,
     Pick,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 22] = [
+    pub const ALL: [Tool; 23] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
@@ -56,6 +57,7 @@ impl Tool {
         Tool::Slab,
         Tool::Graveyard,
         Tool::Arrival,
+        Tool::Gather,
         Tool::Pick,
     ];
 
@@ -82,6 +84,7 @@ impl Tool {
             Tool::Slab => "Slab",
             Tool::Graveyard => "Graveyards",
             Tool::Arrival => "Arrivals",
+            Tool::Gather => "Gathering",
             Tool::Pick => "Pick",
         }
     }
@@ -120,6 +123,7 @@ impl Tool {
             Tool::Arrival => {
                 "Click the ground to add where characters arrive, or one to pick it  ·  drag it to move, its handle to face  ·  Delete takes away"
             }
+            Tool::Gather => "Click the ground to place a gathering point, or a point to take it away",
             Tool::Pick => {
                 "Click a thing to pick it, Shift-click to add  ·  drag to move, or drag a box  ·  C and V turn  ·  ↑ ↓ raise and lower  ·  Delete takes away"
             }
@@ -144,6 +148,7 @@ impl Tool {
                 | Tool::Slab
                 | Tool::Graveyard
                 | Tool::Arrival
+                | Tool::Gather
                 | Tool::Pick
         )
     }
@@ -240,6 +245,7 @@ impl Brush {
             | Tool::Slab
             | Tool::Graveyard
             | Tool::Arrival
+            | Tool::Gather
             | Tool::Pick => None,
         }
     }

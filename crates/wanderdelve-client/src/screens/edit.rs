@@ -164,6 +164,8 @@ pub struct EditScreen {
     /// The Graveyards and Arrivals tools' state, and a picked one's name as it's typed.
     marking: crate::editor::markers::Markers,
     marker_name: Option<String>,
+    /// The Gathering tool's state.
+    gathering: gathering::Gathering,
     /// The grid placing snaps to.
     grid: SnapGrid,
     /// The Pick tool: the objects picked, and their dragging.
@@ -193,6 +195,7 @@ pub struct EditScreen {
     view_rect: Option<egui::Rect>,
 }
 
+mod gathering;
 mod markers;
 mod objects;
 mod pick;
@@ -353,6 +356,7 @@ impl EditScreen {
             slab_snap: None,
             marking: Default::default(),
             marker_name: None,
+            gathering: Default::default(),
             grid: SnapGrid::default(),
             pick: Selection::default(),
             reaches: Default::default(),
@@ -427,6 +431,7 @@ impl EditScreen {
             slab_snap: None,
             marking: Default::default(),
             marker_name: None,
+            gathering: Default::default(),
             grid: SnapGrid::default(),
             pick: Selection::default(),
             reaches: Default::default(),
@@ -607,7 +612,7 @@ impl EditScreen {
 
     /// Whether erosion's running, so nothing else may change the ground.
     fn busy(&self) -> bool {
-        self.job.is_some() || self.grow.progress().is_some()
+        self.job.is_some() || self.grow.progress().is_some() || self.gathering.busy()
     }
 
     fn save(&mut self) {
@@ -755,6 +760,10 @@ impl EditScreen {
             }
             if matches!(self.brush.tool, Tool::Graveyard | Tool::Arrival) {
                 self.marker_tools(ui);
+                return;
+            }
+            if self.brush.tool == Tool::Gather {
+                self.gather_tools(ui);
                 return;
             }
             if self.brush.tool == Tool::Pick {
@@ -1320,6 +1329,7 @@ impl EditScreen {
         let over = response.hovered() || self.stroking;
         let cursor = pointer.filter(|_| over).and_then(pick);
         let middle = pick(rect.center());
+        self.gathering.middle = middle.map(|g| [f64::from(g.x), f64::from(g.z)]);
         if let Some(seen) = cursor.or(middle) {
             let far = f64::from(seen.distance(camera.at));
             let half = f64::from((camera.fov / 2.0).to_radians().tan() * aspect);
@@ -1524,6 +1534,7 @@ impl EditScreen {
         self.pick_input(&camera, rect, &input, response.hovered());
         self.slab_input(ui, &camera, rect, &input, response.hovered());
         self.marker_input(&camera, rect, &input, response.hovered());
+        self.gather_input(&input, response.hovered());
         if let Some(tiles) = &self.tiles {
             tiles.set_ghost_slabs(std::mem::take(&mut self.ghost_slabs));
             tiles.set_ghosts(std::mem::take(&mut self.ghosts));
@@ -1699,6 +1710,7 @@ impl EditScreen {
         self.draw_pick_box(ui.painter());
         self.draw_slab_lines(ui.painter(), &camera, rect);
         self.draw_markers(ui.painter(), &camera, rect);
+        self.draw_gathering(ui.painter(), &camera, rect);
         if self.brush.tool == Tool::Pick
             && let Some(middle) = self.picked_middle()
         {
@@ -1790,6 +1802,7 @@ impl Screen for EditScreen {
         self.opened(ui.ctx(), shared.folders.packages());
         self.show_biomes();
         self.take_job();
+        self.take_fill();
         if let Some(editing) = &mut self.editing {
             self.grow.take(editing);
         }
@@ -1856,6 +1869,8 @@ impl Screen for EditScreen {
         self.template_window(ui.ctx());
         self.save_template_window(ui.ctx(), shared);
         self.settings_window(ui.ctx());
+        self.clear_window(ui.ctx());
+        self.coverage_window(ui.ctx());
         self.keys(ui);
         self.view(ui, shared);
         if self.leaving {
