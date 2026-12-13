@@ -279,6 +279,10 @@ pub enum Command {
     /// Places mobs and NPCs, lists and checks them, and moves, changes and removes them.
     #[command(subcommand)]
     Unit(UnitCommand),
+    /// Draws spawn areas, which scatter mobs that stay their own, and changes, scatters and removes
+    /// them.
+    #[command(subcommand)]
+    SpawnArea(SpawnAreaCommand),
     /// Paints biomes on the Land's 64 ft squares and works its cells' terrain out from them.
     #[command(subcommand)]
     Biome(BiomeCommand),
@@ -920,6 +924,76 @@ pub enum UnitCommand {
     },
 }
 
+/// What `spawn-area` does. A spawn area is picked by its id.
+#[derive(Subcommand, Debug)]
+pub enum SpawnAreaCommand {
+    /// Lists the spawn areas, each with its outline, spawns and how many mobs it has. Changes
+    /// nothing.
+    List {
+        #[command(flatten)]
+        land: OnLand,
+    },
+    /// Draws a spawn area and scatters its mobs, and saves the Land. Prints it and its mobs.
+    Add {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+        /// Its outline's corners, as JSON: [[x, z], ...].
+        #[arg(long)]
+        points: String,
+        /// Its spawns, as JSON: [{"creature": "wolf", "density": 2, "levels": [3, 5], "pack":
+        /// [1, 3], "respawn": 300}, ...].
+        #[arg(long)]
+        spawns: String,
+        #[arg(long, default_value = "")]
+        name: String,
+        /// Its mobs come back faster the fewer of them are alive.
+        #[arg(long)]
+        refill: bool,
+        /// Another seed scatters them differently.
+        #[arg(long, default_value_t = 0)]
+        seed: u32,
+    },
+    /// Changes a spawn area's name, points, refill, spawns or notes, leaving its mobs as they are,
+    /// and saves the Land. Prints it as changed.
+    Change {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+        #[arg(long)]
+        id: String,
+        /// The fields to change, as a JSON object; null takes one away.
+        #[arg(long)]
+        set: String,
+    },
+    /// Scatters a spawn area's mobs again, in place of all it has, and saves the Land. Prints
+    /// them.
+    Scatter {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+        #[arg(long)]
+        id: String,
+        #[arg(long, default_value_t = 0)]
+        seed: u32,
+    },
+    /// Takes a spawn area away with its mobs, or with --keep-mobs leaves them on their own, and
+    /// saves the Land.
+    Remove {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        keep_mobs: bool,
+    },
+}
+
 /// A surface given as a preset's name or as JSON.
 fn surface(text: &str) -> Result<Value, String> {
     if text.trim_start().starts_with('{') {
@@ -1304,6 +1378,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Template(c) => template(c),
         Command::Slab(c) => slab(c),
         Command::Unit(c) => unit(c),
+        Command::SpawnArea(c) => spawn_area(c),
         Command::Biome(BiomeCommand::Paint {
             on,
             biome,
@@ -1721,6 +1796,76 @@ fn slab(command: SlabCommand) -> Result<Printed> {
             let mut editing = editing(&land)?;
             editing.remove_slabs(&ids).map_err(msg)?;
             saved(editing, json!({ "count": ids.len() }))
+        }
+    }
+}
+
+/// Runs a `spawn-area` command.
+fn spawn_area(command: SpawnAreaCommand) -> Result<Printed> {
+    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
+        editing.save().map_err(anyhow::Error::msg)?;
+        Printed::json(&out)
+    };
+    let msg = anyhow::Error::msg;
+    match command {
+        SpawnAreaCommand::List { land } => {
+            let editing = editing(&land)?;
+            let out: Vec<Value> = editing
+                .spawn_areas()
+                .into_iter()
+                .map(|a| {
+                    let mobs = editing.area_mobs(&a.id).len();
+                    let mut v = serde_json::to_value(&a).expect("an area is JSON");
+                    v["mobs"] = json!(mobs);
+                    v
+                })
+                .collect();
+            Printed::json(&Value::Array(out))
+        }
+        SpawnAreaCommand::Add {
+            land,
+            among,
+            points,
+            spawns,
+            name,
+            refill,
+            seed,
+        } => {
+            let points: Vec<[f64; 2]> = serde_json::from_str(&points).context("--points")?;
+            let spawns: Vec<crate::spawn_areas::Spawn> = serde_json::from_str(&spawns).context("--spawns")?;
+            let mut editing = opened_among(&land, &among)?;
+            let (area, mobs) = editing
+                .add_spawn_area(&name, points, spawns, refill, seed)
+                .map_err(msg)?;
+            saved(editing, json!({ "area": area, "mobs": mobs }))
+        }
+        SpawnAreaCommand::Change { land, among, id, set } => {
+            let Value::Object(changes) = serde_json::from_str(&set).context("--set")? else {
+                anyhow::bail!("--set is a JSON object");
+            };
+            let mut editing = opened_among(&land, &among)?;
+            let changed = editing.change_spawn_area(&id, &changes).map_err(msg)?;
+            saved(editing, serde_json::to_value(changed)?)
+        }
+        SpawnAreaCommand::Scatter {
+            land,
+            among,
+            id,
+            seed,
+        } => {
+            let mut editing = opened_among(&land, &among)?;
+            let mobs = editing.scatter_spawn_area(&id, seed).map_err(msg)?;
+            saved(editing, serde_json::to_value(mobs)?)
+        }
+        SpawnAreaCommand::Remove {
+            land,
+            among,
+            id,
+            keep_mobs,
+        } => {
+            let mut editing = opened_among(&land, &among)?;
+            editing.remove_spawn_area(&id, keep_mobs).map_err(msg)?;
+            saved(editing, json!({ "removed": id }))
         }
     }
 }

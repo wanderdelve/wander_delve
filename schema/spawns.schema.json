@@ -19,8 +19,19 @@
         "type": "object",
         "required": [
           "id",
-          "area",
           "spawns"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "points"
+            ]
+          },
+          {
+            "required": [
+              "area"
+            ]
+          }
         ],
         "properties": {
           "id": {
@@ -28,7 +39,23 @@
           },
           "area": {
             "$ref": "common.schema.json#/$defs/id",
-            "description": "the area, in the continent's regions.json, it scatters mobs inside"
+            "description": "the area, in the continent's regions.json, it scatters mobs inside, when it has no points of its own"
+          },
+          "name": {
+            "type": "string"
+          },
+          "points": {
+            "type": "array",
+            "minItems": 3,
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "description": "its outline's corners, [x, z] in continent feet"
           },
           "notes": {
             "type": "string",

@@ -53,6 +53,9 @@ mod slab_shapes_tests;
 pub mod slabs;
 #[cfg(test)]
 mod slabs_tests;
+pub mod spawn_areas;
+#[cfg(test)]
+mod spawn_areas_tests;
 pub mod surface;
 #[cfg(test)]
 mod surface_tests;

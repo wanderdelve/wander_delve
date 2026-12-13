@@ -376,6 +376,14 @@ impl Editing {
         {
             return Some(format!("{} needs a respawn of more than 0 seconds", u.id));
         }
+        if let Some(area) = u.settings.get("spawnArea").and_then(Value::as_str)
+            && self.package.lands[&self.land]
+                .records
+                .get(crate::spawn_areas::KIND, area)
+                .is_none()
+        {
+            return Some(format!("{} is in spawn area {area}, which there isn't", u.id));
+        }
         let rest = u.rest();
         if u.settings.contains_key("rest") && (rest.len() < 3 || crosses(&rest) || area(&rest).abs() < 1.0) {
             return Some(format!(

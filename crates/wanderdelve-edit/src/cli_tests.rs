@@ -1149,3 +1149,52 @@ fn unit_places_lists_checks_moves_changes_and_removes_units() {
     assert_eq!(delvedit(&["unit", "remove", f, "--id", &id]).unwrap()["count"], 1);
     assert_eq!(delvedit(&["unit", "list", f]).unwrap(), json!([]));
 }
+
+#[test]
+fn spawn_area_adds_changes_scatters_and_removes_areas() {
+    let dir = hills();
+    let mut package = Package::read(dir.path()).unwrap();
+    let Value::Object(wolf) = json!({"id": "wolf", "name": "Wolf"}) else {
+        unreachable!()
+    };
+    package.records.insert("creatures", "wolf", wolf).unwrap();
+    package.write(dir.path()).unwrap();
+    let f = dir.path().to_str().unwrap();
+    let points = "[[0, 0], [300, 0], [300, 300], [0, 300]]";
+    let spawns = r#"[{"creature": "wolf", "density": 10, "levels": [1, 2]}]"#;
+    let added = delvedit(&[
+        "spawn-area",
+        "add",
+        f,
+        "--points",
+        points,
+        "--spawns",
+        spawns,
+        "--refill",
+    ])
+    .unwrap();
+    let id = added["area"]["id"].as_str().unwrap().to_string();
+    let count = added["mobs"].as_array().unwrap().len();
+    assert!(count > 0 && added["area"]["refill"] == true);
+    let listed = delvedit(&["spawn-area", "list", f]).unwrap();
+    assert_eq!(listed[0]["mobs"], count);
+    let changed = delvedit(&[
+        "spawn-area",
+        "change",
+        f,
+        "--id",
+        &id,
+        "--set",
+        r#"{"refill": null}"#,
+    ])
+    .unwrap();
+    assert!(changed.get("refill").is_none());
+    let again = delvedit(&["spawn-area", "scatter", f, "--id", &id, "--seed", "3"]).unwrap();
+    assert_eq!(again.as_array().unwrap().len(), count);
+    delvedit(&["spawn-area", "remove", f, "--id", &id, "--keep-mobs"]).unwrap();
+    assert_eq!(delvedit(&["spawn-area", "list", f]).unwrap(), json!([]));
+    assert_eq!(
+        delvedit(&["unit", "list", f]).unwrap().as_array().unwrap().len(),
+        count
+    );
+}
