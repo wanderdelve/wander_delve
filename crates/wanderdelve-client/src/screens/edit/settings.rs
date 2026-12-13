@@ -42,7 +42,11 @@ impl EditScreen {
         };
         match editing.change_objects(&picked::objects(&self.pick.picked), change) {
             Ok(after) => {
-                self.pick.picked = picked::of(after, picked::structures(&self.pick.picked));
+                self.pick.picked = picked::of(
+                    after,
+                    picked::structures(&self.pick.picked),
+                    picked::slabs(&self.pick.picked),
+                );
                 self.problem = None;
                 self.typed |= !done;
             }
@@ -76,13 +80,20 @@ impl EditScreen {
             }
         }
         let structures = picked::structures(&self.pick.picked);
-        let objects = self.pick.picked.len() - structures.len();
-        let title = match (objects, structures.len()) {
-            (1, 0) => "Picked object".to_string(),
-            (n, 0) => format!("{n} objects picked"),
-            (0, 1) => "Picked structure".to_string(),
-            (0, n) => format!("{n} structures picked"),
-            (o, s) => format!("{} picked: {o} objects, {s} structures", o + s),
+        let slabs = picked::slabs(&self.pick.picked);
+        let objects = self.pick.picked.len() - structures.len() - slabs.len();
+        let counts = [
+            (objects, "object"),
+            (structures.len(), "structure"),
+            (slabs.len(), "slab"),
+        ];
+        let title = match counts.iter().filter(|(n, _)| *n > 0).collect::<Vec<_>>()[..] {
+            [(1, kind)] => format!("Picked {kind}"),
+            [(n, kind)] => format!("{n} {kind}s picked"),
+            ref kinds => {
+                let each: Vec<String> = kinds.iter().map(|(n, kind)| format!("{n} {kind}s")).collect();
+                format!("{} picked: {}", self.pick.picked.len(), each.join(", "))
+            }
         };
         let Some(view) = self.view_rect else {
             return;
@@ -108,13 +119,20 @@ impl EditScreen {
                         }
                         if !structures.is_empty() {
                             self.structure_settings(ui, &structures);
-                            if objects > 0 {
+                        }
+                        if !slabs.is_empty() {
+                            if !structures.is_empty() {
                                 ui.separator();
-                                self.blocking_setting(ui);
                             }
+                            self.slab_settings(ui, &slabs);
+                        }
+                        let others = !structures.is_empty() || !slabs.is_empty();
+                        if objects > 0 && others {
+                            ui.separator();
+                            self.blocking_setting(ui);
                         } else if objects == 1 {
                             self.one_settings(ui);
-                        } else {
+                        } else if objects > 1 {
                             self.blocking_setting(ui);
                         }
                     });

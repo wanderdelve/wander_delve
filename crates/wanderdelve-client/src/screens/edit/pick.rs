@@ -6,6 +6,7 @@
 use egui::{Event, Key, Modifiers};
 use glam::Vec3;
 use wanderdelve_edit::building::StructurePlacement;
+use wanderdelve_edit::slab_shapes::turn_point;
 use wanderdelve_render::camera::Camera;
 
 use super::{EditScreen, Seen};
@@ -14,6 +15,7 @@ use crate::editor::handles::{Change, FREE_DEG};
 use crate::editor::pick::FARTHEST_FT;
 use crate::editor::picked::{self, Picked, structure_turn};
 use crate::editor::selection::holds;
+use crate::editor::slab_tool;
 use crate::editor::view::View;
 
 /// How far C and V turn what's picked, degrees, unless it turns freely.
@@ -73,11 +75,13 @@ pub(super) fn on_level(camera: &Camera, rect: egui::Rect, p: egui::Pos2, y: f64)
 }
 
 impl EditScreen {
-    /// Where what's picked stands: an object's foot, or a structure's anchor, x, y and z in feet.
+    /// Where what's picked stands: an object's foot, a structure's anchor, or the middle of a
+    /// slab's top, x, y and z in feet.
     fn foot(&self, picked: &Picked) -> Option<[f64; 3]> {
         let p = match picked {
             Picked::Object(p) => p,
             Picked::Structure(s) => return Some(s.at),
+            Picked::Slab(s) => return Some(slab_middle(s)),
         };
         let y = match p.y() {
             Some(y) => y,
@@ -86,7 +90,8 @@ impl EditScreen {
         Some([p.x(), y, p.z()])
     }
 
-    /// The object or structure under `p` on the screen, the nearer, nearer than the ground there.
+    /// The object, structure or slab under `p` on the screen, the nearest, nearer than the ground
+    /// there.
     fn thing_under(
         &mut self,
         camera: &Camera,
@@ -99,11 +104,16 @@ impl EditScreen {
         let from = [camera.at.x, camera.at.y, camera.at.z].map(f64::from);
         let along = [way.x, way.y, way.z].map(f64::from);
         let editing = self.editing.as_mut()?;
+        let slabs = editing.slabs();
+        let slab = slab_tool::top_hit(&slabs, from, along).filter(|(t, _, _)| *t < within);
+        let within = slab.map_or(within, |(t, _, _)| t);
         let object = editing.object_hit(from, along, within);
         let within = object.as_ref().map_or(within, |(_, d)| *d);
         match structure_hit(editing, from, along, within) {
             Some(s) => Some(Picked::Structure(s)),
-            None => object.map(|(p, _)| Picked::Object(p)),
+            None => object
+                .map(|(p, _)| Picked::Object(p))
+                .or_else(|| slab.map(|(_, _, i)| Picked::Slab(slabs[i].clone()))),
         }
     }
 
@@ -185,7 +195,11 @@ impl EditScreen {
                     let shown = view.screen([s.at[0], s.at[2]], s.at[1]);
                     shown.is_some_and(|s| holds(corners, s))
                 });
-                picked::of(objects.collect(), structures.collect())
+                let slabs = editing.slabs().into_iter().filter(|s| {
+                    let [x, y, z] = slab_middle(s);
+                    view.screen([x, z], y).is_some_and(|s| holds(corners, s))
+                });
+                picked::of(objects.collect(), structures.collect(), slabs.collect())
             });
         }
     }
@@ -274,12 +288,26 @@ impl EditScreen {
             true => Vec::new(),
             false => editing.move_structures(&ids, &[by[0], dy, by[1]], structure_turn(turn), about)?,
         };
+        let slabs = picked::slabs(&self.pick.picked);
+        let slabs = match slabs.is_empty() {
+            true => Vec::new(),
+            false => {
+                // A slab's yaw turns the way an object's does. They turn together about the middle
+                // of their places, so the difference turning about `about` makes is added.
+                let n = slabs.len() as f64;
+                let own = [0, 2].map(|k| slabs.iter().map(|s| s.at[k]).sum::<f64>() / n);
+                let off = about.map_or([0.0; 3], |a| [own[0] - a[0], 0.0, own[1] - a[1]]);
+                let turned = turn_point(off, [turn, 0.0, 0.0]);
+                let by = [by[0] + turned[0] - off[0], dy, by[1] + turned[2] - off[2]];
+                editing.move_slabs(&picked::slab_ids(&self.pick.picked), by, turn)?
+            }
+        };
         let objects = picked::objects(&self.pick.picked);
         let objects = match objects.is_empty() {
             true => Vec::new(),
             false => editing.move_objects(&objects, by, dy, turn, about)?,
         };
-        self.pick.picked = picked::of(objects, structures);
+        self.pick.picked = picked::of(objects, structures, slabs);
         Ok(())
     }
 
@@ -429,6 +457,10 @@ impl EditScreen {
         if !ids.is_empty() {
             editing.remove_structures(&ids)?;
         }
+        let ids = picked::slab_ids(&self.pick.picked);
+        if !ids.is_empty() {
+            editing.remove_slabs(&ids)?;
+        }
         let objects = picked::objects(&self.pick.picked);
         if !objects.is_empty() {
             editing.remove_objects(&objects)?;
@@ -457,6 +489,14 @@ impl EditScreen {
                 let p = match picked {
                     Picked::Object(p) => p,
                     Picked::Structure(s) => return Some((at, self.structure_reach(s)? as f32)),
+                    Picked::Slab(s) => {
+                        let reach = s
+                            .top()
+                            .iter()
+                            .map(|p| (p[0] - x).hypot(p[2] - z))
+                            .fold(1.5, f64::max);
+                        return Some((at, reach as f32));
+                    }
                 };
                 let (s, id) = wanderdelve_source::names::split(&slug, &p.kind);
                 let reach = self
@@ -571,4 +611,11 @@ fn structure_hit(
         }
     }
     best.map(|(_, s)| s)
+}
+
+/// The middle of slab `s`'s top, x, y and z in feet.
+fn slab_middle(s: &wanderdelve_edit::slab_shapes::SlabShape) -> [f64; 3] {
+    let top = s.top();
+    let n = top.len().max(1) as f64;
+    [0, 1, 2].map(|k| top.iter().map(|p| p[k]).sum::<f64>() / n)
 }

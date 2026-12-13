@@ -164,13 +164,9 @@ fn dot(p: Vec3, q: Vec3) -> f64 {
 impl SlabTool {
     /// What it draws in: its surface, tinted if it is, and thickness.
     pub fn stuff(&self) -> Stuff {
-        let surface = match self.tint {
-            Some([r, g, b]) => json!({ "preset": self.surface, "color": format!("#{r:02x}{g:02x}{b:02x}") }),
-            None => Value::String(self.surface.clone()),
-        };
         Stuff {
             thickness: self.thickness.clamp(THICKNESS_FT[0], THICKNESS_FT[1]),
-            surface,
+            surface: surface_of(&self.surface, self.tint),
         }
     }
 
@@ -529,11 +525,11 @@ pub fn snap(at: Vec3, slabs: &[SlabShape], view: &dyn View, level: bool) -> Opti
     })
 }
 
-/// Where the way from `from` along `along` first meets the top of one of `slabs` facing up, and how
-/// far along it is.
-pub fn top_hit(slabs: &[SlabShape], from: Vec3, along: Vec3) -> Option<(f64, Vec3)> {
-    let mut best: Option<(f64, Vec3)> = None;
-    for s in slabs {
+/// Where the way from `from` along `along` first meets the top of one of `slabs`, how far along it
+/// is, and which it is.
+pub fn top_hit(slabs: &[SlabShape], from: Vec3, along: Vec3) -> Option<(f64, Vec3, usize)> {
+    let mut best: Option<(f64, Vec3, usize)> = None;
+    for (index, s) in slabs.iter().enumerate() {
         let normal = s.up();
         let facing = dot(normal, along);
         if facing.abs() < 1e-9 {
@@ -547,10 +543,36 @@ pub fn top_hit(slabs: &[SlabShape], from: Vec3, along: Vec3) -> Option<(f64, Vec
         if s.span_at(p[0], p[2])
             .is_some_and(|[_, top]| (top - p[1]).abs() < 0.01)
         {
-            best = Some((t, p));
+            best = Some((t, p, index));
         }
     }
     best
+}
+
+/// A surface as a preset's name and the colour it's tinted, if any; None for one that isn't a
+/// preset's.
+pub fn surface_parts(surface: &Value) -> Option<(String, Option<[u8; 3]>)> {
+    let hex = |v: &Value| -> Option<[u8; 3]> {
+        let h = v.as_str()?.strip_prefix('#')?;
+        let n = u32::from_str_radix(h, 16).ok().filter(|_| h.len() == 6)?;
+        Some([(n >> 16) as u8, (n >> 8) as u8, n as u8])
+    };
+    match surface {
+        Value::String(name) => Some((name.clone(), None)),
+        Value::Object(o) => Some((
+            o.get("preset")?.as_str()?.to_string(),
+            o.get("color").and_then(hex),
+        )),
+        _ => None,
+    }
+}
+
+/// A surface of preset `name`, tinted `tint` if it is.
+pub fn surface_of(name: &str, tint: Option<[u8; 3]>) -> Value {
+    match tint {
+        Some([r, g, b]) => json!({ "preset": name, "color": format!("#{r:02x}{g:02x}{b:02x}") }),
+        None => Value::String(name.to_string()),
+    }
 }
 
 /// The yaw, degrees, to the nearest 5°, that squares a floor to a camera looking along

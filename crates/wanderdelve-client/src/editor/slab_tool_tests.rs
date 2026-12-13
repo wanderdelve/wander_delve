@@ -210,8 +210,8 @@ fn points_snap_to_corners_then_edges_near_them_on_the_screen() {
 #[test]
 fn the_way_meets_a_floor_s_top() {
     let slabs = [floor()];
-    let (t, at) = top_hit(&slabs, [5.0, 10.0, 5.0], [0.0, -1.0, 0.0]).expect("over it");
-    assert!((t - 8.0).abs() < 1e-9 && (at[1] - 2.0).abs() < 1e-9);
+    let (t, at, which) = top_hit(&slabs, [5.0, 10.0, 5.0], [0.0, -1.0, 0.0]).expect("over it");
+    assert!((t - 8.0).abs() < 1e-9 && (at[1] - 2.0).abs() < 1e-9 && which == 0);
     assert_eq!(
         top_hit(&slabs, [30.0, 10.0, 5.0], [0.0, -1.0, 0.0]),
         None,
@@ -228,4 +228,20 @@ fn the_way_meets_a_floor_s_top() {
 fn a_floor_squares_to_the_camera_to_the_nearest_5_degrees() {
     assert_eq!(camera_yaw([0.0, -0.5, -1.0]), 0.0);
     assert_eq!(camera_yaw([1.0, -0.5, 0.02]).rem_euclid(360.0), 270.0);
+}
+
+#[test]
+fn a_surface_reads_back_as_its_preset_and_tint() {
+    use super::slab_tool::{surface_of, surface_parts};
+    for (name, tint) in [("brick", None), ("stone", Some([1, 2, 255]))] {
+        assert_eq!(
+            surface_parts(&surface_of(name, tint)),
+            Some((name.to_string(), tint))
+        );
+    }
+    assert_eq!(
+        surface_parts(&json!({"color": "#ffffff", "pattern": "grass"})),
+        None,
+        "not a preset's"
+    );
 }

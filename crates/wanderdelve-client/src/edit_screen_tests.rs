@@ -1470,3 +1470,60 @@ fn the_slab_tool_draws_stairs_and_a_ramp_up_onto_a_floor() {
     click(&mut harness, "Undo (Ctrl+Z)");
     assert_eq!(slabs_saved(&mut harness, &dir).len(), floor + 1);
 }
+
+#[test]
+fn the_pick_tool_picks_a_slab_changes_its_surface_turns_and_takes_it_away() {
+    let dir = package();
+    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
+    wait_for(&mut harness, "Edit hills · main");
+    click(&mut harness, "Slab");
+    wait_for(&mut harness, "Thickness");
+    click(&mut harness, "Snap to slabs");
+    click_in_pane(&mut harness, "Surface");
+    click_in_pane(&mut harness, "marble");
+    let at = middle(&harness);
+    // Big enough to be under the view's middle, which moves as the tool's settings change size.
+    drag(
+        &mut harness,
+        at + egui::vec2(30.0, 20.0),
+        at + egui::vec2(-30.0, -20.0),
+    );
+    let drawn = slabs_saved(&mut harness, &dir);
+    assert!(
+        drawn.iter().all(|s| s["surface"] == "marble"),
+        "in the surface chosen"
+    );
+    let pieces = drawn.len();
+    click(&mut harness, "Pick");
+    harness.run();
+    let at = middle(&harness);
+    hold(&mut harness, at);
+    wait_for(&mut harness, "Picked slab");
+    click_in_pane(&mut harness, "Surface");
+    click(&mut harness, "brick");
+    let bricks = |slabs: &[serde_json::Value]| -> Vec<serde_json::Value> {
+        slabs
+            .iter()
+            .filter(|s| s["surface"] == "brick")
+            .cloned()
+            .collect()
+    };
+    let brick = bricks(&slabs_saved(&mut harness, &dir));
+    assert_eq!(brick.len(), 1, "the one picked");
+    harness.key_press(egui::Key::C);
+    harness.run_steps(2);
+    let turned = bricks(&slabs_saved(&mut harness, &dir));
+    assert_ne!(turned[0]["turn"], brick[0]["turn"], "C turns it");
+    harness.key_press(egui::Key::Delete);
+    harness.run_steps(2);
+    let left = slabs_saved(&mut harness, &dir);
+    assert!(left.len() == pieces - 1 && bricks(&left).is_empty(), "taken away");
+    for _ in 0..3 {
+        click(&mut harness, "Undo (Ctrl+Z)");
+    }
+    let back = slabs_saved(&mut harness, &dir);
+    assert!(
+        back.len() == pieces && bricks(&back).is_empty(),
+        "each its own change"
+    );
+}

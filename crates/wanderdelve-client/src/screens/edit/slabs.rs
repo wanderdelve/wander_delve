@@ -5,6 +5,7 @@
 use egui::{Key, Modifiers};
 use glam::Vec3;
 use wanderdelve_edit::slab_shapes::{SlabShape, surface_problems};
+use wanderdelve_edit::slabs::SlabChange;
 use wanderdelve_render::camera::Camera;
 use wanderdelve_render::ground::tiles::GhostSlab;
 use wanderdelve_render::slabs::pictures::PRESETS;
@@ -12,12 +13,53 @@ use wanderdelve_render::slabs::pictures::PRESETS;
 use super::pick::{Pointer, on_level};
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
+use crate::editor::picked;
 use crate::editor::slab_tool::{self, Mode, Point, Pointing, THICKNESS_FT};
 use crate::editor::view::View as _;
 
 /// The colour a preset's own colour is written in, as an egui colour.
 fn preset_colour(hex: &str) -> egui::Color32 {
     egui::Color32::from_hex(hex).unwrap_or(egui::Color32::GRAY)
+}
+
+/// A small square of colour `hex`.
+fn swatch(ui: &mut egui::Ui, hex: &str) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(12.0, 12.0), egui::Sense::hover());
+    ui.painter().rect_filled(rect, 2.0, preset_colour(hex));
+}
+
+/// A surface's preset, with a swatch of each, and its tint, if it has one. Gives whether either
+/// changed.
+fn surface_picker(ui: &mut egui::Ui, surface: &mut String, tint: &mut Option<[u8; 3]>) -> bool {
+    let before = (surface.clone(), *tint);
+    let own = PRESETS
+        .iter()
+        .find(|p| p.0 == surface.as_str())
+        .map_or("#808080", |p| p.1);
+    swatch(ui, own);
+    egui::ComboBox::from_label("Surface")
+        .selected_text(surface.as_str())
+        .height(480.0)
+        .show_ui(ui, |ui| {
+            for (name, hex, _) in PRESETS {
+                ui.horizontal(|ui| {
+                    swatch(ui, hex);
+                    ui.selectable_value(surface, name.to_string(), name);
+                });
+            }
+        });
+    let mut tinted = tint.is_some();
+    ui.checkbox(&mut tinted, "Tint");
+    *tint = match tinted {
+        true => {
+            let [r, g, b, _] = preset_colour(own).to_array();
+            let mut colour = tint.unwrap_or([r, g, b]);
+            ui.color_edit_button_srgb(&mut colour).on_hover_text("The tint");
+            Some(colour)
+        }
+        false => None,
+    };
+    before != (surface.clone(), *tint)
 }
 
 /// Slab `s` as a ghost, wrong where it can't be made.
@@ -51,36 +93,7 @@ impl EditScreen {
             }
         }
         ui.separator();
-        let swatch = |ui: &mut egui::Ui, hex: &str| {
-            let (rect, _) = ui.allocate_exact_size(egui::vec2(12.0, 12.0), egui::Sense::hover());
-            ui.painter().rect_filled(rect, 2.0, preset_colour(hex));
-        };
-        let own = PRESETS
-            .iter()
-            .find(|p| p.0 == self.slab.surface)
-            .map_or("#808080", |p| p.1);
-        swatch(ui, own);
-        egui::ComboBox::from_label("Surface")
-            .selected_text(&self.slab.surface)
-            .show_ui(ui, |ui| {
-                for (name, hex, _) in PRESETS {
-                    ui.horizontal(|ui| {
-                        swatch(ui, hex);
-                        ui.selectable_value(&mut self.slab.surface, name.to_string(), name);
-                    });
-                }
-            });
-        let mut tinted = self.slab.tint.is_some();
-        ui.checkbox(&mut tinted, "Tint");
-        self.slab.tint = match tinted {
-            true => {
-                let [r, g, b, _] = preset_colour(own).to_array();
-                let mut tint = self.slab.tint.unwrap_or([r, g, b]);
-                ui.color_edit_button_srgb(&mut tint).on_hover_text("The tint");
-                Some(tint)
-            }
-            false => None,
-        };
+        surface_picker(ui, &mut self.slab.surface, &mut self.slab.tint);
         let label = ui.label("Thickness");
         ui.add(
             egui::DragValue::new(&mut self.slab.thickness)
@@ -91,6 +104,74 @@ impl EditScreen {
         .labelled_by(label.id);
         ui.checkbox(&mut self.slab.snapping, "Snap to slabs")
             .on_hover_text("Corners snap to slabs' corners near them, or else their edges");
+    }
+
+    /// The slabs picked: their surface and tint, and thickness, as the first has them, each change
+    /// one to undo, the thickness once it's let go.
+    pub(super) fn slab_settings(&mut self, ui: &mut egui::Ui, slabs: &[SlabShape]) {
+        let Some(first) = slabs.first() else {
+            return;
+        };
+        if let [one] = slabs {
+            ui.label(format!("Id {}", picked::slab_id(one)));
+        }
+        let change = match slab_tool::surface_parts(&first.surface) {
+            Some((mut surface, mut tint)) => {
+                surface_picker(ui, &mut surface, &mut tint).then(|| SlabChange {
+                    surface: Some(slab_tool::surface_of(&surface, tint)),
+                    ..SlabChange::default()
+                })
+            }
+            None => {
+                ui.label("Its own surface, not a preset's");
+                None
+            }
+        };
+        if let Some(change) = change {
+            self.change_slabs_picked(&change, true);
+        }
+        let mut thickness = first.thickness;
+        let label = ui.label("Thickness");
+        let dragged = ui
+            .add(
+                egui::DragValue::new(&mut thickness)
+                    .range(THICKNESS_FT[0]..=THICKNESS_FT[1])
+                    .speed(0.1)
+                    .suffix(" ft"),
+            )
+            .labelled_by(label.id);
+        if dragged.changed() {
+            let change = SlabChange {
+                thickness: Some(thickness),
+                ..SlabChange::default()
+            };
+            self.change_slabs_picked(&change, !dragged.dragged() && !dragged.has_focus());
+        } else if (dragged.drag_stopped() || dragged.lost_focus())
+            && let Some(editing) = &mut self.editing
+        {
+            editing.end_stroke();
+        }
+    }
+
+    /// Makes `change` to the slabs picked, ending the change to undo if `done`.
+    fn change_slabs_picked(&mut self, change: &SlabChange, done: bool) {
+        let Some(editing) = &mut self.editing else {
+            return;
+        };
+        match editing.change_slabs(&picked::slab_ids(&self.pick.picked), change) {
+            Ok(after) => {
+                if done {
+                    editing.end_stroke();
+                }
+                self.pick.picked = picked::of(
+                    picked::objects(&self.pick.picked),
+                    picked::structures(&self.pick.picked),
+                    after,
+                );
+                self.problem = None;
+            }
+            Err(e) => self.problem = Some(e),
+        }
     }
 
     /// Where the pointer at `p` on the screen points as the Slab tool reads it, snapped to the
@@ -113,7 +194,7 @@ impl EditScreen {
         let (at, level) = match self.slab.pointing() {
             Pointing::Hit => {
                 let ground = ground.map(|g| (f64::from(g.distance(camera.at)), g.to_array().map(f64::from)));
-                let top = slab_tool::top_hit(slabs, from, along);
+                let top = slab_tool::top_hit(slabs, from, along).map(|(t, p, _)| (t, p));
                 let nearer = match (ground, top) {
                     (Some(g), Some(t)) => Some(if t.0 < g.0 { t } else { g }),
                     (g, t) => g.or(t),

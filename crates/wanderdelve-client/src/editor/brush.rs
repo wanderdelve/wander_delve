@@ -109,7 +109,7 @@ impl Tool {
             }
             Tool::Slab => "Draw floors, ramps and stairs in slabs",
             Tool::Pick => {
-                "Click an object or structure to pick it, Shift-click to add  ·  drag to move, or drag a box  ·  C and V turn  ·  ↑ ↓ raise and lower  ·  Delete takes away"
+                "Click a thing to pick it, Shift-click to add  ·  drag to move, or drag a box  ·  C and V turn  ·  ↑ ↓ raise and lower  ·  Delete takes away"
             }
         }
     }
