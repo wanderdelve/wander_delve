@@ -312,3 +312,22 @@ fn a_creature_on_a_worlds_own_body_reaches_as_far_as_it() {
         12.0
     );
 }
+
+#[test]
+fn an_innkeepers_own_rest_area_comes_before_a_regions_area() {
+    let w = two_lands()
+        .record("npcs", "inn00001", r#"{"id":"inn00001","name":"Innkeeper"}"#)
+        .land(
+            "main",
+            "spawns",
+            r#"[{"id":"p1","npc":"inn00001","at":[100,0,100],"innkeeper":true,"restArea":"nowhere",
+                 "rest":[[0,0],[300,0],[300,300],[0,300]]}]"#,
+        )
+        .open();
+    assert_eq!(w.placed[0].rest.len(), 4);
+    assert!(
+        w.resting("main", 250.0, 250.0),
+        "inside its own outline, far from it"
+    );
+    assert!(!w.resting("main", 350.0, 100.0));
+}

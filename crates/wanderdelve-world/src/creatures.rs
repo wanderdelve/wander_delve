@@ -257,10 +257,10 @@ pub struct Placed {
     pub mail: bool,
     /// Characters can make it their home.
     pub innkeeper: bool,
-    /// An innkeeper's rest area, in the continent's regions.json.
+    /// An innkeeper's rest area as an area of the continent's regions.json, read when it has no
+    /// `rest` of its own.
     pub rest_area: String,
-    /// That area's corners, [x, z] in continent feet, or none.
-    #[serde(skip)]
+    /// Its rest area's corners, [x, z] in continent feet, or none.
     pub rest: Vec<[f64; 2]>,
     #[serde(skip)]
     pub continent: String,

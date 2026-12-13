@@ -547,7 +547,7 @@ impl World {
         w.achievements = achievements::read_achievements(&w, &source);
         for i in 0..w.placed.len() {
             let p = &w.placed[i];
-            if !p.innkeeper || p.rest_area.is_empty() {
+            if !p.innkeeper || p.rest_area.is_empty() || !p.rest.is_empty() {
                 continue;
             }
             match w.area(&p.continent, &p.rest_area).map(|a| a.points.clone()) {

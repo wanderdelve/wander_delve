@@ -131,7 +131,20 @@
           },
           "restArea": {
             "$ref": "common.schema.json#/$defs/id",
-            "description": "an innkeeper's rest area, in the continent's regions.json, where characters are resting"
+            "description": "an innkeeper's rest area, in the continent's regions.json, where characters are resting; rest, when it has one, comes first"
+          },
+          "rest": {
+            "type": "array",
+            "minItems": 3,
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "description": "an innkeeper's rest area, its corners [x, z] in continent feet, where characters are resting; in place of restArea"
           },
           "vendor": {
             "type": "object",
