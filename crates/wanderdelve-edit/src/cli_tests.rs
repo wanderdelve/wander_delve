@@ -1203,3 +1203,16 @@ fn spawn_area_adds_changes_scatters_and_removes_areas() {
         count
     );
 }
+
+#[test]
+fn graveyard_adds_changes_lists_and_removes_graveyards() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    let g = delvedit(&["graveyard", "add", f, "--name", "Glen", "--at", "100,200"]).unwrap();
+    let id = g["id"].as_str().unwrap().to_string();
+    let moved = delvedit(&["graveyard", "change", f, "--id", &id, "--at", "110,-0"]).unwrap();
+    assert_eq!(moved["at"], json!([110.0, 0.0]));
+    assert_eq!(delvedit(&["graveyard", "list", f]).unwrap()[0]["name"], "Glen");
+    delvedit(&["graveyard", "remove", f, "--id", &id]).unwrap();
+    assert_eq!(delvedit(&["graveyard", "list", f]).unwrap(), json!([]));
+}

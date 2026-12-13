@@ -283,6 +283,9 @@ pub enum Command {
     /// them.
     #[command(subcommand)]
     SpawnArea(SpawnAreaCommand),
+    /// Places graveyards, where ghosts go, and renames, moves and removes them.
+    #[command(subcommand)]
+    Graveyard(GraveyardCommand),
     /// Paints biomes on the Land's 64 ft squares and works its cells' terrain out from them.
     #[command(subcommand)]
     Biome(BiomeCommand),
@@ -1002,6 +1005,46 @@ pub enum SpawnAreaCommand {
     },
 }
 
+/// What `graveyard` does. A graveyard is picked by its id.
+#[derive(Subcommand, Debug)]
+pub enum GraveyardCommand {
+    /// Lists the Land's graveyards. Changes nothing.
+    List {
+        #[command(flatten)]
+        land: OnLand,
+    },
+    /// Places a graveyard, and saves the Land. Prints it.
+    Add {
+        #[command(flatten)]
+        land: OnLand,
+        /// What players see.
+        #[arg(long)]
+        name: String,
+        /// X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: [f64; 2],
+    },
+    /// Moves or renames a graveyard, and saves the Land. Prints it as changed.
+    Change {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        name: Option<String>,
+        /// X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: Option<[f64; 2]>,
+    },
+    /// Takes a graveyard away, and saves the Land.
+    Remove {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        id: String,
+    },
+}
+
 /// A surface given as a preset's name or as JSON.
 fn surface(text: &str) -> Result<Value, String> {
     if text.trim_start().starts_with('{') {
@@ -1386,6 +1429,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Template(c) => template(c),
         Command::Slab(c) => slab(c),
         Command::Unit(c) => unit(c),
+        Command::Graveyard(c) => graveyard(c),
         Command::SpawnArea(c) => spawn_area(c),
         Command::Biome(BiomeCommand::Paint {
             on,
@@ -1873,6 +1917,35 @@ fn spawn_area(command: SpawnAreaCommand) -> Result<Printed> {
         } => {
             let mut editing = opened_among(&land, &among)?;
             editing.remove_spawn_area(&id, keep_mobs).map_err(msg)?;
+            saved(editing, json!({ "removed": id }))
+        }
+    }
+}
+
+/// Runs a `graveyard` command.
+fn graveyard(command: GraveyardCommand) -> Result<Printed> {
+    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
+        editing.save().map_err(anyhow::Error::msg)?;
+        Printed::json(&out)
+    };
+    let msg = anyhow::Error::msg;
+    match command {
+        GraveyardCommand::List { land } => {
+            Printed::json(&serde_json::to_value(editing(&land)?.graveyards())?)
+        }
+        GraveyardCommand::Add { land, name, at } => {
+            let mut editing = editing(&land)?;
+            let g = editing.add_graveyard(&name, at).map_err(msg)?;
+            saved(editing, serde_json::to_value(g)?)
+        }
+        GraveyardCommand::Change { land, id, name, at } => {
+            let mut editing = editing(&land)?;
+            let g = editing.change_graveyard(&id, at, name.as_deref()).map_err(msg)?;
+            saved(editing, serde_json::to_value(g)?)
+        }
+        GraveyardCommand::Remove { land, id } => {
+            let mut editing = editing(&land)?;
+            editing.remove_graveyard(&id).map_err(msg)?;
             saved(editing, json!({ "removed": id }))
         }
     }
