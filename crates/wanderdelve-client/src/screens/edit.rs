@@ -23,6 +23,7 @@ use crate::editor::handles::Handles;
 use crate::editor::object_tool::ObjectTool;
 use crate::editor::paint_tool::PaintTool;
 use crate::editor::pick::ground_hit;
+use crate::editor::picked::Picked;
 use crate::editor::polygon::Polygon;
 use crate::editor::ridge_tool::{self, Outcome, RidgeTool};
 use crate::editor::selection::Selection;
@@ -45,7 +46,6 @@ use wanderdelve_edit::growing::Objects;
 use wanderdelve_edit::water::Kind;
 use wanderdelve_render::camera::Camera;
 use wanderdelve_render::objects::Catalogue;
-use wanderdelve_source::placements::Placement;
 use wanderdelve_world::World;
 
 /// What the view tells you of flying it.
@@ -150,7 +150,9 @@ pub struct EditScreen {
     /// The grid placing snaps to.
     grid: SnapGrid,
     /// The Pick tool: the objects picked, and their dragging.
-    pick: Selection<Placement>,
+    pick: Selection<Picked>,
+    /// How far each structure picked reaches from its anchor, by structure, for its ring.
+    reaches: std::collections::HashMap<String, f64>,
     moving: Option<pick::Moving>,
     /// The handles that move and turn what's picked, and whether things turn freely.
     handles: Handles,
@@ -314,6 +316,7 @@ impl EditScreen {
             structure_ghost: None,
             grid: SnapGrid::default(),
             pick: Selection::default(),
+            reaches: Default::default(),
             moving: None,
             handles: Handles::default(),
             copied: None,
@@ -372,6 +375,7 @@ impl EditScreen {
             structure_ghost: None,
             grid: SnapGrid::default(),
             pick: Selection::default(),
+            reaches: Default::default(),
             moving: None,
             handles: Handles::default(),
             copied: None,

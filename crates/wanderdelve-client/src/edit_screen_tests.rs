@@ -1122,3 +1122,53 @@ fn the_structure_tool_places_a_structure_from_the_library_and_refuses_overlaps()
     click(&mut harness, "Undo (Ctrl+Z)");
     assert_eq!(structures_saved(&mut harness, &dir).len(), 1, "each one undoes");
 }
+
+#[test]
+fn the_pick_tool_picks_a_structure_turns_raises_drags_and_takes_it_away_each_to_undo() {
+    let (dir, editing) = with_structures();
+    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
+    harness.run();
+    let at = middle(&harness);
+    click(&mut harness, "Structure");
+    click(&mut harness, "Library…");
+    click(&mut harness, "hills: farm");
+    click(&mut harness, "cottage");
+    hold(&mut harness, at);
+    let placed = structures_saved(&mut harness, &dir);
+    let stood = placed[0]["at"].clone();
+    click(&mut harness, "Pick");
+    // Its floors run east and north of its anchor, so left of and up from it on the screen, a
+    // few points across from this high.
+    let on_it = at + egui::vec2(-5.0, -2.0);
+    hold(&mut harness, on_it);
+    wait_for(&mut harness, "1 picked");
+    harness.key_press(egui::Key::C);
+    harness.key_press(egui::Key::ArrowUp);
+    let now = structures_saved(&mut harness, &dir);
+    assert_eq!(now[0]["turn"], 337.5, "C turns it as it turns objects");
+    assert_eq!(
+        now[0]["at"][1].as_f64().unwrap(),
+        stood[1].as_f64().unwrap() + 0.5,
+        "raised"
+    );
+    let before = now[0]["at"].clone();
+    drag(&mut harness, on_it, on_it + egui::vec2(-60.0, 0.0));
+    let dragged = structures_saved(&mut harness, &dir);
+    assert!(
+        dragged[0]["at"][0].as_f64().unwrap() > before[0].as_f64().unwrap() + 10.0,
+        "dragged east: {} from {}",
+        dragged[0]["at"],
+        before
+    );
+    harness.key_press(egui::Key::Delete);
+    harness.run();
+    assert!(structures_saved(&mut harness, &dir).is_empty());
+    click(&mut harness, "Undo (Ctrl+Z)");
+    assert_eq!(structures_saved(&mut harness, &dir)[0]["at"], dragged[0]["at"]);
+    click(&mut harness, "Undo (Ctrl+Z)");
+    assert_eq!(
+        structures_saved(&mut harness, &dir)[0]["at"],
+        before,
+        "the drag undoes whole"
+    );
+}

@@ -1,17 +1,19 @@
-//! The editor's Pick tool on the screen: objects picked by a click on them or a box round them,
-//! dragged over the ground together, turned, raised, lowered and taken away by keys, each one
-//! change to undo, and rings under those picked.
+//! The editor's Pick tool on the screen: objects and structures picked by a click on them or a box
+//! round them, dragged over the ground together, turned, raised, lowered and taken away by keys,
+//! each one change to undo, and rings under those picked. A structure can't be moved to overlap
+//! another, and then nothing picked moves.
 
 use egui::{Event, Key, Modifiers};
 use glam::Vec3;
+use wanderdelve_edit::building::StructurePlacement;
 use wanderdelve_render::camera::Camera;
-use wanderdelve_source::placements::Placement;
 
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
 use crate::editor::copied::Copied;
 use crate::editor::handles::{Change, FREE_DEG};
 use crate::editor::pick::FARTHEST_FT;
+use crate::editor::picked::{self, Picked, structure_turn};
 use crate::editor::selection::holds;
 use crate::editor::view::View;
 
@@ -23,6 +25,9 @@ const RAISE_FT: f64 = 0.5;
 const DRAG_FT: f64 = 0.25;
 /// How far off a box picks objects, ft.
 const BOX_FT: f64 = 4000.0;
+/// How far apart the points looked at along the pointer's way for a structure are, ft: less than
+/// its thinnest walls.
+const STRUCTURE_STEP_FT: f64 = 0.2;
 
 /// What's picked being dragged: over the level at height `y`, from where it started, and how far
 /// it's moved so far, in quarter feet.
@@ -67,8 +72,12 @@ pub(super) fn on_level(camera: &Camera, rect: egui::Rect, p: egui::Pos2, y: f64)
 }
 
 impl EditScreen {
-    /// Where placement `p`'s foot is, x, y and z in feet.
-    fn foot(&self, p: &Placement) -> Option<[f64; 3]> {
+    /// Where what's picked stands: an object's foot, or a structure's anchor, x, y and z in feet.
+    fn foot(&self, picked: &Picked) -> Option<[f64; 3]> {
+        let p = match picked {
+            Picked::Object(p) => p,
+            Picked::Structure(s) => return Some(s.at),
+        };
         let y = match p.y() {
             Some(y) => y,
             None => self.editing.as_ref()?.terrain().height_at(p.x(), p.z())? + p.lift,
@@ -76,20 +85,25 @@ impl EditScreen {
         Some([p.x(), y, p.z()])
     }
 
-    /// The object under `p` on the screen, nearer than the ground there.
-    fn object_under(
+    /// The object or structure under `p` on the screen, the nearer, nearer than the ground there.
+    fn thing_under(
         &mut self,
         camera: &Camera,
         rect: egui::Rect,
         p: egui::Pos2,
         ground: Option<Vec3>,
-    ) -> Option<Placement> {
+    ) -> Option<Picked> {
         let way = ray(camera, rect, p);
-        let within = ground.map_or(FARTHEST_FT, |g| g.distance(camera.at) + 1.0);
+        let within = f64::from(ground.map_or(FARTHEST_FT, |g| g.distance(camera.at) + 1.0));
         let from = [camera.at.x, camera.at.y, camera.at.z].map(f64::from);
         let along = [way.x, way.y, way.z].map(f64::from);
         let editing = self.editing.as_mut()?;
-        editing.object_hit(from, along, f64::from(within)).map(|(p, _)| p)
+        let object = editing.object_hit(from, along, within);
+        let within = object.as_ref().map_or(within, |(_, d)| *d);
+        match structure_hit(editing, from, along, within) {
+            Some(s) => Some(Picked::Structure(s)),
+            None => object.map(|(p, _)| Picked::Object(p)),
+        }
     }
 
     /// The Pick tool's clicks, drags and boxes over the view.
@@ -123,7 +137,7 @@ impl EditScreen {
             return;
         }
         if pointer.pressed && hovered {
-            let hit = self.object_under(camera, rect, at, pointer.ground);
+            let hit = self.thing_under(camera, rect, at, pointer.ground);
             let start = hit.as_ref().and_then(|p| self.foot(p));
             let drags = self.pick.press([at.x, at.y], hit, pointer.add);
             self.moving = None;
@@ -159,16 +173,18 @@ impl EditScreen {
             };
             let terrain = editing.terrain();
             self.pick.release(|corners| {
-                let near = editing.objects_near(middle, BOX_FT);
-                near.into_iter()
-                    .filter(|p| {
-                        let y = p
-                            .y()
-                            .or_else(|| terrain.height_at(p.x(), p.z()).map(|g| g + p.lift));
-                        let shown = y.and_then(|y| view.screen([p.x(), p.z()], y));
-                        shown.is_some_and(|s| holds(corners, s))
-                    })
-                    .collect()
+                let objects = editing.objects_near(middle, BOX_FT).into_iter().filter(|p| {
+                    let y = p
+                        .y()
+                        .or_else(|| terrain.height_at(p.x(), p.z()).map(|g| g + p.lift));
+                    let shown = y.and_then(|y| view.screen([p.x(), p.z()], y));
+                    shown.is_some_and(|s| holds(corners, s))
+                });
+                let structures = editing.structures_near(middle, BOX_FT).into_iter().filter(|s| {
+                    let shown = view.screen([s.at[0], s.at[2]], s.at[1]);
+                    shown.is_some_and(|s| holds(corners, s))
+                });
+                picked::of(objects.collect(), structures.collect())
             });
         }
     }
@@ -219,7 +235,8 @@ impl EditScreen {
         });
         if copy && let Some(editing) = &self.editing {
             let terrain = editing.terrain();
-            if let Some(copied) = Copied::of(&self.pick.picked, |x, z| terrain.height_at(x, z)) {
+            let objects = picked::objects(&self.pick.picked);
+            if let Some(copied) = Copied::of(&objects, |x, z| terrain.height_at(x, z)) {
                 self.copied = Some(copied);
             }
         }
@@ -255,6 +272,28 @@ impl EditScreen {
         self.handles.press(&view, middle, [at.x, at.y])
     }
 
+    /// Moves what's picked by `by`, [dx, dz], and `dy` up, turning it `turn` degrees about its
+    /// middle, as an object turns: its structures first, so where one would overlap another
+    /// nothing moves.
+    fn move_picked(&mut self, by: [f64; 2], dy: f64, turn: f64) -> Result<(), String> {
+        let about = self.picked_middle().map(|[x, _, z]| [x, z]);
+        let Some(editing) = &mut self.editing else {
+            return Ok(());
+        };
+        let ids = picked::structure_ids(&self.pick.picked);
+        let structures = match ids.is_empty() {
+            true => Vec::new(),
+            false => editing.move_structures(&ids, &[by[0], dy, by[1]], structure_turn(turn), about)?,
+        };
+        let objects = picked::objects(&self.pick.picked);
+        let objects = match objects.is_empty() {
+            true => Vec::new(),
+            false => editing.move_objects(&objects, by, dy, turn, about)?,
+        };
+        self.pick.picked = picked::of(objects, structures);
+        Ok(())
+    }
+
     /// Moves or turns what's picked as the handle held is dragged to `at`, as one change to undo.
     fn drag_handle(&mut self, camera: &Camera, rect: egui::Rect, at: egui::Pos2) {
         let Some(editing) = &mut self.editing else {
@@ -269,13 +308,12 @@ impl EditScreen {
             self.handles.drag_to(&view, [at.x, at.y])
         };
         let done = match change {
-            Some(Change::Move([x, y, z])) => editing.move_objects(&self.pick.picked, [x, z], y, 0.0, None),
-            Some(Change::Turn(deg)) => editing.move_objects(&self.pick.picked, [0.0, 0.0], 0.0, deg, None),
+            Some(Change::Move([x, y, z])) => self.move_picked([x, z], y, 0.0),
+            Some(Change::Turn(deg)) => self.move_picked([0.0, 0.0], 0.0, deg),
             None => return,
         };
-        match done {
-            Ok(after) => self.pick.picked = after,
-            Err(e) => self.problem = Some(e),
+        if let Err(e) = done {
+            self.problem = Some(e);
         }
     }
 
@@ -335,13 +373,11 @@ impl EditScreen {
         if by == [0.0, 0.0] {
             return;
         }
-        let Some(editing) = &mut self.editing else {
-            return;
-        };
-        match editing.move_objects(&self.pick.picked, by, 0.0, 0.0, None) {
-            Ok(after) => {
-                self.pick.picked = after;
-                moving.moved = to;
+        match self.move_picked(by, 0.0, 0.0) {
+            Ok(()) => {
+                if let Some(moving) = &mut self.moving {
+                    moving.moved = to;
+                }
             }
             Err(e) => self.problem = Some(e),
         }
@@ -376,20 +412,16 @@ impl EditScreen {
             )
         });
         let step = self.turn_step();
-        let Some(editing) = &mut self.editing else {
-            return;
-        };
         let turn = step * (f64::from(u8::from(c)) - f64::from(u8::from(v)));
         let dy = RAISE_FT * (f64::from(u8::from(up)) - f64::from(u8::from(down)));
         let done = if gone {
-            editing.remove_objects(&self.pick.picked).map(|_| {
-                self.pick.clear();
-            })
+            self.remove_picked()
         } else if turn != 0.0 || dy != 0.0 {
-            editing
-                .move_objects(&self.pick.picked, [0.0, 0.0], dy, turn, None)
-                .map(|after| self.pick.picked = after)
+            self.move_picked([0.0, 0.0], dy, turn)
         } else {
+            return;
+        };
+        let Some(editing) = &mut self.editing else {
             return;
         };
         match done {
@@ -401,8 +433,25 @@ impl EditScreen {
         }
     }
 
-    /// Where each object picked stands and how wide a ring round it is, ft.
-    pub(super) fn picked_rings(&self) -> Vec<(Vec3, f32)> {
+    /// Takes away what's picked.
+    fn remove_picked(&mut self) -> Result<(), String> {
+        let Some(editing) = &mut self.editing else {
+            return Ok(());
+        };
+        let ids = picked::structure_ids(&self.pick.picked);
+        if !ids.is_empty() {
+            editing.remove_structures(&ids)?;
+        }
+        let objects = picked::objects(&self.pick.picked);
+        if !objects.is_empty() {
+            editing.remove_objects(&objects)?;
+        }
+        self.pick.clear();
+        Ok(())
+    }
+
+    /// Where each thing picked stands and how wide a ring round it is, ft.
+    pub(super) fn picked_rings(&mut self) -> Vec<(Vec3, f32)> {
         if self.brush.tool != Tool::Pick {
             return Vec::new();
         }
@@ -413,19 +462,42 @@ impl EditScreen {
             .unwrap_or_default();
         self.pick
             .picked
+            .clone()
             .iter()
-            .filter_map(|p| {
-                let [x, y, z] = self.foot(p)?;
+            .filter_map(|picked| {
+                let [x, y, z] = self.foot(picked)?;
+                let at = Vec3::new(x as f32, y as f32, z as f32);
+                let p = match picked {
+                    Picked::Object(p) => p,
+                    Picked::Structure(s) => return Some((at, self.structure_reach(s)? as f32)),
+                };
                 let (s, id) = wanderdelve_source::names::split(&slug, &p.kind);
                 let reach = self
                     .objects
                     .as_ref()
                     .and_then(|o| o.reach(&format!("{s}:{id}"), p.scale))
                     .unwrap_or(1.0);
-                let at = Vec3::new(x as f32, y as f32, z as f32);
                 Some((at, (reach * 1.2).max(1.5) as f32))
             })
             .collect()
+    }
+
+    /// How far structure `s` reaches across from its anchor, ft, as its ring shows, worked out
+    /// once for each structure.
+    fn structure_reach(&mut self, s: &StructurePlacement) -> Option<f64> {
+        if let Some(reach) = self.reaches.get(&s.structure) {
+            return Some(*reach);
+        }
+        let plan = self.editing.as_mut()?.plan(&s.structure).ok()?;
+        let placed = wanderdelve_ground::place(
+            std::sync::Arc::new(wanderdelve_ground::prepare(&plan)),
+            s.at,
+            s.turn,
+        );
+        let (middle, radius) = placed.sphere()?;
+        let reach = (middle[0] - s.at[0]).hypot(middle[2] - s.at[2]) + radius * 0.75;
+        self.reaches.insert(s.structure.clone(), reach);
+        Some(reach)
     }
 
     /// The box being dragged, over the view.
@@ -444,4 +516,58 @@ impl EditScreen {
             );
         }
     }
+}
+
+/// The structure the way from `from` along `along` meets first, within `within` ft, if any: each
+/// near enough looked at every STRUCTURE_STEP_FT across the sphere round it.
+fn structure_hit(
+    editing: &mut wanderdelve_edit::Editing,
+    from: [f64; 3],
+    along: [f64; 3],
+    within: f64,
+) -> Option<StructurePlacement> {
+    let length = (along[0] * along[0] + along[1] * along[1] + along[2] * along[2]).sqrt();
+    if length == 0.0 {
+        return None;
+    }
+    let way = along.map(|v| v / length);
+    let point = |t: f64| [from[0] + way[0] * t, from[1] + way[1] * t, from[2] + way[2] * t];
+    let near = editing.structures_near([from[0], from[2]], within + 400.0);
+    let mut best: Option<(f64, StructurePlacement)> = None;
+    for s in near {
+        let Ok(plan) = editing.plan(&s.structure) else {
+            continue;
+        };
+        let placed = wanderdelve_ground::place(
+            std::sync::Arc::new(wanderdelve_ground::prepare(&plan)),
+            s.at,
+            s.turn,
+        );
+        let Some((middle, radius)) = placed.sphere() else {
+            continue;
+        };
+        // Where the way comes nearest the sphere's middle, and how near.
+        let to = [middle[0] - from[0], middle[1] - from[1], middle[2] - from[2]];
+        let t = to[0] * way[0] + to[1] * way[1] + to[2] * way[2];
+        let near = point(t);
+        let off = (near[0] - middle[0])
+            .hypot(near[1] - middle[1])
+            .hypot(near[2] - middle[2]);
+        if off > radius {
+            continue;
+        }
+        let half = (radius * radius - off * off).sqrt();
+        let end = (t + half)
+            .min(within)
+            .min(best.as_ref().map_or(f64::MAX, |b| b.0));
+        let mut d = (t - half).max(0.0);
+        while d <= end {
+            if placed.solid_at(point(d), false) {
+                best = Some((d, s.clone()));
+                break;
+            }
+            d += STRUCTURE_STEP_FT;
+        }
+    }
+    best.map(|(_, s)| s)
 }

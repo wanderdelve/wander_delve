@@ -13,6 +13,7 @@ use crate::editor::object_loot::{
 };
 use crate::editor::object_settings::{LOOKS, Readable, night, night_change};
 use crate::editor::object_tool::SIZES;
+use crate::editor::picked;
 
 /// The readable and loot fields being typed in, for the object standing where it does.
 pub(super) struct Draft {
@@ -37,9 +38,9 @@ impl EditScreen {
         let Some(editing) = &mut self.editing else {
             return;
         };
-        match editing.change_objects(&self.pick.picked, change) {
+        match editing.change_objects(&picked::objects(&self.pick.picked), change) {
             Ok(after) => {
-                self.pick.picked = after;
+                self.pick.picked = picked::of(after, picked::structures(&self.pick.picked));
                 self.problem = None;
                 self.typed |= !done;
             }
@@ -52,7 +53,8 @@ impl EditScreen {
 
     /// The window of settings for what's picked, while anything is.
     pub(super) fn settings_window(&mut self, ctx: &egui::Context) {
-        if self.brush.tool != Tool::Pick || self.pick.is_empty() || self.pasting.is_some() {
+        let structures = self.pick.picked.iter().any(|p| p.structure().is_some());
+        if self.brush.tool != Tool::Pick || self.pick.is_empty() || self.pasting.is_some() || structures {
             // Typing cut off as the window goes is still one change to undo.
             self.typing = None;
             if self.draft.take().is_some()
@@ -104,8 +106,9 @@ impl EditScreen {
 
     /// How what's picked blocks: as its kind, not at all, near the ground or fully.
     fn blocking_setting(&mut self, ui: &mut egui::Ui) {
-        let first = self.pick.picked[0].blocking;
-        let same = self.pick.picked.iter().all(|p| p.blocking == first);
+        let objects = picked::objects(&self.pick.picked);
+        let first = objects[0].blocking;
+        let same = objects.iter().all(|p| p.blocking == first);
         let shown = if same { blocking_name(first) } else { "Mixed" };
         let mut chosen = None;
         egui::ComboBox::from_label("Blocks")
@@ -139,7 +142,7 @@ impl EditScreen {
 
     /// One object's settings.
     fn one_settings(&mut self, ui: &mut egui::Ui) {
-        let p = self.pick.picked[0].clone();
+        let p = picked::objects(&self.pick.picked)[0].clone();
         let slug = self
             .editing
             .as_ref()
@@ -426,8 +429,8 @@ impl EditScreen {
     /// Whether one object with loot or text to read is a secret, and counted in its zone if it
     /// is: making it one keeps its loot to a secret's rules.
     fn secret_settings(&mut self, ui: &mut egui::Ui) {
-        let p = &self.pick.picked[0];
-        let settings = p.settings.as_ref();
+        let objects = picked::objects(&self.pick.picked);
+        let settings = objects[0].settings.as_ref();
         let secret = secret_of(settings);
         let has = |key: &str| settings.is_some_and(|s| s.contains_key(key));
         if secret.is_none() && !has("loot") && !has("text") {

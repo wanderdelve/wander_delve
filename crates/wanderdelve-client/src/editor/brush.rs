@@ -99,7 +99,7 @@ impl Tool {
                 "Click to place the structure chosen, on a 4 ft grid  ·  C and V turn it  ·  red where it would overlap another"
             }
             Tool::Pick => {
-                "Click an object to pick it, Shift-click to add  ·  drag to move, or drag a box  ·  C and V turn  ·  ↑ ↓ raise and lower  ·  Delete takes away"
+                "Click an object or structure to pick it, Shift-click to add  ·  drag to move, or drag a box  ·  C and V turn  ·  ↑ ↓ raise and lower  ·  Delete takes away"
             }
         }
     }
