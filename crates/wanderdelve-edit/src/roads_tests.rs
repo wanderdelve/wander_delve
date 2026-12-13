@@ -253,3 +253,27 @@ fn the_level_road_brush_levels_across_a_road_never_along_it() {
         "off every road"
     );
 }
+
+#[test]
+fn a_route_works_out_on_another_thread_the_same_as_in_place() {
+    let (_dir, mut editing) = open();
+    let pins = [[100.0, 100.0], [600.0, 300.0], [900.0, 900.0]];
+    let routing = editing.routing(&pins, "trail", 6.0, 0.15).unwrap();
+    let routed = std::thread::spawn(move || routing.work())
+        .join()
+        .unwrap()
+        .unwrap();
+    assert_eq!(editing.route_through(&pins, "trail", 6.0, 0.15).unwrap(), routed);
+    assert_eq!(routed.pins.len(), 3);
+    let r = RoadRoute {
+        pins: pins.to_vec(),
+        kind: Some("trail".into()),
+        width: Some(6.0),
+        grade: Some(0.15),
+        ..RoadRoute::default()
+    };
+    assert_eq!(editing.road_way(&r).unwrap(), ("trail".into(), 6.0, 0.15));
+    let kept = editing.keep_routed(&r, &routed).unwrap();
+    assert_eq!(kept.pin_points(), pins);
+    assert_eq!(editing.roads(), [kept]);
+}

@@ -179,6 +179,46 @@ pub struct Routed {
     pub bridges: Vec<[f64; 2]>,
 }
 
+/// A route made ready to work out away from the editor: each stretch's grid and ends, and how
+/// the road may run.
+pub struct Routing {
+    stretches: Vec<(Grid, [f64; 2], [f64; 2])>,
+    way: Way,
+}
+
+impl Routing {
+    /// Routes each stretch in turn. It takes a while over a long road, and needs no editor.
+    pub fn work(self) -> Result<Routed, String> {
+        let first = self.stretches.first().map_or([0.0, 0.0], |s| s.1);
+        let mut out = Routed {
+            points: vec![first],
+            pins: vec![0],
+            length: 0.0,
+            found: true,
+            steep: Vec::new(),
+            bridges: Vec::new(),
+        };
+        for (grid, from, to) in &self.stretches {
+            let r: Route = route(grid, *from, *to, self.way)?;
+            let shift = |list: &[[f64; 2]]| {
+                list.iter()
+                    .map(|[a, b]| [round(out.length + a), round(out.length + b)])
+                    .collect::<Vec<_>>()
+            };
+            let (steep, bridges) = (shift(&r.steep), shift(&r.bridges));
+            out.steep.extend(steep);
+            out.bridges.extend(bridges);
+            out.points.extend(r.points.iter().skip(1));
+            out.pins.push(out.points.len() - 1);
+            out.length += r.length;
+            out.found &= r.found;
+        }
+        out.points = out.points.iter().map(|p| [round(p[0]), round(p[1])]).collect();
+        out.length = length_of(&out.points).round();
+        Ok(out)
+    }
+}
+
 /// What a road's routed as: a new one when `id` is None, else that road again, keeping what's left
 /// out.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -512,6 +552,18 @@ impl Editing {
         width: f64,
         grade: f64,
     ) -> Result<Routed, String> {
+        self.routing(pins, kind, width, grade)?.work()
+    }
+
+    /// What routing a road through `pins` needs, read from the Land, to work out on another
+    /// thread with `Routing::work`, as `route_through` does.
+    pub fn routing(
+        &mut self,
+        pins: &[[f64; 2]],
+        kind: &str,
+        width: f64,
+        grade: f64,
+    ) -> Result<Routing, String> {
         let k = road_kind(kind)?;
         if pins.len() < 2 || pins.iter().flatten().any(|v| !v.is_finite()) {
             return Err("a road needs two pins or more, [x, z] each".into());
@@ -539,39 +591,23 @@ impl Editing {
             corner: k.corner * width,
             span: k.span,
         };
-        let mut out = Routed {
-            points: vec![pins[0]],
-            pins: vec![0],
-            length: 0.0,
-            found: true,
-            steep: Vec::new(),
-            bridges: Vec::new(),
-        };
-        for p in pins.windows(2) {
-            let grid = self.road_grid(p);
-            let r: Route = route(&grid, p[0], p[1], way)?;
-            let shift = |list: &[[f64; 2]]| {
-                list.iter()
-                    .map(|[a, b]| [round(out.length + a), round(out.length + b)])
-                    .collect::<Vec<_>>()
-            };
-            let (steep, bridges) = (shift(&r.steep), shift(&r.bridges));
-            out.steep.extend(steep);
-            out.bridges.extend(bridges);
-            out.points.extend(r.points.iter().skip(1));
-            out.pins.push(out.points.len() - 1);
-            out.length += r.length;
-            out.found &= r.found;
-        }
-        out.points = out.points.iter().map(|p| [round(p[0]), round(p[1])]).collect();
-        out.length = length_of(&out.points).round();
-        Ok(out)
+        let stretches = pins.windows(2).map(|p| (self.road_grid(p), p[0], p[1])).collect();
+        Ok(Routing { stretches, way })
     }
 
     /// Routes a road through `r.pins` and keeps it: a new one, a trail unless it says, its kind's
     /// width and grade unless it says; or road `r.id` again, keeping its kind, width and grade
     /// unless it says. Gives the road as kept, and how it was routed.
     pub fn route_road(&mut self, r: &RoadRoute) -> Result<(Road, Routed), String> {
+        let (kind, width, grade) = self.road_way(r)?;
+        let routed = self.route_through(&r.pins, &kind, width, grade)?;
+        let road = self.keep_routed(r, &routed)?;
+        Ok((road, routed))
+    }
+
+    /// The kind, width and grade road `r` is routed with: as it says, or else as road `r.id` has
+    /// them, or else a trail's.
+    pub fn road_way(&self, r: &RoadRoute) -> Result<(String, f64, f64), String> {
         let old = r.id.as_deref().map(|id| self.road(id)).transpose()?;
         let kind = r
             .kind
@@ -587,7 +623,15 @@ impl Editing {
             .grade
             .or_else(|| old.as_ref().map(|o| o.grade().min(k.grade)))
             .unwrap_or(k.grade);
-        let routed = self.route_through(&r.pins, &kind, width, grade)?;
+        Ok((kind, width, grade))
+    }
+
+    /// Keeps road `r` along `routed`, worked out for it with the way `road_way` gives, as
+    /// `route_road` does.
+    pub fn keep_routed(&mut self, r: &RoadRoute, routed: &Routed) -> Result<Road, String> {
+        let (kind, width, grade) = self.road_way(r)?;
+        let old = r.id.as_deref().map(|id| self.road(id)).transpose()?;
+
         let road = match old {
             Some(o) => Road {
                 kind,
@@ -611,7 +655,7 @@ impl Editing {
             }
         };
         self.put_rows(KIND, std::slice::from_ref(&road), &[])?;
-        Ok((road, routed))
+        Ok(road)
     }
 
     /// Changes road `id`'s kind, width or grade, keeping its line. A grade past its kind's is
