@@ -383,23 +383,21 @@ fn the_flow_tool_shows_where_water_runs_and_the_pits_it_fills() {
     click(&mut harness, "Flow");
     wait_for(&mut harness, Tool::Flow.tip());
     testing::wait_until_shows(&mut harness, "1 pits");
-    harness.run();
-    let shapes = harness
-        .state()
-        .shared()
-        .view
-        .as_ref()
-        .unwrap()
-        .shapes
-        .clone()
-        .unwrap();
-    let red = shapes
-        .lock()
-        .unwrap()
-        .iter()
-        .filter(|s| s.look.color[0] > 0.8 && s.look.color[1] < 0.2 && s.look.color[3] > 0.8)
-        .count();
-    assert_eq!(red, 1, "the hollow's pit marked");
+    // The pit count shows in the tool's settings and the overlay in the view, each in its own part
+    // of a frame, so it waits on the overlay too.
+    let red = |h: &egui_kittest::Harness<'_, App>| {
+        let shapes = h.state().shared().view.as_ref().and_then(|v| v.shapes.clone());
+        shapes.map_or(0, |shapes| {
+            shapes
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|s| s.look.color[0] > 0.8 && s.look.color[1] < 0.2 && s.look.color[3] > 0.8)
+                .count()
+        })
+    };
+    testing::wait_until(&mut harness, "the pit's red", "showed", |h| red(h) > 0);
+    assert_eq!(red(&harness), 1, "the hollow's pit marked");
 }
 
 /// Package `hills` needing a package of biomes, `bio`, both in a temp dir, and the folder the
