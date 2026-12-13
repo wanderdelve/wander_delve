@@ -1995,3 +1995,66 @@ fn roads_are_laid_by_their_pins_routed_kept_reshaped_and_taken_away() {
     click(&mut harness, "Undo (Ctrl+Z)");
     assert_eq!(records_saved(&mut harness, &dir, "roads").len(), 1);
 }
+
+#[test]
+fn places_are_placed_named_routed_hidden_from_the_map_and_taken_away() {
+    let dir = package();
+    let mut editing = Editing::open(dir.path(), None).unwrap();
+    let square = [
+        [1536.0, 2560.0],
+        [2560.0, 2560.0],
+        [2560.0, 3584.0],
+        [1536.0, 3584.0],
+    ];
+    editing.add_zone("Glen", &square).unwrap();
+    editing.end_stroke();
+    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
+    harness.run();
+    click(&mut harness, "Places");
+    let m = middle(&harness);
+    hold(&mut harness, m + egui::vec2(-80.0, 0.0));
+    retype(&mut harness, "Name", "Elmford");
+    retype(&mut harness, "Levels", "1-5");
+    let hubs = records_saved(&mut harness, &dir, "hubs");
+    assert_eq!(hubs.len(), 1);
+    assert_eq!(
+        (&hubs[0]["name"], &hubs[0]["type"], &hubs[0]["levels"]),
+        (
+            &serde_json::json!("Elmford"),
+            &serde_json::json!("town"),
+            &serde_json::json!([1, 5])
+        )
+    );
+    hold(&mut harness, m + egui::vec2(80.0, 0.0));
+    click_in_pane(&mut harness, "Add it to the route's end");
+    hold(&mut harness, m + egui::vec2(-80.0, 0.0));
+    click_in_pane(&mut harness, "Add it to the route's end");
+    wait_until_shows(&mut harness, "Glen's route: ");
+    let routes = records_saved(&mut harness, &dir, "routes");
+    assert_eq!(routes[0]["hubs"].as_array().unwrap().len(), 2);
+    let elmford =
+        |hubs: &[serde_json::Value]| hubs.iter().find(|h| h["name"] == "Elmford").unwrap()["at"].clone();
+    let was = elmford(&records_saved(&mut harness, &dir, "hubs"));
+    drag(
+        &mut harness,
+        m + egui::vec2(-80.0, 0.0),
+        m + egui::vec2(-80.0, 40.0),
+    );
+    let now = elmford(&records_saved(&mut harness, &dir, "hubs"));
+    assert!(
+        now[1].as_f64().unwrap() < was[1].as_f64().unwrap() - 20.0,
+        "dragged toward the camera: {was} to {now}"
+    );
+    click(&mut harness, "Kind");
+    click(&mut harness, "dungeons");
+    hold(&mut harness, m + egui::vec2(0.0, -60.0));
+    click_in_pane(&mut harness, "Shows on the player's map");
+    let dungeons = records_saved(&mut harness, &dir, "dungeons");
+    assert_eq!(
+        (&dungeons[0]["kind"], &dungeons[0]["shown"]),
+        (&serde_json::json!("dungeon"), &serde_json::json!(false))
+    );
+    harness.key_press(egui::Key::Delete);
+    harness.run();
+    assert!(records_saved(&mut harness, &dir, "dungeons").is_empty());
+}
