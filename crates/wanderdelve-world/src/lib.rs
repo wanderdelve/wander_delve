@@ -368,9 +368,8 @@ impl World {
     /// One continent's zones and named locations, as `read` reads them, for a client's map.
     pub fn zones_in(source: &Source, continent: &str) -> (Vec<zones::Zone>, Vec<zones::Location>) {
         let keys = [continent.to_string()];
-        let areas = areas::read_areas(source, &keys);
         let mut zones = zones::read_zones(source, &keys);
-        let mut locations = zones::read_locations(source, &keys, &areas);
+        let mut locations = zones::read_locations(source, &keys);
         (
             zones.remove(continent).unwrap_or_default(),
             locations.remove(continent).unwrap_or_default(),
@@ -583,7 +582,7 @@ impl World {
             items: Arc::new(library),
             loot_tables,
             profession_drops,
-            locations: zones::read_locations(&source, &keys, &areas),
+            locations: zones::read_locations(&source, &keys),
             areas,
             factions: factions::read_factions(&source),
             dialogues: dialogues::read_dialogues(&source),

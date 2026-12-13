@@ -122,20 +122,16 @@ pub fn location_at(locations: &[Location], x: f64, z: f64) -> Option<&Location> 
     locations.iter().find(|l| in_polygon(&l.points, [x, z]))
 }
 
-/// Each continent's named locations, from its layout.json, with their outlines and regions from
-/// its areas, leaving out any without a name or an outline.
-pub(crate) fn read_locations(
-    source: &Source,
-    continents: &[String],
-    areas: &BTreeMap<String, Vec<crate::areas::Area>>,
-) -> BTreeMap<String, Vec<Location>> {
+/// Each continent's named locations, from its locations records, each with its outline and its
+/// region's, leaving out any without a name or an outline.
+pub(crate) fn read_locations(source: &Source, continents: &[String]) -> BTreeMap<String, Vec<Location>> {
     #[derive(Deserialize, Default)]
-    #[serde(default, rename_all = "camelCase")]
+    #[serde(default)]
     struct Own {
         id: String,
         name: String,
-        area: String,
-        region_area: String,
+        points: Vec<[f64; 2]>,
+        region: Vec<[f64; 2]>,
     }
     #[derive(Deserialize, Default)]
     #[serde(default)]
@@ -148,26 +144,17 @@ pub(crate) fn read_locations(
         let Ok(layout) = serde_json::from_value::<Layout>(lists) else {
             continue;
         };
-        let outline = |id: &str| -> Vec<[f64; 2]> {
-            areas
-                .get(c)
-                .and_then(|list| list.iter().find(|a| !id.is_empty() && a.id == id))
-                .map(|a| a.points.clone())
-                .unwrap_or_default()
-        };
-        let mut list = Vec::new();
-        for l in layout.locations {
-            let points = outline(&l.area);
-            if l.id.is_empty() || l.name.is_empty() || points.len() < 3 {
-                continue;
-            }
-            list.push(Location {
-                region: outline(&l.region_area),
+        let list: Vec<Location> = layout
+            .locations
+            .into_iter()
+            .filter(|l| !l.id.is_empty() && !l.name.is_empty() && l.points.len() >= 3)
+            .map(|l| Location {
                 id: l.id,
                 name: l.name,
-                points,
-            });
-        }
+                points: l.points,
+                region: l.region,
+            })
+            .collect();
         if !list.is_empty() {
             out.insert(c.clone(), list);
         }
@@ -210,5 +197,28 @@ mod tests {
             Some("zone0002")
         );
         assert!(zone_at(main, 500.0, 50.0).is_none());
+    }
+
+    #[test]
+    fn locations_hold_their_own_outlines_and_regions() {
+        let (_dir, files) = TestWorld::new("{}", &["main"])
+            .land(
+                "main",
+                "locations",
+                r#"[
+                {"id": "inn", "name": "Inn", "points": [[10,10],[20,10],[20,20]], "region": [[0,0],[50,0],[50,50]]},
+                {"id": "mill", "points": [[60,60],[70,60],[70,70]]},
+                {"id": "well", "name": "Well", "points": [[0,0],[1,1]]}]"#,
+            )
+            .source();
+        let locations = read_locations(&files, &["main".to_string()]);
+        let main = &locations["main"];
+        assert_eq!(main.len(), 1, "a name and an outline of three corners");
+        assert_eq!(main[0].region.len(), 3);
+        assert_eq!(location_at(main, 18.0, 12.0).map(|l| l.id.as_str()), Some("inn"));
+        assert!(
+            location_at(main, 40.0, 5.0).is_none(),
+            "in its region, not its outline"
+        );
     }
 }

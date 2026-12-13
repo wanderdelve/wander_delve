@@ -241,10 +241,10 @@
       "type": "array",
       "items": {
         "type": "object",
-        "description": "A named place in a zone, the heart of one of its regions. Play names it as you walk into it. Locations never overlap. Its outline and its region's are areas in the continent's regions.json.",
+        "description": "A named place in a zone, the heart of one of its regions. Play names it as you walk into it. Locations never overlap. It holds its own outline and its region's.",
         "required": [
           "id",
-          "area"
+          "points"
         ],
         "properties": {
           "id": {
@@ -254,13 +254,21 @@
             "type": "string",
             "description": "What play calls it. Play leaves out one without a name."
           },
-          "area": {
-            "$ref": "common.schema.json#/$defs/id",
-            "description": "The id of the area in the continent's regions.json that outlines it."
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/point"
+            },
+            "description": "The location's outline's corners.",
+            "minItems": 3
           },
-          "regionArea": {
-            "$ref": "common.schema.json#/$defs/id",
-            "description": "The id of the area in the continent's regions.json that outlines its region, the land round it it stands for, grown over the land so its zone's regions cover the zone."
+          "region": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/point"
+            },
+            "description": "Its region's outline's corners: the land round it it stands for, grown over the land so its zone's regions cover the zone.",
+            "minItems": 3
           },
           "score": {
             "$ref": "common.schema.json#/$defs/scoreRef",

@@ -68,19 +68,11 @@ fn places() -> Package {
         "main",
         "locations",
         &[
-            json!({"id": "inn", "name": "Inn", "area": "inn-area", "regionArea": "inn-region",
+            json!({"id": "inn", "name": "Inn", "points": [[10, 10], [20, 10], [20, 20], [10, 20]],
+                "region": [[0, 0], [50, 0], [50, 50], [0, 50]],
                 "score": "hearth", "regionScore": "stock-music:market-town"}),
-            json!({"id": "mill", "name": "Mill", "area": "mill-area", "score": "none"}),
-        ],
-    );
-    add(
-        &mut world,
-        "main",
-        "regions",
-        &[
-            json!({"id": "inn-area", "points": [[10, 10], [20, 10], [20, 20], [10, 20]]}),
-            json!({"id": "inn-region", "points": [[0, 0], [50, 0], [50, 50], [0, 50]]}),
-            json!({"id": "mill-area", "points": [[60, 60], [70, 60], [70, 70], [60, 70]]}),
+            json!({"id": "mill", "name": "Mill", "points": [[60, 60], [70, 60], [70, 70], [60, 70]],
+                "score": "none"}),
         ],
     );
     add(
