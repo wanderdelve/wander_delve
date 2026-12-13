@@ -14,10 +14,11 @@ use wanderdelve_world::World;
 fn goblins() -> Arc<World> {
     package_world(
         r#"{"levelCap": 20,
-        "origins": [{"origin": "stock-system:human", "spawns": [{"continent": "main", "at": [100, 200]}]}]}"#,
+        "origins": [{"origin": "stock-system:human", "arrivals": ["start"]}]}"#,
         &["main"],
         &[
             ("classes", "frst0001", FROST),
+            ("main/arrivals", "start", r#"{"id": "start", "at": [100, 200]}"#),
             (
                 "creatures",
                 "gobl0001",

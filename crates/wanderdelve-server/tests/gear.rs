@@ -47,9 +47,9 @@ fn last_of<'a>(heard: &'a [serde_json::Value], t: &str) -> &'a serde_json::Value
 async fn a_bot_equips_and_uses_what_its_given() {
     let (dir, world) = support::package_world(
         r#"{"classes": ["stock-system:knight"],
-            "origins": [{"origin": "stock-system:human", "spawns": [{"continent": "main", "at": [10, 20]}]}]}"#,
+            "origins": [{"origin": "stock-system:human", "arrivals": ["start"]}]}"#,
         &["main"],
-        &[],
+        &[("main/arrivals", "start", r#"{"id": "start", "at": [10, 20]}"#)],
     );
     let path = dir.path().join("saves.sqlite");
     let saves = Saves::open(&path).unwrap();

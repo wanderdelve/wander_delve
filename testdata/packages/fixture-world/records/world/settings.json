@@ -2,12 +2,7 @@
   "origins": [
     {
       "origin": "stock-system:human",
-      "spawns": [
-        {
-          "continent": "main",
-          "at": [256, 51.2]
-        }
-      ]
+      "arrivals": ["start"]
     }
   ],
   "name": "Fixture"

@@ -10,6 +10,6 @@ fn main() {
         w.level_cap
     );
     for o in &w.origins {
-        println!("  {} starts at {:?}", o.origin, o.spawns);
+        println!("  {} starts at {:?}", o.origin, o.starts);
     }
 }

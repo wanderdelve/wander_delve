@@ -331,17 +331,14 @@ pub fn roads_of(source: &wanderdelve_world::source::Source, continent: &str) -> 
         .collect()
 }
 
-/// Where new characters start on `continent`, from the world's origins, [x, z] in feet.
+/// Where new characters start on `continent`, from the arrivals the world's origins pick, [x, z]
+/// in feet.
 pub fn spawns_of(source: &wanderdelve_world::source::Source, continent: &str) -> Vec<[f64; 2]> {
-    let info = source.settings();
-    let Some(origins) = info["origins"].as_array() else {
-        return Vec::new();
-    };
-    origins
+    wanderdelve_world::World::origins_in(source)
+        .offered
         .iter()
-        .filter_map(|o| o["spawns"].as_array())
-        .flatten()
-        .filter(|s| s["continent"].as_str() == Some(continent))
-        .filter_map(|s| Some([s["at"][0].as_f64()?, s["at"][1].as_f64()?]))
+        .flat_map(|o| &o.starts)
+        .filter(|s| s.continent == continent)
+        .map(|s| s.at)
         .collect()
 }

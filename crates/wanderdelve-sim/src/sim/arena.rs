@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use wanderdelve_ground::{Result, Sample};
 use wanderdelve_nav::NavGround;
-use wanderdelve_world::{Continent, Levels, OfferedOrigin, Placed, Spawn, Spot, World};
+use wanderdelve_world::{Arrival, Continent, Levels, OfferedOrigin, Placed, Spot, World};
 
 use super::{Setup, Unit};
 
@@ -105,7 +105,7 @@ impl Setup {
         let at = self.start();
         w.origins = vec![OfferedOrigin {
             origin: "stock-system:human".into(),
-            spawns: vec![Spawn {
+            starts: vec![Arrival {
                 continent: ARENA.into(),
                 at: [at[0], at[2]],
                 yaw: 0.0,

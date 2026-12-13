@@ -132,8 +132,7 @@ impl Server {
         let mut world = wanderdelve_source::testing::bare();
         // Alone, so it hands out one package.
         world.manifest.dependencies.clear();
-        let origins = serde_json::json!([{"origin": "stock-system:human", "spawns": [{"continent": "main", "at": [10, 20]}]}]);
-        wanderdelve_source::testing::set_setting(&mut world, "origins", origins);
+        wanderdelve_source::testing::set_starts(&mut world, "stock-system:human", &[("main", [10.0, 20.0])]);
         Server::of_world(&mut world)
     }
 

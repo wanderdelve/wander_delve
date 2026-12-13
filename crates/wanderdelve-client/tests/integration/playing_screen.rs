@@ -242,10 +242,9 @@ fn knights_world() -> Package {
 
 /// A World of sea, with the stock humans and knights.
 fn knights_at_sea() -> Package {
-    use wanderdelve_source::testing::set_setting;
+    use wanderdelve_source::testing::{set_setting, set_starts};
     let mut world = wanderdelve_source::testing::bare();
-    let origins = serde_json::json!([{"origin": "stock-system:human", "spawns": [{"continent": "main", "at": [10, 20]}]}]);
-    set_setting(&mut world, "origins", origins);
+    set_starts(&mut world, "stock-system:human", &[("main", [10.0, 20.0])]);
     set_setting(&mut world, "classes", serde_json::json!(["stock-system:knight"]));
     world
 }
@@ -590,8 +589,7 @@ fn enter_alone_as_a_knight() -> (tempfile::TempDir, Harness<'static, App>, AppWo
 /// The fixture World for knights, with humans arriving away from the goblins.
 fn quiet_knights_world() -> Package {
     let mut world = knights_world();
-    let origins = serde_json::json!([{"origin": "stock-system:human", "spawns": [{"continent": "main", "at": [150, 150]}]}]);
-    wanderdelve_source::testing::set_setting(&mut world, "origins", origins);
+    wanderdelve_source::testing::set_starts(&mut world, "stock-system:human", &[("main", [150.0, 150.0])]);
     world
 }
 

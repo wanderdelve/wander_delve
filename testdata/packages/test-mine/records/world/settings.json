@@ -2,12 +2,7 @@
   "origins": [
     {
       "origin": "stock-system:human",
-      "spawns": [
-        {
-          "continent": "main",
-          "at": [-326, 3340]
-        }
-      ]
+      "arrivals": ["start"]
     }
   ],
   "name": "Cane"

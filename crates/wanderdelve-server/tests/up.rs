@@ -17,9 +17,9 @@ struct Server {
     _dir: tempfile::TempDir,
 }
 
-/// The settings of a world of sea, humans spawning in it, its one Land main.
+/// The settings of a world of sea, humans arriving in it, its one Land main.
 const PLAIN: &str = r#"{
-    "origins": [{"origin": "stock-system:human", "spawns": [{"continent": "main", "at": [10, 20]}]}]}"#;
+    "origins": [{"origin": "stock-system:human", "arrivals": ["start"]}]}"#;
 
 async fn start() -> Server {
     start_in(PLAIN).await
@@ -38,7 +38,8 @@ async fn start_taking(world: &str, max: usize) -> Server {
 /// That server, its save file set up by `setup` first.
 async fn start_with(world: &str, max: usize, setup: impl FnOnce(&wanderdelve_saves::Saves)) -> Server {
     // The save file sits beside the World's folder, not in it, as the World's files are hashed.
-    let (dir, world) = support::package_world(world, &["main"], &[]);
+    let start = ("main/arrivals", "start", r#"{"id": "start", "at": [10, 20]}"#);
+    let (dir, world) = support::package_world(world, &["main"], &[start]);
     let saves = wanderdelve_saves::Saves::open(dir.path().join("saves.sqlite")).unwrap();
     setup(&saves);
     for (id, name) in [(1, "Ada"), (2, "Bob")] {
@@ -157,7 +158,7 @@ async fn refuses_a_name_it_doesnt_know_and_drops_a_bad_message() {
 /// A world whose humans can be knights, and nothing else.
 const KNIGHTS: &str = r#"{
     "classes": ["stock-system:knight", "stock-system:monk"],
-    "origins": [{"origin": "stock-system:human", "classes": ["stock-system:knight"], "spawns": [{"continent": "main", "at": [10, 20]}]}]}"#;
+    "origins": [{"origin": "stock-system:human", "classes": ["stock-system:knight"], "arrivals": ["start"]}]}"#;
 
 async fn send(ws: &mut Ws, text: &str) {
     ws.send(Message::Text(text.into())).await.unwrap();

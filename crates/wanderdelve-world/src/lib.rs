@@ -190,13 +190,12 @@ pub struct Continent {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct OfferedOrigin {
     pub origin: String,
-    /// Where its characters can start, from the Lands' arrivals it names, or else the places the
-    /// settings give it.
-    #[serde(default)]
-    pub spawns: Vec<Spawn>,
     /// The arrivals it starts characters at, by id, another package's Land's as `<slug>:<id>`.
     #[serde(default)]
     pub arrivals: Vec<String>,
+    /// Those arrivals, as the Lands keep them, in that order, leaving out any there isn't.
+    #[serde(skip)]
+    pub starts: Vec<Arrival>,
     /// The classes its characters can take; every class when empty.
     #[serde(default)]
     pub classes: Vec<String>,
@@ -239,7 +238,7 @@ pub const PLACE_SPREAD_FT: f64 = 12.0;
 /// Where characters start: a continent, a place on it, in feet, `[x, z]`, the way they face, and
 /// its name, if it has one.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
-pub struct Spawn {
+pub struct Arrival {
     pub continent: String,
     pub at: [f64; 2],
     #[serde(default)]
@@ -250,7 +249,7 @@ pub struct Spawn {
 
 /// The arrivals each Land keeps in its `arrivals` records, `{id, name, at, yaw}`, by id as the
 /// World sees it: another package's Land's as `<slug>:<id>`. One that doesn't read is left out.
-fn land_arrivals(source: &Source) -> BTreeMap<String, Spawn> {
+fn land_arrivals(source: &Source) -> BTreeMap<String, Arrival> {
     #[derive(Deserialize)]
     struct Kept {
         #[serde(default)]
@@ -264,7 +263,7 @@ fn land_arrivals(source: &Source) -> BTreeMap<String, Spawn> {
         for (id, v) in source.land_records(&land.continent, "arrivals") {
             match serde_json::from_value::<Kept>(v) {
                 Ok(a) => {
-                    let spawn = Spawn {
+                    let spawn = Arrival {
                         continent: land.continent.clone(),
                         at: a.at,
                         yaw: a.yaw,
@@ -279,15 +278,15 @@ fn land_arrivals(source: &Source) -> BTreeMap<String, Spawn> {
     out
 }
 
-/// Gives each origin that names arrivals those arrivals as where its characters start, in the
-/// order it names them, leaving out any there isn't.
+/// Gives each origin the arrivals it names as where its characters start, in the order it names
+/// them, leaving out any there isn't.
 fn arrive(source: &Source, origins: &mut [OfferedOrigin]) {
     if origins.iter().all(|o| o.arrivals.is_empty()) {
         return;
     }
     let arrivals = land_arrivals(source);
-    for o in origins.iter_mut().filter(|o| !o.arrivals.is_empty()) {
-        o.spawns = o
+    for o in origins.iter_mut() {
+        o.starts = o
             .arrivals
             .iter()
             .filter_map(|id| {
@@ -454,7 +453,7 @@ impl World {
         let mut origins = info.origins.unwrap_or_default();
         arrive(&source, &mut origins);
         for o in &mut origins {
-            o.spawns
+            o.starts
                 .retain(|s| info.continents.iter().any(|c| c.key == s.continent));
         }
         let level_cap = if info.level_cap > 0 {
@@ -721,13 +720,13 @@ impl World {
     /// Where a character of an origin starts: the spawn `start` names, by its place in the origin's
     /// list, or the first. A character with no origin starts at the first origin's first spawn. None
     /// when the world doesn't offer the origin or hasn't that spawn.
-    pub fn spawn_of(&self, origin: &str, start: Option<i64>) -> Option<&Spawn> {
+    pub fn spawn_of(&self, origin: &str, start: Option<i64>) -> Option<&Arrival> {
         if origin.is_empty() {
-            return self.origins.iter().find_map(|o| o.spawns.first());
+            return self.origins.iter().find_map(|o| o.starts.first());
         }
         let o = self.origins.iter().find(|o| o.origin == origin)?;
         let i = usize::try_from(start.unwrap_or(0)).ok()?;
-        o.spawns.get(i)
+        o.starts.get(i)
     }
 
     fn played_as<'a>(&'a self, origin: &'a str) -> &'a str {
@@ -776,11 +775,6 @@ mod tests {
     /// Settings that don't read as a world's.
     const BAD_SETTINGS: &str = r#"{"origins": 5, "classes": 5}"#;
 
-    /// A World with settings `json` and Lands main and isle, read.
-    fn world(json: &str) -> World {
-        TestWorld::new(json, &["main", "isle"]).open()
-    }
-
     /// The content of a World with settings `json` and no Lands.
     fn source(json: &str) -> (tempfile::TempDir, Source) {
         TestWorld::new(json, &[]).source()
@@ -788,10 +782,20 @@ mod tests {
 
     const TWO_ORIGINS: &str = r#"{"name": "Test", "levelCap": 99,
         "origins": [
-            {"origin": "stock-system:human", "spawns": [{"continent": "main", "at": [1, 2]}, {"continent": "gone", "at": [0, 0]},
-                {"continent": "isle", "at": [3, 4]}], "classes": ["stock-system:knight"]},
-            {"origin": "stock-system:elf", "spawns": [{"continent": "isle", "at": [5, 6], "yaw": 1.5}]}
+            {"origin": "stock-system:human", "arrivals": ["m1", "gone", "i1"], "classes": ["stock-system:knight"]},
+            {"origin": "stock-system:elf", "arrivals": ["i2"]}
         ]}"#;
+
+    /// A World of TWO_ORIGINS, Lands main and isle, and the arrivals they pick.
+    fn two_origins() -> TestWorld {
+        TestWorld::new(TWO_ORIGINS, &["main", "isle"])
+            .land("main", "arrivals", r#"[{"id": "m1", "at": [1, 2]}]"#)
+            .land(
+                "isle",
+                "arrivals",
+                r#"[{"id": "i1", "at": [3, 4]}, {"id": "i2", "at": [5, 6], "yaw": 1.5}]"#,
+            )
+    }
 
     #[test]
     fn reads_just_a_worlds_classes() {
@@ -906,7 +910,7 @@ mod tests {
 
     #[test]
     fn reads_the_json_of_the_origins_offered_as_the_world_changes_them() {
-        let (_dir, files) = TestWorld::new(TWO_ORIGINS, &["main", "isle"])
+        let (_dir, files) = two_origins()
             .record(
                 "origins",
                 "our-elf",
@@ -922,21 +926,21 @@ mod tests {
 
     #[test]
     fn reads_settings_of() {
-        let w = world(TWO_ORIGINS);
+        let w = two_origins().open();
         assert_eq!(w.name, "Test");
         assert_eq!(w.level_cap, MAX_LEVEL);
         assert!(w.has_continent("isle"));
         assert!(!w.has_continent("gone"));
         assert_eq!(
-            w.origins[0].spawns.len(),
+            w.origins[0].starts.len(),
             2,
-            "the spawn on a continent there isn't is left out"
+            "the arrival there isn't is left out"
         );
     }
 
     #[test]
     fn finds_where_characters_start() {
-        let w = world(TWO_ORIGINS);
+        let w = two_origins().open();
         assert_eq!(w.spawn_of("stock-system:human", None).unwrap().at, [1.0, 2.0]);
         assert_eq!(w.spawn_of("stock-system:human", Some(1)).unwrap().at, [3.0, 4.0]);
         assert_eq!(w.spawn_of("stock-system:human", Some(2)), None);
@@ -954,9 +958,9 @@ mod tests {
 
     #[test]
     fn reads_just_a_worlds_origins_and_plays_them_as_the_world_does() {
-        let (_dir, files) = TestWorld::new(TWO_ORIGINS, &["main", "isle"]).source();
+        let (_dir, files) = two_origins().source();
         let origins = World::origins_in(&files);
-        let w = world(TWO_ORIGINS);
+        let w = two_origins().open();
         for origin in ["stock-system:elf", "stock-system:human", "", "stock/orc"] {
             let id = |o: Option<Origin>| o.map(|o| o.id);
             assert_eq!(id(origins.made_as(origin)), id(w.made_as(origin)), "{origin}");
@@ -970,7 +974,7 @@ mod tests {
 
     #[test]
     fn says_which_origins_and_classes_it_allows() {
-        let w = world(TWO_ORIGINS);
+        let w = two_origins().open();
         assert!(w.offers("stock-system:elf"));
         assert!(!w.offers("stock/orc"));
         assert!(w.allows("stock-system:human", "stock-system:knight"));
@@ -1010,9 +1014,8 @@ mod tests {
     fn origins_start_at_the_arrivals_they_pick_from_the_lands() {
         let w = TestWorld::new(
             r#"{"origins": [
-                {"origin": "stock-system:human", "arrivals": ["dock", "gate", "gone"],
-                 "spawns": [{"continent": "main", "at": [1, 2]}]},
-                {"origin": "stock-system:elf", "spawns": [{"continent": "main", "at": [3, 4]}]}]}"#,
+                {"origin": "stock-system:human", "arrivals": ["dock", "gate", "gone"]},
+                {"origin": "stock-system:elf", "arrivals": ["cove"]}]}"#,
             &["main", "isle"],
         )
         .land(
@@ -1026,7 +1029,7 @@ mod tests {
             r#"[{"id": "dock", "at": [5, 6]}, {"id": "cove", "at": [7, 8]}]"#,
         )
         .open();
-        let human = &w.origins[0].spawns;
+        let human = &w.origins[0].starts;
         let picked: Vec<(&str, [f64; 2], &str)> = human
             .iter()
             .map(|s| (s.continent.as_str(), s.at, s.name.as_str()))
@@ -1040,17 +1043,13 @@ mod tests {
             w.spawn_of("stock-system:human", Some(1)).unwrap().name,
             "North Gate"
         );
-        assert_eq!(
-            w.origins[1].spawns[0].at,
-            [3.0, 4.0],
-            "one naming none keeps its own places"
-        );
+        assert_eq!(w.origins[1].starts[0].at, [7.0, 8.0]);
     }
 
     #[test]
     fn reads_classes_origins_and_dummies() {
         let w = TestWorld::new(
-            r#"{"origins": [{"origin": "stock-system:human", "spawns": [{"continent": "main", "at": [1, 2]}]}],
+            r#"{"origins": [{"origin": "stock-system:human", "arrivals": ["start"]}],
                 "classes": ["stock-system:knight", "stock/nope", "stock-system:knight"],
                 "dummies": [{"id": "d1", "continent": "main", "at": [10, 20]}],
                 "professions": {"tailoring": "stock-system:tailoring"}}"#,
@@ -1062,7 +1061,11 @@ mod tests {
             r#"{"id": "mine", "name": "Mine", "abilities": [{"id": "jab", "name": "Jab"}]}"#,
         )
         .record("classes", "bad", r#"{"id": "bad", "abilities": "none"}"#)
-        .land("main", "graveyards", r#"[{"id": "g2", "name": "Hill", "at": [7, 8]}]"#)
+        .land(
+            "main",
+            "graveyards",
+            r#"[{"id": "g2", "name": "Hill", "at": [7, 8]}]"#,
+        )
         .open();
         let ids: Vec<&str> = w.classes.iter().map(|c| c.id.as_str()).collect();
         assert_eq!(ids, vec!["mine", "stock-system:knight"]);

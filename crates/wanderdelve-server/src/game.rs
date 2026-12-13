@@ -158,7 +158,7 @@ pub struct Player {
     dead: bool,
     ghost: bool,
     corpse: Option<wanderdelve_combat::death::Corpse>,
-    /// Its origin's spawn, which serves as a graveyard on a continent with none: continent, x, z.
+    /// Its origin's arrival, which serves as a graveyard on a continent with none: continent, x, z.
     spawn: Option<(String, [f64; 2])>,
     /// When it last looted each lootable object, by its looted key.
     looted: HashMap<String, Time>,
@@ -1268,10 +1268,21 @@ pub(crate) mod tests {
     pub(crate) fn world_with(dummies: &str) -> Arc<World> {
         let settings = format!(
             r#"{{"levelCap": 20,
-            "origins": [{{"origin": "stock-system:human", "spawns": [{{"continent": "main", "at": [100, 200], "yaw": 1.25}}]}}],
+            "origins": [{{"origin": "stock-system:human", "arrivals": ["start"]}}],
             "dummies": {dummies}}}"#
         );
-        package_world(&settings, &["main", "isle"], &[("classes", "frst0001", FROST)])
+        package_world(
+            &settings,
+            &["main", "isle"],
+            &[
+                ("classes", "frst0001", FROST),
+                (
+                    "main/arrivals",
+                    "start",
+                    r#"{"id": "start", "at": [100, 200], "yaw": 1.25}"#,
+                ),
+            ],
+        )
     }
 
     /// A World of these settings, these Lands, empty but for

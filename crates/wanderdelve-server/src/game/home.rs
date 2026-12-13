@@ -68,7 +68,7 @@ impl Game {
         }
     }
 
-    /// Where player `id` goes home to: its home innkeeper, or its origin's spawn when it has none
+    /// Where player `id` goes home to: its home innkeeper, or its origin's arrival when it has none
     /// or the world no longer has it, as a continent, x and z, how far round it arrivals spread,
     /// and whether it's the home. None with neither, or no such player.
     pub(super) fn home_or_spawn(&self, id: i64) -> Option<(String, f64, f64, f64, bool)> {
@@ -86,7 +86,7 @@ impl Game {
         }
     }
 
-    /// Takes a player to its home innkeeper, or its origin's spawn when it has none or the world
+    /// Takes a player to its home innkeeper, or its origin's arrival when it has none or the world
     /// no longer has it. With neither, it stays put and is told.
     pub(super) fn go_home(&mut self, id: i64) {
         if self.player(id).is_none() {

@@ -125,6 +125,30 @@ pub fn own_kind(world: &mut Package, id: &str, definition: serde_json::Value) {
     own_object(world, id, serde_json::json!({ "name": id }), definition);
 }
 
+/// Has World `world` offer only origin `origin`, its characters starting at `starts`, each a Land
+/// and [x, z] in feet: an arrival on that Land, `start<n>`, made where the Land has none of that
+/// id, and the Land made where the World has none.
+pub fn set_starts(world: &mut Package, origin: &str, starts: &[(&str, [f64; 2])]) {
+    let mut ids = Vec::new();
+    for (n, (land, at)) in starts.iter().enumerate() {
+        let id = format!("start{n}");
+        let land = world
+            .lands
+            .entry(land.to_string())
+            .or_insert_with(|| crate::Land::new(land).expect("its Land"));
+        let serde_json::Value::Object(record) = serde_json::json!({ "id": id, "at": at }) else {
+            unreachable!("an object")
+        };
+        land.records.insert("arrivals", &id, record).expect("its arrival");
+        ids.push(id);
+    }
+    set_setting(
+        world,
+        "origins",
+        serde_json::json!([{ "origin": origin, "arrivals": ids }]),
+    );
+}
+
 /// Sets World `world`'s setting `field` to `value`.
 pub fn set_setting(world: &mut Package, field: &str, value: serde_json::Value) {
     let settings = world.records.get_mut("world", "settings").expect("its settings");

@@ -26,7 +26,7 @@ impl Game {
             g.start_warming();
         }
         for origin in &self.world.origins {
-            for s in &origin.spawns {
+            for s in &origin.starts {
                 if let Some(g) = self.grounds().get(&s.continent) {
                     g.warm(s.at[0], s.at[1], WARM_FT);
                 }

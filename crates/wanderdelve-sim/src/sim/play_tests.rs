@@ -11,7 +11,7 @@ use wanderdelve_protocol::messages::{ClientMessage, ServerMessage};
 use wanderdelve_protocol::rails::{Character, Position};
 use wanderdelve_rules::rotation;
 use wanderdelve_server::game::sim::{SimConn, SimGame, SimSetup};
-use wanderdelve_world::{Continent, OfferedOrigin, Spawn};
+use wanderdelve_world::{Arrival, Continent, OfferedOrigin};
 
 use super::tests::{boar, fixture};
 use super::*;
@@ -261,7 +261,7 @@ fn a_bot_walks_round_a_wall_and_in_by_the_door() {
     w.graveyards.clear();
     w.origins = vec![OfferedOrigin {
         origin: "stock-system:human".into(),
-        spawns: vec![Spawn {
+        starts: vec![Arrival {
             continent: ARENA.into(),
             at: [60.0, 0.0],
             yaw: 0.0,

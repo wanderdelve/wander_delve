@@ -160,8 +160,8 @@ pub fn details(world: &World, land: &str, circle: Circle) -> Result<Value, Strin
         places.push(("training dummy", d.id.clone(), String::new(), d.at));
     }
     for o in &world.origins {
-        for s in o.spawns.iter().filter(|s| s.continent == land) {
-            places.push(("origin's spawn", o.origin.clone(), String::new(), s.at));
+        for s in o.starts.iter().filter(|s| s.continent == land) {
+            places.push(("origin's arrival", o.origin.clone(), String::new(), s.at));
         }
     }
     let places: Vec<Value> = places
