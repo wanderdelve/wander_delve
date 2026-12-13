@@ -1,8 +1,8 @@
-//! The Zones tool's clicks and drags, apart from the screen. Each zone is a closed outline that
-//! never overlaps another. A click outside every zone, or on an outline's edge, starts drawing one;
-//! its points snap to zones' and locations' points and edges, two clicks on the same outline trace
-//! along it, and a click on its first point, or Enter, closes it. A click in a zone picks it; the
-//! picked zone's points drag, a press on its edge adds a point there, and a point clicked can be
+//! Drawing outlines that never overlap, apart from the screen, as the Zones and Locations tools
+//! do. A click outside every outline of its own kind, or on an outline's edge, starts drawing
+//! one; its points snap to every outline's points and edges, two clicks on the same outline trace
+//! along it, and a click on its first point, or Enter, closes it. A click in one picks it; the
+//! picked one's points drag, a press on its edge adds a point there, and a point clicked can be
 //! taken away. Labelling a stretch of its edge takes two clicks on it.
 
 use wanderdelve_edit::outlines::{inside, on_outline, perimeter, trace_along};
@@ -14,20 +14,20 @@ pub const SNAP_PX: f32 = 10.0;
 /// How far the pointer moves before a press on a point drags it, points.
 const DRAG_PX: f32 = 3.0;
 
-/// The outlines on the Land: its zones, by id, then its locations'.
+/// The outlines on the Land: those of the tool's own kind, by id, then the others it snaps to.
 #[derive(Clone, Debug, Default)]
 pub struct Outlines {
-    pub zones: Vec<(String, Vec<[f64; 2]>)>,
-    pub locations: Vec<Vec<[f64; 2]>>,
+    pub own: Vec<(String, Vec<[f64; 2]>)>,
+    pub others: Vec<Vec<[f64; 2]>>,
 }
 
 impl Outlines {
     fn all(&self) -> impl Iterator<Item = &Vec<[f64; 2]>> {
-        self.zones.iter().map(|(_, p)| p).chain(&self.locations)
+        self.own.iter().map(|(_, p)| p).chain(&self.others)
     }
 
-    fn zone(&self, id: &str) -> Option<&Vec<[f64; 2]>> {
-        self.zones.iter().find(|(z, _)| z == id).map(|(_, p)| p)
+    fn outline(&self, id: &str) -> Option<&Vec<[f64; 2]>> {
+        self.own.iter().find(|(z, _)| z == id).map(|(_, p)| p)
     }
 }
 
@@ -90,15 +90,15 @@ fn along_segment(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> (f32, f32) {
 /// What a click, drag, release or key does to the Land.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Act {
-    /// Keeps a zone drawn round these points.
+    /// Keeps an outline drawn round these points.
     Add(Vec<[f64; 2]>),
-    /// Gives zone `id` this outline.
+    /// Gives outline `id` these points.
     Reshape(String, Vec<[f64; 2]>),
-    /// Labels the stretch of zone `id`'s edge from one spot to another, the way its points run.
+    /// Labels the stretch of outline `id`'s edge from one spot to another, the way its points run.
     Stretch(String, [f64; 2], [f64; 2]),
 }
 
-/// A point of the picked zone held: which, where the press was, and whether it's moved.
+/// A point of the picked outline held: which, where the press was, and whether it's moved.
 #[derive(Clone, Debug)]
 struct Grab {
     point: usize,
@@ -108,22 +108,22 @@ struct Grab {
 
 /// The tool's state.
 #[derive(Default)]
-pub struct ZoneTool {
-    /// The zone picked, and its point picked.
+pub struct OutlineTool {
+    /// The outline picked, and its point picked.
     pub picked: Option<String>,
     pub point: Option<usize>,
     /// The outline being drawn, and where its last point snapped.
     pub draft: Option<Vec<[f64; 2]>>,
     last_snap: Option<Snap>,
     grab: Option<Grab>,
-    /// The picked zone's outline as it's being dragged.
+    /// The picked outline's points as it's being dragged.
     pub moving: Option<Vec<[f64; 2]>>,
     /// Labelling a stretch: Some(None) till its first spot's clicked, then Some(that spot).
     pub stretching: Option<Option<[f64; 2]>>,
 }
 
-impl ZoneTool {
-    /// Picks zone `id`, or none.
+impl OutlineTool {
+    /// Picks outline `id`, or none.
     pub fn pick(&mut self, id: Option<String>) {
         self.picked = id;
         self.point = None;
@@ -132,21 +132,26 @@ impl ZoneTool {
         self.moving = None;
     }
 
-    /// Starts labelling a stretch of the picked zone's edge.
+    /// Starts labelling a stretch of the picked outline's edge.
     pub fn start_stretch(&mut self) {
         if self.picked.is_some() {
             self.stretching = Some(None);
         }
     }
 
-    /// The spot on the picked zone's edge nearest `px` on the screen, within SNAP_PX.
+    /// The spot on the picked outline's edge nearest `px` on the screen, within SNAP_PX.
     pub fn edge_spot(&self, outlines: &Outlines, px: [f32; 2], view: &dyn View) -> Option<[f64; 2]> {
         let id = self.picked.as_ref()?;
         let mine = Outlines {
-            zones: vec![(id.clone(), outlines.zone(id)?.clone())],
-            locations: Vec::new(),
+            own: vec![(id.clone(), outlines.outline(id)?.clone())],
+            others: Vec::new(),
         };
         snap_at(&mine, px, view).map(|s| s.at)
+    }
+
+    /// Whether `px` on the screen is on the picked outline's points or edges.
+    pub fn on_picked(&self, outlines: &Outlines, px: [f32; 2], view: &dyn View) -> bool {
+        self.edge_spot(outlines, px, view).is_some()
     }
 
     /// A press at `px` on the screen, over the ground at `hit`.
@@ -165,7 +170,7 @@ impl ZoneTool {
             };
             self.stretching = None;
             let id = self.picked.clone()?;
-            let points = outlines.zone(&id)?;
+            let points = outlines.outline(&id)?;
             let round = perimeter(points);
             let (a, b) = (on_outline(points, first).along, on_outline(points, spot).along);
             let forward = (b - a + round) % round <= round / 2.0;
@@ -177,7 +182,7 @@ impl ZoneTool {
         }
         let shown = |p: [f64; 2]| view.screen(p, view.ground(p));
         if let Some(id) = self.picked.clone()
-            && let Some(points) = outlines.zone(&id)
+            && let Some(points) = outlines.outline(&id)
         {
             let near = points
                 .iter()
@@ -215,7 +220,7 @@ impl ZoneTool {
         }
         let hit = hit?;
         let snap = snap_at(outlines, px, view);
-        let within = outlines.zones.iter().find(|(_, p)| inside(p, hit));
+        let within = outlines.own.iter().find(|(_, p)| inside(p, hit));
         if let (Some((id, _)), None) = (within, snap) {
             self.pick(Some(id.clone()));
             return None;
@@ -287,14 +292,14 @@ impl ZoneTool {
             return;
         };
         if self.moving.is_none() {
-            self.moving = outlines.zone(id).cloned();
+            self.moving = outlines.outline(id).cloned();
         }
         if let Some(p) = self.moving.as_mut().and_then(|m| m.get_mut(grab.point)) {
             *p = hit;
         }
     }
 
-    /// The button's let go: a point dragged reshapes the zone.
+    /// The button's let go: a point dragged reshapes the outline.
     pub fn release(&mut self) -> Option<Act> {
         let grab = self.grab.take()?;
         let moving = self.moving.take();
@@ -304,10 +309,10 @@ impl ZoneTool {
         Some(Act::Reshape(self.picked.clone()?, moving?))
     }
 
-    /// Takes the picked point away from the picked zone, which keeps three at least.
+    /// Takes the picked point away from the picked outline, which keeps three at least.
     pub fn remove_point(&mut self, outlines: &Outlines) -> Option<Act> {
         let id = self.picked.clone()?;
-        let mut points = outlines.zone(&id)?.clone();
+        let mut points = outlines.outline(&id)?.clone();
         let i = self.point.take()?;
         if points.len() <= 3 || i >= points.len() {
             return None;
@@ -316,7 +321,7 @@ impl ZoneTool {
         Some(Act::Reshape(id, points))
     }
 
-    /// Escape: stops labelling a stretch, takes back the last point drawn, or lets the zone
+    /// Escape: stops labelling a stretch, takes back the last point drawn, or lets the outline
     /// picked go. False when there was nothing to do.
     pub fn escape(&mut self) -> bool {
         if self.stretching.take().is_some() {

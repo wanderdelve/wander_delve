@@ -32,11 +32,12 @@ pub enum Tool {
     Arrival,
     Gather,
     Zone,
+    Location,
     Pick,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 24] = [
+    pub const ALL: [Tool; 25] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
@@ -60,6 +61,7 @@ impl Tool {
         Tool::Arrival,
         Tool::Gather,
         Tool::Zone,
+        Tool::Location,
         Tool::Pick,
     ];
 
@@ -88,6 +90,7 @@ impl Tool {
             Tool::Arrival => "Arrivals",
             Tool::Gather => "Gathering",
             Tool::Zone => "Zones",
+            Tool::Location => "Locations",
             Tool::Pick => "Pick",
         }
     }
@@ -130,6 +133,9 @@ impl Tool {
             Tool::Zone => {
                 "Click outside every zone to draw one, two clicks on an edge tracing it, or in one to pick it  ·  drag its points  ·  Delete takes a point away"
             }
+            Tool::Location => {
+                "Click outside every location to draw one, or in one to pick it  ·  drag its points or its zone's region points  ·  Delete takes a point away"
+            }
             Tool::Pick => {
                 "Click a thing to pick it, Shift-click to add  ·  drag to move, or drag a box  ·  C and V turn  ·  ↑ ↓ raise and lower  ·  Delete takes away"
             }
@@ -156,6 +162,7 @@ impl Tool {
                 | Tool::Arrival
                 | Tool::Gather
                 | Tool::Zone
+                | Tool::Location
                 | Tool::Pick
         )
     }
@@ -254,6 +261,7 @@ impl Brush {
             | Tool::Arrival
             | Tool::Gather
             | Tool::Zone
+            | Tool::Location
             | Tool::Pick => None,
         }
     }

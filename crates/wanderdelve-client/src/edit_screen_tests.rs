@@ -1895,3 +1895,47 @@ fn a_zone_is_drawn_by_clicks_named_reshaped_labelled_and_taken_away() {
     click(&mut harness, "Undo (Ctrl+Z)");
     assert_eq!(zones_saved(&mut harness, &dir).len(), 1);
 }
+
+#[test]
+fn locations_drawn_in_a_zone_grow_its_regions_which_edit_by_hand_and_grow_again() {
+    let dir = package();
+    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
+    wait_for(&mut harness, "Edit hills · main");
+    click(&mut harness, "Zones");
+    let m = middle(&harness);
+    let square = |half: egui::Vec2, at: egui::Vec2| {
+        [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0)]
+            .map(|(x, y)| m + at + egui::vec2(x * half.x, y * half.y))
+    };
+    for p in square(egui::vec2(160.0, 90.0), egui::Vec2::ZERO) {
+        hold(&mut harness, p);
+    }
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    click(&mut harness, "Locations");
+    wait_for(&mut harness, "No locations yet");
+    for at in [egui::vec2(-80.0, 0.0), egui::vec2(80.0, 0.0)] {
+        for p in square(egui::vec2(25.0, 20.0), at) {
+            hold(&mut harness, p);
+        }
+    }
+    let locations = records_saved(&mut harness, &dir, "locations");
+    assert_eq!(locations.len(), 2);
+    for l in &locations {
+        assert!(l["region"].as_array().unwrap().len() >= 3, "{l}");
+    }
+    retype(&mut harness, "Name", "Old Mill");
+    // A press on the zone's edge, away from either location, adds a region point there, and its
+    // zone keeps its regions from then on.
+    hold(&mut harness, m + egui::vec2(50.0, -90.0));
+    let zones = records_saved(&mut harness, &dir, "zones");
+    assert_eq!(zones[0]["regionsProtected"], true);
+    assert!(!disabled(&harness, "Take away region point"));
+    click_in_pane(&mut harness, "Its zone keeps its regions as they are");
+    let zones = records_saved(&mut harness, &dir, "zones");
+    assert!(zones[0].get("regionsProtected").is_none());
+    let locations = records_saved(&mut harness, &dir, "locations");
+    assert!(locations.iter().any(|l| l["name"] == "Old Mill"));
+    click_in_pane(&mut harness, "Remove location");
+    assert_eq!(records_saved(&mut harness, &dir, "locations").len(), 1);
+}

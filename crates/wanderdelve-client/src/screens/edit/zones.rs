@@ -11,8 +11,8 @@ use wanderdelve_render::camera::Camera;
 
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
+use crate::editor::outline_tool::{Act, Outlines, snap_at};
 use crate::editor::view::View;
-use crate::editor::zone_tool::{Act, Outlines, snap_at};
 
 const SQFT_PER_ACRE: f64 = 43_560.0;
 const BORDER: egui::Color32 = egui::Color32::from_rgb(170, 140, 240);
@@ -73,8 +73,8 @@ impl EditScreen {
             return Outlines::default();
         };
         Outlines {
-            zones: editing.zones().into_iter().map(|z| (z.id, z.points)).collect(),
-            locations: editing
+            own: editing.zones().into_iter().map(|z| (z.id, z.points)).collect(),
+            others: editing
                 .locations()
                 .into_iter()
                 .map(|l| l.points)
@@ -85,7 +85,7 @@ impl EditScreen {
 
     /// A one-line field named `label` showing `now`, with its text kept while it's typed in, and
     /// what's typed once it's left changed.
-    fn zone_field(
+    pub(super) fn zone_field(
         &mut self,
         ui: &mut egui::Ui,
         id: egui::Id,

@@ -1,5 +1,5 @@
+use super::outline_tool::{Act, OutlineTool, Outlines, snap_at};
 use super::view::View;
-use super::zone_tool::{Act, Outlines, ZoneTool, snap_at};
 
 /// Looking straight down: a foot a point, x across and z down the screen.
 struct Down;
@@ -19,11 +19,11 @@ impl View for Down {
 /// A zone "a", a square from 0 to 100.
 fn one() -> Outlines {
     Outlines {
-        zones: vec![(
+        own: vec![(
             "a".into(),
             vec![[0.0, 0.0], [100.0, 0.0], [100.0, 100.0], [0.0, 100.0]],
         )],
-        locations: Vec::new(),
+        others: Vec::new(),
     }
 }
 
@@ -35,7 +35,7 @@ fn close(a: &[[f64; 2]], b: &[[f64; 2]]) -> bool {
             .all(|(p, q)| (p[0] - q[0]).abs() < 1e-3 && (p[1] - q[1]).abs() < 1e-3)
 }
 
-fn click(tool: &mut ZoneTool, o: &Outlines, at: [f64; 2]) -> Option<Act> {
+fn click(tool: &mut OutlineTool, o: &Outlines, at: [f64; 2]) -> Option<Act> {
     let px = [at[0] as f32, at[1] as f32];
     let act = tool.press(o, px, Some(at), &Down);
     act.or_else(|| tool.release())
@@ -44,7 +44,7 @@ fn click(tool: &mut ZoneTool, o: &Outlines, at: [f64; 2]) -> Option<Act> {
 #[test]
 fn clicks_draw_an_outline_closed_on_its_first_point() {
     let o = Outlines::default();
-    let mut tool = ZoneTool::default();
+    let mut tool = OutlineTool::default();
     for at in [[0.0, 0.0], [100.0, 0.0], [100.0, 100.0]] {
         assert_eq!(click(&mut tool, &o, at), None);
     }
@@ -70,7 +70,7 @@ fn points_snap_to_outlines_and_two_on_one_trace_along_it() {
         [100.0, 100.0],
         "a point first"
     );
-    let mut tool = ZoneTool::default();
+    let mut tool = OutlineTool::default();
     click(&mut tool, &o, [105.0, 10.0]);
     click(&mut tool, &o, [104.0, 98.0]);
     assert!(
@@ -95,9 +95,11 @@ fn points_snap_to_outlines_and_two_on_one_trace_along_it() {
 #[test]
 fn a_click_in_a_zone_picks_it_and_its_points_drag_and_go() {
     let o = one();
-    let mut tool = ZoneTool::default();
+    let mut tool = OutlineTool::default();
     assert_eq!(click(&mut tool, &o, [50.0, 50.0]), None);
     assert_eq!(tool.picked.as_deref(), Some("a"));
+    assert!(tool.on_picked(&o, [101.0, 40.0], &Down));
+    assert!(!tool.on_picked(&o, [50.0, 50.0], &Down));
     tool.press(&o, [100.0, 100.0], Some([100.0, 100.0]), &Down);
     tool.drag(&o, [101.0, 100.0], Some([101.0, 100.0]));
     assert!(tool.moving.is_none(), "not yet");
@@ -117,7 +119,7 @@ fn a_click_in_a_zone_picks_it_and_its_points_drag_and_go() {
             vec![[0.0, 0.0], [100.0, 0.0], [0.0, 100.0]]
         ))
     );
-    let mut tool = ZoneTool::default();
+    let mut tool = OutlineTool::default();
     click(&mut tool, &o, [50.0, 50.0]);
     assert_eq!(
         click(&mut tool, &o, [50.0, 2.0]),
@@ -141,7 +143,7 @@ fn a_click_in_a_zone_picks_it_and_its_points_drag_and_go() {
 #[test]
 fn a_stretch_runs_the_shorter_way_round_between_two_clicks_on_the_edge() {
     let o = one();
-    let mut tool = ZoneTool::default();
+    let mut tool = OutlineTool::default();
     click(&mut tool, &o, [50.0, 50.0]);
     tool.start_stretch();
     assert_eq!(click(&mut tool, &o, [50.0, 50.0]), None, "not on its edge");

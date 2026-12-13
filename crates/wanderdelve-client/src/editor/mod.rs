@@ -35,6 +35,9 @@ mod object_settings_tests;
 pub mod object_tool;
 #[cfg(test)]
 mod object_tool_tests;
+pub mod outline_tool;
+#[cfg(test)]
+mod outline_tool_tests;
 pub mod paint_tool;
 #[cfg(test)]
 mod paint_tool_tests;
@@ -79,6 +82,3 @@ pub mod tiles;
 #[cfg(test)]
 mod tiles_tests;
 pub mod view;
-pub mod zone_tool;
-#[cfg(test)]
-mod zone_tool_tests;
