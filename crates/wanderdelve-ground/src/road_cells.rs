@@ -38,6 +38,7 @@ struct WornRecord {
 }
 
 /// A road's track: its points every TRACK_STEP_FT or so, and its width at each.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Track {
     kind: u8,
     x: Vec<f64>,
@@ -48,6 +49,7 @@ pub struct Track {
 }
 
 /// A worn area: its kind of cell and outline.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Worn {
     kind: u8,
     outline: Vec<[f64; 2]>,
@@ -55,7 +57,7 @@ pub struct Worn {
 }
 
 /// A Land's roads and worn areas, from their records in order of id.
-#[derive(Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct RoadCells {
     pub tracks: Vec<Track>,
     pub worn: Vec<Worn>,
@@ -92,6 +94,16 @@ impl RoadCells {
             }
         }
         out
+    }
+
+    /// The boxes, west, north, east and south, round the roads and worn areas that are in one of
+    /// `self` and `other` but not the other: where their cells may differ.
+    pub fn changed(&self, other: &RoadCells) -> Vec<[f64; 4]> {
+        let tracks = self.tracks.iter().filter(|t| !other.tracks.contains(t));
+        let tracks = tracks.chain(other.tracks.iter().filter(|t| !self.tracks.contains(t)));
+        let worn = self.worn.iter().filter(|w| !other.worn.contains(w));
+        let worn = worn.chain(other.worn.iter().filter(|w| !self.worn.contains(w)));
+        tracks.map(|t| t.bounds).chain(worn.map(|w| w.bounds)).collect()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -147,7 +159,35 @@ struct Near<'a> {
     kind: u8,
 }
 
+/// The track a road of `kind` with these points ([x, z, width] each) and seed runs down, or None
+/// for a kind there isn't or no points.
+pub fn road_track(points: &[[f64; 3]], kind: &str, seed: f64) -> Option<Track> {
+    let k = ROAD_KINDS.iter().position(|k| *k == kind)?;
+    (!points.is_empty()).then(|| {
+        track(
+            &RoadRecord {
+                kind: kind.to_string(),
+                points: points.to_vec(),
+                seed,
+            },
+            k as u8 + 1,
+        )
+    })
+}
+
 impl Track {
+    /// Its points, [x, z, width] each, every 4 ft or so.
+    pub fn points(&self) -> Vec<[f64; 3]> {
+        (0..self.x.len())
+            .map(|k| [self.x[k], self.z[k], self.width[k]])
+            .collect()
+    }
+
+    /// West, north, east and south round the cells it marks.
+    pub fn bounds(&self) -> [f64; 4] {
+        self.bounds
+    }
+
     /// How far from its line it marks cells, at most.
     fn pad(&self) -> f64 {
         (self.width.iter().copied().fold(0.0, f64::max) / 2.0).max(ROAD_CELL_FT)

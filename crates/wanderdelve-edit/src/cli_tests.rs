@@ -1274,3 +1274,30 @@ fn loot_lists_tables_and_items() {
         "food/bread"
     );
 }
+
+#[test]
+fn road_routes_changes_checks_levels_and_removes_roads() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    let out = delvedit(&[
+        "road", "route", f, "--pin", "100,100", "--pin", "400,150", "--kind", "footpath",
+    ])
+    .unwrap();
+    let id = out["road"]["id"].as_str().unwrap().to_string();
+    assert_eq!(out["road"]["kind"], "footpath");
+    assert!(out["routed"]["length"].as_f64().unwrap() >= 300.0);
+    let changed = delvedit(&[
+        "road", "change", f, "--id", &id, "--kind", "trail", "--width", "5",
+    ])
+    .unwrap();
+    assert_eq!(changed["points"][0][2], 5.0);
+    assert_eq!(delvedit(&["road", "list", f]).unwrap()[0]["kind"], "trail");
+    let check = delvedit(&["road", "check", f]).unwrap();
+    assert_eq!(check[0]["id"], json!(id));
+    assert!(check[0]["trouble"].is_array());
+    assert!(
+        delvedit(&["road", "level", f, "--at", "200,120", "--radius", "40"]).unwrap()["corners"].is_number()
+    );
+    delvedit(&["road", "remove", f, "--id", &id]).unwrap();
+    assert_eq!(delvedit(&["road", "list", f]).unwrap(), json!([]));
+}

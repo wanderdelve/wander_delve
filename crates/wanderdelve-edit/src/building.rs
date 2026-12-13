@@ -343,7 +343,7 @@ impl Editing {
 
     /// The ground structure placement `p` covers, None for one whose structure can't be read or
     /// has no floors.
-    fn cover_of(&mut self, p: &StructurePlacement) -> Option<StructureCover> {
+    pub(crate) fn cover_of(&mut self, p: &StructurePlacement) -> Option<StructureCover> {
         let plan = self.plan(&p.structure).ok()?;
         structure_cover(&plan, p.at, p.turn)
     }
@@ -436,6 +436,7 @@ impl Editing {
         self.rows_changed = true;
         self.show_structures();
         self.show_slabs();
+        self.show_roads();
         Ok(())
     }
 

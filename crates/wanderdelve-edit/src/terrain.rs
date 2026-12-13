@@ -34,6 +34,8 @@ pub struct Terrain {
     slabs: RwLock<Vec<wanderdelve_ground::Slab>>,
     /// The 4096 ft plates whose structures or slabs changed, for drawing.
     changed_plates: Mutex<BTreeSet<(i64, i64)>>,
+    /// The roads and worn areas, which paint the cells they cover.
+    roads: RwLock<wanderdelve_ground::road_cells::RoadCells>,
     /// How many times it's been changed.
     edits: AtomicU64,
 }
@@ -60,6 +62,7 @@ impl Terrain {
             structures: RwLock::new(Vec::new()),
             slabs: RwLock::new(Vec::new()),
             changed_plates: Mutex::new(BTreeSet::new()),
+            roads: RwLock::new(Default::default()),
             edits: AtomicU64::new(0),
         }
     }
@@ -251,6 +254,33 @@ impl Terrain {
             .extend(tiles);
     }
 
+    /// Tile (tx, tz)'s cells' road kinds, as the ground has them, or None where no road or worn
+    /// area marks one.
+    pub fn tile_road(&self, tx: i64, tz: i64) -> Option<Vec<u8>> {
+        self.roads.read().expect("the editor's roads").tile(tx, tz)
+    }
+
+    /// Sets the roads and worn areas to `now`, and the tiles where their cells may differ to be
+    /// drawn again.
+    pub fn set_roads(&self, now: wanderdelve_ground::road_cells::RoadCells) {
+        let mut roads = self.roads.write().expect("the editor's roads");
+        let tiles: BTreeSet<(i64, i64)> = roads
+            .changed(&now)
+            .into_iter()
+            .flat_map(crate::roads::tiles_of)
+            .collect();
+        *roads = now;
+        drop(roads);
+        if tiles.is_empty() {
+            return;
+        }
+        self.changed
+            .lock()
+            .expect("the editor's changed tiles")
+            .extend(tiles);
+        self.edits.fetch_add(1, Ordering::Relaxed);
+    }
+
     /// The 4096 ft plates whose structures or slabs changed since it was last asked, in order.
     pub fn take_changed_plates(&self) -> Vec<(i64, i64)> {
         std::mem::take(&mut *self.changed_plates.lock().expect("the editor's changed plates"))
@@ -326,7 +356,7 @@ impl Terrain {
             flow: None,
             paint: self.tile_paint(tx, tz),
             mouth: None,
-            road: None,
+            road: self.tile_road(tx, tz),
         })
     }
 

@@ -292,6 +292,10 @@ pub enum Command {
     /// Places graveyards, where ghosts go, and renames, moves and removes them.
     #[command(subcommand)]
     Graveyard(GraveyardCommand),
+    /// Routes roads, trails and footpaths between their pins, changes, checks and removes them,
+    /// and levels the ground across them.
+    #[command(subcommand)]
+    Road(RoadCommand),
     /// Paints biomes on the Land's 64 ft squares and works its cells' terrain out from them.
     #[command(subcommand)]
     Biome(BiomeCommand),
@@ -1077,6 +1081,81 @@ pub enum ArrivalCommand {
     },
 }
 
+/// What `road` does. A road is picked by its id. Roads paint the cells they cover and never move
+/// the ground.
+#[derive(Subcommand, Debug)]
+pub enum RoadCommand {
+    /// Lists the Land's roads. Changes nothing.
+    List {
+        #[command(flatten)]
+        land: OnLand,
+    },
+    /// Routes a road through its pins over the ground, keeping round structures and crossing water
+    /// only where a bridge could, and saves the Land. Prints it, with how it was routed: where it's
+    /// steeper than its grade and where it crosses water, ft along it. A new one unless `--id`.
+    Route {
+        #[command(flatten)]
+        land: OnLand,
+        /// The road to route again, keeping its kind, width and grade unless they're given.
+        #[arg(long)]
+        id: Option<String>,
+        /// X,Z in feet, two or more, in order.
+        #[arg(long = "pin", value_parser = place, allow_hyphen_values = true, required = true)]
+        pins: Vec<[f64; 2]>,
+        /// footpath, trail or road; a trail by default.
+        #[arg(long)]
+        kind: Option<String>,
+        /// Ft; its kind's by default.
+        #[arg(long)]
+        width: Option<f64>,
+        /// How steeply it's meant to climb at most, ft a foot; its kind's by default.
+        #[arg(long)]
+        grade: Option<f64>,
+    },
+    /// Changes a road's kind, width or grade, keeping its line, and saves the Land. Prints it.
+    Change {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        kind: Option<String>,
+        #[arg(long)]
+        width: Option<f64>,
+        #[arg(long)]
+        grade: Option<f64>,
+    },
+    /// Takes roads away, and saves the Land.
+    Remove {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long = "id", required = true)]
+        ids: Vec<String>,
+    },
+    /// Says how steeply each road climbs, and where it's in trouble: steeper than its grade, over
+    /// a gap it needs a bridge for, or over one too long to bridge. Changes nothing.
+    Check {
+        #[command(flatten)]
+        land: OnLand,
+        /// The roads to check; all of them by default.
+        #[arg(long = "id")]
+        ids: Vec<String>,
+    },
+    /// Levels the ground across roads in a circle, never along them, and saves the Land.
+    Level {
+        #[command(flatten)]
+        land: OnLand,
+        /// X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: [f64; 2],
+        #[arg(long)]
+        radius: f64,
+        /// How far toward level at the middle, more than 0 to 1.
+        #[arg(long, default_value_t = 1.0)]
+        share: f64,
+    },
+}
+
 /// What `graveyard` does. A graveyard is picked by its id.
 #[derive(Subcommand, Debug)]
 pub enum GraveyardCommand {
@@ -1502,6 +1581,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Slab(c) => slab(c),
         Command::Unit(c) => unit(c),
         Command::Graveyard(c) => graveyard(c),
+        Command::Road(c) => road(c),
         Command::Arrival(c) => arrival(c),
         Command::Loot(LootCommand::Tables { land, among }) => {
             Printed::json(&serde_json::to_value(opened_among(&land, &among)?.loot_tables())?)
@@ -2031,6 +2111,71 @@ fn arrival(command: ArrivalCommand) -> Result<Printed> {
             let mut editing = editing(&land)?;
             editing.remove_arrival(&id).map_err(msg)?;
             saved(editing, json!({ "removed": id }))
+        }
+    }
+}
+
+/// Runs a `road` command.
+fn road(command: RoadCommand) -> Result<Printed> {
+    use crate::roads::{RoadChange, RoadRoute};
+    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
+        editing.save().map_err(anyhow::Error::msg)?;
+        Printed::json(&out)
+    };
+    let msg = anyhow::Error::msg;
+    match command {
+        RoadCommand::List { land } => Printed::json(&serde_json::to_value(editing(&land)?.roads())?),
+        RoadCommand::Route {
+            land,
+            id,
+            pins,
+            kind,
+            width,
+            grade,
+        } => {
+            let mut editing = editing(&land)?;
+            let (road, routed) = editing
+                .route_road(&RoadRoute {
+                    id,
+                    pins,
+                    kind,
+                    width,
+                    grade,
+                })
+                .map_err(msg)?;
+            saved(editing, json!({ "road": road, "routed": routed }))
+        }
+        RoadCommand::Change {
+            land,
+            id,
+            kind,
+            width,
+            grade,
+        } => {
+            let mut editing = editing(&land)?;
+            let road = editing
+                .change_road(&id, &RoadChange { kind, width, grade })
+                .map_err(msg)?;
+            saved(editing, serde_json::to_value(road)?)
+        }
+        RoadCommand::Remove { land, ids } => {
+            let mut editing = editing(&land)?;
+            editing.remove_roads(&ids).map_err(msg)?;
+            saved(editing, json!({ "removed": ids }))
+        }
+        RoadCommand::Check { land, ids } => Printed::json(&serde_json::to_value(
+            editing(&land)?.check_roads(&ids).map_err(msg)?,
+        )?),
+        RoadCommand::Level {
+            land,
+            at,
+            radius,
+            share,
+        } => {
+            let mut editing = editing(&land)?;
+            let changed = editing.level_road(at, radius, share).map_err(msg)?;
+            editing.end_stroke();
+            saved(editing, json!({ "corners": changed }))
         }
     }
 }

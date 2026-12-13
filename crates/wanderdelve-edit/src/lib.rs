@@ -53,6 +53,12 @@ mod repaint_tests;
 pub mod ridge;
 #[cfg(test)]
 mod ridge_tests;
+pub mod road_route;
+#[cfg(test)]
+mod road_route_tests;
+pub mod roads;
+#[cfg(test)]
+mod roads_tests;
 pub mod scatter;
 #[cfg(test)]
 mod scatter_tests;
@@ -146,6 +152,7 @@ impl Editing {
         };
         editing.show_structures();
         editing.show_slabs();
+        editing.show_roads();
         Ok(editing)
     }
 
@@ -311,6 +318,7 @@ impl Editing {
         self.rows_changed = true;
         self.show_structures();
         self.show_slabs();
+        self.show_roads();
     }
 
     /// Does again the latest stroke undone.
@@ -328,6 +336,7 @@ impl Editing {
         self.rows_changed = true;
         self.show_structures();
         self.show_slabs();
+        self.show_roads();
     }
 
     pub fn can_undo(&self) -> bool {
