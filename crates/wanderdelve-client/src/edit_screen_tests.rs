@@ -1269,3 +1269,31 @@ fn the_template_tool_stamps_a_template_whole_from_the_library_and_refuses_overla
     assert!(structures_saved(&mut harness, &dir).is_empty());
     assert!(placed(&hills).is_empty(), "undone whole");
 }
+
+#[test]
+fn a_structure_copied_pastes_with_the_objects_picked() {
+    let (dir, mut editing) = with_structures();
+    editing
+        .place_structure("cott0001", &[2048.0, 3128.0], 0.0)
+        .unwrap();
+    editing.end_stroke();
+    let mut harness = testing::harness(app_with(EditScreen::of(editing)));
+    harness.run();
+    let at = middle(&harness);
+    click(&mut harness, "Pick");
+    hold(&mut harness, at + egui::vec2(-5.0, -2.0));
+    wait_for(&mut harness, "Picked structure");
+    harness.event(egui::Event::Copy);
+    harness.run();
+    harness.event(egui::Event::Paste(String::new()));
+    harness.run();
+    wait_for(
+        &mut harness,
+        "Pasting 1: click to place, C and V turn, Escape stops",
+    );
+    hold(&mut harness, at + egui::vec2(-80.0, 0.0));
+    let placed = structures_saved(&mut harness, &dir);
+    assert_eq!(placed.len(), 2);
+    let east: Vec<f64> = placed.iter().map(|r| r["at"][0].as_f64().unwrap()).collect();
+    assert!(east.iter().any(|x| *x > 2100.0), "pasted east of it: {east:?}");
+}

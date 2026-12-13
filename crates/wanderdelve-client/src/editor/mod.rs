@@ -3,7 +3,7 @@
 //! them (`brush`), the ridge being shaped (`ridge`) and the tool's clicks and drags on it
 //! (`ridge_tool`), where water runs (`flow`), a polygon laid on the ground for tools that work on
 //! an area (`polygon`), what the tools on the screen need of the view (`view`), and the overlay
-//! over ground too steep to walk (`steep`), the Biome tool (`biome_tool`), the Paint tool (`paint_tool`), the Grow tool (`grow_tool`), the Object tool (`object_tool`), one placed object's settings (`object_settings`) and its loot (`object_loot`), the grid placing snaps to (`snap`), things picked on the screen (`selection`) and the handles that move and turn them (`handles`), objects copied to paste (`copied`), and where brushes held down dab
+//! over ground too steep to walk (`steep`), the Biome tool (`biome_tool`), the Paint tool (`paint_tool`), the Grow tool (`grow_tool`), the Object tool (`object_tool`), one placed object's settings (`object_settings`) and its loot (`object_loot`), the grid placing snaps to (`snap`), the Structure tool (`structure_tool`), the Template tool (`template_tool`), things picked on the screen (`selection`), objects and structures among them (`picked`), and the handles that move and turn them (`handles`), and where brushes held down dab
 //! (`dabs`). The editor's model is `wanderdelve_edit`'s.
 
 pub mod biome_tool;
@@ -12,9 +12,6 @@ mod biome_tool_tests;
 pub mod brush;
 #[cfg(test)]
 mod brush_tests;
-pub mod copied;
-#[cfg(test)]
-mod copied_tests;
 pub mod dabs;
 pub mod flow;
 #[cfg(test)]

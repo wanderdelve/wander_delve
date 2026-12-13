@@ -10,7 +10,6 @@ use wanderdelve_render::camera::Camera;
 
 use super::{EditScreen, Seen};
 use crate::editor::brush::Tool;
-use crate::editor::copied::Copied;
 use crate::editor::handles::{Change, FREE_DEG};
 use crate::editor::pick::FARTHEST_FT;
 use crate::editor::picked::{self, Picked, structure_turn};
@@ -23,6 +22,8 @@ pub(super) const TURN_KEY_DEG: f64 = 22.5;
 const RAISE_FT: f64 = 0.5;
 /// How far a drag goes before it moves anything, ft.
 const DRAG_FT: f64 = 0.25;
+/// What the ghost of what was copied is known as.
+const COPIED: &str = "~copied";
 /// How far off a box picks objects, ft.
 const BOX_FT: f64 = 4000.0;
 /// How far apart the points looked at along the pointer's way for a structure are, ft: less than
@@ -189,35 +190,18 @@ impl EditScreen {
         }
     }
 
-    /// While pasting, shows the copies over the ground under the pointer, on the grid where it's
-    /// on, and a click places them, as one change to undo.
+    /// While pasting, shows what was copied over the ground under the pointer, its anchor on the
+    /// 4 ft grid, and a click stamps it, as one change to undo.
     fn paste_input(&mut self, pointer: &Pointer, hovered: bool) {
-        let (Some(turn), Some(copied), Some(editing)) = (self.pasting, &self.copied, &mut self.editing)
-        else {
+        let (Some(turn), Some(copied)) = (self.pasting, self.copied.clone()) else {
             return;
         };
-        let anchor = pointer
+        let hit = pointer
             .ground
             .filter(|_| hovered || pointer.pressed)
-            .map(|g| self.grid.snap([f64::from(g.x), f64::from(g.z)]));
-        let copies = anchor
-            .and_then(|a| {
-                editing
-                    .terrain()
-                    .height_at(a[0], a[1])
-                    .map(|under| copied.at(a, turn, under))
-            })
-            .unwrap_or_default();
-        self.ghosts.extend(copies.iter().cloned());
-        if !(pointer.pressed && hovered) || copies.is_empty() {
-            return;
-        }
-        match editing.place_objects(copies) {
-            Ok(_) => {
-                editing.end_stroke();
-                self.problem = None;
-            }
-            Err(e) => self.problem = Some(e),
+            .map(|g| [f64::from(g.x), f64::from(g.z)]);
+        if self.ghost_template(Some((COPIED, &copied)), hit, turn) && pointer.pressed && hovered {
+            self.stamp_ghost(&copied);
         }
     }
 
@@ -231,11 +215,18 @@ impl EditScreen {
                 paste | i.consume_key(Modifiers::COMMAND, Key::V),
             )
         });
-        if copy && let Some(editing) = &self.editing {
-            let terrain = editing.terrain();
+        if copy
+            && !self.pick.is_empty()
+            && let Some(editing) = &mut self.editing
+        {
             let objects = picked::objects(&self.pick.picked);
-            if let Some(copied) = Copied::of(&objects, |x, z| terrain.height_at(x, z)) {
-                self.copied = Some(copied);
+            let structures = picked::structure_ids(&self.pick.picked);
+            match editing.capture_template("copied", &objects, &structures, &[], false) {
+                Ok(t) => {
+                    self.copied = Some(t);
+                    self.template_ghost = None;
+                }
+                Err(e) => self.problem = Some(e),
             }
         }
         if paste && self.copied.is_some() {
@@ -320,11 +311,9 @@ impl EditScreen {
         if let Some(copied) = &self.copied
             && self.pasting.is_some()
         {
-            let n = copied.pieces.len();
+            let n = copied.objects.len() + copied.structures.len();
             ui.label(format!("Pasting {n}: click to place, C and V turn, Escape stops"));
             self.turn_tools(ui);
-            ui.separator();
-            self.grid_tools(ui);
             return;
         }
         let n = self.pick.picked.len();

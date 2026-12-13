@@ -15,7 +15,6 @@ use wanderdelve_render::sky::Sky;
 
 use crate::editor::biome_tool::{BiomeTool, How};
 use crate::editor::brush::{Brush, Tool, radii};
-use crate::editor::copied::Copied;
 use crate::editor::flow;
 use crate::editor::fly::{Fly, Moving};
 use crate::editor::grow_tool::{GrowTool, Over};
@@ -165,8 +164,8 @@ pub struct EditScreen {
     moving: Option<pick::Moving>,
     /// The handles that move and turn what's picked, and whether things turn freely.
     handles: Handles,
-    /// The objects last copied, and while they're being pasted, their turn.
-    copied: Option<Copied>,
+    /// What was last copied, as a template, and while it's being pasted, its turn.
+    copied: Option<wanderdelve_edit::templates::Template>,
     pasting: Option<f64>,
     /// The readable fields of the object picked, as they're typed.
     draft: Option<settings::Draft>,
@@ -1658,7 +1657,7 @@ impl EditScreen {
         self.object_strip(ui.ctx(), shared, rect);
         self.structure_strip(ui.ctx(), rect);
         self.template_strip(ui.ctx(), rect);
-        let snapping = self.brush.tool == Tool::Object || self.pasting.is_some();
+        let snapping = self.brush.tool == Tool::Object;
         if let (true, Some(at)) = (snapping && self.grid.on, cursor) {
             let editing = self.editing.as_ref().expect("open");
             let view = Seen {
