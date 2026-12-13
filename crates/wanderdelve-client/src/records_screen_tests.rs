@@ -60,6 +60,13 @@ fn retype(harness: &mut egui_kittest::Harness<'_, App>, label: &str, text: &str)
     harness.run();
 }
 
+/// Picks the faction in the list whose line starts with `name`.
+fn pick_faction(harness: &mut egui_kittest::Harness<'_, App>, name: &str) {
+    let line = format!("{name} ·");
+    harness.query_all_by_label_contains(&line).next().unwrap().click();
+    harness.run();
+}
+
 /// Clicks what's labelled `label`, scrolled to first.
 fn press(harness: &mut egui_kittest::Harness<'_, App>, label: &str) {
     harness.get_by_label(label).scroll_to_me();
@@ -237,4 +244,74 @@ fn a_dialogue_gets_lines_choices_conditions_and_openings_and_asks_before_going_i
     wait_until_shows(&mut harness, "main/keeper say it.");
     click(&mut harness, "Remove anyway");
     assert!(saved(&mut harness, &dir, "dialogues").is_empty());
+}
+
+#[test]
+fn a_faction_is_added_set_linked_closes_an_area_and_asks_before_going_if_named() {
+    let dir = package();
+    let mut read = Package::read(dir.path()).unwrap();
+    let object = |v: Value| v.as_object().unwrap().clone();
+    let area = json!({"id": "vault", "points": [[0, 0], [100, 0], [100, 100]]});
+    read.lands
+        .get_mut("main")
+        .unwrap()
+        .records
+        .insert("areas", "vault", object(area))
+        .unwrap();
+    read.write(dir.path()).unwrap();
+    let mut harness = opened(&dir);
+    click(&mut harness, "Factions");
+    retype(&mut harness, "New faction", "Wardens");
+    click(&mut harness, "Add faction");
+    retype(&mut harness, "New faction", "Rivermen");
+    click(&mut harness, "Add faction");
+    harness
+        .query_all_by_label_contains("Rivermen ·")
+        .next()
+        .unwrap()
+        .click();
+    harness.run();
+    retype(&mut harness, "Group", "The Vale");
+    press(&mut harness, "Starts at");
+    click(&mut harness, "Friendly");
+    press(&mut harness, "Can't be set at war");
+    press(&mut harness, "Add link");
+    press(&mut harness, "Add closed area");
+    let factions = saved(&mut harness, &dir, "factions");
+    let rivermen = factions.iter().find(|f| f["name"] == "Rivermen").unwrap();
+    let wardens = factions.iter().find(|f| f["name"] == "Wardens").unwrap();
+    assert_eq!(
+        (&rivermen["group"], &rivermen["start"], &rivermen["peaceful"]),
+        (&json!("The Vale"), &json!("friendly"), &json!(true))
+    );
+    assert_eq!(
+        rivermen["links"],
+        json!([{"faction": wardens["id"], "share": 0.5}])
+    );
+    assert_eq!(
+        rivermen["closes"],
+        json!([{"continent": "main", "area": "vault", "below": "friendly"}])
+    );
+
+    pick_faction(&mut harness, "Wardens");
+    press(&mut harness, "Remove faction");
+    wait_until_shows(&mut harness, "It's named by 1 faction.");
+    click(&mut harness, "Cancel");
+    pick_faction(&mut harness, "Rivermen");
+    press(&mut harness, "Take away link 1");
+    pick_faction(&mut harness, "Wardens");
+    press(&mut harness, "Remove faction");
+    assert_eq!(
+        saved(&mut harness, &dir, "factions").len(),
+        1,
+        "named by nothing now"
+    );
+    harness
+        .query_all_by_label_contains("Rivermen ·")
+        .next()
+        .unwrap()
+        .click();
+    harness.run();
+    press(&mut harness, "Add link");
+    wait_until_shows(&mut harness, "there's no other faction to link to");
 }

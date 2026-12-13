@@ -11,6 +11,7 @@ use crate::screen::{Nav, Screen};
 use crate::theme;
 
 mod dialogues;
+mod factions;
 mod items;
 mod loot;
 
@@ -25,16 +26,18 @@ enum Tab {
     Items,
     Loot,
     Dialogues,
+    Factions,
 }
 
 impl Tab {
-    const ALL: [Tab; 3] = [Tab::Items, Tab::Loot, Tab::Dialogues];
+    const ALL: [Tab; 4] = [Tab::Items, Tab::Loot, Tab::Dialogues, Tab::Factions];
 
     fn name(self) -> &'static str {
         match self {
             Tab::Items => "Items",
             Tab::Loot => "Loot tables",
             Tab::Dialogues => "Dialogue",
+            Tab::Factions => "Factions",
         }
     }
 }
@@ -52,6 +55,7 @@ pub struct RecordsScreen {
     items: items::Items,
     loot: loot::Loot,
     dialogues: dialogues::Dialogues,
+    factions: factions::Factions,
 }
 
 impl RecordsScreen {
@@ -73,6 +77,7 @@ impl RecordsScreen {
             items: Default::default(),
             loot: Default::default(),
             dialogues: Default::default(),
+            factions: Default::default(),
         }
     }
 
@@ -258,6 +263,7 @@ impl Screen for RecordsScreen {
             Tab::Items => self.items_tab(ui),
             Tab::Loot => self.loot_tab(ui),
             Tab::Dialogues => self.dialogue_tab(ui),
+            Tab::Factions => self.faction_tab(ui),
         }
         if self.leaving {
             let asked = self.ask_to_leave(ui.ctx());
