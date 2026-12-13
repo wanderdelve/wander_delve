@@ -69,3 +69,15 @@ fn dragging_turns_it_and_it_never_looks_past_straight_down() {
     assert_eq!(f.heading, 350.0);
     assert_eq!(f.tilt, -89.0);
 }
+
+#[test]
+fn looking_at_a_spot_puts_it_ahead_at_the_distance_asked_and_looks_down_on_it() {
+    let mut fly = Fly::over([0.0, 0.0, 1000.0, 1000.0], Some(0.0));
+    fly.tilt = 10.0;
+    let target = Vec3::new(200.0, 30.0, 700.0);
+    fly.look_at(target, 300.0);
+    assert!(fly.tilt < 0.0, "looks down");
+    assert!((fly.at.distance(target) - 300.0).abs() < 0.01);
+    let ahead = (target - fly.at).normalize();
+    assert!(ahead.dot(fly.camera(1.0).forward()) > 0.999, "straight ahead");
+}

@@ -88,6 +88,15 @@ impl Fly {
         }
     }
 
+    /// Looks at `target` from `distance` feet off, keeping the way it heads, and looking down
+    /// if it was looking near level or up.
+    pub fn look_at(&mut self, target: Vec3, distance: f32) {
+        if self.tilt > -15.0 {
+            self.tilt = -35.0;
+        }
+        self.at = target - self.camera(1.0).forward() * distance;
+    }
+
     /// The camera, for a picture `aspect` wide over high.
     pub fn camera(&self, aspect: f32) -> Camera {
         Camera {

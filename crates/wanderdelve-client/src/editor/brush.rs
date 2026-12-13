@@ -36,11 +36,12 @@ pub enum Tool {
     Road,
     LevelRoad,
     Place,
+    Unit,
     Pick,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 28] = [
+    pub const ALL: [Tool; 29] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
@@ -68,6 +69,7 @@ impl Tool {
         Tool::Road,
         Tool::LevelRoad,
         Tool::Place,
+        Tool::Unit,
         Tool::Pick,
     ];
 
@@ -100,6 +102,7 @@ impl Tool {
             Tool::Road => "Roads",
             Tool::LevelRoad => "Level road",
             Tool::Place => "Places",
+            Tool::Unit => "Mobs and NPCs",
             Tool::Pick => "Pick",
         }
     }
@@ -154,6 +157,9 @@ impl Tool {
             Tool::Place => {
                 "Click the ground to place a hub, dungeon or camp, or one to pick it  ·  drag to move  ·  Delete takes away"
             }
+            Tool::Unit => {
+                "Click the ground to place the kind chosen, or one to pick it  ·  drag it to move, its handle to face  ·  Delete takes away"
+            }
             Tool::Pick => {
                 "Click a thing to pick it, Shift-click to add  ·  drag to move, or drag a box  ·  C and V turn  ·  ↑ ↓ raise and lower  ·  Delete takes away"
             }
@@ -183,6 +189,7 @@ impl Tool {
                 | Tool::Location
                 | Tool::Road
                 | Tool::Place
+                | Tool::Unit
                 | Tool::Pick
         )
     }
@@ -285,6 +292,7 @@ impl Brush {
             | Tool::Road
             | Tool::LevelRoad
             | Tool::Place
+            | Tool::Unit
             | Tool::Pick => None,
         }
     }

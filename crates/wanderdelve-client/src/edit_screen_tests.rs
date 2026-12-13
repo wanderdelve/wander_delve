@@ -2058,3 +2058,87 @@ fn places_are_placed_named_routed_hidden_from_the_map_and_taken_away() {
     harness.run();
     assert!(records_saved(&mut harness, &dir, "dungeons").is_empty());
 }
+
+/// Package `hills` as `package` makes it, with creature wolf (levels 2-6) and NPC kind townsman.
+fn with_kinds() -> tempfile::TempDir {
+    use serde_json::json;
+    let dir = package();
+    let mut read = Package::read(dir.path()).unwrap();
+    let object = |v: serde_json::Value| v.as_object().unwrap().clone();
+    read.records
+        .insert(
+            "creatures",
+            "wolf",
+            object(json!({"id": "wolf", "name": "Wolf", "levels": [2, 6]})),
+        )
+        .unwrap();
+    read.records
+        .insert(
+            "npcs",
+            "townsman",
+            object(json!({"id": "townsman", "name": "Townsman"})),
+        )
+        .unwrap();
+    read.write(dir.path()).unwrap();
+    dir
+}
+
+#[test]
+fn mobs_and_npcs_are_placed_set_patrolled_listed_and_taken_away() {
+    use serde_json::json;
+    let dir = with_kinds();
+    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
+    wait_for(&mut harness, "Edit hills · main");
+    click(&mut harness, "Mobs and NPCs");
+    wait_for(&mut harness, "Pick a kind to place");
+    let m = middle(&harness);
+    hold(&mut harness, m);
+    wait_until_shows(&mut harness, "pick a kind to place first");
+    type_into(&mut harness, "Kind", "wol");
+    click(&mut harness, "Wolf (creature, 2-6)");
+    wait_for(&mut harness, "Places Wolf");
+    hold(&mut harness, m);
+    retype(&mut harness, "Levels", "3-5");
+    retype(&mut harness, "Pack", "den");
+    let spawns = records_saved(&mut harness, &dir, "spawns");
+    assert_eq!(spawns.len(), 1);
+    assert_eq!(
+        (&spawns[0]["creature"], &spawns[0]["levels"], &spawns[0]["pack"]),
+        (&json!("wolf"), &json!([3, 5]), &json!("den"))
+    );
+
+    click_in_pane(&mut harness, "Lay patrol points");
+    hold(&mut harness, m + egui::vec2(-60.0, 0.0));
+    hold(&mut harness, m + egui::vec2(-60.0, 40.0));
+    click_in_pane(&mut harness, "Done laying points");
+    let spawns = records_saved(&mut harness, &dir, "spawns");
+    assert_eq!(
+        spawns[0]["patrol"]["points"].as_array().unwrap().len(),
+        3,
+        "from where it stands"
+    );
+
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    type_into(&mut harness, "Kind", "towns");
+    click(&mut harness, "Townsman (NPC)");
+    hold(&mut harness, m + egui::vec2(80.0, -60.0));
+    retype(&mut harness, "Name", "Tam");
+    click_in_pane(&mut harness, "Innkeeper");
+    let spawns = records_saved(&mut harness, &dir, "spawns");
+    let tam = spawns.iter().find(|s| s["npc"] == "townsman").unwrap();
+    assert_eq!((&tam["name"], &tam["innkeeper"]), (&json!("Tam"), &json!(true)));
+
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    click(&mut harness, "List…");
+    type_into(&mut harness, "Filter", "ta");
+    assert!(harness.query_by_label_contains("Wolf").is_none(), "filtered out");
+    click(&mut harness, "Tam · 1 · innkeeper");
+    wait_for(&mut harness, "NPC Townsman");
+    harness.key_press(egui::Key::Delete);
+    harness.run();
+    let spawns = records_saved(&mut harness, &dir, "spawns");
+    assert_eq!(spawns.len(), 1);
+    assert_eq!(spawns[0]["creature"], "wolf");
+}

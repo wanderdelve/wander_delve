@@ -1,0 +1,768 @@
+//! The Units tool: the Land's mobs and NPCs as markers over the view, red where something's wrong
+//! with one, each facing the way its handle points. A click on the ground places the kind chosen,
+//! a click on one picks it, dragging one moves it, and its handle turns it. The one picked's window
+//! sets what the old editor's mob and NPC panels did, and trainers; a mob's patrol is laid by
+//! clicks, and an innkeeper's rest area drawn as a polygon. A list that filters jumps to each.
+
+use egui::{Key, Modifiers};
+use serde_json::{Map, Value, json};
+use wanderdelve_edit::units::{Unit, UnitFilter, UnitKind, Who};
+use wanderdelve_render::camera::Camera;
+
+use super::{EditScreen, Seen};
+use crate::editor::brush::Tool;
+use crate::editor::markers::{Act, Marker, Markers, facing_end};
+use crate::editor::polygon::Polygon;
+use crate::editor::view::View;
+
+const MOB: egui::Color32 = egui::Color32::from_rgb(240, 150, 90);
+const NPC: egui::Color32 = egui::Color32::from_rgb(110, 180, 255);
+const PICKED: egui::Color32 = egui::Color32::from_rgb(255, 224, 102);
+const RED: egui::Color32 = egui::Color32::from_rgb(230, 70, 60);
+const PATROL: egui::Color32 = egui::Color32::from_rgb(200, 200, 255);
+/// The most kinds suggested under what's typed.
+const MOST_KINDS: usize = 8;
+
+/// What clicks on the ground add to the unit picked, in place of placing one.
+pub(super) enum Adding {
+    Patrol,
+    Rest(Polygon),
+}
+
+/// The Units tool's state.
+#[derive(Default)]
+pub(super) struct Uniting {
+    /// Every kind that can be placed, read when the tool's first chosen.
+    kinds: Option<Vec<UnitKind>>,
+    /// The kind a click places, and what's typed to find one.
+    kind: Option<UnitKind>,
+    looking: String,
+    pub(super) markers: Markers,
+    pub(super) adding: Option<Adding>,
+    /// The list's window, open, and what it's filtered by.
+    listing: bool,
+    filter: String,
+    npcs: Option<bool>,
+}
+
+/// A unit's settings key as words, or "".
+fn words(u: &Unit, key: &str) -> String {
+    u.settings
+        .get(key)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string()
+}
+
+/// A unit's settings key as a number, or "".
+fn number(u: &Unit, key: &str) -> String {
+    u.settings
+        .get(key)
+        .and_then(Value::as_f64)
+        .map(|n| n.to_string())
+        .unwrap_or_default()
+}
+
+/// What's typed for a number: null for nothing, or the number, or None where it isn't one.
+fn typed_number(typed: &str) -> Option<Value> {
+    let t = typed.trim();
+    if t.is_empty() {
+        return Some(Value::Null);
+    }
+    t.parse::<f64>().ok().map(|n| {
+        if n.fract() == 0.0 {
+            json!(n as i64)
+        } else {
+            json!(n)
+        }
+    })
+}
+
+impl EditScreen {
+    /// Every mob and NPC as a marker, facing its way.
+    fn unit_markers(&self) -> Vec<Marker> {
+        let Some(editing) = &self.editing else {
+            return Vec::new();
+        };
+        editing
+            .units()
+            .into_iter()
+            .map(|u| Marker {
+                name: words(&u, "name"),
+                at: [u.at.0, u.at.2],
+                yaw: Some(u.yaw.to_radians()),
+                id: u.id,
+            })
+            .collect()
+    }
+
+    fn unit_picked(&self) -> Option<Unit> {
+        let id = self.uniting.markers.picked.as_ref()?;
+        self.editing.as_ref()?.unit(id)
+    }
+
+    /// The tool's row: the kind a click places, found by what's typed, and the list.
+    pub(super) fn unit_tools(&mut self, ui: &mut egui::Ui) {
+        if self.uniting.kinds.is_none()
+            && let Some(editing) = &mut self.editing
+        {
+            self.uniting.kinds = Some(editing.unit_kinds());
+        }
+        let label = ui.label("Kind");
+        ui.add(
+            egui::TextEdit::singleline(&mut self.uniting.looking)
+                .hint_text("type to find one")
+                .desired_width(140.0),
+        )
+        .labelled_by(label.id);
+        match &self.uniting.kind {
+            Some(k) => ui.label(format!("Places {}", k.name)),
+            None => ui.label(crate::theme::muted("Pick a kind to place")),
+        };
+        let looking = self.uniting.looking.trim().to_lowercase();
+        if !looking.is_empty() {
+            let found: Vec<UnitKind> = self
+                .uniting
+                .kinds
+                .iter()
+                .flatten()
+                .filter(|k| {
+                    k.name.to_lowercase().contains(&looking) || k.id.to_lowercase().contains(&looking)
+                })
+                .take(MOST_KINDS)
+                .cloned()
+                .collect();
+            for k in found {
+                let levels = k.levels.map(|[a, b]| format!(", {a}-{b}")).unwrap_or_default();
+                let what = if k.npc { "NPC" } else { "creature" };
+                if ui.small_button(format!("{} ({what}{levels})", k.name)).clicked() {
+                    self.uniting.kind = Some(k);
+                    self.uniting.looking.clear();
+                }
+            }
+        }
+        if ui.selectable_label(self.uniting.listing, "List…").clicked() {
+            self.uniting.listing = !self.uniting.listing;
+        }
+    }
+
+    /// The list of mobs and NPCs, filtered, each a click away from being picked and looked at.
+    pub(super) fn unit_list_window(&mut self, ctx: &egui::Context) {
+        if self.brush.tool != Tool::Unit || !self.uniting.listing {
+            return;
+        }
+        let Some(view) = self.view_rect else {
+            return;
+        };
+        let mut open = true;
+        let mut jump = None;
+        egui::Window::new("Mobs and NPCs")
+            .open(&mut open)
+            .resizable(false)
+            .constrain_to(view)
+            .pivot(egui::Align2::LEFT_TOP)
+            .default_pos(view.left_top() + egui::vec2(12.0, 12.0))
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    let label = ui.label("Filter");
+                    ui.add(egui::TextEdit::singleline(&mut self.uniting.filter).desired_width(140.0))
+                        .labelled_by(label.id);
+                });
+                ui.horizontal(|ui| {
+                    ui.selectable_value(&mut self.uniting.npcs, None, "All");
+                    ui.selectable_value(&mut self.uniting.npcs, Some(false), "Mobs");
+                    ui.selectable_value(&mut self.uniting.npcs, Some(true), "NPCs");
+                });
+                let filter = UnitFilter {
+                    text: Some(self.uniting.filter.trim().to_string()).filter(|t| !t.is_empty()),
+                    npc: self.uniting.npcs,
+                    role: None,
+                };
+                let Some(editing) = &mut self.editing else {
+                    return;
+                };
+                let list = editing.unit_list(&filter);
+                ui.label(format!("{} shown", list.len()));
+                egui::ScrollArea::vertical()
+                    .max_height(view.height() - 140.0)
+                    .show(ui, |ui| {
+                        for e in list {
+                            let roles = if e.roles.is_empty() {
+                                String::new()
+                            } else {
+                                format!(" · {}", e.roles.join(", "))
+                            };
+                            let [a, b] = e.levels;
+                            let levels = if a == b {
+                                format!("{a}")
+                            } else {
+                                format!("{a}-{b}")
+                            };
+                            if ui.button(format!("{} · {levels}{roles}", e.label)).clicked() {
+                                jump = Some((e.id, e.at));
+                            }
+                        }
+                    });
+            });
+        self.uniting.listing = open;
+        if let Some((id, at)) = jump {
+            self.uniting.markers.picked = Some(id);
+            if let (Some(fly), Some(editing)) = (&mut self.fly, &self.editing) {
+                let y = editing.terrain().height_at(at[0], at[1]).unwrap_or(0.0);
+                fly.look_at(glam::Vec3::new(at[0] as f32, y as f32, at[1] as f32), 300.0);
+            }
+        }
+    }
+
+    /// The window the unit picked shows in, by the view's right edge.
+    pub(super) fn unit_window(&mut self, ctx: &egui::Context) {
+        if self.brush.tool != Tool::Unit {
+            return;
+        }
+        let (Some(u), Some(view)) = (self.unit_picked(), self.view_rect) else {
+            self.uniting.adding = None;
+            return;
+        };
+        egui::Window::new("Unit")
+            .title_bar(false)
+            .resizable(false)
+            .constrain_to(view)
+            .pivot(egui::Align2::RIGHT_TOP)
+            .fixed_pos(view.right_top() + egui::vec2(-12.0, 12.0))
+            .show(ctx, |ui| {
+                egui::ScrollArea::vertical()
+                    .max_height(view.height() - 60.0)
+                    .show(ui, |ui| self.unit_details(ui, &u));
+            });
+    }
+
+    fn unit_details(&mut self, ui: &mut egui::Ui, u: &Unit) {
+        let Some(editing) = &mut self.editing else {
+            return;
+        };
+        let kind = editing.unit_kind(u.is_npc(), u.kind());
+        let problems = editing.unit_problems(u);
+        ui.strong(format!(
+            "{} {}",
+            if u.is_npc() { "NPC" } else { "Mob" },
+            kind.as_ref().map_or(u.kind(), |k| k.name.as_str())
+        ));
+        for p in &problems {
+            ui.label(egui::RichText::new(&p.say).color(RED));
+        }
+        let mut changes = Map::new();
+        let id = |key: &str| egui::Id::unique(("unit", key.to_string()));
+        egui::Grid::new("unit fields").num_columns(2).show(ui, |ui| {
+            let [a, b] = u.levels();
+            let now = if a == b { a.to_string() } else { format!("{a}-{b}") };
+            if let Some(t) = self.zone_field(ui, id("levels"), "Levels", &now, "") {
+                match super::zones::parse_levels(&t) {
+                    Ok(Some(l)) => {
+                        changes.insert("levels".into(), json!(l));
+                    }
+                    _ => self.problem = Some("levels are a number or two, such as 3-7".into()),
+                }
+            }
+            ui.end_row();
+            let numbers: &[(&str, &str, &str)] = if u.is_npc() {
+                &[("respawn", "Respawn", "s")]
+            } else {
+                &[
+                    ("respawn", "Respawn", "s"),
+                    ("wander", "Wander", "ft"),
+                    ("groupSize", "Group size", ""),
+                ]
+            };
+            for (key, label, hint) in numbers {
+                if let Some(t) = self.zone_field(ui, id(key), label, &number(u, key), hint) {
+                    match typed_number(&t) {
+                        Some(v) => {
+                            changes.insert((*key).into(), v);
+                        }
+                        None => self.problem = Some(format!("{} is a number", label.to_lowercase())),
+                    }
+                }
+                ui.end_row();
+            }
+            let texts: &[(&str, &str)] = if u.is_npc() {
+                &[
+                    ("name", "Name"),
+                    ("title", "Title"),
+                    ("faction", "Faction"),
+                    ("dialogue", "Dialogue"),
+                ]
+            } else {
+                &[("faction", "Faction"), ("pack", "Pack")]
+            };
+            for (key, label) in texts {
+                if let Some(t) = self.zone_field(ui, id(key), label, &words(u, key), "") {
+                    let t = t.trim();
+                    changes.insert((*key).into(), if t.is_empty() { Value::Null } else { json!(t) });
+                }
+                ui.end_row();
+            }
+            if u.is_npc() {
+                let sells: Vec<String> = u
+                    .settings
+                    .get("vendor")
+                    .and_then(|v| v.get("sells"))
+                    .and_then(Value::as_array)
+                    .map(|a| a.iter().filter_map(Value::as_str).map(String::from).collect())
+                    .unwrap_or_default();
+                let now = sells.join(", ");
+                if let Some(t) = self.zone_field(ui, id("sells"), "Sells", &now, "item ids, by commas") {
+                    let items: Vec<&str> = t.split(',').map(str::trim).filter(|s| !s.is_empty()).collect();
+                    let mut vendor = u.settings.get("vendor").cloned().unwrap_or_else(|| json!({}));
+                    vendor["sells"] = json!(items);
+                    let none = items.is_empty() && vendor.get("repairs").is_none();
+                    changes.insert("vendor".into(), if none { Value::Null } else { vendor });
+                }
+                ui.end_row();
+                let trains = u.settings.get("trains");
+                let field = |k: &str| {
+                    trains
+                        .and_then(|t| t.get(k))
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_string()
+                };
+                let (profession, up_to) = (field("profession"), field("upTo"));
+                let mut set_trains = None;
+                if let Some(t) = self.zone_field(ui, id("trains"), "Trains", &profession, "a profession") {
+                    set_trains = Some((t.trim().to_string(), up_to.clone()));
+                }
+                ui.end_row();
+                if let Some(t) = self.zone_field(ui, id("upTo"), "Up to", &up_to, "its rank") {
+                    set_trains = Some((profession.clone(), t.trim().to_string()));
+                }
+                ui.end_row();
+                if let Some((p, r)) = set_trains {
+                    let value = match (p.is_empty(), r.is_empty()) {
+                        (true, _) => Value::Null,
+                        (false, true) => json!({"profession": p}),
+                        (false, false) => json!({"profession": p, "upTo": r}),
+                    };
+                    changes.insert("trains".into(), value);
+                }
+            }
+        });
+        let flag = |u: &Unit, key: &str| u.settings.get(key).and_then(Value::as_bool).unwrap_or(false);
+        let flags: &[(&str, &str)] = if u.is_npc() {
+            &[("innkeeper", "Innkeeper"), ("mail", "Handles mail")]
+        } else {
+            &[("scalesToGroup", "Scales to its group")]
+        };
+        for (key, label) in flags {
+            let mut on = flag(u, key);
+            if ui.checkbox(&mut on, *label).changed() {
+                changes.insert((*key).into(), if on { json!(true) } else { Value::Null });
+            }
+        }
+        if u.is_npc() && u.settings.get("vendor").is_some() {
+            let mut repairs = u
+                .settings
+                .get("vendor")
+                .and_then(|v| v.get("repairs"))
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            if ui.checkbox(&mut repairs, "Repairs gear").changed() {
+                let mut vendor = u.settings["vendor"].clone();
+                vendor["repairs"] = json!(repairs);
+                changes.insert("vendor".into(), vendor);
+            }
+        }
+        if !changes.is_empty() {
+            self.change_unit(&u.id, &changes);
+        }
+        ui.separator();
+        if u.is_npc() {
+            self.rest_area(ui, u);
+        } else {
+            self.patrol(ui, u);
+        }
+        ui.separator();
+        if ui.button("Remove").clicked() {
+            self.remove_unit(&u.id);
+        }
+    }
+
+    /// A mob's patrol: how many points, laying more by clicks, looping, its pause, and clearing it.
+    fn patrol(&mut self, ui: &mut egui::Ui, u: &Unit) {
+        let points = u.patrol_points();
+        let patrol = u.settings.get("patrol").cloned().unwrap_or_else(|| json!({}));
+        ui.label(match points.len() {
+            0 => "No patrol".to_string(),
+            n => format!("A patrol of {n} points"),
+        });
+        let adding = matches!(self.uniting.adding, Some(Adding::Patrol));
+        let text = if adding {
+            "Done laying points"
+        } else {
+            "Lay patrol points"
+        };
+        if ui
+            .selectable_label(adding, text)
+            .on_hover_text("Clicks on the ground add points to its patrol")
+            .clicked()
+        {
+            self.uniting.adding = (!adding).then_some(Adding::Patrol);
+        }
+        if points.is_empty() {
+            return;
+        }
+        let mut looped = patrol.get("loop").and_then(Value::as_bool).unwrap_or(false);
+        if ui
+            .checkbox(&mut looped, "Loops back to its first point")
+            .changed()
+        {
+            let mut p = patrol.clone();
+            p["loop"] = json!(looped);
+            self.change_unit(&u.id, &Map::from_iter([("patrol".into(), p)]));
+        }
+        let pause = patrol
+            .get("pause")
+            .and_then(Value::as_f64)
+            .map(|p| p.to_string())
+            .unwrap_or_default();
+        let typed = ui
+            .horizontal(|ui| self.zone_field(ui, egui::Id::unique(("unit", "pause")), "Pause", &pause, "s"))
+            .inner;
+        if let Some(t) = typed {
+            let mut p = patrol.clone();
+            match typed_number(&t) {
+                Some(Value::Null) => {
+                    if let Some(m) = p.as_object_mut() {
+                        m.remove("pause");
+                    }
+                }
+                Some(v) => p["pause"] = v,
+                None => self.problem = Some("pause is a number of seconds".into()),
+            }
+            self.change_unit(&u.id, &Map::from_iter([("patrol".into(), p)]));
+        }
+        if ui.button("Clear patrol").clicked() {
+            self.uniting.adding = None;
+            self.change_unit(&u.id, &Map::from_iter([("patrol".into(), Value::Null)]));
+        }
+    }
+
+    /// An NPC's rest area: drawing it as a polygon, keeping it, and clearing it.
+    fn rest_area(&mut self, ui: &mut egui::Ui, u: &Unit) {
+        let rest = u.rest();
+        ui.label(match rest.len() {
+            0 => "No rest area".to_string(),
+            n => format!("A rest area of {n} corners"),
+        });
+        match &self.uniting.adding {
+            Some(Adding::Rest(polygon)) => {
+                let ring = polygon.ring();
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_enabled(ring.is_some(), egui::Button::new("Keep rest area"))
+                        .clicked()
+                        && let Some(ring) = ring
+                    {
+                        self.uniting.adding = None;
+                        self.change_unit(&u.id, &Map::from_iter([("rest".into(), json!(ring))]));
+                    }
+                    if ui.button("Cancel").clicked() {
+                        self.uniting.adding = None;
+                    }
+                });
+            }
+            _ => {
+                if ui
+                    .button("Draw rest area")
+                    .on_hover_text("Click its corners on the ground, then keep it")
+                    .clicked()
+                {
+                    self.uniting.adding = Some(Adding::Rest(Polygon::default()));
+                }
+                if !rest.is_empty() && ui.button("Clear rest area").clicked() {
+                    self.change_unit(&u.id, &Map::from_iter([("rest".into(), Value::Null)]));
+                }
+            }
+        }
+    }
+
+    fn change_unit(&mut self, id: &str, changes: &Map<String, Value>) {
+        let Some(editing) = &mut self.editing else {
+            return;
+        };
+        let done = editing.change_units(&[id.to_string()], changes).map(drop);
+        self.finish_unit(done);
+    }
+
+    fn remove_unit(&mut self, id: &str) {
+        let Some(editing) = &mut self.editing else {
+            return;
+        };
+        let done = editing.remove_units(&[id.to_string()]);
+        if done.is_ok() {
+            self.uniting.markers.picked = None;
+            self.uniting.adding = None;
+        }
+        self.finish_unit(done);
+    }
+
+    fn finish_unit(&mut self, done: Result<(), String>) {
+        match done {
+            Ok(()) => {
+                if let Some(editing) = &mut self.editing {
+                    editing.end_stroke();
+                }
+                self.problem = None;
+            }
+            Err(e) => self.problem = Some(e),
+        }
+    }
+
+    /// The tool's keys: Delete, Backspace or X takes the unit picked away.
+    pub(super) fn unit_keys(&mut self, ui: &egui::Ui) {
+        if ui.ctx().egui_wants_keyboard_input() {
+            return;
+        }
+        let gone = ui.input_mut(|i| {
+            let mut key = |k| i.consume_key(Modifiers::NONE, k);
+            key(Key::Delete) | key(Key::Backspace) | key(Key::X)
+        });
+        if gone && let Some(u) = self.unit_picked() {
+            self.remove_unit(&u.id);
+        }
+    }
+
+    /// Escape stops laying a patrol or drawing a rest area, then lets the unit picked go.
+    pub(super) fn unit_escape(&mut self) -> bool {
+        if let Some(Adding::Rest(p)) = &mut self.uniting.adding
+            && p.take_last()
+        {
+            return true;
+        }
+        if self.uniting.adding.take().is_some() {
+            return true;
+        }
+        self.uniting.markers.picked.take().is_some()
+    }
+
+    /// The tool's presses and drags over the view.
+    pub(super) fn unit_input(
+        &mut self,
+        camera: &Camera,
+        rect: egui::Rect,
+        pointer: &super::pick::Pointer,
+        hovered: bool,
+    ) {
+        if self.brush.tool != Tool::Unit || self.busy() {
+            return;
+        }
+        let (Some(at), Some(editing)) = (pointer.at, self.editing.as_ref()) else {
+            return;
+        };
+        let ground = pointer.ground.map(|g| [f64::from(g.x), f64::from(g.z)]);
+        let p = [at.x, at.y];
+        let view = Seen {
+            camera,
+            rect,
+            editing,
+        };
+        // Laying a patrol or drawing a rest area takes the clicks first.
+        if let Some(adding) = &mut self.uniting.adding {
+            match adding {
+                Adding::Rest(polygon) => {
+                    if pointer.pressed && hovered {
+                        polygon.press(&view, p, ground);
+                    } else if pointer.down {
+                        polygon.drag_to(ground);
+                    } else if pointer.released {
+                        polygon.release();
+                    }
+                }
+                Adding::Patrol => {
+                    if pointer.pressed
+                        && hovered
+                        && let (Some(hit), Some(u)) = (ground, self.unit_picked())
+                    {
+                        let mut patrol = u.settings.get("patrol").cloned().unwrap_or_else(|| json!({}));
+                        let mut points = u.patrol_points();
+                        if points.is_empty() {
+                            points.push([u.at.0, u.at.2]);
+                        }
+                        points.push(hit);
+                        patrol["points"] = json!(points);
+                        self.change_unit(&u.id, &Map::from_iter([("patrol".into(), patrol)]));
+                    }
+                }
+            }
+            return;
+        }
+        let markers = self.unit_markers();
+        if self
+            .uniting
+            .markers
+            .picked
+            .as_ref()
+            .is_some_and(|id| !markers.iter().any(|m| &m.id == id))
+        {
+            self.uniting.markers.picked = None;
+        }
+        let act = if pointer.pressed && hovered {
+            self.uniting.markers.press(&markers, p, ground, &view)
+        } else if pointer.down && self.uniting.markers.holding() {
+            self.uniting.markers.drag(&markers, p, ground)
+        } else if pointer.released {
+            self.uniting.markers.release()
+        } else {
+            None
+        };
+        let Some(act) = act else {
+            return;
+        };
+        let editing = self.editing.as_mut().expect("open");
+        let done = match act {
+            Act::Add(at) => match &self.uniting.kind {
+                None => Err("pick a kind to place first: type to find one".into()),
+                Some(k) => {
+                    let who = if k.npc {
+                        Who::Npc(k.id.clone())
+                    } else {
+                        Who::Creature(k.id.clone())
+                    };
+                    editing.place_unit(&who, &at, 0.0).map(|u| {
+                        self.uniting.markers.picked = Some(u.id);
+                        editing.end_stroke();
+                    })
+                }
+            },
+            Act::Move(id, to) => match editing.unit(&id) {
+                Some(u) => editing
+                    .move_units(&[id], [to[0] - u.at.0, 0.0, to[1] - u.at.2], 0.0)
+                    .map(drop),
+                None => Ok(()),
+            },
+            Act::Face(id, yaw) => editing
+                .change_units(
+                    &[id],
+                    &Map::from_iter([("yaw".into(), json!(yaw.to_degrees().round()))]),
+                )
+                .map(drop),
+            Act::Done => {
+                editing.end_stroke();
+                Ok(())
+            }
+        };
+        match done {
+            Ok(()) => self.problem = None,
+            Err(e) => self.problem = Some(e),
+        }
+    }
+
+    /// The mobs and NPCs over the view, the one picked's patrol and rest area, and red where
+    /// something's wrong.
+    pub(super) fn draw_units(
+        &mut self,
+        painter: &egui::Painter,
+        camera: &Camera,
+        rect: egui::Rect,
+        pointer: Option<egui::Pos2>,
+    ) {
+        if self.brush.tool != Tool::Unit {
+            return;
+        }
+        let picked = self.uniting.markers.picked.clone();
+        let Some(editing) = &mut self.editing else {
+            return;
+        };
+        let units = editing.units();
+        let troubled: Vec<bool> = units
+            .iter()
+            .map(|u| !editing.unit_problems(u).is_empty())
+            .collect();
+        let blocked = picked
+            .as_ref()
+            .and_then(|id| units.iter().find(|u| &u.id == id))
+            .map(|u| editing.blocked_legs(u))
+            .unwrap_or_default();
+        let editing = &*editing;
+        let view = Seen {
+            camera,
+            rect,
+            editing,
+        };
+        let shown = |p: [f64; 2]| view.screen(p, view.ground(p)).map(|s| egui::pos2(s[0], s[1]));
+        for (u, bad) in units.iter().zip(troubled) {
+            let mine = picked.as_deref() == Some(u.id.as_str());
+            let m = Marker {
+                id: u.id.clone(),
+                name: String::new(),
+                at: [u.at.0, u.at.2],
+                yaw: Some(u.yaw.to_radians()),
+            };
+            let y = view.ground(m.at);
+            let Some(at) = view.screen(m.at, y).map(|s| egui::pos2(s[0], s[1])) else {
+                continue;
+            };
+            let colour = match (mine, u.is_npc()) {
+                (true, _) => PICKED,
+                (false, true) => NPC,
+                (false, false) => MOB,
+            };
+            if let Some(end) = facing_end(&m, y, &view).and_then(|e| view.screen(e, y)) {
+                let end = egui::pos2(end[0], end[1]);
+                painter.line_segment([at, end], egui::Stroke::new(2.0, colour));
+                painter.circle_filled(end, 4.0, colour);
+            }
+            painter.circle_filled(at, 5.0, colour);
+            if bad {
+                painter.circle_stroke(at, 9.0, egui::Stroke::new(2.5, RED));
+            }
+            let label = u
+                .settings
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or(u.kind())
+                .to_string();
+            painter.text(
+                at + egui::vec2(0.0, -12.0),
+                egui::Align2::CENTER_BOTTOM,
+                label,
+                egui::FontId::proportional(12.0),
+                colour,
+            );
+            if !mine {
+                continue;
+            }
+            let points = u.patrol_points();
+            let looped = u
+                .settings
+                .get("patrol")
+                .and_then(|p| p.get("loop"))
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let legs = if looped && points.len() >= 3 {
+                points.len()
+            } else {
+                points.len().saturating_sub(1)
+            };
+            for k in 0..legs {
+                if let (Some(a), Some(b)) = (shown(points[k]), shown(points[(k + 1) % points.len()])) {
+                    let c = if blocked.contains(&k) { RED } else { PATROL };
+                    painter.line_segment([a, b], egui::Stroke::new(2.0, c));
+                }
+            }
+            for &p in &points {
+                if let Some(s) = shown(p) {
+                    painter.circle_filled(s, 3.5, PATROL);
+                }
+            }
+            let rest = u.rest();
+            for k in 0..rest.len() {
+                if let (Some(a), Some(b)) = (shown(rest[k]), shown(rest[(k + 1) % rest.len()])) {
+                    painter.line_segment([a, b], egui::Stroke::new(2.0, NPC));
+                }
+            }
+        }
+        if let Some(Adding::Rest(polygon)) = &self.uniting.adding {
+            polygon.draw(painter, &view, pointer, PICKED);
+        }
+    }
+}

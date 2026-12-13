@@ -177,6 +177,8 @@ pub struct EditScreen {
     roads: roads::Roading,
     /// The Places tool's kind and clicks.
     placing: places::Placing,
+    /// The Mobs and NPCs tool's kinds, clicks and list.
+    uniting: units::Uniting,
     /// The grid placing snaps to.
     grid: SnapGrid,
     /// The Pick tool: the objects picked, and their dragging.
@@ -218,6 +220,7 @@ mod settings;
 mod slabs;
 mod structures;
 mod templates;
+mod units;
 mod zones;
 
 /// The Flow tool's overlay, where it was made round and the edits of the flow it shows.
@@ -379,6 +382,7 @@ impl EditScreen {
             roading: Default::default(),
             roads: Default::default(),
             placing: Default::default(),
+            uniting: Default::default(),
             grid: SnapGrid::default(),
             pick: Selection::default(),
             reaches: Default::default(),
@@ -461,6 +465,7 @@ impl EditScreen {
             roading: Default::default(),
             roads: Default::default(),
             placing: Default::default(),
+            uniting: Default::default(),
             grid: SnapGrid::default(),
             pick: Selection::default(),
             reaches: Default::default(),
@@ -809,6 +814,10 @@ impl EditScreen {
             }
             if self.brush.tool == Tool::Place {
                 self.place_tools(ui);
+                return;
+            }
+            if self.brush.tool == Tool::Unit {
+                self.unit_tools(ui);
                 return;
             }
             if self.brush.tool == Tool::Pick {
@@ -1320,6 +1329,9 @@ impl EditScreen {
         if self.brush.tool == Tool::Place {
             self.place_keys(ui);
         }
+        if self.brush.tool == Tool::Unit {
+            self.unit_keys(ui);
+        }
     }
 
     /// The terrain in 3D, flown over, filling what's left of the screen.
@@ -1596,6 +1608,7 @@ impl EditScreen {
         self.location_input(&camera, rect, &input, response.hovered());
         self.road_input(ui.ctx(), &camera, rect, &input, response.hovered());
         self.place_input(&camera, rect, &input, response.hovered());
+        self.unit_input(&camera, rect, &input, response.hovered());
         if let Some(tiles) = &self.tiles {
             tiles.set_ghost_slabs(std::mem::take(&mut self.ghost_slabs));
             tiles.set_ghosts(std::mem::take(&mut self.ghosts));
@@ -1780,6 +1793,7 @@ impl EditScreen {
         self.draw_locations(ui.painter(), &camera, rect, pointer.filter(|_| over));
         self.draw_roads(ui.painter(), &camera, rect, pointer.filter(|_| over));
         self.draw_places(ui.painter(), &camera, rect);
+        self.draw_units(ui.painter(), &camera, rect, pointer.filter(|_| over));
         if self.brush.tool == Tool::Pick
             && let Some(middle) = self.picked_middle()
         {
@@ -1911,6 +1925,9 @@ impl Screen for EditScreen {
         if escaped && self.brush.tool == Tool::Zone && self.zoning.escape() {
             escaped = false;
         }
+        if escaped && self.brush.tool == Tool::Unit && self.unit_escape() {
+            escaped = false;
+        }
         if escaped && self.brush.tool == Tool::Place && self.placing.markers.picked.take().is_some() {
             escaped = false;
         }
@@ -1956,6 +1973,8 @@ impl Screen for EditScreen {
         self.zone_window(ui.ctx());
         self.location_window(ui.ctx());
         self.place_window(ui.ctx());
+        self.unit_window(ui.ctx());
+        self.unit_list_window(ui.ctx());
         self.keys(ui);
         self.view(ui, shared);
         if self.leaving {
