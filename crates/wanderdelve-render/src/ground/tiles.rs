@@ -23,6 +23,13 @@ pub struct GhostStructure {
     pub clash: bool,
 }
 
+/// A slab shown but not made, and whether it's wrong, drawn red where it is.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GhostSlab {
+    pub slab: Slab,
+    pub wrong: bool,
+}
+
 /// Where the ground's tiles come from.
 pub trait TileSource {
     /// Tile (tx, tz) as drawing needs it, or None where there's no tile.
@@ -134,6 +141,16 @@ pub trait TileSource {
 
     /// Whether the ghost structures changed since it was last asked, to draw them again.
     fn ghost_structures_changed(&self) -> bool {
+        false
+    }
+
+    /// Slabs shown but not made, such as an editor's being drawn.
+    fn ghost_slabs(&self) -> Vec<GhostSlab> {
+        Vec::new()
+    }
+
+    /// Whether the ghost slabs changed since it was last asked, to draw them again.
+    fn ghost_slabs_changed(&self) -> bool {
         false
     }
 

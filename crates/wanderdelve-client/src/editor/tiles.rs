@@ -1,7 +1,7 @@
 //! The editor's terrain as the renderer draws it: heights, still water, each cell's biome and the
 //! paint on it, and the trees and objects placed on it, with no caves, and the tiles it changed
-//! drawn again, and ghosts: objects and structures shown but not placed, such as the one under the
-//! pointer. An object whose kind no package has is drawn as a pink box.
+//! drawn again, and ghosts: objects, structures and slabs shown but not placed, such as the one
+//! under the pointer. An object whose kind no package has is drawn as a pink box.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -10,7 +10,7 @@ use wanderdelve_edit::growing::Objects;
 use wanderdelve_edit::terrain::Terrain;
 use wanderdelve_ground::{Biomes, DrawnTile, Placement, Structure};
 use wanderdelve_render::ground::TileSource;
-use wanderdelve_render::ground::tiles::{GhostStructure, PlacedObject};
+use wanderdelve_render::ground::tiles::{GhostSlab, GhostStructure, PlacedObject};
 use wanderdelve_render::objects::Catalogue;
 use wanderdelve_render::objects::images::Image;
 use wanderdelve_render::objects::pictures::Picture;
@@ -57,6 +57,9 @@ pub struct Tiles {
     /// The structures shown but not placed, the same.
     ghost_structures: Mutex<Vec<GhostStructure>>,
     ghost_structures_changed: AtomicBool,
+    /// The slabs shown but not made, the same.
+    ghost_slabs: Mutex<Vec<GhostSlab>>,
+    ghost_slabs_changed: AtomicBool,
 }
 
 impl Tiles {
@@ -69,6 +72,8 @@ impl Tiles {
             ghosts_changed: AtomicBool::new(false),
             ghost_structures: Mutex::new(Vec::new()),
             ghost_structures_changed: AtomicBool::new(false),
+            ghost_slabs: Mutex::new(Vec::new()),
+            ghost_slabs_changed: AtomicBool::new(false),
         }
     }
 
@@ -99,6 +104,15 @@ impl Tiles {
         if shown.len() != ghosts.len() || !shown.iter().zip(&ghosts).all(|(a, b)| same(a, b)) {
             *shown = ghosts;
             self.ghost_structures_changed.store(true, Ordering::Relaxed);
+        }
+    }
+
+    /// Shows slabs `ghosts`, in place of those shown before.
+    pub fn set_ghost_slabs(&self, ghosts: Vec<GhostSlab>) {
+        let mut shown = self.ghost_slabs.lock().expect("the editor's ghost slabs");
+        if *shown != ghosts {
+            *shown = ghosts;
+            self.ghost_slabs_changed.store(true, Ordering::Relaxed);
         }
     }
 
@@ -195,6 +209,14 @@ impl TileSource for Tiles {
 
     fn ghost_structures_changed(&self) -> bool {
         self.ghost_structures_changed.swap(false, Ordering::Relaxed)
+    }
+
+    fn ghost_slabs(&self) -> Vec<GhostSlab> {
+        self.ghost_slabs.lock().expect("the editor's ghost slabs").clone()
+    }
+
+    fn ghost_slabs_changed(&self) -> bool {
+        self.ghost_slabs_changed.swap(false, Ordering::Relaxed)
     }
 
     fn object_recipe(&self, kind: &str) -> Option<Arc<Recipe>> {

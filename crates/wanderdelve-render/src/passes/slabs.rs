@@ -129,11 +129,29 @@ fn make(
         }
         (local as u32, feet)
     };
-    let slabs = match ghosts {
-        true => Vec::new(),
-        false => source.plate_slabs(plate.0, plate.1),
+    let slabs: Vec<(wanderdelve_ground::Slab, bool)> = match ghosts {
+        true => source
+            .ghost_slabs()
+            .into_iter()
+            .map(|g| (g.slab, g.wrong))
+            .collect(),
+        false => source
+            .plate_slabs(plate.0, plate.1)
+            .into_iter()
+            .map(|s| (s, false))
+            .collect(),
     };
-    for (index, slab) in slabs.into_iter().enumerate() {
+    for (index, (slab, wrong)) in slabs.into_iter().enumerate() {
+        // A ghost takes no placed light, and one that's wrong is drawn red.
+        let lit = (!ghosts).then_some((plate, index));
+        if wrong {
+            if slab.kind.as_deref() == Some("stairs") {
+                stairs_mesh(&slab, (0, 1.0), Some((0, 1.0)), &mut made.clash);
+            } else {
+                slab_mesh(&slab, 0, 1.0, None, &mut made.clash);
+            }
+            continue;
+        }
         let surface = Surface::read(&slab.surface);
         let treads = wearing(&surface, &mut made);
         if slab.kind.as_deref() == Some("stairs") {
@@ -145,12 +163,14 @@ fn make(
             let start = made.corners.len();
             stairs_mesh(&slab, treads, risers, &mut made.corners);
             // A flight takes its one spot's light.
-            let key = face_key(plate, index, -1);
-            for corner in &mut made.corners[start..] {
-                corner.light = key;
+            if !ghosts {
+                let key = face_key(plate, index, -1);
+                for corner in &mut made.corners[start..] {
+                    corner.light = key;
+                }
             }
         } else {
-            slab_mesh(&slab, treads.0, treads.1, Some((plate, index)), &mut made.corners);
+            slab_mesh(&slab, treads.0, treads.1, lit, &mut made.corners);
         }
     }
     let structures: Vec<GhostStructure> = match ghosts {
@@ -375,7 +395,8 @@ impl SlabPass {
         // Over what they're on, leaving the depth as it is.
         let blended = target(Some(wgpu::BlendState::ALPHA_BLENDING), wgpu::ColorWrites::ALL);
         let mark_pipeline = pipeline_of("marks", "fs_marks", blended.clone(), back, false);
-        let clash_pipeline = pipeline_of("clash", "fs_clash", blended, back, false);
+        // See-through, but keeping its depth, so the ground drawn after doesn't cover it.
+        let clash_pipeline = pipeline_of("clash", "fs_clash", blended, back, true);
         let marks_bind = mark_looks(context, &pictures_layout);
         SlabPass {
             pipeline,
@@ -543,7 +564,7 @@ impl Pass for SlabPass {
             self.clash = None;
             self.layers.clear();
         }
-        if source.ghost_structures_changed() {
+        if source.ghost_structures_changed() | source.ghost_slabs_changed() {
             self.asked.remove(&GHOSTS);
         }
         // Plates whose structures changed are made again; their old meshes draw till then.

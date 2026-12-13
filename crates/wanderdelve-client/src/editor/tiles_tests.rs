@@ -189,3 +189,26 @@ fn ghost_structures_are_heard_of_when_they_change() {
     assert_eq!(tiles.ghost_structures()[0].placement.at[0], 34.0);
     assert!(!tiles.ghosts_changed(), "the objects' ghosts are apart");
 }
+
+#[test]
+fn ghost_slabs_are_heard_of_when_they_change() {
+    use wanderdelve_render::ground::tiles::GhostSlab;
+    let (_, tiles) = tiles();
+    let floor = |x: f64, wrong: bool| GhostSlab {
+        slab: wanderdelve_ground::Slab::read(serde_json::json!({
+            "at": [x, 0, 0], "turn": [0, 0, 0], "thickness": 1, "surface": "stone",
+            "outline": [[0, 0], [8, 0], [8, 8], [0, 8]]
+        }))
+        .unwrap(),
+        wrong,
+    };
+    assert!(!tiles.ghost_slabs_changed());
+    tiles.set_ghost_slabs(vec![floor(0.0, false)]);
+    assert!(tiles.ghost_slabs_changed() && !tiles.ghost_slabs_changed());
+    tiles.set_ghost_slabs(vec![floor(0.0, false)]);
+    assert!(!tiles.ghost_slabs_changed(), "the same again");
+    tiles.set_ghost_slabs(vec![floor(0.0, true)]);
+    assert!(tiles.ghost_slabs_changed(), "wrong now");
+    assert!(tiles.ghost_slabs()[0].wrong);
+    assert!(!tiles.ghost_structures_changed(), "apart from the structures'");
+}

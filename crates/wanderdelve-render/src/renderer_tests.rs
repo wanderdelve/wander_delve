@@ -1971,3 +1971,48 @@ fn a_ghost_structure_is_drawn_where_it_stands_and_red_where_it_clashes() {
     let (red, _) = seen(true);
     assert!(red > 2000, "{red} red pixels");
 }
+
+/// The lawn with a stone floor 20 ft square shown as a ghost over it, wrong or not.
+struct GhostFloor(bool);
+
+impl crate::ground::TileSource for GhostFloor {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        Lawn.tile(tx, tz)
+    }
+    fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
+        Some(0.0)
+    }
+    fn ghost_slabs(&self) -> Vec<crate::ground::tiles::GhostSlab> {
+        let slab = wanderdelve_ground::Slab::read(serde_json::json!({
+            "at": [90, 2, 90], "turn": [0, 0, 0], "thickness": 1, "surface": "stone",
+            "outline": [[0, 0], [20, 0], [20, 20], [0, 20]]
+        }))
+        .unwrap();
+        vec![crate::ground::tiles::GhostSlab { slab, wrong: self.0 }]
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_ghost_slab_is_drawn_where_it_lies_and_red_where_it_s_wrong() {
+    let gpu = Gpu::headless().unwrap();
+    let camera = Camera {
+        at: Vec3::new(100.0, 40.0, 100.0),
+        heading: 0.0,
+        tilt: -89.0,
+        fov: 30.0,
+        aspect: 1.0,
+    };
+    let middle = |wrong: bool| {
+        let mut renderer = Renderer::new(&gpu);
+        renderer.ground = Some(std::sync::Arc::new(GhostFloor(wrong)));
+        renderer.settle(&gpu, &camera);
+        let picture = Offscreen::new(&gpu, 64, 64);
+        renderer.draw(&gpu, &camera, &picture.view(), (64, 64));
+        picture.read(&gpu).get_pixel(32, 32).0
+    };
+    let [r, g, b, _] = middle(false);
+    assert!(!(g > r + 10 && g > b + 10), "stone, not the lawn: {r}, {g}, {b}");
+    let [r, g, b, _] = middle(true);
+    assert!(r > g + 60 && r > b + 60, "red: {r}, {g}, {b}");
+}
