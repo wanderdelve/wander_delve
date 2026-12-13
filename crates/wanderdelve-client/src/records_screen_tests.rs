@@ -181,3 +181,60 @@ fn a_loot_table_gets_bands_and_pools_and_refuses_what_the_game_wouldnt_read() {
     let tables = saved(&mut harness, &dir, "loot-tables");
     assert_eq!(tables.len(), 1, "only Box is left");
 }
+
+#[test]
+fn a_dialogue_gets_lines_choices_conditions_and_openings_and_asks_before_going_if_said() {
+    let dir = package();
+    let mut read = Package::read(dir.path()).unwrap();
+    let object = |v: Value| v.as_object().unwrap().clone();
+    let greet = json!({"id": "greet", "start": "hello", "lines": {"hello": {"text": "Hail.", "at": [0, 0]}}});
+    read.records.insert("dialogues", "greet", object(greet)).unwrap();
+    let keeper = json!({"id": "keeper", "npc": "townsman", "at": [10, null, 10], "dialogue": "greet"});
+    read.lands
+        .get_mut("main")
+        .unwrap()
+        .records
+        .insert("spawns", "keeper", object(keeper))
+        .unwrap();
+    read.write(dir.path()).unwrap();
+    let mut harness = opened(&dir);
+    click(&mut harness, "Dialogue");
+    click(&mut harness, "New dialogue");
+    wait_until_shows(&mut harness, "hello says");
+    retype(&mut harness, "hello says", "Good day.");
+    press(&mut harness, "Add line");
+    retype(&mut harness, "line2 says", "The road north is closed.");
+    press(&mut harness, "goes to");
+    click(&mut harness, "line line2");
+    retype(&mut harness, "hello choice 1 when", "finished: q1");
+    press(&mut harness, "Add choice to line2");
+    retype(&mut harness, "line2 opens when", "inLog: q2");
+    let saved_now = saved(&mut harness, &dir, "dialogues");
+    let d = saved_now.iter().find(|d| d["id"] != "greet").unwrap().clone();
+    let hello = &d["lines"]["hello"];
+    assert_eq!(
+        (&hello["text"], &hello["choices"][0]["next"]),
+        (&json!("Good day."), &json!("line2"))
+    );
+    assert_eq!(hello["choices"][0]["when"], json!({"finished": ["q1"]}));
+    assert_eq!(d["lines"]["line2"]["choices"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        d["openings"],
+        json!([{"line": "line2", "when": {"inLog": ["q2"]}}])
+    );
+
+    press(&mut harness, "Take away line2 choice 1");
+    press(&mut harness, "Remove line2");
+    press(&mut harness, "Remove dialogue");
+    assert_eq!(
+        saved(&mut harness, &dir, "dialogues").len(),
+        1,
+        "only greet's left"
+    );
+
+    click(&mut harness, "greet: Hail.");
+    press(&mut harness, "Remove dialogue");
+    wait_until_shows(&mut harness, "main/keeper say it.");
+    click(&mut harness, "Remove anyway");
+    assert!(saved(&mut harness, &dir, "dialogues").is_empty());
+}

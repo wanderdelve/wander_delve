@@ -10,6 +10,7 @@ use crate::Shared;
 use crate::screen::{Nav, Screen};
 use crate::theme;
 
+mod dialogues;
 mod items;
 mod loot;
 
@@ -23,15 +24,17 @@ fn red(text: impl Into<String>) -> egui::RichText {
 enum Tab {
     Items,
     Loot,
+    Dialogues,
 }
 
 impl Tab {
-    const ALL: [Tab; 2] = [Tab::Items, Tab::Loot];
+    const ALL: [Tab; 3] = [Tab::Items, Tab::Loot, Tab::Dialogues];
 
     fn name(self) -> &'static str {
         match self {
             Tab::Items => "Items",
             Tab::Loot => "Loot tables",
+            Tab::Dialogues => "Dialogue",
         }
     }
 }
@@ -48,6 +51,7 @@ pub struct RecordsScreen {
     typing: Option<(egui::Id, String)>,
     items: items::Items,
     loot: loot::Loot,
+    dialogues: dialogues::Dialogues,
 }
 
 impl RecordsScreen {
@@ -68,6 +72,7 @@ impl RecordsScreen {
             typing: None,
             items: Default::default(),
             loot: Default::default(),
+            dialogues: Default::default(),
         }
     }
 
@@ -252,6 +257,7 @@ impl Screen for RecordsScreen {
         match self.tab {
             Tab::Items => self.items_tab(ui),
             Tab::Loot => self.loot_tab(ui),
+            Tab::Dialogues => self.dialogue_tab(ui),
         }
         if self.leaving {
             let asked = self.ask_to_leave(ui.ctx());
