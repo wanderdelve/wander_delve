@@ -21,6 +21,9 @@ mod catalog_factions_tests;
 pub mod catalog_items;
 #[cfg(test)]
 mod catalog_items_tests;
+pub mod catalog_origins;
+#[cfg(test)]
+mod catalog_origins_tests;
 pub mod cli;
 #[cfg(test)]
 mod cli_tests;

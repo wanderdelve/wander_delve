@@ -1670,3 +1670,28 @@ fn faction_adds_changes_and_removes_factions() {
     );
     delvedit(&["faction", "remove", f, "--id", &id]).unwrap();
 }
+
+#[test]
+fn origin_adds_and_changes_origins() {
+    let dir = package(&[]);
+    let f = dir.path().to_str().unwrap();
+    let id = delvedit(&["origin", "add", f, "--name", "Marshfolk"]).unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    delvedit(&[
+        "origin",
+        "change",
+        f,
+        "--id",
+        &id,
+        "--fields",
+        r#"{"description": "Born to the reeds."}"#,
+    ])
+    .unwrap();
+    let listed = delvedit(&["origin", "list", f]).unwrap();
+    assert_eq!(listed["origins"][0]["offered"], false);
+    assert!(delvedit(&["origin", "offer", f, "--id", &id, "--arrival", "nowhere1"]).is_err());
+    assert_eq!(delvedit(&["origin", "bodies", f]).unwrap()[0], "humanoid");
+    delvedit(&["origin", "remove", f, "--id", &id]).unwrap();
+}

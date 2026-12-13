@@ -295,6 +295,9 @@ pub enum Command {
     /// Adds, changes and removes the package's items, and works out their stats from their budget.
     #[command(subcommand)]
     Item(ItemCommand),
+    /// Edits the package's origins, and which the World offers, with their classes and arrivals.
+    #[command(subcommand)]
+    Origin(OriginCommand),
     /// Edits the package's reputation factions.
     #[command(subcommand)]
     Faction(FactionCommand),
@@ -1191,6 +1194,76 @@ pub enum ItemCommand {
         ids: Vec<String>,
         #[arg(long)]
         anyway: bool,
+    },
+}
+
+/// What `origin` does. An origin is picked by its id, another package's as `<package>:<id>`.
+#[derive(Subcommand, Debug)]
+pub enum OriginCommand {
+    /// Lists the package's origins, each saying whether the World offers it, and the World's
+    /// offers in order. Changes nothing.
+    List {
+        #[command(flatten)]
+        on: OnPackage,
+    },
+    /// Lists the bodies an origin can be built on. Changes nothing.
+    Bodies {
+        #[command(flatten)]
+        on: OnPackage,
+    },
+    /// Adds an origin, built on the humanoid body, and saves the package. Prints its id.
+    Add {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        name: String,
+    },
+    /// Changes an origin's name, description, body or notes, given as JSON, and saves the package.
+    Change {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        fields: String,
+    },
+    /// Takes an origin away, and saves the package. One the World offers stays unless --anyway.
+    Remove {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        anyway: bool,
+    },
+    /// Offers an origin in the World, or changes its offer, and saves the package.
+    Offer {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        /// A class its characters can take; every class the World has without.
+        #[arg(long = "class")]
+        classes: Vec<String>,
+        /// Where its characters start, in the order character making shows them.
+        #[arg(long = "arrival", required = true)]
+        arrivals: Vec<String>,
+    },
+    /// Moves an offer to a place in the order, from 1, and saves the package.
+    MoveOffer {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long = "to")]
+        to: usize,
+    },
+    /// Stops offering an origin, and saves the package.
+    Withdraw {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
     },
 }
 
@@ -2227,6 +2300,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Graveyard(c) => graveyard(c),
         Command::Road(c) => road(c),
         Command::Zone(c) => zone(c),
+        Command::Origin(c) => origin(c),
         Command::Faction(c) => faction(c),
         Command::Dialogue(c) => dialogue(c),
         Command::Item(c) => item(c),
@@ -2864,6 +2938,62 @@ fn when_given(text: &str) -> Result<Option<Map<String, Value>>> {
 fn choice_index(n: usize) -> Result<usize> {
     n.checked_sub(1)
         .ok_or_else(|| anyhow!("choices are numbered from 1"))
+}
+
+/// Runs an `origin` command.
+fn origin(command: OriginCommand) -> Result<Printed> {
+    let msg = anyhow::Error::msg;
+    match command {
+        OriginCommand::List { on } => {
+            let c = catalog(&on)?;
+            Printed::json(&json!({ "origins": c.origins(), "offers": c.offers() }))
+        }
+        OriginCommand::Bodies { on } => Printed::json(&json!(catalog(&on)?.bodies())),
+        OriginCommand::Add { on, name } => {
+            let mut c = catalog(&on)?;
+            let id = c.add_origin(&name).map_err(msg)?;
+            catalog_saved(c, json!({ "id": id }))
+        }
+        OriginCommand::Change { on, id, fields } => {
+            let fields = json_object(&fields, "fields")?;
+            let mut c = catalog(&on)?;
+            let out = json!(c.change_origin(&id, &fields).map_err(msg)?);
+            catalog_saved(c, out)
+        }
+        OriginCommand::Remove { on, id, anyway } => {
+            let mut c = catalog(&on)?;
+            c.remove_origin(&id, anyway).map_err(msg)?;
+            catalog_saved(c, json!({ "removed": id }))
+        }
+        OriginCommand::Offer {
+            on,
+            id,
+            classes,
+            arrivals,
+        } => {
+            let offer = crate::catalog_origins::Offer {
+                origin: id,
+                classes: (!classes.is_empty()).then_some(classes),
+                arrivals,
+            };
+            let mut c = catalog(&on)?;
+            c.set_offer(&offer).map_err(msg)?;
+            let out = json!(c.offers());
+            catalog_saved(c, out)
+        }
+        OriginCommand::MoveOffer { on, id, to } => {
+            let mut c = catalog(&on)?;
+            c.move_offer(&id, choice_index(to)?).map_err(msg)?;
+            let out = json!(c.offers());
+            catalog_saved(c, out)
+        }
+        OriginCommand::Withdraw { on, id } => {
+            let mut c = catalog(&on)?;
+            c.withdraw_offer(&id).map_err(msg)?;
+            let out = json!(c.offers());
+            catalog_saved(c, out)
+        }
+    }
 }
 
 /// Runs a `faction` command.
