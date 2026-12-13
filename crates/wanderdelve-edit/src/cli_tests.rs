@@ -1102,3 +1102,50 @@ fn slab_draws_moves_changes_and_removes_slabs() {
     let read = Package::read(dir.path()).unwrap();
     assert_eq!(read.lands["main"].records.of("slabs").count(), 0);
 }
+
+#[test]
+fn unit_places_lists_checks_moves_changes_and_removes_units() {
+    let dir = hills();
+    let mut package = Package::read(dir.path()).unwrap();
+    let shark = json!({"id": "shark", "name": "Shark", "water": "aquatic"});
+    let Value::Object(shark) = shark else {
+        unreachable!()
+    };
+    package.records.insert("creatures", "shark", shark).unwrap();
+    package.write(dir.path()).unwrap();
+    let f = dir.path().to_str().unwrap();
+    let kinds = delvedit(&["unit", "kinds", f]).unwrap();
+    assert_eq!(kinds[0]["id"], "shark");
+    let placed = delvedit(&[
+        "unit",
+        "place",
+        f,
+        "--creature",
+        "shark",
+        "--at",
+        "100,100",
+        "--yaw",
+        "45",
+    ])
+    .unwrap();
+    let id = placed["id"].as_str().unwrap().to_string();
+    assert_eq!(placed["at"], json!([100.0, null, 100.0]));
+    assert!(delvedit(&["unit", "place", f, "--creature", "eel", "--at", "100,100"]).is_err());
+    let listed = delvedit(&["unit", "list", f, "--text", "shark"]).unwrap();
+    assert_eq!(listed[0]["id"], id.as_str());
+    assert_eq!(delvedit(&["unit", "list", f, "--npcs"]).unwrap(), json!([]));
+    assert_eq!(
+        delvedit(&["unit", "near", f, "--at", "105,100"]).unwrap()[0]["id"],
+        id.as_str()
+    );
+    let checked = delvedit(&["unit", "check", f]).unwrap();
+    assert_eq!(checked[0]["problems"][0]["code"], "landed");
+    let moved = delvedit(&["unit", "move", f, "--id", &id, "--by", "10,-5"]).unwrap();
+    assert_eq!(moved[0]["at"], json!([110.0, null, 95.0]));
+    let set = r#"{"levels": [3, 4], "pack": "pod"}"#;
+    let changed = delvedit(&["unit", "change", f, "--id", &id, "--set", set]).unwrap();
+    assert_eq!(changed[0]["levels"], json!([3, 4]));
+    assert!(delvedit(&["unit", "change", f, "--id", &id, "--set", r#"{"title": "Sir"}"#]).is_err());
+    assert_eq!(delvedit(&["unit", "remove", f, "--id", &id]).unwrap()["count"], 1);
+    assert_eq!(delvedit(&["unit", "list", f]).unwrap(), json!([]));
+}

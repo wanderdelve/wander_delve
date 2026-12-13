@@ -276,6 +276,9 @@ pub enum Command {
     /// Draws slabs (floors, polygons, ramps and stairs), and moves, changes and removes them.
     #[command(subcommand)]
     Slab(SlabCommand),
+    /// Places mobs and NPCs, lists and checks them, and moves, changes and removes them.
+    #[command(subcommand)]
+    Unit(UnitCommand),
     /// Paints biomes on the Land's 64 ft squares and works its cells' terrain out from them.
     #[command(subcommand)]
     Biome(BiomeCommand),
@@ -798,6 +801,125 @@ pub enum SlabCommand {
     },
 }
 
+/// What `unit` does. A mob or NPC placed is picked by its id.
+#[derive(Subcommand, Debug)]
+pub enum UnitCommand {
+    /// Places a creature or an NPC, at the lowest of its levels, and saves the Land. Prints it as
+    /// placed.
+    Place {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+        /// The creature, by id; another package's as <package>:<id>.
+        #[arg(long, conflicts_with = "npc", required_unless_present = "npc")]
+        creature: Option<String>,
+        /// The kind of NPC, by id.
+        #[arg(long)]
+        npc: Option<String>,
+        /// X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: [f64; 2],
+        /// Its height in feet; left out, it stands on the ground wherever that is.
+        #[arg(long, allow_hyphen_values = true)]
+        y: Option<f64>,
+        /// Degrees it faces.
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+        yaw: f64,
+    },
+    /// Lists the creatures and NPC kinds that can be placed. Changes nothing.
+    Kinds {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+    },
+    /// Lists the units by name, with what each does, those matching every filter given. Changes
+    /// nothing.
+    List {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+        /// Words in its name, kind or id.
+        #[arg(long)]
+        text: Option<String>,
+        /// NPCs alone.
+        #[arg(long, conflicts_with = "creatures")]
+        npcs: bool,
+        /// Creatures alone.
+        #[arg(long)]
+        creatures: bool,
+        /// vendor, trainer, innkeeper, mail, "gives quests" or "takes quests".
+        #[arg(long)]
+        role: Option<String>,
+    },
+    /// Lists the units within a radius of a point, nearest first. Changes nothing.
+    Near {
+        #[command(flatten)]
+        land: OnLand,
+        /// X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: [f64; 2],
+        /// Feet.
+        #[arg(long, default_value_t = 50.0)]
+        radius: f64,
+    },
+    /// Prints what's wrong with units where they stand, those named or every one, leaving out
+    /// those that are fine. Changes nothing.
+    Check {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+        /// A unit to check, by id. None checks them all.
+        #[arg(long = "id")]
+        ids: Vec<String>,
+    },
+    /// Moves units and turns them together about the middle of where they stand, with their
+    /// patrols, and saves the Land. Prints them as moved.
+    Move {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+        /// A unit to move, by id. Give one or more.
+        #[arg(long = "id", required = true)]
+        ids: Vec<String>,
+        /// How far, DX,DZ in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true, default_value = "0,0")]
+        by: [f64; 2],
+        /// How far up, feet, for those not on the ground.
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+        up: f64,
+        /// Degrees to turn them.
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+        turn: f64,
+    },
+    /// Changes units' settings, and saves the Land. Prints them as changed.
+    Change {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+        /// A unit to change, by id. Give one or more.
+        #[arg(long = "id", required = true)]
+        ids: Vec<String>,
+        /// The settings to change, as a JSON object of the spawns schema's fields: {"levels": [3,
+        /// 5], "wander": null, ...}. null takes one away.
+        #[arg(long)]
+        set: String,
+    },
+    /// Takes units away, and saves the Land. Prints how many.
+    Remove {
+        #[command(flatten)]
+        land: OnLand,
+        /// A unit to take away, by id. Give one or more.
+        #[arg(long = "id", required = true)]
+        ids: Vec<String>,
+    },
+}
+
 /// A surface given as a preset's name or as JSON.
 fn surface(text: &str) -> Result<Value, String> {
     if text.trim_start().starts_with('{') {
@@ -1181,6 +1303,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Structure(c) => structure(c),
         Command::Template(c) => template(c),
         Command::Slab(c) => slab(c),
+        Command::Unit(c) => unit(c),
         Command::Biome(BiomeCommand::Paint {
             on,
             biome,
@@ -1597,6 +1720,111 @@ fn slab(command: SlabCommand) -> Result<Printed> {
         SlabCommand::Remove { land, ids } => {
             let mut editing = editing(&land)?;
             editing.remove_slabs(&ids).map_err(msg)?;
+            saved(editing, json!({ "count": ids.len() }))
+        }
+    }
+}
+
+/// Runs a `unit` command.
+fn unit(command: UnitCommand) -> Result<Printed> {
+    use crate::units::{UnitFilter, Who};
+    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
+        editing.save().map_err(anyhow::Error::msg)?;
+        Printed::json(&out)
+    };
+    let msg = anyhow::Error::msg;
+    match command {
+        UnitCommand::Place {
+            land,
+            among,
+            creature,
+            npc,
+            at,
+            y,
+            yaw,
+        } => {
+            let who = match (creature, npc) {
+                (Some(c), _) => Who::Creature(c),
+                (None, Some(n)) => Who::Npc(n),
+                (None, None) => anyhow::bail!("give --creature or --npc"),
+            };
+            let at: Vec<f64> = match y {
+                Some(y) => vec![at[0], y, at[1]],
+                None => vec![at[0], at[1]],
+            };
+            let mut editing = opened_among(&land, &among)?;
+            let placed = editing.place_unit(&who, &at, yaw).map_err(msg)?;
+            saved(editing, serde_json::to_value(placed)?)
+        }
+        UnitCommand::Kinds { land, among } => {
+            let mut editing = opened_among(&land, &among)?;
+            Printed::json(&serde_json::to_value(editing.unit_kinds())?)
+        }
+        UnitCommand::List {
+            land,
+            among,
+            text,
+            npcs,
+            creatures,
+            role,
+        } => {
+            let mut editing = opened_among(&land, &among)?;
+            let filter = UnitFilter {
+                text,
+                npc: (npcs || creatures).then_some(npcs),
+                role,
+            };
+            Printed::json(&serde_json::to_value(editing.unit_list(&filter))?)
+        }
+        UnitCommand::Near { land, at, radius } => {
+            let editing = editing(&land)?;
+            Printed::json(&serde_json::to_value(editing.units_near(at, radius))?)
+        }
+        UnitCommand::Check { land, among, ids } => {
+            let mut editing = opened_among(&land, &among)?;
+            let mut out = Vec::new();
+            for u in editing.units() {
+                if !ids.is_empty() && !ids.contains(&u.id) {
+                    continue;
+                }
+                let problems = editing.unit_problems(&u);
+                if !problems.is_empty() {
+                    out.push(json!({ "id": u.id, "problems": problems }));
+                }
+            }
+            if let Some(id) = ids.iter().find(|id| editing.unit(id).is_none()) {
+                anyhow::bail!("there's no unit {id}");
+            }
+            Printed::json(&Value::Array(out))
+        }
+        UnitCommand::Move {
+            land,
+            among,
+            ids,
+            by,
+            up,
+            turn,
+        } => {
+            let mut editing = opened_among(&land, &among)?;
+            let moved = editing.move_units(&ids, [by[0], up, by[1]], turn).map_err(msg)?;
+            saved(editing, serde_json::to_value(moved)?)
+        }
+        UnitCommand::Change {
+            land,
+            among,
+            ids,
+            set,
+        } => {
+            let Value::Object(changes) = serde_json::from_str(&set).context("--set")? else {
+                anyhow::bail!("--set is a JSON object");
+            };
+            let mut editing = opened_among(&land, &among)?;
+            let changed = editing.change_units(&ids, &changes).map_err(msg)?;
+            saved(editing, serde_json::to_value(changed)?)
+        }
+        UnitCommand::Remove { land, ids } => {
+            let mut editing = editing(&land)?;
+            editing.remove_units(&ids).map_err(msg)?;
             saved(editing, json!({ "count": ids.len() }))
         }
     }

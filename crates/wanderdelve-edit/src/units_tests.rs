@@ -1,0 +1,261 @@
+use serde_json::{Map, Value, json};
+use wanderdelve_source::land::{Chunk, Land};
+use wanderdelve_source::{Manifest, Package};
+
+use crate::Editing;
+use crate::units::{KIND, UnitFilter, Who};
+
+fn map(v: Value) -> Map<String, Value> {
+    match v {
+        Value::Object(m) => m,
+        _ => panic!("not an object"),
+    }
+}
+
+/// A Land of two flat chunks at 10 ft, a zone of levels 1-3 over its west half, a quest given by
+/// unit "keeper01", and creatures wolf (levels 2-6) and shark (aquatic), and NPC kind townsman.
+fn open() -> (tempfile::TempDir, Editing) {
+    let dir = tempfile::tempdir().unwrap();
+    let mut package = Package::new(Manifest::new("hills", "Hills"));
+    let r = &mut package.records;
+    r.insert(
+        "creatures",
+        "wolf",
+        map(json!({"id": "wolf", "name": "Wolf", "levels": [2, 6]})),
+    )
+    .unwrap();
+    r.insert(
+        "creatures",
+        "shark",
+        map(json!({"id": "shark", "name": "Shark", "water": "aquatic"})),
+    )
+    .unwrap();
+    r.insert(
+        "npcs",
+        "townsman",
+        map(json!({"id": "townsman", "name": "Townsman"})),
+    )
+    .unwrap();
+    let mut land = Land::new("main").unwrap();
+    land.ground.insert(0, 0, Chunk::flat(40));
+    land.ground.insert(1, 0, Chunk::flat(40));
+    let zone = json!({"id": "zone0001", "name": "West", "points": [[0, 0], [1000, 0], [1000, 4000], [0, 4000]], "levels": [1, 3]});
+    land.records.insert("zones", "zone0001", map(zone)).unwrap();
+    package.lands.insert("main".into(), land);
+    package.write(dir.path()).unwrap();
+    let editing = Editing::open(dir.path(), None).unwrap();
+    (dir, editing)
+}
+
+fn wolf() -> Who {
+    Who::Creature("wolf".into())
+}
+
+#[test]
+fn a_mob_stands_on_the_ground_at_its_creatures_lowest_level_and_undoes() {
+    let (dir, mut editing) = open();
+    let placed = editing.place_unit(&wolf(), &[100.0, 200.0], 90.0).unwrap();
+    assert_eq!(placed.at, (100.0, None, 200.0));
+    assert_eq!(placed.levels(), [2, 2]);
+    assert_eq!(placed.settings["respawn"], 300.0);
+    assert_eq!(placed.yaw, 90.0);
+    let npc = editing
+        .place_unit(&Who::Npc("townsman".into()), &[120.0, 30.0, 200.0], 0.0)
+        .unwrap();
+    assert_eq!(npc.at.1, Some(30.0));
+    assert!(
+        editing
+            .place_unit(&Who::Creature("dragon".into()), &[100.0, 100.0], 0.0)
+            .is_err()
+    );
+    assert!(
+        editing.place_unit(&wolf(), &[9000.0, 100.0], 0.0).is_err(),
+        "off the ground"
+    );
+    editing.end_stroke();
+    editing.save().unwrap();
+    let read = Package::read(dir.path()).unwrap();
+    let saved = read.lands["main"].records.get(KIND, &placed.id).unwrap();
+    assert_eq!(saved["at"], json!([100.0, null, 200.0]));
+    assert_eq!(saved["creature"], "wolf");
+    editing.undo();
+    assert!(editing.units().is_empty());
+    editing.redo();
+    assert_eq!(editing.units().len(), 2);
+}
+
+#[test]
+fn changes_that_cant_be_are_refused_saying_why() {
+    let (_dir, mut editing) = open();
+    let u = editing.place_unit(&wolf(), &[100.0, 200.0], 0.0).unwrap();
+    let ids = vec![u.id.clone()];
+    let set = |v: Value| map(v);
+    let why = editing
+        .change_units(&ids, &set(json!({"levels": [1, 9]})))
+        .unwrap_err();
+    assert!(why.contains("outside Wolf's 2-6"), "{why}");
+    let why = editing
+        .change_units(&ids, &set(json!({"name": "Fang"})))
+        .unwrap_err();
+    assert!(why.contains("is a creature, so has no name"), "{why}");
+    let why = editing
+        .change_units(&ids, &set(json!({"respawn": -5})))
+        .unwrap_err();
+    assert!(why.contains("respawn of more than 0"), "{why}");
+    assert!(editing.change_units(&ids, &set(json!({"id": "other"}))).is_err());
+    let [changed] = editing
+        .change_units(&ids, &set(json!({"levels": [3, 5], "wander": 40, "pack": "den"})))
+        .unwrap()
+        .try_into()
+        .unwrap();
+    assert_eq!(changed.levels(), [3, 5]);
+    let [cleared] = editing
+        .change_units(&ids, &set(json!({"wander": null})))
+        .unwrap()
+        .try_into()
+        .unwrap();
+    assert!(!cleared.settings.contains_key("wander"));
+    let [swapped] = editing
+        .change_units(
+            &ids,
+            &set(json!({"npc": "townsman", "name": "Old Tom", "levels": 1})),
+        )
+        .unwrap()
+        .try_into()
+        .unwrap();
+    assert!(swapped.is_npc() && swapped.creature.is_empty());
+}
+
+#[test]
+fn an_npc_sells_trains_and_keeps_an_inn_with_a_rest_area() {
+    let (_dir, mut editing) = open();
+    let u = editing
+        .place_unit(&Who::Npc("townsman".into()), &[100.0, 200.0], 0.0)
+        .unwrap();
+    let ids = vec![u.id.clone()];
+    let settings = map(json!({
+        "name": "Mara", "title": "Innkeeper", "innkeeper": true, "mail": true,
+        "vendor": {"sells": ["bread"]}, "trains": {"profession": "cooking", "upTo": "Journeyman"},
+        "rest": [[90, 190], [110, 190], [110, 210], [90, 210]]
+    }));
+    let [mara] = editing.change_units(&ids, &settings).unwrap().try_into().unwrap();
+    assert_eq!(mara.rest().len(), 4);
+    assert!(
+        editing.unit_problems(&mara).is_empty(),
+        "{:?}",
+        editing.unit_problems(&mara)
+    );
+    let bad = map(json!({"rest": [[0, 0], [10, 10]]}));
+    assert!(
+        editing
+            .change_units(&ids, &bad)
+            .unwrap_err()
+            .contains("rest area")
+    );
+    let [moved] = editing
+        .move_units(&ids, [50.0, 0.0, 0.0], 0.0)
+        .unwrap()
+        .try_into()
+        .unwrap();
+    let codes: Vec<&str> = editing.unit_problems(&moved).iter().map(|p| p.code).collect();
+    assert_eq!(codes, ["outside"], "the rest area stays where the inn is");
+}
+
+#[test]
+fn units_move_and_turn_together_with_their_patrols() {
+    let (_dir, mut editing) = open();
+    let a = editing.place_unit(&wolf(), &[100.0, 100.0], 0.0).unwrap();
+    let b = editing.place_unit(&wolf(), &[120.0, 30.0, 100.0], 0.0).unwrap();
+    let patrol = map(json!({"patrol": {"points": [[100, 100], [100, 140]], "loop": false, "pause": [3, 8]}}));
+    editing
+        .change_units(std::slice::from_ref(&a.id), &patrol)
+        .unwrap();
+    let ids = vec![a.id.clone(), b.id.clone()];
+    let moved = editing.move_units(&ids, [0.0, 2.0, 10.0], 90.0).unwrap();
+    // Turned a quarter about (110, 100), then 10 ft south: a goes from 10 ft west of it to 10 ft
+    // south, and b from 10 ft east to where it was.
+    assert_eq!(moved[0].at, (110.0, None, 120.0), "on the ground it stays on it");
+    assert_eq!(moved[1].at, (110.0, Some(32.0), 100.0));
+    assert_eq!(moved[0].yaw, 90.0);
+    assert_eq!(moved[0].patrol_points(), [[110.0, 120.0], [150.0, 120.0]]);
+    assert!(editing.move_units(&ids, [9000.0, 0.0, 0.0], 0.0).is_err());
+    editing.remove_units(&ids).unwrap();
+    assert!(editing.units().is_empty());
+}
+
+#[test]
+fn the_old_checks_point_out_units_in_the_wrong_place() {
+    let (_dir, mut editing) = open();
+    let shark = editing
+        .place_unit(&Who::Creature("shark".into()), &[100.0, 100.0], 0.0)
+        .unwrap();
+    let codes = |e: &mut Editing, u| e.unit_problems(u).iter().map(|p| p.code).collect::<Vec<_>>();
+    assert_eq!(codes(&mut editing, &shark), ["landed"]);
+    let buried = editing.place_unit(&wolf(), &[100.0, 2.0, 100.0], 0.0).unwrap();
+    assert_eq!(codes(&mut editing, &buried), ["buried"]);
+    let high = editing
+        .place_unit(&Who::Npc("townsman".into()), &[200.0, 100.0], 0.0)
+        .unwrap();
+    let high = &editing
+        .change_units(std::slice::from_ref(&high.id), &map(json!({"levels": [12, 12]})))
+        .unwrap()[0];
+    assert_eq!(codes(&mut editing, high), ["zone-high"]);
+    assert_eq!(editing.zone_levels_at(200.0, 100.0), Some([1, 3]));
+    assert_eq!(editing.zone_levels_at(2000.0, 100.0), None);
+    let off = map(json!({"patrol": {"points": [[200, 100], [200, 160], [200, -50]]}}));
+    let walker = &editing
+        .change_units(std::slice::from_ref(&high.id), &off)
+        .unwrap()[0];
+    assert_eq!(editing.blocked_legs(walker), [1], "the leg off the ground");
+}
+
+#[test]
+fn the_list_shows_what_each_unit_does_and_filters() {
+    let (_dir, mut editing) = open();
+    editing.place_unit(&wolf(), &[100.0, 100.0], 0.0).unwrap();
+    let keeper = editing
+        .place_unit(&Who::Npc("townsman".into()), &[200.0, 100.0], 0.0)
+        .unwrap();
+    let settings = map(json!({"name": "Mara", "vendor": {"sells": []}, "innkeeper": true}));
+    editing
+        .change_units(std::slice::from_ref(&keeper.id), &settings)
+        .unwrap();
+    let land = editing.land.clone();
+    let quest = map(json!({"id": "q1", "giver": keeper.id}));
+    editing
+        .package
+        .lands
+        .get_mut(&land)
+        .unwrap()
+        .records
+        .insert("quests", "q1", quest)
+        .unwrap();
+    let all = editing.unit_list(&UnitFilter::default());
+    assert_eq!(
+        all.iter().map(|e| e.label.as_str()).collect::<Vec<_>>(),
+        ["Mara", "Wolf"]
+    );
+    assert_eq!(all[0].roles, ["vendor", "innkeeper", "gives quests"]);
+    let npcs = editing.unit_list(&UnitFilter {
+        npc: Some(true),
+        ..UnitFilter::default()
+    });
+    assert_eq!(npcs.len(), 1);
+    let found = editing.unit_list(&UnitFilter {
+        text: Some("WOL".into()),
+        ..UnitFilter::default()
+    });
+    assert_eq!(found[0].label, "Wolf");
+    let vendors = editing.unit_list(&UnitFilter {
+        role: Some("vendor".into()),
+        ..UnitFilter::default()
+    });
+    assert_eq!(vendors[0].id, keeper.id);
+    let kinds = editing.unit_kinds();
+    assert_eq!(
+        kinds.iter().map(|k| k.id.as_str()).collect::<Vec<_>>(),
+        ["shark", "townsman", "wolf"]
+    );
+    assert!(kinds[1].npc);
+    assert_eq!(editing.units_near([190.0, 100.0], 20.0)[0].id, keeper.id);
+}

@@ -62,6 +62,9 @@ mod templates_tests;
 pub mod terrain;
 #[cfg(test)]
 mod terrain_tests;
+pub mod units;
+#[cfg(test)]
+mod units_tests;
 pub mod water;
 #[cfg(test)]
 mod water_tests;

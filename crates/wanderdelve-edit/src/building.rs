@@ -67,7 +67,7 @@ impl Identified for Map<String, Value> {
 pub struct Plans {
     plans: BTreeMap<String, Option<Arc<Structure>>>,
     /// Other packages' records, by slug, read as they're asked for.
-    others: BTreeMap<String, Records>,
+    pub(crate) others: BTreeMap<String, Records>,
 }
 
 /// `v` to a millionth of a foot, as the old editor kept moved anchors.
