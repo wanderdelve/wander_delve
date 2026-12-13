@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "roads.schema.json",
   "title": "places/continents/<c>/roads.json",
-  "description": "A continent's footpaths, trails and roads, baked into its plates' heights.",
+  "description": "A continent's footpaths, trails and roads, painted on the ground's cells as soon as they're drawn.",
   "type": "object",
   "required": [
     "version",
@@ -22,14 +22,13 @@
           "points",
           "pins",
           "grade",
-          "seed",
-          "bed"
+          "seed"
         ],
         "properties": {
           "id": {
             "type": "string",
             "pattern": "^road[0-9a-z]{4}$",
-            "description": "Which road this is, for the objects it puts in the tiles and the slabs it puts in the placed files."
+            "description": "Which road this is."
           },
           "kind": {
             "enum": [
@@ -77,40 +76,6 @@
           },
           "seed": {
             "type": "integer"
-          },
-          "bed": {
-            "description": "The road's height under its middle every 8 ft down its track, ft.",
-            "type": "array",
-            "items": {
-              "type": "number"
-            }
-          },
-          "gaps": {
-            "description": "Where the ground falls away under it and comes back, at least 4 ft deep: [from, to], ft down its track from rim to rim. It can bridge those no longer than its kind's span, 30 ft for a trail and 100 ft for a road, once its bridges are built, and can't go across longer ones.",
-            "type": "array",
-            "items": {
-              "type": "array",
-              "prefixItems": [
-                {
-                  "type": "number",
-                  "minimum": 0
-                },
-                {
-                  "type": "number",
-                  "minimum": 0
-                }
-              ],
-              "items": false,
-              "minItems": 2
-            }
-          },
-          "bridges": {
-            "description": "Its bridges are built, over the gaps it can bridge. Without it, those gaps are left open and listed as not ready.",
-            "const": true
-          },
-          "uncarved": {
-            "description": "Drawn to plan with: it has no bed or gaps, and doesn't shape, paint or line the ground till it's carved. Carved roads leave it out.",
-            "const": true
           }
         },
         "additionalProperties": false

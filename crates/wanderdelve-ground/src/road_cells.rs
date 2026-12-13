@@ -18,8 +18,6 @@ const TRACK_STEP_FT: f64 = 4.0;
 const WOBBLE: f64 = 0.25;
 const WOBBLE_MAX_FT: f64 = 3.0;
 const WOBBLE_WAVE_FT: f64 = 120.0;
-/// How far past its edge a road's bank or slope reaches at most.
-const SIDE_FT: f64 = 24.0;
 /// How near a cell's middle a narrow road's track passes for the cell to be on it.
 const ROAD_CELL_FT: f64 = 0.625 * CELL_FT;
 
@@ -30,10 +28,6 @@ struct RoadRecord {
     points: Vec<[f64; 3]>,
     #[serde(default)]
     seed: f64,
-    #[serde(default)]
-    bed: Vec<f64>,
-    #[serde(default)]
-    uncarved: bool,
 }
 
 /// A worn area as its record has it.
@@ -43,7 +37,7 @@ struct WornRecord {
     surface: String,
 }
 
-/// A carved road's track: its points every TRACK_STEP_FT or so, and its width at each.
+/// A road's track: its points every TRACK_STEP_FT or so, and its width at each.
 pub struct Track {
     kind: u8,
     x: Vec<f64>,
@@ -68,13 +62,13 @@ pub struct RoadCells {
 }
 
 impl RoadCells {
-    /// From the Land's road and worn records. A road not carved, with no bed, marks no cells; a
+    /// From the Land's road and worn records, each road painting its cells as soon as it's drawn. A
     /// record that doesn't read is left out, with a warning.
     pub fn read(roads: Vec<(String, Value)>, worn: Vec<(String, Value)>) -> RoadCells {
         let mut out = RoadCells::default();
         for (id, v) in roads {
             match serde_json::from_value::<RoadRecord>(v) {
-                Ok(r) if r.uncarved || r.bed.is_empty() || r.points.is_empty() => {}
+                Ok(r) if r.points.is_empty() => {}
                 Ok(r) => match ROAD_KINDS.iter().position(|k| *k == r.kind) {
                     Some(k) => out.tracks.push(track(&r, k as u8 + 1)),
                     None => tracing::warn!("worlds: skipping road {id}: there's no kind {}", r.kind),
@@ -253,7 +247,7 @@ fn track(r: &RoadRecord, kind: u8) -> Track {
         width.push(w);
     }
     let reach =
-        r.points.iter().map(|p| p[2]).fold(f64::NEG_INFINITY, f64::max) / 2.0 + WOBBLE_MAX_FT + SIDE_FT;
+        r.points.iter().map(|p| p[2]).fold(f64::NEG_INFINITY, f64::max) / 2.0 + WOBBLE_MAX_FT + CELL_FT;
     Track {
         kind,
         bounds: bounds(x.iter().copied().zip(z.iter().copied()), reach),

@@ -213,7 +213,6 @@
 {"kind":"stock-objects:b11uyvo8","at":[656.5,600.5],"turn":5.625,"scale":1.0}
 {"kind":"stock-trees:b1lpshub","at":[334.5,604.5],"turn":11.25,"scale":1.4472692374403782}
 {"kind":"stock-trees:b1pxbp7a","at":[595.5,605.5],"turn":135.0,"scale":1.8234449771164336}
-{"kind":"stock-objects:b1f03kpo","at":[240.0,610.0],"turn":0.0,"scale":0.5,"id":"rdtest01","settings":{"road":"roadtest"}}
 {"kind":"stock-objects:b1e24vxd","at":[275.5,621.5],"turn":275.625,"scale":1.0}
 {"kind":"stock-trees:b1pdchtc","at":[0.5,624.5],"turn":73.125,"scale":2.2973967099940698}
 {"kind":"stock-trees:b1pxbp7a","at":[459.5,627.5],"turn":337.5,"scale":2.0}

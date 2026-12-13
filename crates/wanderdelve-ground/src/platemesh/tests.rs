@@ -335,7 +335,7 @@ fn plate_meshes_are_kept_on_disk_and_read_back() {
 /// kept on disk by the old way aren't read, and record the new hash here.
 const PLATE_MESH_MADE: (u32, &str) = (
     1,
-    "fb0dc8addfe6fc3cd07d96787443159bf520691ffa3b6ec7c8e27d3e3be7c5b7",
+    "e727e8c7a344dcc0530d9913bea2313cea1a707f7d679216ed829698668b8bd2",
 );
 
 #[test]
