@@ -1310,6 +1310,18 @@ fn what_s_picked_saves_as_a_template_and_replaces_one_showing_what_changes() {
             .query_by_label_contains("2 objects and 0 structures, over 2 cells")
             .is_some()
     );
+    let turning = |h: &egui_kittest::Harness<'_, App>| {
+        h.state()
+            .shared()
+            .thumbnails
+            .turning
+            .as_ref()
+            .map(|t| (t.key.clone(), t.heading, t.scene.ghost_objects().len()))
+    };
+    let (key, _, posts_shown) = turning(&harness).expect("asks for its picture, turning");
+    assert_eq!(posts_shown, 2);
+    harness.run();
+    assert_eq!(turning(&harness).unwrap().0, key, "the same scene each frame");
     type_into(&mut harness, "Name", "Two posts");
     click(&mut harness, "Make it");
     assert!(harness.query_by_label("Save as template").is_none(), "closed");

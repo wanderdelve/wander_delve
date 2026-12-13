@@ -57,6 +57,8 @@ struct Open {
     world: Option<WorldPicture>,
     /// What draws objects' thumbnails, once a screen's asked for one.
     thumbnailer: Option<wanderdelve_render::thumbnails::Thumbnailer>,
+    /// What draws a scene turning, once a screen's asked for one.
+    previewer: Option<wanderdelve_render::thumbnails::Thumbnailer>,
 }
 
 /// The renderer, and the picture it draws the world's view into for egui to show.
@@ -165,6 +167,7 @@ impl Open {
             placed_for: graphics,
             world: None,
             thumbnailer: None,
+            previewer: None,
         })
     }
 
@@ -251,6 +254,28 @@ impl Open {
             egui.request_repaint();
         }
         if thumbnails.waiting() {
+            egui.request_repaint();
+        }
+        // A scene turning is drawn again each frame it's asked for, into the picture it had.
+        if let Some(turning) = thumbnails.turning.take() {
+            const TURNING_PX: u32 = 192;
+            let gpu = &self.gpu.render;
+            let previewer = self
+                .previewer
+                .get_or_insert_with(|| wanderdelve_render::thumbnails::Thumbnailer::new(gpu, TURNING_PX));
+            let picture =
+                previewer.draw_scene(gpu, turning.scene, turning.aim, turning.size, turning.heading);
+            let side = TURNING_PX as usize;
+            let image = egui::ColorImage::from_rgba_unmultiplied([side, side], picture.as_raw());
+            match &mut thumbnails.turned {
+                Some((key, texture)) if *key == turning.key => {
+                    texture.set(image, egui::TextureOptions::LINEAR)
+                }
+                turned => {
+                    let texture = egui.load_texture("turning", image, egui::TextureOptions::LINEAR);
+                    *turned = Some((turning.key, texture));
+                }
+            }
             egui.request_repaint();
         }
     }

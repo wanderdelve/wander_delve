@@ -2,7 +2,13 @@
 //! big it is, a new template's name and collection, or the package's own template it replaces
 //! and what that changes, and whether it keeps the ground under it.
 
+use std::sync::Arc;
+
 use wanderdelve_edit::templates::Template;
+use wanderdelve_render::ground::tiles::{GhostStructure, PlacedObject};
+
+use crate::Shared;
+use crate::editor::scene::{Scene, framing};
 
 use super::EditScreen;
 use crate::editor::picked;
@@ -22,13 +28,22 @@ pub(super) struct Saving {
     /// The package's own template it replaces, by id, when replacing one.
     replacing: Option<String>,
     with_ground: bool,
+    /// The template standing on nothing, to show it turning: known by its key, where to aim and
+    /// how much to fit.
+    scene: Option<(String, wanderdelve_render::ground::loader::Shared, [f32; 3], f32)>,
 }
+
+/// How fast the picture turns, degrees a second.
+const TURN_DEG_S: f64 = 30.0;
+/// How big it's shown, points.
+const PICTURE_PX: f32 = 192.0;
 
 impl EditScreen {
     /// Starts saving what's picked as a template.
     pub(super) fn ask_template(&mut self) {
         match self.capture(false) {
             Ok(template) => {
+                let scene = self.scene_of(&template);
                 self.saving = Some(Saving {
                     template,
                     name: String::new(),
@@ -36,10 +51,77 @@ impl EditScreen {
                     new_collection: None,
                     replacing: None,
                     with_ground: false,
+                    scene,
                 })
             }
             Err(e) => self.problem = Some(e),
         }
+    }
+
+    /// Template `t` standing on nothing, unturned, to show it: its objects as they're drawn, once
+    /// they are, and its structures with their plans.
+    fn scene_of(
+        &mut self,
+        t: &Template,
+    ) -> Option<(String, wanderdelve_render::ground::loader::Shared, [f32; 3], f32)> {
+        let catalogue = self.catalogue.clone().unwrap_or_default();
+        let objects = self.objects.clone();
+        let editing = self.editing.as_mut()?;
+        let slug = editing.slug().to_string();
+        let laid = editing.preview(t, &[0.0, 0.0, 0.0], 0.0).ok()?;
+        let mut points = Vec::new();
+        let placed: Vec<PlacedObject> = laid
+            .objects
+            .iter()
+            .map(|p| {
+                let (s, id) = wanderdelve_source::names::split(&slug, &p.kind);
+                let kind = format!("{s}:{id}");
+                let height = objects.as_ref().map_or(0.0, |o| o.height(&kind)) * p.scale;
+                let y = p.y().unwrap_or(p.lift);
+                points.push([p.x(), y, p.z()]);
+                points.push([p.x(), y + height, p.z()]);
+                PlacedObject {
+                    kind,
+                    at: [p.x(), y, p.z()],
+                    yaw: p.turn.to_radians(),
+                    scale: p.scale,
+                    height,
+                    looks: None,
+                    night: None,
+                }
+            })
+            .collect();
+        let mut structures = Vec::new();
+        for s in &laid.structures {
+            let Ok(plan) = editing.plan(&s.structure) else {
+                continue;
+            };
+            let standing =
+                wanderdelve_ground::place(Arc::new(wanderdelve_ground::prepare(&plan)), s.at, s.turn);
+            if let Some((middle, radius)) = standing.sphere() {
+                points.push([middle[0] - radius, middle[1] - radius / 2.0, middle[2] - radius]);
+                points.push([middle[0] + radius, middle[1] + radius / 2.0, middle[2] + radius]);
+            }
+            structures.push(GhostStructure {
+                placement: wanderdelve_ground::Placement {
+                    id: String::new(),
+                    structure: s.structure.clone(),
+                    at: s.at,
+                    turn: s.turn,
+                    tiles: Vec::new(),
+                },
+                plan,
+                clash: false,
+            });
+        }
+        let (aim, size) = framing(&points);
+        self.scenes += 1;
+        let scene = Scene {
+            catalogue,
+            objects: placed,
+            structures,
+        };
+        Some((format!("template {}", self.scenes), Arc::new(scene), aim, size))
     }
 
     /// What's picked as a template, keeping the ground under it if `with_ground`.
@@ -51,7 +133,7 @@ impl EditScreen {
     }
 
     /// The window saving what's picked as a template, while it's open.
-    pub(super) fn save_template_window(&mut self, ctx: &egui::Context) {
+    pub(super) fn save_template_window(&mut self, ctx: &egui::Context, shared: &mut Shared) {
         let Some(mut saving) = self.saving.take() else {
             return;
         };
@@ -76,6 +158,25 @@ impl EditScreen {
             .collapsible(false)
             .default_width(380.0)
             .show(ctx, |ui| {
+                if let Some((key, scene, aim, size)) = &saving.scene {
+                    let heading = (ctx.input(|i| i.time) * TURN_DEG_S % 360.0) as f32;
+                    shared.thumbnails.turning = Some(crate::thumbnails::Turning {
+                        key: key.clone(),
+                        scene: scene.clone(),
+                        aim: *aim,
+                        size: *size,
+                        heading,
+                    });
+                    let side = egui::vec2(PICTURE_PX, PICTURE_PX);
+                    match shared.thumbnails.turned_picture(key) {
+                        Some(id) => {
+                            ui.image(egui::load::SizedTexture::new(id, side));
+                        }
+                        None => {
+                            ui.allocate_space(side);
+                        }
+                    }
+                }
                 let t = &saving.template;
                 let f = footprint(t);
                 let count = |n: usize, one: &str| format!("{n} {one}{}", if n == 1 { "" } else { "s" });
@@ -188,6 +289,7 @@ impl EditScreen {
         if ground != saving.with_ground {
             match self.capture(ground) {
                 Ok(t) => {
+                    saving.scene = self.scene_of(&t);
                     saving.template = t;
                     saving.with_ground = ground;
                 }

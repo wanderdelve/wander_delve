@@ -1,5 +1,6 @@
 //! Thumbnails the screens ask the window for: a small picture of one object each, which the
-//! window draws a few at a time between frames, kept for as long as the app runs.
+//! window draws a few at a time between frames, kept for as long as the app runs; and a picture of
+//! a scene turning, drawn again each frame it's asked for.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
@@ -16,12 +17,25 @@ pub struct Wanted {
     pub reach: f64,
 }
 
+/// A scene to draw turning: what it is, known by `key`, where to aim and how much to fit, ft, and
+/// the heading to see it from this frame, degrees.
+pub struct Turning {
+    pub key: String,
+    pub scene: wanderdelve_render::ground::loader::Shared,
+    pub aim: [f32; 3],
+    pub size: f32,
+    pub heading: f32,
+}
+
 /// The thumbnails asked for and those drawn, by object kind.
 #[derive(Default)]
 pub struct Thumbnails {
     wanted: VecDeque<Wanted>,
     asked: HashSet<String>,
     made: HashMap<String, egui::TextureHandle>,
+    /// The scene asked for this frame, the window's to take, and the last drawn, by its key.
+    pub turning: Option<Turning>,
+    pub turned: Option<(String, egui::TextureHandle)>,
 }
 
 impl Thumbnails {
@@ -44,6 +58,14 @@ impl Thumbnails {
     /// Whether there are thumbnails waiting to be drawn.
     pub fn waiting(&self) -> bool {
         !self.wanted.is_empty()
+    }
+
+    /// The picture of the scene known by `key`, once the window's drawn it.
+    pub fn turned_picture(&self, key: &str) -> Option<egui::TextureId> {
+        self.turned
+            .as_ref()
+            .filter(|(k, _)| k == key)
+            .map(|(_, t)| t.id())
     }
 
     /// Keeps a thumbnail the window drew.

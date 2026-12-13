@@ -48,6 +48,9 @@ mod ridge_tests;
 pub mod ridge_tool;
 #[cfg(test)]
 mod ridge_tool_tests;
+pub mod scene;
+#[cfg(test)]
+mod scene_tests;
 pub mod selection;
 #[cfg(test)]
 mod selection_tests;

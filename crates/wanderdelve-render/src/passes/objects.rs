@@ -831,11 +831,11 @@ impl Pass for ObjectPass {
             self.ghosts.clear();
             return;
         };
-        if !self
+        let fresh = !self
             .worker
             .as_ref()
-            .is_some_and(|w| std::sync::Arc::ptr_eq(&w.source, source))
-        {
+            .is_some_and(|w| std::sync::Arc::ptr_eq(&w.source, source));
+        if fresh {
             self.worker = Some(Worker::new(source.clone()));
             self.kinds.clear();
             self.ranges.clear();
@@ -898,7 +898,8 @@ impl Pass for ObjectPass {
                 }
             }
         }
-        if source.ghosts_changed() {
+        // A new source's ghosts are asked for once, as are any changed since.
+        if source.ghosts_changed() || fresh {
             self.ghosts_asked = worker.ask.send(GHOSTS).is_ok();
         }
         let drawn = within(at.x, at.z, LARGE_FT);

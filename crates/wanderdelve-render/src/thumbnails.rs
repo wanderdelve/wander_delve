@@ -112,6 +112,42 @@ impl Thumbnailer {
     }
 }
 
+impl Thumbnailer {
+    /// A picture of `scene`, the same source from one call to the next so it's made once, seen from
+    /// a little above heading `heading` degrees, framed round `aim` to fit `size` ft across.
+    pub fn draw_scene(
+        &mut self,
+        gpu: &Gpu,
+        scene: crate::ground::loader::Shared,
+        aim: [f32; 3],
+        size: f32,
+        heading: f32,
+    ) -> image::RgbaImage {
+        let same = self
+            .renderer
+            .ground
+            .as_ref()
+            .is_some_and(|g| Arc::ptr_eq(g, &scene));
+        if !same {
+            self.renderer.ground = Some(scene);
+        }
+        let mut camera = Camera {
+            at: Vec3::ZERO,
+            heading,
+            tilt: -25.0,
+            fov: 30.0,
+            aspect: 1.0,
+        };
+        let away = size.max(1.0) * 0.62 / (camera.fov / 2.0).to_radians().tan();
+        let aim = Vec3::from(aim);
+        camera.at = aim - camera.forward() * away;
+        self.renderer.settle(gpu, &camera);
+        self.renderer
+            .draw(gpu, &camera, &self.picture.view(), (self.px, self.px));
+        self.picture.read(gpu)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
@@ -148,5 +184,46 @@ mod tests {
             !missing.enumerate_pixels().any(|(_, _, p)| p.0[0] > p.0[2] + 30),
             "nothing drawn"
         );
+    }
+
+    /// A red box shown as a ghost at the middle of nothing.
+    struct Boxed;
+
+    impl crate::ground::TileSource for Boxed {
+        fn tile(&self, _tx: i64, _tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+            None
+        }
+        fn ghost_objects(&self) -> Vec<crate::ground::tiles::PlacedObject> {
+            vec![crate::ground::tiles::PlacedObject {
+                kind: "box".into(),
+                at: [0.0, 0.0, 0.0],
+                yaw: 0.0,
+                scale: 1.0,
+                height: 4.0,
+                looks: None,
+                night: None,
+            }]
+        }
+        fn object_recipe(&self, kind: &str) -> Option<Arc<crate::objects::recipe::Recipe>> {
+            let red = br##"{"palette": [{"color": "#ff0000"}], "pieces": [{"type": "box", "size": [8, 4, 8], "at": [0, 2, 0]}]}"##;
+            (kind == "box").then(|| Arc::new(crate::objects::recipe::Recipe::parse(red).unwrap()))
+        }
+    }
+
+    #[test]
+    #[ignore = "needs a GPU"]
+    fn a_scene_is_drawn_from_each_side_as_it_turns() {
+        let gpu = Gpu::headless().unwrap();
+        let mut thumbs = Thumbnailer::new(&gpu, 64);
+        let scene: crate::ground::loader::Shared = Arc::new(Boxed);
+        for heading in [0.0, 120.0, 240.0] {
+            let picture = thumbs.draw_scene(&gpu, scene.clone(), [0.0, 2.0, 0.0], 12.0, heading);
+            let p = picture.get_pixel(32, 32).0;
+            assert!(p[0] > p[2] + 60, "the box in the middle from {heading}: {p:?}");
+            assert!(
+                picture.get_pixel(2, 2).0[2] > picture.get_pixel(2, 2).0[0],
+                "sky round it"
+            );
+        }
     }
 }
