@@ -14,6 +14,7 @@ use crate::theme;
 mod classes;
 mod dialogues;
 mod factions;
+mod fields;
 mod items;
 mod loot;
 mod origins;

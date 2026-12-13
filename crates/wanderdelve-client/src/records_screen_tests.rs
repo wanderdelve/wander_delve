@@ -78,6 +78,56 @@ fn helm(items: &[Value]) -> Value {
     items.iter().find(|i| i["name"] == "Iron Helm").cloned().unwrap()
 }
 
+/// The last of the widgets labelled `label`, such as a field of a form inside another.
+fn last<'h>(harness: &'h egui_kittest::Harness<'_, App>, label: &'h str) -> egui_kittest::Node<'h> {
+    harness.get_all_by_label(label).last().unwrap()
+}
+
+/// Puts `text` in place of what's in the last field labelled `label`, and leaves it.
+fn retype_last(harness: &mut egui_kittest::Harness<'_, App>, label: &str, text: &str) {
+    last(harness, label).scroll_to_me();
+    harness.run();
+    last(harness, label).click();
+    harness.run();
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    last(harness, label).type_text(text);
+    harness.run();
+    harness.key_press(egui::Key::Tab);
+    harness.run();
+}
+
+/// Clicks the last widget labelled `label`, scrolled to first.
+fn press_last(harness: &mut egui_kittest::Harness<'_, App>, label: &str) {
+    last(harness, label).scroll_to_me();
+    harness.run();
+    last(harness, label).click();
+    harness.run();
+}
+
+#[test]
+fn an_item_casts_an_ability_set_in_its_form() {
+    let dir = package();
+    let mut harness = opened(&dir);
+    retype(&mut harness, "New item", "Potion");
+    click(&mut harness, "Add item");
+    wait_until_shows(&mut harness, "Budget ");
+    press(&mut harness, "Ability it casts");
+    retype_last(&mut harness, "Name", "Quaff");
+    press_last(&mut harness, "Target");
+    click(&mut harness, "self");
+    press(&mut harness, "Add effect");
+    press_last(&mut harness, "Type");
+    click(&mut harness, "heal");
+    retype(&mut harness, "min", "50");
+    retype(&mut harness, "max", "80");
+    let items = saved(&mut harness, &dir, "items");
+    let potion = items.iter().find(|i| i["name"] == "Potion").unwrap();
+    assert_eq!(
+        potion["use"],
+        json!({"name": "Quaff", "target": "self", "effects": [{"type": "heal", "affects": "target", "amount": [50, 80]}]})
+    );
+}
+
 #[test]
 fn an_item_is_added_set_and_given_stats_three_ways() {
     let dir = package();

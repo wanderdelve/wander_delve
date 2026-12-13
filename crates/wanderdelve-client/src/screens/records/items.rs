@@ -2,12 +2,14 @@
 //! picked's form: its slot, type, level, quality, kind, price and the rest, what using it does,
 //! and its stats in one of three ways, standard, held to its budget by hand, or free.
 
+use crate::form;
 use serde_json::{Map, Value, json};
 use wanderdelve_edit::catalog_items::{
     ARMOR_SLOTS, Choice, DECLARED_KINDS, Mode, SLOTS, guided_stats, item_problems, most_of, weapon_types_for,
 };
 use wanderdelve_rules::items::{ARMOR_TYPES, PRIMARIES, QUALITIES, SECONDARIES, is_weapon, most_secondaries};
 
+use super::fields::{Made, ability_fields};
 use super::{RecordsScreen, red};
 
 /// The stats a hand-set item can be given.
@@ -300,26 +302,44 @@ impl RecordsScreen {
             let v = if consumed { json!(true) } else { Value::Null };
             self.change_item(id, Map::from_iter([("consumed".into(), v)]));
         }
+        // What the ability names among the item's own.
+        let mut holder = Map::new();
+        if let Some(statuses) = r.get("statuses") {
+            holder.insert("statuses".into(), statuses.clone());
+        }
+        let made = Made::of(&holder);
+        let mut ability = r
+            .get("use")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        let set = !ability.is_empty();
+        let mut changed = false;
+        egui::CollapsingHeader::new("Ability it casts")
+            .id_salt(("item use", id))
+            .default_open(set)
+            .show(ui, |ui| {
+                let fid = egui::Id::unique(("item use form", id.to_string()));
+                changed = form::draw(ui, fid, &ability_fields(&made), &mut ability);
+            });
+        if changed {
+            self.change_item(id, Map::from_iter([("use".into(), Value::Object(ability))]));
+            return;
+        }
         egui::Grid::new("item use").num_columns(2).show(ui, |ui| {
-            for (key, label, hint) in [
-                ("use", "Ability it casts", "an ability, as JSON"),
-                ("statuses", "Statuses it puts on", "statuses, as JSON"),
-            ] {
-                let now = r.get(key).map(Value::to_string).unwrap_or_default();
-                let fid = egui::Id::unique(("item", id.to_string(), key));
-                if let Some(t) = self.field(ui, fid, label, &now, hint) {
-                    match t.trim() {
-                        "" => self.change_item(id, Map::from_iter([(key.into(), Value::Null)])),
-                        t => match serde_json::from_str::<Value>(t) {
-                            Ok(v) => self.change_item(id, Map::from_iter([(key.into(), v)])),
-                            Err(e) => {
-                                self.problem = Some(format!("{} isn't JSON: {e}", label.to_lowercase()))
-                            }
-                        },
-                    }
+            let (key, label, hint) = ("statuses", "Statuses it puts on", "statuses, as JSON");
+            let now = r.get(key).map(Value::to_string).unwrap_or_default();
+            let fid = egui::Id::unique(("item", id.to_string(), key));
+            if let Some(t) = self.field(ui, fid, label, &now, hint) {
+                match t.trim() {
+                    "" => self.change_item(id, Map::from_iter([(key.into(), Value::Null)])),
+                    t => match serde_json::from_str::<Value>(t) {
+                        Ok(v) => self.change_item(id, Map::from_iter([(key.into(), v)])),
+                        Err(e) => self.problem = Some(format!("{} isn't JSON: {e}", label.to_lowercase())),
+                    },
                 }
-                ui.end_row();
             }
+            ui.end_row();
         });
     }
 
