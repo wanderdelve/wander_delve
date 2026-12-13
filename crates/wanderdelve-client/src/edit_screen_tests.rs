@@ -1022,13 +1022,13 @@ fn one_object_picked_takes_loot_and_a_secret_keeps_its_loot_to_a_secrets_rules()
         &mut harness,
         "each item needs naming: not kept till it's put right",
     );
-    type_into(&mut harness, "Item", "bread");
+    type_into(&mut harness, "Item", "stock-items:bread");
     type_into(&mut harness, "to", "2");
     let p = saved(&mut harness, &dir)[1].clone();
     let loot = &p.settings.as_ref().unwrap()["loot"];
     assert_eq!(
         *loot,
-        json!({"table": "stock/crate", "level": 3, "items": [{"item": "bread", "count": [1, 2]}]})
+        json!({"table": "stock-items:crate", "level": 3, "items": [{"item": "stock-items:bread", "count": [1, 2]}]})
     );
     click_in_pane(&mut harness, "It's a secret");
     click_in_pane(&mut harness, "Counted in its zone");
@@ -1037,7 +1037,7 @@ fn one_object_picked_takes_loot_and_a_secret_keeps_its_loot_to_a_secrets_rules()
     assert_eq!(settings["secret"], "uncounted");
     assert_eq!(
         settings["loot"],
-        json!({"refill": "never", "items": [{"item": "bread"}]})
+        json!({"refill": "never", "items": [{"item": "stock-items:bread"}]})
     );
     click_in_pane(&mut harness, "Players can loot it");
     let settings = saved(&mut harness, &dir)[1].settings.clone().unwrap();

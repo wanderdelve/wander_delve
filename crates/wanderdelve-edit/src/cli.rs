@@ -283,6 +283,9 @@ pub enum Command {
     /// them.
     #[command(subcommand)]
     SpawnArea(SpawnAreaCommand),
+    /// Lists the loot tables and items a placed object's loot can name. Changes nothing.
+    #[command(subcommand)]
+    Loot(LootCommand),
     /// Places arrivals, where characters start, and renames, moves, turns and removes them.
     #[command(subcommand)]
     Arrival(ArrivalCommand),
@@ -1008,6 +1011,27 @@ pub enum SpawnAreaCommand {
     },
 }
 
+/// What `loot` lists.
+#[derive(Subcommand, Debug)]
+pub enum LootCommand {
+    /// The loot tables the package and those read among have, as its loot names them.
+    Tables {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+    },
+    /// Up to 50 items whose id or name has some words in it.
+    Items {
+        #[command(flatten)]
+        land: OnLand,
+        #[command(flatten)]
+        among: Among,
+        #[arg(long, default_value = "")]
+        like: String,
+    },
+}
+
 /// What `arrival` does. An arrival is picked by its id.
 #[derive(Subcommand, Debug)]
 pub enum ArrivalCommand {
@@ -1479,6 +1503,12 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Unit(c) => unit(c),
         Command::Graveyard(c) => graveyard(c),
         Command::Arrival(c) => arrival(c),
+        Command::Loot(LootCommand::Tables { land, among }) => {
+            Printed::json(&serde_json::to_value(opened_among(&land, &among)?.loot_tables())?)
+        }
+        Command::Loot(LootCommand::Items { land, among, like }) => Printed::json(&serde_json::to_value(
+            opened_among(&land, &among)?.items_like(&like),
+        )?),
         Command::SpawnArea(c) => spawn_area(c),
         Command::Biome(BiomeCommand::Paint {
             on,

@@ -148,6 +148,11 @@ impl Editing {
                 if let Some(problem) = settings_problem(s) {
                     return Err(problem);
                 }
+                if let Some(Value::Object(loot)) = s.get("loot")
+                    && let Some(problem) = self.loot_problem(loot)
+                {
+                    return Err(problem);
+                }
                 match &p.id {
                     Some(id) if !taken.contains(id) => {
                         taken.insert(id.clone());
@@ -262,6 +267,12 @@ impl Editing {
         picked: &[Placement],
         change: &Change,
     ) -> Result<Vec<Placement>, String> {
+        // Loot set names only what there is; loot left as it was stays, whatever it names.
+        if let Some(Value::Object(loot)) = change.settings.as_ref().and_then(|s| s.get("loot"))
+            && let Some(problem) = self.loot_problem(loot)
+        {
+            return Err(problem);
+        }
         let terrain = self.terrain.clone();
         let mut taken: BTreeSet<String> = self
             .terrain

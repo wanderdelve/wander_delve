@@ -1250,3 +1250,27 @@ fn arrival_adds_changes_lists_and_removes_arrivals() {
         1
     );
 }
+
+#[test]
+fn loot_lists_tables_and_items() {
+    let dir = hills();
+    let mut package = Package::read(dir.path()).unwrap();
+    let Value::Object(chest) = json!({"id": "chest", "name": "Chest"}) else {
+        unreachable!()
+    };
+    let Value::Object(bread) = json!({"id": "bread", "name": "Bread"}) else {
+        unreachable!()
+    };
+    package.records.insert("loot-tables", "chest", chest).unwrap();
+    package.records.insert("items", "food/bread", bread).unwrap();
+    package.write(dir.path()).unwrap();
+    let f = dir.path().to_str().unwrap();
+    assert_eq!(
+        delvedit(&["loot", "tables", f]).unwrap(),
+        json!([{"id": "chest", "name": "Chest"}])
+    );
+    assert_eq!(
+        delvedit(&["loot", "items", f, "--like", "bre"]).unwrap()[0]["id"],
+        "food/bread"
+    );
+}

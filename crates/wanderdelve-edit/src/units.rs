@@ -232,7 +232,7 @@ impl Editing {
     }
 
     /// The records of kind `kind` in package `from`, the Land's own package or one read among.
-    fn package_records(&mut self, from: &str) -> Result<Option<&Records>, String> {
+    pub(crate) fn package_records(&mut self, from: &str) -> Result<Option<&Records>, String> {
         if from == self.slug() {
             return Ok(Some(&self.package.records));
         }

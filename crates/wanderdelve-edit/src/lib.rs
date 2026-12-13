@@ -31,6 +31,9 @@ mod lib_tests;
 pub mod looks;
 #[cfg(test)]
 mod looks_tests;
+pub mod loot;
+#[cfg(test)]
+mod loot_tests;
 pub mod map;
 #[cfg(test)]
 mod map_tests;

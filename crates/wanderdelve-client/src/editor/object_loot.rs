@@ -6,7 +6,7 @@
 use serde_json::{Map, Value, json};
 
 /// The table a loot starts with.
-pub const FIRST_TABLE: &str = "stock/crate";
+pub const FIRST_TABLE: &str = "stock-items:crate";
 /// How long loot takes to fill again unless it says, hours.
 pub const DEFAULT_REFILL_HOURS: f64 = wanderdelve_world::loot::DEFAULT_REFILL / 3600.0;
 
