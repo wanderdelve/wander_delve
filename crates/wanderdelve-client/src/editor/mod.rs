@@ -60,6 +60,9 @@ mod steep_tests;
 pub mod structure_tool;
 #[cfg(test)]
 mod structure_tool_tests;
+pub mod template_diff;
+#[cfg(test)]
+mod template_diff_tests;
 pub mod template_tool;
 #[cfg(test)]
 mod template_tool_tests;

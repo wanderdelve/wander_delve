@@ -1297,3 +1297,50 @@ fn a_structure_copied_pastes_with_the_objects_picked() {
     let east: Vec<f64> = placed.iter().map(|r| r["at"][0].as_f64().unwrap()).collect();
     assert!(east.iter().any(|x| *x > 2100.0), "pasted east of it: {east:?}");
 }
+
+#[test]
+fn what_s_picked_saves_as_a_template_and_replaces_one_showing_what_changes() {
+    let (dir, mut harness, posts) = two_posts();
+    let corner = egui::vec2(40.0, 40.0);
+    drag(&mut harness, posts[0] - corner, posts[1] + corner);
+    wait_for(&mut harness, "2 objects picked");
+    click(&mut harness, "Save as template…");
+    assert!(
+        harness
+            .query_by_label_contains("2 objects and 0 structures, over 2 cells")
+            .is_some()
+    );
+    type_into(&mut harness, "Name", "Two posts");
+    click(&mut harness, "Make it");
+    assert!(harness.query_by_label("Save as template").is_none(), "closed");
+    let listed = |dir: &tempfile::TempDir| -> Vec<(String, serde_json::Value)> {
+        let root = dir.path().join("hills/assets/templates");
+        let mut out: Vec<_> = std::fs::read_dir(&root)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.to_string_lossy().ends_with(".structure.json"))
+            .map(|p| {
+                let t: serde_json::Value =
+                    serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
+                (t["name"].as_str().unwrap().to_string(), t)
+            })
+            .collect();
+        out.sort_by(|a, b| a.0.cmp(&b.0));
+        out
+    };
+    let saved = listed(&dir);
+    assert_eq!(saved.len(), 1);
+    assert_eq!(saved[0].0, "Two posts");
+    assert_eq!(saved[0].1["collection"], "my templates");
+    assert_eq!(saved[0].1["objects"].as_array().unwrap().len(), 2);
+
+    // The same two, still picked, replace it.
+    click(&mut harness, "Save as template…");
+    click(&mut harness, "Replace one");
+    wait_for(
+        &mut harness,
+        "The same things, though some may have moved or turned",
+    );
+    click(&mut harness, "Replace it");
+    assert_eq!(listed(&dir).len(), 1, "replaced, not added");
+}

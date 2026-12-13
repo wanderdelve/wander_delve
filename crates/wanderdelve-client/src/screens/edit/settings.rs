@@ -98,6 +98,14 @@ impl EditScreen {
                     .max_height(view.height() - 60.0)
                     .show(ui, |ui| {
                         ui.strong(title);
+                        if self.pick.picked.len() >= 2
+                            && ui
+                                .button("Save as template…")
+                                .on_hover_text("Keep what's picked as a template to stamp")
+                                .clicked()
+                        {
+                            self.ask_template();
+                        }
                         if !structures.is_empty() {
                             self.structure_settings(ui, &structures);
                             if objects > 0 {

@@ -150,6 +150,8 @@ pub struct EditScreen {
     /// The Template tool: what it stamps and how, and its ghost as shown last.
     template: TemplateTool,
     template_ghost: Option<templates::Shown>,
+    /// What's picked being saved as a template, while its window's open.
+    saving: Option<save_template::Saving>,
     /// The ghosts the tools show this frame, handed to what draws them once it's done.
     ghosts: Vec<wanderdelve_source::placements::Placement>,
     ghost_structures: Vec<wanderdelve_render::ground::tiles::GhostStructure>,
@@ -179,6 +181,7 @@ pub struct EditScreen {
 
 mod objects;
 mod pick;
+mod save_template;
 mod settings;
 mod structures;
 mod templates;
@@ -325,6 +328,7 @@ impl EditScreen {
             structure_ghost: None,
             template: TemplateTool::default(),
             template_ghost: None,
+            saving: None,
             ghosts: Vec::new(),
             ghost_structures: Vec::new(),
             grid: SnapGrid::default(),
@@ -389,6 +393,7 @@ impl EditScreen {
             structure_ghost: None,
             template: TemplateTool::default(),
             template_ghost: None,
+            saving: None,
             ghosts: Vec::new(),
             ghost_structures: Vec::new(),
             grid: SnapGrid::default(),
@@ -1788,6 +1793,7 @@ impl Screen for EditScreen {
         self.object_window(ui.ctx(), shared);
         self.structure_window(ui.ctx());
         self.template_window(ui.ctx());
+        self.save_template_window(ui.ctx());
         self.settings_window(ui.ctx());
         self.keys(ui);
         self.view(ui, shared);

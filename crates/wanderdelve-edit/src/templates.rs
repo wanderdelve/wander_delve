@@ -146,7 +146,7 @@ impl Template {
 
     /// Its parts' points across the ground, [x, z] from the anchor, turned `turn` and moved to
     /// `at`: the objects' places, the structures' anchors and the slabs' top corners.
-    fn points(&self, at: [f64; 3], turn: f64) -> Vec<[f64; 2]> {
+    pub fn points(&self, at: [f64; 3], turn: f64) -> Vec<[f64; 2]> {
         let there = turner(at, turn);
         let mut out: Vec<[f64; 2]> = self.objects.iter().map(|o| there(o.at)).collect();
         out.extend(self.structures.iter().map(|s| there([s.at[0], s.at[2]])));
