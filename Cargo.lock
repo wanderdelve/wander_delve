@@ -5622,6 +5622,7 @@ dependencies = [
  "tempfile",
  "wanderdelve-ground",
  "wanderdelve-render",
+ "wanderdelve-rules",
  "wanderdelve-server",
  "wanderdelve-source",
  "wanderdelve-world",

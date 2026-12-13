@@ -1,0 +1,269 @@
+//! Editing a package's own records, the ones outside its Lands: its items, loot tables, dialogues,
+//! factions, classes, professions and origins, as the old browser editors kept them. A `Catalog`
+//! holds the package's records, changes them a step at a time, undoes and redoes whole steps, and
+//! writes them back to the package's `records/` folder. Read among the installed packages, it also
+//! knows what the packages it plays among have, for the names its records give.
+//!
+//! The editors for each kind of record are their own modules, each adding to `Catalog`.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+use serde::Serialize;
+use serde_json::{Map, Value};
+use wanderdelve_source::files::Folder;
+use wanderdelve_source::{Manifest, PackageSet, Records};
+
+/// What a step changed: each record by kind and id, as it was before the step and as it is now.
+type Step = BTreeMap<(String, String), (Option<Map<String, Value>>, Option<Map<String, Value>>)>;
+
+/// A package's own records, being edited.
+pub struct Catalog {
+    folder: PathBuf,
+    manifest: Manifest,
+    records: Records,
+    done: Vec<Step>,
+    undone: Vec<Step>,
+    step: Step,
+    changed: bool,
+    set: Option<PackageSet>,
+    others: BTreeMap<String, Records>,
+}
+
+/// Something a record can name, as the package names it: its own by id, another package's as
+/// `<package>:<id>`.
+#[derive(Clone, Debug, Serialize, PartialEq)]
+pub struct Named {
+    pub id: String,
+    pub name: String,
+}
+
+impl Catalog {
+    /// Opens the package source in `folder`.
+    pub fn open(folder: &Path) -> Result<Catalog, String> {
+        let f = Folder::open(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+        let manifest = Manifest::read(&f).map_err(|e| format!("{}: {e}", folder.display()))?;
+        let records = Records::read(&f, "records").map_err(|e| format!("{}: {e}", folder.display()))?;
+        Ok(Catalog {
+            folder: folder.to_path_buf(),
+            manifest,
+            records,
+            done: Vec::new(),
+            undone: Vec::new(),
+            step: Step::new(),
+            changed: false,
+            set: None,
+            others: BTreeMap::new(),
+        })
+    }
+
+    /// Reads the packages it's played among, from the installed packages in folders `packages`.
+    pub fn read_among(&mut self, packages: &[PathBuf]) -> Result<(), String> {
+        self.set = Some(PackageSet::among(&self.folder, packages).map_err(|e| e.to_string())?);
+        self.others.clear();
+        Ok(())
+    }
+
+    pub fn slug(&self) -> &str {
+        &self.manifest.slug
+    }
+
+    pub fn folder(&self) -> &Path {
+        &self.folder
+    }
+
+    /// The packages it's played among, once read.
+    pub fn set(&self) -> Option<&PackageSet> {
+        self.set.as_ref()
+    }
+
+    /// Its record of `kind` with id `id`.
+    pub fn get(&self, kind: &str, id: &str) -> Option<&Map<String, Value>> {
+        self.records.get(kind, id)
+    }
+
+    /// Its records of `kind`, in id order.
+    pub fn of(&self, kind: &str) -> impl Iterator<Item = (&str, &Map<String, Value>)> {
+        self.records.of(kind)
+    }
+
+    /// Whether it has unsaved changes.
+    pub fn changed(&self) -> bool {
+        self.changed
+    }
+
+    /// Sets record `id` of `kind` to `record`, or with None takes it away, in the step. The record's
+    /// `id` is set to `id`.
+    pub fn set_record(
+        &mut self,
+        kind: &str,
+        id: &str,
+        record: Option<Map<String, Value>>,
+    ) -> Result<(), String> {
+        if !wanderdelve_source::records::is_id(id) {
+            return Err(format!(
+                "{id} isn't an id: lower-case words of letters, digits, dashes and underscores, joined by /"
+            ));
+        }
+        let before = self.records.get(kind, id).cloned();
+        match &record {
+            Some(r) => {
+                let mut r = r.clone();
+                r.insert("id".into(), Value::String(id.into()));
+                self.records.insert(kind, id, r).map_err(|e| e.to_string())?;
+            }
+            None => {
+                self.records.remove(kind, id);
+            }
+        }
+        let after = self.records.get(kind, id).cloned();
+        let key = (kind.to_string(), id.to_string());
+        let first = self.step.get(&key).map_or(before, |(b, _)| b.clone());
+        self.step.insert(key, (first, after));
+        self.changed = true;
+        Ok(())
+    }
+
+    /// Ends the step: what follows is undone apart from it.
+    pub fn end_step(&mut self) {
+        let step = std::mem::take(&mut self.step);
+        let step: Step = step.into_iter().filter(|(_, (b, a))| b != a).collect();
+        if !step.is_empty() {
+            self.done.push(step);
+            self.undone.clear();
+        }
+    }
+
+    fn apply(&mut self, step: &Step, forward: bool) {
+        for ((kind, id), (before, after)) in step {
+            let to = if forward { after } else { before };
+            match to {
+                Some(r) => {
+                    let _ = self.records.insert(kind, id, r.clone());
+                }
+                None => {
+                    self.records.remove(kind, id);
+                }
+            }
+        }
+        self.changed = true;
+    }
+
+    /// Undoes the last step. Gives whether there was one.
+    pub fn undo(&mut self) -> bool {
+        self.end_step();
+        let Some(step) = self.done.pop() else {
+            return false;
+        };
+        self.apply(&step, false);
+        self.undone.push(step);
+        true
+    }
+
+    /// Does the last step undone again. Gives whether there was one.
+    pub fn redo(&mut self) -> bool {
+        self.end_step();
+        let Some(step) = self.undone.pop() else {
+            return false;
+        };
+        self.apply(&step, true);
+        self.done.push(step);
+        true
+    }
+
+    /// Writes its records back to the package.
+    pub fn save(&mut self) -> Result<(), String> {
+        self.end_step();
+        let f = Folder::open(&self.folder).map_err(|e| e.to_string())?;
+        self.records.write(&f, "records").map_err(|e| e.to_string())?;
+        self.changed = false;
+        Ok(())
+    }
+
+    /// Package `from`'s records: its own, or one's it's read among; None for one it isn't.
+    pub fn package_records(&mut self, from: &str) -> Result<Option<&Records>, String> {
+        if from == self.slug() {
+            return Ok(Some(&self.records));
+        }
+        let Some(member) = self.set.as_ref().and_then(|s| s.get(from)) else {
+            return Ok(None);
+        };
+        if !self.others.contains_key(from) {
+            let records = Records::read(&member.folder, "records").map_err(|e| format!("{from}: {e}"))?;
+            self.others.insert(from.to_string(), records);
+        }
+        Ok(self.others.get(from))
+    }
+
+    /// The packages its records can name things from: its own, then those read among.
+    pub fn packages(&self) -> Vec<String> {
+        let slug = self.slug().to_string();
+        let mut out = vec![slug.clone()];
+        if let Some(set) = &self.set {
+            out.extend(
+                set.members()
+                    .iter()
+                    .map(|m| m.slug().to_string())
+                    .filter(|s| *s != slug),
+            );
+        }
+        out
+    }
+
+    /// Every record of `kind` its records can name, by name then id.
+    pub fn nameable(&mut self, kind: &str) -> Vec<Named> {
+        let slug = self.slug().to_string();
+        let mut out = Vec::new();
+        for from in self.packages() {
+            let Ok(Some(records)) = self.package_records(&from) else {
+                continue;
+            };
+            for (id, r) in records.of(kind) {
+                let id = if from == slug {
+                    id.to_string()
+                } else {
+                    wanderdelve_source::names::qualify(&from, id)
+                };
+                let name = r.get("name").and_then(Value::as_str).unwrap_or(&id).to_string();
+                out.push(Named { id, name });
+            }
+        }
+        out.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
+        out
+    }
+
+    /// The record of `kind` that `id` names, the package's own by bare id or another's as
+    /// `<package>:<id>`, among those read.
+    pub fn named(&mut self, kind: &str, id: &str) -> Option<Map<String, Value>> {
+        let slug = self.slug().to_string();
+        let (from, own) = wanderdelve_source::names::split(&slug, id);
+        let (from, own) = (from.to_string(), own.to_string());
+        self.package_records(&from).ok()??.get(kind, &own).cloned()
+    }
+
+    /// A new id for a record of `kind` from `name`: its words joined by dashes, with a number after
+    /// it when it's taken.
+    pub fn new_id(&self, kind: &str, name: &str) -> String {
+        let mut base: String = name
+            .to_lowercase()
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+            .collect();
+        base = base
+            .split('-')
+            .filter(|w| !w.is_empty())
+            .collect::<Vec<_>>()
+            .join("-");
+        if base.is_empty() {
+            base = kind.trim_end_matches('s').to_string();
+        }
+        let taken: BTreeSet<&str> = self.records.of(kind).map(|(id, _)| id).collect();
+        if !taken.contains(base.as_str()) {
+            return base;
+        }
+        (2..)
+            .map(|n| format!("{base}-{n}"))
+            .find(|id| !taken.contains(id.as_str()))
+            .expect("a free id")
+    }
+}

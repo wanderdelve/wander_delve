@@ -25,6 +25,7 @@ wanderdelve-ground = { version = "0.1.0", path = "../wanderdelve-ground" }
 wanderdelve-render = { version = "0.1.0", path = "../wanderdelve-render" }
 wanderdelve-server = { version = "0.1.0", path = "../wanderdelve-server" }
 wanderdelve-source = { version = "0.1.0", path = "../wanderdelve-source" }
+wanderdelve-rules = { version = "0.1.0", path = "../wanderdelve-rules" }
 wanderdelve-world = { version = "0.1.0", path = "../wanderdelve-world" }
 
 [dev-dependencies]

@@ -11,6 +11,10 @@ mod biomes_tests;
 pub mod building;
 #[cfg(test)]
 mod building_tests;
+pub mod catalog;
+pub mod catalog_items;
+#[cfg(test)]
+mod catalog_items_tests;
 pub mod cli;
 #[cfg(test)]
 mod cli_tests;

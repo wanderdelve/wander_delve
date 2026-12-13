@@ -292,6 +292,12 @@ pub enum Command {
     /// Places graveyards, where ghosts go, and renames, moves and removes them.
     #[command(subcommand)]
     Graveyard(GraveyardCommand),
+    /// Adds, changes and removes the package's items, and works out their stats from their budget.
+    #[command(subcommand)]
+    Item(ItemCommand),
+    /// Sets and removes the package's loot tables, what lootable objects roll.
+    #[command(subcommand)]
+    LootTable(LootTableCommand),
     /// Places gathering points, fills zones with them, and says how each zone is covered.
     #[command(subcommand)]
     Gather(GatherCommand),
@@ -1096,6 +1102,114 @@ pub enum ArrivalCommand {
     Remove {
         #[command(flatten)]
         land: OnLand,
+        #[arg(long)]
+        id: String,
+    },
+}
+
+/// A package's source, to edit its own records, read among the installed packages when given.
+#[derive(clap::Args, Debug)]
+pub struct OnPackage {
+    /// The package's source folder.
+    folder: PathBuf,
+    /// The installed packages it's read among, to check what it names of theirs.
+    #[arg(long)]
+    packages: Option<PathBuf>,
+}
+
+/// What `item` does. An item is picked by its id.
+#[derive(Subcommand, Debug)]
+pub enum ItemCommand {
+    /// Lists the package's items by name. Changes nothing.
+    List {
+        #[command(flatten)]
+        on: OnPackage,
+    },
+    /// Prints an item, with its budget, what its stats come to and how they were arrived at.
+    Show {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+    },
+    /// Adds an item, uncommon, item level 50, for the chest in leather with standard stats unless
+    /// its fields say, and saves the package. Prints it.
+    Add {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        name: String,
+        /// Its fields, as JSON, such as {"slot": "twoHand", "weaponType": "staff", "itemLevel": 120}.
+        #[arg(long)]
+        fields: Option<String>,
+    },
+    /// Changes an item's fields, null taking one away, and saves the package. Standard stats are
+    /// worked out again when its slot, weapon type, quality or item level change. Prints it.
+    Change {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        fields: String,
+    },
+    /// Gives an item standard stats, and saves the package. Prints them.
+    Guide {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        /// primary for whichever the wearer uses, one of strength, agility or intellect, or none.
+        #[arg(long, default_value = "primary")]
+        primary: String,
+        /// One to three of critRating, hasteRating, masteryRating and versatilityRating.
+        #[arg(long = "secondary")]
+        secondaries: Vec<String>,
+        /// The first of two secondaries' percent.
+        #[arg(long, default_value_t = 50)]
+        split: u32,
+    },
+    /// Cuts an item's stats down to its budget, keeping their proportions, and saves the package.
+    Fit {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+    },
+    /// Takes items away, and saves the package. One the package's loot tables name stays unless
+    /// --anyway.
+    Remove {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long = "id", required = true)]
+        ids: Vec<String>,
+        #[arg(long)]
+        anyway: bool,
+    },
+}
+
+/// What `loot-table` does.
+#[derive(Subcommand, Debug)]
+pub enum LootTableCommand {
+    /// Lists the package's loot tables. Changes nothing.
+    List {
+        #[command(flatten)]
+        on: OnPackage,
+    },
+    /// Sets a loot table from JSON, {"name", "bands": [{"from", "gold", "gear", "pools": [{"chance",
+    /// "items", "count"}]}]}, checked first, and saves the package.
+    Put {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        table: String,
+    },
+    /// Takes a loot table away, and saves the package.
+    Remove {
+        #[command(flatten)]
+        on: OnPackage,
         #[arg(long)]
         id: String,
     },
@@ -1918,6 +2032,8 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Graveyard(c) => graveyard(c),
         Command::Road(c) => road(c),
         Command::Zone(c) => zone(c),
+        Command::Item(c) => item(c),
+        Command::LootTable(c) => loot_table(c),
         Command::Gather(c) => gather(c),
         Command::Pin(c) => pin(c),
         Command::Route(c) => route(c),
@@ -2452,6 +2568,115 @@ fn arrival(command: ArrivalCommand) -> Result<Printed> {
             let mut editing = editing(&land)?;
             editing.remove_arrival(&id).map_err(msg)?;
             saved(editing, json!({ "removed": id }))
+        }
+    }
+}
+
+/// Opens a package's own records to edit.
+fn catalog(on: &OnPackage) -> Result<crate::catalog::Catalog> {
+    open(&on.folder)?;
+    let mut c = crate::catalog::Catalog::open(&on.folder).map_err(anyhow::Error::msg)?;
+    if let Some(p) = &on.packages {
+        c.read_among(std::slice::from_ref(p))
+            .map_err(anyhow::Error::msg)?;
+    }
+    Ok(c)
+}
+
+/// Saves a catalog and prints `out`.
+fn catalog_saved(mut c: crate::catalog::Catalog, out: Value) -> Result<Printed> {
+    c.save().map_err(anyhow::Error::msg)?;
+    Printed::json(&out)
+}
+
+/// A JSON object given on the command line.
+fn json_object(text: &str, what: &str) -> Result<Map<String, Value>> {
+    match serde_json::from_str(text).map_err(|e| anyhow!("{what} as JSON: {e}"))? {
+        Value::Object(m) => Ok(m),
+        _ => bail!("{what} is a JSON object"),
+    }
+}
+
+/// Runs an `item` command.
+fn item(command: ItemCommand) -> Result<Printed> {
+    let msg = anyhow::Error::msg;
+    match command {
+        ItemCommand::List { on } => Printed::json(&serde_json::to_value(catalog(&on)?.items())?),
+        ItemCommand::Show { on, id } => {
+            let c = catalog(&on)?;
+            Printed::json(
+                &json!({ "item": c.item(&id).map_err(msg)?, "budget": c.item_budget(&id).map_err(msg)? }),
+            )
+        }
+        ItemCommand::Add { on, name, fields } => {
+            let fields = fields.map_or(Ok(Map::new()), |f| json_object(&f, "fields"))?;
+            let mut c = catalog(&on)?;
+            let id = c.add_item(&name, &fields).map_err(msg)?;
+            let out = json!(c.item(&id).map_err(msg)?);
+            catalog_saved(c, out)
+        }
+        ItemCommand::Change { on, id, fields } => {
+            let fields = json_object(&fields, "fields")?;
+            let mut c = catalog(&on)?;
+            let out = json!(c.change_item(&id, &fields).map_err(msg)?);
+            catalog_saved(c, out)
+        }
+        ItemCommand::Guide {
+            on,
+            id,
+            primary,
+            secondaries,
+            split,
+        } => {
+            let primary = if primary == "none" { String::new() } else { primary };
+            let mut secondaries = secondaries;
+            if secondaries.is_empty() {
+                secondaries = crate::catalog_items::Choice::default().secondaries;
+            }
+            let choice = crate::catalog_items::Choice {
+                primary,
+                secondaries,
+                split,
+            };
+            let mut c = catalog(&on)?;
+            let out = json!(c.guide_item(&id, &choice).map_err(msg)?);
+            catalog_saved(c, out)
+        }
+        ItemCommand::Fit { on, id } => {
+            let mut c = catalog(&on)?;
+            let out = json!(c.fit_item(&id).map_err(msg)?);
+            catalog_saved(c, out)
+        }
+        ItemCommand::Remove { on, ids, anyway } => {
+            let mut c = catalog(&on)?;
+            c.remove_items(&ids, anyway).map_err(msg)?;
+            catalog_saved(c, json!({ "removed": ids }))
+        }
+    }
+}
+
+/// Runs a `loot-table` command.
+fn loot_table(command: LootTableCommand) -> Result<Printed> {
+    let msg = anyhow::Error::msg;
+    match command {
+        LootTableCommand::List { on } => {
+            let tables: Vec<Value> = catalog(&on)?
+                .loot_tables_own()
+                .into_iter()
+                .map(|(id, name)| json!({ "id": id, "name": name }))
+                .collect();
+            Printed::json(&json!(tables))
+        }
+        LootTableCommand::Put { on, id, table } => {
+            let table = json_object(&table, "the table")?;
+            let mut c = catalog(&on)?;
+            c.put_loot_table(&id, &table).map_err(msg)?;
+            catalog_saved(c, json!({ "put": id }))
+        }
+        LootTableCommand::Remove { on, id } => {
+            let mut c = catalog(&on)?;
+            c.remove_loot_table(&id).map_err(msg)?;
+            catalog_saved(c, json!({ "removed": id }))
         }
     }
 }

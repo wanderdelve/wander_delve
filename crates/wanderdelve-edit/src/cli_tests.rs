@@ -1490,3 +1490,67 @@ fn gather_lists_removes_and_clears_points() {
     assert_eq!(cleared["removed"], 0);
     assert!(delvedit(&["gather", "remove", f, "--id", "nopoint1"]).is_err());
 }
+
+#[test]
+fn item_and_loot_table_edit_a_package_s_items() {
+    let dir = package(&[]);
+    let f = dir.path().to_str().unwrap();
+    let staff = delvedit(&[
+        "item",
+        "add",
+        f,
+        "--name",
+        "Oak Staff",
+        "--fields",
+        r#"{"slot": "twoHand", "itemLevel": 200}"#,
+    ])
+    .unwrap();
+    assert_eq!(
+        (staff["id"].as_str(), staff["weaponType"].as_str()),
+        (Some("oak-staff"), Some("greatsword"))
+    );
+    let shown = delvedit(&["item", "show", f, "--id", "oak-staff"]).unwrap();
+    assert_eq!(shown["budget"]["mode"], "guided");
+    let guided = delvedit(&[
+        "item",
+        "guide",
+        f,
+        "--id",
+        "oak-staff",
+        "--primary",
+        "intellect",
+        "--secondary",
+        "masteryRating",
+    ]);
+    assert!(guided.unwrap()["intellect"].as_f64().unwrap() > 0.0);
+    delvedit(&[
+        "item",
+        "change",
+        f,
+        "--id",
+        "oak-staff",
+        "--fields",
+        r#"{"stats": {"intellect": 900}}"#,
+    ])
+    .unwrap();
+    assert!(
+        delvedit(&["item", "fit", f, "--id", "oak-staff"]).unwrap()["intellect"]
+            .as_f64()
+            .unwrap()
+            < 900.0
+    );
+    let table = r#"{"bands": [{"from": 1, "gold": 2, "pools": [{"chance": 1, "items": ["oak-staff"]}]}]}"#;
+    delvedit(&["loot-table", "put", f, "--id", "box", "--table", table]).unwrap();
+    assert_eq!(delvedit(&["loot-table", "list", f]).unwrap()[0]["id"], "box");
+    assert!(delvedit(&["item", "remove", f, "--id", "oak-staff"]).is_err());
+    delvedit(&["item", "remove", f, "--id", "oak-staff", "--anyway"]).unwrap();
+    delvedit(&["loot-table", "remove", f, "--id", "box"]).unwrap();
+    assert!(
+        delvedit(&["item", "list", f])
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|i| i["id"] != "oak-staff")
+    );
+}
