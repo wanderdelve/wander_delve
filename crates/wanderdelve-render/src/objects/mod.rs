@@ -159,6 +159,12 @@ impl TileSource for WithObjects {
     fn ghosts_changed(&self) -> bool {
         self.inner.ghosts_changed()
     }
+    fn ghost_structures(&self) -> Vec<crate::ground::tiles::GhostStructure> {
+        self.inner.ghost_structures()
+    }
+    fn ghost_structures_changed(&self) -> bool {
+        self.inner.ghost_structures_changed()
+    }
     fn changed(&self) -> Vec<(i64, i64)> {
         self.inner.changed()
     }

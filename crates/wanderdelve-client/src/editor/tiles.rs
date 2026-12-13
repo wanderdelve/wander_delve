@@ -1,7 +1,7 @@
 //! The editor's terrain as the renderer draws it: heights, still water, each cell's biome and the
 //! paint on it, and the trees and objects placed on it, with no caves, and the tiles it changed
-//! drawn again, and ghosts: objects shown but not placed, such as the one under the pointer. An
-//! object whose kind no package has is drawn as a pink box.
+//! drawn again, and ghosts: objects and structures shown but not placed, such as the one under the
+//! pointer. An object whose kind no package has is drawn as a pink box.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -10,7 +10,7 @@ use wanderdelve_edit::growing::Objects;
 use wanderdelve_edit::terrain::Terrain;
 use wanderdelve_ground::{Biomes, DrawnTile, Placement, Structure};
 use wanderdelve_render::ground::TileSource;
-use wanderdelve_render::ground::tiles::PlacedObject;
+use wanderdelve_render::ground::tiles::{GhostStructure, PlacedObject};
 use wanderdelve_render::objects::Catalogue;
 use wanderdelve_render::objects::images::Image;
 use wanderdelve_render::objects::pictures::Picture;
@@ -54,6 +54,9 @@ pub struct Tiles {
     /// The objects shown but not placed, and whether they've changed since the renderer asked.
     ghosts: Mutex<Vec<Placed>>,
     ghosts_changed: AtomicBool,
+    /// The structures shown but not placed, the same.
+    ghost_structures: Mutex<Vec<GhostStructure>>,
+    ghost_structures_changed: AtomicBool,
 }
 
 impl Tiles {
@@ -64,6 +67,8 @@ impl Tiles {
             drawn: Mutex::new(None),
             ghosts: Mutex::new(Vec::new()),
             ghosts_changed: AtomicBool::new(false),
+            ghost_structures: Mutex::new(Vec::new()),
+            ghost_structures_changed: AtomicBool::new(false),
         }
     }
 
@@ -79,6 +84,21 @@ impl Tiles {
         if *shown != ghosts {
             *shown = ghosts;
             self.ghosts_changed.store(true, Ordering::Relaxed);
+        }
+    }
+
+    /// Shows structures `ghosts`, in place of those shown before.
+    pub fn set_ghost_structures(&self, ghosts: Vec<GhostStructure>) {
+        let mut shown = self
+            .ghost_structures
+            .lock()
+            .expect("the editor's ghost structures");
+        let same = |a: &GhostStructure, b: &GhostStructure| {
+            a.placement == b.placement && a.clash == b.clash && Arc::ptr_eq(&a.plan, &b.plan)
+        };
+        if shown.len() != ghosts.len() || !shown.iter().zip(&ghosts).all(|(a, b)| same(a, b)) {
+            *shown = ghosts;
+            self.ghost_structures_changed.store(true, Ordering::Relaxed);
         }
     }
 
@@ -164,6 +184,17 @@ impl TileSource for Tiles {
 
     fn ghosts_changed(&self) -> bool {
         self.ghosts_changed.swap(false, Ordering::Relaxed)
+    }
+
+    fn ghost_structures(&self) -> Vec<GhostStructure> {
+        self.ghost_structures
+            .lock()
+            .expect("the editor's ghost structures")
+            .clone()
+    }
+
+    fn ghost_structures_changed(&self) -> bool {
+        self.ghost_structures_changed.swap(false, Ordering::Relaxed)
     }
 
     fn object_recipe(&self, kind: &str) -> Option<Arc<Recipe>> {

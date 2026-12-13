@@ -14,6 +14,15 @@ use wanderdelve_ground::{
 use crate::ground::caves::{CaveGround, CaveVertex, cave_mesh};
 use crate::ground::colors;
 
+/// A structure shown but not placed: where it stands, its plan, and whether it clashes with what's
+/// placed, drawn red where it does.
+#[derive(Clone, Debug)]
+pub struct GhostStructure {
+    pub placement: Placement,
+    pub plan: Arc<Structure>,
+    pub clash: bool,
+}
+
 /// Where the ground's tiles come from.
 pub trait TileSource {
     /// Tile (tx, tz) as drawing needs it, or None where there's no tile.
@@ -114,6 +123,17 @@ pub trait TileSource {
 
     /// Whether the ghosts changed since it was last asked, to draw them again.
     fn ghosts_changed(&self) -> bool {
+        false
+    }
+
+    /// Structures shown but not placed, such as an editor's under the pointer, each with its plan
+    /// and whether it clashes with what's placed, to be drawn red.
+    fn ghost_structures(&self) -> Vec<GhostStructure> {
+        Vec::new()
+    }
+
+    /// Whether the ghost structures changed since it was last asked, to draw them again.
+    fn ghost_structures_changed(&self) -> bool {
         false
     }
 

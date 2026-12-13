@@ -1911,3 +1911,63 @@ fn a_ghost_shown_but_not_placed_is_drawn_where_it_stands() {
     let [r, g, b, _] = image.get_pixel(64, 64).0;
     assert!(r > 120 && r > g + 60 && r > b + 60, "the middle is {r}, {g}, {b}");
 }
+
+/// The lawn with the brick cottage shown as a ghost, clashing or not, and nothing placed.
+struct GhostCottage(bool);
+
+impl crate::ground::TileSource for GhostCottage {
+    fn tile(&self, tx: i64, tz: i64) -> Option<wanderdelve_ground::DrawnTile> {
+        Lawn.tile(tx, tz)
+    }
+    fn ground_height(&self, _x: f64, _z: f64) -> Option<f64> {
+        Some(0.0)
+    }
+    fn ghost_structures(&self) -> Vec<crate::ground::tiles::GhostStructure> {
+        Cottage(0.0)
+            .plate_structures(0, 0)
+            .into_iter()
+            .map(|(placement, plan)| crate::ground::tiles::GhostStructure {
+                placement,
+                plan,
+                clash: self.0,
+            })
+            .collect()
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_ghost_structure_is_drawn_where_it_stands_and_red_where_it_clashes() {
+    let gpu = Gpu::headless().unwrap();
+    // Outside its north wall, looking at it.
+    let camera = Camera {
+        at: Vec3::new(114.0, 7.0, 88.0),
+        heading: 0.0,
+        tilt: 0.0,
+        fov: 60.0,
+        aspect: 1.0,
+    };
+    // How many pixels are red, and the middle's.
+    let seen = |clash: bool| {
+        let mut renderer = Renderer::new(&gpu);
+        renderer.ground = Some(std::sync::Arc::new(GhostCottage(clash)));
+        renderer.settle(&gpu, &camera);
+        let picture = Offscreen::new(&gpu, 128, 128);
+        renderer.draw(&gpu, &camera, &picture.view(), (128, 128));
+        let image = picture.read(&gpu);
+        let red = image
+            .pixels()
+            .filter(|p| i32::from(p.0[0]) > i32::from(p.0[1]) + 60 && p.0[0] > p.0[2] + 60)
+            .count();
+        (red, image.get_pixel(64, 64).0)
+    };
+    let (red, wall) = seen(false);
+    assert_eq!(red, 0);
+    let [r, g, b, _] = wall;
+    assert!(
+        r < 120 && g < 120 && b < 120,
+        "the wall is {r}, {g}, {b}, not the sky"
+    );
+    let (red, _) = seen(true);
+    assert!(red > 2000, "{red} red pixels");
+}

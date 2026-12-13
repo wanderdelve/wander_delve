@@ -58,3 +58,9 @@ fn fs_marks(in: SlabOut) -> @location(0) vec4<f32> {
     let shaded = to_srgb(lit_inside(picture.rgb, normalize(in.normal), in.day.x, in.day.y));
     return vec4<f32>(fogged(shaded, in.at), picture.a);
 }
+
+// A ghost structure that clashes with what's placed: see-through red, as the old editor drew it.
+@fragment
+fn fs_clash(in: SlabOut) -> @location(0) vec4<f32> {
+    return vec4<f32>(0.878, 0.255, 0.227, 0.55);
+}

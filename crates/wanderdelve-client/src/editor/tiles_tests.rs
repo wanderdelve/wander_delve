@@ -161,3 +161,31 @@ fn ghosts_are_drawn_where_they_stand_and_heard_of_when_they_change() {
     tiles.set_ghosts(Vec::new());
     assert!(tiles.ghosts_changed() && tiles.ghost_objects().is_empty());
 }
+
+#[test]
+fn ghost_structures_are_heard_of_when_they_change() {
+    use wanderdelve_render::ground::tiles::GhostStructure;
+    let (_, tiles) = tiles();
+    assert!(!tiles.ghost_structures_changed() && tiles.ghost_structures().is_empty());
+    let plan = Arc::new(wanderdelve_ground::Structure::default());
+    let hut = |x: f64, clash: bool| GhostStructure {
+        placement: wanderdelve_ground::Placement {
+            structure: "hut".into(),
+            at: [x, 0.0, 40.0],
+            ..Default::default()
+        },
+        plan: plan.clone(),
+        clash,
+    };
+    tiles.set_ghost_structures(vec![hut(30.0, false)]);
+    assert!(tiles.ghost_structures_changed());
+    assert!(!tiles.ghost_structures_changed(), "heard once");
+    tiles.set_ghost_structures(vec![hut(30.0, false)]);
+    assert!(!tiles.ghost_structures_changed(), "the same again");
+    tiles.set_ghost_structures(vec![hut(30.0, true)]);
+    assert!(tiles.ghost_structures_changed(), "clashing now");
+    tiles.set_ghost_structures(vec![hut(34.0, true)]);
+    assert!(tiles.ghost_structures_changed(), "moved");
+    assert_eq!(tiles.ghost_structures()[0].placement.at[0], 34.0);
+    assert!(!tiles.ghosts_changed(), "the objects' ghosts are apart");
+}

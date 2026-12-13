@@ -14,6 +14,7 @@ use wgpu::util::DeviceExt;
 
 use crate::ground::loader::Shared;
 use crate::ground::noise::mips;
+use crate::ground::tiles::GhostStructure;
 use crate::lighting::atlas::face_key;
 use crate::passes::{Context, Pass, Prepare, shader};
 use crate::renderer::{COLOR_FORMAT, DEPTH_FORMAT, SAMPLES};
@@ -31,6 +32,8 @@ const LAYERS: u32 = 48;
 const MARK_SIDE: usize = 128;
 /// How much further than sight a plate's slabs are kept once made.
 const KEEP_SHARE: f32 = 1.5;
+/// Where the ghost structures are made, as though a plate of their own, drawn wherever they stand.
+const GHOSTS: (i64, i64) = (i64::MIN, i64::MIN);
 
 /// A plate's slabs, made: their triangles, each corner's layer the index of its surface in `keys`,
 /// and the pictures of the surfaces first painted for them.
@@ -42,6 +45,8 @@ struct Made {
     lids: Vec<[f32; 3]>,
     /// Its marks, each corner's layer its look's.
     marks: Vec<SlabVertex>,
+    /// Ghost structures that clash with what's placed, drawn red.
+    clash: Vec<SlabVertex>,
 }
 
 /// The thread making plates' slabs, for one source.
@@ -90,8 +95,8 @@ impl Drop for Worker {
     }
 }
 
-/// Plate `plate`'s slabs and structures as triangles, painting the pictures of surfaces not in
-/// `painted`, each structure built once into `built`, by id.
+/// Plate `plate`'s slabs and structures as triangles, or for GHOSTS the ghost structures, painting
+/// the pictures of surfaces not in `painted`, each structure built once into `built`, by id.
 fn make(
     source: &Shared,
     plate: (i64, i64),
@@ -105,7 +110,9 @@ fn make(
         pictures: Vec::new(),
         lids: Vec::new(),
         marks: Vec::new(),
+        clash: Vec::new(),
     };
+    let ghosts = plate == GHOSTS;
     let water_at = |x: f64, z: f64| source.water_level(x, z);
     let mark_layers = mark_keys();
     // A surface's layer, as an index into the plate's keys, and the feet its picture spans.
@@ -122,7 +129,11 @@ fn make(
         }
         (local as u32, feet)
     };
-    for (index, slab) in source.plate_slabs(plate.0, plate.1).into_iter().enumerate() {
+    let slabs = match ghosts {
+        true => Vec::new(),
+        false => source.plate_slabs(plate.0, plate.1),
+    };
+    for (index, slab) in slabs.into_iter().enumerate() {
         let surface = Surface::read(&slab.surface);
         let treads = wearing(&surface, &mut made);
         if slab.kind.as_deref() == Some("stairs") {
@@ -142,21 +153,47 @@ fn make(
             slab_mesh(&slab, treads.0, treads.1, Some((plate, index)), &mut made.corners);
         }
     }
-    for (placement, plan) in source.plate_structures(plate.0, plate.1) {
-        ship_lid(&placement, &plan, &water_at, &mut made.lids);
+    let structures: Vec<GhostStructure> = match ghosts {
+        true => source.ghost_structures(),
+        false => source
+            .plate_structures(plate.0, plate.1)
+            .into_iter()
+            .map(|(placement, plan)| GhostStructure {
+                placement,
+                plan,
+                clash: false,
+            })
+            .collect(),
+    };
+    for GhostStructure {
+        placement,
+        plan,
+        clash,
+    } in structures
+    {
+        if !clash {
+            ship_lid(&placement, &plan, &water_at, &mut made.lids);
+        }
         let faces = built
             .entry(placement.structure.clone())
             .or_insert_with(|| structures::build(&plan));
         let ground = |x: f64, z: f64| source.ground_height(x, z);
         let footings = structures::footings(&plan, placement.at, placement.turn, &ground);
         // The structure's faces take placed lights' light, keyed by its placement; its footings'
-        // don't yet.
+        // don't yet, nor do a ghost's.
+        let key = (!ghosts).then_some(placement.id.as_str());
         let lit = faces
             .parts
             .iter()
-            .map(|p| (p, Some(placement.id.as_str())))
+            .map(|p| (p, key))
             .chain(footings.parts.iter().map(|p| (p, None)));
         for (part, lit) in lit {
+            if clash {
+                if mark_key(&part.surface).is_none() {
+                    structures::place(part, placement.at, placement.turn, 0, 1.0, None, &mut made.clash);
+                }
+                continue;
+            }
             if let Some(key) = mark_key(&part.surface) {
                 let layer = mark_layers.iter().position(|k| k == key).unwrap_or(0) as u32;
                 structures::place(
@@ -200,6 +237,9 @@ pub struct SlabPass {
     meshes: HashMap<(i64, i64), Option<(wgpu::Buffer, u32)>>,
     lids: HashMap<(i64, i64), (wgpu::Buffer, u32)>,
     marks: HashMap<(i64, i64), (wgpu::Buffer, u32)>,
+    /// The ghost structures that clash, drawn red over the rest.
+    clash: Option<(wgpu::Buffer, u32)>,
+    clash_pipeline: wgpu::RenderPipeline,
     drawn: Vec<(i64, i64)>,
 }
 
@@ -334,7 +374,8 @@ impl SlabPass {
         let lid_pipeline = pipeline_of("lids", "fs", target(None, wgpu::ColorWrites::empty()), None, true);
         // Over what they're on, leaving the depth as it is.
         let blended = target(Some(wgpu::BlendState::ALPHA_BLENDING), wgpu::ColorWrites::ALL);
-        let mark_pipeline = pipeline_of("marks", "fs_marks", blended, back, false);
+        let mark_pipeline = pipeline_of("marks", "fs_marks", blended.clone(), back, false);
+        let clash_pipeline = pipeline_of("clash", "fs_clash", blended, back, false);
         let marks_bind = mark_looks(context, &pictures_layout);
         SlabPass {
             pipeline,
@@ -349,6 +390,8 @@ impl SlabPass {
             meshes: HashMap::new(),
             lids: HashMap::new(),
             marks: HashMap::new(),
+            clash: None,
+            clash_pipeline,
             drawn: Vec::new(),
         }
     }
@@ -497,7 +540,11 @@ impl Pass for SlabPass {
             self.meshes.clear();
             self.lids.clear();
             self.marks.clear();
+            self.clash = None;
             self.layers.clear();
+        }
+        if source.ghost_structures_changed() {
+            self.asked.remove(&GHOSTS);
         }
         // Plates whose structures changed are made again; their old meshes draw till then.
         for plate in source.plates_changed() {
@@ -528,6 +575,19 @@ impl Pass for SlabPass {
             self.meshes.insert(made.plate, mesh);
             self.lids.remove(&made.plate);
             self.marks.remove(&made.plate);
+            if made.plate == GHOSTS {
+                self.clash = (!made.clash.is_empty()).then(|| {
+                    let buffer = prepare
+                        .gpu
+                        .device
+                        .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                            label: Some("clashing ghosts"),
+                            contents: bytemuck::cast_slice(&made.clash),
+                            usage: wgpu::BufferUsages::VERTEX,
+                        });
+                    (buffer, made.clash.len() as u32)
+                });
+            }
             if !made.marks.is_empty() {
                 let buffer = prepare
                     .gpu
@@ -571,15 +631,18 @@ impl Pass for SlabPass {
             ((at.z - reach) / size).floor() as i64,
             ((at.z + reach) / size).floor() as i64,
         );
-        self.meshes
-            .retain(|&plate, _| gap(plate, at.x, at.z) <= sight * KEEP_SHARE);
-        self.lids
-            .retain(|&plate, _| gap(plate, at.x, at.z) <= sight * KEEP_SHARE);
-        self.marks
-            .retain(|&plate, _| gap(plate, at.x, at.z) <= sight * KEEP_SHARE);
-        self.asked
-            .retain(|&plate| gap(plate, at.x, at.z) <= sight * KEEP_SHARE);
+        let kept = |plate: (i64, i64)| plate == GHOSTS || gap(plate, at.x, at.z) <= sight * KEEP_SHARE;
+        self.meshes.retain(|&plate, _| kept(plate));
+        self.lids.retain(|&plate, _| kept(plate));
+        self.marks.retain(|&plate, _| kept(plate));
+        self.asked.retain(|&plate| kept(plate));
         self.drawn.clear();
+        if self.asked.insert(GHOSTS)
+            && let Some(ask) = &self.worker.as_ref().expect("just made").ask
+        {
+            let _ = ask.send(GHOSTS);
+        }
+        self.drawn.push(GHOSTS);
         for pz in z0..=z1 {
             for px in x0..=x1 {
                 let plate = (px, pz);
@@ -616,6 +679,11 @@ impl Pass for SlabPass {
                 pass.set_vertex_buffer(0, buffer.slice(..));
                 pass.draw(0..*count, 0..1);
             }
+        }
+        if let Some((buffer, count)) = &self.clash {
+            pass.set_pipeline(&self.clash_pipeline);
+            pass.set_vertex_buffer(0, buffer.slice(..));
+            pass.draw(0..*count, 0..1);
         }
         pass.set_pipeline(&self.lid_pipeline);
         for plate in &self.drawn {
