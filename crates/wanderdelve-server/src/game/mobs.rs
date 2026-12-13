@@ -209,12 +209,16 @@ mod tests {
         };
         package_world(
             r#"{"levelCap": 20,
-            "origins": [{"origin": "stock-system:human", "spawns": [{"continent": "main", "at": [100, 200]}]}],
-            "graveyards": [{"id": "g1", "name": "Glen", "continent": "main", "at": [200, 200]}]}"#,
+            "origins": [{"origin": "stock-system:human", "spawns": [{"continent": "main", "at": [100, 200]}]}]}"#,
             &["main"],
             &[
                 ("classes", "frst0001", FROST),
                 ("creatures", "gobl0001", &goblin),
+                (
+                    "main/graveyards",
+                    "g1",
+                    r#"{"id": "g1", "name": "Glen", "at": [200, 200]}"#,
+                ),
                 (
                     "main/spawns",
                     "p1",

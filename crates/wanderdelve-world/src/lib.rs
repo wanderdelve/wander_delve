@@ -2,7 +2,7 @@
 //! Read once and never changed, so the server shares it by `Arc`.
 //!
 //! It reads the World's settings: its continents, the origins characters are made as, with where each
-//! starts, its training dummies and graveyards, the world's classes and origins (`classes`), its
+//! starts, its training dummies, the graveyards its Lands keep, the world's classes and origins (`classes`), its
 //! creatures, kinds of NPC, kits and the mobs placed on its continents (`creatures`, `kits`,
 //! `bodies`), and its items, loot tables and what its professions add to loot (`items`,
 //! `professions`).
@@ -259,8 +259,6 @@ struct Settings {
     #[serde(default)]
     classes: Option<Vec<String>>,
     daily_reset: Option<i64>,
-    #[serde(default)]
-    graveyards: Option<Vec<Graveyard>>,
     /// The files of the world's items and templates, by collection id.
     #[serde(default)]
     item_collections: Option<BTreeMap<String, String>>,
@@ -519,12 +517,7 @@ impl World {
             creatures,
             npcs,
             placed,
-            graveyards: info
-                .graveyards
-                .unwrap_or_default()
-                .into_iter()
-                .chain(land_graveyards(&source))
-                .collect(),
+            graveyards: land_graveyards(&source),
             items: Arc::new(library),
             loot_tables,
             profession_drops,
@@ -956,7 +949,6 @@ mod tests {
             r#"{"origins": [{"origin": "stock-system:human", "spawns": [{"continent": "main", "at": [1, 2]}]}],
                 "classes": ["stock-system:knight", "stock/nope", "stock-system:knight"],
                 "dummies": [{"id": "d1", "continent": "main", "at": [10, 20]}],
-                "graveyards": [{"id": "g1", "name": "Glen", "continent": "main", "at": [5, 6]}],
                 "professions": {"tailoring": "stock-system:tailoring"}}"#,
             &["main"],
         )
@@ -973,15 +965,16 @@ mod tests {
         let mine = w.class("mine").unwrap();
         assert!(mine.ability("homeward").is_some(), "with what every class has");
         assert_eq!(w.dummies[0].at, [10.0, 20.0]);
+        assert_eq!(w.graveyards.len(), 1, "only the Land's");
+        let hill = &w.graveyards[0];
         assert_eq!(
-            (w.graveyards[0].name.as_str(), w.graveyards[0].at),
-            ("Glen", [5.0, 6.0])
-        );
-        let hill = &w.graveyards[1];
-        assert_eq!(
-            (hill.id.as_str(), hill.continent.as_str(), hill.at),
-            ("g2", "main", [7.0, 8.0]),
-            "and the Land's own"
+            (
+                hill.id.as_str(),
+                hill.name.as_str(),
+                hill.continent.as_str(),
+                hill.at
+            ),
+            ("g2", "Hill", "main", [7.0, 8.0])
         );
         let cloth = &w.profession_drops["tailoring"][0];
         assert!(

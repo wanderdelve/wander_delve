@@ -148,41 +148,6 @@
         }
       }
     },
-    "graveyards": {
-      "type": "array",
-      "description": "version 2: graveyards, where a character that lets go of its body goes as a ghost and its spirit healer stands, set in /create. Without them, the spawn point serves, and without that, the spot where the character died",
-      "items": {
-        "type": "object",
-        "required": [
-          "id",
-          "continent",
-          "at"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "never changes once made"
-          },
-          "name": {
-            "type": "string",
-            "description": "what players see, such as \"Hillside Graveyard\""
-          },
-          "continent": {
-            "type": "string",
-            "description": "a continent's key"
-          },
-          "at": {
-            "type": "array",
-            "items": {
-              "type": "number"
-            },
-            "minItems": 2,
-            "maxItems": 2,
-            "description": "[x, z] in continent feet"
-          }
-        }
-      }
-    },
     "itemCollections": {
       "description": "The world's items: each collection's file, by its id.",
       "type": "object",
