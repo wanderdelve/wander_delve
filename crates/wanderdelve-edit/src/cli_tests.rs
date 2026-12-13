@@ -1759,3 +1759,59 @@ fn profession_adds_entries_to_a_package_s_own_profession() {
     );
     delvedit(&["profession", "remove", f, "--id", &id]).unwrap();
 }
+
+#[test]
+fn class_adds_parts_and_talents() {
+    let dir = package(&[]);
+    let f = dir.path().to_str().unwrap();
+    let id = delvedit(&["class", "add", f, "--name", "Warden"]).unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let key = delvedit(&[
+        "class",
+        "add-part",
+        f,
+        "--id",
+        &id,
+        "--list",
+        "resources",
+        "--kind",
+        "rage",
+    ])
+    .unwrap();
+    assert_eq!(key["id"], "rage");
+    let ability = r#"{"id": "strike01", "name": "Strike", "level": 1, "target": "enemy", "range": "melee", "effects": [], "cost": [{"resource": "fury", "amount": 5}]}"#;
+    let put = delvedit(&[
+        "class",
+        "put-part",
+        f,
+        "--id",
+        &id,
+        "--list",
+        "abilities",
+        "--part",
+        ability,
+    ])
+    .unwrap();
+    assert!(put["problems"][0].as_str().unwrap().contains("fury"));
+    let t = delvedit(&["class", "add-talent", f, "--id", &id, "--level", "15"]).unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    delvedit(&["class", "remove-talent", f, "--id", &id, "--talent", &t]).unwrap();
+    delvedit(&[
+        "class",
+        "change",
+        f,
+        "--id",
+        &id,
+        "--fields",
+        r#"{"weapons": ["axe"]}"#,
+    ])
+    .unwrap();
+    let shown = delvedit(&["class", "show", f, "--id", &id]).unwrap();
+    assert_eq!(shown["class"]["startingGear"]["weapon"], "axe");
+    assert_eq!(delvedit(&["class", "list", f]).unwrap()[0]["problems"], 1);
+    delvedit(&["class", "remove", f, "--id", &id]).unwrap();
+}

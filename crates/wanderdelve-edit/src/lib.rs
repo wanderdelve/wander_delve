@@ -12,6 +12,9 @@ pub mod building;
 #[cfg(test)]
 mod building_tests;
 pub mod catalog;
+pub mod catalog_classes;
+#[cfg(test)]
+mod catalog_classes_tests;
 pub mod catalog_dialogues;
 #[cfg(test)]
 mod catalog_dialogues_tests;
@@ -27,6 +30,7 @@ mod catalog_origins_tests;
 pub mod catalog_professions;
 #[cfg(test)]
 mod catalog_professions_tests;
+pub mod class_sim;
 pub mod cli;
 #[cfg(test)]
 mod cli_tests;

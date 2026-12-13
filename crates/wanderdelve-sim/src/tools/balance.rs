@@ -623,7 +623,7 @@ fn specs_of(c: &Class) -> Vec<String> {
 
 /// A normal, hostile melee creature that comes at a level, with plain numbers, the first by id,
 /// or else the first without plain numbers.
-fn creature_for(w: &World, level: i64) -> String {
+pub fn creature_for(w: &World, level: i64) -> String {
     let plain = |v: f64| v == 0.0 || v == 1.0;
     let mut fallback = String::new();
     for c in &w.creatures {

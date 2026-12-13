@@ -5624,6 +5624,7 @@ dependencies = [
  "wanderdelve-render",
  "wanderdelve-rules",
  "wanderdelve-server",
+ "wanderdelve-sim",
  "wanderdelve-source",
  "wanderdelve-world",
 ]

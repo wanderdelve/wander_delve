@@ -295,6 +295,10 @@ pub enum Command {
     /// Adds, changes and removes the package's items, and works out their stats from their budget.
     #[command(subcommand)]
     Item(ItemCommand),
+    /// Edits the package's classes: their parts, talents and what's wrong with them, and simulates
+    /// one against the base line.
+    #[command(subcommand)]
+    Class(ClassCommand),
     /// Edits the World's professions: its own, and its changes to other packages'.
     #[command(subcommand)]
     Profession(ProfessionCommand),
@@ -1197,6 +1201,125 @@ pub enum ItemCommand {
         ids: Vec<String>,
         #[arg(long)]
         anyway: bool,
+    },
+}
+
+/// What `class` does. A class is picked by its id, a part by its id or a resource's key.
+#[derive(Subcommand, Debug)]
+pub enum ClassCommand {
+    /// Lists the package's classes by name, with how many problems each has. Changes nothing.
+    List {
+        #[command(flatten)]
+        on: OnPackage,
+    },
+    /// Prints a class and what's wrong with it. Changes nothing.
+    Show {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+    },
+    /// Adds a class, and saves the package. Prints its id.
+    Add {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        name: String,
+    },
+    /// Changes a class's own fields, given as JSON, and saves the package.
+    Change {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        fields: String,
+    },
+    /// Takes a class away, and saves the package. One an offered origin opens stays unless
+    /// --anyway.
+    Remove {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        anyway: bool,
+    },
+    /// Adds a new part to one of a class's lists: abilities, statuses, units, specializations or
+    /// resources. Saves the package and prints its id or key.
+    AddPart {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        list: String,
+        /// A new resource's kind: mana, energy, rage or points.
+        #[arg(long)]
+        kind: Option<String>,
+    },
+    /// Puts a part, given whole as JSON, in one of a class's lists, and saves the package.
+    PutPart {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        list: String,
+        #[arg(long)]
+        part: String,
+    },
+    /// Takes a part away, and saves the package. One the class still names stays unless --anyway.
+    RemovePart {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        list: String,
+        #[arg(long)]
+        part: String,
+        #[arg(long)]
+        anyway: bool,
+    },
+    /// Adds a new talent to the tier at a level, and saves the package. Prints its id.
+    AddTalent {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        level: i64,
+    },
+    /// Puts a talent, given whole as JSON, in the tier at a level, and saves the package.
+    PutTalent {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        level: i64,
+        #[arg(long)]
+        talent: String,
+    },
+    /// Takes a talent away, and saves the package.
+    RemoveTalent {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        talent: String,
+    },
+    /// Simulates a class, as the package has it saved, against a same-level normal mob, and judges
+    /// it against the base line. Changes nothing.
+    Sim {
+        #[command(flatten)]
+        on: OnPackage,
+        /// What to simulate, as JSON: class, level, specialization, talents, creature, quality,
+        /// runs and seed.
+        #[arg(long)]
+        ask: String,
     },
 }
 
@@ -2398,6 +2521,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Graveyard(c) => graveyard(c),
         Command::Road(c) => road(c),
         Command::Zone(c) => zone(c),
+        Command::Class(c) => class(c),
         Command::Profession(c) => profession(c),
         Command::Origin(c) => origin(c),
         Command::Faction(c) => faction(c),
@@ -3037,6 +3161,89 @@ fn when_given(text: &str) -> Result<Option<Map<String, Value>>> {
 fn choice_index(n: usize) -> Result<usize> {
     n.checked_sub(1)
         .ok_or_else(|| anyhow!("choices are numbered from 1"))
+}
+
+/// Runs a `class` command.
+fn class(command: ClassCommand) -> Result<Printed> {
+    let msg = anyhow::Error::msg;
+    match command {
+        ClassCommand::List { on } => Printed::json(&serde_json::to_value(catalog(&on)?.classes())?),
+        ClassCommand::Show { on, id } => {
+            let c = catalog(&on)?;
+            Printed::json(
+                &json!({ "class": c.class(&id).map_err(msg)?, "problems": c.check_class(&id).map_err(msg)? }),
+            )
+        }
+        ClassCommand::Add { on, name } => {
+            let mut c = catalog(&on)?;
+            let id = c.add_class(&name).map_err(msg)?;
+            catalog_saved(c, json!({ "id": id }))
+        }
+        ClassCommand::Change { on, id, fields } => {
+            let fields = json_object(&fields, "fields")?;
+            let mut c = catalog(&on)?;
+            let out = json!(c.change_class(&id, &fields).map_err(msg)?);
+            catalog_saved(c, out)
+        }
+        ClassCommand::Remove { on, id, anyway } => {
+            let mut c = catalog(&on)?;
+            c.remove_class(&id, anyway).map_err(msg)?;
+            catalog_saved(c, json!({ "removed": id }))
+        }
+        ClassCommand::AddPart { on, id, list, kind } => {
+            let mut c = catalog(&on)?;
+            let part = c.add_part(&id, &list, kind.as_deref()).map_err(msg)?;
+            catalog_saved(c, json!({ "id": part }))
+        }
+        ClassCommand::PutPart { on, id, list, part } => {
+            let part = Value::Object(json_object(&part, "the part")?);
+            let mut c = catalog(&on)?;
+            c.put_part(&id, &list, &part).map_err(msg)?;
+            let problems = c.check_class(&id).map_err(msg)?;
+            catalog_saved(c, json!({ "problems": problems }))
+        }
+        ClassCommand::RemovePart {
+            on,
+            id,
+            list,
+            part,
+            anyway,
+        } => {
+            let mut c = catalog(&on)?;
+            c.remove_part(&id, &list, &part, anyway).map_err(msg)?;
+            catalog_saved(c, json!({ "removed": part }))
+        }
+        ClassCommand::AddTalent { on, id, level } => {
+            let mut c = catalog(&on)?;
+            let t = c.add_talent(&id, level).map_err(msg)?;
+            catalog_saved(c, json!({ "id": t }))
+        }
+        ClassCommand::PutTalent {
+            on,
+            id,
+            level,
+            talent,
+        } => {
+            let talent = Value::Object(json_object(&talent, "the talent")?);
+            let mut c = catalog(&on)?;
+            c.put_talent(&id, level, &talent).map_err(msg)?;
+            let problems = c.check_class(&id).map_err(msg)?;
+            catalog_saved(c, json!({ "problems": problems }))
+        }
+        ClassCommand::RemoveTalent { on, id, talent } => {
+            let mut c = catalog(&on)?;
+            c.remove_talent(&id, &talent).map_err(msg)?;
+            catalog_saved(c, json!({ "removed": talent }))
+        }
+        ClassCommand::Sim { on, ask } => {
+            let ask: crate::class_sim::SimAsk =
+                serde_json::from_value(Value::Object(json_object(&ask, "the ask")?))
+                    .context("reading the ask")?;
+            let packages: Vec<PathBuf> = on.packages.iter().cloned().collect();
+            let report = crate::class_sim::simulate(&on.folder, &packages, &ask).map_err(msg)?;
+            Printed::json(&serde_json::to_value(report)?)
+        }
+    }
 }
 
 /// Runs a `profession` command.
