@@ -133,6 +133,11 @@ fn hold(harness: &mut egui_kittest::Harness<'_, App>, at: egui::Pos2) {
     harness.run_steps(2);
 }
 
+/// How tall the view is, under the tools.
+fn view_height(harness: &egui_kittest::Harness<'_, App>) -> f32 {
+    testing::SIZE.y - harness.get_by_label(HINT).rect().bottom()
+}
+
 /// The middle of the view, under the tools.
 fn middle(harness: &egui_kittest::Harness<'_, App>) -> egui::Pos2 {
     let under = harness.get_by_label(HINT).rect().bottom();
@@ -1796,4 +1801,97 @@ fn the_gathering_tool_says_when_the_world_gathers_from_no_nodes() {
         .query_all_by_label_contains("The world has no profession that gathers from nodes.")
         .count();
     assert_eq!(said, 2, "a click says so too");
+}
+
+/// The zones the Land's saved with.
+fn zones_saved(
+    harness: &mut egui_kittest::Harness<'_, App>,
+    dir: &tempfile::TempDir,
+) -> Vec<serde_json::Value> {
+    records_saved(harness, dir, "zones")
+}
+
+/// Types `text` over what field `label` holds, and leaves it.
+fn retype(harness: &mut egui_kittest::Harness<'_, App>, label: &str, text: &str) {
+    harness.get_by_label(label).scroll_to_me();
+    harness.run();
+    harness.get_by_label(label).click();
+    harness.run();
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    harness.get_by_label(label).type_text(text);
+    harness.key_press(egui::Key::Tab);
+    harness.run();
+}
+
+#[test]
+fn a_zone_is_drawn_by_clicks_named_reshaped_labelled_and_taken_away() {
+    let dir = package();
+    let mut hills = Package::read(dir.path()).unwrap();
+    let hub = serde_json::json!({"id": "far", "name": "Far", "at": [10.0, 10.0]});
+    let serde_json::Value::Object(hub) = hub else {
+        unreachable!("an object")
+    };
+    let land = hills.lands.get_mut("main").unwrap();
+    land.records.insert("hubs", "far", hub).unwrap();
+    hills.write(dir.path()).unwrap();
+    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
+    wait_for(&mut harness, "Edit hills · main");
+    click(&mut harness, "Zones");
+    wait_for(&mut harness, "No zones yet");
+    // Where a spot first `by` from the view's middle shows now: the view shrinks as the panel
+    // grows, and what's on it with it.
+    let tall = view_height(&harness);
+    let spot = |h: &egui_kittest::Harness<'_, App>, by: egui::Vec2| middle(h) + by * (view_height(h) / tall);
+    let m = middle(&harness);
+    let corners = [(-100.0, -60.0), (100.0, -60.0), (100.0, 60.0), (-100.0, 60.0)];
+    for (x, y) in corners {
+        hold(&mut harness, m + egui::vec2(x, y));
+    }
+    hold(&mut harness, m + egui::vec2(-100.0, -60.0));
+    let zones = zones_saved(&mut harness, &dir);
+    assert_eq!(zones.len(), 1);
+    wait_until_shows(&mut harness, "1 thing is outside every zone, marked red");
+    assert_eq!(zones[0]["points"].as_array().unwrap().len(), 4);
+    retype(&mut harness, "Name", "Glen");
+    retype(&mut harness, "Levels", "3-7");
+    wait_until_shows(&mut harness, "land");
+    let zones = zones_saved(&mut harness, &dir);
+    assert_eq!(
+        (zones[0]["name"].as_str(), &zones[0]["levels"]),
+        (Some("Glen"), &serde_json::json!([3, 7]))
+    );
+    // Its corner drags out, and a press on its edge adds a point.
+    let (from, to) = (
+        spot(&harness, egui::vec2(100.0, 60.0)),
+        spot(&harness, egui::vec2(140.0, 90.0)),
+    );
+    drag(&mut harness, from, to);
+    let edge = spot(&harness, egui::vec2(0.0, -60.0));
+    hold(&mut harness, edge);
+    let points = zones_saved(&mut harness, &dir)[0]["points"]
+        .as_array()
+        .unwrap()
+        .len();
+    assert_eq!(points, 5);
+    click_in_pane(&mut harness, "Take away point");
+    assert_eq!(
+        zones_saved(&mut harness, &dir)[0]["points"]
+            .as_array()
+            .unwrap()
+            .len(),
+        4
+    );
+    click_in_pane(&mut harness, "Label a stretch");
+    let ends = [egui::vec2(-100.0, -20.0), egui::vec2(-100.0, 20.0)].map(|by| spot(&harness, by));
+    hold(&mut harness, ends[0]);
+    hold(&mut harness, ends[1]);
+    retype(&mut harness, "Beyond", "the Marsh");
+    let zones = zones_saved(&mut harness, &dir);
+    assert_eq!(zones[0]["beyond"][0]["label"], "the Marsh");
+    retype(&mut harness, "Levels", "seven");
+    wait_until_shows(&mut harness, "levels are a number or two");
+    click_in_pane(&mut harness, "Remove zone");
+    assert!(zones_saved(&mut harness, &dir).is_empty());
+    click(&mut harness, "Undo (Ctrl+Z)");
+    assert_eq!(zones_saved(&mut harness, &dir).len(), 1);
 }

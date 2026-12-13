@@ -79,3 +79,6 @@ pub mod tiles;
 #[cfg(test)]
 mod tiles_tests;
 pub mod view;
+pub mod zone_tool;
+#[cfg(test)]
+mod zone_tool_tests;

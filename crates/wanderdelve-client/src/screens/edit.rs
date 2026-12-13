@@ -166,6 +166,9 @@ pub struct EditScreen {
     marker_name: Option<String>,
     /// The Gathering tool's state.
     gathering: gathering::Gathering,
+    /// The Zones tool's state, and a field's text as it's typed.
+    zoning: crate::editor::zone_tool::ZoneTool,
+    zone_text: Option<(egui::Id, String)>,
     /// The grid placing snaps to.
     grid: SnapGrid,
     /// The Pick tool: the objects picked, and their dragging.
@@ -204,6 +207,7 @@ mod settings;
 mod slabs;
 mod structures;
 mod templates;
+mod zones;
 
 /// The Flow tool's overlay, where it was made round and the edits of the flow it shows.
 struct FlowShown {
@@ -357,6 +361,8 @@ impl EditScreen {
             marking: Default::default(),
             marker_name: None,
             gathering: Default::default(),
+            zoning: Default::default(),
+            zone_text: None,
             grid: SnapGrid::default(),
             pick: Selection::default(),
             reaches: Default::default(),
@@ -432,6 +438,8 @@ impl EditScreen {
             marking: Default::default(),
             marker_name: None,
             gathering: Default::default(),
+            zoning: Default::default(),
+            zone_text: None,
             grid: SnapGrid::default(),
             pick: Selection::default(),
             reaches: Default::default(),
@@ -764,6 +772,10 @@ impl EditScreen {
             }
             if self.brush.tool == Tool::Gather {
                 self.gather_tools(ui);
+                return;
+            }
+            if self.brush.tool == Tool::Zone {
+                self.zone_tools(ui);
                 return;
             }
             if self.brush.tool == Tool::Pick {
@@ -1263,6 +1275,9 @@ impl EditScreen {
         if matches!(self.brush.tool, Tool::Graveyard | Tool::Arrival) {
             self.marker_keys(ui);
         }
+        if self.brush.tool == Tool::Zone {
+            self.zone_keys(ui);
+        }
     }
 
     /// The terrain in 3D, flown over, filling what's left of the screen.
@@ -1535,6 +1550,7 @@ impl EditScreen {
         self.slab_input(ui, &camera, rect, &input, response.hovered());
         self.marker_input(&camera, rect, &input, response.hovered());
         self.gather_input(&input, response.hovered());
+        self.zone_input(&camera, rect, &input, response.hovered());
         if let Some(tiles) = &self.tiles {
             tiles.set_ghost_slabs(std::mem::take(&mut self.ghost_slabs));
             tiles.set_ghosts(std::mem::take(&mut self.ghosts));
@@ -1711,6 +1727,7 @@ impl EditScreen {
         self.draw_slab_lines(ui.painter(), &camera, rect);
         self.draw_markers(ui.painter(), &camera, rect);
         self.draw_gathering(ui.painter(), &camera, rect);
+        self.draw_zones(ui.painter(), &camera, rect, pointer.filter(|_| over));
         if self.brush.tool == Tool::Pick
             && let Some(middle) = self.picked_middle()
         {
@@ -1838,6 +1855,9 @@ impl Screen for EditScreen {
         {
             escaped = false;
         }
+        if escaped && self.brush.tool == Tool::Zone && self.zoning.escape() {
+            escaped = false;
+        }
         // Escape stops pasting, then lets go of what's picked, before it's Back.
         if escaped && self.brush.tool == Tool::Pick && self.pasting.take().is_some() {
             escaped = false;
@@ -1871,6 +1891,7 @@ impl Screen for EditScreen {
         self.settings_window(ui.ctx());
         self.clear_window(ui.ctx());
         self.coverage_window(ui.ctx());
+        self.zone_window(ui.ctx());
         self.keys(ui);
         self.view(ui, shared);
         if self.leaving {
