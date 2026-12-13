@@ -295,6 +295,9 @@ pub enum Command {
     /// Adds, changes and removes the package's items, and works out their stats from their budget.
     #[command(subcommand)]
     Item(ItemCommand),
+    /// Edits the package's dialogues: their lines, choices and openings.
+    #[command(subcommand)]
+    Dialogue(DialogueCommand),
     /// Sets and removes the package's loot tables, what lootable objects roll.
     #[command(subcommand)]
     LootTable(LootTableCommand),
@@ -1188,6 +1191,151 @@ pub enum ItemCommand {
     },
 }
 
+/// What `dialogue` does. A dialogue is picked by its id, a line by its key, a choice by its number
+/// from 1.
+#[derive(Subcommand, Debug)]
+pub enum DialogueCommand {
+    /// Lists the package's dialogues, each by what it first says. Changes nothing.
+    List {
+        #[command(flatten)]
+        on: OnPackage,
+    },
+    /// Prints a dialogue and what's wrong with it. Changes nothing.
+    Show {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+    },
+    /// Adds a dialogue that says "Well met." and offers "Goodbye.", and saves the package.
+    Add {
+        #[command(flatten)]
+        on: OnPackage,
+    },
+    /// Takes a dialogue away, and saves the package. One a placed NPC says stays unless --anyway.
+    Remove {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        anyway: bool,
+    },
+    /// Adds a line, and saves the package. Prints its key.
+    AddLine {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        text: String,
+        /// Where it sits in the graph, X,Y.
+        #[arg(long, value_parser = place, allow_hyphen_values = true, default_value = "0,0")]
+        at: [f64; 2],
+    },
+    /// Changes what a line says or where it sits, and saves the package.
+    ChangeLine {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        line: String,
+        #[arg(long)]
+        text: Option<String>,
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: Option<[f64; 2]>,
+    },
+    /// Takes a line away, the choices that went to it closing the talk instead, and saves the
+    /// package.
+    RemoveLine {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        line: String,
+    },
+    /// Starts the dialogue at a line, and saves the package.
+    Start {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        line: String,
+    },
+    /// Adds a choice to a line, and saves the package.
+    AddChoice {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        line: String,
+        #[arg(long)]
+        text: String,
+        /// A line's key, or do:close, do:vendor, do:train, do:mail or do:home.
+        #[arg(long = "to")]
+        to: String,
+    },
+    /// Changes a choice, and saves the package.
+    ChangeChoice {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        line: String,
+        #[arg(long)]
+        choice: usize,
+        #[arg(long)]
+        text: Option<String>,
+        #[arg(long = "to")]
+        to: Option<String>,
+        #[arg(long)]
+        restore: Option<bool>,
+        /// When it's offered, as JSON such as {"finished": ["q1"]}, or null for always.
+        #[arg(long)]
+        when: Option<String>,
+    },
+    /// Moves a choice to another place among its line's, or with no --to takes it away, and saves
+    /// the package.
+    MoveChoice {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        line: String,
+        #[arg(long)]
+        choice: usize,
+        #[arg(long = "to")]
+        to: Option<usize>,
+    },
+    /// Makes a line open the talk when its when holds, or with null no opening, and saves the
+    /// package.
+    Opening {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        line: String,
+        #[arg(long)]
+        when: String,
+    },
+    /// Moves an opening one earlier, and saves the package.
+    OpenEarlier {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        line: String,
+    },
+}
+
 /// What `loot-table` does.
 #[derive(Subcommand, Debug)]
 pub enum LootTableCommand {
@@ -2032,6 +2180,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Graveyard(c) => graveyard(c),
         Command::Road(c) => road(c),
         Command::Zone(c) => zone(c),
+        Command::Dialogue(c) => dialogue(c),
         Command::Item(c) => item(c),
         Command::LootTable(c) => loot_table(c),
         Command::Gather(c) => gather(c),
@@ -2651,6 +2800,126 @@ fn item(command: ItemCommand) -> Result<Printed> {
             let mut c = catalog(&on)?;
             c.remove_items(&ids, anyway).map_err(msg)?;
             catalog_saved(c, json!({ "removed": ids }))
+        }
+    }
+}
+
+/// A when given on the command line: a JSON object, or null for none.
+fn when_given(text: &str) -> Result<Option<Map<String, Value>>> {
+    match text.trim() {
+        "null" => Ok(None),
+        t => json_object(t, "the when").map(Some),
+    }
+}
+
+/// A choice's number from 1, as an index.
+fn choice_index(n: usize) -> Result<usize> {
+    n.checked_sub(1)
+        .ok_or_else(|| anyhow!("choices are numbered from 1"))
+}
+
+/// Runs a `dialogue` command.
+fn dialogue(command: DialogueCommand) -> Result<Printed> {
+    use crate::catalog_dialogues::{Aim, ChoiceChange};
+    let msg = anyhow::Error::msg;
+    match command {
+        DialogueCommand::List { on } => Printed::json(&serde_json::to_value(catalog(&on)?.dialogues())?),
+        DialogueCommand::Show { on, id } => {
+            let mut c = catalog(&on)?;
+            let problems = c.check_dialogue(&id).map_err(msg)?;
+            Printed::json(&json!({ "dialogue": c.dialogue(&id).map_err(msg)?, "problems": problems }))
+        }
+        DialogueCommand::Add { on } => {
+            let mut c = catalog(&on)?;
+            let id = c.add_dialogue().map_err(msg)?;
+            catalog_saved(c, json!({ "id": id }))
+        }
+        DialogueCommand::Remove { on, id, anyway } => {
+            let mut c = catalog(&on)?;
+            c.remove_dialogue(&id, anyway).map_err(msg)?;
+            catalog_saved(c, json!({ "removed": id }))
+        }
+        DialogueCommand::AddLine { on, id, text, at } => {
+            let mut c = catalog(&on)?;
+            let key = c.add_line(&id, at, &text).map_err(msg)?;
+            catalog_saved(c, json!({ "line": key }))
+        }
+        DialogueCommand::ChangeLine {
+            on,
+            id,
+            line,
+            text,
+            at,
+        } => {
+            let mut c = catalog(&on)?;
+            c.change_line(&id, &line, text.as_deref(), at).map_err(msg)?;
+            catalog_saved(c, json!({ "changed": line }))
+        }
+        DialogueCommand::RemoveLine { on, id, line } => {
+            let mut c = catalog(&on)?;
+            c.remove_line(&id, &line).map_err(msg)?;
+            catalog_saved(c, json!({ "removed": line }))
+        }
+        DialogueCommand::Start { on, id, line } => {
+            let mut c = catalog(&on)?;
+            c.set_start(&id, &line).map_err(msg)?;
+            catalog_saved(c, json!({ "start": line }))
+        }
+        DialogueCommand::AddChoice {
+            on,
+            id,
+            line,
+            text,
+            to,
+        } => {
+            let mut c = catalog(&on)?;
+            let n = c.add_choice(&id, &line, &text, &Aim::parse(&to)).map_err(msg)?;
+            catalog_saved(c, json!({ "choice": n + 1 }))
+        }
+        DialogueCommand::ChangeChoice {
+            on,
+            id,
+            line,
+            choice,
+            text,
+            to,
+            restore,
+            when,
+        } => {
+            let change = ChoiceChange {
+                text,
+                aim: to.as_deref().map(Aim::parse),
+                restore,
+                when: when.as_deref().map(when_given).transpose()?,
+            };
+            let mut c = catalog(&on)?;
+            c.change_choice(&id, &line, choice_index(choice)?, &change)
+                .map_err(msg)?;
+            catalog_saved(c, json!({ "changed": choice }))
+        }
+        DialogueCommand::MoveChoice {
+            on,
+            id,
+            line,
+            choice,
+            to,
+        } => {
+            let to = to.map(choice_index).transpose()?;
+            let mut c = catalog(&on)?;
+            c.move_choice(&id, &line, choice_index(choice)?, to)
+                .map_err(msg)?;
+            catalog_saved(c, json!({ "moved": choice }))
+        }
+        DialogueCommand::Opening { on, id, line, when } => {
+            let when = when_given(&when)?;
+            let mut c = catalog(&on)?;
+            c.set_opening(&id, &line, when.as_ref()).map_err(msg)?;
+            catalog_saved(c, json!({ "opening": line }))
+        }
+        DialogueCommand::OpenEarlier { on, id, line } => {
+            let mut c = catalog(&on)?;
+            c.open_earlier(&id, &line).map_err(msg)?;
+            catalog_saved(c, json!({ "earlier": line }))
         }
     }
 }

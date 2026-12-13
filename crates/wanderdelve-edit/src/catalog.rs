@@ -17,6 +17,9 @@ use wanderdelve_source::{Manifest, PackageSet, Records};
 /// What a step changed: each record by kind and id, as it was before the step and as it is now.
 type Step = BTreeMap<(String, String), (Option<Map<String, Value>>, Option<Map<String, Value>>)>;
 
+/// A Land's record: its Land's key, its id, and the record.
+pub type LandRecord = (String, String, Map<String, Value>);
+
 /// A package's own records, being edited.
 pub struct Catalog {
     folder: PathBuf,
@@ -28,6 +31,8 @@ pub struct Catalog {
     changed: bool,
     set: Option<PackageSet>,
     others: BTreeMap<String, Records>,
+    /// Its Lands' records, by key, read as they're asked for. The catalog never changes them.
+    lands: Option<BTreeMap<String, Records>>,
 }
 
 /// Something a record can name, as the package names it: its own by id, another package's as
@@ -54,6 +59,7 @@ impl Catalog {
             changed: false,
             set: None,
             others: BTreeMap::new(),
+            lands: None,
         })
     }
 
@@ -193,6 +199,30 @@ impl Catalog {
             self.others.insert(from.to_string(), records);
         }
         Ok(self.others.get(from))
+    }
+
+    /// Its Lands' records of `kind`, each with its Land's key, read the first time they're asked
+    /// for: such as its quests and its placed NPCs, which its own records name or are named by.
+    pub fn land_records(&mut self, kind: &str) -> Result<Vec<LandRecord>, String> {
+        if self.lands.is_none() {
+            let f = Folder::open(&self.folder).map_err(|e| e.to_string())?;
+            let mut lands = BTreeMap::new();
+            for key in f.folders("lands").map_err(|e| e.to_string())? {
+                let records = Records::read(&f, &format!("lands/{key}/records"))
+                    .map_err(|e| format!("land {key}: {e}"))?;
+                lands.insert(key, records);
+            }
+            self.lands = Some(lands);
+        }
+        let lands = self.lands.as_ref().expect("just read");
+        Ok(lands
+            .iter()
+            .flat_map(|(key, records)| {
+                records
+                    .of(kind)
+                    .map(|(id, r)| (key.clone(), id.to_string(), r.clone()))
+            })
+            .collect())
     }
 
     /// The packages its records can name things from: its own, then those read among.

@@ -1554,3 +1554,89 @@ fn item_and_loot_table_edit_a_package_s_items() {
             .all(|i| i["id"] != "oak-staff")
     );
 }
+
+#[test]
+fn dialogue_edits_lines_choices_and_openings() {
+    let dir = package(&[]);
+    let f = dir.path().to_str().unwrap();
+    let id = delvedit(&["dialogue", "add", f]).unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let line = delvedit(&[
+        "dialogue",
+        "add-line",
+        f,
+        "--id",
+        &id,
+        "--text",
+        "Back again?",
+        "--at",
+        "0,300",
+    ])
+    .unwrap();
+    let line = line["line"].as_str().unwrap().to_string();
+    delvedit(&[
+        "dialogue",
+        "add-choice",
+        f,
+        "--id",
+        &id,
+        "--line",
+        "hello",
+        "--text",
+        "Again?",
+        "--to",
+        &line,
+    ])
+    .unwrap();
+    delvedit(&[
+        "dialogue",
+        "change-choice",
+        f,
+        "--id",
+        &id,
+        "--line",
+        "hello",
+        "--choice",
+        "2",
+        "--when",
+        r#"{"inLog": ["q1"]}"#,
+    ])
+    .unwrap();
+    delvedit(&[
+        "dialogue",
+        "opening",
+        f,
+        "--id",
+        &id,
+        "--line",
+        &line,
+        "--when",
+        r#"{"finished": ["q1"]}"#,
+    ])
+    .unwrap();
+    let shown = delvedit(&["dialogue", "show", f, "--id", &id]).unwrap();
+    assert_eq!(shown["dialogue"]["openings"][0]["line"], json!(line));
+    assert_eq!(shown["problems"].as_array().unwrap().len(), 2, "no quest q1");
+    delvedit(&[
+        "dialogue",
+        "move-choice",
+        f,
+        "--id",
+        &id,
+        "--line",
+        "hello",
+        "--choice",
+        "2",
+    ])
+    .unwrap();
+    delvedit(&["dialogue", "remove-line", f, "--id", &id, "--line", &line]).unwrap();
+    assert!(
+        delvedit(&["dialogue", "show", f, "--id", &id]).unwrap()["problems"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    delvedit(&["dialogue", "remove", f, "--id", &id]).unwrap();
+}
