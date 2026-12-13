@@ -2079,6 +2079,9 @@ fn with_kinds() -> tempfile::TempDir {
             object(json!({"id": "townsman", "name": "Townsman"})),
         )
         .unwrap();
+    let greet =
+        json!({"id": "greet", "start": "hi", "lines": {"hi": {"text": "Room's two silver.", "at": [0, 0]}}});
+    read.records.insert("dialogues", "greet", object(greet)).unwrap();
     read.write(dir.path()).unwrap();
     dir
 }
@@ -2125,9 +2128,17 @@ fn mobs_and_npcs_are_placed_set_patrolled_listed_and_taken_away() {
     hold(&mut harness, m + egui::vec2(80.0, -60.0));
     retype(&mut harness, "Name", "Tam");
     click_in_pane(&mut harness, "Innkeeper");
+    click_in_pane(&mut harness, "Dialogue");
+    click(&mut harness, "greet: Room's two silver.");
+    click_in_pane(&mut harness, "Looks");
+    click(&mut harness, "feminine");
     let spawns = records_saved(&mut harness, &dir, "spawns");
     let tam = spawns.iter().find(|s| s["npc"] == "townsman").unwrap();
     assert_eq!((&tam["name"], &tam["innkeeper"]), (&json!("Tam"), &json!(true)));
+    assert_eq!(
+        (&tam["dialogue"], &tam["lean"]),
+        (&json!("greet"), &json!("feminine"))
+    );
 
     harness.key_press(egui::Key::Escape);
     harness.run();

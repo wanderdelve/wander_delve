@@ -247,6 +247,26 @@ impl Editing {
         Ok(self.plans.others.get(from))
     }
 
+    /// The package's dialogues a placed NPC can say, by id, each with the start of what it first
+    /// says.
+    pub fn dialogue_choices(&self) -> Vec<(String, String)> {
+        self.package
+            .records
+            .of("dialogues")
+            .map(|(id, d)| {
+                let start = d.get("start").and_then(Value::as_str).unwrap_or_default();
+                let says = d
+                    .get("lines")
+                    .and_then(|l| l.get(start))
+                    .and_then(|l| l.get("text"))
+                    .and_then(Value::as_str)
+                    .unwrap_or_default();
+                let says: String = says.chars().take(40).collect();
+                (id.to_string(), says)
+            })
+            .collect()
+    }
+
     /// The creature (or with `npc`, the NPC kind) `id`, the package's own by bare id or another's
     /// `<package>:<id>` among those read, or None where there's none.
     pub fn unit_kind(&mut self, npc: bool, id: &str) -> Option<UnitKind> {

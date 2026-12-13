@@ -259,3 +259,17 @@ fn the_list_shows_what_each_unit_does_and_filters() {
     assert!(kinds[1].npc);
     assert_eq!(editing.units_near([190.0, 100.0], 20.0)[0].id, keeper.id);
 }
+
+#[test]
+fn an_npc_can_say_the_package_s_dialogues_each_shown_by_its_first_line() {
+    let (dir, _) = open();
+    let mut package = Package::read(dir.path()).unwrap();
+    let d = json!({"id": "greet", "start": "hi", "lines": {"hi": {"text": "Well met, traveller.", "at": [0, 0]}}});
+    package.records.insert("dialogues", "greet", map(d)).unwrap();
+    package.write(dir.path()).unwrap();
+    let editing = Editing::open(dir.path(), None).unwrap();
+    assert_eq!(
+        editing.dialogue_choices(),
+        vec![("greet".to_string(), "Well met, traveller.".to_string())]
+    );
+}

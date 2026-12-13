@@ -285,12 +285,7 @@ impl EditScreen {
                 ui.end_row();
             }
             let texts: &[(&str, &str)] = if u.is_npc() {
-                &[
-                    ("name", "Name"),
-                    ("title", "Title"),
-                    ("faction", "Faction"),
-                    ("dialogue", "Dialogue"),
-                ]
+                &[("name", "Name"), ("title", "Title"), ("faction", "Faction")]
             } else {
                 &[("faction", "Faction"), ("pack", "Pack")]
             };
@@ -371,7 +366,9 @@ impl EditScreen {
                 changes.insert("vendor".into(), vendor);
             }
         }
-        if !u.is_npc() {
+        if u.is_npc() {
+            self.npc_lists(ui, u, &mut changes);
+        } else {
             self.unit_spawn_area(ui, u, &mut changes);
         }
         if !changes.is_empty() {
@@ -386,6 +383,69 @@ impl EditScreen {
         ui.separator();
         if ui.button("Remove").clicked() {
             self.remove_unit(&u.id);
+        }
+    }
+
+    /// An NPC's dialogue, picked from the package's, and which way its looks lean.
+    fn npc_lists(&mut self, ui: &mut egui::Ui, u: &Unit, changes: &mut Map<String, Value>) {
+        let Some(editing) = &self.editing else {
+            return;
+        };
+        let dialogues = editing.dialogue_choices();
+        let now = words(u, "dialogue");
+        let mut picked = now.clone();
+        let shown = match dialogues.iter().find(|(id, _)| *id == now) {
+            Some((id, says)) => format!("{id}: {says}"),
+            None if now.is_empty() => "its kind's lines".to_string(),
+            None => format!("{now}, which isn't there"),
+        };
+        ui.horizontal(|ui| {
+            let label = ui.label("Dialogue");
+            egui::ComboBox::from_id_salt("npc dialogue")
+                .selected_text(shown)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut picked, String::new(), "its kind's lines");
+                    for (id, says) in &dialogues {
+                        ui.selectable_value(&mut picked, id.clone(), format!("{id}: {says}"));
+                    }
+                })
+                .response
+                .labelled_by(label.id);
+        });
+        if picked != now {
+            changes.insert(
+                "dialogue".into(),
+                if picked.is_empty() {
+                    Value::Null
+                } else {
+                    json!(picked)
+                },
+            );
+        }
+        let now = words(u, "lean");
+        let mut lean = now.clone();
+        ui.horizontal(|ui| {
+            let label = ui.label("Looks");
+            egui::ComboBox::from_id_salt("npc lean")
+                .selected_text(if now.is_empty() {
+                    "its kind's"
+                } else {
+                    now.as_str()
+                })
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut lean, String::new(), "its kind's");
+                    for l in ["feminine", "masculine"] {
+                        ui.selectable_value(&mut lean, l.to_string(), l);
+                    }
+                })
+                .response
+                .labelled_by(label.id);
+        });
+        if lean != now {
+            changes.insert(
+                "lean".into(),
+                if lean.is_empty() { Value::Null } else { json!(lean) },
+            );
         }
     }
 
