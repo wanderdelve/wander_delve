@@ -54,6 +54,9 @@ mod scene_tests;
 pub mod selection;
 #[cfg(test)]
 mod selection_tests;
+pub mod slab_tool;
+#[cfg(test)]
+mod slab_tool_tests;
 pub mod snap;
 #[cfg(test)]
 mod snap_tests;

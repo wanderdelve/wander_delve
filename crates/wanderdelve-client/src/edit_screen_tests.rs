@@ -1356,3 +1356,117 @@ fn what_s_picked_saves_as_a_template_and_replaces_one_showing_what_changes() {
     click(&mut harness, "Replace it");
     assert_eq!(listed(&dir).len(), 1, "replaced, not added");
 }
+
+/// The slabs the Land's saved with.
+fn slabs_saved(
+    harness: &mut egui_kittest::Harness<'_, App>,
+    dir: &tempfile::TempDir,
+) -> Vec<serde_json::Value> {
+    click(harness, "Save (Ctrl+S)");
+    let read = Package::read(dir.path()).unwrap();
+    read.lands["main"]
+        .records
+        .of(wanderdelve_edit::templates::SLABS)
+        .map(|(_, r)| serde_json::Value::Object(r.clone()))
+        .collect()
+}
+
+#[test]
+fn the_slab_tool_drags_a_floor_clicks_out_a_polygon_and_drops_one_half_drawn() {
+    let dir = package();
+    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
+    wait_for(&mut harness, "Edit hills · main");
+    click(&mut harness, "Slab");
+    wait_for(&mut harness, "Thickness");
+    click(&mut harness, "Snap to slabs");
+    let at = middle(&harness);
+    drag(&mut harness, at, at + egui::vec2(-40.0, -30.0));
+    let slabs = slabs_saved(&mut harness, &dir);
+    let floor = slabs.len();
+    assert!(floor >= 1, "a floor, in pieces as it needs");
+    for slab in &slabs {
+        assert_eq!(slab["surface"], "floorboards");
+        assert!(
+            (slab["at"][1].as_f64().unwrap() - 11.0).abs() < 0.01,
+            "a foot over the ground"
+        );
+    }
+    click(&mut harness, "Polygon");
+    let corners = [
+        at + egui::vec2(60.0, 0.0),
+        at + egui::vec2(100.0, 0.0),
+        at + egui::vec2(100.0, -40.0),
+    ];
+    for c in corners {
+        hold(&mut harness, c);
+    }
+    harness.event(egui::Event::Key {
+        key: egui::Key::Escape,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    });
+    harness.run_steps(2);
+    assert!(
+        harness.query_by_label("Edit hills · main").is_some(),
+        "Escape dropped it, staying"
+    );
+    for c in corners {
+        hold(&mut harness, c);
+    }
+    hold(&mut harness, corners[0]);
+    assert!(
+        slabs_saved(&mut harness, &dir).len() > floor,
+        "closed on its first corner"
+    );
+    click(&mut harness, "Undo (Ctrl+Z)");
+    assert_eq!(slabs_saved(&mut harness, &dir).len(), floor, "undone whole");
+    // Edges that cross make no floor, and Enter's refused, saying why.
+    for c in [corners[0], corners[2], corners[1], at + egui::vec2(60.0, -40.0)] {
+        hold(&mut harness, c);
+    }
+    harness.key_press(egui::Key::Enter);
+    harness.run_steps(2);
+    assert!(harness.query_by_label_contains("That can't be made").is_some());
+    assert_eq!(slabs_saved(&mut harness, &dir).len(), floor);
+}
+
+#[test]
+fn the_slab_tool_draws_stairs_and_a_ramp_up_onto_a_floor() {
+    let dir = package();
+    let mut harness = testing::harness(app_with(EditScreen::open(dir.path(), None)));
+    wait_for(&mut harness, "Edit hills · main");
+    click(&mut harness, "Slab");
+    wait_for(&mut harness, "Thickness");
+    click(&mut harness, "Snap to slabs");
+    let at = middle(&harness);
+    drag(&mut harness, at, at + egui::vec2(-40.0, -30.0));
+    let floor = slabs_saved(&mut harness, &dir).len();
+    click(&mut harness, "Stairs");
+    drag(
+        &mut harness,
+        at + egui::vec2(-35.0, 3.0),
+        at + egui::vec2(-22.0, 3.0),
+    );
+    hold(&mut harness, at + egui::vec2(-28.0, -2.0));
+    let slabs = slabs_saved(&mut harness, &dir);
+    assert_eq!(slabs.len(), floor + 1, "a flight");
+    let flight = slabs.iter().find(|s| s["kind"] == "stairs").expect("stairs");
+    assert!(flight["steps"].as_u64().unwrap() >= 1);
+    click(&mut harness, "Slab ramp");
+    drag(
+        &mut harness,
+        at + egui::vec2(-18.0, 3.0),
+        at + egui::vec2(-5.0, 3.0),
+    );
+    drag(
+        &mut harness,
+        at + egui::vec2(-18.0, -2.0),
+        at + egui::vec2(-5.0, -2.0),
+    );
+    let slabs = slabs_saved(&mut harness, &dir);
+    assert_eq!(slabs.len(), floor + 2, "a ramp");
+    click(&mut harness, "Undo (Ctrl+Z)");
+    assert_eq!(slabs_saved(&mut harness, &dir).len(), floor + 1);
+}

@@ -157,6 +157,10 @@ pub struct EditScreen {
     /// The ghosts the tools show this frame, handed to what draws them once it's done.
     ghosts: Vec<wanderdelve_source::placements::Placement>,
     ghost_structures: Vec<wanderdelve_render::ground::tiles::GhostStructure>,
+    /// The Slab tool, the ghosts of what it's drawing this frame, and where its pointer snapped.
+    slab: crate::editor::slab_tool::SlabTool,
+    ghost_slabs: Vec<wanderdelve_render::ground::tiles::GhostSlab>,
+    slab_snap: Option<[f64; 3]>,
     /// The grid placing snaps to.
     grid: SnapGrid,
     /// The Pick tool: the objects picked, and their dragging.
@@ -185,6 +189,7 @@ mod objects;
 mod pick;
 mod save_template;
 mod settings;
+mod slabs;
 mod structures;
 mod templates;
 
@@ -334,6 +339,9 @@ impl EditScreen {
             scenes: 0,
             ghosts: Vec::new(),
             ghost_structures: Vec::new(),
+            slab: Default::default(),
+            ghost_slabs: Vec::new(),
+            slab_snap: None,
             grid: SnapGrid::default(),
             pick: Selection::default(),
             reaches: Default::default(),
@@ -400,6 +408,9 @@ impl EditScreen {
             scenes: 0,
             ghosts: Vec::new(),
             ghost_structures: Vec::new(),
+            slab: Default::default(),
+            ghost_slabs: Vec::new(),
+            slab_snap: None,
             grid: SnapGrid::default(),
             pick: Selection::default(),
             reaches: Default::default(),
@@ -717,6 +728,10 @@ impl EditScreen {
             }
             if self.brush.tool == Tool::Template {
                 self.template_tools(ui);
+                return;
+            }
+            if self.brush.tool == Tool::Slab {
+                self.slab_tools(ui);
                 return;
             }
             if self.brush.tool == Tool::Pick {
@@ -1468,6 +1483,7 @@ impl EditScreen {
         let hit = cursor.map(|p| [f64::from(p.x), f64::from(p.z)]);
         self.ghosts.clear();
         self.ghost_structures.clear();
+        self.ghost_slabs.clear();
         self.place_object(hit, pressed && response.hovered());
         self.place_structure(hit, pressed && response.hovered());
         self.place_template(hit, pressed && response.hovered());
@@ -1480,7 +1496,9 @@ impl EditScreen {
             add: ui.input(|i| i.modifiers.shift),
         };
         self.pick_input(&camera, rect, &input, response.hovered());
+        self.slab_input(ui, &camera, rect, &input, response.hovered());
         if let Some(tiles) = &self.tiles {
+            tiles.set_ghost_slabs(std::mem::take(&mut self.ghost_slabs));
             tiles.set_ghosts(std::mem::take(&mut self.ghosts));
             tiles.set_ghost_structures(std::mem::take(&mut self.ghost_structures));
         }
@@ -1652,6 +1670,7 @@ impl EditScreen {
                 .draw(ui.painter(), &view, to, egui::Color32::from_rgb(120, 220, 120));
         }
         self.draw_pick_box(ui.painter());
+        self.draw_slab_lines(ui.painter(), &camera, rect);
         if self.brush.tool == Tool::Pick
             && let Some(middle) = self.picked_middle()
         {
@@ -1681,6 +1700,7 @@ impl EditScreen {
             Tool::Ridge => self.ridge.help().to_vec(),
             Tool::Biome => vec![self.biome.how.tip()],
             Tool::Grow => vec![self.grow.over.tip()],
+            Tool::Slab => vec![self.slab.mode.tip()],
             tool => vec![tool.tip()],
         };
         help_pane(ui.painter(), rect, self.brush.tool.name(), &help);
@@ -1766,6 +1786,9 @@ impl Screen for EditScreen {
             escaped = false;
         }
         if escaped && self.brush.tool == Tool::Grow && self.grow.area.take_last() {
+            escaped = false;
+        }
+        if escaped && self.brush.tool == Tool::Slab && self.slab.escape() {
             escaped = false;
         }
         // Escape stops pasting, then lets go of what's picked, before it's Back.

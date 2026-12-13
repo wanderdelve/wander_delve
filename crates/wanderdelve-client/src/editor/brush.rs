@@ -27,11 +27,12 @@ pub enum Tool {
     Object,
     Structure,
     Template,
+    Slab,
     Pick,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 19] = [
+    pub const ALL: [Tool; 20] = [
         Tool::Raise,
         Tool::Lower,
         Tool::Smooth,
@@ -50,6 +51,7 @@ impl Tool {
         Tool::Object,
         Tool::Structure,
         Tool::Template,
+        Tool::Slab,
         Tool::Pick,
     ];
 
@@ -73,6 +75,7 @@ impl Tool {
             Tool::Object => "Object",
             Tool::Structure => "Structure",
             Tool::Template => "Template",
+            Tool::Slab => "Slab",
             Tool::Pick => "Pick",
         }
     }
@@ -104,6 +107,7 @@ impl Tool {
             Tool::Structure => {
                 "Click to place the structure chosen, on a 4 ft grid  ·  C and V turn it  ·  red where it would overlap another"
             }
+            Tool::Slab => "Draw floors, ramps and stairs in slabs",
             Tool::Pick => {
                 "Click an object or structure to pick it, Shift-click to add  ·  drag to move, or drag a box  ·  C and V turn  ·  ↑ ↓ raise and lower  ·  Delete takes away"
             }
@@ -120,7 +124,10 @@ impl Tool {
 
     /// Whether it places or picks objects, not shaping the ground.
     pub fn places(self) -> bool {
-        matches!(self, Tool::Object | Tool::Structure | Tool::Template | Tool::Pick)
+        matches!(
+            self,
+            Tool::Object | Tool::Structure | Tool::Template | Tool::Slab | Tool::Pick
+        )
     }
 
     /// Whether it erodes an area, laid by clicks round it.
@@ -212,6 +219,7 @@ impl Brush {
             | Tool::Object
             | Tool::Structure
             | Tool::Template
+            | Tool::Slab
             | Tool::Pick => None,
         }
     }
