@@ -143,7 +143,18 @@ fn a_template_stamps_whole_turned_about_its_anchor_or_not_at_all_and_undoes() {
             "outline": [[0, 0], [10, 0], [10, 10], [0, 10]], "thickness": 1}))],
         ..Template::default()
     };
+    let preview = editing.preview(&t, &[400.0, 400.0], 90.0).unwrap();
+    assert!(
+        editing.structures().is_empty() && !editing.changed(),
+        "a preview changes nothing"
+    );
     let stamped = editing.stamp(&t, &[400.0, 400.0], 90.0).unwrap();
+    assert_eq!(
+        (preview.at, &preview.structures, &preview.slabs),
+        (stamped.at, &stamped.structures, &stamped.slabs),
+        "the preview shows it as stamped"
+    );
+    assert_eq!(preview.objects[0].at, stamped.objects[0].at);
     // On the ground's mean, 10 ft. A quarter turn takes east to north, and south to east.
     assert_eq!(stamped.at, [400.0, 10.0, 400.0]);
     assert_eq!(stamped.objects[0].at, [400.0, 390.0]);
@@ -163,8 +174,9 @@ fn a_template_stamps_whole_turned_about_its_anchor_or_not_at_all_and_undoes() {
     assert_eq!(editing.structures().len(), 1);
     assert_eq!(editing.package.lands["main"].records.of(SLABS).count(), 1);
 
-    // Where its cottage would overlap the one standing, nothing's placed.
+    // Where its cottage would overlap the one standing, nothing's placed, though it previews.
     let objects = editing.terrain().read_placed(|p| p.all().count());
+    assert!(editing.preview(&t, &[405.0, 405.0], 90.0).is_ok());
     assert!(editing.stamp(&t, &[405.0, 405.0], 90.0).is_err());
     assert_eq!(editing.terrain().read_placed(|p| p.all().count()), objects);
     assert_eq!(editing.package.lands["main"].records.of(SLABS).count(), 1);

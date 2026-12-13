@@ -392,6 +392,42 @@ impl Editing {
 
     /// Stamps template `t` as stamp_template does: one saved, or a selection copied to paste.
     pub fn stamp(&mut self, t: &Template, at: &[f64], turn: f64) -> Result<Stamped, String> {
+        let laid = self.preview(t, at, turn)?;
+        self.clash(&laid.structures, &[])?;
+        for p in &laid.objects {
+            if p.y().is_none() && self.terrain.height_at(p.x(), p.z()).is_none() {
+                return Err(format!(
+                    "there's no ground at {},{} to stand {} on",
+                    p.x(),
+                    p.z(),
+                    p.kind
+                ));
+            }
+        }
+        let Stamped {
+            at: anchor,
+            objects,
+            structures,
+            slabs,
+        } = laid;
+        let objects = if objects.is_empty() {
+            Vec::new()
+        } else {
+            self.place_objects(objects)?
+        };
+        self.put_rows(SLABS, &slabs, &[])?;
+        self.put_rows(crate::building::KIND, &structures, &[])?;
+        Ok(Stamped {
+            at: anchor,
+            objects,
+            structures,
+            slabs,
+        })
+    }
+
+    /// Where template `t`'s slabs, objects and structures would go stamped as `stamp` does, for a
+    /// ghost, changing nothing. It doesn't ask whether they'd overlap what's there.
+    pub fn preview(&mut self, t: &Template, at: &[f64], turn: f64) -> Result<Stamped, String> {
         if let Some(problem) = t.problem() {
             return Err(problem);
         }
@@ -425,7 +461,6 @@ impl Editing {
                 }
             })
             .collect();
-        self.clash(&structures, &[])?;
         let objects: Vec<Placement> = t
             .objects
             .iter()
@@ -454,16 +489,6 @@ impl Editing {
                 p
             })
             .collect();
-        for p in &objects {
-            if p.y().is_none() && self.terrain.height_at(p.x(), p.z()).is_none() {
-                return Err(format!(
-                    "there's no ground at {},{} to stand {} on",
-                    p.x(),
-                    p.z(),
-                    p.kind
-                ));
-            }
-        }
         let mut slab_ids: BTreeSet<String> = self.package.lands[&self.land]
             .records
             .of(SLABS)
@@ -481,13 +506,6 @@ impl Editing {
             }
             slabs.push(slab);
         }
-        let objects = if objects.is_empty() {
-            Vec::new()
-        } else {
-            self.place_objects(objects)?
-        };
-        self.put_rows(SLABS, &slabs, &[])?;
-        self.put_rows(crate::building::KIND, &structures, &[])?;
         Ok(Stamped {
             at: anchor,
             objects,
