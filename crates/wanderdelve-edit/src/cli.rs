@@ -295,6 +295,10 @@ pub enum Command {
     /// Adds, changes and removes the package's items, and works out their stats from their budget.
     #[command(subcommand)]
     Item(ItemCommand),
+    /// Edits the quests on the package's Lands: their fields, objectives and chain, and says what
+    /// each pays and what's wrong with it.
+    #[command(subcommand)]
+    Quest(QuestCommand),
     /// Edits the package's classes: their parts, talents and what's wrong with them, and simulates
     /// one against the base line.
     #[command(subcommand)]
@@ -1199,6 +1203,115 @@ pub enum ItemCommand {
         on: OnPackage,
         #[arg(long = "id", required = true)]
         ids: Vec<String>,
+        #[arg(long)]
+        anyway: bool,
+    },
+}
+
+/// What `quest` does. A quest is picked by its id, an objective by its id in the quest.
+#[derive(Subcommand, Debug)]
+pub enum QuestCommand {
+    /// Lists the quests on every Land by level, with how many problems each has. Changes nothing.
+    List {
+        #[command(flatten)]
+        on: OnPackage,
+    },
+    /// Prints a quest, what handing it in pays and what's wrong with it. Changes nothing.
+    Show {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+    },
+    /// Prints the chain the quests make, as columns of cards and the links between them. Changes
+    /// nothing.
+    Chain {
+        #[command(flatten)]
+        on: OnPackage,
+        /// Only the quests on this Land.
+        #[arg(long)]
+        land: Option<String>,
+    },
+    /// Adds a quest on a Land, and saves the package. Prints its id.
+    Add {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        land: String,
+        #[arg(long)]
+        name: String,
+        /// The NPC placed on the Land that gives it.
+        #[arg(long, default_value = "")]
+        giver: String,
+        #[arg(long, default_value = "")]
+        zone: String,
+    },
+    /// Changes a quest's fields, given as JSON, null taking one away, and saves the package.
+    Change {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        fields: String,
+    },
+    /// Adds an objective of a kind: kill, bring, talk, reach, use, act or standing. Saves the
+    /// package and prints its id.
+    AddObjective {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        kind: String,
+    },
+    /// Puts an objective, given whole as JSON with its id, and saves the package.
+    PutObjective {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        objective: String,
+    },
+    /// Changes an objective's kind, keeping its id, text and map areas, and saves the package.
+    ObjectiveKind {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        objective: String,
+        #[arg(long)]
+        kind: String,
+    },
+    /// Moves an objective to a place, from 1, and saves the package.
+    MoveObjective {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        objective: String,
+        #[arg(long)]
+        to: usize,
+    },
+    /// Takes an objective away, and saves the package.
+    RemoveObjective {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        objective: String,
+    },
+    /// Takes a quest away, and saves the package. One another quest or a dialogue names stays
+    /// unless --anyway.
+    Remove {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
         #[arg(long)]
         anyway: bool,
     },
@@ -2521,6 +2634,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Graveyard(c) => graveyard(c),
         Command::Road(c) => road(c),
         Command::Zone(c) => zone(c),
+        Command::Quest(c) => quest(c),
         Command::Class(c) => class(c),
         Command::Profession(c) => profession(c),
         Command::Origin(c) => origin(c),
@@ -3161,6 +3275,86 @@ fn when_given(text: &str) -> Result<Option<Map<String, Value>>> {
 fn choice_index(n: usize) -> Result<usize> {
     n.checked_sub(1)
         .ok_or_else(|| anyhow!("choices are numbered from 1"))
+}
+
+/// Runs a `quest` command.
+fn quest(command: QuestCommand) -> Result<Printed> {
+    let msg = anyhow::Error::msg;
+    match command {
+        QuestCommand::List { on } => {
+            Printed::json(&serde_json::to_value(catalog(&on)?.quests().map_err(msg)?)?)
+        }
+        QuestCommand::Show { on, id } => {
+            let mut c = catalog(&on)?;
+            let (land, q) = c.quest(&id).map_err(msg)?;
+            let pay = c.pay_of_quest(&id).map_err(msg)?;
+            let problems = c.check_quest(&id).map_err(msg)?;
+            Printed::json(&json!({ "land": land, "quest": q, "pay": pay, "problems": problems }))
+        }
+        QuestCommand::Chain { on, land } => Printed::json(&serde_json::to_value(
+            catalog(&on)?.quest_chain(land.as_deref()).map_err(msg)?,
+        )?),
+        QuestCommand::Add {
+            on,
+            land,
+            name,
+            giver,
+            zone,
+        } => {
+            let mut c = catalog(&on)?;
+            let id = c.add_quest(&land, &name, &giver, &zone).map_err(msg)?;
+            catalog_saved(c, json!({ "id": id }))
+        }
+        QuestCommand::Change { on, id, fields } => {
+            let fields = json_object(&fields, "fields")?;
+            let mut c = catalog(&on)?;
+            let out = json!(c.change_quest(&id, &fields).map_err(msg)?);
+            catalog_saved(c, out)
+        }
+        QuestCommand::AddObjective { on, id, kind } => {
+            let mut c = catalog(&on)?;
+            let o = c.add_objective(&id, &kind).map_err(msg)?;
+            catalog_saved(c, json!({ "id": o }))
+        }
+        QuestCommand::PutObjective { on, id, objective } => {
+            let o = Value::Object(json_object(&objective, "the objective")?);
+            let mut c = catalog(&on)?;
+            c.put_objective(&id, &o).map_err(msg)?;
+            let problems = c.check_quest(&id).map_err(msg)?;
+            catalog_saved(c, json!({ "problems": problems }))
+        }
+        QuestCommand::ObjectiveKind {
+            on,
+            id,
+            objective,
+            kind,
+        } => {
+            let mut c = catalog(&on)?;
+            c.set_objective_kind(&id, &objective, &kind).map_err(msg)?;
+            catalog_saved(c, json!({ "changed": objective }))
+        }
+        QuestCommand::MoveObjective {
+            on,
+            id,
+            objective,
+            to,
+        } => {
+            let mut c = catalog(&on)?;
+            c.move_objective(&id, &objective, choice_index(to)?)
+                .map_err(msg)?;
+            catalog_saved(c, json!({ "moved": objective }))
+        }
+        QuestCommand::RemoveObjective { on, id, objective } => {
+            let mut c = catalog(&on)?;
+            c.remove_objective(&id, &objective).map_err(msg)?;
+            catalog_saved(c, json!({ "removed": objective }))
+        }
+        QuestCommand::Remove { on, id, anyway } => {
+            let mut c = catalog(&on)?;
+            c.remove_quest(&id, anyway).map_err(msg)?;
+            catalog_saved(c, json!({ "removed": id }))
+        }
+    }
 }
 
 /// Runs a `class` command.

@@ -30,6 +30,9 @@ mod catalog_origins_tests;
 pub mod catalog_professions;
 #[cfg(test)]
 mod catalog_professions_tests;
+pub mod catalog_quests;
+#[cfg(test)]
+mod catalog_quests_tests;
 pub mod class_sim;
 pub mod cli;
 #[cfg(test)]

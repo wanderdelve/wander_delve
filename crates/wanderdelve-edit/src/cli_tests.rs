@@ -1815,3 +1815,32 @@ fn class_adds_parts_and_talents() {
     assert_eq!(delvedit(&["class", "list", f]).unwrap()[0]["problems"], 1);
     delvedit(&["class", "remove", f, "--id", &id]).unwrap();
 }
+
+#[test]
+fn quest_adds_quests_and_objectives_on_a_land() {
+    let dir = package(&["vale"]);
+    let f = dir.path().to_str().unwrap();
+    let land = "vale";
+    let id = delvedit(&["quest", "add", f, "--land", land, "--name", "Errand"]).unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let o = delvedit(&["quest", "add-objective", f, "--id", &id, "--kind", "act"]).unwrap();
+    assert_eq!(o["id"], "a");
+    let shown = delvedit(&["quest", "show", f, "--id", &id]).unwrap();
+    assert!(
+        shown["problems"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p == "nothing gives it")
+    );
+    assert!(shown["pay"]["xp"].as_i64().unwrap() > 0);
+    assert_eq!(delvedit(&["quest", "list", f]).unwrap()[0]["id"], id.as_str());
+    assert!(
+        delvedit(&["quest", "chain", f]).unwrap()["cards"]
+            .get(&id)
+            .is_some()
+    );
+    delvedit(&["quest", "remove", f, "--id", &id]).unwrap();
+}

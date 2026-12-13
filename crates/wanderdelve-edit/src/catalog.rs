@@ -1,8 +1,9 @@
-//! Editing a package's own records, the ones outside its Lands: its items, loot tables, dialogues,
-//! factions, classes, professions and origins, as the old browser editors kept them. A `Catalog`
-//! holds the package's records, changes them a step at a time, undoes and redoes whole steps, and
-//! writes them back to the package's `records/` folder. Read among the installed packages, it also
-//! knows what the packages it plays among have, for the names its records give.
+//! Editing a package's own records: those outside its Lands (its items, loot tables, dialogues,
+//! factions, classes, professions and origins) and those on its Lands that aren't the Land
+//! editor's, such as its quests, as the old browser editors kept them. A `Catalog` holds the
+//! records, changes them a step at a time, undoes and redoes whole steps, and writes back the
+//! package's `records/` folder and those of the Lands it changed. Read among the installed
+//! packages, it also knows what the packages it plays among have, for the names its records give.
 //!
 //! The editors for each kind of record are their own modules, each adding to `Catalog`.
 
@@ -14,8 +15,9 @@ use serde_json::{Map, Value};
 use wanderdelve_source::files::Folder;
 use wanderdelve_source::{Manifest, PackageSet, Records};
 
-/// What a step changed: each record by kind and id, as it was before the step and as it is now.
-type Step = BTreeMap<(String, String), (Option<Map<String, Value>>, Option<Map<String, Value>>)>;
+/// What a step changed: each record by where it is (empty for the package's own records, else its
+/// Land's key), kind and id, as it was before the step and as it is now.
+type Step = BTreeMap<(String, String, String), (Option<Map<String, Value>>, Option<Map<String, Value>>)>;
 
 /// A Land's record: its Land's key, its id, and the record.
 pub type LandRecord = (String, String, Map<String, Value>);
@@ -31,8 +33,10 @@ pub struct Catalog {
     changed: bool,
     set: Option<PackageSet>,
     others: BTreeMap<String, Records>,
-    /// Its Lands' records, by key, read as they're asked for. The catalog never changes them.
+    /// Its Lands' records, by key, read as they're asked for, and the Lands whose records it
+    /// changed since it last saved.
     lands: Option<BTreeMap<String, Records>>,
+    lands_changed: BTreeSet<String>,
 }
 
 /// Something a record can name, as the package names it: its own by id, another package's as
@@ -60,6 +64,7 @@ impl Catalog {
             set: None,
             others: BTreeMap::new(),
             lands: None,
+            lands_changed: BTreeSet::new(),
         })
     }
 
@@ -123,7 +128,7 @@ impl Catalog {
             }
         }
         let after = self.records.get(kind, id).cloned();
-        let key = (kind.to_string(), id.to_string());
+        let key = (String::new(), kind.to_string(), id.to_string());
         let first = self.step.get(&key).map_or(before, |(b, _)| b.clone());
         self.step.insert(key, (first, after));
         self.changed = true;
@@ -141,14 +146,23 @@ impl Catalog {
     }
 
     fn apply(&mut self, step: &Step, forward: bool) {
-        for ((kind, id), (before, after)) in step {
+        for ((land, kind, id), (before, after)) in step {
             let to = if forward { after } else { before };
+            let records = if land.is_empty() {
+                &mut self.records
+            } else {
+                self.lands_changed.insert(land.clone());
+                match self.lands.as_mut().and_then(|l| l.get_mut(land)) {
+                    Some(r) => r,
+                    None => continue,
+                }
+            };
             match to {
                 Some(r) => {
-                    let _ = self.records.insert(kind, id, r.clone());
+                    let _ = records.insert(kind, id, r.clone());
                 }
                 None => {
-                    self.records.remove(kind, id);
+                    records.remove(kind, id);
                 }
             }
         }
@@ -182,6 +196,13 @@ impl Catalog {
         self.end_step();
         let f = Folder::open(&self.folder).map_err(|e| e.to_string())?;
         self.records.write(&f, "records").map_err(|e| e.to_string())?;
+        for land in std::mem::take(&mut self.lands_changed) {
+            if let Some(records) = self.lands.as_ref().and_then(|l| l.get(&land)) {
+                records
+                    .write(&f, &format!("lands/{land}/records"))
+                    .map_err(|e| format!("land {land}: {e}"))?;
+            }
+        }
         self.changed = false;
         Ok(())
     }
@@ -204,6 +225,81 @@ impl Catalog {
     /// Its Lands' records of `kind`, each with its Land's key, read the first time they're asked
     /// for: such as its quests and its placed NPCs, which its own records name or are named by.
     pub fn land_records(&mut self, kind: &str) -> Result<Vec<LandRecord>, String> {
+        self.read_lands()?;
+        let lands = self.lands.as_ref().expect("just read");
+        Ok(lands
+            .iter()
+            .flat_map(|(key, records)| {
+                records
+                    .of(kind)
+                    .map(|(id, r)| (key.clone(), id.to_string(), r.clone()))
+            })
+            .collect())
+    }
+
+    /// The keys of its Lands.
+    pub fn lands(&mut self) -> Result<Vec<String>, String> {
+        self.read_lands()?;
+        Ok(self.lands.as_ref().expect("just read").keys().cloned().collect())
+    }
+
+    /// Land `land`'s record of kind `kind` with id `id`.
+    pub fn land_record(
+        &mut self,
+        land: &str,
+        kind: &str,
+        id: &str,
+    ) -> Result<Option<Map<String, Value>>, String> {
+        self.read_lands()?;
+        let records = self
+            .lands
+            .as_ref()
+            .expect("just read")
+            .get(land)
+            .ok_or_else(|| format!("there's no Land {land}"))?;
+        Ok(records.get(kind, id).cloned())
+    }
+
+    /// Sets Land `land`'s record of kind `kind` with id `id`, giving it that id, or takes it away
+    /// with None, as part of the step under way.
+    pub fn set_land_record(
+        &mut self,
+        land: &str,
+        kind: &str,
+        id: &str,
+        record: Option<Map<String, Value>>,
+    ) -> Result<(), String> {
+        if !wanderdelve_source::records::is_id(id) {
+            return Err(format!("{id} isn't an id"));
+        }
+        self.read_lands()?;
+        let records = self
+            .lands
+            .as_mut()
+            .expect("just read")
+            .get_mut(land)
+            .ok_or_else(|| format!("there's no Land {land}"))?;
+        let before = records.get(kind, id).cloned();
+        match &record {
+            Some(r) => {
+                let mut r = r.clone();
+                r.insert("id".into(), Value::String(id.into()));
+                records.insert(kind, id, r).map_err(|e| e.to_string())?;
+            }
+            None => {
+                records.remove(kind, id);
+            }
+        }
+        let after = records.get(kind, id).cloned();
+        let key = (land.to_string(), kind.to_string(), id.to_string());
+        let first = self.step.get(&key).map_or(before, |(b, _)| b.clone());
+        self.step.insert(key, (first, after));
+        self.lands_changed.insert(land.to_string());
+        self.changed = true;
+        Ok(())
+    }
+
+    fn read_lands(&mut self) -> Result<(), String> {
         if self.lands.is_none() {
             let f = Folder::open(&self.folder).map_err(|e| e.to_string())?;
             let mut lands = BTreeMap::new();
@@ -214,15 +310,7 @@ impl Catalog {
             }
             self.lands = Some(lands);
         }
-        let lands = self.lands.as_ref().expect("just read");
-        Ok(lands
-            .iter()
-            .flat_map(|(key, records)| {
-                records
-                    .of(kind)
-                    .map(|(id, r)| (key.clone(), id.to_string(), r.clone()))
-            })
-            .collect())
+        Ok(())
     }
 
     /// The packages its records can name things from: its own, then those read among.
