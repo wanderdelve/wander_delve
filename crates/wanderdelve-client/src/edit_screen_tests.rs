@@ -601,7 +601,8 @@ fn the_grow_tool_grows_a_biomes_region_and_regrows_and_undoes_it() {
 }
 
 /// Package `hills` needing `bio`, as `with_biomes` makes them, `bio` with a post in its props and
-/// a variant set of two firs in its trees, opened with its packages read.
+/// a variant set of two firs in its trees, opened with its packages read. Hills has loot tables Box
+/// and Sack, and items Bread and Bean Broth.
 fn with_objects() -> (tempfile::TempDir, Editing) {
     use serde_json::json;
     let (dir, installed) = with_biomes();
@@ -624,7 +625,26 @@ fn with_objects() -> (tempfile::TempDir, Editing) {
         let def = json!({"footprint": {"circle": 1.0}, "height": 6});
         std::fs::write(root.join(format!("{id}.object.json")), def.to_string()).unwrap();
     }
-    let mut editing = Editing::open(&dir.path().join("hills"), None).unwrap();
+    let hills = dir.path().join("hills");
+    let mut package = Package::read(&hills).unwrap();
+    let records = [
+        ("loot-tables", "box", json!({"id": "box", "name": "Box"})),
+        ("loot-tables", "sack", json!({"id": "sack", "name": "Sack"})),
+        ("items", "food/bread", json!({"id": "bread", "name": "Bread"})),
+        (
+            "items",
+            "food/broth",
+            json!({"id": "broth", "name": "Bean Broth"}),
+        ),
+    ];
+    for (kind, id, record) in records {
+        let serde_json::Value::Object(record) = record else {
+            unreachable!("an object")
+        };
+        package.records.insert(kind, id, record).unwrap();
+    }
+    package.write(&hills).unwrap();
+    let mut editing = Editing::open(&hills, None).unwrap();
     editing.read_biomes(&[installed]).unwrap();
     (dir, editing)
 }
@@ -1574,4 +1594,29 @@ fn a_slab_copied_pastes_showing_its_ghost() {
     assert_eq!(slabs.len(), drawn + 1);
     let east: Vec<f64> = slabs.iter().map(|r| r["at"][0].as_f64().unwrap()).collect();
     assert!(east.iter().any(|x| *x > 2150.0), "pasted east of it: {east:?}");
+}
+
+#[test]
+fn loot_picks_its_table_from_a_list_and_items_from_suggestions() {
+    use serde_json::json;
+    let (dir, mut harness, posts) = two_posts();
+    hold(&mut harness, posts[1]);
+    wait_for(&mut harness, "Picked object");
+    click_in_pane(&mut harness, "Loot");
+    click_in_pane(&mut harness, "Players can loot it");
+    harness.run();
+    let shown = harness.get_by_label("Table").value();
+    assert_eq!(shown.as_deref(), Some("stock-items:crate, not in the world"));
+    click_in_pane(&mut harness, "Table");
+    click(&mut harness, "Sack (sack)");
+    click_in_pane(&mut harness, "Add an item");
+    type_into(&mut harness, "Item", "bro");
+    click_in_pane(&mut harness, "Bean Broth (food/broth)");
+    harness.run();
+    let loot = saved(&mut harness, &dir)[1].settings.clone().unwrap()["loot"].clone();
+    assert_eq!(loot, json!({"table": "sack", "items": [{"item": "food/broth"}]}));
+    click_in_pane(&mut harness, "Table");
+    click(&mut harness, "none, its items only");
+    let loot = saved(&mut harness, &dir)[1].settings.clone().unwrap()["loot"].clone();
+    assert_eq!(loot, json!({"items": [{"item": "food/broth"}]}));
 }

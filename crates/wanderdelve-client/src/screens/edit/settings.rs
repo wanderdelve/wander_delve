@@ -7,6 +7,8 @@ use wanderdelve_edit::building::StructurePlacement;
 use wanderdelve_edit::placing::{Change, OwnOr};
 use wanderdelve_source::placements::{Blocking, Placement};
 
+use wanderdelve_edit::Editing;
+
 use super::EditScreen;
 use crate::editor::brush::Tool;
 use crate::editor::object_loot::{
@@ -25,6 +27,9 @@ pub(super) struct Draft {
 }
 
 /// What a blocking's called, or its kind's.
+/// What the table list says for none.
+const NO_TABLE: &str = "none, its items only";
+
 fn blocking_name(blocking: Option<Blocking>) -> &'static str {
     match blocking {
         None => "As its kind",
@@ -425,6 +430,41 @@ impl EditScreen {
     /// fill again or that it fills once, and the items it always has a chance of. What's typed
     /// wrong isn't kept till it's put right.
     fn loot_settings(&mut self, ui: &mut egui::Ui) {
+        if self.loot_tables.is_none() {
+            self.loot_tables = self.editing.as_mut().map(Editing::loot_tables);
+        }
+        let tables = self.loot_tables.clone().unwrap_or_default();
+        let items = self
+            .draft
+            .as_ref()
+            .and_then(|d| d.loot.as_ref())
+            .map(|l| l.items.clone())
+            .unwrap_or_default();
+        let focused = ui.ctx().memory(|m| m.focused());
+        if let Some(n) = (0..items.len()).find(|n| Some(egui::Id::unique(("loot item", *n))) == focused) {
+            self.hinting = Some(n);
+        }
+        // Suggestions for the item last typed into, till it names one of them.
+        let typing_item = self
+            .hinting
+            .and_then(|n| Some((n, items.get(n)?.item.clone())))
+            .filter(|(_, text)| {
+                self.item_hints
+                    .as_ref()
+                    .is_none_or(|(_, hints)| !hints.iter().any(|h| h.id == *text))
+            });
+        let hints = match (&typing_item, self.editing.as_mut()) {
+            (Some((_, text)), Some(editing)) if !text.is_empty() => {
+                if self.item_hints.as_ref().is_none_or(|(t, _)| t != text) {
+                    self.item_hints = Some((text.clone(), editing.items_like(text)));
+                }
+                self.item_hints
+                    .as_ref()
+                    .map(|(_, h)| h.clone())
+                    .unwrap_or_default()
+            }
+            _ => Vec::new(),
+        };
         let Some(draft) = self.draft.as_mut() else {
             return;
         };
@@ -444,11 +484,28 @@ impl EditScreen {
                 if loot.own_table.is_some() {
                     ui.label("Its own table, from its file");
                 } else {
-                    let label = ui.label("Table");
-                    typed(
-                        ui.add(egui::TextEdit::singleline(&mut loot.table).hint_text("none, its items only"))
-                            .labelled_by(label.id),
-                    );
+                    let shown = match tables.iter().find(|t| t.id == loot.table) {
+                        _ if loot.table.is_empty() => NO_TABLE.to_string(),
+                        Some(t) => format!("{} ({})", t.name, t.id),
+                        None => format!("{}, not in the world", loot.table),
+                    };
+                    let before = loot.table.clone();
+                    egui::ComboBox::from_label("Table")
+                        .selected_text(shown)
+                        .height(400.0)
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut loot.table, String::new(), NO_TABLE);
+                            for t in &tables {
+                                ui.selectable_value(
+                                    &mut loot.table,
+                                    t.id.clone(),
+                                    format!("{} ({})", t.name, t.id),
+                                );
+                            }
+                        });
+                    if loot.table != before {
+                        clicked = true;
+                    }
                 }
                 let label = ui.label("Level");
                 typed(
@@ -483,8 +540,12 @@ impl EditScreen {
                 ui.horizontal(|ui| {
                     let label = ui.label("Item");
                     typed(
-                        ui.add(egui::TextEdit::singleline(&mut item.item).desired_width(140.0))
-                            .labelled_by(label.id),
+                        ui.add(
+                            egui::TextEdit::singleline(&mut item.item)
+                                .id(egui::Id::unique(("loot item", n)))
+                                .desired_width(140.0),
+                        )
+                        .labelled_by(label.id),
                     );
                     let label = ui.label("chance");
                     typed(
@@ -514,9 +575,26 @@ impl EditScreen {
                     }
                 });
             }
+            // What's typed into the item being typed suggests the items like it, a click taking one.
+            if let Some((n, _)) = typing_item.filter(|_| !hints.is_empty()) {
+                ui.label(egui::RichText::new("Items like it").weak());
+                ui.horizontal_wrapped(|ui| {
+                    for hint in &hints {
+                        let button = ui.small_button(format!("{} ({})", hint.name, hint.id));
+                        // Taken as it's pressed, before the field loses the keyboard.
+                        if button.clicked()
+                            && let Some(item) = loot.items.get_mut(n)
+                        {
+                            item.item = hint.id.clone();
+                            clicked = true;
+                        }
+                    }
+                });
+            }
             if let Some(n) = gone {
                 loot.items.remove(n);
                 clicked = true;
+                self.hinting = None;
             }
             if ui.button("Add an item").clicked() {
                 loot.items.push(Item::default());

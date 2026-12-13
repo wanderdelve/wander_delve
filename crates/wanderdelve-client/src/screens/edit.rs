@@ -177,6 +177,11 @@ pub struct EditScreen {
     pasting: Option<f64>,
     /// The readable fields of the object picked, as they're typed.
     draft: Option<settings::Draft>,
+    /// The loot tables there are, read once, and the items suggested for what was last typed.
+    loot_tables: Option<Vec<wanderdelve_edit::loot::Named>>,
+    item_hints: Option<(String, Vec<wanderdelve_edit::loot::Named>)>,
+    /// The loot item last typed into, whose suggestions show till one's taken.
+    hinting: Option<usize>,
     /// The field being typed in, whose typing is one change to undo till it loses the
     /// keyboard, and whether a change was typed this frame.
     typing: Option<egui::Id>,
@@ -351,6 +356,9 @@ impl EditScreen {
             copied: None,
             pasting: None,
             draft: None,
+            loot_tables: None,
+            item_hints: None,
+            hinting: None,
             typing: None,
             typed: false,
             view_rect: None,
@@ -420,6 +428,9 @@ impl EditScreen {
             copied: None,
             pasting: None,
             draft: None,
+            loot_tables: None,
+            item_hints: None,
+            hinting: None,
             typing: None,
             typed: false,
             view_rect: None,
