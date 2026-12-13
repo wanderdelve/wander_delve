@@ -9,7 +9,7 @@ use wanderdelve_edit::catalog_items::{
 };
 use wanderdelve_rules::items::{ARMOR_TYPES, PRIMARIES, QUALITIES, SECONDARIES, is_weapon, most_secondaries};
 
-use super::fields::{Made, ability_fields};
+use super::fields::{Made, ability_fields, new_status, status_fields};
 use super::{RecordsScreen, red};
 
 /// The stats a hand-set item can be given.
@@ -294,7 +294,7 @@ impl RecordsScreen {
     }
 
     /// What using it does: whether it's used up, the ability it casts and the statuses that puts
-    /// on, both in the class formats.
+    /// on, each in a form of its fields.
     fn item_use(&mut self, ui: &mut egui::Ui, id: &str, r: &Map<String, Value>) {
         ui.strong("Using it");
         let mut consumed = r.get("consumed").and_then(Value::as_bool).unwrap_or(false);
@@ -326,21 +326,29 @@ impl RecordsScreen {
             self.change_item(id, Map::from_iter([("use".into(), Value::Object(ability))]));
             return;
         }
-        egui::Grid::new("item use").num_columns(2).show(ui, |ui| {
-            let (key, label, hint) = ("statuses", "Statuses it puts on", "statuses, as JSON");
-            let now = r.get(key).map(Value::to_string).unwrap_or_default();
-            let fid = egui::Id::unique(("item", id.to_string(), key));
-            if let Some(t) = self.field(ui, fid, label, &now, hint) {
-                match t.trim() {
-                    "" => self.change_item(id, Map::from_iter([(key.into(), Value::Null)])),
-                    t => match serde_json::from_str::<Value>(t) {
-                        Ok(v) => self.change_item(id, Map::from_iter([(key.into(), v)])),
-                        Err(e) => self.problem = Some(format!("{} isn't JSON: {e}", label.to_lowercase())),
-                    },
-                }
-            }
-            ui.end_row();
-        });
+        let statuses = {
+            let made = made.clone();
+            form::list(
+                "statuses",
+                "status",
+                move || {
+                    let mut f = vec![form::text("id").hint("what its ability names it by")];
+                    f.extend(status_fields(&made));
+                    f
+                },
+                |held| Some(new_status(held)),
+            )
+            .label("statuses it puts on")
+        };
+        let mut held = Map::new();
+        if let Some(s) = r.get("statuses") {
+            held.insert("statuses".into(), s.clone());
+        }
+        let fid = egui::Id::unique(("item statuses", id.to_string()));
+        if form::draw(ui, fid, &[statuses], &mut held) {
+            let v = held.remove("statuses").unwrap_or(Value::Null);
+            self.change_item(id, Map::from_iter([("statuses".into(), v)]));
+        }
     }
 
     /// Its stats: its budget and what they come to, the way they're arrived at, and that way's

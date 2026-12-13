@@ -461,6 +461,22 @@ impl Field {
         self
     }
 
+    /// Shows it whatever's edited.
+    pub fn always(mut self) -> Field {
+        self.show = None;
+        self
+    }
+
+    /// Lets a select that has to have a value be left out, showing as `none`.
+    pub fn or_none(mut self, none: &str) -> Field {
+        if let Kind::Select(s) = &mut self.kind
+            && s.none.is_none()
+        {
+            s.none = Some(none.to_string());
+        }
+        self
+    }
+
     /// What it shows as: its label, or its key in words.
     pub fn shown_as(&self) -> String {
         let words = match &self.label {

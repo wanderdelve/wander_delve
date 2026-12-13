@@ -105,7 +105,7 @@ fn press_last(harness: &mut egui_kittest::Harness<'_, App>, label: &str) {
 }
 
 #[test]
-fn an_item_casts_an_ability_set_in_its_form() {
+fn an_item_casts_an_ability_and_puts_on_statuses_set_in_their_forms() {
     let dir = package();
     let mut harness = opened(&dir);
     retype(&mut harness, "New item", "Potion");
@@ -120,12 +120,37 @@ fn an_item_casts_an_ability_set_in_its_form() {
     click(&mut harness, "heal");
     retype(&mut harness, "min", "50");
     retype(&mut harness, "max", "80");
+    press(&mut harness, "Add status");
+    retype_last(&mut harness, "Name", "Soothed");
+    retype(&mut harness, "Duration s", "10");
+    press_last(&mut harness, "Add effect");
+    press_last(&mut harness, "Stat");
+    click(&mut harness, "stamina");
+    retype_last(&mut harness, "Add", "5");
     let items = saved(&mut harness, &dir, "items");
     let potion = items.iter().find(|i| i["name"] == "Potion").unwrap();
     assert_eq!(
         potion["use"],
         json!({"name": "Quaff", "target": "self", "effects": [{"type": "heal", "affects": "target", "amount": [50, 80]}]})
     );
+    assert_eq!(
+        potion["statuses"],
+        json!([{"id": "status-1", "name": "Soothed", "kind": "buff", "duration": 10,
+            "effects": [{"type": "stat", "stat": "stamina", "add": 5}]}])
+    );
+
+    // The ability's status effect offers the item's statuses.
+    let first = harness.get_all_by_label("Type").next().unwrap();
+    first.scroll_to_me();
+    harness.run();
+    harness.get_all_by_label("Type").next().unwrap().click();
+    harness.run();
+    click(&mut harness, "status");
+    press_last(&mut harness, "Status");
+    click(&mut harness, "Soothed");
+    let items = saved(&mut harness, &dir, "items");
+    let potion = items.iter().find(|i| i["name"] == "Potion").unwrap();
+    assert_eq!(potion["use"]["effects"][0]["status"], json!("status-1"));
 }
 
 #[test]

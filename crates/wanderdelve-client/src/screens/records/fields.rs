@@ -1298,3 +1298,672 @@ pub(super) fn ability_fields(m: &Rc<Made>) -> Vec<Field> {
     f.push(area("notes").adv("notes"));
     f
 }
+
+const ONLY: &str = "only for";
+const RULES: &str = "rules";
+
+/// Where a status effect's `type` is one of these, and `on` one of `events`.
+fn trigger_on(events: &'static [&'static str]) -> impl Fn(&Obj) -> bool + 'static {
+    move |e| word(e, "type") == "trigger" && events.contains(&word(e, "on").as_str())
+}
+
+/// The fields of the abilities or statuses an override names that it leaves alone.
+const OVERRIDES_LEAVE_OUT: [&str; 7] = [
+    "name",
+    "level",
+    "description",
+    "icon",
+    "iconColors",
+    "tags",
+    "notes",
+];
+
+/// What a modify replaces in the abilities or statuses it changes: their own fields, every one
+/// showing, and which of `removable` it takes away.
+fn overrides(
+    kind: &str,
+    fields_of: impl Fn() -> Vec<Field> + 'static,
+    removable: &'static [&'static str],
+) -> Field {
+    const GONE: &str = "takes away";
+    group("overrides", move || {
+        let mut f = vec![multi(GONE, opts(removable))];
+        f.extend(
+            fields_of()
+                .into_iter()
+                .filter(|f| !OVERRIDES_LEAVE_OUT.contains(&f.key.as_str()))
+                .map(|f| f.always().or_none("unchanged")),
+        );
+        f
+    })
+    .label(&format!("replaces settings of those {kind}"))
+    .collapsed()
+    .group_read_write(
+        |held| {
+            let held = held.and_then(Value::as_object).cloned().unwrap_or_default();
+            let gone: Vec<String> = held
+                .iter()
+                .filter(|(_, v)| v.is_null())
+                .map(|(k, _)| k.clone())
+                .collect();
+            let mut out: Obj = held.into_iter().filter(|(_, v)| !v.is_null()).collect();
+            if !gone.is_empty() {
+                out.insert(GONE.into(), json!(gone));
+            }
+            out
+        },
+        |mut edited| {
+            let gone = edited.remove(GONE);
+            for k in gone.as_ref().and_then(Value::as_array).into_iter().flatten() {
+                if let Some(k) = k.as_str() {
+                    edited.insert(k.to_string(), Value::Null);
+                }
+            }
+            Value::Object(edited)
+        },
+    )
+}
+
+fn stats() -> (Opts, Opts) {
+    split(
+        "common",
+        "/$defs/anyStat/enum",
+        &[
+            "strength",
+            "agility",
+            "intellect",
+            "stamina",
+            "armor",
+            "attackPower",
+            "spellPower",
+            "maxHealth",
+            "critChance",
+            "haste",
+            "movementSpeed",
+            "damageDone",
+            "healingDone",
+            "damageTaken",
+        ],
+    )
+}
+
+/// What a modify can change: the built-in values, and every param the abilities and statuses name.
+fn changes() -> Opts {
+    opts(&[
+        "cost",
+        "cooldown",
+        "amount",
+        "absorb",
+        "lockout",
+        "cone",
+        "distance",
+        "limit",
+        "uses",
+        "delay",
+        "cooldownRate",
+        "tickRate",
+        "channelDuration",
+        "channelTicks",
+        "castTime",
+        "charges",
+        "range",
+        "radius",
+        "maxTargets",
+        "duration",
+        "damage",
+        "healing",
+        "critChance",
+        "critDamage",
+        "critHealing",
+        "resourceGain",
+        "byExtraSpent",
+        "maxStacks",
+        "mastery",
+        "every",
+        "others",
+        "stacks",
+    ])
+}
+
+fn status_effect_type(e: &Obj) -> String {
+    word(e, "type")
+}
+
+/// A status's effect. A `nested` one holds no status effects of its own.
+pub(super) fn status_effect_fields(m: &Rc<Made>, nested: bool) -> Vec<Field> {
+    const SE: &str = "/properties/effects/items/properties";
+    let se = |k: &str| schema_opts("status", &format!("{SE}/{k}/enum"));
+    let (types, more_types) = split(
+        "status",
+        &format!("{SE}/type/enum"),
+        &["stat", "periodic", "absorb", "control", "trigger", "modify"],
+    );
+    let (common_triggers, more_triggers) = split(
+        "status",
+        &format!("{SE}/on/enum"),
+        &[
+            "dealDamage",
+            "takeDamage",
+            "heal",
+            "crit",
+            "cast",
+            "kill",
+            "healthBelow",
+            "statusGained",
+            "statusEnds",
+        ],
+    );
+    let (common_stats, more_stats) = stats();
+    let t = status_effect_type;
+    let has_list = |e: &Obj, k: &str| e.get(k).and_then(Value::as_array).is_some_and(|a| !a.is_empty());
+    let modify_change = move |e: &Obj| t(e) == "modify" && e.contains_key("change");
+    let effects = |m: &Rc<Made>, key: &str| {
+        let m = m.clone();
+        group(key, move || effect_fields(&m, false))
+    };
+    let mut f = vec![select("type", types).more(more_types)];
+    f.extend(feel_fields().into_iter().map(|x| x.show(is(&["swing"]))));
+    f.extend([
+        visuals().show(is(&["swing"])),
+        text("profession")
+            .hint("a profession's id")
+            .show(is(&["knack", "revealGathering"])),
+        number("skill").label("skill more").min(0.0).show(is(&["knack"])),
+        number("speed")
+            .label("share quicker")
+            .min(0.0)
+            .max(0.9)
+            .show(is(&["knack"])),
+        select("stat", common_stats)
+            .none("pick one")
+            .more(more_stats)
+            .show(is(&["stat"])),
+        select("resource", m.resources.clone())
+            .none("pick one")
+            .show(move |e| {
+                (t(e) == "periodic" && word(e, "does") == "resource")
+                    || (t(e) == "stat" && word(e, "stat").starts_with("resource"))
+            }),
+        select("does", opts(&["damage", "heal", "resource"])).show(is(&["periodic"])),
+        number("every")
+            .label("every s")
+            .min(0.0)
+            .show(is(&["periodic", "aura"])),
+        amount_field(m, "amount").show(is(&["periodic", "absorb"])),
+        select("school", schools()).none("any").show(is(&["periodic"])),
+        select("control", se("control")).show(is(&["control"])),
+        select("on", common_triggers)
+            .more(more_triggers)
+            .show(is(&["trigger"])),
+        number("threshold").label("below %").min(0.0).show(trigger_on(&[
+            "healthBelow",
+            "allyHealthBelow",
+            "wouldFallBelow",
+        ])),
+        select("change", changes())
+            .none("adds effects")
+            .show(is(&["modify"])),
+        multi("abilities", m.abilities.clone()).show(is(&["modify"])),
+        number("set").show(move |e| modify_change(e) || (t(e) == "stat" && e.contains_key("set"))),
+        number("add").show(move |e| t(e) == "stat" || modify_change(e)),
+        number("multiply").show(move |e| matches!(t(e).as_str(), "stat" | "size") || modify_change(e)),
+        {
+            let m = m.clone();
+            list(
+                "addEffects",
+                "effect",
+                move || effect_fields(&m, false),
+                |_| Some(obj(json!({"type": "damage", "affects": "target"}))),
+            )
+            .label("adds effects")
+            .show(move |e| t(e) == "modify" && !e.contains_key("change") && !has_list(e, "statuses"))
+        },
+    ]);
+    if !nested {
+        let inner = m.clone();
+        f.push(
+            list(
+                "statusEffects",
+                "effect",
+                move || status_effect_fields(&inner, true),
+                |_| Some(obj(json!({"type": "stat"}))),
+            )
+            .label("adds status effects")
+            .show(move |e| t(e) == "modify" && !e.contains_key("change") && has_list(e, "statuses")),
+        );
+    }
+    f.extend([
+        multi("controls", se("controls/items")).show(is(&["immune"])),
+        number("radius")
+            .label("radius ft")
+            .min(0.0)
+            .show(is(&["aura", "extraTargets"])),
+        select("affects", opts(&["enemies", "allies"])).show(is(&["aura"])),
+        select("status", m.statuses.clone())
+            .none("none")
+            .show(is(&["aura"])),
+        select("on", opts(&["dealDamage", "heal", "crit"]))
+            .label("keeps")
+            .show(is(&["store"])),
+        number("share").show(move |e| {
+            matches!(t(e).as_str(), "store" | "extraTargets" | "smooth")
+                || (matches!(t(e).as_str(), "stat" | "modify") && e.contains_key("fromStat"))
+        }),
+        select("into", m.units.clone())
+            .label("looks like")
+            .none("pick one")
+            .show(is(&["transform"])),
+        words("allows").show(is(&["gear"])),
+        number("seconds").min(0.0).show(is(&[
+            "stealthLinger",
+            "stealthProtected",
+            "redirectThreat",
+            "smooth",
+        ])),
+        defaulted(select("to", opts(&["caster"])).none("target"), "target").show(is(&["redirectThreat"])),
+        number("afterSeconds")
+            .label("after s")
+            .min(0.0)
+            .show(is(&["untargetable"])),
+        number("onlyBelow")
+            .label("only under health %")
+            .min(0.0)
+            .show(is(&["untargetable"])),
+        effects(m, "effect").show(is(&["trigger"])),
+        effects(m, "effect").collapsed().show(is(&["aura"])),
+        multi("abilities", m.abilities.clone())
+            .show(is(&["trigger", "stat", "store", "extraTargets"]))
+            .adv(ONLY),
+        text("tag")
+            .label("or tag")
+            .show(is(&["modify", "trigger", "stat"]))
+            .adv(ONLY),
+        multi("statuses", m.statuses.clone())
+            .show(is(&["modify", "trigger", "stat"]))
+            .adv(ONLY),
+        select("school", schools())
+            .none("any")
+            .show(is(&["stat", "trigger", "modify"]))
+            .adv(ONLY),
+        multi("schools", school_lists())
+            .show(is(&["absorb", "trigger", "stat", "immune", "periodic", "modify"]))
+            .adv(ONLY),
+        select("hit", se("hit"))
+            .none("any")
+            .show(is(&["trigger", "stat", "modify", "extraTargets"]))
+            .adv(ONLY),
+        text("category")
+            .hint("a word like bleed or disease")
+            .show(is(&["stat", "trigger", "periodic"]))
+            .adv(ONLY),
+        words("categories")
+            .label("or categories")
+            .show(is(&["stat", "trigger"]))
+            .adv(ONLY),
+        whole("atTargets")
+            .label("at targets hit")
+            .min(2.0)
+            .show(is(&["trigger", "modify"]))
+            .adv(ONLY),
+        whole("atStacks")
+            .label("at stacks")
+            .min(1.0)
+            .show(trigger_on(&["statusGained", "statusConsumed"]))
+            .adv(ONLY),
+        check("atMax")
+            .label("at max stacks")
+            .show(trigger_on(&["statusGained"]))
+            .adv(ONLY),
+        check("full")
+            .label("whole channel")
+            .show(trigger_on(&["channelEnd"]))
+            .adv(ONLY),
+        text("pickup").show(trigger_on(&["pickup", "overheal"])).adv(ONLY),
+        select("resource", m.resources.clone())
+            .none("any")
+            .show(move |e| trigger_on(&["spend"])(e) || (t(e) == "modify" && word(e, "change") == "cost"))
+            .adv(ONLY),
+        check("casterOnly")
+            .label("only with its caster")
+            .show(is(&["trigger", "stat"]))
+            .adv(ONLY),
+        select("source", opts(&["summons", "both"]))
+            .none("the holder")
+            .show(is(&["trigger", "stat"]))
+            .adv(ONLY),
+        multi("units", m.units.clone())
+            .show(|e| matches!(word(e, "source").as_str(), "summons" | "both"))
+            .adv(ONLY),
+        select("of", opts(&["caster"]))
+            .label("watches")
+            .none("the holder")
+            .show(is(&["trigger"]))
+            .adv(ONLY),
+        check("notOnHolder")
+            .label("not on the holder")
+            .show(is(&["trigger"]))
+            .adv(ONLY),
+        conditions(m, "when", 2).adv(WHEN_IT),
+        number("chance")
+            .min(0.0)
+            .hint("0 to 1, 1 by default")
+            .show(is(&["trigger", "modify", "periodic"]))
+            .adv(WHEN_IT),
+        check("pseudoRandom")
+            .label("pseudo-random: grows each miss")
+            .show(move |e| matches!(t(e).as_str(), "trigger" | "periodic") && e.contains_key("chance"))
+            .adv(WHEN_IT),
+        number("chancePerSpent")
+            .label("chance per point")
+            .min(0.0)
+            .show(is(&["trigger"]))
+            .adv(WHEN_IT),
+        number("cooldown")
+            .label("cooldown s")
+            .min(0.0)
+            .show(is(&["trigger"]))
+            .adv(WHEN_IT),
+        number("every")
+            .label("every nth")
+            .min(1.0)
+            .hint("fires only on every this-many-th time, or for spend every this many points")
+            .show(is(&["trigger"]))
+            .adv(WHEN_IT),
+        select("resetOn", se("on"))
+            .label("starts over on")
+            .none("never")
+            .show(move |e| t(e) == "trigger" && e.contains_key("every"))
+            .adv(WHEN_IT),
+        check("resets")
+            .label("takes the stacks off")
+            .show(move |e| t(e) == "trigger" && (e.contains_key("atMax") || e.contains_key("atStacks")))
+            .adv(WHEN_IT),
+        spends_stack(m)
+            .label("takes a stack each time")
+            .show(is(&["trigger", "extraTargets"]))
+            .adv(WHEN_IT),
+        {
+            let mut from = enum_of("common", "/$defs/anyStat/enum");
+            from.push("primary".into());
+            let from = form::owned(from.into_iter().map(|w| (w.clone(), w)).collect());
+            select("fromStat", from)
+                .label("from stat")
+                .none("none")
+                .show(move |e| matches!(t(e).as_str(), "stat" | "trigger") || modify_change(e))
+                .adv(HOW)
+        },
+        check("ofCaster")
+            .label("of whoever applied it")
+            .show(move |e| t(e) == "stat" && e.contains_key("fromStat"))
+            .adv(HOW),
+        number("mastery")
+            .label("per point of mastery")
+            .hint("percent more for each point of mastery percentage; on a trigger, percent more chance")
+            .show(move |e| matches!(t(e).as_str(), "stat" | "trigger") || modify_change(e))
+            .adv(HOW),
+        by_missing_health()
+            .show(move |e| matches!(t(e).as_str(), "stat" | "modify"))
+            .adv(HOW),
+        per_count(m)
+            .show(is(&["stat", "trigger", "modify", "periodic"]))
+            .adv(HOW),
+        number("addPerSpent")
+            .label("add per point spent")
+            .show(is(&["stat"]))
+            .adv(HOW),
+        number("multiplyPerSpent")
+            .label("multiply per point spent")
+            .show(is(&["stat"]))
+            .adv(HOW),
+        number("perTargetHit")
+            .label("more per target hit")
+            .show(modify_change)
+            .adv(HOW),
+        number("maxTotal")
+            .label("at most")
+            .min(0.0)
+            .show(modify_change)
+            .adv(HOW),
+        amount_field(m, "addAmount")
+            .label("adds an amount")
+            .show(is(&["modify"]))
+            .adv(HOW),
+        whole("softCap")
+            .label("soft cap")
+            .min(1.0)
+            .show(is(&["periodic", "extraTargets"]))
+            .adv(HOW),
+        number("drain")
+            .hint("heals the caster by this share of what it does")
+            .show(is(&["periodic"]))
+            .adv(HOW),
+        whole("max")
+            .label("at most")
+            .min(1.0)
+            .show(is(&["aura", "extraTargets", "periodic"]))
+            .adv(HOW),
+        select("affects", opts(&["enemies", "allies"]))
+            .none("the holder")
+            .show(is(&["periodic"]))
+            .adv(OTHER),
+        number("radius")
+            .label("radius ft")
+            .min(0.0)
+            .show(is(&["periodic"]))
+            .adv(OTHER),
+        select("becomes", m.abilities.clone())
+            .none("none")
+            .show(move |e| t(e) == "modify" && has_list(e, "abilities"))
+            .adv(RULES),
+        multi("ignores", opts(&["cooldown", "requires"]))
+            .show(move |e| t(e) == "modify" && has_list(e, "abilities"))
+            .adv(RULES),
+        words("addTags")
+            .label("adds tags")
+            .show(move |e| t(e) == "modify" && !e.contains_key("change"))
+            .adv(RULES),
+        check("alwaysCrit")
+            .label("always crits")
+            .show(is(&["modify"]))
+            .adv(RULES),
+        check("scalesWithCrit")
+            .label("more with crit chance")
+            .show(is(&["modify"]))
+            .adv(RULES),
+        number_or("spentAs", json!("max"), "or the most")
+            .label("counts as spending")
+            .show(is(&["modify"]))
+            .adv(RULES),
+        number("spendsUpTo")
+            .label("can spend more")
+            .min(0.0)
+            .show(is(&["modify"]))
+            .adv(RULES),
+        number("byExtraSpent")
+            .label("times as much for spending it")
+            .min(0.0)
+            .show(is(&["modify"]))
+            .adv(RULES),
+        {
+            let m = m.clone();
+            overrides(
+                "abilities",
+                move || ability_fields(&m),
+                &[
+                    "castTime",
+                    "cooldown",
+                    "charges",
+                    "cost",
+                    "requires",
+                    "range",
+                    "minRange",
+                    "channel",
+                    "speed",
+                    "creatureTypes",
+                ],
+            )
+            .show(move |e| t(e) == "modify" && !has_list(e, "statuses"))
+            .adv(RULES)
+        },
+        {
+            let m = m.clone();
+            overrides(
+                "statuses",
+                move || status_fields(&m),
+                &[
+                    "duration",
+                    "maxStacks",
+                    "dispel",
+                    "breaksOn",
+                    "keptBy",
+                    "consumedBy",
+                    "limit",
+                    "group",
+                    "leash",
+                    "pose",
+                    "aura",
+                ],
+            )
+            .show(move |e| t(e) == "modify" && has_list(e, "statuses"))
+            .adv(RULES)
+        },
+        check("all").label("all damage").show(is(&["immune"])).adv(OTHER),
+        check("harmful")
+            .label("harmful statuses")
+            .show(is(&["immune"]))
+            .adv(OTHER),
+        select("from", opts(&["holder"]))
+            .none("caster")
+            .show(is(&["store"]))
+            .adv(OTHER),
+        text("param")
+            .label("named")
+            .hint("a name other things can change this number by")
+            .show(is(&["stat", "periodic", "absorb", "trigger", "aura"]))
+            .adv(OTHER),
+    ]);
+    f
+}
+
+/// A status's fields.
+pub(super) fn status_fields(m: &Rc<Made>) -> Vec<Field> {
+    let effects = {
+        let m = m.clone();
+        list(
+            "effects",
+            "effect",
+            move || status_effect_fields(&m, false),
+            |_| Some(obj(json!({"type": "stat"}))),
+        )
+    };
+    let kept_by = {
+        let m = m.clone();
+        group("keptBy", move || {
+            vec![
+                multi("abilities", m.abilities.clone()),
+                words("tags").label("or tags"),
+            ]
+        })
+        .label("kept by")
+        .show(|s| {
+            s.get("breaksOn")
+                .and_then(Value::as_array)
+                .is_some_and(|b| b.contains(&json!("action")))
+        })
+        .adv(RULES)
+    };
+    let consumed_by = {
+        let m = m.clone();
+        group("consumedBy", move || {
+            vec![
+                multi("abilities", m.abilities.clone()),
+                text("tag").label("or tag"),
+                whole("uses")
+                    .min(1.0)
+                    .hint("how many uses it lasts, 1 by default"),
+                whole("stacks")
+                    .min(1.0)
+                    .hint("takes this many stacks each use, instead of ending"),
+            ]
+        })
+        .label("used up by")
+        .collapsed()
+        .adv(RULES)
+    };
+    let aura = group("aura", || {
+        let mut f = vec![
+            text("effect").hint("a stock visual by name"),
+            words("colors").hint("main, trim: two #rrggbb colors"),
+            number("scale").min(0.0),
+        ];
+        f.extend(tuning_fields().into_iter().map(|x| {
+            if x.key == "duration" {
+                number_or("duration", json!("status"), "or as long as the status")
+                    .label("for seconds")
+                    .adv("tuning")
+            } else {
+                x
+            }
+        }));
+        f
+    })
+    .collapsed()
+    .adv("look");
+    vec![
+        text("name"),
+        area("description"),
+        text("icon").hint("an icon by name"),
+        form::color_pair("iconColors")
+            .label("icon colors")
+            .hint("one or two colors to draw its icon and border in, two in a gradient"),
+        form::color_pair("frameBar")
+            .label("frame bar")
+            .hint("one or two colors for a bar along the top of your own frame while you hold it"),
+        select("kind", opts(&["buff", "debuff", "hidden"])),
+        number("duration")
+            .label("duration s")
+            .min(0.0)
+            .hint("leave it out for one that lasts until removed"),
+        select("stacking", opts(&["refresh", "stack"])).none("replace"),
+        whole("maxStacks")
+            .label("max stacks")
+            .min(1.0)
+            .show(|s| word(s, "stacking") == "stack"),
+        effects,
+        select("dispel", schema_opts("status", "/properties/dispel/enum"))
+            .none("can't be")
+            .adv(RULES),
+        multi("breaksOn", opts(&["move", "damage", "action"]))
+            .label("breaks on")
+            .adv(RULES),
+        kept_by,
+        consumed_by,
+        whole("limit").label("how many can hold it").min(1.0).adv(RULES),
+        text("group")
+            .hint("only one status of a group at a time; a new one replaces the old")
+            .adv(RULES),
+        number("leash").label("ends past ft").min(0.0).adv(RULES),
+        check("noCrit")
+            .label("never crits")
+            .hint("its periodic damage and heals")
+            .adv(RULES),
+        check("keptThroughDeath")
+            .label("kept through death")
+            .hint("stays on when its holder dies, as a flask does")
+            .adv(RULES),
+        select("pose", opts(&["sit"])).none("none").adv("look"),
+        aura,
+        words("tags").adv("notes"),
+        area("notes").adv("notes"),
+    ]
+}
+
+/// A status a new one in `statuses` can take, its id free among them.
+pub(super) fn new_status(statuses: &[Obj]) -> Obj {
+    let taken: Vec<&str> = statuses.iter().filter_map(|s| s.get("id")?.as_str()).collect();
+    let id = (1..)
+        .map(|n| format!("status-{n}"))
+        .find(|id| !taken.contains(&id.as_str()))
+        .expect("a free id");
+    obj(json!({"id": id, "name": "", "kind": "buff", "effects": []}))
+}
