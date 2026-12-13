@@ -1640,3 +1640,33 @@ fn dialogue_edits_lines_choices_and_openings() {
     );
     delvedit(&["dialogue", "remove", f, "--id", &id]).unwrap();
 }
+
+#[test]
+fn faction_adds_changes_and_removes_factions() {
+    let dir = package(&[]);
+    let f = dir.path().to_str().unwrap();
+    let id = delvedit(&["faction", "add", f, "--name", "Lamplighters"]).unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let changed = delvedit(&[
+        "faction",
+        "change",
+        f,
+        "--id",
+        &id,
+        "--fields",
+        r#"{"group": "Towns", "start": 500}"#,
+    ])
+    .unwrap();
+    assert_eq!(changed["group"], "Towns");
+    assert_eq!(
+        delvedit(&["faction", "list", f]).unwrap()[0]["start"],
+        "500 points"
+    );
+    assert_eq!(
+        delvedit(&["faction", "show", f, "--id", &id]).unwrap()["uses"]["quests"],
+        0
+    );
+    delvedit(&["faction", "remove", f, "--id", &id]).unwrap();
+}

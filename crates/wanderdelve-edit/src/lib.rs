@@ -15,6 +15,9 @@ pub mod catalog;
 pub mod catalog_dialogues;
 #[cfg(test)]
 mod catalog_dialogues_tests;
+pub mod catalog_factions;
+#[cfg(test)]
+mod catalog_factions_tests;
 pub mod catalog_items;
 #[cfg(test)]
 mod catalog_items_tests;

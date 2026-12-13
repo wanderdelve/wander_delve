@@ -1,0 +1,91 @@
+use serde_json::json;
+use wanderdelve_source::{Manifest, Package, Records};
+
+use crate::catalog::Catalog;
+use crate::catalog_items_tests::{catalog, fields};
+
+#[test]
+fn factions_are_named_linked_and_close_areas_checked() {
+    let (_dir, mut c) = catalog();
+    let guild = c.add_faction("Millers' Guild").unwrap();
+    assert_eq!(guild.len(), 8);
+    let league = c.add_faction("River League").unwrap();
+    assert!(
+        c.add_faction("river league")
+            .unwrap_err()
+            .contains("another faction")
+    );
+    let linked = c
+        .change_faction(
+            &guild,
+            &fields(json!({"start": "friendly", "links": [{"faction": league, "share": 0.5}]})),
+        )
+        .unwrap();
+    assert_eq!(linked["start"], "friendly");
+    assert_eq!(
+        c.factions().iter().find(|f| f.id == guild).unwrap().start,
+        "Friendly"
+    );
+    let bad = |c: &mut Catalog, v| c.change_faction(&guild, &fields(v)).unwrap_err();
+    assert!(bad(&mut c, json!({"links": [{"faction": guild, "share": 1}]})).contains("itself"));
+    assert!(bad(&mut c, json!({"links": [{"faction": league, "share": 0}]})).contains("shares nothing"));
+    assert!(bad(&mut c, json!({"start": "adored"})).contains("no standing"));
+    assert!(bad(&mut c, json!({"start": 99999})).contains("points"));
+    assert!(
+        bad(
+            &mut c,
+            json!({"closes": [{"continent": "moon", "area": "tunnel", "below": "friendly"}]})
+        )
+        .contains("moon")
+    );
+    assert!(bad(&mut c, json!({"colour": "red"})).contains("no field"));
+    c.change_faction(&guild, &fields(json!({"start": null, "peaceful": false})))
+        .unwrap();
+    assert!(c.faction(&guild).unwrap().get("start").is_none());
+    assert!(
+        c.remove_faction(&league, false)
+            .unwrap_err()
+            .contains("1 factions"),
+        "the guild links to it"
+    );
+    c.remove_faction(&guild, false).unwrap();
+    c.remove_faction(&league, false).unwrap();
+}
+
+#[test]
+fn a_faction_closes_areas_on_the_package_s_lands() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut package = Package::new(Manifest::new("vale", "Vale"));
+    let mut land = wanderdelve_source::land::Land::new("main").unwrap();
+    land.records
+        .insert("areas", "tunnel", fields(json!({"id": "tunnel", "points": []})))
+        .unwrap();
+    land.records
+        .insert(
+            "spawns",
+            "mob1",
+            fields(json!({"id": "mob1", "creature": "wolf", "faction": "pending0"})),
+        )
+        .unwrap();
+    package.lands.insert("main".into(), land);
+    package.write(dir.path()).unwrap();
+    let mut c = Catalog::open(dir.path()).unwrap();
+    let id = c.add_faction("Delvers").unwrap();
+    let closes =
+        |area: &str| fields(json!({"closes": [{"continent": "main", "area": area, "below": "neutral"}]}));
+    assert!(
+        c.change_faction(&id, &closes("mine"))
+            .unwrap_err()
+            .contains("isn't on main")
+    );
+    c.change_faction(&id, &closes("tunnel")).unwrap();
+    assert_eq!(c.faction_uses(&id).unwrap().mobs, 0);
+    c.save().unwrap();
+    let f = wanderdelve_source::files::Folder::open(dir.path()).unwrap();
+    assert!(
+        Records::read(&f, "records")
+            .unwrap()
+            .get("factions", &id)
+            .is_some()
+    );
+}

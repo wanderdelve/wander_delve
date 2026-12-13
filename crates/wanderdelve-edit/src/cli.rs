@@ -295,6 +295,9 @@ pub enum Command {
     /// Adds, changes and removes the package's items, and works out their stats from their budget.
     #[command(subcommand)]
     Item(ItemCommand),
+    /// Edits the package's reputation factions.
+    #[command(subcommand)]
+    Faction(FactionCommand),
     /// Edits the package's dialogues: their lines, choices and openings.
     #[command(subcommand)]
     Dialogue(DialogueCommand),
@@ -1186,6 +1189,50 @@ pub enum ItemCommand {
         on: OnPackage,
         #[arg(long = "id", required = true)]
         ids: Vec<String>,
+        #[arg(long)]
+        anyway: bool,
+    },
+}
+
+/// What `faction` does. A faction is picked by its id.
+#[derive(Subcommand, Debug)]
+pub enum FactionCommand {
+    /// Lists the package's factions by group, each with the standing characters start at.
+    /// Changes nothing.
+    List {
+        #[command(flatten)]
+        on: OnPackage,
+    },
+    /// Prints a faction, and what names it. Changes nothing.
+    Show {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+    },
+    /// Adds a faction, and saves the package. Prints its id.
+    Add {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        name: String,
+    },
+    /// Changes a faction's fields, as JSON: name, text, group, start, peaceful, links and closes,
+    /// null taking one away. Checked first; saves the package and prints it.
+    Change {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        fields: String,
+    },
+    /// Takes a faction away, and saves the package. One something names stays unless --anyway.
+    Remove {
+        #[command(flatten)]
+        on: OnPackage,
+        #[arg(long)]
+        id: String,
         #[arg(long)]
         anyway: bool,
     },
@@ -2180,6 +2227,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Graveyard(c) => graveyard(c),
         Command::Road(c) => road(c),
         Command::Zone(c) => zone(c),
+        Command::Faction(c) => faction(c),
         Command::Dialogue(c) => dialogue(c),
         Command::Item(c) => item(c),
         Command::LootTable(c) => loot_table(c),
@@ -2816,6 +2864,35 @@ fn when_given(text: &str) -> Result<Option<Map<String, Value>>> {
 fn choice_index(n: usize) -> Result<usize> {
     n.checked_sub(1)
         .ok_or_else(|| anyhow!("choices are numbered from 1"))
+}
+
+/// Runs a `faction` command.
+fn faction(command: FactionCommand) -> Result<Printed> {
+    let msg = anyhow::Error::msg;
+    match command {
+        FactionCommand::List { on } => Printed::json(&serde_json::to_value(catalog(&on)?.factions())?),
+        FactionCommand::Show { on, id } => {
+            let mut c = catalog(&on)?;
+            let uses = c.faction_uses(&id).map_err(msg)?;
+            Printed::json(&json!({ "faction": c.faction(&id).map_err(msg)?, "uses": uses }))
+        }
+        FactionCommand::Add { on, name } => {
+            let mut c = catalog(&on)?;
+            let id = c.add_faction(&name).map_err(msg)?;
+            catalog_saved(c, json!({ "id": id }))
+        }
+        FactionCommand::Change { on, id, fields } => {
+            let fields = json_object(&fields, "fields")?;
+            let mut c = catalog(&on)?;
+            let out = json!(c.change_faction(&id, &fields).map_err(msg)?);
+            catalog_saved(c, out)
+        }
+        FactionCommand::Remove { on, id, anyway } => {
+            let mut c = catalog(&on)?;
+            c.remove_faction(&id, anyway).map_err(msg)?;
+            catalog_saved(c, json!({ "removed": id }))
+        }
+    }
 }
 
 /// Runs a `dialogue` command.
