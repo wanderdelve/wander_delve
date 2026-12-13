@@ -22,6 +22,7 @@ use crate::gather_fill::{
     Band, FAR, FillZone, POINTS_PER_NODE, Random, Sample, fill_zone, needed, suiting, target_for, zone_bands,
 };
 use crate::outlines::{area_of, inside};
+use crate::terrain::Terrain;
 use crate::zones::Zone;
 
 /// The Land records points and targets are.
@@ -339,25 +340,42 @@ impl Editing {
     /// points go, those placed by hand stay, new ones come, and its target's set. A zone short of
     /// places keeps up only as many nodes as its points hold, and none without points.
     pub fn fill_gathering(&mut self, profession: &str, zone: &str, seed: u64) -> Result<FillReport, String> {
+        let filling = self.filling(profession, zone, seed)?;
+        self.fill_with(filling.work())
+    }
+
+    /// What a fill of zone `zone` for `profession` needs, to work out on another thread with
+    /// `Filling::work` and place with `fill_with`, as `fill_gathering` does.
+    pub fn filling(&mut self, profession: &str, zone: &str, seed: u64) -> Result<Filling, String> {
         let p = self.node_profession(profession)?;
         let (zone, levels) = self.levelled_zone(zone)?;
         let mine = self.zone_points(profession, &zone);
         let (filled, kept): (Vec<GatherPoint>, Vec<GatherPoint>) = mine.into_iter().partition(|p| p.filled);
-        let mut random = Random::new(seed);
-        let samples = self.zone_samples(&zone, &mut random);
-        let kept_at: Vec<[f64; 2]> = kept.iter().map(|p| p.at).collect();
-        let plan = fill_zone(
-            &FillZone {
-                profession,
-                nodes: &p.nodes,
-                levels,
-                area: area_of(&zone.points),
-                samples: &samples,
-                kept: &kept_at,
-                spare: 0,
-            },
-            &mut random,
-        );
+        let sampler = self.sampler(&zone);
+        Ok(Filling {
+            profession: profession.to_string(),
+            nodes: p.nodes.clone(),
+            zone,
+            levels,
+            filled,
+            kept,
+            seed,
+            sampler,
+        })
+    }
+
+    /// Places a fill worked out: the zone's filled points go, the new ones come, and its target's
+    /// set.
+    pub fn fill_with(&mut self, done: FillDone) -> Result<FillReport, String> {
+        let FillDone { filling, plan } = done;
+        let Filling {
+            profession,
+            zone,
+            filled,
+            kept,
+            ..
+        } = filling;
+        let profession = profession.as_str();
         let mut taken: BTreeSet<String> = self
             .gather_points()
             .into_iter()
@@ -528,46 +546,131 @@ impl Editing {
         out
     }
 
-    /// The biome's name and tags at (x, z), known by its cell's terrain code.
-    fn biome_tags_at(&self, x: f64, z: f64, known: &mut HashMap<u16, Vec<String>>) -> Vec<String> {
+    /// What spots across `zone` are looked at with: the ground, the objects and roads round it,
+    /// and each biome's name and tags by its place in the Land's list.
+    fn sampler(&mut self, zone: &Zone) -> Sampler {
+        let (mut x0, mut z0, mut x1, mut z1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+        for p in &zone.points {
+            (x0, z0, x1, z1) = (x0.min(p[0]), z0.min(p[1]), x1.max(p[0]), z1.max(p[1]));
+        }
+        let near = self.nearby([x0, z0, x1, z1]);
+        let roads: Vec<Vec<[f64; 3]>> = self
+            .roads()
+            .iter()
+            .filter_map(|r| r.track())
+            .filter(|t| {
+                let [a, b, c, d] = t.bounds();
+                c >= x0 - NEAR_FT && a <= x1 + NEAR_FT && d >= z0 - NEAR_FT && b <= z1 + NEAR_FT
+            })
+            .map(|t| t.points())
+            .collect();
+        let places = self.surface.as_ref().map_or_else(Vec::new, |surface| {
+            surface
+                .list
+                .iter()
+                .map(|name| {
+                    let Some(name) = name else {
+                        return Vec::new();
+                    };
+                    let mut out = vec![name.clone()];
+                    if let Some(asset) = surface.assets.iter().find(|a| &a.name == name) {
+                        let tags = asset.definition.get("tags").and_then(Value::as_array);
+                        out.extend(
+                            tags.into_iter()
+                                .flatten()
+                                .filter_map(|t| t.as_str().map(str::to_string)),
+                        );
+                    }
+                    out
+                })
+                .collect()
+        });
+        Sampler {
+            terrain: self.terrain.clone(),
+            places,
+            near,
+            roads,
+            bounds: [x0, z0, x1, z1],
+        }
+    }
+
+    /// Spots across `zone` on a STEP_FT grid, each moved a little at random, and spots beside the
+    /// trunks of its trees.
+    pub fn zone_samples(&mut self, zone: &Zone, random: &mut Random) -> Vec<Sample> {
+        self.sampler(zone).samples(zone, random)
+    }
+}
+
+/// A fill made ready to work out away from the editor: what it fills, and what spots are looked
+/// at with.
+pub struct Filling {
+    profession: String,
+    nodes: Vec<Node>,
+    zone: Zone,
+    levels: [u32; 2],
+    /// The zone's points a fill made, which go, and those placed by hand, which stay.
+    filled: Vec<GatherPoint>,
+    kept: Vec<GatherPoint>,
+    seed: u64,
+    sampler: Sampler,
+}
+
+/// A fill worked out, for `Editing::fill_with` to place.
+pub struct FillDone {
+    filling: Filling,
+    plan: crate::gather_fill::FillPlan,
+}
+
+impl Filling {
+    /// Looks at the zone's spots and works out where its points go. It takes a while on a large
+    /// zone, and needs no editor.
+    pub fn work(self) -> FillDone {
+        let mut random = Random::new(self.seed);
+        let samples = self.sampler.samples(&self.zone, &mut random);
+        let kept_at: Vec<[f64; 2]> = self.kept.iter().map(|p| p.at).collect();
+        let plan = fill_zone(
+            &FillZone {
+                profession: &self.profession,
+                nodes: &self.nodes,
+                levels: self.levels,
+                area: area_of(&self.zone.points),
+                samples: &samples,
+                kept: &kept_at,
+                spare: 0,
+            },
+            &mut random,
+        );
+        FillDone { filling: self, plan }
+    }
+}
+
+/// What spots are looked at with.
+struct Sampler {
+    terrain: Arc<Terrain>,
+    /// Each biome's name and tags, by its place in the Land's list.
+    places: Vec<Vec<String>>,
+    near: Nearby,
+    roads: Vec<Vec<[f64; 3]>>,
+    /// The zone's [west, north, east, south].
+    bounds: [f64; 4],
+}
+
+impl Sampler {
+    /// The biome's name and tags at (x, z), by its cell's terrain code.
+    fn biome_tags_at(&self, x: f64, z: f64) -> Vec<String> {
         let cell = ((x / 8.0).floor() as i64, (z / 8.0).floor() as i64);
         let Some(code) = self.terrain.read(|g| g.terrain(cell.0, cell.1)) else {
             return Vec::new();
         };
-        let place = code / 16;
-        known
-            .entry(place)
-            .or_insert_with(|| {
-                let Some(surface) = &self.surface else {
-                    return Vec::new();
-                };
-                let Some(Some(name)) = surface.list.get(usize::from(place)) else {
-                    return Vec::new();
-                };
-                let mut out = vec![name.clone()];
-                if let Some(asset) = surface.assets.iter().find(|a| &a.name == name) {
-                    let tags = asset.definition.get("tags").and_then(Value::as_array);
-                    out.extend(
-                        tags.into_iter()
-                            .flatten()
-                            .filter_map(|t| t.as_str().map(str::to_string)),
-                    );
-                }
-                out
-            })
-            .clone()
+        self.places
+            .get(usize::from(code / 16))
+            .cloned()
+            .unwrap_or_default()
     }
 
     /// The spot at (x, z), or None where a node can't stand.
-    fn look(
-        &self,
-        x: f64,
-        z: f64,
-        near: &Nearby,
-        roads: &[Vec<[f64; 3]>],
-        known: &mut HashMap<u16, Vec<String>>,
-    ) -> Option<Sample> {
-        let t = &self.terrain;
+    fn look(&self, x: f64, z: f64) -> Option<Sample> {
+        let (t, near, roads) = (&self.terrain, &self.near, &self.roads);
         let ground = t.height_at(x, z)?;
         let cell = ((x / 8.0).floor() as i64, (z / 8.0).floor() as i64);
         let steep = t.steepness(cell.0, cell.1)?;
@@ -614,7 +717,7 @@ impl Editing {
         Some(Sample {
             x,
             z,
-            biome: self.biome_tags_at(x, z, known),
+            biome: self.biome_tags_at(x, z),
             running,
             shore: lake.min(sea),
             road: road_gap(roads, x, z),
@@ -626,24 +729,10 @@ impl Editing {
 
     /// Spots across `zone` on a STEP_FT grid, each moved a little at random, and spots beside the
     /// trunks of its trees.
-    pub fn zone_samples(&mut self, zone: &Zone, random: &mut Random) -> Vec<Sample> {
+    fn samples(&self, zone: &Zone, random: &mut Random) -> Vec<Sample> {
         let pts = &zone.points;
-        let (mut x0, mut z0, mut x1, mut z1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
-        for p in pts {
-            (x0, z0, x1, z1) = (x0.min(p[0]), z0.min(p[1]), x1.max(p[0]), z1.max(p[1]));
-        }
-        let near = self.nearby([x0, z0, x1, z1]);
-        let roads: Vec<Vec<[f64; 3]>> = self
-            .roads()
-            .iter()
-            .filter_map(|r| r.track())
-            .filter(|t| {
-                let [a, b, c, d] = t.bounds();
-                c >= x0 - NEAR_FT && a <= x1 + NEAR_FT && d >= z0 - NEAR_FT && b <= z1 + NEAR_FT
-            })
-            .map(|t| t.points())
-            .collect();
-        let mut known = HashMap::new();
+        let [x0, z0, x1, z1] = self.bounds;
+        let near = &self.near;
         let mut out = Vec::new();
         let mut z = z0 + STEP_FT / 2.0;
         while z < z1 {
@@ -652,7 +741,7 @@ impl Editing {
                 let sx = x + (random.unit() - 0.5) * STEP_FT * 0.8;
                 let sz = z + (random.unit() - 0.5) * STEP_FT * 0.8;
                 if inside(pts, [sx, sz])
-                    && let Some(s) = self.look(sx, sz, &near, &roads, &mut known)
+                    && let Some(s) = self.look(sx, sz)
                 {
                     out.push(s);
                 }
@@ -674,7 +763,7 @@ impl Editing {
             let away = tree.reach + TRUNK_GAP_FT;
             let (x, z) = (tree.x + away * a.cos(), tree.z + away * a.sin());
             if inside(pts, [x, z])
-                && let Some(mut s) = self.look(x, z, &near, &roads, &mut known)
+                && let Some(mut s) = self.look(x, z)
             {
                 s.trunk = TRUNK_GAP_FT;
                 out.push(s);

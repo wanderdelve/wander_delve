@@ -122,3 +122,18 @@ fn a_zone_without_levels_isn_t_filled() {
             .contains("levels")
     );
 }
+
+#[test]
+fn a_fill_works_out_on_another_thread_the_same_as_in_place() {
+    let (_dir, mut editing, zone) = open();
+    editing.end_stroke();
+    let filling = editing.filling("herbalism", &zone, 7).unwrap();
+    let done = std::thread::spawn(move || filling.work()).join().unwrap();
+    let report = editing.fill_with(done).unwrap();
+    let points = editing.gather_points();
+    editing.end_stroke();
+    editing.undo();
+    assert!(editing.gather_points().is_empty(), "one change to undo");
+    assert_eq!(editing.fill_gathering("herbalism", &zone, 7).unwrap(), report);
+    assert_eq!(editing.gather_points(), points);
+}
