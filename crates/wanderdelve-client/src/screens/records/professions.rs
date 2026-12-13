@@ -16,8 +16,6 @@ pub(super) struct Professions {
     picked: Option<String>,
     /// The list of entries shown.
     list: usize,
-    /// The entry being edited, by its list and id, and its words.
-    editing: Option<(String, String, String)>,
     /// The name an unlisted one's to be listed under.
     listing: String,
 }
@@ -89,7 +87,7 @@ impl RecordsScreen {
                     .clicked()
                 {
                     self.professions.picked = Some(r.name);
-                    self.professions.editing = None;
+                    self.json = None;
                     self.typing = None;
                 }
             }
@@ -265,7 +263,7 @@ impl RecordsScreen {
                 let label = format!("{list} ({count})");
                 if ui.selectable_label(self.professions.list == n, label).clicked() {
                     self.professions.list = n;
-                    self.professions.editing = None;
+                    self.json = None;
                 }
             }
         });
@@ -278,16 +276,11 @@ impl RecordsScreen {
                 .and_then(Value::as_str)
                 .unwrap_or_default()
                 .to_string();
-            let open = self
-                .professions
-                .editing
-                .as_ref()
-                .is_some_and(|(l, i, _)| l == list && *i == id);
+            let open = self.json_open(list, &id);
             ui.horizontal(|ui| {
                 ui.label(summary(e));
                 if !open && ui.small_button(format!("Edit {id}")).clicked() {
-                    let text = serde_json::to_string_pretty(e).unwrap_or_default();
-                    self.professions.editing = Some((list.to_string(), id.clone(), text));
+                    self.open_json(list, &id, e);
                 }
                 if ui.small_button(format!("Copy {id}")).clicked()
                     && let Ok(c) = &mut self.catalog
@@ -300,36 +293,14 @@ impl RecordsScreen {
                     done = Some(c.remove_entry(name, list, &id));
                 }
             });
-            if open && let Some((_, _, text)) = &mut self.professions.editing {
-                let label = ui.label(format!("{id} as JSON"));
-                ui.add(
-                    egui::TextEdit::multiline(text)
-                        .desired_rows(8)
-                        .desired_width(f32::INFINITY),
-                )
-                .labelled_by(label.id);
-                let mut keep = false;
-                let mut cancel = false;
-                ui.horizontal(|ui| {
-                    keep = ui.button(format!("Keep {id}")).clicked();
-                    cancel = ui.button("Cancel").clicked();
-                });
-                if keep {
-                    match serde_json::from_str::<Value>(text) {
-                        Ok(v) => {
-                            if let Ok(c) = &mut self.catalog {
-                                let put = c.put_entry(name, list, &v);
-                                if put.is_ok() {
-                                    self.professions.editing = None;
-                                }
-                                done = Some(put);
-                            }
-                        }
-                        Err(e) => self.problem = Some(format!("that isn't JSON: {e}")),
-                    }
-                } else if cancel {
-                    self.professions.editing = None;
+            if let Some(v) = self.json_box(ui, list, &id)
+                && let Ok(c) = &mut self.catalog
+            {
+                let put = c.put_entry(name, list, &v);
+                if put.is_ok() {
+                    self.json = None;
                 }
+                done = Some(put);
             }
         }
         if ui.button(format!("Add {one}")).clicked()

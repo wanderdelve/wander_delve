@@ -1,4 +1,4 @@
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use serde_json::{Value, json};
 use wanderdelve_source::land::{Chunk, Land};
 use wanderdelve_source::{Manifest, Package};
@@ -444,4 +444,111 @@ fn a_profession_is_added_set_ranked_given_entries_listed_and_removed() {
     press(&mut harness, "Remove profession");
     assert!(saved(&mut harness, &dir, "professions").is_empty());
     assert_eq!(saved(&mut harness, &dir, "world")[0]["professions"], json!({}));
+}
+
+#[test]
+fn a_class_is_added_given_parts_talents_and_fields_simulated_and_asks_before_going_if_opened() {
+    let dir = package();
+    let mut read = Package::read(dir.path()).unwrap();
+    let object = |v: Value| v.as_object().unwrap().clone();
+    let offers = json!({"origins": [{"origin": "sleeper", "arrivals": ["dock"]}]});
+    read.records.insert("world", "settings", object(offers)).unwrap();
+    let sleeper = json!({"id": "sleeper", "name": "Sleeper", "body": "humanoid"});
+    read.records
+        .insert("origins", "sleeper", object(sleeper))
+        .unwrap();
+    let dock = json!({"id": "dock", "name": "Dock", "at": [10, 10], "yaw": 0});
+    read.lands
+        .get_mut("main")
+        .unwrap()
+        .records
+        .insert("arrivals", "dock", object(dock))
+        .unwrap();
+    read.write(dir.path()).unwrap();
+    let mut harness = opened(&dir);
+    click(&mut harness, "Classes");
+    retype(&mut harness, "New class", "Knight");
+    click(&mut harness, "Add class");
+    retype(&mut harness, "Description", "Holds the line.");
+    retype(&mut harness, "Primary stats", r#"["strength"]"#);
+    press(&mut harness, "Add to abilities");
+    press(&mut harness, "resources (0)");
+    press(&mut harness, "Add Rage");
+    press(&mut harness, "Add talent at 15");
+    let class = saved(&mut harness, &dir, "classes")[0].clone();
+    assert_eq!(
+        (&class["description"], &class["primaryStats"]),
+        (&json!("Holds the line."), &json!(["strength"]))
+    );
+    assert_eq!(class["resources"][0]["key"], json!("rage"));
+    assert_eq!(class["talents"]["15"].as_array().unwrap().len(), 1);
+    let ability = class["abilities"][0]["id"].as_str().unwrap().to_string();
+    let talent = class["talents"]["15"][0]["id"].as_str().unwrap().to_string();
+
+    press(&mut harness, "abilities (1)");
+    press(&mut harness, &format!("Edit {ability}"));
+    let mut edited = class["abilities"][0].clone();
+    edited["name"] = json!("Shield Bash");
+    retype(&mut harness, &format!("{ability} as JSON"), &edited.to_string());
+    press(&mut harness, &format!("Keep {ability}"));
+    press(&mut harness, &format!("Take away {talent}"));
+    let class = saved(&mut harness, &dir, "classes")[0].clone();
+    assert_eq!(class["abilities"][0]["name"], json!("Shield Bash"));
+    assert!(
+        class["talents"]["15"].as_array().is_none_or(Vec::is_empty),
+        "{}",
+        class["talents"]
+    );
+
+    harness.get_by_label("Simulate").scroll_to_me();
+    harness.run();
+    harness.get_by_label("Simulate").click();
+    // A spinner shows while it fights, so step rather than run till it's done. The package has no
+    // mob for it to fight, so it says so.
+    let said = "the World has no normal melee mob at level 10 to fight";
+    for _ in 0..1000 {
+        harness.step();
+        if harness.query_by_label_contains(said).is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    harness.run();
+    assert!(harness.query_by_label_contains(said).is_some(), "{said}");
+    assert!(!testing::disabled(&harness, "Simulate"), "it can run again");
+
+    retype(&mut harness, "New class", "Guard");
+    click(&mut harness, "Add class");
+    click(&mut harness, "Origins");
+    harness
+        .query_all_by_label_contains("Sleeper ·")
+        .next()
+        .unwrap()
+        .click();
+    harness.run();
+    press(&mut harness, "Opens every class");
+    for name in ["Knight", "Guard"] {
+        let ticked = harness.get_by_label(name).accesskit_node().toggled();
+        if ticked != Some(egui::accesskit::Toggled::True) {
+            press(&mut harness, name);
+        }
+    }
+    let opens = &saved(&mut harness, &dir, "world")[0]["origins"][0]["classes"];
+    assert_eq!(opens.as_array().unwrap().len(), 2, "{opens}");
+    click(&mut harness, "Classes");
+    harness
+        .query_all_by_label_contains("Knight ·")
+        .next()
+        .unwrap()
+        .click();
+    harness.run();
+    press(&mut harness, "Remove class");
+    wait_until_shows(&mut harness, "They stop opening it.");
+    click(&mut harness, "Take it away anyway");
+    let classes = saved(&mut harness, &dir, "classes");
+    assert_eq!(classes.len(), 1, "only Guard's left");
+    assert_eq!(
+        saved(&mut harness, &dir, "world")[0]["origins"][0]["classes"],
+        json!([classes[0]["id"]])
+    );
 }
