@@ -1216,3 +1216,37 @@ fn graveyard_adds_changes_lists_and_removes_graveyards() {
     delvedit(&["graveyard", "remove", f, "--id", &id]).unwrap();
     assert_eq!(delvedit(&["graveyard", "list", f]).unwrap(), json!([]));
 }
+
+#[test]
+fn arrival_adds_changes_lists_and_removes_arrivals() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    let a = delvedit(&[
+        "arrival", "add", f, "--name", "Gate", "--at", "100,200", "--yaw", "1.5",
+    ])
+    .unwrap();
+    let id = a["id"].as_str().unwrap().to_string();
+    delvedit(&["arrival", "add", f, "--at", "50,50"]).unwrap();
+    let turned = delvedit(&["arrival", "change", f, "--id", &id, "--yaw", "0.5"]).unwrap();
+    assert_eq!(
+        (turned["yaw"].as_f64(), turned["at"].clone()),
+        (Some(0.5), json!([100.0, 200.0]))
+    );
+    assert_eq!(
+        delvedit(&["arrival", "list", f])
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    delvedit(&["arrival", "remove", f, "--id", &id]).unwrap();
+    assert_eq!(
+        delvedit(&["arrival", "list", f])
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+}

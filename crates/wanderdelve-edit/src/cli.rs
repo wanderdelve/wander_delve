@@ -283,6 +283,9 @@ pub enum Command {
     /// them.
     #[command(subcommand)]
     SpawnArea(SpawnAreaCommand),
+    /// Places arrivals, where characters start, and renames, moves, turns and removes them.
+    #[command(subcommand)]
+    Arrival(ArrivalCommand),
     /// Places graveyards, where ghosts go, and renames, moves and removes them.
     #[command(subcommand)]
     Graveyard(GraveyardCommand),
@@ -1005,6 +1008,51 @@ pub enum SpawnAreaCommand {
     },
 }
 
+/// What `arrival` does. An arrival is picked by its id.
+#[derive(Subcommand, Debug)]
+pub enum ArrivalCommand {
+    /// Lists the Land's arrivals. Changes nothing.
+    List {
+        #[command(flatten)]
+        land: OnLand,
+    },
+    /// Places an arrival, and saves the Land. Prints it.
+    Add {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long, default_value = "")]
+        name: String,
+        /// X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: [f64; 2],
+        /// The way characters face, radians; 0 faces +z.
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+        yaw: f64,
+    },
+    /// Renames, moves or turns an arrival, and saves the Land. Prints it as changed.
+    Change {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        name: Option<String>,
+        /// X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: Option<[f64; 2]>,
+        /// Radians.
+        #[arg(long, allow_hyphen_values = true)]
+        yaw: Option<f64>,
+    },
+    /// Takes an arrival away, and saves the Land.
+    Remove {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        id: String,
+    },
+}
+
 /// What `graveyard` does. A graveyard is picked by its id.
 #[derive(Subcommand, Debug)]
 pub enum GraveyardCommand {
@@ -1430,6 +1478,7 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Slab(c) => slab(c),
         Command::Unit(c) => unit(c),
         Command::Graveyard(c) => graveyard(c),
+        Command::Arrival(c) => arrival(c),
         Command::SpawnArea(c) => spawn_area(c),
         Command::Biome(BiomeCommand::Paint {
             on,
@@ -1917,6 +1966,40 @@ fn spawn_area(command: SpawnAreaCommand) -> Result<Printed> {
         } => {
             let mut editing = opened_among(&land, &among)?;
             editing.remove_spawn_area(&id, keep_mobs).map_err(msg)?;
+            saved(editing, json!({ "removed": id }))
+        }
+    }
+}
+
+/// Runs an `arrival` command.
+fn arrival(command: ArrivalCommand) -> Result<Printed> {
+    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
+        editing.save().map_err(anyhow::Error::msg)?;
+        Printed::json(&out)
+    };
+    let msg = anyhow::Error::msg;
+    match command {
+        ArrivalCommand::List { land } => Printed::json(&serde_json::to_value(editing(&land)?.arrivals())?),
+        ArrivalCommand::Add { land, name, at, yaw } => {
+            let mut editing = editing(&land)?;
+            let a = editing.add_arrival(&name, at, yaw).map_err(msg)?;
+            saved(editing, serde_json::to_value(a)?)
+        }
+        ArrivalCommand::Change {
+            land,
+            id,
+            name,
+            at,
+            yaw,
+        } => {
+            let mut editing = editing(&land)?;
+            let change = crate::arrivals::ArrivalChange { name, at, yaw };
+            let a = editing.change_arrival(&id, &change).map_err(msg)?;
+            saved(editing, serde_json::to_value(a)?)
+        }
+        ArrivalCommand::Remove { land, id } => {
+            let mut editing = editing(&land)?;
+            editing.remove_arrival(&id).map_err(msg)?;
             saved(editing, json!({ "removed": id }))
         }
     }
