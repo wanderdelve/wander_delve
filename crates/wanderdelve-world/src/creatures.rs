@@ -285,6 +285,11 @@ pub struct Placed {
     /// fights it; 0 and None take its zone's.
     pub group_size: i64,
     pub scales_to_group: Option<bool>,
+    /// The spawn area it belongs to on its continent, or "" for none.
+    pub spawn_area: String,
+    /// Whether its spawn area refills: its mobs come back faster the fewer of them are alive.
+    #[serde(skip)]
+    pub refill: bool,
 }
 
 /// How near the others of a pack have to be to come in, each bringing in its own in turn. A pack

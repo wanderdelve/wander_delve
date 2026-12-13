@@ -273,13 +273,14 @@ impl<S: CombatState> Combat<S> {
             return;
         };
         if let Some(d) = unit.mob.as_mut() {
-            let back = if d.placing.respawn <= 0.0 {
-                RESPAWN_SECONDS
-            } else {
-                d.placing.respawn
-            };
-            d.back_at = now.add(seconds(back));
             d.mind = crate::unit::Mind::default();
+        }
+        let back_at = self.back_at_after_death(m, now);
+        let Some(unit) = self.units.get_mut(&m) else {
+            return;
+        };
+        if let Some(d) = unit.mob.as_mut() {
+            d.back_at = back_at;
         }
         if unit.body.mv != still {
             unit.body.mv = still.clone();
@@ -355,6 +356,7 @@ impl<S: CombatState> Combat<S> {
             at: u.body.at,
         };
         self.state.came_back(&seen, &fell_on, fell);
+        self.refill_on_return(m, now);
     }
 
     /// A player whose health ran out: it lies dead at the end of the tick, mobs forget it, and

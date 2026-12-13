@@ -559,6 +559,20 @@ impl World {
                 ),
             }
         }
+        let mut refilling = std::collections::BTreeSet::new();
+        let lands: std::collections::BTreeSet<String> =
+            w.placed.iter().map(|p| p.continent.clone()).collect();
+        for c in &lands {
+            for (id, r) in source.land_records(c, "spawn-areas") {
+                if r.get("refill").and_then(serde_json::Value::as_bool) == Some(true) {
+                    refilling.insert((c.clone(), id));
+                }
+            }
+        }
+        for p in &mut w.placed {
+            p.refill =
+                !p.spawn_area.is_empty() && refilling.contains(&(p.continent.clone(), p.spawn_area.clone()));
+        }
         Ok(w)
     }
 

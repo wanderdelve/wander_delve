@@ -50,6 +50,9 @@ pub mod questobjects;
 pub mod quests;
 mod queue;
 mod reputation;
+mod respawn;
+#[cfg(test)]
+mod respawn_tests;
 pub mod sharing;
 mod sight;
 pub mod sim;

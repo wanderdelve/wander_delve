@@ -331,3 +331,25 @@ fn an_innkeepers_own_rest_area_comes_before_a_regions_area() {
     );
     assert!(!w.resting("main", 350.0, 100.0));
 }
+
+#[test]
+fn a_placed_mob_refills_when_its_spawn_area_does() {
+    let w = two_lands()
+        .record("creatures", "gobl0001", r#"{"id":"gobl0001","name":"Goblin"}"#)
+        .land(
+            "main",
+            "spawn-areas",
+            r#"[{"id":"den","spawns":[],"refill":true},{"id":"camp","spawns":[]}]"#,
+        )
+        .land(
+            "main",
+            "spawns",
+            r#"[{"id":"p1","creature":"gobl0001","at":[0,0,0],"spawnArea":"den"},
+                {"id":"p2","creature":"gobl0001","at":[0,0,0],"spawnArea":"camp"},
+                {"id":"p3","creature":"gobl0001","at":[0,0,0]}]"#,
+        )
+        .open();
+    let refills: Vec<(&str, bool)> = w.placed.iter().map(|p| (p.id.as_str(), p.refill)).collect();
+    assert_eq!(refills, [("p1", true), ("p2", false), ("p3", false)]);
+    assert_eq!(w.placed[0].spawn_area, "den");
+}

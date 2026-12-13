@@ -14,7 +14,7 @@
     },
     "spawnAreas": {
       "type": "array",
-      "description": "/create's spawn areas: each scatters placed mobs inside an area; the game server only reads the placed mobs",
+      "description": "spawn areas: each scatters placed mobs inside an area, which stay its own; the game server reads the placed mobs and whether their area refills",
       "items": {
         "type": "object",
         "required": [
@@ -33,6 +33,10 @@
           "notes": {
             "type": "string",
             "description": "free-form notes on intent and backstory; the game never reads them"
+          },
+          "refill": {
+            "type": "boolean",
+            "description": "its mobs come back faster the fewer of them are alive, up to 10 times faster with none, for mobs many players need at once"
           },
           "spawns": {
             "type": "array",
@@ -273,7 +277,7 @@
           },
           "spawnArea": {
             "$ref": "common.schema.json#/$defs/id",
-            "description": "the spawn area that scattered this mob; /create scatters it again with the rest, until it's edited by hand"
+            "description": "the spawn area it belongs to; moving or changing it by hand keeps it there, and in an area that refills it comes back sooner the fewer of the area's mobs are alive"
           },
           "faction": {
             "x-refers": "faction",
