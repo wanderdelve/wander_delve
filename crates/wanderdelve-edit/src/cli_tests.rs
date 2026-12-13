@@ -1393,3 +1393,74 @@ fn location_and_region_draw_locations_and_edit_their_regions() {
         1
     );
 }
+
+#[test]
+fn pin_and_route_sketch_hubs_camps_and_routes() {
+    let dir = hills();
+    let f = dir.path().to_str().unwrap();
+    let hub = |name: &str, at: &str| {
+        delvedit(&[
+            "pin",
+            "add",
+            f,
+            "--kind",
+            "hubs",
+            "--name",
+            name,
+            "--at",
+            at,
+            "--fields",
+            r#"{"type": "town"}"#,
+        ])
+        .unwrap()["id"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    let (a, b) = (hub("A", "100,100"), hub("B", "400,400"));
+    let camp = delvedit(&[
+        "pin", "add", f, "--kind", "camps", "--name", "Mine", "--at", "300,100",
+    ])
+    .unwrap();
+    let camp = camp["id"].as_str().unwrap().to_string();
+    let shown = delvedit(&[
+        "pin", "change", f, "--kind", "camps", "--id", &camp, "--shown", "true",
+    ])
+    .unwrap();
+    assert_eq!(shown["shown"], true);
+    assert_eq!(
+        delvedit(&["pin", "list", f, "--kind", "camps"]).unwrap()[0]["onMap"],
+        true
+    );
+    let mut args = vec!["zone", "add", f, "--name", "Glen"];
+    args.extend([
+        "--point",
+        "0,0",
+        "--point",
+        "1000,0",
+        "--point",
+        "1000,1000",
+        "--point",
+        "0,1000",
+    ]);
+    let zone = delvedit(&args).unwrap()["zone"]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let route = delvedit(&["route", "set", f, "--zone", &zone, "--hub", &a, "--hub", &b]).unwrap();
+    assert_eq!(route["hubs"], json!([a, b]));
+    assert_eq!(
+        delvedit(&["route", "list", f]).unwrap().as_array().unwrap().len(),
+        1
+    );
+    delvedit(&["route", "remove", f, "--zone", &zone]).unwrap();
+    delvedit(&["pin", "remove", f, "--kind", "hubs", "--id", &a]).unwrap();
+    assert_eq!(
+        delvedit(&["pin", "list", f, "--kind", "hubs"])
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+}

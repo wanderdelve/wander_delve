@@ -71,6 +71,9 @@ mod roads_tests;
 pub mod scatter;
 #[cfg(test)]
 mod scatter_tests;
+pub mod sketch;
+#[cfg(test)]
+mod sketch_tests;
 pub mod slab_shapes;
 #[cfg(test)]
 mod slab_shapes_tests;

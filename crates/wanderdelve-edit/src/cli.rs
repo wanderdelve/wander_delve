@@ -292,6 +292,12 @@ pub enum Command {
     /// Places graveyards, where ghosts go, and renames, moves and removes them.
     #[command(subcommand)]
     Graveyard(GraveyardCommand),
+    /// Pins hubs, dungeons and camps on the layout sketch, and changes and removes them.
+    #[command(subcommand)]
+    Pin(PinCommand),
+    /// Sets the route through a zone's hubs, in the order players come to them.
+    #[command(subcommand)]
+    Route(RouteCommand),
     /// Draws named locations in zones, each growing a region round it, and changes and removes
     /// them.
     #[command(subcommand)]
@@ -1092,6 +1098,92 @@ pub enum ArrivalCommand {
     },
 }
 
+/// What `pin` does, to the pins of `--kind`: hubs, dungeons or camps. A pin is picked by its id.
+#[derive(Subcommand, Debug)]
+pub enum PinCommand {
+    /// Lists the Land's pins of a kind, each with whether play's map shows it. Changes nothing.
+    List {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        kind: String,
+    },
+    /// Places a pin, and saves the Land. Prints it.
+    Add {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        kind: String,
+        #[arg(long)]
+        name: String,
+        /// X,Z in feet.
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: [f64; 2],
+        /// Its kind's own fields, as JSON, such as {"type": "town", "levels": [1, 3]} for a hub or
+        /// {"kind": "raid"} for a dungeon.
+        #[arg(long)]
+        fields: Option<String>,
+    },
+    /// Changes a pin, and saves the Land. Prints it.
+    Change {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        kind: String,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        name: Option<String>,
+        #[arg(long, value_parser = place, allow_hyphen_values = true)]
+        at: Option<[f64; 2]>,
+        /// Whether play's map shows it.
+        #[arg(long)]
+        shown: Option<bool>,
+        /// Fields to set, as JSON; null takes one away.
+        #[arg(long)]
+        fields: Option<String>,
+    },
+    /// Takes pins away, and saves the Land. A hub leaves the routes it's on.
+    Remove {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        kind: String,
+        #[arg(long = "id", required = true)]
+        ids: Vec<String>,
+    },
+}
+
+/// What `route` does.
+#[derive(Subcommand, Debug)]
+pub enum RouteCommand {
+    /// Lists the Land's routes. Changes nothing.
+    List {
+        #[command(flatten)]
+        land: OnLand,
+    },
+    /// Sets a zone's route, and saves the Land. Prints it.
+    Set {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        zone: String,
+        /// Its hubs' ids, in the order players come to them.
+        #[arg(long = "hub", required = true)]
+        hubs: Vec<String>,
+        /// Bends in the way between hubs, as JSON: [{"from": id, "to": id, "points": [[x, z], ...]}].
+        #[arg(long)]
+        legs: Option<String>,
+    },
+    /// Takes a zone's route away, and saves the Land.
+    Remove {
+        #[command(flatten)]
+        land: OnLand,
+        #[arg(long)]
+        zone: String,
+    },
+}
+
 /// What `location` does. A location is picked by its id.
 #[derive(Subcommand, Debug)]
 pub enum LocationCommand {
@@ -1753,6 +1845,8 @@ pub fn run(cli: Cli) -> Result<Printed> {
         Command::Graveyard(c) => graveyard(c),
         Command::Road(c) => road(c),
         Command::Zone(c) => zone(c),
+        Command::Pin(c) => pin(c),
+        Command::Route(c) => route(c),
         Command::Location(c) => location(c),
         Command::Region(c) => region(c),
         Command::Arrival(c) => arrival(c),
@@ -2284,6 +2378,117 @@ fn arrival(command: ArrivalCommand) -> Result<Printed> {
             let mut editing = editing(&land)?;
             editing.remove_arrival(&id).map_err(msg)?;
             saved(editing, json!({ "removed": id }))
+        }
+    }
+}
+
+/// JSON fields of a pin, an object.
+fn pin_fields(text: Option<String>) -> Result<Map<String, Value>> {
+    match text {
+        None => Ok(Map::new()),
+        Some(t) => match serde_json::from_str(&t)? {
+            Value::Object(m) => Ok(m),
+            _ => Err(anyhow::anyhow!("fields are a JSON object")),
+        },
+    }
+}
+
+/// Runs a `pin` command.
+fn pin(command: PinCommand) -> Result<Printed> {
+    use crate::sketch::PinChange;
+    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
+        editing.save().map_err(anyhow::Error::msg)?;
+        Printed::json(&out)
+    };
+    let msg = anyhow::Error::msg;
+    match command {
+        PinCommand::List { land, kind } => {
+            let editing = editing(&land)?;
+            let pins: Vec<Value> = editing
+                .pins(&kind)
+                .map_err(msg)?
+                .into_iter()
+                .map(|p| {
+                    let shown = editing.pin_shown(&kind, &p);
+                    let mut v = serde_json::to_value(p).unwrap_or_default();
+                    v["onMap"] = json!(shown);
+                    v
+                })
+                .collect();
+            Printed::json(&json!(pins))
+        }
+        PinCommand::Add {
+            land,
+            kind,
+            name,
+            at,
+            fields,
+        } => {
+            let fields = pin_fields(fields)?;
+            let mut editing = editing(&land)?;
+            let p = editing.add_pin(&kind, &name, at, &fields).map_err(msg)?;
+            saved(editing, serde_json::to_value(p)?)
+        }
+        PinCommand::Change {
+            land,
+            kind,
+            id,
+            name,
+            at,
+            shown,
+            fields,
+        } => {
+            let fields = pin_fields(fields)?;
+            let mut editing = editing(&land)?;
+            let p = editing
+                .change_pin(
+                    &kind,
+                    &id,
+                    &PinChange {
+                        name,
+                        at,
+                        shown,
+                        fields,
+                    },
+                )
+                .map_err(msg)?;
+            saved(editing, serde_json::to_value(p)?)
+        }
+        PinCommand::Remove { land, kind, ids } => {
+            let mut editing = editing(&land)?;
+            editing.remove_pins(&kind, &ids).map_err(msg)?;
+            saved(editing, json!({ "removed": ids }))
+        }
+    }
+}
+
+/// Runs a `route` command.
+fn route(command: RouteCommand) -> Result<Printed> {
+    let saved = |mut editing: crate::Editing, out: Value| -> Result<Printed> {
+        editing.save().map_err(anyhow::Error::msg)?;
+        Printed::json(&out)
+    };
+    let msg = anyhow::Error::msg;
+    match command {
+        RouteCommand::List { land } => Printed::json(&serde_json::to_value(editing(&land)?.routes())?),
+        RouteCommand::Set {
+            land,
+            zone,
+            hubs,
+            legs,
+        } => {
+            let legs: Vec<crate::sketch::Leg> = match legs {
+                Some(l) => serde_json::from_str(&l).map_err(|e| msg(format!("legs as JSON: {e}")))?,
+                None => Vec::new(),
+            };
+            let mut editing = editing(&land)?;
+            let r = editing.set_route(&zone, &hubs, &legs).map_err(msg)?;
+            saved(editing, serde_json::to_value(r)?)
+        }
+        RouteCommand::Remove { land, zone } => {
+            let mut editing = editing(&land)?;
+            editing.remove_route(&zone).map_err(msg)?;
+            saved(editing, json!({ "removed": zone }))
         }
     }
 }
