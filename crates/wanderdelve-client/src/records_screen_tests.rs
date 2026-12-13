@@ -577,7 +577,7 @@ fn a_class_is_added_given_parts_talents_and_fields_simulated_and_asks_before_goi
     retype(&mut harness, "New class", "Knight");
     click(&mut harness, "Add class");
     retype(&mut harness, "Description", "Holds the line.");
-    retype(&mut harness, "Primary stats", r#"["strength"]"#);
+    press(&mut harness, "strength");
     press(&mut harness, "Add to abilities");
     press(&mut harness, "resources (0)");
     press(&mut harness, "Add Rage");
@@ -594,13 +594,29 @@ fn a_class_is_added_given_parts_talents_and_fields_simulated_and_asks_before_goi
 
     press(&mut harness, "abilities (1)");
     press(&mut harness, &format!("Edit {ability}"));
-    let mut edited = class["abilities"][0].clone();
-    edited["name"] = json!("Shield Bash");
-    retype(&mut harness, &format!("{ability} as JSON"), &edited.to_string());
-    press(&mut harness, &format!("Keep {ability}"));
+    retype_last(&mut harness, "Name", "Shield Bash");
+    retype(&mut harness, "Cooldown s", "12");
+    press(&mut harness, &format!("Edit {talent}"));
+    assert!(
+        harness.query_by_label("Cooldown s").is_none(),
+        "one thing opens at a time"
+    );
+    retype_last(&mut harness, "Name", "Bulwark");
+    press(&mut harness, "Add grant");
+    press_last(&mut harness, "Ability");
+    press_last(&mut harness, "Shield Bash");
+    let class = saved(&mut harness, &dir, "classes")[0].clone();
+    assert_eq!(
+        (&class["abilities"][0]["name"], &class["abilities"][0]["cooldown"]),
+        (&json!("Shield Bash"), &json!(12))
+    );
+    let bulwark = &class["talents"]["15"][0];
+    assert_eq!(
+        (&bulwark["name"], &bulwark["grants"]),
+        (&json!("Bulwark"), &json!([{"ability": ability}]))
+    );
     press(&mut harness, &format!("Take away {talent}"));
     let class = saved(&mut harness, &dir, "classes")[0].clone();
-    assert_eq!(class["abilities"][0]["name"], json!("Shield Bash"));
     assert!(
         class["talents"]["15"].as_array().is_none_or(Vec::is_empty),
         "{}",

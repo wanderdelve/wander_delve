@@ -4,13 +4,13 @@
 use std::path::{Path, PathBuf};
 
 use egui::{Key, Modifiers};
-use serde_json::Value;
 use wanderdelve_edit::catalog::Catalog;
 
 use crate::Shared;
 use crate::screen::{Nav, Screen};
 use crate::theme;
 
+mod class_fields;
 mod classes;
 mod dialogues;
 mod factions;
@@ -72,8 +72,6 @@ pub struct RecordsScreen {
     leaving: bool,
     /// The field being typed in, and what's typed, kept till it's left.
     typing: Option<(egui::Id, String)>,
-    /// The entry opened to edit whole, by its list and id, and its JSON as typed.
-    json: Option<(String, String, String)>,
     items: items::Items,
     loot: loot::Loot,
     dialogues: dialogues::Dialogues,
@@ -101,7 +99,6 @@ impl RecordsScreen {
             tab: Tab::Items,
             leaving: false,
             typing: None,
-            json: None,
             items: Default::default(),
             loot: Default::default(),
             dialogues: Default::default(),
@@ -184,53 +181,6 @@ impl RecordsScreen {
         }
     }
 
-    /// Opens entry `id` of list `list` to edit whole, as JSON.
-    fn open_json(&mut self, list: &str, id: &str, value: &Value) {
-        let text = serde_json::to_string_pretty(value).unwrap_or_default();
-        self.json = Some((list.to_string(), id.to_string(), text));
-    }
-
-    /// Whether entry `id` of list `list` is open to edit whole.
-    fn json_open(&self, list: &str, id: &str) -> bool {
-        self.json.as_ref().is_some_and(|(l, i, _)| l == list && i == id)
-    }
-
-    /// Entry `id` of list `list`'s JSON in a box to type in, while it's open, with Keep and Cancel.
-    /// Gives what's typed when Keep's pressed and it reads.
-    fn json_box(&mut self, ui: &mut egui::Ui, list: &str, id: &str) -> Option<Value> {
-        if !self.json_open(list, id) {
-            return None;
-        }
-        let (_, _, text) = self.json.as_mut().expect("open");
-        let label = ui.label(format!("{id} as JSON"));
-        ui.add(
-            egui::TextEdit::multiline(text)
-                .desired_rows(8)
-                .desired_width(f32::INFINITY),
-        )
-        .labelled_by(label.id);
-        let (mut keep, mut cancel) = (false, false);
-        ui.horizontal(|ui| {
-            keep = ui.button(format!("Keep {id}")).clicked();
-            cancel = ui.button("Cancel").clicked();
-        });
-        if cancel {
-            self.json = None;
-            return None;
-        }
-        if !keep {
-            return None;
-        }
-        let (_, _, text) = self.json.as_ref().expect("open");
-        match serde_json::from_str::<Value>(text) {
-            Ok(v) => Some(v),
-            Err(e) => {
-                self.problem = Some(format!("that isn't JSON: {e}"));
-                None
-            }
-        }
-    }
-
     /// The row over the tabs: Back, Undo, Redo, Save, what's not saved, and the tabs.
     fn bar(&mut self, ui: &mut egui::Ui) -> Nav {
         let mut nav = Nav::Stay;
@@ -275,7 +225,6 @@ impl RecordsScreen {
                 if ui.selectable_label(self.tab == tab, tab.name()).clicked() {
                     self.tab = tab;
                     self.typing = None;
-                    self.json = None;
                     self.problem = None;
                 }
             }

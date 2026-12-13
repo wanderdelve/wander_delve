@@ -2,11 +2,10 @@
 //! catches and drops, as the Professions tab's forms show them, by `schema/profession.schema.json`.
 
 use std::rc::Rc;
-use std::sync::OnceLock;
 
 use serde_json::{Value, json};
 
-use super::fields::{Made, ability_fields, new_status, status_fields};
+use super::fields::{Made, ability_fields, new_status, schema_opts, status_fields};
 use crate::form::{
     self, Field, Obj, Opts, area, check, group, list, multi, number, range, select, text, whole, words,
 };
@@ -22,41 +21,12 @@ pub(super) struct Lists {
     pub nodes: Opts,
 }
 
-fn schema(file: &str) -> &'static Value {
-    static PROFESSION: OnceLock<Value> = OnceLock::new();
-    static ITEM: OnceLock<Value> = OnceLock::new();
-    static FACTIONS: OnceLock<Value> = OnceLock::new();
-    let (cell, text) = match file {
-        "item" => (&ITEM, include_str!("../../../../../schema/item.schema.json")),
-        "factions" => (
-            &FACTIONS,
-            include_str!("../../../../../schema/factions.schema.json"),
-        ),
-        _ => (
-            &PROFESSION,
-            include_str!("../../../../../schema/profession.schema.json"),
-        ),
-    };
-    cell.get_or_init(|| serde_json::from_str(text).expect("the schema reads"))
-}
-
-fn schema_opts(file: &str, pointer: &str) -> Opts {
-    let words: Vec<String> = schema(file)
-        .pointer(pointer)
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|v| v.as_str().map(String::from))
-        .collect();
-    form::owned(words.into_iter().map(|w| (w.clone(), w)).collect())
-}
-
 fn obj(v: Value) -> Obj {
     v.as_object().cloned().unwrap_or_default()
 }
 
 fn qualities() -> Opts {
-    super::fields::schema_opts("common", "/$defs/quality/enum")
+    schema_opts("common", "/$defs/quality/enum")
 }
 
 /// A group kept only while it holds `needs`: without it, it's left out.
@@ -330,7 +300,7 @@ pub(super) fn item_fields(l: &Lists, item: &Obj) -> Vec<Field> {
         text("name"),
         select("quality", qualities()),
         whole("itemLevel").label("item level").min(1.0),
-        select("slot", super::fields::schema_opts("common", "/$defs/slot/enum")).none("none"),
+        select("slot", schema_opts("common", "/$defs/slot/enum")).none("none"),
         area("description"),
         text("icon").hint("an icon by name"),
         whole("stack").min(1.0),
@@ -370,13 +340,10 @@ pub(super) fn item_fields(l: &Lists, item: &Obj) -> Vec<Field> {
             |held| Some(new_status(held)),
         )
         .label("statuses it puts on"),
-        select(
-            "armorType",
-            super::fields::schema_opts("common", "/$defs/armorType/enum"),
-        )
-        .label("armor type")
-        .none("none")
-        .adv(more),
+        select("armorType", schema_opts("common", "/$defs/armorType/enum"))
+            .label("armor type")
+            .none("none")
+            .adv(more),
         text("weaponType").label("weapon type").adv(more),
         number("speed").min(0.0).adv(more),
         check("caster")
@@ -447,12 +414,9 @@ pub(super) fn item_fields(l: &Lists, item: &Obj) -> Vec<Field> {
         area("text")
             .hint("makes it readable, in Markdown, --- between pages")
             .adv("reading"),
-        select(
-            "look",
-            super::fields::schema_opts("common", "/$defs/readableLook/enum"),
-        )
-        .none("parchment")
-        .adv("reading"),
+        select("look", schema_opts("common", "/$defs/readableLook/enum"))
+            .none("parchment")
+            .adv("reading"),
         check("inLibrary")
             .label("kept in the Library")
             .default(true)

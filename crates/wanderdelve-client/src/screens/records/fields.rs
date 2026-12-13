@@ -21,6 +21,8 @@ pub(super) struct Made {
     pub units: Opts,
     pub specializations: Opts,
     pub resources: Opts,
+    /// Its talents, by tier.
+    pub talents: Obj,
 }
 
 /// Each of `holder`'s `list`, by its `key` and its name.
@@ -46,6 +48,11 @@ impl Made {
             units: listed(holder, "units", "id"),
             specializations: listed(holder, "specializations", "id"),
             resources: listed(holder, "resources", "key"),
+            talents: holder
+                .get("talents")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default(),
         })
     }
 }
@@ -56,6 +63,9 @@ fn schema(file: &str) -> &'static Value {
     static ABILITY: OnceLock<Value> = OnceLock::new();
     static STATUS: OnceLock<Value> = OnceLock::new();
     static CLASS: OnceLock<Value> = OnceLock::new();
+    static PROFESSION: OnceLock<Value> = OnceLock::new();
+    static ITEM: OnceLock<Value> = OnceLock::new();
+    static FACTIONS: OnceLock<Value> = OnceLock::new();
     let (cell, text) = match file {
         "ability" => (
             &ABILITY,
@@ -63,6 +73,15 @@ fn schema(file: &str) -> &'static Value {
         ),
         "status" => (&STATUS, include_str!("../../../../../schema/status.schema.json")),
         "class" => (&CLASS, include_str!("../../../../../schema/class.schema.json")),
+        "profession" => (
+            &PROFESSION,
+            include_str!("../../../../../schema/profession.schema.json"),
+        ),
+        "item" => (&ITEM, include_str!("../../../../../schema/item.schema.json")),
+        "factions" => (
+            &FACTIONS,
+            include_str!("../../../../../schema/factions.schema.json"),
+        ),
         _ => (&COMMON, include_str!("../../../../../schema/common.schema.json")),
     };
     cell.get_or_init(|| serde_json::from_str(text).expect("the schema reads"))

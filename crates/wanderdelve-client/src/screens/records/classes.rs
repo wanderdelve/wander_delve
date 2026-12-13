@@ -1,40 +1,23 @@
 //! The Classes tab: the package's classes, a new one by name, and the one picked's own fields, its
-//! parts (abilities, statuses, units, specializations and resources), each kept whole, its talents
-//! tier by tier, and a simulator that fights it as saved against a mob of its level.
+//! parts (abilities, statuses, units, specializations and resources) and its talents tier by tier,
+//! each opened in a form of its fields, and a simulator that fights it as saved against a mob of its level.
 
 use std::collections::BTreeMap;
 
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 use wanderdelve_edit::catalog_classes::{
     FIRST_TALENT_TIER, LAST_TALENT_TIER, PART_LISTS, RESOURCE_KINDS, TALENT_TIER_STEP,
 };
 use wanderdelve_edit::class_sim::{SimAsk, SimReport, simulate};
 
+use super::class_fields::{class_fields, part_fields, talent_fields};
+use super::fields::Made;
 use super::{RecordsScreen, red};
+use crate::form;
 use crate::loading::Loading;
 
 /// How many fights a simulation runs.
 const RUNS: usize = 20;
-
-/// The fields a class's own form shows as words, and those it shows as JSON.
-const WORDS: [(&str, &str); 4] = [
-    ("name", "Name"),
-    ("description", "Description"),
-    ("icon", "Icon"),
-    ("notes", "Notes"),
-];
-const JSON_FIELDS: [(&str, &str); 10] = [
-    ("primaryStats", "Primary stats"),
-    ("armor", "Armor"),
-    ("weapons", "Weapons"),
-    ("offhands", "Off hands"),
-    ("startingGear", "Starting gear"),
-    ("passives", "Passives"),
-    ("mastery", "Mastery"),
-    ("levelCurve", "Level curve"),
-    ("colors", "Colors"),
-    ("look", "Look"),
-];
 
 /// The Classes tab's state.
 #[derive(Default)]
@@ -43,6 +26,8 @@ pub(super) struct Classes {
     picked: Option<String>,
     /// The list of parts shown.
     list: usize,
+    /// The part or talent opened to edit: its list, or "talents <level>", and its id.
+    open: Option<(String, String)>,
     /// A part the class still names, asked about before it's taken away: its list and id.
     removing: Option<(String, String, String)>,
     /// A class in an origin's offer, asked about before it's taken away.
@@ -117,7 +102,7 @@ impl RecordsScreen {
                 if ui.selectable_label(picked, line).clicked() {
                     self.classes.picked = Some(r.id);
                     self.classes.report = None;
-                    self.json = None;
+                    self.classes.open = None;
                     self.typing = None;
                 }
             }
@@ -133,58 +118,26 @@ impl RecordsScreen {
             self.classes.picked = None;
             return;
         };
-        let s = |k: &str| {
-            class
-                .get(k)
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_string()
-        };
-        ui.heading(s("name"));
+        ui.heading(class.get("name").and_then(Value::as_str).unwrap_or_default());
         ui.label(crate::theme::muted(format!("id {id}")));
         if let Ok(c) = &self.catalog {
             for p in c.check_class(&id).unwrap_or_default() {
                 ui.label(red(p));
             }
         }
-        let fid = |part: &str| egui::Id::unique(("class", id.clone(), part.to_string()));
-        let mut fields = Map::new();
-        egui::Grid::new("class fields").num_columns(2).show(ui, |ui| {
-            for (key, label) in WORDS {
-                if let Some(t) = self.field(ui, fid(key), label, &s(key), "") {
-                    let t = t.trim().to_string();
-                    let v = if t.is_empty() && key != "name" {
-                        Value::Null
-                    } else {
-                        json!(t)
-                    };
-                    fields.insert(key.into(), v);
+        let made = Made::of(&class);
+        let fields = class_fields(&made);
+        let mut held = class.clone();
+        let fid = egui::Id::unique(("class form", id.clone()));
+        if form::draw(ui, fid, &fields, &mut held) {
+            let mut changes = Map::new();
+            for f in &fields {
+                if held.get(&f.key) != class.get(&f.key) {
+                    changes.insert(f.key.clone(), held.get(&f.key).cloned().unwrap_or(Value::Null));
                 }
-                ui.end_row();
             }
-            for (key, label) in JSON_FIELDS {
-                let now = class.get(key).map(Value::to_string).unwrap_or_default();
-                if let Some(t) = self.field(ui, fid(key), label, &now, "as JSON") {
-                    match t.trim() {
-                        "" => {
-                            fields.insert(key.into(), Value::Null);
-                        }
-                        t => match serde_json::from_str::<Value>(t) {
-                            Ok(v) => {
-                                fields.insert(key.into(), v);
-                            }
-                            Err(e) => {
-                                self.problem = Some(format!("{} isn't JSON: {e}", label.to_lowercase()))
-                            }
-                        },
-                    }
-                }
-                ui.end_row();
-            }
-        });
-        if !fields.is_empty() {
             if let Ok(c) = &mut self.catalog {
-                let done = c.change_class(&id, &fields).map(drop);
+                let done = c.change_class(&id, &changes).map(drop);
                 self.finish(done);
             }
             return;
@@ -218,7 +171,7 @@ impl RecordsScreen {
                     .clicked()
                 {
                     self.classes.list = n;
-                    self.json = None;
+                    self.classes.open = None;
                 }
             }
         });
@@ -228,6 +181,7 @@ impl RecordsScreen {
             .and_then(Value::as_array)
             .cloned()
             .unwrap_or_default();
+        let made = Made::of(class);
         let mut done = None;
         for part in &parts {
             let pid = part
@@ -235,11 +189,20 @@ impl RecordsScreen {
                 .and_then(Value::as_str)
                 .unwrap_or_default()
                 .to_string();
-            let open = self.json_open(list, &pid);
+            let open = self
+                .classes
+                .open
+                .as_ref()
+                .is_some_and(|(l, i)| l == list && *i == pid);
             ui.horizontal(|ui| {
                 ui.label(summary(part, key));
-                if !open && ui.small_button(format!("Edit {pid}")).clicked() {
-                    self.open_json(list, &pid, part);
+                let toggle = if open {
+                    format!("Close {pid}")
+                } else {
+                    format!("Edit {pid}")
+                };
+                if ui.small_button(toggle).clicked() {
+                    self.classes.open = (!open).then(|| (list.to_string(), pid.clone()));
                 }
                 if ui.small_button(format!("Take away {pid}")).clicked()
                     && let Ok(c) = &mut self.catalog
@@ -250,14 +213,14 @@ impl RecordsScreen {
                     }
                 }
             });
-            if let Some(v) = self.json_box(ui, list, &pid)
-                && let Ok(c) = &mut self.catalog
-            {
-                let put = c.put_part(id, list, &v);
-                if put.is_ok() {
-                    self.json = None;
+            if open {
+                let mut held = part.as_object().cloned().unwrap_or_default();
+                let fid = egui::Id::unique(("class part", id.to_string(), list, pid.clone()));
+                let fields = part_fields(list, &made);
+                let changed = ui.indent(fid, |ui| form::draw(ui, fid, &fields, &mut held)).inner;
+                if changed && let Ok(c) = &mut self.catalog {
+                    done = Some(c.put_part(id, list, &Value::Object(held)));
                 }
-                done = Some(put);
             }
         }
         ui.horizontal(|ui| {
@@ -282,6 +245,7 @@ impl RecordsScreen {
     /// Its talents, tier by tier, each opened to edit whole or taken away.
     fn class_talents(&mut self, ui: &mut egui::Ui, id: &str, class: &Map<String, Value>) {
         ui.strong("Talents");
+        let made = Made::of(class);
         let tiers = class
             .get("talents")
             .and_then(Value::as_object)
@@ -309,12 +273,21 @@ impl RecordsScreen {
                     .and_then(Value::as_str)
                     .unwrap_or_default()
                     .to_string();
-                let open = self.json_open(&list, &tid);
+                let open = self
+                    .classes
+                    .open
+                    .as_ref()
+                    .is_some_and(|(l, i)| *l == list && *i == tid);
                 ui.indent(("talent", level, &tid), |ui| {
                     ui.horizontal(|ui| {
                         ui.label(summary(t, "id"));
-                        if !open && ui.small_button(format!("Edit {tid}")).clicked() {
-                            self.open_json(&list, &tid, t);
+                        let toggle = if open {
+                            format!("Close {tid}")
+                        } else {
+                            format!("Edit {tid}")
+                        };
+                        if ui.small_button(toggle).clicked() {
+                            self.classes.open = (!open).then(|| (list.clone(), tid.clone()));
                         }
                         if ui.small_button(format!("Take away {tid}")).clicked()
                             && let Ok(c) = &mut self.catalog
@@ -322,14 +295,14 @@ impl RecordsScreen {
                             done = Some(c.remove_talent(id, &tid));
                         }
                     });
-                    if let Some(v) = self.json_box(ui, &list, &tid)
-                        && let Ok(c) = &mut self.catalog
-                    {
-                        let put = c.put_talent(id, level, &v);
-                        if put.is_ok() {
-                            self.json = None;
+                    if open {
+                        let mut held = t.as_object().cloned().unwrap_or_default();
+                        let fid = egui::Id::unique(("talent form", id.to_string(), tid.clone()));
+                        if form::draw(ui, fid, &talent_fields(&made, level), &mut held)
+                            && let Ok(c) = &mut self.catalog
+                        {
+                            done = Some(c.put_talent(id, level, &Value::Object(held)));
                         }
-                        done = Some(put);
                     }
                 });
             }
